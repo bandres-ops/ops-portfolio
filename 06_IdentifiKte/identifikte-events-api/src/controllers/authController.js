@@ -7,6 +7,51 @@ const { AppError } = require('../middleware/errorHandler');
 const BCRYPT_ROUNDS = 12;
 
 const isBcryptHash = (stored) => typeof stored === 'string' && stored.startsWith('$2');
+const getScopedEventId = (user) => user.staff_event_id || user.admin_event_id || null;
+
+const fetchSessionUserByEmail = async (email) => {
+  const result = await db.query(
+    `SELECT u.*,
+      (SELECT s.event_id
+       FROM staff s
+       WHERE s.user_id = u.id AND s.status = 'active'
+       ORDER BY s.created_at DESC
+       LIMIT 1) AS staff_event_id,
+      (SELECT e.id
+       FROM events e
+       WHERE e.admin_id = u.id
+       ORDER BY e.created_at DESC
+       LIMIT 1) AS admin_event_id
+     FROM users u
+     WHERE u.email = $1 AND u.status = 'active'
+     LIMIT 1`,
+    [email.toLowerCase()]
+  );
+
+  return result.rows[0];
+};
+
+const fetchSessionUserById = async (id) => {
+  const result = await db.query(
+    `SELECT u.*,
+      (SELECT s.event_id
+       FROM staff s
+       WHERE s.user_id = u.id AND s.status = 'active'
+       ORDER BY s.created_at DESC
+       LIMIT 1) AS staff_event_id,
+      (SELECT e.id
+       FROM events e
+       WHERE e.admin_id = u.id
+       ORDER BY e.created_at DESC
+       LIMIT 1) AS admin_event_id
+     FROM users u
+     WHERE u.id = $1 AND u.status = 'active'
+     LIMIT 1`,
+    [id]
+  );
+
+  return result.rows[0];
+};
 
 // Adaptive password hashing with bcryptjs.
 const hashPassword = async (password) => {
@@ -42,11 +87,12 @@ const verifyPassword = async (password, stored) => {
 };
 
 const generateTokens = (user) => {
+  const eventId = getScopedEventId(user);
   const payload = {
     id: user.id,
     email: user.email,
     role: user.role,
-    eventId: user.event_id || null,
+    eventId,
   };
 
   const accessToken = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '1h' });
@@ -64,15 +110,7 @@ const login = async (req, res, next) => {
     }
 
     // Buscar usuario
-    const result = await db.query(
-      `SELECT u.*, s.event_id FROM users u
-       LEFT JOIN staff s ON s.user_id = u.id AND s.status = 'active'
-       WHERE u.email = $1 AND u.status = 'active'
-       LIMIT 1`,
-      [email.toLowerCase()]
-    );
-
-    const user = result.rows[0];
+    const user = await fetchSessionUserByEmail(email);
     if (!user) {
       throw new AppError('Email o contrasena incorrecta', 401, 'INVALID_CREDENTIALS');
     }
@@ -101,7 +139,7 @@ const login = async (req, res, next) => {
           email: user.email,
           fullName: user.full_name,
           role: user.role,
-          eventId: user.event_id || null,
+          eventId: getScopedEventId(user),
         },
         tokens: {
           accessToken,
@@ -127,8 +165,7 @@ const refresh = async (req, res, next) => {
       throw new AppError('Refresh token invalido o expirado', 401, 'INVALID_REFRESH_TOKEN');
     }
 
-    const result = await db.query(`SELECT * FROM users WHERE id = $1 AND status = 'active'`, [decoded.id]);
-    const user = result.rows[0];
+    const user = await fetchSessionUserById(decoded.id);
     if (!user) throw new AppError('Usuario no encontrado', 401, 'USER_NOT_FOUND');
 
     const { accessToken } = generateTokens(user);

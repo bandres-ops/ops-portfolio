@@ -24,6 +24,55 @@ const requireAuth = (req, res, next) => {
   }
 };
 
+const resolveEventAccess = async (user, eventId) => {
+  if (!user || !eventId) {
+    return { allowed: false, reason: 'MISSING_CONTEXT' };
+  }
+
+  if (user.role === 'superadmin') {
+    return { allowed: true, scope: 'superadmin', eventId };
+  }
+
+  if (user.role === 'admin') {
+    const result = await db.query(
+      `SELECT id
+       FROM events
+       WHERE id = $1 AND admin_id = $2
+       LIMIT 1`,
+      [eventId, user.id]
+    );
+
+    if (result.rows.length > 0) {
+      return { allowed: true, scope: 'admin', eventId };
+    }
+    return { allowed: false, reason: 'EVENT_FORBIDDEN' };
+  }
+
+  if (user.role === 'staff') {
+    const result = await db.query(
+      `SELECT id, permissions
+       FROM staff
+       WHERE event_id = $1 AND user_id = $2 AND status = 'active'
+       LIMIT 1`,
+      [eventId, user.id]
+    );
+
+    if (result.rows.length > 0) {
+      const staff = result.rows[0];
+      return {
+        allowed: true,
+        scope: 'staff',
+        eventId,
+        staffId: staff.id,
+        permissions: staff.permissions || {},
+      };
+    }
+    return { allowed: false, reason: 'EVENT_FORBIDDEN' };
+  }
+
+  return { allowed: false, reason: 'EVENT_FORBIDDEN' };
+};
+
 const requireRole = (...roles) => (req, res, next) => {
   if (!roles.includes(req.user.role)) {
     return res.status(403).json({
@@ -36,28 +85,14 @@ const requireRole = (...roles) => (req, res, next) => {
 
 const requireEventAccess = async (req, res, next) => {
   const { eventId } = req.params;
-  const { id: userId, role, eventId: tokenEventId } = req.user;
-
-  if (role === 'superadmin') return next();
-
-  if (role === 'admin') {
-    if (tokenEventId === eventId) return next();
-    return res.status(403).json({
-      success: false,
-      error: { code: 'FORBIDDEN', message: 'No tenés acceso a este evento' },
-    });
-  }
-
-  if (role === 'staff') {
-    try {
-      const result = await db.query(
-        `SELECT id FROM staff WHERE event_id = $1 AND user_id = $2 AND status = 'active'`,
-        [eventId, userId]
-      );
-      if (result.rows.length > 0) return next();
-    } catch (err) {
-      return res.status(500).json({ success: false, error: { code: 'SERVER_ERROR', message: 'Error interno' } });
+  try {
+    const access = await resolveEventAccess(req.user, eventId);
+    if (access.allowed) {
+      req.eventAccess = access;
+      return next();
     }
+  } catch (err) {
+    return res.status(500).json({ success: false, error: { code: 'SERVER_ERROR', message: 'Error interno' } });
   }
 
   return res.status(403).json({
@@ -66,4 +101,4 @@ const requireEventAccess = async (req, res, next) => {
   });
 };
 
-module.exports = { requireAuth, requireRole, requireEventAccess };
+module.exports = { requireAuth, requireRole, requireEventAccess, resolveEventAccess };

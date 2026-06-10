@@ -1,5 +1,11 @@
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
+const { registrationSortFields } = require('../validation/requestSchemas');
+
+const registrationSortColumns = registrationSortFields.reduce((acc, field) => {
+  acc[field] = field;
+  return acc;
+}, {});
 
 // GET /api/events/:eventId/registrations
 const getRegistrations = async (req, res, next) => {
@@ -7,6 +13,11 @@ const getRegistrations = async (req, res, next) => {
     const { eventId } = req.params;
     const { page = 1, limit = 50, status, search, sort = 'created_at' } = req.query;
     const offset = (page - 1) * limit;
+    const sortColumn = registrationSortColumns[sort];
+
+    if (!sortColumn) {
+      throw new AppError('Parámetro sort inválido', 400, 'VALIDATION_ERROR');
+    }
 
     let conditions = [`r.event_id = $1`];
     let params = [eventId];
@@ -32,7 +43,7 @@ const getRegistrations = async (req, res, next) => {
       `SELECT r.*, r.qr_code AS "qrCodeValue"
        FROM registrations r
        ${where}
-       ORDER BY r.${sort} DESC
+       ORDER BY r.${sortColumn} DESC
        LIMIT $${idx++} OFFSET $${idx++}`,
       [...params, limit, offset]
     );

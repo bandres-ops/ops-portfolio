@@ -1,0 +1,65 @@
+# Migraciones PostgreSQL
+
+## Herramienta recomendada
+
+Para este repositorio recomiendo `node-pg-migrate` como herramienta estándar si más adelante queremos crecer hacia migraciones programáticas con `up/down` tipados.
+
+En esta implementación dejé un runner SQL propio sobre `pg` porque ya está instalado, evita sumar dependencias y cubre los requisitos actuales:
+
+- migraciones versionadas
+- ejecución reproducible
+- rollback documentado
+- trazabilidad en una tabla `schema_migrations`
+
+## Estructura
+
+```text
+identifikte-events-api/
+  db/
+    migrations/
+      0001_initial_schema/
+        up.sql
+        down.sql
+  scripts/
+    migrate.js
+```
+
+## Flujo
+
+- `up.sql` crea o modifica el esquema.
+- `down.sql` revierte la migración.
+- `schema_migrations` guarda qué versiones ya se aplicaron y su checksum.
+- Si un archivo aplicado cambia después de haber sido ejecutado, el runner se detiene para evitar drift silencioso.
+
+## Scripts npm
+
+- `npm run db:migrate` aplica todas las migraciones pendientes.
+- `npm run db:migrate:down` revierte la última migración.
+- `npm run db:migrate:down -- 3` revierte las últimas tres migraciones.
+- `npm run db:migrate:down -- all` revierte todas las migraciones.
+- `npm run db:migrate:status` muestra qué migraciones están pendientes o aplicadas.
+- `npm run db:migrate:reset` baja todo y vuelve a subir desde cero.
+
+## Rollback
+
+La primera migración (`0001_initial_schema`) tiene rollback completo:
+
+- `users`
+- `events`
+- `registrations`
+- `staff`
+- `staff_locations`
+- `scans`
+- `audit_logs`
+
+El rollback deja `schema_migrations` disponible para seguir usando el runner, y elimina la extensión `pgcrypto` junto con el resto del esquema de la aplicación.
+
+## Nota operativa
+
+Una base vacía se reconstruye con:
+
+```bash
+npm run db:migrate
+```
+
+Eso es suficiente para levantar desde cero la estructura completa del esquema actual.

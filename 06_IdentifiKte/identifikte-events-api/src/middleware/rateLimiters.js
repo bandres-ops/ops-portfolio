@@ -1,0 +1,46 @@
+const rateLimit = require('express-rate-limit');
+
+const rateLimitHandler = (message) => (req, res, next, options) => {
+  const retryAfter = options?.resetTime
+    ? Math.max(Math.ceil((options.resetTime.getTime() - Date.now()) / 1000), 0)
+    : undefined;
+
+  if (retryAfter !== undefined) {
+    res.setHeader('Retry-After', String(retryAfter));
+  }
+
+  return res.status(429).json({
+    success: false,
+    error: {
+      code: 'RATE_LIMIT_EXCEEDED',
+      message,
+    },
+  });
+};
+
+const createLimiter = ({ windowMs, limit, message, keyGenerator }) =>
+  rateLimit({
+    windowMs,
+    limit,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator,
+    handler: rateLimitHandler(message),
+  });
+
+const apiRateLimiter = createLimiter({
+  windowMs: 60 * 1000,
+  limit: 100,
+  message: 'Too many API requests. Please try again in a minute.',
+});
+
+const loginRateLimiter = createLimiter({
+  windowMs: 60 * 1000,
+  limit: 5,
+  message: 'Too many login attempts. Please try again in a minute.',
+});
+
+module.exports = {
+  apiRateLimiter,
+  loginRateLimiter,
+};

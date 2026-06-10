@@ -1,0 +1,194 @@
+const db = require('../config/database');
+const { AppError } = require('../middleware/errorHandler');
+const crypto = require('crypto');
+
+const generateSlug = (name) => {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .trim() + '-' + crypto.randomBytes(3).toString('hex');
+};
+
+// GET /api/superadmin/events
+const getAllEvents = async (req, res, next) => {
+  try {
+    const { page = 1, limit = 20, status, search } = req.query;
+    const offset = (page - 1) * limit;
+
+    let conditions = [];
+    let params = [];
+    let idx = 1;
+
+    if (status) {
+      conditions.push(`e.status = $${idx++}`);
+      params.push(status);
+    }
+    if (search) {
+      conditions.push(`e.name ILIKE $${idx++}`);
+      params.push(`%${search}%`);
+    }
+
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    const countResult = await db.query(
+      `SELECT COUNT(*) FROM events e ${where}`,
+      params
+    );
+
+    const result = await db.query(
+      `SELECT
+        e.id, e.name, e.slug, e.status, e.start_date, e.end_date, e.location, e.settings, e.created_at,
+        u.id AS admin_id, u.full_name AS admin_name, u.email AS admin_email,
+        (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id) AS total_registrations,
+        (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id AND r.payment_status = 'paid') AS total_paid,
+        (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id AND r.checked_in = true) AS total_checkin,
+        (SELECT COALESCE(SUM(r.ticket_price), 0) FROM registrations r WHERE r.event_id = e.id AND r.payment_status = 'paid') AS revenue
+       FROM events e
+       JOIN users u ON e.admin_id = u.id
+       ${where}
+       ORDER BY e.created_at DESC
+       LIMIT $${idx++} OFFSET $${idx++}`,
+      [...params, limit, offset]
+    );
+
+    const total = parseInt(countResult.rows[0].count);
+
+    res.json({
+      success: true,
+      data: {
+        events: result.rows.map((e) => ({
+          id: e.id,
+          name: e.name,
+          slug: e.slug,
+          status: e.status,
+          dates: { startDate: e.start_date, endDate: e.end_date },
+          location: e.location,
+          settings: e.settings,
+          admin: { id: e.admin_id, name: e.admin_name, email: e.admin_email },
+          stats: {
+            totalRegistrations: parseInt(e.total_registrations),
+            totalPaid: parseInt(e.total_paid),
+            totalCheckIn: parseInt(e.total_checkin),
+            revenue: parseFloat(e.revenue),
+          },
+          createdAt: e.created_at,
+        })),
+        pagination: {
+          page: parseInt(page),
+          limit: parseInt(limit),
+          total,
+          pages: Math.ceil(total / limit),
+        },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// POST /api/superadmin/events
+const createEvent = async (req, res, next) => {
+  try {
+    const { name, description, dates, location, settings, adminId } = req.body;
+
+    if (!name || !dates?.startDate || !dates?.endDate || !adminId) {
+      throw new AppError('Campos requeridos: name, dates, adminId', 400, 'MISSING_FIELDS');
+    }
+
+    // Verificar que el admin existe
+    const adminCheck = await db.query(`SELECT id FROM users WHERE id = $1 AND role = 'admin'`, [adminId]);
+    if (adminCheck.rows.length === 0) {
+      throw new AppError('Admin no encontrado', 404, 'ADMIN_NOT_FOUND');
+    }
+
+    const slug = generateSlug(name);
+
+    const result = await db.query(
+      `INSERT INTO events (superadmin_id, admin_id, name, description, slug, start_date, end_date, location, settings, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'active')
+       RETURNING *`,
+      [req.user.id, adminId, name, description, slug, dates.startDate, dates.endDate,
+       JSON.stringify(location || {}), JSON.stringify(settings || {})]
+    );
+
+    res.status(201).json({
+      success: true,
+      data: {
+        event: result.rows[0],
+        adminAccess: {
+          baseUrl: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/event/${result.rows[0].id}`,
+          credentialsEmail: 'Credenciales enviadas al admin',
+        },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// PATCH /api/superadmin/events/:eventId
+const updateEvent = async (req, res, next) => {
+  try {
+    const { eventId } = req.params;
+    const { name, description, dates, location, settings, status } = req.body;
+
+    const existing = await db.query(`SELECT id FROM events WHERE id = $1`, [eventId]);
+    if (existing.rows.length === 0) throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
+
+    const result = await db.query(
+      `UPDATE events SET
+        name = COALESCE($1, name),
+        description = COALESCE($2, description),
+        start_date = COALESCE($3, start_date),
+        end_date = COALESCE($4, end_date),
+        location = COALESCE($5::jsonb, location),
+        settings = COALESCE($6::jsonb, settings),
+        status = COALESCE($7, status),
+        updated_at = NOW()
+       WHERE id = $8
+       RETURNING *`,
+      [name, description, dates?.startDate, dates?.endDate,
+       location ? JSON.stringify(location) : null,
+       settings ? JSON.stringify(settings) : null,
+       status, eventId]
+    );
+
+    res.json({ success: true, data: { event: result.rows[0] } });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// DELETE /api/superadmin/events/:eventId
+const deleteEvent = async (req, res, next) => {
+  try {
+    const { eventId } = req.params;
+    await db.query(`UPDATE events SET status = 'archived', updated_at = NOW() WHERE id = $1`, [eventId]);
+    res.json({ success: true, message: 'Evento archivado' });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// GET /api/superadmin/stats
+const getStats = async (req, res, next) => {
+  try {
+    const result = await db.query(`
+      SELECT
+        (SELECT COUNT(*) FROM events WHERE status = 'active') AS active_events,
+        (SELECT COUNT(*) FROM registrations) AS total_registrations,
+        (SELECT COALESCE(SUM(ticket_price), 0) FROM registrations WHERE payment_status = 'paid'
+          AND created_at >= date_trunc('month', NOW())) AS monthly_revenue,
+        (SELECT COUNT(*) FROM registrations WHERE payment_status = 'paid') * 100.0 /
+          NULLIF((SELECT COUNT(*) FROM registrations), 0) AS payment_rate
+    `);
+
+    res.json({ success: true, data: result.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+};
+
+module.exports = { getAllEvents, createEvent, updateEvent, deleteEvent, getStats };

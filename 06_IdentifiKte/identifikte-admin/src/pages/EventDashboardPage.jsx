@@ -1,0 +1,195 @@
+import { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import Sidebar from '../components/Sidebar';
+import api from '../services/api';
+import { Search, CheckCircle, Clock, Users, Download, ChevronUp, ChevronDown } from 'lucide-react';
+import './EventDashboardPage.css';
+
+const PAY_STATUS = {
+  paid:    { label: 'Pagado',   class: 'badge-success' },
+  pending: { label: 'Pendiente', class: 'badge-warning' },
+  refunded:{ label: 'Reembolso', class: 'badge-error' },
+};
+
+export default function EventDashboardPage() {
+  const { eventId } = useParams();
+  const [registrations, setRegistrations] = useState([]);
+  const [stats, setStats] = useState(null);
+  const [search, setSearch] = useState('');
+  const [filterStatus, setFilterStatus] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [markingId, setMarkingId] = useState(null);
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const [regRes, statsRes] = await Promise.all([
+        api.get(`/api/events/${eventId}/registrations`, {
+          params: { search, status: filterStatus || undefined },
+        }),
+        api.get(`/api/events/${eventId}/stats`),
+      ]);
+      setRegistrations(regRes.data.data.registrations);
+      setStats(statsRes.data.data);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { fetchData(); }, [eventId, search, filterStatus]);
+
+  const handleMarkPaid = async (regId) => {
+    setMarkingId(regId);
+    try {
+      await api.post(`/api/events/${eventId}/registrations/${regId}/mark-paid`);
+      fetchData();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setMarkingId(null);
+    }
+  };
+
+  const payRate = stats
+    ? Math.round((parseInt(stats.paid) / Math.max(parseInt(stats.total), 1)) * 100)
+    : 0;
+
+  return (
+    <div className="layout">
+      <Sidebar eventId={eventId} />
+      <main className="main-content">
+        <div className="page-header">
+          <div>
+            <h1 className="page-title">Inscripciones</h1>
+            <p className="page-subtitle">Gestión de asistentes del evento</p>
+          </div>
+          <button className="btn-secondary" id="btn-export-csv">
+            <Download size={15} />
+            Exportar CSV
+          </button>
+        </div>
+
+        {stats && (
+          <div className="mini-stats">
+            <div className="mini-stat">
+              <Users size={16} color="#2563EB" />
+              <span className="mini-stat-val">{stats.total}</span>
+              <span className="mini-stat-lbl">Total</span>
+            </div>
+            <div className="mini-stat success">
+              <CheckCircle size={16} color="#10B981" />
+              <span className="mini-stat-val">{stats.paid}</span>
+              <span className="mini-stat-lbl">Pagados</span>
+            </div>
+            <div className="mini-stat warning">
+              <Clock size={16} color="#F59E0B" />
+              <span className="mini-stat-val">{stats.pending}</span>
+              <span className="mini-stat-lbl">Pendientes</span>
+            </div>
+            <div className="mini-stat info">
+              <CheckCircle size={16} color="#6366F1" />
+              <span className="mini-stat-val">{stats.checked_in}</span>
+              <span className="mini-stat-lbl">Presentes</span>
+            </div>
+            <div className="pay-rate-bar">
+              <div className="pay-rate-label">Tasa de pago: <strong>{payRate}%</strong></div>
+              <div className="pay-rate-track">
+                <div className="pay-rate-fill" style={{ width: `${payRate}%` }} />
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="table-container">
+          <div className="table-toolbar">
+            <div className="filter-tabs">
+              {[['', 'Todos'], ['paid', 'Pagados'], ['pending', 'Pendientes']].map(([val, lbl]) => (
+                <button
+                  key={val}
+                  id={`filter-${val || 'all'}`}
+                  className={`filter-tab ${filterStatus === val ? 'active' : ''}`}
+                  onClick={() => setFilterStatus(val)}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+            <div className="search-box">
+              <Search size={15} className="search-icon" />
+              <input
+                id="search-registrations"
+                type="text"
+                placeholder="Buscar por nombre o email..."
+                className="input-field search-input"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="loading-state">Cargando inscripciones...</div>
+          ) : (
+            <div className="table-wrapper">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Nombre</th>
+                    <th>Email</th>
+                    <th>Teléfono</th>
+                    <th>Tipo</th>
+                    <th>Estado Pago</th>
+                    <th>Check-in</th>
+                    <th>Fecha</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {registrations.length === 0 ? (
+                    <tr><td colSpan={8} className="empty-row">Sin resultados</td></tr>
+                  ) : registrations.map((reg) => {
+                    const badge = PAY_STATUS[reg.payment_status] || PAY_STATUS.pending;
+                    return (
+                      <tr key={reg.id} className="table-row">
+                        <td className="td-name">{reg.full_name}</td>
+                        <td className="td-mono">{reg.email}</td>
+                        <td>{reg.phone || '—'}</td>
+                        <td>{reg.ticket_type || '—'}</td>
+                        <td><span className={`badge ${badge.class}`}>{badge.label}</span></td>
+                        <td>
+                          {reg.checked_in
+                            ? <span className="badge badge-success">Sí ✓</span>
+                            : <span className="badge badge-default">No</span>}
+                        </td>
+                        <td className="td-mono">
+                          {new Date(reg.created_at).toLocaleDateString('es-AR')}
+                        </td>
+                        <td>
+                          <div className="row-actions">
+                            {reg.payment_status !== 'paid' && (
+                              <button
+                                id={`btn-mark-paid-${reg.id}`}
+                                className="action-btn action-btn-success"
+                                onClick={() => handleMarkPaid(reg.id)}
+                                disabled={markingId === reg.id}
+                                title="Marcar como pagado"
+                              >
+                                {markingId === reg.id ? '...' : '✓ Pagado'}
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}

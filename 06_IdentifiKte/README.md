@@ -1,0 +1,68 @@
+# IdentifiKte
+
+Repositorio monorepo con dos aplicaciones:
+
+- `identifikte-events-api`: backend Node.js + Express + PostgreSQL
+- `identifikte-admin`: frontend React + Vite
+
+## Requisitos
+
+- Node.js 20 o superior
+- PostgreSQL accesible desde `DATABASE_URL`
+
+## Instalacion
+
+1. Instalar dependencias en cada carpeta:
+   - `cd identifikte-events-api && npm install`
+   - `cd ..\identifikte-admin && npm install`
+2. Crear los archivos de entorno desde los ejemplos:
+   - `identifikte-events-api/.env.example` -> `identifikte-events-api/.env`
+   - `identifikte-admin/.env.example` -> `identifikte-admin/.env`
+3. Levantar primero el backend y despues el frontend.
+
+## Backend
+
+Carpeta: `identifikte-events-api`
+
+Comandos:
+
+```bash
+npm run dev
+```
+
+Variables de entorno:
+
+| Variable | Requerida | Descripcion |
+| --- | --- | --- |
+| `DATABASE_URL` | Si | Conexion a PostgreSQL. |
+| `JWT_SECRET` | Si | Secreto para firmar access tokens. |
+| `JWT_REFRESH_SECRET` | Si | Secreto para firmar refresh tokens. |
+| `PORT` | No | Puerto del servidor. Default: `3000`. |
+| `FRONTEND_URL` | No | URL del frontend para links generados desde la API. Default: `http://localhost:5173`. |
+| `LOG_LEVEL` | No | Nivel de logs de `pino`. Default: `info`. |
+| `SUPERADMIN_EMAIL` | No | Necesaria solo para `npm run seed`. |
+| `SUPERADMIN_PASSWORD` | No | Necesaria solo para `npm run seed`. |
+
+## Frontend
+
+Carpeta: `identifikte-admin`
+
+Comandos:
+
+```bash
+npm run dev
+```
+
+Variables de entorno:
+
+| Variable | Requerida | Descripcion |
+| --- | --- | --- |
+| `VITE_API_URL` | No | URL base de la API. Default en codigo: `http://localhost:3000`. |
+
+## Flujo local recomendado
+
+1. Levantar PostgreSQL.
+2. Configurar `identifikte-events-api/.env` y `identifikte-admin/.env`.
+3. Ejecutar el backend en `identifikte-events-api`.
+4. Ejecutar el frontend en `identifikte-admin`.
+5. Abrir el frontend y confirmar que consume la API indicada por `VITE_API_URL`.

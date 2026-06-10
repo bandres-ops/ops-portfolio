@@ -1,0 +1,57 @@
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import LoginPage from './pages/LoginPage';
+import SuperAdminPage from './pages/SuperAdminPage';
+import EventDashboardPage from './pages/EventDashboardPage';
+
+function ProtectedRoute({ children, roles }) {
+  const { user, loading } = useAuth();
+  if (loading) return <div style={{ padding: '2rem', textAlign: 'center' }}>Cargando...</div>;
+  if (!user) return <Navigate to="/login" replace />;
+  if (roles && !roles.includes(user.role)) return <Navigate to="/login" replace />;
+  return children;
+}
+
+function AppRoutes() {
+  const { user } = useAuth();
+
+  return (
+    <Routes>
+      <Route path="/login" element={
+        user
+          ? <Navigate to={user.role === 'superadmin' ? '/superadmin' : `/event/${user.eventId}`} replace />
+          : <LoginPage />
+      } />
+
+      <Route path="/superadmin" element={
+        <ProtectedRoute roles={['superadmin']}>
+          <SuperAdminPage />
+        </ProtectedRoute>
+      } />
+
+      <Route path="/event/:eventId" element={
+        <ProtectedRoute roles={['superadmin', 'admin', 'staff']}>
+          <EventDashboardPage />
+        </ProtectedRoute>
+      } />
+
+      <Route path="/" element={
+        user
+          ? <Navigate to={user.role === 'superadmin' ? '/superadmin' : `/event/${user.eventId}`} replace />
+          : <Navigate to="/login" replace />
+      } />
+
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </BrowserRouter>
+  );
+}

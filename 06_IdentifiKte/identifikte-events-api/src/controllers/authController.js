@@ -1,0 +1,160 @@
+const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
+const db = require('../config/database');
+const { AppError } = require('../middleware/errorHandler');
+
+const BCRYPT_ROUNDS = 12;
+
+const isBcryptHash = (stored) => typeof stored === 'string' && stored.startsWith('$2');
+
+// Adaptive password hashing with bcryptjs.
+const hashPassword = async (password) => {
+  const salt = await bcrypt.genSalt(BCRYPT_ROUNDS);
+  return bcrypt.hash(password, salt);
+};
+
+const verifyPassword = async (password, stored) => {
+  if (!stored) {
+    return { valid: false, needsRehash: false };
+  }
+
+  if (isBcryptHash(stored)) {
+    return {
+      valid: await bcrypt.compare(password, stored),
+      needsRehash: false,
+    };
+  }
+
+  // Legacy support for existing HMAC-SHA256 hashes stored as "salt:hash".
+  const [salt, hash] = stored.split(':');
+  if (!salt || !hash) {
+    return { valid: false, needsRehash: false };
+  }
+
+  const inputHash = crypto.createHmac('sha256', salt).update(password).digest('hex');
+  const valid = inputHash === hash;
+
+  return {
+    valid,
+    needsRehash: valid,
+  };
+};
+
+const generateTokens = (user) => {
+  const payload = {
+    id: user.id,
+    email: user.email,
+    role: user.role,
+    eventId: user.event_id || null,
+  };
+
+  const accessToken = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '1h' });
+  const refreshToken = jwt.sign({ id: user.id }, process.env.JWT_REFRESH_SECRET, { expiresIn: '7d' });
+
+  return { accessToken, refreshToken };
+};
+
+const login = async (req, res, next) => {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      throw new AppError('Email y contrasena son requeridos', 400, 'MISSING_FIELDS');
+    }
+
+    // Buscar usuario
+    const result = await db.query(
+      `SELECT u.*, s.event_id FROM users u
+       LEFT JOIN staff s ON s.user_id = u.id AND s.status = 'active'
+       WHERE u.email = $1 AND u.status = 'active'
+       LIMIT 1`,
+      [email.toLowerCase()]
+    );
+
+    const user = result.rows[0];
+    if (!user) {
+      throw new AppError('Email o contrasena incorrecta', 401, 'INVALID_CREDENTIALS');
+    }
+
+    const passwordCheck = await verifyPassword(password, user.password_hash);
+    if (!passwordCheck.valid) {
+      throw new AppError('Email o contrasena incorrecta', 401, 'INVALID_CREDENTIALS');
+    }
+
+    // Rehash legacy passwords on successful login.
+    if (passwordCheck.needsRehash) {
+      const passwordHash = await hashPassword(password);
+      await db.query(`UPDATE users SET password_hash = $1 WHERE id = $2`, [passwordHash, user.id]);
+    }
+
+    // Update last login
+    await db.query(`UPDATE users SET last_login = NOW() WHERE id = $1`, [user.id]);
+
+    const { accessToken, refreshToken } = generateTokens(user);
+
+    res.json({
+      success: true,
+      data: {
+        user: {
+          id: user.id,
+          email: user.email,
+          fullName: user.full_name,
+          role: user.role,
+          eventId: user.event_id || null,
+        },
+        tokens: {
+          accessToken,
+          refreshToken,
+          expiresIn: 3600,
+        },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const refresh = async (req, res, next) => {
+  try {
+    const { refreshToken } = req.body;
+    if (!refreshToken) throw new AppError('Refresh token requerido', 400, 'MISSING_TOKEN');
+
+    let decoded;
+    try {
+      decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
+    } catch {
+      throw new AppError('Refresh token invalido o expirado', 401, 'INVALID_REFRESH_TOKEN');
+    }
+
+    const result = await db.query(`SELECT * FROM users WHERE id = $1 AND status = 'active'`, [decoded.id]);
+    const user = result.rows[0];
+    if (!user) throw new AppError('Usuario no encontrado', 401, 'USER_NOT_FOUND');
+
+    const { accessToken } = generateTokens(user);
+
+    res.json({
+      success: true,
+      data: { accessToken, expiresIn: 3600 },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const logout = (req, res) => {
+  // Stateless JWT: the client removes the token.
+  res.json({ success: true, message: 'Sesion cerrada' });
+};
+
+// Utility for creating the first superadmin (CLI / migration helper)
+const createUser = async ({ email, password, fullName, role }) => {
+  const passwordHash = await hashPassword(password);
+  const result = await db.query(
+    `INSERT INTO users (email, password_hash, full_name, role) VALUES ($1, $2, $3, $4) RETURNING id, email, full_name, role`,
+    [email.toLowerCase(), passwordHash, fullName, role]
+  );
+  return result.rows[0];
+};
+
+module.exports = { login, refresh, logout, createUser, hashPassword };

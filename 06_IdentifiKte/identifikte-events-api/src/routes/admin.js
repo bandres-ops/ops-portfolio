@@ -1,23 +1,32 @@
 const express = require('express');
 const router = express.Router({ mergeParams: true });
-const { requireAuth, requireEventAccess } = require('../middleware/auth');
+const { requireAuth, requireEventAccess, requirePermission, PERMISSIONS } = require('../middleware/auth');
 const { getRegistrations, markPaid, cancelRegistration, getEventStats } = require('../controllers/adminController');
 const { getStaff, addStaff, updateStaff, removeStaff } = require('../controllers/staffController');
 const { validateRequest } = require('../middleware/validateRequest');
-const { getRegistrationsValidation } = require('../validation/requestSchemas');
+const {
+  getRegistrationsValidation,
+  getEventStatsValidation,
+  markPaidValidation,
+  cancelRegistrationValidation,
+  getStaffValidation,
+  addStaffValidation,
+  updateStaffValidation,
+  removeStaffValidation,
+} = require('../validation/requestSchemas');
 
 router.use(requireAuth, requireEventAccess);
 
 // Inscripciones
-router.get('/:eventId/registrations', validateRequest(getRegistrationsValidation), getRegistrations);
-router.get('/:eventId/stats', getEventStats);
-router.post('/:eventId/registrations/:regId/mark-paid', markPaid);
-router.delete('/:eventId/registrations/:regId', cancelRegistration);
+router.get('/:eventId/registrations', requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(getRegistrationsValidation), getRegistrations);
+router.get('/:eventId/stats', requirePermission(PERMISSIONS.EVENT_STATS_READ), validateRequest(getEventStatsValidation), getEventStats);
+router.post('/:eventId/registrations/:regId/mark-paid', requirePermission(PERMISSIONS.REGISTRATIONS_MARK_PAID), validateRequest(markPaidValidation), markPaid);
+router.delete('/:eventId/registrations/:regId', requirePermission(PERMISSIONS.REGISTRATIONS_CANCEL), validateRequest(cancelRegistrationValidation), cancelRegistration);
 
 // Staff
-router.get('/:eventId/staff', getStaff);
-router.post('/:eventId/staff', addStaff);
-router.patch('/:eventId/staff/:staffId', updateStaff);
-router.delete('/:eventId/staff/:staffId', removeStaff);
+router.get('/:eventId/staff', requirePermission(PERMISSIONS.STAFF_READ), validateRequest(getStaffValidation), getStaff);
+router.post('/:eventId/staff', requirePermission(PERMISSIONS.STAFF_CREATE), validateRequest(addStaffValidation), addStaff);
+router.patch('/:eventId/staff/:staffId', requirePermission(PERMISSIONS.STAFF_UPDATE), validateRequest(updateStaffValidation), updateStaff);
+router.delete('/:eventId/staff/:staffId', requirePermission(PERMISSIONS.STAFF_DELETE), validateRequest(removeStaffValidation), removeStaff);
 
 module.exports = router;

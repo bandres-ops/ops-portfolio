@@ -1,8 +1,36 @@
 const { z } = require('zod');
 
 const uuidSchema = z.string().uuid({ message: 'Debe ser un UUID válido' });
-
 const objectSchema = z.record(z.unknown());
+const eventIdParamsSchema = z
+  .object({
+    eventId: uuidSchema,
+  })
+  .strict();
+const staffParamsSchema = z
+  .object({
+    eventId: uuidSchema,
+    staffId: uuidSchema,
+  })
+  .strict();
+const registrationParamsSchema = z
+  .object({
+    eventId: uuidSchema,
+    regId: uuidSchema,
+  })
+  .strict();
+const paginationQuerySchema = (defaultLimit, maxLimit) =>
+  z
+    .object({
+      page: z.coerce.number().int().min(1, 'La página debe ser mayor o igual a 1').default(1),
+      limit: z
+        .coerce.number()
+        .int()
+        .min(1, 'El límite debe ser mayor o igual a 1')
+        .max(maxLimit, `El límite no puede superar ${maxLimit}`)
+        .default(defaultLimit),
+    })
+    .strict();
 
 const registrationSortFields = [
   'created_at',
@@ -13,6 +41,11 @@ const registrationSortFields = [
   'ticket_price',
   'paid_at',
 ];
+const registrationStatusFields = ['pending', 'paid', 'refunded'];
+
+const eventStatusFields = ['draft', 'active', 'finished', 'archived'];
+const staffRoleFields = ['coordinator', 'checker', 'lead'];
+const staffStatusFields = ['active', 'inactive', 'suspended'];
 
 const loginBodySchema = z
   .object({
@@ -26,6 +59,17 @@ const refreshBodySchema = z
     refreshToken: z.string().trim().min(1, 'Refresh token requerido'),
   })
   .strict();
+
+const logoutBodySchema = z
+  .object({
+    refreshToken: z.string().trim().min(1, 'Refresh token requerido').optional(),
+  })
+  .strict();
+
+const eventListQuerySchema = paginationQuerySchema(20, 100).extend({
+  status: z.enum(eventStatusFields).optional(),
+  search: z.string().trim().min(1).optional(),
+});
 
 const createEventBodySchema = z
   .object({
@@ -62,7 +106,7 @@ const updateEventBodySchema = z
       .optional(),
     location: objectSchema.optional().nullable(),
     settings: objectSchema.optional().nullable(),
-    status: z.string().trim().min(1, 'Estado requerido').optional(),
+    status: z.enum(eventStatusFields).optional(),
   })
   .strict()
   .refine((data) => Object.keys(data).length > 0, {
@@ -70,21 +114,75 @@ const updateEventBodySchema = z
   });
 
 const getRegistrationsQuerySchema = z.object({
-  page: z.string().optional().default('1'),
-  limit: z.string().optional().default('50'),
-  status: z.string().optional(),
-  search: z.string().optional(),
+  page: z.coerce.number().int().min(1, 'La página debe ser mayor o igual a 1').default(1),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1, 'El límite debe ser mayor o igual a 1')
+    .max(100, 'El límite no puede superar 100')
+    .default(50),
+  status: z.enum(registrationStatusFields).optional(),
+  search: z.string().trim().min(1).optional(),
   sort: z.enum(registrationSortFields).default('created_at'),
-});
+}).strict();
+
+const markPaidBodySchema = z
+  .object({
+    notes: z.string().trim().min(1).optional().nullable(),
+  })
+  .strict();
+
+const addStaffBodySchema = z
+  .object({
+    email: z.string().trim().min(1, 'Email requerido').email('Email inválido'),
+    fullName: z.string().trim().min(1, 'Nombre completo requerido'),
+    role: z.enum(staffRoleFields).default('checker'),
+    permissions: objectSchema.default({}),
+  })
+  .strict();
+
+const updateStaffBodySchema = z
+  .object({
+    role: z.enum(staffRoleFields).optional(),
+    permissions: objectSchema.optional(),
+    status: z.enum(staffStatusFields).optional(),
+  })
+  .strict()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'Debe enviar al menos un campo para actualizar',
+  });
+
+const staffActionParamsSchema = staffParamsSchema;
+const registrationActionParamsSchema = registrationParamsSchema;
 
 module.exports = {
   loginValidation: { body: loginBodySchema },
   refreshValidation: { body: refreshBodySchema },
+  logoutValidation: { body: logoutBodySchema },
+  getAllEventsValidation: { query: eventListQuerySchema },
   createEventValidation: { body: createEventBodySchema },
   updateEventValidation: {
     params: updateEventParamsSchema,
     body: updateEventBodySchema,
   },
+  deleteEventValidation: { params: eventIdParamsSchema },
+  getEventStatsValidation: { params: eventIdParamsSchema },
   getRegistrationsValidation: { query: getRegistrationsQuerySchema },
+  markPaidValidation: {
+    params: registrationActionParamsSchema,
+    body: markPaidBodySchema,
+  },
+  cancelRegistrationValidation: { params: registrationActionParamsSchema },
+  getStaffValidation: { params: eventIdParamsSchema },
+  addStaffValidation: {
+    params: eventIdParamsSchema,
+    body: addStaffBodySchema,
+  },
+  updateStaffValidation: {
+    params: staffActionParamsSchema,
+    body: updateStaffBodySchema,
+  },
+  removeStaffValidation: { params: staffActionParamsSchema },
+  registrationStatusFields,
   registrationSortFields,
 };

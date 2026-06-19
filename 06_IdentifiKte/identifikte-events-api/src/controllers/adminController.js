@@ -63,8 +63,8 @@ const getRegistrations = async (req, res, next) => {
       data: {
         registrations: result.rows,
         pagination: {
-          page: parseInt(page),
-          limit: parseInt(limit),
+          page,
+          limit,
           total: parseInt(countResult.rows[0].count),
           pages: Math.ceil(countResult.rows[0].count / limit),
         },

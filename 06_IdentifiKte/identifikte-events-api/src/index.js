@@ -2,13 +2,12 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const http = require('http');
-const jwt = require('jsonwebtoken');
 const { Server } = require('socket.io');
 const { logger } = require('./config/logger');
 const { requestLogger } = require('./middleware/requestLogger');
 const { errorHandler } = require('./middleware/errorHandler');
 const { apiRateLimiter } = require('./middleware/rateLimiters');
-const { resolveEventAccess } = require('./middleware/auth');
+const { resolveEventAccess, verifyAccessToken } = require('./middleware/auth');
 
 const authRoutes = require('./routes/auth');
 const superadminRoutes = require('./routes/superadmin');
@@ -84,16 +83,12 @@ io.use((socket, next) => {
     socket.handshake.headers.authorization?.split(' ')[1] ||
     socket.handshake.query?.token;
 
-  if (!token) {
-    return next(new Error('NO_TOKEN'));
-  }
-
-  try {
-    socket.data.user = jwt.verify(token, process.env.JWT_SECRET);
-    return next();
-  } catch (err) {
-    return next(new Error('INVALID_TOKEN'));
-  }
+  verifyAccessToken(token)
+    .then((user) => {
+      socket.data.user = user;
+      return next();
+    })
+    .catch((err) => next(new Error(err.code || 'INVALID_TOKEN')));
 });
 
 io.on('connection', (socket) => {

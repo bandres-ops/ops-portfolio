@@ -76,8 +76,8 @@ const getAllEvents = async (req, res, next) => {
           createdAt: e.created_at,
         })),
         pagination: {
-          page: parseInt(page),
-          limit: parseInt(limit),
+          page,
+          limit,
           total,
           pages: Math.ceil(total / limit),
         },
@@ -92,10 +92,6 @@ const getAllEvents = async (req, res, next) => {
 const createEvent = async (req, res, next) => {
   try {
     const { name, description, dates, location, settings, adminId } = req.body;
-
-    if (!name || !dates?.startDate || !dates?.endDate || !adminId) {
-      throw new AppError('Campos requeridos: name, dates, adminId', 400, 'MISSING_FIELDS');
-    }
 
     // Verificar que el admin existe
     const adminCheck = await db.query(`SELECT id FROM users WHERE id = $1 AND role = 'admin'`, [adminId]);
@@ -165,7 +161,8 @@ const updateEvent = async (req, res, next) => {
 const deleteEvent = async (req, res, next) => {
   try {
     const { eventId } = req.params;
-    await db.query(`UPDATE events SET status = 'archived', updated_at = NOW() WHERE id = $1`, [eventId]);
+    const result = await db.query(`UPDATE events SET status = 'archived', updated_at = NOW() WHERE id = $1`, [eventId]);
+    if (result.rowCount === 0) throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
     res.json({ success: true, message: 'Evento archivado' });
   } catch (err) {
     next(err);

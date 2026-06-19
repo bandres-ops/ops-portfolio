@@ -37,10 +37,6 @@ const addStaff = async (req, res, next) => {
     const { eventId } = req.params;
     const { email, fullName, role = 'checker', permissions = {} } = req.body;
 
-    if (!email || !fullName) {
-      throw new AppError('Email y nombre completo son requeridos', 400, 'MISSING_FIELDS');
-    }
-
     // Crear usuario si no existe, o reutilizar existente
     let user = (await db.query(`SELECT id FROM users WHERE email = $1`, [email.toLowerCase()])).rows[0];
 
@@ -107,10 +103,11 @@ const updateStaff = async (req, res, next) => {
 const removeStaff = async (req, res, next) => {
   try {
     const { eventId, staffId } = req.params;
-    await db.query(
+    const result = await db.query(
       `UPDATE staff SET status = 'inactive', updated_at = NOW() WHERE id = $1 AND event_id = $2`,
       [staffId, eventId]
     );
+    if (result.rowCount === 0) throw new AppError('Staff no encontrado', 404, 'NOT_FOUND');
     res.json({ success: true, message: 'Staff desactivado, acceso revocado' });
   } catch (err) {
     next(err);

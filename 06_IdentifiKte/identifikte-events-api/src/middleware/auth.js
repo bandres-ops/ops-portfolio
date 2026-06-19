@@ -1,25 +1,154 @@
 const jwt = require('jsonwebtoken');
 const db = require('../config/database');
 
-const requireAuth = (req, res, next) => {
+const PERMISSIONS = {
+  REGISTRATIONS_READ: 'registrations.read',
+  REGISTRATIONS_MARK_PAID: 'registrations.mark_paid',
+  REGISTRATIONS_CANCEL: 'registrations.cancel',
+  EVENT_STATS_READ: 'event.stats.read',
+  STAFF_READ: 'staff.read',
+  STAFF_CREATE: 'staff.create',
+  STAFF_UPDATE: 'staff.update',
+  STAFF_DELETE: 'staff.delete',
+  SUPERADMIN_STATS_READ: 'superadmin.stats.read',
+  SUPERADMIN_EVENTS_READ: 'superadmin.events.read',
+  SUPERADMIN_EVENTS_CREATE: 'superadmin.events.create',
+  SUPERADMIN_EVENTS_UPDATE: 'superadmin.events.update',
+  SUPERADMIN_EVENTS_ARCHIVE: 'superadmin.events.archive',
+};
+
+const ROLE_DEFAULT_PERMISSIONS = {
+  checker: {
+    [PERMISSIONS.REGISTRATIONS_READ]: true,
+    [PERMISSIONS.REGISTRATIONS_MARK_PAID]: true,
+  },
+  lead: {
+    [PERMISSIONS.REGISTRATIONS_READ]: true,
+    [PERMISSIONS.REGISTRATIONS_MARK_PAID]: true,
+    [PERMISSIONS.REGISTRATIONS_CANCEL]: true,
+    [PERMISSIONS.EVENT_STATS_READ]: true,
+    [PERMISSIONS.STAFF_READ]: true,
+  },
+  coordinator: {
+    [PERMISSIONS.REGISTRATIONS_READ]: true,
+    [PERMISSIONS.REGISTRATIONS_MARK_PAID]: true,
+    [PERMISSIONS.REGISTRATIONS_CANCEL]: true,
+    [PERMISSIONS.EVENT_STATS_READ]: true,
+    [PERMISSIONS.STAFF_READ]: true,
+    [PERMISSIONS.STAFF_CREATE]: true,
+    [PERMISSIONS.STAFF_UPDATE]: true,
+    [PERMISSIONS.STAFF_DELETE]: true,
+  },
+};
+
+const EVENT_PERMISSION_KEYS = [
+  PERMISSIONS.REGISTRATIONS_READ,
+  PERMISSIONS.REGISTRATIONS_MARK_PAID,
+  PERMISSIONS.REGISTRATIONS_CANCEL,
+  PERMISSIONS.EVENT_STATS_READ,
+  PERMISSIONS.STAFF_READ,
+  PERMISSIONS.STAFF_CREATE,
+  PERMISSIONS.STAFF_UPDATE,
+  PERMISSIONS.STAFF_DELETE,
+];
+
+const mergePermissions = (...permissionSets) =>
+  permissionSets.reduce((acc, set) => {
+    if (!set || typeof set !== 'object') return acc;
+
+    for (const [permission, allowed] of Object.entries(set)) {
+      acc[permission] = Boolean(allowed);
+    }
+
+    return acc;
+  }, {});
+
+const buildEventPermissions = (...permissionSets) => {
+  const merged = mergePermissions(...permissionSets);
+  return EVENT_PERMISSION_KEYS.reduce((acc, permission) => {
+    acc[permission] = Boolean(merged[permission]);
+    return acc;
+  }, {});
+};
+
+const hasPermission = (permissions, requiredPermission) => {
+  if (!permissions || !requiredPermission) return false;
+  if (permissions['*']) return true;
+  if (permissions[requiredPermission]) return true;
+
+  const [domain] = requiredPermission.split('.');
+  return Boolean(permissions[`${domain}.*`]);
+};
+
+const createAuthError = (code, message) => {
+  const error = new Error(message);
+  error.code = code;
+  error.statusCode = 401;
+  return error;
+};
+
+const verifyAccessToken = async (token) => {
+  if (!token) {
+    throw createAuthError('NO_TOKEN', 'Token de acceso requerido');
+  }
+
+  let decoded;
+  try {
+    decoded = jwt.verify(token, process.env.JWT_SECRET);
+  } catch {
+    throw createAuthError('INVALID_TOKEN', 'Token invalido o expirado');
+  }
+
+  const userResult = await db.query(
+    `SELECT id, email, role, status, token_version FROM users WHERE id = $1 LIMIT 1`,
+    [decoded.id]
+  );
+
+  const user = userResult.rows[0];
+  if (!user || user.status !== 'active') {
+    throw createAuthError('INVALID_TOKEN', 'Token invalido o expirado');
+  }
+
+  const tokenVersion = Number(decoded.tokenVersion ?? 0);
+  if (tokenVersion !== Number(user.token_version || 0)) {
+    throw createAuthError('INVALID_TOKEN', 'Token invalido o expirado');
+  }
+
+  if (decoded.sid) {
+    const sessionResult = await db.query(
+      `SELECT user_id, revoked_at, expires_at FROM auth_refresh_sessions WHERE jti = $1 LIMIT 1`,
+      [decoded.sid]
+    );
+    const session = sessionResult.rows[0];
+    const now = Date.now();
+
+    if (
+      !session ||
+      session.user_id !== user.id ||
+      session.revoked_at ||
+      (session.expires_at && new Date(session.expires_at).getTime() <= now)
+    ) {
+      throw createAuthError('INVALID_TOKEN', 'Token invalido o expirado');
+    }
+  }
+
+  return {
+    ...decoded,
+    tokenVersion: user.token_version,
+  };
+};
+
+const requireAuth = async (req, res, next) => {
   const authHeader = req.headers.authorization;
   const token = authHeader && authHeader.split(' ')[1];
 
-  if (!token) {
-    return res.status(401).json({
-      success: false,
-      error: { code: 'NO_TOKEN', message: 'Token de acceso requerido' },
-    });
-  }
-
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = decoded;
-    next();
+    req.user = await verifyAccessToken(token);
+    return next();
   } catch (err) {
-    return res.status(401).json({
+    return res.status(err.statusCode || 401).json({
       success: false,
-      error: { code: 'INVALID_TOKEN', message: 'Token inválido o expirado' },
+      error: { code: err.code || 'INVALID_TOKEN', message: err.message || 'Token invalido o expirado' },
     });
   }
 };
@@ -30,7 +159,7 @@ const resolveEventAccess = async (user, eventId) => {
   }
 
   if (user.role === 'superadmin') {
-    return { allowed: true, scope: 'superadmin', eventId };
+    return { allowed: true, scope: 'superadmin', eventId, permissions: { '*': true } };
   }
 
   if (user.role === 'admin') {
@@ -43,14 +172,14 @@ const resolveEventAccess = async (user, eventId) => {
     );
 
     if (result.rows.length > 0) {
-      return { allowed: true, scope: 'admin', eventId };
+      return { allowed: true, scope: 'admin', eventId, permissions: { '*': true } };
     }
     return { allowed: false, reason: 'EVENT_FORBIDDEN' };
   }
 
   if (user.role === 'staff') {
     const result = await db.query(
-      `SELECT id, permissions
+      `SELECT id, role, permissions
        FROM staff
        WHERE event_id = $1 AND user_id = $2 AND status = 'active'
        LIMIT 1`,
@@ -59,12 +188,16 @@ const resolveEventAccess = async (user, eventId) => {
 
     if (result.rows.length > 0) {
       const staff = result.rows[0];
+      const defaultPermissions = ROLE_DEFAULT_PERMISSIONS[staff.role] || ROLE_DEFAULT_PERMISSIONS.checker || {};
+      const storedPermissions = staff.permissions && typeof staff.permissions === 'object' ? staff.permissions : {};
+
       return {
         allowed: true,
         scope: 'staff',
         eventId,
         staffId: staff.id,
-        permissions: staff.permissions || {},
+        staffRole: staff.role || 'checker',
+        permissions: buildEventPermissions(defaultPermissions, storedPermissions),
       };
     }
     return { allowed: false, reason: 'EVENT_FORBIDDEN' };
@@ -77,9 +210,33 @@ const requireRole = (...roles) => (req, res, next) => {
   if (!roles.includes(req.user.role)) {
     return res.status(403).json({
       success: false,
-      error: { code: 'FORBIDDEN', message: 'No tenés permisos para esta acción' },
+      error: { code: 'FORBIDDEN', message: 'No tenes permisos para esta accion' },
     });
   }
+  next();
+};
+
+const requirePermission = (...requiredPermissions) => (req, res, next) => {
+  const permissions = req.eventAccess?.permissions || {};
+  const permissionsList = requiredPermissions.flat().filter(Boolean);
+
+  if (req.user?.role === 'superadmin') {
+    return next();
+  }
+
+  if (req.eventAccess?.scope === 'admin') {
+    return next();
+  }
+
+  const allowed = permissionsList.some((permission) => hasPermission(permissions, permission));
+
+  if (!allowed) {
+    return res.status(403).json({
+      success: false,
+      error: { code: 'FORBIDDEN', message: 'No tenes permisos para esta accion' },
+    });
+  }
+
   next();
 };
 
@@ -101,4 +258,17 @@ const requireEventAccess = async (req, res, next) => {
   });
 };
 
-module.exports = { requireAuth, requireRole, requireEventAccess, resolveEventAccess };
+module.exports = {
+  PERMISSIONS,
+  ROLE_DEFAULT_PERMISSIONS,
+  requireAuth,
+  requireRole,
+  requirePermission,
+  requireEventAccess,
+  resolveEventAccess,
+  hasPermission,
+  mergePermissions,
+  buildEventPermissions,
+  EVENT_PERMISSION_KEYS,
+  verifyAccessToken,
+};

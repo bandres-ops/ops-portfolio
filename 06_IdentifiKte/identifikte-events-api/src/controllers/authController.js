@@ -1,8 +1,13 @@
-const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
+const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
+const {
+  loginSession,
+  refreshSession,
+  logoutSession,
+} = require('../services/refreshSessionStore');
 
 const BCRYPT_ROUNDS = 12;
 
@@ -86,21 +91,6 @@ const verifyPassword = async (password, stored) => {
   };
 };
 
-const generateTokens = (user) => {
-  const eventId = getScopedEventId(user);
-  const payload = {
-    id: user.id,
-    email: user.email,
-    role: user.role,
-    eventId,
-  };
-
-  const accessToken = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '1h' });
-  const refreshToken = jwt.sign({ id: user.id }, process.env.JWT_REFRESH_SECRET, { expiresIn: '7d' });
-
-  return { accessToken, refreshToken };
-};
-
 const login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
@@ -129,7 +119,7 @@ const login = async (req, res, next) => {
     // Update last login
     await db.query(`UPDATE users SET last_login = NOW() WHERE id = $1`, [user.id]);
 
-    const { accessToken, refreshToken } = generateTokens(user);
+    const tokens = await loginSession(user, req);
 
     res.json({
       success: true,
@@ -141,11 +131,7 @@ const login = async (req, res, next) => {
           role: user.role,
           eventId: getScopedEventId(user),
         },
-        tokens: {
-          accessToken,
-          refreshToken,
-          expiresIn: 3600,
-        },
+        tokens,
       },
     });
   } catch (err) {
@@ -168,20 +154,38 @@ const refresh = async (req, res, next) => {
     const user = await fetchSessionUserById(decoded.id);
     if (!user) throw new AppError('Usuario no encontrado', 401, 'USER_NOT_FOUND');
 
-    const { accessToken } = generateTokens(user);
+    const tokens = await refreshSession({ user, refreshToken, decoded, req });
 
     res.json({
       success: true,
-      data: { accessToken, expiresIn: 3600 },
+      data: {
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
+        expiresIn: tokens.expiresIn,
+        refreshExpiresIn: tokens.refreshExpiresIn,
+        tokens,
+      },
     });
   } catch (err) {
     next(err);
   }
 };
 
-const logout = (req, res) => {
-  // Stateless JWT: the client removes the token.
-  res.json({ success: true, message: 'Sesion cerrada' });
+const extractBearerToken = (header) => {
+  if (!header) return null;
+  const [scheme, token] = header.split(' ');
+  return scheme === 'Bearer' ? token : null;
+};
+
+const logout = async (req, res, next) => {
+  try {
+    const accessToken = extractBearerToken(req.headers.authorization);
+    const refreshToken = req.body?.refreshToken || null;
+    const result = await logoutSession({ accessToken, refreshToken, req });
+    res.json({ success: true, message: result.message });
+  } catch (err) {
+    next(err);
+  }
 };
 
 // Utility for creating the first superadmin (CLI / migration helper)

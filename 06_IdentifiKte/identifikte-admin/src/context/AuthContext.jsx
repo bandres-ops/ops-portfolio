@@ -24,7 +24,12 @@ export function AuthProvider({ children }) {
   };
 
   const logout = async () => {
-    try { await api.post('/api/auth/logout'); } catch {}
+    try {
+      const refreshToken = localStorage.getItem('refreshToken');
+      await api.post('/api/auth/logout', refreshToken ? { refreshToken } : {});
+    } catch (error) {
+      console.error(error);
+    }
     localStorage.clear();
     setUser(null);
   };

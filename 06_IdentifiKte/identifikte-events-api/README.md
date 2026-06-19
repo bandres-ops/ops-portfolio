@@ -28,6 +28,16 @@ El seed crea o actualiza el primer superadmin de forma idempotente.
 npm run seed
 ```
 
+## Auth y refresh tokens
+
+El flujo de autenticacion usa JWT con revocacion real para refresh tokens.
+
+- `login` crea una sesion en `auth_refresh_sessions`.
+- `refresh` rota el refresh token en cada uso.
+- `logout` revoca la familia de sesion en servidor.
+
+Detalles operativos en [docs/auth-refresh-tokens.md](../docs/auth-refresh-tokens.md).
+
 ## Migraciones de base de datos
 
 El esquema PostgreSQL se administra con migraciones versionadas bajo `db/migrations/`.

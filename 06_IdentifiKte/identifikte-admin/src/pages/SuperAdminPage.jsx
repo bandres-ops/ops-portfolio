@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Sidebar from '../components/Sidebar';
 import api from '../services/api';
 import { CalendarDays, Users, DollarSign, TrendingUp, Plus, Search } from 'lucide-react';
+import CreateEventModal from '../components/superadmin/CreateEventModal';
 import './SuperAdminPage.css';
 
 const STATUS_BADGE = {
@@ -30,9 +31,13 @@ export default function SuperAdminPage() {
   const [stats, setStats] = useState(null);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [pageError, setPageError] = useState('');
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
 
   useEffect(() => {
     const fetchData = async () => {
+      setPageError('');
+      setLoading(true);
       try {
         const [eventsRes, statsRes] = await Promise.all([
           api.get('/api/superadmin/events', { params: { search, limit: 20 } }),
@@ -42,6 +47,7 @@ export default function SuperAdminPage() {
         setStats(statsRes.data.data);
       } catch (err) {
         console.error(err);
+        setPageError(err.response?.data?.error?.message || 'No se pudieron cargar los eventos.');
       } finally {
         setLoading(false);
       }
@@ -52,6 +58,24 @@ export default function SuperAdminPage() {
   const formatMoney = (n) =>
     new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'USD' }).format(n || 0);
 
+  const refreshEvents = async () => {
+    setPageError('');
+    setLoading(true);
+    try {
+      const [eventsRes, statsRes] = await Promise.all([
+        api.get('/api/superadmin/events', { params: { search, limit: 20 } }),
+        api.get('/api/superadmin/stats'),
+      ]);
+      setEvents(eventsRes.data.data.events);
+      setStats(statsRes.data.data);
+    } catch (err) {
+      console.error(err);
+      setPageError(err.response?.data?.error?.message || 'No se pudieron cargar los eventos.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="layout">
       <Sidebar />
@@ -61,11 +85,13 @@ export default function SuperAdminPage() {
             <h1 className="page-title">Dashboard</h1>
             <p className="page-subtitle">Resumen global de todos los eventos</p>
           </div>
-          <button className="btn-primary" id="btn-create-event">
+          <button className="btn-primary" id="btn-create-event" onClick={() => setIsCreateOpen(true)}>
             <Plus size={16} />
             Crear Evento
           </button>
         </div>
+
+        {pageError && <div className="page-error-banner">{pageError}</div>}
 
         {stats && (
           <div className="stats-grid">
@@ -139,6 +165,13 @@ export default function SuperAdminPage() {
             </div>
           )}
         </div>
+
+        <CreateEventModal
+          open={isCreateOpen}
+          onClose={() => setIsCreateOpen(false)}
+          onCreated={refreshEvents}
+          events={events}
+        />
       </main>
     </div>
   );

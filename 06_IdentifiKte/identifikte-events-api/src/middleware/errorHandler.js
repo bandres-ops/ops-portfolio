@@ -1,10 +1,22 @@
 const { logger } = require('../config/logger');
+const { recordError } = require('../observability/metrics');
 
 const errorHandler = (err, req, res) => {
   const statusCode = err.statusCode || 500;
   const message = err.message || 'Error interno del servidor';
   const code = err.code || 'INTERNAL_ERROR';
   const details = err.details;
+
+  recordError({
+    req,
+    statusCode,
+    code,
+    type: err.statusCode ? 'app_error' : 'unhandled_error',
+  });
+
+  if (res?.locals) {
+    res.locals.observabilityErrorCode = code;
+  }
 
   const requestLogger = req?.log || logger;
   requestLogger.error(

@@ -5,9 +5,38 @@ const { PORT } = require('./config/env');
 const { logger } = require('./config/logger');
 const { corsOptions } = require('./config/appConfig');
 const db = require('./config/database');
+const { recordUnhandledError } = require('./observability/metrics');
 const { resolveEventAccess, verifyAccessToken } = require('./middleware/auth');
 
 const server = http.createServer(app);
+
+const shutdown = (signal, error = null) => {
+  if (error) {
+    logger.error({ err: error, signal }, 'Process shutdown triggered by fatal error');
+  } else {
+    logger.warn({ signal }, 'Process shutdown requested');
+  }
+
+  server.close(() => {
+    db.pool.end().finally(() => {
+      process.exit(error ? 1 : 0);
+    });
+  });
+};
+
+process.on('uncaughtException', (error) => {
+  recordUnhandledError('uncaught_exception');
+  shutdown('uncaughtException', error);
+});
+
+process.on('unhandledRejection', (reason) => {
+  recordUnhandledError('unhandled_rejection');
+  const error = reason instanceof Error ? reason : new Error(String(reason));
+  shutdown('unhandledRejection', error);
+});
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
 
 const io = new Server(server, {
   cors: corsOptions,

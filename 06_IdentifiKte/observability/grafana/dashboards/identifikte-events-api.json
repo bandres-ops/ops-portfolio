@@ -1,0 +1,96 @@
+{
+  "uid": "identifikte-events-api",
+  "title": "IdentifiKte EVENTS API",
+  "tags": ["identifikte", "api", "observability"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "templating": {
+    "list": []
+  },
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Requests per second",
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum(rate(identifikte_http_requests_total[5m]))",
+          "legendFormat": "requests/s",
+          "refId": "A"
+        }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 }
+    },
+    {
+      "type": "timeseries",
+      "title": "5xx error rate",
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum(rate(identifikte_http_errors_total{status_class=~\"5xx\"}[5m]))",
+          "legendFormat": "5xx/s",
+          "refId": "A"
+        }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 }
+    },
+    {
+      "type": "timeseries",
+      "title": "p95 latency",
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(identifikte_http_request_duration_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p95",
+          "refId": "A"
+        }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 }
+    },
+    {
+      "type": "timeseries",
+      "title": "Memory RSS",
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "identifikte_process_resident_memory_bytes",
+          "legendFormat": "rss",
+          "refId": "A"
+        }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 }
+    },
+    {
+      "type": "timeseries",
+      "title": "CPU usage ratio",
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "identifikte_process_cpu_usage_ratio",
+          "legendFormat": "cpu",
+          "refId": "A"
+        }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 }
+    },
+    {
+      "type": "stat",
+      "title": "Readiness",
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "identifikte_health_check_status{check=\"ready\"}",
+          "legendFormat": "ready",
+          "refId": "A"
+        }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 }
+    }
+  ]
+}

@@ -98,6 +98,40 @@ describe('Auth flow', () => {
   });
 });
 
+describe('Observability endpoints', () => {
+  it('exposes live and ready health checks', async () => {
+    const liveResponse = await request(app).get('/health/live');
+    expect(liveResponse.status).toBe(200);
+    expect(liveResponse.body.status).toBe('ok');
+    expect(liveResponse.body.service).toBe('identifikte-events-api');
+    expect(liveResponse.body.runtime.uptimeSeconds).toBeGreaterThanOrEqual(0);
+
+    const readyResponse = await request(app).get('/health/ready');
+    expect(readyResponse.status).toBe(200);
+    expect(readyResponse.body.status).toBe('ok');
+    expect(readyResponse.body.checks.database.status).toBe('up');
+
+    const healthResponse = await request(app).get('/health');
+    expect(healthResponse.status).toBe(200);
+    expect(healthResponse.body.status).toBe('ok');
+    expect(healthResponse.body.checks.ready.status).toBe('up');
+  });
+
+  it('exposes Prometheus metrics', async () => {
+    await request(app).get('/health');
+    await request(app).get('/health/live');
+
+    const metricsResponse = await request(app).get('/metrics');
+
+    expect(metricsResponse.status).toBe(200);
+    expect(metricsResponse.text).toContain('# HELP identifikte_http_requests_total');
+    expect(metricsResponse.text).toContain('# HELP identifikte_http_request_duration_seconds');
+    expect(metricsResponse.text).toContain('# HELP identifikte_http_errors_total');
+    expect(metricsResponse.text).toContain('# HELP identifikte_process_resident_memory_bytes');
+    expect(metricsResponse.text).toContain('# HELP identifikte_process_cpu_usage_ratio');
+  });
+});
+
 describe('RBAC', () => {
   it('allows superadmin and denies admin on superadmin routes', async () => {
     const superadminLogin = await request(app).post('/api/auth/login').send({

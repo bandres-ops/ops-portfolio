@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useToast } from '../context/ToastContext';
 import './LoginPage.css';
 
@@ -80,7 +80,9 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <p className="login-forgot">¿Olvidaste tu contraseña?</p>
+        <Link className="login-forgot" to="/forgot-password">
+          ¿Olvidaste tu contraseña?
+        </Link>
       </div>
     </div>
   );

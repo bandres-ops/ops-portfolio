@@ -85,7 +85,8 @@ api.interceptors.response.use(
     const requestUrl = original?.url || '';
     const isAuthRoute = requestUrl.includes('/api/auth/login')
       || requestUrl.includes('/api/auth/refresh')
-      || requestUrl.includes('/api/auth/logout');
+      || requestUrl.includes('/api/auth/logout')
+      || requestUrl.includes('/api/auth/password-reset');
 
     if (error.response?.status === 401 && !original._retry && !isAuthRoute) {
       original._retry = true;

@@ -40,7 +40,21 @@ const loginRateLimiter = createLimiter({
   message: 'Too many login attempts. Please try again in a minute.',
 });
 
+const passwordResetRequestRateLimiter = createLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 3,
+  message: 'Too many password reset requests. Please try again later.',
+});
+
+const passwordResetConfirmRateLimiter = createLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  message: 'Too many password reset attempts. Please try again later.',
+});
+
 module.exports = {
   apiRateLimiter,
   loginRateLimiter,
+  passwordResetRequestRateLimiter,
+  passwordResetConfirmRateLimiter,
 };

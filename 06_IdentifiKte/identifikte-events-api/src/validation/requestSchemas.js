@@ -128,6 +128,19 @@ const logoutBodySchema = z
   })
   .strict();
 
+const passwordResetRequestBodySchema = z
+  .object({
+    email: z.string().trim().min(1, 'Email requerido').email('Email inválido'),
+  })
+  .strict();
+
+const passwordResetConfirmBodySchema = z
+  .object({
+    token: z.string().trim().min(1, 'Token requerido'),
+    newPassword: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres'),
+  })
+  .strict();
+
 const eventListQuerySchema = paginationQuerySchema(20, 100).extend({
   status: z.enum(eventStatusFields).optional(),
   search: z.string().trim().min(1).optional(),
@@ -267,6 +280,8 @@ module.exports = {
   loginValidation: { body: loginBodySchema },
   refreshValidation: { body: refreshBodySchema },
   logoutValidation: { body: logoutBodySchema },
+  requestPasswordResetValidation: { body: passwordResetRequestBodySchema },
+  confirmPasswordResetValidation: { body: passwordResetConfirmBodySchema },
   getAllEventsValidation: { query: eventListQuerySchema },
   createEventValidation: { body: createEventBodySchema },
   updateEventValidation: {

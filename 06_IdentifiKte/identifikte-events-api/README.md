@@ -36,6 +36,7 @@ Backend en Node.js + Express + PostgreSQL.
 ## Configuracion SMTP
 
 El backend envia el email con QR automaticamente cuando una inscripcion queda `paid` y tambien permite reenviarlo manualmente desde el endpoint admin.
+Tambien usa SMTP para los enlaces de recuperacion de contraseña del panel.
 
 Variables necesarias:
 
@@ -52,6 +53,7 @@ Notas operativas:
 - Si el SMTP no esta configurado, la API sigue funcionando y solo registra el fallo al intentar enviar.
 - El QR se adjunta como imagen PNG y tambien se incrusta en la plantilla HTML responsive.
 - El reenvio manual esta disponible en `POST /api/events/:eventId/registrations/:regId/resend-qr`.
+- La recuperacion de contraseña usa `POST /api/auth/password-reset/request` y `POST /api/auth/password-reset/confirm`.
 
 ## Seed inicial
 

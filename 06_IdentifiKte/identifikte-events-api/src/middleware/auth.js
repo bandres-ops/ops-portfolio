@@ -272,7 +272,7 @@ const requireEventAccess = async (req, res, next) => {
       req.eventAccess = access;
       return next();
     }
-  } catch (err) {
+  } catch {
     return res.status(500).json({ success: false, error: { code: 'SERVER_ERROR', message: 'Error interno' } });
   }
 

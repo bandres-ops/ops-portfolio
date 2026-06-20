@@ -167,7 +167,6 @@ export default function OperationalMapPage() {
   };
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchLocations(true, historyEnabled);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventId, historyEnabled]);

@@ -5,6 +5,11 @@ Repositorio monorepo con dos aplicaciones:
 - `identifikte-events-api`: backend Node.js + Express + PostgreSQL
 - `identifikte-admin`: frontend React + Vite
 
+## CI/CD
+
+El pipeline de GitHub Actions ejecuta `npm install`, `lint`, `tests` y `build` por aplicacion.
+Los detalles del flujo, el bloqueo de merge y la preparacion del deploy estan en [docs/ci-cd.md](docs/ci-cd.md).
+
 ## Requisitos
 
 - Node.js 20 o superior

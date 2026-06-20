@@ -4,7 +4,7 @@ import Sidebar from '../components/Sidebar';
 import api from '../services/api';
 import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
-import { Search, CheckCircle, Clock, Users, Download, ChevronUp, ChevronDown } from 'lucide-react';
+import { Search, CheckCircle, Clock, Users, Download } from 'lucide-react';
 import './EventDashboardPage.css';
 
 const PAY_STATUS = {

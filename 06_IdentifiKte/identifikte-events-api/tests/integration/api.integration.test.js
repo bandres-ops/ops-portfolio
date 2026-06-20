@@ -18,7 +18,8 @@ beforeAll(() => {
     databaseReady = true;
   } catch (error) {
     throw new Error(
-      `No se pudo preparar la base de datos de tests. Verifica TEST_DATABASE_URL y que Postgres este disponible. ${error.message}`
+      `No se pudo preparar la base de datos de tests. Verifica TEST_DATABASE_URL y que Postgres este disponible. ${error.message}`,
+      { cause: error }
     );
   }
 });

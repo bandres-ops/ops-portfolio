@@ -11,8 +11,6 @@ export default function RegistrationField({
   readOnly = false,
   showSystemBadge = false,
 }) {
-  const isCheckbox = field.type === 'checkbox';
-
   const handleInputChange = (event) => {
     if (!onChange) return;
 

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Edit2, UserCheck, UserX } from 'lucide-react';
 import { PERMISSION_METADATA, ROLE_LABELS, STATUS_LABELS } from './staffConstants';
 

@@ -4,8 +4,46 @@ on:
   push:
   pull_request:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  backend-tests:
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: identifikte-admin
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: identifikte-admin/package-lock.json
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+      - name: Upload frontend build
+        uses: actions/upload-artifact@v4
+        with:
+          name: identifikte-admin-dist
+          path: identifikte-admin/dist
+          if-no-files-found: error
+
+  backend:
+    name: backend
     runs-on: ubuntu-latest
 
     services:
@@ -53,10 +91,16 @@ jobs:
           cache-dependency-path: identifikte-events-api/package-lock.json
 
       - name: Install dependencies
-        run: npm ci
+        run: npm install
+
+      - name: Lint
+        run: npm run lint
 
       - name: Run migrations
         run: npm run db:migrate
 
-      - name: Run tests
+      - name: Test
         run: npm test
+
+      - name: Build
+        run: npm run build

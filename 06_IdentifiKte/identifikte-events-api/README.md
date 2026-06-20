@@ -7,7 +7,8 @@ Backend en Node.js + Express + PostgreSQL.
 1. Copiar `./.env.example` a `./.env`.
 2. Completar todas las variables requeridas. El backend valida el entorno al arrancar y sale con error si falta alguna o es invalida.
 3. Instalar dependencias con `npm install`.
-4. Levantar la API con `npm run dev`.
+4. Verificar calidad con `npm run lint`, `npm test` y `npm run build`.
+5. Levantar la API con `npm run dev`.
 
 ## Variables de entorno
 

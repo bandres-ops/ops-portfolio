@@ -1,6 +1,6 @@
 const { logger } = require('../config/logger');
 
-const errorHandler = (err, req, res, next) => {
+const errorHandler = (err, req, res) => {
   const statusCode = err.statusCode || 500;
   const message = err.message || 'Error interno del servidor';
   const code = err.code || 'INTERNAL_ERROR';

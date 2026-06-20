@@ -1,5 +1,6 @@
 const XLSX = require('xlsx');
 const db = require('../config/database');
+const { AppError } = require('../middleware/errorHandler');
 
 const MAX_EXPORT_ROWS = 100;
 const DEFAULT_EXPORT_ROWS = 50;
@@ -16,13 +17,6 @@ const normalizeMonthLabel = (value) => {
   if (Number.isNaN(date.getTime())) return String(value || '');
 
   return monthLabelFormatter.format(date).replace('.', '');
-};
-
-const formatDateTime = (value) => {
-  if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toISOString();
 };
 
 const buildScopeClause = (eventId, alias = 'e') => {

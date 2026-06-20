@@ -1,0 +1,64 @@
+name: Deploy Prep
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Deploy target to prepare for
+        required: true
+        default: staging
+        type: choice
+        options:
+          - staging
+          - production
+
+jobs:
+  package:
+    name: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    environment: ${{ inputs.target }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            identifikte-admin/package-lock.json
+            identifikte-events-api/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: identifikte-admin
+        run: npm install
+
+      - name: Build frontend
+        working-directory: identifikte-admin
+        run: npm run build
+
+      - name: Install backend dependencies
+        working-directory: identifikte-events-api
+        run: npm install
+
+      - name: Build backend
+        working-directory: identifikte-events-api
+        run: npm run build
+
+      - name: Upload deployment bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: identifikte-deploy-${{ inputs.target }}
+          path: |
+            identifikte-admin/dist/**
+            identifikte-events-api/package.json
+            identifikte-events-api/package-lock.json
+            identifikte-events-api/src/**
+            identifikte-events-api/scripts/**
+            identifikte-events-api/db/**
+            identifikte-events-api/tests/**
+            identifikte-events-api/.env*.example
+          if-no-files-found: error

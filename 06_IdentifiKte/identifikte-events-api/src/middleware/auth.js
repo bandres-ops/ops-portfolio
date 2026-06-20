@@ -249,6 +249,17 @@ const requirePermission = (...requiredPermissions) => (req, res, next) => {
   next();
 };
 
+const requireStaffAccess = (req, res, next) => {
+  if (req.user?.role !== 'staff' || req.eventAccess?.scope !== 'staff') {
+    return res.status(403).json({
+      success: false,
+      error: { code: 'FORBIDDEN', message: 'Solo el staff puede usar esta accion' },
+    });
+  }
+
+  return next();
+};
+
 const requireEventAccess = async (req, res, next) => {
   const { eventId } = req.params;
   try {
@@ -273,6 +284,7 @@ module.exports = {
   requireAuth,
   requireRole,
   requirePermission,
+  requireStaffAccess,
   requireEventAccess,
   resolveEventAccess,
   hasPermission,

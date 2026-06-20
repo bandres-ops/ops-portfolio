@@ -4,6 +4,8 @@ import LoginPage from './pages/LoginPage';
 import SuperAdminPage from './pages/SuperAdminPage';
 import EventDashboardPage from './pages/EventDashboardPage';
 import StaffManagementPage from './pages/StaffManagementPage';
+import OperationalMapPage from './pages/OperationalMapPage';
+import PublicEventPage from './pages/PublicEventPage';
 import { ToastProvider } from './context/ToastContext';
 
 function ProtectedRoute({ children, roles }) {
@@ -19,6 +21,8 @@ function AppRoutes() {
 
   return (
     <Routes>
+      <Route path="/public/event/:slug" element={<PublicEventPage />} />
+
       <Route path="/login" element={
         user
           ? <Navigate to={user.role === 'superadmin' ? '/superadmin' : `/event/${user.eventId}`} replace />
@@ -40,6 +44,12 @@ function AppRoutes() {
       <Route path="/event/:eventId/staff" element={
         <ProtectedRoute roles={['superadmin', 'admin', 'staff']}>
           <StaffManagementPage />
+        </ProtectedRoute>
+      } />
+
+      <Route path="/event/:eventId/map" element={
+        <ProtectedRoute roles={['superadmin', 'admin']}>
+          <OperationalMapPage />
         </ProtectedRoute>
       } />
 

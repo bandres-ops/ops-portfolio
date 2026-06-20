@@ -5,7 +5,7 @@ const { logger } = require('../config/logger');
 /**
  * POST /api/events/:eventId/location
  *
- * Persiste la ubicación actual del staff autenticado para el evento.
+ * Persiste la ubicacion actual del staff autenticado para el evento.
  * Solo staff con acceso activo al evento puede usar este endpoint.
  *
  * Body: { latitude, longitude, accuracy?, timestamp? }
@@ -17,14 +17,13 @@ const postLocation = async (req, res, next) => {
     const { latitude, longitude, accuracy = null, timestamp = null } = req.body;
 
     // req.eventAccess es poblado por requireEventAccess y garantiza:
-    // · scope === 'staff'  → el usuario es staff activo de este evento
-    // · staffId            → id de la fila staff (no user_id)
+    // - scope === 'staff'  => el usuario es staff activo de este evento
+    // - staffId            => id de la fila staff (no user_id)
     const { staffId, scope } = req.eventAccess;
 
     if (scope !== 'staff') {
-      // Admins y superadmins no tienen posición de campo
       throw new AppError(
-        'Solo el staff de campo puede reportar ubicación',
+        'Solo el staff de campo puede reportar ubicacion',
         403,
         'FORBIDDEN'
       );
@@ -32,7 +31,7 @@ const postLocation = async (req, res, next) => {
 
     const ts = timestamp ? new Date(timestamp) : new Date();
     if (Number.isNaN(ts.getTime())) {
-      throw new AppError('El campo timestamp no es una fecha válida', 400, 'VALIDATION_ERROR');
+      throw new AppError('El campo timestamp no es una fecha valida', 400, 'VALIDATION_ERROR');
     }
 
     const result = await db.query(
@@ -44,6 +43,14 @@ const postLocation = async (req, res, next) => {
     );
 
     const location = result.rows[0];
+
+    await db.query(
+      `UPDATE staff
+       SET last_active = $1,
+           updated_at = NOW()
+       WHERE id = $2`,
+      [ts.toISOString(), staffId]
+    );
 
     // Emitir en tiempo real a todos los conectados al evento (si hay Socket.IO)
     const io = req.app.get('io');
@@ -72,9 +79,9 @@ const postLocation = async (req, res, next) => {
 /**
  * GET /api/events/:eventId/locations
  *
- * Devuelve la última ubicación conocida de cada miembro de staff activo del evento.
+ * Devuelve la ultima ubicacion conocida de cada miembro de staff activo del evento.
  * Opcionalmente acepta ?history=true para devolver el historial completo de las
- * últimas 4 horas (útil para trazar recorridos en el mapa).
+ * ultimas 4 horas (util para trazar recorridos en el mapa).
  *
  * Query: { history?: 'true' | 'false', hours?: number (1-24, default 4) }
  * Returns: { success, data: { locations, count } }
@@ -88,7 +95,7 @@ const getLocations = async (req, res, next) => {
     let result;
 
     if (history) {
-      // Historial completo de los últimos N horas para todos los staff del evento
+      // Historial completo de los ultimos N horas para todos los staff del evento
       result = await db.query(
         `SELECT
            sl.id,
@@ -108,24 +115,40 @@ const getLocations = async (req, res, next) => {
         [eventId, hours]
       );
     } else {
-      // Última posición conocida por cada staff activo (optimizado con DISTINCT ON)
+      // Ultima posicion conocida por cada staff activo, incluyendo quienes
+      // todavia no enviaron coordenadas.
       result = await db.query(
-        `SELECT DISTINCT ON (sl.staff_id)
-           sl.id,
-           sl.staff_id,
-           sl.latitude,
-           sl.longitude,
-           sl.accuracy,
-           sl.timestamp,
+        `SELECT
+           s.id AS staff_id,
            s.full_name,
-           s.role,
            s.email,
-           s.status AS staff_status
-         FROM staff_locations sl
-         JOIN staff s ON s.id = sl.staff_id
-         WHERE sl.event_id = $1
+           s.role,
+           s.status AS staff_status,
+           s.last_active,
+           loc.id,
+           loc.latitude,
+           loc.longitude,
+           loc.accuracy,
+           loc.timestamp,
+           COALESCE(loc.timestamp, s.last_active) AS last_seen_at,
+           CASE
+             WHEN COALESCE(loc.timestamp, s.last_active) IS NOT NULL
+              AND COALESCE(loc.timestamp, s.last_active) >= NOW() - INTERVAL '2 minutes'
+             THEN TRUE
+             ELSE FALSE
+           END AS is_online
+         FROM staff s
+         LEFT JOIN LATERAL (
+           SELECT sl.id, sl.latitude, sl.longitude, sl.accuracy, sl.timestamp
+           FROM staff_locations sl
+           WHERE sl.staff_id = s.id
+             AND sl.event_id = $1
+           ORDER BY sl.timestamp DESC
+           LIMIT 1
+         ) loc ON TRUE
+         WHERE s.event_id = $1
            AND s.status = 'active'
-         ORDER BY sl.staff_id, sl.timestamp DESC`,
+         ORDER BY s.created_at ASC`,
         [eventId]
       );
     }

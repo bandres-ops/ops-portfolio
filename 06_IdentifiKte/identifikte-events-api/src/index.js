@@ -12,6 +12,7 @@ const { resolveEventAccess, verifyAccessToken } = require('./middleware/auth');
 const authRoutes = require('./routes/auth');
 const superadminRoutes = require('./routes/superadmin');
 const adminRoutes = require('./routes/admin');
+const publicRoutes = require('./routes/public');
 
 const app = express();
 const server = http.createServer(app);
@@ -72,6 +73,7 @@ app.use('/api', apiRateLimiter);
 app.use('/api/auth', authRoutes);
 app.use('/api/superadmin', superadminRoutes);
 app.use('/api/events', adminRoutes);
+app.use('/api/public', publicRoutes);
 
 // Error handler global (debe ir al final)
 app.use(errorHandler);
@@ -170,6 +172,14 @@ io.on('connection', (socket) => {
         `INSERT INTO staff_locations (staff_id, event_id, latitude, longitude, accuracy, timestamp)
          VALUES ($1, $2, $3, $4, $5, $6)`,
         [access.staffId, eventId, latitude, longitude, accuracy, timestamp.toISOString()]
+      );
+
+      await db.query(
+        `UPDATE staff
+         SET last_active = $1,
+             updated_at = NOW()
+         WHERE id = $2`,
+        [timestamp.toISOString(), access.staffId]
       );
 
       const payload = {

@@ -7,6 +7,20 @@ const eventIdParamsSchema = z
     eventId: uuidSchema,
   })
   .strict();
+const publicEventParamsSchema = z
+  .object({
+    slug: z.string().trim().min(1, 'Slug requerido'),
+  })
+  .strict();
+const publicRegistrationBodySchema = z
+  .object({
+    full_name: z.string().trim().min(1, 'Nombre completo requerido'),
+    email: z.string().trim().min(1, 'Email requerido').email('Email inválido'),
+    phone: z.string().trim().min(1, 'Teléfono requerido').max(30, 'Teléfono demasiado largo'),
+    ticket_type: z.string().trim().min(1, 'Tipo de entrada requerido').max(100, 'Tipo de entrada demasiado largo'),
+    additional_data: objectSchema.default({}),
+  })
+  .strict();
 const staffParamsSchema = z
   .object({
     eventId: uuidSchema,
@@ -196,6 +210,11 @@ module.exports = {
   },
   deleteEventValidation: { params: eventIdParamsSchema },
   getEventStatsValidation: { params: eventIdParamsSchema },
+  getPublicEventValidation: { params: publicEventParamsSchema },
+  createPublicRegistrationValidation: {
+    params: publicEventParamsSchema,
+    body: publicRegistrationBodySchema,
+  },
   getRegistrationsValidation: { query: getRegistrationsQuerySchema },
   markPaidValidation: {
     params: registrationActionParamsSchema,

@@ -18,7 +18,7 @@ export default function Sidebar({ eventId }) {
   const eventNav = [
     { to: `/event/${eventId}`, label: 'Inscripciones', icon: Users },
     { to: `/event/${eventId}/staff`, label: 'Staff', icon: Zap },
-    { to: `/event/${eventId}/map`, label: 'Mapa en vivo', icon: LayoutDashboard },
+    ...(user?.role === 'staff' ? [] : [{ to: `/event/${eventId}/map`, label: 'Mapa en vivo', icon: LayoutDashboard }]),
     { to: `/event/${eventId}/reports`, label: 'Reportes', icon: BarChart3 },
   ];
 

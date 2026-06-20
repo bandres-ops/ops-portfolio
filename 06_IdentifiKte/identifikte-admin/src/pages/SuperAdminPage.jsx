@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import api from '../services/api';
 import { CalendarDays, Users, DollarSign, TrendingUp, Plus, Search } from 'lucide-react';
@@ -27,6 +28,7 @@ function StatCard({ icon: Icon, label, value, color }) {
 }
 
 export default function SuperAdminPage() {
+  const navigate = useNavigate();
   const [events, setEvents] = useState([]);
   const [stats, setStats] = useState(null);
   const [search, setSearch] = useState('');
@@ -121,7 +123,7 @@ export default function SuperAdminPage() {
           {loading ? (
             <div className="loading-state">Cargando eventos...</div>
           ) : events.length === 0 ? (
-            <div className="empty-state">No hay eventos todavía.</div>
+            <div className="empty-state">No hay eventos todavia.</div>
           ) : (
             <div className="events-grid">
               {events.map((evt) => {
@@ -136,8 +138,8 @@ export default function SuperAdminPage() {
                       <span className={`badge ${badge.class}`}>{badge.label}</span>
                     </div>
                     <div className="event-meta">
-                      <span>📅 {new Date(evt.dates.startDate).toLocaleDateString('es-AR')}</span>
-                      <span>👤 {evt.admin.name}</span>
+                      <span>{new Date(evt.dates.startDate).toLocaleDateString('es-AR')}</span>
+                      <span>{evt.admin.name}</span>
                     </div>
                     <div className="event-stats-row">
                       <div className="event-stat">
@@ -156,6 +158,7 @@ export default function SuperAdminPage() {
                     <button
                       id={`btn-manage-event-${evt.id}`}
                       className="btn-secondary event-manage-btn"
+                      onClick={() => navigate(`/event/${evt.id}`)}
                     >
                       Gestionar →
                     </button>

@@ -1,6 +1,7 @@
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
 const crypto = require('crypto');
+const { FRONTEND_URL } = require('../config/appConfig');
 
 const generateSlug = (name) => {
   return name
@@ -115,7 +116,7 @@ const createEvent = async (req, res, next) => {
       data: {
         event: result.rows[0],
         adminAccess: {
-          baseUrl: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/event/${result.rows[0].id}`,
+          baseUrl: `${FRONTEND_URL}/event/${result.rows[0].id}`,
           credentialsEmail: 'Credenciales enviadas al admin',
         },
       },

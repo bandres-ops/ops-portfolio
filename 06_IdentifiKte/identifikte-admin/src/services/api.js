@@ -1,14 +1,82 @@
 import axios from 'axios';
+import { clearAccessToken, getAccessToken, setAccessToken } from './authTokenStore';
+
+const baseURL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:3000',
+  baseURL,
+  withCredentials: true,
 });
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('accessToken');
+  const token = getAccessToken();
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
+
+const normalizeAuthPayload = (payload = {}) => {
+  const data = payload?.data || {};
+  return {
+    accessToken: data.accessToken || data.tokens?.accessToken || null,
+    user: data.user || null,
+  };
+};
+
+const clearLegacyAuthStorage = () => {
+  localStorage.removeItem('accessToken');
+  localStorage.removeItem('refreshToken');
+};
+
+let refreshPromise = null;
+
+const performRefresh = async ({ allowLegacy = true } = {}) => {
+  try {
+    const { data } = await axios.post(
+      `${baseURL}/api/auth/refresh`,
+      {},
+      { withCredentials: true }
+    );
+
+    const session = normalizeAuthPayload(data);
+    if (session.accessToken) {
+      setAccessToken(session.accessToken);
+      clearLegacyAuthStorage();
+    }
+    return session;
+  } catch (cookieError) {
+    if (!allowLegacy) {
+      throw cookieError;
+    }
+
+    const legacyRefreshToken = localStorage.getItem('refreshToken');
+    if (!legacyRefreshToken) {
+      throw cookieError;
+    }
+
+    const { data } = await axios.post(
+      `${baseURL}/api/auth/refresh`,
+      { refreshToken: legacyRefreshToken },
+      { withCredentials: true }
+    );
+
+    const session = normalizeAuthPayload(data);
+    if (session.accessToken) {
+      setAccessToken(session.accessToken);
+      clearLegacyAuthStorage();
+    }
+    return session;
+  }
+};
+
+export const refreshAuthSession = async (options = {}) => {
+  if (!refreshPromise) {
+    refreshPromise = performRefresh(options).finally(() => {
+      refreshPromise = null;
+    });
+  }
+
+  return refreshPromise;
+};
 
 api.interceptors.response.use(
   (res) => res,
@@ -21,27 +89,16 @@ api.interceptors.response.use(
 
     if (error.response?.status === 401 && !original._retry && !isAuthRoute) {
       original._retry = true;
-      const refreshToken = localStorage.getItem('refreshToken');
-      if (refreshToken) {
-        try {
-          const { data } = await axios.post(
-            `${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/api/auth/refresh`,
-            { refreshToken }
-          );
-          const nextAccessToken = data.data.accessToken || data.data.tokens?.accessToken;
-          const nextRefreshToken = data.data.refreshToken || data.data.tokens?.refreshToken;
-          if (nextAccessToken) {
-            localStorage.setItem('accessToken', nextAccessToken);
-            original.headers.Authorization = `Bearer ${nextAccessToken}`;
-          }
-          if (nextRefreshToken) {
-            localStorage.setItem('refreshToken', nextRefreshToken);
-          }
+      try {
+        const session = await refreshAuthSession({ allowLegacy: true });
+        if (session.accessToken) {
+          original.headers = { ...(original.headers || {}), Authorization: `Bearer ${session.accessToken}` };
           return api(original);
-        } catch {
-          localStorage.clear();
-          window.location.href = '/login';
         }
+      } catch {
+        clearAccessToken();
+        clearLegacyAuthStorage();
+        window.location.href = '/login';
       }
     }
     return Promise.reject(error);

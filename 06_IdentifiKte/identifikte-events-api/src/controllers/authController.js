@@ -7,12 +7,42 @@ const {
   loginSession,
   refreshSession,
   logoutSession,
+  REFRESH_TOKEN_TTL_SECONDS,
 } = require('../services/refreshSessionStore');
+const { refreshCookieOptions } = require('../config/appConfig');
 
 const BCRYPT_ROUNDS = 12;
+const REFRESH_COOKIE_NAME = 'identifikte_refresh_token';
 
 const isBcryptHash = (stored) => typeof stored === 'string' && stored.startsWith('$2');
 const getScopedEventId = (user) => user.staff_event_id || user.admin_event_id || null;
+
+const parseCookies = (cookieHeader = '') =>
+  cookieHeader.split(';').reduce((acc, part) => {
+    const [rawName, ...rawValueParts] = part.trim().split('=');
+    if (!rawName) return acc;
+    const rawValue = rawValueParts.join('=');
+    if (!rawValue) return acc;
+    acc[rawName] = decodeURIComponent(rawValue);
+    return acc;
+  }, {});
+
+const getRefreshTokenFromRequest = (req) => {
+  const cookies = parseCookies(req.headers?.cookie || '');
+  return cookies[REFRESH_COOKIE_NAME] || req.body?.refreshToken || null;
+};
+
+const setRefreshCookie = (res, refreshToken) => {
+  res.cookie(REFRESH_COOKIE_NAME, refreshToken, {
+    ...refreshCookieOptions,
+    expires: new Date(Date.now() + REFRESH_TOKEN_TTL_SECONDS * 1000),
+    maxAge: REFRESH_TOKEN_TTL_SECONDS * 1000,
+  });
+};
+
+const clearRefreshCookie = (res) => {
+  res.clearCookie(REFRESH_COOKIE_NAME, refreshCookieOptions);
+};
 
 const fetchSessionUserByEmail = async (email) => {
   const result = await db.query(
@@ -120,6 +150,7 @@ const login = async (req, res, next) => {
     await db.query(`UPDATE users SET last_login = NOW() WHERE id = $1`, [user.id]);
 
     const tokens = await loginSession(user, req);
+    setRefreshCookie(res, tokens.refreshToken);
 
     res.json({
       success: true,
@@ -131,7 +162,10 @@ const login = async (req, res, next) => {
           role: user.role,
           eventId: getScopedEventId(user),
         },
-        tokens,
+        accessToken: tokens.accessToken,
+        tokens: {
+          accessToken: tokens.accessToken,
+        },
       },
     });
   } catch (err) {
@@ -141,7 +175,7 @@ const login = async (req, res, next) => {
 
 const refresh = async (req, res, next) => {
   try {
-    const { refreshToken } = req.body;
+    const refreshToken = getRefreshTokenFromRequest(req);
     if (!refreshToken) throw new AppError('Refresh token requerido', 400, 'MISSING_TOKEN');
 
     let decoded;
@@ -155,15 +189,24 @@ const refresh = async (req, res, next) => {
     if (!user) throw new AppError('Usuario no encontrado', 401, 'USER_NOT_FOUND');
 
     const tokens = await refreshSession({ user, refreshToken, decoded, req });
+    setRefreshCookie(res, tokens.refreshToken);
 
     res.json({
       success: true,
       data: {
         accessToken: tokens.accessToken,
-        refreshToken: tokens.refreshToken,
+        user: {
+          id: user.id,
+          email: user.email,
+          fullName: user.full_name,
+          role: user.role,
+          eventId: getScopedEventId(user),
+        },
         expiresIn: tokens.expiresIn,
         refreshExpiresIn: tokens.refreshExpiresIn,
-        tokens,
+        tokens: {
+          accessToken: tokens.accessToken,
+        },
       },
     });
   } catch (err) {
@@ -180,8 +223,9 @@ const extractBearerToken = (header) => {
 const logout = async (req, res, next) => {
   try {
     const accessToken = extractBearerToken(req.headers.authorization);
-    const refreshToken = req.body?.refreshToken || null;
+    const refreshToken = getRefreshTokenFromRequest(req);
     const result = await logoutSession({ accessToken, refreshToken, req });
+    clearRefreshCookie(res);
     res.json({ success: true, message: result.message });
   } catch (err) {
     next(err);

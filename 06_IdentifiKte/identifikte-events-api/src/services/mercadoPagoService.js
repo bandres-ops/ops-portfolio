@@ -1,4 +1,5 @@
 const { AppError } = require('../middleware/errorHandler');
+const { FRONTEND_URL } = require('../config/appConfig');
 
 const MP_API_BASE_URL = 'https://api.mercadopago.com';
 const DEFAULT_CURRENCY = 'ARS';
@@ -8,7 +9,7 @@ const getAccessToken = () => process.env.MERCADOPAGO_ACCESS_TOKEN?.trim();
 const getPublicBaseUrl = () =>
   process.env.MERCADOPAGO_WEBHOOK_URL?.trim() ||
   process.env.PUBLIC_API_URL?.trim() ||
-  process.env.FRONTEND_URL?.trim();
+  FRONTEND_URL;
 
 const buildAbsoluteUrl = (baseUrl, pathname) => {
   if (!baseUrl) return null;
@@ -49,7 +50,7 @@ const buildPaymentUrls = ({ eventSlug } = {}) => {
     );
   }
 
-  const fallbackReturnUrl = process.env.FRONTEND_URL?.trim() || baseUrl;
+  const fallbackReturnUrl = FRONTEND_URL || baseUrl;
   const returnPath = eventSlug ? `/public/event/${encodeURIComponent(eventSlug)}` : '/';
   const successUrl = buildAbsoluteUrl(fallbackReturnUrl, returnPath);
   const failureUrl = buildAbsoluteUrl(fallbackReturnUrl, returnPath);

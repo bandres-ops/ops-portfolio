@@ -5,6 +5,7 @@ const http = require('http');
 const path = require('path');
 const { Server } = require('socket.io');
 const { logger } = require('./config/logger');
+const { corsOptions } = require('./config/appConfig');
 const { requestLogger } = require('./middleware/requestLogger');
 const { errorHandler } = require('./middleware/errorHandler');
 const { apiRateLimiter } = require('./middleware/rateLimiters');
@@ -17,38 +18,6 @@ const publicRoutes = require('./routes/public');
 
 const app = express();
 const server = http.createServer(app);
-
-const normalizeOrigin = (value) => {
-  if (!value) return null;
-  try {
-    return new URL(value).origin;
-  } catch {
-    return value.replace(/\/$/, '');
-  }
-};
-
-const allowedOrigins = new Set(
-  [
-    process.env.FRONTEND_URL,
-    'http://localhost:5173',
-    'http://127.0.0.1:5173',
-    'http://localhost:4173',
-    'http://127.0.0.1:4173',
-  ]
-    .map(normalizeOrigin)
-    .filter(Boolean)
-);
-
-const corsOptions = {
-  origin(origin, callback) {
-    if (!origin || allowedOrigins.has(normalizeOrigin(origin))) {
-      return callback(null, true);
-    }
-    return callback(new Error(`CORS origin not allowed: ${origin}`));
-  },
-  methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-  credentials: true,
-};
 
 const io = new Server(server, {
   cors: corsOptions,

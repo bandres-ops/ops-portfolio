@@ -1,6 +1,7 @@
 # Refresh Tokens
 
 Este repositorio usa JWT para access token y refresh token, con revocacion real en base de datos.
+El access token vive solo en memoria del cliente y el refresh token viaja en cookie `HttpOnly`.
 
 ## Flujo
 
@@ -9,8 +10,9 @@ Este repositorio usa JWT para access token y refresh token, con revocacion real 
 3. Se emiten dos JWT:
    - access token de 1 hora
    - refresh token de 7 dias
-4. Cada refresh rota el refresh token anterior y crea uno nuevo.
-5. `logout` revoca la familia de sesion en servidor.
+4. El refresh token se guarda en cookie `HttpOnly` con `Secure`, `SameSite`, `Path` y expiracion.
+5. Cada refresh rota el refresh token anterior y crea uno nuevo.
+6. `logout` revoca la familia de sesion en servidor.
 
 ## Que se guarda
 
@@ -41,10 +43,12 @@ Ademas, la columna `users.token_version` marca la version activa de access token
 - Los access tokens emitidos antes de este cambio siguen funcionando mientras `users.token_version` permanezca en `0`.
 - Los refresh tokens antiguos, que no tenian `jti`, se aceptan en modo de transicion y se registran al primer uso.
 - Desde ese momento quedan bajo el esquema nuevo de rotacion y revocacion.
+- Durante la migracion, el backend acepta refresh token legado enviado en body para convertir sesiones viejas a cookie `HttpOnly`.
 
 ## Operacion recomendada para MVP
 
 - Access token corto: 1 hora hoy, idealmente 10-15 minutos en una siguiente fase.
-- Refresh token en `localStorage` funciona para compatibilidad, pero la version final deberia moverlo a cookie `HttpOnly`.
+- Refresh token en `localStorage` solo debe sobrevivir durante la ventana de migracion.
+- La version final usa cookie `HttpOnly` y access token en memoria.
 - Mantener rotacion de refresh obligatoria.
 - Revocar todas las sesiones del usuario en cambio de contrasena, suspension o alta de incidente.

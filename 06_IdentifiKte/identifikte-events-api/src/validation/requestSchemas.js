@@ -118,7 +118,7 @@ const loginBodySchema = z
 
 const refreshBodySchema = z
   .object({
-    refreshToken: z.string().trim().min(1, 'Refresh token requerido'),
+    refreshToken: z.string().trim().min(1, 'Refresh token requerido').optional(),
   })
   .strict();
 

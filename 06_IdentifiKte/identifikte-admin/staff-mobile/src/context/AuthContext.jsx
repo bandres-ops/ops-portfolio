@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import api from '../services/api';
+import api, { refreshAuthSession } from '../services/api';
+import { clearAccessToken, setAccessToken } from '../services/authTokenStore';
 
 const AuthContext = createContext(null);
 
@@ -8,24 +9,64 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const stored = localStorage.getItem('user');
-    if (stored) {
-      try {
-        setUser(JSON.parse(stored));
-      } catch {
-        localStorage.removeItem('user');
+    let cancelled = false;
+
+    const hydrateSession = async () => {
+      const stored = localStorage.getItem('user');
+      if (stored) {
+        try {
+          setUser(JSON.parse(stored));
+        } catch {
+          localStorage.removeItem('user');
+        }
       }
-    }
-    setLoading(false);
+
+      try {
+        const session = await refreshAuthSession({ allowLegacy: true });
+        if (cancelled) return;
+
+        if (session.user) {
+          setUser(session.user);
+          localStorage.setItem('user', JSON.stringify(session.user));
+        }
+
+        if (session.accessToken) {
+          setAccessToken(session.accessToken);
+        }
+      } catch {
+        if (!cancelled) {
+          clearAccessToken();
+          localStorage.removeItem('user');
+          localStorage.removeItem('accessToken');
+          localStorage.removeItem('refreshToken');
+          setUser(null);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    hydrateSession();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const login = async (email, password) => {
     const { data } = await api.post('/api/auth/login', { email, password });
-    const { user: nextUser, tokens } = data.data;
+    const { user: nextUser } = data.data;
+    const accessToken = data.data.accessToken || data.data.tokens?.accessToken;
 
-    localStorage.setItem('accessToken', tokens.accessToken);
-    localStorage.setItem('refreshToken', tokens.refreshToken);
+    if (accessToken) {
+      setAccessToken(accessToken);
+    }
+
     localStorage.setItem('user', JSON.stringify(nextUser));
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('refreshToken');
     setUser(nextUser);
 
     return nextUser;
@@ -33,13 +74,15 @@ export function AuthProvider({ children }) {
 
   const logout = async () => {
     try {
-      const refreshToken = localStorage.getItem('refreshToken');
-      await api.post('/api/auth/logout', refreshToken ? { refreshToken } : {});
+      await api.post('/api/auth/logout', {});
     } catch {
       // Ignore logout network failures.
     }
 
-    localStorage.clear();
+    clearAccessToken();
+    localStorage.removeItem('user');
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('refreshToken');
     setUser(null);
   };
 

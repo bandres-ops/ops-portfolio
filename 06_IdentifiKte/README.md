@@ -34,15 +34,20 @@ Variables de entorno:
 
 | Variable | Requerida | Descripcion |
 | --- | --- | --- |
+| `PORT` | Si | Puerto del servidor. |
 | `DATABASE_URL` | Si | Conexion a PostgreSQL. |
 | `JWT_SECRET` | Si | Secreto para firmar access tokens. |
 | `JWT_REFRESH_SECRET` | Si | Secreto para firmar refresh tokens. |
-| `PORT` | No | Puerto del servidor. Default: `3000`. |
-| `FRONTEND_URL` | No | URL del frontend para links generados desde la API. Default: `http://localhost:5173`. |
+| `FRONTEND_URL` | Si | URL del frontend para links generados desde la API. |
 | `PUBLIC_API_URL` | No | URL publica del backend para construir el webhook de Mercado Pago. |
-| `MERCADOPAGO_ACCESS_TOKEN` | Si para cobros | Access token privado de Mercado Pago. |
+| `MERCADOPAGO_ACCESS_TOKEN` | Si | Access token privado de Mercado Pago. |
 | `MERCADOPAGO_WEBHOOK_URL` | Si para cobros | URL publica donde Mercado Pago enviara las notificaciones. |
 | `MERCADOPAGO_CURRENCY_ID` | No | Moneda del checkout. Default: `ARS`. |
+| `SMTP_HOST` | No | Host SMTP para enviar emails con el QR. |
+| `SMTP_PORT` | No | Puerto SMTP, por ejemplo `587` o `465`. |
+| `SMTP_USER` | No | Usuario SMTP. |
+| `SMTP_PASS` | No | Contrasena SMTP. |
+| `SMTP_FROM` | No | Remitente visible del email. |
 | `LOG_LEVEL` | No | Nivel de logs de `pino`. Default: `info`. |
 | `SUPERADMIN_EMAIL` | No | Necesaria solo para `npm run seed`. |
 | `SUPERADMIN_PASSWORD` | No | Necesaria solo para `npm run seed`. |

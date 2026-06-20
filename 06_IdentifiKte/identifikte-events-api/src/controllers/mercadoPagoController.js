@@ -2,6 +2,7 @@ const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
 const { normalizeRegistrationFormSchema, validateRegistrationSubmission } = require('../services/registrationFormSchema');
 const { ensureRegistrationQrCode } = require('../services/registrationQrCode');
+const { queueRegistrationQrEmail } = require('../services/registrationEmail');
 const {
   createCheckoutPreference,
   fetchPayment,
@@ -17,6 +18,16 @@ const resolveWebhookPaymentId = (req) =>
   req.query?.id ||
   req.query?.payment_id ||
   null;
+
+const buildEventFromRegistrationRow = (row) => ({
+  id: row.event_id,
+  name: row.event_name,
+  slug: row.event_slug,
+  start_date: row.event_start_date,
+  end_date: row.event_end_date,
+  location: row.event_location,
+  settings: row.event_settings,
+});
 
 const createRegistrationCheckout = async (req, res, next) => {
   const client = await db.pool.connect();
@@ -97,6 +108,7 @@ const createRegistrationCheckout = async (req, res, next) => {
     const registration = registrationResult.rows[0];
     let checkout = null;
     let qrResult = null;
+    let paidRegistration = null;
 
     if (amount > 0) {
       checkout = await createCheckoutPreference({
@@ -117,10 +129,24 @@ const createRegistrationCheckout = async (req, res, next) => {
         [registration.id]
       );
 
-      qrResult = await ensureRegistrationQrCode(client, paidRegistrationResult.rows[0]);
+      paidRegistration = paidRegistrationResult.rows[0];
+      qrResult = await ensureRegistrationQrCode(client, paidRegistration);
     }
 
     await client.query('COMMIT');
+
+    if (amount <= 0 && qrResult) {
+      queueRegistrationQrEmail({
+        registration: {
+          ...registration,
+          ...paidRegistration,
+          qr_code: qrResult.qrCode,
+          qr_image_url: qrResult.qrImageUrl,
+        },
+        event,
+        qrImagePath: qrResult.qrImagePath,
+      });
+    }
 
     res.status(201).json({
       success: true,
@@ -181,7 +207,14 @@ const mercadoPagoWebhook = async (req, res, next) => {
 
     const registrationResult = await client.query(
       `
-        SELECT r.*, e.slug AS event_slug, e.name AS event_name, e.settings
+        SELECT
+          r.*,
+          e.slug AS event_slug,
+          e.name AS event_name,
+          e.start_date AS event_start_date,
+          e.end_date AS event_end_date,
+          e.location AS event_location,
+          e.settings AS event_settings
         FROM registrations r
         INNER JOIN events e ON e.id = r.event_id
         WHERE r.id = $1
@@ -242,7 +275,35 @@ const mercadoPagoWebhook = async (req, res, next) => {
     );
 
     if (resolvedStatus === 'paid') {
-      await ensureRegistrationQrCode(client, updatedRegistrationResult.rows[0]);
+      const qrResult = await ensureRegistrationQrCode(client, updatedRegistrationResult.rows[0]);
+      const emailRegistration = {
+        ...registration,
+        ...updatedRegistrationResult.rows[0],
+        qr_code: qrResult.qrCode,
+        qr_image_url: qrResult.qrImageUrl,
+      };
+
+      await client.query('COMMIT');
+
+      if (currentStatus !== 'paid' || !registration.qr_code) {
+        queueRegistrationQrEmail({
+          registration: emailRegistration,
+          event: buildEventFromRegistrationRow(registration),
+          qrImagePath: qrResult.qrImagePath,
+        });
+      }
+
+      res.status(200).json({
+        success: true,
+        data: {
+          registrationId: registration.id,
+          paymentId: String(payment.id || paymentId),
+          paymentStatus: resolvedStatus,
+          amount: expectedAmount,
+        },
+      });
+
+      return;
     }
 
     await client.query('COMMIT');

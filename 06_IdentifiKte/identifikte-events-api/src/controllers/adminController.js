@@ -2,6 +2,7 @@ const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
 const { registrationSortFields } = require('../validation/requestSchemas');
 const { ensureRegistrationQrCode } = require('../services/registrationQrCode');
+const { queueRegistrationQrEmail, sendRegistrationQrEmail } = require('../services/registrationEmail');
 
 const registrationSortColumns = registrationSortFields.reduce((acc, field) => {
   acc[field] = field;
@@ -21,6 +22,16 @@ const normalizeScannerCode = (value) => {
   return trimmed.toLowerCase();
 };
 
+const buildEventFromRegistrationRow = (row) => ({
+  id: row.event_id,
+  name: row.event_name,
+  slug: row.event_slug,
+  start_date: row.event_start_date,
+  end_date: row.event_end_date,
+  location: row.event_location,
+  settings: row.event_settings,
+});
+
 // GET /api/events/:eventId/registrations
 const getRegistrations = async (req, res, next) => {
   try {
@@ -30,7 +41,7 @@ const getRegistrations = async (req, res, next) => {
     const sortColumn = registrationSortColumns[sort];
 
     if (!sortColumn) {
-      throw new AppError('Parámetro sort inválido', 400, 'VALIDATION_ERROR');
+      throw new AppError('Parametro sort invalido', 400, 'VALIDATION_ERROR');
     }
 
     let conditions = [`r.event_id = $1`];
@@ -94,7 +105,7 @@ const getRegistrations = async (req, res, next) => {
         pagination: {
           page,
           limit,
-          total: parseInt(countResult.rows[0].count),
+          total: parseInt(countResult.rows[0].count, 10),
           pages: Math.ceil(countResult.rows[0].count / limit),
         },
         stats: statsResult.rows[0],
@@ -115,6 +126,32 @@ const markPaid = async (req, res, next) => {
 
     await client.query('BEGIN');
 
+    const currentRegistrationResult = await client.query(
+      `
+        SELECT
+          r.*,
+          e.id AS event_id,
+          e.name AS event_name,
+          e.slug AS event_slug,
+          e.start_date AS event_start_date,
+          e.end_date AS event_end_date,
+          e.location AS event_location,
+          e.settings AS event_settings
+        FROM registrations r
+        INNER JOIN events e ON e.id = r.event_id
+        WHERE r.id = $1 AND e.id = $2
+        LIMIT 1
+        FOR UPDATE
+      `,
+      [regId, eventId]
+    );
+
+    const currentRegistration = currentRegistrationResult.rows[0];
+
+    if (!currentRegistration) {
+      throw new AppError('Inscripcion no encontrada', 404, 'NOT_FOUND');
+    }
+
     const result = await client.query(
       `UPDATE registrations
        SET payment_status = 'paid', paid_at = NOW(), notes = COALESCE($1, notes), updated_at = NOW()
@@ -123,25 +160,109 @@ const markPaid = async (req, res, next) => {
       [notes, regId, eventId]
     );
 
-    if (result.rows.length === 0) {
-      throw new AppError('Inscripción no encontrada', 404, 'NOT_FOUND');
-    }
-
-    const qrResult = await ensureRegistrationQrCode(client, result.rows[0]);
+    const paidRegistration = result.rows[0] || currentRegistration;
+    const qrResult = await ensureRegistrationQrCode(client, paidRegistration);
 
     await client.query('COMMIT');
+
+    if (currentRegistration.payment_status !== 'paid' || !currentRegistration.qr_code) {
+      queueRegistrationQrEmail({
+        registration: {
+          ...paidRegistration,
+          ...currentRegistration,
+          qr_code: qrResult.qrCode,
+          qr_image_url: qrResult.qrImageUrl,
+        },
+        event: buildEventFromRegistrationRow(currentRegistration),
+        qrImagePath: qrResult.qrImagePath,
+      });
+    }
 
     res.json({
       success: true,
       data: {
         registration: {
-          ...result.rows[0],
+          ...paidRegistration,
+          ...currentRegistration,
           qr_code: qrResult.qrCode,
           qr_image_url: qrResult.qrImageUrl,
         },
         qrGenerated: true,
-        qrSent: false,
+        qrEmailQueued: true,
         deliveryMethod: 'email',
+      },
+    });
+  } catch (err) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      // Ignore rollback errors.
+    }
+
+    next(err);
+  } finally {
+    client.release();
+  }
+};
+
+// POST /api/events/:eventId/registrations/:regId/resend-qr
+const resendRegistrationQr = async (req, res, next) => {
+  const client = await db.pool.connect();
+
+  try {
+    const { eventId, regId } = req.params;
+
+    await client.query('BEGIN');
+
+    const registrationResult = await client.query(
+      `
+        SELECT
+          r.*,
+          e.id AS event_id,
+          e.name AS event_name,
+          e.slug AS event_slug,
+          e.start_date AS event_start_date,
+          e.end_date AS event_end_date,
+          e.location AS event_location,
+          e.settings AS event_settings
+        FROM registrations r
+        INNER JOIN events e ON e.id = r.event_id
+        WHERE r.id = $1 AND e.id = $2
+        LIMIT 1
+        FOR UPDATE
+      `,
+      [regId, eventId]
+    );
+
+    if (registrationResult.rows.length === 0) {
+      throw new AppError('Inscripcion no encontrada', 404, 'NOT_FOUND');
+    }
+
+    const registration = registrationResult.rows[0];
+    const qrResult = await ensureRegistrationQrCode(client, registration);
+
+    await client.query('COMMIT');
+
+    const emailResult = await sendRegistrationQrEmail({
+      registration: {
+        ...registration,
+        qr_code: qrResult.qrCode,
+        qr_image_url: qrResult.qrImageUrl,
+      },
+      event: buildEventFromRegistrationRow(registration),
+      qrImagePath: qrResult.qrImagePath,
+    });
+
+    res.json({
+      success: true,
+      data: {
+        registration: {
+          ...registration,
+          qr_code: qrResult.qrCode,
+          qr_image_url: qrResult.qrImageUrl,
+        },
+        emailSent: true,
+        messageId: emailResult.messageId,
       },
     });
   } catch (err) {
@@ -324,7 +445,7 @@ const cancelRegistration = async (req, res, next) => {
       `UPDATE registrations SET payment_status = 'refunded', updated_at = NOW() WHERE id = $1 AND event_id = $2`,
       [regId, eventId]
     );
-    res.json({ success: true, message: 'Inscripción cancelada' });
+    res.json({ success: true, message: 'Inscripcion cancelada' });
   } catch (err) {
     next(err);
   }
@@ -351,4 +472,11 @@ const getEventStats = async (req, res, next) => {
   }
 };
 
-module.exports = { getRegistrations, markPaid, scanRegistration, cancelRegistration, getEventStats };
+module.exports = {
+  getRegistrations,
+  markPaid,
+  resendRegistrationQr,
+  scanRegistration,
+  cancelRegistration,
+  getEventStats,
+};

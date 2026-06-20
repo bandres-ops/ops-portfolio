@@ -232,6 +232,7 @@ const updateStaffBodySchema = z
 
 const staffActionParamsSchema = staffParamsSchema;
 const registrationActionParamsSchema = registrationParamsSchema;
+const resendRegistrationQrValidation = { params: registrationActionParamsSchema };
 
 // ── Location ──────────────────────────────────────────────────────────────────
 
@@ -294,6 +295,7 @@ module.exports = {
     body: scannerBodySchema,
   },
   cancelRegistrationValidation: { params: registrationActionParamsSchema },
+  resendRegistrationQrValidation,
   getStaffValidation: { params: eventIdParamsSchema },
   addStaffValidation: {
     params: eventIdParamsSchema,

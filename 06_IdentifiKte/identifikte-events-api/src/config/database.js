@@ -1,5 +1,4 @@
 const { Pool } = require('pg');
-require('dotenv').config();
 const { logger } = require('./logger');
 
 const pool = new Pool({
@@ -8,7 +7,7 @@ const pool = new Pool({
 
 pool.on('error', (err, client) => {
   logger.error({ err }, 'Unexpected error on idle client');
-  process.exit(-1);
+  process.exit(1);
 });
 
 module.exports = {

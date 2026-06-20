@@ -3,13 +3,13 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
+const { refreshCookieOptions } = require('../config/refreshCookieOptions');
 const {
   loginSession,
   refreshSession,
   logoutSession,
   REFRESH_TOKEN_TTL_SECONDS,
 } = require('../services/refreshSessionStore');
-const { refreshCookieOptions } = require('../config/appConfig');
 
 const BCRYPT_ROUNDS = 12;
 const REFRESH_COOKIE_NAME = 'identifikte_refresh_token';

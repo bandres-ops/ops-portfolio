@@ -1,14 +1,20 @@
 const { AppError } = require('../middleware/errorHandler');
-const { FRONTEND_URL } = require('../config/appConfig');
+const {
+  FRONTEND_URL,
+  MERCADOPAGO_ACCESS_TOKEN,
+  MERCADOPAGO_WEBHOOK_URL,
+  PUBLIC_API_URL,
+  MERCADOPAGO_CURRENCY_ID,
+} = require('../config/appConfig');
 
 const MP_API_BASE_URL = 'https://api.mercadopago.com';
-const DEFAULT_CURRENCY = 'ARS';
+const DEFAULT_CURRENCY = MERCADOPAGO_CURRENCY_ID || 'ARS';
 
-const getAccessToken = () => process.env.MERCADOPAGO_ACCESS_TOKEN?.trim();
+const getAccessToken = () => MERCADOPAGO_ACCESS_TOKEN?.trim();
 
 const getPublicBaseUrl = () =>
-  process.env.MERCADOPAGO_WEBHOOK_URL?.trim() ||
-  process.env.PUBLIC_API_URL?.trim() ||
+  MERCADOPAGO_WEBHOOK_URL ||
+  PUBLIC_API_URL ||
   FRONTEND_URL;
 
 const buildAbsoluteUrl = (baseUrl, pathname) => {

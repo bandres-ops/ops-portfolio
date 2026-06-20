@@ -1,0 +1,252 @@
+require('dotenv').config();
+
+const { z } = require('zod');
+
+const ENVIRONMENTS = ['development', 'staging', 'production'];
+const DEFAULT_DEV_ALLOWED_ORIGINS = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:4173',
+  'http://127.0.0.1:4173',
+];
+const LOOPBACK_HOSTNAMES = new Set(['localhost', '127.0.0.1', '::1']);
+
+const normalizeOrigin = (value, { label = 'Origin', allowPath = false } = {}) => {
+  if (typeof value !== 'string') {
+    throw new Error(`${label} debe ser una URL valida`);
+  }
+
+  const trimmed = value.trim();
+  if (!trimmed) {
+    throw new Error(`${label} no puede estar vacio`);
+  }
+
+  if (trimmed === '*') {
+    throw new Error(`${label} no puede ser wildcard (*)`);
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error(`${label} debe ser una URL absoluta valida`);
+  }
+
+  if (!['http:', 'https:'].includes(parsed.protocol)) {
+    throw new Error(`${label} debe usar http o https`);
+  }
+
+  if (!allowPath && (parsed.pathname !== '/' || parsed.search || parsed.hash)) {
+    throw new Error(`${label} debe ser un origen sin path, query ni hash`);
+  }
+
+  return parsed.origin;
+};
+
+const requiredText = (label) =>
+  z.preprocess(
+    (value) => (typeof value === 'string' ? value : ''),
+    z.string().trim().min(1, `${label} es requerido`)
+  );
+
+const parseOriginList = (value, { label }) => {
+  if (!value) return [];
+
+  return value
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .map((entry) => normalizeOrigin(entry, { label }));
+};
+
+const assertSafeOrigin = (origin, { label }) => {
+  const parsed = new URL(origin);
+
+  if (!isDevelopment) {
+    if (parsed.protocol !== 'https:') {
+      throw new Error(`${label} debe usar https en staging y production`);
+    }
+
+    if (LOOPBACK_HOSTNAMES.has(parsed.hostname)) {
+      throw new Error(`${label} no puede apuntar a localhost en staging y production`);
+    }
+  }
+
+  return origin;
+};
+
+const portSchema = z.preprocess(
+  (value) => (typeof value === 'string' ? value : ''),
+  z
+    .string()
+    .trim()
+    .min(1, 'PORT es requerido')
+    .regex(/^\d+$/, 'PORT debe ser un numero entero')
+    .transform((value) => Number(value))
+    .refine((value) => value >= 1 && value <= 65535, 'PORT debe estar entre 1 y 65535')
+);
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(ENVIRONMENTS).default('development'),
+  PORT: portSchema,
+  DATABASE_URL: requiredText('DATABASE_URL'),
+  JWT_SECRET: requiredText('JWT_SECRET'),
+  JWT_REFRESH_SECRET: requiredText('JWT_REFRESH_SECRET'),
+  FRONTEND_URL: requiredText('FRONTEND_URL'),
+  MERCADOPAGO_ACCESS_TOKEN: requiredText('MERCADOPAGO_ACCESS_TOKEN'),
+  SMTP_HOST: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() ? value.trim() : undefined),
+    z.string().min(1).optional()
+  ),
+  SMTP_PORT: z.preprocess(
+    (value) => {
+      if (typeof value !== 'string') return undefined;
+      const trimmed = value.trim();
+      if (!trimmed) return undefined;
+      return Number(trimmed);
+    },
+    z.number().int().min(1).max(65535).optional()
+  ),
+  SMTP_USER: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() ? value.trim() : undefined),
+    z.string().min(1).optional()
+  ),
+  SMTP_PASS: z.preprocess(
+    (value) => (typeof value === 'string' && value.length > 0 ? value : undefined),
+    z.string().min(1).optional()
+  ),
+  SMTP_FROM: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() ? value.trim() : undefined),
+    z.string().min(1).optional()
+  ),
+  CORS_ALLOWED_ORIGINS: z.string().trim().optional(),
+  AUTH_COOKIE_SECURE: z.enum(['true', 'false']).optional(),
+  AUTH_COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).optional(),
+  PUBLIC_API_URL: z.string().trim().optional(),
+  MERCADOPAGO_WEBHOOK_URL: z.string().trim().optional(),
+  MERCADOPAGO_CURRENCY_ID: z.string().trim().optional(),
+  LOG_LEVEL: z.string().trim().optional(),
+  SUPERADMIN_EMAIL: z.string().trim().optional(),
+  SUPERADMIN_PASSWORD: z.string().optional(),
+});
+
+const parsedEnvResult = envSchema.safeParse(process.env);
+
+if (!parsedEnvResult.success) {
+  const lines = parsedEnvResult.error.issues.map((issue) => {
+    const field = issue.path.length > 0 ? issue.path.join('.') : 'ENV';
+    return `- ${field}: ${issue.message}`;
+  });
+
+  console.error('Error de validacion de variables de entorno:');
+  for (const line of lines) {
+    console.error(line);
+  }
+  process.exit(1);
+}
+
+const parsedEnv = parsedEnvResult.data;
+const isProduction = parsedEnv.NODE_ENV === 'production';
+const isStaging = parsedEnv.NODE_ENV === 'staging';
+const isDevelopment = parsedEnv.NODE_ENV === 'development';
+
+const FRONTEND_URL = assertSafeOrigin(
+  normalizeOrigin(parsedEnv.FRONTEND_URL, { label: 'FRONTEND_URL' }),
+  { label: 'FRONTEND_URL' }
+);
+
+const extraAllowedOrigins = parseOriginList(parsedEnv.CORS_ALLOWED_ORIGINS, {
+  label: 'CORS_ALLOWED_ORIGINS',
+}).map((origin) => assertSafeOrigin(origin, { label: 'CORS_ALLOWED_ORIGINS' }));
+
+const allowedOrigins = new Set([
+  ...(isDevelopment ? DEFAULT_DEV_ALLOWED_ORIGINS : []),
+  FRONTEND_URL,
+  ...extraAllowedOrigins,
+]);
+
+const corsOptions = {
+  origin(origin, callback) {
+    if (!origin) {
+      return callback(null, true);
+    }
+
+    let normalizedOrigin;
+    try {
+      normalizedOrigin = normalizeOrigin(origin, { label: 'Origin' });
+    } catch (err) {
+      return callback(err);
+    }
+
+    if (allowedOrigins.has(normalizedOrigin)) {
+      return callback(null, true);
+    }
+
+    return callback(new Error(`CORS origin not allowed: ${origin}`));
+  },
+  methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+  credentials: true,
+};
+
+const secureCookie = (() => {
+  if (!parsedEnv.AUTH_COOKIE_SECURE) {
+    return !isDevelopment;
+  }
+
+  if (isDevelopment) {
+    return parsedEnv.AUTH_COOKIE_SECURE === 'true';
+  }
+
+  if (parsedEnv.AUTH_COOKIE_SECURE !== 'true') {
+    throw new Error('AUTH_COOKIE_SECURE debe ser true en staging y production');
+  }
+
+  return true;
+})();
+
+const sameSite = (() => {
+  if (parsedEnv.AUTH_COOKIE_SAMESITE) {
+    return parsedEnv.AUTH_COOKIE_SAMESITE;
+  }
+
+  return isDevelopment ? 'lax' : 'none';
+})();
+
+if (sameSite === 'none' && !secureCookie) {
+  throw new Error('AUTH_COOKIE_SAMESITE=none requiere AUTH_COOKIE_SECURE=true');
+}
+
+const refreshCookieOptions = {
+  httpOnly: true,
+  secure: secureCookie,
+  sameSite,
+  path: '/api/auth',
+};
+
+module.exports = {
+  APP_ENV: parsedEnv.NODE_ENV,
+  PORT: parsedEnv.PORT,
+  DATABASE_URL: parsedEnv.DATABASE_URL,
+  JWT_SECRET: parsedEnv.JWT_SECRET,
+  JWT_REFRESH_SECRET: parsedEnv.JWT_REFRESH_SECRET,
+  FRONTEND_URL,
+  MERCADOPAGO_ACCESS_TOKEN: parsedEnv.MERCADOPAGO_ACCESS_TOKEN,
+  SMTP_HOST: parsedEnv.SMTP_HOST || null,
+  SMTP_PORT: parsedEnv.SMTP_PORT || null,
+  SMTP_USER: parsedEnv.SMTP_USER || null,
+  SMTP_PASS: parsedEnv.SMTP_PASS || null,
+  SMTP_FROM: parsedEnv.SMTP_FROM || null,
+  MERCADOPAGO_WEBHOOK_URL: parsedEnv.MERCADOPAGO_WEBHOOK_URL?.trim() || null,
+  PUBLIC_API_URL: parsedEnv.PUBLIC_API_URL?.trim() || null,
+  MERCADOPAGO_CURRENCY_ID: parsedEnv.MERCADOPAGO_CURRENCY_ID?.trim() || 'ARS',
+  LOG_LEVEL: parsedEnv.LOG_LEVEL?.trim() || 'info',
+  SUPERADMIN_EMAIL: parsedEnv.SUPERADMIN_EMAIL?.trim() || null,
+  SUPERADMIN_PASSWORD: parsedEnv.SUPERADMIN_PASSWORD || null,
+  ALLOWED_ORIGINS: Array.from(allowedOrigins),
+  corsOptions,
+  refreshCookieOptions,
+  isDevelopment,
+  isStaging,
+  isProduction,
+  normalizeOrigin,
+};

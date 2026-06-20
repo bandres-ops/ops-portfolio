@@ -1,9 +1,9 @@
-require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const http = require('http');
 const path = require('path');
 const { Server } = require('socket.io');
+const { PORT } = require('./config/env');
 const { logger } = require('./config/logger');
 const { corsOptions } = require('./config/appConfig');
 const { requestLogger } = require('./middleware/requestLogger');
@@ -177,7 +177,6 @@ io.on('connection', (socket) => {
   });
 });
 
-const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
   logger.info({ port: PORT }, 'IdentifiKte EVENTS API running');
 });

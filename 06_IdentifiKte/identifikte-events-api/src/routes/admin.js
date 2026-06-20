@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router({ mergeParams: true });
 const { requireAuth, requireEventAccess, requirePermission, requireStaffAccess, PERMISSIONS } = require('../middleware/auth');
-const { getRegistrations, markPaid, scanRegistration, cancelRegistration, getEventStats } = require('../controllers/adminController');
+const { getRegistrations, markPaid, resendRegistrationQr, scanRegistration, cancelRegistration, getEventStats } = require('../controllers/adminController');
 const {
   getEventRegistrationFormSchema,
   updateEventRegistrationFormSchema,
@@ -15,6 +15,7 @@ const {
   markPaidValidation,
   scanRegistrationValidation,
   cancelRegistrationValidation,
+  resendRegistrationQrValidation,
   getEventFormSchemaValidation,
   updateEventFormSchemaValidation,
   getStaffValidation,
@@ -31,6 +32,7 @@ router.use(requireAuth, requireEventAccess);
 router.get('/:eventId/registrations', requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(getRegistrationsValidation), getRegistrations);
 router.get('/:eventId/stats', requirePermission(PERMISSIONS.EVENT_STATS_READ), validateRequest(getEventStatsValidation), getEventStats);
 router.post('/:eventId/registrations/:regId/mark-paid', requirePermission(PERMISSIONS.REGISTRATIONS_MARK_PAID), validateRequest(markPaidValidation), markPaid);
+router.post('/:eventId/registrations/:regId/resend-qr', requirePermission(PERMISSIONS.REGISTRATIONS_MARK_PAID), validateRequest(resendRegistrationQrValidation), resendRegistrationQr);
 router.post('/:eventId/scanner/scan', requireStaffAccess, requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(scanRegistrationValidation), scanRegistration);
 router.delete('/:eventId/registrations/:regId', requirePermission(PERMISSIONS.REGISTRATIONS_CANCEL), validateRequest(cancelRegistrationValidation), cancelRegistration);
 router.get('/:eventId/form-schema', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), validateRequest(getEventFormSchemaValidation), getEventRegistrationFormSchema);

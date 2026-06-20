@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import LoginPage from './pages/LoginPage';
 import SuperAdminPage from './pages/SuperAdminPage';
 import EventDashboardPage from './pages/EventDashboardPage';
+import EventFormBuilderPage from './pages/EventFormBuilderPage';
 import StaffManagementPage from './pages/StaffManagementPage';
 import OperationalMapPage from './pages/OperationalMapPage';
 import PublicEventPage from './pages/PublicEventPage';
@@ -38,6 +39,12 @@ function AppRoutes() {
       <Route path="/event/:eventId" element={
         <ProtectedRoute roles={['superadmin', 'admin', 'staff']}>
           <EventDashboardPage />
+        </ProtectedRoute>
+      } />
+
+      <Route path="/event/:eventId/forms" element={
+        <ProtectedRoute roles={['superadmin', 'admin']}>
+          <EventFormBuilderPage />
         </ProtectedRoute>
       } />
       

@@ -1,5 +1,9 @@
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
+const {
+  normalizeRegistrationFormSchema,
+  validateRegistrationSubmission,
+} = require('../services/registrationFormSchema');
 
 const mapPublicEvent = (event) => {
   const capacity = Number(event.capacity || 0);
@@ -14,6 +18,7 @@ const mapPublicEvent = (event) => {
     endDate: event.end_date,
     location: event.location,
     settings: event.settings,
+    registrationFormSchema: normalizeRegistrationFormSchema(event.registration_form_schema),
     status: event.status,
     capacity,
     price: Number(event.price || 0),
@@ -37,6 +42,7 @@ const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
         e.end_date,
         e.location,
         e.settings,
+        e.registration_form_schema,
         e.status,
         COALESCE(NULLIF(e.settings->>'capacity', '')::int, 0) AS capacity,
         COALESCE(NULLIF(e.settings->>'price', '')::numeric, 0) AS price,
@@ -76,18 +82,16 @@ const getPublicEventBySlug = async (req, res, next) => {
 const createPublicRegistration = async (req, res, next) => {
   try {
     const { slug } = req.params;
-    const { full_name, email, phone, ticket_type, additional_data } = req.body;
 
     const event = await loadPublicEventBySlug(slug, { includeFinished: false });
     if (event.availableSpots <= 0) {
       throw new AppError('No hay cupos disponibles', 409, 'SOLD_OUT');
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
-    const normalizedPhone = phone.trim();
-    const normalizedName = full_name.trim();
-    const normalizedTicketType = ticket_type.trim();
-    const payloadAdditionalData = additional_data ?? {};
+    const { coreValues, additionalData } = validateRegistrationSubmission(
+      event.registrationFormSchema,
+      req.body
+    );
 
     const result = await db.query(
       `
@@ -105,11 +109,11 @@ const createPublicRegistration = async (req, res, next) => {
       `,
       [
         event.id,
-        normalizedName,
-        normalizedEmail,
-        normalizedPhone,
-        normalizedTicketType,
-        JSON.stringify(payloadAdditionalData),
+        coreValues.full_name,
+        coreValues.email.toLowerCase(),
+        coreValues.phone,
+        coreValues.ticket_type,
+        JSON.stringify(additionalData),
       ]
     );
 

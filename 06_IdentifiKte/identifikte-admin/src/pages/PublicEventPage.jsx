@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   ArrowRight,
@@ -13,7 +13,13 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import api from '../services/api';
-import { publicRegistrationFormSchema } from '../validation/publicRegistrationSchema';
+import RegistrationField from '../components/forms/RegistrationField';
+import {
+  buildInitialRegistrationValues,
+  buildRegistrationFormValidationSchema,
+  normalizeRegistrationFormSchema,
+  splitRegistrationPayload,
+} from '../utils/registrationFormSchema';
 import './PublicEventPage.css';
 
 const currencyFormatter = new Intl.NumberFormat('es-AR', {
@@ -34,30 +40,14 @@ const timeFormatter = new Intl.DateTimeFormat('es-AR', {
   minute: '2-digit',
 });
 
-const initialFormState = {
-  full_name: '',
-  email: '',
-  phone: '',
-  ticket_type: 'General',
-  additional_data: '',
-};
-
-const initialFieldErrors = {
-  full_name: '',
-  email: '',
-  phone: '',
-  ticket_type: '',
-  additional_data: '',
-};
-
 const formatLocation = (location) => {
-  if (!location) return 'Ubicación a confirmar';
+  if (!location) return 'Ubicacion a confirmar';
   if (typeof location === 'string') return location;
-  if (typeof location !== 'object') return 'Ubicación a confirmar';
+  if (typeof location !== 'object') return 'Ubicacion a confirmar';
 
   const parts = [location.address, location.city, location.state, location.country].filter(Boolean);
   if (parts.length > 0) return parts.join(', ');
-  return location.name || 'Ubicación a confirmar';
+  return location.name || 'Ubicacion a confirmar';
 };
 
 const formatDateRange = (startDate, endDate) => {
@@ -81,14 +71,20 @@ const formatDateRange = (startDate, endDate) => {
   return `${dateFormatter.format(start)} · ${timeFormatter.format(start)} - ${dateFormatter.format(end)} · ${timeFormatter.format(end)}`;
 };
 
-const mapIssuesToFieldErrors = (issues = []) =>
+const createEmptyFieldErrors = (schema) =>
+  schema.fields.reduce((acc, field) => {
+    acc[field.key] = '';
+    return acc;
+  }, {});
+
+const mapIssuesToFieldErrors = (schema, issues = []) =>
   issues.reduce((acc, issue) => {
     const field = issue.path?.[0];
-    if (field && !acc[field]) {
+    if (field && field in acc && !acc[field]) {
       acc[field] = issue.message;
     }
     return acc;
-  }, { ...initialFieldErrors });
+  }, createEmptyFieldErrors(schema));
 
 export default function PublicEventPage() {
   const { slug } = useParams();
@@ -98,23 +94,28 @@ export default function PublicEventPage() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
-  const [fieldErrors, setFieldErrors] = useState(initialFieldErrors);
-  const [formData, setFormData] = useState(initialFormState);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [formData, setFormData] = useState({});
 
-  const loadEvent = async () => {
-    setLoading(true);
-    setError('');
+  const schema = useMemo(
+    () => normalizeRegistrationFormSchema(event?.registrationFormSchema),
+    [event?.registrationFormSchema]
+  );
 
-    try {
-      const { data } = await api.get(`/api/public/events/${encodeURIComponent(slug)}`);
-      setEvent(data?.data?.event || null);
-    } catch (err) {
-      setError(err.response?.data?.error?.message || 'No pudimos cargar el evento.');
-      setEvent(null);
-    } finally {
-      setLoading(false);
+  const validationSchema = useMemo(
+    () => buildRegistrationFormValidationSchema(schema),
+    [schema]
+  );
+
+  useEffect(() => {
+    if (!event?.registrationFormSchema) {
+      return;
     }
-  };
+
+    const nextFormData = buildInitialRegistrationValues(event.registrationFormSchema);
+    setFormData(nextFormData);
+    setFieldErrors(createEmptyFieldErrors(schema));
+  }, [event?.registrationFormSchema, schema]);
 
   useEffect(() => {
     let alive = true;
@@ -143,39 +144,30 @@ export default function PublicEventPage() {
     };
   }, [slug]);
 
-  const handleChange = (field) => (event) => {
-    const value = event.target.value;
+  const handleChange = (field) => (value) => {
     setFormData((current) => ({ ...current, [field]: value }));
     setFieldErrors((current) => ({ ...current, [field]: '' }));
     setFormError('');
     setSuccessMessage('');
   };
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
+  const handleSubmit = async (submissionEvent) => {
+    submissionEvent.preventDefault();
     setFormError('');
     setSuccessMessage('');
 
-    const parsed = publicRegistrationFormSchema.safeParse(formData);
+    const parsed = validationSchema.safeParse(formData);
     if (!parsed.success) {
-      setFieldErrors(mapIssuesToFieldErrors(parsed.error.issues));
-      setFormError('Revisá los campos marcados antes de continuar.');
+      setFieldErrors(mapIssuesToFieldErrors(schema, parsed.error.issues));
+      setFormError('Revisa los campos marcados antes de continuar.');
       return;
     }
 
-    setFieldErrors(initialFieldErrors);
+    setFieldErrors(createEmptyFieldErrors(schema));
     setSubmitting(true);
 
     try {
-      const payload = {
-        full_name: parsed.data.full_name,
-        email: parsed.data.email.toLowerCase(),
-        phone: parsed.data.phone,
-        ticket_type: parsed.data.ticket_type,
-        additional_data: parsed.data.additional_data
-          ? { notes: parsed.data.additional_data }
-          : {},
-      };
+      const payload = splitRegistrationPayload(schema, parsed.data);
 
       const { data } = await api.post(
         `/api/public/events/${encodeURIComponent(slug)}/registrations`,
@@ -185,19 +177,19 @@ export default function PublicEventPage() {
       const createdRegistration = data?.data?.registration;
       setSuccessMessage(
         createdRegistration
-          ? `Inscripción registrada. Te esperamos con el email ${createdRegistration.email}.`
-          : 'Inscripción registrada correctamente.'
+          ? `Inscripcion registrada. Te esperamos con el email ${createdRegistration.email}.`
+          : 'Inscripcion registrada correctamente.'
       );
-      setFormData(initialFormState);
-      await loadEvent();
+      setFormData(buildInitialRegistrationValues(schema));
+      await api.get(`/api/public/events/${encodeURIComponent(slug)}`).then(({ data: nextData }) => {
+        setEvent(nextData?.data?.event || null);
+      });
     } catch (err) {
       const details = err.response?.data?.error?.details;
       if (Array.isArray(details) && details.length > 0) {
-        setFieldErrors(mapIssuesToFieldErrors(details));
-        setFormError(err.response?.data?.error?.message || 'No pudimos registrar la inscripción.');
-      } else {
-        setFormError(err.response?.data?.error?.message || 'No pudimos registrar la inscripción.');
+        setFieldErrors(mapIssuesToFieldErrors(schema, details));
       }
+      setFormError(err.response?.data?.error?.message || 'No pudimos registrar la inscripcion.');
     } finally {
       setSubmitting(false);
     }
@@ -216,7 +208,7 @@ export default function PublicEventPage() {
         <div className="public-event-copy">
           <div className="eyebrow">
             <Sparkles size={14} />
-            Inscripción pública
+            Inscripcion publica
           </div>
 
           {loading ? (
@@ -234,7 +226,7 @@ export default function PublicEventPage() {
             <>
               <h1 className="public-event-title">{event?.name}</h1>
               <p className="public-event-description">
-                {event?.description || 'Sin descripción publicada todavía.'}
+                {event?.description || 'Sin descripcion publicada todavia.'}
               </p>
             </>
           )}
@@ -245,8 +237,8 @@ export default function PublicEventPage() {
             </div>
             <span className="cta-caption">
               {isSoldOut
-                ? 'La inscripción quedó cerrada porque ya no hay cupos.'
-                : 'Completá el formulario para reservar tu lugar.'}
+                ? 'La inscripcion quedo cerrada porque ya no hay cupos.'
+                : 'Completa el formulario para reservar tu lugar.'}
             </span>
           </div>
         </div>
@@ -265,7 +257,7 @@ export default function PublicEventPage() {
             <article className="panel-stat">
               <MapPin size={18} />
               <div>
-                <span>Ubicación</span>
+                <span>Ubicacion</span>
                 <strong>{loading || !event ? '—' : formatLocation(event.location)}</strong>
               </div>
             </article>
@@ -296,7 +288,7 @@ export default function PublicEventPage() {
           <article className="detail-card card">
             <div className="detail-header">
               <Ticket size={18} />
-              <h2>Información del evento</h2>
+              <h2>Informacion del evento</h2>
             </div>
             <div className="detail-list">
               <div className="detail-row">
@@ -304,15 +296,15 @@ export default function PublicEventPage() {
                 <strong>{event.name}</strong>
               </div>
               <div className="detail-row">
-                <span>Descripción</span>
-                <strong>{event.description || 'Sin descripción publicada todavía.'}</strong>
+                <span>Descripcion</span>
+                <strong>{event.description || 'Sin descripcion publicada todavia.'}</strong>
               </div>
               <div className="detail-row">
                 <span>Fecha</span>
                 <strong>{formatDateRange(event.startDate, event.endDate)}</strong>
               </div>
               <div className="detail-row">
-                <span>Ubicación</span>
+                <span>Ubicacion</span>
                 <strong>{formatLocation(event.location)}</strong>
               </div>
               <div className="detail-row">
@@ -333,8 +325,10 @@ export default function PublicEventPage() {
           <article className="registration-card card">
             <div className="detail-header">
               <ArrowRight size={18} />
-              <h2>Formulario de inscripción</h2>
+              <h2>{schema.title || 'Formulario de inscripcion'}</h2>
             </div>
+
+            {schema.description ? <p className="registration-intro">{schema.description}</p> : null}
 
             {isSoldOut ? (
               <div className="registration-banner registration-banner-warn">
@@ -344,79 +338,23 @@ export default function PublicEventPage() {
             ) : (
               <div className="registration-banner registration-banner-info">
                 <CheckCircle2 size={16} />
-                Tu inscripción quedará guardada con estado inicial <strong>pending</strong>.
+                Tu inscripcion quedara guardada con estado inicial <strong>pending</strong>.
               </div>
             )}
 
             <form className="registration-form" onSubmit={handleSubmit}>
               <div className="form-grid">
-                <label className="form-field">
-                  <span>Nombre completo</span>
-                  <input
-                    type="text"
-                    className={`input-field ${fieldErrors.full_name ? 'input-error' : ''}`}
-                    value={formData.full_name}
-                    onChange={handleChange('full_name')}
-                    placeholder="Tu nombre y apellido"
-                    autoComplete="name"
-                    required
+                {schema.fields.map((field) => (
+                  <RegistrationField
+                    key={field.id || field.key}
+                    field={field}
+                    value={formData[field.key]}
+                    error={fieldErrors[field.key]}
+                    onChange={handleChange}
+                    disabled={submitting || loading || isSoldOut}
                   />
-                  {fieldErrors.full_name && <small>{fieldErrors.full_name}</small>}
-                </label>
-
-                <label className="form-field">
-                  <span>Email</span>
-                  <input
-                    type="email"
-                    className={`input-field ${fieldErrors.email ? 'input-error' : ''}`}
-                    value={formData.email}
-                    onChange={handleChange('email')}
-                    placeholder="tu@email.com"
-                    autoComplete="email"
-                    required
-                  />
-                  {fieldErrors.email && <small>{fieldErrors.email}</small>}
-                </label>
-
-                <label className="form-field">
-                  <span>Teléfono</span>
-                  <input
-                    type="tel"
-                    className={`input-field ${fieldErrors.phone ? 'input-error' : ''}`}
-                    value={formData.phone}
-                    onChange={handleChange('phone')}
-                    placeholder="+54 11 1234 5678"
-                    autoComplete="tel"
-                    required
-                  />
-                  {fieldErrors.phone && <small>{fieldErrors.phone}</small>}
-                </label>
-
-                <label className="form-field">
-                  <span>Tipo de entrada</span>
-                  <input
-                    type="text"
-                    className={`input-field ${fieldErrors.ticket_type ? 'input-error' : ''}`}
-                    value={formData.ticket_type}
-                    onChange={handleChange('ticket_type')}
-                    placeholder="General"
-                    required
-                  />
-                  {fieldErrors.ticket_type && <small>{fieldErrors.ticket_type}</small>}
-                </label>
+                ))}
               </div>
-
-              <label className="form-field form-field-full">
-                <span>Datos adicionales</span>
-                <textarea
-                  className={`input-field input-textarea ${fieldErrors.additional_data ? 'input-error' : ''}`}
-                  value={formData.additional_data}
-                  onChange={handleChange('additional_data')}
-                  placeholder="Información extra, restricciones alimentarias, empresa, acompañantes..."
-                  rows={4}
-                />
-                {fieldErrors.additional_data && <small>{fieldErrors.additional_data}</small>}
-              </label>
 
               {formError && !Object.values(fieldErrors).some(Boolean) && (
                 <div className="registration-banner registration-banner-warn">{formError}</div>
@@ -435,7 +373,7 @@ export default function PublicEventPage() {
                   className="btn-primary public-cta"
                   disabled={submitting || loading || isSoldOut}
                 >
-                  {submitting ? 'Enviando inscripción...' : 'Enviar inscripción'}
+                  {submitting ? 'Enviando inscripcion...' : schema.submitLabel || 'Enviar inscripcion'}
                   <ArrowRight size={16} />
                 </button>
                 <span className="cta-caption">

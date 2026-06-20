@@ -2,6 +2,10 @@ const express = require('express');
 const router = express.Router({ mergeParams: true });
 const { requireAuth, requireEventAccess, requirePermission, requireStaffAccess, PERMISSIONS } = require('../middleware/auth');
 const { getRegistrations, markPaid, cancelRegistration, getEventStats } = require('../controllers/adminController');
+const {
+  getEventRegistrationFormSchema,
+  updateEventRegistrationFormSchema,
+} = require('../controllers/eventFormController');
 const { getStaff, addStaff, updateStaff, removeStaff } = require('../controllers/staffController');
 const { postLocation, getLocations } = require('../controllers/locationController');
 const { validateRequest } = require('../middleware/validateRequest');
@@ -10,6 +14,8 @@ const {
   getEventStatsValidation,
   markPaidValidation,
   cancelRegistrationValidation,
+  getEventFormSchemaValidation,
+  updateEventFormSchemaValidation,
   getStaffValidation,
   addStaffValidation,
   updateStaffValidation,
@@ -25,6 +31,8 @@ router.get('/:eventId/registrations', requirePermission(PERMISSIONS.REGISTRATION
 router.get('/:eventId/stats', requirePermission(PERMISSIONS.EVENT_STATS_READ), validateRequest(getEventStatsValidation), getEventStats);
 router.post('/:eventId/registrations/:regId/mark-paid', requirePermission(PERMISSIONS.REGISTRATIONS_MARK_PAID), validateRequest(markPaidValidation), markPaid);
 router.delete('/:eventId/registrations/:regId', requirePermission(PERMISSIONS.REGISTRATIONS_CANCEL), validateRequest(cancelRegistrationValidation), cancelRegistration);
+router.get('/:eventId/form-schema', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), validateRequest(getEventFormSchemaValidation), getEventRegistrationFormSchema);
+router.put('/:eventId/form-schema', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), validateRequest(updateEventFormSchemaValidation), updateEventRegistrationFormSchema);
 
 // Staff
 router.get('/:eventId/staff', requirePermission(PERMISSIONS.STAFF_READ), validateRequest(getStaffValidation), getStaff);

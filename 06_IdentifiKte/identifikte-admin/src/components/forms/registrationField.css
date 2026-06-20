@@ -1,0 +1,109 @@
+.registration-field {
+  display: grid;
+  gap: 10px;
+}
+
+.registration-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.registration-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #334155;
+  font-size: 0.88rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.registration-required {
+  color: #dc2626;
+  font-size: 0.9rem;
+}
+
+.registration-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.registration-help {
+  color: #64748b;
+  font-size: 0.92rem;
+}
+
+.registration-control {
+  width: 100%;
+  border: 1px solid rgba(226, 232, 240, 1);
+  border-radius: 14px;
+  padding: 14px 16px;
+  background: rgba(255, 255, 255, 0.96);
+  color: #0f172a;
+  font: inherit;
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+
+.registration-control:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
+}
+
+.registration-control-error {
+  border-color: rgba(220, 38, 38, 0.45);
+}
+
+.registration-error {
+  color: #dc2626;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.registration-options {
+  display: grid;
+  gap: 10px;
+}
+
+.registration-option,
+.registration-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  background: rgba(248, 250, 252, 0.95);
+  color: #0f172a;
+}
+
+.registration-checkbox {
+  justify-content: flex-start;
+}
+
+.registration-option input,
+.registration-checkbox input {
+  accent-color: #2563eb;
+  flex-shrink: 0;
+}
+
+.registration-option span,
+.registration-checkbox span {
+  font-size: 0.94rem;
+  font-weight: 600;
+}
+
+.registration-field-checkbox .registration-field-head {
+  align-items: flex-start;
+}

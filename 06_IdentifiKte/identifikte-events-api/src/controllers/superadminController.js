@@ -39,7 +39,7 @@ const getAllEvents = async (req, res, next) => {
 
     const result = await db.query(
       `SELECT
-        e.id, e.name, e.slug, e.status, e.start_date, e.end_date, e.location, e.settings, e.created_at,
+        e.id, e.name, e.slug, e.status, e.start_date, e.end_date, e.location, e.settings, e.registration_form_schema, e.created_at,
         u.id AS admin_id, u.full_name AS admin_name, u.email AS admin_email,
         (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id) AS total_registrations,
         (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id AND r.payment_status = 'paid') AS total_paid,
@@ -66,6 +66,7 @@ const getAllEvents = async (req, res, next) => {
           dates: { startDate: e.start_date, endDate: e.end_date },
           location: e.location,
           settings: e.settings,
+          registrationFormSchema: e.registration_form_schema,
           admin: { id: e.admin_id, name: e.admin_name, email: e.admin_email },
           stats: {
             totalRegistrations: parseInt(e.total_registrations),

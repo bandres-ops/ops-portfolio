@@ -2,6 +2,54 @@ const { z } = require('zod');
 
 const uuidSchema = z.string().uuid({ message: 'Debe ser un UUID válido' });
 const objectSchema = z.record(z.unknown());
+const registrationFieldTypes = ['text', 'textarea', 'select', 'checkbox', 'radio', 'date', 'number'];
+const registrationFieldKeySchema = z.string().trim().min(1, 'key requerido').regex(/^[a-z][a-z0-9_]*$/, {
+  message: 'key debe usar snake_case',
+});
+const registrationFieldOptionSchema = z
+  .object({
+    id: z.string().trim().min(1).optional(),
+    label: z.string().trim().min(1, 'label requerido'),
+    value: z.string().trim().min(1, 'value requerido'),
+  })
+  .strict();
+const registrationFieldSchema = z
+  .object({
+    id: z.string().trim().min(1).optional(),
+    key: registrationFieldKeySchema,
+    label: z.string().trim().min(1, 'label requerido'),
+    type: z.enum(registrationFieldTypes),
+    required: z.boolean().default(false),
+    placeholder: z.string().trim().optional().nullable(),
+    helpText: z.string().trim().optional().nullable(),
+    options: z.array(registrationFieldOptionSchema).default([]),
+    min: z.number().optional().nullable(),
+    max: z.number().optional().nullable(),
+    step: z.number().positive().optional().nullable(),
+    order: z.coerce.number().int().min(0).optional(),
+    system: z.boolean().optional(),
+    locked: z.boolean().optional(),
+    defaultValue: z.unknown().optional().nullable(),
+  })
+  .strict()
+  .superRefine((field, ctx) => {
+    if ((field.type === 'select' || field.type === 'radio') && field.options.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['options'],
+        message: 'select y radio requieren al menos una opcion',
+      });
+    }
+  });
+const registrationFormSchemaSchema = z
+  .object({
+    version: z.coerce.number().int().min(1).default(1),
+    title: z.string().trim().min(1, 'Titulo requerido').default('Formulario de inscripcion'),
+    description: z.string().trim().optional().default(''),
+    submitLabel: z.string().trim().min(1, 'Label requerido').default('Enviar inscripcion'),
+    fields: z.array(registrationFieldSchema).min(1, 'Debes definir al menos un campo'),
+  })
+  .strict();
 const eventIdParamsSchema = z
   .object({
     eventId: uuidSchema,
@@ -127,6 +175,16 @@ const updateEventBodySchema = z
     message: 'Debe enviar al menos un campo para actualizar',
   });
 
+const getEventFormSchemaValidation = {
+  params: eventIdParamsSchema,
+};
+
+const updateEventFormSchemaBodySchema = z
+  .object({
+    registrationFormSchema: registrationFormSchemaSchema,
+  })
+  .strict();
+
 const getRegistrationsQuerySchema = z.object({
   page: z.coerce.number().int().min(1, 'La página debe ser mayor o igual a 1').default(1),
   limit: z.coerce
@@ -215,6 +273,11 @@ module.exports = {
     params: publicEventParamsSchema,
     body: publicRegistrationBodySchema,
   },
+  getEventFormSchemaValidation,
+  updateEventFormSchemaValidation: {
+    params: eventIdParamsSchema,
+    body: updateEventFormSchemaBodySchema,
+  },
   getRegistrationsValidation: { query: getRegistrationsQuerySchema },
   markPaidValidation: {
     params: registrationActionParamsSchema,
@@ -242,4 +305,5 @@ module.exports = {
   },
   registrationStatusFields,
   registrationSortFields,
+  registrationFieldTypes,
 };

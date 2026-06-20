@@ -254,6 +254,12 @@
   padding: 28px;
 }
 
+.registration-intro {
+  margin: -8px 0 18px;
+  color: #64748b;
+  font-size: 0.95rem;
+}
+
 .registration-banner {
   display: inline-flex;
   align-items: center;

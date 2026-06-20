@@ -1,6 +1,6 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { LayoutDashboard, CalendarDays, Users, BarChart3, LogOut, Zap } from 'lucide-react';
+import { LayoutDashboard, CalendarDays, Users, BarChart3, LogOut, Zap, SlidersHorizontal } from 'lucide-react';
 import './Sidebar.css';
 
 const superadminNav = [
@@ -17,6 +17,7 @@ export default function Sidebar({ eventId }) {
 
   const eventNav = [
     { to: `/event/${eventId}`, label: 'Inscripciones', icon: Users },
+    { to: `/event/${eventId}/forms`, label: 'Formulario', icon: SlidersHorizontal },
     { to: `/event/${eventId}/staff`, label: 'Staff', icon: Zap },
     ...(user?.role === 'staff' ? [] : [{ to: `/event/${eventId}/map`, label: 'Mapa en vivo', icon: LayoutDashboard }]),
     { to: `/event/${eventId}/reports`, label: 'Reportes', icon: BarChart3 },

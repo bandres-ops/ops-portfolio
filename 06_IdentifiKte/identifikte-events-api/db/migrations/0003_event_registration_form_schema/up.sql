@@ -1,0 +1,77 @@
+ALTER TABLE events
+ADD COLUMN IF NOT EXISTS registration_form_schema JSONB NOT NULL DEFAULT '{
+  "version": 1,
+  "title": "Formulario de inscripcion",
+  "description": "Datos requeridos para registrar a cada asistente.",
+  "submitLabel": "Enviar inscripcion",
+  "fields": [
+    {
+      "id": "full_name",
+      "key": "full_name",
+      "label": "Nombre completo",
+      "type": "text",
+      "required": true,
+      "placeholder": "Tu nombre y apellido",
+      "helpText": "",
+      "order": 0,
+      "system": true,
+      "locked": true,
+      "options": [],
+      "min": null,
+      "max": null,
+      "step": null,
+      "defaultValue": ""
+    },
+    {
+      "id": "email",
+      "key": "email",
+      "label": "Email",
+      "type": "text",
+      "required": true,
+      "placeholder": "tu@email.com",
+      "helpText": "",
+      "order": 1,
+      "system": true,
+      "locked": true,
+      "options": [],
+      "min": null,
+      "max": null,
+      "step": null,
+      "defaultValue": ""
+    },
+    {
+      "id": "phone",
+      "key": "phone",
+      "label": "Telefono",
+      "type": "text",
+      "required": true,
+      "placeholder": "+54 11 1234 5678",
+      "helpText": "",
+      "order": 2,
+      "system": true,
+      "locked": true,
+      "options": [],
+      "min": null,
+      "max": null,
+      "step": null,
+      "defaultValue": ""
+    },
+    {
+      "id": "ticket_type",
+      "key": "ticket_type",
+      "label": "Tipo de entrada",
+      "type": "text",
+      "required": true,
+      "placeholder": "General",
+      "helpText": "",
+      "order": 3,
+      "system": true,
+      "locked": true,
+      "options": [],
+      "min": null,
+      "max": null,
+      "step": null,
+      "defaultValue": ""
+    }
+  ]
+}'::jsonb;

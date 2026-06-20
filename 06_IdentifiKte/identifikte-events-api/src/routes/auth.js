@@ -7,6 +7,7 @@ const {
   requestPasswordReset,
   confirmPasswordReset,
 } = require('../controllers/authController');
+const { auditAction } = require('../middleware/audit');
 const { validateRequest } = require('../middleware/validateRequest');
 const {
   loginRateLimiter,
@@ -21,7 +22,7 @@ const {
   confirmPasswordResetValidation,
 } = require('../validation/requestSchemas');
 
-router.post('/login', loginRateLimiter, validateRequest(loginValidation), login);
+router.post('/login', loginRateLimiter, validateRequest(loginValidation), auditAction({ action: 'login', entity: 'auth' }), login);
 router.post(
   '/password-reset/request',
   passwordResetRequestRateLimiter,
@@ -35,6 +36,6 @@ router.post(
   confirmPasswordReset
 );
 router.post('/refresh', validateRequest(refreshValidation), refresh);
-router.post('/logout', validateRequest(logoutValidation), logout);
+router.post('/logout', validateRequest(logoutValidation), auditAction({ action: 'logout', entity: 'auth' }), logout);
 
 module.exports = router;

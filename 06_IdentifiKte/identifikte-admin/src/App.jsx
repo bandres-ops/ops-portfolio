@@ -4,6 +4,7 @@ import LoginPage from './pages/LoginPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import SuperAdminPage from './pages/SuperAdminPage';
+import AuditLogPage from './pages/AuditLogPage';
 import EventDashboardPage from './pages/EventDashboardPage';
 import EventFormBuilderPage from './pages/EventFormBuilderPage';
 import StaffManagementPage from './pages/StaffManagementPage';
@@ -39,6 +40,11 @@ function AppRoutes() {
       <Route path="/superadmin" element={
         <ProtectedRoute roles={['superadmin']}>
           <SuperAdminPage />
+        </ProtectedRoute>
+      } />
+      <Route path="/superadmin/audit" element={
+        <ProtectedRoute roles={['superadmin']}>
+          <AuditLogPage />
         </ProtectedRoute>
       } />
 

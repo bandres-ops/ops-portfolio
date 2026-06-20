@@ -108,6 +108,19 @@ const registrationStatusFields = ['pending', 'paid', 'failed', 'refunded'];
 const eventStatusFields = ['draft', 'active', 'finished', 'archived'];
 const staffRoleFields = ['coordinator', 'checker', 'lead'];
 const staffStatusFields = ['active', 'inactive', 'suspended'];
+const auditActionFields = [
+  'login',
+  'logout',
+  'create_event',
+  'edit_event',
+  'archive_event',
+  'create_staff',
+  'edit_staff',
+  'deactivate_staff',
+  'mark_paid',
+  'checkin_qr',
+];
+const auditEntityFields = ['auth', 'event', 'staff', 'registration'];
 
 const loginBodySchema = z
   .object({
@@ -276,6 +289,15 @@ const getLocationsQuerySchema = z
   })
   .strict();
 
+const getAuditLogsQuerySchema = paginationQuerySchema(50, 100).extend({
+  action: z.enum(auditActionFields).optional(),
+  entity: z.enum(auditEntityFields).optional(),
+  eventId: uuidSchema.optional(),
+  search: z.string().trim().min(1).optional(),
+  from: z.string().datetime({ message: 'from debe ser ISO 8601' }).optional(),
+  to: z.string().datetime({ message: 'to debe ser ISO 8601' }).optional(),
+});
+
 module.exports = {
   loginValidation: { body: loginBodySchema },
   refreshValidation: { body: refreshBodySchema },
@@ -330,7 +352,12 @@ module.exports = {
     params: eventIdParamsSchema,
     query: getLocationsQuerySchema,
   },
+  getAuditLogsValidation: {
+    query: getAuditLogsQuerySchema,
+  },
   registrationStatusFields,
   registrationSortFields,
   registrationFieldTypes,
+  auditActionFields,
+  auditEntityFields,
 };

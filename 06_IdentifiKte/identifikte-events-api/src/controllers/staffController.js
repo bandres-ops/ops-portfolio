@@ -59,6 +59,8 @@ const addStaff = async (req, res, next) => {
       [eventId, user.id, email.toLowerCase(), fullName, role, JSON.stringify(permissions)]
     );
 
+    req.auditEntityId = staffResult.rows[0].id;
+
     res.status(201).json({
       success: true,
       data: {
@@ -93,6 +95,7 @@ const updateStaff = async (req, res, next) => {
     );
 
     if (result.rows.length === 0) throw new AppError('Staff no encontrado', 404, 'NOT_FOUND');
+    req.auditEntityId = result.rows[0].id;
     res.json({ success: true, data: { staff: result.rows[0] } });
   } catch (err) {
     next(err);
@@ -108,6 +111,7 @@ const removeStaff = async (req, res, next) => {
       [staffId, eventId]
     );
     if (result.rowCount === 0) throw new AppError('Staff no encontrado', 404, 'NOT_FOUND');
+    req.auditEntityId = staffId;
     res.json({ success: true, message: 'Staff desactivado, acceso revocado' });
   } catch (err) {
     next(err);

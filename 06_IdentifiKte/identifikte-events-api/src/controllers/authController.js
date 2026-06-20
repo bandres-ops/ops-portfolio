@@ -170,6 +170,11 @@ const login = async (req, res, next) => {
     // Update last login
     await db.query(`UPDATE users SET last_login = NOW() WHERE id = $1`, [user.id]);
 
+    req.auditActor = {
+      id: user.id,
+      role: user.role,
+    };
+
     const tokens = await loginSession(user, req);
     setRefreshCookie(res, tokens.refreshToken);
 
@@ -386,6 +391,10 @@ const logout = async (req, res, next) => {
   try {
     const accessToken = extractBearerToken(req.headers.authorization);
     const refreshToken = getRefreshTokenFromRequest(req);
+    req.auditActor = {
+      id: req.user?.id,
+      role: req.user?.role,
+    };
     const result = await logoutSession({ accessToken, refreshToken, req });
     clearRefreshCookie(res);
     res.json({ success: true, message: result.message });

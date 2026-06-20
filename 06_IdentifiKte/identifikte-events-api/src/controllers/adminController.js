@@ -163,6 +163,12 @@ const markPaid = async (req, res, next) => {
     const paidRegistration = result.rows[0] || currentRegistration;
     const qrResult = await ensureRegistrationQrCode(client, paidRegistration);
 
+    req.auditEntityId = paidRegistration.id;
+    req.auditDetails = {
+      previous_payment_status: currentRegistration.payment_status,
+      next_payment_status: 'paid',
+    };
+
     await client.query('COMMIT');
 
     if (currentRegistration.payment_status !== 'paid' || !currentRegistration.qr_code) {

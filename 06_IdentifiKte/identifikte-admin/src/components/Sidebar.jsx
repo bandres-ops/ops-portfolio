@@ -1,6 +1,6 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { LayoutDashboard, CalendarDays, Users, BarChart3, LogOut, Zap, SlidersHorizontal, QrCode } from 'lucide-react';
+import { LayoutDashboard, CalendarDays, Users, BarChart3, LogOut, Zap, SlidersHorizontal, QrCode, History } from 'lucide-react';
 import './Sidebar.css';
 
 const superadminNav = [
@@ -8,6 +8,7 @@ const superadminNav = [
   { to: '/superadmin/events', label: 'Eventos', icon: CalendarDays },
   { to: '/superadmin/users', label: 'Usuarios', icon: Users },
   { to: '/superadmin/reports', label: 'Reportes', icon: BarChart3 },
+  { to: '/superadmin/audit', label: 'Auditoría', icon: History },
 ];
 
 export default function Sidebar({ eventId }) {

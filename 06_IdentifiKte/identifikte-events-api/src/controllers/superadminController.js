@@ -111,6 +111,12 @@ const createEvent = async (req, res, next) => {
        JSON.stringify(location || {}), JSON.stringify(settings || {})]
     );
 
+    req.auditEntityId = result.rows[0].id;
+    req.auditDetails = {
+      admin_id: adminId,
+      name,
+    };
+
     res.status(201).json({
       success: true,
       data: {
@@ -153,6 +159,11 @@ const updateEvent = async (req, res, next) => {
        status, eventId]
     );
 
+    req.auditEntityId = result.rows[0].id;
+    req.auditDetails = {
+      changed_fields: Object.keys(req.body || {}),
+    };
+
     res.json({ success: true, data: { event: result.rows[0] } });
   } catch (err) {
     next(err);
@@ -165,7 +176,123 @@ const deleteEvent = async (req, res, next) => {
     const { eventId } = req.params;
     const result = await db.query(`UPDATE events SET status = 'archived', updated_at = NOW() WHERE id = $1`, [eventId]);
     if (result.rowCount === 0) throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
+    req.auditEntityId = eventId;
+    req.auditDetails = {
+      changed_fields: ['status'],
+      next_status: 'archived',
+    };
     res.json({ success: true, message: 'Evento archivado' });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// GET /api/superadmin/audit-logs
+const getAuditLogs = async (req, res, next) => {
+  try {
+    const {
+      page = 1,
+      limit = 50,
+      action,
+      entity,
+      eventId,
+      search,
+      from,
+      to,
+    } = req.query;
+
+    const offset = (page - 1) * limit;
+    const conditions = [];
+    const params = [];
+    let idx = 1;
+
+    if (action) {
+      conditions.push(`a.action = $${idx++}`);
+      params.push(action);
+    }
+
+    if (entity) {
+      conditions.push(`a.entity = $${idx++}`);
+      params.push(entity);
+    }
+
+    if (eventId) {
+      conditions.push(`a.event_id = $${idx++}`);
+      params.push(eventId);
+    }
+
+    if (from) {
+      conditions.push(`a.timestamp >= $${idx++}`);
+      params.push(from);
+    }
+
+    if (to) {
+      conditions.push(`a.timestamp <= $${idx++}`);
+      params.push(to);
+    }
+
+    if (search) {
+      conditions.push(`(
+        u.full_name ILIKE $${idx}
+        OR u.email ILIKE $${idx}
+        OR a.action ILIKE $${idx}
+        OR a.entity ILIKE $${idx}
+        OR COALESCE(a.ip::text, '') ILIKE $${idx}
+        OR COALESCE(a.user_agent, '') ILIKE $${idx}
+      )`);
+      params.push(`%${search}%`);
+      idx++;
+    }
+
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    const countResult = await db.query(
+      `SELECT COUNT(*)
+       FROM audit_logs a
+       LEFT JOIN users u ON u.id = a.user_id
+       ${where}`,
+      params
+    );
+
+    const result = await db.query(
+      `SELECT
+         a.id,
+         a.user_id,
+         a.role,
+         a.action,
+         a.entity,
+         a.entity_id,
+         a.event_id,
+         a.ip::text AS ip,
+         a.user_agent,
+         a.details,
+         a.timestamp,
+         u.full_name AS user_name,
+         u.email AS user_email,
+         e.name AS event_name
+       FROM audit_logs a
+       LEFT JOIN users u ON u.id = a.user_id
+       LEFT JOIN events e ON e.id = a.event_id
+       ${where}
+       ORDER BY a.timestamp DESC, a.id DESC
+       LIMIT $${idx++} OFFSET $${idx++}`,
+      [...params, limit, offset]
+    );
+
+    const total = parseInt(countResult.rows[0].count, 10);
+
+    res.json({
+      success: true,
+      data: {
+        logs: result.rows,
+        pagination: {
+          page,
+          limit,
+          total,
+          pages: Math.ceil(total / limit),
+        },
+      },
+    });
   } catch (err) {
     next(err);
   }
@@ -190,4 +317,4 @@ const getStats = async (req, res, next) => {
   }
 };
 
-module.exports = { getAllEvents, createEvent, updateEvent, deleteEvent, getStats };
+module.exports = { getAllEvents, createEvent, updateEvent, deleteEvent, getStats, getAuditLogs };

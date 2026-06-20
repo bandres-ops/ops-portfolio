@@ -147,14 +147,30 @@ io.on('connection', (socket) => {
         return;
       }
 
-      const latitude = data.latitude === undefined || data.latitude === null ? null : Number(data.latitude);
-      const longitude = data.longitude === undefined || data.longitude === null ? null : Number(data.longitude);
-      const accuracy = data.accuracy === undefined || data.accuracy === null ? null : Number(data.accuracy);
+      const latitude  = data.latitude  == null ? null : Number(data.latitude);
+      const longitude = data.longitude == null ? null : Number(data.longitude);
+      const accuracy  = data.accuracy  == null ? null : Number(data.accuracy);
 
-      if ((latitude !== null && Number.isNaN(latitude)) || (longitude !== null && Number.isNaN(longitude)) || (accuracy !== null && Number.isNaN(accuracy))) {
+      if (
+        latitude  === null || longitude === null ||
+        Number.isNaN(latitude) || Number.isNaN(longitude) ||
+        (accuracy !== null && Number.isNaN(accuracy)) ||
+        latitude  < -90  || latitude  > 90 ||
+        longitude < -180 || longitude > 180
+      ) {
         if (typeof ack === 'function') ack({ success: false, error: 'INVALID_PAYLOAD' });
         return;
       }
+
+      const timestamp = data.timestamp ? new Date(data.timestamp) : new Date();
+
+      // ── Persistir en DB ───────────────────────────────────────────────────
+      const db = require('./config/database');
+      await db.query(
+        `INSERT INTO staff_locations (staff_id, event_id, latitude, longitude, accuracy, timestamp)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [access.staffId, eventId, latitude, longitude, accuracy, timestamp.toISOString()]
+      );
 
       const payload = {
         eventId,
@@ -162,9 +178,10 @@ io.on('connection', (socket) => {
         latitude,
         longitude,
         accuracy,
-        timestamp: data.timestamp || new Date().toISOString(),
+        timestamp: timestamp.toISOString(),
       };
 
+      // ── Broadcast en tiempo real ──────────────────────────────────────────
       io.to(`event:${eventId}`).emit('staff:locations-update', payload);
 
       if (typeof ack === 'function') ack({ success: true });

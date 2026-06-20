@@ -1,0 +1,7 @@
+/*
+ * StaffManagementPage.css
+ * Layout-level styles for the /event/:id/staff page.
+ * Component-level styles are in src/components/staff/staff.css
+ */
+
+/* El CSS de componentes se importa directamente en StaffManagementPage.jsx */

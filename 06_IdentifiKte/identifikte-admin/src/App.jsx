@@ -3,6 +3,8 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import LoginPage from './pages/LoginPage';
 import SuperAdminPage from './pages/SuperAdminPage';
 import EventDashboardPage from './pages/EventDashboardPage';
+import StaffManagementPage from './pages/StaffManagementPage';
+import { ToastProvider } from './context/ToastContext';
 
 function ProtectedRoute({ children, roles }) {
   const { user, loading } = useAuth();
@@ -34,6 +36,12 @@ function AppRoutes() {
           <EventDashboardPage />
         </ProtectedRoute>
       } />
+      
+      <Route path="/event/:eventId/staff" element={
+        <ProtectedRoute roles={['superadmin', 'admin', 'staff']}>
+          <StaffManagementPage />
+        </ProtectedRoute>
+      } />
 
       <Route path="/" element={
         user
@@ -50,7 +58,9 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <AppRoutes />
+        <ToastProvider>
+          <AppRoutes />
+        </ToastProvider>
       </AuthProvider>
     </BrowserRouter>
   );

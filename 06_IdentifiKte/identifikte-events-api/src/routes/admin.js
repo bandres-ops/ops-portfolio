@@ -3,6 +3,7 @@ const router = express.Router({ mergeParams: true });
 const { requireAuth, requireEventAccess, requirePermission, PERMISSIONS } = require('../middleware/auth');
 const { getRegistrations, markPaid, cancelRegistration, getEventStats } = require('../controllers/adminController');
 const { getStaff, addStaff, updateStaff, removeStaff } = require('../controllers/staffController');
+const { postLocation, getLocations } = require('../controllers/locationController');
 const { validateRequest } = require('../middleware/validateRequest');
 const {
   getRegistrationsValidation,
@@ -13,6 +14,8 @@ const {
   addStaffValidation,
   updateStaffValidation,
   removeStaffValidation,
+  postLocationValidation,
+  getLocationsValidation,
 } = require('../validation/requestSchemas');
 
 router.use(requireAuth, requireEventAccess);
@@ -28,5 +31,9 @@ router.get('/:eventId/staff', requirePermission(PERMISSIONS.STAFF_READ), validat
 router.post('/:eventId/staff', requirePermission(PERMISSIONS.STAFF_CREATE), validateRequest(addStaffValidation), addStaff);
 router.patch('/:eventId/staff/:staffId', requirePermission(PERMISSIONS.STAFF_UPDATE), validateRequest(updateStaffValidation), updateStaff);
 router.delete('/:eventId/staff/:staffId', requirePermission(PERMISSIONS.STAFF_DELETE), validateRequest(removeStaffValidation), removeStaff);
+
+// Ubicación de staff
+router.post('/:eventId/location',  requirePermission(PERMISSIONS.LOCATION_UPDATE), validateRequest(postLocationValidation), postLocation);
+router.get('/:eventId/locations',  requirePermission(PERMISSIONS.LOCATION_READ),   validateRequest(getLocationsValidation), getLocations);
 
 module.exports = router;

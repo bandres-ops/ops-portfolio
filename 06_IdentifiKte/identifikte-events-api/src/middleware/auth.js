@@ -10,6 +10,8 @@ const PERMISSIONS = {
   STAFF_CREATE: 'staff.create',
   STAFF_UPDATE: 'staff.update',
   STAFF_DELETE: 'staff.delete',
+  LOCATION_UPDATE: 'location.update',
+  LOCATION_READ: 'location.read',
   SUPERADMIN_STATS_READ: 'superadmin.stats.read',
   SUPERADMIN_EVENTS_READ: 'superadmin.events.read',
   SUPERADMIN_EVENTS_CREATE: 'superadmin.events.create',
@@ -21,6 +23,7 @@ const ROLE_DEFAULT_PERMISSIONS = {
   checker: {
     [PERMISSIONS.REGISTRATIONS_READ]: true,
     [PERMISSIONS.REGISTRATIONS_MARK_PAID]: true,
+    [PERMISSIONS.LOCATION_UPDATE]: true,
   },
   lead: {
     [PERMISSIONS.REGISTRATIONS_READ]: true,
@@ -28,6 +31,8 @@ const ROLE_DEFAULT_PERMISSIONS = {
     [PERMISSIONS.REGISTRATIONS_CANCEL]: true,
     [PERMISSIONS.EVENT_STATS_READ]: true,
     [PERMISSIONS.STAFF_READ]: true,
+    [PERMISSIONS.LOCATION_UPDATE]: true,
+    [PERMISSIONS.LOCATION_READ]: true,
   },
   coordinator: {
     [PERMISSIONS.REGISTRATIONS_READ]: true,
@@ -38,6 +43,8 @@ const ROLE_DEFAULT_PERMISSIONS = {
     [PERMISSIONS.STAFF_CREATE]: true,
     [PERMISSIONS.STAFF_UPDATE]: true,
     [PERMISSIONS.STAFF_DELETE]: true,
+    [PERMISSIONS.LOCATION_UPDATE]: true,
+    [PERMISSIONS.LOCATION_READ]: true,
   },
 };
 
@@ -50,6 +57,8 @@ const EVENT_PERMISSION_KEYS = [
   PERMISSIONS.STAFF_CREATE,
   PERMISSIONS.STAFF_UPDATE,
   PERMISSIONS.STAFF_DELETE,
+  PERMISSIONS.LOCATION_UPDATE,
+  PERMISSIONS.LOCATION_READ,
 ];
 
 const mergePermissions = (...permissionSets) =>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { X, Loader2, AlertCircle } from 'lucide-react';
 import api from '../../services/api';
+import { useToast } from '../../context/ToastContext';
 
 const initialForm = {
   name: '',
@@ -80,6 +81,7 @@ function validate(values) {
 
 export default function CreateEventModal({ open, onClose, onCreated, events = [] }) {
   const adminOptions = useMemo(() => normalizeAdminOptions(events), [events]);
+  const toast = useToast();
   const [form, setForm] = useState(() => ({
     ...initialForm,
     status: 'draft',
@@ -152,12 +154,14 @@ export default function CreateEventModal({ open, onClose, onCreated, events = []
       }
 
       onCreated?.();
+      toast.success(`Evento "${form.name.trim()}" creado exitosamente.`);
       onClose();
     } catch (err) {
-      setSubmitError(
+      const msg =
         err.response?.data?.error?.message ||
-        'No se pudo crear el evento. Revisá los datos e intentá de nuevo.'
-      );
+        'No se pudo crear el evento. Revisá los datos e intentá de nuevo.';
+      setSubmitError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }

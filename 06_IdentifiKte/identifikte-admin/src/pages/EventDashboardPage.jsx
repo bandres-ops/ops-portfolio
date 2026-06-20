@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import api from '../services/api';
+import { useToast } from '../context/ToastContext';
 import { Search, CheckCircle, Clock, Users, Download, ChevronUp, ChevronDown } from 'lucide-react';
 import './EventDashboardPage.css';
 
@@ -13,6 +14,7 @@ const PAY_STATUS = {
 
 export default function EventDashboardPage() {
   const { eventId } = useParams();
+  const toast = useToast();
   const [registrations, setRegistrations] = useState([]);
   const [stats, setStats] = useState(null);
   const [search, setSearch] = useState('');
@@ -44,9 +46,11 @@ export default function EventDashboardPage() {
     setMarkingId(regId);
     try {
       await api.post(`/api/events/${eventId}/registrations/${regId}/mark-paid`);
+      toast.success('Pago registrado correctamente.');
       fetchData();
     } catch (err) {
       console.error(err);
+      toast.error(err.response?.data?.error?.message || 'Error al registrar el pago.');
     } finally {
       setMarkingId(null);
     }

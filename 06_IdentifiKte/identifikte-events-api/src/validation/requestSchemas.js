@@ -155,6 +155,35 @@ const updateStaffBodySchema = z
 const staffActionParamsSchema = staffParamsSchema;
 const registrationActionParamsSchema = registrationParamsSchema;
 
+// ── Location ──────────────────────────────────────────────────────────────────
+
+const postLocationBodySchema = z
+  .object({
+    latitude: z
+      .number({ required_error: 'latitude es obligatorio', invalid_type_error: 'latitude debe ser un número' })
+      .min(-90,  'latitude debe estar entre -90 y 90')
+      .max(90,   'latitude debe estar entre -90 y 90'),
+    longitude: z
+      .number({ required_error: 'longitude es obligatorio', invalid_type_error: 'longitude debe ser un número' })
+      .min(-180, 'longitude debe estar entre -180 y 180')
+      .max(180,  'longitude debe estar entre -180 y 180'),
+    accuracy: z.number().positive('accuracy debe ser mayor a 0').optional().nullable(),
+    timestamp: z.string().datetime({ message: 'timestamp debe ser ISO 8601' }).optional().nullable(),
+  })
+  .strict();
+
+const getLocationsQuerySchema = z
+  .object({
+    history: z.enum(['true', 'false']).optional(),
+    hours: z.coerce
+      .number()
+      .int()
+      .min(1,  'hours debe ser al menos 1')
+      .max(24, 'hours no puede superar 24')
+      .optional(),
+  })
+  .strict();
+
 module.exports = {
   loginValidation: { body: loginBodySchema },
   refreshValidation: { body: refreshBodySchema },
@@ -183,6 +212,15 @@ module.exports = {
     body: updateStaffBodySchema,
   },
   removeStaffValidation: { params: staffActionParamsSchema },
+  // Location
+  postLocationValidation: {
+    params: eventIdParamsSchema,
+    body: postLocationBodySchema,
+  },
+  getLocationsValidation: {
+    params: eventIdParamsSchema,
+    query: getLocationsQuerySchema,
+  },
   registrationStatusFields,
   registrationSortFields,
 };

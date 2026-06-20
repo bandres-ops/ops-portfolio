@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import { useToast } from '../context/ToastContext';
 import './LoginPage.css';
 
 export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const toast = useToast();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -17,10 +19,13 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const user = await login(email, password);
+      toast.success('¡Bienvenido! Sesión iniciada correctamente.');
       if (user.role === 'superadmin') navigate('/superadmin');
       else navigate(`/event/${user.eventId}`);
     } catch (err) {
-      setError(err.response?.data?.error?.message || 'Error al iniciar sesión');
+      const msg = err.response?.data?.error?.message || 'Error al iniciar sesión';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }

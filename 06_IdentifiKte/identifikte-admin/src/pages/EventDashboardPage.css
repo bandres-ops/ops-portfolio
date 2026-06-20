@@ -55,6 +55,13 @@
   transition: width 0.6s ease;
 }
 
+.report-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
 /* Table */
 .table-container {
   background: var(--color-surface-white);

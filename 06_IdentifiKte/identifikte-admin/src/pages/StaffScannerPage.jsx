@@ -14,10 +14,12 @@ import {
   TriangleAlert,
   XCircle,
   History,
+  Download,
 } from 'lucide-react';
 
 import Sidebar from '../components/Sidebar';
 import api from '../services/api';
+import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
 import './StaffScannerPage.css';
 
@@ -98,6 +100,7 @@ export default function StaffScannerPage() {
   const [lastResult, setLastResult] = useState(null);
   const [recentValid, setRecentValid] = useState([]);
   const [barcodeSupport] = useState(() => typeof window !== 'undefined' && 'BarcodeDetector' in window);
+  const [exporting, setExporting] = useState(false);
 
   const stopCamera = () => {
     if (scanTimerRef.current) {
@@ -194,6 +197,27 @@ export default function StaffScannerPage() {
       if (manualInputRef.current) {
         manualInputRef.current.focus();
       }
+    }
+  };
+
+  const handleExportCheckins = async (format) => {
+    setExporting(true);
+    try {
+      const response = await api.get(`/api/events/${eventId}/exports/checkins`, {
+        params: {
+          page: 1,
+          limit: 100,
+          format,
+        },
+        responseType: 'blob',
+      });
+      downloadResponseFile(response, `checkins-${eventId}.${format}`);
+      toast.success('Exportación de check-ins generada.');
+    } catch (err) {
+      console.error(err);
+      toast.error(err.response?.data?.error?.message || 'No se pudo exportar los check-ins.');
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -315,6 +339,16 @@ export default function StaffScannerPage() {
                 {barcodeSupport ? <ScanLine size={13} /> : <TriangleAlert size={13} />}
                 {barcodeSupport ? 'QR automatico' : 'Manual requerido'}
               </span>
+              <div className="scanner-export-actions">
+                <button className="btn-secondary" onClick={() => handleExportCheckins('csv')} disabled={exporting}>
+                  <Download size={13} />
+                  CSV
+                </button>
+                <button className="btn-secondary" onClick={() => handleExportCheckins('xlsx')} disabled={exporting}>
+                  <Download size={13} />
+                  XLSX
+                </button>
+              </div>
             </div>
           </div>
 

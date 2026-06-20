@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Plus, Search, AlertCircle } from 'lucide-react';
+import { Plus, Search, AlertCircle, Download } from 'lucide-react';
 
 import Sidebar from '../components/Sidebar';
+import api from '../services/api';
+import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
 
 // ── Componentes de Staff ──────────────────────────────────────────────────────
@@ -36,6 +38,7 @@ export default function StaffManagementPage() {
   const [editTarget, setEditTarget] = useState(null);   // staff object | null
   const [deactivateTarget, setDeactivateTarget] = useState(null); // staff object | null
   const [deactivating, setDeactivating] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   // ── Filtrado local ────────────────────────────────────────────────────────
   const filteredStaff = useMemo(() => {
@@ -76,6 +79,28 @@ export default function StaffManagementPage() {
     }
   };
 
+  const handleExport = async (format) => {
+    setExporting(true);
+    try {
+      const response = await api.get(`/api/events/${eventId}/exports/staff`, {
+        params: {
+          page: 1,
+          limit: 100,
+          search: search || undefined,
+          format,
+        },
+        responseType: 'blob',
+      });
+      downloadResponseFile(response, `staff-${eventId}.${format}`);
+      toast.success('Exportación de staff generada.');
+    } catch (err) {
+      console.error(err);
+      toast.error(err.response?.data?.error?.message || 'No se pudo exportar el staff.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   // ── Render ────────────────────────────────────────────────────────────────
   return (
     <div className="layout">
@@ -98,6 +123,16 @@ export default function StaffManagementPage() {
             <Plus size={15} />
             Agregar Staff
           </button>
+          <div className="report-export-actions">
+            <button className="btn-secondary" onClick={() => handleExport('csv')} disabled={exporting}>
+              <Download size={15} />
+              Staff CSV
+            </button>
+            <button className="btn-secondary" onClick={() => handleExport('xlsx')} disabled={exporting}>
+              <Download size={15} />
+              Staff XLSX
+            </button>
+          </div>
         </div>
 
         {/* Error de carga */}

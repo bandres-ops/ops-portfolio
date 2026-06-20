@@ -186,6 +186,7 @@ const corsOptions = {
   },
   methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
   credentials: true,
+  exposedHeaders: ['Content-Disposition'],
 };
 
 const secureCookie = (() => {

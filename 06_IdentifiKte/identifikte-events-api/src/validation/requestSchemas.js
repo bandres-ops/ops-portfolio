@@ -104,6 +104,7 @@ const registrationSortFields = [
   'paid_at',
 ];
 const registrationStatusFields = ['pending', 'paid', 'failed', 'refunded'];
+const exportFormatFields = ['csv', 'xlsx'];
 
 const eventStatusFields = ['draft', 'active', 'finished', 'archived'];
 const staffRoleFields = ['coordinator', 'checker', 'lead'];
@@ -298,6 +299,39 @@ const getAuditLogsQuerySchema = paginationQuerySchema(50, 100).extend({
   to: z.string().datetime({ message: 'to debe ser ISO 8601' }).optional(),
 });
 
+const exportQueryBaseSchema = z
+  .object({
+    page: z.coerce.number().int().min(1, 'La pagina debe ser mayor o igual a 1').default(1),
+    limit: z.coerce
+      .number()
+      .int()
+      .min(1, 'El limite debe ser mayor o igual a 1')
+      .max(100, 'El limite no puede superar 100')
+      .default(50),
+    format: z.enum(exportFormatFields).default('csv'),
+    search: z.string().trim().min(1).optional(),
+  })
+  .strict();
+
+const exportRegistrationsQuerySchema = exportQueryBaseSchema.extend({
+  status: z.enum(registrationStatusFields).optional(),
+  sort: z.enum(registrationSortFields).default('created_at'),
+});
+
+const exportPaymentsQuerySchema = exportQueryBaseSchema.extend({
+  status: z.enum(registrationStatusFields).optional(),
+  sort: z.enum(['created_at', 'paid_at', 'full_name', 'email', 'ticket_price']).default('paid_at'),
+});
+
+const exportStaffQuerySchema = exportQueryBaseSchema.extend({
+  status: z.enum(staffStatusFields).optional(),
+});
+
+const exportCheckinsQuerySchema = exportQueryBaseSchema.extend({
+  from: z.string().datetime({ message: 'from debe ser ISO 8601' }).optional(),
+  to: z.string().datetime({ message: 'to debe ser ISO 8601' }).optional(),
+});
+
 module.exports = {
   loginValidation: { body: loginBodySchema },
   refreshValidation: { body: refreshBodySchema },
@@ -312,6 +346,7 @@ module.exports = {
   },
   deleteEventValidation: { params: eventIdParamsSchema },
   getEventStatsValidation: { params: eventIdParamsSchema },
+  getEventFinanceDashboardValidation: { params: eventIdParamsSchema },
   getPublicEventValidation: { params: publicEventParamsSchema },
   createPublicRegistrationValidation: {
     params: publicEventParamsSchema,
@@ -351,6 +386,22 @@ module.exports = {
   getLocationsValidation: {
     params: eventIdParamsSchema,
     query: getLocationsQuerySchema,
+  },
+  exportRegistrationsValidation: {
+    params: eventIdParamsSchema,
+    query: exportRegistrationsQuerySchema,
+  },
+  exportPaymentsValidation: {
+    params: eventIdParamsSchema,
+    query: exportPaymentsQuerySchema,
+  },
+  exportStaffValidation: {
+    params: eventIdParamsSchema,
+    query: exportStaffQuerySchema,
+  },
+  exportCheckinsValidation: {
+    params: eventIdParamsSchema,
+    query: exportCheckinsQuerySchema,
   },
   getAuditLogsValidation: {
     query: getAuditLogsQuerySchema,

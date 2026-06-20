@@ -2,7 +2,21 @@ const express = require('express');
 const router = express.Router({ mergeParams: true });
 const { requireAuth, requireEventAccess, requirePermission, requireStaffAccess, PERMISSIONS } = require('../middleware/auth');
 const { auditAction } = require('../middleware/audit');
-const { getRegistrations, markPaid, resendRegistrationQr, scanRegistration, cancelRegistration, getEventStats } = require('../controllers/adminController');
+const {
+  getRegistrations,
+  markPaid,
+  resendRegistrationQr,
+  scanRegistration,
+  cancelRegistration,
+  getEventStats,
+} = require('../controllers/adminController');
+const { getEventFinanceDashboard } = require('../controllers/financeController');
+const {
+  exportRegistrations,
+  exportPayments,
+  exportStaff,
+  exportCheckins,
+} = require('../controllers/exportController');
 const {
   getEventRegistrationFormSchema,
   updateEventRegistrationFormSchema,
@@ -13,6 +27,11 @@ const { validateRequest } = require('../middleware/validateRequest');
 const {
   getRegistrationsValidation,
   getEventStatsValidation,
+  getEventFinanceDashboardValidation,
+  exportRegistrationsValidation,
+  exportPaymentsValidation,
+  exportStaffValidation,
+  exportCheckinsValidation,
   markPaidValidation,
   scanRegistrationValidation,
   cancelRegistrationValidation,
@@ -32,6 +51,24 @@ router.use(requireAuth, requireEventAccess);
 // Inscripciones
 router.get('/:eventId/registrations', requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(getRegistrationsValidation), getRegistrations);
 router.get('/:eventId/stats', requirePermission(PERMISSIONS.EVENT_STATS_READ), validateRequest(getEventStatsValidation), getEventStats);
+router.get(
+  '/:eventId/finance-dashboard',
+  requirePermission(PERMISSIONS.EVENT_STATS_READ),
+  validateRequest(getEventFinanceDashboardValidation),
+  getEventFinanceDashboard
+);
+router.get(
+  '/:eventId/exports/registrations',
+  requirePermission(PERMISSIONS.REGISTRATIONS_READ),
+  validateRequest(exportRegistrationsValidation),
+  exportRegistrations
+);
+router.get(
+  '/:eventId/exports/payments',
+  requirePermission(PERMISSIONS.REGISTRATIONS_READ),
+  validateRequest(exportPaymentsValidation),
+  exportPayments
+);
 router.post('/:eventId/registrations/:regId/mark-paid', requirePermission(PERMISSIONS.REGISTRATIONS_MARK_PAID), validateRequest(markPaidValidation), auditAction({ action: 'mark_paid', entity: 'registration' }), markPaid);
 router.post('/:eventId/registrations/:regId/resend-qr', requirePermission(PERMISSIONS.REGISTRATIONS_MARK_PAID), validateRequest(resendRegistrationQrValidation), resendRegistrationQr);
 router.post('/:eventId/scanner/scan', requireStaffAccess, requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(scanRegistrationValidation), auditAction({ action: 'checkin_qr', entity: 'registration' }), scanRegistration);
@@ -41,6 +78,12 @@ router.put('/:eventId/form-schema', requirePermission(PERMISSIONS.EVENT_FORM_MAN
 
 // Staff
 router.get('/:eventId/staff', requirePermission(PERMISSIONS.STAFF_READ), validateRequest(getStaffValidation), getStaff);
+router.get(
+  '/:eventId/exports/staff',
+  requirePermission(PERMISSIONS.STAFF_READ),
+  validateRequest(exportStaffValidation),
+  exportStaff
+);
 router.post('/:eventId/staff', requirePermission(PERMISSIONS.STAFF_CREATE), validateRequest(addStaffValidation), auditAction({ action: 'create_staff', entity: 'staff' }), addStaff);
 router.patch('/:eventId/staff/:staffId', requirePermission(PERMISSIONS.STAFF_UPDATE), validateRequest(updateStaffValidation), auditAction({ action: 'edit_staff', entity: 'staff', getEntityId: (req) => req.params.staffId }), updateStaff);
 router.delete('/:eventId/staff/:staffId', requirePermission(PERMISSIONS.STAFF_DELETE), validateRequest(removeStaffValidation), auditAction({ action: 'deactivate_staff', entity: 'staff', getEntityId: (req) => req.params.staffId }), removeStaff);
@@ -58,6 +101,12 @@ router.get(
   requirePermission(PERMISSIONS.LOCATION_READ),
   validateRequest(getLocationsValidation),
   getLocations
+);
+router.get(
+  '/:eventId/exports/checkins',
+  requirePermission(PERMISSIONS.REGISTRATIONS_READ),
+  validateRequest(exportCheckinsValidation),
+  exportCheckins
 );
 
 module.exports = router;

@@ -6,6 +6,7 @@ import ResetPasswordPage from './pages/ResetPasswordPage';
 import SuperAdminPage from './pages/SuperAdminPage';
 import AuditLogPage from './pages/AuditLogPage';
 import EventDashboardPage from './pages/EventDashboardPage';
+import FinancialDashboardPage from './pages/FinancialDashboardPage';
 import EventFormBuilderPage from './pages/EventFormBuilderPage';
 import StaffManagementPage from './pages/StaffManagementPage';
 import OperationalMapPage from './pages/OperationalMapPage';
@@ -47,10 +48,20 @@ function AppRoutes() {
           <AuditLogPage />
         </ProtectedRoute>
       } />
+      <Route path="/superadmin/reports" element={
+        <ProtectedRoute roles={['superadmin']}>
+          <FinancialDashboardPage />
+        </ProtectedRoute>
+      } />
 
       <Route path="/event/:eventId" element={
         <ProtectedRoute roles={['superadmin', 'admin', 'staff']}>
           <EventDashboardPage />
+        </ProtectedRoute>
+      } />
+      <Route path="/event/:eventId/reports" element={
+        <ProtectedRoute roles={['superadmin', 'admin', 'staff']}>
+          <FinancialDashboardPage />
         </ProtectedRoute>
       } />
 

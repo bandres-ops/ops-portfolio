@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import api from '../services/api';
+import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
 import { Search, CheckCircle, Clock, Users, Download, ChevronUp, ChevronDown } from 'lucide-react';
 import './EventDashboardPage.css';
@@ -22,6 +23,7 @@ export default function EventDashboardPage() {
   const [filterStatus, setFilterStatus] = useState('');
   const [loading, setLoading] = useState(true);
   const [markingId, setMarkingId] = useState(null);
+  const [exportingKey, setExportingKey] = useState('');
 
   const fetchData = async () => {
     setLoading(true);
@@ -57,6 +59,31 @@ export default function EventDashboardPage() {
     }
   };
 
+  const handleExport = async (resource, format, extraParams = {}) => {
+    const key = `${resource}-${format}`;
+    setExportingKey(key);
+    try {
+      const response = await api.get(`/api/events/${eventId}/exports/${resource}`, {
+        params: {
+          page: 1,
+          limit: 100,
+          search: search || undefined,
+          status: filterStatus || undefined,
+          format,
+          ...extraParams,
+        },
+        responseType: 'blob',
+      });
+      downloadResponseFile(response, `${resource}-${eventId}.${format}`);
+      toast.success(`Exportación de ${resource} generada.`);
+    } catch (err) {
+      console.error(err);
+      toast.error(err.response?.data?.error?.message || 'No se pudo exportar el reporte.');
+    } finally {
+      setExportingKey('');
+    }
+  };
+
   const payRate = stats
     ? Math.round((parseInt(stats.paid) / Math.max(parseInt(stats.total), 1)) * 100)
     : 0;
@@ -70,10 +97,44 @@ export default function EventDashboardPage() {
             <h1 className="page-title">Inscripciones</h1>
             <p className="page-subtitle">Gestión de asistentes del evento</p>
           </div>
-          <button className="btn-secondary" id="btn-export-csv">
-            <Download size={15} />
-            Exportar CSV
-          </button>
+          <div className="report-export-actions">
+            <button
+              className="btn-secondary"
+              id="btn-export-registrations-csv"
+              onClick={() => handleExport('registrations', 'csv')}
+              disabled={Boolean(exportingKey)}
+            >
+              <Download size={15} />
+              Inscripciones CSV
+            </button>
+            <button
+              className="btn-secondary"
+              id="btn-export-registrations-xlsx"
+              onClick={() => handleExport('registrations', 'xlsx')}
+              disabled={Boolean(exportingKey)}
+            >
+              <Download size={15} />
+              Inscripciones XLSX
+            </button>
+            <button
+              className="btn-secondary"
+              id="btn-export-payments-csv"
+              onClick={() => handleExport('payments', 'csv', { status: 'paid' })}
+              disabled={Boolean(exportingKey)}
+            >
+              <Download size={15} />
+              Pagos CSV
+            </button>
+            <button
+              className="btn-secondary"
+              id="btn-export-payments-xlsx"
+              onClick={() => handleExport('payments', 'xlsx', { status: 'paid' })}
+              disabled={Boolean(exportingKey)}
+            >
+              <Download size={15} />
+              Pagos XLSX
+            </button>
+          </div>
         </div>
 
         {stats && (

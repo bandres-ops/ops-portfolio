@@ -5,3 +5,10 @@
  */
 
 /* El CSS de componentes se importa directamente en StaffManagementPage.jsx */
+
+.report-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}

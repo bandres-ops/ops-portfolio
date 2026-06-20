@@ -166,12 +166,14 @@ export default function SuperAdminPage() {
           )}
         </div>
 
-        <CreateEventModal
-          open={isCreateOpen}
-          onClose={() => setIsCreateOpen(false)}
-          onCreated={refreshEvents}
-          events={events}
-        />
+        {isCreateOpen && (
+          <CreateEventModal
+            open={isCreateOpen}
+            onClose={() => setIsCreateOpen(false)}
+            onCreated={refreshEvents}
+            events={events}
+          />
+        )}
       </main>
     </div>
   );

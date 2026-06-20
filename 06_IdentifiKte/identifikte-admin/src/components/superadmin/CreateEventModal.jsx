@@ -80,26 +80,16 @@ function validate(values) {
 
 export default function CreateEventModal({ open, onClose, onCreated, events = [] }) {
   const adminOptions = useMemo(() => normalizeAdminOptions(events), [events]);
-  const [form, setForm] = useState(initialForm);
+  const [form, setForm] = useState(() => ({
+    ...initialForm,
+    status: 'draft',
+    adminId: adminOptions[0]?.id || '',
+  }));
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
-
-    setForm((current) => ({
-      ...initialForm,
-      status: current.status || 'draft',
-      adminId: current.adminId || adminOptions[0]?.id || '',
-    }));
-    setErrors({});
-    setSubmitError('');
-  }, [open, adminOptions]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-
     const onKeyDown = (event) => {
       if (event.key === 'Escape' && !loading) {
         onClose();
@@ -113,7 +103,7 @@ export default function CreateEventModal({ open, onClose, onCreated, events = []
       window.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = '';
     };
-  }, [open, loading, onClose]);
+  }, [loading, onClose]);
 
   if (!open) return null;
 

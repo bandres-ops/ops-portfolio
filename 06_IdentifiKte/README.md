@@ -57,8 +57,27 @@ Variables de entorno:
 | `SMTP_PASS` | No | Contrasena SMTP. |
 | `SMTP_FROM` | No | Remitente visible del email. |
 | `LOG_LEVEL` | No | Nivel de logs de `pino`. Default: `info`. |
+| `BACKUP_DATABASE_URL` | No | URL alternativa para correr backups contra una replica o usuario dedicado. Si no se define, se usa `DATABASE_URL`. |
+| `RESTORE_DATABASE_URL` | No | URL destino para restaurar backups. Si no se define, se usa `DATABASE_URL`. |
+| `BACKUP_DIR` | No | Directorio donde se guardan los `.dump`. Default sugerido por entorno en los ejemplos `.env*.example`. |
+| `BACKUP_RETENTION_DAYS` | No | Dias a conservar. Default: `30`. |
+| `BACKUP_COMPRESSION_LEVEL` | No | Nivel de compresion de `pg_dump` entre `0` y `9`. Default: `6`. |
+| `BACKUP_NAME_PREFIX` | No | Prefijo del archivo de backup. |
+| `PG_DUMP_PATH` | No | Binario de `pg_dump`. Default: `pg_dump`. |
+| `PG_RESTORE_PATH` | No | Binario de `pg_restore`. Default: `pg_restore`. |
 | `SUPERADMIN_EMAIL` | No | Necesaria solo para `npm run seed`. |
 | `SUPERADMIN_PASSWORD` | No | Necesaria solo para `npm run seed`. |
+
+## Backups PostgreSQL
+
+La estrategia recomendada para cada entorno es:
+
+- backup diario con `npm run db:backup`
+- retencion de 30 dias
+- compresion nativa de `pg_dump`
+- restauracion documentada en [docs/disaster-recovery.md](docs/disaster-recovery.md)
+
+Los scripts viven en `identifikte-events-api/scripts/postgres-backup.js` y se pueden programar con cron, systemd timers o Task Scheduler segun el entorno.
 
 ## Frontend
 

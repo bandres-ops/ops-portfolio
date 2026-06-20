@@ -14,7 +14,11 @@
     "db:migrate": "node scripts/migrate.js up",
     "db:migrate:down": "node scripts/migrate.js down",
     "db:migrate:status": "node scripts/migrate.js status",
-    "db:migrate:reset": "node scripts/migrate.js reset"
+    "db:migrate:reset": "node scripts/migrate.js reset",
+    "db:backup": "node scripts/postgres-backup.js backup",
+    "db:backup:list": "node scripts/postgres-backup.js list",
+    "db:backup:prune": "node scripts/postgres-backup.js prune",
+    "db:restore": "node scripts/postgres-backup.js restore"
   },
   "keywords": [],
   "author": "",

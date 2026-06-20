@@ -37,7 +37,7 @@ Backend en Node.js + Express + PostgreSQL.
 ## Configuracion SMTP
 
 El backend envia el email con QR automaticamente cuando una inscripcion queda `paid` y tambien permite reenviarlo manualmente desde el endpoint admin.
-Tambien usa SMTP para los enlaces de recuperacion de contraseña del panel.
+Tambien usa SMTP para los enlaces de recuperacion de contrasena del panel.
 
 Variables necesarias:
 
@@ -54,7 +54,7 @@ Notas operativas:
 - Si el SMTP no esta configurado, la API sigue funcionando y solo registra el fallo al intentar enviar.
 - El QR se adjunta como imagen PNG y tambien se incrusta en la plantilla HTML responsive.
 - El reenvio manual esta disponible en `POST /api/events/:eventId/registrations/:regId/resend-qr`.
-- La recuperacion de contraseña usa `POST /api/auth/password-reset/request` y `POST /api/auth/password-reset/confirm`.
+- La recuperacion de contrasena usa `POST /api/auth/password-reset/request` y `POST /api/auth/password-reset/confirm`.
 
 ## Seed inicial
 
@@ -86,8 +86,8 @@ La API valida `PORT`, `DATABASE_URL`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, `FRONT
 Por defecto:
 
 - `development` permite localhost y Vite dev server.
-- `staging` solo permite `FRONTEND_URL` más los orígenes extra declarados.
-- `production` solo permite `FRONTEND_URL` más los orígenes extra declarados.
+- `staging` solo permite `FRONTEND_URL` mas los orígenes extra declarados.
+- `production` solo permite `FRONTEND_URL` mas los orígenes extra declarados.
 
 La cookie `HttpOnly` de refresh queda alineada con el entorno:
 
@@ -110,4 +110,28 @@ Para rollback:
 npm run db:migrate:down
 ```
 
-Más detalles en [docs/database-migrations.md](../docs/database-migrations.md).
+Mas detalles en [docs/database-migrations.md](../docs/database-migrations.md).
+
+## Backups PostgreSQL
+
+Variables de entorno adicionales:
+
+- `BACKUP_DATABASE_URL`: URL opcional para correr backups contra una replica o usuario dedicado. Si no se define, se usa `DATABASE_URL`.
+- `RESTORE_DATABASE_URL`: URL opcional para restaurar backups. Si no se define, se usa `DATABASE_URL`.
+- `BACKUP_DIR`: directorio donde se escriben los backups. Los ejemplos por entorno usan `./backups/<entorno>`.
+- `BACKUP_RETENTION_DAYS`: dias a conservar. Default `30`.
+- `BACKUP_COMPRESSION_LEVEL`: nivel de compresion de `pg_dump` entre `0` y `9`. Default `6`.
+- `BACKUP_NAME_PREFIX`: prefijo del archivo de backup.
+- `PG_DUMP_PATH`: binario de `pg_dump`. Default `pg_dump`.
+- `PG_RESTORE_PATH`: binario de `pg_restore`. Default `pg_restore`.
+
+Comandos disponibles:
+
+```bash
+npm run db:backup
+npm run db:backup:list
+npm run db:backup:prune
+npm run db:restore -- backups/identifikte-production-2026-06-20T02-00-00Z.dump
+```
+
+La restauracion completa, la automatizacion diaria y el plan de disaster recovery estan documentados en [docs/disaster-recovery.md](../docs/disaster-recovery.md).

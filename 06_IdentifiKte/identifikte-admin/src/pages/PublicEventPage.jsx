@@ -175,6 +175,13 @@ export default function PublicEventPage() {
       );
 
       const createdRegistration = data?.data?.registration;
+      const checkoutUrl = data?.data?.checkout?.checkoutUrl;
+
+      if (checkoutUrl) {
+        window.location.href = checkoutUrl;
+        return;
+      }
+
       setSuccessMessage(
         createdRegistration
           ? `Inscripcion registrada. Te esperamos con el email ${createdRegistration.email}.`
@@ -338,7 +345,7 @@ export default function PublicEventPage() {
             ) : (
               <div className="registration-banner registration-banner-info">
                 <CheckCircle2 size={16} />
-                Tu inscripcion quedara guardada con estado inicial <strong>pending</strong>.
+                Tu inscripcion quedara guardada y, si requiere pago, te enviaremos al checkout de Mercado Pago.
               </div>
             )}
 

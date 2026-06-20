@@ -5,7 +5,7 @@ Backend en Node.js + Express + PostgreSQL.
 ## Inicio rapido
 
 1. Copiar `./.env.example` a `./.env`.
-2. Completar `DATABASE_URL`, `JWT_SECRET` y `JWT_REFRESH_SECRET`.
+2. Completar `DATABASE_URL`, `JWT_SECRET`, `JWT_REFRESH_SECRET` y las variables de Mercado Pago si vas a cobrar.
 3. Instalar dependencias con `npm install`.
 4. Levantar la API con `npm run dev`.
 
@@ -16,6 +16,10 @@ Backend en Node.js + Express + PostgreSQL.
 - `JWT_REFRESH_SECRET`: firma de refresh tokens.
 - `PORT`: puerto del servidor. Default `3000`.
 - `FRONTEND_URL`: URL del frontend para links generados por la API. Default `http://localhost:5173`.
+- `PUBLIC_API_URL`: URL publica del backend. Se usa para construir el webhook de Mercado Pago.
+- `MERCADOPAGO_ACCESS_TOKEN`: access token privado de Mercado Pago.
+- `MERCADOPAGO_WEBHOOK_URL`: URL publica exacta donde Mercado Pago enviara webhooks.
+- `MERCADOPAGO_CURRENCY_ID`: moneda del checkout. Default `ARS`.
 - `LOG_LEVEL`: nivel de logs de `pino`. Default `info`.
 - `SUPERADMIN_EMAIL`: requerido solo para `npm run seed`.
 - `SUPERADMIN_PASSWORD`: requerido solo para `npm run seed`.

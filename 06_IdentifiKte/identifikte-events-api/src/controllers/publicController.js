@@ -1,9 +1,6 @@
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
-const {
-  normalizeRegistrationFormSchema,
-  validateRegistrationSubmission,
-} = require('../services/registrationFormSchema');
+const { normalizeRegistrationFormSchema } = require('../services/registrationFormSchema');
 
 const mapPublicEvent = (event) => {
   const capacity = Number(event.capacity || 0);
@@ -46,7 +43,7 @@ const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
         e.status,
         COALESCE(NULLIF(e.settings->>'capacity', '')::int, 0) AS capacity,
         COALESCE(NULLIF(e.settings->>'price', '')::numeric, 0) AS price,
-        COUNT(r.id) FILTER (WHERE r.payment_status <> 'refunded') AS occupied_spots
+        COUNT(r.id) FILTER (WHERE r.payment_status IN ('pending', 'paid')) AS occupied_spots
       FROM events e
       LEFT JOIN registrations r ON r.event_id = e.id
       WHERE e.slug = $1
@@ -79,69 +76,4 @@ const getPublicEventBySlug = async (req, res, next) => {
   }
 };
 
-const createPublicRegistration = async (req, res, next) => {
-  try {
-    const { slug } = req.params;
-
-    const event = await loadPublicEventBySlug(slug, { includeFinished: false });
-    if (event.availableSpots <= 0) {
-      throw new AppError('No hay cupos disponibles', 409, 'SOLD_OUT');
-    }
-
-    const { coreValues, additionalData } = validateRegistrationSubmission(
-      event.registrationFormSchema,
-      req.body
-    );
-
-    const result = await db.query(
-      `
-        INSERT INTO registrations (
-          event_id,
-          full_name,
-          email,
-          phone,
-          ticket_type,
-          additional_data,
-          payment_status
-        )
-        VALUES ($1, $2, $3, $4, $5, $6::jsonb, 'pending')
-        RETURNING *
-      `,
-      [
-        event.id,
-        coreValues.full_name,
-        coreValues.email.toLowerCase(),
-        coreValues.phone,
-        coreValues.ticket_type,
-        JSON.stringify(additionalData),
-      ]
-    );
-
-    const registration = result.rows[0];
-
-    res.status(201).json({
-      success: true,
-      data: {
-        registration: {
-          id: registration.id,
-          eventId: registration.event_id,
-          full_name: registration.full_name,
-          email: registration.email,
-          phone: registration.phone,
-          ticket_type: registration.ticket_type,
-          additional_data: registration.additional_data,
-          payment_status: registration.payment_status,
-          created_at: registration.created_at,
-        },
-      },
-    });
-  } catch (err) {
-    if (err?.code === '23505') {
-      return next(new AppError('Ya existe una inscripción con ese email para este evento', 409, 'REGISTRATION_DUPLICATE'));
-    }
-
-    next(err);
-  }
-};
-
-module.exports = { getPublicEventBySlug, createPublicRegistration };
+module.exports = { getPublicEventBySlug, loadPublicEventBySlug };

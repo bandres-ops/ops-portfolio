@@ -103,7 +103,7 @@ const registrationSortFields = [
   'ticket_price',
   'paid_at',
 ];
-const registrationStatusFields = ['pending', 'paid', 'refunded'];
+const registrationStatusFields = ['pending', 'paid', 'failed', 'refunded'];
 
 const eventStatusFields = ['draft', 'active', 'finished', 'archived'];
 const staffRoleFields = ['coordinator', 'checker', 'lead'];
@@ -204,6 +204,12 @@ const markPaidBodySchema = z
   })
   .strict();
 
+const scannerBodySchema = z
+  .object({
+    code: z.string().trim().min(1, 'Codigo QR requerido').max(255, 'Codigo QR demasiado largo'),
+  })
+  .strict();
+
 const addStaffBodySchema = z
   .object({
     email: z.string().trim().min(1, 'Email requerido').email('Email inválido'),
@@ -282,6 +288,10 @@ module.exports = {
   markPaidValidation: {
     params: registrationActionParamsSchema,
     body: markPaidBodySchema,
+  },
+  scanRegistrationValidation: {
+    params: eventIdParamsSchema,
+    body: scannerBodySchema,
   },
   cancelRegistrationValidation: { params: registrationActionParamsSchema },
   getStaffValidation: { params: eventIdParamsSchema },

@@ -9,6 +9,7 @@ import './EventDashboardPage.css';
 const PAY_STATUS = {
   paid:    { label: 'Pagado',   class: 'badge-success' },
   pending: { label: 'Pendiente', class: 'badge-warning' },
+  failed:  { label: 'Fallido',   class: 'badge-error' },
   refunded:{ label: 'Reembolso', class: 'badge-error' },
 };
 
@@ -92,6 +93,11 @@ export default function EventDashboardPage() {
               <span className="mini-stat-val">{stats.pending}</span>
               <span className="mini-stat-lbl">Pendientes</span>
             </div>
+            <div className="mini-stat error">
+              <Clock size={16} color="#EF4444" />
+              <span className="mini-stat-val">{stats.failed}</span>
+              <span className="mini-stat-lbl">Fallidos</span>
+            </div>
             <div className="mini-stat info">
               <CheckCircle size={16} color="#6366F1" />
               <span className="mini-stat-val">{stats.checked_in}</span>
@@ -109,7 +115,7 @@ export default function EventDashboardPage() {
         <div className="table-container">
           <div className="table-toolbar">
             <div className="filter-tabs">
-              {[['', 'Todos'], ['paid', 'Pagados'], ['pending', 'Pendientes']].map(([val, lbl]) => (
+              {[['', 'Todos'], ['paid', 'Pagados'], ['pending', 'Pendientes'], ['failed', 'Fallidos']].map(([val, lbl]) => (
                 <button
                   key={val}
                   id={`filter-${val || 'all'}`}

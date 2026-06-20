@@ -39,6 +39,10 @@ Variables de entorno:
 | `JWT_REFRESH_SECRET` | Si | Secreto para firmar refresh tokens. |
 | `PORT` | No | Puerto del servidor. Default: `3000`. |
 | `FRONTEND_URL` | No | URL del frontend para links generados desde la API. Default: `http://localhost:5173`. |
+| `PUBLIC_API_URL` | No | URL publica del backend para construir el webhook de Mercado Pago. |
+| `MERCADOPAGO_ACCESS_TOKEN` | Si para cobros | Access token privado de Mercado Pago. |
+| `MERCADOPAGO_WEBHOOK_URL` | Si para cobros | URL publica donde Mercado Pago enviara las notificaciones. |
+| `MERCADOPAGO_CURRENCY_ID` | No | Moneda del checkout. Default: `ARS`. |
 | `LOG_LEVEL` | No | Nivel de logs de `pino`. Default: `info`. |
 | `SUPERADMIN_EMAIL` | No | Necesaria solo para `npm run seed`. |
 | `SUPERADMIN_PASSWORD` | No | Necesaria solo para `npm run seed`. |

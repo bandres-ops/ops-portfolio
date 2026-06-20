@@ -2,6 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const http = require('http');
+const path = require('path');
 const { Server } = require('socket.io');
 const { logger } = require('./config/logger');
 const { requestLogger } = require('./middleware/requestLogger');
@@ -62,6 +63,7 @@ app.use(requestLogger);
 app.use(cors(corsOptions));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
 
 // Healthcheck
 app.get('/health', (req, res) => {

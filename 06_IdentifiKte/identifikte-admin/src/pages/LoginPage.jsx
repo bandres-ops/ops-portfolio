@@ -21,6 +21,7 @@ export default function LoginPage() {
       const user = await login(email, password);
       toast.success('¡Bienvenido! Sesión iniciada correctamente.');
       if (user.role === 'superadmin') navigate('/superadmin');
+      else if (user.role === 'staff') navigate(`/event/${user.eventId}/scanner`);
       else navigate(`/event/${user.eventId}`);
     } catch (err) {
       const msg = err.response?.data?.error?.message || 'Error al iniciar sesión';

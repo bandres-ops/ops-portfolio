@@ -6,6 +6,7 @@ import EventDashboardPage from './pages/EventDashboardPage';
 import EventFormBuilderPage from './pages/EventFormBuilderPage';
 import StaffManagementPage from './pages/StaffManagementPage';
 import OperationalMapPage from './pages/OperationalMapPage';
+import StaffScannerPage from './pages/StaffScannerPage';
 import PublicEventPage from './pages/PublicEventPage';
 import { ToastProvider } from './context/ToastContext';
 
@@ -42,6 +43,12 @@ function AppRoutes() {
         </ProtectedRoute>
       } />
 
+      <Route path="/event/:eventId/scanner" element={
+        <ProtectedRoute roles={['staff']}>
+          <StaffScannerPage />
+        </ProtectedRoute>
+      } />
+
       <Route path="/event/:eventId/forms" element={
         <ProtectedRoute roles={['superadmin', 'admin']}>
           <EventFormBuilderPage />
@@ -62,7 +69,16 @@ function AppRoutes() {
 
       <Route path="/" element={
         user
-          ? <Navigate to={user.role === 'superadmin' ? '/superadmin' : `/event/${user.eventId}`} replace />
+          ? (
+            <Navigate
+              to={user.role === 'superadmin'
+                ? '/superadmin'
+                : user.role === 'staff'
+                  ? `/event/${user.eventId}/scanner`
+                  : `/event/${user.eventId}`}
+              replace
+            />
+          )
           : <Navigate to="/login" replace />
       } />
 

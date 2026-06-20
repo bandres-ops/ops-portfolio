@@ -1,11 +1,25 @@
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
 const { registrationSortFields } = require('../validation/requestSchemas');
+const { ensureRegistrationQrCode } = require('../services/registrationQrCode');
 
 const registrationSortColumns = registrationSortFields.reduce((acc, field) => {
   acc[field] = field;
   return acc;
 }, {});
+
+const SCANNER_QR_PREFIX = 'identifikte:';
+
+const normalizeScannerCode = (value) => {
+  const trimmed = String(value || '').trim();
+  if (!trimmed) return '';
+
+  if (trimmed.toLowerCase().startsWith(SCANNER_QR_PREFIX)) {
+    return trimmed.slice(SCANNER_QR_PREFIX.length).trim().toLowerCase();
+  }
+
+  return trimmed.toLowerCase();
+};
 
 // GET /api/events/:eventId/registrations
 const getRegistrations = async (req, res, next) => {
@@ -28,16 +42,24 @@ const getRegistrations = async (req, res, next) => {
       params.push(status);
     }
     if (search) {
-      conditions.push(`(r.full_name ILIKE $${idx} OR r.email ILIKE $${idx})`);
+      conditions.push(`(
+        r.full_name ILIKE $${idx}
+        OR r.email ILIKE $${idx}
+        OR r.phone ILIKE $${idx}
+        OR r.ticket_type ILIKE $${idx}
+        OR r.qr_code ILIKE $${idx}
+        OR COALESCE(r.additional_data->>'dni', '') ILIKE $${idx}
+        OR COALESCE(r.additional_data->>'document', '') ILIKE $${idx}
+        OR COALESCE(r.additional_data->>'document_number', '') ILIKE $${idx}
+        OR COALESCE(r.additional_data->>'doc_number', '') ILIKE $${idx}
+      )`);
       params.push(`%${search}%`);
       idx++;
     }
 
     const where = `WHERE ${conditions.join(' AND ')}`;
 
-    const countResult = await db.query(
-      `SELECT COUNT(*) FROM registrations r ${where}`, params
-    );
+    const countResult = await db.query(`SELECT COUNT(*) FROM registrations r ${where}`, params);
 
     const result = await db.query(
       `SELECT r.*, r.qr_code AS "qrCodeValue"
@@ -50,11 +72,18 @@ const getRegistrations = async (req, res, next) => {
 
     const statsResult = await db.query(
       `SELECT
-        COUNT(*) AS total,
-        COUNT(*) FILTER (WHERE payment_status = 'paid') AS paid,
-        COUNT(*) FILTER (WHERE payment_status = 'pending') AS pending,
-        COUNT(*) FILTER (WHERE checked_in = true) AS checked_in
-       FROM registrations WHERE event_id = $1`,
+        e.id AS event_id,
+        e.name AS event_name,
+        e.status AS event_status,
+        COUNT(r.id) AS total,
+        COUNT(r.id) FILTER (WHERE r.payment_status = 'paid') AS paid,
+        COUNT(r.id) FILTER (WHERE r.payment_status = 'pending') AS pending,
+        COUNT(r.id) FILTER (WHERE r.payment_status = 'failed') AS failed,
+        COUNT(r.id) FILTER (WHERE r.checked_in = true) AS checked_in
+       FROM events e
+       LEFT JOIN registrations r ON r.event_id = e.id
+       WHERE e.id = $1
+       GROUP BY e.id`,
       [eventId]
     );
 
@@ -78,11 +107,15 @@ const getRegistrations = async (req, res, next) => {
 
 // POST /api/events/:eventId/registrations/:regId/mark-paid
 const markPaid = async (req, res, next) => {
+  const client = await db.pool.connect();
+
   try {
     const { eventId, regId } = req.params;
     const { notes } = req.body;
 
-    const result = await db.query(
+    await client.query('BEGIN');
+
+    const result = await client.query(
       `UPDATE registrations
        SET payment_status = 'paid', paid_at = NOW(), notes = COALESCE($1, notes), updated_at = NOW()
        WHERE id = $2 AND event_id = $3
@@ -90,19 +123,196 @@ const markPaid = async (req, res, next) => {
       [notes, regId, eventId]
     );
 
-    if (result.rows.length === 0) throw new AppError('Inscripción no encontrada', 404, 'NOT_FOUND');
+    if (result.rows.length === 0) {
+      throw new AppError('Inscripción no encontrada', 404, 'NOT_FOUND');
+    }
 
-    // Aquí se dispararía la generación del QR y envío de email (se implementará en Fase 3)
+    const qrResult = await ensureRegistrationQrCode(client, result.rows[0]);
+
+    await client.query('COMMIT');
+
     res.json({
       success: true,
       data: {
-        registration: result.rows[0],
+        registration: {
+          ...result.rows[0],
+          qr_code: qrResult.qrCode,
+          qr_image_url: qrResult.qrImageUrl,
+        },
+        qrGenerated: true,
         qrSent: false,
         deliveryMethod: 'email',
       },
     });
   } catch (err) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      // Ignore rollback errors.
+    }
+
     next(err);
+  } finally {
+    client.release();
+  }
+};
+
+// POST /api/events/:eventId/scanner/scan
+const scanRegistration = async (req, res, next) => {
+  const client = await db.pool.connect();
+
+  try {
+    const { eventId } = req.params;
+    const { code } = req.body;
+    const staffId = req.eventAccess?.staffId;
+    const normalizedCode = normalizeScannerCode(code);
+
+    if (!normalizedCode) {
+      throw new AppError('Codigo QR requerido', 400, 'VALIDATION_ERROR');
+    }
+
+    await client.query('BEGIN');
+
+    const registrationResult = await client.query(
+      `
+        SELECT
+          id,
+          full_name,
+          email,
+          phone,
+          ticket_type,
+          ticket_price,
+          payment_status,
+          payment_id,
+          qr_code,
+          qr_image_url,
+          checked_in,
+          checked_in_at,
+          paid_at,
+          created_at,
+          updated_at
+        FROM registrations
+        WHERE event_id = $1 AND qr_code = $2
+        LIMIT 1
+        FOR UPDATE
+      `,
+      [eventId, normalizedCode]
+    );
+
+    const registration = registrationResult.rows[0];
+
+    if (!registration) {
+      await client.query('ROLLBACK');
+      return res.json({
+        success: true,
+        data: {
+          status: 'invalid',
+          message: 'QR invalido o no reconocido',
+          code: normalizedCode,
+        },
+      });
+    }
+
+    if (registration.payment_status !== 'paid') {
+      await client.query('ROLLBACK');
+      return res.json({
+        success: true,
+        data: {
+          status: 'unpaid',
+          message: 'La inscripcion aun no esta paga',
+          code: normalizedCode,
+          registration: {
+            id: registration.id,
+            full_name: registration.full_name,
+            email: registration.email,
+            ticket_type: registration.ticket_type,
+            payment_status: registration.payment_status,
+            checked_in: registration.checked_in,
+            checked_in_at: registration.checked_in_at,
+          },
+        },
+      });
+    }
+
+    if (registration.checked_in) {
+      await client.query('ROLLBACK');
+      return res.json({
+        success: true,
+        data: {
+          status: 'already_used',
+          message: 'El QR ya fue utilizado',
+          code: normalizedCode,
+          registration: {
+            id: registration.id,
+            full_name: registration.full_name,
+            email: registration.email,
+            ticket_type: registration.ticket_type,
+            payment_status: registration.payment_status,
+            checked_in: true,
+            checked_in_at: registration.checked_in_at,
+          },
+        },
+      });
+    }
+
+    const checkedInAt = new Date().toISOString();
+
+    await client.query(
+      `
+        UPDATE registrations
+        SET checked_in = TRUE,
+            checked_in_at = NOW(),
+            updated_at = NOW()
+        WHERE id = $1
+      `,
+      [registration.id]
+    );
+
+    await client.query(
+      `
+        INSERT INTO scans (event_id, staff_id, registration_id, scanned_at)
+        VALUES ($1, $2, $3, NOW())
+      `,
+      [eventId, staffId, registration.id]
+    );
+
+    await client.query('COMMIT');
+
+    return res.json({
+      success: true,
+      data: {
+        status: 'valid',
+        message: 'Ingreso validado correctamente',
+        code: normalizedCode,
+        checkedInAt,
+        registration: {
+          id: registration.id,
+          full_name: registration.full_name,
+          email: registration.email,
+          phone: registration.phone,
+          ticket_type: registration.ticket_type,
+          ticket_price: registration.ticket_price,
+          payment_status: registration.payment_status,
+          checked_in: true,
+          checked_in_at: checkedInAt,
+          paid_at: registration.paid_at,
+          qr_code: registration.qr_code,
+          qr_image_url: registration.qr_image_url,
+          created_at: registration.created_at,
+          updated_at: registration.updated_at,
+        },
+      },
+    });
+  } catch (err) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      // Ignore rollback errors.
+    }
+
+    next(err);
+  } finally {
+    client.release();
   }
 };
 
@@ -129,6 +339,7 @@ const getEventStats = async (req, res, next) => {
         COUNT(*) AS total,
         COUNT(*) FILTER (WHERE payment_status = 'paid') AS paid,
         COUNT(*) FILTER (WHERE payment_status = 'pending') AS pending,
+        COUNT(*) FILTER (WHERE payment_status = 'failed') AS failed,
         COUNT(*) FILTER (WHERE checked_in = true) AS checked_in,
         COALESCE(SUM(ticket_price) FILTER (WHERE payment_status = 'paid'), 0) AS revenue
        FROM registrations WHERE event_id = $1`,
@@ -140,4 +351,4 @@ const getEventStats = async (req, res, next) => {
   }
 };
 
-module.exports = { getRegistrations, markPaid, cancelRegistration, getEventStats };
+module.exports = { getRegistrations, markPaid, scanRegistration, cancelRegistration, getEventStats };

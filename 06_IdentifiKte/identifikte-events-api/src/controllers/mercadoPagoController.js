@@ -1,0 +1,275 @@
+const db = require('../config/database');
+const { AppError } = require('../middleware/errorHandler');
+const { normalizeRegistrationFormSchema, validateRegistrationSubmission } = require('../services/registrationFormSchema');
+const { ensureRegistrationQrCode } = require('../services/registrationQrCode');
+const {
+  createCheckoutPreference,
+  fetchPayment,
+  mapMercadoPagoStatus,
+  getPaymentReferenceId,
+  normalizeAmount,
+} = require('../services/mercadoPagoService');
+
+const resolveWebhookPaymentId = (req) =>
+  req.body?.data?.id ||
+  req.body?.id ||
+  req.query?.['data.id'] ||
+  req.query?.id ||
+  req.query?.payment_id ||
+  null;
+
+const createRegistrationCheckout = async (req, res, next) => {
+  const client = await db.pool.connect();
+
+  try {
+    const { slug } = req.params;
+
+    const eventResult = await client.query(
+      `
+        SELECT
+          e.id,
+          e.name,
+          e.slug,
+          e.description,
+          e.start_date,
+          e.end_date,
+          e.location,
+          e.settings,
+          e.registration_form_schema,
+          e.status,
+          COALESCE(NULLIF(e.settings->>'capacity', '')::int, 0) AS capacity,
+          COALESCE(NULLIF(e.settings->>'price', '')::numeric, 0) AS price,
+          COUNT(r.id) FILTER (WHERE r.payment_status IN ('pending', 'paid')) AS occupied_spots
+        FROM events e
+        LEFT JOIN registrations r ON r.event_id = e.id
+        WHERE e.slug = $1
+          AND e.status = 'active'
+        GROUP BY e.id
+        LIMIT 1
+      `,
+      [slug]
+    );
+
+    if (eventResult.rows.length === 0) {
+      throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
+    }
+
+    const event = eventResult.rows[0];
+    const capacity = Number(event.capacity || 0);
+    const occupiedSpots = Number(event.occupied_spots || 0);
+
+    if (capacity > 0 && occupiedSpots >= capacity) {
+      throw new AppError('No hay cupos disponibles', 409, 'SOLD_OUT');
+    }
+
+    const normalizedSchema = normalizeRegistrationFormSchema(event.registration_form_schema);
+    const { coreValues, additionalData } = validateRegistrationSubmission(normalizedSchema, req.body);
+    const amount = normalizeAmount(event.price || 0);
+
+    await client.query('BEGIN');
+
+    const registrationResult = await client.query(
+      `
+        INSERT INTO registrations (
+          event_id,
+          full_name,
+          email,
+          phone,
+          ticket_type,
+          ticket_price,
+          additional_data,
+          payment_status
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, 'pending')
+        RETURNING *
+      `,
+      [
+        event.id,
+        coreValues.full_name,
+        coreValues.email.toLowerCase(),
+        coreValues.phone,
+        coreValues.ticket_type,
+        amount,
+        JSON.stringify(additionalData),
+      ]
+    );
+
+    const registration = registrationResult.rows[0];
+    let checkout = null;
+    let qrResult = null;
+
+    if (amount > 0) {
+      checkout = await createCheckoutPreference({
+        event,
+        registration,
+        amount,
+      });
+    } else {
+      const paidRegistrationResult = await client.query(
+        `
+          UPDATE registrations
+          SET payment_status = 'paid',
+              paid_at = NOW(),
+              updated_at = NOW()
+          WHERE id = $1
+          RETURNING *
+        `,
+        [registration.id]
+      );
+
+      qrResult = await ensureRegistrationQrCode(client, paidRegistrationResult.rows[0]);
+    }
+
+    await client.query('COMMIT');
+
+    res.status(201).json({
+      success: true,
+      data: {
+        registration: {
+          id: registration.id,
+          eventId: registration.event_id,
+          full_name: registration.full_name,
+          email: registration.email,
+          phone: registration.phone,
+          ticket_type: registration.ticket_type,
+          amount: registration.ticket_price,
+          ticket_price: registration.ticket_price,
+          additional_data: registration.additional_data,
+          payment_status: amount > 0 ? 'pending' : 'paid',
+          paid_at: amount > 0 ? null : new Date().toISOString(),
+          qr_code: qrResult?.qrCode || null,
+          qr_image_url: qrResult?.qrImageUrl || null,
+          created_at: registration.created_at,
+        },
+        checkout,
+      },
+    });
+  } catch (err) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      // Ignore rollback errors.
+    }
+
+    if (err?.code === '23505') {
+      return next(new AppError('Ya existe una inscripcion con ese email para este evento', 409, 'REGISTRATION_DUPLICATE'));
+    }
+
+    next(err);
+  } finally {
+    client.release();
+  }
+};
+
+const mercadoPagoWebhook = async (req, res, next) => {
+  const client = await db.pool.connect();
+
+  try {
+    const paymentId = resolveWebhookPaymentId(req);
+    if (!paymentId) {
+      return res.status(200).json({ success: true, ignored: true });
+    }
+
+    const payment = await fetchPayment(paymentId);
+    const registrationId = getPaymentReferenceId(payment);
+
+    if (!registrationId) {
+      throw new AppError('Mercado Pago no envio una referencia valida', 400, 'MERCADOPAGO_REFERENCE_REQUIRED');
+    }
+
+    await client.query('BEGIN');
+
+    const registrationResult = await client.query(
+      `
+        SELECT r.*, e.slug AS event_slug, e.name AS event_name, e.settings
+        FROM registrations r
+        INNER JOIN events e ON e.id = r.event_id
+        WHERE r.id = $1
+        FOR UPDATE
+      `,
+      [registrationId]
+    );
+
+    if (registrationResult.rows.length === 0) {
+      throw new AppError('Inscripcion no encontrada', 404, 'NOT_FOUND');
+    }
+
+    const registration = registrationResult.rows[0];
+    const expectedAmount = normalizeAmount(registration.ticket_price ?? registration.settings?.price ?? 0);
+    const paidAmount = normalizeAmount(payment.transaction_amount ?? payment.total_amount ?? 0);
+
+    if (paidAmount !== expectedAmount) {
+      throw new AppError('El monto pagado no coincide con la inscripcion', 409, 'AMOUNT_MISMATCH', {
+        expectedAmount,
+        paidAmount,
+      });
+    }
+
+    const nextStatus = mapMercadoPagoStatus(payment.status);
+    const currentStatus = registration.payment_status;
+    const statusByPriority = {
+      pending: 1,
+      failed: 2,
+      refunded: 3,
+      paid: 4,
+    };
+
+    const resolvedStatus =
+      statusByPriority[nextStatus] >= statusByPriority[currentStatus]
+        ? nextStatus
+        : currentStatus;
+
+    const paidAt = resolvedStatus === 'paid' ? registration.paid_at || new Date() : registration.paid_at;
+
+    const updatedRegistrationResult = await client.query(
+      `
+        UPDATE registrations
+        SET payment_id = $1,
+            payment_status = $2,
+            paid_at = $3,
+            ticket_price = COALESCE(ticket_price, $4),
+            updated_at = NOW()
+        WHERE id = $5
+        RETURNING *
+      `,
+      [
+        String(payment.id || paymentId),
+        resolvedStatus,
+        paidAt ? new Date(paidAt).toISOString() : null,
+        expectedAmount,
+        registration.id,
+      ]
+    );
+
+    if (resolvedStatus === 'paid') {
+      await ensureRegistrationQrCode(client, updatedRegistrationResult.rows[0]);
+    }
+
+    await client.query('COMMIT');
+
+    res.status(200).json({
+      success: true,
+      data: {
+        registrationId: registration.id,
+        paymentId: String(payment.id || paymentId),
+        paymentStatus: resolvedStatus,
+        amount: expectedAmount,
+      },
+    });
+  } catch (err) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      // Ignore rollback errors.
+    }
+
+    next(err);
+  } finally {
+    client.release();
+  }
+};
+
+module.exports = {
+  createRegistrationCheckout,
+  mercadoPagoWebhook,
+};

@@ -1,0 +1,256 @@
+import fs from 'node:fs/promises';
+import request from 'supertest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import './setup.js';
+import app from '../../src/app.js';
+import db from '../../src/config/database.js';
+import mercadoPagoService from '../../src/services/mercadoPagoService.js';
+import helpers from './helpers.js';
+
+const { prepareDatabase, resetDatabase, seedBaseFixtures, authHeaders, getQrImagePath } = helpers;
+
+let fixtures;
+let databaseReady = false;
+
+beforeAll(() => {
+  try {
+    prepareDatabase();
+    databaseReady = true;
+  } catch (error) {
+    throw new Error(
+      `No se pudo preparar la base de datos de tests. Verifica TEST_DATABASE_URL y que Postgres este disponible. ${error.message}`
+    );
+  }
+});
+
+beforeEach(async () => {
+  if (!databaseReady) {
+    return;
+  }
+
+  await resetDatabase();
+  fixtures = await seedBaseFixtures();
+  vi.clearAllMocks();
+});
+
+afterAll(async () => {
+  if (!databaseReady) {
+    return;
+  }
+
+  await resetDatabase();
+  await db.pool.end();
+});
+
+describe('Auth flow', () => {
+  it('logs in and sets a refresh cookie', async () => {
+    const response = await request(app).post('/api/auth/login').send({
+      email: fixtures.admin.email,
+      password: fixtures.password,
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.success).toBe(true);
+    expect(response.body.data.accessToken).toBeTruthy();
+    expect(response.headers['set-cookie'][0]).toContain('identifikte_refresh_token=');
+  });
+
+  it('rotates the refresh token on refresh', async () => {
+    const agent = request.agent(app);
+
+    const login = await agent.post('/api/auth/login').send({
+      email: fixtures.admin.email,
+      password: fixtures.password,
+    });
+
+    const refresh = await agent.post('/api/auth/refresh').send({});
+
+    expect(refresh.status).toBe(200);
+    expect(refresh.body.success).toBe(true);
+    expect(refresh.body.data.accessToken).toBeTruthy();
+    expect(refresh.body.data.accessToken).not.toBe(login.body.data.accessToken);
+    expect(refresh.headers['set-cookie'][0]).toContain('identifikte_refresh_token=');
+    expect(refresh.headers['set-cookie'][0]).not.toBe(login.headers['set-cookie'][0]);
+  });
+
+  it('logs out and revokes the session', async () => {
+    const agent = request.agent(app);
+
+    const login = await agent.post('/api/auth/login').send({
+      email: fixtures.admin.email,
+      password: fixtures.password,
+    });
+
+    const logout = await agent
+      .post('/api/auth/logout')
+      .set(authHeaders(login.body.data.accessToken))
+      .send({});
+
+    expect(logout.status).toBe(200);
+    expect(logout.body.success).toBe(true);
+    expect(logout.headers['set-cookie'][0]).toContain('identifikte_refresh_token=;');
+
+    const refreshAfterLogout = await agent.post('/api/auth/refresh').send({});
+
+    expect(refreshAfterLogout.status).toBe(400);
+    expect(refreshAfterLogout.body.error.code).toBe('MISSING_TOKEN');
+  });
+});
+
+describe('RBAC', () => {
+  it('allows superadmin and denies admin on superadmin routes', async () => {
+    const superadminLogin = await request(app).post('/api/auth/login').send({
+      email: fixtures.superadmin.email,
+      password: fixtures.password,
+    });
+    const adminLogin = await request(app).post('/api/auth/login').send({
+      email: fixtures.admin.email,
+      password: fixtures.password,
+    });
+
+    const superadminResponse = await request(app)
+      .get('/api/superadmin/events')
+      .query({ page: 1, limit: 10 })
+      .set(authHeaders(superadminLogin.body.data.accessToken));
+
+    expect(superadminResponse.status).toBe(200);
+    expect(Array.isArray(superadminResponse.body.data.events)).toBe(true);
+
+    const deniedResponse = await request(app)
+      .get('/api/superadmin/events')
+      .query({ page: 1, limit: 10 })
+      .set(authHeaders(adminLogin.body.data.accessToken));
+
+    expect(deniedResponse.status).toBe(403);
+    expect(deniedResponse.body.error.code).toBe('FORBIDDEN');
+  });
+});
+
+describe('Public registration', () => {
+  it('creates a free registration and generates a QR', async () => {
+    const eventResponse = await request(app).get(`/api/public/events/${fixtures.freeEvent.slug}`);
+
+    expect(eventResponse.status).toBe(200);
+    expect(eventResponse.body.data.event.slug).toBe(fixtures.freeEvent.slug);
+
+    const registrationResponse = await request(app)
+      .post(`/api/public/events/${fixtures.freeEvent.slug}/registrations`)
+      .send({
+        full_name: 'Public Guest',
+        email: 'guest@example.test',
+        phone: '+54 11 5555 1234',
+        ticket_type: 'General',
+        additional_data: {},
+      });
+
+    expect(registrationResponse.status).toBe(201);
+    expect(registrationResponse.body.success).toBe(true);
+    expect(registrationResponse.body.data.registration.payment_status).toBe('paid');
+    expect(registrationResponse.body.data.registration.qr_code).toBeTruthy();
+    expect(registrationResponse.body.data.registration.qr_image_url).toContain(
+      registrationResponse.body.data.registration.qr_code
+    );
+
+    await expect(
+      fs.access(getQrImagePath(registrationResponse.body.data.registration.qr_code))
+    ).resolves.toBeUndefined();
+  });
+});
+
+describe('Mercado Pago webhook', () => {
+  it('marks a pending registration as paid and generates a QR', async () => {
+    mercadoPagoService.fetchPayment.mockResolvedValue({
+      id: 'payment-123',
+      status: 'approved',
+      external_reference: fixtures.pendingRegistration.id,
+      transaction_amount: 1500,
+      total_amount: 1500,
+    });
+
+    const webhookResponse = await request(app)
+      .post('/api/public/payments/mercadopago/webhook')
+      .send({ data: { id: 'payment-123' } });
+
+    expect(webhookResponse.status).toBe(200);
+    expect(webhookResponse.body.success).toBe(true);
+    expect(webhookResponse.body.data.paymentStatus).toBe('paid');
+    expect(mercadoPagoService.fetchPayment).toHaveBeenCalledWith('payment-123');
+
+    const result = await db.query(
+      `
+        SELECT payment_status, payment_id, qr_code, qr_image_url
+        FROM registrations
+        WHERE id = $1
+        LIMIT 1
+      `,
+      [fixtures.pendingRegistration.id]
+    );
+
+    expect(result.rows[0].payment_status).toBe('paid');
+    expect(result.rows[0].payment_id).toBe('payment-123');
+    expect(result.rows[0].qr_code).toBeTruthy();
+    expect(result.rows[0].qr_image_url).toContain(result.rows[0].qr_code);
+  });
+});
+
+describe('QR generation and check-in', () => {
+  it('generates a QR on mark-paid and validates it on scan', async () => {
+    const adminLogin = await request(app).post('/api/auth/login').send({
+      email: fixtures.admin.email,
+      password: fixtures.password,
+    });
+    const staffLogin = await request(app).post('/api/auth/login').send({
+      email: fixtures.staffUser.email,
+      password: fixtures.password,
+    });
+
+    const markPaidResponse = await request(app)
+      .post(
+        `/api/events/${fixtures.paidEvent.id}/registrations/${fixtures.pendingRegistration.id}/mark-paid`
+      )
+      .set(authHeaders(adminLogin.body.data.accessToken))
+      .send({ notes: 'Pago en puerta' });
+
+    expect(markPaidResponse.status).toBe(200);
+    expect(markPaidResponse.body.data.qrGenerated).toBe(true);
+
+    const qrCode = markPaidResponse.body.data.registration.qr_code;
+    expect(qrCode).toBeTruthy();
+
+    await expect(fs.access(getQrImagePath(qrCode))).resolves.toBeUndefined();
+
+    const scanResponse = await request(app)
+      .post(`/api/events/${fixtures.paidEvent.id}/scanner/scan`)
+      .set(authHeaders(staffLogin.body.data.accessToken))
+      .send({ code: qrCode });
+
+    expect(scanResponse.status).toBe(200);
+    expect(scanResponse.body.data.status).toBe('valid');
+    expect(scanResponse.body.data.registration.checked_in).toBe(true);
+
+    const scanResult = await db.query(
+      `
+        SELECT checked_in, checked_in_at, qr_code
+        FROM registrations
+        WHERE id = $1
+        LIMIT 1
+      `,
+      [fixtures.pendingRegistration.id]
+    );
+
+    expect(scanResult.rows[0].checked_in).toBe(true);
+    expect(scanResult.rows[0].qr_code).toBe(qrCode);
+
+    const scanLog = await db.query(
+      `
+        SELECT id
+        FROM scans
+        WHERE registration_id = $1
+        LIMIT 1
+      `,
+      [fixtures.pendingRegistration.id]
+    );
+
+    expect(scanLog.rows.length).toBe(1);
+  });
+});

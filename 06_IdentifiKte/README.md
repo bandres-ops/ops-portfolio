@@ -28,6 +28,8 @@ Comandos:
 
 ```bash
 npm run dev
+npm test
+npm run test:integration
 ```
 
 Variables de entorno:
@@ -36,6 +38,7 @@ Variables de entorno:
 | --- | --- | --- |
 | `PORT` | Si | Puerto del servidor. |
 | `DATABASE_URL` | Si | Conexion a PostgreSQL. |
+| `TEST_DATABASE_URL` | No | Conexion a la base aislada usada por `npm test` y `npm run test:integration`. |
 | `JWT_SECRET` | Si | Secreto para firmar access tokens. |
 | `JWT_REFRESH_SECRET` | Si | Secreto para firmar refresh tokens. |
 | `FRONTEND_URL` | Si | URL del frontend para links generados desde la API. |

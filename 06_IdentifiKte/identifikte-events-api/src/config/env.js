@@ -2,7 +2,7 @@ require('dotenv').config();
 
 const { z } = require('zod');
 
-const ENVIRONMENTS = ['development', 'staging', 'production'];
+const ENVIRONMENTS = ['development', 'test', 'staging', 'production'];
 const DEFAULT_DEV_ALLOWED_ORIGINS = [
   'http://localhost:5173',
   'http://127.0.0.1:5173',
@@ -62,7 +62,7 @@ const parseOriginList = (value, { label }) => {
 const assertSafeOrigin = (origin, { label }) => {
   const parsed = new URL(origin);
 
-  if (!isDevelopment) {
+  if (!isDevelopmentLike) {
     if (parsed.protocol !== 'https:') {
       throw new Error(`${label} debe usar https en staging y production`);
     }
@@ -149,6 +149,8 @@ const parsedEnv = parsedEnvResult.data;
 const isProduction = parsedEnv.NODE_ENV === 'production';
 const isStaging = parsedEnv.NODE_ENV === 'staging';
 const isDevelopment = parsedEnv.NODE_ENV === 'development';
+const isTest = parsedEnv.NODE_ENV === 'test';
+const isDevelopmentLike = isDevelopment || isTest;
 
 const FRONTEND_URL = assertSafeOrigin(
   normalizeOrigin(parsedEnv.FRONTEND_URL, { label: 'FRONTEND_URL' }),
@@ -160,7 +162,7 @@ const extraAllowedOrigins = parseOriginList(parsedEnv.CORS_ALLOWED_ORIGINS, {
 }).map((origin) => assertSafeOrigin(origin, { label: 'CORS_ALLOWED_ORIGINS' }));
 
 const allowedOrigins = new Set([
-  ...(isDevelopment ? DEFAULT_DEV_ALLOWED_ORIGINS : []),
+  ...(isDevelopmentLike ? DEFAULT_DEV_ALLOWED_ORIGINS : []),
   FRONTEND_URL,
   ...extraAllowedOrigins,
 ]);
@@ -191,10 +193,10 @@ const corsOptions = {
 
 const secureCookie = (() => {
   if (!parsedEnv.AUTH_COOKIE_SECURE) {
-    return !isDevelopment;
+    return !isDevelopmentLike;
   }
 
-  if (isDevelopment) {
+  if (isDevelopmentLike) {
     return parsedEnv.AUTH_COOKIE_SECURE === 'true';
   }
 
@@ -210,7 +212,7 @@ const sameSite = (() => {
     return parsedEnv.AUTH_COOKIE_SAMESITE;
   }
 
-  return isDevelopment ? 'lax' : 'none';
+  return isDevelopmentLike ? 'lax' : 'none';
 })();
 
 if (sameSite === 'none' && !secureCookie) {
@@ -247,6 +249,7 @@ module.exports = {
   corsOptions,
   refreshCookieOptions,
   isDevelopment,
+  isTest,
   isStaging,
   isProduction,
   normalizeOrigin,

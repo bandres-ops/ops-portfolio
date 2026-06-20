@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import api from '../services/api';
+import { downloadResponseFile } from '../services/download';
 import {
   ArrowUpRight,
   CalendarDays,
   DollarSign,
+  Download,
   ReceiptText,
   Ticket,
   TrendingUp,
@@ -152,6 +154,7 @@ export default function FinancialDashboardPage() {
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [exporting, setExporting] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -205,6 +208,28 @@ export default function FinancialDashboardPage() {
     ? 'Total cobrado'
     : (topEvent?.eventName || 'Sin eventos');
 
+  const handleExport = async (format) => {
+    if (isEventView) return;
+
+    setExporting(format);
+    try {
+      const response = await api.get('/api/superadmin/finance-dashboard/export', {
+        params: {
+          page: 1,
+          limit: 100,
+          format,
+        },
+        responseType: 'blob',
+      });
+      downloadResponseFile(response, `reporte-financiero.${format}`);
+    } catch (err) {
+      console.error(err);
+      setError(err.response?.data?.error?.message || 'No se pudo exportar el reporte financiero.');
+    } finally {
+      setExporting('');
+    }
+  };
+
   return (
     <div className="layout finance-layout">
       <Sidebar eventId={eventId} />
@@ -215,9 +240,23 @@ export default function FinancialDashboardPage() {
             <h1 className="page-title">{scopeTitle}</h1>
             <p className="page-subtitle">{scopeSubtitle}</p>
           </div>
-          <div className="finance-hero-badge">
-            <ArrowUpRight size={16} />
-            <span>{isEventView ? 'Acceso por evento' : 'Vista consolidada'}</span>
+          <div className="finance-hero-actions">
+            <div className="finance-hero-badge">
+              <ArrowUpRight size={16} />
+              <span>{isEventView ? 'Acceso por evento' : 'Vista consolidada'}</span>
+            </div>
+            {!isEventView && (
+              <div className="finance-export-actions">
+                <button className="btn-secondary finance-export-btn" onClick={() => handleExport('csv')} disabled={Boolean(exporting)}>
+                  <Download size={15} />
+                  CSV
+                </button>
+                <button className="btn-secondary finance-export-btn" onClick={() => handleExport('xlsx')} disabled={Boolean(exporting)}>
+                  <Download size={15} />
+                  XLSX
+                </button>
+              </div>
+            )}
           </div>
         </div>
 

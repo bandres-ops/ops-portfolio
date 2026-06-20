@@ -1,55 +1,20 @@
-const express = require('express');
-const cors = require('cors');
 const http = require('http');
-const path = require('path');
 const { Server } = require('socket.io');
+const app = require('./app');
 const { PORT } = require('./config/env');
 const { logger } = require('./config/logger');
 const { corsOptions } = require('./config/appConfig');
-const { requestLogger } = require('./middleware/requestLogger');
-const { errorHandler } = require('./middleware/errorHandler');
-const { apiRateLimiter } = require('./middleware/rateLimiters');
+const db = require('./config/database');
 const { resolveEventAccess, verifyAccessToken } = require('./middleware/auth');
 
-const authRoutes = require('./routes/auth');
-const superadminRoutes = require('./routes/superadmin');
-const adminRoutes = require('./routes/admin');
-const publicRoutes = require('./routes/public');
-
-const app = express();
 const server = http.createServer(app);
 
 const io = new Server(server, {
   cors: corsOptions,
 });
 
-// Adjuntar io a app para usarlo en controllers cuando sea necesario
 app.set('io', io);
-app.set('trust proxy', 1);
 
-// Middleware
-app.use(requestLogger);
-app.use(cors(corsOptions));
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
-
-// Healthcheck
-app.get('/health', (req, res) => {
-  res.json({ status: 'ok', app: 'IdentifiKte API', time: new Date().toISOString() });
-});
-
-// Rutas
-app.use('/api', apiRateLimiter);
-app.use('/api/auth', authRoutes);
-app.use('/api/superadmin', superadminRoutes);
-app.use('/api/events', adminRoutes);
-app.use('/api/public', publicRoutes);
-
-// Error handler global (debe ir al final)
-app.use(errorHandler);
-
-// Socket.io
 io.use((socket, next) => {
   const token =
     socket.handshake.auth?.token ||
@@ -120,16 +85,20 @@ io.on('connection', (socket) => {
         return;
       }
 
-      const latitude  = data.latitude  == null ? null : Number(data.latitude);
+      const latitude = data.latitude == null ? null : Number(data.latitude);
       const longitude = data.longitude == null ? null : Number(data.longitude);
-      const accuracy  = data.accuracy  == null ? null : Number(data.accuracy);
+      const accuracy = data.accuracy == null ? null : Number(data.accuracy);
 
       if (
-        latitude  === null || longitude === null ||
-        Number.isNaN(latitude) || Number.isNaN(longitude) ||
+        latitude === null ||
+        longitude === null ||
+        Number.isNaN(latitude) ||
+        Number.isNaN(longitude) ||
         (accuracy !== null && Number.isNaN(accuracy)) ||
-        latitude  < -90  || latitude  > 90 ||
-        longitude < -180 || longitude > 180
+        latitude < -90 ||
+        latitude > 90 ||
+        longitude < -180 ||
+        longitude > 180
       ) {
         if (typeof ack === 'function') ack({ success: false, error: 'INVALID_PAYLOAD' });
         return;
@@ -137,8 +106,6 @@ io.on('connection', (socket) => {
 
       const timestamp = data.timestamp ? new Date(data.timestamp) : new Date();
 
-      // ── Persistir en DB ───────────────────────────────────────────────────
-      const db = require('./config/database');
       await db.query(
         `INSERT INTO staff_locations (staff_id, event_id, latitude, longitude, accuracy, timestamp)
          VALUES ($1, $2, $3, $4, $5, $6)`,
@@ -162,7 +129,6 @@ io.on('connection', (socket) => {
         timestamp: timestamp.toISOString(),
       };
 
-      // ── Broadcast en tiempo real ──────────────────────────────────────────
       io.to(`event:${eventId}`).emit('staff:locations-update', payload);
 
       if (typeof ack === 'function') ack({ success: true });
@@ -171,12 +137,12 @@ io.on('connection', (socket) => {
       if (typeof ack === 'function') ack({ success: false, error: 'SERVER_ERROR' });
     }
   });
+});
 
-  socket.on('disconnect', () => {
-    logger.info({ socketId: socket.id }, 'Socket disconnected');
+if (require.main === module) {
+  server.listen(PORT, () => {
+    logger.info({ port: PORT }, 'IdentifiKte EVENTS API running');
   });
-});
+}
 
-server.listen(PORT, () => {
-  logger.info({ port: PORT }, 'IdentifiKte EVENTS API running');
-});
+module.exports = { app, server, io };

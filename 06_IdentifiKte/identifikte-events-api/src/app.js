@@ -1,0 +1,47 @@
+const express = require('express');
+const cors = require('cors');
+const path = require('path');
+const { corsOptions } = require('./config/appConfig');
+const { requestLogger } = require('./middleware/requestLogger');
+const { errorHandler } = require('./middleware/errorHandler');
+const { apiRateLimiter } = require('./middleware/rateLimiters');
+
+const authRoutes = require('./routes/auth');
+const superadminRoutes = require('./routes/superadmin');
+const adminRoutes = require('./routes/admin');
+const publicRoutes = require('./routes/public');
+
+const app = express();
+
+const noopIo = {
+  emit() {},
+  to() {
+    return { emit() {} };
+  },
+  in() {
+    return { emit() {} };
+  },
+};
+
+app.set('io', noopIo);
+app.set('trust proxy', 1);
+
+app.use(requestLogger);
+app.use(cors(corsOptions));
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
+
+app.get('/health', (req, res) => {
+  res.json({ status: 'ok', app: 'IdentifiKte API', time: new Date().toISOString() });
+});
+
+app.use('/api', apiRateLimiter);
+app.use('/api/auth', authRoutes);
+app.use('/api/superadmin', superadminRoutes);
+app.use('/api/events', adminRoutes);
+app.use('/api/public', publicRoutes);
+
+app.use(errorHandler);
+
+module.exports = app;

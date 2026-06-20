@@ -332,6 +332,16 @@ const exportCheckinsQuerySchema = exportQueryBaseSchema.extend({
   to: z.string().datetime({ message: 'to debe ser ISO 8601' }).optional(),
 });
 
+const financeExportQuerySchema = exportQueryBaseSchema.extend({
+  page: z.coerce.number().int().min(1, 'La pagina debe ser mayor o igual a 1').default(1),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1, 'El limite debe ser mayor o igual a 1')
+    .max(100, 'El limite no puede superar 100')
+    .default(100),
+});
+
 module.exports = {
   loginValidation: { body: loginBodySchema },
   refreshValidation: { body: refreshBodySchema },
@@ -347,6 +357,7 @@ module.exports = {
   deleteEventValidation: { params: eventIdParamsSchema },
   getEventStatsValidation: { params: eventIdParamsSchema },
   getEventFinanceDashboardValidation: { params: eventIdParamsSchema },
+  exportFinanceDashboardValidation: { query: financeExportQuerySchema },
   getPublicEventValidation: { params: publicEventParamsSchema },
   createPublicRegistrationValidation: {
     params: publicEventParamsSchema,

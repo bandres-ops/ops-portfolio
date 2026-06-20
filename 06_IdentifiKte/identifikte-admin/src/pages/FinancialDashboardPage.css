@@ -72,6 +72,24 @@
   white-space: nowrap;
 }
 
+.finance-hero-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.finance-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.finance-export-btn {
+  min-width: 96px;
+}
+
 .finance-stats-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

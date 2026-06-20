@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: identifikte_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d identifikte_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    defaults:
+      run:
+        working-directory: identifikte-events-api
+
+    env:
+      NODE_ENV: test
+      TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/identifikte_test
+      TEST_JWT_SECRET: test-jwt-secret
+      TEST_JWT_REFRESH_SECRET: test-refresh-secret
+      TEST_FRONTEND_URL: http://localhost:5173
+      TEST_PUBLIC_API_URL: http://localhost:3000
+      TEST_MERCADOPAGO_ACCESS_TOKEN: test-mp-token
+      TEST_MERCADOPAGO_WEBHOOK_URL: http://localhost:3000
+      TEST_AUTH_COOKIE_SECURE: false
+      TEST_AUTH_COOKIE_SAMESITE: lax
+      TEST_MERCADOPAGO_CURRENCY_ID: ARS
+      TEST_LOG_LEVEL: silent
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: identifikte-events-api/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run migrations
+        run: npm run db:migrate
+
+      - name: Run tests
+        run: npm test

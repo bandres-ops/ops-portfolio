@@ -3,6 +3,7 @@ const db = require('../config/database');
 
 const PERMISSIONS = {
   REGISTRATIONS_READ: 'registrations.read',
+  REGISTRATIONS_UPDATE: 'registrations.update',
   REGISTRATIONS_MARK_PAID: 'registrations.mark_paid',
   REGISTRATIONS_CANCEL: 'registrations.cancel',
   EVENT_STATS_READ: 'event.stats.read',
@@ -23,11 +24,13 @@ const PERMISSIONS = {
 const ROLE_DEFAULT_PERMISSIONS = {
   checker: {
     [PERMISSIONS.REGISTRATIONS_READ]: true,
+    [PERMISSIONS.REGISTRATIONS_UPDATE]: true,
     [PERMISSIONS.REGISTRATIONS_MARK_PAID]: true,
     [PERMISSIONS.LOCATION_UPDATE]: true,
   },
   lead: {
     [PERMISSIONS.REGISTRATIONS_READ]: true,
+    [PERMISSIONS.REGISTRATIONS_UPDATE]: true,
     [PERMISSIONS.REGISTRATIONS_MARK_PAID]: true,
     [PERMISSIONS.REGISTRATIONS_CANCEL]: true,
     [PERMISSIONS.EVENT_STATS_READ]: true,
@@ -38,6 +41,7 @@ const ROLE_DEFAULT_PERMISSIONS = {
   },
   coordinator: {
     [PERMISSIONS.REGISTRATIONS_READ]: true,
+    [PERMISSIONS.REGISTRATIONS_UPDATE]: true,
     [PERMISSIONS.REGISTRATIONS_MARK_PAID]: true,
     [PERMISSIONS.REGISTRATIONS_CANCEL]: true,
     [PERMISSIONS.EVENT_STATS_READ]: true,
@@ -53,6 +57,7 @@ const ROLE_DEFAULT_PERMISSIONS = {
 
 const EVENT_PERMISSION_KEYS = [
   PERMISSIONS.REGISTRATIONS_READ,
+  PERMISSIONS.REGISTRATIONS_UPDATE,
   PERMISSIONS.REGISTRATIONS_MARK_PAID,
   PERMISSIONS.REGISTRATIONS_CANCEL,
   PERMISSIONS.EVENT_STATS_READ,
@@ -78,16 +83,36 @@ const mergePermissions = (...permissionSets) =>
 
 const buildEventPermissions = (...permissionSets) => {
   const merged = mergePermissions(...permissionSets);
+  const registrationsUpdate = Boolean(
+    merged[PERMISSIONS.REGISTRATIONS_UPDATE]
+      || merged[PERMISSIONS.REGISTRATIONS_MARK_PAID]
+      || merged[PERMISSIONS.REGISTRATIONS_CANCEL]
+  );
+
   return EVENT_PERMISSION_KEYS.reduce((acc, permission) => {
+    if (permission === PERMISSIONS.REGISTRATIONS_UPDATE) {
+      acc[permission] = registrationsUpdate;
+      return acc;
+    }
     acc[permission] = Boolean(merged[permission]);
     return acc;
   }, {});
+};
+
+const PERMISSION_ALIASES = {
+  [PERMISSIONS.REGISTRATIONS_UPDATE]: [
+    PERMISSIONS.REGISTRATIONS_MARK_PAID,
+    PERMISSIONS.REGISTRATIONS_CANCEL,
+  ],
 };
 
 const hasPermission = (permissions, requiredPermission) => {
   if (!permissions || !requiredPermission) return false;
   if (permissions['*']) return true;
   if (permissions[requiredPermission]) return true;
+
+  const aliases = PERMISSION_ALIASES[requiredPermission] || [];
+  if (aliases.some((permission) => permissions[permission])) return true;
 
   const [domain] = requiredPermission.split('.');
   return Boolean(permissions[`${domain}.*`]);
@@ -295,5 +320,6 @@ module.exports = {
   mergePermissions,
   buildEventPermissions,
   EVENT_PERMISSION_KEYS,
+  PERMISSION_ALIASES,
   verifyAccessToken,
 };

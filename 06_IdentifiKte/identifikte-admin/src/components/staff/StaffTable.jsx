@@ -6,11 +6,20 @@ import { PERMISSION_METADATA, ROLE_LABELS, STATUS_LABELS } from './staffConstant
  * Tabla de miembros de staff con acciones inline.
  * Props:
  *   - staffList: array de staff
- *   - onEdit(staff): abre modal de edición
- *   - onDeactivate(staff): abre diálogo de confirmación
+ *   - onEdit(staff): abre modal de edicion
+ *   - onDeactivate(staff): abre dialogo de confirmacion
  *   - onReactivate(staff): reactiva directamente
  */
-export default function StaffTable({ staffList, onEdit, onDeactivate, onReactivate }) {
+export default function StaffTable({
+  staffList,
+  onEdit,
+  onDeactivate,
+  onReactivate,
+  canUpdateStaff = false,
+  canDeleteStaff = false,
+}) {
+  const showActions = Boolean(onEdit || onDeactivate || onReactivate);
+
   if (staffList.length === 0) {
     return (
       <div className="empty-state">
@@ -28,7 +37,7 @@ export default function StaffTable({ staffList, onEdit, onDeactivate, onReactiva
             <th>Rol</th>
             <th>Estado</th>
             <th>Permisos</th>
-            <th>Acciones</th>
+            {showActions && <th>Acciones</th>}
           </tr>
         </thead>
         <tbody>
@@ -39,6 +48,9 @@ export default function StaffTable({ staffList, onEdit, onDeactivate, onReactiva
               onEdit={onEdit}
               onDeactivate={onDeactivate}
               onReactivate={onReactivate}
+              showActions={showActions}
+              canUpdateStaff={canUpdateStaff}
+              canDeleteStaff={canDeleteStaff}
             />
           ))}
         </tbody>
@@ -47,7 +59,7 @@ export default function StaffTable({ staffList, onEdit, onDeactivate, onReactiva
   );
 }
 
-function StaffRow({ staff, onEdit, onDeactivate, onReactivate }) {
+function StaffRow({ staff, onEdit, onDeactivate, onReactivate, showActions, canUpdateStaff, canDeleteStaff }) {
   const roleBadge = ROLE_LABELS[staff.role] || { label: staff.role, className: 'badge-default' };
   const statusBadge = STATUS_LABELS[staff.status] || { label: staff.status, className: 'badge-default' };
 
@@ -64,7 +76,6 @@ function StaffRow({ staff, onEdit, onDeactivate, onReactivate }) {
 
   return (
     <tr className="table-row">
-      {/* Nombre + Email */}
       <td>
         <div className="staff-cell-member">
           <div className="staff-avatar">{staff.full_name?.[0]?.toUpperCase() || '?'}</div>
@@ -77,23 +88,20 @@ function StaffRow({ staff, onEdit, onDeactivate, onReactivate }) {
         </div>
       </td>
 
-      {/* Rol */}
       <td>
         <span className={`badge ${roleBadge.className}`}>{roleBadge.label}</span>
       </td>
 
-      {/* Estado */}
       <td>
         <span className={`badge ${statusBadge.className}`}>{statusBadge.label}</span>
       </td>
 
-      {/* Permisos */}
       <td>
         <div className="permissions-pills">
           {activePermissions.length === 0 ? (
             <span className="permission-pill">Sin permisos</span>
           ) : isAllAccess ? (
-            <span className="permission-pill all-access">Acceso Total ★</span>
+            <span className="permission-pill all-access">Acceso Total</span>
           ) : (
             activePermissions.map((perm) => (
               <span key={perm} className="permission-pill">
@@ -104,42 +112,49 @@ function StaffRow({ staff, onEdit, onDeactivate, onReactivate }) {
         </div>
       </td>
 
-      {/* Acciones */}
-      <td>
-        <div className="row-actions">
-          <button
-            id={`btn-edit-staff-${staff.id}`}
-            className="action-btn action-btn-primary"
-            onClick={() => onEdit(staff)}
-            title="Editar rol y permisos"
-          >
-            <Edit2 size={13} />
-            Editar
-          </button>
+      {showActions && (
+        <td>
+          <div className="row-actions">
+            {canUpdateStaff && onEdit && (
+              <button
+                id={`btn-edit-staff-${staff.id}`}
+                className="action-btn action-btn-primary"
+                onClick={() => onEdit(staff)}
+                title="Editar rol y permisos"
+              >
+                <Edit2 size={13} />
+                Editar
+              </button>
+            )}
 
-          {staff.status === 'active' ? (
-            <button
-              id={`btn-deactivate-staff-${staff.id}`}
-              className="action-btn action-btn-danger"
-              onClick={() => onDeactivate(staff)}
-              title="Desactivar acceso"
-            >
-              <UserX size={13} />
-              Desactivar
-            </button>
-          ) : (
-            <button
-              id={`btn-reactivate-staff-${staff.id}`}
-              className="action-btn action-btn-success"
-              onClick={() => onReactivate(staff)}
-              title="Reactivar acceso"
-            >
-              <UserCheck size={13} />
-              Activar
-            </button>
-          )}
-        </div>
-      </td>
+            {staff.status === 'active' ? (
+              canDeleteStaff && onDeactivate ? (
+                <button
+                  id={`btn-deactivate-staff-${staff.id}`}
+                  className="action-btn action-btn-danger"
+                  onClick={() => onDeactivate(staff)}
+                  title="Desactivar acceso"
+                >
+                  <UserX size={13} />
+                  Desactivar
+                </button>
+              ) : null
+            ) : (
+              canUpdateStaff && onReactivate ? (
+                <button
+                  id={`btn-reactivate-staff-${staff.id}`}
+                  className="action-btn action-btn-success"
+                  onClick={() => onReactivate(staff)}
+                  title="Reactivar acceso"
+                >
+                  <UserCheck size={13} />
+                  Activar
+                </button>
+              ) : null
+            )}
+          </div>
+        </td>
+      )}
     </tr>
   );
 }

@@ -1,31 +1,85 @@
 import { NavLink, useNavigate } from 'react-router-dom';
+import { useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { LayoutDashboard, CalendarDays, Users, BarChart3, LogOut, Zap, SlidersHorizontal, QrCode, History } from 'lucide-react';
+import {
+  LayoutDashboard,
+  Users,
+  BarChart3,
+  LogOut,
+  Zap,
+  SlidersHorizontal,
+  QrCode,
+  History,
+} from 'lucide-react';
+import {
+  canAccessScanner,
+  canUseEventSection,
+} from '../utils/access';
 import './Sidebar.css';
 
 const superadminNav = [
   { to: '/superadmin', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/superadmin/events', label: 'Eventos', icon: CalendarDays },
-  { to: '/superadmin/users', label: 'Usuarios', icon: Users },
   { to: '/superadmin/reports', label: 'Reportes', icon: BarChart3 },
-  { to: '/superadmin/audit', label: 'Auditoría', icon: History },
+  { to: '/superadmin/audit', label: 'Auditoria', icon: History },
+];
+
+const eventNavTemplate = [
+  {
+    to: (eventId) => `/event/${eventId}/scanner`,
+    label: 'Scanner',
+    icon: QrCode,
+    show: (user) => canAccessScanner(user),
+  },
+  {
+    to: (eventId) => `/event/${eventId}`,
+    label: 'Inscripciones',
+    icon: Users,
+    show: (user) => canUseEventSection(user, 'registrations.read'),
+  },
+  {
+    to: (eventId) => `/event/${eventId}/reports`,
+    label: 'Reportes',
+    icon: BarChart3,
+    show: (user) => canUseEventSection(user, 'event.stats.read'),
+  },
+  {
+    to: (eventId) => `/event/${eventId}/staff`,
+    label: 'Staff',
+    icon: Zap,
+    show: (user) => canUseEventSection(user, 'staff.read'),
+  },
+  {
+    to: (eventId) => `/event/${eventId}/forms`,
+    label: 'Formulario',
+    icon: SlidersHorizontal,
+    show: (user) => canUseEventSection(user, 'event.form.manage'),
+  },
+  {
+    to: (eventId) => `/event/${eventId}/map`,
+    label: 'Mapa en vivo',
+    icon: LayoutDashboard,
+    show: (user) => canUseEventSection(user, 'location.read'),
+  },
 ];
 
 export default function Sidebar({ eventId }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const isSuperadmin = user?.role === 'superadmin';
 
-  const eventNav = [
-    ...(user?.role === 'staff' ? [{ to: `/event/${eventId}/scanner`, label: 'Scanner', icon: QrCode }] : []),
-    { to: `/event/${eventId}`, label: 'Inscripciones', icon: Users },
-    ...(user?.role === 'staff' ? [] : [{ to: `/event/${eventId}/forms`, label: 'Formulario', icon: SlidersHorizontal }]),
-    { to: `/event/${eventId}/staff`, label: 'Staff', icon: Zap },
-    ...(user?.role === 'staff' ? [] : [{ to: `/event/${eventId}/map`, label: 'Mapa en vivo', icon: LayoutDashboard }]),
-    { to: `/event/${eventId}/reports`, label: 'Reportes', icon: BarChart3 },
-  ];
+  const nav = useMemo(() => {
+    if (user?.accessScope === 'superadmin') {
+      return superadminNav;
+    }
 
-  const nav = isSuperadmin ? superadminNav : eventNav;
+    const nextEventId = eventId || user?.eventId;
+    return eventNavTemplate
+      .filter((item) => item.show(user))
+      .map((item) => ({
+        to: item.to(nextEventId),
+        label: item.label,
+        icon: item.icon,
+      }));
+  }, [eventId, user]);
 
   const handleLogout = async () => {
     await logout();
@@ -63,7 +117,7 @@ export default function Sidebar({ eventId }) {
 
       <button className="sidebar-logout" onClick={handleLogout}>
         <LogOut size={16} />
-        <span>Cerrar sesión</span>
+        <span>Cerrar sesion</span>
       </button>
     </aside>
   );

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Link, useNavigate } from 'react-router-dom';
 import { useToast } from '../context/ToastContext';
+import { getLandingRoute } from '../utils/access';
 import './LoginPage.css';
 
 export default function LoginPage() {
@@ -19,12 +20,10 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const user = await login(email, password);
-      toast.success('¡Bienvenido! Sesión iniciada correctamente.');
-      if (user.role === 'superadmin') navigate('/superadmin');
-      else if (user.role === 'staff') navigate(`/event/${user.eventId}/scanner`);
-      else navigate(`/event/${user.eventId}`);
+      toast.success('Bienvenido! Sesion iniciada correctamente.');
+      navigate(getLandingRoute(user));
     } catch (err) {
-      const msg = err.response?.data?.error?.message || 'Error al iniciar sesión';
+      const msg = err.response?.data?.error?.message || 'Error al iniciar sesion';
       setError(msg);
       toast.error(msg);
     } finally {
@@ -39,7 +38,7 @@ export default function LoginPage() {
           <span className="login-logo-k">K</span>
           <span>IdentifiKte</span>
         </div>
-        <p className="login-subtitle">Gestión profesional de eventos</p>
+        <p className="login-subtitle">Gestion profesional de eventos</p>
 
         <form onSubmit={handleSubmit} className="login-form">
           <div className="form-group">
@@ -56,12 +55,12 @@ export default function LoginPage() {
             />
           </div>
           <div className="form-group">
-            <label htmlFor="password">Contraseña</label>
+            <label htmlFor="password">Contrasena</label>
             <input
               id="password"
               type="password"
               className="input-field"
-              placeholder="••••••••"
+              placeholder="********"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -81,7 +80,7 @@ export default function LoginPage() {
         </form>
 
         <Link className="login-forgot" to="/forgot-password">
-          ¿Olvidaste tu contraseña?
+          Olvidaste tu contrasena?
         </Link>
       </div>
     </div>

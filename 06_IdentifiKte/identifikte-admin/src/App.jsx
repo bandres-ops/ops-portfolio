@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import LoginPage from './pages/LoginPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
@@ -13,98 +13,158 @@ import OperationalMapPage from './pages/OperationalMapPage';
 import StaffScannerPage from './pages/StaffScannerPage';
 import PublicEventPage from './pages/PublicEventPage';
 import { ToastProvider } from './context/ToastContext';
+import { canAccessScanner, getLandingRoute, hasAllPermissions } from './utils/access';
 
-function ProtectedRoute({ children, roles }) {
+function LoadingScreen() {
+  return <div style={{ padding: '2rem', textAlign: 'center' }}>Cargando...</div>;
+}
+
+function ProtectedRoute({ children, scope, permissions = [], requireStaffSession = false }) {
   const { user, loading } = useAuth();
-  if (loading) return <div style={{ padding: '2rem', textAlign: 'center' }}>Cargando...</div>;
+
+  if (loading) return <LoadingScreen />;
   if (!user) return <Navigate to="/login" replace />;
-  if (roles && !roles.includes(user.role)) return <Navigate to="/login" replace />;
+  if (scope && user.accessScope !== scope) return <Navigate to={getLandingRoute(user)} replace />;
+  if (requireStaffSession && !canAccessScanner(user)) return <Navigate to={getLandingRoute(user)} replace />;
+  if (permissions.length > 0 && !hasAllPermissions(user.permissions, permissions)) {
+    return <Navigate to={getLandingRoute(user)} replace />;
+  }
+
   return children;
 }
 
-function AppRoutes() {
+function LoginRoute() {
+  const { user, loading } = useAuth();
+
+  if (loading) return <LoadingScreen />;
+  if (!user) return <LoginPage />;
+
+  const landingRoute = getLandingRoute(user);
+  if (!landingRoute || landingRoute === '/login') {
+    return <LoginPage />;
+  }
+
+  return <Navigate to={landingRoute} replace />;
+}
+
+function RootRoute() {
+  const { user, loading } = useAuth();
+
+  if (loading) return <LoadingScreen />;
+  if (!user) return <Navigate to="/login" replace />;
+
+  const landingRoute = getLandingRoute(user);
+  if (!landingRoute || landingRoute === '/login') {
+    return <Navigate to="/login" replace />;
+  }
+
+  return <Navigate to={landingRoute} replace />;
+}
+
+function EventRouteFallback() {
   const { user } = useAuth();
+  const { eventId } = useParams();
+
+  if (!user) return <Navigate to="/login" replace />;
+  return <Navigate to={getLandingRoute({ ...user, eventId })} replace />;
+}
+
+function AppRoutes() {
+  const { loading } = useAuth();
+
+  if (loading) {
+    return <LoadingScreen />;
+  }
 
   return (
     <Routes>
       <Route path="/public/event/:slug" element={<PublicEventPage />} />
 
-      <Route path="/login" element={
-        user
-          ? <Navigate to={user.role === 'superadmin' ? '/superadmin' : `/event/${user.eventId}`} replace />
-          : <LoginPage />
-      } />
+      <Route path="/login" element={<LoginRoute />} />
 
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
 
-      <Route path="/superadmin" element={
-        <ProtectedRoute roles={['superadmin']}>
-          <SuperAdminPage />
-        </ProtectedRoute>
-      } />
-      <Route path="/superadmin/audit" element={
-        <ProtectedRoute roles={['superadmin']}>
-          <AuditLogPage />
-        </ProtectedRoute>
-      } />
-      <Route path="/superadmin/reports" element={
-        <ProtectedRoute roles={['superadmin']}>
-          <FinancialDashboardPage />
-        </ProtectedRoute>
-      } />
+      <Route
+        path="/superadmin"
+        element={(
+          <ProtectedRoute scope="superadmin">
+            <SuperAdminPage />
+          </ProtectedRoute>
+        )}
+      />
+      <Route
+        path="/superadmin/audit"
+        element={(
+          <ProtectedRoute scope="superadmin">
+            <AuditLogPage />
+          </ProtectedRoute>
+        )}
+      />
+      <Route
+        path="/superadmin/reports"
+        element={(
+          <ProtectedRoute scope="superadmin">
+            <FinancialDashboardPage />
+          </ProtectedRoute>
+        )}
+      />
 
-      <Route path="/event/:eventId" element={
-        <ProtectedRoute roles={['superadmin', 'admin', 'staff']}>
-          <EventDashboardPage />
-        </ProtectedRoute>
-      } />
-      <Route path="/event/:eventId/reports" element={
-        <ProtectedRoute roles={['superadmin', 'admin', 'staff']}>
-          <FinancialDashboardPage />
-        </ProtectedRoute>
-      } />
+      <Route
+        path="/event/:eventId"
+        element={(
+          <ProtectedRoute permissions={['registrations.read']}>
+            <EventDashboardPage />
+          </ProtectedRoute>
+        )}
+      />
+      <Route
+        path="/event/:eventId/reports"
+        element={(
+          <ProtectedRoute permissions={['event.stats.read']}>
+            <FinancialDashboardPage />
+          </ProtectedRoute>
+        )}
+      />
+      <Route
+        path="/event/:eventId/scanner"
+        element={(
+          <ProtectedRoute requireStaffSession permissions={['registrations.read']}>
+            <StaffScannerPage />
+          </ProtectedRoute>
+        )}
+      />
+      <Route
+        path="/event/:eventId/forms"
+        element={(
+          <ProtectedRoute permissions={['event.form.manage']}>
+            <EventFormBuilderPage />
+          </ProtectedRoute>
+        )}
+      />
+      <Route
+        path="/event/:eventId/staff"
+        element={(
+          <ProtectedRoute permissions={['staff.read']}>
+            <StaffManagementPage />
+          </ProtectedRoute>
+        )}
+      />
+      <Route
+        path="/event/:eventId/map"
+        element={(
+          <ProtectedRoute permissions={['location.read']}>
+            <OperationalMapPage />
+          </ProtectedRoute>
+        )}
+      />
 
-      <Route path="/event/:eventId/scanner" element={
-        <ProtectedRoute roles={['staff']}>
-          <StaffScannerPage />
-        </ProtectedRoute>
-      } />
+      <Route
+        path="/"
+        element={<RootRoute />}
+      />
 
-      <Route path="/event/:eventId/forms" element={
-        <ProtectedRoute roles={['superadmin', 'admin']}>
-          <EventFormBuilderPage />
-        </ProtectedRoute>
-      } />
-      
-      <Route path="/event/:eventId/staff" element={
-        <ProtectedRoute roles={['superadmin', 'admin', 'staff']}>
-          <StaffManagementPage />
-        </ProtectedRoute>
-      } />
-
-      <Route path="/event/:eventId/map" element={
-        <ProtectedRoute roles={['superadmin', 'admin']}>
-          <OperationalMapPage />
-        </ProtectedRoute>
-      } />
-
-      <Route path="/" element={
-        user
-          ? (
-            <Navigate
-              to={user.role === 'superadmin'
-                ? '/superadmin'
-                : user.role === 'staff'
-                  ? `/event/${user.eventId}/scanner`
-                  : `/event/${user.eventId}`}
-              replace
-            />
-          )
-          : <Navigate to="/login" replace />
-      } />
-
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<EventRouteFallback />} />
     </Routes>
   );
 }

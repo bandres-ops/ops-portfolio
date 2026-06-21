@@ -3,9 +3,11 @@ import { useParams } from 'react-router-dom';
 import { Plus, Search, AlertCircle, Download } from 'lucide-react';
 
 import Sidebar from '../components/Sidebar';
+import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
+import { hasPermission } from '../utils/access';
 
 // ── Componentes de Staff ──────────────────────────────────────────────────────
 import { useStaff } from '../components/staff/useStaff';
@@ -19,7 +21,13 @@ import '../components/staff/staff.css';
 
 export default function StaffManagementPage() {
   const { eventId } = useParams();
+  const { user } = useAuth();
   const toast = useToast();
+  const canReadStaff = hasPermission(user?.permissions, 'staff.read');
+  const canCreateStaff = hasPermission(user?.permissions, 'staff.create');
+  const canUpdateStaff = hasPermission(user?.permissions, 'staff.update');
+  const canDeleteStaff = hasPermission(user?.permissions, 'staff.delete');
+  const canExportStaff = canReadStaff;
 
   // ── Estado del hook de datos ──────────────────────────────────────────────
   const {
@@ -115,23 +123,29 @@ export default function StaffManagementPage() {
               Roles, permisos granulares y control de accesos del evento.
             </p>
           </div>
-          <button
-            id="btn-add-staff"
-            className="btn-primary"
-            onClick={() => setIsAddOpen(true)}
-          >
-            <Plus size={15} />
-            Agregar Staff
-          </button>
           <div className="report-export-actions">
-            <button className="btn-secondary" onClick={() => handleExport('csv')} disabled={exporting}>
-              <Download size={15} />
-              Staff CSV
-            </button>
-            <button className="btn-secondary" onClick={() => handleExport('xlsx')} disabled={exporting}>
-              <Download size={15} />
-              Staff XLSX
-            </button>
+            {canCreateStaff && (
+              <button
+                id="btn-add-staff"
+                className="btn-primary"
+                onClick={() => setIsAddOpen(true)}
+              >
+                <Plus size={15} />
+                Agregar Staff
+              </button>
+            )}
+            {canExportStaff && (
+              <>
+                <button className="btn-secondary" onClick={() => handleExport('csv')} disabled={exporting}>
+                  <Download size={15} />
+                  Staff CSV
+                </button>
+                <button className="btn-secondary" onClick={() => handleExport('xlsx')} disabled={exporting}>
+                  <Download size={15} />
+                  Staff XLSX
+                </button>
+              </>
+            )}
           </div>
         </div>
 
@@ -179,9 +193,11 @@ export default function StaffManagementPage() {
           ) : (
             <StaffTable
               staffList={filteredStaff}
-              onEdit={(staff) => setEditTarget(staff)}
-              onDeactivate={(staff) => setDeactivateTarget(staff)}
-              onReactivate={handleReactivate}
+              onEdit={canUpdateStaff ? (staff) => setEditTarget(staff) : undefined}
+              onDeactivate={canDeleteStaff ? (staff) => setDeactivateTarget(staff) : undefined}
+              onReactivate={canUpdateStaff ? handleReactivate : undefined}
+              canUpdateStaff={canUpdateStaff}
+              canDeleteStaff={canDeleteStaff}
             />
           )}
         </div>

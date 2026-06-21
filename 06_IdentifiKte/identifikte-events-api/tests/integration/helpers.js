@@ -231,6 +231,7 @@ module.exports = {
   prepareDatabase,
   resetDatabase,
   seedBaseFixtures,
+  createUser,
   authHeaders,
   getQrImagePath,
   uploadsDir,

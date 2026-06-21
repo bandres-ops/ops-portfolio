@@ -5,6 +5,7 @@ const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
 const { refreshCookieOptions } = require('../config/refreshCookieOptions');
 const { queuePasswordResetEmail } = require('../services/passwordResetEmail');
+const { resolveEventAccess } = require('../middleware/auth');
 const {
   loginSession,
   refreshSession,
@@ -18,6 +19,51 @@ const PASSWORD_RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
 
 const isBcryptHash = (stored) => typeof stored === 'string' && stored.startsWith('$2');
 const getScopedEventId = (user) => user.staff_event_id || user.admin_event_id || null;
+
+const buildSessionUser = async (user) => {
+  if (user.role === 'superadmin') {
+    return {
+      id: user.id,
+      email: user.email,
+      fullName: user.full_name,
+      role: user.role,
+      accessScope: 'superadmin',
+      eventId: null,
+      staffId: null,
+      permissions: { '*': true },
+    };
+  }
+
+  if (user.role === 'admin') {
+    return {
+      id: user.id,
+      email: user.email,
+      fullName: user.full_name,
+      role: user.role,
+      accessScope: 'admin',
+      eventId: getScopedEventId(user),
+      staffId: null,
+      permissions: { '*': true },
+    };
+  }
+
+  const eventId = getScopedEventId(user);
+  const access = eventId
+    ? await resolveEventAccess({ id: user.id, role: user.role }, eventId)
+    : { allowed: false, permissions: {} };
+
+  return {
+    id: user.id,
+    email: user.email,
+    fullName: user.full_name,
+    role: user.role,
+    accessScope: access.scope || 'staff',
+    eventId,
+    staffId: access.staffId || null,
+    staffRole: access.staffRole || null,
+    permissions: access.permissions || {},
+  };
+};
 
 const parseCookies = (cookieHeader = '') =>
   cookieHeader.split(';').reduce((acc, part) => {
@@ -181,13 +227,7 @@ const login = async (req, res, next) => {
     res.json({
       success: true,
       data: {
-        user: {
-          id: user.id,
-          email: user.email,
-          fullName: user.full_name,
-          role: user.role,
-          eventId: getScopedEventId(user),
-        },
+        user: await buildSessionUser(user),
         accessToken: tokens.accessToken,
         tokens: {
           accessToken: tokens.accessToken,
@@ -362,13 +402,7 @@ const refresh = async (req, res, next) => {
       success: true,
       data: {
         accessToken: tokens.accessToken,
-        user: {
-          id: user.id,
-          email: user.email,
-          fullName: user.full_name,
-          role: user.role,
-          eventId: getScopedEventId(user),
-        },
+        user: await buildSessionUser(user),
         expiresIn: tokens.expiresIn,
         refreshExpiresIn: tokens.refreshExpiresIn,
         tokens: {

@@ -174,7 +174,6 @@ export default function SuperAdminPage() {
             open={isCreateOpen}
             onClose={() => setIsCreateOpen(false)}
             onCreated={refreshEvents}
-            events={events}
           />
         )}
       </main>

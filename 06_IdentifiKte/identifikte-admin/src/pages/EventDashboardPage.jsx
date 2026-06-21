@@ -4,7 +4,9 @@ import Sidebar from '../components/Sidebar';
 import api from '../services/api';
 import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
+import { useAuth } from '../context/AuthContext';
 import { Search, CheckCircle, Clock, Users, Download } from 'lucide-react';
+import { hasPermission } from '../utils/access';
 import './EventDashboardPage.css';
 
 const PAY_STATUS = {
@@ -16,6 +18,7 @@ const PAY_STATUS = {
 
 export default function EventDashboardPage() {
   const { eventId } = useParams();
+  const { user } = useAuth();
   const toast = useToast();
   const [registrations, setRegistrations] = useState([]);
   const [stats, setStats] = useState(null);
@@ -24,6 +27,9 @@ export default function EventDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [markingId, setMarkingId] = useState(null);
   const [exportingKey, setExportingKey] = useState('');
+  const canUpdateRegistrations = hasPermission(user?.permissions, 'registrations.update');
+  const canReadRegistrations = hasPermission(user?.permissions, 'registrations.read');
+  const showActions = canUpdateRegistrations;
 
   const fetchData = async () => {
     setLoading(true);
@@ -98,42 +104,46 @@ export default function EventDashboardPage() {
             <p className="page-subtitle">Gestión de asistentes del evento</p>
           </div>
           <div className="report-export-actions">
-            <button
-              className="btn-secondary"
-              id="btn-export-registrations-csv"
-              onClick={() => handleExport('registrations', 'csv')}
-              disabled={Boolean(exportingKey)}
-            >
-              <Download size={15} />
-              Inscripciones CSV
-            </button>
-            <button
-              className="btn-secondary"
-              id="btn-export-registrations-xlsx"
-              onClick={() => handleExport('registrations', 'xlsx')}
-              disabled={Boolean(exportingKey)}
-            >
-              <Download size={15} />
-              Inscripciones XLSX
-            </button>
-            <button
-              className="btn-secondary"
-              id="btn-export-payments-csv"
-              onClick={() => handleExport('payments', 'csv', { status: 'paid' })}
-              disabled={Boolean(exportingKey)}
-            >
-              <Download size={15} />
-              Pagos CSV
-            </button>
-            <button
-              className="btn-secondary"
-              id="btn-export-payments-xlsx"
-              onClick={() => handleExport('payments', 'xlsx', { status: 'paid' })}
-              disabled={Boolean(exportingKey)}
-            >
-              <Download size={15} />
-              Pagos XLSX
-            </button>
+            {canReadRegistrations && (
+              <>
+                <button
+                  className="btn-secondary"
+                  id="btn-export-registrations-csv"
+                  onClick={() => handleExport('registrations', 'csv')}
+                  disabled={Boolean(exportingKey)}
+                >
+                  <Download size={15} />
+                  Inscripciones CSV
+                </button>
+                <button
+                  className="btn-secondary"
+                  id="btn-export-registrations-xlsx"
+                  onClick={() => handleExport('registrations', 'xlsx')}
+                  disabled={Boolean(exportingKey)}
+                >
+                  <Download size={15} />
+                  Inscripciones XLSX
+                </button>
+                <button
+                  className="btn-secondary"
+                  id="btn-export-payments-csv"
+                  onClick={() => handleExport('payments', 'csv', { status: 'paid' })}
+                  disabled={Boolean(exportingKey)}
+                >
+                  <Download size={15} />
+                  Pagos CSV
+                </button>
+                <button
+                  className="btn-secondary"
+                  id="btn-export-payments-xlsx"
+                  onClick={() => handleExport('payments', 'xlsx', { status: 'paid' })}
+                  disabled={Boolean(exportingKey)}
+                >
+                  <Download size={15} />
+                  Pagos XLSX
+                </button>
+              </>
+            )}
           </div>
         </div>
 
@@ -214,12 +224,12 @@ export default function EventDashboardPage() {
                     <th>Estado Pago</th>
                     <th>Check-in</th>
                     <th>Fecha</th>
-                    <th>Acciones</th>
+                    {showActions && <th>Acciones</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {registrations.length === 0 ? (
-                    <tr><td colSpan={8} className="empty-row">Sin resultados</td></tr>
+                    <tr><td colSpan={showActions ? 8 : 7} className="empty-row">Sin resultados</td></tr>
                   ) : registrations.map((reg) => {
                     const badge = PAY_STATUS[reg.payment_status] || PAY_STATUS.pending;
                     return (
@@ -237,21 +247,23 @@ export default function EventDashboardPage() {
                         <td className="td-mono">
                           {new Date(reg.created_at).toLocaleDateString('es-AR')}
                         </td>
-                        <td>
-                          <div className="row-actions">
-                            {reg.payment_status !== 'paid' && (
-                              <button
-                                id={`btn-mark-paid-${reg.id}`}
-                                className="action-btn action-btn-success"
-                                onClick={() => handleMarkPaid(reg.id)}
-                                disabled={markingId === reg.id}
-                                title="Marcar como pagado"
-                              >
-                                {markingId === reg.id ? '...' : '✓ Pagado'}
-                              </button>
-                            )}
-                          </div>
-                        </td>
+                        {showActions && (
+                          <td>
+                            <div className="row-actions">
+                              {reg.payment_status !== 'paid' && (
+                                <button
+                                  id={`btn-mark-paid-${reg.id}`}
+                                  className="action-btn action-btn-success"
+                                  onClick={() => handleMarkPaid(reg.id)}
+                                  disabled={markingId === reg.id}
+                                  title="Marcar como pagado"
+                                >
+                                  {markingId === reg.id ? '...' : 'Pagado'}
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        )}
                       </tr>
                     );
                   })}

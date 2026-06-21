@@ -160,6 +160,10 @@ const eventListQuerySchema = paginationQuerySchema(20, 100).extend({
   search: z.string().trim().min(1).optional(),
 });
 
+const superadminAdminsQuerySchema = paginationQuerySchema(20, 100).extend({
+  search: z.string().trim().min(1).optional(),
+});
+
 const createEventBodySchema = z
   .object({
     name: z.string().trim().min(1, 'Nombre requerido'),
@@ -349,6 +353,7 @@ module.exports = {
   requestPasswordResetValidation: { body: passwordResetRequestBodySchema },
   confirmPasswordResetValidation: { body: passwordResetConfirmBodySchema },
   getAllEventsValidation: { query: eventListQuerySchema },
+  getSuperadminAdminsValidation: { query: superadminAdminsQuerySchema },
   createEventValidation: { body: createEventBodySchema },
   updateEventValidation: {
     params: updateEventParamsSchema,

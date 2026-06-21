@@ -7,7 +7,14 @@ import db from '../../src/config/database.js';
 import mercadoPagoService from '../../src/services/mercadoPagoService.js';
 import helpers from './helpers.js';
 
-const { prepareDatabase, resetDatabase, seedBaseFixtures, authHeaders, getQrImagePath } = helpers;
+const {
+  prepareDatabase,
+  resetDatabase,
+  seedBaseFixtures,
+  createUser,
+  authHeaders,
+  getQrImagePath,
+} = helpers;
 
 let fixtures;
 let databaseReady = false;
@@ -158,6 +165,69 @@ describe('RBAC', () => {
 
     expect(deniedResponse.status).toBe(403);
     expect(deniedResponse.body.error.code).toBe('FORBIDDEN');
+  });
+
+  it('lists admins with search and pagination', async () => {
+    const superadminLogin = await request(app).post('/api/auth/login').send({
+      email: fixtures.superadmin.email,
+      password: fixtures.password,
+    });
+
+    await createUser({
+      email: 'another.admin@example.test',
+      password: fixtures.password,
+      fullName: 'Another Admin',
+      role: 'admin',
+    });
+
+    const response = await request(app)
+      .get('/api/superadmin/admins')
+      .query({ page: 1, limit: 1, search: 'admin' })
+      .set(authHeaders(superadminLogin.body.data.accessToken));
+
+    expect(response.status).toBe(200);
+    expect(response.body.success).toBe(true);
+    expect(response.body.data.admins.length).toBe(1);
+    expect(response.body.data.pagination.total).toBe(2);
+    expect(response.body.data.pagination.pages).toBe(2);
+    expect(response.body.data.admins[0].email).toContain('admin');
+  });
+
+  it('creates the first event after admins are loaded independently of existing events', async () => {
+    await db.query('TRUNCATE TABLE events CASCADE');
+
+    const superadminLogin = await request(app).post('/api/auth/login').send({
+      email: fixtures.superadmin.email,
+      password: fixtures.password,
+    });
+
+    const adminsResponse = await request(app)
+      .get('/api/superadmin/admins')
+      .query({ page: 1, limit: 20 })
+      .set(authHeaders(superadminLogin.body.data.accessToken));
+
+    expect(adminsResponse.status).toBe(200);
+    expect(adminsResponse.body.data.admins.length).toBeGreaterThan(0);
+
+    const adminId = adminsResponse.body.data.admins[0].id;
+    const createResponse = await request(app)
+      .post('/api/superadmin/events')
+      .set(authHeaders(superadminLogin.body.data.accessToken))
+      .send({
+        name: 'First Event',
+        description: 'Created after clearing events',
+        dates: {
+          startDate: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+          endDate: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
+        },
+        location: { address: 'Test venue' },
+        settings: { capacity: 100, price: 0 },
+        adminId,
+      });
+
+    expect(createResponse.status).toBe(201);
+    expect(createResponse.body.data.event.id).toBeTruthy();
+    expect(createResponse.body.data.event.admin_id).toBe(adminId);
   });
 });
 

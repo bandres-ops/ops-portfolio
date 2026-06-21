@@ -12,6 +12,75 @@ const generateSlug = (name) => {
     .trim() + '-' + crypto.randomBytes(3).toString('hex');
 };
 
+// GET /api/superadmin/admins
+const getSuperadminAdmins = async (req, res, next) => {
+  try {
+    const { page, limit, search } = req.query;
+    const offset = (page - 1) * limit;
+
+    const conditions = [`u.role = 'admin'`];
+    const params = [];
+    let idx = 1;
+
+    if (search) {
+      conditions.push(`(
+        u.full_name ILIKE $${idx}
+        OR u.email ILIKE $${idx}
+      )`);
+      params.push(`%${search}%`);
+      idx++;
+    }
+
+    const where = `WHERE ${conditions.join(' AND ')}`;
+
+    const countResult = await db.query(
+      `SELECT COUNT(*)
+       FROM users u
+       ${where}`,
+      params
+    );
+
+    const result = await db.query(
+      `SELECT
+         u.id,
+         u.full_name,
+         u.email,
+         u.role,
+         u.status,
+         u.created_at
+       FROM users u
+       ${where}
+       ORDER BY u.full_name ASC, u.email ASC
+       LIMIT $${idx++} OFFSET $${idx++}`,
+      [...params, limit, offset]
+    );
+
+    const total = parseInt(countResult.rows[0].count, 10);
+
+    res.json({
+      success: true,
+      data: {
+        admins: result.rows.map((admin) => ({
+          id: admin.id,
+          name: admin.full_name,
+          email: admin.email,
+          role: admin.role,
+          status: admin.status,
+          createdAt: admin.created_at,
+        })),
+        pagination: {
+          page,
+          limit,
+          total,
+          pages: Math.ceil(total / limit),
+        },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 // GET /api/superadmin/events
 const getAllEvents = async (req, res, next) => {
   try {
@@ -317,4 +386,12 @@ const getStats = async (req, res, next) => {
   }
 };
 
-module.exports = { getAllEvents, createEvent, updateEvent, deleteEvent, getStats, getAuditLogs };
+module.exports = {
+  getSuperadminAdmins,
+  getAllEvents,
+  createEvent,
+  updateEvent,
+  deleteEvent,
+  getStats,
+  getAuditLogs,
+};

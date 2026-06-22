@@ -131,6 +131,7 @@ Comandos disponibles:
 
 ```bash
 npm run db:backup
+npm run db:backup:verify
 npm run db:backup:list
 npm run db:backup:prune
 npm run db:restore -- backups/identifikte-production-2026-06-20T02-00-00Z.dump

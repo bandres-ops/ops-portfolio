@@ -73,11 +73,12 @@ Variables de entorno:
 La estrategia recomendada para cada entorno es:
 
 - backup diario con `npm run db:backup`
+- verificacion automatica con checksum y restore de prueba
 - retencion de 30 dias
 - compresion nativa de `pg_dump`
 - restauracion documentada en [docs/disaster-recovery.md](docs/disaster-recovery.md)
 
-Los scripts viven en `identifikte-events-api/scripts/postgres-backup.js` y se pueden programar con cron, systemd timers o Task Scheduler segun el entorno.
+Los scripts viven en `identifikte-events-api/scripts/postgres-backup.js` y se pueden programar con cron, systemd timers, Task Scheduler o el workflow programado de GitHub Actions en [`.github/workflows/postgres-backup.yml`](.github/workflows/postgres-backup.yml).
 
 ## Frontend
 

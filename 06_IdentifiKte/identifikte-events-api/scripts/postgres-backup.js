@@ -1,7 +1,9 @@
 require('dotenv').config();
 
 const fs = require('fs/promises');
+const { createReadStream } = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { spawn } = require('child_process');
 const { logger } = require('../src/config/logger');
 
@@ -62,6 +64,7 @@ const resolveBackupConfig = ({ requireDatabaseUrl = true } = {}) => {
   const retentionDays = parseIntegerEnv('BACKUP_RETENTION_DAYS', 30, { min: 1, max: 3650 });
   const compressionLevel = parseIntegerEnv('BACKUP_COMPRESSION_LEVEL', 6, { min: 0, max: 9 });
   const dumpPath = process.env.PG_DUMP_PATH?.trim() || 'pg_dump';
+  const restorePath = process.env.PG_RESTORE_PATH?.trim() || 'pg_restore';
   const backupPrefix = normalizeSegment(
     process.env.BACKUP_NAME_PREFIX?.trim() || (databaseUrl ? resolveDatabaseName(databaseUrl) : 'database'),
     'database'
@@ -73,6 +76,7 @@ const resolveBackupConfig = ({ requireDatabaseUrl = true } = {}) => {
     retentionDays,
     compressionLevel,
     dumpPath,
+    restorePath,
     backupPrefix,
   };
 };
@@ -127,6 +131,66 @@ const formatBytes = (bytes) => {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
 };
 
+const readFileSha256 = async (filePath) =>
+  new Promise((resolve, reject) => {
+    const hash = crypto.createHash('sha256');
+    const stream = createReadStream(filePath);
+
+    stream.on('error', reject);
+    stream.on('data', (chunk) => hash.update(chunk));
+    stream.on('end', () => resolve(hash.digest('hex')));
+  });
+
+const readTextIfExists = async (filePath) => {
+  try {
+    return await fs.readFile(filePath, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      return null;
+    }
+
+    throw error;
+  }
+};
+
+const writeBackupSidecars = async ({ backupPath, digest, config, backupSize }) => {
+  const sha256Path = `${backupPath}.sha256`;
+  const manifestPath = `${backupPath}.json`;
+  const timestamp = new Date().toISOString();
+  const manifest = {
+    backupFile: path.basename(backupPath),
+    backupPath,
+    createdAt: timestamp,
+    backupPrefix: config.backupPrefix,
+    sourceDatabase: config.databaseUrl ? resolveDatabaseName(config.databaseUrl) : 'database',
+    compressionLevel: config.compressionLevel,
+    retentionDays: config.retentionDays,
+    bytes: backupSize,
+    sha256: digest,
+  };
+
+  await fs.writeFile(sha256Path, `${digest}  ${path.basename(backupPath)}\n`, 'utf8');
+  await fs.writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+};
+
+const removeBackupArtifacts = async (backupPath) => {
+  const artifacts = [backupPath, `${backupPath}.sha256`, `${backupPath}.json`];
+  let removed = 0;
+
+  for (const artifact of artifacts) {
+    try {
+      await fs.unlink(artifact);
+      removed += 1;
+    } catch (error) {
+      if (error.code !== 'ENOENT') {
+        throw error;
+      }
+    }
+  }
+
+  return removed;
+};
+
 const collectBackups = async (backupDir, backupPrefix) => {
   let entries;
   try {
@@ -152,12 +216,14 @@ const collectBackups = async (backupDir, backupPrefix) => {
 
     const fullPath = path.join(backupDir, entry.name);
     const stats = await fs.stat(fullPath);
+    const checksum = await readTextIfExists(`${fullPath}.sha256`);
 
     backups.push({
       name: entry.name,
       path: fullPath,
       mtime: stats.mtime,
       size: stats.size,
+      checksum: checksum ? checksum.trim().split(/\s+/)[0] : null,
     });
   }
 
@@ -179,12 +245,45 @@ const pruneBackups = async (config, { keepPath } = {}) => {
       continue;
     }
 
-    await fs.unlink(backup.path);
+    const removedArtifacts = await removeBackupArtifacts(backup.path);
     removedCount += 1;
-    logger.info({ backup: backup.path }, 'Backup eliminado por retencion');
+    logger.info(
+      { backup: backup.path, removedArtifacts },
+      'Backup eliminado por retencion'
+    );
   }
 
   return removedCount;
+};
+
+const verifyBackupFile = async (config, backupPath) => {
+  await fs.access(backupPath);
+
+  const digest = await readFileSha256(backupPath);
+  const checksumPath = `${backupPath}.sha256`;
+  const checksumContents = await readTextIfExists(checksumPath);
+
+  if (checksumContents) {
+    const expectedDigest = checksumContents.trim().split(/\s+/)[0];
+
+    if (expectedDigest && expectedDigest !== digest) {
+      throw new Error(
+        `La suma sha256 no coincide para ${backupPath}. Esperado ${expectedDigest}, obtenido ${digest}`
+      );
+    }
+  }
+
+  await runCommand(config.restorePath, ['--list', backupPath], 'pg_restore');
+
+  logger.info(
+    {
+      backupPath,
+      sha256: digest,
+    },
+    'Verificacion de integridad completada'
+  );
+
+  return digest;
 };
 
 const createBackup = async () => {
@@ -208,11 +307,22 @@ const createBackup = async () => {
     '--verbose',
   ], 'pg_dump');
 
+  const backupStats = await fs.stat(backupPath);
+  const digest = await readFileSha256(backupPath);
+  await writeBackupSidecars({
+    backupPath,
+    digest,
+    config,
+    backupSize: backupStats.size,
+  });
+  await verifyBackupFile(config, backupPath);
+
   const removedCount = await pruneBackups(config, { keepPath: backupPath });
 
   logger.info(
     {
       backupPath,
+      sha256: digest,
       retentionDays: config.retentionDays,
       removedCount,
     },
@@ -235,6 +345,7 @@ const listBackups = async () => {
         file: backup.path,
         size: formatBytes(backup.size),
         updatedAt: backup.mtime.toISOString(),
+        sha256: backup.checksum || 'sin checksum',
       },
       'Backup disponible'
     );
@@ -253,6 +364,24 @@ const pruneOnly = async () => {
     },
     'Limpieza de backups completada'
   );
+};
+
+const verifyExistingBackup = async () => {
+  const config = resolveBackupConfig({ requireDatabaseUrl: false });
+  let backupFile = commandArg;
+
+  if (!backupFile) {
+    const backups = await collectBackups(config.backupDir, config.backupPrefix);
+
+    if (backups.length === 0) {
+      throw new Error('No hay backups disponibles para verificar');
+    }
+
+    backupFile = backups[0].path;
+  }
+
+  const resolvedBackupFile = path.resolve(process.cwd(), backupFile);
+  await verifyBackupFile(config, resolvedBackupFile);
 };
 
 const restoreBackup = async () => {
@@ -284,10 +413,11 @@ const restoreBackup = async () => {
 };
 
 const printUsage = () => {
-  console.log('Uso: node scripts/postgres-backup.js <backup|list|prune|restore> [archivo.dump]');
+  console.log('Uso: node scripts/postgres-backup.js <backup|verify|list|prune|restore> [archivo.dump]');
   console.log('');
   console.log('Comandos:');
   console.log('  backup   Crea un backup comprimido y aplica retencion');
+  console.log('  verify   Verifica checksum y legibilidad del backup mas reciente o indicado');
   console.log('  list     Lista los backups disponibles');
   console.log('  prune    Limpia backups antiguos segun retencion');
   console.log('  restore  Restaura un backup custom de PostgreSQL');
@@ -306,6 +436,11 @@ const main = async () => {
 
   if (command === 'list') {
     await listBackups();
+    return;
+  }
+
+  if (command === 'verify') {
+    await verifyExistingBackup();
     return;
   }
 

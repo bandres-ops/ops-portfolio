@@ -1,0 +1,135 @@
+name: PostgreSQL Backups
+
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment for the backup job
+        required: true
+        default: production
+        type: choice
+        options:
+          - staging
+          - production
+      retention_days:
+        description: Retention in days for uploaded artifacts and local pruning
+        required: true
+        default: '30'
+      backup_database_url:
+        description: Optional override for the source database URL
+        required: false
+        default: ''
+
+concurrency:
+  group: postgres-backups-${{ github.event_name }}-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: backup
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    environment: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'production' }}
+
+    services:
+      verify-postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: backup_verify
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d backup_verify"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    defaults:
+      run:
+        shell: bash
+        working-directory: identifikte-events-api
+
+    env:
+      NODE_ENV: production
+      BACKUP_ENVIRONMENT: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'production' }}
+      BACKUP_DIR: ${{ runner.temp }}/postgres-backups/${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'production' }}
+      BACKUP_RETENTION_DAYS: ${{ github.event_name == 'workflow_dispatch' && inputs.retention_days || vars.BACKUP_RETENTION_DAYS || '30' }}
+      BACKUP_COMPRESSION_LEVEL: ${{ vars.BACKUP_COMPRESSION_LEVEL || '6' }}
+      BACKUP_NAME_PREFIX: ${{ vars.BACKUP_NAME_PREFIX || format('identifikte-{0}', github.event_name == 'workflow_dispatch' && inputs.environment || 'production') }}
+      BACKUP_DATABASE_URL: ${{ github.event_name == 'workflow_dispatch' && inputs.backup_database_url || secrets.BACKUP_DATABASE_URL }}
+      RESTORE_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/backup_verify
+      PG_DUMP_PATH: pg_dump
+      PG_RESTORE_PATH: pg_restore
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: identifikte-events-api/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm install
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Create backup
+        run: |
+          set -euo pipefail
+          mkdir -p "$BACKUP_DIR/logs"
+          npm run db:backup 2>&1 | tee "$BACKUP_DIR/logs/backup.log"
+
+      - name: Resolve backup file
+        id: backup_file
+        run: |
+          set -euo pipefail
+          backup_file=$(node -e 'const fs=require("fs");const path=require("path");const dir=process.env.BACKUP_DIR;const prefix=`${process.env.BACKUP_NAME_PREFIX}-`;const latest=fs.readdirSync(dir).filter((name)=>name.startsWith(prefix)&&name.endsWith(".dump")).map((name)=>{const fullPath=path.join(dir,name);return {fullPath,mtimeMs:fs.statSync(fullPath).mtimeMs};}).sort((left,right)=>right.mtimeMs-left.mtimeMs)[0];if(!latest) process.exit(1);process.stdout.write(latest.fullPath);')
+          echo "path=$backup_file" >> "$GITHUB_OUTPUT"
+          echo "BACKUP_FILE=$backup_file" >> "$GITHUB_ENV"
+
+      - name: Verify restore into clean database
+        run: |
+          set -euo pipefail
+          npm run db:restore -- "$BACKUP_FILE" 2>&1 | tee "$BACKUP_DIR/logs/restore.log"
+          psql "$RESTORE_DATABASE_URL" -c "SELECT COUNT(*) AS restored_tables FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog', 'information_schema');"
+
+      - name: Verify archive integrity
+        run: |
+          set -euo pipefail
+          npm run db:backup:verify -- "$BACKUP_FILE" 2>&1 | tee "$BACKUP_DIR/logs/verify.log"
+
+      - name: Summarize backup
+        run: |
+          {
+            echo "## PostgreSQL backup"
+            echo ""
+            echo "- Environment: $BACKUP_ENVIRONMENT"
+            echo "- Backup file: $BACKUP_FILE"
+            echo "- Retention days: $BACKUP_RETENTION_DAYS"
+            echo ""
+            echo "Logs are attached as an artifact with the backup files."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: postgres-backup-${{ env.BACKUP_ENVIRONMENT }}-${{ github.run_id }}
+          path: |
+            ${{ env.BACKUP_DIR }}/*.dump
+            ${{ env.BACKUP_DIR }}/*.sha256
+            ${{ env.BACKUP_DIR }}/*.json
+            ${{ env.BACKUP_DIR }}/logs/*.log
+          if-no-files-found: error
+          retention-days: ${{ env.BACKUP_RETENTION_DAYS }}

@@ -49,6 +49,23 @@ const requiredText = (label) =>
     z.string().trim().min(1, `${label} es requerido`)
   );
 
+const requiredAbsoluteUrl = (label) =>
+  z.preprocess(
+    (value) => (typeof value === 'string' ? value.trim() : ''),
+    z
+      .string()
+      .trim()
+      .min(1, `${label} es requerido`)
+      .refine((value) => {
+        try {
+          const parsed = new URL(value);
+          return ['http:', 'https:'].includes(parsed.protocol);
+        } catch {
+          return false;
+        }
+      }, `${label} debe ser una URL absoluta valida`)
+  );
+
 const parseOriginList = (value, { label }) => {
   if (!value) return [];
 
@@ -94,6 +111,7 @@ const envSchema = z.object({
   JWT_REFRESH_SECRET: requiredText('JWT_REFRESH_SECRET'),
   FRONTEND_URL: requiredText('FRONTEND_URL'),
   MERCADOPAGO_ACCESS_TOKEN: requiredText('MERCADOPAGO_ACCESS_TOKEN'),
+  MERCADOPAGO_WEBHOOK_URL: requiredAbsoluteUrl('MERCADOPAGO_WEBHOOK_URL'),
   SMTP_HOST: z.preprocess(
     (value) => (typeof value === 'string' && value.trim() ? value.trim() : undefined),
     z.string().min(1).optional()
@@ -123,7 +141,6 @@ const envSchema = z.object({
   AUTH_COOKIE_SECURE: z.enum(['true', 'false']).optional(),
   AUTH_COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).optional(),
   PUBLIC_API_URL: z.string().trim().optional(),
-  MERCADOPAGO_WEBHOOK_URL: z.string().trim().optional(),
   MERCADOPAGO_CURRENCY_ID: z.string().trim().optional(),
   LOG_LEVEL: z.string().trim().optional(),
   SUPERADMIN_EMAIL: z.string().trim().optional(),
@@ -133,6 +150,20 @@ const envSchema = z.object({
 const parsedEnvResult = envSchema.safeParse(process.env);
 
 if (!parsedEnvResult.success) {
+  const mercadoPagoIssues = parsedEnvResult.error.issues
+    .filter((issue) =>
+      ['MERCADOPAGO_ACCESS_TOKEN', 'MERCADOPAGO_WEBHOOK_URL'].includes(issue.path.join('.'))
+    )
+    .map((issue) => issue.path.join('.'));
+
+  if (mercadoPagoIssues.length > 0) {
+    console.error(
+      `Configuracion de Mercado Pago incompleta: faltan o son invalidas ${[
+        ...new Set(mercadoPagoIssues),
+      ].join(', ')}.`
+    );
+  }
+
   const lines = parsedEnvResult.error.issues.map((issue) => {
     const field = issue.path.length > 0 ? issue.path.join('.') : 'ENV';
     return `- ${field}: ${issue.message}`;
@@ -239,7 +270,7 @@ module.exports = {
   SMTP_USER: parsedEnv.SMTP_USER || null,
   SMTP_PASS: parsedEnv.SMTP_PASS || null,
   SMTP_FROM: parsedEnv.SMTP_FROM || null,
-  MERCADOPAGO_WEBHOOK_URL: parsedEnv.MERCADOPAGO_WEBHOOK_URL?.trim() || null,
+  MERCADOPAGO_WEBHOOK_URL: parsedEnv.MERCADOPAGO_WEBHOOK_URL.trim(),
   PUBLIC_API_URL: parsedEnv.PUBLIC_API_URL?.trim() || null,
   MERCADOPAGO_CURRENCY_ID: parsedEnv.MERCADOPAGO_CURRENCY_ID?.trim() || 'ARS',
   LOG_LEVEL: parsedEnv.LOG_LEVEL?.trim() || 'info',

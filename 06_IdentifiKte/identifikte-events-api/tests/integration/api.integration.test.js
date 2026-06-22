@@ -1,4 +1,6 @@
 import fs from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import './setup.js';
@@ -136,6 +138,42 @@ describe('Observability endpoints', () => {
     expect(metricsResponse.text).toContain('# HELP identifikte_http_errors_total');
     expect(metricsResponse.text).toContain('# HELP identifikte_process_resident_memory_bytes');
     expect(metricsResponse.text).toContain('# HELP identifikte_process_cpu_usage_ratio');
+  });
+});
+
+describe('Boot hardening', () => {
+  it('fails fast when Mercado Pago config is missing', () => {
+    const indexPath = fileURLToPath(new URL('../../src/index.js', import.meta.url));
+    const env = {
+      ...process.env,
+      NODE_ENV: 'test',
+      PORT: process.env.PORT || '3000',
+      DATABASE_URL:
+        process.env.TEST_DATABASE_URL ||
+        'postgresql://postgres:postgres@127.0.0.1:5432/identifikte_test',
+      JWT_SECRET: process.env.TEST_JWT_SECRET || 'test-jwt-secret',
+      JWT_REFRESH_SECRET: process.env.TEST_JWT_REFRESH_SECRET || 'test-refresh-secret',
+      FRONTEND_URL: process.env.TEST_FRONTEND_URL || 'http://localhost:5173',
+      PUBLIC_API_URL: process.env.TEST_PUBLIC_API_URL || 'http://localhost:3000',
+      AUTH_COOKIE_SECURE: process.env.TEST_AUTH_COOKIE_SECURE || 'false',
+      AUTH_COOKIE_SAMESITE: process.env.TEST_AUTH_COOKIE_SAMESITE || 'lax',
+      MERCADOPAGO_CURRENCY_ID: process.env.TEST_MERCADOPAGO_CURRENCY_ID || 'ARS',
+      LOG_LEVEL: 'silent',
+      MERCADOPAGO_ACCESS_TOKEN: '',
+    };
+
+    delete env.MERCADOPAGO_WEBHOOK_URL;
+
+    const result = spawnSync(process.execPath, ['-e', `require(${JSON.stringify(indexPath)})`], {
+      cwd: process.env.TEMP || 'C:\\tmp',
+      env,
+      encoding: 'utf8',
+    });
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('Configuracion de Mercado Pago incompleta');
+    expect(result.stderr).toContain('MERCADOPAGO_ACCESS_TOKEN');
+    expect(result.stderr).toContain('MERCADOPAGO_WEBHOOK_URL');
   });
 });
 

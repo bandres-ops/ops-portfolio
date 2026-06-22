@@ -3,7 +3,6 @@ const {
   FRONTEND_URL,
   MERCADOPAGO_ACCESS_TOKEN,
   MERCADOPAGO_WEBHOOK_URL,
-  PUBLIC_API_URL,
   MERCADOPAGO_CURRENCY_ID,
 } = require('../config/appConfig');
 
@@ -11,11 +10,6 @@ const MP_API_BASE_URL = 'https://api.mercadopago.com';
 const DEFAULT_CURRENCY = MERCADOPAGO_CURRENCY_ID || 'ARS';
 
 const getAccessToken = () => MERCADOPAGO_ACCESS_TOKEN?.trim();
-
-const getPublicBaseUrl = () =>
-  MERCADOPAGO_WEBHOOK_URL ||
-  PUBLIC_API_URL ||
-  FRONTEND_URL;
 
 const buildAbsoluteUrl = (baseUrl, pathname) => {
   if (!baseUrl) return null;
@@ -45,18 +39,8 @@ const normalizeAmount = (value) => {
 };
 
 const buildPaymentUrls = ({ eventSlug } = {}) => {
-  const baseUrl = getPublicBaseUrl();
-  const webhookUrl = buildAbsoluteUrl(baseUrl, '/api/public/payments/mercadopago/webhook');
-
-  if (!webhookUrl) {
-    throw new AppError(
-      'Falta configurar la URL publica para el webhook de Mercado Pago',
-      500,
-      'MERCADOPAGO_WEBHOOK_URL_REQUIRED'
-    );
-  }
-
-  const fallbackReturnUrl = FRONTEND_URL || baseUrl;
+  const webhookUrl = MERCADOPAGO_WEBHOOK_URL;
+  const fallbackReturnUrl = FRONTEND_URL;
   const returnPath = eventSlug ? `/public/event/${encodeURIComponent(eventSlug)}` : '/';
   const successUrl = buildAbsoluteUrl(fallbackReturnUrl, returnPath);
   const failureUrl = buildAbsoluteUrl(fallbackReturnUrl, returnPath);

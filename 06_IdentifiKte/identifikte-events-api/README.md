@@ -21,9 +21,9 @@ Backend en Node.js + Express + PostgreSQL.
 - `AUTH_COOKIE_SAMESITE`: politica `SameSite` de la cookie (`lax`, `strict` o `none`). En `staging` y `production` el valor por defecto es `none`.
 - `FRONTEND_URL`: URL del frontend para links generados por la API. Debe ser una URL absoluta sin path.
 - `CORS_ALLOWED_ORIGINS`: lista separada por comas de orígenes extra permitidos. Cada origen se valida y `*` esta bloqueado.
-- `PUBLIC_API_URL`: URL publica del backend. Se usa para construir el webhook de Mercado Pago.
-- `MERCADOPAGO_ACCESS_TOKEN`: access token privado de Mercado Pago.
-- `MERCADOPAGO_WEBHOOK_URL`: URL publica exacta donde Mercado Pago enviara webhooks.
+- `PUBLIC_API_URL`: URL publica del backend. Se mantiene por compatibilidad para otros enlaces publicos, pero no reemplaza el webhook de Mercado Pago.
+- `MERCADOPAGO_ACCESS_TOKEN`: access token privado de Mercado Pago. Requerido al arrancar.
+- `MERCADOPAGO_WEBHOOK_URL`: URL publica exacta donde Mercado Pago enviara webhooks. Requerido al arrancar.
 - `MERCADOPAGO_CURRENCY_ID`: moneda del checkout. Default `ARS`.
 - `SMTP_HOST`: host del servidor SMTP usado para enviar el QR por email.
 - `SMTP_PORT`: puerto SMTP. Default segun tu proveedor, por ejemplo `587` o `465`.
@@ -77,7 +77,7 @@ Detalles operativos en [docs/auth-refresh-tokens.md](../docs/auth-refresh-tokens
 
 ## CORS endurecido
 
-La API valida `PORT`, `DATABASE_URL`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, `FRONTEND_URL` y `MERCADOPAGO_ACCESS_TOKEN` al arrancar y rechaza:
+La API valida `PORT`, `DATABASE_URL`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, `FRONTEND_URL`, `MERCADOPAGO_ACCESS_TOKEN` y `MERCADOPAGO_WEBHOOK_URL` al arrancar. Si falta cualquiera de esas variables, el proceso registra el error y termina con codigo distinto de cero.
 
 - `*` en cualquier lista de orígenes.
 - URLs sin esquema o con path en `FRONTEND_URL`.

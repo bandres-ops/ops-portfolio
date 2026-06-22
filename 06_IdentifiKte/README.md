@@ -47,9 +47,9 @@ Variables de entorno:
 | `JWT_SECRET` | Si | Secreto para firmar access tokens. |
 | `JWT_REFRESH_SECRET` | Si | Secreto para firmar refresh tokens. |
 | `FRONTEND_URL` | Si | URL del frontend para links generados desde la API. |
-| `PUBLIC_API_URL` | No | URL publica del backend para construir el webhook de Mercado Pago. |
-| `MERCADOPAGO_ACCESS_TOKEN` | Si | Access token privado de Mercado Pago. |
-| `MERCADOPAGO_WEBHOOK_URL` | Si para cobros | URL publica donde Mercado Pago enviara las notificaciones. |
+| `PUBLIC_API_URL` | No | URL publica del backend. Se mantiene por compatibilidad para otros enlaces publicos. |
+| `MERCADOPAGO_ACCESS_TOKEN` | Si | Access token privado de Mercado Pago. El backend no arranca sin esta variable. |
+| `MERCADOPAGO_WEBHOOK_URL` | Si | URL publica exacta donde Mercado Pago enviara las notificaciones. El backend no arranca sin esta variable. |
 | `MERCADOPAGO_CURRENCY_ID` | No | Moneda del checkout. Default: `ARS`. |
 | `SMTP_HOST` | No | Host SMTP para enviar emails con el QR. |
 | `SMTP_PORT` | No | Puerto SMTP, por ejemplo `587` o `465`. |

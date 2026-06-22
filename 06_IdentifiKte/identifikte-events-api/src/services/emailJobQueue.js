@@ -187,7 +187,6 @@ const markEmailJobFailed = async (
       job.id,
       EMAIL_JOB_STATUSES.FAILED,
       nextAvailableAt,
-      terminalFailure,
       stringifyError(error),
       error?.code || error?.name || null,
     ]

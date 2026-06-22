@@ -101,6 +101,10 @@
   letter-spacing: 0.01em;
 }
 
+.public-event-badge-finished {
+  background: linear-gradient(180deg, #334155, #0f172a);
+}
+
 .public-cta {
   display: inline-flex;
   align-items: center;

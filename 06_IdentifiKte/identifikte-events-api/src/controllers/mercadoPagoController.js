@@ -47,7 +47,7 @@ const loadLockedEventWithCapacity = async (client, slug) => {
         COALESCE(NULLIF(e.settings->>'price', '')::numeric, 0) AS price
       FROM events e
       WHERE e.slug = $1
-        AND e.status = 'active'
+        AND e.status IN ('active', 'finished')
       FOR UPDATE
     `,
     [slug]
@@ -58,6 +58,11 @@ const loadLockedEventWithCapacity = async (client, slug) => {
   }
 
   const event = eventResult.rows[0];
+
+  if (event.status === 'finished') {
+    throw new AppError('Este evento ya finalizo', 410, 'EVENT_FINISHED');
+  }
+
   const occupancyResult = await client.query(
     `
       SELECT COUNT(*) AS occupied_spots

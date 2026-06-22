@@ -205,6 +205,17 @@ export default function PublicEventPage() {
   const priceLabel = event ? currencyFormatter.format(Number(event.price || 0)) : '$0';
   const availableSpots = Number(event?.availableSpots || 0);
   const isSoldOut = event && availableSpots <= 0;
+  const isFinished = event?.status === 'finished';
+  const publicStatusLabel = isFinished
+    ? 'Evento Finalizado'
+    : isSoldOut
+      ? 'Cupos agotados'
+      : `${availableSpots} lugares disponibles`;
+  const publicStatusCaption = isFinished
+    ? 'Este evento ya finalizo. Puedes consultar la informacion, pero las inscripciones estan cerradas.'
+    : isSoldOut
+      ? 'La inscripcion quedo cerrada porque ya no hay cupos.'
+      : 'Completa el formulario para reservar tu lugar.';
 
   return (
     <main className="public-event-shell">
@@ -239,13 +250,11 @@ export default function PublicEventPage() {
           )}
 
           <div className="public-event-actions">
-            <div className="public-event-badge">
-              {isSoldOut ? 'Cupos agotados' : `${availableSpots} lugares disponibles`}
+            <div className={`public-event-badge ${isFinished ? 'public-event-badge-finished' : ''}`}>
+              {publicStatusLabel}
             </div>
             <span className="cta-caption">
-              {isSoldOut
-                ? 'La inscripcion quedo cerrada porque ya no hay cupos.'
-                : 'Completa el formulario para reservar tu lugar.'}
+              {publicStatusCaption}
             </span>
           </div>
         </div>
@@ -327,7 +336,7 @@ export default function PublicEventPage() {
         </section>
       )}
 
-      {!loading && event && (
+      {!loading && event && !isFinished && (
         <section className="public-event-details">
           <article className="registration-card card">
             <div className="detail-header">
@@ -388,6 +397,26 @@ export default function PublicEventPage() {
                 </span>
               </div>
             </form>
+          </article>
+        </section>
+      )}
+
+      {!loading && event && isFinished && (
+        <section className="public-event-details">
+          <article className="registration-card card">
+            <div className="detail-header">
+              <CheckCircle2 size={18} />
+              <h2>Inscripciones cerradas</h2>
+            </div>
+
+            <div className="registration-banner registration-banner-warn">
+              <AlertCircle size={16} />
+              Este evento ya finalizo. Puedes leer la informacion publica, pero no se admiten nuevas inscripciones.
+            </div>
+
+            <p className="registration-intro">
+              Si necesitas consultar datos del evento, el contenido publico sigue disponible en esta pagina.
+            </p>
           </article>
         </section>
       )}

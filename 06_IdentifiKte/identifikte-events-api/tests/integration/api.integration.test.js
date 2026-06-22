@@ -312,6 +312,38 @@ describe('Public registration', () => {
     ).resolves.toBeUndefined();
   });
 
+  it('shows finished events publicly but rejects new registrations', async () => {
+    const finishedEvent = await createEvent({
+      superadminId: fixtures.superadmin.id,
+      adminId: fixtures.admin.id,
+      name: 'Finished Public Event',
+      slug: 'finished-public-event',
+      price: 0,
+      capacity: 50,
+      status: 'finished',
+    });
+
+    const eventResponse = await request(app).get(`/api/public/events/${finishedEvent.slug}`);
+
+    expect(eventResponse.status).toBe(200);
+    expect(eventResponse.body.data.event.slug).toBe(finishedEvent.slug);
+    expect(eventResponse.body.data.event.status).toBe('finished');
+
+    const registrationResponse = await request(app)
+      .post(`/api/public/events/${finishedEvent.slug}/registrations`)
+      .send({
+        full_name: 'Late Guest',
+        email: 'late-guest@example.test',
+        phone: '+54 11 5555 7777',
+        ticket_type: 'General',
+        additional_data: {},
+      });
+
+    expect(registrationResponse.status).toBe(410);
+    expect(registrationResponse.body.error.code).toBe('EVENT_FINISHED');
+    expect(registrationResponse.body.error.message).toContain('finalizo');
+  });
+
   it('prevents overbooking when two paid registrations race for the last seat', async () => {
     const limitedEvent = await createEvent({
       superadminId: fixtures.superadmin.id,

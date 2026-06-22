@@ -94,6 +94,22 @@ function AppRoutes() {
         )}
       />
       <Route
+        path="/superadmin/events"
+        element={(
+          <ProtectedRoute scope="superadmin">
+            <Navigate to="/superadmin" replace />
+          </ProtectedRoute>
+        )}
+      />
+      <Route
+        path="/superadmin/users"
+        element={(
+          <ProtectedRoute scope="superadmin">
+            <Navigate to="/superadmin" replace />
+          </ProtectedRoute>
+        )}
+      />
+      <Route
         path="/superadmin/audit"
         element={(
           <ProtectedRoute scope="superadmin">

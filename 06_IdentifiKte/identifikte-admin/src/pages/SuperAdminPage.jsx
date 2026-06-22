@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import api from '../services/api';
 import { CalendarDays, Users, DollarSign, TrendingUp, Plus, Search } from 'lucide-react';
 import CreateEventModal from '../components/superadmin/CreateEventModal';
+import { useToast } from '../context/ToastContext';
+import PageErrorBanner from '../components/PageErrorBanner';
 import './SuperAdminPage.css';
 
 const STATUS_BADGE = {
@@ -29,6 +31,7 @@ function StatCard({ icon: Icon, label, value, color }) {
 
 export default function SuperAdminPage() {
   const navigate = useNavigate();
+  const toast = useToast();
   const [events, setEvents] = useState([]);
   const [stats, setStats] = useState(null);
   const [search, setSearch] = useState('');
@@ -36,31 +39,7 @@ export default function SuperAdminPage() {
   const [pageError, setPageError] = useState('');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      setPageError('');
-      setLoading(true);
-      try {
-        const [eventsRes, statsRes] = await Promise.all([
-          api.get('/api/superadmin/events', { params: { search, limit: 20 } }),
-          api.get('/api/superadmin/stats'),
-        ]);
-        setEvents(eventsRes.data.data.events);
-        setStats(statsRes.data.data);
-      } catch (err) {
-        console.error(err);
-        setPageError(err.response?.data?.error?.message || 'No se pudieron cargar los eventos.');
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchData();
-  }, [search]);
-
-  const formatMoney = (n) =>
-    new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'USD' }).format(n || 0);
-
-  const refreshEvents = async () => {
+  const loadData = useCallback(async () => {
     setPageError('');
     setLoading(true);
     try {
@@ -71,11 +50,23 @@ export default function SuperAdminPage() {
       setEvents(eventsRes.data.data.events);
       setStats(statsRes.data.data);
     } catch (err) {
-      console.error(err);
-      setPageError(err.response?.data?.error?.message || 'No se pudieron cargar los eventos.');
+      const message = err.response?.data?.error?.message || 'No se pudieron cargar los eventos.';
+      setPageError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
+  }, [search, toast]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  const formatMoney = (n) =>
+    new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'USD' }).format(n || 0);
+
+  const refreshEvents = async () => {
+    await loadData();
   };
 
   return (
@@ -93,7 +84,7 @@ export default function SuperAdminPage() {
           </button>
         </div>
 
-        {pageError && <div className="page-error-banner">{pageError}</div>}
+        <PageErrorBanner message={pageError} onRetry={refreshEvents} />
 
         {stats && (
           <div className="stats-grid">

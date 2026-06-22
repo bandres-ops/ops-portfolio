@@ -5,7 +5,7 @@ import api from '../services/api';
 import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
-import { Search, CheckCircle, Clock, Users, Download } from 'lucide-react';
+import { AlertCircle, CheckCircle, Clock, Download, RefreshCw, Search, Users } from 'lucide-react';
 import ConfirmDialog from '../components/staff/ConfirmDialog';
 import { hasPermission } from '../utils/access';
 import './EventDashboardPage.css';
@@ -17,6 +17,9 @@ const PAY_STATUS = {
   refunded:{ label: 'Reembolso', class: 'badge-error' },
 };
 
+const getErrorMessage = (err, fallback) =>
+  err?.response?.data?.error?.message || fallback;
+
 export default function EventDashboardPage() {
   const { eventId } = useParams();
   const { user } = useAuth();
@@ -26,6 +29,7 @@ export default function EventDashboardPage() {
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [markingId, setMarkingId] = useState(null);
   const [resendTarget, setResendTarget] = useState(null);
   const [resendingId, setResendingId] = useState(null);
@@ -38,23 +42,35 @@ export default function EventDashboardPage() {
     if (!silent) {
       setLoading(true);
     }
+    setLoadError('');
     try {
-      const [regRes, statsRes] = await Promise.all([
+      const [regRes, statsRes] = await Promise.allSettled([
         api.get(`/api/events/${eventId}/registrations`, {
           params: { search, status: filterStatus || undefined },
         }),
         api.get(`/api/events/${eventId}/stats`),
       ]);
-      setRegistrations(regRes.data.data.registrations);
-      setStats(statsRes.data.data);
-    } catch (err) {
-      console.error(err);
+
+      if (regRes.status === 'fulfilled') {
+        setRegistrations(regRes.value.data.data.registrations);
+      } else {
+        const message = getErrorMessage(regRes.reason, 'No pudimos cargar las inscripciones.');
+        setRegistrations([]);
+        setLoadError(message);
+        toast.error(message);
+      }
+
+      if (statsRes.status === 'fulfilled') {
+        setStats(statsRes.value.data.data);
+      } else {
+        toast.error(getErrorMessage(statsRes.reason, 'No pudimos cargar las estadisticas del evento.'));
+      }
     } finally {
       if (!silent) {
         setLoading(false);
       }
     }
-  }, [eventId, search, filterStatus]);
+  }, [eventId, search, filterStatus, toast]);
 
   useEffect(() => {
     void fetchData();
@@ -68,7 +84,7 @@ export default function EventDashboardPage() {
       await fetchData({ silent: true });
     } catch (err) {
       console.error(err);
-      toast.error(err.response?.data?.error?.message || 'Error al registrar el pago.');
+      toast.error(getErrorMessage(err, 'Error al registrar el pago.'));
     } finally {
       setMarkingId(null);
     }
@@ -91,7 +107,7 @@ export default function EventDashboardPage() {
       await fetchData({ silent: true });
     } catch (err) {
       console.error(err);
-      toast.error(err.response?.data?.error?.message || 'No se pudo reenviar el QR.');
+      toast.error(getErrorMessage(err, 'No se pudo reenviar el QR.'));
     } finally {
       setResendingId(null);
     }
@@ -116,7 +132,7 @@ export default function EventDashboardPage() {
       toast.success(`Exportación de ${resource} generada.`);
     } catch (err) {
       console.error(err);
-      toast.error(err.response?.data?.error?.message || 'No se pudo exportar el reporte.');
+      toast.error(getErrorMessage(err, 'No se pudo exportar el reporte.'));
     } finally {
       setExportingKey('');
     }
@@ -244,6 +260,17 @@ export default function EventDashboardPage() {
 
           {loading ? (
             <div className="loading-state">Cargando inscripciones...</div>
+          ) : loadError ? (
+            <div className="table-error-state" role="alert">
+              <div className="table-error-copy">
+                <AlertCircle size={18} />
+                <span>{loadError}</span>
+              </div>
+              <button className="btn-secondary retry-btn" onClick={() => void fetchData()}>
+                <RefreshCw size={15} />
+                Reintentar
+              </button>
+            </div>
           ) : (
             <div className="table-wrapper">
               <table className="data-table">

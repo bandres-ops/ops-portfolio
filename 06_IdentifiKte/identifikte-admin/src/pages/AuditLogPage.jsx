@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import Sidebar from '../components/Sidebar';
 import api from '../services/api';
 import { Search, RefreshCw, ShieldAlert, Filter } from 'lucide-react';
+import { useToast } from '../context/ToastContext';
+import PageErrorBanner from '../components/PageErrorBanner';
 import './AuditLogPage.css';
 
 const ACTION_LABELS = {
@@ -62,6 +64,7 @@ const detailsSummary = (details) => {
 };
 
 export default function AuditLogPage() {
+  const toast = useToast();
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -101,7 +104,9 @@ export default function AuditLogPage() {
         setPagination(response.data.data.pagination || { page: 1, limit: 50, total: 0, pages: 0 });
       } catch (err) {
         if (cancelled) return;
-        setError(err.response?.data?.error?.message || 'No se pudo cargar la auditoría.');
+        const message = err.response?.data?.error?.message || 'No se pudo cargar la auditoría.';
+        setError(message);
+        toast.error(message);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -112,7 +117,7 @@ export default function AuditLogPage() {
     return () => {
       cancelled = true;
     };
-  }, [queryParams, refreshKey]);
+  }, [queryParams, refreshKey, toast]);
 
   const handleFilterChange = (key) => (event) => {
     const value = event.target.value;
@@ -252,7 +257,10 @@ export default function AuditLogPage() {
           </div>
         </section>
 
-        {error && <div className="page-error-banner">{error}</div>}
+        <PageErrorBanner
+          message={error}
+          onRetry={() => setRefreshKey((value) => value + 1)}
+        />
 
         <section className="audit-table card">
           {loading ? (

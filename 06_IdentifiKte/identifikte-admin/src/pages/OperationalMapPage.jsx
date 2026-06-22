@@ -6,6 +6,8 @@ import { MapPin, RefreshCw, Wifi, WifiOff, Clock3, Users, Navigation, Route } fr
 import Sidebar from '../components/Sidebar';
 import api from '../services/api';
 import { createEventSocket } from '../services/socket';
+import { useToast } from '../context/ToastContext';
+import PageErrorBanner from '../components/PageErrorBanner';
 
 import 'leaflet/dist/leaflet.css';
 import './OperationalMapPage.css';
@@ -112,6 +114,7 @@ const buildPopupHtml = (location) => {
 
 export default function OperationalMapPage() {
   const { eventId } = useParams();
+  const toast = useToast();
   const mapRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const markerLayerRef = useRef(null);
@@ -159,7 +162,9 @@ export default function OperationalMapPage() {
       }
     } catch (err) {
       console.error(err);
-      setError(err.response?.data?.error?.message || 'No se pudieron cargar las ubicaciones.');
+      const message = err.response?.data?.error?.message || 'No se pudieron cargar las ubicaciones.';
+      setError(message);
+      toast.error(message);
     } finally {
       if (showSpinner) setLoading(false);
       else setRefreshing(false);
@@ -169,7 +174,7 @@ export default function OperationalMapPage() {
   useEffect(() => {
     fetchLocations(true, historyEnabled);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eventId, historyEnabled]);
+  }, [eventId, historyEnabled, toast]);
 
   useEffect(() => {
     const socket = createEventSocket(eventId);
@@ -386,7 +391,10 @@ export default function OperationalMapPage() {
           </div>
         </div>
 
-        {error && <div className="page-error-banner">{error}</div>}
+        <PageErrorBanner
+          message={error}
+          onRetry={() => fetchLocations(true, historyEnabled)}
+        />
 
         <div className="map-stats">
           <div className="map-stat-card card">

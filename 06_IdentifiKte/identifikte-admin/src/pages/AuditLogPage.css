@@ -130,6 +130,11 @@
   overflow: hidden;
 }
 
+.audit-table .page-error-banner {
+  margin: var(--spacing-lg);
+  margin-bottom: 0;
+}
+
 .audit-table-wrapper {
   overflow: auto;
 }

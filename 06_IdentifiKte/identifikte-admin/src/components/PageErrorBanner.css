@@ -1,0 +1,45 @@
+.page-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-sm);
+  margin-bottom: var(--spacing-lg);
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid #FECACA;
+  background: #FEF2F2;
+  color: #991B1B;
+  font-size: 14px;
+}
+
+.page-error-content {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.page-error-content svg {
+  flex-shrink: 0;
+}
+
+.page-error-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  border-color: #FCA5A5;
+  color: #991B1B;
+  background: #fff;
+}
+
+.page-error-retry:hover {
+  background: #FEF2F2;
+}
+
+@media (max-width: 720px) {
+  .page-error-banner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

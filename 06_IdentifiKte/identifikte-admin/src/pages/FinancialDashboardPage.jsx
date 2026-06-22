@@ -3,6 +3,8 @@ import { useParams } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import api from '../services/api';
 import { downloadResponseFile } from '../services/download';
+import { useToast } from '../context/ToastContext';
+import PageErrorBanner from '../components/PageErrorBanner';
 import {
   ArrowUpRight,
   CalendarDays,
@@ -151,10 +153,12 @@ function MonthlyBars({ items }) {
 export default function FinancialDashboardPage() {
   const { eventId } = useParams();
   const isEventView = Boolean(eventId);
+  const toast = useToast();
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [exporting, setExporting] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -173,7 +177,9 @@ export default function FinancialDashboardPage() {
         setReport(response.data.data);
       } catch (err) {
         if (cancelled) return;
-        setError(err.response?.data?.error?.message || 'No se pudo cargar el dashboard financiero.');
+        const message = err.response?.data?.error?.message || 'No se pudo cargar el dashboard financiero.';
+        setError(message);
+        toast.error(message);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -184,7 +190,7 @@ export default function FinancialDashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [eventId, isEventView]);
+  }, [eventId, isEventView, refreshKey, toast]);
 
   const scopeTitle = isEventView ? 'Finanzas del evento' : 'Dashboard financiero';
   const scopeSubtitle = isEventView
@@ -224,7 +230,9 @@ export default function FinancialDashboardPage() {
       downloadResponseFile(response, `reporte-financiero.${format}`);
     } catch (err) {
       console.error(err);
-      setError(err.response?.data?.error?.message || 'No se pudo exportar el reporte financiero.');
+      const message = err.response?.data?.error?.message || 'No se pudo exportar el reporte financiero.';
+      setError(message);
+      toast.error(message);
     } finally {
       setExporting('');
     }
@@ -260,7 +268,10 @@ export default function FinancialDashboardPage() {
           </div>
         </div>
 
-        {error && <div className="page-error-banner">{error}</div>}
+        <PageErrorBanner
+          message={error}
+          onRetry={() => setRefreshKey((value) => value + 1)}
+        />
 
         {loading ? (
           <div className="loading-state">Cargando dashboard financiero...</div>

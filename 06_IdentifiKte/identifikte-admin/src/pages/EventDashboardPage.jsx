@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import api from '../services/api';
@@ -6,6 +6,7 @@ import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import { Search, CheckCircle, Clock, Users, Download } from 'lucide-react';
+import ConfirmDialog from '../components/staff/ConfirmDialog';
 import { hasPermission } from '../utils/access';
 import './EventDashboardPage.css';
 
@@ -26,13 +27,17 @@ export default function EventDashboardPage() {
   const [filterStatus, setFilterStatus] = useState('');
   const [loading, setLoading] = useState(true);
   const [markingId, setMarkingId] = useState(null);
+  const [resendTarget, setResendTarget] = useState(null);
+  const [resendingId, setResendingId] = useState(null);
   const [exportingKey, setExportingKey] = useState('');
   const canUpdateRegistrations = hasPermission(user?.permissions, 'registrations.update');
   const canReadRegistrations = hasPermission(user?.permissions, 'registrations.read');
   const showActions = canUpdateRegistrations;
 
-  const fetchData = async () => {
-    setLoading(true);
+  const fetchData = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) {
+      setLoading(true);
+    }
     try {
       const [regRes, statsRes] = await Promise.all([
         api.get(`/api/events/${eventId}/registrations`, {
@@ -45,23 +50,50 @@ export default function EventDashboardPage() {
     } catch (err) {
       console.error(err);
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
-  };
+  }, [eventId, search, filterStatus]);
 
-  useEffect(() => { fetchData(); }, [eventId, search, filterStatus]);
+  useEffect(() => {
+    void fetchData();
+  }, [fetchData]);
 
   const handleMarkPaid = async (regId) => {
     setMarkingId(regId);
     try {
       await api.post(`/api/events/${eventId}/registrations/${regId}/mark-paid`);
       toast.success('Pago registrado correctamente.');
-      fetchData();
+      await fetchData({ silent: true });
     } catch (err) {
       console.error(err);
       toast.error(err.response?.data?.error?.message || 'Error al registrar el pago.');
     } finally {
       setMarkingId(null);
+    }
+  };
+
+  const handleRequestResendQr = (registration) => {
+    setResendTarget(registration);
+  };
+
+  const handleConfirmResendQr = async () => {
+    if (!resendTarget) {
+      return;
+    }
+
+    setResendingId(resendTarget.id);
+    try {
+      await api.post(`/api/events/${eventId}/registrations/${resendTarget.id}/resend-qr`);
+      toast.success('QR reenviado correctamente.');
+      setResendTarget(null);
+      await fetchData({ silent: true });
+    } catch (err) {
+      console.error(err);
+      toast.error(err.response?.data?.error?.message || 'No se pudo reenviar el QR.');
+    } finally {
+      setResendingId(null);
     }
   };
 
@@ -257,8 +289,19 @@ export default function EventDashboardPage() {
                                   onClick={() => handleMarkPaid(reg.id)}
                                   disabled={markingId === reg.id}
                                   title="Marcar como pagado"
-                                >
+                                  >
                                   {markingId === reg.id ? '...' : 'Pagado'}
+                                </button>
+                              )}
+                              {reg.payment_status === 'paid' && (
+                                <button
+                                  id={`btn-resend-qr-${reg.id}`}
+                                  className="action-btn action-btn-primary"
+                                  onClick={() => handleRequestResendQr(reg)}
+                                  disabled={resendingId === reg.id}
+                                  title="Reenviar QR por email"
+                                >
+                                  {resendingId === reg.id ? 'Reenviando...' : 'Reenviar QR'}
                                 </button>
                               )}
                             </div>
@@ -272,6 +315,18 @@ export default function EventDashboardPage() {
             </div>
           )}
         </div>
+
+        {resendTarget && (
+          <ConfirmDialog
+            title="Reenviar QR"
+            message={`¿Querés reenviar el QR de "${resendTarget.full_name}" a ${resendTarget.email}? Esta acción no modifica la inscripción.`}
+            confirmLabel="Sí, reenviar"
+            confirmVariant="primary"
+            loading={resendingId === resendTarget.id}
+            onConfirm={handleConfirmResendQr}
+            onClose={() => setResendTarget(null)}
+          />
+        )}
       </main>
     </div>
   );

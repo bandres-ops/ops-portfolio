@@ -9,6 +9,7 @@ const uploadsDir = path.join(projectRoot, 'uploads', 'qr-codes');
 
 const truncateSql = `
   TRUNCATE TABLE
+    email_jobs,
     audit_logs,
     scans,
     staff_locations,

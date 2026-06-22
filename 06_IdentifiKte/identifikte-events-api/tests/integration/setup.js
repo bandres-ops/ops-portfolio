@@ -18,15 +18,6 @@ process.env.AUTH_COOKIE_SAMESITE = process.env.TEST_AUTH_COOKIE_SAMESITE || 'lax
 process.env.MERCADOPAGO_CURRENCY_ID = process.env.TEST_MERCADOPAGO_CURRENCY_ID || 'ARS';
 process.env.LOG_LEVEL = process.env.TEST_LOG_LEVEL || 'silent';
 
-vi.mock('../../src/services/registrationEmail.js', () => ({
-  queueRegistrationQrEmail: vi.fn(),
-  sendRegistrationQrEmail: vi.fn(async () => ({
-    messageId: 'test-message-id',
-    accepted: ['test@example.com'],
-    rejected: [],
-  })),
-}));
-
 vi.mock('../../src/services/mercadoPagoService.js', async () => {
   const actual = await vi.importActual('../../src/services/mercadoPagoService.js');
 

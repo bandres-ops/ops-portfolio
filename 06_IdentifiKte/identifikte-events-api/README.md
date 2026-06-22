@@ -36,8 +36,8 @@ Backend en Node.js + Express + PostgreSQL.
 
 ## Configuracion SMTP
 
-El backend envia el email con QR automaticamente cuando una inscripcion queda `paid` y tambien permite reenviarlo manualmente desde el endpoint admin.
-Tambien usa SMTP para los enlaces de recuperacion de contrasena del panel.
+El backend encola el email con QR automaticamente cuando una inscripcion queda `paid` y tambien encola los enlaces de recuperacion de contrasena del panel.
+Un worker separado consume los trabajos y hace el envio real.
 
 Variables necesarias:
 
@@ -51,10 +51,12 @@ SMTP_FROM="IdentifiKte <no-reply@example.com>"
 
 Notas operativas:
 
-- Si el SMTP no esta configurado, la API sigue funcionando y solo registra el fallo al intentar enviar.
+- La cola se persiste en la tabla `email_jobs`.
+- El worker se levanta con `npm run email:worker`.
 - El QR se adjunta como imagen PNG y tambien se incrusta en la plantilla HTML responsive.
-- El reenvio manual esta disponible en `POST /api/events/:eventId/registrations/:regId/resend-qr`.
+- El reenvio manual sigue disponible en `POST /api/events/:eventId/registrations/:regId/resend-qr`, pero ahora queda encolado.
 - La recuperacion de contrasena usa `POST /api/auth/password-reset/request` y `POST /api/auth/password-reset/confirm`.
+- Mas detalles en [docs/email-queue.md](../docs/email-queue.md).
 
 ## Seed inicial
 

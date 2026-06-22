@@ -1,11 +1,10 @@
-const nodemailer = require('nodemailer');
-const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM, FRONTEND_URL } = require('../config/env');
+const { FRONTEND_URL } = require('../config/env');
 const { logger } = require('../config/logger');
 const { AppError } = require('../middleware/errorHandler');
+const { sendMail } = require('./emailTransport');
+const { enqueueEmailJob, EMAIL_JOB_TYPES } = require('./emailJobQueue');
 
 const QR_EMAIL_CID = 'registration-qr-code';
-
-let cachedTransporter = null;
 
 const escapeHtml = (value) =>
   String(value ?? '')
@@ -51,12 +50,7 @@ const formatLocation = (location) => {
   }
 
   if (typeof location === 'object') {
-    const parts = [
-      location.name,
-      location.address,
-      location.city,
-      location.state,
-    ]
+    const parts = [location.name, location.address, location.city, location.state]
       .map((value) => String(value || '').trim())
       .filter(Boolean);
 
@@ -66,44 +60,6 @@ const formatLocation = (location) => {
   }
 
   return 'Ubicacion a confirmar';
-};
-
-const getMailerConfig = () => {
-  if (!SMTP_HOST || !SMTP_PORT || !SMTP_USER || !SMTP_PASS || !SMTP_FROM) {
-    return null;
-  }
-
-  return {
-    host: SMTP_HOST,
-    port: Number(SMTP_PORT),
-    secure: Number(SMTP_PORT) === 465,
-    auth: {
-      user: SMTP_USER,
-      pass: SMTP_PASS,
-    },
-    from: SMTP_FROM,
-  };
-};
-
-const getTransporter = () => {
-  const config = getMailerConfig();
-  if (!config) {
-    return null;
-  }
-
-  if (!cachedTransporter) {
-    cachedTransporter = nodemailer.createTransport({
-      host: config.host,
-      port: config.port,
-      secure: config.secure,
-      auth: config.auth,
-    });
-  }
-
-  return {
-    transporter: cachedTransporter,
-    from: config.from,
-  };
 };
 
 const buildRegistrationQrEmailText = ({ registration, event }) => {
@@ -226,16 +182,6 @@ const buildEmailSubject = ({ registration, event }) =>
   `Tu QR para ${String(event?.name || registration?.event_name || 'IdentifiKte Events').trim()}`;
 
 const sendRegistrationQrEmail = async ({ registration, event, qrImagePath }) => {
-  const transporterConfig = getTransporter();
-
-  if (!transporterConfig) {
-    throw new AppError(
-      'SMTP no configurado en el servidor',
-      503,
-      'SMTP_NOT_CONFIGURED'
-    );
-  }
-
   const emailTo = String(registration?.email || '').trim();
   if (!emailTo) {
     throw new AppError('La inscripcion no tiene email para enviar el QR', 400, 'REGISTRATION_EMAIL_REQUIRED');
@@ -249,8 +195,7 @@ const sendRegistrationQrEmail = async ({ registration, event, qrImagePath }) => 
   const html = buildRegistrationQrEmailHtml({ registration, event });
   const text = buildRegistrationQrEmailText({ registration, event });
 
-  const info = await transporterConfig.transporter.sendMail({
-    from: transporterConfig.from,
+  const info = await sendMail({
     to: emailTo,
     subject: buildEmailSubject({ registration, event }),
     text,
@@ -279,22 +224,33 @@ const sendRegistrationQrEmail = async ({ registration, event, qrImagePath }) => 
   return info;
 };
 
-const queueRegistrationQrEmail = (payload) => {
-  void sendRegistrationQrEmail(payload).catch((err) => {
-    const context = {
-      registrationId: payload?.registration?.id,
-      email: payload?.registration?.email,
-      eventId: payload?.event?.id || payload?.registration?.event_id,
-      code: err?.code || 'SMTP_SEND_FAILED',
-    };
+const queueRegistrationQrEmail = async (payload, { client } = {}) => {
+  const emailTo = String(payload?.registration?.email || '').trim();
+  const registrationId = payload?.registration?.id || null;
+  const eventId = payload?.event?.id || payload?.registration?.event_id || null;
 
-    if (err?.code === 'SMTP_NOT_CONFIGURED') {
-      logger.warn(context, 'QR email skipped because SMTP is not configured');
-      return;
-    }
+  if (!emailTo) {
+    throw new AppError('La inscripcion no tiene email para encolar el QR', 400, 'REGISTRATION_EMAIL_REQUIRED');
+  }
 
-    logger.error({ ...context, err }, 'QR email delivery failed');
+  const job = await enqueueEmailJob({
+    client,
+    jobType: EMAIL_JOB_TYPES.REGISTRATION_QR,
+    recipientEmail: emailTo,
+    payload,
   });
+
+  logger.info(
+    {
+      jobId: job.id,
+      registrationId,
+      email: emailTo,
+      eventId,
+    },
+    'QR email queued'
+  );
+
+  return job;
 };
 
 module.exports = {

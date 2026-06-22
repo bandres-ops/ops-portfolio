@@ -2,7 +2,7 @@ const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
 const { registrationSortFields } = require('../validation/requestSchemas');
 const { ensureRegistrationQrCode } = require('../services/registrationQrCode');
-const { queueRegistrationQrEmail, sendRegistrationQrEmail } = require('../services/registrationEmail');
+const { queueRegistrationQrEmail } = require('../services/registrationEmail');
 
 const registrationSortColumns = registrationSortFields.reduce((acc, field) => {
   acc[field] = field;
@@ -162,6 +162,7 @@ const markPaid = async (req, res, next) => {
 
     const paidRegistration = result.rows[0] || currentRegistration;
     const qrResult = await ensureRegistrationQrCode(client, paidRegistration);
+    let qrEmailQueued = false;
 
     req.auditEntityId = paidRegistration.id;
     req.auditDetails = {
@@ -169,20 +170,24 @@ const markPaid = async (req, res, next) => {
       next_payment_status: 'paid',
     };
 
-    await client.query('COMMIT');
-
     if (currentRegistration.payment_status !== 'paid' || !currentRegistration.qr_code) {
-      queueRegistrationQrEmail({
-        registration: {
-          ...paidRegistration,
-          ...currentRegistration,
-          qr_code: qrResult.qrCode,
-          qr_image_url: qrResult.qrImageUrl,
+      await queueRegistrationQrEmail(
+        {
+          registration: {
+            ...paidRegistration,
+            ...currentRegistration,
+            qr_code: qrResult.qrCode,
+            qr_image_url: qrResult.qrImageUrl,
+          },
+          event: buildEventFromRegistrationRow(currentRegistration),
+          qrImagePath: qrResult.qrImagePath,
         },
-        event: buildEventFromRegistrationRow(currentRegistration),
-        qrImagePath: qrResult.qrImagePath,
-      });
+        { client }
+      );
+      qrEmailQueued = true;
     }
+
+    await client.query('COMMIT');
 
     res.json({
       success: true,
@@ -194,8 +199,8 @@ const markPaid = async (req, res, next) => {
           qr_image_url: qrResult.qrImageUrl,
         },
         qrGenerated: true,
-        qrEmailQueued: true,
-        deliveryMethod: 'email',
+        qrEmailQueued,
+        deliveryMethod: 'email-queue',
       },
     });
   } catch (err) {
@@ -247,17 +252,20 @@ const resendRegistrationQr = async (req, res, next) => {
     const registration = registrationResult.rows[0];
     const qrResult = await ensureRegistrationQrCode(client, registration);
 
-    await client.query('COMMIT');
-
-    const emailResult = await sendRegistrationQrEmail({
-      registration: {
-        ...registration,
-        qr_code: qrResult.qrCode,
-        qr_image_url: qrResult.qrImageUrl,
+    await queueRegistrationQrEmail(
+      {
+        registration: {
+          ...registration,
+          qr_code: qrResult.qrCode,
+          qr_image_url: qrResult.qrImageUrl,
+        },
+        event: buildEventFromRegistrationRow(registration),
+        qrImagePath: qrResult.qrImagePath,
       },
-      event: buildEventFromRegistrationRow(registration),
-      qrImagePath: qrResult.qrImagePath,
-    });
+      { client }
+    );
+
+    await client.query('COMMIT');
 
     res.json({
       success: true,
@@ -267,8 +275,7 @@ const resendRegistrationQr = async (req, res, next) => {
           qr_code: qrResult.qrCode,
           qr_image_url: qrResult.qrImageUrl,
         },
-        emailSent: true,
-        messageId: emailResult.messageId,
+        emailQueued: true,
       },
     });
   } catch (err) {

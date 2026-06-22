@@ -20,6 +20,9 @@ identifikte-events-api/
       0001_initial_schema/
         up.sql
         down.sql
+      0007_email_jobs/
+        up.sql
+        down.sql
   scripts/
     migrate.js
 ```
@@ -51,6 +54,7 @@ La primera migración (`0001_initial_schema`) tiene rollback completo:
 - `staff_locations`
 - `scans`
 - `audit_logs`
+- `email_jobs`
 
 El rollback deja `schema_migrations` disponible para seguir usando el runner, y elimina la extensión `pgcrypto` junto con el resto del esquema de la aplicación.
 

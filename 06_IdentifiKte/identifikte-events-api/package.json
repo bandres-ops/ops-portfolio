@@ -15,6 +15,7 @@
     "db:migrate:down": "node scripts/migrate.js down",
     "db:migrate:status": "node scripts/migrate.js status",
     "db:migrate:reset": "node scripts/migrate.js reset",
+    "email:worker": "node src/workers/emailWorker.js",
     "db:backup": "node scripts/postgres-backup.js backup",
     "db:backup:list": "node scripts/postgres-backup.js list",
     "db:backup:prune": "node scripts/postgres-backup.js prune",

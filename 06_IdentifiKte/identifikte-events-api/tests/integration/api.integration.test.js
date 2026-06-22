@@ -106,6 +106,31 @@ describe('Auth flow', () => {
     expect(refreshAfterLogout.status).toBe(400);
     expect(refreshAfterLogout.body.error.code).toBe('MISSING_TOKEN');
   });
+
+  it('queues a password reset email job instead of sending inline', async () => {
+    const response = await request(app).post('/api/auth/password-reset/request').send({
+      email: fixtures.admin.email,
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.success).toBe(true);
+
+    const jobs = await db.query(
+      `
+        SELECT job_type, recipient_email, status, attempts
+        FROM email_jobs
+        WHERE job_type = 'password_reset'
+          AND recipient_email = $1
+        ORDER BY created_at DESC
+        LIMIT 1
+      `,
+      [fixtures.admin.email]
+    );
+
+    expect(jobs.rows.length).toBe(1);
+    expect(jobs.rows[0].status).toBe('pending');
+    expect(Number(jobs.rows[0].attempts)).toBe(0);
+  });
 });
 
 describe('Observability endpoints', () => {
@@ -310,6 +335,22 @@ describe('Public registration', () => {
     await expect(
       fs.access(getQrImagePath(registrationResponse.body.data.registration.qr_code))
     ).resolves.toBeUndefined();
+
+    const jobs = await db.query(
+      `
+        SELECT job_type, recipient_email, status, attempts
+        FROM email_jobs
+        WHERE job_type = 'registration_qr'
+          AND recipient_email = $1
+        ORDER BY created_at DESC
+        LIMIT 1
+      `,
+      ['guest@example.test']
+    );
+
+    expect(jobs.rows.length).toBe(1);
+    expect(jobs.rows[0].status).toBe('pending');
+    expect(Number(jobs.rows[0].attempts)).toBe(0);
   });
 
   it('shows finished events publicly but rejects new registrations', async () => {

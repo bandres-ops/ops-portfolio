@@ -154,20 +154,23 @@ const createRegistrationCheckout = async (req, res, next) => {
       qrResult = await ensureRegistrationQrCode(client, paidRegistration);
     }
 
-    await client.query('COMMIT');
-
     if (amount <= 0 && qrResult) {
-      queueRegistrationQrEmail({
-        registration: {
-          ...registration,
-          ...paidRegistration,
-          qr_code: qrResult.qrCode,
-          qr_image_url: qrResult.qrImageUrl,
+      await queueRegistrationQrEmail(
+        {
+          registration: {
+            ...registration,
+            ...paidRegistration,
+            qr_code: qrResult.qrCode,
+            qr_image_url: qrResult.qrImageUrl,
+          },
+          event,
+          qrImagePath: qrResult.qrImagePath,
         },
-        event,
-        qrImagePath: qrResult.qrImagePath,
-      });
+        { client }
+      );
     }
+
+    await client.query('COMMIT');
 
     res.status(201).json({
       success: true,
@@ -304,15 +307,18 @@ const mercadoPagoWebhook = async (req, res, next) => {
         qr_image_url: qrResult.qrImageUrl,
       };
 
-      await client.query('COMMIT');
-
       if (currentStatus !== 'paid' || !registration.qr_code) {
-        queueRegistrationQrEmail({
-          registration: emailRegistration,
-          event: buildEventFromRegistrationRow(registration),
-          qrImagePath: qrResult.qrImagePath,
-        });
+        await queueRegistrationQrEmail(
+          {
+            registration: emailRegistration,
+            event: buildEventFromRegistrationRow(registration),
+            qrImagePath: qrResult.qrImagePath,
+          },
+          { client }
+        );
       }
+
+      await client.query('COMMIT');
 
       res.status(200).json({
         success: true,

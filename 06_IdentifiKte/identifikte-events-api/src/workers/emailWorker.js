@@ -1,0 +1,155 @@
+const db = require('../config/database');
+const { logger } = require('../config/logger');
+const {
+  EMAIL_JOB_TYPES,
+  DEFAULT_VISIBILITY_TIMEOUT_MS,
+  claimEmailJobs,
+  markEmailJobFailed,
+  markEmailJobSent,
+} = require('../services/emailJobQueue');
+const { sendPasswordResetEmail } = require('../services/passwordResetEmail');
+const { sendRegistrationQrEmail } = require('../services/registrationEmail');
+
+const DEFAULT_POLL_INTERVAL_MS = 5000;
+const DEFAULT_BATCH_SIZE = 10;
+const DEFAULT_WORKER_ID = `email-worker-${process.pid}`;
+
+const parseNumber = (value, fallback) => {
+  const parsed = Number.parseInt(String(value || ''), 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+};
+
+const dispatchEmailJob = async (job) => {
+  const payload = job.payload || {};
+
+  if (job.job_type === EMAIL_JOB_TYPES.REGISTRATION_QR) {
+    return sendRegistrationQrEmail(payload);
+  }
+
+  if (job.job_type === EMAIL_JOB_TYPES.PASSWORD_RESET) {
+    return sendPasswordResetEmail(payload);
+  }
+
+  throw new Error(`Unsupported email job type: ${job.job_type}`);
+};
+
+const processEmailJob = async (job) => {
+  try {
+    await dispatchEmailJob(job);
+    await markEmailJobSent(db, job.id);
+
+    logger.info(
+      {
+        jobId: job.id,
+        jobType: job.job_type,
+        attempts: job.attempts,
+        recipientEmail: job.recipient_email,
+      },
+      'Email job sent'
+    );
+
+    return { status: 'sent' };
+  } catch (error) {
+    const updatedJob = await markEmailJobFailed(db, job, error);
+
+    logger.error(
+      {
+        jobId: job.id,
+        jobType: job.job_type,
+        attempts: job.attempts,
+        recipientEmail: job.recipient_email,
+        nextRunAt: updatedJob.available_at,
+        terminalFailure: job.attempts >= job.max_attempts,
+        err: error,
+      },
+      'Email job failed'
+    );
+
+    return {
+      status: 'failed',
+      terminalFailure: job.attempts >= job.max_attempts,
+      nextRunAt: updatedJob.available_at,
+    };
+  }
+};
+
+const pollOnce = async ({ workerId, batchSize, visibilityTimeoutMs }) => {
+  const jobs = await claimEmailJobs({
+    client: db,
+    limit: batchSize,
+    workerId,
+    visibilityTimeoutMs,
+  });
+
+  for (const job of jobs) {
+    await processEmailJob(job);
+  }
+
+  return jobs.length;
+};
+
+const startEmailWorker = async ({
+  pollIntervalMs = parseNumber(process.env.EMAIL_WORKER_POLL_INTERVAL_MS, DEFAULT_POLL_INTERVAL_MS),
+  batchSize = parseNumber(process.env.EMAIL_WORKER_BATCH_SIZE, DEFAULT_BATCH_SIZE),
+  visibilityTimeoutMs = parseNumber(
+    process.env.EMAIL_WORKER_VISIBILITY_TIMEOUT_MS,
+    DEFAULT_VISIBILITY_TIMEOUT_MS
+  ),
+  workerId = process.env.EMAIL_WORKER_ID || DEFAULT_WORKER_ID,
+} = {}) => {
+  let stopping = false;
+
+  const stop = async () => {
+    stopping = true;
+  };
+
+  const loop = async () => {
+    while (!stopping) {
+      try {
+        const processedCount = await pollOnce({ workerId, batchSize, visibilityTimeoutMs });
+
+        if (processedCount === 0) {
+          await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+        }
+      } catch (error) {
+        logger.error({ err: error, workerId }, 'Email worker poll failed');
+        await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+      }
+    }
+  };
+
+  const shutdown = async (signal) => {
+    logger.warn({ signal, workerId }, 'Email worker stopping');
+    await stop();
+  };
+
+  process.on('SIGINT', () => {
+    void shutdown('SIGINT');
+  });
+
+  process.on('SIGTERM', () => {
+    void shutdown('SIGTERM');
+  });
+
+  logger.info({ workerId, pollIntervalMs, batchSize }, 'Email worker started');
+  await loop();
+
+  return { stop };
+};
+
+if (require.main === module) {
+  startEmailWorker()
+    .catch((error) => {
+      logger.error({ err: error }, 'Email worker crashed');
+      process.exitCode = 1;
+    })
+    .finally(async () => {
+      await db.pool.end();
+    });
+}
+
+module.exports = {
+  startEmailWorker,
+  pollOnce,
+  processEmailJob,
+};

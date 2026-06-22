@@ -14,6 +14,7 @@ const {
   resetDatabase,
   seedBaseFixtures,
   createUser,
+  createEvent,
   authHeaders,
   getQrImagePath,
 } = helpers;
@@ -270,6 +271,18 @@ describe('RBAC', () => {
 });
 
 describe('Public registration', () => {
+  const waitForCondition = async (condition, timeoutMs = 2000) => {
+    const startedAt = Date.now();
+
+    while (!condition()) {
+      if (Date.now() - startedAt > timeoutMs) {
+        throw new Error('Timed out waiting for the registration flow to reach the expected state');
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+  };
+
   it('creates a free registration and generates a QR', async () => {
     const eventResponse = await request(app).get(`/api/public/events/${fixtures.freeEvent.slug}`);
 
@@ -297,6 +310,83 @@ describe('Public registration', () => {
     await expect(
       fs.access(getQrImagePath(registrationResponse.body.data.registration.qr_code))
     ).resolves.toBeUndefined();
+  });
+
+  it('prevents overbooking when two paid registrations race for the last seat', async () => {
+    const limitedEvent = await createEvent({
+      superadminId: fixtures.superadmin.id,
+      adminId: fixtures.admin.id,
+      name: 'Limited Capacity Event',
+      slug: 'limited-capacity-event',
+      price: 1500,
+      capacity: 1,
+    });
+
+    const checkoutGate = {};
+    checkoutGate.promise = new Promise((resolve) => {
+      checkoutGate.resolve = resolve;
+    });
+
+    const createCheckoutPreferenceMock = vi.mocked(mercadoPagoService.createCheckoutPreference);
+    createCheckoutPreferenceMock.mockImplementationOnce(async () => {
+      await checkoutGate.promise;
+
+      return {
+        preferenceId: 'pref_concurrency_test',
+        checkoutUrl: 'https://example.com/checkout',
+        sandboxCheckoutUrl: 'https://example.com/sandbox',
+      };
+    });
+
+    const firstResponsePromise = request(app)
+      .post(`/api/public/events/${limitedEvent.slug}/registrations`)
+      .send({
+        full_name: 'Concurrent Guest One',
+        email: 'concurrent-1@example.test',
+        phone: '+54 11 5555 0001',
+        ticket_type: 'General',
+        additional_data: {},
+      })
+      .then((response) => response);
+
+    await waitForCondition(() => createCheckoutPreferenceMock.mock.calls.length === 1);
+
+    const secondResponsePromise = request(app)
+      .post(`/api/public/events/${limitedEvent.slug}/registrations`)
+      .send({
+        full_name: 'Concurrent Guest Two',
+        email: 'concurrent-2@example.test',
+        phone: '+54 11 5555 0002',
+        ticket_type: 'General',
+        additional_data: {},
+      })
+      .then((response) => response);
+
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    checkoutGate.resolve();
+
+    const [firstResponse, secondResponse] = await Promise.all([
+      firstResponsePromise,
+      secondResponsePromise,
+    ]);
+
+    const responses = [firstResponse, secondResponse].sort((a, b) => a.status - b.status);
+
+    expect(responses[0].status).toBe(201);
+    expect(responses[0].body.success).toBe(true);
+    expect(responses[1].status).toBe(409);
+    expect(responses[1].body.error.code).toBe('SOLD_OUT');
+
+    const countResult = await db.query(
+      `
+        SELECT COUNT(*) AS total
+        FROM registrations
+        WHERE event_id = $1
+      `,
+      [limitedEvent.id]
+    );
+
+    expect(Number(countResult.rows[0].total)).toBe(1);
   });
 });
 

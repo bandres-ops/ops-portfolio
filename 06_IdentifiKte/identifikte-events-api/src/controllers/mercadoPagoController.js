@@ -29,43 +29,61 @@ const buildEventFromRegistrationRow = (row) => ({
   settings: row.event_settings,
 });
 
+const loadLockedEventWithCapacity = async (client, slug) => {
+  const eventResult = await client.query(
+    `
+      SELECT
+        e.id,
+        e.name,
+        e.slug,
+        e.description,
+        e.start_date,
+        e.end_date,
+        e.location,
+        e.settings,
+        e.registration_form_schema,
+        e.status,
+        COALESCE(NULLIF(e.settings->>'capacity', '')::int, 0) AS capacity,
+        COALESCE(NULLIF(e.settings->>'price', '')::numeric, 0) AS price
+      FROM events e
+      WHERE e.slug = $1
+        AND e.status = 'active'
+      FOR UPDATE
+    `,
+    [slug]
+  );
+
+  if (eventResult.rows.length === 0) {
+    throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
+  }
+
+  const event = eventResult.rows[0];
+  const occupancyResult = await client.query(
+    `
+      SELECT COUNT(*) AS occupied_spots
+      FROM registrations
+      WHERE event_id = $1
+        AND payment_status IN ('pending', 'paid')
+    `,
+    [event.id]
+  );
+
+  return {
+    ...event,
+    occupied_spots: occupancyResult.rows[0]?.occupied_spots || 0,
+  };
+};
+
 const createRegistrationCheckout = async (req, res, next) => {
   const client = await db.pool.connect();
 
   try {
     const { slug } = req.params;
 
-    const eventResult = await client.query(
-      `
-        SELECT
-          e.id,
-          e.name,
-          e.slug,
-          e.description,
-          e.start_date,
-          e.end_date,
-          e.location,
-          e.settings,
-          e.registration_form_schema,
-          e.status,
-          COALESCE(NULLIF(e.settings->>'capacity', '')::int, 0) AS capacity,
-          COALESCE(NULLIF(e.settings->>'price', '')::numeric, 0) AS price,
-          COUNT(r.id) FILTER (WHERE r.payment_status IN ('pending', 'paid')) AS occupied_spots
-        FROM events e
-        LEFT JOIN registrations r ON r.event_id = e.id
-        WHERE e.slug = $1
-          AND e.status = 'active'
-        GROUP BY e.id
-        LIMIT 1
-      `,
-      [slug]
-    );
+    // Serialize registrations per event so the capacity check and insert see a stable count.
+    await client.query('BEGIN');
 
-    if (eventResult.rows.length === 0) {
-      throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
-    }
-
-    const event = eventResult.rows[0];
+    const event = await loadLockedEventWithCapacity(client, slug);
     const capacity = Number(event.capacity || 0);
     const occupiedSpots = Number(event.occupied_spots || 0);
 
@@ -76,8 +94,6 @@ const createRegistrationCheckout = async (req, res, next) => {
     const normalizedSchema = normalizeRegistrationFormSchema(event.registration_form_schema);
     const { coreValues, additionalData } = validateRegistrationSubmission(normalizedSchema, req.body);
     const amount = normalizeAmount(event.price || 0);
-
-    await client.query('BEGIN');
 
     const registrationResult = await client.query(
       `

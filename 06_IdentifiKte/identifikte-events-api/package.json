@@ -11,6 +11,7 @@
     "test:integration": "vitest run tests/integration/api.integration.test.js",
     "build": "node scripts/build.js",
     "seed": "node scripts/seed.js",
+    "create-superadmin": "node scripts/create-superadmin.js",
     "db:migrate": "node scripts/migrate.js up",
     "db:migrate:down": "node scripts/migrate.js down",
     "db:migrate:status": "node scripts/migrate.js status",

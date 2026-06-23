@@ -34,6 +34,28 @@ Backend en Node.js + Express + PostgreSQL.
 - `SUPERADMIN_EMAIL`: requerido solo para `npm run seed`.
 - `SUPERADMIN_PASSWORD`: requerido solo para `npm run seed`.
 
+## Bootstrap del primer SuperAdmin
+
+El comando recomendado para inicializar el sistema sin tocar la base manualmente es interactivo y bloquea la creacion de un segundo superadmin.
+
+```bash
+npm run create-superadmin
+```
+
+El script solicita:
+
+- `email`
+- `password`
+- `full_name`
+
+Validaciones aplicadas:
+
+- email con formato valido y unico
+- password de al menos 12 caracteres, con minuscula, mayuscula, numero y simbolo
+- solo permite crear el primer usuario con `role = superadmin`
+
+La password se hashea con el mismo mecanismo del proyecto, usando `bcryptjs` via `hashPassword()`.
+
 ## Configuracion SMTP
 
 El backend encola el email con QR automaticamente cuando una inscripcion queda `paid` y tambien encola los enlaces de recuperacion de contrasena del panel.
@@ -60,11 +82,13 @@ Notas operativas:
 
 ## Seed inicial
 
-El seed crea o actualiza el primer superadmin de forma idempotente.
+El seed sigue disponible para flujos automatizados que ya dependan de variables de entorno:
 
 ```bash
 npm run seed
 ```
+
+Para bootstrap manual, usa `npm run create-superadmin`.
 
 ## Auth y refresh tokens
 

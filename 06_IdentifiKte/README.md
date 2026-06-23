@@ -35,6 +35,7 @@ Comandos:
 npm run dev
 npm test
 npm run test:integration
+npm run create-superadmin
 ```
 
 Variables de entorno:
@@ -67,6 +68,14 @@ Variables de entorno:
 | `PG_RESTORE_PATH` | No | Binario de `pg_restore`. Default: `pg_restore`. |
 | `SUPERADMIN_EMAIL` | No | Necesaria solo para `npm run seed`. |
 | `SUPERADMIN_PASSWORD` | No | Necesaria solo para `npm run seed`. |
+
+Bootstrap inicial del primer SuperAdmin:
+
+```bash
+npm run create-superadmin
+```
+
+Ese comando solicita `email`, `password` y `full_name`, valida que el email sea unico, exige una password segura y evita crear un segundo `superadmin`.
 
 ## Backups PostgreSQL
 

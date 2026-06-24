@@ -1,5 +1,14 @@
 BEGIN;
 
-DROP TABLE IF EXISTS audit_logs;
+DROP INDEX IF EXISTS idx_audit_logs_entity;
+DROP INDEX IF EXISTS idx_audit_logs_action;
+
+ALTER TABLE audit_logs
+  DROP COLUMN IF EXISTS role,
+  DROP COLUMN IF EXISTS entity,
+  DROP COLUMN IF EXISTS entity_id,
+  DROP COLUMN IF EXISTS ip,
+  DROP COLUMN IF EXISTS user_agent,
+  DROP COLUMN IF EXISTS details;
 
 COMMIT;

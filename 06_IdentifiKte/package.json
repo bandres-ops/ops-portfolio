@@ -5,7 +5,7 @@
     "dev": "concurrently \"npm run dev:api\" \"npm run dev:admin\" \"npm run dev:staff\"",
     "dev:api": "cd identifikte-events-api && npm run dev",
     "dev:admin": "cd identifikte-admin && npm run dev",
-    "dev:staff": "cd staff-mobile && npm run dev",
+    "dev:staff": "cd identifikte-admin/staff-mobile && npm run dev",
     "create-superadmin": "cd identifikte-events-api && npm run create-superadmin"
   },
   "devDependencies": {

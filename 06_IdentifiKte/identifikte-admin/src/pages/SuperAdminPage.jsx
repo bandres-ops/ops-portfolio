@@ -44,7 +44,12 @@ export default function SuperAdminPage() {
     setLoading(true);
     try {
       const [eventsRes, statsRes] = await Promise.all([
-        api.get('/api/superadmin/events', { params: { search, limit: 20 } }),
+        api.get('/api/superadmin/events', {
+          params: {
+            search: search.trim() || undefined,
+            limit: 20,
+          },
+        }),
         api.get('/api/superadmin/stats'),
       ]);
       setEvents(eventsRes.data.data.events);

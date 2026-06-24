@@ -94,6 +94,13 @@ const paginationQuerySchema = (defaultLimit, maxLimit) =>
     })
     .strict();
 
+const optionalSearchQuerySchema = z.preprocess((value) => {
+  if (typeof value !== 'string') return value;
+
+  const trimmed = value.trim();
+  return trimmed ? trimmed : undefined;
+}, z.string().min(1).optional());
+
 const registrationSortFields = [
   'created_at',
   'full_name',
@@ -157,11 +164,11 @@ const passwordResetConfirmBodySchema = z
 
 const eventListQuerySchema = paginationQuerySchema(20, 100).extend({
   status: z.enum(eventStatusFields).optional(),
-  search: z.string().trim().min(1).optional(),
+  search: optionalSearchQuerySchema,
 });
 
 const superadminAdminsQuerySchema = paginationQuerySchema(20, 100).extend({
-  search: z.string().trim().min(1).optional(),
+  search: optionalSearchQuerySchema,
 });
 
 const createEventBodySchema = z
@@ -225,7 +232,7 @@ const getRegistrationsQuerySchema = z.object({
     .max(100, 'El límite no puede superar 100')
     .default(50),
   status: z.enum(registrationStatusFields).optional(),
-  search: z.string().trim().min(1).optional(),
+  search: optionalSearchQuerySchema,
   sort: z.enum(registrationSortFields).default('created_at'),
 }).strict();
 
@@ -298,7 +305,7 @@ const getAuditLogsQuerySchema = paginationQuerySchema(50, 100).extend({
   action: z.enum(auditActionFields).optional(),
   entity: z.enum(auditEntityFields).optional(),
   eventId: uuidSchema.optional(),
-  search: z.string().trim().min(1).optional(),
+  search: optionalSearchQuerySchema,
   from: z.string().datetime({ message: 'from debe ser ISO 8601' }).optional(),
   to: z.string().datetime({ message: 'to debe ser ISO 8601' }).optional(),
 });
@@ -313,7 +320,7 @@ const exportQueryBaseSchema = z
       .max(100, 'El limite no puede superar 100')
       .default(50),
     format: z.enum(exportFormatFields).default('csv'),
-    search: z.string().trim().min(1).optional(),
+    search: optionalSearchQuerySchema,
   })
   .strict();
 

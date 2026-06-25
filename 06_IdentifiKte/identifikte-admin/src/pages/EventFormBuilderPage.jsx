@@ -442,9 +442,9 @@ export default function EventFormBuilderPage() {
     setSaving(true);
     try {
       await api.put(`/api/events/${eventId}/form-schema`, { registrationFormSchema: schema });
-      toast.success('Formulario guardado', 'Los cambios se publicaron con éxito.');
+      toast.success('Formulario guardado. Los cambios se publicaron con éxito.');
     } catch (err) {
-      toast.error('Error', err.response?.data?.error?.message || 'No se pudo guardar el esquema.');
+      toast.error('Error: ' + (err.response?.data?.error?.message || 'No se pudo guardar el esquema.'));
     } finally {
       setSaving(false);
     }
@@ -454,7 +454,7 @@ export default function EventFormBuilderPage() {
     if (!slug) return;
     const url = `${window.location.origin}/events/${slug}`;
     navigator.clipboard.writeText(url).then(() => {
-      toast.success('Enlace copiado', 'El enlace público se copió al portapapeles.');
+      toast.success('Enlace copiado al portapapeles.');
     });
   };
 
@@ -758,7 +758,7 @@ export default function EventFormBuilderPage() {
                     onClick={() => {
                       const nextNav = evaluateSectionNavigation(activeSection.navigation, previewData);
                       if (nextNav === 'submit') {
-                        toast.success('Formulario simulado', 'Se enviaría la inscripción.');
+                        toast.success('Formulario simulado: Se enviaría la inscripción.');
                       } else if (nextNav === 'next') {
                         if (previewSectionIndex < schema.sections.length - 1) setPreviewSectionIndex(previewSectionIndex + 1);
                       } else {

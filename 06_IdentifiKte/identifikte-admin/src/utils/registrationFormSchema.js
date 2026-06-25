@@ -121,6 +121,7 @@ export const normalizeRegistrationFormSchema = (input) => {
         max: field.max == null || field.max === '' ? null : Number(field.max),
         step: field.step == null || field.step === '' ? null : Number(field.step),
         defaultValue: field.defaultValue ?? '',
+        logic: field.logic || null,
       };
 
       if (!['select', 'radio'].includes(normalized.type)) {
@@ -349,4 +350,13 @@ export const getFieldKindLabel = (type) =>
     radio: 'Radio',
     date: 'Fecha',
     number: 'Numero',
+    file: 'Archivo',
   })[type] || type;
+
+export const evaluateFieldLogic = (fieldLogic, currentData) => {
+  if (!fieldLogic || !fieldLogic.showIf) return true;
+  const { field, equals } = fieldLogic.showIf;
+  if (!field) return true;
+  const targetValue = currentData[field];
+  return targetValue === equals;
+};

@@ -34,8 +34,11 @@ function ProtectedRoute({ children, scope, permissions = [], requireStaffSession
   }
   
   if (requireStaffSession && !canAccessScanner(user)) return <Navigate to={getLandingRoute(user)} replace />;
-  if (permissions.length > 0 && !hasAllPermissions(user.permissions, permissions)) {
-    return <Navigate to={getLandingRoute(user)} replace />;
+  if (permissions.length > 0) {
+    const isGlobalAdmin = user.accessScope === 'superadmin' || user.accessScope === 'admin';
+    if (!isGlobalAdmin && !hasAllPermissions(user.permissions, permissions)) {
+      return <Navigate to={getLandingRoute(user)} replace />;
+    }
   }
 
   return children;

@@ -86,6 +86,25 @@ export default function RegistrationField({
           />
           <span>{getOptionLabel(field)}</span>
         </label>
+      ) : field.type === 'file' ? (
+        <div className="registration-file-input">
+          <input
+            id={`field-${field.id}`}
+            type="file"
+            onChange={(e) => {
+              if (onChange) {
+                onChange(field.key, e.target.files[0]);
+              }
+            }}
+            disabled={disabled}
+            {...sharedProps}
+          />
+          {value && typeof value === 'string' && (
+            <p className="registration-help" style={{ marginTop: '0.5rem' }}>
+              Archivo actual: <a href={`${import.meta.env.VITE_API_URL}${value}`} target="_blank" rel="noreferrer">Ver archivo</a>
+            </p>
+          )}
+        </div>
       ) : (
         <input
           id={`field-${field.id}`}

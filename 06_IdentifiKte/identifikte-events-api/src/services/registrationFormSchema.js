@@ -337,12 +337,30 @@ const validateRegistrationSubmission = (schemaInput, body) => {
   }
 
   const customData = {};
+
+  const evaluateFieldLogic = (fieldLogic, currentData) => {
+    if (!fieldLogic || !fieldLogic.showIf) return true;
+    const { field, equals } = fieldLogic.showIf;
+    if (!field) return true;
+    const targetValue = currentData[field];
+    return targetValue === equals;
+  };
+
   for (const field of schema.fields) {
     if (RESERVED_REGISTRATION_KEYS.includes(field.key)) {
       continue;
     }
 
     const rawValue = additionalData[field.key];
+    
+    // Evaluate logic based on coreValues and already processed customData
+    // We assume fields are ordered, so dependencies should be processed first
+    const isVisible = evaluateFieldLogic(field.logic, { ...coreValues, ...additionalData });
+    
+    if (!isVisible) {
+      continue;
+    }
+
     const result = validateFieldValue(field, rawValue);
     if (result.error) {
       details.push(result.error);

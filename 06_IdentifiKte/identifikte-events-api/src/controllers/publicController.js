@@ -76,4 +76,32 @@ const getPublicEventBySlug = async (req, res, next) => {
   }
 };
 
-module.exports = { getPublicEventBySlug, loadPublicEventBySlug };
+const uploadPublicFile = async (req, res, next) => {
+  try {
+    const { slug } = req.params;
+    
+    // Check if event exists and is active
+    await loadPublicEventBySlug(slug);
+
+    if (!req.file) {
+      throw new AppError('No se ha subido ningún archivo', 400, 'BAD_REQUEST');
+    }
+
+    const fileUrl = `/uploads/${req.file.filename}`;
+
+    res.json({
+      success: true,
+      data: {
+        url: fileUrl,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+module.exports = {
+  getPublicEventBySlug,
+  loadPublicEventBySlug,
+  uploadPublicFile,
+};

@@ -19,6 +19,7 @@ import {
   buildRegistrationFormValidationSchema,
   normalizeRegistrationFormSchema,
   splitRegistrationPayload,
+  evaluateFieldLogic,
 } from '../utils/registrationFormSchema';
 import './PublicEventPage.css';
 
@@ -144,7 +145,27 @@ export default function PublicEventPage() {
     };
   }, [slug]);
 
-  const handleChange = (field) => (value) => {
+  const handleChange = async (field, value) => {
+    if (value instanceof File) {
+      const formPayload = new FormData();
+      formPayload.append('file', value);
+      
+      try {
+        const { data } = await api.post(`/api/public/events/${encodeURIComponent(slug)}/upload`, formPayload, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        const fileUrl = data?.data?.url;
+        if (fileUrl) {
+          setFormData((current) => ({ ...current, [field]: fileUrl }));
+          setFieldErrors((current) => ({ ...current, [field]: '' }));
+          setFormError('');
+        }
+      } catch (err) {
+        setFieldErrors((current) => ({ ...current, [field]: 'Error al subir el archivo.' }));
+      }
+      return;
+    }
+
     setFormData((current) => ({ ...current, [field]: value }));
     setFieldErrors((current) => ({ ...current, [field]: '' }));
     setFormError('');
@@ -360,7 +381,9 @@ export default function PublicEventPage() {
 
             <form className="registration-form" onSubmit={handleSubmit}>
               <div className="form-grid">
-                {schema.fields.map((field) => (
+                {schema.fields
+                  .filter((field) => evaluateFieldLogic(field.logic, formData))
+                  .map((field) => (
                   <RegistrationField
                     key={field.id || field.key}
                     field={field}

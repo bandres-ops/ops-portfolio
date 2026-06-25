@@ -72,5 +72,7 @@ export const getLandingRoute = (user) => {
   return '/login';
 };
 
-export const canUseEventSection = (user, permission) =>
-  Boolean(user?.permissions && hasPermission(user.permissions, permission));
+export const canUseEventSection = (user, permission) => {
+  if (user?.accessScope === 'superadmin' || user?.accessScope === 'admin') return true;
+  return Boolean(user?.permissions && hasPermission(user.permissions, permission));
+};

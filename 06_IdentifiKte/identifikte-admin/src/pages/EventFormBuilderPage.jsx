@@ -1,6 +1,22 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+  useSortable,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import {
   AlertCircle,
   ArrowDown,
   ArrowUp,
@@ -12,9 +28,11 @@ import {
   Sparkles,
   Trash2,
   X,
+  Link,
 } from 'lucide-react';
 import Sidebar from '../components/Sidebar';
 import RegistrationField from '../components/forms/RegistrationField';
+import ConditionalLogicEditor from '../components/forms/ConditionalLogicEditor';
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
 import {
@@ -41,11 +59,12 @@ const cloneFieldForEditor = (field) => ({
   max: field.max ?? '',
   step: field.step ?? '',
   system: Boolean(field.system),
+  logic: field.logic || null,
 });
 
 const createEditorField = (form, fallbackId) => {
   const key = normalizeFieldKey(form.key || form.label || fallbackId);
-  const normalizedType = ['text', 'textarea', 'select', 'checkbox', 'radio', 'date', 'number'].includes(form.type)
+  const normalizedType = ['text', 'textarea', 'select', 'checkbox', 'radio', 'date', 'number', 'file'].includes(form.type)
     ? form.type
     : 'text';
 
@@ -62,10 +81,11 @@ const createEditorField = (form, fallbackId) => {
     max: form.max === '' || form.max == null ? null : Number(form.max),
     step: form.step === '' || form.step == null ? null : Number(form.step),
     system: Boolean(form.system),
+    logic: form.logic || null,
   };
 };
 
-function FieldEditorModal({ field, onClose, onSave }) {
+function FieldEditorModal({ field, schema, onClose, onSave }) {
   const [form, setForm] = useState(() => cloneFieldForEditor(field));
   const [error, setError] = useState('');
 
@@ -215,6 +235,14 @@ valor_2|Etiqueta 2"
             </div>
           )}
 
+          {!field.system && schema && (
+            <ConditionalLogicEditor
+              logic={form.logic}
+              formFields={schema.fields}
+              onChange={(logic) => setForm((current) => ({ ...current, logic }))}
+            />
+          )}
+
           <div className="builder-modal-actions">
             <button type="button" className="btn-secondary" onClick={onClose}>
               Cancelar
@@ -229,6 +257,62 @@ valor_2|Etiqueta 2"
   );
 }
 
+function SortableFieldCard({ field, index, onEdit, onDelete }) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: field.id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    zIndex: isDragging ? 1 : 0,
+    opacity: isDragging ? 0.5 : 1,
+    position: 'relative',
+  };
+
+  return (
+    <div ref={setNodeRef} style={style} className="builder-field-card">
+      <div className="builder-field-card-head">
+        <div>
+          <strong>{field.label}</strong>
+          <span>{field.key} · {getFieldKindLabel(field.type)}</span>
+        </div>
+        <span className="builder-pill">{field.required ? 'Requerido' : 'Opcional'}</span>
+      </div>
+
+      <div className="builder-field-card-actions">
+        <button
+          type="button"
+          className="builder-mini-btn"
+          style={{ cursor: 'grab' }}
+          {...attributes}
+          {...listeners}
+        >
+          <ArrowUp size={14} />
+          Mover
+        </button>
+        <button type="button" className="builder-mini-btn" onClick={() => onEdit(field, index)}>
+          <Edit3 size={14} />
+          Editar
+        </button>
+        <button
+          type="button"
+          className="builder-mini-btn builder-mini-btn-danger"
+          onClick={() => onDelete(index)}
+        >
+          <Trash2 size={14} />
+          Eliminar
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function EventFormBuilderPage() {
   const { eventId } = useParams();
   const toast = useToast();
@@ -236,6 +320,7 @@ export default function EventFormBuilderPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [slug, setSlug] = useState('');
   const [editorField, setEditorField] = useState(null);
   const [editorMode, setEditorMode] = useState('create');
   const [editorIndex, setEditorIndex] = useState(null);
@@ -246,12 +331,32 @@ export default function EventFormBuilderPage() {
   const customFields = useMemo(() => normalizedSchema.fields.filter((field) => !field.system), [normalizedSchema]);
   const previewValues = useMemo(() => buildInitialRegistrationValues(normalizedSchema), [normalizedSchema]);
 
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
+
+  const handleDragEnd = (event) => {
+    const { active, over } = event;
+
+    if (active.id !== over.id) {
+      const oldIndex = customFields.findIndex((f) => f.id === active.id);
+      const newIndex = customFields.findIndex((f) => f.id === over.id);
+      
+      const nextCustomFields = arrayMove(customFields, oldIndex, newIndex);
+      applySchema(systemFields, nextCustomFields);
+    }
+  };
+
   const fetchSchema = async () => {
     setLoading(true);
     setError('');
     try {
       const { data } = await api.get(`/api/events/${eventId}/form-schema`);
       setSchema(data?.data?.registrationFormSchema || null);
+      if (data?.data?.slug) setSlug(data.data.slug);
     } catch (err) {
       setError(err.response?.data?.error?.message || 'No pudimos cargar el constructor del formulario.');
     } finally {
@@ -392,11 +497,24 @@ export default function EventFormBuilderPage() {
             </p>
           </div>
 
-          <div className="builder-actions">
-            <button type="button" className="btn-secondary" onClick={fetchSchema} disabled={loading || saving}>
-              Recargar
-            </button>
-            <button type="button" className="btn-primary" onClick={handleAddField} disabled={loading || saving}>
+            <div className="builder-actions">
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => {
+                  const url = `${window.location.origin}/event/${slug}`;
+                  navigator.clipboard.writeText(url);
+                  toast.success('Enlace publico copiado al portapapeles');
+                }}
+                disabled={!slug}
+              >
+                <Link size={16} style={{ marginRight: '4px' }} />
+                Copiar enlace
+              </button>
+              <button type="button" className="btn-secondary" onClick={fetchSchema} disabled={loading || saving}>
+                Recargar
+              </button>
+              <button type="button" className="btn-primary" onClick={handleAddField} disabled={loading || saving}>
               <Plus size={16} />
               Agregar campo
             </button>
@@ -477,50 +595,26 @@ export default function EventFormBuilderPage() {
                   {customFields.length === 0 ? (
                     <div className="builder-empty">Aun no agregaste campos personalizados.</div>
                   ) : (
-                    customFields.map((field, index) => (
-                      <div key={field.id} className="builder-field-card">
-                        <div className="builder-field-card-head">
-                          <div>
-                            <strong>{field.label}</strong>
-                            <span>{field.key} · {getFieldKindLabel(field.type)}</span>
-                          </div>
-                          <span className="builder-pill">{field.required ? 'Requerido' : 'Opcional'}</span>
-                        </div>
-
-                        <div className="builder-field-card-actions">
-                          <button
-                            type="button"
-                            className="builder-mini-btn"
-                            onClick={() => moveField(index, -1)}
-                            disabled={index === 0}
-                          >
-                            <ArrowUp size={14} />
-                            Subir
-                          </button>
-                          <button
-                            type="button"
-                            className="builder-mini-btn"
-                            onClick={() => moveField(index, 1)}
-                            disabled={index === customFields.length - 1}
-                          >
-                            <ArrowDown size={14} />
-                            Bajar
-                          </button>
-                          <button type="button" className="builder-mini-btn" onClick={() => handleEditField(field, index)}>
-                            <Edit3 size={14} />
-                            Editar
-                          </button>
-                          <button
-                            type="button"
-                            className="builder-mini-btn builder-mini-btn-danger"
-                            onClick={() => handleDeleteField(index)}
-                          >
-                            <Trash2 size={14} />
-                            Eliminar
-                          </button>
-                        </div>
-                      </div>
-                    ))
+                    <DndContext
+                      sensors={sensors}
+                      collisionDetection={closestCenter}
+                      onDragEnd={handleDragEnd}
+                    >
+                      <SortableContext
+                        items={customFields.map((f) => f.id)}
+                        strategy={verticalListSortingStrategy}
+                      >
+                        {customFields.map((field, index) => (
+                          <SortableFieldCard
+                            key={field.id}
+                            field={field}
+                            index={index}
+                            onEdit={handleEditField}
+                            onDelete={handleDeleteField}
+                          />
+                        ))}
+                      </SortableContext>
+                    </DndContext>
                   )}
                 </div>
               </div>
@@ -557,6 +651,7 @@ export default function EventFormBuilderPage() {
         {editorField && (
           <FieldEditorModal
             field={editorField}
+            schema={normalizedSchema}
             onClose={() => setEditorField(null)}
             onSave={handleSaveField}
           />

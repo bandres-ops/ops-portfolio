@@ -162,7 +162,7 @@ export default function OperationalMapPage() {
     try {
       const requests = [
         api.get(`/api/events/${eventId}/locations`),
-        api.get(`/api/admin/events/${eventId}/settings/checkpoints`)
+        api.get(`/api/events/${eventId}/settings/checkpoints`)
       ];
       
       if (includeHistory) {
@@ -281,7 +281,7 @@ export default function OperationalMapPage() {
 
   const saveCheckpoints = async (newCheckpoints) => {
     try {
-      await api.patch(`/api/admin/events/${eventId}/settings/checkpoints`, {
+      await api.patch(`/api/events/${eventId}/settings/checkpoints`, {
         checkpoints: newCheckpoints
       });
       setCheckpoints(newCheckpoints);
@@ -610,7 +610,7 @@ export default function OperationalMapPage() {
             <div className="live-map-shell">
               <div ref={mapRef} className="live-map" style={{ cursor: isEditingCheckpoints ? 'crosshair' : 'grab' }} />
               {!loading && !viewLocations.some((location) => location.latitude != null && location.longitude != null) && checkpoints.length === 0 && (
-                <div className="map-empty-overlay">
+                <div className="map-empty-overlay" style={{ pointerEvents: 'none' }}>
                   Todavía no hay ubicaciones ni puntos de control.
                 </div>
               )}

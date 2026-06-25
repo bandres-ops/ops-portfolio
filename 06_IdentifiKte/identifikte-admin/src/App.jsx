@@ -34,6 +34,28 @@ function ProtectedRoute({ children, scope, permissions = [], requireStaffSession
   return children;
 }
 
+function NoAccessScreen() {
+  const { logout } = useAuth();
+  return (
+    <div style={{ padding: '4rem 2rem', textAlign: 'center', fontFamily: 'system-ui, sans-serif' }}>
+      <h2 style={{ color: '#1f2937', marginBottom: '1rem' }}>Sin acceso a eventos</h2>
+      <p style={{ color: '#4b5563', marginBottom: '2rem' }}>
+        Tu cuenta no tiene ningun evento asignado. Por favor, contacta al administrador del sistema.
+      </p>
+      <button 
+        onClick={logout}
+        style={{ 
+          background: '#ef4444', color: 'white', border: 'none', 
+          padding: '0.5rem 1rem', borderRadius: '4px', cursor: 'pointer',
+          fontWeight: 500
+        }}
+      >
+        Cerrar Sesion
+      </button>
+    </div>
+  );
+}
+
 function LoginRoute() {
   const { user, loading } = useAuth();
 
@@ -42,7 +64,7 @@ function LoginRoute() {
 
   const landingRoute = getLandingRoute(user);
   if (!landingRoute || landingRoute === '/login') {
-    return <LoginPage />;
+    return <NoAccessScreen />;
   }
 
   return <Navigate to={landingRoute} replace />;
@@ -56,7 +78,7 @@ function RootRoute() {
 
   const landingRoute = getLandingRoute(user);
   if (!landingRoute || landingRoute === '/login') {
-    return <Navigate to="/login" replace />;
+    return <NoAccessScreen />;
   }
 
   return <Navigate to={landingRoute} replace />;

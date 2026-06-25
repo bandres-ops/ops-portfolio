@@ -19,9 +19,8 @@ export default function LoginPage() {
     setError('');
     setLoading(true);
     try {
-      const user = await login(email, password);
+      await login(email, password);
       toast.success('Bienvenido! Sesion iniciada correctamente.');
-      navigate(getLandingRoute(user));
     } catch (err) {
       const msg = err.response?.data?.error?.message || 'Error al iniciar sesion';
       setError(msg);

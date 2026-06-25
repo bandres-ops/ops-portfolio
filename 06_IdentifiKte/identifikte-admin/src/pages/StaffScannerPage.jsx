@@ -15,10 +15,13 @@ import {
   XCircle,
   History,
   Download,
+  MapPin,
+  MapPinOff,
 } from 'lucide-react';
 
 import Sidebar from '../components/Sidebar';
 import api from '../services/api';
+import { createEventSocket } from '../services/socket';
 import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
 import './StaffScannerPage.css';
@@ -101,6 +104,12 @@ export default function StaffScannerPage() {
   const [recentValid, setRecentValid] = useState([]);
   const [barcodeSupport] = useState(() => typeof window !== 'undefined' && 'BarcodeDetector' in window);
   const [exporting, setExporting] = useState(false);
+
+  // GPS Tracking state
+  const [gpsStatus, setGpsStatus] = useState('idle'); // idle, active, denied, error
+  const socketRef = useRef(null);
+  const watchIdRef = useRef(null);
+  const lastPosRef = useRef({ lat: null, lng: null });
 
   const stopCamera = () => {
     if (scanTimerRef.current) {
@@ -264,6 +273,54 @@ export default function StaffScannerPage() {
     }
   };
 
+  const startGps = () => {
+    if (!navigator.geolocation) {
+      setGpsStatus('error');
+      toast.error('Geolocalización no soportada en este navegador.');
+      return;
+    }
+
+    if (!socketRef.current) {
+      socketRef.current = createEventSocket(eventId);
+    }
+
+    watchIdRef.current = navigator.geolocation.watchPosition(
+      (position) => {
+        setGpsStatus('active');
+        const { latitude, longitude, accuracy } = position.coords;
+        const last = lastPosRef.current;
+        if (last.lat !== latitude || last.lng !== longitude) {
+          lastPosRef.current = { lat: latitude, lng: longitude };
+          if (socketRef.current?.connected) {
+            socketRef.current.emit('staff:update-location', { latitude, longitude, accuracy });
+          }
+        }
+      },
+      (error) => {
+        if (error.code === error.PERMISSION_DENIED) {
+          setGpsStatus('denied');
+          toast.error('Permiso de GPS denegado.');
+        } else {
+          setGpsStatus('error');
+          toast.error('Error obteniendo ubicación GPS.');
+        }
+      },
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 10000 }
+    );
+  };
+
+  const stopGps = () => {
+    if (watchIdRef.current !== null) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+    if (socketRef.current) {
+      socketRef.current.disconnect();
+      socketRef.current = null;
+    }
+    setGpsStatus('idle');
+  };
+
   useEffect(() => {
     if (cameraStatus !== 'active' || !barcodeSupport || !detectorRef.current) {
       return undefined;
@@ -305,6 +362,7 @@ export default function StaffScannerPage() {
 
     return () => {
       stopCamera();
+      stopGps();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -339,6 +397,15 @@ export default function StaffScannerPage() {
                 {barcodeSupport ? <ScanLine size={13} /> : <TriangleAlert size={13} />}
                 {barcodeSupport ? 'QR automatico' : 'Manual requerido'}
               </span>
+              <button
+                type="button"
+                className={`scanner-pill ${gpsStatus === 'active' ? 'live' : gpsStatus === 'error' || gpsStatus === 'denied' ? 'error' : 'idle'}`}
+                onClick={gpsStatus === 'active' ? stopGps : startGps}
+                style={{ cursor: 'pointer', border: 'none', fontFamily: 'inherit' }}
+              >
+                {gpsStatus === 'active' ? <MapPin size={13} /> : <MapPinOff size={13} />}
+                {gpsStatus === 'active' ? 'GPS Activo' : gpsStatus === 'denied' ? 'GPS Denegado' : gpsStatus === 'error' ? 'GPS Error' : 'Activar GPS'}
+              </button>
               <div className="scanner-export-actions">
                 <button className="btn-secondary" onClick={() => handleExportCheckins('csv')} disabled={exporting}>
                   <Download size={13} />

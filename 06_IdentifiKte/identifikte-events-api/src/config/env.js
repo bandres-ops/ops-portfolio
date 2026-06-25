@@ -145,6 +145,7 @@ const envSchema = z.object({
   LOG_LEVEL: z.string().trim().optional(),
   SUPERADMIN_EMAIL: z.string().trim().optional(),
   SUPERADMIN_PASSWORD: z.string().optional(),
+  RESEND_API_KEY: z.string().trim().optional(),
 });
 
 const parsedEnvResult = envSchema.safeParse(process.env);
@@ -276,6 +277,7 @@ module.exports = {
   LOG_LEVEL: parsedEnv.LOG_LEVEL?.trim() || 'info',
   SUPERADMIN_EMAIL: parsedEnv.SUPERADMIN_EMAIL?.trim() || null,
   SUPERADMIN_PASSWORD: parsedEnv.SUPERADMIN_PASSWORD || null,
+  RESEND_API_KEY: parsedEnv.RESEND_API_KEY?.trim() || null,
   ALLOWED_ORIGINS: Array.from(allowedOrigins),
   corsOptions,
   refreshCookieOptions,

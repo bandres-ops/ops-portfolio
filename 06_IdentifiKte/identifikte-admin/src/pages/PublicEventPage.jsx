@@ -194,7 +194,7 @@ export default function PublicEventPage() {
         formDataToSend.append(key, file);
       }
 
-      const { data } = await api.post(`/api/registrations`, formDataToSend, {
+      const { data } = await api.post(`/api/events/${event.slug}/registrations`, formDataToSend, {
         headers: {
           'Content-Type': 'multipart/form-data',
         },

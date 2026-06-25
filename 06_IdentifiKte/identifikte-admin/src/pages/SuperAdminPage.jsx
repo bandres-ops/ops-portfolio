@@ -4,6 +4,7 @@ import Sidebar from '../components/Sidebar';
 import api from '../services/api';
 import { CalendarDays, Users, DollarSign, TrendingUp, Plus, Search } from 'lucide-react';
 import CreateEventModal from '../components/superadmin/CreateEventModal';
+import EditEventModal from '../components/superadmin/EditEventModal';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import PageErrorBanner from '../components/PageErrorBanner';
@@ -40,6 +41,7 @@ export default function SuperAdminPage() {
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState('');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [editingEvent, setEditingEvent] = useState(null);
 
   const loadData = useCallback(async () => {
     setPageError('');
@@ -175,6 +177,14 @@ export default function SuperAdminPage() {
                         </button>
                       )}
                       <button
+                        type="button"
+                        className="btn-secondary"
+                        style={{ flex: 1, marginTop: 0 }}
+                        onClick={() => setEditingEvent(evt)}
+                      >
+                        Editar
+                      </button>
+                      <button
                         id={`btn-manage-event-${evt.id}`}
                         className="btn-secondary event-manage-btn"
                         style={{ flex: 1, marginTop: 0 }}
@@ -195,6 +205,15 @@ export default function SuperAdminPage() {
             open={isCreateOpen}
             onClose={() => setIsCreateOpen(false)}
             onCreated={refreshEvents}
+          />
+        )}
+
+        {editingEvent && (
+          <EditEventModal
+            open={!!editingEvent}
+            event={editingEvent}
+            onClose={() => setEditingEvent(null)}
+            onSaved={refreshEvents}
           />
         )}
       </main>

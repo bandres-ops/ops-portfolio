@@ -8,7 +8,19 @@ const db = require('./config/database');
 const { recordUnhandledError } = require('./observability/metrics');
 const { resolveEventAccess, verifyAccessToken } = require('./middleware/auth');
 
-const server = http.createServer(app);
+const getDistance = (lat1, lon1, lat2, lon2) => {
+  const R = 6371e3;
+  const rad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * rad;
+  const dLon = (lon2 - lon1) * rad;
+  const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(lat1 * rad) * Math.cos(lat2 * rad) *
+            Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+};
+
+const geofenceState = new Map();
 
 const shutdown = (signal, error = null) => {
   if (error) {
@@ -159,6 +171,43 @@ io.on('connection', (socket) => {
       };
 
       io.to(`event:${eventId}`).emit('staff:locations-update', payload);
+
+      // Geofencing Logic
+      try {
+        const eventRes = await db.query(`SELECT settings->'checkpoints' AS checkpoints FROM events WHERE id = $1`, [eventId]);
+        const checkpoints = eventRes.rows[0]?.checkpoints || [];
+
+        if (Array.isArray(checkpoints)) {
+          checkpoints.forEach(checkpoint => {
+            const distance = getDistance(latitude, longitude, checkpoint.lat, checkpoint.lng);
+            const stateKey = `${eventId}_${access.staffId}_${checkpoint.id}`;
+            const isInsideNow = distance <= (checkpoint.radius || 50);
+            const wasInside = geofenceState.get(stateKey) || false;
+
+            if (isInsideNow && !wasInside) {
+              geofenceState.set(stateKey, true);
+              io.to(`event:${eventId}`).emit('geofence:alert', {
+                type: 'enter',
+                staffId: access.staffId,
+                checkpointId: checkpoint.id,
+                checkpointName: checkpoint.name,
+                timestamp: timestamp.toISOString()
+              });
+            } else if (!isInsideNow && wasInside) {
+              geofenceState.set(stateKey, false);
+              io.to(`event:${eventId}`).emit('geofence:alert', {
+                type: 'exit',
+                staffId: access.staffId,
+                checkpointId: checkpoint.id,
+                checkpointName: checkpoint.name,
+                timestamp: timestamp.toISOString()
+              });
+            }
+          });
+        }
+      } catch (geofenceErr) {
+        logger.error({ err: geofenceErr }, 'Geofence check failed');
+      }
 
       if (typeof ack === 'function') ack({ success: true });
     } catch (err) {

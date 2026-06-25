@@ -9,6 +9,8 @@ const {
   scanRegistration,
   cancelRegistration,
   getEventStats,
+  getEventCheckpoints,
+  updateEventCheckpoints,
 } = require('../controllers/adminController');
 const { getEventFinanceDashboard } = require('../controllers/financeController');
 const {
@@ -75,6 +77,9 @@ router.post('/:eventId/scanner/scan', requireStaffAccess, requirePermission(PERM
 router.delete('/:eventId/registrations/:regId', requirePermission(PERMISSIONS.REGISTRATIONS_CANCEL), validateRequest(cancelRegistrationValidation), cancelRegistration);
 router.get('/:eventId/form-schema', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), validateRequest(getEventFormSchemaValidation), getEventRegistrationFormSchema);
 router.put('/:eventId/form-schema', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), validateRequest(updateEventFormSchemaValidation), updateEventRegistrationFormSchema);
+
+router.get('/:eventId/settings/checkpoints', requirePermission(PERMISSIONS.LOCATION_READ), getEventCheckpoints);
+router.patch('/:eventId/settings/checkpoints', requirePermission(PERMISSIONS.LOCATION_UPDATE), updateEventCheckpoints);
 
 // Staff
 router.get('/:eventId/staff', requirePermission(PERMISSIONS.STAFF_READ), validateRequest(getStaffValidation), getStaff);

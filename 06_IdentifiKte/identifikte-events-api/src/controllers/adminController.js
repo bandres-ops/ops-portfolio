@@ -485,6 +485,65 @@ const getEventStats = async (req, res, next) => {
   }
 };
 
+// GET /api/events/:eventId/settings/checkpoints
+const getEventCheckpoints = async (req, res, next) => {
+  try {
+    const { eventId } = req.params;
+    const result = await db.query(
+      `SELECT COALESCE(settings->'checkpoints', '[]'::jsonb) AS checkpoints
+       FROM events WHERE id = $1`,
+      [eventId]
+    );
+
+    if (result.rows.length === 0) {
+      throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
+    }
+
+    res.json({ success: true, data: { checkpoints: result.rows[0].checkpoints } });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// PATCH /api/events/:eventId/settings/checkpoints
+const updateEventCheckpoints = async (req, res, next) => {
+  try {
+    const { eventId } = req.params;
+    const { checkpoints } = req.body;
+
+    if (!Array.isArray(checkpoints)) {
+      throw new AppError('Checkpoints debe ser un array', 400, 'VALIDATION_ERROR');
+    }
+
+    // Valido estructura minima
+    const validCheckpoints = checkpoints.map(c => ({
+      id: c.id,
+      name: c.name || 'Sin nombre',
+      description: c.description || '',
+      lat: Number(c.lat) || 0,
+      lng: Number(c.lng) || 0,
+      radius: Number(c.radius) || 50
+    }));
+
+    const result = await db.query(
+      `UPDATE events
+       SET settings = jsonb_set(COALESCE(settings, '{}'::jsonb), '{checkpoints}', $1::jsonb),
+           updated_at = NOW()
+       WHERE id = $2
+       RETURNING settings->'checkpoints' AS checkpoints`,
+      [JSON.stringify(validCheckpoints), eventId]
+    );
+
+    if (result.rows.length === 0) {
+      throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
+    }
+
+    res.json({ success: true, data: { checkpoints: result.rows[0].checkpoints } });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   getRegistrations,
   markPaid,
@@ -492,4 +551,6 @@ module.exports = {
   scanRegistration,
   cancelRegistration,
   getEventStats,
+  getEventCheckpoints,
+  updateEventCheckpoints,
 };

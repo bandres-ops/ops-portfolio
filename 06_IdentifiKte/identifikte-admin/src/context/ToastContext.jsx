@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback } from 'react';
+import { createContext, useContext, useState, useCallback, useMemo } from 'react';
 import { CheckCircle, AlertCircle, AlertTriangle, X } from 'lucide-react';
 import './Toast.css';
 
@@ -24,8 +24,12 @@ export function ToastProvider({ children }) {
   const error = useCallback((msg, dur) => addToast(msg, 'error', dur), [addToast]);
   const warning = useCallback((msg, dur) => addToast(msg, 'warning', dur), [addToast]);
 
+  const contextValue = useMemo(() => ({
+    addToast, success, error, warning, removeToast
+  }), [addToast, success, error, warning, removeToast]);
+
   return (
-    <ToastContext.Provider value={{ addToast, success, error, warning, removeToast }}>
+    <ToastContext.Provider value={contextValue}>
       {children}
       <ToastContainer toasts={toasts} onRemove={removeToast} />
     </ToastContext.Provider>

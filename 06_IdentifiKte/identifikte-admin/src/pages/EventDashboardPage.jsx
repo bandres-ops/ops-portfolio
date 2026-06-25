@@ -10,6 +10,66 @@ import ConfirmDialog from '../components/staff/ConfirmDialog';
 import { hasPermission } from '../utils/access';
 import './EventDashboardPage.css';
 
+const RegistrationDetailsModal = ({ registration, onClose }) => {
+  if (!registration) return null;
+
+  const renderValue = (val) => {
+    if (typeof val === 'string' && (val.startsWith('http://') || val.startsWith('https://'))) {
+      return (
+        <a href={val} target="_blank" rel="noopener noreferrer" style={{ color: '#2563EB', textDecoration: 'underline' }}>
+          Ver archivo / enlace
+        </a>
+      );
+    }
+    if (typeof val === 'object' && val !== null) {
+      if (val.url) {
+         return (
+           <a href={val.url} target="_blank" rel="noopener noreferrer" style={{ color: '#2563EB', textDecoration: 'underline' }}>
+             Ver archivo / enlace
+           </a>
+         );
+      }
+      return <pre style={{ whiteSpace: 'pre-wrap', fontSize: '13px' }}>{JSON.stringify(val, null, 2)}</pre>;
+    }
+    return String(val);
+  };
+
+  return (
+    <div className="modal-overlay" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div className="modal-content" style={{ maxWidth: '500px', width: '100%', padding: '24px', backgroundColor: '#fff', borderRadius: '8px', maxHeight: '90vh', overflowY: 'auto' }}>
+        <h2 style={{ marginTop: 0, marginBottom: '16px', fontSize: '18px', fontWeight: 'bold' }}>Detalles de la Inscripción</h2>
+        
+        <div style={{ marginBottom: '16px' }}>
+          <p><strong>Nombre:</strong> {registration.full_name}</p>
+          <p><strong>Email:</strong> {registration.email}</p>
+          <p><strong>Teléfono:</strong> {registration.phone || 'N/A'}</p>
+          <p><strong>Tipo de Entrada:</strong> {registration.ticket_type}</p>
+          <p><strong>Precio:</strong> {registration.ticket_price != null ? `$${registration.ticket_price}` : 'Gratis'}</p>
+          <p><strong>Estado:</strong> {registration.payment_status}</p>
+          <p><strong>Check-in:</strong> {registration.checked_in ? 'Sí' : 'No'}</p>
+        </div>
+
+        {registration.additional_data && Object.keys(registration.additional_data).length > 0 && (
+          <div>
+            <h3 style={{ fontSize: '16px', fontWeight: 'bold', borderBottom: '1px solid #eee', paddingBottom: '8px', marginBottom: '12px' }}>Datos Adicionales</h3>
+            <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+              {Object.entries(registration.additional_data).map(([key, value]) => (
+                <li key={key} style={{ marginBottom: '8px' }}>
+                  <strong>{key}:</strong> {renderValue(value)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end' }}>
+          <button className="btn-secondary" onClick={onClose}>Cerrar</button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const PAY_STATUS = {
   paid:    { label: 'Pagado',   class: 'badge-success' },
   pending: { label: 'Pendiente', class: 'badge-warning' },
@@ -33,6 +93,7 @@ export default function EventDashboardPage() {
   const [markingId, setMarkingId] = useState(null);
   const [resendTarget, setResendTarget] = useState(null);
   const [resendingId, setResendingId] = useState(null);
+  const [detailsTarget, setDetailsTarget] = useState(null);
   const [exportingKey, setExportingKey] = useState('');
   const canUpdateRegistrations = hasPermission(user?.permissions, 'registrations.update');
   const canReadRegistrations = hasPermission(user?.permissions, 'registrations.read');
@@ -309,6 +370,14 @@ export default function EventDashboardPage() {
                         {showActions && (
                           <td>
                             <div className="row-actions">
+                              <button
+                                className="action-btn"
+                                style={{ backgroundColor: '#4B5563', color: '#fff' }}
+                                onClick={() => setDetailsTarget(reg)}
+                                title="Ver detalles"
+                              >
+                                Detalles
+                              </button>
                               {reg.payment_status !== 'paid' && (
                                 <button
                                   id={`btn-mark-paid-${reg.id}`}
@@ -352,6 +421,13 @@ export default function EventDashboardPage() {
             loading={resendingId === resendTarget.id}
             onConfirm={handleConfirmResendQr}
             onClose={() => setResendTarget(null)}
+          />
+        )}
+        
+        {detailsTarget && (
+          <RegistrationDetailsModal
+            registration={detailsTarget}
+            onClose={() => setDetailsTarget(null)}
           />
         )}
       </main>

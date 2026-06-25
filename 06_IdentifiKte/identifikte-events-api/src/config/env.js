@@ -218,7 +218,7 @@ const corsOptions = {
 
     return callback(new Error(`CORS origin not allowed: ${origin}`));
   },
-  methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+  methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
   credentials: true,
   exposedHeaders: ['Content-Disposition'],
 };

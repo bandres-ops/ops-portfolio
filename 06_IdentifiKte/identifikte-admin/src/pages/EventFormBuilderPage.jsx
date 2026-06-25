@@ -400,7 +400,7 @@ export default function EventFormBuilderPage() {
     setError('');
     try {
       const { data } = await api.get(`/api/events/${eventId}/form-schema`);
-      const payload = data?.data?.schema;
+      const payload = data?.data?.registrationFormSchema;
       setSlug(data?.data?.slug || '');
       if (payload) {
         setSchema(normalizeSectionedSchema(payload));
@@ -422,7 +422,7 @@ export default function EventFormBuilderPage() {
   const handleSaveSchema = async () => {
     setSaving(true);
     try {
-      await api.patch(`/api/events/${eventId}/form-schema`, { schema });
+      await api.put(`/api/events/${eventId}/form-schema`, { registrationFormSchema: schema });
       toast.success('Formulario guardado', 'Los cambios se publicaron con éxito.');
     } catch (err) {
       toast.error('Error', err.response?.data?.error?.message || 'No se pudo guardar el esquema.');

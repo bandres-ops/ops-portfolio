@@ -167,38 +167,26 @@ export default function PublicEventPage() {
     try {
       const payload = splitRegistrationPayload(schema, validatedData);
       
-      const formDataToSend = new FormData();
-      formDataToSend.append('event_id', event.id);
-      formDataToSend.append('full_name', payload.full_name);
-      formDataToSend.append('email', payload.email);
-      formDataToSend.append('phone', payload.phone);
-      formDataToSend.append('ticket_type', payload.ticket_type);
-      
-      // We must serialize additional_data without the files first
-      const files = {};
-      const serializableAdditionalData = {};
-      
+      // We must serialize additional_data and upload any files first
       for (const [key, value] of Object.entries(payload.additional_data)) {
         if (value instanceof File) {
-          files[key] = value;
-          serializableAdditionalData[key] = value.name; // Keep name as string in JSON
-        } else {
-          serializableAdditionalData[key] = value;
+          const fileData = new FormData();
+          fileData.append('file', value);
+          
+          try {
+            const uploadRes = await api.post(`/api/public/events/${event.slug}/upload`, fileData, {
+              headers: {
+                'Content-Type': 'multipart/form-data',
+              },
+            });
+            payload.additional_data[key] = uploadRes.data.data.url;
+          } catch (uploadErr) {
+            throw new Error(`Error al subir el archivo para ${key}`);
+          }
         }
       }
 
-      formDataToSend.append('additional_data', JSON.stringify(serializableAdditionalData));
-
-      // Append files with field key
-      for (const [key, file] of Object.entries(files)) {
-        formDataToSend.append(key, file);
-      }
-
-      const { data } = await api.post(`/api/public/events/${event.slug}/registrations`, formDataToSend, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      });
+      const { data } = await api.post(`/api/public/events/${event.slug}/registrations`, payload);
       setSuccessMessage(data?.data?.message || '¡Tu inscripción ha sido confirmada!');
       scrollToTop();
     } catch (err) {
@@ -206,7 +194,7 @@ export default function PublicEventPage() {
         setFieldErrors(mapIssuesToFieldErrors(allInputFields, err.response.data.error.details));
         setFormError('Por favor revisa los campos en rojo.');
       } else {
-        setFormError(err.response?.data?.error?.message || 'Ocurrió un error al procesar tu inscripción.');
+        setFormError(err.response?.data?.error?.message || err.message || 'Ocurrió un error al procesar tu inscripción.');
       }
       scrollToTop();
     } finally {

@@ -1,11 +1,16 @@
 import { afterEach, vi } from 'vitest';
+import dotenv from 'dotenv';
+dotenv.config();
 
 process.env.NODE_ENV = 'test';
+
 process.env.PORT = process.env.PORT || '3000';
 process.env.DATABASE_URL =
   process.env.TEST_DATABASE_URL ||
   'postgresql://postgres:postgres@127.0.0.1:5432/identifikte_test';
+console.log("TEST SETUP - DATABASE_URL:", process.env.DATABASE_URL);
 process.env.JWT_SECRET = process.env.TEST_JWT_SECRET || 'test-jwt-secret';
+
 process.env.JWT_REFRESH_SECRET = process.env.TEST_JWT_REFRESH_SECRET || 'test-refresh-secret';
 process.env.FRONTEND_URL = process.env.TEST_FRONTEND_URL || 'http://localhost:5173';
 process.env.PUBLIC_API_URL = process.env.TEST_PUBLIC_API_URL || 'http://localhost:3000';

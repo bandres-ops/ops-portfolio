@@ -2,7 +2,7 @@ const { z } = require('zod');
 
 const uuidSchema = z.string().uuid({ message: 'Debe ser un UUID válido' });
 const objectSchema = z.record(z.unknown());
-const registrationFieldTypes = ['text', 'textarea', 'select', 'checkbox', 'radio', 'date', 'number', 'file'];
+const registrationFieldTypes = ['text', 'textarea', 'select', 'checkbox', 'radio', 'date', 'number', 'file', 'heading', 'paragraph'];
 const registrationFieldKeySchema = z.string().trim().min(1, 'key requerido').regex(/^[a-z][a-z0-9_]*$/, {
   message: 'key debe usar snake_case',
 });
@@ -11,12 +11,13 @@ const registrationFieldOptionSchema = z
     id: z.string().trim().min(1).optional(),
     label: z.string().trim().min(1, 'label requerido'),
     value: z.string().trim().min(1, 'value requerido'),
+    price: z.number().optional().nullable(),
   })
   .strict();
 const registrationFieldSchema = z
   .object({
     id: z.string().trim().min(1).optional(),
-    key: registrationFieldKeySchema,
+    key: z.preprocess((val) => val === '' ? undefined : val, z.string().trim().optional().nullable()),
     label: z.string().trim().min(1, 'label requerido'),
     type: z.enum(registrationFieldTypes),
     required: z.boolean().default(false),
@@ -31,6 +32,9 @@ const registrationFieldSchema = z
     locked: z.boolean().optional(),
     defaultValue: z.unknown().optional().nullable(),
     logic: z.record(z.unknown()).optional().nullable(),
+    price: z.number().optional().nullable(),
+    richText: z.record(z.unknown()).optional().nullable(),
+    accept: z.string().trim().optional().nullable(),
   })
   .strict()
   .superRefine((field, ctx) => {
@@ -42,15 +46,54 @@ const registrationFieldSchema = z
       });
     }
   });
+
+const navigationRuleSchema = z
+  .object({
+    if: z
+      .object({
+        field: z.string().trim().min(1),
+        equals: z.string().trim(),
+      })
+      .strict()
+      .optional()
+      .nullable(),
+    goTo: z.string().trim().min(1),
+  })
+  .strict();
+
+const navigationSchema = z
+  .object({
+    rules: z.array(navigationRuleSchema).default([]),
+    default: z.string().trim().min(1).default('submit'),
+  })
+  .strict();
+
+const sectionSchema = z
+  .object({
+    id: z.string().trim().min(1).optional(),
+    title: z.string().trim().min(1, 'Titulo de sección requerido'),
+    description: z.string().trim().optional().default(''),
+    fields: z.array(registrationFieldSchema).default([]),
+    navigation: navigationSchema.optional().nullable(),
+  })
+  .strict();
+
 const registrationFormSchemaSchema = z
   .object({
     version: z.coerce.number().int().min(1).default(1),
     title: z.string().trim().min(1, 'Titulo requerido').default('Formulario de inscripcion'),
     description: z.string().trim().optional().default(''),
     submitLabel: z.string().trim().min(1, 'Label requerido').default('Enviar inscripcion'),
-    fields: z.array(registrationFieldSchema).min(1, 'Debes definir al menos un campo'),
+    paymentInfo: z.string().trim().optional().nullable(),
+    fields: z.array(registrationFieldSchema).optional(),
+    sections: z.array(sectionSchema).optional(),
   })
-  .strict();
+  .strict()
+  .refine((data) => {
+    return (data.fields && data.fields.length > 0) || (data.sections && data.sections.length > 0);
+  }, {
+    message: 'Debes definir al menos un campo o una sección',
+  });
 const eventIdParamsSchema = z
   .object({
     eventId: uuidSchema,

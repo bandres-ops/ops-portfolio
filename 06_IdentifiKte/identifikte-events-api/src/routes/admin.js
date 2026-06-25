@@ -46,7 +46,7 @@ const {
   getLocationsValidation,
 } = require('../validation/requestSchemas');
 
-router.use(requireAuth, requireEventAccess);
+router.use('/:eventId', requireAuth, requireEventAccess);
 
 // Inscripciones
 router.get('/:eventId/registrations', requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(getRegistrationsValidation), getRegistrations);

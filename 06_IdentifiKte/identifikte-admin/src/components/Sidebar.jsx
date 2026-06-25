@@ -69,11 +69,39 @@ export default function Sidebar({ eventId }) {
   const navigate = useNavigate();
 
   const nav = useMemo(() => {
-    if (user?.accessScope === 'superadmin') {
-      return superadminNav;
+    if (eventId) {
+      const links = eventNavTemplate
+        .filter((item) => item.show(user))
+        .map((item) => ({
+          to: item.to(eventId),
+          label: item.label,
+          icon: item.icon,
+        }));
+      
+      if (user?.accessScope === 'superadmin' || user?.accessScope === 'admin') {
+        links.unshift({
+          to: '/dashboard',
+          label: 'Volver al Dashboard',
+          icon: LayoutDashboard,
+        });
+      }
+      return links;
     }
 
-    const nextEventId = eventId || user?.eventId;
+    if (user?.accessScope === 'superadmin' || user?.accessScope === 'admin') {
+      return superadminNav.filter(item => {
+        if (user.accessScope === 'admin') {
+          return item.to === '/superadmin' || item.to === '/superadmin/reports'; 
+          // Note: we will change /superadmin to /dashboard below
+        }
+        return true;
+      }).map(item => {
+        if (item.to === '/superadmin') return { ...item, to: '/dashboard' };
+        return item;
+      });
+    }
+
+    const nextEventId = user?.eventId;
     return eventNavTemplate
       .filter((item) => item.show(user))
       .map((item) => ({

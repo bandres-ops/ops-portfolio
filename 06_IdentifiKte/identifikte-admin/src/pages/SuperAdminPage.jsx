@@ -5,6 +5,7 @@ import api from '../services/api';
 import { CalendarDays, Users, DollarSign, TrendingUp, Plus, Search } from 'lucide-react';
 import CreateEventModal from '../components/superadmin/CreateEventModal';
 import { useToast } from '../context/ToastContext';
+import { useAuth } from '../context/AuthContext';
 import PageErrorBanner from '../components/PageErrorBanner';
 import './SuperAdminPage.css';
 
@@ -30,6 +31,7 @@ function StatCard({ icon: Icon, label, value, color }) {
 }
 
 export default function SuperAdminPage() {
+  const { user } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
   const [events, setEvents] = useState([]);
@@ -62,6 +64,16 @@ export default function SuperAdminPage() {
       setLoading(false);
     }
   }, [search, toast]);
+
+  const handleApproveEvent = async (eventId) => {
+    try {
+      await api.patch(`/api/superadmin/events/${eventId}`, { status: 'active' });
+      toast.success('Evento aprobado y activado correctamente.');
+      loadData();
+    } catch (err) {
+      toast.error(err.response?.data?.error?.message || 'Error al aprobar el evento.');
+    }
+  };
 
   useEffect(() => {
     void loadData();
@@ -151,13 +163,26 @@ export default function SuperAdminPage() {
                         <span className="event-stat-lbl">Ingresos</span>
                       </div>
                     </div>
-                    <button
-                      id={`btn-manage-event-${evt.id}`}
-                      className="btn-secondary event-manage-btn"
-                      onClick={() => navigate(`/event/${evt.id}`)}
-                    >
-                      Gestionar →
-                    </button>
+                    <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem' }}>
+                      {user?.accessScope === 'superadmin' && evt.status === 'draft' && (
+                        <button
+                          type="button"
+                          className="btn-primary"
+                          style={{ flex: 1 }}
+                          onClick={() => handleApproveEvent(evt.id)}
+                        >
+                          Aprobar
+                        </button>
+                      )}
+                      <button
+                        id={`btn-manage-event-${evt.id}`}
+                        className="btn-secondary event-manage-btn"
+                        style={{ flex: 1, marginTop: 0 }}
+                        onClick={() => navigate(`/event/${evt.id}`)}
+                      >
+                        Gestionar →
+                      </button>
+                    </div>
                   </div>
                 );
               })}

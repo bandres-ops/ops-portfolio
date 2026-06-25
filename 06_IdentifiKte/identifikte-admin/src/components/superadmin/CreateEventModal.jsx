@@ -24,48 +24,6 @@ const STATUS_OPTIONS = [
   { value: 'archived', label: 'Archivado' },
 ];
 
-function validate(values) {
-  const errors = {};
-
-  if (!values.name.trim()) errors.name = 'El nombre es obligatorio.';
-  if (!values.startDate) errors.startDate = 'La fecha de inicio es obligatoria.';
-  if (!values.endDate) errors.endDate = 'La fecha de fin es obligatoria.';
-  if (!values.location.trim()) errors.location = 'La ubicacion es obligatoria.';
-  if (!values.capacity.trim()) errors.capacity = 'La capacidad es obligatoria.';
-  if (!values.price.trim()) errors.price = 'El precio es obligatorio.';
-  if (!values.status) errors.status = 'El estado es obligatorio.';
-  if (!values.adminId) errors.adminId = 'Debes seleccionar un administrador.';
-
-  const capacity = Number(values.capacity);
-  if (values.capacity && (!Number.isInteger(capacity) || capacity <= 0)) {
-    errors.capacity = 'La capacidad debe ser un numero entero mayor a 0.';
-  }
-
-  const price = Number(values.price);
-  if (values.price && (Number.isNaN(price) || price < 0)) {
-    errors.price = 'El precio debe ser un numero mayor o igual a 0.';
-  }
-
-  if (values.startDate && values.endDate) {
-    const start = new Date(values.startDate);
-    const end = new Date(values.endDate);
-
-    if (Number.isNaN(start.getTime())) {
-      errors.startDate = 'La fecha de inicio no es valida.';
-    }
-
-    if (Number.isNaN(end.getTime())) {
-      errors.endDate = 'La fecha de fin no es valida.';
-    }
-
-    if (!errors.startDate && !errors.endDate && end <= start) {
-      errors.endDate = 'La fecha de fin debe ser posterior a la de inicio.';
-    }
-  }
-
-  return errors;
-}
-
 const formatAdminLabel = (admin) => {
   if (!admin) return '';
   if (admin.name && admin.email) return `${admin.name} (${admin.email})`;
@@ -73,6 +31,50 @@ const formatAdminLabel = (admin) => {
 };
 
 export default function CreateEventModal({ open, onClose, onCreated }) {
+  const { user } = useAuth();
+  const isAdmin = user?.accessScope === 'admin';
+  
+  function validate(values) {
+    const errors = {};
+    if (!values.name.trim()) errors.name = 'El nombre es obligatorio.';
+    if (!values.startDate) errors.startDate = 'La fecha de inicio es obligatoria.';
+    if (!values.endDate) errors.endDate = 'La fecha de fin es obligatoria.';
+    if (!values.location.trim()) errors.location = 'La ubicacion es obligatoria.';
+    if (!values.capacity.trim()) errors.capacity = 'La capacidad es obligatoria.';
+    if (!values.price.trim()) errors.price = 'El precio es obligatorio.';
+    if (!values.status) errors.status = 'El estado es obligatorio.';
+    if (!isAdmin && !values.adminId) errors.adminId = 'Debes seleccionar un administrador.';
+
+    const capacity = Number(values.capacity);
+    if (values.capacity && (!Number.isInteger(capacity) || capacity <= 0)) {
+      errors.capacity = 'La capacidad debe ser un numero entero mayor a 0.';
+    }
+
+    const price = Number(values.price);
+    if (values.price && (Number.isNaN(price) || price < 0)) {
+      errors.price = 'El precio debe ser un numero mayor o igual a 0.';
+    }
+
+    if (values.startDate && values.endDate) {
+      const start = new Date(values.startDate);
+      const end = new Date(values.endDate);
+
+      if (Number.isNaN(start.getTime())) {
+        errors.startDate = 'La fecha de inicio no es valida.';
+      }
+
+      if (Number.isNaN(end.getTime())) {
+        errors.endDate = 'La fecha de fin no es valida.';
+      }
+
+      if (!errors.startDate && !errors.endDate && end <= start) {
+        errors.endDate = 'La fecha de fin debe ser posterior a la de inicio.';
+      }
+    }
+
+    return errors;
+  }
+
   const toast = useToast();
   const [form, setForm] = useState(initialForm);
   const [errors, setErrors] = useState({});
@@ -403,70 +405,78 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
 
             <div className="form-group">
               <label htmlFor="event-status">Estado</label>
-              <select id="event-status" className="input-field" value={form.status} onChange={handleChange('status')}>
-                {STATUS_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+              {isAdmin ? (
+                <div className="input-field" style={{ backgroundColor: '#f3f4f6', color: '#6b7280', display: 'flex', alignItems: 'center' }}>
+                  Borrador (Requiere Aprobación)
+                </div>
+              ) : (
+                <select id="event-status" className="input-field" value={form.status} onChange={handleChange('status')}>
+                  {STATUS_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              )}
               {errors.status && <span className="field-error">{errors.status}</span>}
             </div>
 
-            <div className="form-group form-span-2">
-              <label htmlFor="admin-search">Administrador responsable</label>
-              <div className="admin-selector">
-                <div className="admin-search-row">
-                  <Search size={16} className="admin-search-icon" />
-                  <input
-                    id="admin-search"
-                    className="input-field admin-search-input"
-                    value={adminQuery}
-                    onChange={(event) => {
-                      setAdminQuery(event.target.value);
-                      setAdminDropdownOpen(true);
-                    }}
-                    onFocus={() => setAdminDropdownOpen(true)}
-                    placeholder="Buscar por nombre o email"
-                    autoComplete="off"
-                  />
-                  <button
-                    type="button"
-                    className="admin-search-toggle"
-                    onClick={() => setAdminDropdownOpen((current) => !current)}
-                    aria-label={adminDropdownOpen ? 'Ocultar lista' : 'Mostrar lista'}
-                  >
-                    {adminDropdownOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                  </button>
-                </div>
-
-                {selectedAdmin && (
-                  <div className="admin-selected">
-                    <span className="admin-selected-label">Seleccionado:</span>
-                    <span>{formatAdminLabel(selectedAdmin)}</span>
-                  </div>
-                )}
-
-                {errors.adminId && <span className="field-error">{errors.adminId}</span>}
-
-                {adminError && (
-                  <div className="admin-selector-error">
-                    <AlertCircle size={16} />
-                    <span>{adminError}</span>
-                    <button type="button" className="admin-retry-btn" onClick={() => setAdminReloadToken((current) => current + 1)}>
-                      Reintentar
+            {!isAdmin && (
+              <div className="form-group form-span-2">
+                <label htmlFor="admin-search">Administrador responsable</label>
+                <div className="admin-selector">
+                  <div className="admin-search-row">
+                    <Search size={16} className="admin-search-icon" />
+                    <input
+                      id="admin-search"
+                      className="input-field admin-search-input"
+                      value={adminQuery}
+                      onChange={(event) => {
+                        setAdminQuery(event.target.value);
+                        setAdminDropdownOpen(true);
+                      }}
+                      onFocus={() => setAdminDropdownOpen(true)}
+                      placeholder="Buscar por nombre o email"
+                      autoComplete="off"
+                    />
+                    <button
+                      type="button"
+                      className="admin-search-toggle"
+                      onClick={() => setAdminDropdownOpen((current) => !current)}
+                      aria-label={adminDropdownOpen ? 'Ocultar lista' : 'Mostrar lista'}
+                    >
+                      {adminDropdownOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                     </button>
                   </div>
-                )}
 
-                {adminDropdownOpen && (
-                  <div className="admin-dropdown" role="listbox" aria-label="Lista de administradores">
-                    {adminLoading ? (
-                      <div className="admin-dropdown-state">
-                        <Loader2 size={16} className="spinner" />
-                        Cargando administradores...
-                      </div>
-                    ) : hasAdmins ? (
+                  {selectedAdmin && (
+                    <div className="admin-selected">
+                      <span className="admin-selected-label">Seleccionado:</span>
+                      <span>{formatAdminLabel(selectedAdmin)}</span>
+                    </div>
+                  )}
+
+                  {errors.adminId && <span className="field-error">{errors.adminId}</span>}
+
+                  {adminError && (
+                    <div className="admin-selector-error">
+                      <AlertCircle size={16} />
+                      <span>{adminError}</span>
+                      <button type="button" className="admin-retry-btn" onClick={() => setAdminReloadToken((current) => current + 1)}>
+                        Reintentar
+                      </button>
+                    </div>
+                  )}
+
+                  {adminDropdownOpen && (
+                    <div className="admin-dropdown" role="listbox" aria-label="Lista de administradores">
+                      {adminLoading ? (
+                        <div className="admin-dropdown-state">
+                          <Loader2 size={16} className="spinner" />
+                          Cargando administradores...
+                        </div>
+                      ) : hasAdmins ? (
+
                       <>
                         <div className="admin-dropdown-list">
                           {adminOptions.map((admin) => {
@@ -526,13 +536,14 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
                 )}
               </div>
             </div>
+            )}
           </div>
 
           <div className="modal-actions">
             <button type="button" className="btn-secondary" onClick={onClose} disabled={loading}>
               Cancelar
             </button>
-            <button type="submit" className="btn-primary modal-submit" disabled={loading || adminLoading || !form.adminId}>
+            <button type="submit" className="btn-primary modal-submit" disabled={loading || adminLoading || (!isAdmin && !form.adminId)}>
               {loading ? <Loader2 size={16} className="spinner" /> : null}
               {loading ? 'Creando...' : 'Crear evento'}
             </button>

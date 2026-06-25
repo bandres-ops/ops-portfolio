@@ -25,7 +25,14 @@ function ProtectedRoute({ children, scope, permissions = [], requireStaffSession
 
   if (loading) return <LoadingScreen />;
   if (!user) return <Navigate to="/login" replace />;
-  if (scope && user.accessScope !== scope) return <Navigate to={getLandingRoute(user)} replace />;
+  
+  if (scope) {
+    const scopes = Array.isArray(scope) ? scope : [scope];
+    if (!scopes.includes(user.accessScope)) {
+      return <Navigate to={getLandingRoute(user)} replace />;
+    }
+  }
+  
   if (requireStaffSession && !canAccessScanner(user)) return <Navigate to={getLandingRoute(user)} replace />;
   if (permissions.length > 0 && !hasAllPermissions(user.permissions, permissions)) {
     return <Navigate to={getLandingRoute(user)} replace />;
@@ -109,18 +116,10 @@ function AppRoutes() {
       <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
 
       <Route
-        path="/superadmin"
+        path="/dashboard"
         element={(
-          <ProtectedRoute scope="superadmin">
+          <ProtectedRoute scope={['superadmin', 'admin']}>
             <SuperAdminPage />
-          </ProtectedRoute>
-        )}
-      />
-      <Route
-        path="/superadmin/events"
-        element={(
-          <ProtectedRoute scope="superadmin">
-            <Navigate to="/superadmin" replace />
           </ProtectedRoute>
         )}
       />

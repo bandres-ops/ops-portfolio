@@ -111,8 +111,8 @@ export default function PublicEventPage() {
   useEffect(() => {
     const fetchEvent = async () => {
       try {
-        const { data } = await api.get(`/api/events/${slug}`);
-        setEvent(data?.data);
+        const { data } = await api.get(`/api/public/events/${slug}`);
+        setEvent(data?.data?.event);
       } catch (err) {
         setError(err.response?.data?.error?.message || 'Error al cargar el evento.');
       } finally {
@@ -124,9 +124,9 @@ export default function PublicEventPage() {
   }, [slug]);
 
   const schema = useMemo(() => {
-    if (!event?.formSchema) return null;
-    return normalizeSectionedSchema(event.formSchema);
-  }, [event?.formSchema]);
+    if (!event?.registrationFormSchema) return null;
+    return normalizeSectionedSchema(event.registrationFormSchema);
+  }, [event?.registrationFormSchema]);
 
   const allInputFields = useMemo(() => {
     if (!schema) return [];
@@ -194,7 +194,7 @@ export default function PublicEventPage() {
         formDataToSend.append(key, file);
       }
 
-      const { data } = await api.post(`/api/events/${event.slug}/registrations`, formDataToSend, {
+      const { data } = await api.post(`/api/public/events/${event.slug}/registrations`, formDataToSend, {
         headers: {
           'Content-Type': 'multipart/form-data',
         },
@@ -304,7 +304,7 @@ export default function PublicEventPage() {
     );
   }
 
-  const { title, description, startDate, endDate, location, capacity, coverUrl } = event;
+  const { name: title, description, startDate, endDate, location, capacity, coverUrl } = event;
   const isSoldOut = capacity !== null && capacity <= 0;
   
   const currentSection = schema.sections[currentSectionIndex];

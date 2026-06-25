@@ -452,7 +452,7 @@ export default function EventFormBuilderPage() {
 
   const copyPublicLink = () => {
     if (!slug) return;
-    const url = `${window.location.origin}/events/${slug}`;
+    const url = `${window.location.origin}/public/event/${slug}`;
     navigator.clipboard.writeText(url).then(() => {
       toast.success('Enlace copiado al portapapeles.');
     });

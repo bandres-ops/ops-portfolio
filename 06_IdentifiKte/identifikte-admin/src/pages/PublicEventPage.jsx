@@ -190,7 +190,7 @@ export default function PublicEventPage() {
       setSuccessMessage(data?.data?.message || '¡Tu inscripción ha sido confirmada!');
       scrollToTop();
     } catch (err) {
-      if (err.response?.data?.error?.details) {
+      if (err.response?.data?.error?.details && Array.isArray(err.response.data.error.details)) {
         setFieldErrors(mapIssuesToFieldErrors(allInputFields, err.response.data.error.details));
         setFormError('Por favor revisa los campos en rojo.');
       } else {

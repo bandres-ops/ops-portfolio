@@ -10,6 +10,9 @@ const {
   deleteEvent,
   getStats,
   getAuditLogs,
+  createAdmin,
+  updateAdmin,
+  toggleAdminStatus,
 } = require('../controllers/superadminController');
 const { getSuperadminFinanceDashboard, exportSuperadminFinanceDashboard } = require('../controllers/financeController');
 const { validateRequest } = require('../middleware/validateRequest');
@@ -21,6 +24,9 @@ const {
   deleteEventValidation,
   getAuditLogsValidation,
   exportFinanceDashboardValidation,
+  createAdminValidation,
+  updateAdminValidation,
+  toggleAdminStatusValidation,
 } = require('../validation/requestSchemas');
 
 router.use(requireAuth, requireRole('superadmin'));
@@ -29,6 +35,9 @@ router.get('/stats', getStats);
 router.get('/finance-dashboard', getSuperadminFinanceDashboard);
 router.get('/finance-dashboard/export', validateRequest(exportFinanceDashboardValidation), exportSuperadminFinanceDashboard);
 router.get('/admins', validateRequest(getSuperadminAdminsValidation), getSuperadminAdmins);
+router.post('/admins', validateRequest(createAdminValidation), auditAction({ action: 'create_admin', entity: 'admin', getEntityId: (req, res) => res.locals?.adminId }), createAdmin);
+router.patch('/admins/:id', validateRequest(updateAdminValidation), auditAction({ action: 'edit_admin', entity: 'admin', getEntityId: (req) => req.params.id }), updateAdmin);
+router.delete('/admins/:id', validateRequest(toggleAdminStatusValidation), auditAction({ action: 'toggle_admin_status', entity: 'admin', getEntityId: (req) => req.params.id }), toggleAdminStatus);
 router.get('/events', validateRequest(getAllEventsValidation), getAllEvents);
 router.get('/audit-logs', validateRequest(getAuditLogsValidation), getAuditLogs);
 router.post('/events', validateRequest(createEventValidation), auditAction({ action: 'create_event', entity: 'event' }), createEvent);

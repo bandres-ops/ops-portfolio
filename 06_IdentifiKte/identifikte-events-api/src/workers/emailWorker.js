@@ -9,6 +9,7 @@ const {
 } = require('../services/emailJobQueue');
 const { sendPasswordResetEmail } = require('../services/passwordResetEmail');
 const { sendRegistrationQrEmail } = require('../services/registrationEmail');
+const { sendAdminWelcomeEmail } = require('../services/adminWelcomeEmail');
 
 const DEFAULT_POLL_INTERVAL_MS = 5000;
 const DEFAULT_BATCH_SIZE = 10;
@@ -28,6 +29,10 @@ const dispatchEmailJob = async (job) => {
 
   if (job.job_type === EMAIL_JOB_TYPES.PASSWORD_RESET) {
     return sendPasswordResetEmail(payload);
+  }
+
+  if (job.job_type === EMAIL_JOB_TYPES.ADMIN_WELCOME) {
+    return sendAdminWelcomeEmail(payload);
   }
 
   throw new Error(`Unsupported email job type: ${job.job_type}`);

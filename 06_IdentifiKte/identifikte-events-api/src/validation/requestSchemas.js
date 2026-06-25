@@ -127,8 +127,11 @@ const auditActionFields = [
   'deactivate_staff',
   'mark_paid',
   'checkin_qr',
+  'create_admin',
+  'edit_admin',
+  'toggle_admin_status',
 ];
-const auditEntityFields = ['auth', 'event', 'staff', 'registration'];
+const auditEntityFields = ['auth', 'event', 'staff', 'registration', 'admin'];
 
 const loginBodySchema = z
   .object({
@@ -169,7 +172,33 @@ const eventListQuerySchema = paginationQuerySchema(20, 100).extend({
 
 const superadminAdminsQuerySchema = paginationQuerySchema(20, 100).extend({
   search: optionalSearchQuerySchema,
+  status: z.enum(['active', 'inactive']).optional(),
 });
+
+const adminIdParamsSchema = z
+  .object({
+    id: uuidSchema,
+  })
+  .strict();
+
+const createAdminBodySchema = z
+  .object({
+    fullName: z.string().trim().min(2, 'El nombre debe tener al menos 2 caracteres').max(120, 'El nombre es demasiado largo'),
+    email: z.string().trim().min(1, 'Email requerido').email('Email inválido'),
+    password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres').max(128, 'La contraseña es demasiado larga'),
+  })
+  .strict();
+
+const updateAdminBodySchema = z
+  .object({
+    fullName: z.string().trim().min(2, 'El nombre debe tener al menos 2 caracteres').max(120, 'El nombre es demasiado largo').optional(),
+    email: z.string().trim().min(1, 'Email requerido').email('Email inválido').optional(),
+    password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres').max(128, 'La contraseña es demasiado larga').optional(),
+  })
+  .strict()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'Debe enviar al menos un campo para actualizar',
+  });
 
 const createEventBodySchema = z
   .object({
@@ -361,6 +390,9 @@ module.exports = {
   confirmPasswordResetValidation: { body: passwordResetConfirmBodySchema },
   getAllEventsValidation: { query: eventListQuerySchema },
   getSuperadminAdminsValidation: { query: superadminAdminsQuerySchema },
+  createAdminValidation: { body: createAdminBodySchema },
+  updateAdminValidation: { params: adminIdParamsSchema, body: updateAdminBodySchema },
+  toggleAdminStatusValidation: { params: adminIdParamsSchema },
   createEventValidation: { body: createEventBodySchema },
   updateEventValidation: {
     params: updateEventParamsSchema,

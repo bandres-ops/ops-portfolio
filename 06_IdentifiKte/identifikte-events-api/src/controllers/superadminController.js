@@ -1,7 +1,11 @@
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
 const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
 const { FRONTEND_URL } = require('../config/appConfig');
+const { queueAdminWelcomeEmail } = require('../services/adminWelcomeEmail');
+
+const BCRYPT_ROUNDS = 12;
 
 const generateSlug = (name) => {
   return name
@@ -15,12 +19,19 @@ const generateSlug = (name) => {
 // GET /api/superadmin/admins
 const getSuperadminAdmins = async (req, res, next) => {
   try {
-    const { page, limit, search } = req.query;
+    const page = parseInt(req.query.page ?? '1', 10) || 1;
+    const limit = parseInt(req.query.limit ?? '20', 10) || 20;
+    const { search, status } = req.query;
     const offset = (page - 1) * limit;
 
     const conditions = [`u.role = 'admin'`];
     const params = [];
     let idx = 1;
+
+    if (status) {
+      conditions.push(`u.status = $${idx++}`);
+      params.push(status);
+    }
 
     if (search) {
       conditions.push(`(
@@ -386,6 +397,171 @@ const getStats = async (req, res, next) => {
   }
 };
 
+// POST /api/superadmin/admins
+const createAdmin = async (req, res, next) => {
+  try {
+    const { fullName, email, password } = req.body;
+    const normalizedEmail = email.toLowerCase();
+
+    const existing = await db.query(
+      `SELECT id FROM users WHERE email = $1`,
+      [normalizedEmail]
+    );
+    if (existing.rows.length > 0) {
+      throw new AppError('Ya existe un usuario con ese email', 409, 'EMAIL_ALREADY_EXISTS');
+    }
+
+    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+
+    const result = await db.query(
+      `INSERT INTO users (full_name, email, password_hash, role, status)
+       VALUES ($1, $2, $3, 'admin', 'active')
+       RETURNING id, full_name, email, role, status, created_at`,
+      [fullName.trim(), normalizedEmail, passwordHash]
+    );
+
+    const newAdmin = result.rows[0];
+
+    req.auditEntityId = newAdmin.id;
+    req.auditDetails = { email: newAdmin.email, full_name: newAdmin.full_name };
+
+    // Encolar email de bienvenida (no bloquea la respuesta)
+    queueAdminWelcomeEmail(
+      { user: newAdmin, temporaryPassword: password },
+    ).catch(() => {});
+
+    res.status(201).json({
+      success: true,
+      data: {
+        admin: {
+          id: newAdmin.id,
+          name: newAdmin.full_name,
+          email: newAdmin.email,
+          role: newAdmin.role,
+          status: newAdmin.status,
+          createdAt: newAdmin.created_at,
+        },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// PATCH /api/superadmin/admins/:id
+const updateAdmin = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { fullName, email, password } = req.body;
+
+    const existing = await db.query(
+      `SELECT id, email FROM users WHERE id = $1 AND role = 'admin'`,
+      [id]
+    );
+    if (existing.rows.length === 0) {
+      throw new AppError('Administrador no encontrado', 404, 'ADMIN_NOT_FOUND');
+    }
+
+    if (email) {
+      const normalizedEmail = email.toLowerCase();
+      const emailConflict = await db.query(
+        `SELECT id FROM users WHERE email = $1 AND id != $2`,
+        [normalizedEmail, id]
+      );
+      if (emailConflict.rows.length > 0) {
+        throw new AppError('Ya existe un usuario con ese email', 409, 'EMAIL_ALREADY_EXISTS');
+      }
+    }
+
+    let passwordHash = null;
+    if (password) {
+      passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+    }
+
+    const result = await db.query(
+      `UPDATE users SET
+         full_name     = COALESCE($1, full_name),
+         email         = COALESCE($2, email),
+         password_hash = COALESCE($3, password_hash),
+         updated_at    = NOW()
+       WHERE id = $4
+       RETURNING id, full_name, email, role, status, created_at, updated_at`,
+      [
+        fullName?.trim() ?? null,
+        email?.toLowerCase() ?? null,
+        passwordHash,
+        id,
+      ]
+    );
+
+    const updated = result.rows[0];
+    req.auditEntityId = updated.id;
+    req.auditDetails = { changed_fields: Object.keys(req.body) };
+
+    res.json({
+      success: true,
+      data: {
+        admin: {
+          id: updated.id,
+          name: updated.full_name,
+          email: updated.email,
+          role: updated.role,
+          status: updated.status,
+          createdAt: updated.created_at,
+          updatedAt: updated.updated_at,
+        },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// DELETE /api/superadmin/admins/:id  (soft-delete: togglea status)
+const toggleAdminStatus = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const existing = await db.query(
+      `SELECT id, status FROM users WHERE id = $1 AND role = 'admin'`,
+      [id]
+    );
+    if (existing.rows.length === 0) {
+      throw new AppError('Administrador no encontrado', 404, 'ADMIN_NOT_FOUND');
+    }
+
+    const current = existing.rows[0];
+    const nextStatus = current.status === 'active' ? 'inactive' : 'active';
+
+    const result = await db.query(
+      `UPDATE users SET status = $1, updated_at = NOW()
+       WHERE id = $2
+       RETURNING id, full_name, email, role, status, updated_at`,
+      [nextStatus, id]
+    );
+
+    const updated = result.rows[0];
+    req.auditEntityId = updated.id;
+    req.auditDetails = { previous_status: current.status, next_status: nextStatus };
+
+    res.json({
+      success: true,
+      data: {
+        admin: {
+          id: updated.id,
+          name: updated.full_name,
+          email: updated.email,
+          role: updated.role,
+          status: updated.status,
+          updatedAt: updated.updated_at,
+        },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   getSuperadminAdmins,
   getAllEvents,
@@ -394,4 +570,7 @@ module.exports = {
   deleteEvent,
   getStats,
   getAuditLogs,
+  createAdmin,
+  updateAdmin,
+  toggleAdminStatus,
 };

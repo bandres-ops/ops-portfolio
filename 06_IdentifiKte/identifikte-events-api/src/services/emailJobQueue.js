@@ -3,6 +3,7 @@ const db = require('../config/database');
 const EMAIL_JOB_TYPES = {
   REGISTRATION_QR: 'registration_qr',
   PASSWORD_RESET: 'password_reset',
+  ADMIN_WELCOME: 'admin_welcome',
 };
 
 const EMAIL_JOB_STATUSES = {

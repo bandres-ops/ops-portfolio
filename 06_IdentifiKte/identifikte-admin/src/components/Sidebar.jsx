@@ -10,6 +10,7 @@ import {
   SlidersHorizontal,
   QrCode,
   History,
+  UserCog,
 } from 'lucide-react';
 import {
   canAccessScanner,
@@ -19,8 +20,9 @@ import './Sidebar.css';
 
 const superadminNav = [
   { to: '/superadmin', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/superadmin/users', label: 'Administradores', icon: UserCog },
   { to: '/superadmin/reports', label: 'Reportes', icon: BarChart3 },
-  { to: '/superadmin/audit', label: 'Auditoria', icon: History },
+  { to: '/superadmin/audit', label: 'Auditoría', icon: History },
 ];
 
 const eventNavTemplate = [

@@ -5,6 +5,7 @@ import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import SuperAdminPage from './pages/SuperAdminPage';
 import AuditLogPage from './pages/AuditLogPage';
+import AdminsPage from './pages/AdminsPage';
 import EventDashboardPage from './pages/EventDashboardPage';
 import FinancialDashboardPage from './pages/FinancialDashboardPage';
 import EventFormBuilderPage from './pages/EventFormBuilderPage';
@@ -105,7 +106,7 @@ function AppRoutes() {
         path="/superadmin/users"
         element={(
           <ProtectedRoute scope="superadmin">
-            <Navigate to="/superadmin" replace />
+            <AdminsPage />
           </ProtectedRoute>
         )}
       />

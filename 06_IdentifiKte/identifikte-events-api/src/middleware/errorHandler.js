@@ -1,7 +1,7 @@
 const { logger } = require('../config/logger');
 const { recordError } = require('../observability/metrics');
 
-const errorHandler = (err, req, res) => {
+const errorHandler = (err, req, res, next) => {
   const statusCode = err.statusCode || 500;
   const message = err.message || 'Error interno del servidor';
   const code = err.code || 'INTERNAL_ERROR';

@@ -98,7 +98,13 @@ const createRegistrationCheckout = async (req, res, next) => {
 
     const normalizedSchema = normalizeRegistrationFormSchema(event.registration_form_schema);
     const { coreValues, additionalData } = validateRegistrationSubmission(normalizedSchema, req.body);
-    const amount = normalizeAmount(event.price || 0);
+    const calculateRegistrationTotal = require('../services/registrationFormSchema').calculateRegistrationTotal;
+    const dynamicTotal = calculateRegistrationTotal(normalizedSchema, req.body);
+    
+    // Save total_amount to additional_data
+    additionalData.total_amount = dynamicTotal;
+    
+    const amount = normalizeAmount(event.price || 0) + dynamicTotal;
 
     const registrationResult = await client.query(
       `

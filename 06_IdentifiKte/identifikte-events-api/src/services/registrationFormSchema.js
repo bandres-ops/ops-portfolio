@@ -112,6 +112,7 @@ const normalizeFieldOptions = (options = []) => {
 
       const label = String(option.label ?? option.value ?? '').trim();
       const value = String(option.value ?? option.label ?? '').trim();
+      const price = option.price != null && !isNaN(Number(option.price)) ? Number(option.price) : null;
 
       if (!label || !value) return null;
 
@@ -119,6 +120,7 @@ const normalizeFieldOptions = (options = []) => {
         id: option.id || `${value}-${index}`,
         label,
         value,
+        price,
       };
     })
     .filter(Boolean);
@@ -174,6 +176,7 @@ const normalizeField = (field, index) => {
     defaultValue: field.defaultValue ?? '',
     logic: field.logic || null,
     accept: type === 'file' ? (field.accept || 'image/*,.pdf') : undefined,
+    price: field.price != null && !isNaN(Number(field.price)) ? Number(field.price) : null,
   };
 };
 
@@ -238,6 +241,7 @@ const normalizeSectionedSchema = (input) => {
     submitLabel: input.submitLabel == null
       ? DEFAULT_REGISTRATION_FORM_SCHEMA.submitLabel
       : String(input.submitLabel).trim() || DEFAULT_REGISTRATION_FORM_SCHEMA.submitLabel,
+    paymentInfo: input.paymentInfo == null ? '' : String(input.paymentInfo).trim(),
     sections,
   };
 };
@@ -433,6 +437,42 @@ const validateRegistrationSubmission = (schemaInput, body) => {
   };
 };
 
+const calculateRegistrationTotal = (schemaInput, body) => {
+  const schema = normalizeRegistrationFormSchema(schemaInput);
+  const additionalData = isRecord(body.additional_data) ? body.additional_data : {};
+  const combinedData = { ...body, ...additionalData };
+  let total = 0;
+
+  const allFields = schema.sections
+    ? schema.sections.flatMap((sec) => sec.fields || [])
+    : (schema.fields || []);
+
+  for (const field of allFields) {
+    if (DISPLAY_FIELD_TYPES.includes(field.type)) continue;
+
+    const isVisible = evaluateFieldLogic(field.logic, combinedData);
+    if (!isVisible) continue;
+
+    const isCore = RESERVED_REGISTRATION_KEYS.includes(field.key);
+    const val = isCore ? combinedData[field.key] : additionalData[field.key];
+    if (val == null || val === '') continue;
+
+    if (field.type === 'checkbox' && parseBoolean(val)) {
+      if (field.price) total += field.price;
+    } else if (field.type === 'number') {
+      if (field.price && !isNaN(Number(val))) {
+        total += field.price * Number(val);
+      }
+    } else if (['select', 'radio'].includes(field.type)) {
+      const option = field.options?.find(o => String(o.value) === String(val));
+      if (option && option.price) {
+        total += option.price;
+      }
+    }
+  }
+  return total;
+};
+
 module.exports = {
   REGISTRATION_FIELD_TYPES,
   INPUT_FIELD_TYPES,
@@ -444,4 +484,5 @@ module.exports = {
   validateRegistrationSubmission,
   evaluateFieldLogic,
   evaluateSectionNavigation,
+  calculateRegistrationTotal,
 };

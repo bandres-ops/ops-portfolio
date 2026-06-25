@@ -12,6 +12,12 @@ export default function RegistrationField({
   readOnly = false,
   showSystemBadge = false,
 }) {
+  const currencyFormatter = new Intl.NumberFormat('es-AR', {
+    style: 'currency',
+    currency: 'ARS',
+    maximumFractionDigits: 0,
+  });
+
   const isDisplay = field.type === 'heading' || field.type === 'paragraph';
 
   // Render Display Fields (Heading / Paragraph)
@@ -145,12 +151,24 @@ export default function RegistrationField({
           onChange={handleInputChange}
           {...sharedProps}
         />
+      ) : field.type === 'number' ? (
+        <div>
+          <input
+            id={`field-${field.id}`}
+            type="number"
+            value={value ?? ''}
+            placeholder={field.placeholder || ''}
+            onChange={handleInputChange}
+            {...sharedProps}
+          />
+          {field.price ? <small className="registration-price-hint">({currencyFormatter.format(field.price)} cada uno)</small> : null}
+        </div>
       ) : field.type === 'select' ? (
         <select id={`field-${field.id}`} value={value ?? ''} onChange={handleInputChange} {...sharedProps}>
           <option value="">Seleccionar...</option>
           {(field.options || []).map((option) => (
             <option key={option.id || option.value} value={option.value}>
-              {option.label}
+              {option.label} {option.price ? `(+${currencyFormatter.format(option.price)})` : ''}
             </option>
           ))}
         </select>
@@ -166,7 +184,7 @@ export default function RegistrationField({
                 onChange={handleInputChange}
                 disabled={disabled}
               />
-              <span>{option.label}</span>
+              <span>{option.label} {option.price ? `(+${currencyFormatter.format(option.price)})` : ''}</span>
             </label>
           ))}
         </div>
@@ -179,7 +197,7 @@ export default function RegistrationField({
             onChange={handleInputChange}
             disabled={disabled}
           />
-          <span>{getOptionLabel(field)}</span>
+          <span>{getOptionLabel(field)} {field.price ? `(+${currencyFormatter.format(field.price)})` : ''}</span>
         </label>
       ) : field.type === 'file' ? (
         <div className="registration-file-wrapper">

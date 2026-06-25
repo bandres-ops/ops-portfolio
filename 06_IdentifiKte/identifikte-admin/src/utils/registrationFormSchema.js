@@ -99,8 +99,9 @@ const normalizeFieldOptions = (options = []) => {
       if (!isRecord(opt)) return null;
       const label = String(opt.label ?? opt.value ?? '').trim();
       const value = String(opt.value ?? opt.label ?? '').trim();
+      const price = opt.price != null && !isNaN(Number(opt.price)) ? Number(opt.price) : null;
       if (!label || !value) return null;
-      return { id: opt.id || `${value}-${i}`, label, value };
+      return { id: opt.id || `${value}-${i}`, label, value, price };
     })
     .filter(Boolean);
 };
@@ -146,6 +147,7 @@ const normalizeFieldObject = (field, index) => {
     logic: field.logic || null,
     richText: field.richText || null,
     accept: validType === 'file' ? (field.accept || 'image/*,.pdf') : undefined,
+    price: field.price != null && !isNaN(Number(field.price)) ? Number(field.price) : null,
   };
 };
 
@@ -190,6 +192,7 @@ export const normalizeSectionedSchema = (input) => {
       title: String(input.title || DEFAULT_REGISTRATION_FORM_SCHEMA.title).trim(),
       description: String(input.description || '').trim(),
       submitLabel: String(input.submitLabel || DEFAULT_REGISTRATION_FORM_SCHEMA.submitLabel).trim(),
+      paymentInfo: input.paymentInfo == null ? '' : String(input.paymentInfo).trim(),
       sections: sections.length > 0 ? sections : [structuredClone(DEFAULT_SECTION)],
     };
   }
@@ -204,6 +207,7 @@ export const normalizeSectionedSchema = (input) => {
     title: String(input.title || DEFAULT_REGISTRATION_FORM_SCHEMA.title).trim(),
     description: String(input.description || '').trim(),
     submitLabel: String(input.submitLabel || DEFAULT_REGISTRATION_FORM_SCHEMA.submitLabel).trim(),
+    paymentInfo: input.paymentInfo == null ? '' : String(input.paymentInfo).trim(),
     sections: [
       {
         ...structuredClone(DEFAULT_SECTION),
@@ -388,16 +392,51 @@ export const parseOptionsText = (value) =>
     .map((line) => line.trim())
     .filter(Boolean)
     .map((line, index) => {
-      const [valuePart, labelPart] = line.split('|').map((part) => part.trim());
+      const [valuePart, labelPart, pricePart] = line.split('|').map((part) => part.trim());
       const label = labelPart || valuePart;
       const optionValue = valuePart || labelPart;
+      const price = pricePart && !isNaN(Number(pricePart)) ? Number(pricePart) : null;
       if (!label || !optionValue) return null;
-      return { id: `${optionValue}-${index}`, label, value: normalizeFieldKey(optionValue) || optionValue };
+      return { id: `${optionValue}-${index}`, label, value: normalizeFieldKey(optionValue) || optionValue, price };
     })
     .filter(Boolean);
 
 export const stringifyOptionsText = (options = []) =>
-  options.map((option) => `${option.value}|${option.label}`).join('\n');
+  options.map((option) => {
+    const priceStr = option.price != null ? `|${option.price}` : '';
+    return `${option.value}|${option.label}${priceStr}`;
+  }).join('\n');
+
+export const calculateTotal = (schema, formData) => {
+  let total = 0;
+  const allFields = schema.sections
+    ? schema.sections.flatMap((sec) => sec.fields || [])
+    : (schema.fields || []);
+
+  for (const field of allFields) {
+    if (DISPLAY_FIELD_TYPES.includes(field.type)) continue;
+
+    const isVisible = evaluateFieldLogic(field.logic, formData);
+    if (!isVisible) continue;
+
+    const val = formData[field.key];
+    if (val == null || val === '') continue;
+
+    if (field.type === 'checkbox' && (val === true || val === 'true' || val === 'on' || val === 1)) {
+      if (field.price) total += field.price;
+    } else if (field.type === 'number') {
+      if (field.price && !isNaN(Number(val))) {
+        total += field.price * Number(val);
+      }
+    } else if (['select', 'radio'].includes(field.type)) {
+      const option = field.options?.find(o => String(o.value) === String(val));
+      if (option && option.price) {
+        total += option.price;
+      }
+    }
+  }
+  return total;
+};
 
 export const getFieldKindLabel = (type) =>
   ({

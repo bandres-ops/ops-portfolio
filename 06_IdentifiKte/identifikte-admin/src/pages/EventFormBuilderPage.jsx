@@ -64,6 +64,7 @@ const cloneFieldForEditor = (field) => ({
   min: field.min ?? '',
   max: field.max ?? '',
   step: field.step ?? '',
+  price: field.price ?? '',
   system: Boolean(field.system),
   logic: field.logic || null,
   richText: field.richText || null,
@@ -88,6 +89,7 @@ const createEditorField = (form, fallbackId) => {
     min: form.min === '' || form.min == null ? null : Number(form.min),
     max: form.max === '' || form.max == null ? null : Number(form.max),
     step: form.step === '' || form.step == null ? null : Number(form.step),
+    price: form.price === '' || form.price == null ? null : Number(form.price),
     system: Boolean(form.system),
     logic: form.logic || null,
     richText: form.richText || null,
@@ -246,9 +248,25 @@ function FieldEditorModal({ field, allInputFields, onClose, onSave }) {
                 className="registration-control builder-textarea"
                 value={form.optionsText}
                 onChange={(e) => setForm({ ...form, optionsText: e.target.value })}
-                placeholder="valor_1|Etiqueta 1&#10;valor_2|Etiqueta 2"
+                placeholder="valor_1|Etiqueta 1&#10;valor_2|Etiqueta 2|Precio"
               />
-              <small>Formato: valor|Etiqueta. Si omites el valor, se usará la etiqueta convertida a minúsculas.</small>
+              <small>
+                Formato: <code>valor|Etiqueta</code> o <code>valor|Etiqueta|Precio</code>. Si el usuario elige esta opción, el precio se sumará al total.
+              </small>
+            </div>
+          )}
+
+          {(form.type === 'checkbox' || form.type === 'number') && (
+            <div className="builder-field">
+              <label><span>Precio (Opcional)</span></label>
+              <input
+                type="number"
+                className="registration-control"
+                value={form.price}
+                onChange={(e) => setForm({ ...form, price: e.target.value })}
+                placeholder="Ej: 5000"
+              />
+              <small>{form.type === 'number' ? 'Se multiplicará por la cantidad ingresada.' : 'Se sumará al total si se marca.'}</small>
             </div>
           )}
 
@@ -394,6 +412,7 @@ export default function EventFormBuilderPage() {
   const [editorSectionIndex, setEditorSectionIndex] = useState(null);
   const [editorFieldIndex, setEditorFieldIndex] = useState(null);
   const [previewSectionIndex, setPreviewSectionIndex] = useState(0);
+  const [showPaymentConfig, setShowPaymentConfig] = useState(false);
 
   const fetchSchema = async () => {
     setLoading(true);
@@ -568,6 +587,38 @@ export default function EventFormBuilderPage() {
 
   return (
     <div className="layout">
+      {showPaymentConfig && (
+        <div className="builder-modal-overlay">
+          <div className="builder-modal card">
+            <div className="builder-modal-header">
+              <div>
+                <span className="builder-modal-kicker">Checkout</span>
+                <h3>Configuración de Pagos</h3>
+              </div>
+              <button type="button" className="builder-icon-btn" onClick={() => setShowPaymentConfig(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <div className="builder-editor-form">
+              <div className="builder-field">
+                <label><span>Instrucciones de depósito (CBU, Alias, Banco)</span></label>
+                <textarea
+                  className="registration-control builder-textarea"
+                  value={schema.paymentInfo || ''}
+                  onChange={(e) => setSchema({ ...schema, paymentInfo: e.target.value })}
+                  placeholder="Ej: Transferir a CBU 123... Alias: mi.evento"
+                  style={{ minHeight: '120px' }}
+                />
+                <small>Estas instrucciones aparecerán automáticamente al final del formulario si el total a pagar es mayor a $0.</small>
+              </div>
+              <div className="builder-modal-footer">
+                <button type="button" className="btn-secondary" onClick={() => setShowPaymentConfig(false)}>Cerrar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <Sidebar />
       <main className="main-content form-builder-main">
         <div className="builder-hero">
@@ -576,11 +627,15 @@ export default function EventFormBuilderPage() {
             <h1>Configurar Formulario</h1>
           </div>
           <div className="builder-actions">
+            <button type="button" className="btn-secondary" onClick={() => setShowPaymentConfig(true)}>
+              Datos de Pago
+            </button>
             <button type="button" className="btn-secondary" onClick={fetchSchema} disabled={loading || saving}>
               Recargar
             </button>
             <button type="button" className="btn-secondary" onClick={copyPublicLink} disabled={!slug}>
-              <Link size={16} /> Copiar enlace
+              <Link size={14} style={{ marginRight: '6px' }} />
+              Copiar enlace
             </button>
             <button type="button" className="btn-primary" onClick={handleSaveSchema} disabled={loading || saving}>
               {saving ? <Loader2 size={16} className="spinner" /> : <Save size={16} />}

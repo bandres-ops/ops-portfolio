@@ -23,6 +23,7 @@ import {
   evaluateFieldLogic,
   evaluateSectionNavigation,
   getAllInputFields,
+  calculateTotal,
 } from '../utils/registrationFormSchema';
 import './PublicEventPage.css';
 
@@ -308,6 +309,10 @@ export default function PublicEventPage() {
   
   const currentSection = schema.sections[currentSectionIndex];
   const isLastStep = evaluateSectionNavigation(currentSection.navigation, formData) === 'submit';
+  
+  const basePrice = Number(event.price || 0);
+  const calculatedAdditions = calculateTotal(schema, formData);
+  const totalAmount = basePrice + calculatedAdditions;
 
   return (
     <div className="public-page" ref={topRef}>
@@ -425,6 +430,16 @@ export default function PublicEventPage() {
                     })}
                   </div>
 
+                  {isLastStep && totalAmount > 0 && schema.paymentInfo && (
+                    <div className="public-payment-info card" style={{ marginTop: '24px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                      <h4 style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px', color: '#0f172a' }}>
+                        <BadgeDollarSign size={20} className="text-green-600" />
+                        Instrucciones de Pago
+                      </h4>
+                      <p style={{ whiteSpace: 'pre-wrap', color: '#334155', fontSize: '0.95rem' }}>{schema.paymentInfo}</p>
+                    </div>
+                  )}
+
                   <div className="public-form-actions">
                     {sectionHistory.length > 0 && (
                       <button
@@ -451,6 +466,7 @@ export default function PublicEventPage() {
                       ) : isLastStep ? (
                         <>
                           {schema.submitLabel || 'Completar registro'}
+                          {totalAmount > 0 && ` (${currencyFormatter.format(totalAmount)})`}
                           <CheckCircle2 size={18} />
                         </>
                       ) : (

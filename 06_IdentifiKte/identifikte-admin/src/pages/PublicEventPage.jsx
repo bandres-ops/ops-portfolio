@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   ArrowRight,
+  ArrowLeft,
   BadgeDollarSign,
   CalendarDays,
   CheckCircle2,
@@ -17,9 +18,11 @@ import RegistrationField from '../components/forms/RegistrationField';
 import {
   buildInitialRegistrationValues,
   buildRegistrationFormValidationSchema,
-  normalizeRegistrationFormSchema,
+  normalizeSectionedSchema,
   splitRegistrationPayload,
   evaluateFieldLogic,
+  evaluateSectionNavigation,
+  getAllInputFields,
 } from '../utils/registrationFormSchema';
 import './PublicEventPage.css';
 
@@ -72,384 +75,402 @@ const formatDateRange = (startDate, endDate) => {
   return `${dateFormatter.format(start)} · ${timeFormatter.format(start)} - ${dateFormatter.format(end)} · ${timeFormatter.format(end)}`;
 };
 
-const createEmptyFieldErrors = (schema) =>
-  schema.fields.reduce((acc, field) => {
+const createEmptyFieldErrors = (fields) =>
+  fields.reduce((acc, field) => {
     acc[field.key] = '';
     return acc;
   }, {});
 
-const mapIssuesToFieldErrors = (schema, issues = []) =>
+const mapIssuesToFieldErrors = (fields, issues = []) =>
   issues.reduce((acc, issue) => {
     const field = issue.path?.[0];
     if (field && field in acc && !acc[field]) {
       acc[field] = issue.message;
     }
     return acc;
-  }, createEmptyFieldErrors(schema));
+  }, createEmptyFieldErrors(fields));
 
 export default function PublicEventPage() {
   const { slug } = useParams();
   const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
-  const [fieldErrors, setFieldErrors] = useState({});
+  
   const [formData, setFormData] = useState({});
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [currentSectionIndex, setCurrentSectionIndex] = useState(0);
+  const [sectionHistory, setSectionHistory] = useState([]); // to go back
 
-  const schema = useMemo(
-    () => normalizeRegistrationFormSchema(event?.registrationFormSchema),
-    [event?.registrationFormSchema]
-  );
-
-  const validationSchema = useMemo(
-    () => buildRegistrationFormValidationSchema(schema),
-    [schema]
-  );
+  const topRef = useRef(null);
 
   useEffect(() => {
-    if (!event?.registrationFormSchema) {
-      return;
-    }
-
-    const nextFormData = buildInitialRegistrationValues(event.registrationFormSchema);
-    setFormData(nextFormData);
-    setFieldErrors(createEmptyFieldErrors(schema));
-  }, [event?.registrationFormSchema, schema]);
-
-  useEffect(() => {
-    let alive = true;
-
-    const run = async () => {
-      setLoading(true);
-      setError('');
-
+    const fetchEvent = async () => {
       try {
-        const { data } = await api.get(`/api/public/events/${encodeURIComponent(slug)}`);
-        if (!alive) return;
-        setEvent(data?.data?.event || null);
+        const { data } = await api.get(`/api/events/${slug}`);
+        setEvent(data?.data);
       } catch (err) {
-        if (!alive) return;
-        setError(err.response?.data?.error?.message || 'No pudimos cargar el evento.');
-        setEvent(null);
+        setError(err.response?.data?.error?.message || 'Error al cargar el evento.');
       } finally {
-        if (alive) setLoading(false);
+        setLoading(false);
       }
     };
 
-    run();
-
-    return () => {
-      alive = false;
-    };
+    fetchEvent();
   }, [slug]);
 
-  const handleChange = async (field, value) => {
-    if (value instanceof File) {
-      const formPayload = new FormData();
-      formPayload.append('file', value);
-      
-      try {
-        const { data } = await api.post(`/api/public/events/${encodeURIComponent(slug)}/upload`, formPayload, {
-          headers: { 'Content-Type': 'multipart/form-data' },
-        });
-        const fileUrl = data?.data?.url;
-        if (fileUrl) {
-          setFormData((current) => ({ ...current, [field]: fileUrl }));
-          setFieldErrors((current) => ({ ...current, [field]: '' }));
-          setFormError('');
-        }
-      } catch (err) {
-        setFieldErrors((current) => ({ ...current, [field]: 'Error al subir el archivo.' }));
-      }
-      return;
-    }
+  const schema = useMemo(() => {
+    if (!event?.formSchema) return null;
+    return normalizeSectionedSchema(event.formSchema);
+  }, [event?.formSchema]);
 
-    setFormData((current) => ({ ...current, [field]: value }));
-    setFieldErrors((current) => ({ ...current, [field]: '' }));
+  const allInputFields = useMemo(() => {
+    if (!schema) return [];
+    return getAllInputFields(schema);
+  }, [schema]);
+
+  const zSchema = useMemo(() => {
+    if (!schema) return null;
+    return buildRegistrationFormValidationSchema(schema);
+  }, [schema]);
+
+  useEffect(() => {
+    if (schema) {
+      setFormData(buildInitialRegistrationValues(schema));
+      setFieldErrors(createEmptyFieldErrors(allInputFields));
+    }
+  }, [schema, allInputFields]);
+
+  const handleFieldChange = (key, value) => {
+    setFormData((prev) => ({ ...prev, [key]: value }));
+    if (fieldErrors[key]) {
+      setFieldErrors((prev) => ({ ...prev, [key]: '' }));
+    }
     setFormError('');
-    setSuccessMessage('');
   };
 
-  const handleSubmit = async (submissionEvent) => {
-    submissionEvent.preventDefault();
-    setFormError('');
-    setSuccessMessage('');
-
-    const parsed = validationSchema.safeParse(formData);
-    if (!parsed.success) {
-      setFieldErrors(mapIssuesToFieldErrors(schema, parsed.error.issues));
-      setFormError('Revisa los campos marcados antes de continuar.');
-      return;
+  const scrollToTop = () => {
+    if (topRef.current) {
+      topRef.current.scrollIntoView({ behavior: 'smooth' });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+  };
 
-    setFieldErrors(createEmptyFieldErrors(schema));
+  const submitFinal = async (validatedData) => {
     setSubmitting(true);
-
+    setFormError('');
     try {
-      const payload = splitRegistrationPayload(schema, parsed.data);
-
-      const { data } = await api.post(
-        `/api/public/events/${encodeURIComponent(slug)}/registrations`,
-        payload
-      );
-
-      const createdRegistration = data?.data?.registration;
-      const checkoutUrl = data?.data?.checkout?.checkoutUrl;
-
-      if (checkoutUrl) {
-        window.location.href = checkoutUrl;
-        return;
+      const payload = splitRegistrationPayload(schema, validatedData);
+      
+      const formDataToSend = new FormData();
+      formDataToSend.append('event_id', event.id);
+      formDataToSend.append('full_name', payload.full_name);
+      formDataToSend.append('email', payload.email);
+      formDataToSend.append('phone', payload.phone);
+      formDataToSend.append('ticket_type', payload.ticket_type);
+      
+      // We must serialize additional_data without the files first
+      const files = {};
+      const serializableAdditionalData = {};
+      
+      for (const [key, value] of Object.entries(payload.additional_data)) {
+        if (value instanceof File) {
+          files[key] = value;
+          serializableAdditionalData[key] = value.name; // Keep name as string in JSON
+        } else {
+          serializableAdditionalData[key] = value;
+        }
       }
 
-      setSuccessMessage(
-        createdRegistration
-          ? `Inscripcion registrada. Te esperamos con el email ${createdRegistration.email}.`
-          : 'Inscripcion registrada correctamente.'
-      );
-      setFormData(buildInitialRegistrationValues(schema));
-      await api.get(`/api/public/events/${encodeURIComponent(slug)}`).then(({ data: nextData }) => {
-        setEvent(nextData?.data?.event || null);
+      formDataToSend.append('additional_data', JSON.stringify(serializableAdditionalData));
+
+      // Append files with field key
+      for (const [key, file] of Object.entries(files)) {
+        formDataToSend.append(key, file);
+      }
+
+      const { data } = await api.post(`/api/registrations`, formDataToSend, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
       });
+      setSuccessMessage(data?.data?.message || '¡Tu inscripción ha sido confirmada!');
+      scrollToTop();
     } catch (err) {
-      const details = err.response?.data?.error?.details;
-      if (Array.isArray(details) && details.length > 0) {
-        setFieldErrors(mapIssuesToFieldErrors(schema, details));
+      if (err.response?.data?.error?.details) {
+        setFieldErrors(mapIssuesToFieldErrors(allInputFields, err.response.data.error.details));
+        setFormError('Por favor revisa los campos en rojo.');
+      } else {
+        setFormError(err.response?.data?.error?.message || 'Ocurrió un error al procesar tu inscripción.');
       }
-      setFormError(err.response?.data?.error?.message || 'No pudimos registrar la inscripcion.');
+      scrollToTop();
     } finally {
       setSubmitting(false);
     }
   };
 
-  const priceLabel = event ? currencyFormatter.format(Number(event.price || 0)) : '$0';
-  const availableSpots = Number(event?.availableSpots || 0);
-  const isSoldOut = event && availableSpots <= 0;
-  const isFinished = event?.status === 'finished';
-  const publicStatusLabel = isFinished
-    ? 'Evento Finalizado'
-    : isSoldOut
-      ? 'Cupos agotados'
-      : `${availableSpots} lugares disponibles`;
-  const publicStatusCaption = isFinished
-    ? 'Este evento ya finalizo. Puedes consultar la informacion, pero las inscripciones estan cerradas.'
-    : isSoldOut
-      ? 'La inscripcion quedo cerrada porque ya no hay cupos.'
-      : 'Completa el formulario para reservar tu lugar.';
+  const handleNext = async (e) => {
+    e.preventDefault();
+    setFormError('');
+
+    // First validate the ENTIRE form to see if fields in CURRENT section are valid
+    const parseResult = zSchema.safeParse(formData);
+
+    const currentSection = schema.sections[currentSectionIndex];
+    
+    if (!parseResult.success) {
+      const allErrors = mapIssuesToFieldErrors(allInputFields, parseResult.error.issues);
+      
+      // Filter errors to only show those that belong to the current section AND are visible
+      const currentSectionKeys = currentSection.fields
+        .filter(f => evaluateFieldLogic(f.logic, formData))
+        .map(f => f.key);
+      
+      let hasCurrentSectionError = false;
+      const filteredErrors = { ...fieldErrors };
+      
+      for (const key of currentSectionKeys) {
+        if (allErrors[key]) {
+          filteredErrors[key] = allErrors[key];
+          hasCurrentSectionError = true;
+        }
+      }
+
+      if (hasCurrentSectionError) {
+        setFieldErrors(filteredErrors);
+        setFormError('Por favor completa todos los campos requeridos en esta sección.');
+        scrollToTop();
+        return;
+      }
+    }
+
+    // Determine next navigation step
+    const nextNav = evaluateSectionNavigation(currentSection.navigation, formData);
+
+    if (nextNav === 'submit') {
+      if (parseResult.success) {
+        await submitFinal(parseResult.data);
+      } else {
+        // Find first section with error
+        setFieldErrors(mapIssuesToFieldErrors(allInputFields, parseResult.error.issues));
+        setFormError('Hay errores en otras secciones del formulario que deben corregirse.');
+        scrollToTop();
+      }
+    } else {
+      let nextIndex = currentSectionIndex + 1;
+      if (nextNav !== 'next') {
+        const targetIdx = schema.sections.findIndex(s => s.id === nextNav);
+        if (targetIdx !== -1) nextIndex = targetIdx;
+      }
+      
+      setSectionHistory(prev => [...prev, currentSectionIndex]);
+      setCurrentSectionIndex(nextIndex);
+      scrollToTop();
+    }
+  };
+
+  const handleBack = () => {
+    if (sectionHistory.length > 0) {
+      const prevHistory = [...sectionHistory];
+      const prevIndex = prevHistory.pop();
+      setSectionHistory(prevHistory);
+      setCurrentSectionIndex(prevIndex);
+      scrollToTop();
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="public-page-loading">
+        <Loader2 size={32} className="spinner" />
+        <p>Cargando información del evento...</p>
+      </div>
+    );
+  }
+
+  if (error || !event || !schema) {
+    return (
+      <div className="public-page-error">
+        <AlertCircle size={48} className="error-icon" />
+        <h1>Ups, algo salió mal</h1>
+        <p>{error || 'El evento no existe o no está disponible.'}</p>
+        <a href="/" className="btn-primary">Volver al inicio</a>
+      </div>
+    );
+  }
+
+  const { title, description, startDate, endDate, location, capacity, coverUrl } = event;
+  const isSoldOut = capacity !== null && capacity <= 0;
+  
+  const currentSection = schema.sections[currentSectionIndex];
+  const isLastStep = evaluateSectionNavigation(currentSection.navigation, formData) === 'submit';
 
   return (
-    <main className="public-event-shell">
-      <section className="public-event-hero">
-        <div className="hero-glow hero-glow-a" />
-        <div className="hero-glow hero-glow-b" />
-
-        <div className="public-event-copy">
-          <div className="eyebrow">
-            <Sparkles size={14} />
-            Inscripcion publica
-          </div>
-
-          {loading ? (
-            <div className="hero-skeleton">
-              <div className="skeleton-line skeleton-title" />
-              <div className="skeleton-line skeleton-subtitle" />
-              <div className="skeleton-line skeleton-subtitle short" />
-            </div>
-          ) : error ? (
-            <>
-              <h1 className="public-event-title">No encontramos este evento</h1>
-              <p className="public-event-description">{error}</p>
-            </>
-          ) : (
-            <>
-              <h1 className="public-event-title">{event?.name}</h1>
-              <p className="public-event-description">
-                {event?.description || 'Sin descripcion publicada todavia.'}
-              </p>
-            </>
-          )}
-
-          <div className="public-event-actions">
-            <div className={`public-event-badge ${isFinished ? 'public-event-badge-finished' : ''}`}>
-              {publicStatusLabel}
-            </div>
-            <span className="cta-caption">
-              {publicStatusCaption}
-            </span>
+    <div className="public-page" ref={topRef}>
+      <header className="public-header">
+        <div className="public-header-content">
+          <div className="public-logo">
+            <Sparkles size={24} className="text-blue-600" />
+            <span className="font-bold text-xl tracking-tight ml-2">IdentifiKte</span>
           </div>
         </div>
+      </header>
 
-        <div className="public-event-panel card">
-          <div className="panel-chip">Resumen</div>
-          <div className="panel-grid">
-            <article className="panel-stat">
-              <CalendarDays size={18} />
-              <div>
-                <span>Fecha</span>
-                <strong>{loading || !event ? '—' : formatDateRange(event.startDate, event.endDate)}</strong>
-              </div>
-            </article>
-
-            <article className="panel-stat">
-              <MapPin size={18} />
-              <div>
-                <span>Ubicacion</span>
-                <strong>{loading || !event ? '—' : formatLocation(event.location)}</strong>
-              </div>
-            </article>
-
-            <article className="panel-stat">
-              <BadgeDollarSign size={18} />
-              <div>
-                <span>Precio</span>
-                <strong>{loading || !event ? '—' : priceLabel}</strong>
-              </div>
-            </article>
-
-            <article className={`panel-stat ${isSoldOut ? 'stat-alert' : ''}`}>
-              <Users size={18} />
-              <div>
-                <span>Cupos disponibles</span>
-                <strong>
-                  {loading || !event ? '—' : `${availableSpots} ${availableSpots === 1 ? 'lugar' : 'lugares'}`}
-                </strong>
-              </div>
-            </article>
+      <main className="public-main">
+        {coverUrl && (
+          <div className="public-cover">
+            <img src={coverUrl} alt={`Portada de ${title}`} />
           </div>
-        </div>
-      </section>
+        )}
 
-      {!loading && event && (
-        <section className="public-event-details">
-          <article className="detail-card card">
-            <div className="detail-header">
-              <Ticket size={18} />
-              <h2>Informacion del evento</h2>
-            </div>
-            <div className="detail-list">
-              <div className="detail-row">
-                <span>Nombre</span>
-                <strong>{event.name}</strong>
-              </div>
-              <div className="detail-row">
-                <span>Descripcion</span>
-                <strong>{event.description || 'Sin descripcion publicada todavia.'}</strong>
-              </div>
-              <div className="detail-row">
-                <span>Fecha</span>
-                <strong>{formatDateRange(event.startDate, event.endDate)}</strong>
-              </div>
-              <div className="detail-row">
-                <span>Ubicacion</span>
-                <strong>{formatLocation(event.location)}</strong>
-              </div>
-              <div className="detail-row">
-                <span>Precio</span>
-                <strong>{priceLabel}</strong>
-              </div>
-              <div className="detail-row">
-                <span>Cupos disponibles</span>
-                <strong>{availableSpots}</strong>
-              </div>
-            </div>
-          </article>
-        </section>
-      )}
-
-      {!loading && event && !isFinished && (
-        <section className="public-event-details">
-          <article className="registration-card card">
-            <div className="detail-header">
-              <ArrowRight size={18} />
-              <h2>{schema.title || 'Formulario de inscripcion'}</h2>
-            </div>
-
-            {schema.description ? <p className="registration-intro">{schema.description}</p> : null}
-
-            {isSoldOut ? (
-              <div className="registration-banner registration-banner-warn">
-                <AlertCircle size={16} />
-                No quedan cupos disponibles para este evento.
-              </div>
-            ) : (
-              <div className="registration-banner registration-banner-info">
-                <CheckCircle2 size={16} />
-                Tu inscripcion quedara guardada y, si requiere pago, te enviaremos al checkout de Mercado Pago.
+        <div className="public-content">
+          <div className="public-event-info card">
+            {isSoldOut && (
+              <div className="public-sold-out-badge">
+                Agotado
               </div>
             )}
+            
+            <h1 className="public-title">{title}</h1>
+            {description && <p className="public-description">{description}</p>}
 
-            <form className="registration-form" onSubmit={handleSubmit}>
-              <div className="form-grid">
-                {schema.fields
-                  .filter((field) => evaluateFieldLogic(field.logic, formData))
-                  .map((field) => (
-                  <RegistrationField
-                    key={field.id || field.key}
-                    field={field}
-                    value={formData[field.key]}
-                    error={fieldErrors[field.key]}
-                    onChange={handleChange}
-                    disabled={submitting || loading || isSoldOut}
-                  />
-                ))}
-              </div>
-
-              {formError && !Object.values(fieldErrors).some(Boolean) && (
-                <div className="registration-banner registration-banner-warn">{formError}</div>
-              )}
-
-              {successMessage && (
-                <div className="registration-banner registration-banner-success">
-                  <CheckCircle2 size={16} />
-                  {successMessage}
+            <div className="public-details-grid">
+              <div className="public-detail-item">
+                <CalendarDays size={20} className="detail-icon" />
+                <div>
+                  <span className="detail-label">Fecha y hora</span>
+                  <span className="detail-value">{formatDateRange(startDate, endDate)}</span>
                 </div>
-              )}
-
-              <div className="form-actions">
-                <button
-                  type="submit"
-                  className="btn-primary public-cta"
-                  disabled={submitting || loading || isSoldOut}
-                >
-                  {submitting ? 'Enviando inscripcion...' : schema.submitLabel || 'Enviar inscripcion'}
-                  <ArrowRight size={16} />
-                </button>
-                <span className="cta-caption">
-                  Guardamos tus datos en la base con estado <strong>pending</strong>.
-                </span>
               </div>
-            </form>
-          </article>
-        </section>
-      )}
 
-      {!loading && event && isFinished && (
-        <section className="public-event-details">
-          <article className="registration-card card">
-            <div className="detail-header">
-              <CheckCircle2 size={18} />
-              <h2>Inscripciones cerradas</h2>
+              <div className="public-detail-item">
+                <MapPin size={20} className="detail-icon" />
+                <div>
+                  <span className="detail-label">Ubicación</span>
+                  <span className="detail-value">{formatLocation(location)}</span>
+                </div>
+              </div>
+
+              <div className="public-detail-item">
+                <Users size={20} className="detail-icon" />
+                <div>
+                  <span className="detail-label">Capacidad</span>
+                  <span className="detail-value">
+                    {capacity === null ? 'Ilimitada' : capacity === 0 ? 'Sin lugares' : `${capacity} lugares disponibles`}
+                  </span>
+                </div>
+              </div>
             </div>
+          </div>
 
-            <div className="registration-banner registration-banner-warn">
-              <AlertCircle size={16} />
-              Este evento ya finalizo. Puedes leer la informacion publica, pero no se admiten nuevas inscripciones.
-            </div>
+          <div className="public-registration-card card" id="registro">
+            {successMessage ? (
+              <div className="public-success">
+                <CheckCircle2 size={64} className="success-icon" />
+                <h2>¡Inscripción Exitosa!</h2>
+                <p>{successMessage}</p>
+                <div className="success-ticket">
+                  <Ticket size={24} />
+                  <span>Te enviamos un correo con los detalles de tu entrada.</span>
+                </div>
+              </div>
+            ) : isSoldOut ? (
+              <div className="public-sold-out-message">
+                <h2>Lo sentimos, las entradas están agotadas</h2>
+                <p>No quedan lugares disponibles para este evento en este momento.</p>
+              </div>
+            ) : (
+              <div className="public-form-container">
+                <div className="public-form-header">
+                  <h2>{schema.title}</h2>
+                  {schema.description && <p>{schema.description}</p>}
+                </div>
 
-            <p className="registration-intro">
-              Si necesitas consultar datos del evento, el contenido publico sigue disponible en esta pagina.
-            </p>
-          </article>
-        </section>
-      )}
+                {schema.sections.length > 1 && (
+                  <div className="public-form-progress">
+                    Paso {sectionHistory.length + 1}
+                  </div>
+                )}
 
-      {loading && (
-        <div className="loading-banner">
-          <Loader2 size={18} className="spinner" />
-          Cargando evento...
+                {formError && (
+                  <div className="public-form-alert error">
+                    <AlertCircle size={18} />
+                    <span>{formError}</span>
+                  </div>
+                )}
+
+                <form onSubmit={handleNext} className="public-form">
+                  {currentSection.title && <h3 className="public-section-title">{currentSection.title}</h3>}
+                  {currentSection.description && <p className="public-section-desc">{currentSection.description}</p>}
+
+                  <div className="public-fields-grid">
+                    {currentSection.fields.map((field) => {
+                      const isVisible = evaluateFieldLogic(field.logic, formData);
+                      if (!isVisible) return null;
+
+                      return (
+                        <RegistrationField
+                          key={field.id}
+                          field={field}
+                          value={formData[field.key]}
+                          error={fieldErrors[field.key]}
+                          onChange={handleFieldChange}
+                          disabled={submitting}
+                        />
+                      );
+                    })}
+                  </div>
+
+                  <div className="public-form-actions">
+                    {sectionHistory.length > 0 && (
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={handleBack}
+                        disabled={submitting}
+                      >
+                        <ArrowLeft size={18} />
+                        Atrás
+                      </button>
+                    )}
+                    
+                    <button
+                      type="submit"
+                      className="btn-primary btn-lg"
+                      disabled={submitting}
+                    >
+                      {submitting ? (
+                        <>
+                          <Loader2 size={18} className="spinner" />
+                          Procesando...
+                        </>
+                      ) : isLastStep ? (
+                        <>
+                          {schema.submitLabel || 'Completar registro'}
+                          <CheckCircle2 size={18} />
+                        </>
+                      ) : (
+                        <>
+                          Siguiente
+                          <ArrowRight size={18} />
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
+          </div>
         </div>
-      )}
-    </main>
+      </main>
+      
+      <footer className="public-footer">
+        <p>Potenciado por <strong>IdentifiKte</strong></p>
+      </footer>
+    </div>
   );
 }

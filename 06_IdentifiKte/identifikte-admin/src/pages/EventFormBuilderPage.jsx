@@ -18,31 +18,37 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import {
   AlertCircle,
-  ArrowDown,
-  ArrowUp,
   Edit3,
   Loader2,
   Lock,
   Plus,
   Save,
-  Sparkles,
   Trash2,
   X,
   Link,
+  GripVertical,
 } from 'lucide-react';
 import Sidebar from '../components/Sidebar';
 import RegistrationField from '../components/forms/RegistrationField';
 import ConditionalLogicEditor from '../components/forms/ConditionalLogicEditor';
+import SectionNavigationEditor from '../components/forms/SectionNavigationEditor';
+import RichTextLabel from '../components/forms/RichTextLabel';
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
 import {
-  buildInitialRegistrationValues,
+  normalizeSectionedSchema,
   createFieldTemplate,
+  createSectionTemplate,
   getFieldKindLabel,
   normalizeFieldKey,
-  normalizeRegistrationFormSchema,
   parseOptionsText,
   stringifyOptionsText,
+  buildInitialRegistrationValues,
+  evaluateFieldLogic,
+  evaluateSectionNavigation,
+  getAllInputFields,
+  INPUT_FIELD_TYPES,
+  DISPLAY_FIELD_TYPES,
 } from '../utils/registrationFormSchema';
 import './EventFormBuilderPage.css';
 
@@ -60,18 +66,20 @@ const cloneFieldForEditor = (field) => ({
   step: field.step ?? '',
   system: Boolean(field.system),
   logic: field.logic || null,
+  richText: field.richText || null,
+  accept: field.accept || 'image/*,.pdf',
 });
 
 const createEditorField = (form, fallbackId) => {
   const key = normalizeFieldKey(form.key || form.label || fallbackId);
-  const normalizedType = ['text', 'textarea', 'select', 'checkbox', 'radio', 'date', 'number', 'file'].includes(form.type)
+  const normalizedType = [...INPUT_FIELD_TYPES, ...DISPLAY_FIELD_TYPES].includes(form.type)
     ? form.type
     : 'text';
 
-  return {
+  const base = {
     id: form.id || fallbackId,
     key,
-    label: String(form.label || '').trim() || 'Campo sin nombre',
+    label: String(form.label || '').trim() || (DISPLAY_FIELD_TYPES.includes(normalizedType) ? 'Elemento' : 'Campo sin nombre'),
     type: normalizedType,
     required: Boolean(form.required),
     placeholder: String(form.placeholder || '').trim(),
@@ -82,10 +90,17 @@ const createEditorField = (form, fallbackId) => {
     step: form.step === '' || form.step == null ? null : Number(form.step),
     system: Boolean(form.system),
     logic: form.logic || null,
+    richText: form.richText || null,
   };
+
+  if (normalizedType === 'file') {
+    base.accept = form.accept || 'image/*,.pdf';
+  }
+
+  return base;
 };
 
-function FieldEditorModal({ field, schema, onClose, onSave }) {
+function FieldEditorModal({ field, allInputFields, onClose, onSave }) {
   const [form, setForm] = useState(() => cloneFieldForEditor(field));
   const [error, setError] = useState('');
 
@@ -93,152 +108,204 @@ function FieldEditorModal({ field, schema, onClose, onSave }) {
     const onKeyDown = (event) => {
       if (event.key === 'Escape') onClose();
     };
-
     window.addEventListener('keydown', onKeyDown);
     document.body.style.overflow = 'hidden';
-
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = '';
     };
   }, [onClose]);
 
-  const updateField = (key) => (event) => {
-    const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
-    setForm((current) => ({ ...current, [key]: value }));
-    setError('');
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (form.type !== 'heading' && form.type !== 'paragraph' && !form.label.trim()) {
+      setError('La etiqueta no puede estar vacía');
+      return;
+    }
+    const result = createEditorField(form, field.id);
+    onSave(result);
   };
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
-    const nextField = createEditorField(form, field.id || crypto.randomUUID());
-
-    if (!nextField.key) {
-      setError('El campo necesita una key valida.');
-      return;
-    }
-
-    if (!nextField.label) {
-      setError('El campo necesita un nombre visible.');
-      return;
-    }
-
-    if ((nextField.type === 'select' || nextField.type === 'radio') && nextField.options.length === 0) {
-      setError('Select y radio necesitan al menos una opcion.');
-      return;
-    }
-
-    onSave(nextField);
-  };
+  const isDisplay = DISPLAY_FIELD_TYPES.includes(form.type);
 
   return (
-    <div className="builder-modal-overlay" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+    <div className="builder-modal-overlay">
       <div className="builder-modal card">
         <div className="builder-modal-header">
           <div>
-            <div className="builder-modal-kicker">Editor de campo</div>
-            <h3>{field.system ? 'Campo del sistema' : 'Campo personalizado'}</h3>
+            <span className="builder-modal-kicker">Editor de campo</span>
+            <h3>{field.system ? 'Campo del sistema' : isDisplay ? 'Elemento visual' : 'Campo personalizado'}</h3>
           </div>
-          <button type="button" className="builder-icon-btn" onClick={onClose} aria-label="Cerrar editor">
+          <button type="button" className="builder-icon-btn" onClick={onClose}>
             <X size={18} />
           </button>
         </div>
 
-        {error ? (
-          <div className="builder-alert builder-alert-error">
-            <AlertCircle size={16} />
-            <span>{error}</span>
-          </div>
-        ) : null}
+        {error && <div className="builder-alert builder-alert-error">{error}</div>}
 
         <form className="builder-editor-form" onSubmit={handleSubmit}>
-          <div className="builder-grid">
-            <label className="builder-field">
-              <span>Etiqueta</span>
-              <input className="input-field" value={form.label} onChange={updateField('label')} />
-            </label>
-
-            <label className="builder-field">
-              <span>Key</span>
-              <input
-                className="input-field"
-                value={form.key}
-                onChange={updateField('key')}
-                disabled={field.system}
-                placeholder="snake_case"
-              />
-            </label>
-
-            <label className="builder-field">
-              <span>Tipo</span>
-              <select className="input-field" value={form.type} onChange={updateField('type')} disabled={field.system}>
-                {['text', 'textarea', 'select', 'checkbox', 'radio', 'date', 'number'].map((type) => (
-                  <option key={type} value={type}>
-                    {getFieldKindLabel(type)}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="builder-field builder-field-inline">
-              <input type="checkbox" checked={form.required} onChange={updateField('required')} />
-              <span>Requerido</span>
-            </label>
-          </div>
-
-          <div className="builder-grid">
-            <label className="builder-field builder-span-2">
-              <span>Placeholder</span>
-              <input className="input-field" value={form.placeholder} onChange={updateField('placeholder')} />
-            </label>
-
-            <label className="builder-field builder-span-2">
-              <span>Ayuda</span>
-              <textarea
-                className="input-field builder-textarea"
-                rows={3}
-                value={form.helpText}
-                onChange={updateField('helpText')}
-              />
-            </label>
-          </div>
-
-          {(form.type === 'select' || form.type === 'radio') && (
-            <label className="builder-field">
-              <span>Opciones</span>
-              <textarea
-                className="input-field builder-textarea"
-                rows={5}
-                value={form.optionsText}
-                onChange={updateField('optionsText')}
-                placeholder="valor|Etiqueta 1
-valor_2|Etiqueta 2"
-              />
-              <small>Usa una linea por opcion con el formato `valor|Etiqueta`.</small>
-            </label>
-          )}
-
-          {form.type === 'number' && (
+          {!isDisplay && (
             <div className="builder-grid">
-              <label className="builder-field">
-                <span>Minimo</span>
-                <input className="input-field" type="number" value={form.min} onChange={updateField('min')} />
-              </label>
-              <label className="builder-field">
-                <span>Maximo</span>
-                <input className="input-field" type="number" value={form.max} onChange={updateField('max')} />
-              </label>
-              <label className="builder-field">
-                <span>Step</span>
-                <input className="input-field" type="number" step="any" value={form.step} onChange={updateField('step')} />
-              </label>
+              <div className="builder-field">
+                <label><span>Etiqueta</span></label>
+                <input
+                  type="text"
+                  className="registration-control"
+                  value={form.label}
+                  onChange={(e) => setForm({ ...form, label: e.target.value })}
+                  placeholder="Ej: Nombre de tu mascota"
+                  autoFocus
+                />
+              </div>
+
+              <div className="builder-field">
+                <label><span>Key (Interno)</span></label>
+                <input
+                  type="text"
+                  className="registration-control"
+                  value={form.key}
+                  onChange={(e) => setForm({ ...form, key: e.target.value })}
+                  disabled={form.system}
+                  placeholder="ej_nombre_mascota"
+                />
+                {form.system && <small>La key de los campos del sistema no se puede cambiar.</small>}
+              </div>
+
+              <div className="builder-field">
+                <label><span>Tipo</span></label>
+                <select
+                  className="registration-control"
+                  value={form.type}
+                  onChange={(e) => setForm({ ...form, type: e.target.value })}
+                  disabled={form.system}
+                >
+                  <optgroup label="Entrada de datos">
+                    <option value="text">Texto corto</option>
+                    <option value="textarea">Texto largo</option>
+                    <option value="number">Número</option>
+                    <option value="date">Fecha</option>
+                    <option value="file">Subir archivo (Img/PDF)</option>
+                  </optgroup>
+                  <optgroup label="Opciones">
+                    <option value="select">Lista desplegable</option>
+                    <option value="radio">Opción múltiple (Radio)</option>
+                    <option value="checkbox">Casilla de verificación</option>
+                  </optgroup>
+                  <optgroup label="Visual">
+                    <option value="heading">Encabezado</option>
+                    <option value="paragraph">Párrafo de texto</option>
+                  </optgroup>
+                </select>
+              </div>
+
+              {!isDisplay && (
+                <div className="builder-field-inline">
+                  <input
+                    type="checkbox"
+                    id="req-checkbox"
+                    checked={form.required}
+                    onChange={(e) => setForm({ ...form, required: e.target.checked })}
+                  />
+                  <label htmlFor="req-checkbox">
+                    <span>Requerido</span>
+                  </label>
+                </div>
+              )}
             </div>
           )}
 
-          {!field.system && schema && (
+          {isDisplay && (
+            <div className="builder-field">
+              <label><span>Contenido ({form.type === 'heading' ? 'Encabezado' : 'Párrafo'})</span></label>
+              <RichTextLabel
+                value={form.richText}
+                type={form.type}
+                onChange={(rt) => setForm({ ...form, richText: rt, label: rt.text })}
+              />
+            </div>
+          )}
+
+          {form.type === 'file' && (
+            <div className="builder-field builder-span-2">
+              <label><span>Tipos permitidos (accept)</span></label>
+              <input
+                type="text"
+                className="registration-control"
+                value={form.accept || ''}
+                onChange={(e) => setForm({ ...form, accept: e.target.value })}
+                placeholder="Ej: image/*,.pdf"
+              />
+              <small>Formatos que el navegador dejará seleccionar separados por comas.</small>
+            </div>
+          )}
+
+          {(form.type === 'select' || form.type === 'radio') && (
+            <div className="builder-field builder-span-2">
+              <label><span>Opciones (Una por línea)</span></label>
+              <textarea
+                className="registration-control builder-textarea"
+                value={form.optionsText}
+                onChange={(e) => setForm({ ...form, optionsText: e.target.value })}
+                placeholder="valor_1|Etiqueta 1&#10;valor_2|Etiqueta 2"
+              />
+              <small>Formato: valor|Etiqueta. Si omites el valor, se usará la etiqueta convertida a minúsculas.</small>
+            </div>
+          )}
+
+          {!isDisplay && (
+            <div className="builder-grid">
+              <div className="builder-field">
+                <label><span>Texto de ayuda (Opcional)</span></label>
+                <input
+                  type="text"
+                  className="registration-control"
+                  value={form.helpText}
+                  onChange={(e) => setForm({ ...form, helpText: e.target.value })}
+                  placeholder="Ej: Escribe tu nombre tal cual aparece en tu DNI"
+                />
+              </div>
+
+              {form.type !== 'checkbox' && form.type !== 'file' && (
+                <div className="builder-field">
+                  <label><span>Placeholder (Opcional)</span></label>
+                  <input
+                    type="text"
+                    className="registration-control"
+                    value={form.placeholder}
+                    onChange={(e) => setForm({ ...form, placeholder: e.target.value })}
+                  />
+                </div>
+              )}
+
+              {form.type === 'number' && (
+                <>
+                  <div className="builder-field">
+                    <label><span>Mínimo</span></label>
+                    <input
+                      type="number"
+                      className="registration-control"
+                      value={form.min}
+                      onChange={(e) => setForm({ ...form, min: e.target.value })}
+                    />
+                  </div>
+                  <div className="builder-field">
+                    <label><span>Máximo</span></label>
+                    <input
+                      type="number"
+                      className="registration-control"
+                      value={form.max}
+                      onChange={(e) => setForm({ ...form, max: e.target.value })}
+                    />
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {!form.system && (
             <ConditionalLogicEditor
               logic={form.logic}
-              formFields={schema.fields}
+              formFields={allInputFields}
               onChange={(logic) => setForm((current) => ({ ...current, logic }))}
             />
           )}
@@ -275,39 +342,40 @@ function SortableFieldCard({ field, index, onEdit, onDelete }) {
     position: 'relative',
   };
 
-  return (
-    <div ref={setNodeRef} style={style} className="builder-field-card">
-      <div className="builder-field-card-head">
-        <div>
-          <strong>{field.label}</strong>
-          <span>{field.key} · {getFieldKindLabel(field.type)}</span>
-        </div>
-        <span className="builder-pill">{field.required ? 'Requerido' : 'Opcional'}</span>
-      </div>
+  const isDisplay = DISPLAY_FIELD_TYPES.includes(field.type);
 
-      <div className="builder-field-card-actions">
-        <button
-          type="button"
-          className="builder-mini-btn"
-          style={{ cursor: 'grab' }}
-          {...attributes}
-          {...listeners}
-        >
-          <ArrowUp size={14} />
-          Mover
-        </button>
-        <button type="button" className="builder-mini-btn" onClick={() => onEdit(field, index)}>
-          <Edit3 size={14} />
-          Editar
-        </button>
-        <button
-          type="button"
-          className="builder-mini-btn builder-mini-btn-danger"
-          onClick={() => onDelete(index)}
-        >
-          <Trash2 size={14} />
-          Eliminar
-        </button>
+  return (
+    <div ref={setNodeRef} style={style} className={`builder-field-card ${isDragging ? 'is-dragging' : ''}`}>
+      <div className="builder-field-card-drag-handle" {...attributes} {...listeners}>
+        <GripVertical size={16} />
+      </div>
+      <div className="builder-field-card-content">
+        <div className="builder-field-card-head">
+          <div>
+            <strong>{field.label}</strong>
+            {!isDisplay && <span>{field.key} · {getFieldKindLabel(field.type)}</span>}
+            {isDisplay && <span>{getFieldKindLabel(field.type)}</span>}
+          </div>
+          <div className="builder-field-card-badges">
+            {field.system && <span className="builder-lock"><Lock size={12} /> Sistema</span>}
+            {!isDisplay && <span className="builder-pill">{field.required ? 'Requerido' : 'Opcional'}</span>}
+          </div>
+        </div>
+
+        <div className="builder-field-card-actions">
+          <button type="button" className="builder-mini-btn" onClick={() => onEdit(field, index)}>
+            <Edit3 size={14} /> Editar
+          </button>
+          {!field.system && (
+            <button
+              type="button"
+              className="builder-mini-btn builder-mini-btn-danger"
+              onClick={() => onDelete(index)}
+            >
+              <Trash2 size={14} /> Eliminar
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -321,44 +389,26 @@ export default function EventFormBuilderPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [slug, setSlug] = useState('');
+  
   const [editorField, setEditorField] = useState(null);
-  const [editorMode, setEditorMode] = useState('create');
-  const [editorIndex, setEditorIndex] = useState(null);
-  const [editorScope, setEditorScope] = useState('custom');
-
-  const normalizedSchema = useMemo(() => normalizeRegistrationFormSchema(schema), [schema]);
-  const systemFields = useMemo(() => normalizedSchema.fields.filter((field) => field.system), [normalizedSchema]);
-  const customFields = useMemo(() => normalizedSchema.fields.filter((field) => !field.system), [normalizedSchema]);
-  const previewValues = useMemo(() => buildInitialRegistrationValues(normalizedSchema), [normalizedSchema]);
-
-  const sensors = useSensors(
-    useSensor(PointerSensor),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    })
-  );
-
-  const handleDragEnd = (event) => {
-    const { active, over } = event;
-
-    if (active.id !== over.id) {
-      const oldIndex = customFields.findIndex((f) => f.id === active.id);
-      const newIndex = customFields.findIndex((f) => f.id === over.id);
-      
-      const nextCustomFields = arrayMove(customFields, oldIndex, newIndex);
-      applySchema(systemFields, nextCustomFields);
-    }
-  };
+  const [editorSectionIndex, setEditorSectionIndex] = useState(null);
+  const [editorFieldIndex, setEditorFieldIndex] = useState(null);
+  const [previewSectionIndex, setPreviewSectionIndex] = useState(0);
 
   const fetchSchema = async () => {
     setLoading(true);
     setError('');
     try {
       const { data } = await api.get(`/api/events/${eventId}/form-schema`);
-      setSchema(data?.data?.registrationFormSchema || null);
-      if (data?.data?.slug) setSlug(data.data.slug);
+      const payload = data?.data?.schema;
+      setSlug(data?.data?.slug || '');
+      if (payload) {
+        setSchema(normalizeSectionedSchema(payload));
+      } else {
+        setError('El servidor devolvió un esquema vacío.');
+      }
     } catch (err) {
-      setError(err.response?.data?.error?.message || 'No pudimos cargar el constructor del formulario.');
+      setError(err.response?.data?.error?.message || 'Error al cargar el esquema del formulario.');
     } finally {
       setLoading(false);
     }
@@ -366,297 +416,319 @@ export default function EventFormBuilderPage() {
 
   useEffect(() => {
     fetchSchema();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventId]);
-
-  const applySchema = (nextSystemFields, nextCustomFields) => {
-    const nextSchema = normalizeRegistrationFormSchema({
-      ...normalizedSchema,
-      fields: [...nextSystemFields, ...nextCustomFields].map((field, index) => ({
-        ...field,
-        order: index,
-      })),
-    });
-    setSchema(nextSchema);
-  };
-
-  const handleAddField = () => {
-    const nextField = createFieldTemplate('text', customFields.length);
-    setEditorField(nextField);
-    setEditorMode('create');
-    setEditorIndex(customFields.length);
-    setEditorScope('custom');
-  };
-
-  const handleEditField = (field, index) => {
-    setEditorField(field);
-    setEditorMode('edit');
-    setEditorIndex(index);
-    setEditorScope(field.system ? 'system' : 'custom');
-  };
-
-  const handleSaveField = (nextField) => {
-    if (editorScope === 'system') {
-      const nextSystemFields = systemFields.map((field) =>
-        field.id === nextField.id
-          ? {
-              ...field,
-              ...nextField,
-              id: field.id,
-              key: field.key,
-              type: field.type,
-              system: true,
-              locked: true,
-            }
-          : field
-      );
-
-      applySchema(nextSystemFields, customFields);
-      setEditorField(null);
-      return;
-    }
-
-    const nextCustomFields = [...customFields];
-    if (editorMode === 'edit' && editorIndex != null) {
-      nextCustomFields[editorIndex] = {
-        ...nextCustomFields[editorIndex],
-        ...nextField,
-        system: false,
-        locked: false,
-      };
-    } else {
-      nextCustomFields.push({
-        ...nextField,
-        system: false,
-        locked: false,
-      });
-    }
-
-    applySchema(systemFields, nextCustomFields);
-    setEditorField(null);
-  };
-
-  const handleDeleteField = (index) => {
-    const nextCustomFields = customFields.filter((_, currentIndex) => currentIndex !== index);
-    applySchema(systemFields, nextCustomFields);
-  };
-
-  const moveField = (index, direction) => {
-    const nextIndex = index + direction;
-    if (nextIndex < 0 || nextIndex >= customFields.length) return;
-
-    const nextCustomFields = [...customFields];
-    const [currentField] = nextCustomFields.splice(index, 1);
-    nextCustomFields.splice(nextIndex, 0, currentField);
-    applySchema(systemFields, nextCustomFields);
-  };
 
   const handleSaveSchema = async () => {
     setSaving(true);
-    setError('');
     try {
-      const { data } = await api.put(`/api/events/${eventId}/form-schema`, {
-        registrationFormSchema: normalizedSchema,
-      });
-      setSchema(data?.data?.registrationFormSchema || normalizedSchema);
-      toast.success('El formulario del evento se guardo correctamente.');
+      await api.patch(`/api/events/${eventId}/form-schema`, { schema });
+      toast.success('Formulario guardado', 'Los cambios se publicaron con éxito.');
     } catch (err) {
-      const msg = err.response?.data?.error?.message || 'No pudimos guardar el formulario.';
-      setError(msg);
-      toast.error(msg);
+      toast.error('Error', err.response?.data?.error?.message || 'No se pudo guardar el esquema.');
     } finally {
       setSaving(false);
     }
   };
 
-  const duplicateKeys = useMemo(() => {
-    const seen = new Set();
-    const duplicates = new Set();
-    for (const field of normalizedSchema.fields) {
-      if (seen.has(field.key)) {
-        duplicates.add(field.key);
-      }
-      seen.add(field.key);
+  const copyPublicLink = () => {
+    if (!slug) return;
+    const url = `${window.location.origin}/events/${slug}`;
+    navigator.clipboard.writeText(url).then(() => {
+      toast.success('Enlace copiado', 'El enlace público se copió al portapapeles.');
+    });
+  };
+
+  // --- DND Logic ---
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
+
+  const handleDragEnd = (event, sectionIndex) => {
+    const { active, over } = event;
+    if (!over) return;
+
+    if (active.id !== over.id) {
+      setSchema((prev) => {
+        const next = structuredClone(prev);
+        const section = next.sections[sectionIndex];
+        const oldIndex = section.fields.findIndex((f) => f.id === active.id);
+        const newIndex = section.fields.findIndex((f) => f.id === over.id);
+        section.fields = arrayMove(section.fields, oldIndex, newIndex);
+        return next;
+      });
     }
-    return duplicates;
-  }, [normalizedSchema]);
+  };
 
-  return (
-    <div className="layout">
-      <Sidebar eventId={eventId} />
-      <main className="main-content form-builder-main">
-        <div className="builder-hero card">
-          <div>
-            <div className="builder-kicker">
-              <Sparkles size={14} />
-              Constructor de formularios
-            </div>
-            <h1 className="page-title">Formulario dinamico por evento</h1>
-            <p className="page-subtitle">
-              Administra campos, opciones y orden sin tocar JSON manualmente. El formulario publico se
-              genera automaticamente desde este schema.
-            </p>
-          </div>
+  // --- Section Management ---
+  const addSection = () => {
+    setSchema((prev) => {
+      const next = structuredClone(prev);
+      next.sections.push(createSectionTemplate(next.sections.length));
+      return next;
+    });
+  };
 
-            <div className="builder-actions">
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => {
-                  const url = `${window.location.origin}/event/${slug}`;
-                  navigator.clipboard.writeText(url);
-                  toast.success('Enlace publico copiado al portapapeles');
-                }}
-                disabled={!slug}
-              >
-                <Link size={16} style={{ marginRight: '4px' }} />
-                Copiar enlace
-              </button>
-              <button type="button" className="btn-secondary" onClick={fetchSchema} disabled={loading || saving}>
-                Recargar
-              </button>
-              <button type="button" className="btn-primary" onClick={handleAddField} disabled={loading || saving}>
-              <Plus size={16} />
-              Agregar campo
-            </button>
-            <button type="button" className="btn-primary" onClick={handleSaveSchema} disabled={loading || saving}>
-              {saving ? <Loader2 size={16} className="spinner" /> : <Save size={16} />}
-              {saving ? 'Guardando...' : 'Guardar schema'}
-            </button>
-          </div>
-        </div>
+  const removeSection = (sectionIndex) => {
+    if (schema.sections.length <= 1) return;
+    setSchema((prev) => {
+      const next = structuredClone(prev);
+      // Move fields from deleted section to the previous section (except display fields)
+      const fieldsToKeep = next.sections[sectionIndex].fields.filter(f => !DISPLAY_FIELD_TYPES.includes(f.type));
+      if (sectionIndex > 0) {
+        next.sections[sectionIndex - 1].fields.push(...fieldsToKeep);
+      } else {
+        next.sections[1].fields.unshift(...fieldsToKeep);
+      }
+      next.sections.splice(sectionIndex, 1);
+      return next;
+    });
+    if (previewSectionIndex >= schema.sections.length - 1) {
+      setPreviewSectionIndex(Math.max(0, schema.sections.length - 2));
+    }
+  };
 
-        {error ? (
-          <div className="builder-alert builder-alert-error">
-            <AlertCircle size={16} />
-            <span>{error}</span>
-          </div>
-        ) : null}
+  const updateSection = (sectionIndex, patch) => {
+    setSchema((prev) => {
+      const next = structuredClone(prev);
+      next.sections[sectionIndex] = { ...next.sections[sectionIndex], ...patch };
+      return next;
+    });
+  };
 
-        {duplicateKeys.size > 0 ? (
-          <div className="builder-alert builder-alert-warn">
-            <AlertCircle size={16} />
-            <span>Hay keys duplicadas en el schema: {Array.from(duplicateKeys).join(', ')}.</span>
-          </div>
-        ) : null}
+  // --- Field Management ---
+  const handleAddField = (sectionIndex) => {
+    setEditorSectionIndex(sectionIndex);
+    setEditorFieldIndex(null);
+    const newField = createFieldTemplate('text', schema.sections[sectionIndex].fields.length);
+    setEditorField(newField);
+  };
 
-        {loading ? (
+  const handleEditField = (sectionIndex, field, fieldIndex) => {
+    setEditorSectionIndex(sectionIndex);
+    setEditorFieldIndex(fieldIndex);
+    setEditorField(field);
+  };
+
+  const handleDeleteField = (sectionIndex, fieldIndex) => {
+    setSchema((prev) => {
+      const next = structuredClone(prev);
+      next.sections[sectionIndex].fields.splice(fieldIndex, 1);
+      return next;
+    });
+  };
+
+  const onSaveField = (updatedField) => {
+    setSchema((prev) => {
+      const next = structuredClone(prev);
+      if (editorFieldIndex === null) {
+        next.sections[editorSectionIndex].fields.push(updatedField);
+      } else {
+        next.sections[editorSectionIndex].fields[editorFieldIndex] = updatedField;
+      }
+      return next;
+    });
+    setEditorField(null);
+  };
+
+  // --- Preview Helpers ---
+  const allInputFields = useMemo(() => schema ? getAllInputFields(schema) : [], [schema]);
+  const previewData = useMemo(() => schema ? buildInitialRegistrationValues(schema) : {}, [schema]);
+
+  if (loading) {
+    return (
+      <div className="layout">
+        <Sidebar />
+        <main className="main-content">
           <div className="builder-loading card">
             <Loader2 size={18} className="spinner" />
             Cargando constructor...
           </div>
-        ) : (
-          <div className="builder-grid-layout">
-            <section className="builder-column card">
-              <div className="builder-column-header">
-                <div>
-                  <h2>Campos del formulario</h2>
-                  <p>Los campos base vienen bloqueados. Los personalizados se pueden editar, reordenar o eliminar.</p>
-                </div>
-                <div className="builder-column-badge">{normalizedSchema.fields.length} campos</div>
-              </div>
+        </main>
+      </div>
+    );
+  }
 
-              <div className="builder-section">
-                <div className="builder-section-title">
-                  <span>Campos fijos</span>
-                </div>
-                <div className="builder-field-list">
-                  {systemFields.map((field) => (
-                    <div key={field.id} className="builder-field-card">
-                      <div className="builder-field-card-head">
-                        <div>
-                          <strong>{field.label}</strong>
-                          <span>{field.key} · {getFieldKindLabel(field.type)}</span>
-                        </div>
-                        <span className="builder-lock">
-                          <Lock size={13} />
-                          Sistema
-                        </span>
-                      </div>
-                      <div className="builder-field-card-actions">
-                        <button
-                          type="button"
-                          className="builder-mini-btn"
-                          onClick={() => handleEditField(field, systemFields.indexOf(field))}
-                        >
-                          <Edit3 size={14} />
-                          Editar
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+  if (error && !schema) {
+    return (
+      <div className="layout">
+        <Sidebar />
+        <main className="main-content">
+          <div className="builder-alert builder-alert-error">
+            <AlertCircle size={18} />
+            {error}
+          </div>
+        </main>
+      </div>
+    );
+  }
 
-              <div className="builder-section">
-                <div className="builder-section-title">
-                  <span>Campos personalizados</span>
-                </div>
-                <div className="builder-field-list">
-                  {customFields.length === 0 ? (
-                    <div className="builder-empty">Aun no agregaste campos personalizados.</div>
-                  ) : (
-                    <DndContext
-                      sensors={sensors}
-                      collisionDetection={closestCenter}
-                      onDragEnd={handleDragEnd}
+  const activeSection = schema.sections[previewSectionIndex] || schema.sections[0];
+
+  return (
+    <div className="layout">
+      <Sidebar />
+      <main className="main-content form-builder-main">
+        <div className="builder-hero">
+          <div>
+            <span className="builder-kicker">Constructor Estilo Google Forms</span>
+            <h1>Configurar Formulario</h1>
+          </div>
+          <div className="builder-actions">
+            <button type="button" className="btn-secondary" onClick={fetchSchema} disabled={loading || saving}>
+              Recargar
+            </button>
+            <button type="button" className="btn-secondary" onClick={copyPublicLink} disabled={!slug}>
+              <Link size={16} /> Copiar enlace
+            </button>
+            <button type="button" className="btn-primary" onClick={handleSaveSchema} disabled={loading || saving}>
+              {saving ? <Loader2 size={16} className="spinner" /> : <Save size={16} />}
+              {saving ? 'Guardando...' : 'Publicar'}
+            </button>
+          </div>
+        </div>
+
+        <div className="builder-grid-layout">
+          {/* LEFT: Builder */}
+          <div className="builder-column">
+            {schema.sections.map((section, sIndex) => (
+              <div key={section.id} className="builder-section-card card">
+                <div className="builder-section-card-header">
+                  <div className="builder-section-title-editor">
+                    <input
+                      type="text"
+                      className="builder-section-title-input"
+                      value={section.title}
+                      onChange={(e) => updateSection(sIndex, { title: e.target.value })}
+                      placeholder="Título de la sección"
+                    />
+                    <input
+                      type="text"
+                      className="builder-section-desc-input"
+                      value={section.description}
+                      onChange={(e) => updateSection(sIndex, { description: e.target.value })}
+                      placeholder="Descripción opcional"
+                    />
+                  </div>
+                  {schema.sections.length > 1 && (
+                    <button
+                      type="button"
+                      className="builder-icon-btn builder-mini-btn-danger"
+                      onClick={() => removeSection(sIndex)}
+                      title="Eliminar sección"
                     >
-                      <SortableContext
-                        items={customFields.map((f) => f.id)}
-                        strategy={verticalListSortingStrategy}
-                      >
-                        {customFields.map((field, index) => (
-                          <SortableFieldCard
-                            key={field.id}
-                            field={field}
-                            index={index}
-                            onEdit={handleEditField}
-                            onDelete={handleDeleteField}
-                          />
-                        ))}
-                      </SortableContext>
-                    </DndContext>
+                      <Trash2 size={16} />
+                    </button>
                   )}
                 </div>
-              </div>
-            </section>
 
-            <section className="builder-column card builder-preview-column">
-              <div className="builder-column-header">
-                <div>
-                  <h2>Vista previa publica</h2>
-                  <p>La misma estructura que se renderiza en la pagina publica del evento.</p>
+                <div className="builder-field-list">
+                  <DndContext
+                    sensors={sensors}
+                    collisionDetection={closestCenter}
+                    onDragEnd={(e) => handleDragEnd(e, sIndex)}
+                  >
+                    <SortableContext items={section.fields.map((f) => f.id)} strategy={verticalListSortingStrategy}>
+                      {section.fields.map((field, fIndex) => (
+                        <SortableFieldCard
+                          key={field.id}
+                          field={field}
+                          index={fIndex}
+                          onEdit={(f, i) => handleEditField(sIndex, f, i)}
+                          onDelete={(i) => handleDeleteField(sIndex, i)}
+                        />
+                      ))}
+                    </SortableContext>
+                  </DndContext>
+
+                  <button type="button" className="builder-add-field-btn" onClick={() => handleAddField(sIndex)}>
+                    <Plus size={16} /> Añadir campo o texto
+                  </button>
                 </div>
-                <div className="builder-column-badge builder-column-badge-soft">
-                  {normalizedSchema.submitLabel || 'Enviar inscripcion'}
+
+                <div className="builder-section-nav-wrapper">
+                  <SectionNavigationEditor
+                    navigation={section.navigation}
+                    sections={schema.sections}
+                    currentSectionId={section.id}
+                    allFields={allInputFields}
+                    onChange={(nav) => updateSection(sIndex, { navigation: nav })}
+                  />
                 </div>
               </div>
+            ))}
 
-              <div className="builder-preview-card">
+            <button type="button" className="builder-add-section-btn card" onClick={addSection}>
+              <Plus size={18} /> Añadir nueva sección
+            </button>
+          </div>
+
+          {/* RIGHT: Real-time Preview */}
+          <div className="builder-column builder-column-sticky">
+            <div className="builder-preview-card">
+              <div className="builder-preview-header">
+                <h3>Vista previa pública</h3>
+                <span className="builder-preview-badge">Sección {previewSectionIndex + 1} de {schema.sections.length}</span>
+              </div>
+              <p className="builder-preview-helper">Interactúa para probar la lógica condicional.</p>
+              
+              <div className="builder-preview-form-wrapper">
+                {activeSection.title && <h2 className="builder-preview-section-title">{activeSection.title}</h2>}
+                {activeSection.description && <p className="builder-preview-section-desc">{activeSection.description}</p>}
+                
                 <div className="builder-preview-form">
-                  {normalizedSchema.fields.map((field) => (
-                    <RegistrationField
-                      key={field.id}
-                      field={field}
-                      value={previewValues[field.key]}
-                      disabled
-                      showSystemBadge
-                    />
+                  {activeSection.fields
+                    .filter((field) => evaluateFieldLogic(field.logic, previewData))
+                    .map((field) => (
+                      <RegistrationField
+                        key={field.id}
+                        field={field}
+                        value={previewData[field.key]}
+                        disabled={true}
+                        showSystemBadge={true}
+                      />
                   ))}
                 </div>
-              </div>
-            </section>
-          </div>
-        )}
 
-        {editorField && (
-          <FieldEditorModal
-            field={editorField}
-            schema={normalizedSchema}
-            onClose={() => setEditorField(null)}
-            onSave={handleSaveField}
-          />
-        )}
+                <div className="builder-preview-actions">
+                  {previewSectionIndex > 0 && (
+                    <button type="button" className="btn-secondary" onClick={() => setPreviewSectionIndex(previewSectionIndex - 1)}>
+                      Atrás
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={() => {
+                      const nextNav = evaluateSectionNavigation(activeSection.navigation, previewData);
+                      if (nextNav === 'submit') {
+                        toast.success('Formulario simulado', 'Se enviaría la inscripción.');
+                      } else if (nextNav === 'next') {
+                        if (previewSectionIndex < schema.sections.length - 1) setPreviewSectionIndex(previewSectionIndex + 1);
+                      } else {
+                        const targetIdx = schema.sections.findIndex(s => s.id === nextNav);
+                        if (targetIdx !== -1) setPreviewSectionIndex(targetIdx);
+                      }
+                    }}
+                  >
+                    Siguiente
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </main>
+
+      {editorField && (
+        <FieldEditorModal
+          field={editorField}
+          allInputFields={allInputFields}
+          onClose={() => setEditorField(null)}
+          onSave={onSaveField}
+        />
+      )}
     </div>
   );
 }

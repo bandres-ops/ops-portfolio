@@ -1,82 +1,94 @@
 const crypto = require('crypto');
 const { AppError } = require('../middleware/errorHandler');
 
-const REGISTRATION_FIELD_TYPES = ['text', 'textarea', 'select', 'checkbox', 'radio', 'date', 'number'];
+// Types that produce actual form inputs
+const INPUT_FIELD_TYPES = ['text', 'textarea', 'select', 'checkbox', 'radio', 'date', 'number', 'file'];
+// Display-only types (no data capture)
+const DISPLAY_FIELD_TYPES = ['heading', 'paragraph'];
+const REGISTRATION_FIELD_TYPES = [...INPUT_FIELD_TYPES, ...DISPLAY_FIELD_TYPES];
 const RESERVED_REGISTRATION_KEYS = ['full_name', 'email', 'phone', 'ticket_type'];
 
+const DEFAULT_SECTION = {
+  id: 'section_default',
+  title: 'Sección 1',
+  description: '',
+  navigation: { rules: [], default: 'submit' },
+};
+
 const DEFAULT_REGISTRATION_FORM_SCHEMA = {
-  version: 1,
+  version: 2,
   title: 'Formulario de inscripcion',
   description: 'Datos requeridos para registrar a cada asistente.',
   submitLabel: 'Enviar inscripcion',
-  fields: [
+  // sections-based (v2 schema)
+  sections: [
     {
-      id: 'full_name',
-      key: 'full_name',
-      label: 'Nombre completo',
-      type: 'text',
-      required: true,
-      placeholder: 'Tu nombre y apellido',
-      helpText: '',
-      order: 0,
-      system: true,
-      locked: true,
-      options: [],
-      min: null,
-      max: null,
-      step: null,
-      defaultValue: '',
-    },
-    {
-      id: 'email',
-      key: 'email',
-      label: 'Email',
-      type: 'text',
-      required: true,
-      placeholder: 'tu@email.com',
-      helpText: '',
-      order: 1,
-      system: true,
-      locked: true,
-      options: [],
-      min: null,
-      max: null,
-      step: null,
-      defaultValue: '',
-    },
-    {
-      id: 'phone',
-      key: 'phone',
-      label: 'Telefono',
-      type: 'text',
-      required: true,
-      placeholder: '+54 11 1234 5678',
-      helpText: '',
-      order: 2,
-      system: true,
-      locked: true,
-      options: [],
-      min: null,
-      max: null,
-      step: null,
-      defaultValue: '',
-    },
-    {
-      id: 'ticket_type',
-      key: 'ticket_type',
-      label: 'Tipo de entrada',
-      type: 'text',
-      required: true,
-      placeholder: 'General',
-      helpText: '',
-      order: 3,
-      system: true,
-      locked: true,
-      options: [],
-      min: null,
-      max: null,
-      step: null,
-      defaultValue: '',
+      id: 'section_default',
+      title: 'Información personal',
+      description: '',
+      fields: [
+        {
+          id: 'full_name',
+          key: 'full_name',
+          label: 'Nombre completo',
+          type: 'text',
+          required: true,
+          placeholder: 'Tu nombre y apellido',
+          helpText: '',
+          order: 0,
+          system: true,
+          locked: false,
+          options: [],
+          min: null, max: null, step: null, defaultValue: '',
+          logic: null,
+        },
+        {
+          id: 'email',
+          key: 'email',
+          label: 'Email',
+          type: 'text',
+          required: true,
+          placeholder: 'tu@email.com',
+          helpText: '',
+          order: 1,
+          system: true,
+          locked: false,
+          options: [],
+          min: null, max: null, step: null, defaultValue: '',
+          logic: null,
+        },
+        {
+          id: 'phone',
+          key: 'phone',
+          label: 'Telefono',
+          type: 'text',
+          required: true,
+          placeholder: '+54 11 1234 5678',
+          helpText: '',
+          order: 2,
+          system: true,
+          locked: false,
+          options: [],
+          min: null, max: null, step: null, defaultValue: '',
+          logic: null,
+        },
+        {
+          id: 'ticket_type',
+          key: 'ticket_type',
+          label: 'Tipo de entrada',
+          type: 'text',
+          required: true,
+          placeholder: 'General',
+          helpText: '',
+          order: 3,
+          system: true,
+          locked: false,
+          options: [],
+          min: null, max: null, step: null, defaultValue: '',
+          logic: null,
+        },
+      ],
+      navigation: { rules: [], default: 'submit' },
     },
   ],
 };
@@ -112,118 +124,142 @@ const normalizeFieldOptions = (options = []) => {
     .filter(Boolean);
 };
 
-const normalizeField = (field, index, { locked = false } = {}) => {
-  if (!isRecord(field)) {
-    return null;
-  }
+const normalizeField = (field, index) => {
+  if (!isRecord(field)) return null;
 
   const type = String(field.type || '').trim();
-  if (!REGISTRATION_FIELD_TYPES.includes(type)) {
-    return null;
+  const isDisplay = DISPLAY_FIELD_TYPES.includes(type);
+
+  // Display types (heading/paragraph) only need label
+  if (isDisplay) {
+    return {
+      id: String(field.id || crypto.randomUUID()),
+      key: String(field.key || `display_${index}`),
+      label: String(field.label || '').trim() || (type === 'heading' ? 'Encabezado' : 'Párrafo'),
+      type,
+      required: false,
+      placeholder: '',
+      helpText: '',
+      order: Number.isInteger(field.order) ? field.order : index,
+      system: false,
+      locked: false,
+      options: [],
+      min: null, max: null, step: null, defaultValue: '',
+      logic: field.logic || null,
+      richText: field.richText || null, // { fontFamily, fontSize, color, align }
+    };
   }
+
+  if (!INPUT_FIELD_TYPES.includes(type)) return null;
 
   const key = normalizeFieldKey(field.key);
   const label = String(field.label || '').trim();
-  if (!key || !label) {
-    return null;
-  }
-
-  const required = Boolean(field.required);
-  const options = normalizeFieldOptions(field.options);
-  const system = Boolean(field.system || locked);
-  const isLocked = Boolean(field.locked || locked || system);
+  if (!key || !label) return null;
 
   return {
     id: String(field.id || crypto.randomUUID()),
     key,
     label,
     type,
-    required,
+    required: Boolean(field.required),
     placeholder: field.placeholder == null ? '' : String(field.placeholder),
     helpText: field.helpText == null ? '' : String(field.helpText),
     order: Number.isInteger(field.order) ? field.order : index,
-    system,
-    locked: isLocked,
-    options: ['select', 'radio'].includes(type) ? options : [],
+    system: Boolean(field.system),
+    locked: Boolean(field.locked),
+    options: ['select', 'radio'].includes(type) ? normalizeFieldOptions(field.options) : [],
     min: field.min == null || field.min === '' ? null : Number(field.min),
     max: field.max == null || field.max === '' ? null : Number(field.max),
     step: field.step == null || field.step === '' ? null : Number(field.step),
     defaultValue: field.defaultValue ?? '',
+    logic: field.logic || null,
+    accept: type === 'file' ? (field.accept || 'image/*,.pdf') : undefined,
   };
 };
 
-const mergeWithDefaults = (incoming = {}) => {
-  const fieldsByKey = new Map();
-  const normalizedIncomingFields = Array.isArray(incoming.fields)
-    ? incoming.fields.map((field, index) => normalizeField(field, index)).filter(Boolean)
+const normalizeNavigation = (nav) => {
+  if (!isRecord(nav)) return { rules: [], default: 'submit' };
+
+  const rules = Array.isArray(nav.rules)
+    ? nav.rules
+        .filter(isRecord)
+        .map((rule) => ({
+          if: isRecord(rule.if) ? { field: String(rule.if.field || ''), equals: String(rule.if.equals || '') } : null,
+          goTo: String(rule.goTo || ''),
+        }))
+        .filter((rule) => rule.if && rule.if.field && rule.goTo)
     : [];
 
-  for (const field of normalizedIncomingFields) {
-    if (!fieldsByKey.has(field.key)) {
-      fieldsByKey.set(field.key, field);
-    }
-  }
+  const defaultTarget = ['next', 'submit'].includes(nav.default) ? nav.default : 'submit';
 
-  const mergedFields = DEFAULT_REGISTRATION_FORM_SCHEMA.fields.map((defaultField, index) => {
-    const current = fieldsByKey.get(defaultField.key);
-    if (!current) {
-      return { ...defaultField, order: index };
-    }
-
-    return {
-      ...defaultField,
-      ...current,
-      id: defaultField.id,
-      key: defaultField.key,
-      type: defaultField.type,
-      system: true,
-      locked: true,
-      order: index,
-    };
-  });
-
-  const customFields = normalizedIncomingFields.filter(
-    (field) => !RESERVED_REGISTRATION_KEYS.includes(field.key)
-  );
-
-  const allFields = [...mergedFields, ...customFields.map((field, index) => ({
-    ...field,
-    order: mergedFields.length + index,
-  }))];
-
-  return allFields
-    .sort((left, right) => {
-      const orderDelta = Number(left.order || 0) - Number(right.order || 0);
-      if (orderDelta !== 0) return orderDelta;
-      return left.label.localeCompare(right.label);
-    })
-    .map((field, index) => ({
-      ...field,
-      order: index,
-      options: ['select', 'radio'].includes(field.type) ? normalizeFieldOptions(field.options) : [],
-      min: field.min == null || Number.isNaN(Number(field.min)) ? null : Number(field.min),
-      max: field.max == null || Number.isNaN(Number(field.max)) ? null : Number(field.max),
-      step: field.step == null || Number.isNaN(Number(field.step)) ? null : Number(field.step),
-    }));
+  return { rules, default: defaultTarget };
 };
 
+// Normalize a v2 sections schema
+const normalizeSectionedSchema = (input) => {
+  const rawSections = Array.isArray(input.sections) ? input.sections : [];
+
+  const sections = rawSections
+    .filter(isRecord)
+    .map((sec, si) => {
+      const fields = Array.isArray(sec.fields)
+        ? sec.fields.map((f, fi) => normalizeField(f, fi)).filter(Boolean)
+        : [];
+
+      return {
+        id: String(sec.id || crypto.randomUUID()),
+        title: String(sec.title || `Sección ${si + 1}`).trim(),
+        description: String(sec.description || '').trim(),
+        fields,
+        navigation: normalizeNavigation(sec.navigation),
+      };
+    });
+
+  if (sections.length === 0) {
+    // Build a single section from the flat fields array for backwards compat
+    const flatFields = Array.isArray(input.fields)
+      ? input.fields.map((f, fi) => normalizeField(f, fi)).filter(Boolean)
+      : DEFAULT_REGISTRATION_FORM_SCHEMA.sections[0].fields;
+
+    sections.push({
+      ...DEFAULT_SECTION,
+      fields: flatFields.length > 0 ? flatFields : DEFAULT_REGISTRATION_FORM_SCHEMA.sections[0].fields,
+    });
+  }
+
+  return {
+    version: 2,
+    title: input.title == null
+      ? DEFAULT_REGISTRATION_FORM_SCHEMA.title
+      : String(input.title).trim() || DEFAULT_REGISTRATION_FORM_SCHEMA.title,
+    description: input.description == null
+      ? DEFAULT_REGISTRATION_FORM_SCHEMA.description
+      : String(input.description).trim(),
+    submitLabel: input.submitLabel == null
+      ? DEFAULT_REGISTRATION_FORM_SCHEMA.submitLabel
+      : String(input.submitLabel).trim() || DEFAULT_REGISTRATION_FORM_SCHEMA.submitLabel,
+    sections,
+  };
+};
+
+// Legacy flat schema normalizer (kept for backwards compatibility with controllers that call it)
 const normalizeRegistrationFormSchema = (input) => {
   if (!isRecord(input)) {
     return JSON.parse(JSON.stringify(DEFAULT_REGISTRATION_FORM_SCHEMA));
   }
 
+  const sectioned = normalizeSectionedSchema(input);
+
+  // Flatten sections back to legacy fields[] format
+  const allFields = sectioned.sections.flatMap((sec) => sec.fields).filter(Boolean);
+
   return {
-    version: Number.isInteger(input.version) && input.version > 0 ? input.version : 1,
-    title: input.title == null ? DEFAULT_REGISTRATION_FORM_SCHEMA.title : String(input.title).trim() || DEFAULT_REGISTRATION_FORM_SCHEMA.title,
-    description:
-      input.description == null
-        ? DEFAULT_REGISTRATION_FORM_SCHEMA.description
-        : String(input.description).trim(),
-    submitLabel:
-      input.submitLabel == null
-        ? DEFAULT_REGISTRATION_FORM_SCHEMA.submitLabel
-        : String(input.submitLabel).trim() || DEFAULT_REGISTRATION_FORM_SCHEMA.submitLabel,
-    fields: mergeWithDefaults(input),
+    version: sectioned.version,
+    title: sectioned.title,
+    description: sectioned.description,
+    submitLabel: sectioned.submitLabel,
+    sections: sectioned.sections,
+    fields: allFields, // backwards compat
   };
 };
 
@@ -244,6 +280,9 @@ const parseDateValue = (value) => {
 };
 
 const validateFieldValue = (field, rawValue) => {
+  // Display fields are never validated
+  if (DISPLAY_FIELD_TYPES.includes(field.type)) return { value: null };
+
   const isEmpty =
     rawValue == null ||
     (typeof rawValue === 'string' && rawValue.trim() === '') ||
@@ -286,6 +325,12 @@ const validateFieldValue = (field, rawValue) => {
     return { value };
   }
 
+  // file type: accept any string (URL or path) as valid
+  if (field.type === 'file') {
+    const value = String(rawValue).trim();
+    return value ? { value } : { value: null };
+  }
+
   const value = String(rawValue).trim();
   if (!value) {
     return { error: { path: [field.key], message: `${field.label} es obligatorio`, code: 'too_small' } };
@@ -307,59 +352,55 @@ const validateFieldValue = (field, rawValue) => {
   return { value };
 };
 
+const evaluateFieldLogic = (fieldLogic, currentData) => {
+  if (!fieldLogic || !fieldLogic.showIf) return true;
+  const { field, equals } = fieldLogic.showIf;
+  if (!field) return true;
+  const targetValue = currentData[field];
+  return String(targetValue ?? '') === String(equals ?? '');
+};
+
+const evaluateSectionNavigation = (navigation, formData) => {
+  if (!isRecord(navigation)) return 'next';
+
+  for (const rule of (navigation.rules || [])) {
+    if (!isRecord(rule.if)) continue;
+    const { field, equals } = rule.if;
+    if (!field) continue;
+    const val = String(formData[field] ?? '');
+    if (val === String(equals ?? '')) return rule.goTo;
+  }
+
+  return navigation.default || 'submit';
+};
+
 const validateRegistrationSubmission = (schemaInput, body) => {
   const schema = normalizeRegistrationFormSchema(schemaInput);
   const details = [];
   const additionalData = isRecord(body.additional_data) ? body.additional_data : {};
 
+  // Collect all fields from all sections
+  const allFields = schema.sections
+    ? schema.sections.flatMap((sec) => sec.fields || [])
+    : (schema.fields || []);
+
+  // Build a combined data map for logic evaluation
+  const combinedData = { ...body, ...additionalData };
+
   const coreValues = {};
-
-  for (const field of schema.fields) {
-    if (!RESERVED_REGISTRATION_KEYS.includes(field.key)) {
-      continue;
-    }
-
-    const sourceValue = body[field.key] !== undefined ? body[field.key] : additionalData[field.key];
-
-    const result = validateFieldValue(field, sourceValue);
-    if (result.error) {
-      details.push(result.error);
-      continue;
-    }
-
-    if (RESERVED_REGISTRATION_KEYS.includes(field.key)) {
-      coreValues[field.key] = result.value;
-    }
-  }
-
-  if (details.length > 0) {
-    throw new AppError('Datos de inscripcion invalidos', 400, 'VALIDATION_ERROR', details);
-  }
-
   const customData = {};
 
-  const evaluateFieldLogic = (fieldLogic, currentData) => {
-    if (!fieldLogic || !fieldLogic.showIf) return true;
-    const { field, equals } = fieldLogic.showIf;
-    if (!field) return true;
-    const targetValue = currentData[field];
-    return targetValue === equals;
-  };
+  for (const field of allFields) {
+    if (DISPLAY_FIELD_TYPES.includes(field.type)) continue;
 
-  for (const field of schema.fields) {
-    if (RESERVED_REGISTRATION_KEYS.includes(field.key)) {
-      continue;
-    }
+    // Check if field is visible based on its logic
+    const isVisible = evaluateFieldLogic(field.logic, combinedData);
+    if (!isVisible) continue;
 
-    const rawValue = additionalData[field.key];
-    
-    // Evaluate logic based on coreValues and already processed customData
-    // We assume fields are ordered, so dependencies should be processed first
-    const isVisible = evaluateFieldLogic(field.logic, { ...coreValues, ...additionalData });
-    
-    if (!isVisible) {
-      continue;
-    }
+    const isCore = RESERVED_REGISTRATION_KEYS.includes(field.key);
+    const rawValue = isCore
+      ? (body[field.key] !== undefined ? body[field.key] : additionalData[field.key])
+      : (additionalData[field.key] !== undefined ? additionalData[field.key] : body[field.key]);
 
     const result = validateFieldValue(field, rawValue);
     if (result.error) {
@@ -368,7 +409,11 @@ const validateRegistrationSubmission = (schemaInput, body) => {
     }
 
     if (result.value !== null && result.value !== undefined) {
-      customData[field.key] = result.value;
+      if (isCore) {
+        coreValues[field.key] = result.value;
+      } else {
+        customData[field.key] = result.value;
+      }
     }
   }
 
@@ -379,10 +424,10 @@ const validateRegistrationSubmission = (schemaInput, body) => {
   return {
     schema,
     coreValues: {
-      full_name: String(coreValues.full_name || '').trim(),
-      email: String(coreValues.email || '').trim(),
-      phone: String(coreValues.phone || '').trim(),
-      ticket_type: String(coreValues.ticket_type || '').trim(),
+      full_name: String(coreValues.full_name || body.full_name || '').trim(),
+      email: String(coreValues.email || body.email || '').trim(),
+      phone: String(coreValues.phone || body.phone || '').trim(),
+      ticket_type: String(coreValues.ticket_type || body.ticket_type || '').trim(),
     },
     additionalData: customData,
   };
@@ -390,8 +435,13 @@ const validateRegistrationSubmission = (schemaInput, body) => {
 
 module.exports = {
   REGISTRATION_FIELD_TYPES,
+  INPUT_FIELD_TYPES,
+  DISPLAY_FIELD_TYPES,
   RESERVED_REGISTRATION_KEYS,
   DEFAULT_REGISTRATION_FORM_SCHEMA,
   normalizeRegistrationFormSchema,
+  normalizeSectionedSchema,
   validateRegistrationSubmission,
+  evaluateFieldLogic,
+  evaluateSectionNavigation,
 };

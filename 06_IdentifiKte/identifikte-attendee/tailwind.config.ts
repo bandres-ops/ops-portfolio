@@ -1,164 +1,59 @@
 import type { Config } from "tailwindcss";
+import { colors } from "./src/tokens/colors";
+import { typography } from "./src/tokens/typography";
+import { spacing } from "./src/tokens/spacing";
+import { radius } from "./src/tokens/radius";
+import { opacity } from "./src/tokens/opacity";
+import { zIndex } from "./src/tokens/zIndex";
+import { shadows } from "./src/tokens/shadows";
 
 export default {
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
   theme: {
-    // Override absolute values to prevent arbitrary usage
-    colors: {
-      transparent: 'transparent',
-      current: 'currentColor',
-      brand: {
-        primary: "var(--color-brand-primary)",
-        secondary: "var(--color-brand-secondary)",
+    extend: {
+      colors,
+      fontFamily: typography.fontFamily,
+      fontSize: typography.fontSize,
+      fontWeight: typography.fontWeight,
+      letterSpacing: typography.letterSpacing,
+      spacing,
+      borderRadius: radius,
+      opacity,
+      zIndex,
+      boxShadow: shadows,
+      // Keeping the previous motion/animation variables from our design system
+      transitionDuration: {
+        "instant": "var(--duration-instant)",
+        "fast": "var(--duration-fast)",
+        "base": "var(--duration-base)",
+        "slow": "var(--duration-slow)",
+        "slower": "var(--duration-slower)",
       },
-      surface: {
-        base: "var(--color-surface-base)",
-        elevated: "var(--color-surface-elevated)",
-        overlay: "var(--color-surface-overlay)",
-        sunken: "var(--color-surface-sunken)",
+      transitionTimingFunction: {
+        "standard": "var(--ease-standard)",
+        "entrance": "var(--ease-entrance)",
+        "exit": "var(--ease-exit)",
+        "emphasis": "var(--ease-emphasis)",
       },
-      text: {
-        primary: "var(--color-text-primary)",
-        secondary: "var(--color-text-secondary)",
-        tertiary: "var(--color-text-tertiary)",
-        disabled: "var(--color-text-disabled)",
-        inverse: "var(--color-text-inverse)",
+      animation: {
+        "skeleton": "skeleton 1s var(--ease-standard) infinite alternate",
+        "spinner": "spinner 1s linear infinite",
+        "shake": "shake var(--duration-slow) var(--ease-standard) 1",
       },
-      border: {
-        default: "var(--color-border-default)",
-        subtle: "var(--color-border-subtle)",
-        strong: "var(--color-border-strong)",
-        focus: "var(--color-border-focus)",
-      },
-      state: {
-        success: "var(--color-state-success)",
-        warning: "var(--color-state-warning)",
-        error: "var(--color-state-error)",
-        info: "var(--color-state-info)",
-      },
-      // Exposing semantic alias explicitly as requested:
-      semantic: {
-        success: "var(--color-semantic-success)",
-        warning: "var(--color-semantic-warning)",
-        error: "var(--color-semantic-error)",
-        info: "var(--color-semantic-info)",
-      }
-    },
-    spacing: {
-      "0": "var(--space-0)",
-      "4": "var(--space-4)",
-      "8": "var(--space-8)",
-      "12": "var(--space-12)",
-      "16": "var(--space-16)",
-      "20": "var(--space-20)",
-      "24": "var(--space-24)",
-      "32": "var(--space-32)",
-      "40": "var(--space-40)",
-      "48": "var(--space-48)",
-      "64": "var(--space-64)",
-      "80": "var(--space-80)",
-      "96": "var(--space-96)",
-      "128": "var(--space-128)",
-      "160": "var(--space-160)",
-      "192": "var(--space-192)",
-      "256": "var(--space-256)",
-    },
-    borderRadius: {
-      "0": "var(--radius-0)",
-      "4": "var(--radius-4)",
-      "8": "var(--radius-8)",
-      "12": "var(--radius-12)",
-      "16": "var(--radius-16)",
-      "24": "var(--radius-24)",
-      "full": "var(--radius-9999)",
-    },
-    boxShadow: {
-      "0": "var(--shadow-0)",
-      "1": "var(--shadow-1)",
-      "2": "var(--shadow-2)",
-      "3": "var(--shadow-3)",
-      "4": "var(--shadow-4)",
-    },
-    opacity: {
-      "0": "var(--opacity-0)",
-      "5": "var(--opacity-5)",
-      "10": "var(--opacity-10)",
-      "20": "var(--opacity-20)",
-      "30": "var(--opacity-30)",
-      "40": "var(--opacity-40)",
-      "50": "var(--opacity-50)",
-      "60": "var(--opacity-60)",
-      "70": "var(--opacity-70)",
-      "80": "var(--opacity-80)",
-      "90": "var(--opacity-90)",
-      "100": "var(--opacity-100)",
-    },
-    zIndex: {
-      "base": "var(--z-base)",
-      "content": "var(--z-content)",
-      "elevated": "var(--z-elevated)",
-      "dropdown": "var(--z-dropdown)",
-      "sticky": "var(--z-sticky)",
-      "modal": "var(--z-modal)",
-      "toast": "var(--z-toast)",
-      "tooltip": "var(--z-tooltip)",
-      "max": "var(--z-max)",
-    },
-    fontFamily: {
-      sans: "var(--font-sans)",
-      mono: "var(--font-mono)",
-    },
-    fontSize: {
-      "12": "var(--text-12)",
-      "14": "var(--text-14)",
-      "16": "var(--text-16)",
-      "18": "var(--text-18)",
-      "20": "var(--text-20)",
-      "24": "var(--text-24)",
-      "30": "var(--text-30)",
-      "36": "var(--text-36)",
-      "48": "var(--text-48)",
-      "60": "var(--text-60)",
-      "72": "var(--text-72)",
-      // Hierarchy mappings via Tailwind specific tuples
-      "h1": ["var(--text-48)", { lineHeight: "var(--leading-56)", fontWeight: "var(--weight-700)", letterSpacing: "var(--tracking-display)" }],
-      "h2": ["var(--text-36)", { lineHeight: "var(--leading-44)", fontWeight: "var(--weight-600)", letterSpacing: "var(--tracking-display)" }],
-      "h3": ["var(--text-30)", { lineHeight: "var(--leading-36)", fontWeight: "var(--weight-600)", letterSpacing: "var(--tracking-tight)" }],
-      "body": ["var(--text-16)", { lineHeight: "var(--leading-24)", fontWeight: "var(--weight-400)", letterSpacing: "var(--tracking-normal)" }],
-      "caption": ["var(--text-14)", { lineHeight: "var(--leading-20)", fontWeight: "var(--weight-400)", letterSpacing: "var(--tracking-normal)" }],
-      "label": ["var(--text-12)", { lineHeight: "var(--leading-16)", fontWeight: "var(--weight-500)", letterSpacing: "var(--tracking-normal)" }],
-    },
-    transitionDuration: {
-      "instant": "var(--duration-instant)",
-      "fast": "var(--duration-fast)",
-      "base": "var(--duration-base)",
-      "slow": "var(--duration-slow)",
-      "slower": "var(--duration-slower)",
-    },
-    transitionTimingFunction: {
-      "standard": "var(--ease-standard)",
-      "entrance": "var(--ease-entrance)",
-      "exit": "var(--ease-exit)",
-      "emphasis": "var(--ease-emphasis)",
-    },
-    animation: {
-      "skeleton": "skeleton 1s var(--ease-standard) infinite alternate",
-      "spinner": "spinner 1s linear infinite",
-      "shake": "shake var(--duration-slow) var(--ease-standard) 1",
-    },
-    keyframes: {
-      skeleton: {
-        "0%": { opacity: "0.5" },
-        "100%": { opacity: "1" },
-      },
-      spinner: {
-        "0%": { transform: "rotate(0deg)" },
-        "100%": { transform: "rotate(360deg)" },
-      },
-      shake: {
-        "0%, 100%": { transform: "translateX(0)" },
-        "25%": { transform: "translateX(-6px)" },
-        "75%": { transform: "translateX(6px)" },
+      keyframes: {
+        skeleton: {
+          "0%": { opacity: "0.5" },
+          "100%": { opacity: "1" },
+        },
+        spinner: {
+          "0%": { transform: "rotate(0deg)" },
+          "100%": { transform: "rotate(360deg)" },
+        },
+        shake: {
+          "0%, 100%": { transform: "translateX(0)" },
+          "25%": { transform: "translateX(-6px)" },
+          "75%": { transform: "translateX(6px)" },
+        }
       }
     }
   },

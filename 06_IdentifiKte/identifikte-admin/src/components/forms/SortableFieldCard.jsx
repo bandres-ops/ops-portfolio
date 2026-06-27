@@ -24,31 +24,43 @@ export default function SortableFieldCard({ field, index, onEdit, onDelete }) {
   const isDisplay = DISPLAY_FIELD_TYPES.includes(field.type);
 
   return (
-    <div ref={setNodeRef} style={style} className={`builder-field-card ${isDragging ? 'is-dragging' : ''}`}>
-      <div className="builder-field-card-drag-handle" {...attributes} {...listeners}>
+    <div 
+      ref={setNodeRef} 
+      style={style} 
+      className={`flex bg-surface-white border rounded-xl overflow-hidden shadow-sm transition-all duration-200 ${isDragging ? 'shadow-lg border-brand-primary scale-[1.01]' : 'border-border-default hover:border-border-dark'}`}
+    >
+      <div 
+        className="flex items-center justify-center w-10 bg-surface-base text-text-tertiary cursor-grab active:cursor-grabbing border-r border-border-default hover:bg-surface-overlay hover:text-text-secondary transition-colors" 
+        {...attributes} 
+        {...listeners}
+      >
         <GripVertical size={16} />
       </div>
-      <div className="builder-field-card-content">
-        <div className="builder-field-card-head">
+      <div className="flex-1 p-4">
+        <div className="flex items-start justify-between gap-4 mb-3">
           <div>
-            <strong>{field.label}</strong>
-            {!isDisplay && <span>{field.key} &middot; {getFieldKindLabel(field.type)}</span>}
-            {isDisplay && <span>{getFieldKindLabel(field.type)}</span>}
+            <strong className="block mb-1 text-base font-bold text-text-primary">{field.label}</strong>
+            {!isDisplay && <span className="text-xs text-text-secondary">{field.key} &middot; {getFieldKindLabel(field.type)}</span>}
+            {isDisplay && <span className="text-xs text-text-secondary">{getFieldKindLabel(field.type)}</span>}
           </div>
-          <div className="builder-field-card-badges">
-            {field.system && <span className="builder-lock"><Lock size={12} /> Sistema</span>}
-            {!isDisplay && <span className="builder-pill">{field.required ? 'Requerido' : 'Opcional'}</span>}
+          <div className="flex flex-col items-end gap-1.5">
+            {field.system && <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-brand-primary/10 text-brand-primary"><Lock size={10} /> Sistema</span>}
+            {!isDisplay && <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-surface-overlay text-text-secondary border border-border-default">{field.required ? 'Requerido' : 'Opcional'}</span>}
           </div>
         </div>
 
-        <div className="builder-field-card-actions">
-          <button type="button" className="builder-mini-btn" onClick={() => onEdit(field, index)}>
+        <div className="flex flex-wrap gap-2">
+          <button 
+            type="button" 
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border-default bg-surface-white text-text-secondary text-xs font-bold hover:bg-surface-overlay hover:text-text-primary transition-colors" 
+            onClick={() => onEdit(field, index)}
+          >
             <Edit3 size={14} /> Editar
           </button>
           {!field.system && (
             <button
               type="button"
-              className="builder-mini-btn builder-mini-btn-danger"
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border-default bg-surface-white text-semantic-error text-xs font-bold hover:bg-semantic-error/10 hover:border-semantic-error/30 transition-colors"
               onClick={() => onDelete(index)}
             >
               <Trash2 size={14} /> Eliminar

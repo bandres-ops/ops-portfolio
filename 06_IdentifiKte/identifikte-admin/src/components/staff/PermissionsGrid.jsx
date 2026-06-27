@@ -1,40 +1,45 @@
 import { ShieldAlert } from 'lucide-react';
 import { PERMISSION_METADATA } from './staffConstants';
 
-/**
- * Grid de checkboxes para permisos granulares.
- * Reutilizable en AddStaffModal y EditStaffModal.
- */
 export default function PermissionsGrid({ permissions, onChange, disabled = false }) {
   const groups = [...new Set(PERMISSION_METADATA.map((p) => p.group))];
 
   return (
-    <div className="perm-section">
-      <div className="checkbox-info-banner">
-        <ShieldAlert size={15} />
+    <div className="space-y-4">
+      <div className="flex items-start gap-2 p-3 text-sm text-brand-primary bg-brand-primary/10 border border-brand-primary/20 rounded-lg">
+        <ShieldAlert size={16} className="shrink-0 mt-0.5" />
         <span>
           Los permisos se pre-seleccionan según el rol elegido. Podés personalizarlos libremente.
         </span>
       </div>
 
       {groups.map((group) => (
-        <div key={group} className="perm-group">
-          <span className="perm-group-label">{group}</span>
-          <div className="permissions-grid">
+        <div key={group} className="space-y-2">
+          <span className="text-xs font-bold uppercase tracking-wider text-text-tertiary px-1">
+            {group}
+          </span>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 p-3 bg-surface-base border border-border-subtle rounded-lg">
             {PERMISSION_METADATA.filter((p) => p.group === group).map((perm) => (
               <label
                 key={perm.key}
-                className={`permission-checkbox-group ${disabled ? 'is-disabled' : ''}`}
+                className={`flex items-start gap-3 p-2 rounded-md transition-colors ${
+                  disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:bg-surface-overlay'
+                }`}
               >
                 <input
                   type="checkbox"
+                  className="mt-1 w-4 h-4 text-brand-primary border-border-default rounded focus:ring-brand-primary focus:ring-offset-surface-base"
                   checked={Boolean(permissions[perm.key])}
                   onChange={() => onChange(perm.key)}
                   disabled={disabled}
                 />
-                <div className="permission-label-wrapper">
-                  <span className="permission-title">{perm.label}</span>
-                  <span className="permission-desc">{perm.desc}</span>
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-sm font-semibold text-text-primary leading-tight">
+                    {perm.label}
+                  </span>
+                  <span className="text-xs text-text-secondary leading-snug">
+                    {perm.desc}
+                  </span>
                 </div>
               </label>
             ))}

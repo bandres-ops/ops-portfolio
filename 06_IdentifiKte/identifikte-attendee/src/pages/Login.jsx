@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Loader2 } from 'lucide-react';
+import { Input } from '../components/ui/Input';
+import { Button } from '../components/ui/Button';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -27,44 +29,52 @@ export default function Login() {
   };
 
   return (
-    <div style={{ padding: '24px', minHeight: '100vh', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-      <h1 style={{ fontSize: '32px', marginBottom: '8px' }}>Bienvenido</h1>
-      <p style={{ color: 'var(--text-soft)', marginBottom: '32px' }}>Ingresa para ver tus entradas.</p>
+    <div className="min-h-screen p-6 flex flex-col justify-center bg-surface-base">
+      <div className="w-full max-w-sm mx-auto">
+        <h1 className="text-3xl font-bold text-text-primary mb-2">Bienvenido</h1>
+        <p className="text-text-secondary mb-8">Ingresa para ver tus entradas.</p>
 
-      <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <div>
-          <label style={{ fontSize: '14px', color: 'var(--text-soft)' }}>Email</label>
-          <input 
+        <form onSubmit={handleLogin} className="flex flex-col gap-4">
+          <Input 
+            label="Email"
             type="email" 
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="tu@email.com" 
             required
-            style={{ width: '100%', padding: '16px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'white', marginTop: '8px' }} 
+            disabled={loading}
           />
-        </div>
-        <div>
-          <label style={{ fontSize: '14px', color: 'var(--text-soft)' }}>Contraseña</label>
-          <input 
+          <Input 
+            label="Contraseña"
             type="password" 
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="••••••••" 
             required
-            style={{ width: '100%', padding: '16px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'white', marginTop: '8px' }} 
+            disabled={loading}
           />
-        </div>
-        
-        {error && <div style={{ background: 'rgba(239, 68, 68, 0.1)', color: 'var(--danger)', padding: '12px', borderRadius: '8px', fontSize: '14px' }}>{error}</div>}
+          
+          {error && (
+            <div className="p-3 mt-2 bg-semantic-error/10 border border-semantic-error/20 text-semantic-error rounded-xl text-sm font-medium">
+              {error}
+            </div>
+          )}
 
-        <button type="submit" disabled={loading} style={{ background: 'linear-gradient(to right, var(--primary), var(--secondary))', padding: '16px', borderRadius: '16px', fontWeight: 600, marginTop: '16px', display: 'flex', justifyContent: 'center', gap: '8px' }}>
-          {loading ? <Loader2 className="spin" size={20} /> : 'Ingresar'}
-        </button>
-      </form>
+          <Button 
+            type="submit" 
+            disabled={loading} 
+            className="w-full mt-4 h-12 text-base rounded-xl"
+            icon={loading ? Loader2 : null}
+            iconClassName={loading ? "animate-spin" : ""}
+          >
+            {loading ? 'Ingresando...' : 'Ingresar'}
+          </Button>
+        </form>
 
-      <p style={{ textAlign: 'center', marginTop: '32px', color: 'var(--text-soft)' }}>
-        ¿No tienes cuenta? <Link to="/registro" style={{ color: 'var(--primary)' }}>Regístrate</Link>
-      </p>
+        <p className="text-center mt-8 text-text-secondary font-medium">
+          ¿No tienes cuenta? <Link to="/registro" className="text-brand-primary hover:text-brand-secondary transition-colors ml-1">Regístrate</Link>
+        </p>
+      </div>
     </div>
   );
 }

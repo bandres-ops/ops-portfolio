@@ -1,44 +1,75 @@
-import React from 'react';
-import { cva } from 'class-variance-authority';
-import { cn } from '../../utils/cn';
+import { forwardRef } from 'react';
 
-const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-all duration-fast ease-standard focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98]",
-  {
-    variants: {
-      variant: {
-        primary: "bg-brand-primary text-text-primary hover:bg-brand-secondary",
-        secondary: "bg-surface-elevated text-text-primary hover:bg-surface-overlay",
-        ghost: "hover:bg-surface-overlay text-text-secondary hover:text-text-primary",
-        destructive: "bg-state-error text-text-primary hover:opacity-90",
-      },
-      size: {
-        default: "h-[40px] px-4 py-2 text-16",
-        compact: "h-[32px] px-3 text-14",
-      },
+export const Button = forwardRef(
+  (
+    {
+      className = '',
+      variant = 'primary',
+      size = 'default',
+      isLoading = false,
+      disabled,
+      leftIcon,
+      rightIcon,
+      children,
+      ...props
     },
-    defaultVariants: {
-      variant: "primary",
-      size: "default",
-    },
+    ref
+  ) => {
+    const baseClasses =
+      'inline-flex items-center justify-center rounded-md font-medium transition-all duration-fast ease-standard outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none';
+
+    const variantClasses = {
+      primary:
+        'bg-brand-primary text-text-inverse hover:bg-brand-accent active:bg-brand-primary border border-transparent shadow-sm',
+      secondary:
+        'bg-surface-elevated text-text-primary hover:bg-surface-overlay active:bg-surface-sunken border border-border-default shadow-sm',
+      ghost:
+        'bg-transparent text-text-primary hover:bg-surface-elevated active:bg-surface-overlay border border-transparent',
+      destructive:
+        'bg-semantic-error text-text-inverse hover:opacity-90 active:opacity-100 border border-transparent shadow-sm',
+    };
+
+    const sizeClasses = {
+      compact: 'h-8 px-3 text-sm gap-2',
+      default: 'h-10 px-4 text-base gap-2',
+    };
+
+    const loadingSpinner = (
+      <svg
+        className="animate-spinner w-4 h-4"
+        xmlns="http://www.w3.org/2000/svg"
+        fill="none"
+        viewBox="0 0 24 24"
+      >
+        <circle
+          className="opacity-25"
+          cx="12"
+          cy="12"
+          r="10"
+          stroke="currentColor"
+          strokeWidth="4"
+        ></circle>
+        <path
+          className="opacity-75"
+          fill="currentColor"
+          d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+        ></path>
+      </svg>
+    );
+
+    return (
+      <button
+        ref={ref}
+        disabled={disabled || isLoading}
+        className={`${baseClasses} ${variantClasses[variant] || variantClasses.primary} ${sizeClasses[size] || sizeClasses.default} ${className}`}
+        {...props}
+      >
+        {isLoading && loadingSpinner}
+        {!isLoading && leftIcon}
+        <span className={isLoading ? 'opacity-0' : 'opacity-100'}>{children}</span>
+        {!isLoading && rightIcon}
+      </button>
+    );
   }
 );
-
-export const Button = React.forwardRef(({ className, variant, size, loading, disabled, children, icon: Icon, ...props }, ref) => {
-  return (
-    <button
-      className={cn(buttonVariants({ variant, size, className }))}
-      disabled={disabled || loading}
-      ref={ref}
-      {...props}
-    >
-      {loading ? (
-        <span className="animate-spinner w-4 h-4 rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
-      ) : Icon ? (
-        <Icon className="w-5 h-5" aria-hidden="true" />
-      ) : null}
-      {children}
-    </button>
-  );
-});
-Button.displayName = "Button";
+Button.displayName = 'Button';

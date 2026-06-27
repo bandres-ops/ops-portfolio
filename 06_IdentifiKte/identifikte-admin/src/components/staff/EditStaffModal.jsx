@@ -1,20 +1,12 @@
 import { useState } from 'react';
-import { X, Loader2, AlertCircle } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import PermissionsGrid from './PermissionsGrid';
-import {
-  DEFAULT_ROLE_PERMISSIONS,
-  ROLE_OPTIONS,
-  STATUS_OPTIONS,
-} from './staffConstants';
+import { DEFAULT_ROLE_PERMISSIONS, ROLE_OPTIONS, STATUS_OPTIONS } from './staffConstants';
+import { Dialog } from '../../components/ui/Dialog';
+import { Input } from '../../components/ui/Input';
+import { Button } from '../../components/ui/Button';
 
-/**
- * Modal para editar rol, permisos y estado de un miembro del staff.
- * Props:
- *   - staff: objeto del miembro a editar
- *   - onClose(): cierra el modal
- *   - onSubmit(staffId, payload): función async del hook useStaff
- */
 export default function EditStaffModal({ staff, onClose, onSubmit }) {
   const toast = useToast();
   const [role, setRole] = useState(staff.role);
@@ -42,9 +34,7 @@ export default function EditStaffModal({ staff, onClose, onSubmit }) {
       toast.success(`Cambios en "${staff.full_name}" guardados correctamente.`);
       onClose();
     } catch (err) {
-      const msg =
-        err.response?.data?.error?.message ||
-        'No se pudo actualizar el staff.';
+      const msg = err.response?.data?.error?.message || 'No se pudo actualizar el staff.';
       setSubmitError(msg);
       toast.error(msg);
     } finally {
@@ -53,123 +43,80 @@ export default function EditStaffModal({ staff, onClose, onSubmit }) {
   };
 
   return (
-    <div
-      className="modal-overlay"
-      onMouseDown={(e) => e.target === e.currentTarget && !loading && onClose()}
+    <Dialog 
+      isOpen={true} 
+      onClose={() => !loading && onClose()} 
+      title="Editar Staff"
+      description={`Modificá el acceso de ${staff.full_name}.`}
+      className="max-w-3xl"
     >
-      <div className="modal-card card staff-modal-card" role="dialog" aria-modal="true">
-        <div className="modal-header">
-          <div>
-            <h2 className="modal-title">Editar Staff</h2>
-            <p className="modal-subtitle">
-              Modificá el acceso de <strong>{staff.full_name}</strong>.
-            </p>
+      {submitError && (
+        <div className="flex items-center gap-2 p-3 mb-4 text-sm text-semantic-error bg-semantic-error/10 border border-semantic-error/20 rounded-md">
+          <AlertCircle size={16} className="shrink-0" />
+          <span>{submitError}</span>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} noValidate className="space-y-6 mt-4">
+        {/* Campos de solo lectura */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium text-text-primary">Nombre Completo</label>
+            <Input value={staff.full_name} disabled readOnly />
           </div>
-          <button
-            type="button"
-            className="modal-close"
-            onClick={onClose}
-            disabled={loading}
-            aria-label="Cerrar"
-          >
-            <X size={18} />
-          </button>
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium text-text-primary">Correo Electrónico</label>
+            <Input value={staff.email} disabled readOnly />
+          </div>
         </div>
 
-        {submitError && (
-          <div className="modal-error">
-            <AlertCircle size={16} />
-            <span>{submitError}</span>
-          </div>
-        )}
-
-        <form className="staff-form" onSubmit={handleSubmit} noValidate>
-          {/* Campos de solo lectura */}
-          <div className="form-row">
-            <div className="form-group">
-              <label>Nombre Completo</label>
-              <input
-                className="input-field"
-                value={staff.full_name}
-                disabled
-                readOnly
-              />
-            </div>
-            <div className="form-group">
-              <label>Correo Electrónico</label>
-              <input
-                className="input-field"
-                value={staff.email}
-                disabled
-                readOnly
-              />
-            </div>
-          </div>
-
-          <div className="form-row">
-            <div className="form-group">
-              <label htmlFor="edit-staff-role">Rol del Evento</label>
-              <select
-                id="edit-staff-role"
-                className="input-field"
-                value={role}
-                onChange={handleRoleChange}
-                disabled={loading}
-              >
-                {ROLE_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="edit-staff-status">Estado del Acceso</label>
-              <select
-                id="edit-staff-status"
-                className="input-field"
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
-                disabled={loading}
-              >
-                {STATUS_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <PermissionsGrid
-            permissions={permissions}
-            onChange={handlePermissionToggle}
-            disabled={loading}
-          />
-
-          <div className="modal-actions">
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={onClose}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label htmlFor="edit-staff-role" className="text-sm font-medium text-text-primary">Rol del Evento</label>
+            <select
+              id="edit-staff-role"
+              className="w-full h-10 px-3 py-2 text-sm bg-surface-base border border-border-default rounded-md focus:outline-none focus:ring-2 focus:ring-brand-primary"
+              value={role}
+              onChange={handleRoleChange}
               disabled={loading}
             >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              className="btn-primary modal-submit"
+              {ROLE_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>{o.label}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="edit-staff-status" className="text-sm font-medium text-text-primary">Estado del Acceso</label>
+            <select
+              id="edit-staff-status"
+              className="w-full h-10 px-3 py-2 text-sm bg-surface-base border border-border-default rounded-md focus:outline-none focus:ring-2 focus:ring-brand-primary"
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
               disabled={loading}
             >
-              {loading && (
-                <Loader2 size={15} className="spinner" style={{ marginRight: 8 }} />
-              )}
-              {loading ? 'Guardando...' : 'Guardar Cambios'}
-            </button>
+              {STATUS_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>{o.label}</option>
+              ))}
+            </select>
           </div>
-        </form>
-      </div>
-    </div>
+        </div>
+
+        <PermissionsGrid
+          permissions={permissions}
+          onChange={handlePermissionToggle}
+          disabled={loading}
+        />
+
+        <div className="pt-6 flex justify-end gap-3 border-t border-border-subtle">
+          <Button type="button" variant="secondary" onClick={onClose} disabled={loading}>
+            Cancelar
+          </Button>
+          <Button type="submit" variant="primary" isLoading={loading}>
+            Guardar Cambios
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }

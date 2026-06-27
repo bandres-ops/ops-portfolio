@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, Loader2, X } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../../context/ToastContext';
-import { useAuth } from '../../context/AuthContext';
+import { Dialog } from '../../components/ui/Dialog';
+import { Input } from '../../components/ui/Input';
+import { Button } from '../../components/ui/Button';
 
 const STATUS_OPTIONS = [
   { value: 'draft', label: 'Borrador' },
@@ -12,8 +14,6 @@ const STATUS_OPTIONS = [
 ];
 
 export default function EditEventModal({ open, onClose, onSaved, event }) {
-  const { user } = useAuth();
-
   const toast = useToast();
   const [form, setForm] = useState({
     name: '',
@@ -54,21 +54,6 @@ export default function EditEventModal({ open, onClose, onSaved, event }) {
     setErrors({});
     setSubmitError('');
   }, [open, event]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape' && !loading) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    document.body.style.overflow = 'hidden';
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      document.body.style.overflow = '';
-    };
-  }, [open, loading, onClose]);
 
   if (!open || !event) return null;
 
@@ -154,137 +139,140 @@ export default function EditEventModal({ open, onClose, onSaved, event }) {
   };
 
   return (
-    <div className="modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && !loading && onClose()}>
-      <div className="modal-card card event-modal" role="dialog" aria-modal="true" aria-labelledby="edit-event-title">
-        <div className="modal-header">
-          <div>
-            <h2 id="edit-event-title" className="modal-title">Editar Evento</h2>
-            <p className="modal-subtitle">Modificá los datos generales del evento.</p>
+    <Dialog 
+      isOpen={true} 
+      onClose={() => !loading && onClose()} 
+      title="Editar Evento"
+      description="Modificá los datos generales del evento."
+      className="max-w-3xl"
+    >
+      {submitError && (
+        <div className="flex items-center gap-2 p-3 mb-4 text-sm text-semantic-error bg-semantic-error/10 border border-semantic-error/20 rounded-md">
+          <AlertCircle size={16} className="shrink-0" />
+          <span>{submitError}</span>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} noValidate className="space-y-6 mt-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="md:col-span-2 space-y-1.5">
+            <label htmlFor="event-edit-name" className="text-sm font-medium text-text-primary">Nombre</label>
+            <Input
+              id="event-edit-name"
+              value={form.name}
+              onChange={handleChange('name')}
+              placeholder="Nombre del evento"
+              error={!!errors.name}
+            />
+            {errors.name && <span className="text-xs text-semantic-error">{errors.name}</span>}
           </div>
-          <button type="button" className="modal-close" onClick={onClose} disabled={loading} aria-label="Cerrar modal">
-            <X size={18} />
-          </button>
+
+          <div className="md:col-span-2 space-y-1.5">
+            <label htmlFor="event-edit-description" className="text-sm font-medium text-text-primary">Descripción</label>
+            <textarea
+              id="event-edit-description"
+              className={`w-full px-3 py-2 text-sm bg-surface-base border ${errors.description ? 'border-semantic-error focus:ring-semantic-error' : 'border-border-default focus:ring-brand-primary'} rounded-md focus:outline-none focus:ring-2 resize-y min-h-[110px]`}
+              value={form.description}
+              onChange={handleChange('description')}
+              placeholder="Breve descripción del evento"
+              rows={4}
+            />
+            {errors.description && <span className="text-xs text-semantic-error">{errors.description}</span>}
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="event-edit-start" className="text-sm font-medium text-text-primary">Fecha inicio</label>
+            <Input
+              id="event-edit-start"
+              type="datetime-local"
+              value={form.startDate}
+              onChange={handleChange('startDate')}
+              error={!!errors.startDate}
+            />
+            {errors.startDate && <span className="text-xs text-semantic-error">{errors.startDate}</span>}
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="event-edit-end" className="text-sm font-medium text-text-primary">Fecha fin</label>
+            <Input
+              id="event-edit-end"
+              type="datetime-local"
+              value={form.endDate}
+              onChange={handleChange('endDate')}
+              error={!!errors.endDate}
+            />
+            {errors.endDate && <span className="text-xs text-semantic-error">{errors.endDate}</span>}
+          </div>
+
+          <div className="md:col-span-2 space-y-1.5">
+            <label htmlFor="event-edit-location" className="text-sm font-medium text-text-primary">Ubicación</label>
+            <Input
+              id="event-edit-location"
+              value={form.location}
+              onChange={handleChange('location')}
+              placeholder="Dirección, ciudad o lugar"
+              error={!!errors.location}
+            />
+            {errors.location && <span className="text-xs text-semantic-error">{errors.location}</span>}
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="event-edit-capacity" className="text-sm font-medium text-text-primary">Capacidad</label>
+            <Input
+              id="event-edit-capacity"
+              type="number"
+              min="1"
+              step="1"
+              value={form.capacity}
+              onChange={handleChange('capacity')}
+              placeholder="0"
+              error={!!errors.capacity}
+            />
+            {errors.capacity && <span className="text-xs text-semantic-error">{errors.capacity}</span>}
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="event-edit-price" className="text-sm font-medium text-text-primary">Precio</label>
+            <Input
+              id="event-edit-price"
+              type="number"
+              min="0"
+              step="0.01"
+              value={form.price}
+              onChange={handleChange('price')}
+              placeholder="0.00"
+              error={!!errors.price}
+            />
+            {errors.price && <span className="text-xs text-semantic-error">{errors.price}</span>}
+          </div>
+
+          <div className="md:col-span-2 space-y-1.5">
+            <label htmlFor="event-edit-status" className="text-sm font-medium text-text-primary">Estado</label>
+            <select
+              id="event-edit-status"
+              className="w-full h-10 px-3 py-2 text-sm bg-surface-base border border-border-default rounded-md focus:outline-none focus:ring-2 focus:ring-brand-primary"
+              value={form.status}
+              onChange={handleChange('status')}
+            >
+              {STATUS_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            {errors.status && <span className="text-xs text-semantic-error">{errors.status}</span>}
+          </div>
         </div>
 
-        {submitError && <div className="modal-error"><AlertCircle size={16} />{submitError}</div>}
-
-        <form className="event-form" onSubmit={handleSubmit} noValidate>
-          <div className="form-grid">
-            <div className="form-group form-span-2">
-              <label htmlFor="event-edit-name">Nombre</label>
-              <input
-                id="event-edit-name"
-                className="input-field"
-                value={form.name}
-                onChange={handleChange('name')}
-                placeholder="Nombre del evento"
-              />
-              {errors.name && <span className="field-error">{errors.name}</span>}
-            </div>
-
-            <div className="form-group form-span-2">
-              <label htmlFor="event-edit-description">Descripción</label>
-              <textarea
-                id="event-edit-description"
-                className="input-field event-textarea"
-                value={form.description}
-                onChange={handleChange('description')}
-                placeholder="Breve descripción del evento"
-                rows={4}
-              />
-              {errors.description && <span className="field-error">{errors.description}</span>}
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="event-edit-start">Fecha inicio</label>
-              <input
-                id="event-edit-start"
-                type="datetime-local"
-                className="input-field"
-                value={form.startDate}
-                onChange={handleChange('startDate')}
-              />
-              {errors.startDate && <span className="field-error">{errors.startDate}</span>}
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="event-edit-end">Fecha fin</label>
-              <input
-                id="event-edit-end"
-                type="datetime-local"
-                className="input-field"
-                value={form.endDate}
-                onChange={handleChange('endDate')}
-              />
-              {errors.endDate && <span className="field-error">{errors.endDate}</span>}
-            </div>
-
-            <div className="form-group form-span-2">
-              <label htmlFor="event-edit-location">Ubicación</label>
-              <input
-                id="event-edit-location"
-                className="input-field"
-                value={form.location}
-                onChange={handleChange('location')}
-                placeholder="Dirección, ciudad o lugar"
-              />
-              {errors.location && <span className="field-error">{errors.location}</span>}
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="event-edit-capacity">Capacidad</label>
-              <input
-                id="event-edit-capacity"
-                type="number"
-                min="1"
-                step="1"
-                className="input-field"
-                value={form.capacity}
-                onChange={handleChange('capacity')}
-                placeholder="0"
-              />
-              {errors.capacity && <span className="field-error">{errors.capacity}</span>}
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="event-edit-price">Precio</label>
-              <input
-                id="event-edit-price"
-                type="number"
-                min="0"
-                step="0.01"
-                className="input-field"
-                value={form.price}
-                onChange={handleChange('price')}
-                placeholder="0.00"
-              />
-              {errors.price && <span className="field-error">{errors.price}</span>}
-            </div>
-
-            <div className="form-group form-span-2">
-              <label htmlFor="event-edit-status">Estado</label>
-              <select id="event-edit-status" className="input-field" value={form.status} onChange={handleChange('status')}>
-                {STATUS_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-              {errors.status && <span className="field-error">{errors.status}</span>}
-            </div>
-          </div>
-
-          <div className="modal-actions">
-            <button type="button" className="btn-secondary" onClick={onClose} disabled={loading}>
-              Cancelar
-            </button>
-            <button type="submit" className="btn-primary modal-submit" disabled={loading}>
-              {loading ? <Loader2 size={16} className="spinner" /> : null}
-              {loading ? 'Guardando...' : 'Guardar cambios'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div className="pt-6 flex justify-end gap-3 border-t border-border-subtle">
+          <Button type="button" variant="secondary" onClick={onClose} disabled={loading}>
+            Cancelar
+          </Button>
+          <Button type="submit" variant="primary" isLoading={loading}>
+            Guardar cambios
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }

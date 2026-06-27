@@ -13,9 +13,9 @@ export default function Splash() {
   }, [navigate]);
 
   return (
-    <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'var(--bg)' }}>
-      <h1 style={{ fontSize: '42px', color: 'var(--primary)', marginBottom: '24px' }}>IdentifiKte</h1>
-      <Loader2 size={32} className="spin" color="var(--text-soft)" />
+    <div className="min-h-screen flex flex-col items-center justify-center bg-surface-base">
+      <h1 className="text-5xl font-black text-brand-primary mb-8 tracking-tighter">IdentifiKte</h1>
+      <Loader2 size={32} className="animate-spin text-text-secondary" />
     </div>
   );
 }

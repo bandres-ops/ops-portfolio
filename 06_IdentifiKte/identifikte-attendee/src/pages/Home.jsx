@@ -4,8 +4,9 @@ import { MobileShell } from '../components/layout/MobileShell';
 import { useAuth } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
 import { getMyEvents } from '../services/attendeeService';
-import { SkeletonCard, SkeletonProfile } from '../components/ui/Skeleton';
+import { SkeletonCard } from '../components/ui/Skeleton';
 import { EmptyState } from '../components/ui/EmptyState';
+import { Card } from '../components/ui/Card';
 
 export default function Home() {
   const { user } = useAuth();
@@ -30,24 +31,24 @@ export default function Home() {
 
   return (
     <MobileShell>
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+      <header className="flex justify-between items-center mb-6">
         <div>
-          <h2 style={{ fontSize: '18px', color: 'var(--text-soft)' }}>Hola,</h2>
-          <h1 style={{ fontSize: '28px', color: 'var(--text)' }}>{user?.fullName?.split(' ')[0] || 'Asistente'}</h1>
+          <h2 className="text-lg text-text-secondary">Hola,</h2>
+          <h1 className="text-3xl font-bold text-text-primary">{user?.fullName?.split(' ')[0] || 'Asistente'}</h1>
         </div>
-        <button style={{ background: 'var(--surface-glass-dark)', padding: '12px', borderRadius: '50%' }}>
-          <Bell size={24} color="white" />
+        <button className="p-3 rounded-full bg-surface-overlay hover:bg-surface-sunken transition-colors">
+          <Bell size={24} className="text-text-primary" />
         </button>
       </header>
 
-      <section style={{ marginBottom: '32px' }}>
-        <h3 style={{ fontSize: '20px', marginBottom: '16px' }}>Próximos Eventos</h3>
+      <section className="mb-8">
+        <h3 className="text-xl font-bold mb-4">Próximos Eventos</h3>
         
         {loading ? (
-          <>
+          <div className="flex flex-col gap-4">
             <SkeletonCard />
             <SkeletonCard />
-          </>
+          </div>
         ) : registrations.length === 0 ? (
           <EmptyState 
             icon={CalendarX2} 
@@ -55,33 +56,42 @@ export default function Home() {
             message="No tienes ningún evento próximo en tu agenda. ¡Explora nuevos festivales y vuelve pronto!"
           />
         ) : (
-          registrations.map((reg) => (
-            <Link to={`/events/${reg.eventId}`} key={reg.id} className="glass-card" style={{ padding: 0, overflow: 'hidden', display: 'block', textDecoration: 'none', color: 'inherit', marginBottom: '16px' }}>
-              <div style={{ height: '160px', background: 'linear-gradient(to bottom, transparent, #0a0a0a), url("https://images.unsplash.com/photo-1540039155732-68ee23e15b51?auto=format&fit=crop&q=80&w=800") center/cover' }}></div>
-              <div style={{ padding: '20px' }}>
-                <span style={{ color: 'var(--primary)', fontSize: '14px', fontWeight: 600 }}>TICKET: {reg.status}</span>
-                <h4 style={{ fontSize: '22px', margin: '4px 0' }}>{reg.Event?.name || 'Evento'}</h4>
-                <p style={{ color: 'var(--text-soft)', fontSize: '14px' }}>{reg.Event?.location || 'Ubicación'}</p>
-              </div>
-            </Link>
-          ))
+          <div className="flex flex-col gap-4">
+            {registrations.map((reg) => (
+              <Link to={`/events/${reg.eventId}`} key={reg.id} className="block group">
+                <Card className="p-0 overflow-hidden hover:border-brand-primary transition-colors">
+                  <div 
+                    className="h-40 w-full bg-cover bg-center" 
+                    style={{ backgroundImage: 'linear-gradient(to bottom, transparent, var(--color-surface-base)), url("https://images.unsplash.com/photo-1540039155732-68ee23e15b51?auto=format&fit=crop&q=80&w=800")' }}
+                  />
+                  <div className="p-5">
+                    <span className="text-brand-primary text-sm font-semibold tracking-wide uppercase">TICKET: {reg.status}</span>
+                    <h4 className="text-2xl font-bold mt-1 mb-1">{reg.Event?.name || 'Evento'}</h4>
+                    <p className="text-text-secondary text-sm">{reg.Event?.location || 'Ubicación'}</p>
+                  </div>
+                </Card>
+              </Link>
+            ))}
+          </div>
         )}
       </section>
 
       {!loading && registrations.length > 0 && (
         <section>
-          <h3 style={{ fontSize: '20px', marginBottom: '16px' }}>Tus Entradas Activas</h3>
-          {registrations.map(reg => (
-            <div key={reg.id} className="glass-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-              <div>
-                <h4 style={{ fontSize: '18px', marginBottom: '4px' }}>{reg.Event?.name || 'Evento'}</h4>
-                <p style={{ color: 'var(--text-soft)', fontSize: '14px' }}>Ticket {reg.status}</p>
-              </div>
-              <div style={{ background: 'rgba(16, 185, 129, 0.2)', color: 'var(--success)', padding: '8px 12px', borderRadius: '12px', fontSize: '12px', fontWeight: 600 }}>
-                {reg.id.slice(0, 8)}
-              </div>
-            </div>
-          ))}
+          <h3 className="text-xl font-bold mb-4">Tus Entradas Activas</h3>
+          <div className="flex flex-col gap-3">
+            {registrations.map(reg => (
+              <Card key={reg.id} className="flex justify-between items-center p-4">
+                <div>
+                  <h4 className="text-lg font-bold mb-1">{reg.Event?.name || 'Evento'}</h4>
+                  <p className="text-text-secondary text-sm">Ticket {reg.status}</p>
+                </div>
+                <div className="bg-semantic-success/20 text-semantic-success px-3 py-2 rounded-xl text-xs font-bold font-mono">
+                  {reg.id.slice(0, 8)}
+                </div>
+              </Card>
+            ))}
+          </div>
         </section>
       )}
     </MobileShell>

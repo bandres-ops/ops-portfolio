@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import ConditionalLogicEditor from './ConditionalLogicEditor';
 import RichTextLabel from './RichTextLabel';
+import { Card } from '../ui/Card';
+import { Button } from '../ui/Button';
 import {
   getFieldKindLabel,
   normalizeFieldKey,
@@ -90,28 +92,36 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
   const isDisplay = DISPLAY_FIELD_TYPES.includes(form.type);
 
   return (
-    <div className="builder-modal-overlay">
-      <div className="builder-modal card">
-        <div className="builder-modal-header">
+    <div className="fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+      <Card className="w-full max-w-[760px] max-h-[90vh] overflow-y-auto bg-surface-elevated p-6 sm:p-8 shadow-2xl flex flex-col">
+        <div className="flex items-start justify-between gap-4 mb-6 shrink-0">
           <div>
-            <span className="builder-modal-kicker">Editor de campo</span>
-            <h3>{field.system ? 'Campo del sistema' : isDisplay ? 'Elemento visual' : 'Campo personalizado'}</h3>
+            <span className="block text-xs font-bold uppercase tracking-widest text-brand-primary mb-1">Editor de campo</span>
+            <h3 className="text-xl font-bold text-text-primary">{field.system ? 'Campo del sistema' : isDisplay ? 'Elemento visual' : 'Campo personalizado'}</h3>
           </div>
-          <button type="button" className="builder-icon-btn" onClick={onClose}>
-            <X size={18} />
+          <button 
+            type="button" 
+            className="p-2 -mr-2 -mt-2 text-text-tertiary hover:text-text-primary rounded-lg hover:bg-surface-overlay transition-colors" 
+            onClick={onClose}
+          >
+            <X size={20} />
           </button>
         </div>
 
-        {error && <div className="builder-alert builder-alert-error">{error}</div>}
+        {error && (
+          <div className="mb-6 p-4 bg-semantic-error/10 border border-semantic-error/30 text-semantic-error rounded-xl font-medium text-sm shrink-0">
+            {error}
+          </div>
+        )}
 
-        <form className="builder-editor-form" onSubmit={handleSubmit}>
+        <form className="flex flex-col gap-6" onSubmit={handleSubmit}>
           {!isDisplay && (
-            <div className="builder-grid">
-              <div className="builder-field">
-                <label><span>Etiqueta</span></label>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="flex flex-col gap-2">
+                <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Etiqueta</label>
                 <input
                   type="text"
-                  className="registration-control"
+                  className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
                   value={form.label}
                   onChange={(e) => setForm({ ...form, label: e.target.value })}
                   placeholder="Ej: Nombre de tu mascota"
@@ -119,23 +129,23 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
                 />
               </div>
 
-              <div className="builder-field">
-                <label><span>Key (Interno)</span></label>
+              <div className="flex flex-col gap-2">
+                <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Key (Interno)</label>
                 <input
                   type="text"
-                  className="registration-control"
+                  className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm disabled:bg-surface-overlay disabled:text-text-tertiary disabled:cursor-not-allowed"
                   value={form.key}
                   onChange={(e) => setForm({ ...form, key: e.target.value })}
                   disabled={form.system}
                   placeholder="ej_nombre_mascota"
                 />
-                {form.system && <small>La key de los campos del sistema no se puede cambiar.</small>}
+                {form.system && <small className="text-xs text-text-tertiary">La key de los campos del sistema no se puede cambiar.</small>}
               </div>
 
-              <div className="builder-field">
-                <label><span>Tipo</span></label>
+              <div className="flex flex-col gap-2">
+                <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Tipo</label>
                 <select
-                  className="registration-control"
+                  className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm disabled:bg-surface-overlay disabled:text-text-tertiary disabled:cursor-not-allowed"
                   value={form.type}
                   onChange={(e) => setForm({ ...form, type: e.target.value })}
                   disabled={form.system}
@@ -160,15 +170,16 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
               </div>
 
               {!isDisplay && (
-                <div className="builder-field-inline">
+                <div className="flex items-center gap-2 self-end px-3 py-2.5 border border-border-default rounded-lg bg-surface-white h-[42px]">
                   <input
                     type="checkbox"
                     id="req-checkbox"
                     checked={form.required}
                     onChange={(e) => setForm({ ...form, required: e.target.checked })}
+                    className="rounded text-brand-primary focus:ring-brand-primary cursor-pointer"
                   />
-                  <label htmlFor="req-checkbox">
-                    <span>Requerido</span>
+                  <label htmlFor="req-checkbox" className="text-sm font-semibold text-text-primary cursor-pointer select-none">
+                    Requerido
                   </label>
                 </div>
               )}
@@ -176,8 +187,8 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
           )}
 
           {isDisplay && (
-            <div className="builder-field">
-              <label><span>Contenido ({form.type === 'heading' ? 'Encabezado' : 'Párrafo'})</span></label>
+            <div className="flex flex-col gap-2">
+              <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Contenido ({form.type === 'heading' ? 'Encabezado' : 'Párrafo'})</label>
               <RichTextLabel
                 value={form.richText}
                 type={form.type}
@@ -187,55 +198,55 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
           )}
 
           {form.type === 'file' && (
-            <div className="builder-field builder-span-2">
-              <label><span>Tipos permitidos (accept)</span></label>
+            <div className="flex flex-col gap-2 md:col-span-2">
+              <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Tipos permitidos (accept)</label>
               <input
                 type="text"
-                className="registration-control"
+                className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
                 value={form.accept || ''}
                 onChange={(e) => setForm({ ...form, accept: e.target.value })}
                 placeholder="Ej: image/*,.pdf"
               />
-              <small>Formatos que el navegador dejará seleccionar separados por comas.</small>
+              <small className="text-xs text-text-tertiary">Formatos que el navegador dejará seleccionar separados por comas.</small>
             </div>
           )}
 
           {(form.type === 'select' || form.type === 'radio') && (
-            <div className="builder-field builder-span-2">
-              <label><span>Opciones (Una por línea)</span></label>
+            <div className="flex flex-col gap-2 md:col-span-2">
+              <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Opciones (Una por línea)</label>
               <textarea
-                className="registration-control builder-textarea"
+                className="w-full min-h-[110px] px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm resize-y"
                 value={form.optionsText}
                 onChange={(e) => setForm({ ...form, optionsText: e.target.value })}
                 placeholder="valor_1|Etiqueta 1&#10;valor_2|Etiqueta 2|Precio"
               />
-              <small>
-                Formato: <code>valor|Etiqueta</code> o <code>valor|Etiqueta|Precio</code>. Si el usuario elige esta opción, el precio se sumará al total.
+              <small className="text-xs text-text-tertiary">
+                Formato: <code className="bg-surface-overlay px-1 rounded">valor|Etiqueta</code> o <code className="bg-surface-overlay px-1 rounded">valor|Etiqueta|Precio</code>. Si el usuario elige esta opción, el precio se sumará al total.
               </small>
             </div>
           )}
 
           {(form.type === 'checkbox' || form.type === 'number') && (
-            <div className="builder-field">
-              <label><span>Precio (Opcional)</span></label>
+            <div className="flex flex-col gap-2">
+              <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Precio (Opcional)</label>
               <input
                 type="number"
-                className="registration-control"
+                className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
                 value={form.price}
                 onChange={(e) => setForm({ ...form, price: e.target.value })}
                 placeholder="Ej: 5000"
               />
-              <small>{form.type === 'number' ? 'Se multiplicará por la cantidad ingresada.' : 'Se sumará al total si se marca.'}</small>
+              <small className="text-xs text-text-tertiary">{form.type === 'number' ? 'Se multiplicará por la cantidad ingresada.' : 'Se sumará al total si se marca.'}</small>
             </div>
           )}
 
           {!isDisplay && (
-            <div className="builder-grid">
-              <div className="builder-field">
-                <label><span>Texto de ayuda (Opcional)</span></label>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="flex flex-col gap-2">
+                <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Texto de ayuda (Opcional)</label>
                 <input
                   type="text"
-                  className="registration-control"
+                  className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
                   value={form.helpText}
                   onChange={(e) => setForm({ ...form, helpText: e.target.value })}
                   placeholder="Ej: Escribe tu nombre tal cual aparece en tu DNI"
@@ -243,11 +254,11 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
               </div>
 
               {form.type !== 'checkbox' && form.type !== 'file' && (
-                <div className="builder-field">
-                  <label><span>Placeholder (Opcional)</span></label>
+                <div className="flex flex-col gap-2">
+                  <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Placeholder (Opcional)</label>
                   <input
                     type="text"
-                    className="registration-control"
+                    className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
                     value={form.placeholder}
                     onChange={(e) => setForm({ ...form, placeholder: e.target.value })}
                   />
@@ -256,20 +267,20 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
 
               {form.type === 'number' && (
                 <>
-                  <div className="builder-field">
-                    <label><span>Mínimo</span></label>
+                  <div className="flex flex-col gap-2">
+                    <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Mínimo</label>
                     <input
                       type="number"
-                      className="registration-control"
+                      className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
                       value={form.min}
                       onChange={(e) => setForm({ ...form, min: e.target.value })}
                     />
                   </div>
-                  <div className="builder-field">
-                    <label><span>Máximo</span></label>
+                  <div className="flex flex-col gap-2">
+                    <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Máximo</label>
                     <input
                       type="number"
-                      className="registration-control"
+                      className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
                       value={form.max}
                       onChange={(e) => setForm({ ...form, max: e.target.value })}
                     />
@@ -287,16 +298,16 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
             />
           )}
 
-          <div className="builder-modal-actions">
-            <button type="button" className="btn-secondary" onClick={onClose}>
+          <div className="flex flex-col sm:flex-row justify-end gap-3 pt-6 border-t border-border-default">
+            <Button type="button" variant="secondary" onClick={onClose} className="sm:w-auto w-full justify-center">
               Cancelar
-            </button>
-            <button type="submit" className="btn-primary">
+            </Button>
+            <Button type="submit" className="sm:w-auto w-full justify-center">
               Guardar campo
-            </button>
+            </Button>
           </div>
         </form>
-      </div>
+      </Card>
     </div>
   );
 }

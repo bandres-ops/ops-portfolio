@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertCircle, ChevronDown, ChevronUp, Loader2, Search, X } from 'lucide-react';
+import { AlertCircle, ChevronDown, ChevronUp, Search } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../context/AuthContext';
+import { Dialog } from '../../components/ui/Dialog';
+import { Input } from '../../components/ui/Input';
+import { Button } from '../../components/ui/Button';
+import { Loader } from '../../components/ui/Loader';
 
 const ADMIN_PAGE_SIZE = 8;
 
@@ -34,49 +38,8 @@ const formatAdminLabel = (admin) => {
 export default function CreateEventModal({ open, onClose, onCreated }) {
   const { user } = useAuth();
   const isAdmin = user?.accessScope === 'admin';
-  
-  function validate(values) {
-    const errors = {};
-    if (!values.name.trim()) errors.name = 'El nombre es obligatorio.';
-    if (!values.startDate) errors.startDate = 'La fecha de inicio es obligatoria.';
-    if (!values.endDate) errors.endDate = 'La fecha de fin es obligatoria.';
-    if (!values.location.trim()) errors.location = 'La ubicacion es obligatoria.';
-    if (!values.capacity.trim()) errors.capacity = 'La capacidad es obligatoria.';
-    if (!values.price.trim()) errors.price = 'El precio es obligatorio.';
-    if (!values.status) errors.status = 'El estado es obligatorio.';
-    if (!isAdmin && !values.adminId) errors.adminId = 'Debes seleccionar un administrador.';
-
-    const capacity = Number(values.capacity);
-    if (values.capacity && (!Number.isInteger(capacity) || capacity <= 0)) {
-      errors.capacity = 'La capacidad debe ser un numero entero mayor a 0.';
-    }
-
-    const price = Number(values.price);
-    if (values.price && (Number.isNaN(price) || price < 0)) {
-      errors.price = 'El precio debe ser un numero mayor o igual a 0.';
-    }
-
-    if (values.startDate && values.endDate) {
-      const start = new Date(values.startDate);
-      const end = new Date(values.endDate);
-
-      if (Number.isNaN(start.getTime())) {
-        errors.startDate = 'La fecha de inicio no es valida.';
-      }
-
-      if (Number.isNaN(end.getTime())) {
-        errors.endDate = 'La fecha de fin no es valida.';
-      }
-
-      if (!errors.startDate && !errors.endDate && end <= start) {
-        errors.endDate = 'La fecha de fin debe ser posterior a la de inicio.';
-      }
-    }
-
-    return errors;
-  }
-
   const toast = useToast();
+  
   const [form, setForm] = useState(initialForm);
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
@@ -85,12 +48,7 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
   const [adminSearch, setAdminSearch] = useState('');
   const [adminPage, setAdminPage] = useState(1);
   const [adminOptions, setAdminOptions] = useState([]);
-  const [adminPagination, setAdminPagination] = useState({
-    page: 1,
-    limit: ADMIN_PAGE_SIZE,
-    total: 0,
-    pages: 0,
-  });
+  const [adminPagination, setAdminPagination] = useState({ page: 1, limit: ADMIN_PAGE_SIZE, total: 0, pages: 0 });
   const [adminLoading, setAdminLoading] = useState(false);
   const [adminError, setAdminError] = useState('');
   const [adminDropdownOpen, setAdminDropdownOpen] = useState(false);
@@ -99,28 +57,7 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
   const selectedAdminIdRef = useRef('');
 
   useEffect(() => {
-    if (!open) {
-      return undefined;
-    }
-
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape' && !loading) {
-        onClose();
-      }
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-    document.body.style.overflow = 'hidden';
-
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      document.body.style.overflow = '';
-    };
-  }, [open, loading, onClose]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-
+    if (!open) return;
     setForm(initialForm);
     setErrors({});
     setSubmitError('');
@@ -128,28 +65,19 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
     setAdminSearch('');
     setAdminPage(1);
     setAdminOptions([]);
-    setAdminPagination({
-      page: 1,
-      limit: ADMIN_PAGE_SIZE,
-      total: 0,
-      pages: 0,
-    });
+    setAdminPagination({ page: 1, limit: ADMIN_PAGE_SIZE, total: 0, pages: 0 });
     setAdminError('');
     setAdminDropdownOpen(true);
     setSelectedAdmin(null);
     setAdminReloadToken(0);
     selectedAdminIdRef.current = '';
-
-    return undefined;
   }, [open]);
 
   useEffect(() => {
-    if (!open) return undefined;
-
+    if (!open) return;
     const timer = window.setTimeout(() => {
       setAdminSearch(adminQuery.trim());
     }, 250);
-
     return () => window.clearTimeout(timer);
   }, [adminQuery, open]);
 
@@ -159,37 +87,24 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
   }, [adminSearch, open]);
 
   useEffect(() => {
-    if (!open) return undefined;
-
+    if (!open) return;
     let cancelled = false;
 
     const loadAdmins = async () => {
       setAdminLoading(true);
       setAdminError('');
-
       try {
         const { data } = await api.get('/api/superadmin/admins', {
-          params: {
-            page: adminPage,
-            limit: ADMIN_PAGE_SIZE,
-            ...(adminSearch ? { search: adminSearch } : {}),
-          },
+          params: { page: adminPage, limit: ADMIN_PAGE_SIZE, ...(adminSearch ? { search: adminSearch } : {}) },
         });
-
         if (cancelled) return;
-
         const nextAdmins = data?.data?.admins || [];
         const nextPagination = data?.data?.pagination || {
-          page: adminPage,
-          limit: ADMIN_PAGE_SIZE,
-          total: nextAdmins.length,
-          pages: nextAdmins.length ? 1 : 0,
+          page: adminPage, limit: ADMIN_PAGE_SIZE, total: nextAdmins.length, pages: nextAdmins.length ? 1 : 0,
         };
-
         setAdminOptions(nextAdmins);
         setAdminPagination(nextPagination);
         setAdminDropdownOpen(true);
-
         if (!selectedAdminIdRef.current && nextAdmins[0]) {
           setForm((current) => ({ ...current, adminId: nextAdmins[0].id }));
           setSelectedAdmin(nextAdmins[0]);
@@ -197,38 +112,52 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
         }
       } catch (err) {
         if (cancelled) return;
-
-        const message =
-          err.response?.data?.error?.message ||
-          'No se pudieron cargar los administradores.';
-
-        setAdminError(message);
+        setAdminError(err.response?.data?.error?.message || 'No se pudieron cargar los administradores.');
         setAdminOptions([]);
-        setAdminPagination({
-          page: adminPage,
-          limit: ADMIN_PAGE_SIZE,
-          total: 0,
-          pages: 0,
-        });
+        setAdminPagination({ page: adminPage, limit: ADMIN_PAGE_SIZE, total: 0, pages: 0 });
       } finally {
-        if (!cancelled) {
-          setAdminLoading(false);
-        }
+        if (!cancelled) setAdminLoading(false);
       }
     };
-
     loadAdmins();
-
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [open, adminPage, adminSearch, adminReloadToken]);
 
   if (!open) return null;
 
+  function validate(values) {
+    const errs = {};
+    if (!values.name.trim()) errs.name = 'El nombre es obligatorio.';
+    if (!values.startDate) errs.startDate = 'La fecha de inicio es obligatoria.';
+    if (!values.endDate) errs.endDate = 'La fecha de fin es obligatoria.';
+    if (!values.location.trim()) errs.location = 'La ubicacion es obligatoria.';
+    if (!values.capacity.trim()) errs.capacity = 'La capacidad es obligatoria.';
+    if (!values.price.trim()) errs.price = 'El precio es obligatorio.';
+    if (!values.status) errs.status = 'El estado es obligatorio.';
+    if (!isAdmin && !values.adminId) errs.adminId = 'Debes seleccionar un administrador.';
+
+    const capacity = Number(values.capacity);
+    if (values.capacity && (!Number.isInteger(capacity) || capacity <= 0)) {
+      errs.capacity = 'La capacidad debe ser un numero entero mayor a 0.';
+    }
+    const price = Number(values.price);
+    if (values.price && (Number.isNaN(price) || price < 0)) {
+      errs.price = 'El precio debe ser un numero mayor o igual a 0.';
+    }
+    if (values.startDate && values.endDate) {
+      const start = new Date(values.startDate);
+      const end = new Date(values.endDate);
+      if (Number.isNaN(start.getTime())) errs.startDate = 'La fecha de inicio no es valida.';
+      if (Number.isNaN(end.getTime())) errs.endDate = 'La fecha de fin no es valida.';
+      if (!errs.startDate && !errs.endDate && end <= start) {
+        errs.endDate = 'La fecha de fin debe ser posterior a la de inicio.';
+      }
+    }
+    return errs;
+  }
+
   const handleChange = (field) => (event) => {
-    const value = event.target.value;
-    setForm((current) => ({ ...current, [field]: value }));
+    setForm((current) => ({ ...current, [field]: event.target.value }));
     setErrors((current) => ({ ...current, [field]: undefined }));
     setSubmitError('');
   };
@@ -245,10 +174,8 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
   const handleSubmit = async (event) => {
     event.preventDefault();
     setSubmitError('');
-
     const nextErrors = validate(form);
     setErrors(nextErrors);
-
     if (Object.keys(nextErrors).length > 0) return;
 
     setLoading(true);
@@ -256,36 +183,21 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
       const payload = {
         name: form.name.trim(),
         description: form.description.trim() || null,
-        dates: {
-          startDate: new Date(form.startDate).toISOString(),
-          endDate: new Date(form.endDate).toISOString(),
-        },
-        location: {
-          address: form.location.trim(),
-        },
-        settings: {
-          capacity: Number(form.capacity),
-          price: Number(form.price),
-        },
+        dates: { startDate: new Date(form.startDate).toISOString(), endDate: new Date(form.endDate).toISOString() },
+        location: { address: form.location.trim() },
+        settings: { capacity: Number(form.capacity), price: Number(form.price) },
         adminId: form.adminId,
       };
-
       const { data } = await api.post('/api/superadmin/events', payload);
       const createdEvent = data?.data?.event;
-
       if (createdEvent?.id && form.status !== 'active') {
-        await api.patch(`/api/superadmin/events/${createdEvent.id}`, {
-          status: form.status,
-        });
+        await api.patch(`/api/superadmin/events/${createdEvent.id}`, { status: form.status });
       }
-
       onCreated?.();
       toast.success(`Evento "${form.name.trim()}" creado exitosamente.`);
       onClose();
     } catch (err) {
-      const msg =
-        err.response?.data?.error?.message ||
-        'No se pudo crear el evento. Revisa los datos e intenta de nuevo.';
+      const msg = err.response?.data?.error?.message || 'No se pudo crear el evento. Revisa los datos e intenta de nuevo.';
       setSubmitError(msg);
       toast.error(msg);
     } finally {
@@ -297,238 +209,221 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
   const hasAdmins = adminOptions.length > 0;
 
   return (
-    <div className="modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && !loading && onClose()}>
-      <div className="modal-card card event-modal" role="dialog" aria-modal="true" aria-labelledby="create-event-title">
-        <div className="modal-header">
-          <div>
-            <h2 id="create-event-title" className="modal-title">Crear Evento</h2>
-            <p className="modal-subtitle">Completa los datos para publicar un nuevo evento desde SuperAdmin.</p>
-          </div>
-          <button type="button" className="modal-close" onClick={onClose} disabled={loading} aria-label="Cerrar modal">
-            <X size={18} />
-          </button>
+    <Dialog 
+      isOpen={true} 
+      onClose={() => !loading && onClose()} 
+      title="Crear Evento"
+      description="Completa los datos para publicar un nuevo evento desde SuperAdmin."
+      className="max-w-3xl"
+    >
+      {submitError && (
+        <div className="flex items-center gap-2 p-3 mb-4 text-sm text-semantic-error bg-semantic-error/10 border border-semantic-error/20 rounded-md">
+          <AlertCircle size={16} className="shrink-0" />
+          <span>{submitError}</span>
         </div>
+      )}
 
-        {submitError && <div className="modal-error">{submitError}</div>}
+      <form onSubmit={handleSubmit} noValidate className="space-y-6 mt-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="md:col-span-2 space-y-1.5">
+            <label htmlFor="event-name" className="text-sm font-medium text-text-primary">Nombre</label>
+            <Input
+              id="event-name"
+              value={form.name}
+              onChange={handleChange('name')}
+              placeholder="Nombre del evento"
+              error={!!errors.name}
+            />
+            {errors.name && <span className="text-xs text-semantic-error">{errors.name}</span>}
+          </div>
 
-        <form className="event-form" onSubmit={handleSubmit} noValidate>
-          <div className="form-grid">
-            <div className="form-group form-span-2">
-              <label htmlFor="event-name">Nombre</label>
-              <input
-                id="event-name"
-                className="input-field"
-                value={form.name}
-                onChange={handleChange('name')}
-                placeholder="Nombre del evento"
-              />
-              {errors.name && <span className="field-error">{errors.name}</span>}
-            </div>
+          <div className="md:col-span-2 space-y-1.5">
+            <label htmlFor="event-description" className="text-sm font-medium text-text-primary">Descripción</label>
+            <textarea
+              id="event-description"
+              className={`w-full px-3 py-2 text-sm bg-surface-base border ${errors.description ? 'border-semantic-error focus:ring-semantic-error' : 'border-border-default focus:ring-brand-primary'} rounded-md focus:outline-none focus:ring-2 resize-y min-h-[110px]`}
+              value={form.description}
+              onChange={handleChange('description')}
+              placeholder="Breve descripción del evento"
+              rows={4}
+            />
+            {errors.description && <span className="text-xs text-semantic-error">{errors.description}</span>}
+          </div>
 
-            <div className="form-group form-span-2">
-              <label htmlFor="event-description">Descripcion</label>
-              <textarea
-                id="event-description"
-                className="input-field event-textarea"
-                value={form.description}
-                onChange={handleChange('description')}
-                placeholder="Breve descripcion del evento"
-                rows={4}
-              />
-              {errors.description && <span className="field-error">{errors.description}</span>}
-            </div>
+          <div className="space-y-1.5">
+            <label htmlFor="event-start" className="text-sm font-medium text-text-primary">Fecha inicio</label>
+            <Input
+              id="event-start"
+              type="datetime-local"
+              value={form.startDate}
+              onChange={handleChange('startDate')}
+              error={!!errors.startDate}
+            />
+            {errors.startDate && <span className="text-xs text-semantic-error">{errors.startDate}</span>}
+          </div>
 
-            <div className="form-group">
-              <label htmlFor="event-start">Fecha inicio</label>
-              <input
-                id="event-start"
-                type="datetime-local"
-                className="input-field"
-                value={form.startDate}
-                onChange={handleChange('startDate')}
-              />
-              {errors.startDate && <span className="field-error">{errors.startDate}</span>}
-            </div>
+          <div className="space-y-1.5">
+            <label htmlFor="event-end" className="text-sm font-medium text-text-primary">Fecha fin</label>
+            <Input
+              id="event-end"
+              type="datetime-local"
+              value={form.endDate}
+              onChange={handleChange('endDate')}
+              error={!!errors.endDate}
+            />
+            {errors.endDate && <span className="text-xs text-semantic-error">{errors.endDate}</span>}
+          </div>
 
-            <div className="form-group">
-              <label htmlFor="event-end">Fecha fin</label>
-              <input
-                id="event-end"
-                type="datetime-local"
-                className="input-field"
-                value={form.endDate}
-                onChange={handleChange('endDate')}
-              />
-              {errors.endDate && <span className="field-error">{errors.endDate}</span>}
-            </div>
+          <div className="md:col-span-2 space-y-1.5">
+            <label htmlFor="event-location" className="text-sm font-medium text-text-primary">Ubicación</label>
+            <Input
+              id="event-location"
+              value={form.location}
+              onChange={handleChange('location')}
+              placeholder="Dirección, ciudad o lugar"
+              error={!!errors.location}
+            />
+            {errors.location && <span className="text-xs text-semantic-error">{errors.location}</span>}
+          </div>
 
-            <div className="form-group form-span-2">
-              <label htmlFor="event-location">Ubicacion</label>
-              <input
-                id="event-location"
-                className="input-field"
-                value={form.location}
-                onChange={handleChange('location')}
-                placeholder="Direccion, ciudad o lugar"
-              />
-              {errors.location && <span className="field-error">{errors.location}</span>}
-            </div>
+          <div className="space-y-1.5">
+            <label htmlFor="event-capacity" className="text-sm font-medium text-text-primary">Capacidad</label>
+            <Input
+              id="event-capacity"
+              type="number"
+              min="1"
+              step="1"
+              value={form.capacity}
+              onChange={handleChange('capacity')}
+              placeholder="0"
+              error={!!errors.capacity}
+            />
+            {errors.capacity && <span className="text-xs text-semantic-error">{errors.capacity}</span>}
+          </div>
 
-            <div className="form-group">
-              <label htmlFor="event-capacity">Capacidad</label>
-              <input
-                id="event-capacity"
-                type="number"
-                min="1"
-                step="1"
-                className="input-field"
-                value={form.capacity}
-                onChange={handleChange('capacity')}
-                placeholder="0"
-              />
-              {errors.capacity && <span className="field-error">{errors.capacity}</span>}
-            </div>
+          <div className="space-y-1.5">
+            <label htmlFor="event-price" className="text-sm font-medium text-text-primary">Precio</label>
+            <Input
+              id="event-price"
+              type="number"
+              min="0"
+              step="0.01"
+              value={form.price}
+              onChange={handleChange('price')}
+              placeholder="0.00"
+              error={!!errors.price}
+            />
+            {errors.price && <span className="text-xs text-semantic-error">{errors.price}</span>}
+          </div>
 
-            <div className="form-group">
-              <label htmlFor="event-price">Precio</label>
-              <input
-                id="event-price"
-                type="number"
-                min="0"
-                step="0.01"
-                className="input-field"
-                value={form.price}
-                onChange={handleChange('price')}
-                placeholder="0.00"
-              />
-              {errors.price && <span className="field-error">{errors.price}</span>}
-            </div>
+          <div className="space-y-1.5">
+            <label htmlFor="event-status" className="text-sm font-medium text-text-primary">Estado</label>
+            {isAdmin ? (
+              <div className="w-full h-10 px-3 py-2 text-sm bg-surface-overlay text-text-secondary border border-border-default rounded-md flex items-center">
+                Borrador (Requiere Aprobación)
+              </div>
+            ) : (
+              <select id="event-status" className="w-full h-10 px-3 py-2 text-sm bg-surface-base border border-border-default rounded-md focus:outline-none focus:ring-2 focus:ring-brand-primary" value={form.status} onChange={handleChange('status')}>
+                {STATUS_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
+              </select>
+            )}
+            {errors.status && <span className="text-xs text-semantic-error">{errors.status}</span>}
+          </div>
 
-            <div className="form-group">
-              <label htmlFor="event-status">Estado</label>
-              {isAdmin ? (
-                <div className="input-field" style={{ backgroundColor: '#f3f4f6', color: '#6b7280', display: 'flex', alignItems: 'center' }}>
-                  Borrador (Requiere Aprobación)
-                </div>
-              ) : (
-                <select id="event-status" className="input-field" value={form.status} onChange={handleChange('status')}>
-                  {STATUS_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              )}
-              {errors.status && <span className="field-error">{errors.status}</span>}
-            </div>
-
-            {!isAdmin && (
-              <div className="form-group form-span-2">
-                <label htmlFor="admin-search">Administrador responsable</label>
-                <div className="admin-selector">
-                  <div className="admin-search-row">
-                    <Search size={16} className="admin-search-icon" />
+          {!isAdmin && (
+            <div className="md:col-span-2 space-y-1.5">
+              <label htmlFor="admin-search" className="text-sm font-medium text-text-primary">Administrador responsable</label>
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
                     <input
                       id="admin-search"
-                      className="input-field admin-search-input"
+                      className="w-full h-10 pl-9 pr-3 py-2 text-sm bg-surface-base border border-border-default rounded-md focus:outline-none focus:ring-2 focus:ring-brand-primary"
                       value={adminQuery}
-                      onChange={(event) => {
-                        setAdminQuery(event.target.value);
-                        setAdminDropdownOpen(true);
-                      }}
+                      onChange={(event) => { setAdminQuery(event.target.value); setAdminDropdownOpen(true); }}
                       onFocus={() => setAdminDropdownOpen(true)}
                       placeholder="Buscar por nombre o email"
                       autoComplete="off"
                     />
-                    <button
-                      type="button"
-                      className="admin-search-toggle"
-                      onClick={() => setAdminDropdownOpen((current) => !current)}
-                      aria-label={adminDropdownOpen ? 'Ocultar lista' : 'Mostrar lista'}
-                    >
-                      {adminDropdownOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                  </div>
+                  <button
+                    type="button"
+                    className="w-10 h-10 rounded-md border border-border-default bg-surface-white text-text-secondary flex items-center justify-center hover:bg-surface-overlay hover:text-text-primary transition-colors shrink-0"
+                    onClick={() => setAdminDropdownOpen((current) => !current)}
+                  >
+                    {adminDropdownOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                  </button>
+                </div>
+
+                {selectedAdmin && (
+                  <div className="inline-flex flex-wrap gap-1.5 items-center text-xs px-3 py-2 rounded-md bg-brand-primary/10 text-brand-primary border border-brand-primary/20 w-fit">
+                    <span className="font-bold">Seleccionado:</span>
+                    <span>{formatAdminLabel(selectedAdmin)}</span>
+                  </div>
+                )}
+
+                {errors.adminId && <span className="text-xs text-semantic-error">{errors.adminId}</span>}
+
+                {adminError && (
+                  <div className="flex items-center gap-2 p-3 text-sm text-semantic-error bg-semantic-error/10 border border-semantic-error/20 rounded-md">
+                    <AlertCircle size={16} className="shrink-0" />
+                    <span>{adminError}</span>
+                    <button type="button" className="ml-auto px-2.5 py-1.5 rounded-full border border-semantic-error/30 bg-white text-semantic-error text-xs font-bold" onClick={() => setAdminReloadToken((current) => current + 1)}>
+                      Reintentar
                     </button>
                   </div>
+                )}
 
-                  {selectedAdmin && (
-                    <div className="admin-selected">
-                      <span className="admin-selected-label">Seleccionado:</span>
-                      <span>{formatAdminLabel(selectedAdmin)}</span>
-                    </div>
-                  )}
-
-                  {errors.adminId && <span className="field-error">{errors.adminId}</span>}
-
-                  {adminError && (
-                    <div className="admin-selector-error">
-                      <AlertCircle size={16} />
-                      <span>{adminError}</span>
-                      <button type="button" className="admin-retry-btn" onClick={() => setAdminReloadToken((current) => current + 1)}>
-                        Reintentar
-                      </button>
-                    </div>
-                  )}
-
-                  {adminDropdownOpen && (
-                    <div className="admin-dropdown" role="listbox" aria-label="Lista de administradores">
-                      {adminLoading ? (
-                        <div className="admin-dropdown-state">
-                          <Loader2 size={16} className="spinner" />
-                          Cargando administradores...
-                        </div>
-                      ) : hasAdmins ? (
-
+                {adminDropdownOpen && (
+                  <div className="border border-border-default rounded-lg bg-surface-white shadow-xl overflow-hidden mt-1 max-h-[280px] overflow-y-auto" role="listbox">
+                    {adminLoading ? (
+                      <div className="flex items-center gap-2 p-4 text-text-secondary text-sm">
+                        <Loader className="w-4 h-4" />
+                        Cargando administradores...
+                      </div>
+                    ) : hasAdmins ? (
                       <>
-                        <div className="admin-dropdown-list">
+                        <div className="flex flex-col">
                           {adminOptions.map((admin) => {
                             const isSelected = form.adminId === admin.id;
-
                             return (
                               <button
                                 key={admin.id}
                                 type="button"
-                                className={`admin-option ${isSelected ? 'admin-option-selected' : ''}`}
+                                className={`w-full flex items-center justify-between gap-3 text-left p-3 border-b border-border-light last:border-b-0 hover:bg-surface-overlay transition-colors ${isSelected ? 'bg-brand-primary/5' : ''}`}
                                 onClick={() => handleAdminSelect(admin)}
                               >
-                                <div className="admin-option-main">
-                                  <span className="admin-option-name">{admin.name}</span>
-                                  <span className="admin-option-email">{admin.email}</span>
+                                <div className="flex flex-col gap-0.5 min-w-0">
+                                  <span className="text-sm font-bold text-text-primary">{admin.name}</span>
+                                  <span className="text-xs text-text-secondary truncate">{admin.email}</span>
                                 </div>
-                                <span className="admin-option-role">{admin.role}</span>
+                                <span className="text-[11px] uppercase tracking-wider text-brand-primary bg-brand-primary/10 border border-brand-primary/20 px-2 py-1 rounded-full shrink-0">
+                                  {admin.role}
+                                </span>
                               </button>
                             );
                           })}
                         </div>
-
-                        <div className="admin-pagination">
-                          <span>
-                            {adminPagination.total} admins
-                          </span>
-                          <div className="admin-pagination-actions">
-                            <button
-                              type="button"
-                              className="btn-secondary admin-page-btn"
-                              onClick={() => setAdminPage((current) => Math.max(1, current - 1))}
-                              disabled={adminLoading || adminPage <= 1}
-                            >
+                        <div className="flex items-center justify-between gap-3 p-3 border-t border-border-default bg-surface-overlay text-xs text-text-secondary">
+                          <span>{adminPagination.total} admins</span>
+                          <div className="flex items-center gap-2">
+                            <Button variant="secondary" size="compact" onClick={() => setAdminPage((current) => Math.max(1, current - 1))} disabled={adminLoading || adminPage <= 1}>
                               Anterior
-                            </button>
-                            <span className="admin-pagination-label">
+                            </Button>
+                            <span className="min-w-[40px] text-center font-bold text-text-primary">
                               {adminPagination.page} / {totalPages || 1}
                             </span>
-                            <button
-                              type="button"
-                              className="btn-secondary admin-page-btn"
-                              onClick={() => setAdminPage((current) => current + 1)}
-                              disabled={adminLoading || adminPage >= totalPages}
-                            >
+                            <Button variant="secondary" size="compact" onClick={() => setAdminPage((current) => current + 1)} disabled={adminLoading || adminPage >= totalPages}>
                               Siguiente
-                            </button>
+                            </Button>
                           </div>
                         </div>
                       </>
                     ) : (
-                      <div className="admin-dropdown-state">
+                      <div className="flex items-center gap-2 p-4 text-text-secondary text-sm">
                         <AlertCircle size={16} />
                         <span>No se encontraron administradores.</span>
                       </div>
@@ -537,20 +432,18 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
                 )}
               </div>
             </div>
-            )}
-          </div>
+          )}
+        </div>
 
-          <div className="modal-actions">
-            <button type="button" className="btn-secondary" onClick={onClose} disabled={loading}>
-              Cancelar
-            </button>
-            <button type="submit" className="btn-primary modal-submit" disabled={loading || adminLoading || (!isAdmin && !form.adminId)}>
-              {loading ? <Loader2 size={16} className="spinner" /> : null}
-              {loading ? 'Creando...' : 'Crear evento'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div className="pt-6 flex justify-end gap-3 border-t border-border-subtle">
+          <Button type="button" variant="secondary" onClick={onClose} disabled={loading}>
+            Cancelar
+          </Button>
+          <Button type="submit" variant="primary" isLoading={loading} disabled={loading || adminLoading || (!isAdmin && !form.adminId)}>
+            Crear evento
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }

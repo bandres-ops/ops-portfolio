@@ -26,7 +26,8 @@ import {
   calculateTotal,
 } from '../utils/registrationFormSchema';
 import { useApi } from '../hooks/useApi';
-import './PublicEventPage.css';
+import { Card } from '../components/ui/Card';
+import { Button } from '../components/ui/Button';
 
 const currencyFormatter = new Intl.NumberFormat('es-AR', {
   style: 'currency',
@@ -265,8 +266,8 @@ export default function PublicEventPage() {
 
   if (loading) {
     return (
-      <div className="public-page-loading">
-        <Loader2 size={32} className="spinner" />
+      <div className="flex flex-col items-center justify-center min-h-screen gap-4 bg-surface-overlay p-8 text-center text-text-secondary">
+        <Loader2 size={32} className="animate-spin text-brand-primary" />
         <p>Cargando información del evento...</p>
       </div>
     );
@@ -274,11 +275,11 @@ export default function PublicEventPage() {
 
   if (error || !event || !schema) {
     return (
-      <div className="public-page-error">
-        <AlertCircle size={48} className="error-icon" />
-        <h1>Ups, algo salió mal</h1>
-        <p>{error || 'El evento no existe o no está disponible.'}</p>
-        <a href="/" className="btn-primary">Volver al inicio</a>
+      <div className="flex flex-col items-center justify-center min-h-screen gap-4 bg-surface-overlay p-8 text-center">
+        <AlertCircle size={48} className="text-semantic-error" />
+        <h1 className="text-3xl font-bold text-text-primary mb-0">Ups, algo salió mal</h1>
+        <p className="text-lg text-text-secondary">{error || 'El evento no existe o no está disponible.'}</p>
+        <Button onClick={() => window.location.href = '/'}>Volver al inicio</Button>
       </div>
     );
   }
@@ -294,104 +295,104 @@ export default function PublicEventPage() {
   const totalAmount = basePrice + calculatedAdditions;
 
   return (
-    <div className="public-page" ref={topRef}>
-      <header className="public-header">
-        <div className="public-header-content">
-          <div className="public-logo">
-            <Sparkles size={24} className="text-blue-600" />
+    <div className="min-h-screen bg-surface-overlay text-text-primary page-transition-enter" ref={topRef}>
+      <header className="bg-surface-white border-b border-border-light sticky top-0 z-50">
+        <div className="max-w-[1200px] mx-auto px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center">
+            <Sparkles size={24} className="text-brand-primary" />
             <span className="font-bold text-xl tracking-tight ml-2">IdentifiKte</span>
           </div>
         </div>
       </header>
 
-      <main className="public-main">
+      <main className="max-w-[1200px] mx-auto px-6 py-8">
         {coverUrl && (
-          <div className="public-cover">
-            <img src={coverUrl} alt={`Portada de ${title}`} />
+          <div className="w-full h-[240px] sm:h-[320px] rounded-3xl overflow-hidden mb-8 shadow-sm">
+            <img src={coverUrl} alt={`Portada de ${title}`} className="w-full h-full object-cover" />
           </div>
         )}
 
-        <div className="public-content">
-          <div className="public-event-info card">
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.2fr] gap-8 items-start">
+          <Card className="p-8 sm:p-10 lg:sticky lg:top-[100px] bg-surface-elevated">
             {isSoldOut && (
-              <div className="public-sold-out-badge">
+              <div className="inline-flex items-center px-4 py-1.5 bg-semantic-error/10 text-semantic-error font-extrabold text-sm uppercase tracking-wide rounded-full mb-6">
                 Agotado
               </div>
             )}
             
-            <h1 className="public-title">{title}</h1>
-            {description && <p className="public-description">{description}</p>}
+            <h1 className="text-3xl sm:text-4xl font-black tracking-tight leading-tight text-text-primary mb-4">{title}</h1>
+            {description && <p className="text-lg text-text-secondary leading-relaxed mb-8">{description}</p>}
 
-            <div className="public-details-grid">
-              <div className="public-detail-item">
-                <CalendarDays size={20} className="detail-icon" />
+            <div className="flex flex-col gap-6">
+              <div className="flex items-start gap-4">
+                <CalendarDays size={20} className="text-brand-primary shrink-0 mt-1" />
                 <div>
-                  <span className="detail-label">Fecha y hora</span>
-                  <span className="detail-value">{formatDateRange(startDate, endDate)}</span>
+                  <span className="block text-sm font-bold uppercase tracking-wider text-text-tertiary mb-1">Fecha y hora</span>
+                  <span className="block text-base font-semibold text-text-primary">{formatDateRange(startDate, endDate)}</span>
                 </div>
               </div>
 
-              <div className="public-detail-item">
-                <MapPin size={20} className="detail-icon" />
+              <div className="flex items-start gap-4">
+                <MapPin size={20} className="text-brand-primary shrink-0 mt-1" />
                 <div>
-                  <span className="detail-label">Ubicación</span>
-                  <span className="detail-value">{formatLocation(location)}</span>
+                  <span className="block text-sm font-bold uppercase tracking-wider text-text-tertiary mb-1">Ubicación</span>
+                  <span className="block text-base font-semibold text-text-primary">{formatLocation(location)}</span>
                 </div>
               </div>
 
-              <div className="public-detail-item">
-                <Users size={20} className="detail-icon" />
+              <div className="flex items-start gap-4">
+                <Users size={20} className="text-brand-primary shrink-0 mt-1" />
                 <div>
-                  <span className="detail-label">Capacidad</span>
-                  <span className="detail-value">
+                  <span className="block text-sm font-bold uppercase tracking-wider text-text-tertiary mb-1">Capacidad</span>
+                  <span className="block text-base font-semibold text-text-primary">
                     {capacity === null ? 'Ilimitada' : capacity === 0 ? 'Sin lugares' : `${capacity} lugares disponibles`}
                   </span>
                 </div>
               </div>
             </div>
-          </div>
+          </Card>
 
-          <div className="public-registration-card card" id="registro">
+          <Card className="p-8 sm:p-10 shadow-lg bg-surface-elevated" id="registro">
             {successMessage ? (
-              <div className="public-success">
-                <CheckCircle2 size={64} className="success-icon" />
-                <h2>¡Inscripción Exitosa!</h2>
-                <p>{successMessage}</p>
-                <div className="success-ticket">
+              <div className="flex flex-col items-center text-center py-10 px-4">
+                <CheckCircle2 size={64} className="text-semantic-success mb-6" />
+                <h2 className="text-3xl font-bold text-text-primary mb-3">¡Inscripción Exitosa!</h2>
+                <p className="text-lg text-text-secondary mb-8">{successMessage}</p>
+                <div className="flex items-center gap-3 px-6 py-4 bg-semantic-success/10 border border-semantic-success/30 rounded-xl text-semantic-success font-semibold">
                   <Ticket size={24} />
                   <span>Te enviamos un correo con los detalles de tu entrada.</span>
                 </div>
               </div>
             ) : isSoldOut ? (
-              <div className="public-sold-out-message">
-                <h2>Lo sentimos, las entradas están agotadas</h2>
-                <p>No quedan lugares disponibles para este evento en este momento.</p>
+              <div className="text-center py-10 px-4">
+                <h2 className="text-2xl font-bold text-text-primary mb-3">Lo sentimos, las entradas están agotadas</h2>
+                <p className="text-lg text-text-secondary">No quedan lugares disponibles para este evento en este momento.</p>
               </div>
             ) : (
-              <div className="public-form-container">
-                <div className="public-form-header">
-                  <h2>{schema.title}</h2>
-                  {schema.description && <p>{schema.description}</p>}
+              <div>
+                <div className="mb-8 pb-6 border-b border-border-default">
+                  <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-text-primary mb-2">{schema.title}</h2>
+                  {schema.description && <p className="text-lg text-text-secondary">{schema.description}</p>}
                 </div>
 
                 {schema.sections.length > 1 && (
-                  <div className="public-form-progress">
+                  <div className="inline-flex items-center bg-brand-primary/10 text-brand-primary font-bold text-sm px-4 py-1.5 rounded-full uppercase tracking-wider mb-6">
                     Paso {sectionHistory.length + 1}
                   </div>
                 )}
 
                 {formError && (
-                  <div className="public-form-alert error">
-                    <AlertCircle size={18} />
+                  <div className="flex items-start gap-3 p-4 mb-6 bg-semantic-error/10 border border-semantic-error/30 text-semantic-error rounded-xl text-sm font-medium">
+                    <AlertCircle size={18} className="shrink-0 mt-0.5" />
                     <span>{formError}</span>
                   </div>
                 )}
 
-                <form onSubmit={handleNext} className="public-form">
-                  {currentSection.title && <h3 className="public-section-title">{currentSection.title}</h3>}
-                  {currentSection.description && <p className="public-section-desc">{currentSection.description}</p>}
+                <form onSubmit={handleNext}>
+                  {currentSection.title && <h3 className="text-xl font-bold text-text-primary mb-2">{currentSection.title}</h3>}
+                  {currentSection.description && <p className="text-base text-text-secondary mb-6">{currentSection.description}</p>}
 
-                  <div className="public-fields-grid">
+                  <div className="flex flex-col gap-6 mb-8">
                     {currentSection.fields.map((field) => {
                       const isVisible = evaluateFieldLogic(field.logic, formData);
                       if (!isVisible) return null;
@@ -410,61 +411,62 @@ export default function PublicEventPage() {
                   </div>
 
                   {isLastStep && totalAmount > 0 && schema.paymentInfo && (
-                    <div className="public-payment-info card" style={{ marginTop: '24px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                      <h4 style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px', color: '#0f172a' }}>
-                        <BadgeDollarSign size={20} className="text-green-600" />
+                    <div className="p-5 rounded-xl bg-surface-overlay border border-border-default mb-8">
+                      <h4 className="flex items-center gap-2 mb-3 text-text-primary font-bold text-base">
+                        <BadgeDollarSign size={20} className="text-semantic-success" />
                         Instrucciones de Pago
                       </h4>
-                      <p style={{ whiteSpace: 'pre-wrap', color: '#334155', fontSize: '0.95rem' }}>{schema.paymentInfo}</p>
+                      <p className="whitespace-pre-wrap text-text-secondary text-sm">{schema.paymentInfo}</p>
                     </div>
                   )}
 
-                  <div className="public-form-actions">
+                  <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-4 pt-6 border-t border-border-default">
                     {sectionHistory.length > 0 && (
-                      <button
+                      <Button
                         type="button"
-                        className="btn-secondary"
+                        variant="secondary"
                         onClick={handleBack}
                         disabled={submitting}
+                        className="w-full sm:w-auto"
                       >
-                        <ArrowLeft size={18} />
+                        <ArrowLeft size={18} className="mr-2" />
                         Atrás
-                      </button>
+                      </Button>
                     )}
                     
-                    <button
+                    <Button
                       type="submit"
-                      className="btn-primary btn-lg"
                       disabled={submitting}
+                      className="w-full sm:w-auto"
                     >
                       {submitting ? (
                         <>
-                          <Loader2 size={18} className="spinner" />
+                          <Loader2 size={18} className="animate-spin mr-2" />
                           Procesando...
                         </>
                       ) : isLastStep ? (
                         <>
                           {schema.submitLabel || 'Completar registro'}
                           {totalAmount > 0 && ` (${currencyFormatter.format(totalAmount)})`}
-                          <CheckCircle2 size={18} />
+                          <CheckCircle2 size={18} className="ml-2" />
                         </>
                       ) : (
                         <>
                           Siguiente
-                          <ArrowRight size={18} />
+                          <ArrowRight size={18} className="ml-2" />
                         </>
                       )}
-                    </button>
+                    </Button>
                   </div>
                 </form>
               </div>
             )}
-          </div>
+          </Card>
         </div>
       </main>
       
-      <footer className="public-footer">
-        <p>Potenciado por <strong>IdentifiKte</strong></p>
+      <footer className="text-center py-8 px-6 text-text-tertiary text-sm border-t border-border-light mt-12">
+        <p>Potenciado por <strong className="text-text-secondary">IdentifiKte</strong></p>
       </footer>
     </div>
   );

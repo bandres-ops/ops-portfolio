@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { X, Loader2, AlertCircle } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import PermissionsGrid from './PermissionsGrid';
-import {
-  DEFAULT_ROLE_PERMISSIONS,
-  ROLE_OPTIONS,
-} from './staffConstants';
+import { DEFAULT_ROLE_PERMISSIONS, ROLE_OPTIONS } from './staffConstants';
+import { Dialog } from '../../components/ui/Dialog';
+import { Input } from '../../components/ui/Input';
+import { Button } from '../../components/ui/Button';
 
 function validate({ fullName, email }) {
   const errs = {};
@@ -18,12 +18,6 @@ function validate({ fullName, email }) {
   return errs;
 }
 
-/**
- * Modal para agregar un nuevo miembro al staff del evento.
- * Props:
- *   - onClose(): cierra el modal
- *   - onSubmit(payload): función async del hook useStaff
- */
 export default function AddStaffModal({ onClose, onSubmit }) {
   const toast = useToast();
   const [fullName, setFullName] = useState('');
@@ -62,9 +56,7 @@ export default function AddStaffModal({ onClose, onSubmit }) {
       toast.success(`Staff "${fullName.trim()}" agregado correctamente.`);
       onClose();
     } catch (err) {
-      const msg =
-        err.response?.data?.error?.message ||
-        'No se pudo agregar al staff. Revisá los datos.';
+      const msg = err.response?.data?.error?.message || 'No se pudo agregar al staff. Revisá los datos.';
       setSubmitError(msg);
       toast.error(msg);
     } finally {
@@ -73,122 +65,87 @@ export default function AddStaffModal({ onClose, onSubmit }) {
   };
 
   return (
-    <div
-      className="modal-overlay"
-      onMouseDown={(e) => e.target === e.currentTarget && !loading && onClose()}
+    <Dialog 
+      isOpen={true} 
+      onClose={() => !loading && onClose()} 
+      title="Agregar Staff"
+      description="Asigná accesos y credenciales para el nuevo miembro."
+      className="max-w-3xl"
     >
-      <div className="modal-card card staff-modal-card" role="dialog" aria-modal="true">
-        <div className="modal-header">
-          <div>
-            <h2 className="modal-title">Agregar Staff</h2>
-            <p className="modal-subtitle">
-              Asigná accesos y credenciales para el nuevo miembro.
-            </p>
+      {submitError && (
+        <div className="flex items-center gap-2 p-3 mb-4 text-sm text-semantic-error bg-semantic-error/10 border border-semantic-error/20 rounded-md">
+          <AlertCircle size={16} className="shrink-0" />
+          <span>{submitError}</span>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} noValidate className="space-y-6 mt-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label htmlFor="add-staff-fullname" className="text-sm font-medium text-text-primary">Nombre Completo</label>
+            <Input
+              id="add-staff-fullname"
+              value={fullName}
+              onChange={(e) => {
+                setFullName(e.target.value);
+                setErrors((c) => ({ ...c, fullName: undefined }));
+              }}
+              placeholder="Ej. María García"
+              disabled={loading}
+              error={!!errors.fullName}
+              autoFocus
+            />
+            {errors.fullName && <span className="text-xs text-semantic-error">{errors.fullName}</span>}
           </div>
-          <button
-            type="button"
-            className="modal-close"
-            onClick={onClose}
-            disabled={loading}
-            aria-label="Cerrar"
-          >
-            <X size={18} />
-          </button>
+
+          <div className="space-y-1.5">
+            <label htmlFor="add-staff-email" className="text-sm font-medium text-text-primary">Correo Electrónico</label>
+            <Input
+              id="add-staff-email"
+              type="email"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setErrors((c) => ({ ...c, email: undefined }));
+              }}
+              placeholder="maria@ejemplo.com"
+              disabled={loading}
+              error={!!errors.email}
+            />
+            {errors.email && <span className="text-xs text-semantic-error">{errors.email}</span>}
+          </div>
         </div>
 
-        {submitError && (
-          <div className="modal-error">
-            <AlertCircle size={16} />
-            <span>{submitError}</span>
-          </div>
-        )}
-
-        <form className="staff-form" onSubmit={handleSubmit} noValidate>
-          <div className="form-row">
-            <div className="form-group">
-              <label htmlFor="add-staff-fullname">Nombre Completo</label>
-              <input
-                id="add-staff-fullname"
-                className={`input-field ${errors.fullName ? 'input-error' : ''}`}
-                value={fullName}
-                onChange={(e) => {
-                  setFullName(e.target.value);
-                  setErrors((c) => ({ ...c, fullName: undefined }));
-                }}
-                placeholder="Ej. María García"
-                disabled={loading}
-                autoFocus
-              />
-              {errors.fullName && (
-                <span className="field-error">{errors.fullName}</span>
-              )}
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="add-staff-email">Correo Electrónico</label>
-              <input
-                id="add-staff-email"
-                type="email"
-                className={`input-field ${errors.email ? 'input-error' : ''}`}
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  setErrors((c) => ({ ...c, email: undefined }));
-                }}
-                placeholder="maria@ejemplo.com"
-                disabled={loading}
-              />
-              {errors.email && (
-                <span className="field-error">{errors.email}</span>
-              )}
-            </div>
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="add-staff-role">Rol del Evento</label>
-            <select
-              id="add-staff-role"
-              className="input-field"
-              value={role}
-              onChange={handleRoleChange}
-              disabled={loading}
-            >
-              {ROLE_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <PermissionsGrid
-            permissions={permissions}
-            onChange={handlePermissionToggle}
+        <div className="space-y-1.5">
+          <label htmlFor="add-staff-role" className="text-sm font-medium text-text-primary">Rol del Evento</label>
+          <select
+            id="add-staff-role"
+            className="w-full h-10 px-3 py-2 text-sm bg-surface-base border border-border-default rounded-md focus:outline-none focus:ring-2 focus:ring-brand-primary"
+            value={role}
+            onChange={handleRoleChange}
             disabled={loading}
-          />
+          >
+            {ROLE_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </select>
+        </div>
 
-          <div className="modal-actions">
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={onClose}
-              disabled={loading}
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              className="btn-primary modal-submit"
-              disabled={loading}
-            >
-              {loading && (
-                <Loader2 size={15} className="spinner" style={{ marginRight: 8 }} />
-              )}
-              {loading ? 'Agregando...' : 'Agregar Staff'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <PermissionsGrid
+          permissions={permissions}
+          onChange={handlePermissionToggle}
+          disabled={loading}
+        />
+
+        <div className="pt-6 flex justify-end gap-3 border-t border-border-subtle">
+          <Button type="button" variant="secondary" onClick={onClose} disabled={loading}>
+            Cancelar
+          </Button>
+          <Button type="submit" variant="primary" isLoading={loading}>
+            Agregar Staff
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }

@@ -1,5 +1,4 @@
 import { UploadCloud, X, FileText, Image as ImageIcon } from 'lucide-react';
-import './registrationField.css';
 
 const getOptionLabel = (field) => (field.type === 'checkbox' ? field.label : field.placeholder || field.label);
 
@@ -38,11 +37,11 @@ export default function RegistrationField({
     const text = (richText && richText.text) ? richText.text : field.label;
 
     return (
-      <div className={`registration-field registration-display-${field.type}`}>
+      <div className={`flex flex-col gap-2`}>
         {field.type === 'heading' ? (
-          <h3 style={style}>{text}</h3>
+          <h3 style={style} className="break-words">{text}</h3>
         ) : (
-          <p style={style}>{text}</p>
+          <p style={style} className="break-words">{text}</p>
         )}
       </div>
     );
@@ -82,7 +81,7 @@ export default function RegistrationField({
   };
 
   const sharedProps = {
-    className: `registration-control ${error ? 'registration-control-error' : ''}`,
+    className: `w-full min-h-[40px] px-3 py-2 border rounded-lg bg-surface-white text-text-primary text-sm font-sans transition-colors focus:outline-none focus:ring-4 ${error ? 'border-semantic-error focus:ring-semantic-error/20' : 'border-border-default focus:border-brand-primary focus:ring-brand-primary/20'} disabled:bg-surface-overlay disabled:text-text-secondary disabled:cursor-not-allowed`,
     disabled,
     readOnly,
     'aria-invalid': Boolean(error),
@@ -110,19 +109,19 @@ export default function RegistrationField({
     }
 
     return (
-      <div className="registration-file-preview">
+      <div className="flex items-center gap-3 p-3 border border-border-light rounded-xl bg-surface-white">
         {isImage ? (
-          <div className="registration-file-image">
-            <img src={url} alt={fileName} />
+          <div className="w-10 h-10 rounded-md overflow-hidden border border-border-light shrink-0">
+            <img src={url} alt={fileName} className="w-full h-full object-cover" />
           </div>
         ) : (
-          <div className="registration-file-icon">
+          <div className="w-10 h-10 flex items-center justify-center bg-surface-overlay text-text-secondary rounded-md shrink-0">
             <FileText size={24} />
           </div>
         )}
-        <span className="registration-file-name" title={fileName}>{fileName}</span>
+        <span className="flex-1 text-sm font-medium text-text-primary truncate" title={fileName}>{fileName}</span>
         {!readOnly && !disabled && (
-          <button type="button" className="registration-file-clear" onClick={clearFile} title="Quitar archivo">
+          <button type="button" className="flex items-center justify-center w-7 h-7 rounded-full bg-semantic-error/10 text-semantic-error hover:bg-semantic-error/20 transition-colors shrink-0" onClick={clearFile} title="Quitar archivo">
             <X size={14} />
           </button>
         )}
@@ -131,16 +130,16 @@ export default function RegistrationField({
   };
 
   return (
-    <div className={`registration-field ${field.type === 'checkbox' ? 'registration-field-checkbox' : ''}`}>
-      <div className="registration-field-head">
-        <label className="registration-label" htmlFor={`field-${field.id}`}>
+    <div className={`flex flex-col gap-2 ${field.type === 'checkbox' ? 'flex-row items-start' : ''}`}>
+      <div className="flex items-center gap-2">
+        <label className="text-sm font-semibold text-text-primary" htmlFor={`field-${field.id}`}>
           {field.label}
-          {field.required ? <span className="registration-required">*</span> : null}
+          {field.required ? <span className="text-semantic-error ml-1">*</span> : null}
         </label>
-        {showSystemBadge && field.system ? <span className="registration-badge">Sistema</span> : null}
+        {showSystemBadge && field.system ? <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase text-text-secondary bg-surface-overlay">Sistema</span> : null}
       </div>
 
-      {field.helpText ? <p className="registration-help">{field.helpText}</p> : null}
+      {field.helpText ? <p className="text-xs text-text-secondary -mt-1 mb-1">{field.helpText}</p> : null}
 
       {field.type === 'textarea' ? (
         <textarea
@@ -149,7 +148,10 @@ export default function RegistrationField({
           value={value ?? ''}
           placeholder={field.placeholder || ''}
           onChange={handleInputChange}
-          {...sharedProps}
+          className={`${sharedProps.className} resize-y min-h-[80px]`}
+          disabled={disabled}
+          readOnly={readOnly}
+          aria-invalid={sharedProps['aria-invalid']}
         />
       ) : field.type === 'number' ? (
         <div>
@@ -161,7 +163,7 @@ export default function RegistrationField({
             onChange={handleInputChange}
             {...sharedProps}
           />
-          {field.price ? <small className="registration-price-hint">({currencyFormatter.format(field.price)} cada uno)</small> : null}
+          {field.price ? <small className="block text-xs text-text-secondary mt-1">({currencyFormatter.format(field.price)} cada uno)</small> : null}
         </div>
       ) : field.type === 'select' ? (
         <select id={`field-${field.id}`} value={value ?? ''} onChange={handleInputChange} {...sharedProps}>
@@ -173,9 +175,9 @@ export default function RegistrationField({
           ))}
         </select>
       ) : field.type === 'radio' ? (
-        <div className="registration-options">
+        <div className="flex flex-col gap-2">
           {(field.options || []).map((option) => (
-            <label key={option.id || option.value} className="registration-option">
+            <label key={option.id || option.value} className="flex items-center gap-2 cursor-pointer text-sm text-text-primary">
               <input
                 type="radio"
                 name={field.key}
@@ -183,44 +185,46 @@ export default function RegistrationField({
                 value={option.value}
                 onChange={handleInputChange}
                 disabled={disabled}
+                className="m-0 cursor-pointer text-brand-primary focus:ring-brand-primary"
               />
               <span>{option.label} {option.price ? `(+${currencyFormatter.format(option.price)})` : ''}</span>
             </label>
           ))}
         </div>
       ) : field.type === 'checkbox' ? (
-        <label className="registration-checkbox">
+        <label className="flex items-start gap-2 cursor-pointer text-sm text-text-primary -mt-1">
           <input
             id={`field-${field.id}`}
             type="checkbox"
             checked={Boolean(value)}
             onChange={handleInputChange}
             disabled={disabled}
+            className="mt-1 cursor-pointer text-brand-primary focus:ring-brand-primary rounded"
           />
           <span>{getOptionLabel(field)} {field.price ? `(+${currencyFormatter.format(field.price)})` : ''}</span>
         </label>
       ) : field.type === 'file' ? (
-        <div className="registration-file-wrapper">
+        <div className="w-full">
           {isFileSelected ? (
             getFilePreview()
           ) : (
             <div
-              className={`registration-file-dropzone ${disabled ? 'disabled' : ''}`}
+              className={`relative flex flex-col items-center justify-center p-6 border-2 border-dashed border-border-default rounded-xl bg-surface-overlay transition-colors ${!disabled ? 'hover:border-brand-primary hover:bg-brand-primary/5' : 'opacity-70'}`}
               onDragOver={(e) => e.preventDefault()}
               onDrop={handleFileDrop}
             >
               <input
                 id={`field-${field.id}`}
                 type="file"
-                className="registration-file-input-hidden"
+                className="absolute inset-0 opacity-0 cursor-pointer w-full h-full disabled:cursor-not-allowed"
                 accept={field.accept || 'image/*,.pdf'}
                 onChange={handleFileChange}
                 disabled={disabled || readOnly}
               />
-              <label htmlFor={`field-${field.id}`} className="registration-file-label">
-                <UploadCloud size={24} className="registration-file-icon-placeholder" />
-                <span>Haz clic para subir o arrastra un archivo</span>
-                <small>{field.accept === 'image/*,.pdf' ? 'Imágenes y PDF' : field.accept}</small>
+              <label htmlFor={`field-${field.id}`} className="flex flex-col items-center gap-2 pointer-events-none text-center">
+                <UploadCloud size={24} className="text-text-tertiary" />
+                <span className="text-sm font-semibold text-text-primary">Haz clic para subir o arrastra un archivo</span>
+                <small className="text-xs text-text-secondary">{field.accept === 'image/*,.pdf' ? 'Imágenes y PDF' : field.accept}</small>
               </label>
             </div>
           )}
@@ -239,7 +243,7 @@ export default function RegistrationField({
         />
       )}
 
-      {error && <span className="registration-error">{error}</span>}
+      {error && <span className="text-xs font-medium text-semantic-error mt-1">{error}</span>}
     </div>
   );
 }

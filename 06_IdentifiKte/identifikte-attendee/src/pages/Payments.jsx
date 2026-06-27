@@ -4,6 +4,7 @@ import { MobileShell } from '../components/layout/MobileShell';
 import { getMyPayments } from '../services/attendeeService';
 import { SkeletonCard } from '../components/ui/Skeleton';
 import { EmptyState } from '../components/ui/EmptyState';
+import { Card } from '../components/ui/Card';
 
 export default function Payments() {
   const [loading, setLoading] = useState(true);
@@ -27,31 +28,31 @@ export default function Payments() {
 
   return (
     <MobileShell>
-      <header style={{ marginBottom: '32px' }}>
-        <h1 style={{ fontSize: '28px' }}>Pagos</h1>
+      <header className="mb-8">
+        <h1 className="text-3xl font-bold text-text-primary">Pagos</h1>
       </header>
 
-      <section style={{ marginBottom: '32px' }}>
-        <h3 style={{ fontSize: '20px', marginBottom: '16px' }}>Métodos de Pago</h3>
-        <div className="glass-card" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div style={{ background: 'var(--surface)', padding: '12px', borderRadius: '12px' }}>
-            <CreditCard size={24} color="var(--primary)" />
+      <section className="mb-8">
+        <h3 className="text-xl font-bold text-text-primary mb-4">Métodos de Pago</h3>
+        <Card className="flex items-center gap-4 p-5">
+          <div className="bg-surface-overlay p-3 rounded-xl text-brand-primary">
+            <CreditCard size={24} />
           </div>
           <div>
-            <h4 style={{ fontSize: '18px' }}>MercadoPago</h4>
-            <p style={{ color: 'var(--text-soft)', fontSize: '14px' }}>Conectado (Web Checkout)</p>
+            <h4 className="text-lg font-bold text-text-primary">MercadoPago</h4>
+            <p className="text-text-secondary text-sm">Conectado (Web Checkout)</p>
           </div>
-        </div>
+        </Card>
       </section>
 
       <section>
-        <h3 style={{ fontSize: '20px', marginBottom: '16px' }}>Transacciones</h3>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <h3 className="text-xl font-bold text-text-primary mb-4">Transacciones</h3>
+        <div className="flex flex-col gap-3">
           {loading ? (
-            <>
+            <div className="flex flex-col gap-4">
               <SkeletonCard />
               <SkeletonCard />
-            </>
+            </div>
           ) : payments.length === 0 ? (
             <EmptyState 
               icon={ReceiptText} 
@@ -60,16 +61,18 @@ export default function Payments() {
             />
           ) : (
             payments.map((p, i) => (
-              <div key={i} className="glass-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                  <Receipt size={20} color="var(--text-soft)" />
+              <Card key={i} className="flex items-center justify-between p-4">
+                <div className="flex items-center gap-4">
+                  <div className="p-2 bg-surface-overlay rounded-lg text-text-secondary">
+                    <Receipt size={20} />
+                  </div>
                   <div>
-                    <h4 style={{ fontSize: '16px' }}>Ticket Evento {p.eventId}</h4>
-                    <p style={{ color: 'var(--text-soft)', fontSize: '12px' }}>{new Date(p.createdAt).toLocaleDateString()}</p>
+                    <h4 className="text-base font-semibold text-text-primary">Ticket Evento {p.eventId}</h4>
+                    <p className="text-text-secondary text-xs mt-0.5">{new Date(p.createdAt).toLocaleDateString()}</p>
                   </div>
                 </div>
-                <strong style={{ fontSize: '16px' }}>${p.amount}</strong>
-              </div>
+                <strong className="text-base font-bold text-text-primary">${p.amount}</strong>
+              </Card>
             ))
           )}
         </div>

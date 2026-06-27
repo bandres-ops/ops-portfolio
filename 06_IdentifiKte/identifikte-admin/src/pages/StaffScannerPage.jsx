@@ -19,12 +19,14 @@ import {
   MapPinOff,
 } from 'lucide-react';
 
-import Sidebar from '../components/Sidebar';
+import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
 import { createEventSocket } from '../services/socket';
 import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
-import './StaffScannerPage.css';
+import { Card } from '../components/ui/Card';
+import { Button } from '../components/ui/Button';
+import { Input } from '../components/ui/Input';
 
 const RESULT_META = {
   valid: {
@@ -370,272 +372,289 @@ export default function StaffScannerPage() {
   const resultMeta = lastResult ? RESULT_META[lastResult.status] : null;
   const ResultIcon = resultMeta?.icon || ScanLine;
 
-  return (
-    <div className="layout scanner-page">
-      <Sidebar eventId={eventId} />
+  const getResultToneClass = (tone) => {
+    switch(tone) {
+      case 'success': return 'border-semantic-success/30 bg-semantic-success/5 shadow-sm';
+      case 'warning': return 'border-semantic-warning/30 bg-semantic-warning/5 shadow-sm';
+      case 'danger': return 'border-semantic-error/30 bg-semantic-error/5 shadow-sm';
+      default: return 'bg-surface-elevated';
+    }
+  };
 
-      <main className="main-content scanner-main">
-        <div className="scanner-hero">
-          <div className="page-header scanner-header">
+  return (
+    <div className="flex min-h-screen bg-surface-overlay page-transition-enter">
+      <Sidebar eventId={eventId} className="hidden md:flex" />
+
+      <main className="flex-1 p-4 md:p-8 overflow-y-auto">
+        <div className="flex flex-col gap-6 mb-8">
+          <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
             <div>
-              <div className="scanner-eyebrow">
+              <div className="inline-flex items-center gap-2 mb-3 px-3 py-1.5 text-xs font-bold uppercase tracking-widest text-brand-primary bg-surface-white border border-brand-primary/20 rounded-full shadow-sm">
                 <QrCode size={14} />
                 Staff Scanner
               </div>
-              <h1 className="page-title">Control de acceso</h1>
-              <p className="page-subtitle">
-                Escanea el QR con la camara o ingresa el codigo manualmente para validar el ingreso.
+              <h1 className="text-3xl font-bold tracking-tight text-text-primary">Control de acceso</h1>
+              <p className="text-text-secondary mt-1">
+                Escanea el QR con la cámara o ingresa el código manualmente para validar el ingreso.
               </p>
             </div>
 
-            <div className="scanner-badges">
-              <span className={`scanner-pill ${cameraStatus === 'active' ? 'live' : cameraStatus === 'error' ? 'error' : 'idle'}`}>
+            <div className="flex flex-wrap items-center lg:justify-end gap-2">
+              <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border ${cameraStatus === 'active' ? 'bg-semantic-success/10 text-semantic-success border-semantic-success/20' : cameraStatus === 'error' ? 'bg-semantic-error/10 text-semantic-error border-semantic-error/20' : 'bg-surface-white text-text-secondary border-border-default'}`}>
                 {cameraStatus === 'active' ? <Camera size={13} /> : cameraStatus === 'error' ? <CameraOff size={13} /> : <RotateCcw size={13} />}
-                {cameraStatus === 'active' ? 'Camara activa' : cameraStatus === 'error' ? 'Sin camara' : 'Listo para iniciar'}
+                {cameraStatus === 'active' ? 'Cámara activa' : cameraStatus === 'error' ? 'Sin cámara' : 'Listo para iniciar'}
               </span>
-              <span className={`scanner-pill ${barcodeSupport ? 'support' : 'warning'}`}>
+              <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border ${barcodeSupport ? 'bg-brand-primary/10 text-brand-primary border-brand-primary/20' : 'bg-semantic-warning/10 text-semantic-warning border-semantic-warning/20'}`}>
                 {barcodeSupport ? <ScanLine size={13} /> : <TriangleAlert size={13} />}
-                {barcodeSupport ? 'QR automatico' : 'Manual requerido'}
+                {barcodeSupport ? 'QR automático' : 'Manual requerido'}
               </span>
               <button
                 type="button"
-                className={`scanner-pill ${gpsStatus === 'active' ? 'live' : gpsStatus === 'error' || gpsStatus === 'denied' ? 'error' : 'idle'}`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-colors ${gpsStatus === 'active' ? 'bg-semantic-success/10 text-semantic-success border-semantic-success/20 hover:bg-semantic-success/20' : gpsStatus === 'error' || gpsStatus === 'denied' ? 'bg-semantic-error/10 text-semantic-error border-semantic-error/20 hover:bg-semantic-error/20' : 'bg-surface-white text-text-secondary border-border-default hover:bg-surface-overlay hover:text-brand-primary hover:border-brand-primary/30'}`}
                 onClick={gpsStatus === 'active' ? stopGps : startGps}
-                style={{ cursor: 'pointer', border: 'none', fontFamily: 'inherit' }}
               >
                 {gpsStatus === 'active' ? <MapPin size={13} /> : <MapPinOff size={13} />}
                 {gpsStatus === 'active' ? 'GPS Activo' : gpsStatus === 'denied' ? 'GPS Denegado' : gpsStatus === 'error' ? 'GPS Error' : 'Activar GPS'}
               </button>
-              <div className="scanner-export-actions">
-                <button className="btn-secondary" onClick={() => handleExportCheckins('csv')} disabled={exporting}>
+              
+              <div className="flex flex-wrap gap-2 lg:ml-auto">
+                <Button variant="secondary" size="compact" onClick={() => handleExportCheckins('csv')} disabled={exporting}>
                   <Download size={13} />
                   CSV
-                </button>
-                <button className="btn-secondary" onClick={() => handleExportCheckins('xlsx')} disabled={exporting}>
+                </Button>
+                <Button variant="secondary" size="compact" onClick={() => handleExportCheckins('xlsx')} disabled={exporting}>
                   <Download size={13} />
                   XLSX
-                </button>
+                </Button>
               </div>
             </div>
           </div>
 
           {cameraError && (
-            <div className="scanner-alert">
-              <TriangleAlert size={16} />
+            <div className="flex items-start gap-3 p-4 bg-semantic-error/10 border border-semantic-error/30 text-semantic-error rounded-xl font-medium text-sm">
+              <TriangleAlert size={16} className="mt-0.5 shrink-0" />
               <span>{cameraError}</span>
             </div>
           )}
+        </div>
 
-          <section className="scanner-grid">
-            <div className="scanner-column">
-              <article className="scanner-card scanner-camera-card">
-                <div className="scanner-card-head">
-                  <div>
-                    <h2 className="scanner-section-title">Camara mobile</h2>
-                    <p className="scanner-section-subtitle">
-                      Apunta el QR dentro del marco. El sistema consultara el backend en tiempo real.
-                    </p>
-                  </div>
-
-                  <button className="scanner-icon-btn" onClick={cameraStatus === 'active' ? stopCamera : startCamera}>
-                    {cameraStatus === 'active' ? <CameraOff size={16} /> : <Camera size={16} />}
-                    {cameraStatus === 'active' ? 'Pausar' : 'Activar'}
-                  </button>
+        <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_0.8fr] gap-6 items-start">
+          <div className="flex flex-col gap-6">
+            <Card className="flex flex-col bg-surface-elevated">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-5 p-5 pb-0">
+                <div>
+                  <h2 className="text-lg font-bold text-text-primary tracking-tight">Cámara mobile</h2>
+                  <p className="text-sm text-text-secondary mt-1">Apunta el QR dentro del marco. El sistema consultará en tiempo real.</p>
                 </div>
-
-                <div className="scanner-video-shell">
-                  <div className="scanner-video-frame">
-                    {cameraStatus === 'active' ? (
-                      <video
-                        ref={videoRef}
-                        className="scanner-video"
-                        playsInline
-                        muted
-                        autoPlay
-                      />
-                    ) : (
-                      <div className="scanner-video-placeholder">
-                        <div className="scanner-placeholder-icon">
-                          <Camera size={28} />
-                        </div>
-                        <strong>{cameraStatus === 'error' ? 'Camara no disponible' : 'Esperando activacion de camara'}</strong>
-                        <span>
-                          {cameraStatus === 'error'
-                            ? 'Revisar permisos o usar ingreso manual.'
-                            : 'Activar la camara para comenzar el escaneo.'}
-                        </span>
-                      </div>
-                    )}
-
-                    <div className="scanner-frame-overlay">
-                      <div className="scanner-scanline" />
-                    </div>
-                    <div className="scanner-corners corner-tl" />
-                    <div className="scanner-corners corner-tr" />
-                    <div className="scanner-corners corner-bl" />
-                    <div className="scanner-corners corner-br" />
-                  </div>
-
-                  <div className="scanner-hints">
-                    <span>Compatible con QR impreso o en pantalla</span>
-                    <span>Se recomienda modo de una sola mano</span>
-                  </div>
-                </div>
-              </article>
-
-              <article className="scanner-card scanner-manual-card">
-                <div className="scanner-card-head">
-                  <div>
-                    <h2 className="scanner-section-title">Ingreso manual</h2>
-                    <p className="scanner-section-subtitle">
-                      Pega el codigo completo o solo el identificador del QR.
-                    </p>
-                  </div>
-                  <Keyboard size={18} className="scanner-head-icon" />
-                </div>
-
-                <form
-                  className="scanner-form"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    submitCode(manualCode, 'manual');
-                  }}
+                <Button 
+                  variant="secondary" 
+                  size="compact" 
+                  onClick={cameraStatus === 'active' ? stopCamera : startCamera}
+                  className="shrink-0 w-full sm:w-auto justify-center"
                 >
-                  <input
-                    ref={manualInputRef}
-                    className="input-field scanner-input"
-                    type="text"
-                    inputMode="text"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck="false"
-                    placeholder="identifikte:..."
-                    value={manualCode}
-                    onChange={(e) => setManualCode(e.target.value)}
-                  />
+                  {cameraStatus === 'active' ? <CameraOff size={16} /> : <Camera size={16} />}
+                  {cameraStatus === 'active' ? 'Pausar' : 'Activar'}
+                </Button>
+              </div>
 
-                  <div className="scanner-actions">
-                    <button type="submit" className="btn-primary scanner-submit" disabled={processing || !manualCode.trim()}>
-                      {processing ? <Loader2 size={16} className="spin" /> : <ScanLine size={16} />}
-                      {processing ? 'Validando' : 'Validar'}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-secondary scanner-secondary"
-                      onClick={() => {
-                        setManualCode('');
-                        setLastResult(null);
-                        setCameraError('');
-                        if (manualInputRef.current) {
-                          manualInputRef.current.focus();
-                        }
-                      }}
-                    >
-                      Limpiar
-                    </button>
-                  </div>
-                </form>
-              </article>
-            </div>
-
-            <aside className="scanner-column scanner-aside">
-              <article className={`scanner-card scanner-result-card ${resultMeta ? `tone-${resultMeta.tone}` : 'tone-idle'}`}>
-                <div className="scanner-card-head">
-                  <div>
-                    <h2 className="scanner-section-title">Resultado</h2>
-                    <p className="scanner-section-subtitle">
-                      Confirmacion visual del ultimo escaneo recibido.
-                    </p>
-                  </div>
-                  <ResultIcon size={20} />
-                </div>
-
-                {lastResult ? (
-                  <div className="scanner-result-body">
-                    <div className="scanner-result-chip">
-                      <span className="scanner-result-chip-label">{resultMeta?.label || lastResult.status}</span>
-                      <span className="scanner-result-chip-code">{shortCode(lastResult.code)}</span>
-                    </div>
-
-                    <p className="scanner-result-message">{lastResult.message}</p>
-
-                    {lastResult.registration ? (
-                      <div className="scanner-result-details">
-                        <div>
-                          <span>Nombre</span>
-                          <strong>{lastResult.registration.full_name || 'Sin nombre'}</strong>
-                        </div>
-                        <div>
-                          <span>Email</span>
-                          <strong>{lastResult.registration.email || 'Sin email'}</strong>
-                        </div>
-                        <div>
-                          <span>Entrada</span>
-                          <strong>{lastResult.registration.ticket_type || 'Entrada'}</strong>
-                        </div>
-                        <div>
-                          <span>Check-in</span>
-                          <strong>{formatDateTime(lastResult.checkedInAt || lastResult.registration.checked_in_at)}</strong>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="scanner-empty-block">
-                        El backend no encontro una inscripcion asociada a ese QR.
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="scanner-empty-block">
-                    Aun no hay un resultado. Al primer escaneo vas a ver el estado aca.
-                  </div>
-                )}
-              </article>
-
-              <article className="scanner-card scanner-recent-card">
-                <div className="scanner-card-head">
-                  <div>
-                    <h2 className="scanner-section-title">Ultimos validos</h2>
-                    <p className="scanner-section-subtitle">
-                      Solo se guardan los ingresos confirmados para tener una vista rapida.
-                    </p>
-                  </div>
-                  <History size={18} className="scanner-head-icon" />
-                </div>
-
-                <div className="scanner-recent-list">
-                  {recentValid.length > 0 ? (
-                    recentValid.map((item) => (
-                      <article key={`${item.id}-${item.checkedInAt}`} className="scanner-recent-item">
-                        <div className="scanner-recent-main">
-                          <strong>{item.name}</strong>
-                          <span>{item.ticketType}</span>
-                        </div>
-                        <div className="scanner-recent-meta">
-                          <span>{shortCode(item.code)}</span>
-                          <span>{formatDateTime(item.checkedInAt)}</span>
-                        </div>
-                      </article>
-                    ))
+              <div className="p-5 pt-0">
+                <div className="relative min-h-[340px] sm:min-h-[420px] rounded-2xl overflow-hidden bg-slate-900 mb-4 border border-border-light shadow-inner">
+                  {cameraStatus === 'active' ? (
+                    <video
+                      ref={videoRef}
+                      className="w-full h-full min-h-[340px] sm:min-h-[420px] object-cover scale-x-[-1]"
+                      playsInline
+                      muted
+                      autoPlay
+                    />
                   ) : (
-                    <div className="scanner-empty-block scanner-empty-small">
-                      Los ingresos validados van a aparecer aqui.
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-8 text-center text-slate-300">
+                      <div className="w-20 h-20 rounded-2xl flex items-center justify-center bg-white/10 border border-white/10 text-blue-300 shadow-inner">
+                        <Camera size={32} />
+                      </div>
+                      <strong className="text-lg font-bold">{cameraStatus === 'error' ? 'Cámara no disponible' : 'Esperando activación de cámara'}</strong>
+                      <span className="text-sm text-slate-400 max-w-[32ch]">
+                        {cameraStatus === 'error'
+                          ? 'Revisar permisos o usar ingreso manual.'
+                          : 'Activar la cámara para comenzar el escaneo.'}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="absolute inset-0 pointer-events-none bg-[linear-gradient(180deg,rgba(15,23,42,0.08)_0%,transparent_18%,transparent_82%,rgba(15,23,42,0.08)_100%)]" />
+                  
+                  {cameraStatus === 'active' && (
+                    <div className="absolute left-[12%] right-[12%] top-[22%] h-[2px] rounded-full bg-gradient-to-r from-transparent via-semantic-success to-transparent shadow-[0_0_18px_rgba(34,197,94,0.75)] animate-pulse" style={{ animationDuration: '2s' }} />
+                  )}
+                  
+                  <div className="absolute top-[18px] left-[18px] w-7 h-7 border-t-4 border-l-4 border-white/90 rounded-tl-xl" />
+                  <div className="absolute top-[18px] right-[18px] w-7 h-7 border-t-4 border-r-4 border-white/90 rounded-tr-xl" />
+                  <div className="absolute bottom-[18px] left-[18px] w-7 h-7 border-b-4 border-l-4 border-white/90 rounded-bl-xl" />
+                  <div className="absolute bottom-[18px] right-[18px] w-7 h-7 border-b-4 border-r-4 border-white/90 rounded-br-xl" />
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <span className="inline-flex items-center px-3 py-1.5 rounded-full border border-border-light bg-surface-white text-text-secondary text-xs font-bold shadow-sm">Compatible con QR impreso o en pantalla</span>
+                  <span className="inline-flex items-center px-3 py-1.5 rounded-full border border-border-light bg-surface-white text-text-secondary text-xs font-bold shadow-sm">Se recomienda modo de una sola mano</span>
+                </div>
+              </div>
+            </Card>
+
+            <Card className="bg-surface-elevated">
+              <div className="flex items-start justify-between gap-4 mb-5">
+                <div>
+                  <h2 className="text-lg font-bold text-text-primary tracking-tight">Ingreso manual</h2>
+                  <p className="text-sm text-text-secondary mt-1">Pega el código completo o solo el identificador del QR.</p>
+                </div>
+                <Keyboard size={20} className="text-brand-primary shrink-0" />
+              </div>
+
+              <form
+                className="flex flex-col gap-4"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  submitCode(manualCode, 'manual');
+                }}
+              >
+                <Input
+                  ref={manualInputRef}
+                  type="text"
+                  inputMode="text"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck="false"
+                  placeholder="identifikte:..."
+                  value={manualCode}
+                  onChange={(e) => setManualCode(e.target.value)}
+                  className="font-mono text-base"
+                />
+
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <Button type="submit" className="flex-1 justify-center" disabled={processing || !manualCode.trim()}>
+                    {processing ? <Loader2 size={18} className="animate-spin mr-2" /> : <ScanLine size={18} className="mr-2" />}
+                    {processing ? 'Validando' : 'Validar'}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="sm:w-32 justify-center"
+                    onClick={() => {
+                      setManualCode('');
+                      setLastResult(null);
+                      setCameraError('');
+                      if (manualInputRef.current) {
+                        manualInputRef.current.focus();
+                      }
+                    }}
+                  >
+                    Limpiar
+                  </Button>
+                </div>
+              </form>
+            </Card>
+          </div>
+
+          <aside className="flex flex-col gap-6">
+            <Card className={`transition-colors duration-300 ${getResultToneClass(resultMeta?.tone)}`}>
+              <div className="flex items-start justify-between gap-4 mb-5">
+                <div>
+                  <h2 className="text-lg font-bold text-text-primary tracking-tight">Resultado</h2>
+                  <p className="text-sm text-text-secondary mt-1">Confirmación visual del último escaneo.</p>
+                </div>
+                <ResultIcon size={24} className={resultMeta ? `text-semantic-${resultMeta.tone}` : 'text-text-secondary'} />
+              </div>
+
+              {lastResult ? (
+                <div className="flex flex-col gap-4">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className={`inline-flex items-center px-3 py-1.5 rounded-full text-xs font-extrabold tracking-wide uppercase text-white bg-slate-900`}>
+                      {resultMeta?.label || lastResult.status}
+                    </span>
+                    <span className="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-bold font-mono bg-slate-100 text-slate-700 border border-slate-200">
+                      {shortCode(lastResult.code)}
+                    </span>
+                  </div>
+
+                  <p className="text-base font-bold text-text-primary">{lastResult.message}</p>
+
+                  {lastResult.registration ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="p-3.5 rounded-xl bg-surface-white border border-border-default shadow-sm">
+                        <span className="block text-xs font-bold text-text-tertiary uppercase tracking-wider mb-1">Nombre</span>
+                        <strong className="block text-sm font-black text-text-primary truncate" title={lastResult.registration.full_name}>{lastResult.registration.full_name || 'Sin nombre'}</strong>
+                      </div>
+                      <div className="p-3.5 rounded-xl bg-surface-white border border-border-default shadow-sm">
+                        <span className="block text-xs font-bold text-text-tertiary uppercase tracking-wider mb-1">Email</span>
+                        <strong className="block text-sm font-black text-text-primary truncate" title={lastResult.registration.email}>{lastResult.registration.email || 'Sin email'}</strong>
+                      </div>
+                      <div className="p-3.5 rounded-xl bg-surface-white border border-border-default shadow-sm">
+                        <span className="block text-xs font-bold text-text-tertiary uppercase tracking-wider mb-1">Entrada</span>
+                        <strong className="block text-sm font-black text-text-primary truncate" title={lastResult.registration.ticket_type}>{lastResult.registration.ticket_type || 'Entrada'}</strong>
+                      </div>
+                      <div className="p-3.5 rounded-xl bg-surface-white border border-border-default shadow-sm">
+                        <span className="block text-xs font-bold text-text-tertiary uppercase tracking-wider mb-1">Check-in</span>
+                        <strong className="block text-sm font-black text-text-primary truncate">{formatDateTime(lastResult.checkedInAt || lastResult.registration.checked_in_at)}</strong>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="p-4 rounded-xl border border-dashed border-border-default bg-surface-base text-text-secondary text-sm">
+                      El backend no encontró una inscripción asociada a ese QR.
                     </div>
                   )}
                 </div>
-              </article>
+              ) : (
+                <div className="p-4 rounded-xl border border-dashed border-border-default bg-surface-base text-text-secondary text-sm">
+                  Aún no hay un resultado. Al primer escaneo vas a ver el estado acá.
+                </div>
+              )}
+            </Card>
 
-              <article className="scanner-card scanner-summary-card">
-                <div className="scanner-summary-item">
-                  <span>Escaneos procesados</span>
-                  <strong>{scanCount}</strong>
+            <Card className="bg-surface-elevated">
+              <div className="flex items-start justify-between gap-4 mb-5">
+                <div>
+                  <h2 className="text-lg font-bold text-text-primary tracking-tight">Últimos válidos</h2>
+                  <p className="text-sm text-text-secondary mt-1">Ingresos confirmados recientemente.</p>
                 </div>
-                <div className="scanner-summary-item">
-                  <span>Estado de operacion</span>
-                  <strong>{processing ? 'Consultando backend...' : 'Listo para escanear'}</strong>
-                </div>
-              </article>
-            </aside>
-          </section>
+                <History size={20} className="text-brand-primary shrink-0" />
+              </div>
+
+              <div className="flex flex-col gap-2.5">
+                {recentValid.length > 0 ? (
+                  recentValid.map((item) => (
+                    <div key={`${item.id}-${item.checkedInAt}`} className="p-3.5 rounded-xl border border-border-light bg-surface-white shadow-sm hover:border-border-default transition-colors">
+                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <strong className="block text-sm font-bold text-text-primary truncate" title={item.name}>{item.name}</strong>
+                          <span className="block text-xs text-text-secondary capitalize mt-0.5 truncate">{item.ticketType}</span>
+                        </div>
+                        <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
+                          <span className="font-mono text-xs font-semibold text-text-tertiary bg-surface-overlay px-1.5 py-0.5 rounded border border-border-subtle">{shortCode(item.code)}</span>
+                          <span className="text-xs text-text-secondary">{formatDateTime(item.checkedInAt)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="p-4 text-center rounded-xl border border-dashed border-border-default bg-surface-base text-text-secondary text-sm">
+                    Los ingresos validados van a aparecer aquí.
+                  </div>
+                )}
+              </div>
+            </Card>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Card className="p-4 bg-surface-white">
+                <span className="block text-xs font-bold text-text-tertiary uppercase tracking-wider mb-1.5">Escaneos procesados</span>
+                <strong className="block text-2xl font-black text-text-primary">{scanCount}</strong>
+              </Card>
+              <Card className="p-4 bg-surface-white">
+                <span className="block text-xs font-bold text-text-tertiary uppercase tracking-wider mb-1.5">Estado de operación</span>
+                <strong className="block text-sm font-bold text-brand-primary leading-tight mt-1">
+                  {processing ? 'Consultando backend...' : 'Listo para escanear'}
+                </strong>
+              </Card>
+            </div>
+          </aside>
         </div>
       </main>
     </div>

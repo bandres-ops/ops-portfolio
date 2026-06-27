@@ -1,16 +1,7 @@
-import { X } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
+import { Dialog } from '../../components/ui/Dialog';
+import { Button } from '../../components/ui/Button';
 
-/**
- * Modal de confirmación genérico.
- * Props:
- *   - title: título del diálogo
- *   - message: mensaje de advertencia
- *   - confirmLabel: texto del botón de confirmación
- *   - confirmVariant: 'danger' | 'primary' (default: 'danger')
- *   - loading: deshabilita botones durante la operación
- *   - onConfirm(): callback al confirmar
- *   - onClose(): cierra el diálogo
- */
 export default function ConfirmDialog({
   title,
   message,
@@ -21,54 +12,26 @@ export default function ConfirmDialog({
   onClose,
 }) {
   return (
-    <div
-      className="modal-overlay"
-      onMouseDown={(e) => e.target === e.currentTarget && !loading && onClose()}
+    <Dialog 
+      isOpen={true} 
+      onClose={() => !loading && onClose()} 
+      title={title}
     >
-      <div
-        className="modal-card card confirm-dialog"
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="confirm-title"
-      >
-        <div className="modal-header">
-          <div>
-            <h2 id="confirm-title" className="modal-title">
-              {title}
-            </h2>
-          </div>
-          <button
-            type="button"
-            className="modal-close"
-            onClick={onClose}
-            disabled={loading}
-            aria-label="Cerrar"
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        <p className="confirm-message">{message}</p>
-
-        <div className="modal-actions">
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={onClose}
-            disabled={loading}
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            className={`btn-primary ${confirmVariant === 'danger' ? 'btn-danger' : ''}`}
-            onClick={onConfirm}
-            disabled={loading}
-          >
-            {loading ? 'Procesando...' : confirmLabel}
-          </button>
-        </div>
+      <p className="text-text-secondary text-sm mt-4">
+        {message}
+      </p>
+      <div className="pt-6 flex justify-end gap-3">
+        <Button variant="secondary" onClick={onClose} disabled={loading}>
+          Cancelar
+        </Button>
+        <Button
+          variant={confirmVariant === 'danger' ? 'danger' : 'primary'}
+          onClick={onConfirm}
+          isLoading={loading}
+        >
+          {confirmLabel}
+        </Button>
       </div>
-    </div>
+    </Dialog>
   );
 }

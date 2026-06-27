@@ -28,29 +28,25 @@ import {
   Link,
   GripVertical,
 } from 'lucide-react';
-import Sidebar from '../components/Sidebar';
+
+import { Sidebar } from '../components/layout/Sidebar';
 import RegistrationField from '../components/forms/RegistrationField';
-import ConditionalLogicEditor from '../components/forms/ConditionalLogicEditor';
 import SectionNavigationEditor from '../components/forms/SectionNavigationEditor';
-import RichTextLabel from '../components/forms/RichTextLabel';
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
+import { Card } from '../components/ui/Card';
+import { Button } from '../components/ui/Button';
+
 import {
   normalizeSectionedSchema,
   createFieldTemplate,
   createSectionTemplate,
-  getFieldKindLabel,
-  normalizeFieldKey,
-  parseOptionsText,
-  stringifyOptionsText,
   buildInitialRegistrationValues,
   evaluateFieldLogic,
   evaluateSectionNavigation,
   getAllInputFields,
-  INPUT_FIELD_TYPES,
   DISPLAY_FIELD_TYPES,
 } from '../utils/registrationFormSchema';
-import './EventFormBuilderPage.css';
 
 import FieldEditorModal from '../components/forms/FieldEditorModal';
 import SortableFieldCard from '../components/forms/SortableFieldCard';
@@ -213,11 +209,11 @@ export default function EventFormBuilderPage() {
 
   if (loading) {
     return (
-      <div className="layout">
-        <Sidebar />
-        <main className="main-content">
-          <div className="builder-loading card">
-            <Loader2 size={18} className="spinner" />
+      <div className="flex min-h-screen bg-surface-overlay">
+        <Sidebar eventId={eventId} />
+        <main className="flex-1 p-4 md:p-8 flex items-center justify-center">
+          <div className="flex items-center gap-3 px-6 py-4 bg-surface-white rounded-xl shadow-sm border border-border-light text-text-secondary font-medium">
+            <Loader2 size={18} className="animate-spin text-brand-primary" />
             Cargando constructor...
           </div>
         </main>
@@ -227,11 +223,11 @@ export default function EventFormBuilderPage() {
 
   if (error && !schema) {
     return (
-      <div className="layout">
-        <Sidebar />
-        <main className="main-content">
-          <div className="builder-alert builder-alert-error">
-            <AlertCircle size={18} />
+      <div className="flex min-h-screen bg-surface-overlay">
+        <Sidebar eventId={eventId} />
+        <main className="flex-1 p-4 md:p-8 flex items-center justify-center">
+          <div className="flex items-center gap-3 px-6 py-4 bg-semantic-error/10 text-semantic-error border border-semantic-error/30 rounded-xl font-medium">
+            <AlertCircle size={20} />
             {error}
           </div>
         </main>
@@ -242,81 +238,92 @@ export default function EventFormBuilderPage() {
   const activeSection = schema.sections[previewSectionIndex] || schema.sections[0];
 
   return (
-    <div className="layout">
+    <div className="flex min-h-screen bg-surface-overlay page-transition-enter relative">
+      {/* Checkout Config Modal */}
       {showPaymentConfig && (
-        <div className="builder-modal-overlay">
-          <div className="builder-modal card">
-            <div className="builder-modal-header">
+        <div className="fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-surface-elevated p-6 sm:p-8 shadow-2xl flex flex-col">
+            <div className="flex items-start justify-between gap-4 mb-6">
               <div>
-                <span className="builder-modal-kicker">Checkout</span>
-                <h3>Configuración de Pagos</h3>
+                <span className="block text-xs font-bold uppercase tracking-widest text-brand-primary mb-1">Checkout</span>
+                <h3 className="text-xl font-bold text-text-primary">Configuración de Pagos</h3>
               </div>
-              <button type="button" className="builder-icon-btn" onClick={() => setShowPaymentConfig(false)}>
-                <X size={18} />
+              <button 
+                type="button" 
+                className="p-2 -mr-2 -mt-2 text-text-tertiary hover:text-text-primary rounded-lg hover:bg-surface-overlay transition-colors"
+                onClick={() => setShowPaymentConfig(false)}
+              >
+                <X size={20} />
               </button>
             </div>
-            <div className="builder-editor-form">
-              <div className="builder-field">
-                <label><span>Instrucciones de depósito (CBU, Alias, Banco)</span></label>
+            
+            <div className="flex flex-col gap-6 flex-1">
+              <div className="flex flex-col gap-2">
+                <label className="text-sm font-bold uppercase tracking-wider text-text-secondary">Instrucciones de depósito (CBU, Alias, Banco)</label>
                 <textarea
-                  className="registration-control builder-textarea"
+                  className="w-full min-h-[120px] p-3 rounded-xl border border-border-default bg-surface-base text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary resize-y"
                   value={schema.paymentInfo || ''}
                   onChange={(e) => setSchema({ ...schema, paymentInfo: e.target.value })}
                   placeholder="Ej: Transferir a CBU 123... Alias: mi.evento"
-                  style={{ minHeight: '120px' }}
                 />
-                <small>Estas instrucciones aparecerán automáticamente al final del formulario si el total a pagar es mayor a $0.</small>
+                <small className="text-xs text-text-tertiary mt-1">
+                  Estas instrucciones aparecerán automáticamente al final del formulario si el total a pagar es mayor a $0.
+                </small>
               </div>
-              <div className="builder-modal-footer">
-                <button type="button" className="btn-secondary" onClick={() => setShowPaymentConfig(false)}>Cerrar</button>
+              
+              <div className="flex justify-end pt-4 border-t border-border-default mt-auto">
+                <Button variant="secondary" onClick={() => setShowPaymentConfig(false)}>Cerrar</Button>
               </div>
             </div>
-          </div>
+          </Card>
         </div>
       )}
 
-      <Sidebar />
-      <main className="main-content form-builder-main">
-        <div className="builder-hero">
+      <Sidebar eventId={eventId} />
+      <main className="flex-1 p-4 md:p-8 overflow-y-auto h-screen">
+        
+        {/* Header */}
+        <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-6 mb-8">
           <div>
-            <span className="builder-kicker">Constructor Estilo Google Forms</span>
-            <h1>Configurar Formulario</h1>
+            <span className="inline-flex items-center gap-2 mb-2 text-xs font-bold uppercase tracking-widest text-brand-primary bg-brand-primary/10 border border-brand-primary/20 px-3 py-1 rounded-full">
+              Constructor Estilo Google Forms
+            </span>
+            <h1 className="text-3xl font-bold tracking-tight text-text-primary">Configurar Formulario</h1>
           </div>
-          <div className="builder-actions">
-            <button type="button" className="btn-secondary" onClick={() => setShowPaymentConfig(true)}>
-              Datos de Pago
-            </button>
-            <button type="button" className="btn-secondary" onClick={fetchSchema} disabled={loading || saving}>
-              Recargar
-            </button>
-            <button type="button" className="btn-secondary" onClick={copyPublicLink} disabled={!slug}>
-              <Link size={14} style={{ marginRight: '6px' }} />
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="secondary" size="compact" onClick={() => setShowPaymentConfig(true)}>Datos de Pago</Button>
+            <Button variant="secondary" size="compact" onClick={fetchSchema} disabled={loading || saving}>Recargar</Button>
+            <Button variant="secondary" size="compact" onClick={copyPublicLink} disabled={!slug}>
+              <Link size={14} className="mr-2" />
               Copiar enlace
-            </button>
-            <button type="button" className="btn-primary" onClick={handleSaveSchema} disabled={loading || saving}>
-              {saving ? <Loader2 size={16} className="spinner" /> : <Save size={16} />}
+            </Button>
+            <Button onClick={handleSaveSchema} disabled={loading || saving}>
+              {saving ? <Loader2 size={16} className="animate-spin mr-2" /> : <Save size={16} className="mr-2" />}
               {saving ? 'Guardando...' : 'Publicar'}
-            </button>
+            </Button>
           </div>
         </div>
 
-        <div className="builder-grid-layout">
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_400px] xl:grid-cols-[1fr_450px] gap-8 items-start">
+          
           {/* LEFT: Builder */}
-          <div className="builder-column">
+          <div className="flex flex-col gap-8 pb-12">
             {schema.sections.map((section, sIndex) => (
-              <div key={section.id} className="builder-section-card card">
-                <div className="builder-section-card-header">
-                  <div className="builder-section-title-editor">
+              <Card key={section.id} className="p-0 overflow-hidden bg-surface-white border border-border-light shadow-sm">
+                
+                {/* Section Header */}
+                <div className="flex items-start justify-between bg-brand-primary border-b border-border-light text-white">
+                  <div className="flex-1 flex flex-col bg-surface-white rounded-t-2xl border-t-[6px] border-brand-primary p-5">
                     <input
                       type="text"
-                      className="builder-section-title-input"
+                      className="w-full bg-transparent border-none text-2xl font-bold text-text-primary placeholder:text-text-tertiary focus:outline-none mb-1 p-0"
                       value={section.title}
                       onChange={(e) => updateSection(sIndex, { title: e.target.value })}
                       placeholder="Título de la sección"
                     />
                     <input
                       type="text"
-                      className="builder-section-desc-input"
+                      className="w-full bg-transparent border-none text-base text-text-secondary placeholder:text-text-tertiary focus:outline-none p-0"
                       value={section.description}
                       onChange={(e) => updateSection(sIndex, { description: e.target.value })}
                       placeholder="Descripción opcional"
@@ -325,16 +332,17 @@ export default function EventFormBuilderPage() {
                   {schema.sections.length > 1 && (
                     <button
                       type="button"
-                      className="builder-icon-btn builder-mini-btn-danger"
+                      className="p-2 m-4 bg-white/20 text-white border-none rounded-xl hover:bg-semantic-error hover:text-white transition-colors"
                       onClick={() => removeSection(sIndex)}
                       title="Eliminar sección"
                     >
-                      <Trash2 size={16} />
+                      <Trash2 size={18} />
                     </button>
                   )}
                 </div>
 
-                <div className="builder-field-list">
+                {/* Field List */}
+                <div className="flex flex-col gap-3 p-5 bg-surface-overlay">
                   <DndContext
                     sensors={sensors}
                     collisionDetection={closestCenter}
@@ -353,12 +361,17 @@ export default function EventFormBuilderPage() {
                     </SortableContext>
                   </DndContext>
 
-                  <button type="button" className="builder-add-field-btn" onClick={() => handleAddField(sIndex)}>
-                    <Plus size={16} /> Añadir campo o texto
+                  <button 
+                    type="button" 
+                    className="flex items-center justify-center gap-2 p-4 w-full border-2 border-dashed border-border-default rounded-xl text-text-secondary font-semibold hover:border-brand-primary hover:text-brand-primary hover:bg-brand-primary/5 transition-colors mt-2"
+                    onClick={() => handleAddField(sIndex)}
+                  >
+                    <Plus size={18} /> Añadir campo o texto
                   </button>
                 </div>
 
-                <div className="builder-section-nav-wrapper">
+                {/* Section Navigation */}
+                <div className="px-5 pb-5 bg-surface-overlay">
                   <SectionNavigationEditor
                     navigation={section.navigation}
                     sections={schema.sections}
@@ -367,28 +380,38 @@ export default function EventFormBuilderPage() {
                     onChange={(nav) => updateSection(sIndex, { navigation: nav })}
                   />
                 </div>
-              </div>
+              </Card>
             ))}
 
-            <button type="button" className="builder-add-section-btn card" onClick={addSection}>
-              <Plus size={18} /> Añadir nueva sección
+            <button 
+              type="button" 
+              className="flex items-center justify-center gap-2 p-5 w-full bg-surface-white border-2 border-dashed border-border-default rounded-2xl text-text-secondary font-bold text-lg hover:border-brand-primary hover:text-brand-primary hover:bg-brand-primary/5 transition-colors shadow-sm"
+              onClick={addSection}
+            >
+              <Plus size={22} /> Añadir nueva sección
             </button>
           </div>
 
           {/* RIGHT: Real-time Preview */}
-          <div className="builder-column builder-column-sticky">
-            <div className="builder-preview-card">
-              <div className="builder-preview-header">
-                <h3>Vista previa pública</h3>
-                <span className="builder-preview-badge">Sección {previewSectionIndex + 1} de {schema.sections.length}</span>
-              </div>
-              <p className="builder-preview-helper">Interactúa para probar la lógica condicional.</p>
+          <div className="lg:sticky lg:top-8 flex flex-col pb-12">
+            <Card className="p-0 overflow-hidden bg-surface-elevated shadow-lg border border-border-light flex flex-col max-h-[calc(100vh-8rem)]">
               
-              <div className="builder-preview-form-wrapper">
-                {activeSection.title && <h2 className="builder-preview-section-title">{activeSection.title}</h2>}
-                {activeSection.description && <p className="builder-preview-section-desc">{activeSection.description}</p>}
+              <div className="flex items-center justify-between p-4 bg-surface-base border-b border-border-light shrink-0">
+                <h3 className="font-bold text-text-primary m-0 text-base">Vista previa pública</h3>
+                <span className="inline-flex items-center px-2.5 py-1 bg-brand-primary/10 text-brand-primary text-[10px] font-bold uppercase tracking-wider rounded-full">
+                  Sección {previewSectionIndex + 1} de {schema.sections.length}
+                </span>
+              </div>
+              
+              <p className="px-5 py-3 bg-blue-50/50 text-blue-700 text-sm m-0 border-b border-blue-100/50 shrink-0 font-medium">
+                Interactúa para probar la lógica condicional.
+              </p>
+              
+              <div className="p-6 overflow-y-auto flex-1">
+                {activeSection.title && <h2 className="text-2xl font-bold text-text-primary mb-2 tracking-tight">{activeSection.title}</h2>}
+                {activeSection.description && <p className="text-base text-text-secondary mb-6">{activeSection.description}</p>}
                 
-                <div className="builder-preview-form">
+                <div className="flex flex-col gap-5">
                   {activeSection.fields
                     .filter((field) => evaluateFieldLogic(field.logic, previewData))
                     .map((field) => (
@@ -402,15 +425,13 @@ export default function EventFormBuilderPage() {
                   ))}
                 </div>
 
-                <div className="builder-preview-actions">
+                <div className="flex justify-end gap-3 mt-8 pt-6 border-t border-border-default shrink-0">
                   {previewSectionIndex > 0 && (
-                    <button type="button" className="btn-secondary" onClick={() => setPreviewSectionIndex(previewSectionIndex - 1)}>
+                    <Button variant="secondary" onClick={() => setPreviewSectionIndex(previewSectionIndex - 1)}>
                       Atrás
-                    </button>
+                    </Button>
                   )}
-                  <button
-                    type="button"
-                    className="btn-primary"
+                  <Button
                     onClick={() => {
                       const nextNav = evaluateSectionNavigation(activeSection.navigation, previewData);
                       if (nextNav === 'submit') {
@@ -424,10 +445,10 @@ export default function EventFormBuilderPage() {
                     }}
                   >
                     Siguiente
-                  </button>
+                  </Button>
                 </div>
               </div>
-            </div>
+            </Card>
           </div>
         </div>
       </main>

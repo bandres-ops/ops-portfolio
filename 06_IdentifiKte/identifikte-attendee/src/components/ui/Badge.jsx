@@ -1,27 +1,20 @@
-import React from 'react';
-import { cva } from 'class-variance-authority';
-import { cn } from '../../utils/cn';
+import { forwardRef } from 'react';
 
-const badgeVariants = cva(
-  "inline-flex items-center rounded-full px-2.5 py-0.5 text-12 font-medium transition-colors duration-fast ease-standard focus:outline-none select-none",
-  {
-    variants: {
-      variant: {
-        neutral: "bg-surface-overlay text-text-primary",
-        success: "bg-state-success/10 text-state-success border border-state-success/20",
-        warning: "bg-state-warning/10 text-state-warning border border-state-warning/20",
-        error: "bg-state-error/10 text-state-error border border-state-error/20",
-        brand: "bg-brand-primary/10 text-brand-primary border border-brand-primary/20",
-      },
-    },
-    defaultVariants: {
-      variant: "neutral",
-    },
+export const Badge = forwardRef(
+  ({ className = '', variant = 'default', ...props }, ref) => {
+    const baseClasses = 'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-brand-primary focus:ring-offset-2 focus:ring-offset-surface-base';
+
+    const variantClasses = {
+      default: 'bg-surface-overlay text-text-primary border border-border-default',
+      success: 'bg-semantic-success/20 text-semantic-success border border-semantic-success/30',
+      warning: 'bg-semantic-warning/20 text-semantic-warning border border-semantic-warning/30',
+      error: 'bg-semantic-error/20 text-semantic-error border border-semantic-error/30',
+      info: 'bg-semantic-info/20 text-semantic-info border border-semantic-info/30',
+    };
+
+    return (
+      <div ref={ref} className={`${baseClasses} ${variantClasses[variant] || variantClasses.default} ${className}`} {...props} />
+    );
   }
 );
-
-export function Badge({ className, variant, ...props }) {
-  return (
-    <div className={cn(badgeVariants({ variant }), className)} {...props} />
-  );
-}
+Badge.displayName = 'Badge';

@@ -1,4 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
+import { Input } from '../components/ui/Input';
+import { Button } from '../components/ui/Button';
 
 export default function Registro() {
   const navigate = useNavigate();
@@ -9,32 +11,40 @@ export default function Registro() {
   };
 
   return (
-    <div style={{ padding: '24px', minHeight: '100vh', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-      <h1 style={{ fontSize: '32px', marginBottom: '8px' }}>Crear Cuenta</h1>
-      <p style={{ color: 'var(--text-soft)', marginBottom: '32px' }}>Únete para gestionar tus eventos.</p>
+    <div className="min-h-screen p-6 flex flex-col justify-center bg-surface-base">
+      <div className="w-full max-w-sm mx-auto">
+        <h1 className="text-3xl font-bold text-text-primary mb-2">Crear Cuenta</h1>
+        <p className="text-text-secondary mb-8">Únete para gestionar tus eventos.</p>
 
-      <form onSubmit={handleRegister} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <div>
-          <label style={{ fontSize: '14px', color: 'var(--text-soft)' }}>Nombre Completo</label>
-          <input type="text" placeholder="Juan Pérez" style={{ width: '100%', padding: '16px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'white', marginTop: '8px' }} />
-        </div>
-        <div>
-          <label style={{ fontSize: '14px', color: 'var(--text-soft)' }}>Email</label>
-          <input type="email" placeholder="tu@email.com" style={{ width: '100%', padding: '16px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'white', marginTop: '8px' }} />
-        </div>
-        <div>
-          <label style={{ fontSize: '14px', color: 'var(--text-soft)' }}>Contraseña</label>
-          <input type="password" placeholder="••••••••" style={{ width: '100%', padding: '16px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--surface)', color: 'white', marginTop: '8px' }} />
-        </div>
-        
-        <button type="submit" style={{ background: 'linear-gradient(to right, var(--primary), var(--secondary))', padding: '16px', borderRadius: '16px', fontWeight: 600, marginTop: '16px' }}>
-          Registrarme
-        </button>
-      </form>
+        <form onSubmit={handleRegister} className="flex flex-col gap-4">
+          <Input 
+            label="Nombre Completo"
+            type="text" 
+            placeholder="Juan Pérez" 
+            required
+          />
+          <Input 
+            label="Email"
+            type="email" 
+            placeholder="tu@email.com" 
+            required
+          />
+          <Input 
+            label="Contraseña"
+            type="password" 
+            placeholder="••••••••" 
+            required
+          />
+          
+          <Button type="submit" className="w-full mt-4 h-12 text-base rounded-xl">
+            Registrarme
+          </Button>
+        </form>
 
-      <p style={{ textAlign: 'center', marginTop: '32px', color: 'var(--text-soft)' }}>
-        ¿Ya tienes cuenta? <Link to="/login" style={{ color: 'var(--primary)' }}>Ingresa</Link>
-      </p>
+        <p className="text-center mt-8 text-text-secondary font-medium">
+          ¿Ya tienes cuenta? <Link to="/login" className="text-brand-primary hover:text-brand-secondary transition-colors ml-1">Ingresa</Link>
+        </p>
+      </div>
     </div>
   );
 }

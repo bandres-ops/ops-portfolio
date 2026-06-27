@@ -1,47 +1,38 @@
-import React from 'react';
-import { cn } from '../../utils/cn';
+import { forwardRef } from 'react';
 
-export const Input = React.forwardRef(({ className, type, error, helperText, label, icon: Icon, id, ...props }, ref) => {
-  const inputId = id || React.useId();
-  const errorId = `${inputId}-error`;
-  const helperId = `${inputId}-helper`;
+export const Input = forwardRef(
+  ({ className = '', error, leftIcon, disabled, ...props }, ref) => {
+    const baseClasses =
+      'flex h-10 w-full rounded-md border bg-surface-base px-3 py-2 text-base text-text-primary placeholder:text-text-disabled transition-colors duration-fast ease-standard outline-none disabled:cursor-not-allowed disabled:opacity-50';
 
-  return (
-    <div className="flex flex-col gap-2 w-full">
-      {label && <label htmlFor={inputId} className="text-14 font-medium text-text-primary">{label}</label>}
-      <div className="relative">
-        {Icon && (
-          <div className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary pointer-events-none">
-            <Icon className="w-5 h-5" aria-hidden="true" />
+    const stateClasses = error
+      ? 'border-semantic-error focus:border-semantic-error focus:ring-1 focus:ring-semantic-error'
+      : 'border-border-default hover:border-border-strong focus:border-brand-primary focus:ring-1 focus:ring-brand-primary';
+
+    const iconPadding = leftIcon ? 'pl-10' : '';
+
+    return (
+      <div className="relative w-full">
+        {leftIcon && (
+          <div className="absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary">
+            {leftIcon}
           </div>
         )}
         <input
-          id={inputId}
-          type={type}
-          className={cn(
-            "flex h-[40px] w-full rounded-8 border bg-surface-base px-3 py-2 text-16 text-text-primary transition-colors duration-fast ease-standard placeholder:text-text-secondary focus-visible:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50",
-            Icon && "pl-10",
-            error 
-              ? "border-state-error focus-visible:ring-state-error" 
-              : "border-border-default focus-visible:ring-border-focus focus-visible:border-border-focus",
-            className
-          )}
           ref={ref}
+          disabled={disabled}
+          className={`${baseClasses} ${stateClasses} ${iconPadding} ${className}`}
           aria-invalid={!!error}
-          aria-describedby={cn(error && errorId, helperText && helperId) || undefined}
+          aria-describedby={error ? `${props.id}-error` : undefined}
           {...props}
         />
+        {error && (
+          <p id={`${props.id}-error`} className="mt-1 text-sm text-semantic-error">
+            {error}
+          </p>
+        )}
       </div>
-      {(error || helperText) && (
-        <div className="text-12 min-h-[16px]">
-          {error ? (
-            <p id={errorId} className="text-state-error m-0" role="alert">{error}</p>
-          ) : helperText ? (
-            <p id={helperId} className="text-text-secondary m-0">{helperText}</p>
-          ) : null}
-        </div>
-      )}
-    </div>
-  );
-});
-Input.displayName = "Input";
+    );
+  }
+);
+Input.displayName = 'Input';

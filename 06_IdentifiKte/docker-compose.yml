@@ -12,7 +12,7 @@ services:
       - DB_NAME=${DB_NAME:-identifikte}
       - DB_PASSWORD=${DB_PASSWORD:-postgres}
       - DB_PORT=5432
-      - JWT_SECRET=${JWT_SECRET:-supersecretjwtkey}
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET_IS_REQUIRED}
       - REDIS_URL=redis://redis:6379
     ports:
       - "5000:5000"

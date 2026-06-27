@@ -1,5 +1,5 @@
 const { RedisStore } = require('rate-limit-redis');
-const redisClient = require('../config/redis');
+const { redisClient, USE_REDIS } = require('../config/redis');
 const rateLimit = require('express-rate-limit');
 
 const rateLimitHandler = (message) => (req, res, next, options) => {
@@ -24,18 +24,24 @@ const createLimiter = ({ windowMs, limit, message, keyGenerator, prefix = 'rl:' 
   if (process.env.NODE_ENV === 'test') {
     return (req, res, next) => next();
   }
-  return rateLimit({
-    store: new RedisStore({
-      sendCommand: (...args) => redisClient.sendCommand(args),
-      prefix,
-    }),
+  
+  const options = {
     windowMs,
     limit,
     standardHeaders: true,
     legacyHeaders: false,
     keyGenerator,
     handler: rateLimitHandler(message),
-  });
+  };
+
+  if (USE_REDIS) {
+    options.store = new RedisStore({
+      sendCommand: (...args) => redisClient.sendCommand(args),
+      prefix,
+    });
+  }
+
+  return rateLimit(options);
 };
 
 const apiRateLimiter = createLimiter({

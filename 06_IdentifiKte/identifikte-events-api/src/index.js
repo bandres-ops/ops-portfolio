@@ -8,7 +8,7 @@ const db = require('./config/database');
 const { recordUnhandledError } = require('./observability/metrics');
 const { resolveEventAccess, verifyAccessToken } = require('./middleware/auth');
 const { createAdapter } = require('@socket.io/redis-adapter');
-const redisClient = require('./config/redis');
+const { redisClient, USE_REDIS } = require('./config/redis');
 
 const getDistance = (lat1, lon1, lat2, lon2) => {
   const R = 6371e3;
@@ -55,7 +55,7 @@ const io = new Server(server, {
   cors: corsOptions,
 });
 
-if (process.env.NODE_ENV !== 'test') {
+if (process.env.NODE_ENV !== 'test' && USE_REDIS) {
   const pubClient = redisClient.duplicate();
   const subClient = redisClient.duplicate();
   Promise.all([pubClient.connect(), subClient.connect()]).then(() => {

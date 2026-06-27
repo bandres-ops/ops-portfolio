@@ -37,49 +37,51 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="login-screen">
-      <div className="login-card-mobile" style={{ padding: '0', background: 'transparent', border: 'none', boxShadow: 'none' }}>
-        <div className="brand-mark" style={{ justifyContent: 'center', marginBottom: '32px' }}>
-          <Shield size={32} color="var(--primary)" />
-          <span style={{ fontSize: '24px', fontWeight: 800 }}>Staff</span>
+    <main className="min-h-screen bg-surface-base flex items-center justify-center p-4">
+      <div className="w-full max-w-sm">
+        <div className="flex flex-col items-center justify-center mb-8">
+          <Shield size={48} className="text-brand-primary mb-2" />
+          <span className="text-2xl font-bold tracking-tight">Staff</span>
         </div>
         
-        <h1 style={{ fontSize: '32px', textAlign: 'center', marginBottom: '8px' }}>Acceso Operativo</h1>
-        <p style={{ textAlign: 'center', color: 'var(--text-soft)', marginBottom: '40px', fontSize: '16px' }}>Operación bajo estrés • Android</p>
+        <h1 className="text-3xl font-bold text-center mb-2">Acceso Operativo</h1>
+        <p className="text-center text-text-secondary mb-8 text-base">Operación bajo estrés • Android</p>
 
-        <form className="login-form-mobile" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '16px', fontWeight: 600 }}>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+          <label className="flex flex-col gap-2 text-base font-semibold">
             Email
             <input
-              className="mobile-input"
+              className="w-full bg-surface-elevated border border-border-default rounded-xl p-4 text-lg focus:outline-none focus:ring-2 focus:ring-brand-primary transition-all"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="staff@evento.com"
               autoComplete="email"
               required
-              style={{ padding: '20px', fontSize: '18px', borderRadius: '20px' }}
             />
           </label>
 
-          <label style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '16px', fontWeight: 600 }}>
+          <label className="flex flex-col gap-2 text-base font-semibold">
             Contraseña
             <input
-              className="mobile-input"
+              className="w-full bg-surface-elevated border border-border-default rounded-xl p-4 text-lg focus:outline-none focus:ring-2 focus:ring-brand-primary transition-all"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
               autoComplete="current-password"
               required
-              style={{ padding: '20px', fontSize: '18px', borderRadius: '20px' }}
             />
           </label>
 
-          {error && <div className="inline-banner error" style={{ padding: '16px', borderRadius: '16px', fontSize: '16px' }}>{error}</div>}
+          {error && <div className="bg-semantic-error/10 text-semantic-error border border-semantic-error/20 p-4 rounded-xl text-base">{error}</div>}
 
-          <button className="primary-btn" type="submit" disabled={loading} style={{ marginTop: '16px', padding: '24px', fontSize: '20px', borderRadius: '24px' }}>
-            {loading ? <Loader2 size={24} className="spin" /> : <LogIn size={24} />}
+          <button 
+            className="mt-4 w-full bg-brand-primary text-text-inverse p-4 text-lg font-bold rounded-2xl flex items-center justify-center gap-2 hover:opacity-90 transition-opacity disabled:opacity-50"
+            type="submit" 
+            disabled={loading}
+          >
+            {loading ? <Loader2 size={24} className="animate-spin" /> : <LogIn size={24} />}
             {loading ? 'Ingresando...' : 'Entrar al Sistema'}
           </button>
         </form>

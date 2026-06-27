@@ -1,80 +1,97 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import Sidebar from '../components/Sidebar';
+import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
 import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
-import { AlertCircle, CheckCircle, Clock, Download, RefreshCw, Search, Users } from 'lucide-react';
+import { AlertCircle, CheckCircle, Clock, Download, RefreshCw, Search, Users, ExternalLink } from 'lucide-react';
 import ConfirmDialog from '../components/staff/ConfirmDialog';
 import { hasPermission } from '../utils/access';
-import './EventDashboardPage.css';
+import { Button } from '../components/ui/Button';
+import { Input } from '../components/ui/Input';
+import { Badge } from '../components/ui/Badge';
+import { Card, CardContent } from '../components/ui/Card';
+import { Dialog } from '../components/ui/Dialog';
+import { Loader } from '../components/ui/Loader';
 
-const RegistrationDetailsModal = ({ registration, onClose }) => {
+const RegistrationDetailsModal = ({ registration, isOpen, onClose }) => {
   if (!registration) return null;
 
   const renderValue = (val) => {
     if (typeof val === 'string' && (val.startsWith('http://') || val.startsWith('https://'))) {
       return (
-        <a href={val} target="_blank" rel="noopener noreferrer" style={{ color: '#2563EB', textDecoration: 'underline' }}>
-          Ver archivo / enlace
+        <a href={val} target="_blank" rel="noopener noreferrer" className="text-brand-primary hover:underline flex items-center gap-1">
+          Ver archivo <ExternalLink size={14} />
         </a>
       );
     }
     if (typeof val === 'object' && val !== null) {
       if (val.url) {
          return (
-           <a href={val.url} target="_blank" rel="noopener noreferrer" style={{ color: '#2563EB', textDecoration: 'underline' }}>
-             Ver archivo / enlace
+           <a href={val.url} target="_blank" rel="noopener noreferrer" className="text-brand-primary hover:underline flex items-center gap-1">
+             Ver archivo <ExternalLink size={14} />
            </a>
          );
       }
-      return <pre style={{ whiteSpace: 'pre-wrap', fontSize: '13px' }}>{JSON.stringify(val, null, 2)}</pre>;
+      return <pre className="whitespace-pre-wrap text-xs bg-surface-overlay p-2 rounded-md font-mono mt-1 text-text-secondary">{JSON.stringify(val, null, 2)}</pre>;
     }
     return String(val);
   };
 
   return (
-    <div className="modal-overlay" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div className="modal-content" style={{ maxWidth: '500px', width: '100%', padding: '24px', backgroundColor: '#fff', borderRadius: '8px', maxHeight: '90vh', overflowY: 'auto' }}>
-        <h2 style={{ marginTop: 0, marginBottom: '16px', fontSize: '18px', fontWeight: 'bold' }}>Detalles de la Inscripción</h2>
-        
-        <div style={{ marginBottom: '16px' }}>
-          <p><strong>Nombre:</strong> {registration.full_name}</p>
-          <p><strong>Email:</strong> {registration.email}</p>
-          <p><strong>Teléfono:</strong> {registration.phone || 'N/A'}</p>
-          <p><strong>Tipo de Entrada:</strong> {registration.ticket_type}</p>
-          <p><strong>Precio:</strong> {registration.ticket_price != null ? `$${registration.ticket_price}` : 'Gratis'}</p>
-          <p><strong>Estado:</strong> {registration.payment_status}</p>
-          <p><strong>Check-in:</strong> {registration.checked_in ? 'Sí' : 'No'}</p>
+    <Dialog isOpen={isOpen} onClose={onClose} title="Detalles de la Inscripción">
+      <div className="space-y-4 text-sm text-text-primary mt-4">
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <span className="block text-text-tertiary text-xs font-medium uppercase tracking-wider mb-1">Nombre</span>
+            <span className="font-medium">{registration.full_name}</span>
+          </div>
+          <div>
+            <span className="block text-text-tertiary text-xs font-medium uppercase tracking-wider mb-1">Email</span>
+            <span className="font-medium">{registration.email}</span>
+          </div>
+          <div>
+            <span className="block text-text-tertiary text-xs font-medium uppercase tracking-wider mb-1">Teléfono</span>
+            <span>{registration.phone || 'N/A'}</span>
+          </div>
+          <div>
+            <span className="block text-text-tertiary text-xs font-medium uppercase tracking-wider mb-1">Tipo de Entrada</span>
+            <span>{registration.ticket_type}</span>
+          </div>
+          <div>
+            <span className="block text-text-tertiary text-xs font-medium uppercase tracking-wider mb-1">Precio</span>
+            <span>{registration.ticket_price != null ? `$${registration.ticket_price}` : 'Gratis'}</span>
+          </div>
         </div>
 
         {registration.additional_data && Object.keys(registration.additional_data).length > 0 && (
-          <div>
-            <h3 style={{ fontSize: '16px', fontWeight: 'bold', borderBottom: '1px solid #eee', paddingBottom: '8px', marginBottom: '12px' }}>Datos Adicionales</h3>
-            <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+          <div className="pt-4 border-t border-border-subtle">
+            <h3 className="text-sm font-semibold mb-3">Datos Adicionales</h3>
+            <ul className="space-y-3">
               {Object.entries(registration.additional_data).map(([key, value]) => (
-                <li key={key} style={{ marginBottom: '8px' }}>
-                  <strong>{key}:</strong> {renderValue(value)}
+                <li key={key} className="bg-surface-overlay/50 p-3 rounded-lg border border-border-default">
+                  <strong className="block text-text-secondary text-xs uppercase mb-1">{key}</strong> 
+                  <span className="text-text-primary">{renderValue(value)}</span>
                 </li>
               ))}
             </ul>
           </div>
         )}
 
-        <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end' }}>
-          <button className="btn-secondary" onClick={onClose}>Cerrar</button>
+        <div className="pt-6 flex justify-end">
+          <Button variant="secondary" onClick={onClose}>Cerrar</Button>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 };
 
 const PAY_STATUS = {
-  paid:    { label: 'Pagado',   class: 'badge-success' },
-  pending: { label: 'Pendiente', class: 'badge-warning' },
-  failed:  { label: 'Fallido',   class: 'badge-error' },
-  refunded:{ label: 'Reembolso', class: 'badge-error' },
+  paid:    { label: 'Pagado',   variant: 'success' },
+  pending: { label: 'Pendiente', variant: 'warning' },
+  failed:  { label: 'Fallido',   variant: 'error' },
+  refunded:{ label: 'Reembolso', variant: 'error' },
 };
 
 const getErrorMessage = (err, fallback) =>
@@ -202,201 +219,220 @@ export default function EventDashboardPage() {
     : 0;
 
   return (
-    <div className="layout">
-      <Sidebar eventId={eventId} />
-      <main className="main-content">
-        <div className="page-header">
+    <div className="flex min-h-screen bg-surface-overlay page-transition-enter">
+      <Sidebar />
+      <main className="flex-1 p-4 md:p-8 overflow-y-auto">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <div>
-            <h1 className="page-title">Inscripciones</h1>
-            <p className="page-subtitle">Gestión de asistentes del evento</p>
+            <h1 className="text-2xl font-bold tracking-tight text-text-primary">Inscripciones</h1>
+            <p className="text-text-secondary mt-1">Gestión de asistentes del evento</p>
           </div>
-          <div className="report-export-actions">
+          <div className="flex flex-wrap gap-2">
             {canReadRegistrations && (
               <>
-                <button
-                  className="btn-secondary"
-                  id="btn-export-registrations-csv"
+                <Button
+                  variant="secondary"
+                  size="compact"
+                  leftIcon={<Download size={15} />}
                   onClick={() => handleExport('registrations', 'csv')}
                   disabled={Boolean(exportingKey)}
                 >
-                  <Download size={15} />
                   Inscripciones CSV
-                </button>
-                <button
-                  className="btn-secondary"
-                  id="btn-export-registrations-xlsx"
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="compact"
+                  leftIcon={<Download size={15} />}
                   onClick={() => handleExport('registrations', 'xlsx')}
                   disabled={Boolean(exportingKey)}
                 >
-                  <Download size={15} />
                   Inscripciones XLSX
-                </button>
-                <button
-                  className="btn-secondary"
-                  id="btn-export-payments-csv"
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="compact"
+                  leftIcon={<Download size={15} />}
                   onClick={() => handleExport('payments', 'csv', { status: 'paid' })}
                   disabled={Boolean(exportingKey)}
                 >
-                  <Download size={15} />
                   Pagos CSV
-                </button>
-                <button
-                  className="btn-secondary"
-                  id="btn-export-payments-xlsx"
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="compact"
+                  leftIcon={<Download size={15} />}
                   onClick={() => handleExport('payments', 'xlsx', { status: 'paid' })}
                   disabled={Boolean(exportingKey)}
                 >
-                  <Download size={15} />
                   Pagos XLSX
-                </button>
+                </Button>
               </>
             )}
           </div>
         </div>
 
         {stats && (
-          <div className="mini-stats">
-            <div className="mini-stat">
-              <Users size={16} color="#2563EB" />
-              <span className="mini-stat-val">{stats.total}</span>
-              <span className="mini-stat-lbl">Total</span>
-            </div>
-            <div className="mini-stat success">
-              <CheckCircle size={16} color="#10B981" />
-              <span className="mini-stat-val">{stats.paid}</span>
-              <span className="mini-stat-lbl">Pagados</span>
-            </div>
-            <div className="mini-stat warning">
-              <Clock size={16} color="#F59E0B" />
-              <span className="mini-stat-val">{stats.pending}</span>
-              <span className="mini-stat-lbl">Pendientes</span>
-            </div>
-            <div className="mini-stat error">
-              <Clock size={16} color="#EF4444" />
-              <span className="mini-stat-val">{stats.failed}</span>
-              <span className="mini-stat-lbl">Fallidos</span>
-            </div>
-            <div className="mini-stat info">
-              <CheckCircle size={16} color="#6366F1" />
-              <span className="mini-stat-val">{stats.checked_in}</span>
-              <span className="mini-stat-lbl">Presentes</span>
-            </div>
-            <div className="pay-rate-bar">
-              <div className="pay-rate-label">Tasa de pago: <strong>{payRate}%</strong></div>
-              <div className="pay-rate-track">
-                <div className="pay-rate-fill" style={{ width: `${payRate}%` }} />
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
+            <Card>
+              <CardContent className="p-4 flex flex-col items-center justify-center text-center">
+                <Users size={20} className="text-brand-primary mb-2" />
+                <span className="text-2xl font-bold text-text-primary">{stats.total}</span>
+                <span className="text-xs text-text-secondary uppercase tracking-wider font-medium mt-1">Total</span>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4 flex flex-col items-center justify-center text-center">
+                <CheckCircle size={20} className="text-semantic-success mb-2" />
+                <span className="text-2xl font-bold text-text-primary">{stats.paid}</span>
+                <span className="text-xs text-text-secondary uppercase tracking-wider font-medium mt-1">Pagados</span>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4 flex flex-col items-center justify-center text-center">
+                <Clock size={20} className="text-semantic-warning mb-2" />
+                <span className="text-2xl font-bold text-text-primary">{stats.pending}</span>
+                <span className="text-xs text-text-secondary uppercase tracking-wider font-medium mt-1">Pendientes</span>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4 flex flex-col items-center justify-center text-center">
+                <AlertCircle size={20} className="text-semantic-error mb-2" />
+                <span className="text-2xl font-bold text-text-primary">{stats.failed}</span>
+                <span className="text-xs text-text-secondary uppercase tracking-wider font-medium mt-1">Fallidos</span>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4 flex flex-col items-center justify-center text-center">
+                <CheckCircle size={20} className="text-semantic-info mb-2" />
+                <span className="text-2xl font-bold text-text-primary">{stats.checked_in}</span>
+                <span className="text-xs text-text-secondary uppercase tracking-wider font-medium mt-1">Presentes</span>
+              </CardContent>
+            </Card>
+            
+            <div className="col-span-2 md:col-span-5 bg-surface-elevated border border-border-default rounded-xl p-4 flex items-center gap-4">
+              <span className="text-sm font-medium whitespace-nowrap">Tasa de pago: <strong>{payRate}%</strong></span>
+              <div className="flex-1 h-2 bg-surface-overlay rounded-full overflow-hidden">
+                <div className="h-full bg-semantic-success transition-all duration-slow ease-standard" style={{ width: `${payRate}%` }} />
               </div>
             </div>
           </div>
         )}
 
-        <div className="table-container">
-          <div className="table-toolbar">
-            <div className="filter-tabs">
+        <Card className="flex flex-col">
+          <div className="p-4 border-b border-border-default flex flex-col md:flex-row gap-4 items-center justify-between bg-surface-elevated">
+            <div className="flex bg-surface-base p-1 rounded-lg border border-border-subtle w-full md:w-auto overflow-x-auto">
               {[['', 'Todos'], ['paid', 'Pagados'], ['pending', 'Pendientes'], ['failed', 'Fallidos']].map(([val, lbl]) => (
                 <button
                   key={val}
-                  id={`filter-${val || 'all'}`}
-                  className={`filter-tab ${filterStatus === val ? 'active' : ''}`}
+                  className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors duration-fast ${
+                    filterStatus === val 
+                      ? 'bg-surface-overlay text-text-primary shadow-sm' 
+                      : 'text-text-secondary hover:text-text-primary hover:bg-surface-overlay/50'
+                  }`}
                   onClick={() => setFilterStatus(val)}
                 >
                   {lbl}
                 </button>
               ))}
             </div>
-            <div className="search-box">
-              <Search size={15} className="search-icon" />
-              <input
-                id="search-registrations"
+            <div className="w-full md:w-64">
+              <Input
                 type="text"
                 placeholder="Buscar por nombre o email..."
-                className="input-field search-input"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
+                leftIcon={<Search size={16} />}
               />
             </div>
           </div>
 
-          {loading ? (
-            <div className="loading-state">Cargando inscripciones...</div>
-          ) : loadError ? (
-            <div className="table-error-state" role="alert">
-              <div className="table-error-copy">
-                <AlertCircle size={18} />
-                <span>{loadError}</span>
+          <div className="p-0 overflow-x-auto min-h-[400px]">
+            {loading ? (
+              <div className="flex flex-col items-center justify-center h-64 text-text-tertiary">
+                <Loader className="w-8 h-8 mb-4" />
+                <p>Cargando inscripciones...</p>
               </div>
-              <button className="btn-secondary retry-btn" onClick={() => void fetchData()}>
-                <RefreshCw size={15} />
-                Reintentar
-              </button>
-            </div>
-          ) : (
-            <div className="table-wrapper">
-              <table className="data-table">
-                <thead>
+            ) : loadError ? (
+              <div className="flex flex-col items-center justify-center h-64 text-semantic-error">
+                <AlertCircle size={32} className="mb-4" />
+                <p className="mb-4 font-medium">{loadError}</p>
+                <Button variant="secondary" onClick={() => void fetchData()} leftIcon={<RefreshCw size={15} />}>
+                  Reintentar
+                </Button>
+              </div>
+            ) : (
+              <table className="w-full text-sm text-left text-text-secondary">
+                <thead className="text-xs text-text-tertiary uppercase bg-surface-elevated border-b border-border-default">
                   <tr>
-                    <th>Nombre</th>
-                    <th>Email</th>
-                    <th>Teléfono</th>
-                    <th>Tipo</th>
-                    <th>Estado Pago</th>
-                    <th>Check-in</th>
-                    <th>Fecha</th>
-                    {showActions && <th>Acciones</th>}
+                    <th className="px-6 py-4 font-medium">Nombre</th>
+                    <th className="px-6 py-4 font-medium">Email</th>
+                    <th className="px-6 py-4 font-medium hidden md:table-cell">Teléfono</th>
+                    <th className="px-6 py-4 font-medium hidden lg:table-cell">Tipo</th>
+                    <th className="px-6 py-4 font-medium">Estado</th>
+                    <th className="px-6 py-4 font-medium">Check-in</th>
+                    <th className="px-6 py-4 font-medium hidden xl:table-cell">Fecha</th>
+                    {showActions && <th className="px-6 py-4 font-medium text-right">Acciones</th>}
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-border-subtle bg-surface-base">
                   {registrations.length === 0 ? (
-                    <tr><td colSpan={showActions ? 8 : 7} className="empty-row">Sin resultados</td></tr>
+                    <tr>
+                      <td colSpan={showActions ? 8 : 7} className="px-6 py-12 text-center text-text-tertiary">
+                        Sin resultados
+                      </td>
+                    </tr>
                   ) : registrations.map((reg) => {
                     const badge = PAY_STATUS[reg.payment_status] || PAY_STATUS.pending;
                     return (
-                      <tr key={reg.id} className="table-row">
-                        <td className="td-name">{reg.full_name}</td>
-                        <td className="td-mono">{reg.email}</td>
-                        <td>{reg.phone || '—'}</td>
-                        <td>{reg.ticket_type || '—'}</td>
-                        <td><span className={`badge ${badge.class}`}>{badge.label}</span></td>
-                        <td>
-                          {reg.checked_in
-                            ? <span className="badge badge-success">Sí ✓</span>
-                            : <span className="badge badge-default">No</span>}
+                      <tr key={reg.id} className="hover:bg-surface-overlay transition-colors duration-instant group">
+                        <td className="px-6 py-4 font-medium text-text-primary">{reg.full_name}</td>
+                        <td className="px-6 py-4 font-mono text-xs">{reg.email}</td>
+                        <td className="px-6 py-4 hidden md:table-cell">{reg.phone || '—'}</td>
+                        <td className="px-6 py-4 hidden lg:table-cell">{reg.ticket_type || '—'}</td>
+                        <td className="px-6 py-4">
+                          <Badge variant={badge.variant}>{badge.label}</Badge>
                         </td>
-                        <td className="td-mono">
+                        <td className="px-6 py-4">
+                          {reg.checked_in
+                            ? <Badge variant="success">Sí ✓</Badge>
+                            : <Badge variant="default">No</Badge>}
+                        </td>
+                        <td className="px-6 py-4 font-mono text-xs hidden xl:table-cell">
                           {new Date(reg.created_at).toLocaleDateString('es-AR')}
                         </td>
                         {showActions && (
-                          <td>
-                            <div className="row-actions">
-                              <button
-                                className="action-btn"
-                                style={{ backgroundColor: '#4B5563', color: '#fff' }}
+                          <td className="px-6 py-4 text-right">
+                            <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-fast">
+                              <Button
+                                variant="ghost"
+                                size="compact"
                                 onClick={() => setDetailsTarget(reg)}
                                 title="Ver detalles"
                               >
                                 Detalles
-                              </button>
+                              </Button>
                               {reg.payment_status !== 'paid' && (
-                                <button
-                                  id={`btn-mark-paid-${reg.id}`}
-                                  className="action-btn action-btn-success"
+                                <Button
+                                  variant="secondary"
+                                  size="compact"
+                                  className="text-semantic-success border-semantic-success/30 hover:bg-semantic-success/10"
                                   onClick={() => handleMarkPaid(reg.id)}
-                                  disabled={markingId === reg.id}
+                                  isLoading={markingId === reg.id}
                                   title="Marcar como pagado"
-                                  >
-                                  {markingId === reg.id ? '...' : 'Pagado'}
-                                </button>
+                                >
+                                  Pagado
+                                </Button>
                               )}
                               {reg.payment_status === 'paid' && (
-                                <button
-                                  id={`btn-resend-qr-${reg.id}`}
-                                  className="action-btn action-btn-primary"
+                                <Button
+                                  variant="primary"
+                                  size="compact"
                                   onClick={() => handleRequestResendQr(reg)}
-                                  disabled={resendingId === reg.id}
+                                  isLoading={resendingId === reg.id}
                                   title="Reenviar QR por email"
                                 >
-                                  {resendingId === reg.id ? 'Reenviando...' : 'Reenviar QR'}
-                                </button>
+                                  Reenviar QR
+                                </Button>
                               )}
                             </div>
                           </td>
@@ -406,9 +442,9 @@ export default function EventDashboardPage() {
                   })}
                 </tbody>
               </table>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        </Card>
 
         {resendTarget && (
           <ConfirmDialog
@@ -422,12 +458,11 @@ export default function EventDashboardPage() {
           />
         )}
         
-        {detailsTarget && (
-          <RegistrationDetailsModal
-            registration={detailsTarget}
-            onClose={() => setDetailsTarget(null)}
-          />
-        )}
+        <RegistrationDetailsModal
+          registration={detailsTarget}
+          isOpen={!!detailsTarget}
+          onClose={() => setDetailsTarget(null)}
+        />
       </main>
     </div>
   );

@@ -46,17 +46,17 @@ export function MobileShell({ eventName, children, eventId }) {
         </div>
       </header>
 
-      <div className="mobile-user-card">
-        <div>
-          <strong>{user?.fullName || 'Staff'}</strong>
-          <span>{user?.email || 'Sin email'}</span>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px', background: 'var(--surface-glass-dark)', margin: '16px', borderRadius: '16px', border: '1px solid var(--border)' }}>
+        <div style={{ flex: 1 }} onClick={() => navigate('/profile')}>
+          <strong style={{ display: 'block', fontSize: '18px', marginBottom: '4px' }}>{user?.fullName || 'Staff'}</strong>
+          <span style={{ color: 'var(--text-soft)' }}>{user?.email || 'Sin email'}</span>
         </div>
-        <button type="button" className="ghost-icon-btn" onClick={handleLogout} aria-label="Cerrar sesion">
-          <LogOut size={16} />
+        <button type="button" className="ghost-icon-btn" onClick={handleLogout} aria-label="Cerrar sesion" style={{ padding: '12px', background: 'rgba(239, 68, 68, 0.1)', color: 'var(--danger)', borderRadius: '12px' }}>
+          <LogOut size={20} />
         </button>
       </div>
 
-      <main className="mobile-content">{children}</main>
+      <main className="mobile-content" style={{ paddingBottom: '90px' }}>{children}</main>
 
       <nav className="bottom-nav">
         <NavLink to={`/event/${eventId}/scanner`} className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}>

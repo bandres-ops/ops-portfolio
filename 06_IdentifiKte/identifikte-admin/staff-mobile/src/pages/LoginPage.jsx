@@ -38,16 +38,17 @@ export default function LoginPage() {
 
   return (
     <main className="login-screen">
-      <div className="login-card-mobile">
-        <div className="brand-mark">
-          <Shield size={20} />
-          <span>IdentifiKte Staff</span>
+      <div className="login-card-mobile" style={{ padding: '0', background: 'transparent', border: 'none', boxShadow: 'none' }}>
+        <div className="brand-mark" style={{ justifyContent: 'center', marginBottom: '32px' }}>
+          <Shield size={32} color="var(--primary)" />
+          <span style={{ fontSize: '24px', fontWeight: 800 }}>Staff</span>
         </div>
-        <h1>Acceso operativo</h1>
-        <p>Diseñado para Android y uso rapido en puerta.</p>
+        
+        <h1 style={{ fontSize: '32px', textAlign: 'center', marginBottom: '8px' }}>Acceso Operativo</h1>
+        <p style={{ textAlign: 'center', color: 'var(--text-soft)', marginBottom: '40px', fontSize: '16px' }}>Operación bajo estrés • Android</p>
 
-        <form className="login-form-mobile" onSubmit={handleSubmit}>
-          <label>
+        <form className="login-form-mobile" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '16px', fontWeight: 600 }}>
             Email
             <input
               className="mobile-input"
@@ -57,10 +58,11 @@ export default function LoginPage() {
               placeholder="staff@evento.com"
               autoComplete="email"
               required
+              style={{ padding: '20px', fontSize: '18px', borderRadius: '20px' }}
             />
           </label>
 
-          <label>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '16px', fontWeight: 600 }}>
             Contraseña
             <input
               className="mobile-input"
@@ -70,14 +72,15 @@ export default function LoginPage() {
               placeholder="••••••••"
               autoComplete="current-password"
               required
+              style={{ padding: '20px', fontSize: '18px', borderRadius: '20px' }}
             />
           </label>
 
-          {error && <div className="inline-banner error">{error}</div>}
+          {error && <div className="inline-banner error" style={{ padding: '16px', borderRadius: '16px', fontSize: '16px' }}>{error}</div>}
 
-          <button className="primary-btn" type="submit" disabled={loading}>
-            {loading ? <Loader2 size={16} className="spin" /> : <LogIn size={16} />}
-            {loading ? 'Ingresando...' : 'Entrar'}
+          <button className="primary-btn" type="submit" disabled={loading} style={{ marginTop: '16px', padding: '24px', fontSize: '20px', borderRadius: '24px' }}>
+            {loading ? <Loader2 size={24} className="spin" /> : <LogIn size={24} />}
+            {loading ? 'Ingresando...' : 'Entrar al Sistema'}
           </button>
         </form>
       </div>

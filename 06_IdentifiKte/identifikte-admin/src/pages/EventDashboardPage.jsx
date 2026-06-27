@@ -274,47 +274,77 @@ export default function EventDashboardPage() {
         </div>
 
         {stats && (
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
-            <Card>
-              <CardContent className="p-4 flex flex-col items-center justify-center text-center">
-                <Users size={20} className="text-brand-primary mb-2" />
-                <span className="text-2xl font-bold text-text-primary">{stats.total}</span>
-                <span className="text-xs text-text-secondary uppercase tracking-wider font-medium mt-1">Total</span>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-4 flex flex-col items-center justify-center text-center">
-                <CheckCircle size={20} className="text-semantic-success mb-2" />
-                <span className="text-2xl font-bold text-text-primary">{stats.paid}</span>
-                <span className="text-xs text-text-secondary uppercase tracking-wider font-medium mt-1">Pagados</span>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-4 flex flex-col items-center justify-center text-center">
-                <Clock size={20} className="text-semantic-warning mb-2" />
-                <span className="text-2xl font-bold text-text-primary">{stats.pending}</span>
-                <span className="text-xs text-text-secondary uppercase tracking-wider font-medium mt-1">Pendientes</span>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-4 flex flex-col items-center justify-center text-center">
-                <AlertCircle size={20} className="text-semantic-error mb-2" />
-                <span className="text-2xl font-bold text-text-primary">{stats.failed}</span>
-                <span className="text-xs text-text-secondary uppercase tracking-wider font-medium mt-1">Fallidos</span>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-4 flex flex-col items-center justify-center text-center">
-                <CheckCircle size={20} className="text-semantic-info mb-2" />
-                <span className="text-2xl font-bold text-text-primary">{stats.checked_in}</span>
-                <span className="text-xs text-text-secondary uppercase tracking-wider font-medium mt-1">Presentes</span>
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+            <Card elevated hover className="relative overflow-hidden group">
+              <div className="absolute -right-4 -top-4 p-4 opacity-5 transition-transform duration-slow group-hover:scale-110 group-hover:-rotate-6 text-brand-primary">
+                <Users size={80} />
+              </div>
+              <CardContent className="p-5 flex flex-col relative z-10">
+                <div className="w-10 h-10 rounded-xl bg-brand-primary/10 flex items-center justify-center shrink-0 mb-3 shadow-sm">
+                  <Users size={20} className="text-brand-primary" strokeWidth={2.5} />
+                </div>
+                <span className="text-3xl font-black text-text-primary tracking-tight">{stats.total}</span>
+                <span className="text-xs text-text-secondary uppercase tracking-wider font-semibold mt-1">Total</span>
               </CardContent>
             </Card>
             
-            <div className="col-span-2 md:col-span-5 bg-surface-elevated border border-border-default rounded-xl p-4 flex items-center gap-4">
-              <span className="text-sm font-medium whitespace-nowrap">Tasa de pago: <strong>{payRate}%</strong></span>
-              <div className="flex-1 h-2 bg-surface-overlay rounded-full overflow-hidden">
-                <div className="h-full bg-semantic-success transition-all duration-slow ease-standard" style={{ width: `${payRate}%` }} />
+            <Card elevated hover className="relative overflow-hidden group">
+              <div className="absolute -right-4 -top-4 p-4 opacity-5 transition-transform duration-slow group-hover:scale-110 group-hover:-rotate-6 text-semantic-success">
+                <CheckCircle size={80} />
+              </div>
+              <CardContent className="p-5 flex flex-col relative z-10">
+                <div className="w-10 h-10 rounded-xl bg-semantic-success/10 flex items-center justify-center shrink-0 mb-3 shadow-sm">
+                  <CheckCircle size={20} className="text-semantic-success" strokeWidth={2.5} />
+                </div>
+                <span className="text-3xl font-black text-text-primary tracking-tight">{stats.paid}</span>
+                <span className="text-xs text-text-secondary uppercase tracking-wider font-semibold mt-1">Pagados</span>
+              </CardContent>
+            </Card>
+            
+            <Card elevated hover className="relative overflow-hidden group">
+              <div className="absolute -right-4 -top-4 p-4 opacity-5 transition-transform duration-slow group-hover:scale-110 group-hover:-rotate-6 text-semantic-warning">
+                <Clock size={80} />
+              </div>
+              <CardContent className="p-5 flex flex-col relative z-10">
+                <div className="w-10 h-10 rounded-xl bg-semantic-warning/10 flex items-center justify-center shrink-0 mb-3 shadow-sm">
+                  <Clock size={20} className="text-semantic-warning" strokeWidth={2.5} />
+                </div>
+                <span className="text-3xl font-black text-text-primary tracking-tight">{stats.pending}</span>
+                <span className="text-xs text-text-secondary uppercase tracking-wider font-semibold mt-1">Pendientes</span>
+              </CardContent>
+            </Card>
+            
+            <Card elevated hover className="relative overflow-hidden group">
+              <div className="absolute -right-4 -top-4 p-4 opacity-5 transition-transform duration-slow group-hover:scale-110 group-hover:-rotate-6 text-semantic-error">
+                <AlertCircle size={80} />
+              </div>
+              <CardContent className="p-5 flex flex-col relative z-10">
+                <div className="w-10 h-10 rounded-xl bg-semantic-error/10 flex items-center justify-center shrink-0 mb-3 shadow-sm">
+                  <AlertCircle size={20} className="text-semantic-error" strokeWidth={2.5} />
+                </div>
+                <span className="text-3xl font-black text-text-primary tracking-tight">{stats.failed}</span>
+                <span className="text-xs text-text-secondary uppercase tracking-wider font-semibold mt-1">Fallidos</span>
+              </CardContent>
+            </Card>
+            
+            <Card elevated hover className="relative overflow-hidden group">
+              <div className="absolute -right-4 -top-4 p-4 opacity-5 transition-transform duration-slow group-hover:scale-110 group-hover:-rotate-6 text-semantic-info">
+                <CheckCircle size={80} />
+              </div>
+              <CardContent className="p-5 flex flex-col relative z-10">
+                <div className="w-10 h-10 rounded-xl bg-semantic-info/10 flex items-center justify-center shrink-0 mb-3 shadow-sm">
+                  <CheckCircle size={20} className="text-semantic-info" strokeWidth={2.5} />
+                </div>
+                <span className="text-3xl font-black text-text-primary tracking-tight">{stats.checked_in}</span>
+                <span className="text-xs text-text-secondary uppercase tracking-wider font-semibold mt-1">Presentes</span>
+              </CardContent>
+            </Card>
+            
+            <div className="col-span-2 lg:col-span-5 bg-surface-elevated shadow-sm border border-border-subtle rounded-2xl p-5 flex items-center gap-6">
+              <span className="text-sm font-semibold uppercase tracking-wider text-text-secondary whitespace-nowrap">Tasa de pago</span>
+              <span className="text-2xl font-black text-text-primary w-16">{payRate}%</span>
+              <div className="flex-1 h-3 bg-surface-overlay rounded-full overflow-hidden shadow-inner">
+                <div className="h-full bg-gradient-to-r from-brand-primary to-brand-accent transition-all duration-slow ease-standard" style={{ width: `${payRate}%` }} />
               </div>
             </div>
           </div>
@@ -363,88 +393,92 @@ export default function EventDashboardPage() {
                 </Button>
               </div>
             ) : (
-              <table className="w-full text-sm text-left text-text-secondary">
-                {/* TODO: TECH DEBT - Implementar virtualización de tabla (e.g., @tanstack/react-virtual) para soportar eventos masivos */}
-                <thead className="text-xs text-text-tertiary uppercase bg-surface-elevated border-b border-border-default">
-                  <tr>
-                    <th className="px-6 py-4 font-medium">Nombre</th>
-                    <th className="px-6 py-4 font-medium">Email</th>
-                    <th className="px-6 py-4 font-medium hidden md:table-cell">Teléfono</th>
-                    <th className="px-6 py-4 font-medium hidden lg:table-cell">Tipo</th>
-                    <th className="px-6 py-4 font-medium">Estado</th>
-                    <th className="px-6 py-4 font-medium">Check-in</th>
-                    <th className="px-6 py-4 font-medium hidden xl:table-cell">Fecha</th>
-                    {showActions && <th className="px-6 py-4 font-medium text-right">Acciones</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-subtle bg-surface-base">
-                  {registrations.length === 0 ? (
+              <div className="px-4 pb-4">
+                <table className="w-full text-sm text-left text-text-secondary border-separate border-spacing-y-2">
+                  <thead className="text-[11px] font-bold text-text-tertiary uppercase tracking-wider">
                     <tr>
-                      <td colSpan={showActions ? 8 : 7} className="px-6 py-12 text-center text-text-tertiary">
-                        Sin resultados
-                      </td>
+                      <th className="px-6 py-3">Nombre</th>
+                      <th className="px-6 py-3">Email</th>
+                      <th className="px-6 py-3 hidden md:table-cell">Teléfono</th>
+                      <th className="px-6 py-3 hidden lg:table-cell">Tipo</th>
+                      <th className="px-6 py-3">Estado</th>
+                      <th className="px-6 py-3 text-center">Check-in</th>
+                      <th className="px-6 py-3 hidden xl:table-cell">Fecha</th>
+                      {showActions && <th className="px-6 py-3 text-right">Acciones</th>}
                     </tr>
-                  ) : registrations.map((reg) => {
-                    const badge = PAY_STATUS[reg.payment_status] || PAY_STATUS.pending;
-                    return (
-                      <tr key={reg.id} className="hover:bg-surface-overlay transition-colors duration-instant group">
-                        <td className="px-6 py-4 font-medium text-text-primary">{reg.full_name}</td>
-                        <td className="px-6 py-4 font-mono text-xs">{reg.email}</td>
-                        <td className="px-6 py-4 hidden md:table-cell">{reg.phone || '—'}</td>
-                        <td className="px-6 py-4 hidden lg:table-cell">{reg.ticket_type || '—'}</td>
-                        <td className="px-6 py-4">
-                          <Badge variant={badge.variant}>{badge.label}</Badge>
+                  </thead>
+                  <tbody>
+                    {registrations.length === 0 ? (
+                      <tr>
+                        <td colSpan={showActions ? 8 : 7} className="px-6 py-12 text-center text-text-tertiary bg-surface-base rounded-xl">
+                          Sin resultados
                         </td>
-                        <td className="px-6 py-4">
-                          {reg.checked_in
-                            ? <Badge variant="success">Sí ✓</Badge>
-                            : <Badge variant="default">No</Badge>}
-                        </td>
-                        <td className="px-6 py-4 font-mono text-xs hidden xl:table-cell">
-                          {new Date(reg.created_at).toLocaleDateString('es-AR')}
-                        </td>
-                        {showActions && (
-                          <td className="px-6 py-4 text-right">
-                            <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-fast">
-                              <Button
-                                variant="ghost"
-                                size="compact"
-                                onClick={() => setDetailsTarget(reg)}
-                                title="Ver detalles"
-                              >
-                                Detalles
-                              </Button>
-                              {reg.payment_status !== 'paid' && (
-                                <Button
-                                  variant="secondary"
-                                  size="compact"
-                                  className="text-semantic-success border-semantic-success/30 hover:bg-semantic-success/10"
-                                  onClick={() => handleMarkPaid(reg.id)}
-                                  isLoading={markingId === reg.id}
-                                  title="Marcar como pagado"
-                                >
-                                  Pagado
-                                </Button>
-                              )}
-                              {reg.payment_status === 'paid' && (
-                                <Button
-                                  variant="primary"
-                                  size="compact"
-                                  onClick={() => handleRequestResendQr(reg)}
-                                  isLoading={resendingId === reg.id}
-                                  title="Reenviar QR por email"
-                                >
-                                  Reenviar QR
-                                </Button>
-                              )}
-                            </div>
-                          </td>
-                        )}
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                    ) : registrations.map((reg) => {
+                      const badge = PAY_STATUS[reg.payment_status] || PAY_STATUS.pending;
+                      return (
+                        <tr key={reg.id} className="bg-surface-base hover:bg-surface-elevated hover:shadow-premium transition-all duration-base group rounded-xl">
+                          <td className="px-6 py-4 font-bold text-text-primary rounded-l-xl border-y border-l border-transparent group-hover:border-border-subtle">{reg.full_name}</td>
+                          <td className="px-6 py-4 font-mono text-xs border-y border-transparent group-hover:border-border-subtle">{reg.email}</td>
+                          <td className="px-6 py-4 hidden md:table-cell border-y border-transparent group-hover:border-border-subtle">{reg.phone || '—'}</td>
+                          <td className="px-6 py-4 hidden lg:table-cell border-y border-transparent group-hover:border-border-subtle">
+                            <span className="bg-surface-overlay px-2 py-1 rounded-md text-xs font-medium text-text-primary">{reg.ticket_type || '—'}</span>
+                          </td>
+                          <td className="px-6 py-4 border-y border-transparent group-hover:border-border-subtle">
+                            <Badge variant={badge.variant}>{badge.label}</Badge>
+                          </td>
+                          <td className="px-6 py-4 text-center border-y border-transparent group-hover:border-border-subtle">
+                            {reg.checked_in
+                              ? <Badge variant="success">✓</Badge>
+                              : <span className="text-text-tertiary text-xs font-medium">—</span>}
+                          </td>
+                          <td className="px-6 py-4 font-mono text-xs hidden xl:table-cell border-y border-transparent group-hover:border-border-subtle">
+                            {new Date(reg.created_at).toLocaleDateString('es-AR')}
+                          </td>
+                          {showActions && (
+                            <td className="px-6 py-3 text-right rounded-r-xl border-y border-r border-transparent group-hover:border-border-subtle">
+                              <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-fast">
+                                <Button
+                                  variant="ghost"
+                                  size="compact"
+                                  onClick={() => setDetailsTarget(reg)}
+                                  title="Ver detalles"
+                                >
+                                  Detalles
+                                </Button>
+                                {reg.payment_status !== 'paid' && (
+                                  <Button
+                                    variant="secondary"
+                                    size="compact"
+                                    className="text-semantic-success border-semantic-success/30 hover:bg-semantic-success/10 shadow-none"
+                                    onClick={() => handleMarkPaid(reg.id)}
+                                    isLoading={markingId === reg.id}
+                                    title="Marcar como pagado"
+                                  >
+                                    Pagado
+                                  </Button>
+                                )}
+                                {reg.payment_status === 'paid' && (
+                                  <Button
+                                    variant="primary"
+                                    size="compact"
+                                    className="shadow-none"
+                                    onClick={() => handleRequestResendQr(reg)}
+                                    isLoading={resendingId === reg.id}
+                                    title="Reenviar QR por email"
+                                  >
+                                    Reenviar QR
+                                  </Button>
+                                )}
+                              </div>
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             )}
           </div>
         </Card>

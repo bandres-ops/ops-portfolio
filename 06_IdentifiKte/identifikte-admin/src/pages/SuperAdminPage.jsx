@@ -22,13 +22,18 @@ const STATUS_BADGE = {
 
 function StatCard({ icon: Icon, label, value, colorClass, bgClass }) {
   return (
-    <Card className="flex items-center gap-4 hover:-translate-y-0.5 transition-transform duration-base">
-      <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${bgClass} ${colorClass}`}>
-        <Icon size={24} />
+    <Card elevated hover className="relative overflow-hidden group">
+      <div className="absolute top-0 right-0 p-4 opacity-5 transition-transform duration-slow group-hover:scale-110 group-hover:rotate-6">
+        <Icon size={80} className={colorClass} />
       </div>
-      <div>
-        <div className="text-2xl font-black text-text-primary tracking-tight">{value}</div>
-        <div className="text-sm text-text-secondary mt-0.5">{label}</div>
+      <div className="relative z-10 flex flex-col gap-4 p-2">
+        <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-sm ${bgClass} ${colorClass}`}>
+          <Icon size={22} strokeWidth={2.5} />
+        </div>
+        <div>
+          <div className="text-3xl font-black text-text-primary tracking-tight mb-1">{value}</div>
+          <div className="text-sm font-medium text-text-secondary uppercase tracking-wider">{label}</div>
+        </div>
       </div>
     </Card>
   );
@@ -172,29 +177,43 @@ export default function SuperAdminPage() {
                   : 0;
                 
                 return (
-                  <Card key={evt.id} className="flex flex-col hover:border-border-default transition-colors duration-base shadow-sm">
-                    <div className="flex items-start justify-between gap-2 mb-2">
-                      <h3 className="text-base font-bold text-text-primary leading-snug line-clamp-2">{evt.name}</h3>
+                  <Card key={evt.id} hover className="flex flex-col shadow-sm p-2">
+                    <div className="flex items-start justify-between gap-4 mb-3">
+                      <div className="flex-1">
+                        <h3 className="text-lg font-extrabold text-text-primary leading-tight line-clamp-2 mb-1">{evt.name}</h3>
+                        <div className="flex items-center gap-2 text-xs text-text-tertiary font-medium">
+                          <CalendarDays size={12} />
+                          <span>{new Date(evt.dates.startDate).toLocaleDateString('es-AR')}</span>
+                        </div>
+                      </div>
                       <Badge variant={badge.variant} className="shrink-0">{badge.label}</Badge>
                     </div>
                     
-                    <div className="flex flex-col gap-1 text-sm text-text-secondary mb-4">
-                      <span>{new Date(evt.dates.startDate).toLocaleDateString('es-AR')}</span>
-                      <span>{evt.admin.name}</span>
+                    <div className="flex items-center gap-2 text-sm text-text-secondary mb-5 bg-surface-overlay/50 rounded-lg p-2 border border-border-subtle">
+                      <div className="w-6 h-6 rounded-full bg-brand-primary/10 flex items-center justify-center shrink-0">
+                        <Users size={12} className="text-brand-primary" />
+                      </div>
+                      <span className="font-medium truncate">{evt.admin.name}</span>
                     </div>
                     
-                    <div className="flex items-center gap-4 py-4 border-y border-border-subtle mb-4">
-                      <div className="flex flex-col gap-1 flex-1">
-                        <span className="text-base font-bold text-text-primary">{evt.stats.totalRegistrations}</span>
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">Inscriptos</span>
+                    <div className="grid grid-cols-2 gap-y-4 gap-x-2 py-4 border-y border-border-subtle mb-5">
+                      <div className="flex flex-col gap-1">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-text-tertiary">Inscriptos</span>
+                        <span className="text-xl font-black text-text-primary">{evt.stats.totalRegistrations}</span>
                       </div>
-                      <div className="flex flex-col gap-1 flex-1">
-                        <span className="text-base font-bold text-semantic-success">{payRate}%</span>
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">Pagado</span>
+                      <div className="flex flex-col gap-1">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-text-tertiary">Ingresos</span>
+                        <span className="text-xl font-black text-semantic-success">{formatMoney(evt.stats.revenue)}</span>
                       </div>
-                      <div className="flex flex-col gap-1 flex-1">
-                        <span className="text-base font-bold text-text-primary">{formatMoney(evt.stats.revenue)}</span>
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-text-secondary">Ingresos</span>
+                      
+                      <div className="col-span-2 flex flex-col gap-1.5 mt-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-text-tertiary">Tasa de Pago</span>
+                          <span className="text-xs font-bold text-text-primary">{payRate}%</span>
+                        </div>
+                        <div className="h-1.5 bg-surface-overlay rounded-full overflow-hidden">
+                          <div className="h-full bg-brand-primary transition-all duration-slow ease-standard" style={{ width: `${payRate}%` }} />
+                        </div>
                       </div>
                     </div>
                     
@@ -210,17 +229,19 @@ export default function SuperAdminPage() {
                       )}
                       <Button
                         variant="secondary"
-                        className="flex-1"
+                        size="compact"
+                        className="flex-1 bg-surface-base"
                         onClick={() => setEditingEvent(evt)}
                       >
                         Editar
                       </Button>
                       <Button
-                        variant="secondary"
+                        variant="primary"
+                        size="compact"
                         className="flex-1"
                         onClick={() => navigate(`/event/${evt.id}`)}
                       >
-                        Gestionar &rarr;
+                        Gestionar
                       </Button>
                     </div>
                   </Card>

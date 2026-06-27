@@ -2,7 +2,6 @@ const { logger } = require('../config/logger');
 const { recordError } = require('../observability/metrics');
 
 const errorHandler = (err, req, res, next) => {
-  console.error('[TEST ERROR OVERRIDE]', err);
 
   const statusCode = err.statusCode || 500;
   const message = err.message || 'Error interno del servidor';

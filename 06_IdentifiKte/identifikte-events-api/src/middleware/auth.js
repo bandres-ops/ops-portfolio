@@ -297,9 +297,10 @@ const requireEventAccess = async (req, res, next) => {
       req.eventAccess = access;
       return next();
     }
-    console.log('requireEventAccess DENIED:', { user: req.user, eventId, access });
+    const logger = require('../config/logger').logger;
+    logger.warn({ userId: req.user?.id, eventId, reason: access.reason }, 'requireEventAccess DENIED');
   } catch (err) {
-    console.error('requireEventAccess ERROR:', err);
+    logger.error({ err }, 'requireEventAccess ERROR');
     return res.status(500).json({ success: false, error: { code: 'SERVER_ERROR', message: 'Error interno' } });
   }
 

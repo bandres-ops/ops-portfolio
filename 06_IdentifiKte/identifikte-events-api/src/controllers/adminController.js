@@ -37,8 +37,14 @@ const getRegistrations = async (req, res, next) => {
   try {
     const { eventId } = req.params;
     const { page = 1, limit = 50, status, search, sort = 'created_at' } = req.query;
-    const offset = (page - 1) * limit;
+    const safePage = Math.max(1, parseInt(page, 10) || 1);
+    const safeLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 50));
+    const offset = (safePage - 1) * safeLimit;
     const sortColumn = registrationSortColumns[sort];
+
+    // PII restriction: staff cannot see sensitive additional_data fields.
+    // Admins and superadmins have full access.
+    const isStaffScope = req.eventAccess?.scope === 'staff';
 
     if (!sortColumn) {
       throw new AppError('Parametro sort invalido', 400, 'VALIDATION_ERROR');
@@ -72,13 +78,20 @@ const getRegistrations = async (req, res, next) => {
 
     const countResult = await db.query(`SELECT COUNT(*) FROM registrations r ${where}`, params);
 
+    // Select columns based on access scope to prevent PII leakage for staff.
+    const selectColumns = isStaffScope
+      ? `r.id, r.event_id, r.full_name, r.email, r.phone, r.ticket_type, r.ticket_price,
+         r.payment_status, r.checked_in, r.checked_in_at, r.paid_at, r.created_at, r.updated_at,
+         r.qr_code AS "qrCodeValue"`
+      : `r.*, r.qr_code AS "qrCodeValue"`;
+
     const result = await db.query(
-      `SELECT r.*, r.qr_code AS "qrCodeValue"
+      `SELECT ${selectColumns}
        FROM registrations r
        ${where}
        ORDER BY r.${sortColumn} DESC
        LIMIT $${idx++} OFFSET $${idx++}`,
-      [...params, limit, offset]
+      [...params, safeLimit, offset]
     );
 
     const statsResult = await db.query(
@@ -103,10 +116,10 @@ const getRegistrations = async (req, res, next) => {
       data: {
         registrations: result.rows,
         pagination: {
-          page,
-          limit,
+          page: safePage,
+          limit: safeLimit,
           total: parseInt(countResult.rows[0].count, 10),
-          pages: Math.ceil(countResult.rows[0].count / limit),
+          pages: Math.ceil(countResult.rows[0].count / safeLimit),
         },
         stats: statsResult.rows[0],
       },

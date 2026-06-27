@@ -12,22 +12,14 @@ export function AuthProvider({ children }) {
     let cancelled = false;
 
     const hydrateSession = async () => {
-      const stored = localStorage.getItem('user');
-      if (stored) {
-        try {
-          setUser(JSON.parse(stored));
-        } catch {
-          localStorage.removeItem('user');
-        }
-      }
-
+      // accessToken is already in-memory (authTokenStore). No need to read from localStorage.
+      // We hydrate user state exclusively from the httpOnly-cookie refresh endpoint.
       try {
-        const session = await refreshAuthSession({ allowLegacy: true });
+        const session = await refreshAuthSession({ allowLegacy: false });
         if (cancelled) return;
 
         if (session.user) {
           setUser(session.user);
-          localStorage.setItem('user', JSON.stringify(session.user));
         }
 
         if (session.accessToken) {
@@ -36,9 +28,6 @@ export function AuthProvider({ children }) {
       } catch {
         if (!cancelled) {
           clearAccessToken();
-          localStorage.removeItem('user');
-          localStorage.removeItem('accessToken');
-          localStorage.removeItem('refreshToken');
           setUser(null);
         }
       } finally {
@@ -64,9 +53,6 @@ export function AuthProvider({ children }) {
       setAccessToken(accessToken);
     }
 
-    localStorage.setItem('user', JSON.stringify(nextUser));
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
     setUser(nextUser);
     return nextUser;
   };
@@ -78,9 +64,6 @@ export function AuthProvider({ children }) {
       console.error(error);
     }
     clearAccessToken();
-    localStorage.removeItem('user');
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
     setUser(null);
   };
 

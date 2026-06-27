@@ -5,7 +5,7 @@ const { corsOptions } = require('./config/appConfig');
 const { requestLogger } = require('./middleware/requestLogger');
 const { observabilityMiddleware } = require('./middleware/observability');
 const { errorHandler } = require('./middleware/errorHandler');
-const { apiRateLimiter } = require('./middleware/rateLimiters');
+const { apiRateLimiter, adminApiRateLimiter } = require('./middleware/rateLimiters');
 const helmet = require('helmet');
 const compression = require('compression');
 
@@ -54,8 +54,10 @@ app.use(systemRoutes);
 app.use('/api', apiRateLimiter);
 app.use('/health', healthRoutes);
 app.use('/api/auth', authRoutes);
-app.use('/api/superadmin', superadminRoutes);
-app.use('/api/events', adminRoutes);
+// Use user_id-keyed rate limiter for authenticated routes to prevent
+// blocking staff sharing event venue Wi-Fi (shared IP problem)
+app.use('/api/superadmin', adminApiRateLimiter, superadminRoutes);
+app.use('/api/events', adminApiRateLimiter, adminRoutes);
 app.use('/api/public', publicRoutes);
 
 app.use(errorHandler);

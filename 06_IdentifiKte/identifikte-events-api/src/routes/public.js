@@ -10,14 +10,16 @@ const { getPublicEventValidation, createPublicRegistrationValidation } = require
 
 const { uploadMiddleware } = require('../middleware/upload');
 const { uploadPublicFile } = require('../controllers/publicController');
+const { checkoutRateLimiter, uploadRateLimiter } = require('../middleware/rateLimiters');
 
 router.get('/events/:slug', validateRequest(getPublicEventValidation), getPublicEventBySlug);
 router.post(
   '/events/:slug/registrations',
+  checkoutRateLimiter,
   validateRequest(createPublicRegistrationValidation),
   createRegistrationCheckout
 );
-router.post('/events/:slug/upload', uploadMiddleware.single('file'), uploadPublicFile);
+router.post('/events/:slug/upload', uploadRateLimiter, uploadMiddleware.single('file'), uploadPublicFile);
 router.post('/payments/mercadopago/webhook', mercadoPagoWebhook);
 
 module.exports = router;

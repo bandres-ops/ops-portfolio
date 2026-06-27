@@ -22,55 +22,25 @@ const normalizeAuthPayload = (payload = {}) => {
   };
 };
 
-const clearLegacyAuthStorage = () => {
-  localStorage.removeItem('accessToken');
-  localStorage.removeItem('refreshToken');
-};
-
 let refreshPromise = null;
 
-const performRefresh = async ({ allowLegacy = true } = {}) => {
-  try {
-    const { data } = await axios.post(
-      `${baseURL}/api/auth/refresh`,
-      {},
-      { withCredentials: true }
-    );
+const performRefresh = async () => {
+  const { data } = await axios.post(
+    `${baseURL}/api/auth/refresh`,
+    {},
+    { withCredentials: true }
+  );
 
-    const session = normalizeAuthPayload(data);
-    if (session.accessToken) {
-      setAccessToken(session.accessToken);
-      clearLegacyAuthStorage();
-    }
-    return session;
-  } catch (cookieError) {
-    if (!allowLegacy) {
-      throw cookieError;
-    }
-
-    const legacyRefreshToken = localStorage.getItem('refreshToken');
-    if (!legacyRefreshToken) {
-      throw cookieError;
-    }
-
-    const { data } = await axios.post(
-      `${baseURL}/api/auth/refresh`,
-      { refreshToken: legacyRefreshToken },
-      { withCredentials: true }
-    );
-
-    const session = normalizeAuthPayload(data);
-    if (session.accessToken) {
-      setAccessToken(session.accessToken);
-      clearLegacyAuthStorage();
-    }
-    return session;
+  const session = normalizeAuthPayload(data);
+  if (session.accessToken) {
+    setAccessToken(session.accessToken);
   }
+  return session;
 };
 
-export const refreshAuthSession = async (options = {}) => {
+export const refreshAuthSession = async (_options = {}) => {
   if (!refreshPromise) {
-    refreshPromise = performRefresh(options).finally(() => {
+    refreshPromise = performRefresh().finally(() => {
       refreshPromise = null;
     });
   }
@@ -91,14 +61,13 @@ api.interceptors.response.use(
     if (error.response?.status === 401 && !original._retry && !isAuthRoute) {
       original._retry = true;
       try {
-        const session = await refreshAuthSession({ allowLegacy: true });
+        const session = await refreshAuthSession();
         if (session.accessToken) {
           original.headers = { ...(original.headers || {}), Authorization: `Bearer ${session.accessToken}` };
           return api(original);
         }
       } catch {
         clearAccessToken();
-        clearLegacyAuthStorage();
         window.location.href = '/login';
       }
     }

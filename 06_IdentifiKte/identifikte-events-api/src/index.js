@@ -1,5 +1,6 @@
 const http = require('http');
 const { Server } = require('socket.io');
+const { z } = require('zod');
 const app = require('./app');
 const { PORT } = require('./config/env');
 const { logger } = require('./config/logger');
@@ -9,6 +10,19 @@ const { recordUnhandledError } = require('./observability/metrics');
 const { resolveEventAccess, verifyAccessToken } = require('./middleware/auth');
 const { createAdapter } = require('@socket.io/redis-adapter');
 const { redisClient, USE_REDIS } = require('./config/redis');
+
+// Schema for validating location update payloads from staff sockets.
+const locationPayloadSchema = z.object({
+  latitude: z.number({ required_error: 'latitude required', invalid_type_error: 'latitude must be a number' })
+    .min(-90, 'latitude must be >= -90')
+    .max(90, 'latitude must be <= 90'),
+  longitude: z.number({ required_error: 'longitude required', invalid_type_error: 'longitude must be a number' })
+    .min(-180, 'longitude must be >= -180')
+    .max(180, 'longitude must be <= 180'),
+  accuracy: z.number().positive().nullable().optional(),
+  timestamp: z.string().datetime().optional(),
+  eventId: z.string().uuid().optional(),
+});
 
 const getDistance = (lat1, lon1, lat2, lon2) => {
   const R = 6371e3;
@@ -121,7 +135,16 @@ io.on('connection', (socket) => {
         return;
       }
 
-      const eventId = socket.data.eventId || data.eventId;
+      // Validate payload with Zod schema for type safety and injection prevention
+      const parsed = locationPayloadSchema.safeParse(data);
+      if (!parsed.success) {
+        if (typeof ack === 'function') ack({ success: false, error: 'INVALID_PAYLOAD', details: parsed.error.flatten() });
+        return;
+      }
+
+      const { latitude, longitude, accuracy, timestamp: rawTimestamp, eventId: payloadEventId } = parsed.data;
+      const eventId = socket.data.eventId || payloadEventId;
+
       if (!eventId) {
         if (typeof ack === 'function') ack({ success: false, error: 'EVENT_REQUIRED' });
         return;
@@ -137,26 +160,7 @@ io.on('connection', (socket) => {
         return;
       }
 
-      const latitude = data.latitude == null ? null : Number(data.latitude);
-      const longitude = data.longitude == null ? null : Number(data.longitude);
-      const accuracy = data.accuracy == null ? null : Number(data.accuracy);
-
-      if (
-        latitude === null ||
-        longitude === null ||
-        Number.isNaN(latitude) ||
-        Number.isNaN(longitude) ||
-        (accuracy !== null && Number.isNaN(accuracy)) ||
-        latitude < -90 ||
-        latitude > 90 ||
-        longitude < -180 ||
-        longitude > 180
-      ) {
-        if (typeof ack === 'function') ack({ success: false, error: 'INVALID_PAYLOAD' });
-        return;
-      }
-
-      const timestamp = data.timestamp ? new Date(data.timestamp) : new Date();
+      const timestamp = rawTimestamp ? new Date(rawTimestamp) : new Date();
 
       await db.query(
         `INSERT INTO staff_locations (staff_id, event_id, latitude, longitude, accuracy, timestamp)

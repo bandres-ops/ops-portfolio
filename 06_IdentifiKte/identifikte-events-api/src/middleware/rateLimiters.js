@@ -68,9 +68,58 @@ const passwordResetConfirmRateLimiter = createLimiter({
   message: 'Too many password reset attempts. Please try again later.',
 });
 
+// Protects MercadoPago checkout creation against logical abuse (spam registrations).
+const checkoutRateLimiter = createLimiter({
+  windowMs: 60 * 1000,
+  limit: 5,
+  message: 'Too many checkout requests. Please wait a minute before trying again.',
+  prefix: 'rl:checkout:',
+});
+
+// Protects public file upload endpoint.
+const uploadRateLimiter = createLimiter({
+  windowMs: 60 * 1000,
+  limit: 10,
+  message: 'Too many upload requests. Please wait a minute before trying again.',
+  prefix: 'rl:upload:',
+});
+
+// Rate limiter for authenticated admin/staff routes - uses user_id as key when available.
+// Falls back to IP for unauthenticated requests (should not happen on protected routes).
+const adminApiRateLimiter = (() => {
+  if (process.env.NODE_ENV === 'test') {
+    return (req, res, next) => next();
+  }
+
+  const options = {
+    windowMs: 60 * 1000,
+    limit: 300, // Higher limit for authenticated users sharing same office/event Wi-Fi
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => {
+      // Use authenticated user ID to avoid blocking staff sharing a single IP (event venue)
+      if (req.user?.id) return `user:${req.user.id}`;
+      return req.ip;
+    },
+    handler: rateLimitHandler('Too many requests. Please slow down.'),
+  };
+
+  if (USE_REDIS) {
+    options.store = new RedisStore({
+      sendCommand: (...args) => redisClient.sendCommand(args),
+      prefix: 'rl:admin:',
+    });
+  }
+
+  return rateLimit(options);
+})();
+
 module.exports = {
   apiRateLimiter,
   loginRateLimiter,
   passwordResetRequestRateLimiter,
   passwordResetConfirmRateLimiter,
+  checkoutRateLimiter,
+  uploadRateLimiter,
+  adminApiRateLimiter,
 };

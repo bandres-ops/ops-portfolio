@@ -6,7 +6,8 @@ import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import ScannerPage from './pages/ScannerPage';
 import SearchPage from './pages/SearchPage';
-import LocationPage from './pages/LocationPage';
+import HistoryPage from './pages/HistoryPage';
+import StaffMapPage from './pages/StaffMapPage';
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -60,10 +61,18 @@ function AppRoutes() {
         }
       />
       <Route
-        path="/event/:eventId/location"
+        path="/event/:eventId/history"
         element={
           <ProtectedRoute>
-            <LocationPage />
+            <HistoryPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/event/:eventId/map"
+        element={
+          <ProtectedRoute>
+            <StaffMapPage />
           </ProtectedRoute>
         }
       />

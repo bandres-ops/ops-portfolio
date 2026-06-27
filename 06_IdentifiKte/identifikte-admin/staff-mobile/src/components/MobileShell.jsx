@@ -1,12 +1,14 @@
 import { NavLink, useNavigate } from 'react-router-dom';
-import { Bell, LogOut, QrCode, Search, MapPinned, LayoutDashboard } from 'lucide-react';
+import { LogOut, QrCode, Search, Map, Battery, BatteryCharging, Wifi, WifiOff, Navigation, History, SignalHigh } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLocationReporter } from '../context/LocationContext';
+import { useTelemetry } from '../hooks/useTelemetry';
 
 export function MobileShell({ eventName, children, eventId }) {
   const { user, logout } = useAuth();
   const location = useLocationReporter();
   const navigate = useNavigate();
+  const { isOnline, batteryLevel, isCharging, gpsStatus } = useTelemetry();
 
   const handleLogout = async () => {
     await logout();
@@ -15,6 +17,23 @@ export function MobileShell({ eventName, children, eventId }) {
 
   return (
     <div className="mobile-shell">
+      <div className="telemetry-bar">
+        <div className="telemetry-item">
+          {gpsStatus === 'active' ? <Navigation size={12} className="text-success" /> : <Navigation size={12} className="text-danger" />}
+          <span>GPS</span>
+        </div>
+        <div className="telemetry-item">
+          {isOnline ? <Wifi size={12} className="text-success" /> : <WifiOff size={12} className="text-danger" />}
+          <span>{isOnline ? 'Online' : 'Offline'}</span>
+        </div>
+        {batteryLevel !== null && (
+          <div className="telemetry-item">
+            {isCharging ? <BatteryCharging size={12} className="text-success" /> : <Battery size={12} className={batteryLevel < 20 ? 'text-danger' : 'text-success'} />}
+            <span>{batteryLevel}%</span>
+          </div>
+        )}
+      </div>
+
       <header className="mobile-topbar">
         <div>
           <div className="topbar-kicker">IdentifiKte Staff</div>
@@ -22,8 +41,8 @@ export function MobileShell({ eventName, children, eventId }) {
         </div>
 
         <div className={`status-pill ${location?.connected ? 'online' : 'offline'}`}>
-          <Bell size={13} />
-          {location?.connected ? 'En linea' : 'Offline'}
+          <SignalHigh size={13} />
+          {location?.connected ? 'En linea' : 'Desconectado'}
         </div>
       </header>
 
@@ -40,21 +59,21 @@ export function MobileShell({ eventName, children, eventId }) {
       <main className="mobile-content">{children}</main>
 
       <nav className="bottom-nav">
-        <NavLink to={`/event/${eventId}`} end className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}>
-          <LayoutDashboard size={18} />
-          <span>Inicio</span>
-        </NavLink>
         <NavLink to={`/event/${eventId}/scanner`} className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}>
-          <QrCode size={18} />
+          <QrCode size={22} />
           <span>Scanner</span>
         </NavLink>
         <NavLink to={`/event/${eventId}/search`} className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}>
-          <Search size={18} />
+          <Search size={22} />
           <span>Buscar</span>
         </NavLink>
-        <NavLink to={`/event/${eventId}/location`} className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}>
-          <MapPinned size={18} />
-          <span>GPS</span>
+        <NavLink to={`/event/${eventId}/history`} className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}>
+          <History size={22} />
+          <span>Historial</span>
+        </NavLink>
+        <NavLink to={`/event/${eventId}/map`} className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}>
+          <Map size={22} />
+          <span>Mapa</span>
         </NavLink>
       </nav>
     </div>

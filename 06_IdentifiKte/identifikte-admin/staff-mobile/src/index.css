@@ -1,21 +1,21 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap');
 
 :root {
-  --bg: #07111f;
-  --bg-alt: #0f172a;
-  --surface: rgba(15, 23, 42, 0.78);
-  --surface-strong: rgba(255, 255, 255, 0.94);
-  --border: rgba(148, 163, 184, 0.18);
-  --text: #e2e8f0;
-  --text-soft: #94a3b8;
+  --bg: #000000;
+  --bg-alt: #0a0a0a;
+  --surface: #111111;
+  --surface-strong: #1a1a1a;
+  --border: rgba(255, 255, 255, 0.1);
+  --text: #ffffff;
+  --text-soft: #a3a3a3;
   --brand: #38bdf8;
   --brand-2: #22c55e;
-  --danger: #ef4444;
-  --warning: #f59e0b;
-  --success: #10b981;
-  --shadow: 0 18px 50px rgba(0, 0, 0, 0.28);
-  --radius-xl: 28px;
-  --radius-lg: 22px;
+  --danger: #ff453a;
+  --warning: #ff9f0a;
+  --success: #32d74b;
+  --shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+  --radius-xl: 32px;
+  --radius-lg: 24px;
   --radius-md: 16px;
 }
 
@@ -33,11 +33,33 @@ body {
   margin: 0;
   font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   color: var(--text);
-  background:
-    radial-gradient(circle at top, rgba(56, 189, 248, 0.14), transparent 26%),
-    radial-gradient(circle at right, rgba(34, 197, 94, 0.08), transparent 22%),
-    linear-gradient(180deg, #05111e 0%, #0f172a 100%);
+  background: var(--bg);
 }
+
+.telemetry-bar {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  padding: 6px 14px;
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--bg-alt);
+  color: var(--text-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid var(--border);
+}
+
+.telemetry-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.text-success { color: var(--success); }
+.text-danger { color: var(--danger); }
+.text-warning { color: var(--warning); }
+
 
 button,
 input {
@@ -159,19 +181,20 @@ a {
 }
 
 .mobile-input::placeholder {
-  color: rgba(148, 163, 184, 0.65);
+  color: rgba(255, 255, 255, 0.4);
 }
 
 .primary-btn,
 .ghost-btn,
 .icon-button {
-  min-height: 50px;
-  border-radius: 16px;
+  min-height: 64px;
+  border-radius: 20px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 12px;
   font-weight: 800;
+  font-size: 15px;
 }
 
 .primary-btn {
@@ -189,8 +212,8 @@ a {
 .ghost-btn,
 .icon-button,
 .ghost-icon-btn {
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid var(--border);
+  background: var(--surface);
   color: var(--text);
 }
 
@@ -711,28 +734,29 @@ a {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
-  padding: 10px;
-  border-radius: 22px;
-  background: rgba(2, 6, 23, 0.88);
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.28);
+  padding: 12px 10px;
+  border-radius: 28px;
+  background: rgba(0, 0, 0, 0.95);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--border);
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.8);
   z-index: 30;
 }
 
 .bottom-nav-item {
   display: grid;
   justify-items: center;
-  gap: 5px;
-  padding: 10px 0;
-  border-radius: 16px;
-  color: #94a3b8;
-  font-size: 11px;
+  gap: 6px;
+  padding: 14px 0;
+  border-radius: 20px;
+  color: #737373;
+  font-size: 12px;
   font-weight: 800;
 }
 
 .bottom-nav-item.active {
-  background: rgba(56, 189, 248, 0.14);
-  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.15);
+  color: var(--brand);
 }
 
 .bottom-nav-item svg {

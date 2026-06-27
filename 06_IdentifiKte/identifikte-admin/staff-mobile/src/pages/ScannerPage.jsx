@@ -186,107 +186,90 @@ export default function ScannerPage() {
 
   return (
     <MobileShell eventId={eventId}>
-      <section className="scanner-card-mobile">
-        <div className="section-head">
-          <div>
-            <span className="section-kicker">Scanner QR</span>
-            <h2>Validacion inmediata</h2>
-          </div>
-          <button className="icon-button" onClick={cameraState === 'active' ? stopCamera : startCamera}>
-            {cameraState === 'active' ? <CameraOff size={16} /> : <Camera size={16} />}
-            {cameraState === 'active' ? 'Pausar' : 'Camara'}
-          </button>
-        </div>
-
-        <div className="scanner-frame-mobile">
+      <section className="scanner-card-mobile" style={{ padding: '0', overflow: 'hidden', border: 'none', borderRadius: '32px' }}>
+        <div className="scanner-frame-mobile" style={{ minHeight: '50vh', border: 'none', borderRadius: '0' }}>
           {cameraState === 'active' ? (
-            <video ref={videoRef} className="scanner-video-mobile" playsInline muted autoPlay />
+            <video ref={videoRef} className="scanner-video-mobile" style={{ minHeight: '50vh' }} playsInline muted autoPlay />
           ) : (
-            <div className="scanner-placeholder-mobile">
-              <Camera size={30} />
-              <strong>{cameraState === 'error' ? 'Camara no disponible' : 'Esperando activacion'}</strong>
-              <span>La vista esta optimizada para Android y escaneo de una sola mano.</span>
+            <div className="scanner-placeholder-mobile" style={{ minHeight: '50vh' }}>
+              <Camera size={48} />
+              <strong style={{ fontSize: '1.2rem' }}>{cameraState === 'error' ? 'Cámara no disponible' : 'Esperando cámara'}</strong>
+              <button className="primary-btn" onClick={startCamera} style={{ marginTop: '16px' }}>Activar Cámara</button>
             </div>
           )}
           <div className="scan-target">
-            <div className="scan-line" />
+            <div className="scan-line" style={{ height: '4px' }} />
           </div>
+          {cameraState === 'active' && (
+            <button
+              className="icon-button"
+              onClick={stopCamera}
+              style={{ position: 'absolute', top: '16px', right: '16px', zIndex: 10, background: 'rgba(0,0,0,0.5)' }}
+            >
+              <CameraOff size={24} color="white" />
+            </button>
+          )}
         </div>
-
-        {error && <div className="inline-banner error">{error}</div>}
       </section>
 
-      <section className={`result-card-mobile ${meta?.className || ''}`}>
-        <div className="section-head">
+      {error && <div className="inline-banner error" style={{ fontSize: '16px', padding: '16px' }}>{error}</div>}
+
+      <section className={`result-card-mobile ${meta?.className || ''}`} style={{ marginTop: '16px', borderRadius: '32px', padding: '24px' }}>
+        <div className="section-head" style={{ marginBottom: '20px' }}>
           <div>
-            <span className="section-kicker">Resultado</span>
-            <h2>{meta?.label || 'Aun sin escaneo'}</h2>
+            <span className="section-kicker" style={{ fontSize: '14px' }}>Resultado</span>
+            <h2 style={{ fontSize: '1.8rem' }}>{meta?.label || 'Listo para escanear'}</h2>
           </div>
-          <ResultIcon size={20} />
+          <ResultIcon size={32} />
         </div>
 
         {result ? (
           <div className="result-body-mobile">
-            <div className="result-code">{shortCode(result.code)}</div>
-            <p>{result.message}</p>
+            <div className="result-code" style={{ fontSize: '16px', padding: '8px 16px' }}>{shortCode(result.code)}</div>
+            <p style={{ fontSize: '16px', fontWeight: '500' }}>{result.message}</p>
             {result.registration ? (
               <div className="result-meta-grid">
                 <div>
                   <span>Nombre</span>
-                  <strong>{result.registration.full_name}</strong>
-                </div>
-                <div>
-                  <span>Email</span>
-                  <strong>{result.registration.email}</strong>
+                  <strong style={{ fontSize: '18px' }}>{result.registration.full_name}</strong>
                 </div>
                 <div>
                   <span>Entrada</span>
-                  <strong>{result.registration.ticket_type || 'Entrada'}</strong>
-                </div>
-                <div>
-                  <span>Estado</span>
-                  <strong>{result.registration.payment_status}</strong>
+                  <strong style={{ fontSize: '18px' }}>{result.registration.ticket_type || 'Entrada'}</strong>
                 </div>
               </div>
             ) : null}
           </div>
         ) : (
-          <div className="empty-card-mobile">Escanea o pega un codigo para ver la respuesta en vivo.</div>
+          <div className="empty-card-mobile" style={{ fontSize: '16px' }}>Apunta el código QR al centro de la cámara para validarlo instantáneamente.</div>
         )}
       </section>
 
-      <section className="manual-card-mobile">
-        <div className="section-head">
-          <div>
-            <span className="section-kicker">Ingreso manual</span>
-            <h2>Codigo QR</h2>
-          </div>
-          <Keyboard size={18} />
-        </div>
-
+      <section className="manual-card-mobile" style={{ marginTop: '16px', borderRadius: '32px', padding: '24px' }}>
         <form
           className="manual-form-mobile"
           onSubmit={(e) => {
             e.preventDefault();
             submitCode(manualCode, 'manual');
           }}
+          style={{ display: 'flex', gap: '12px' }}
         >
           <input
             ref={inputRef}
             className="mobile-input"
+            style={{ fontSize: '18px', padding: '0 20px', flex: 1 }}
             type="text"
             inputMode="text"
             autoComplete="off"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck="false"
-            placeholder="identifikte:..."
+            placeholder="Ingreso manual..."
             value={manualCode}
             onChange={(e) => setManualCode(e.target.value)}
           />
-          <button className="primary-btn" type="submit" disabled={processing || !manualCode.trim()}>
-            {processing ? <Loader2 size={16} className="spin" /> : <ScanLine size={16} />}
-            {processing ? 'Validando' : 'Validar'}
+          <button className="primary-btn" type="submit" disabled={processing || !manualCode.trim()} style={{ minWidth: '80px' }}>
+            {processing ? <Loader2 size={24} className="spin" /> : <Keyboard size={24} />}
           </button>
         </form>
       </section>

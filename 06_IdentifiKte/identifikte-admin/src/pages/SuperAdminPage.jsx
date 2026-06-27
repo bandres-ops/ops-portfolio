@@ -22,7 +22,7 @@ const STATUS_BADGE = {
 
 function StatCard({ icon: Icon, label, value, colorClass, bgClass }) {
   return (
-    <Card className="flex items-center gap-4 hover:-translate-y-0.5 transition-transform duration-normal">
+    <Card className="flex items-center gap-4 hover:-translate-y-0.5 transition-transform duration-base">
       <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${bgClass} ${colorClass}`}>
         <Icon size={24} />
       </div>
@@ -172,7 +172,7 @@ export default function SuperAdminPage() {
                   : 0;
                 
                 return (
-                  <Card key={evt.id} className="flex flex-col hover:border-border-default transition-colors duration-normal shadow-sm">
+                  <Card key={evt.id} className="flex flex-col hover:border-border-default transition-colors duration-base shadow-sm">
                     <div className="flex items-start justify-between gap-2 mb-2">
                       <h3 className="text-base font-bold text-text-primary leading-snug line-clamp-2">{evt.name}</h3>
                       <Badge variant={badge.variant} className="shrink-0">{badge.label}</Badge>

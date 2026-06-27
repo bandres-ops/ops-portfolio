@@ -241,7 +241,7 @@ export default function EventFormBuilderPage() {
     <div className="flex min-h-screen bg-surface-overlay page-transition-enter relative">
       {/* Checkout Config Modal */}
       {showPaymentConfig && (
-        <div className="fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[60] bg-brand-primary/50 backdrop-blur-sm flex items-center justify-center p-4">
           <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-surface-elevated p-6 sm:p-8 shadow-2xl flex flex-col">
             <div className="flex items-start justify-between gap-4 mb-6">
               <div>

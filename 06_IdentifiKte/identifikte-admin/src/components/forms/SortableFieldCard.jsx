@@ -27,7 +27,7 @@ export default function SortableFieldCard({ field, index, onEdit, onDelete }) {
     <div 
       ref={setNodeRef} 
       style={style} 
-      className={`flex bg-surface-white border rounded-xl overflow-hidden shadow-sm transition-all duration-200 ${isDragging ? 'shadow-lg border-brand-primary scale-[1.01]' : 'border-border-default hover:border-border-dark'}`}
+      className={`flex bg-surface-white border rounded-xl overflow-hidden shadow-sm transition-all duration-base ${isDragging ? 'shadow-lg border-brand-primary scale-[1.01]' : 'border-border-default hover:border-border-dark'}`}
     >
       <div 
         className="flex items-center justify-center w-10 bg-surface-base text-text-tertiary cursor-grab active:cursor-grabbing border-r border-border-default hover:bg-surface-overlay hover:text-text-secondary transition-colors" 

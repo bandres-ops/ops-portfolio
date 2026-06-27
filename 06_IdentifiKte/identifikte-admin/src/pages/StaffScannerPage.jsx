@@ -458,7 +458,7 @@ export default function StaffScannerPage() {
               </div>
 
               <div className="p-5 pt-0">
-                <div className="relative min-h-[340px] sm:min-h-[420px] rounded-2xl overflow-hidden bg-slate-900 mb-4 border border-border-light shadow-inner">
+                <div className="relative min-h-[340px] sm:min-h-[420px] rounded-2xl overflow-hidden bg-brand-primary mb-4 border border-border-default shadow-inner">
                   {cameraStatus === 'active' ? (
                     <video
                       ref={videoRef}
@@ -468,12 +468,12 @@ export default function StaffScannerPage() {
                       autoPlay
                     />
                   ) : (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-8 text-center text-slate-300">
-                      <div className="w-20 h-20 rounded-2xl flex items-center justify-center bg-white/10 border border-white/10 text-blue-300 shadow-inner">
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-8 text-center text-text-inverse">
+                      <div className="w-20 h-20 rounded-2xl flex items-center justify-center bg-white/10 border border-white/10 text-brand-subtle shadow-inner">
                         <Camera size={32} />
                       </div>
                       <strong className="text-lg font-bold">{cameraStatus === 'error' ? 'Cámara no disponible' : 'Esperando activación de cámara'}</strong>
-                      <span className="text-sm text-slate-400 max-w-[32ch]">
+                      <span className="text-sm text-text-inverse opacity-70 max-w-[32ch]">
                         {cameraStatus === 'error'
                           ? 'Revisar permisos o usar ingreso manual.'
                           : 'Activar la cámara para comenzar el escaneo.'}
@@ -555,7 +555,7 @@ export default function StaffScannerPage() {
           </div>
 
           <aside className="flex flex-col gap-6">
-            <Card className={`transition-colors duration-300 ${getResultToneClass(resultMeta?.tone)}`}>
+            <Card className={`transition-colors duration-slow ${getResultToneClass(resultMeta?.tone)}`}>
               <div className="flex items-start justify-between gap-4 mb-5">
                 <div>
                   <h2 className="text-lg font-bold text-text-primary tracking-tight">Resultado</h2>
@@ -567,10 +567,10 @@ export default function StaffScannerPage() {
               {lastResult ? (
                 <div className="flex flex-col gap-4">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className={`inline-flex items-center px-3 py-1.5 rounded-full text-xs font-extrabold tracking-wide uppercase text-white bg-slate-900`}>
+                    <span className={`inline-flex items-center px-3 py-1.5 rounded-full text-xs font-extrabold tracking-wide uppercase text-text-inverse bg-brand-primary`}>
                       {resultMeta?.label || lastResult.status}
                     </span>
-                    <span className="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-bold font-mono bg-slate-100 text-slate-700 border border-slate-200">
+                    <span className="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-bold font-mono bg-surface-sunken text-text-secondary border border-border-default">
                       {shortCode(lastResult.code)}
                     </span>
                   </div>

@@ -92,7 +92,7 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
   const isDisplay = DISPLAY_FIELD_TYPES.includes(form.type);
 
   return (
-    <div className="fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[60] bg-brand-primary/50 backdrop-blur-sm flex items-center justify-center p-4">
       <Card className="w-full max-w-[760px] max-h-[90vh] overflow-y-auto bg-surface-elevated p-6 sm:p-8 shadow-2xl flex flex-col">
         <div className="flex items-start justify-between gap-4 mb-6 shrink-0">
           <div>

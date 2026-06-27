@@ -31,7 +31,7 @@ const formatMoney = (value, maximumFractionDigits = 0) =>
 const formatCount = (value) => numberFormatter.format(Number(value || 0));
 
 const StatCard = ({ icon: Icon, label, value, note, colorClass, bgClass }) => (
-  <Card className="flex flex-col sm:flex-row items-start sm:items-center gap-4 hover:-translate-y-0.5 transition-transform duration-normal shadow-sm">
+  <Card className="flex flex-col sm:flex-row items-start sm:items-center gap-4 hover:-translate-y-0.5 transition-transform duration-base shadow-sm">
     <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${bgClass} ${colorClass}`}>
       <Icon size={24} />
     </div>

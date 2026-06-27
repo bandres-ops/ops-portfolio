@@ -222,7 +222,7 @@ export default function EventDashboardPage() {
 
   return (
     <div className="flex min-h-screen bg-surface-overlay page-transition-enter">
-      <Sidebar />
+      <Sidebar eventId={eventId} />
       <main className="flex-1 p-4 md:p-8 overflow-y-auto">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <div>

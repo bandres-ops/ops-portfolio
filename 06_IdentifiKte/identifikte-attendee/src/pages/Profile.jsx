@@ -1,4 +1,4 @@
-import { User, Settings, HelpCircle, History, LogOut, ChevronRight } from 'lucide-react';
+import { User, Settings, HelpCircle, CreditCard, LogOut, ChevronRight } from 'lucide-react';
 import { MobileShell } from '../components/layout/MobileShell';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -8,7 +8,7 @@ export default function Profile() {
   const navigate = useNavigate();
 
   const menuItems = [
-    { icon: History, label: 'Historial de Entradas', to: '/history' },
+    { icon: CreditCard, label: 'Transacciones y Pagos', to: '/payments' },
     { icon: Settings, label: 'Configuración', to: '/settings' },
     { icon: HelpCircle, label: 'Ayuda', to: '/help' },
   ];

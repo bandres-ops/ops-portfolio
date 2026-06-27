@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { Home, Calendar, Wallet, CreditCard, User } from 'lucide-react';
+import { Home, Wallet, User } from 'lucide-react';
 
 export function MobileShell({ children }) {
   return (
@@ -9,24 +9,18 @@ export function MobileShell({ children }) {
       </main>
       
       <nav className="bottom-nav">
-        <NavLink to="/" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-          <Home size={20} />
-          <span>Inicio</span>
+        <NavLink to="/" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} aria-label="Inicio">
+          <Home size={24} />
+          <span style={{ marginTop: '4px', fontSize: '12px' }}>Inicio</span>
         </NavLink>
-        <NavLink to="/events" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-          <Calendar size={20} />
-          <span>Eventos</span>
+        
+        <NavLink to="/wallet" className="nav-item-wallet" aria-label="Billetera QR">
+          <Wallet size={28} />
         </NavLink>
-        <NavLink to="/wallet" className="nav-item-wallet">
-          <Wallet size={24} />
-        </NavLink>
-        <NavLink to="/payments" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-          <CreditCard size={20} />
-          <span>Pagos</span>
-        </NavLink>
-        <NavLink to="/profile" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-          <User size={20} />
-          <span>Perfil</span>
+        
+        <NavLink to="/profile" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} aria-label="Perfil">
+          <User size={24} />
+          <span style={{ marginTop: '4px', fontSize: '12px' }}>Perfil</span>
         </NavLink>
       </nav>
     </div>

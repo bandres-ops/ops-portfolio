@@ -20,8 +20,6 @@ const getDistance = (lat1, lon1, lat2, lon2) => {
   return R * c;
 };
 
-const geofenceState = new Map();
-
 const shutdown = (signal, error = null) => {
   if (error) {
     logger.error({ err: error, signal }, 'Process shutdown triggered by fatal error');
@@ -179,32 +177,33 @@ io.on('connection', (socket) => {
         const checkpoints = eventRes.rows[0]?.checkpoints || [];
 
         if (Array.isArray(checkpoints)) {
-          checkpoints.forEach(checkpoint => {
+          for (const checkpoint of checkpoints) {
             const distance = getDistance(latitude, longitude, checkpoint.lat, checkpoint.lng);
-            const stateKey = `${eventId}_${access.staffId}_${checkpoint.id}`;
             const isInsideNow = distance <= (checkpoint.radius || 50);
-            const wasInside = geofenceState.get(stateKey) || false;
 
-            if (isInsideNow && !wasInside) {
-              geofenceState.set(stateKey, true);
+            const stateRes = await db.query(
+              `SELECT is_inside FROM staff_geofence_status WHERE staff_id = $1 AND event_id = $2 AND checkpoint_id = $3`,
+              [access.staffId, eventId, checkpoint.id]
+            );
+            const wasInside = stateRes.rows[0] ? stateRes.rows[0].is_inside : false;
+
+            if (isInsideNow !== wasInside) {
+              await db.query(
+                `INSERT INTO staff_geofence_status (staff_id, event_id, checkpoint_id, is_inside, updated_at)
+                 VALUES ($1, $2, $3, $4, NOW())
+                 ON CONFLICT (staff_id, event_id, checkpoint_id) DO UPDATE SET is_inside = $4, updated_at = NOW()`,
+                [access.staffId, eventId, checkpoint.id, isInsideNow]
+              );
+
               io.to(`event:${eventId}`).emit('geofence:alert', {
-                type: 'enter',
-                staffId: access.staffId,
-                checkpointId: checkpoint.id,
-                checkpointName: checkpoint.name,
-                timestamp: timestamp.toISOString()
-              });
-            } else if (!isInsideNow && wasInside) {
-              geofenceState.set(stateKey, false);
-              io.to(`event:${eventId}`).emit('geofence:alert', {
-                type: 'exit',
+                type: isInsideNow ? 'enter' : 'exit',
                 staffId: access.staffId,
                 checkpointId: checkpoint.id,
                 checkpointName: checkpoint.name,
                 timestamp: timestamp.toISOString()
               });
             }
-          });
+          }
         }
       } catch (geofenceErr) {
         logger.error({ err: geofenceErr }, 'Geofence check failed');

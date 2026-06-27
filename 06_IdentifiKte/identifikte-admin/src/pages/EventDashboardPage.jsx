@@ -180,8 +180,6 @@ export default function EventDashboardPage() {
     try {
       const response = await api.get(`/api/events/${eventId}/exports/${resource}`, {
         params: {
-          page: 1,
-          limit: 100,
           search: search || undefined,
           status: filterStatus || undefined,
           format,

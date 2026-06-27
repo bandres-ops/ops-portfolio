@@ -10,6 +10,34 @@ export function LocationProvider({ children }) {
   const socketRef = useRef(null);
   const intervalRef = useRef(null);
   const enabledRef = useRef(true);
+  const wakeLockRef = useRef(null);
+
+  const requestWakeLock = async () => {
+    if ('wakeLock' in navigator) {
+      try {
+        if (wakeLockRef.current) {
+          await wakeLockRef.current.release();
+        }
+        wakeLockRef.current = await navigator.wakeLock.request('screen');
+        wakeLockRef.current.addEventListener('release', () => {
+          wakeLockRef.current = null;
+        });
+      } catch (err) {
+        console.warn('Wake Lock request failed:', err);
+      }
+    }
+  };
+
+  const releaseWakeLock = async () => {
+    if (wakeLockRef.current) {
+      try {
+        await wakeLockRef.current.release();
+        wakeLockRef.current = null;
+      } catch (err) {
+        console.warn('Wake Lock release failed:', err);
+      }
+    }
+  };
 
   const [connected, setConnected] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -32,6 +60,7 @@ export function LocationProvider({ children }) {
       socketRef.current = null;
     }
     setConnected(false);
+    releaseWakeLock();
   };
 
   const sendLocation = async () => {
@@ -112,6 +141,14 @@ export function LocationProvider({ children }) {
     setLastLocation(null);
     setLastSentAt(null);
 
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && enabledRef.current) {
+        sendLocation();
+        requestWakeLock();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     if (!user || user.role !== 'staff' || !user.eventId) {
       return undefined;
     }
@@ -150,6 +187,7 @@ export function LocationProvider({ children }) {
       socket.off('connect_error');
       socket.disconnect();
       socketRef.current = null;
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [user?.eventId, user?.role]);
 
@@ -163,6 +201,7 @@ export function LocationProvider({ children }) {
     enableSharing: () => {
       enabledRef.current = true;
       setSharing(true);
+      requestWakeLock();
       if (connected) {
         sendLocation();
         clearTimer();
@@ -176,6 +215,7 @@ export function LocationProvider({ children }) {
       setSharing(false);
       clearTimer();
       setStatus('idle');
+      releaseWakeLock();
     },
     sendLocation,
     reconnect: () => {

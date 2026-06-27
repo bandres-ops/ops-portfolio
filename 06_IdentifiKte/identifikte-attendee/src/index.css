@@ -119,3 +119,15 @@ button {
 .qr-card h2 {
   color: #000;
 }
+
+@keyframes shimmer {
+  0% { background-position: -1000px 0; }
+  100% { background-position: 1000px 0; }
+}
+
+.skeleton-box {
+  animation: shimmer 2s infinite linear;
+  background: linear-gradient(to right, var(--surface) 4%, var(--surface-glass-dark) 25%, var(--surface) 36%);
+  background-size: 1000px 100%;
+}
+

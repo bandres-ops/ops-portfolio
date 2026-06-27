@@ -1,11 +1,30 @@
-import { Search } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Search, CalendarX2 } from 'lucide-react';
 import { MobileShell } from '../components/layout/MobileShell';
 import { Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { getMyEvents } from '../services/attendeeService';
+import { SkeletonCard } from '../components/ui/Skeleton';
+import { EmptyState } from '../components/ui/EmptyState';
 
 export default function MisEventos() {
-  const { user } = useAuth();
-  const registrations = user?.Registrations || [];
+  const [loading, setLoading] = useState(true);
+  const [registrations, setRegistrations] = useState([]);
+
+  useEffect(() => {
+    let mounted = true;
+    const fetchEvents = async () => {
+      try {
+        const events = await getMyEvents();
+        if (mounted) setRegistrations(events);
+      } catch (error) {
+        console.error('Error fetching events:', error);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+    fetchEvents();
+    return () => { mounted = false; };
+  }, []);
 
   return (
     <MobileShell>
@@ -25,8 +44,18 @@ export default function MisEventos() {
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        {registrations.length === 0 ? (
-          <p style={{ color: 'var(--text-soft)', textAlign: 'center' }}>No tienes eventos registrados.</p>
+        {loading ? (
+          <>
+            <SkeletonCard />
+            <SkeletonCard />
+            <SkeletonCard />
+          </>
+        ) : registrations.length === 0 ? (
+          <EmptyState 
+            icon={CalendarX2} 
+            title="Sin eventos registrados" 
+            message="No encontramos entradas asociadas a tu cuenta. ¡Busca tu próximo festival!"
+          />
         ) : (
           registrations.map(reg => (
             <Link to={`/events/${reg.eventId}`} key={reg.id} className="glass-card" style={{ padding: 0, overflow: 'hidden', display: 'block', textDecoration: 'none', color: 'inherit' }}>

@@ -1,5 +1,6 @@
-import { ArrowLeft, History as HistoryIcon } from 'lucide-react';
+import { ArrowLeft, Clock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { EmptyState } from '../components/ui/EmptyState';
 
 export default function History() {
   const navigate = useNavigate();
@@ -10,18 +11,14 @@ export default function History() {
         <button onClick={() => navigate(-1)} style={{ background: 'var(--surface-glass-dark)', padding: '12px', borderRadius: '50%' }}>
           <ArrowLeft size={24} />
         </button>
-        <h1 style={{ fontSize: '24px' }}>Historial de Entradas</h1>
+        <h1 style={{ fontSize: '24px' }}>Historial</h1>
       </header>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <div className="glass-card" style={{ opacity: 0.7 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-            <h4 style={{ fontSize: '18px' }}>Fiesta Fin de Año 2025</h4>
-            <span style={{ fontSize: '12px', color: 'var(--text-soft)' }}>Utilizada</span>
-          </div>
-          <p style={{ color: 'var(--text-soft)', fontSize: '14px' }}>31 Dic 2025</p>
-        </div>
-      </div>
+      <EmptyState 
+        icon={Clock}
+        title="Sin historial"
+        message="Aún no has asistido a ningún evento. Tu historial de festivales y shows pasados aparecerá aquí."
+      />
     </div>
   );
 }

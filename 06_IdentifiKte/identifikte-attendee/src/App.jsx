@@ -15,6 +15,8 @@ import History from './pages/History';
 import Settings from './pages/Settings';
 import Help from './pages/Help';
 import Notifications from './pages/Notifications';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
+import { NetworkStatus } from './components/ui/NetworkStatus';
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -61,11 +63,14 @@ function AppRoutes() {
 
 function App() {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <AppRoutes />
-      </AuthProvider>
-    </BrowserRouter>
+    <ErrorBoundary>
+      <NetworkStatus />
+      <BrowserRouter>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </BrowserRouter>
+    </ErrorBoundary>
   );
 }
 

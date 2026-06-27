@@ -1,7 +1,8 @@
-import { Share2, Download } from 'lucide-react';
+import { Share2, Download, QrCode } from 'lucide-react';
 import { MobileShell } from '../components/layout/MobileShell';
 import { useAuth } from '../context/AuthContext';
 import { QRCodeSVG } from 'qrcode.react';
+import { EmptyState } from '../components/ui/EmptyState';
 
 export default function Wallet() {
   const { user } = useAuth();
@@ -11,10 +12,11 @@ export default function Wallet() {
   return (
     <MobileShell>
       {!activeReg ? (
-        <div style={{ textAlign: 'center', marginTop: '64px', color: 'var(--text-soft)' }}>
-          <h2>No tienes entradas activas</h2>
-          <p>Tus QRs aparecerán aquí cuando te registres a un evento.</p>
-        </div>
+        <EmptyState 
+          icon={QrCode}
+          title="Sin Entradas Activas"
+          message="No tienes ningún código QR para mostrar en este momento. Compra o solicita una entrada para ver tu código de acceso."
+        />
       ) : (
         <>
           <div style={{ textAlign: 'center', marginBottom: '32px' }}>

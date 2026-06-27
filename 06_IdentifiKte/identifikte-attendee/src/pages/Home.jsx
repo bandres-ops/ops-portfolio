@@ -1,13 +1,32 @@
-import { Bell } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Bell, CalendarX2 } from 'lucide-react';
 import { MobileShell } from '../components/layout/MobileShell';
 import { useAuth } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
+import { getMyEvents } from '../services/attendeeService';
+import { SkeletonCard, SkeletonProfile } from '../components/ui/Skeleton';
+import { EmptyState } from '../components/ui/EmptyState';
 
 export default function Home() {
   const { user } = useAuth();
-  
-  // Extract active registrations
-  const registrations = user?.Registrations || [];
+  const [loading, setLoading] = useState(true);
+  const [registrations, setRegistrations] = useState([]);
+
+  useEffect(() => {
+    let mounted = true;
+    const fetchEvents = async () => {
+      try {
+        const events = await getMyEvents();
+        if (mounted) setRegistrations(events);
+      } catch (error) {
+        console.error('Error fetching events:', error);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+    fetchEvents();
+    return () => { mounted = false; };
+  }, []);
 
   return (
     <MobileShell>
@@ -23,10 +42,18 @@ export default function Home() {
 
       <section style={{ marginBottom: '32px' }}>
         <h3 style={{ fontSize: '20px', marginBottom: '16px' }}>Próximos Eventos</h3>
-        {registrations.length === 0 ? (
-          <div className="glass-card" style={{ padding: '24px', textAlign: 'center', color: 'var(--text-soft)' }}>
-            No tienes eventos próximos
-          </div>
+        
+        {loading ? (
+          <>
+            <SkeletonCard />
+            <SkeletonCard />
+          </>
+        ) : registrations.length === 0 ? (
+          <EmptyState 
+            icon={CalendarX2} 
+            title="Sin próximos eventos" 
+            message="No tienes ningún evento próximo en tu agenda. ¡Explora nuevos festivales y vuelve pronto!"
+          />
         ) : (
           registrations.map((reg) => (
             <Link to={`/events/${reg.eventId}`} key={reg.id} className="glass-card" style={{ padding: 0, overflow: 'hidden', display: 'block', textDecoration: 'none', color: 'inherit', marginBottom: '16px' }}>
@@ -41,7 +68,7 @@ export default function Home() {
         )}
       </section>
 
-      {registrations.length > 0 && (
+      {!loading && registrations.length > 0 && (
         <section>
           <h3 style={{ fontSize: '20px', marginBottom: '16px' }}>Tus Entradas Activas</h3>
           {registrations.map(reg => (

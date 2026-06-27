@@ -273,7 +273,7 @@ const updateEvent = async (req, res, next) => {
 const deleteEvent = async (req, res, next) => {
   try {
     const { eventId } = req.params;
-    let query = `UPDATE events SET status = 'archived', updated_at = NOW() WHERE id = $1`;
+    let query = `UPDATE events SET status = 'archived', deleted_at = NOW(), updated_at = NOW() WHERE id = $1`;
     let queryParams = [eventId];
     if (req.user.role === 'admin') {
       query += ` AND admin_id = $2`;

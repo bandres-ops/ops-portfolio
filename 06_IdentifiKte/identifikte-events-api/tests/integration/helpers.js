@@ -16,8 +16,8 @@ const truncateSql = `
     password_reset_tokens,
     auth_refresh_sessions,
     staff,
-    registrations,
-    events,
+    registrations_base,
+    events_base,
     users
   RESTART IDENTITY CASCADE;
 `;

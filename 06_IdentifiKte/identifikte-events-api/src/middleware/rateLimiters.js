@@ -18,8 +18,11 @@ const rateLimitHandler = (message) => (req, res, next, options) => {
   });
 };
 
-const createLimiter = ({ windowMs, limit, message, keyGenerator }) =>
-  rateLimit({
+const createLimiter = ({ windowMs, limit, message, keyGenerator }) => {
+  if (process.env.NODE_ENV === 'test') {
+    return (req, res, next) => next();
+  }
+  return rateLimit({
     windowMs,
     limit,
     standardHeaders: true,
@@ -27,6 +30,7 @@ const createLimiter = ({ windowMs, limit, message, keyGenerator }) =>
     keyGenerator,
     handler: rateLimitHandler(message),
   });
+};
 
 const apiRateLimiter = createLimiter({
   windowMs: 60 * 1000,

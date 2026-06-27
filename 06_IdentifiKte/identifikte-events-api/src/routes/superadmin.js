@@ -29,21 +29,21 @@ const {
   toggleAdminStatusValidation,
 } = require('../validation/requestSchemas');
 
-router.use(requireAuth, requireRole('superadmin', 'admin'));
-
 const onlySuperadmin = requireRole('superadmin');
 
-router.get('/stats', getStats);
-router.get('/finance-dashboard', getSuperadminFinanceDashboard);
-router.get('/finance-dashboard/export', validateRequest(exportFinanceDashboardValidation), exportSuperadminFinanceDashboard);
+router.use(requireAuth);
+
+router.get('/stats', onlySuperadmin, getStats);
+router.get('/finance-dashboard', onlySuperadmin, getSuperadminFinanceDashboard);
+router.get('/finance-dashboard/export', onlySuperadmin, validateRequest(exportFinanceDashboardValidation), exportSuperadminFinanceDashboard);
 router.get('/admins', onlySuperadmin, validateRequest(getSuperadminAdminsValidation), getSuperadminAdmins);
 router.post('/admins', onlySuperadmin, validateRequest(createAdminValidation), auditAction({ action: 'create_admin', entity: 'admin', getEntityId: (req, res) => res.locals?.adminId }), createAdmin);
 router.patch('/admins/:id', onlySuperadmin, validateRequest(updateAdminValidation), auditAction({ action: 'edit_admin', entity: 'admin', getEntityId: (req) => req.params.id }), updateAdmin);
 router.delete('/admins/:id', onlySuperadmin, validateRequest(toggleAdminStatusValidation), auditAction({ action: 'toggle_admin_status', entity: 'admin', getEntityId: (req) => req.params.id }), toggleAdminStatus);
-router.get('/events', validateRequest(getAllEventsValidation), getAllEvents);
+router.get('/events', requireRole('superadmin', 'admin'), validateRequest(getAllEventsValidation), getAllEvents);
 router.get('/audit-logs', onlySuperadmin, validateRequest(getAuditLogsValidation), getAuditLogs);
-router.post('/events', validateRequest(createEventValidation), auditAction({ action: 'create_event', entity: 'event' }), createEvent);
-router.patch('/events/:eventId', validateRequest(updateEventValidation), auditAction({ action: 'edit_event', entity: 'event', getEntityId: (req) => req.params.eventId }), updateEvent);
-router.delete('/events/:eventId', validateRequest(deleteEventValidation), auditAction({ action: 'archive_event', entity: 'event', getEntityId: (req) => req.params.eventId }), deleteEvent);
+router.post('/events', requireRole('superadmin', 'admin'), validateRequest(createEventValidation), auditAction({ action: 'create_event', entity: 'event' }), createEvent);
+router.patch('/events/:eventId', requireRole('superadmin', 'admin'), validateRequest(updateEventValidation), auditAction({ action: 'edit_event', entity: 'event', getEntityId: (req) => req.params.eventId }), updateEvent);
+router.delete('/events/:eventId', requireRole('superadmin', 'admin'), validateRequest(deleteEventValidation), auditAction({ action: 'archive_event', entity: 'event', getEntityId: (req) => req.params.eventId }), deleteEvent);
 
 module.exports = router;

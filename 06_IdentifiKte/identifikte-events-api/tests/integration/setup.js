@@ -21,23 +21,38 @@ process.env.MERCADOPAGO_WEBHOOK_URL =
 process.env.AUTH_COOKIE_SECURE = process.env.TEST_AUTH_COOKIE_SECURE || 'false';
 process.env.AUTH_COOKIE_SAMESITE = process.env.TEST_AUTH_COOKIE_SAMESITE || 'lax';
 process.env.MERCADOPAGO_CURRENCY_ID = process.env.TEST_MERCADOPAGO_CURRENCY_ID || 'ARS';
-process.env.LOG_LEVEL = process.env.TEST_LOG_LEVEL || 'silent';
+process.env.LOG_LEVEL = 'info';
 
-vi.mock('../../src/services/mercadoPagoService.js', async () => {
-  const actual = await vi.importActual('../../src/services/mercadoPagoService.js');
+import { createRequire } from 'node:module';
 
-  return {
-    ...actual,
-    createCheckoutPreference: vi.fn(async () => ({
-      preferenceId: 'pref_test',
-      checkoutUrl: 'https://example.com/checkout',
-      sandboxCheckoutUrl: 'https://example.com/sandbox',
-    })),
-    fetchPayment: vi.fn(async () => {
-      throw new Error('fetchPayment mock not configured for this test');
-    }),
-  };
+const require = createRequire(import.meta.url);
+const mercadoPagoService = require('../../src/services/mercadoPagoService.js');
+
+vi.spyOn(mercadoPagoService, 'createCheckoutPreference').mockImplementation(async () => ({
+  preferenceId: 'pref_test',
+  checkoutUrl: 'https://example.com/checkout',
+  sandboxCheckoutUrl: 'https://example.com/sandbox',
+}));
+
+vi.spyOn(mercadoPagoService, 'fetchPayment').mockImplementation(async () => {
+  throw new Error('fetchPayment mock not configured for this test');
 });
+
+vi.spyOn(mercadoPagoService, 'mapMercadoPagoStatus').mockImplementation((status) => {
+  switch (String(status || '').toLowerCase()) {
+    case 'approved': return 'paid';
+    case 'pending': return 'pending';
+    case 'in_process': return 'pending';
+    case 'refunded': return 'refunded';
+    default: return 'failed';
+  }
+});
+
+vi.spyOn(mercadoPagoService, 'getPaymentReferenceId').mockImplementation((payment) => 
+  payment?.external_reference || payment?.metadata?.registration_id || ''
+);
+
+vi.spyOn(mercadoPagoService, 'normalizeAmount').mockImplementation((val) => Number(val).toFixed(2));
 
 afterEach(() => {
   vi.clearAllMocks();

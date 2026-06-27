@@ -178,6 +178,14 @@ export function LocationProvider({ children }) {
       setStatus('idle');
     },
     sendLocation,
+    reconnect: () => {
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+        setTimeout(() => {
+          if (socketRef.current) socketRef.current.connect();
+        }, 500);
+      }
+    }
   }), [connected, sharing, status, error, lastLocation, lastSentAt]);
 
   return (

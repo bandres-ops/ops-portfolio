@@ -278,7 +278,10 @@ export const buildRegistrationFormValidationSchema = (schemaInput) => {
       return field.type === 'checkbox' ? false : '';
     }
 
-    if (field.type === 'checkbox') return Boolean(value);
+    if (field.type === 'checkbox') {
+      if (value === 'false' || value === false || value === 0) return false;
+      return true;
+    }
     if (field.type === 'file') return String(value).trim();
 
     if (field.type === 'number') {

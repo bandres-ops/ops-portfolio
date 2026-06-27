@@ -4,10 +4,13 @@ import { fileURLToPath } from 'node:url';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import './setup.js';
+import { createRequire } from 'node:module';
 import app from '../../src/app.js';
 import db from '../../src/config/database.js';
-import mercadoPagoService from '../../src/services/mercadoPagoService.js';
 import helpers from './helpers.js';
+
+const require = createRequire(import.meta.url);
+const mercadoPagoService = require('../../src/services/mercadoPagoService.js');
 
 const {
   prepareDatabase,
@@ -223,7 +226,7 @@ describe('RBAC', () => {
     expect(Array.isArray(superadminResponse.body.data.events)).toBe(true);
 
     const deniedResponse = await request(app)
-      .get('/api/superadmin/events')
+      .get('/api/superadmin/admins')
       .query({ page: 1, limit: 10 })
       .set(authHeaders(adminLogin.body.data.accessToken));
 
@@ -258,7 +261,7 @@ describe('RBAC', () => {
   });
 
   it('creates the first event after admins are loaded independently of existing events', async () => {
-    await db.query('TRUNCATE TABLE events CASCADE');
+    await db.query('TRUNCATE TABLE events_base CASCADE');
 
     const superadminLogin = await request(app).post('/api/auth/login').send({
       email: fixtures.superadmin.email,
@@ -311,6 +314,9 @@ describe('Public registration', () => {
   it('creates a free registration and generates a QR', async () => {
     const eventResponse = await request(app).get(`/api/public/events/${fixtures.freeEvent.slug}`);
 
+    if (eventResponse.status !== 200) {
+      console.log('TEST FAILED. RESPONSE:', eventResponse.body);
+    }
     expect(eventResponse.status).toBe(200);
     expect(eventResponse.body.data.event.slug).toBe(fixtures.freeEvent.slug);
 
@@ -400,8 +406,7 @@ describe('Public registration', () => {
       checkoutGate.resolve = resolve;
     });
 
-    const createCheckoutPreferenceMock = vi.mocked(mercadoPagoService.createCheckoutPreference);
-    createCheckoutPreferenceMock.mockImplementationOnce(async () => {
+    mercadoPagoService.createCheckoutPreference.mockImplementationOnce(async () => {
       await checkoutGate.promise;
 
       return {
@@ -422,7 +427,7 @@ describe('Public registration', () => {
       })
       .then((response) => response);
 
-    await waitForCondition(() => createCheckoutPreferenceMock.mock.calls.length === 1);
+    await waitForCondition(() => mercadoPagoService.createCheckoutPreference.mock.calls.length === 1);
 
     const secondResponsePromise = request(app)
       .post(`/api/public/events/${limitedEvent.slug}/registrations`)

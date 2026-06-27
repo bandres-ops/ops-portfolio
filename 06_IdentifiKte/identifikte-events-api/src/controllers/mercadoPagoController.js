@@ -3,13 +3,7 @@ const { AppError } = require('../middleware/errorHandler');
 const { normalizeRegistrationFormSchema, validateRegistrationSubmission } = require('../services/registrationFormSchema');
 const { ensureRegistrationQrCode } = require('../services/registrationQrCode');
 const { queueRegistrationQrEmail } = require('../services/registrationEmail');
-const {
-  createCheckoutPreference,
-  fetchPayment,
-  mapMercadoPagoStatus,
-  getPaymentReferenceId,
-  normalizeAmount,
-} = require('../services/mercadoPagoService');
+const mercadoPagoService = require('../services/mercadoPagoService');
 
 const resolveWebhookPaymentId = (req) =>
   req.body?.data?.id ||
@@ -103,8 +97,7 @@ const createRegistrationCheckout = async (req, res, next) => {
     
     // Save total_amount to additional_data
     additionalData.total_amount = dynamicTotal;
-    
-    const amount = normalizeAmount(event.price || 0) + dynamicTotal;
+    const amount = mercadoPagoService.normalizeAmount(event.price || 0) + dynamicTotal;
 
     const registrationResult = await client.query(
       `
@@ -138,7 +131,7 @@ const createRegistrationCheckout = async (req, res, next) => {
     let paidRegistration = null;
 
     if (amount > 0) {
-      checkout = await createCheckoutPreference({
+      checkout = await mercadoPagoService.createCheckoutPreference({
         event,
         registration,
         amount,
@@ -226,8 +219,8 @@ const mercadoPagoWebhook = async (req, res, next) => {
       return res.status(200).json({ success: true, ignored: true });
     }
 
-    const payment = await fetchPayment(paymentId);
-    const registrationId = getPaymentReferenceId(payment);
+    const payment = await mercadoPagoService.fetchPayment(paymentId);
+    const registrationId = mercadoPagoService.getPaymentReferenceId(payment);
 
     if (!registrationId) {
       throw new AppError('Mercado Pago no envio una referencia valida', 400, 'MERCADOPAGO_REFERENCE_REQUIRED');
@@ -258,8 +251,8 @@ const mercadoPagoWebhook = async (req, res, next) => {
     }
 
     const registration = registrationResult.rows[0];
-    const expectedAmount = normalizeAmount(registration.ticket_price ?? registration.settings?.price ?? 0);
-    const paidAmount = normalizeAmount(payment.transaction_amount ?? payment.total_amount ?? 0);
+    const expectedAmount = mercadoPagoService.normalizeAmount(registration.ticket_price ?? registration.settings?.price ?? 0);
+    const paidAmount = mercadoPagoService.normalizeAmount(payment.transaction_amount ?? payment.total_amount ?? 0);
 
     if (paidAmount !== expectedAmount) {
       throw new AppError('El monto pagado no coincide con la inscripcion', 409, 'AMOUNT_MISMATCH', {
@@ -268,7 +261,7 @@ const mercadoPagoWebhook = async (req, res, next) => {
       });
     }
 
-    const nextStatus = mapMercadoPagoStatus(payment.status);
+    const nextStatus = mercadoPagoService.mapMercadoPagoStatus(payment.status);
     const currentStatus = registration.payment_status;
     const statusByPriority = {
       pending: 1,

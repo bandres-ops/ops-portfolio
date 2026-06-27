@@ -1,8 +1,8 @@
 const XLSX = require('xlsx');
 const db = require('../config/database');
 
-const MAX_EXPORT_ROWS = 100;
-const DEFAULT_EXPORT_ROWS = 50;
+const MAX_EXPORT_ROWS = 50000;
+const DEFAULT_EXPORT_ROWS = 50000;
 
 const sanitizeFilenamePart = (value) =>
   String(value || '')

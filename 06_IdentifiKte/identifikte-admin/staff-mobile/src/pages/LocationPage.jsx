@@ -42,6 +42,12 @@ export default function LocationPage() {
           {location?.connected ? 'Conectado al socket' : 'Sin conexion al socket'}
         </div>
 
+        {location?.sharing && (
+          <div className="inline-banner warning" style={{ marginTop: '1rem', backgroundColor: '#fffbeb', color: '#b45309', padding: '12px', borderRadius: '8px', border: '1px solid #fef3c7' }}>
+            <strong>⚠️ Atención:</strong> Mantén la pantalla encendida y esta app visible. El modo reposo de tu celular puede pausar la sincronización GPS.
+          </div>
+        )}
+
         <div className="location-grid">
           <article>
             <span>Estado</span>
@@ -64,6 +70,17 @@ export default function LocationPage() {
         {location?.error && <div className="inline-banner error">{location.error}</div>}
 
         <div className="location-actions">
+          {!location?.connected && (
+             <button
+              className="primary-btn"
+              onClick={location?.reconnect}
+              type="button"
+              style={{ backgroundColor: '#ef4444', marginBottom: '8px' }}
+            >
+              <RefreshCw size={16} />
+              Reconectar Socket
+            </button>
+          )}
           <button
             className="primary-btn"
             onClick={location?.sendLocation}

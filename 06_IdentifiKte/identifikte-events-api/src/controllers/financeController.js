@@ -200,7 +200,7 @@ const getFinanceReport = async ({ eventId = null } = {}) => {
       FROM events e
       LEFT JOIN registrations r ON r.event_id = e.id
       ${scope.clause}
-      GROUP BY e.id
+      GROUP BY e.id, e.name, e.slug, e.status
       ORDER BY income DESC, e.name ASC
     `,
     scope.params

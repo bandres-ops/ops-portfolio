@@ -94,7 +94,7 @@ const getRegistrations = async (req, res, next) => {
        FROM events e
        LEFT JOIN registrations r ON r.event_id = e.id
        WHERE e.id = $1
-       GROUP BY e.id`,
+       GROUP BY e.id, e.name, e.status`,
       [eventId]
     );
 
@@ -464,6 +464,23 @@ const cancelRegistration = async (req, res, next) => {
   }
 };
 
+// DELETE /api/events/:eventId/registrations/:regId/delete
+const deleteRegistration = async (req, res, next) => {
+  try {
+    const { eventId, regId } = req.params;
+    const result = await db.query(
+      `UPDATE registrations SET deleted_at = NOW(), updated_at = NOW() WHERE id = $1 AND event_id = $2 RETURNING id`,
+      [regId, eventId]
+    );
+    if (result.rowCount === 0) {
+      throw new AppError('Inscripción no encontrada', 404, 'NOT_FOUND');
+    }
+    res.json({ success: true, message: 'Inscripcion eliminada' });
+  } catch (err) {
+    next(err);
+  }
+};
+
 // GET /api/events/:eventId/stats
 const getEventStats = async (req, res, next) => {
   try {
@@ -550,6 +567,7 @@ module.exports = {
   resendRegistrationQr,
   scanRegistration,
   cancelRegistration,
+  deleteRegistration,
   getEventStats,
   getEventCheckpoints,
   updateEventCheckpoints,

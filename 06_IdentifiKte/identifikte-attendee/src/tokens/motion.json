@@ -1,0 +1,17 @@
+{
+  "motion": {
+    "duration": {
+      "instant": "0ms",
+      "fast": "120ms",
+      "base": "180ms",
+      "slow": "240ms",
+      "slower": "320ms"
+    },
+    "easing": {
+      "standard": "cubic-bezier(0.2, 0.0, 0.2, 1.0)",
+      "entrance": "cubic-bezier(0.0, 0.0, 0.2, 1.0)",
+      "exit": "cubic-bezier(0.4, 0.0, 1.0, 1.0)",
+      "emphasis": "cubic-bezier(0.2, 0.8, 0.2, 1.0)"
+    }
+  }
+}

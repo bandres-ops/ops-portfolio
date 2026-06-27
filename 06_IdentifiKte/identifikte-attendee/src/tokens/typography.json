@@ -1,0 +1,54 @@
+{
+  "text": {
+    "fontFamily": {
+      "sans": "Geist, sans-serif",
+      "mono": "Geist Mono, monospace"
+    },
+    "fontSize": {
+      "12": "12px",
+      "14": "14px",
+      "16": "16px",
+      "18": "18px",
+      "20": "20px",
+      "24": "24px",
+      "30": "30px",
+      "36": "36px",
+      "48": "48px",
+      "60": "60px",
+      "72": "72px"
+    },
+    "lineHeight": {
+      "16": "16px",
+      "20": "20px",
+      "24": "24px",
+      "28": "28px",
+      "32": "32px",
+      "36": "36px",
+      "44": "44px",
+      "56": "56px",
+      "68": "68px",
+      "80": "80px"
+    },
+    "fontWeight": {
+      "400": "400",
+      "450": "450",
+      "500": "500",
+      "600": "600",
+      "700": "700"
+    },
+    "tracking": {
+      "tight": "-0.02em",
+      "normal": "0",
+      "wide": "0.01em",
+      "display": "-0.03em"
+    },
+    "hierarchy": {
+      "h1": { "size": "{text.fontSize.48}", "weight": "{text.fontWeight.700}" },
+      "h2": { "size": "{text.fontSize.36}", "weight": "{text.fontWeight.600}" },
+      "h3": { "size": "{text.fontSize.30}", "weight": "{text.fontWeight.600}" },
+      "body": { "size": "{text.fontSize.16}", "weight": "{text.fontWeight.400}" },
+      "caption": { "size": "{text.fontSize.14}", "weight": "{text.fontWeight.400}" },
+      "label": { "size": "{text.fontSize.12}", "weight": "{text.fontWeight.500}" }
+    }
+  }
+}

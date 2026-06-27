@@ -1,44 +1,59 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
 
+@theme {
+  --color-brand-primary: #000000;
+  --color-brand-accent: #333333;
+  
+  --color-surface-base: #FFFFFF;
+  --color-surface-elevated: #F8F9FA;
+  --color-surface-overlay: #F1F3F5;
+  --color-surface-sunken: #E9ECEF;
+  
+  --color-text-primary: #111827;
+  --color-text-secondary: #4B5563;
+  --color-text-tertiary: #9CA3AF;
+  --color-text-inverse: #FFFFFF;
+  
+  --color-border-default: #E5E7EB;
+  --color-border-subtle: #F3F4F6;
+  --color-border-strong: #D1D5DB;
+  
+  --color-semantic-success: #10B981;
+  --color-semantic-warning: #F59E0B;
+  --color-semantic-error: #EF4444;
+  --color-semantic-info: #3B82F6;
+
+  --default-transition-duration: 200ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Base resets */
 @layer base {
+  body {
+    background-color: var(--color-surface-base);
+    color: var(--color-text-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Accessibility global fallback */
+  *:focus-visible {
+    outline: 2px solid var(--color-brand-primary);
+    outline-offset: 2px;
+  }
+
+  /* Custom Transitions & Timings */
   :root {
-    /* Motion System - Max 300ms Rule */
     --duration-instant: 100ms;
     --duration-fast: 150ms;
     --duration-base: 200ms;
     --duration-slow: 300ms;
-
-    /* Timing Functions (No Bounce) */
-    --ease-standard: cubic-bezier(0.2, 0.0, 0, 1.0); /* State changes */
-    --ease-entrance: cubic-bezier(0.0, 0.0, 0.2, 1.0); /* Entering screen */
-    --ease-exit: cubic-bezier(0.4, 0.0, 1.0, 1.0); /* Leaving screen */
-
-    /* Colors Mapping */
-    --color-brand-primary: #000000;
-    --color-brand-accent: #333333;
     
-    --color-surface-base: #FFFFFF;
-    --color-surface-elevated: #F8F9FA;
-    --color-surface-overlay: #F1F3F5;
-    --color-surface-sunken: #E9ECEF;
-    
-    --color-text-primary: #111827;
-    --color-text-secondary: #4B5563;
-    --color-text-tertiary: #9CA3AF;
-    --color-text-inverse: #FFFFFF;
-    
-    --color-border-default: #E5E7EB;
-    --color-border-subtle: #F3F4F6;
-    --color-border-strong: #D1D5DB;
-    
-    --color-semantic-success: #10B981;
-    --color-semantic-warning: #F59E0B;
-    --color-semantic-error: #EF4444;
-    --color-semantic-info: #3B82F6;
+    --ease-standard: cubic-bezier(0.2, 0.0, 0, 1.0);
+    --ease-entrance: cubic-bezier(0.0, 0.0, 0.2, 1.0);
+    --ease-exit: cubic-bezier(0.4, 0.0, 1.0, 1.0);
   }
 
+  /* Dark mode mappings */
   [data-theme="dark"] {
     --color-brand-primary: #FFFFFF;
     --color-brand-accent: #E5E7EB;
@@ -57,41 +72,34 @@
     --color-border-subtle: #1F2937;
     --color-border-strong: #4B5563;
   }
-
-  /* Global Rules */
-  * {
-    @apply transition-colors duration-instant ease-standard;
-  }
-
-  body {
-    @apply bg-surface-base text-text-primary antialiased;
-  }
-
-  /* Accessibility Focus Trap Global Fallback */
-  *:focus-visible {
-    @apply outline-none ring-2 ring-brand-primary ring-offset-2 ring-offset-surface-base;
-  }
 }
 
 /* Page Transitions */
-.page-transition-enter {
-  animation: fade-in var(--duration-fast) var(--ease-entrance) forwards;
-}
-
-.page-transition-exit {
-  opacity: 0;
-  transition: opacity var(--duration-instant) var(--ease-exit);
-}
-
 @layer utilities {
-  /* Glassmorphism System - Controlled Blur & Opacity */
+  .page-transition-enter {
+    animation: fade-in var(--duration-fast) var(--ease-entrance) forwards;
+  }
+
+  .page-transition-exit {
+    opacity: 0;
+    transition: opacity var(--duration-instant) var(--ease-exit);
+  }
+
+  /* Glassmorphism System */
   .glass-surface {
     background-color: color-mix(in srgb, var(--color-surface-base) 85%, transparent);
-    @apply backdrop-blur-md;
+    backdrop-filter: blur(12px);
   }
   
   .glass-elevated {
     background-color: color-mix(in srgb, var(--color-surface-elevated) 90%, transparent);
-    @apply backdrop-blur-lg border border-border-subtle shadow-sm;
+    backdrop-filter: blur(16px);
+    border: 1px solid var(--color-border-subtle);
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  }
+  
+  @keyframes fade-in {
+    0% { opacity: 0; transform: translateY(4px); }
+    100% { opacity: 1; transform: translateY(0); }
   }
 }

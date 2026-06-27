@@ -14,6 +14,7 @@ import { Badge } from '../components/ui/Badge';
 import { Card, CardContent } from '../components/ui/Card';
 import { Dialog } from '../components/ui/Dialog';
 import { Loader } from '../components/ui/Loader';
+import { useDebounce } from '../hooks/useDebounce';
 
 const RegistrationDetailsModal = ({ registration, isOpen, onClose }) => {
   if (!registration) return null;
@@ -104,6 +105,7 @@ export default function EventDashboardPage() {
   const [registrations, setRegistrations] = useState([]);
   const [stats, setStats] = useState(null);
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 400);
   const [filterStatus, setFilterStatus] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -124,7 +126,7 @@ export default function EventDashboardPage() {
     try {
       const [regRes, statsRes] = await Promise.allSettled([
         api.get(`/api/events/${eventId}/registrations`, {
-          params: { search, status: filterStatus || undefined },
+          params: { search: debouncedSearch, status: filterStatus || undefined },
         }),
         api.get(`/api/events/${eventId}/stats`),
       ]);
@@ -148,7 +150,7 @@ export default function EventDashboardPage() {
         setLoading(false);
       }
     }
-  }, [eventId, search, filterStatus, toast]);
+  }, [eventId, debouncedSearch, filterStatus, toast]);
 
   useEffect(() => {
     void fetchData();
@@ -362,6 +364,7 @@ export default function EventDashboardPage() {
               </div>
             ) : (
               <table className="w-full text-sm text-left text-text-secondary">
+                {/* TODO: TECH DEBT - Implementar virtualización de tabla (e.g., @tanstack/react-virtual) para soportar eventos masivos */}
                 <thead className="text-xs text-text-tertiary uppercase bg-surface-elevated border-b border-border-default">
                   <tr>
                     <th className="px-6 py-4 font-medium">Nombre</th>

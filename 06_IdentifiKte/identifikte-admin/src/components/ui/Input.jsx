@@ -3,7 +3,7 @@ import { forwardRef } from 'react';
 export const Input = forwardRef(
   ({ className = '', error, leftIcon, disabled, ...props }, ref) => {
     const baseClasses =
-      'flex h-10 w-full rounded-md border bg-surface-base px-3 py-2 text-base text-text-primary placeholder:text-text-disabled transition-colors duration-fast ease-standard outline-none disabled:cursor-not-allowed disabled:opacity-50';
+      'flex h-10 w-full rounded-md border bg-surface-base hover:bg-surface-elevated focus:bg-surface-base px-3 py-2 text-base text-text-primary placeholder:text-text-tertiary transition-colors duration-fast ease-standard outline-none disabled:cursor-not-allowed disabled:opacity-50';
 
     const stateClasses = error
       ? 'border-semantic-error focus:border-semantic-error focus:ring-1 focus:ring-semantic-error'
@@ -27,7 +27,7 @@ export const Input = forwardRef(
           {...props}
         />
         {error && (
-          <p id={`${props.id}-error`} className="mt-1 text-sm text-semantic-error">
+          <p id={`${props.id}-error`} className="mt-1 text-sm text-semantic-error font-medium">
             {error}
           </p>
         )}

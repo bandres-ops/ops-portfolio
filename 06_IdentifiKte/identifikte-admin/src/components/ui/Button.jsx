@@ -16,7 +16,7 @@ export const Button = forwardRef(
     ref
   ) => {
     const baseClasses =
-      'inline-flex items-center justify-center rounded-md font-medium transition-all duration-fast ease-standard outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none';
+      'inline-flex items-center justify-center rounded-md font-medium transition-all duration-fast ease-standard outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base active:scale-95 disabled:opacity-50 disabled:pointer-events-none';
 
     const variantClasses = {
       primary:
@@ -26,6 +26,8 @@ export const Button = forwardRef(
       ghost:
         'bg-transparent text-text-primary hover:bg-surface-elevated active:bg-surface-overlay border border-transparent',
       destructive:
+        'bg-semantic-error text-text-inverse hover:opacity-90 active:opacity-100 border border-transparent shadow-sm',
+      danger:
         'bg-semantic-error text-text-inverse hover:opacity-90 active:opacity-100 border border-transparent shadow-sm',
     };
 

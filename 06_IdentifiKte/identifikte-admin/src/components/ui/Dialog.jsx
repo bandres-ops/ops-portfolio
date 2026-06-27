@@ -6,10 +6,11 @@ export const Dialog = ({ isOpen, onClose, title, children }) => {
   useEffect(() => {
     if (!isOpen) return;
     
-    // Focus Trap Implementation
-    const focusableElements = dialogRef.current.querySelectorAll(
+    // Focus Trap Implementation - Robust filtering for visible and enabled elements
+    const focusableElements = Array.from(dialogRef.current.querySelectorAll(
       'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-    );
+    )).filter(el => !el.hasAttribute('disabled') && !el.getAttribute('aria-hidden'));
+    
     const firstElement = focusableElements[0];
     const lastElement = focusableElements[focusableElements.length - 1];
 
@@ -35,11 +36,16 @@ export const Dialog = ({ isOpen, onClose, title, children }) => {
     };
 
     document.addEventListener('keydown', handleKeyDown);
-    if (firstElement) {
-      firstElement.focus();
-    } else {
-      dialogRef.current?.focus();
-    }
+    
+    // Auto-focus the first element or the dialog itself
+    // Use requestAnimationFrame to ensure the dialog is fully rendered before focusing
+    requestAnimationFrame(() => {
+      if (firstElement) {
+        firstElement.focus();
+      } else {
+        dialogRef.current?.focus();
+      }
+    });
 
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
@@ -47,10 +53,10 @@ export const Dialog = ({ isOpen, onClose, title, children }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-modal flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
       {/* Backdrop */}
       <div 
-        className="absolute inset-0 bg-neutral-950/60 backdrop-blur-sm transition-opacity duration-base ease-standard"
+        className="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-base ease-standard"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -62,7 +68,7 @@ export const Dialog = ({ isOpen, onClose, title, children }) => {
         aria-modal="true"
         aria-labelledby={title ? "dialog-title" : undefined}
         tabIndex={-1}
-        className="relative z-elevated w-full max-w-lg bg-surface-base rounded-xl border border-border-default shadow-xl p-6 transition-all duration-fast ease-entrance outline-none"
+        className="relative z-10 w-full max-w-lg bg-surface-base rounded-xl border border-border-default shadow-xl p-6 transition-all duration-fast ease-entrance outline-none"
       >
         {title && (
           <h2 id="dialog-title" className="text-xl font-semibold mb-4 text-text-primary tracking-tight">

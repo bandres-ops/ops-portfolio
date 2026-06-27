@@ -10,6 +10,7 @@ import { Badge } from '../components/ui/Badge';
 import { Card, CardContent } from '../components/ui/Card';
 import { Dialog } from '../components/ui/Dialog';
 import { Loader } from '../components/ui/Loader';
+import { useDebounce } from '../hooks/useDebounce';
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -184,6 +185,7 @@ export default function AdminsPage() {
   const [admins, setAdmins] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 });
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 300);
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -197,7 +199,7 @@ export default function AdminsPage() {
     setLoading(true);
     try {
       const params = { page, limit: 20 };
-      if (search.trim()) params.search = search.trim();
+      if (debouncedSearch.trim()) params.search = debouncedSearch.trim();
       if (statusFilter) params.status = statusFilter;
       const { data } = await api.get('/api/superadmin/admins', { params });
       setAdmins(data.data.admins);
@@ -208,17 +210,14 @@ export default function AdminsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, search, statusFilter]);
+  }, [page, debouncedSearch, statusFilter]);
 
   useEffect(() => { void loadAdmins(); }, [loadAdmins]);
 
-  // Debounce search
-  const searchTimeout = useRef(null);
+  // Debounce search handled by hook
   const handleSearchChange = (e) => {
-    const val = e.target.value;
-    setSearch(val);
-    clearTimeout(searchTimeout.current);
-    searchTimeout.current = setTimeout(() => setPage(1), 300);
+    setSearch(e.target.value);
+    setPage(1);
   };
 
   const handleConfirmToggle = async () => {
@@ -301,6 +300,7 @@ export default function AdminsPage() {
               </div>
             ) : (
               <table className="w-full text-sm text-left text-text-secondary">
+                {/* TODO: TECH DEBT - Implementar virtualización de tabla (e.g., @tanstack/react-virtual) para soportar eventos masivos */}
                 <thead className="text-xs text-text-tertiary uppercase bg-surface-elevated border-b border-border-default">
                   <tr>
                     <th className="px-6 py-4 font-medium">Nombre</th>

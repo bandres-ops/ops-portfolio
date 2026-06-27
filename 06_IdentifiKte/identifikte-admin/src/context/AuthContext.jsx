@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import api, { refreshAuthSession } from '../services/api';
 import { clearAccessToken, setAccessToken } from '../services/authTokenStore';
 
@@ -67,8 +67,13 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
+  const contextValue = useMemo(
+    () => ({ user, login, logout, loading }),
+    [user, loading]
+  );
+
   return (
-    <AuthContext.Provider value={{ user, login, logout, loading }}>
+    <AuthContext.Provider value={contextValue}>
       {children}
     </AuthContext.Provider>
   );

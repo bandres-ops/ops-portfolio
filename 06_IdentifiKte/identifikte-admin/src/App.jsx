@@ -1,20 +1,22 @@
 import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import LoginPage from './pages/LoginPage';
-import ForgotPasswordPage from './pages/ForgotPasswordPage';
-import ResetPasswordPage from './pages/ResetPasswordPage';
-import SuperAdminPage from './pages/SuperAdminPage';
-import AuditLogPage from './pages/AuditLogPage';
-import AdminsPage from './pages/AdminsPage';
-import EventDashboardPage from './pages/EventDashboardPage';
-import FinancialDashboardPage from './pages/FinancialDashboardPage';
-import EventFormBuilderPage from './pages/EventFormBuilderPage';
-import StaffManagementPage from './pages/StaffManagementPage';
-import OperationalMapPage from './pages/OperationalMapPage';
-import StaffScannerPage from './pages/StaffScannerPage';
-import PublicEventPage from './pages/PublicEventPage';
 import { ToastProvider } from './context/ToastContext';
 import { canAccessScanner, getLandingRoute, hasAllPermissions } from './utils/access';
+
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
+const SuperAdminPage = lazy(() => import('./pages/SuperAdminPage'));
+const AuditLogPage = lazy(() => import('./pages/AuditLogPage'));
+const AdminsPage = lazy(() => import('./pages/AdminsPage'));
+const EventDashboardPage = lazy(() => import('./pages/EventDashboardPage'));
+const FinancialDashboardPage = lazy(() => import('./pages/FinancialDashboardPage'));
+const EventFormBuilderPage = lazy(() => import('./pages/EventFormBuilderPage'));
+const StaffManagementPage = lazy(() => import('./pages/StaffManagementPage'));
+const OperationalMapPage = lazy(() => import('./pages/OperationalMapPage'));
+const StaffScannerPage = lazy(() => import('./pages/StaffScannerPage'));
+const PublicEventPage = lazy(() => import('./pages/PublicEventPage'));
 
 function LoadingScreen() {
   return <div style={{ padding: '2rem', textAlign: 'center' }}>Cargando...</div>;
@@ -110,103 +112,105 @@ function AppRoutes() {
   }
 
   return (
-    <Routes>
-      <Route path="/public/event/:slug" element={<PublicEventPage />} />
+    <Suspense fallback={<LoadingScreen />}>
+      <Routes>
+        <Route path="/public/event/:slug" element={<PublicEventPage />} />
 
-      <Route path="/login" element={<LoginRoute />} />
+        <Route path="/login" element={<LoginRoute />} />
 
-      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-      <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
 
-      <Route
-        path="/dashboard"
-        element={(
-          <ProtectedRoute scope={['superadmin', 'admin']}>
-            <SuperAdminPage />
-          </ProtectedRoute>
-        )}
-      />
-      <Route
-        path="/superadmin/users"
-        element={(
-          <ProtectedRoute scope="superadmin">
-            <AdminsPage />
-          </ProtectedRoute>
-        )}
-      />
-      <Route
-        path="/superadmin/audit"
-        element={(
-          <ProtectedRoute scope="superadmin">
-            <AuditLogPage />
-          </ProtectedRoute>
-        )}
-      />
-      <Route
-        path="/superadmin/reports"
-        element={(
-          <ProtectedRoute scope="superadmin">
-            <FinancialDashboardPage />
-          </ProtectedRoute>
-        )}
-      />
+        <Route
+          path="/dashboard"
+          element={(
+            <ProtectedRoute scope={['superadmin', 'admin']}>
+              <SuperAdminPage />
+            </ProtectedRoute>
+          )}
+        />
+        <Route
+          path="/superadmin/users"
+          element={(
+            <ProtectedRoute scope="superadmin">
+              <AdminsPage />
+            </ProtectedRoute>
+          )}
+        />
+        <Route
+          path="/superadmin/audit"
+          element={(
+            <ProtectedRoute scope="superadmin">
+              <AuditLogPage />
+            </ProtectedRoute>
+          )}
+        />
+        <Route
+          path="/superadmin/reports"
+          element={(
+            <ProtectedRoute scope="superadmin">
+              <FinancialDashboardPage />
+            </ProtectedRoute>
+          )}
+        />
 
-      <Route
-        path="/event/:eventId"
-        element={(
-          <ProtectedRoute permissions={['registrations.read']}>
-            <EventDashboardPage />
-          </ProtectedRoute>
-        )}
-      />
-      <Route
-        path="/event/:eventId/reports"
-        element={(
-          <ProtectedRoute permissions={['event.stats.read']}>
-            <FinancialDashboardPage />
-          </ProtectedRoute>
-        )}
-      />
-      <Route
-        path="/event/:eventId/scanner"
-        element={(
-          <ProtectedRoute requireStaffSession permissions={['registrations.read']}>
-            <StaffScannerPage />
-          </ProtectedRoute>
-        )}
-      />
-      <Route
-        path="/event/:eventId/forms"
-        element={(
-          <ProtectedRoute permissions={['event.form.manage']}>
-            <EventFormBuilderPage />
-          </ProtectedRoute>
-        )}
-      />
-      <Route
-        path="/event/:eventId/staff"
-        element={(
-          <ProtectedRoute permissions={['staff.read']}>
-            <StaffManagementPage />
-          </ProtectedRoute>
-        )}
-      />
-      <Route
-        path="/event/:eventId/map"
-        element={(
-          <ProtectedRoute permissions={['location.read']}>
-            <OperationalMapPage />
-          </ProtectedRoute>
-        )}
-      />
+        <Route
+          path="/event/:eventId"
+          element={(
+            <ProtectedRoute permissions={['registrations.read']}>
+              <EventDashboardPage />
+            </ProtectedRoute>
+          )}
+        />
+        <Route
+          path="/event/:eventId/reports"
+          element={(
+            <ProtectedRoute permissions={['event.stats.read']}>
+              <FinancialDashboardPage />
+            </ProtectedRoute>
+          )}
+        />
+        <Route
+          path="/event/:eventId/scanner"
+          element={(
+            <ProtectedRoute requireStaffSession permissions={['registrations.read']}>
+              <StaffScannerPage />
+            </ProtectedRoute>
+          )}
+        />
+        <Route
+          path="/event/:eventId/forms"
+          element={(
+            <ProtectedRoute permissions={['event.form.manage']}>
+              <EventFormBuilderPage />
+            </ProtectedRoute>
+          )}
+        />
+        <Route
+          path="/event/:eventId/staff"
+          element={(
+            <ProtectedRoute permissions={['staff.read']}>
+              <StaffManagementPage />
+            </ProtectedRoute>
+          )}
+        />
+        <Route
+          path="/event/:eventId/map"
+          element={(
+            <ProtectedRoute permissions={['location.read']}>
+              <OperationalMapPage />
+            </ProtectedRoute>
+          )}
+        />
 
-      <Route
-        path="/"
-        element={<RootRoute />}
-      />
+        <Route
+          path="/"
+          element={<RootRoute />}
+        />
 
-      <Route path="*" element={<EventRouteFallback />} />
-    </Routes>
+        <Route path="*" element={<EventRouteFallback />} />
+      </Routes>
+    </Suspense>
   );
 }
 

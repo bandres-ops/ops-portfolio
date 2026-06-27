@@ -192,18 +192,26 @@ io.on('connection', (socket) => {
         const eventRes = await db.query(`SELECT settings->'checkpoints' AS checkpoints FROM events WHERE id = $1`, [eventId]);
         const checkpoints = eventRes.rows[0]?.checkpoints || [];
 
-        if (Array.isArray(checkpoints)) {
+        if (Array.isArray(checkpoints) && checkpoints.length > 0) {
+          // 1. Bulk fetch all current geofence states for this staff+event to prevent O(N) queries
+          const stateRes = await db.query(
+            `SELECT checkpoint_id, is_inside FROM staff_geofence_status WHERE staff_id = $1 AND event_id = $2`,
+            [access.staffId, eventId]
+          );
+          
+          const stateMap = stateRes.rows.reduce((acc, row) => {
+            acc[row.checkpoint_id] = row.is_inside;
+            return acc;
+          }, {});
+
+          // 2. Process changes in memory
           for (const checkpoint of checkpoints) {
             const distance = getDistance(latitude, longitude, checkpoint.lat, checkpoint.lng);
             const isInsideNow = distance <= (checkpoint.radius || 50);
-
-            const stateRes = await db.query(
-              `SELECT is_inside FROM staff_geofence_status WHERE staff_id = $1 AND event_id = $2 AND checkpoint_id = $3`,
-              [access.staffId, eventId, checkpoint.id]
-            );
-            const wasInside = stateRes.rows[0] ? stateRes.rows[0].is_inside : false;
+            const wasInside = stateMap[checkpoint.id] || false;
 
             if (isInsideNow !== wasInside) {
+              // 3. Only hit the DB if the state actually changed
               await db.query(
                 `INSERT INTO staff_geofence_status (staff_id, event_id, checkpoint_id, is_inside, updated_at)
                  VALUES ($1, $2, $3, $4, NOW())

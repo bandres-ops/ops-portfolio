@@ -11,8 +11,10 @@ const { getPublicEventValidation, createPublicRegistrationValidation } = require
 const { uploadMiddleware } = require('../middleware/upload');
 const { uploadPublicFile } = require('../controllers/publicController');
 const { checkoutRateLimiter, uploadRateLimiter } = require('../middleware/rateLimiters');
+const { cachePublicEvent } = require('../middleware/cache');
 
-router.get('/events/:slug', validateRequest(getPublicEventValidation), getPublicEventBySlug);
+
+router.get('/events/:slug', cachePublicEvent, validateRequest(getPublicEventValidation), getPublicEventBySlug);
 router.post(
   '/events/:slug/registrations',
   checkoutRateLimiter,

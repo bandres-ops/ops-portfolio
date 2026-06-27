@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Sidebar from '../components/Sidebar';
+import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
-import { Plus, Search, Pencil, Power, X, Loader2, AlertCircle } from 'lucide-react';
+import { Plus, Search, Pencil, Power, Loader2, AlertCircle } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import PageErrorBanner from '../components/PageErrorBanner';
-import './AdminsPage.css';
+import { Button } from '../components/ui/Button';
+import { Input } from '../components/ui/Input';
+import { Badge } from '../components/ui/Badge';
+import { Card, CardContent } from '../components/ui/Card';
+import { Dialog } from '../components/ui/Dialog';
+import { Loader } from '../components/ui/Loader';
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -33,14 +38,6 @@ function AdminModal({ mode, admin, onClose, onSaved }) {
   const [submitError, setSubmitError] = useState('');
   const [loading, setLoading] = useState(false);
   const isEdit = mode === 'edit';
-
-  // Close on Escape
-  useEffect(() => {
-    const handler = (e) => { if (e.key === 'Escape' && !loading) onClose(); };
-    window.addEventListener('keydown', handler);
-    document.body.style.overflow = 'hidden';
-    return () => { window.removeEventListener('keydown', handler); document.body.style.overflow = ''; };
-  }, [loading, onClose]);
 
   const handleChange = (field) => (e) => {
     setForm((f) => ({ ...f, [field]: e.target.value }));
@@ -78,86 +75,74 @@ function AdminModal({ mode, admin, onClose, onSaved }) {
   };
 
   return (
-    <div className="modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && !loading && onClose()}>
-      <div className="modal-card card admins-modal" role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
-        <div className="modal-header">
-          <div>
-            <h2 id="admin-modal-title" className="modal-title">
-              {isEdit ? 'Editar administrador' : 'Crear administrador'}
-            </h2>
-            <p className="modal-subtitle">
-              {isEdit ? 'Modificá los datos del administrador.' : 'Completá los datos para crear un nuevo administrador.'}
-            </p>
-          </div>
-          <button type="button" className="modal-close" onClick={onClose} disabled={loading} aria-label="Cerrar modal">
-            <X size={18} />
-          </button>
+    <Dialog 
+      isOpen={true} 
+      onClose={() => !loading && onClose()} 
+      title={isEdit ? 'Editar administrador' : 'Crear administrador'}
+      description={isEdit ? 'Modificá los datos del administrador.' : 'Completá los datos para crear un nuevo administrador.'}
+    >
+      {submitError && (
+        <div className="flex items-center gap-2 p-3 mb-4 text-sm text-semantic-error bg-semantic-error/10 rounded-md border border-semantic-error/20">
+          <AlertCircle size={16} />
+          <span>{submitError}</span>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} noValidate className="space-y-4 mt-4">
+        <div className="space-y-1.5">
+          <label htmlFor="admin-fullname" className="text-sm font-medium text-text-primary">Nombre completo</label>
+          <Input
+            id="admin-fullname"
+            value={form.fullName}
+            onChange={handleChange('fullName')}
+            placeholder="Nombre y apellido"
+            disabled={loading}
+            error={!!errors.fullName}
+          />
+          {errors.fullName && <span className="text-xs text-semantic-error">{errors.fullName}</span>}
         </div>
 
-        {submitError && (
-          <div className="admins-modal-error">
-            <AlertCircle size={16} />
-            <span>{submitError}</span>
-          </div>
-        )}
+        <div className="space-y-1.5">
+          <label htmlFor="admin-email" className="text-sm font-medium text-text-primary">Email</label>
+          <Input
+            id="admin-email"
+            type="email"
+            value={form.email}
+            onChange={handleChange('email')}
+            placeholder="correo@ejemplo.com"
+            disabled={loading}
+            error={!!errors.email}
+          />
+          {errors.email && <span className="text-xs text-semantic-error">{errors.email}</span>}
+        </div>
 
-        <form onSubmit={handleSubmit} noValidate className="admins-form">
-          <div className="form-group">
-            <label htmlFor="admin-fullname">Nombre completo</label>
-            <input
-              id="admin-fullname"
-              className="input-field"
-              value={form.fullName}
-              onChange={handleChange('fullName')}
-              placeholder="Nombre y apellido"
-              disabled={loading}
-            />
-            {errors.fullName && <span className="field-error">{errors.fullName}</span>}
-          </div>
+        <div className="space-y-1.5">
+          <label htmlFor="admin-password" className="text-sm font-medium text-text-primary">
+            {isEdit ? 'Nueva contraseña (dejar vacío para no cambiar)' : 'Contraseña'}
+          </label>
+          <Input
+            id="admin-password"
+            type="password"
+            value={form.password}
+            onChange={handleChange('password')}
+            placeholder={isEdit ? 'Nueva contraseña (opcional)' : 'Mínimo 8 caracteres'}
+            disabled={loading}
+            autoComplete="new-password"
+            error={!!errors.password}
+          />
+          {errors.password && <span className="text-xs text-semantic-error">{errors.password}</span>}
+        </div>
 
-          <div className="form-group">
-            <label htmlFor="admin-email">Email</label>
-            <input
-              id="admin-email"
-              type="email"
-              className="input-field"
-              value={form.email}
-              onChange={handleChange('email')}
-              placeholder="correo@ejemplo.com"
-              disabled={loading}
-            />
-            {errors.email && <span className="field-error">{errors.email}</span>}
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="admin-password">
-              {isEdit ? 'Nueva contraseña (dejar vacío para no cambiar)' : 'Contraseña'}
-            </label>
-            <input
-              id="admin-password"
-              type="password"
-              className="input-field"
-              value={form.password}
-              onChange={handleChange('password')}
-              placeholder={isEdit ? 'Nueva contraseña (opcional)' : 'Mínimo 8 caracteres'}
-              disabled={loading}
-              autoComplete={isEdit ? 'new-password' : 'new-password'}
-            />
-            {errors.password && <span className="field-error">{errors.password}</span>}
-          </div>
-
-          <div className="modal-actions">
-            <button type="button" className="btn-secondary" onClick={onClose} disabled={loading}>
-              Cancelar
-            </button>
-            <button type="submit" className="btn-primary" disabled={loading}>
-              {loading ? <Loader2 size={16} className="spinner" /> : null}
-              {loading ? 'Guardando...' : isEdit ? 'Guardar cambios' : 'Crear administrador'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div className="pt-6 flex justify-end gap-3">
+          <Button type="button" variant="secondary" onClick={onClose} disabled={loading}>
+            Cancelar
+          </Button>
+          <Button type="submit" variant="primary" isLoading={loading}>
+            {isEdit ? 'Guardar cambios' : 'Crear administrador'}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 
@@ -165,40 +150,30 @@ function AdminModal({ mode, admin, onClose, onSaved }) {
 
 function ConfirmToggleModal({ admin, onClose, onConfirm, loading }) {
   const isActive = admin.status === 'active';
-  useEffect(() => {
-    const handler = (e) => { if (e.key === 'Escape' && !loading) onClose(); };
-    window.addEventListener('keydown', handler);
-    document.body.style.overflow = 'hidden';
-    return () => { window.removeEventListener('keydown', handler); document.body.style.overflow = ''; };
-  }, [loading, onClose]);
-
+  
   return (
-    <div className="modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && !loading && onClose()}>
-      <div className="modal-card card admins-confirm-modal" role="dialog" aria-modal="true">
-        <div className="modal-header">
-          <h2 className="modal-title">{isActive ? 'Desactivar administrador' : 'Activar administrador'}</h2>
-          <button type="button" className="modal-close" onClick={onClose} disabled={loading} aria-label="Cerrar">
-            <X size={18} />
-          </button>
-        </div>
-        <p className="admins-confirm-text">
-          {isActive
-            ? `¿Seguro que querés desactivar a ${admin.name}? No podrá iniciar sesión hasta que lo reactives.`
-            : `¿Querés reactivar a ${admin.name}? Podrá volver a iniciar sesión inmediatamente.`}
-        </p>
-        <div className="modal-actions">
-          <button className="btn-secondary" onClick={onClose} disabled={loading}>Cancelar</button>
-          <button
-            className={isActive ? 'btn-danger' : 'btn-primary'}
-            onClick={onConfirm}
-            disabled={loading}
-          >
-            {loading ? <Loader2 size={16} className="spinner" /> : <Power size={16} />}
-            {loading ? 'Procesando...' : isActive ? 'Desactivar' : 'Activar'}
-          </button>
-        </div>
+    <Dialog 
+      isOpen={true} 
+      onClose={() => !loading && onClose()} 
+      title={isActive ? 'Desactivar administrador' : 'Activar administrador'}
+    >
+      <p className="text-text-secondary text-sm mt-4">
+        {isActive
+          ? `¿Seguro que querés desactivar a ${admin.name}? No podrá iniciar sesión hasta que lo reactives.`
+          : `¿Querés reactivar a ${admin.name}? Podrá volver a iniciar sesión inmediatamente.`}
+      </p>
+      <div className="pt-6 flex justify-end gap-3">
+        <Button variant="secondary" onClick={onClose} disabled={loading}>Cancelar</Button>
+        <Button
+          variant={isActive ? 'danger' : 'primary'}
+          onClick={onConfirm}
+          isLoading={loading}
+          leftIcon={<Power size={16} />}
+        >
+          {isActive ? 'Desactivar' : 'Activar'}
+        </Button>
       </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -265,136 +240,144 @@ export default function AdminsPage() {
   };
 
   return (
-    <div className="layout">
+    <div className="flex min-h-screen bg-surface-overlay page-transition-enter">
       <Sidebar />
-      <main className="main-content">
-        <div className="page-header">
+      <main className="flex-1 p-4 md:p-8 overflow-y-auto">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <div>
-            <h1 className="page-title">Administradores</h1>
-            <p className="page-subtitle">Gestión de cuentas de administradores de la plataforma</p>
+            <h1 className="text-2xl font-bold tracking-tight text-text-primary">Administradores</h1>
+            <p className="text-text-secondary mt-1">Gestión de cuentas de administradores de la plataforma</p>
           </div>
-          <button
+          <Button
             id="btn-create-admin"
-            className="btn-primary"
+            variant="primary"
+            leftIcon={<Plus size={16} />}
             onClick={() => setModal({ type: 'create' })}
           >
-            <Plus size={16} />
             Crear administrador
-          </button>
+          </Button>
         </div>
 
         <PageErrorBanner message={pageError} onRetry={loadAdmins} />
 
         {/* Filtros */}
-        <div className="admins-filters">
-          <div className="search-box">
-            <Search size={16} className="search-icon" />
-            <input
+        <Card className="mb-6 p-4 bg-surface-elevated flex flex-col md:flex-row gap-4">
+          <div className="w-full md:w-96">
+            <Input
               ref={searchRef}
               id="search-admins"
               type="text"
               placeholder="Buscar por nombre o email..."
-              className="input-field search-input"
               value={search}
               onChange={handleSearchChange}
+              leftIcon={<Search size={16} />}
             />
           </div>
-          <select
-            id="filter-admin-status"
-            className="input-field admins-status-filter"
-            value={statusFilter}
-            onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
-          >
-            <option value="">Todos los estados</option>
-            <option value="active">Activos</option>
-            <option value="inactive">Inactivos</option>
-          </select>
-        </div>
+          <div className="w-full md:w-48">
+            <select
+              id="filter-admin-status"
+              className="w-full h-10 px-3 py-2 text-sm bg-surface-base border border-border-default rounded-md focus:outline-none focus:ring-2 focus:ring-brand-primary"
+              value={statusFilter}
+              onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+            >
+              <option value="">Todos los estados</option>
+              <option value="active">Activos</option>
+              <option value="inactive">Inactivos</option>
+            </select>
+          </div>
+        </Card>
 
         {/* Tabla */}
-        <div className="card admins-table-card">
-          {loading ? (
-            <div className="loading-state">
-              <Loader2 size={20} className="spinner" />
-              Cargando administradores...
-            </div>
-          ) : admins.length === 0 ? (
-            <div className="empty-state">
-              {search || statusFilter ? 'No se encontraron administradores con esos filtros.' : 'Todavía no hay administradores.'}
-            </div>
-          ) : (
-            <table className="admins-table">
-              <thead>
-                <tr>
-                  <th>Nombre</th>
-                  <th>Email</th>
-                  <th>Estado</th>
-                  <th>Creado</th>
-                  <th>Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {admins.map((admin) => (
-                  <tr key={admin.id}>
-                    <td className="admins-td-name">{admin.name}</td>
-                    <td className="admins-td-email">{admin.email}</td>
-                    <td>
-                      <span className={`badge ${admin.status === 'active' ? 'badge-success' : 'badge-default'}`}>
-                        {admin.status === 'active' ? 'Activo' : 'Inactivo'}
-                      </span>
-                    </td>
-                    <td className="admins-td-date">
-                      {new Date(admin.createdAt).toLocaleDateString('es-AR')}
-                    </td>
-                    <td>
-                      <div className="admins-actions">
-                        <button
-                          id={`btn-edit-admin-${admin.id}`}
-                          className="btn-icon"
-                          title="Editar"
-                          onClick={() => setModal({ type: 'edit', admin })}
-                        >
-                          <Pencil size={15} />
-                        </button>
-                        <button
-                          id={`btn-toggle-admin-${admin.id}`}
-                          className={`btn-icon ${admin.status === 'active' ? 'btn-icon-danger' : 'btn-icon-success'}`}
-                          title={admin.status === 'active' ? 'Desactivar' : 'Activar'}
-                          onClick={() => setModal({ type: 'toggle', admin })}
-                        >
-                          <Power size={15} />
-                        </button>
-                      </div>
-                    </td>
+        <Card className="flex flex-col">
+          <div className="p-0 overflow-x-auto min-h-[400px]">
+            {loading ? (
+              <div className="flex flex-col items-center justify-center h-64 text-text-tertiary">
+                <Loader className="w-8 h-8 mb-4" />
+                <p>Cargando administradores...</p>
+              </div>
+            ) : admins.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-64 text-text-tertiary text-center">
+                <p>{search || statusFilter ? 'No se encontraron administradores con esos filtros.' : 'Todavía no hay administradores.'}</p>
+              </div>
+            ) : (
+              <table className="w-full text-sm text-left text-text-secondary">
+                <thead className="text-xs text-text-tertiary uppercase bg-surface-elevated border-b border-border-default">
+                  <tr>
+                    <th className="px-6 py-4 font-medium">Nombre</th>
+                    <th className="px-6 py-4 font-medium">Email</th>
+                    <th className="px-6 py-4 font-medium">Estado</th>
+                    <th className="px-6 py-4 font-medium hidden md:table-cell">Creado</th>
+                    <th className="px-6 py-4 font-medium text-right">Acciones</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
+                </thead>
+                <tbody className="divide-y divide-border-subtle bg-surface-base">
+                  {admins.map((admin) => (
+                    <tr key={admin.id} className="hover:bg-surface-overlay transition-colors duration-instant group">
+                      <td className="px-6 py-4 font-medium text-text-primary">{admin.name}</td>
+                      <td className="px-6 py-4 font-mono text-xs">{admin.email}</td>
+                      <td className="px-6 py-4">
+                        <Badge variant={admin.status === 'active' ? 'success' : 'default'}>
+                          {admin.status === 'active' ? 'Activo' : 'Inactivo'}
+                        </Badge>
+                      </td>
+                      <td className="px-6 py-4 font-mono text-xs hidden md:table-cell">
+                        {new Date(admin.createdAt).toLocaleDateString('es-AR')}
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-fast">
+                          <Button
+                            id={`btn-edit-admin-${admin.id}`}
+                            variant="ghost"
+                            size="compact"
+                            title="Editar"
+                            onClick={() => setModal({ type: 'edit', admin })}
+                          >
+                            <Pencil size={15} />
+                          </Button>
+                          <Button
+                            id={`btn-toggle-admin-${admin.id}`}
+                            variant="ghost"
+                            size="compact"
+                            className={admin.status === 'active' ? 'text-semantic-error hover:bg-semantic-error/10' : 'text-semantic-success hover:bg-semantic-success/10'}
+                            title={admin.status === 'active' ? 'Desactivar' : 'Activar'}
+                            onClick={() => setModal({ type: 'toggle', admin })}
+                          >
+                            <Power size={15} />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </Card>
 
         {/* Paginación */}
         {pagination.pages > 1 && (
-          <div className="admins-pagination">
-            <span className="admins-pagination-info">
+          <div className="mt-6 flex items-center justify-between text-sm text-text-secondary">
+            <span>
               {pagination.total} administrador{pagination.total !== 1 ? 'es' : ''}
             </span>
-            <div className="admins-pagination-controls">
-              <button
-                className="btn-secondary"
+            <div className="flex items-center gap-4">
+              <Button
+                variant="secondary"
+                size="compact"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={loading || page <= 1}
               >
                 Anterior
-              </button>
-              <span>{page} / {pagination.pages}</span>
-              <button
-                className="btn-secondary"
+              </Button>
+              <span className="font-medium text-text-primary">{page} / {pagination.pages}</span>
+              <Button
+                variant="secondary"
+                size="compact"
                 onClick={() => setPage((p) => p + 1)}
                 disabled={loading || page >= pagination.pages}
               >
                 Siguiente
-              </button>
+              </Button>
             </div>
           </div>
         )}

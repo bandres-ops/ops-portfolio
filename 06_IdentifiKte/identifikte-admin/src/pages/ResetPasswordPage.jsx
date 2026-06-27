@@ -2,7 +2,10 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
-import './LoginPage.css';
+import { Button } from '../components/ui/Button';
+import { Input } from '../components/ui/Input';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
+import { Hexagon, AlertCircle, CheckCircle2 } from 'lucide-react';
 
 export default function ResetPasswordPage() {
   const { token } = useParams();
@@ -41,79 +44,98 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <div className="login-bg">
-      <div className="login-card">
-        <div className="login-logo">
-          <span className="login-logo-k">K</span>
-          <span>IdentifiKte</span>
-        </div>
-        <p className="login-subtitle">Creá una nueva contraseña segura</p>
-
-        {success ? (
-          <div className="reset-state">
-            <h1 className="reset-title">Contraseña actualizada</h1>
-            <p className="reset-text">
-              Ya podés iniciar sesión con tu nueva contraseña. El enlace anterior quedó invalidado.
-            </p>
-            <button className="btn-primary login-btn" type="button" onClick={() => navigate('/login')}>
-              Ir al login
-            </button>
+    <div className="min-h-screen flex items-center justify-center bg-surface-overlay p-4 page-transition-enter">
+      <Card className="w-full max-w-md glass-elevated">
+        <CardHeader className="text-center pb-2">
+          <div className="flex justify-center mb-4">
+            <div className="w-12 h-12 bg-brand-primary rounded-xl flex items-center justify-center shadow-md">
+              <Hexagon className="text-text-inverse w-6 h-6" />
+            </div>
           </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="login-form">
-            {!token ? (
-              <div className="login-error">
-                El enlace de recuperación no es válido. Pedí uno nuevo desde el login.
+          <CardTitle className="text-2xl font-bold tracking-tight">IdentifiKte</CardTitle>
+          <p className="text-text-secondary text-sm mt-1">Creá una nueva contraseña segura</p>
+        </CardHeader>
+
+        <CardContent>
+          {success ? (
+            <div className="flex flex-col items-center text-center mt-6 space-y-4">
+              <div className="w-16 h-16 bg-semantic-success/10 text-semantic-success rounded-full flex items-center justify-center mb-2">
+                <CheckCircle2 size={32} />
               </div>
-            ) : (
-              <>
-                <div className="form-group">
-                  <label htmlFor="password">Nueva contraseña</label>
-                  <input
-                    id="password"
-                    type="password"
-                    className="input-field"
-                    placeholder="Al menos 8 caracteres"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    autoFocus
-                    minLength={8}
-                  />
+              <h3 className="text-lg font-bold text-text-primary">Contraseña actualizada</h3>
+              <p className="text-sm text-text-secondary">
+                Ya podés iniciar sesión con tu nueva contraseña. El enlace anterior quedó invalidado.
+              </p>
+              <Button variant="primary" className="w-full mt-4" onClick={() => navigate('/login')}>
+                Ir al login
+              </Button>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-4 mt-6">
+              {!token ? (
+                <div className="flex items-center gap-2 p-3 text-sm text-semantic-error bg-semantic-error/10 border border-semantic-error/20 rounded-md">
+                  <AlertCircle size={16} className="shrink-0" />
+                  <span>El enlace de recuperación no es válido. Pedí uno nuevo desde el login.</span>
                 </div>
+              ) : (
+                <>
+                  <div className="space-y-1.5">
+                    <label htmlFor="password" className="text-sm font-medium text-text-primary">
+                      Nueva contraseña
+                    </label>
+                    <Input
+                      id="password"
+                      type="password"
+                      placeholder="Al menos 8 caracteres"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                      autoFocus
+                      minLength={8}
+                    />
+                  </div>
 
-                <div className="form-group">
-                  <label htmlFor="confirmPassword">Confirmar contraseña</label>
-                  <input
-                    id="confirmPassword"
-                    type="password"
-                    className="input-field"
-                    placeholder="Repetí la contraseña"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    required
-                    minLength={8}
-                  />
+                  <div className="space-y-1.5">
+                    <label htmlFor="confirmPassword" className="text-sm font-medium text-text-primary">
+                      Confirmar contraseña
+                    </label>
+                    <Input
+                      id="confirmPassword"
+                      type="password"
+                      placeholder="Repetí la contraseña"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      required
+                      minLength={8}
+                    />
+                  </div>
+                </>
+              )}
+
+              <p className="text-xs text-text-tertiary">
+                El enlace vence en 30 minutos y solo puede usarse una vez.
+              </p>
+
+              {error && (
+                <div className="flex items-center gap-2 p-3 text-sm text-semantic-error bg-semantic-error/10 border border-semantic-error/20 rounded-md">
+                  <AlertCircle size={16} className="shrink-0" />
+                  <span>{error}</span>
                 </div>
-              </>
-            )}
+              )}
 
-            <p className="reset-helper">
-              El enlace vence en 30 minutos y solo puede usarse una vez.
-            </p>
+              <Button type="submit" variant="primary" className="w-full" disabled={loading || !token} isLoading={loading}>
+                Actualizar contraseña
+              </Button>
 
-            {error && <div className="login-error">{error}</div>}
-
-            <button type="submit" className="btn-primary login-btn" disabled={loading || !token}>
-              {loading ? 'Actualizando...' : 'Actualizar contraseña'}
-            </button>
-
-            <Link className="login-back-link" to="/login">
-              Volver al login
-            </Link>
-          </form>
-        )}
-      </div>
+              <div className="text-center mt-4">
+                <Link className="text-sm font-medium text-brand-primary hover:text-brand-accent transition-colors" to="/login">
+                  Volver al login
+                </Link>
+              </div>
+            </form>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

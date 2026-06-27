@@ -21,37 +21,32 @@
     /* COLORS - BRAND */
     --color-brand-primary: #8b5cf6;
     --color-brand-secondary: #3b82f6;
+    --color-brand-accent: #a855f7;
 
     /* COLORS - SEMANTIC */
-    --color-semantic-success: #10b981;
-    --color-semantic-warning: #f59e0b;
-    --color-semantic-error: #ef4444;
-    --color-semantic-info: #3b82f6;
+    --color-success: #10b981;
+    --color-warning: #f59e0b;
+    --color-error: #ef4444;
+    --color-info: #3b82f6;
 
-    /* COLORS - SURFACE (Dark Mode Semantics) */
-    --color-surface-base: var(--color-neutral-950);
-    --color-surface-elevated: var(--color-neutral-900);
-    --color-surface-overlay: var(--color-neutral-800);
-    --color-surface-sunken: #000000;
+    /* COLORS - SURFACE (Light Mode) */
+    --color-surface-base: var(--color-neutral-0);
+    --color-surface-elevated: var(--color-neutral-50);
+    --color-surface-overlay: var(--color-neutral-100);
+    --color-surface-sunken: var(--color-neutral-200);
 
-    /* COLORS - TEXT */
-    --color-text-primary: var(--color-neutral-0);
-    --color-text-secondary: var(--color-neutral-400);
+    /* COLORS - TEXT (Light Mode) */
+    --color-text-primary: var(--color-neutral-950);
+    --color-text-secondary: var(--color-neutral-600);
     --color-text-tertiary: var(--color-neutral-500);
-    --color-text-disabled: var(--color-neutral-600);
-    --color-text-inverse: var(--color-neutral-950);
+    --color-text-disabled: var(--color-neutral-400);
+    --color-text-inverse: var(--color-neutral-0);
 
-    /* COLORS - BORDER */
-    --color-border-default: var(--color-neutral-800);
-    --color-border-subtle: var(--color-neutral-900);
-    --color-border-strong: var(--color-neutral-600);
+    /* COLORS - BORDER (Light Mode) */
+    --color-border-default: var(--color-neutral-200);
+    --color-border-subtle: var(--color-neutral-100);
+    --color-border-strong: var(--color-neutral-400);
     --color-border-focus: var(--color-brand-primary);
-
-    /* COLORS - STATE */
-    --color-state-success: var(--color-semantic-success);
-    --color-state-warning: var(--color-semantic-warning);
-    --color-state-error: var(--color-semantic-error);
-    --color-state-info: var(--color-semantic-info);
 
     /* SPACING */
     --space-0: 0px;
@@ -114,7 +109,7 @@
     --z-max: 1300;
 
     /* TYPOGRAPHY */
-    --font-sans: "Geist", sans-serif;
+    --font-sans: "Geist", system-ui, sans-serif;
     --font-mono: "Geist Mono", monospace;
     
     --text-12: 12px;
@@ -147,7 +142,7 @@
     --weight-700: 700;
 
     --tracking-tight: -0.02em;
-    --tracking-normal: 0;
+    --tracking-normal: 0em;
     --tracking-wide: 0.01em;
     --tracking-display: -0.03em;
 
@@ -163,5 +158,26 @@
     --ease-entrance: cubic-bezier(0.0, 0.0, 0.2, 1.0);
     --ease-exit: cubic-bezier(0.4, 0.0, 1.0, 1.0);
     --ease-emphasis: cubic-bezier(0.2, 0.8, 0.2, 1.0);
+  }
+
+  [data-theme="dark"] {
+    /* COLORS - SURFACE (Dark Mode) */
+    --color-surface-base: var(--color-neutral-950);
+    --color-surface-elevated: var(--color-neutral-900);
+    --color-surface-overlay: var(--color-neutral-800);
+    --color-surface-sunken: #000000;
+
+    /* COLORS - TEXT (Dark Mode) */
+    --color-text-primary: var(--color-neutral-0);
+    --color-text-secondary: var(--color-neutral-400);
+    --color-text-tertiary: var(--color-neutral-500);
+    --color-text-disabled: var(--color-neutral-600);
+    --color-text-inverse: var(--color-neutral-950);
+
+    /* COLORS - BORDER (Dark Mode) */
+    --color-border-default: var(--color-neutral-800);
+    --color-border-subtle: var(--color-neutral-900);
+    --color-border-strong: var(--color-neutral-600);
+    --color-border-focus: var(--color-brand-primary);
   }
 }

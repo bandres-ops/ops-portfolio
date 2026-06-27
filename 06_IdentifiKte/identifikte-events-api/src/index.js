@@ -7,6 +7,8 @@ const { corsOptions } = require('./config/appConfig');
 const db = require('./config/database');
 const { recordUnhandledError } = require('./observability/metrics');
 const { resolveEventAccess, verifyAccessToken } = require('./middleware/auth');
+const { createAdapter } = require('@socket.io/redis-adapter');
+const redisClient = require('./config/redis');
 
 const getDistance = (lat1, lon1, lat2, lon2) => {
   const R = 6371e3;
@@ -52,6 +54,16 @@ const server = http.createServer(app);
 const io = new Server(server, {
   cors: corsOptions,
 });
+
+if (process.env.NODE_ENV !== 'test') {
+  const pubClient = redisClient.duplicate();
+  const subClient = redisClient.duplicate();
+  Promise.all([pubClient.connect(), subClient.connect()]).then(() => {
+    io.adapter(createAdapter(pubClient, subClient));
+  }).catch((err) => {
+    logger.error({ err }, 'Failed to connect Redis adapter for Socket.IO');
+  });
+}
 
 app.set('io', io);
 

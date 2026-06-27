@@ -1,0 +1,24 @@
+version: '3.8'
+
+# Override for Development (Local Hot Reload)
+services:
+  api:
+    build:
+      target: builder
+    volumes:
+      - ./identifikte-events-api/src:/app/src
+      - ./identifikte-events-api/scripts:/app/scripts
+    command: npm run dev
+    environment:
+      - NODE_ENV=development
+
+  admin:
+    build:
+      context: ./identifikte-admin
+      target: builder
+    volumes:
+      - ./identifikte-admin/src:/app/src
+      - ./identifikte-admin/public:/app/public
+    command: npm run dev
+    ports:
+      - "5174:5174"

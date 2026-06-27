@@ -6,12 +6,15 @@ const { requestLogger } = require('./middleware/requestLogger');
 const { observabilityMiddleware } = require('./middleware/observability');
 const { errorHandler } = require('./middleware/errorHandler');
 const { apiRateLimiter } = require('./middleware/rateLimiters');
+const helmet = require('helmet');
+const compression = require('compression');
 
 const authRoutes = require('./routes/auth');
 const superadminRoutes = require('./routes/superadmin');
 const adminRoutes = require('./routes/admin');
 const publicRoutes = require('./routes/public');
 const systemRoutes = require('./routes/system');
+const healthRoutes = require('./routes/health');
 
 const app = express();
 
@@ -27,6 +30,11 @@ const noopIo = {
 
 app.set('io', noopIo);
 app.set('trust proxy', 1);
+
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: "cross-origin" }
+}));
+app.use(compression());
 
 app.use(requestLogger);
 app.use(observabilityMiddleware);
@@ -44,6 +52,7 @@ app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
 app.use(systemRoutes);
 
 app.use('/api', apiRateLimiter);
+app.use('/health', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/superadmin', superadminRoutes);
 app.use('/api/events', adminRoutes);

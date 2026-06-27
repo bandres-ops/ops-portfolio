@@ -1,0 +1,54 @@
+version: '3.8'
+
+# Override for Production
+services:
+  api:
+    restart: always
+    environment:
+      - NODE_ENV=production
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  admin:
+    restart: always
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  db:
+    restart: always
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  redis:
+    restart: always
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  backup_cron:
+    image: node:22-alpine
+    restart: always
+    environment:
+      - POSTGRES_USER=${DB_USER:-postgres}
+      - POSTGRES_PASSWORD=${DB_PASSWORD:-postgres}
+      - POSTGRES_DB=${DB_NAME:-identifikte}
+      - DB_HOST=db
+    volumes:
+      - ./identifikte-events-api/scripts:/scripts
+      - ./backups:/backups
+    # Install pg_dump and set cron job
+    command: >
+      sh -c "apk add --no-cache postgresql-client && echo '0 2 * * * node /scripts/postgres-backup.js backup' > /etc/crontabs/root && crond -f -l 2"
+    depends_on:
+      - db

@@ -61,6 +61,16 @@ jobs:
           --health-timeout 5s
           --health-retries 10
 
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     defaults:
       run:
         working-directory: identifikte-events-api
@@ -68,6 +78,7 @@ jobs:
     env:
       NODE_ENV: test
       TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/identifikte_test
+      REDIS_URL: redis://127.0.0.1:6379
       TEST_JWT_SECRET: test-jwt-secret
       TEST_JWT_REFRESH_SECRET: test-refresh-secret
       TEST_FRONTEND_URL: http://localhost:5173

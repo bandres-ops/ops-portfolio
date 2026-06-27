@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useRef } from 'react';
+import { useEffect, useMemo, useState, useRef, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   ArrowRight,
@@ -25,6 +25,7 @@ import {
   getAllInputFields,
   calculateTotal,
 } from '../utils/registrationFormSchema';
+import { useApi } from '../hooks/useApi';
 import './PublicEventPage.css';
 
 const currencyFormatter = new Intl.NumberFormat('es-AR', {
@@ -93,10 +94,11 @@ const mapIssuesToFieldErrors = (fields, issues = []) =>
 
 export default function PublicEventPage() {
   const { slug } = useParams();
-  const [event, setEvent] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   
+  const fetchEventApi = useCallback(() => api.get(`/api/public/events/${slug}`), [slug]);
+  const { data: eventResponse, loading, error, execute: fetchEvent } = useApi(fetchEventApi, true);
+  const event = eventResponse?.data?.event;
+
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
@@ -109,19 +111,8 @@ export default function PublicEventPage() {
   const topRef = useRef(null);
 
   useEffect(() => {
-    const fetchEvent = async () => {
-      try {
-        const { data } = await api.get(`/api/public/events/${slug}`);
-        setEvent(data?.data?.event);
-      } catch (err) {
-        setError(err.response?.data?.error?.message || 'Error al cargar el evento.');
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchEvent();
-  }, [slug]);
+  }, [fetchEvent]);
 
   const schema = useMemo(() => {
     if (!event?.registrationFormSchema) return null;

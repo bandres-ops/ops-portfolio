@@ -1,0 +1,108 @@
+export const ONLINE_WINDOW_MS = 2 * 60 * 1000;
+export const HISTORY_WINDOW_HOURS = 4;
+export const DEFAULT_CENTER = [-34.6037, -58.3816];
+
+export const normalizeLocation = (item) => {
+  const latitude = item.latitude == null ? null : Number(item.latitude);
+  const longitude = item.longitude == null ? null : Number(item.longitude);
+  const lastSeen = item.last_seen_at || item.timestamp || item.last_active || null;
+  const onlineFromServer = typeof item.is_online === 'boolean' ? item.is_online : null;
+
+  return {
+    id: item.id || item.staff_id,
+    staff_id: item.staff_id,
+    full_name: item.full_name,
+    email: item.email,
+    role: item.role,
+    staff_status: item.staff_status || 'active',
+    latitude,
+    longitude,
+    accuracy: item.accuracy == null ? null : Number(item.accuracy),
+    timestamp: item.timestamp || null,
+    last_seen_at: lastSeen,
+    is_online: onlineFromServer ?? Boolean(lastSeen && Date.now() - new Date(lastSeen).getTime() <= ONLINE_WINDOW_MS),
+  };
+};
+
+export const formatTime = (value) => {
+  if (!value) return 'Sin posición';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Sin posición';
+
+  const diff = Date.now() - date.getTime();
+  if (diff < 60 * 1000) return 'Hace segundos';
+  if (diff < 60 * 60 * 1000) return `Hace ${Math.max(1, Math.round(diff / (60 * 1000)))} min`;
+  return date.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+};
+
+export const formatCoords = (location) => {
+  if (location.latitude == null || location.longitude == null) return 'Sin coordenadas';
+  return `${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`;
+};
+
+export const parseTimestamp = (value) => {
+  if (!value) return 0;
+  const time = new Date(value).getTime();
+  return Number.isNaN(time) ? 0 : time;
+};
+
+export const buildLatestLocations = (items) => {
+  const latest = new Map();
+
+  items.forEach((item) => {
+    const current = normalizeLocation(item);
+    const existing = latest.get(current.staff_id);
+    if (!existing || parseTimestamp(current.timestamp || current.last_seen_at) > parseTimestamp(existing.timestamp || existing.last_seen_at)) {
+      latest.set(current.staff_id, current);
+    }
+  });
+
+  return Array.from(latest.values());
+};
+
+export const groupHistoryByStaff = (items) => {
+  const grouped = new Map();
+
+  items.forEach((item) => {
+    const current = normalizeLocation(item);
+    if (!grouped.has(current.staff_id)) grouped.set(current.staff_id, []);
+    grouped.get(current.staff_id).push(current);
+  });
+
+  return Array.from(grouped.entries()).map(([staffId, points]) => {
+    const ordered = [...points].sort((a, b) => parseTimestamp(a.timestamp) - parseTimestamp(b.timestamp));
+    return { staffId, points: ordered, latest: ordered[ordered.length - 1] };
+  });
+};
+
+export const escapeHtml = (value) =>
+  String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+
+export const buildPopupHtml = (location) => {
+  const positionText = location.latitude == null || location.longitude == null
+    ? 'Sin posición todavía'
+    : `${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`;
+
+  return `
+    <div style="min-width: 180px">
+      <div style="font-weight: 700; margin-bottom: 4px;">${escapeHtml(location.full_name)}</div>
+      <div style="font-size: 12px; color: #475569; margin-bottom: 6px;">${escapeHtml(location.role || 'staff')}</div>
+      <div style="font-size: 12px; color: #0f172a; margin-bottom: 2px;">${positionText}</div>
+      <div style="font-size: 12px; color: #475569;">Actualizado ${formatTime(location.last_seen_at)}</div>
+    </div>
+  `;
+};
+
+export const buildCheckpointPopupHtml = (checkpoint) => {
+  return `
+    <div style="min-width: 150px; text-align: center;">
+      <div style="font-weight: 700; color: #b45309; margin-bottom: 4px;">${escapeHtml(checkpoint.name)}</div>
+      <div style="font-size: 12px; color: #475569;">Radio: ${checkpoint.radius}m</div>
+    </div>
+  `;
+};

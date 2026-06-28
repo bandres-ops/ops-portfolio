@@ -1,13 +1,15 @@
-<svg xmlns="http://www.svg.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <rect width="512" height="512" rx="100" fill="#000000"/>
-  <path d="M156 156h80v80h-80zM276 156h80v80h-80zM156 276h80v80h-80z" fill="#8b5cf6"/>
-  <path d="M116 116h160v160H116zm40 40v80h80v-80z" fill="#3b82f6"/>
-  <path d="M236 116h160v160H236zm40 40v80h80v-80z" fill="#8b5cf6"/>
-  <path d="M116 236h160v160H116zm40 40v80h80v-80z" fill="#3b82f6"/>
-  <rect x="316" y="276" width="40" height="40" fill="#8b5cf6"/>
-  <rect x="356" y="316" width="40" height="40" fill="#3b82f6"/>
-  <rect x="276" y="316" width="40" height="40" fill="#8b5cf6"/>
-  <rect x="316" y="356" width="40" height="40" fill="#3b82f6"/>
-  <rect x="276" y="276" width="40" height="40" fill="#3b82f6"/>
-  <rect x="356" y="276" width="40" height="40" fill="#8b5cf6"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
+  <!-- Rounded green background -->
+  <rect width="200" height="200" rx="48" ry="48" fill="#1B9E72"/>
+  
+  <!-- Left bars -->
+  <rect x="46" y="50" width="12" height="100" fill="#111111"/>
+  <rect x="70" y="50" width="12" height="100" fill="#111111"/>
+  
+  <!-- Center circle (ring) -->
+  <circle cx="100" cy="100" r="12" stroke="#111111" stroke-width="10"/>
+  
+  <!-- Right bars -->
+  <rect x="118" y="50" width="12" height="100" fill="#111111"/>
+  <rect x="142" y="50" width="12" height="100" fill="#111111"/>
 </svg>

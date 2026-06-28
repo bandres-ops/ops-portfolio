@@ -28,6 +28,7 @@ import {
 import { useApi } from '../hooks/useApi';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
+import logo from '../assets/logo.svg';
 
 const currencyFormatter = new Intl.NumberFormat('es-AR', {
   style: 'currency',
@@ -309,7 +310,7 @@ export default function PublicEventPage() {
       <header className="bg-surface-white border-b border-border-light sticky top-0 z-50">
         <div className="max-w-[1200px] mx-auto px-6 py-4 flex items-center justify-between">
           <div className="flex items-center">
-            <Sparkles size={24} className="text-brand-primary" />
+            <img src={logo} alt="IdentifiKte logo" className="w-8 h-8" />
             <span className="font-bold text-xl tracking-tight ml-2">IdentifiKte</span>
           </div>
         </div>

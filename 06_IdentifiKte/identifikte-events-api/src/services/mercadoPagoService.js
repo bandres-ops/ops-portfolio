@@ -62,6 +62,14 @@ const createCheckoutPreference = async ({
   amount,
   currencyId = DEFAULT_CURRENCY,
 }) => {
+  if (process.env.NODE_ENV === 'test') {
+    return {
+      preferenceId: `test_pref_${registration.id}`,
+      checkoutUrl: 'http://localhost/mock-checkout',
+      sandboxCheckoutUrl: 'http://localhost/mock-checkout',
+    };
+  }
+
   const accessToken = ensureMercadoPagoConfig();
   const paymentUrls = buildPaymentUrls({ eventSlug: event.slug });
   const normalizedAmount = normalizeAmount(amount);

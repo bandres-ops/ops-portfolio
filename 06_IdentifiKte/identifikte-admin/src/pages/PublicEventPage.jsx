@@ -98,7 +98,7 @@ export default function PublicEventPage() {
   
   const fetchEventApi = useCallback(() => api.get(`/api/public/events/${slug}`), [slug]);
   const { data: eventResponse, loading, error, execute: fetchEvent } = useApi(fetchEventApi, true);
-  const event = eventResponse?.data?.event;
+  const event = eventResponse?.data?.data?.event;
   const settings = event?.settings;
 
   const [submitting, setSubmitting] = useState(false);

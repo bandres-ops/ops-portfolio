@@ -1,0 +1,119 @@
+const xlsx = require('xlsx');
+const db = require('../db');
+const { logEvent } = require('../services/logger');
+
+async function importRegistrations(req, res, next) {
+  try {
+    const { eventId } = req.params;
+    const file = req.file;
+
+    if (!file) {
+      return res.status(400).json({ error: { message: 'No se subió ningún archivo.' } });
+    }
+
+    // Parse the file buffer
+    let workbook;
+    try {
+      workbook = xlsx.read(file.buffer, { type: 'buffer' });
+    } catch (err) {
+      return res.status(400).json({ error: { message: 'El archivo no tiene un formato válido (.csv, .xlsx).' } });
+    }
+
+    const sheetName = workbook.SheetNames[0];
+    const rawData = xlsx.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '' });
+
+    if (!rawData || rawData.length === 0) {
+      return res.status(400).json({ error: { message: 'El archivo está vacío.' } });
+    }
+
+    // Clean up headers (lowercase, trim)
+    const data = rawData.map(row => {
+      const cleanRow = {};
+      for (const [key, value] of Object.entries(row)) {
+        const cleanKey = key.trim().toLowerCase();
+        // If it's a string, trim it
+        cleanRow[cleanKey] = typeof value === 'string' ? value.trim() : value;
+      }
+      return cleanRow;
+    });
+
+    let imported = 0;
+    let updated = 0;
+    let skipped = 0;
+
+    const client = await db.pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      for (const row of data) {
+        // Find email column
+        const email = row.email || row.correo || row['correo electrónico'] || row['mail'];
+        // Find name column
+        const fullName = row.full_name || row.nombre || row['nombre completo'] || row.name;
+
+        if (!email || !fullName) {
+          skipped++;
+          continue;
+        }
+
+        const phone = row.phone || row.telefono || row.teléfono || row.celular || null;
+        const ticketType = row.ticket_type || row.tipo || row['tipo de entrada'] || null;
+        let ticketPrice = row.ticket_price || row.precio || row.price || 0;
+        if (isNaN(parseFloat(ticketPrice))) ticketPrice = 0;
+        
+        let paymentStatus = row.payment_status || row.estado_pago || row.estado || 'pending';
+        paymentStatus = String(paymentStatus).toLowerCase();
+        if (['pagado', 'paid', 'approved', 'aprobado'].includes(paymentStatus)) paymentStatus = 'paid';
+        else if (['refunded', 'reembolsado', 'reembolso'].includes(paymentStatus)) paymentStatus = 'refunded';
+        else paymentStatus = 'pending';
+
+        // Check if registration already exists to count properly
+        const existsQuery = await client.query('SELECT id FROM registrations WHERE event_id = $1 AND email = $2', [eventId, email]);
+        const isUpdate = existsQuery.rowCount > 0;
+
+        // Upsert
+        await client.query(
+          `INSERT INTO registrations (event_id, full_name, email, phone, ticket_type, ticket_price, payment_status, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
+           ON CONFLICT (event_id, email)
+           DO UPDATE SET
+             full_name = EXCLUDED.full_name,
+             phone = COALESCE(EXCLUDED.phone, registrations.phone),
+             ticket_type = COALESCE(EXCLUDED.ticket_type, registrations.ticket_type),
+             ticket_price = COALESCE(EXCLUDED.ticket_price, registrations.ticket_price),
+             payment_status = EXCLUDED.payment_status,
+             updated_at = NOW()`,
+          [eventId, fullName, email, phone, ticketType, ticketPrice, paymentStatus]
+        );
+
+        if (isUpdate) updated++;
+        else imported++;
+      }
+
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+
+    logEvent('info', 'Registrations imported', { eventId, imported, updated, skipped });
+
+    res.json({
+      data: {
+        imported,
+        updated,
+        skipped,
+        message: `Importación exitosa. Creados: ${imported}, Actualizados: ${updated}, Omitidos: ${skipped}.`
+      }
+    });
+  } catch (error) {
+    logEvent('error', 'Error importing registrations', { error: error.message, stack: error.stack });
+    next(error);
+  }
+}
+
+module.exports = {
+  importRegistrations
+};

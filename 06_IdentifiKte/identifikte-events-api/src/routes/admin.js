@@ -20,6 +20,9 @@ const {
   exportStaff,
   exportCheckins,
 } = require('../controllers/exportController');
+const { importRegistrations } = require('../controllers/importController');
+const multer = require('multer');
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
 const {
   getEventRegistrationFormSchema,
   updateEventRegistrationFormSchema,
@@ -65,6 +68,12 @@ router.get(
   requirePermission(PERMISSIONS.REGISTRATIONS_READ),
   validateRequest(exportRegistrationsValidation),
   exportRegistrations
+);
+router.post(
+  '/:eventId/imports/registrations',
+  requirePermission(PERMISSIONS.REGISTRATIONS_UPDATE),
+  upload.single('file'),
+  importRegistrations
 );
 router.get(
   '/:eventId/exports/payments',

@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
 import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
-import { AlertCircle, CheckCircle, Clock, Download, RefreshCw, Search, Users, ExternalLink } from 'lucide-react';
+import { AlertCircle, CheckCircle, Clock, Download, RefreshCw, Search, Users, ExternalLink, Upload, FileText, FileSpreadsheet } from 'lucide-react';
 import ConfirmDialog from '../components/staff/ConfirmDialog';
 import { hasPermission } from '../utils/access';
 import { Button } from '../components/ui/Button';
@@ -14,6 +14,7 @@ import { Badge } from '../components/ui/Badge';
 import { Card, CardContent } from '../components/ui/Card';
 import { Dialog } from '../components/ui/Dialog';
 import { Loader } from '../components/ui/Loader';
+import { DropdownMenu, DropdownItem } from '../components/ui/DropdownMenu';
 import { useDebounce } from '../hooks/useDebounce';
 
 const RegistrationDetailsModal = ({ registration, isOpen, onClose }) => {
@@ -114,6 +115,8 @@ export default function EventDashboardPage() {
   const [resendingId, setResendingId] = useState(null);
   const [detailsTarget, setDetailsTarget] = useState(null);
   const [exportingKey, setExportingKey] = useState('');
+  const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = useRef(null);
   const canUpdateRegistrations = hasPermission(user?.permissions, 'registrations.update');
   const canReadRegistrations = hasPermission(user?.permissions, 'registrations.read');
   const showActions = canUpdateRegistrations;
@@ -216,6 +219,31 @@ export default function EventDashboardPage() {
     }
   };
 
+  const handleImport = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setIsUploading(true);
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      const { data } = await api.post(`/api/events/${eventId}/imports/registrations`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      toast.success(data?.data?.message || 'Importación exitosa.');
+      await fetchData();
+    } catch (err) {
+      console.error(err);
+      toast.error(getErrorMessage(err, 'No se pudo importar el archivo.'));
+    } finally {
+      setIsUploading(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  };
+
   const payRate = stats
     ? Math.round((parseInt(stats.paid) / Math.max(parseInt(stats.total), 1)) * 100)
     : 0;
@@ -230,45 +258,71 @@ export default function EventDashboardPage() {
             <p className="text-text-secondary mt-1">Gestión de asistentes del evento</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {canReadRegistrations && (
+            {canUpdateRegistrations && (
               <>
+                <input
+                  type="file"
+                  accept=".csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel"
+                  className="hidden"
+                  ref={fileInputRef}
+                  onChange={handleImport}
+                />
                 <Button
                   variant="secondary"
                   size="compact"
-                  leftIcon={<Download size={15} />}
-                  onClick={() => handleExport('registrations', 'csv')}
-                  disabled={Boolean(exportingKey)}
+                  leftIcon={<Upload size={15} />}
+                  onClick={() => fileInputRef.current?.click()}
+                  isLoading={isUploading}
+                  disabled={isUploading || Boolean(exportingKey)}
                 >
-                  Inscripciones CSV
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="compact"
-                  leftIcon={<Download size={15} />}
-                  onClick={() => handleExport('registrations', 'xlsx')}
-                  disabled={Boolean(exportingKey)}
-                >
-                  Inscripciones XLSX
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="compact"
-                  leftIcon={<Download size={15} />}
-                  onClick={() => handleExport('payments', 'csv', { status: 'paid' })}
-                  disabled={Boolean(exportingKey)}
-                >
-                  Pagos CSV
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="compact"
-                  leftIcon={<Download size={15} />}
-                  onClick={() => handleExport('payments', 'xlsx', { status: 'paid' })}
-                  disabled={Boolean(exportingKey)}
-                >
-                  Pagos XLSX
+                  Importar
                 </Button>
               </>
+            )}
+            
+            {canReadRegistrations && (
+              <DropdownMenu
+                trigger={
+                  <Button
+                    variant="primary"
+                    size="compact"
+                    leftIcon={<Download size={15} />}
+                    isLoading={Boolean(exportingKey)}
+                    disabled={isUploading || Boolean(exportingKey)}
+                  >
+                    Exportar
+                  </Button>
+                }
+              >
+                <div className="px-3 py-2 text-xs font-bold text-text-tertiary uppercase tracking-wider">Inscripciones</div>
+                <DropdownItem 
+                  icon={<FileText size={16} />} 
+                  onClick={() => handleExport('registrations', 'csv')}
+                >
+                  Exportar CSV
+                </DropdownItem>
+                <DropdownItem 
+                  icon={<FileSpreadsheet size={16} />} 
+                  onClick={() => handleExport('registrations', 'xlsx')}
+                >
+                  Exportar XLSX
+                </DropdownItem>
+                
+                <div className="h-px bg-border-subtle my-1"></div>
+                <div className="px-3 py-2 text-xs font-bold text-text-tertiary uppercase tracking-wider">Pagos Completados</div>
+                <DropdownItem 
+                  icon={<FileText size={16} />} 
+                  onClick={() => handleExport('payments', 'csv', { status: 'paid' })}
+                >
+                  Exportar CSV
+                </DropdownItem>
+                <DropdownItem 
+                  icon={<FileSpreadsheet size={16} />} 
+                  onClick={() => handleExport('payments', 'xlsx', { status: 'paid' })}
+                >
+                  Exportar XLSX
+                </DropdownItem>
+              </DropdownMenu>
             )}
           </div>
         </div>

@@ -1,20 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
-  <!-- Rounded square background -->
-  <rect width="200" height="200" rx="42" ry="42" fill="#2BAC82"/>
+  <!-- Rounded green background -->
+  <rect width="200" height="200" rx="48" ry="48" fill="#1B9E72"/>
   
-  <!-- Left tall bar -->
-  <rect x="42" y="48" width="22" height="104" rx="6" fill="#1A1A1A"/>
+  <!-- Left bars -->
+  <rect x="46" y="50" width="12" height="100" fill="#111111"/>
+  <rect x="70" y="50" width="12" height="100" fill="#111111"/>
   
-  <!-- Left short bar -->
-  <rect x="75" y="60" width="14" height="80" rx="5" fill="#1A1A1A"/>
+  <!-- Center circle (ring) -->
+  <circle cx="100" cy="100" r="12" stroke="#111111" stroke-width="10"/>
   
-  <!-- Center circle (hollow) -->
-  <circle cx="100" cy="100" r="18" fill="#1A1A1A"/>
-  <circle cx="100" cy="100" r="9" fill="#2BAC82"/>
-  
-  <!-- Right short bar -->
-  <rect x="111" y="60" width="14" height="80" rx="5" fill="#1A1A1A"/>
-  
-  <!-- Right tall bar -->
-  <rect x="136" y="48" width="22" height="104" rx="6" fill="#1A1A1A"/>
+  <!-- Right bars -->
+  <rect x="118" y="50" width="12" height="100" fill="#111111"/>
+  <rect x="142" y="50" width="12" height="100" fill="#111111"/>
 </svg>

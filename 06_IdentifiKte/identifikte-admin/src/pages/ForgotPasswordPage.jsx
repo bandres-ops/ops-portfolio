@@ -5,7 +5,8 @@ import { useToast } from '../context/ToastContext';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
-import { Hexagon, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2 } from 'lucide-react';
+import logo from '../assets/logo.svg';
 
 export default function ForgotPasswordPage() {
   const toast = useToast();
@@ -37,9 +38,7 @@ export default function ForgotPasswordPage() {
       <Card className="w-full max-w-md glass-elevated">
         <CardHeader className="text-center pb-2">
           <div className="flex justify-center mb-4">
-            <div className="w-12 h-12 bg-brand-primary rounded-xl flex items-center justify-center shadow-md">
-              <Hexagon className="text-text-inverse w-6 h-6" />
-            </div>
+            <img src={logo} alt="IdentifiKte Logo" className="w-16 h-16 drop-shadow-md" />
           </div>
           <CardTitle className="text-2xl font-bold tracking-tight">IdentifiKte</CardTitle>
           <p className="text-text-secondary text-sm mt-1">Recuperá el acceso en pocos pasos</p>

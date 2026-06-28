@@ -35,6 +35,13 @@ export function MobileShell({ eventName, children, eventId }) {
         )}
       </div>
 
+      {!isOnline && (
+        <div style={{ backgroundColor: 'var(--danger, #ef4444)', color: 'white', padding: '12px 16px', textAlign: 'center', fontWeight: '600', fontSize: '14px', position: 'relative', zIndex: 100 }}>
+          <WifiOff size={16} style={{ display: 'inline', verticalAlign: 'text-bottom', marginRight: '6px' }} />
+          Sin conexión a Internet. Las funciones están limitadas.
+        </div>
+      )}
+
       <header className="mobile-topbar">
         <div className="flex items-center gap-2">
           <img src={logo} alt="IdentifiKte Logo" className="w-8 h-8 drop-shadow-md" />

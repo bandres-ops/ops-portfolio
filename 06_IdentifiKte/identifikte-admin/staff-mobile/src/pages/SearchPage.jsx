@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, memo } from 'react';
 import { Search, Loader2, QrCode, CheckCircle2, Clock3, XCircle } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import api from '../services/api';
@@ -12,6 +12,40 @@ const statusMeta = {
 };
 
 const searchHint = 'Buscar por nombre, email, DNI o codigo QR';
+
+const ParticipantCard = memo(function ParticipantCard({ registration }) {
+  const status = statusMeta[registration.payment_status] || statusMeta.pending;
+  return (
+    <article className="participant-card">
+      <div className="participant-head">
+        <div>
+          <strong>{registration.full_name}</strong>
+          <span>{registration.email}</span>
+        </div>
+        <span className={`badge ${status.className}`}>{status.label}</span>
+      </div>
+
+      <div className="participant-grid">
+        <div>
+          <span>DNI / QR</span>
+          <strong>{registration.additional_data?.dni || registration.qr_code || 'Sin dato'}</strong>
+        </div>
+        <div>
+          <span>Entrada</span>
+          <strong>{registration.ticket_type || 'Entrada'}</strong>
+        </div>
+        <div>
+          <span>Check-in</span>
+          <strong>{registration.checked_in ? 'Si' : 'No'}</strong>
+        </div>
+        <div>
+          <span>QR</span>
+          <strong>{registration.qr_code || 'Sin codigo'}</strong>
+        </div>
+      </div>
+    </article>
+  );
+});
 
 export default function SearchPage() {
   const { eventId } = useParams();
@@ -88,39 +122,9 @@ export default function SearchPage() {
           <div className="empty-card-mobile">No encontramos coincidencias para esa busqueda.</div>
         ) : null}
 
-        {results.map((registration) => {
-          const status = statusMeta[registration.payment_status] || statusMeta.pending;
-          return (
-            <article key={registration.id} className="participant-card">
-              <div className="participant-head">
-                <div>
-                  <strong>{registration.full_name}</strong>
-                  <span>{registration.email}</span>
-                </div>
-                <span className={`badge ${status.className}`}>{status.label}</span>
-              </div>
-
-              <div className="participant-grid">
-                <div>
-                  <span>DNI / QR</span>
-                  <strong>{registration.additional_data?.dni || registration.qr_code || 'Sin dato'}</strong>
-                </div>
-                <div>
-                  <span>Entrada</span>
-                  <strong>{registration.ticket_type || 'Entrada'}</strong>
-                </div>
-                <div>
-                  <span>Check-in</span>
-                  <strong>{registration.checked_in ? 'Si' : 'No'}</strong>
-                </div>
-                <div>
-                  <span>QR</span>
-                  <strong>{registration.qr_code || 'Sin codigo'}</strong>
-                </div>
-              </div>
-            </article>
-          );
-        })}
+        {results.map((registration) => (
+          <ParticipantCard key={registration.id} registration={registration} />
+        ))}
       </section>
     </MobileShell>
   );

@@ -8,5 +8,10 @@ export default defineConfig({
     tailwindcss(),
     react()
   ],
-  server: { port: 5173, strictPort: true }
+  server: { port: 5173, strictPort: true },
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./vitest.setup.js'],
+    globals: true,
+  }
 })

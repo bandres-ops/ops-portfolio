@@ -22,5 +22,10 @@ export default defineConfig({
   server: { 
     port: 5174, 
     strictPort: true 
+  },
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./vitest.setup.js'],
+    globals: true,
   }
 })

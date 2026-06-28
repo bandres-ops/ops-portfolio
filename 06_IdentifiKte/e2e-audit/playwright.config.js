@@ -8,15 +8,31 @@ module.exports = defineConfig({
   workers: process.env.CI ? 1 : undefined,
   reporter: 'html',
   use: {
-    baseURL: 'http://localhost:5174',
     trace: 'on-first-retry',
     screenshot: 'on',
     video: 'on'
   },
   projects: [
     {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      name: 'admin',
+      use: { 
+        ...devices['Desktop Chrome'],
+        baseURL: 'http://localhost:5173'
+      },
     },
+    {
+      name: 'staff',
+      use: {
+        ...devices['Pixel 5'],
+        baseURL: 'http://localhost:5174'
+      }
+    },
+    {
+      name: 'attendee',
+      use: {
+        ...devices['Pixel 5'],
+        baseURL: 'http://localhost:5175'
+      }
+    }
   ],
 });

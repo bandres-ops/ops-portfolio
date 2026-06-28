@@ -577,7 +577,7 @@ const updateEventCheckpoints = async (req, res, next) => {
 const getEventSettings = async (req, res, next) => {
   try {
     const { eventId } = req.params;
-    const result = await db.pool.query(
+    const result = await db.query(
       `SELECT name, COALESCE(settings, '{}'::jsonb) AS settings FROM events WHERE id = $1`,
       [eventId]
     );
@@ -602,7 +602,7 @@ const updateEventSettings = async (req, res, next) => {
     const { eventId } = req.params;
     const settingsUpdate = req.body.settings || {};
 
-    const { rows } = await db.pool.query(
+    const { rows } = await db.query(
       `
       UPDATE events
       SET settings = settings || $1::jsonb, updated_at = NOW()

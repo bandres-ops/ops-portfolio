@@ -1,3 +1,21 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-primary: #000000;
+  --color-brand-accent: #333333;
+  --color-surface-base: #000000;
+  --color-surface-elevated: #111111;
+  --color-surface-overlay: #1a1a1a;
+  --color-surface-sunken: #0a0a0a;
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #a3a3a3;
+  --color-text-tertiary: #525252;
+  --color-text-inverse: #000000;
+  --color-border-default: rgba(255, 255, 255, 0.1);
+  --color-semantic-error: #ff453a;
+  --color-semantic-success: #32d74b;
+}
+
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap');
 
 :root {

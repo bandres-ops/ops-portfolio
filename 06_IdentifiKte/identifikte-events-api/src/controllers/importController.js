@@ -1,5 +1,5 @@
 const xlsx = require('xlsx');
-const db = require('../db');
+const db = require('../config/database');
 const { logEvent } = require('../services/logger');
 
 async function importRegistrations(req, res, next) {

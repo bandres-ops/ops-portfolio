@@ -227,18 +227,11 @@ const corsOptions = {
 };
 
 const secureCookie = (() => {
-  if (!parsedEnv.AUTH_COOKIE_SECURE) {
-    return !isDevelopmentLike;
-  }
-
   if (isDevelopmentLike) {
     return parsedEnv.AUTH_COOKIE_SECURE === 'true';
   }
 
-  if (parsedEnv.AUTH_COOKIE_SECURE !== 'true') {
-    throw new Error('AUTH_COOKIE_SECURE debe ser true en staging y production');
-  }
-
+  // Force secure cookies on staging and production
   return true;
 })();
 

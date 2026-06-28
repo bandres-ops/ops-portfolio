@@ -30,6 +30,7 @@ const noopIo = {
 
 app.set('io', noopIo);
 app.set('trust proxy', 1);
+app.disable('x-powered-by');
 
 app.use(helmet({
   crossOriginResourcePolicy: { policy: "cross-origin" },
@@ -44,7 +45,13 @@ app.use(helmet({
       objectSrc: ["'none'"],
       mediaSrc: ["'self'"],
       frameSrc: ["'none'"],
+      upgradeInsecureRequests: [],
     },
+  },
+  hsts: {
+    maxAge: 31536000,
+    includeSubDomains: true,
+    preload: true
   },
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
 }));

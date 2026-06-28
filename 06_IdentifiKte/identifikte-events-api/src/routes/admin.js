@@ -12,6 +12,8 @@ const {
   getEventStats,
   getEventCheckpoints,
   updateEventCheckpoints,
+  updateEventSettings,
+  uploadEventLogo,
 } = require('../controllers/adminController');
 const { getEventFinanceDashboard } = require('../controllers/financeController');
 const {
@@ -23,6 +25,7 @@ const {
 const { importRegistrations } = require('../controllers/importController');
 const multer = require('multer');
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
+const { uploadMiddleware } = require('../middleware/upload');
 const {
   getEventRegistrationFormSchema,
   updateEventRegistrationFormSchema,
@@ -91,6 +94,9 @@ router.put('/:eventId/form-schema', requirePermission(PERMISSIONS.EVENT_FORM_MAN
 
 router.get('/:eventId/settings/checkpoints', requirePermission(PERMISSIONS.LOCATION_READ), getEventCheckpoints);
 router.patch('/:eventId/settings/checkpoints', requirePermission(PERMISSIONS.LOCATION_UPDATE), updateEventCheckpoints);
+
+router.patch('/:eventId/settings', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), updateEventSettings);
+router.post('/:eventId/settings/upload-logo', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), uploadMiddleware.single('file'), uploadEventLogo);
 
 // Staff
 router.get('/:eventId/staff', requirePermission(PERMISSIONS.STAFF_READ), validateRequest(getStaffValidation), getStaff);

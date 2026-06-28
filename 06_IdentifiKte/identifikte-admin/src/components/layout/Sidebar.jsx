@@ -12,6 +12,7 @@ import {
   QrCode,
   History,
   UserCog,
+  Settings,
 } from 'lucide-react';
 import {
   canAccessScanner,
@@ -61,6 +62,12 @@ const eventNavTemplate = [
     label: 'Mapa en vivo',
     icon: LayoutDashboard,
     show: (user) => canUseEventSection(user, 'location.read'),
+  },
+  {
+    to: (eventId) => `/event/${eventId}/settings`,
+    label: 'Configuración',
+    icon: Settings,
+    show: (user) => canUseEventSection(user, 'event.form.manage'),
   },
 ];
 

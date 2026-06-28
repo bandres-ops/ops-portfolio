@@ -99,6 +99,7 @@ export default function PublicEventPage() {
   const fetchEventApi = useCallback(() => api.get(`/api/public/events/${slug}`), [slug]);
   const { data: eventResponse, loading, error, execute: fetchEvent } = useApi(fetchEventApi, true);
   const event = eventResponse?.data?.event;
+  const settings = event?.settings;
 
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
@@ -370,7 +371,10 @@ export default function PublicEventPage() {
               </div>
             ) : (
               <div>
-                <div className="mb-8 pb-6 border-b border-border-default">
+                <div className={`mb-8 pb-6 border-b border-border-default ${settings?.logo_url ? 'flex flex-col items-center text-center' : ''}`}>
+                  {settings?.logo_url && (
+                    <img src={settings.logo_url} alt="Logo del evento" className="w-24 h-24 rounded-full object-cover mb-5 shadow-lg border-4 border-surface-base" />
+                  )}
                   <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-text-primary mb-2">{schema.title}</h2>
                   {schema.description && <p className="text-lg text-text-secondary">{schema.description}</p>}
                 </div>

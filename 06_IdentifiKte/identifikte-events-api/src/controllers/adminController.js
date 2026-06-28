@@ -574,6 +574,53 @@ const updateEventCheckpoints = async (req, res, next) => {
   }
 };
 
+const updateEventSettings = async (req, res, next) => {
+  try {
+    const { eventId } = req.params;
+    const settingsUpdate = req.body.settings || {};
+
+    const { rows } = await db.pool.query(
+      `
+      UPDATE events
+      SET settings = settings || $1::jsonb, updated_at = NOW()
+      WHERE id = $2
+      RETURNING *
+      `,
+      [JSON.stringify(settingsUpdate), eventId]
+    );
+
+    if (rows.length === 0) {
+      throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
+    }
+
+    res.json({
+      success: true,
+      data: rows[0],
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const uploadEventLogo = async (req, res, next) => {
+  try {
+    if (!req.file) {
+      throw new AppError('No se proporcionó ningún archivo', 400, 'BAD_REQUEST');
+    }
+
+    const fileUrl = `/uploads/${req.file.filename}`;
+    
+    res.json({
+      success: true,
+      data: {
+        url: fileUrl,
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   getRegistrations,
   markPaid,
@@ -584,4 +631,6 @@ module.exports = {
   getEventStats,
   getEventCheckpoints,
   updateEventCheckpoints,
+  updateEventSettings,
+  uploadEventLogo,
 };

@@ -17,6 +17,7 @@ const StaffManagementPage = lazy(() => import('./pages/StaffManagementPage'));
 const OperationalMapPage = lazy(() => import('./pages/OperationalMapPage'));
 const StaffScannerPage = lazy(() => import('./pages/StaffScannerPage'));
 const PublicEventPage = lazy(() => import('./pages/PublicEventPage'));
+const ConfigurationPage = lazy(() => import('./pages/ConfigurationPage'));
 
 function LoadingScreen() {
   return <div style={{ padding: '2rem', textAlign: 'center' }}>Cargando...</div>;
@@ -199,6 +200,14 @@ function AppRoutes() {
           element={(
             <ProtectedRoute permissions={['location.read']}>
               <OperationalMapPage />
+            </ProtectedRoute>
+          )}
+        />
+        <Route
+          path="/event/:eventId/settings"
+          element={(
+            <ProtectedRoute permissions={['event.form.manage']}>
+              <ConfigurationPage />
             </ProtectedRoute>
           )}
         />

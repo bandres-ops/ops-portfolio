@@ -16,78 +16,7 @@ import { Dialog } from '../components/ui/Dialog';
 import { Loader } from '../components/ui/Loader';
 import { DropdownMenu, DropdownItem } from '../components/ui/DropdownMenu';
 import { useDebounce } from '../hooks/useDebounce';
-
-const RegistrationDetailsModal = ({ registration, isOpen, onClose }) => {
-  if (!registration) return null;
-
-  const renderValue = (val) => {
-    if (typeof val === 'string' && (val.startsWith('http://') || val.startsWith('https://'))) {
-      return (
-        <a href={val} target="_blank" rel="noopener noreferrer" className="text-brand-primary hover:underline flex items-center gap-1">
-          Ver archivo <ExternalLink size={14} />
-        </a>
-      );
-    }
-    if (typeof val === 'object' && val !== null) {
-      if (val.url) {
-         return (
-           <a href={val.url} target="_blank" rel="noopener noreferrer" className="text-brand-primary hover:underline flex items-center gap-1">
-             Ver archivo <ExternalLink size={14} />
-           </a>
-         );
-      }
-      return <pre className="whitespace-pre-wrap text-xs bg-surface-overlay p-2 rounded-md font-mono mt-1 text-text-secondary">{JSON.stringify(val, null, 2)}</pre>;
-    }
-    return String(val);
-  };
-
-  return (
-    <Dialog isOpen={isOpen} onClose={onClose} title="Detalles de la Inscripción">
-      <div className="space-y-4 text-sm text-text-primary mt-4">
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <span className="block text-text-tertiary text-xs font-medium uppercase tracking-wider mb-1">Nombre</span>
-            <span className="font-medium">{registration.full_name}</span>
-          </div>
-          <div>
-            <span className="block text-text-tertiary text-xs font-medium uppercase tracking-wider mb-1">Email</span>
-            <span className="font-medium">{registration.email}</span>
-          </div>
-          <div>
-            <span className="block text-text-tertiary text-xs font-medium uppercase tracking-wider mb-1">Teléfono</span>
-            <span>{registration.phone || 'N/A'}</span>
-          </div>
-          <div>
-            <span className="block text-text-tertiary text-xs font-medium uppercase tracking-wider mb-1">Tipo de Entrada</span>
-            <span>{registration.ticket_type}</span>
-          </div>
-          <div>
-            <span className="block text-text-tertiary text-xs font-medium uppercase tracking-wider mb-1">Precio</span>
-            <span>{registration.ticket_price != null ? `$${registration.ticket_price}` : 'Gratis'}</span>
-          </div>
-        </div>
-
-        {registration.additional_data && Object.keys(registration.additional_data).length > 0 && (
-          <div className="pt-4 border-t border-border-subtle">
-            <h3 className="text-sm font-semibold mb-3">Datos Adicionales</h3>
-            <ul className="space-y-3">
-              {Object.entries(registration.additional_data).map(([key, value]) => (
-                <li key={key} className="bg-surface-overlay/50 p-3 rounded-lg border border-border-default">
-                  <strong className="block text-text-secondary text-xs uppercase mb-1">{key}</strong> 
-                  <span className="text-text-primary">{renderValue(value)}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        <div className="pt-6 flex justify-end">
-          <Button variant="secondary" onClick={onClose}>Cerrar</Button>
-        </div>
-      </div>
-    </Dialog>
-  );
-};
+import RegistrationDetailsModal from '../components/data/RegistrationDetailsModal';
 
 const PAY_STATUS = {
   paid:    { label: 'Pagado',   variant: 'success' },

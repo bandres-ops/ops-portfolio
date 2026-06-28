@@ -1,0 +1,334 @@
+import React, { useState, useEffect } from 'react';
+import { X, User, Shield, ExternalLink, Calendar, MapPin, Activity, CheckCircle, Clock, AlertCircle } from 'lucide-react';
+
+const PAY_STATUS_COLORS = {
+  paid: 'text-brand-primary',
+  pending: 'text-warning',
+  failed: 'text-error',
+  refunded: 'text-error',
+};
+
+const PAY_STATUS_LABELS = {
+  paid: 'PAGADO',
+  pending: 'PENDIENTE',
+  failed: 'FALLIDO',
+  refunded: 'REEMBOLSADO',
+};
+
+// Heuristic function to categorize additional data keys
+const getCategoryForKey = (key) => {
+  const lower = String(key).toLowerCase();
+  
+  if (lower.includes('dni') || lower.includes('pasaporte') || lower.includes('documento') || lower.includes('edad')) {
+    return 'IDENTIDAD_Y_REGISTRO';
+  }
+  if (lower.includes('direccion') || lower.includes('localidad') || lower.includes('zona') || lower.includes('membresia')) {
+    return 'CONTACTO_Y_UBICACION';
+  }
+  if (lower.includes('peregrinacion') || lower.includes('transporte') || lower.includes('logistica')) {
+    return 'LOGISTICA_Y_PEREGRINACION';
+  }
+  if (lower.includes('emergencia') || lower.includes('socorro') || lower.includes('clinica') || lower.includes('alergia') || lower.includes('medicacion') || lower.includes('medica')) {
+    return 'SALUD_Y_EMERGENCIAS';
+  }
+  return 'INFORMACION_COMPLEMENTARIA';
+};
+
+export default function RegistrationDetailsModal({ registration, isOpen, onClose }) {
+  const [activeTab, setActiveTab] = useState('perfil');
+
+  // Lock body scroll when modal is open
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+      // reset tab
+      setActiveTab('perfil');
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [isOpen]);
+
+  if (!isOpen || !registration) return null;
+
+  // Process additional data
+  const additionalData = registration.additional_data || {};
+  const categories = {
+    IDENTIDAD_Y_REGISTRO: [],
+    CONTACTO_Y_UBICACION: [],
+    LOGISTICA_Y_PEREGRINACION: [],
+    SALUD_Y_EMERGENCIAS: [],
+    INFORMACION_COMPLEMENTARIA: [],
+  };
+
+  Object.entries(additionalData).forEach(([key, value]) => {
+    const category = getCategoryForKey(key);
+    categories[category].push({ key, value });
+  });
+
+  const renderValue = (val) => {
+    if (typeof val === 'string' && (val.startsWith('http://') || val.startsWith('https://'))) {
+      return (
+        <a href={val} target="_blank" rel="noopener noreferrer" className="text-brand-primary hover:underline flex items-center gap-1">
+          Ver archivo <ExternalLink size={14} />
+        </a>
+      );
+    }
+    if (typeof val === 'boolean') {
+      return val ? 'SÍ' : 'NO';
+    }
+    if (typeof val === 'object' && val !== null) {
+      if (val.url) {
+         return (
+           <a href={val.url} target="_blank" rel="noopener noreferrer" className="text-brand-primary hover:underline flex items-center gap-1">
+             Ver archivo <ExternalLink size={14} />
+           </a>
+         );
+      }
+      return JSON.stringify(val);
+    }
+    return String(val);
+  };
+
+  const getSystemId = () => {
+    if (registration.qr_code) {
+      return registration.qr_code.split(':').pop().toUpperCase();
+    }
+    return registration.id?.substring(0, 8).toUpperCase() || 'N/A';
+  };
+
+  const createdDate = registration.created_at ? new Date(registration.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'numeric', year: 'numeric' }) : 'N/A';
+  
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end">
+      {/* Backdrop */}
+      <div 
+        className="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
+        onClick={onClose}
+      />
+
+      {/* Drawer */}
+      <div className="relative w-full max-w-lg lg:max-w-xl xl:max-w-2xl bg-surface-base h-full shadow-2xl flex flex-col animate-slide-left border-l border-border-default/30">
+        
+        {/* Header */}
+        <div className="flex-shrink-0 p-6 flex items-start justify-between border-b border-border-subtle/50">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-full border border-brand-primary/30 flex items-center justify-center bg-brand-primary/10">
+              <User className="text-brand-primary" size={24} />
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-text-primary uppercase tracking-wide">
+                {registration.full_name}
+              </h2>
+              <div className="text-xs text-text-tertiary font-mono tracking-widest mt-1 uppercase">
+                GESTIÓN DE TICKET #{getSystemId()}
+              </div>
+            </div>
+          </div>
+          <button 
+            onClick={onClose}
+            className="w-10 h-10 rounded-full bg-surface-overlay hover:bg-surface-elevated flex items-center justify-center text-text-secondary transition-colors"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        {/* Tabs */}
+        <div className="flex px-6 border-b border-border-subtle/50">
+          <button
+            onClick={() => setActiveTab('perfil')}
+            className={`flex items-center gap-2 py-4 px-2 text-xs font-bold tracking-widest uppercase transition-colors relative ${
+              activeTab === 'perfil' ? 'text-brand-primary' : 'text-text-tertiary hover:text-text-secondary'
+            }`}
+          >
+            <User size={14} />
+            Perfil
+            {activeTab === 'perfil' && (
+              <span className="absolute bottom-0 left-0 w-full h-[2px] bg-brand-primary shadow-[0_0_8px_rgba(0,255,200,0.6)]" />
+            )}
+          </button>
+          <button
+            onClick={() => setActiveTab('seguridad')}
+            className={`ml-6 flex items-center gap-2 py-4 px-2 text-xs font-bold tracking-widest uppercase transition-colors relative ${
+              activeTab === 'seguridad' ? 'text-brand-primary' : 'text-text-tertiary hover:text-text-secondary'
+            }`}
+          >
+            <Shield size={14} />
+            Seguridad / Pagos
+            {activeTab === 'seguridad' && (
+              <span className="absolute bottom-0 left-0 w-full h-[2px] bg-brand-primary shadow-[0_0_8px_rgba(0,255,200,0.6)]" />
+            )}
+          </button>
+        </div>
+
+        {/* Content */}
+        <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-8">
+          
+          {activeTab === 'perfil' && (
+            <>
+              {/* Identidad y Registro */}
+              <div className="space-y-4">
+                <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-primary">
+                  <span className="w-1 h-4 bg-brand-primary rounded-full shadow-[0_0_5px_rgba(0,255,200,0.6)]"></span>
+                  Identidad y Registro
+                </h3>
+                <div className="bg-[#111111] border border-border-subtle rounded-2xl p-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-6 gap-x-4">
+                    <div>
+                      <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
+                        <User size={12} />
+                        <span className="text-[10px] font-bold uppercase tracking-wider">Nombre Completo</span>
+                      </div>
+                      <div className="text-text-primary text-sm font-medium">{registration.full_name}</div>
+                    </div>
+                    {categories.IDENTIDAD_Y_REGISTRO.map(item => (
+                      <div key={item.key}>
+                        <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
+                          <Activity size={12} />
+                          <span className="text-[10px] font-bold uppercase tracking-wider">{item.key.replace(/_/g, ' ')}</span>
+                        </div>
+                        <div className="text-text-primary text-sm font-medium">{renderValue(item.value)}</div>
+                      </div>
+                    ))}
+                    <div>
+                      <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
+                        <ExternalLink size={12} />
+                        <span className="text-[10px] font-bold uppercase tracking-wider">Email de Contacto</span>
+                      </div>
+                      <div className="text-text-primary text-sm font-medium">{registration.email}</div>
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
+                        <Calendar size={12} />
+                        <span className="text-[10px] font-bold uppercase tracking-wider">Fecha de Alta</span>
+                      </div>
+                      <div className="text-text-primary text-sm font-medium">{createdDate}</div>
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
+                        <Activity size={12} />
+                        <span className="text-[10px] font-bold uppercase tracking-wider">Estado de Pase</span>
+                      </div>
+                      <div className={`text-sm font-bold uppercase tracking-wider ${PAY_STATUS_COLORS[registration.payment_status] || 'text-text-primary'}`}>
+                        {PAY_STATUS_LABELS[registration.payment_status] || registration.payment_status}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
+                        <Activity size={12} />
+                        <span className="text-[10px] font-bold uppercase tracking-wider">ID Sistema</span>
+                      </div>
+                      <div className="text-text-primary text-sm font-medium font-mono">{getSystemId()}</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Contacto y Ubicacion */}
+              <div className="space-y-4">
+                <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-primary">
+                  <span className="w-1 h-4 bg-brand-secondary rounded-full shadow-[0_0_5px_rgba(0,190,255,0.6)]"></span>
+                  Contacto y Ubicación
+                </h3>
+                <div className="bg-[#111111] border border-border-subtle rounded-2xl p-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-6 gap-x-4">
+                    <div>
+                      <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
+                        <MapPin size={12} />
+                        <span className="text-[10px] font-bold uppercase tracking-wider">Teléfono / Celular</span>
+                      </div>
+                      <div className="text-text-primary text-sm font-medium">{registration.phone || 'N/A'}</div>
+                    </div>
+                    {categories.CONTACTO_Y_UBICACION.map(item => (
+                      <div key={item.key}>
+                        <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
+                          <MapPin size={12} />
+                          <span className="text-[10px] font-bold uppercase tracking-wider">{item.key.replace(/_/g, ' ')}</span>
+                        </div>
+                        <div className="text-text-primary text-sm font-medium">{renderValue(item.value)}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Logística y Peregrinación (Only if exists) */}
+              {categories.LOGISTICA_Y_PEREGRINACION.length > 0 && (
+                <div className="space-y-4">
+                  <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-primary">
+                    <span className="w-1 h-4 bg-green-500 rounded-full shadow-[0_0_5px_rgba(34,197,94,0.6)]"></span>
+                    Logística y Peregrinación
+                  </h3>
+                  <div className="bg-[#111111] border border-border-subtle rounded-2xl p-5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-6 gap-x-4">
+                      {categories.LOGISTICA_Y_PEREGRINACION.map(item => (
+                        <div key={item.key} className={categories.LOGISTICA_Y_PEREGRINACION.length === 1 ? 'col-span-1 sm:col-span-2 flex justify-between items-center' : ''}>
+                          <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
+                            <span className="text-[10px] font-bold uppercase tracking-wider">{item.key.replace(/_/g, ' ')}</span>
+                          </div>
+                          <div className="text-text-primary text-sm font-medium">{renderValue(item.value)}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Protocolo de Salud y Emergencias */}
+              {categories.SALUD_Y_EMERGENCIAS.length > 0 && (
+                <div className="space-y-4">
+                  <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-primary">
+                    <span className="w-1 h-4 bg-error rounded-full shadow-[0_0_5px_rgba(255,85,85,0.6)]"></span>
+                    Protocolo de Salud y Emergencias
+                  </h3>
+                  <div className="bg-[#111111] border border-border-subtle rounded-2xl p-5">
+                    <div className="grid grid-cols-1 gap-y-6">
+                      {categories.SALUD_Y_EMERGENCIAS.map(item => (
+                        <div key={item.key} className="flex justify-between items-center border-b border-border-subtle/30 pb-3 last:border-0 last:pb-0">
+                          <div className="flex items-center gap-1.5 text-error">
+                            <span className="text-[10px] font-bold uppercase tracking-wider">{item.key.replace(/_/g, ' ')}</span>
+                          </div>
+                          <div className="text-text-primary text-sm font-medium">{renderValue(item.value)}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Información Complementaria */}
+              {categories.INFORMACION_COMPLEMENTARIA.length > 0 && (
+                <div className="space-y-4">
+                  <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-primary">
+                    <span className="w-1 h-4 bg-text-tertiary rounded-full"></span>
+                    Información Complementaria
+                  </h3>
+                  <div className="bg-[#111111] border border-border-subtle rounded-2xl p-5">
+                    <div className="grid grid-cols-1 gap-y-4">
+                      {categories.INFORMACION_COMPLEMENTARIA.map(item => (
+                        <div key={item.key} className="flex justify-between items-center border-b border-border-subtle/20 pb-3 last:border-0 last:pb-0">
+                          <div className="text-[10px] font-bold text-text-tertiary uppercase tracking-wider">{item.key.replace(/_/g, ' ')}</div>
+                          <div className="text-text-primary text-sm font-medium">{renderValue(item.value)}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+
+          {activeTab === 'seguridad' && (
+            <div className="flex flex-col items-center justify-center h-48 text-text-tertiary text-sm">
+              <Shield size={32} className="mb-2 opacity-50" />
+              <p>Seguridad y pagos en desarrollo</p>
+            </div>
+          )}
+
+        </div>
+      </div>
+    </div>
+  );
+}

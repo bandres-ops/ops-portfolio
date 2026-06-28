@@ -26,14 +26,10 @@ export default function () {
 
   // 2. Crear Inscripción (Formulario)
   const regPayload = JSON.stringify({
-    eventId: eventId,
-    formData: {
-      full_name: `LoadTest ${randomString(5)}`,
-      email: `test-${randomString(6)}@loadtest.com`,
-      phone: `+5411${Math.floor(Math.random() * 100000000)}`,
-      ticket_type: 'General',
-    },
-    paymentMethod: 'mercadopago'
+    full_name: `LoadTest ${randomString(5)}`,
+    email: `test-${randomString(6)}@loadtest.com`,
+    phone: `+5411${Math.floor(Math.random() * 100000000)}`,
+    ticket_type: 'General',
   });
   
   const resReg = http.post(`${BASE_URL}/api/public/events/${EVENT_SLUG}/registrations`, regPayload, { headers: getHeaders() });

@@ -1,6 +1,6 @@
 {
-  "message": "Refresh token reutilizado o revocado",
-  "stack": "Error: Refresh token reutilizado o revocado\n    at C:\\Users\\Brian\\ops-portfolio\\06_IdentifiKte\\identifikte-events-api\\src\\services\\refreshSessionStore.js:283:15\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at async withClient (C:\\Users\\Brian\\ops-portfolio\\06_IdentifiKte\\identifikte-events-api\\src\\services\\refreshSessionStore.js:21:12)\n    at async refresh (C:\\Users\\Brian\\ops-portfolio\\06_IdentifiKte\\identifikte-events-api\\src\\controllers\\authController.js:398:20)",
+  "message": "No hay cupos disponibles",
+  "stack": "Error: No hay cupos disponibles\n    at markPaid (C:\\Users\\Brian\\ops-portfolio\\06_IdentifiKte\\identifikte-events-api\\src\\controllers\\adminController.js:177:17)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)",
   "name": "Error",
-  "code": "REFRESH_TOKEN_REUSED"
+  "code": "SOLD_OUT"
 }

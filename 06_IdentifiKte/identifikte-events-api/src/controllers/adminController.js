@@ -165,6 +165,20 @@ const markPaid = async (req, res, next) => {
       throw new AppError('Inscripcion no encontrada', 404, 'NOT_FOUND');
     }
 
+    const isOccupyingStatus = (s) => s === 'pending' || s === 'paid';
+    if (!isOccupyingStatus(currentRegistration.payment_status)) {
+      const capacity = Number(currentRegistration.event_settings?.capacity || 0);
+      if (capacity > 0) {
+        const occupancyResult = await client.query(
+          `SELECT COUNT(*) AS occupied_spots FROM registrations WHERE event_id = $1 AND payment_status IN ('pending', 'paid')`,
+          [eventId]
+        );
+        if (Number(occupancyResult.rows[0].occupied_spots) >= capacity) {
+          throw new AppError('No hay cupos disponibles', 409, 'SOLD_OUT');
+        }
+      }
+    }
+
     const result = await client.query(
       `UPDATE registrations
        SET payment_status = 'paid', paid_at = NOW(), notes = COALESCE($1, notes), updated_at = NOW()

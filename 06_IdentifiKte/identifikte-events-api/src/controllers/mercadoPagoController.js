@@ -275,6 +275,20 @@ const mercadoPagoWebhook = async (req, res, next) => {
         ? nextStatus
         : currentStatus;
 
+    const isOccupyingStatus = (s) => s === 'pending' || s === 'paid';
+    if (!isOccupyingStatus(currentStatus) && isOccupyingStatus(resolvedStatus)) {
+      const capacity = Number(registration.event_settings?.capacity || 0);
+      if (capacity > 0) {
+        const occupancyResult = await client.query(
+          `SELECT COUNT(*) AS occupied_spots FROM registrations WHERE event_id = $1 AND payment_status IN ('pending', 'paid')`,
+          [registration.event_id]
+        );
+        if (Number(occupancyResult.rows[0].occupied_spots) >= capacity) {
+          throw new AppError('No hay cupos disponibles', 409, 'SOLD_OUT');
+        }
+      }
+    }
+
     const paidAt = resolvedStatus === 'paid' ? registration.paid_at || new Date() : registration.paid_at;
 
     const updatedRegistrationResult = await client.query(

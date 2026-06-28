@@ -28,14 +28,15 @@ export default function () {
   const regPayload = JSON.stringify({
     eventId: eventId,
     formData: {
-      nombre: `LoadTest ${randomString(5)}`,
+      full_name: `LoadTest ${randomString(5)}`,
       email: `test-${randomString(6)}@loadtest.com`,
-      dni: `100${randomString(5)}`,
+      phone: `+5411${randomString(8, '0123456789')}`,
+      ticket_type: 'General',
     },
     paymentMethod: 'mercadopago'
   });
   
-  const resReg = http.post(`${BASE_URL}/api/public/registrations`, regPayload, { headers: getHeaders() });
+  const resReg = http.post(`${BASE_URL}/api/public/events/${EVENT_SLUG}/registrations`, regPayload, { headers: getHeaders() });
   
   check(resReg, {
     'registration is 201 or 429': (r) => r.status === 201 || r.status === 429,

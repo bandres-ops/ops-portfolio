@@ -12,6 +12,7 @@ const {
   getEventStats,
   getEventCheckpoints,
   updateEventCheckpoints,
+  getEventSettings,
   updateEventSettings,
   uploadEventLogo,
 } = require('../controllers/adminController');
@@ -95,6 +96,7 @@ router.put('/:eventId/form-schema', requirePermission(PERMISSIONS.EVENT_FORM_MAN
 router.get('/:eventId/settings/checkpoints', requirePermission(PERMISSIONS.LOCATION_READ), getEventCheckpoints);
 router.patch('/:eventId/settings/checkpoints', requirePermission(PERMISSIONS.LOCATION_UPDATE), updateEventCheckpoints);
 
+router.get('/:eventId/settings', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), getEventSettings);
 router.patch('/:eventId/settings', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), updateEventSettings);
 router.post('/:eventId/settings/upload-logo', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), uploadMiddleware.single('file'), uploadEventLogo);
 

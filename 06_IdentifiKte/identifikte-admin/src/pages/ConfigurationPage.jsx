@@ -78,7 +78,7 @@ export default function ConfigurationPage() {
   const fetchData = async () => {
     try {
       setLoading(true);
-      const res = await api.get(`/api/events/${eventId}/stats`);
+      const res = await api.get(`/api/events/${eventId}/settings`);
       const ev = res.data.data.event;
       setEvent(ev);
       if (ev.settings) {

@@ -574,6 +574,29 @@ const updateEventCheckpoints = async (req, res, next) => {
   }
 };
 
+const getEventSettings = async (req, res, next) => {
+  try {
+    const { eventId } = req.params;
+    const result = await db.pool.query(
+      `SELECT name, COALESCE(settings, '{}'::jsonb) AS settings FROM events WHERE id = $1`,
+      [eventId]
+    );
+
+    if (result.rows.length === 0) {
+      throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
+    }
+
+    res.json({
+      success: true,
+      data: {
+        event: result.rows[0]
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 const updateEventSettings = async (req, res, next) => {
   try {
     const { eventId } = req.params;
@@ -631,6 +654,7 @@ module.exports = {
   getEventStats,
   getEventCheckpoints,
   updateEventCheckpoints,
+  getEventSettings,
   updateEventSettings,
   uploadEventLogo,
 };

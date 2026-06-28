@@ -131,4 +131,57 @@ describe('Concurrency and Race Conditions (Capacity)', () => {
     expect(soldOutCount).toBe(1);
   });
 
+  it('prevents double-entry during concurrent QR scans', async () => {
+    const res = await request(app)
+      .post(`/api/public/events/${eventSlug}/registrations`)
+      .send({ full_name: `QR Scanner`, email: `qr@example.com`, phone: '12345678', ticket_type: 'General', additional_data: {} });
+    
+    const regId = res.body.data.registration?.id || res.body.data.id;
+
+    const paidRes = await request(app)
+      .post(`/api/events/${eventId}/registrations/${regId}/mark-paid`)
+      .set(adminHeaders)
+      .send({ notes: 'test' });
+    
+    const qrCode = paidRes.body.data.registration.qr_code;
+    
+    // Crear Staff
+    const staffUser = await createUser({
+      email: 'scanner_staff@example.com',
+      password: 'Password123!',
+      fullName: 'Scanner Staff',
+      role: 'staff'
+    });
+    await db.query(
+      `INSERT INTO staff (event_id, user_id, email, full_name, role) VALUES ($1, $2, $3, $4, 'checker')`,
+      [eventId, staffUser.id, staffUser.email, staffUser.full_name]
+    );
+    const staffLogin = await request(app).post('/api/auth/login').send({
+      email: 'scanner_staff@example.com',
+      password: 'Password123!',
+    });
+    const staffHeaders = authHeaders(staffLogin.body.data.accessToken);
+
+    const makeScanRequest = () => request(app)
+      .post(`/api/events/${eventId}/scanner/scan`)
+      .set(staffHeaders)
+      .send({ code: qrCode });
+
+    const responses = await Promise.all([
+      makeScanRequest(),
+      makeScanRequest(),
+      makeScanRequest()
+    ]);
+
+    let successCount = 0;
+    let alreadyScannedCount = 0;
+
+    responses.forEach(r => {
+      if (r.status === 200 && r.body.data?.status === 'valid') successCount++;
+      if (r.status === 200 && r.body.data?.status === 'already_used') alreadyScannedCount++;
+    });
+
+    expect(successCount).toBe(1);
+    expect(alreadyScannedCount).toBe(2);
+  });
 });

@@ -1,0 +1,128 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import crypto from 'crypto';
+import {
+  mapMercadoPagoStatus,
+  normalizeAmount,
+  verifyWebhookSignature,
+} from '../../src/services/mercadoPagoService';
+import { AppError } from '../../src/middleware/errorHandler';
+
+describe('Mercado Pago Service Unit Tests', () => {
+  describe('normalizeAmount', () => {
+    it('should normalize valid numbers to 2 decimals', () => {
+      expect(normalizeAmount(100)).toBe(100.00);
+      expect(normalizeAmount(100.123)).toBe(100.12);
+      expect(normalizeAmount('50.5')).toBe(50.50);
+    });
+
+    it('should throw AppError for invalid amounts', () => {
+      expect(() => normalizeAmount(-10)).toThrow(/Monto de pago invalido/);
+      expect(() => normalizeAmount('invalid')).toThrow(/Monto de pago invalido/);
+      expect(() => normalizeAmount(NaN)).toThrow(/Monto de pago invalido/);
+    });
+  });
+
+  describe('mapMercadoPagoStatus', () => {
+    it('should map approved to paid', () => {
+      expect(mapMercadoPagoStatus('approved')).toBe('paid');
+      expect(mapMercadoPagoStatus('APPROVED')).toBe('paid');
+    });
+
+    it('should map pending statuses to pending', () => {
+      expect(mapMercadoPagoStatus('pending')).toBe('pending');
+      expect(mapMercadoPagoStatus('in_process')).toBe('pending');
+    });
+
+    it('should map refunded to refunded', () => {
+      expect(mapMercadoPagoStatus('refunded')).toBe('refunded');
+    });
+
+    it('should map rejected/cancelled to failed', () => {
+      expect(mapMercadoPagoStatus('rejected')).toBe('failed');
+      expect(mapMercadoPagoStatus('cancelled')).toBe('failed');
+      expect(mapMercadoPagoStatus('charged_back')).toBe('failed');
+    });
+
+    it('should map unknown status to failed', () => {
+      expect(mapMercadoPagoStatus('unknown_status')).toBe('failed');
+      expect(mapMercadoPagoStatus(null)).toBe('failed');
+    });
+  });
+
+  describe('verifyWebhookSignature', () => {
+    let originalEnv;
+
+    beforeEach(() => {
+      originalEnv = process.env.MERCADOPAGO_WEBHOOK_SECRET;
+      process.env.MERCADOPAGO_WEBHOOK_SECRET = 'test_secret';
+    });
+
+    afterEach(() => {
+      process.env.MERCADOPAGO_WEBHOOK_SECRET = originalEnv;
+    });
+
+    it('should return true if no secret is configured', () => {
+      process.env.MERCADOPAGO_WEBHOOK_SECRET = '';
+      expect(verifyWebhookSignature({})).toBe(true);
+    });
+
+    it('should throw if headers are missing', () => {
+      const req = { headers: {}, body: { data: { id: '123' } } };
+      expect(() => verifyWebhookSignature(req)).toThrow(/Faltan cabeceras/);
+    });
+
+    it('should throw if signature is malformed', () => {
+      const req = {
+        headers: {
+          'x-signature': 'invalid_format',
+          'x-request-id': 'req123',
+        },
+        body: { data: { id: '123' } },
+      };
+      expect(() => verifyWebhookSignature(req)).toThrow(/malformada/);
+    });
+
+    it('should throw if timestamp is expired (replay attack)', () => {
+      const oldTs = Math.floor(Date.now() / 1000) - 1000; // > 10 min
+      const req = {
+        headers: {
+          'x-signature': `ts=${oldTs},v1=dummy`,
+          'x-request-id': 'req123',
+        },
+        body: { data: { id: '123' } },
+      };
+      expect(() => verifyWebhookSignature(req)).toThrow(/Replay attack detectado/);
+    });
+
+    it('should return true for a valid signature', () => {
+      const ts = Math.floor(Date.now() / 1000);
+      const dataId = 'data123';
+      const requestId = 'req123';
+      const manifest = `id:${dataId};request-id:${requestId};ts:${ts};`;
+      const secret = 'test_secret';
+      const validHmac = crypto.createHmac('sha256', secret).update(manifest).digest('hex');
+
+      const req = {
+        headers: {
+          'x-signature': `ts=${ts},v1=${validHmac}`,
+          'x-request-id': requestId,
+        },
+        body: { data: { id: dataId } },
+      };
+
+      expect(verifyWebhookSignature(req)).toBe(true);
+    });
+
+    it('should throw if signature is invalid (mismatch)', () => {
+      const ts = Math.floor(Date.now() / 1000);
+      const req = {
+        headers: {
+          'x-signature': `ts=${ts},v1=invalid_hmac`,
+          'x-request-id': 'req123',
+        },
+        body: { data: { id: 'data123' } },
+      };
+      expect(() => verifyWebhookSignature(req)).toThrow(/invalida/);
+    });
+  });
+});

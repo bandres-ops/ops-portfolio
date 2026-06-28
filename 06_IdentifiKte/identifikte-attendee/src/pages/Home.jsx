@@ -36,7 +36,7 @@ export default function Home() {
           <h2 className="text-lg text-text-secondary">Hola,</h2>
           <h1 className="text-3xl font-bold text-text-primary">{user?.fullName?.split(' ')[0] || 'Asistente'}</h1>
         </div>
-        <button className="p-3 rounded-full bg-surface-overlay hover:bg-surface-sunken transition-colors">
+        <button className="p-3 rounded-full bg-surface-overlay hover:bg-surface-sunken transition-colors" aria-label="Notificaciones">
           <Bell size={24} className="text-text-primary" />
         </button>
       </header>

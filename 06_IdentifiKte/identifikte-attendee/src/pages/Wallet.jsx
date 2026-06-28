@@ -44,10 +44,10 @@ export default function Wallet() {
           </div>
 
           <div className="flex w-full max-w-sm gap-4">
-            <button className="flex-1 p-4 bg-surface-overlay hover:bg-surface-sunken transition-colors rounded-2xl flex items-center justify-center gap-2 text-base font-semibold">
+            <button className="flex-1 p-4 bg-surface-overlay hover:bg-surface-sunken transition-colors rounded-2xl flex items-center justify-center gap-2 text-base font-semibold" aria-label="Compartir entrada">
               <Share2 size={20} /> Compartir
             </button>
-            <button className="flex-1 p-4 bg-surface-overlay hover:bg-surface-sunken transition-colors rounded-2xl flex items-center justify-center gap-2 text-base font-semibold">
+            <button className="flex-1 p-4 bg-surface-overlay hover:bg-surface-sunken transition-colors rounded-2xl flex items-center justify-center gap-2 text-base font-semibold" aria-label="Guardar entrada">
               <Download size={20} /> Guardar
             </button>
           </div>

@@ -12,14 +12,26 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     const initializeAuth = async () => {
       try {
+        const cachedUser = localStorage.getItem('attendee_profile_cache');
+        if (cachedUser) {
+          setUser(JSON.parse(cachedUser));
+        }
+
         const session = await refreshAuthSession();
         if (session?.accessToken) {
           const profile = await authService.getProfile();
           setUser(profile);
+          localStorage.setItem('attendee_profile_cache', JSON.stringify(profile));
         }
       } catch (err) {
-        setUser(null);
-        clearAccessToken();
+        // If it's a network error, keep the cached user to allow offline QR
+        if (err.message === 'Network Error' || !navigator.onLine) {
+          console.warn('Network error during auth init, keeping cached session');
+        } else {
+          setUser(null);
+          localStorage.removeItem('attendee_profile_cache');
+          clearAccessToken();
+        }
       } finally {
         setLoading(false);
       }
@@ -30,12 +42,14 @@ export const AuthProvider = ({ children }) => {
   const login = async (email, password) => {
     const userData = await authService.login(email, password);
     setUser(userData);
+    localStorage.setItem('attendee_profile_cache', JSON.stringify(userData));
     return userData;
   };
 
   const logout = async () => {
     await authService.logout();
     setUser(null);
+    localStorage.removeItem('attendee_profile_cache');
   };
 
   return (

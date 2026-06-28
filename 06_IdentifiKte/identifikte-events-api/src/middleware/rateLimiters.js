@@ -96,10 +96,10 @@ const adminApiRateLimiter = (() => {
     limit: 300, // Higher limit for authenticated users sharing same office/event Wi-Fi
     standardHeaders: true,
     legacyHeaders: false,
-    keyGenerator: (req) => {
+    keyGenerator: (req, res) => {
       // Use authenticated user ID to avoid blocking staff sharing a single IP (event venue)
       if (req.user?.id) return `user:${req.user.id}`;
-      return req.ip;
+      return rateLimit.ipKeyGenerator(req, res);
     },
     handler: rateLimitHandler('Too many requests. Please slow down.'),
   };

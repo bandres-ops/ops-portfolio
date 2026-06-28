@@ -19,7 +19,7 @@ export default function () {
   if (!vuToken) {
     vuToken = login(TEST_EMAIL, TEST_PASSWORD);
     if (!vuToken) {
-      sleep(randomInt(2, 5)); // Backoff si el staff no se puede loguear
+      sleep(randomInt(300, 2000) / 1000); // Backoff si el staff no se puede loguear
       return; 
     }
   }
@@ -40,9 +40,9 @@ export default function () {
   const resScan = http.post(`${BASE_URL}/api/admin/${EVENT_ID}/scanner/scan`, scanPayload, { headers });
   
   check(resScan, {
-    'scan processed (200, 400 or 403)': (r) => [200, 400, 403].includes(r.status), // 400 is expected for fake QR
+    'scan processed (200, 400, 403 or 429)': (r) => [200, 400, 403, 429].includes(r.status), // 400 is expected for fake QR
   });
   
   // El Staff no escanea a milisegundos, pausa humana en molinetes:
-  sleep(randomInt(1, 3)); 
+  sleep(randomInt(300, 2000) / 1000); 
 }

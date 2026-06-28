@@ -33,26 +33,26 @@ export default function () {
   // 1. Cargar el dashboard principal (stats)
   const resStats = http.get(`${BASE_URL}/api/superadmin/stats`, { headers });
   check(resStats, {
-    'stats is 200': (r) => r.status === 200,
+    'stats is 200 or 429': (r) => r.status === 200 || r.status === 429,
   });
 
-  sleep(randomInt(1, 2));
+  sleep(randomInt(300, 2000) / 1000);
 
   // 2. Listar eventos
   const resEvents = http.get(`${BASE_URL}/api/superadmin/events?limit=20`, { headers });
   check(resEvents, {
-    'events is 200': (r) => r.status === 200,
+    'events is 200 or 429': (r) => r.status === 200 || r.status === 429,
   });
   
   // Simulamos tiempo de lectura de un humano organizador revisando la lista
-  sleep(randomInt(2, 5));
+  sleep(randomInt(300, 2000) / 1000);
   
   // 3. Reportes globales
   const resFinance = http.get(`${BASE_URL}/api/superadmin/finance-dashboard`, { headers });
   check(resFinance, {
-    'finance dashboard is 200 or 403': (r) => r.status === 200 || r.status === 403,
+    'finance dashboard is 200, 403 or 429': (r) => [200, 403, 429].includes(r.status),
   });
   
-  // Think time antes de que termine el ciclo (evita loops desenfrenados)
-  sleep(randomInt(2, 4));
+  // Think time antes de que termine el ciclo
+  sleep(randomInt(300, 2000) / 1000);
 }

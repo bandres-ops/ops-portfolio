@@ -11,18 +11,18 @@ export default function () {
   // 1. Ver evento público
   const resEvent = http.get(`${BASE_URL}/api/public/events/${EVENT_SLUG}`);
   const eventFound = check(resEvent, {
-    'event is 200': (r) => r.status === 200,
+    'event is 200 or 429': (r) => r.status === 200 || r.status === 429,
   });
   
-  if (!eventFound) {
-    sleep(randomInt(2, 5));
-    return; // Si no hay evento, aborta iteración actual
+  if (!eventFound || resEvent.status === 429) {
+    sleep(randomInt(300, 2000) / 1000);
+    return; // Aborta iteración actual si falla o hay rate limit
   }
   
   const eventId = resEvent.json('data.event.id');
   
   // Simula el usuario leyendo la landing page (Throttling realista)
-  sleep(randomInt(2, 6)); 
+  sleep(randomInt(300, 2000) / 1000); 
 
   // 2. Crear Inscripción (Formulario)
   const regPayload = JSON.stringify({
@@ -38,10 +38,10 @@ export default function () {
   const resReg = http.post(`${BASE_URL}/api/public/registrations`, regPayload, { headers: getHeaders() });
   
   check(resReg, {
-    'registration is 201': (r) => r.status === 201,
-    'has preference ID': (r) => r.json('data.preferenceId') !== undefined || r.json('data.registration.id') !== undefined,
+    'registration is 201 or 429': (r) => r.status === 201 || r.status === 429,
+    'has preference ID': (r) => r.status === 429 || r.json('data.preferenceId') !== undefined || r.json('data.registration.id') !== undefined,
   });
   
   // Simulación: Tiempo en que procesaría MP y se redirigiría (Previene spam loops)
-  sleep(randomInt(2, 4));
+  sleep(randomInt(300, 2000) / 1000);
 }

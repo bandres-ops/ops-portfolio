@@ -4,6 +4,7 @@ const { normalizeRegistrationFormSchema, validateRegistrationSubmission } = requ
 const { ensureRegistrationQrCode } = require('../services/registrationQrCode');
 const { queueRegistrationQrEmail } = require('../services/registrationEmail');
 const mercadoPagoService = require('../services/mercadoPagoService');
+const { logger } = require('../config/logger');
 
 const resolveWebhookPaymentId = (req) =>
   req.body?.data?.id ||
@@ -86,10 +87,6 @@ const createRegistrationCheckout = async (req, res, next) => {
     const capacity = Number(event.capacity || 0);
     const occupiedSpots = Number(event.occupied_spots || 0);
 
-    if (capacity > 0 && occupiedSpots >= capacity) {
-      throw new AppError('No hay cupos disponibles', 409, 'SOLD_OUT');
-    }
-
     const normalizedSchema = normalizeRegistrationFormSchema(event.registration_form_schema);
     const { coreValues, additionalData } = validateRegistrationSubmission(normalizedSchema, req.body);
     const calculateRegistrationTotal = require('../services/registrationFormSchema').calculateRegistrationTotal;
@@ -98,6 +95,26 @@ const createRegistrationCheckout = async (req, res, next) => {
     // Save total_amount to additional_data
     additionalData.total_amount = dynamicTotal;
     const amount = mercadoPagoService.normalizeAmount(event.price || 0) + dynamicTotal;
+
+    // Idempotency and Capacity adjustment
+    const existingResult = await client.query(
+      `SELECT id, payment_status FROM registrations WHERE event_id = $1 AND email = $2`,
+      [event.id, coreValues.email.toLowerCase()]
+    );
+    const existing = existingResult.rows[0];
+
+    if (existing && existing.payment_status === 'paid') {
+      throw new AppError('Ya tienes una inscripción pagada para este evento.', 409, 'ALREADY_PAID');
+    }
+
+    let adjustedOccupiedSpots = occupiedSpots;
+    if (existing && existing.payment_status === 'pending') {
+      adjustedOccupiedSpots -= 1;
+    }
+
+    if (capacity > 0 && adjustedOccupiedSpots >= capacity) {
+      throw new AppError('No hay cupos disponibles', 409, 'SOLD_OUT');
+    }
 
     const registrationResult = await client.query(
       `
@@ -112,6 +129,15 @@ const createRegistrationCheckout = async (req, res, next) => {
           payment_status
         )
         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, 'pending')
+        ON CONFLICT (event_id, email) DO UPDATE
+        SET full_name = EXCLUDED.full_name,
+            phone = EXCLUDED.phone,
+            ticket_type = EXCLUDED.ticket_type,
+            ticket_price = EXCLUDED.ticket_price,
+            additional_data = EXCLUDED.additional_data,
+            payment_status = 'pending',
+            updated_at = NOW()
+        WHERE registrations.payment_status IN ('pending', 'failed')
         RETURNING *
       `,
       [
@@ -130,13 +156,7 @@ const createRegistrationCheckout = async (req, res, next) => {
     let qrResult = null;
     let paidRegistration = null;
 
-    if (amount > 0) {
-      checkout = await mercadoPagoService.createCheckoutPreference({
-        event,
-        registration,
-        amount,
-      });
-    } else {
+    if (amount <= 0) {
       const paidRegistrationResult = await client.query(
         `
           UPDATE registrations
@@ -151,25 +171,40 @@ const createRegistrationCheckout = async (req, res, next) => {
 
       paidRegistration = paidRegistrationResult.rows[0];
       qrResult = await ensureRegistrationQrCode(client, paidRegistration);
-    }
 
-    if (amount <= 0 && qrResult) {
-      await queueRegistrationQrEmail(
-        {
-          registration: {
-            ...registration,
-            ...paidRegistration,
-            qr_code: qrResult.qrCode,
-            qr_image_url: qrResult.qrImageUrl,
+      if (qrResult) {
+        await queueRegistrationQrEmail(
+          {
+            registration: {
+              ...registration,
+              ...paidRegistration,
+              qr_code: qrResult.qrCode,
+              qr_image_url: qrResult.qrImageUrl,
+            },
+            event,
+            qrImagePath: qrResult.qrImagePath,
           },
-          event,
-          qrImagePath: qrResult.qrImagePath,
-        },
-        { client }
-      );
+          { client }
+        );
+      }
     }
 
+    // Commit early to release pessimistic lock on 'events'
     await client.query('COMMIT');
+
+    // Make external HTTP call outside the transaction
+    if (amount > 0) {
+      try {
+        checkout = await mercadoPagoService.createCheckoutPreference({
+          event,
+          registration,
+          amount,
+        });
+      } catch (err) {
+        logger.error({ err, registrationId: registration.id }, 'Error creating MP checkout preference');
+        throw new AppError('Error al procesar el pago. Por favor intenta nuevamente.', 502, 'MP_ERROR');
+      }
+    }
 
     res.status(201).json({
       success: true,

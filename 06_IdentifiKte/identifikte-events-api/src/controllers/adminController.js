@@ -320,7 +320,7 @@ const resendRegistrationQr = async (req, res, next) => {
 
 // POST /api/events/:eventId/scanner/scan
 const scanRegistration = async (req, res, next) => {
-  const client = await db.pool.connect();
+
 
   try {
     const { eventId } = req.params;
@@ -332,38 +332,77 @@ const scanRegistration = async (req, res, next) => {
       throw new AppError('Codigo QR requerido', 400, 'VALIDATION_ERROR');
     }
 
-    await client.query('BEGIN');
+    // 1. Intentar actualizar de forma atómica (Happy path)
+    const updateResult = await db.pool.query(
+      `
+        UPDATE registrations
+        SET checked_in = TRUE,
+            checked_in_at = NOW(),
+            updated_at = NOW()
+        WHERE event_id = $1 
+          AND qr_code = $2 
+          AND payment_status = 'paid' 
+          AND checked_in = FALSE
+        RETURNING 
+          id, full_name, email, ticket_type, payment_status, checked_in, checked_in_at
+      `,
+      [eventId, normalizedCode]
+    );
 
-    const registrationResult = await client.query(
+    if (updateResult.rows.length > 0) {
+      const registration = updateResult.rows[0];
+
+      // Insertar el scan log (optimista, no requiere transacción si falla el insert no invalida la entrada)
+      await db.pool.query(
+        `
+          INSERT INTO scans (event_id, staff_id, registration_id, scanned_at)
+          VALUES ($1, $2, $3, NOW())
+        `,
+        [eventId, staffId, registration.id]
+      ).catch(err => {
+        logger.error({ err, registrationId: registration.id }, 'Error insertando scan log, pero checkin fue exitoso');
+      });
+
+      return res.json({
+        success: true,
+        data: {
+          status: 'valid',
+          message: 'Ingreso validado correctamente',
+          code: normalizedCode,
+          checkedInAt: registration.checked_in_at,
+          registration: {
+            id: registration.id,
+            full_name: registration.full_name,
+            email: registration.email,
+            ticket_type: registration.ticket_type,
+            payment_status: registration.payment_status,
+            checked_in: true,
+            checked_in_at: registration.checked_in_at,
+          },
+        },
+      });
+    }
+
+    // 2. Si no se actualizó, averiguamos por qué (Fallbacks lentos pero poco frecuentes)
+    const checkResult = await db.pool.query(
       `
         SELECT
           id,
           full_name,
           email,
-          phone,
           ticket_type,
-          ticket_price,
           payment_status,
-          payment_id,
-          qr_code,
-          qr_image_url,
           checked_in,
-          checked_in_at,
-          paid_at,
-          created_at,
-          updated_at
+          checked_in_at
         FROM registrations
         WHERE event_id = $1 AND qr_code = $2
-        LIMIT 1
-        FOR UPDATE
       `,
       [eventId, normalizedCode]
     );
 
-    const registration = registrationResult.rows[0];
+    const registration = checkResult.rows[0];
 
     if (!registration) {
-      await client.query('ROLLBACK');
       return res.json({
         success: true,
         data: {
@@ -375,7 +414,6 @@ const scanRegistration = async (req, res, next) => {
     }
 
     if (registration.payment_status !== 'paid') {
-      await client.query('ROLLBACK');
       return res.json({
         success: true,
         data: {
@@ -396,7 +434,6 @@ const scanRegistration = async (req, res, next) => {
     }
 
     if (registration.checked_in) {
-      await client.query('ROLLBACK');
       return res.json({
         success: true,
         data: {
@@ -416,64 +453,10 @@ const scanRegistration = async (req, res, next) => {
       });
     }
 
-    const checkedInAt = new Date().toISOString();
-
-    await client.query(
-      `
-        UPDATE registrations
-        SET checked_in = TRUE,
-            checked_in_at = NOW(),
-            updated_at = NOW()
-        WHERE id = $1
-      `,
-      [registration.id]
-    );
-
-    await client.query(
-      `
-        INSERT INTO scans (event_id, staff_id, registration_id, scanned_at)
-        VALUES ($1, $2, $3, NOW())
-      `,
-      [eventId, staffId, registration.id]
-    );
-
-    await client.query('COMMIT');
-
-    return res.json({
-      success: true,
-      data: {
-        status: 'valid',
-        message: 'Ingreso validado correctamente',
-        code: normalizedCode,
-        checkedInAt,
-        registration: {
-          id: registration.id,
-          full_name: registration.full_name,
-          email: registration.email,
-          phone: registration.phone,
-          ticket_type: registration.ticket_type,
-          ticket_price: registration.ticket_price,
-          payment_status: registration.payment_status,
-          checked_in: true,
-          checked_in_at: checkedInAt,
-          paid_at: registration.paid_at,
-          qr_code: registration.qr_code,
-          qr_image_url: registration.qr_image_url,
-          created_at: registration.created_at,
-          updated_at: registration.updated_at,
-        },
-      },
-    });
+    // Esto nunca debería alcanzarse
+    throw new AppError('Error desconocido al validar QR', 500);
   } catch (err) {
-    try {
-      await client.query('ROLLBACK');
-    } catch {
-      // Ignore rollback errors.
-    }
-
     next(err);
-  } finally {
-    client.release();
   }
 };
 

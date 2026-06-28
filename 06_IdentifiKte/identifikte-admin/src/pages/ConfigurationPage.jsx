@@ -123,9 +123,7 @@ export default function ConfigurationPage() {
       const formData = new FormData();
       formData.append('file', file);
       
-      const res = await api.post(`/api/events/${eventId}/settings/upload-logo`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
+      const res = await api.post(`/api/events/${eventId}/settings/upload-logo`, formData);
       
       const newLogoUrl = res.data.data.url;
       setSettings(prev => ({ ...prev, logo_url: newLogoUrl }));
@@ -211,7 +209,7 @@ export default function ConfigurationPage() {
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
             
             {activeModal === 'billing' && (
-              <div className="bg-surface-white rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto border border-border-default shadow-2xl relative">
+              <div className="bg-surface-base rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto border border-border-default shadow-2xl relative">
                 <button onClick={() => setActiveModal(null)} className="absolute top-6 right-6 text-text-secondary hover:text-text-primary">
                   <X size={20} />
                 </button>
@@ -395,7 +393,7 @@ export default function ConfigurationPage() {
             )}
 
             {activeModal === 'domain' && (
-              <div className="bg-surface-white rounded-2xl w-full max-w-lg overflow-hidden border border-border-default shadow-2xl relative">
+              <div className="bg-surface-base rounded-2xl w-full max-w-lg overflow-hidden border border-border-default shadow-2xl relative">
                 <button onClick={() => setActiveModal(null)} className="absolute top-6 right-6 text-text-secondary hover:text-text-primary">
                   <X size={20} />
                 </button>
@@ -431,7 +429,7 @@ export default function ConfigurationPage() {
             )}
 
             {activeModal === 'identity' && (
-              <div className="bg-surface-white rounded-2xl w-full max-w-xl overflow-hidden border border-border-default shadow-2xl relative">
+              <div className="bg-surface-base rounded-2xl w-full max-w-xl overflow-hidden border border-border-default shadow-2xl relative">
                 <button onClick={() => setActiveModal(null)} className="absolute top-6 right-6 text-text-secondary hover:text-text-primary z-10">
                   <X size={20} />
                 </button>

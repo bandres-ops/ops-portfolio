@@ -605,7 +605,7 @@ const updateEventSettings = async (req, res, next) => {
     const { rows } = await db.query(
       `
       UPDATE events
-      SET settings = settings || $1::jsonb, updated_at = NOW()
+      SET settings = COALESCE(settings, '{}'::jsonb) || $1::jsonb, updated_at = NOW()
       WHERE id = $2
       RETURNING *
       `,

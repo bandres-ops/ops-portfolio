@@ -3,6 +3,11 @@ import { useEffect, useRef } from 'react';
 export const Dialog = ({ isOpen, onClose, title, children }) => {
   const dialogRef = useRef(null);
 
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
   useEffect(() => {
     if (!isOpen) return;
     
@@ -15,7 +20,7 @@ export const Dialog = ({ isOpen, onClose, title, children }) => {
     const lastElement = focusableElements[focusableElements.length - 1];
 
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
       if (e.key === 'Tab') {
         if (focusableElements.length === 0) {
           e.preventDefault();
@@ -48,7 +53,7 @@ export const Dialog = ({ isOpen, onClose, title, children }) => {
     });
 
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

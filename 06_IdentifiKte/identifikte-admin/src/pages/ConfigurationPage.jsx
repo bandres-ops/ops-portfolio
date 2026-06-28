@@ -144,6 +144,15 @@ export default function ConfigurationPage() {
     </div>
   );
 
+  const getFullLogoUrl = (url) => {
+    if (!url) return '';
+    if (url.startsWith('/')) {
+      const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+      return `${baseUrl}${url}`;
+    }
+    return url;
+  };
+
   return (
     <div className="flex h-screen bg-surface-base font-sans">
       <Sidebar eventId={eventId} />
@@ -153,7 +162,7 @@ export default function ConfigurationPage() {
           
           <div className="flex flex-col items-center mb-12 text-center">
             {settings.logo_url ? (
-              <img src={settings.logo_url} alt="Logo" className="w-24 h-24 rounded-full object-cover border-4 border-brand-primary/20 mb-4 shadow-lg" />
+              <img src={getFullLogoUrl(settings.logo_url)} alt="Logo" className="w-24 h-24 rounded-full object-cover border-4 border-brand-primary/20 mb-4 shadow-lg" />
             ) : (
               <div className="w-24 h-24 rounded-full bg-surface-overlay border border-border-default flex items-center justify-center mb-4">
                 <Palette className="w-8 h-8 text-text-tertiary" />
@@ -449,7 +458,7 @@ export default function ConfigurationPage() {
                       <div className="flex items-center gap-4">
                         <div className="w-20 h-20 bg-surface-overlay rounded-xl border border-border-default flex items-center justify-center overflow-hidden shrink-0">
                           {settings.logo_url ? (
-                            <img src={settings.logo_url} alt="Logo" className="w-full h-full object-cover" />
+                            <img src={getFullLogoUrl(settings.logo_url)} alt="Logo" className="w-full h-full object-cover" />
                           ) : (
                             <Palette className="w-6 h-6 text-text-tertiary" />
                           )}

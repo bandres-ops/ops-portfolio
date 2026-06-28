@@ -1,0 +1,99 @@
+name: Performance Audit (k6)
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: 'Escenario de k6 a ejecutar'
+        required: true
+        default: 'smoke'
+        type: choice
+        options:
+          - smoke
+          - load
+          - stress
+          - spike
+
+jobs:
+  load-test:
+    runs-on: ubuntu-latest
+    
+    # Se levanta la infraestructura igual que en E2E para tener donde pegar
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: identifikte_user
+          POSTGRES_PASSWORD: identifikte_password
+          POSTGRES_DB: identifikte_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Setup & Migrate Database
+        working-directory: ./identifikte-events-api
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_USER: identifikte_user
+          DB_PASS: identifikte_password
+          DB_NAME: identifikte_db
+        run: npm run db:migrate
+
+      - name: Start API in background
+        working-directory: ./identifikte-events-api
+        env:
+          NODE_ENV: test
+          PORT: 3000
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_USER: identifikte_user
+          DB_PASS: identifikte_password
+          DB_NAME: identifikte_db
+          REDIS_HOST: localhost
+          REDIS_PORT: 6379
+          JWT_SECRET: load_test_secret_for_ci_pipeline
+        run: |
+          npm run start &
+          # Esperar a que levante
+          npx wait-on tcp:3000
+
+      - name: Install k6
+        run: |
+          sudo gpg -k
+          sudo gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
+          echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
+          sudo apt-get update
+          sudo apt-get install k6
+
+      - name: Run k6 Auth Flow
+        env:
+          SCENARIO: ${{ inputs.scenario }}
+          TEST_EMAIL: 'admin@identifikte.com' # Debería crearse programáticamente en un seeder
+          TEST_PASSWORD: 'password'
+        run: k6 run performance/flows/auth.js
+
+      - name: Run k6 Attendee Flow
+        env:
+          SCENARIO: ${{ inputs.scenario }}
+        run: k6 run performance/flows/attendee.js

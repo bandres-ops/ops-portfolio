@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, memo } from 'react';
 import { Edit2, UserCheck, UserX } from 'lucide-react';
 import { PERMISSION_METADATA, ROLE_LABELS, STATUS_LABELS } from './staffConstants';
 import { Badge } from '../../components/ui/Badge';
@@ -53,7 +53,7 @@ export default function StaffTable({
   );
 }
 
-function StaffRow({ staff, onEdit, onDeactivate, onReactivate, showActions, canUpdateStaff, canDeleteStaff }) {
+const StaffRow = memo(function StaffRow({ staff, onEdit, onDeactivate, onReactivate, showActions, canUpdateStaff, canDeleteStaff }) {
   const roleData = ROLE_LABELS[staff.role] || { label: staff.role };
   const isCoordinator = staff.role === 'coordinator';
   const isLead = staff.role === 'lead';
@@ -165,4 +165,4 @@ function StaffRow({ staff, onEdit, onDeactivate, onReactivate, showActions, canU
       )}
     </tr>
   );
-}
+});

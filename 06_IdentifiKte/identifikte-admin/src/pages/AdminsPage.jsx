@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, memo } from 'react';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
 import { Plus, Search, Pencil, Power, Loader2, AlertCircle } from 'lucide-react';
@@ -178,6 +178,48 @@ function ConfirmToggleModal({ admin, onClose, onConfirm, loading }) {
   );
 }
 
+// ── AdminRow Component ─────────────────────────────────────────────────────────
+
+const AdminRow = memo(function AdminRow({ admin, setModal }) {
+  return (
+    <tr className="hover:bg-surface-overlay transition-colors duration-instant group">
+      <td className="px-6 py-4 font-medium text-text-primary">{admin.name}</td>
+      <td className="px-6 py-4 font-mono text-xs">{admin.email}</td>
+      <td className="px-6 py-4">
+        <Badge variant={admin.status === 'active' ? 'success' : 'default'}>
+          {admin.status === 'active' ? 'Activo' : 'Inactivo'}
+        </Badge>
+      </td>
+      <td className="px-6 py-4 font-mono text-xs hidden md:table-cell">
+        {new Date(admin.createdAt).toLocaleDateString('es-AR')}
+      </td>
+      <td className="px-6 py-4 text-right">
+        <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-fast">
+          <Button
+            id={`btn-edit-admin-${admin.id}`}
+            variant="ghost"
+            size="compact"
+            title="Editar"
+            onClick={() => setModal({ type: 'edit', admin })}
+          >
+            <Pencil size={15} />
+          </Button>
+          <Button
+            id={`btn-toggle-admin-${admin.id}`}
+            variant="ghost"
+            size="compact"
+            className={admin.status === 'active' ? 'text-semantic-error hover:bg-semantic-error/10' : 'text-semantic-success hover:bg-semantic-success/10'}
+            title={admin.status === 'active' ? 'Desactivar' : 'Activar'}
+            onClick={() => setModal({ type: 'toggle', admin })}
+          >
+            <Power size={15} />
+          </Button>
+        </div>
+      </td>
+    </tr>
+  );
+});
+
 // ── Main Page ──────────────────────────────────────────────────────────────────
 
 export default function AdminsPage() {
@@ -312,41 +354,7 @@ export default function AdminsPage() {
                 </thead>
                 <tbody className="divide-y divide-border-subtle bg-surface-base">
                   {admins.map((admin) => (
-                    <tr key={admin.id} className="hover:bg-surface-overlay transition-colors duration-instant group">
-                      <td className="px-6 py-4 font-medium text-text-primary">{admin.name}</td>
-                      <td className="px-6 py-4 font-mono text-xs">{admin.email}</td>
-                      <td className="px-6 py-4">
-                        <Badge variant={admin.status === 'active' ? 'success' : 'default'}>
-                          {admin.status === 'active' ? 'Activo' : 'Inactivo'}
-                        </Badge>
-                      </td>
-                      <td className="px-6 py-4 font-mono text-xs hidden md:table-cell">
-                        {new Date(admin.createdAt).toLocaleDateString('es-AR')}
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-fast">
-                          <Button
-                            id={`btn-edit-admin-${admin.id}`}
-                            variant="ghost"
-                            size="compact"
-                            title="Editar"
-                            onClick={() => setModal({ type: 'edit', admin })}
-                          >
-                            <Pencil size={15} />
-                          </Button>
-                          <Button
-                            id={`btn-toggle-admin-${admin.id}`}
-                            variant="ghost"
-                            size="compact"
-                            className={admin.status === 'active' ? 'text-semantic-error hover:bg-semantic-error/10' : 'text-semantic-success hover:bg-semantic-success/10'}
-                            title={admin.status === 'active' ? 'Desactivar' : 'Activar'}
-                            onClick={() => setModal({ type: 'toggle', admin })}
-                          >
-                            <Power size={15} />
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
+                    <AdminRow key={admin.id} admin={admin} setModal={setModal} />
                   ))}
                 </tbody>
               </table>

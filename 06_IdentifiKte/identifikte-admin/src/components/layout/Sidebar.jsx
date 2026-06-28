@@ -95,8 +95,12 @@ export const Sidebar = ({ eventId, className = '' }) => {
       return links;
     }
 
-    if (user?.accessScope === 'superadmin' || user?.accessScope === 'admin') {
+    if (user?.accessScope === 'superadmin') {
       return superadminNav;
+    }
+
+    if (user?.accessScope === 'admin') {
+      return [{ to: '/dashboard', label: 'Mis Eventos', icon: LayoutDashboard }];
     }
 
     const nextEventId = user?.eventId;

@@ -33,7 +33,7 @@ const onlySuperadmin = requireRole('superadmin');
 
 router.use(requireAuth);
 
-router.get('/stats', onlySuperadmin, getStats);
+router.get('/stats', requireRole('superadmin', 'admin'), getStats);
 router.get('/finance-dashboard', onlySuperadmin, getSuperadminFinanceDashboard);
 router.get('/finance-dashboard/export', onlySuperadmin, validateRequest(exportFinanceDashboardValidation), exportSuperadminFinanceDashboard);
 router.get('/admins', onlySuperadmin, validateRequest(getSuperadminAdminsValidation), getSuperadminAdmins);

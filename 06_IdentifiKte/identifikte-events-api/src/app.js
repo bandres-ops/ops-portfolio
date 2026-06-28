@@ -8,13 +8,13 @@ const { errorHandler } = require('./middleware/errorHandler');
 const { apiRateLimiter, adminApiRateLimiter } = require('./middleware/rateLimiters');
 const helmet = require('helmet');
 const compression = require('compression');
+const { initSentry, Sentry } = require('./config/sentry');
 
 const authRoutes = require('./routes/auth');
 const superadminRoutes = require('./routes/superadmin');
 const adminRoutes = require('./routes/admin');
 const publicRoutes = require('./routes/public');
 const systemRoutes = require('./routes/system');
-const healthRoutes = require('./routes/health');
 
 const app = express();
 
@@ -31,6 +31,12 @@ const noopIo = {
 app.set('io', noopIo);
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
+
+const sentryEnabled = initSentry(app);
+if (sentryEnabled) {
+  app.use(Sentry.Handlers.requestHandler());
+  app.use(Sentry.Handlers.tracingHandler());
+}
 
 app.use(helmet({
   crossOriginResourcePolicy: { policy: "cross-origin" },
@@ -77,13 +83,16 @@ app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
 app.use(systemRoutes);
 
 app.use('/api', apiRateLimiter);
-app.use('/health', healthRoutes);
 app.use('/api/auth', authRoutes);
 // Use user_id-keyed rate limiter for authenticated routes to prevent
 // blocking staff sharing event venue Wi-Fi (shared IP problem)
 app.use('/api/superadmin', adminApiRateLimiter, superadminRoutes);
 app.use('/api/events', adminApiRateLimiter, adminRoutes);
 app.use('/api/public', publicRoutes);
+
+if (sentryEnabled) {
+  app.use(Sentry.Handlers.errorHandler());
+}
 
 app.use(errorHandler);
 

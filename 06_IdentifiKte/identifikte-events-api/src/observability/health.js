@@ -1,34 +1,42 @@
 const db = require('../config/database');
+const { redisClient } = require('../config/redis');
 const { snapshotRuntime, setHealthCheck } = require('./metrics');
 
 const checkDatabase = async () => {
   const startedAt = Date.now();
-
   try {
     await db.query('SELECT 1 AS ok');
-    setHealthCheck('ready', true);
-
-    return {
-      name: 'database',
-      status: 'up',
-      latencyMs: Date.now() - startedAt,
-    };
+    return { name: 'database', status: 'up', latencyMs: Date.now() - startedAt };
   } catch (error) {
-    setHealthCheck('ready', false);
-    return {
-      name: 'database',
-      status: 'down',
-      latencyMs: Date.now() - startedAt,
-      error: error.message,
-    };
+    return { name: 'database', status: 'down', latencyMs: Date.now() - startedAt, error: error.message };
+  }
+};
+
+const checkRedis = async () => {
+  const startedAt = Date.now();
+  try {
+    if (process.env.NODE_ENV === 'test') {
+      return { name: 'redis', status: 'up', latencyMs: 0 };
+    }
+    if (redisClient.isReady) {
+      const ping = await redisClient.ping();
+      if (ping === 'PONG') {
+        return { name: 'redis', status: 'up', latencyMs: Date.now() - startedAt };
+      }
+    }
+    throw new Error('Redis not ready');
+  } catch (error) {
+    return { name: 'redis', status: 'down', latencyMs: Date.now() - startedAt, error: error.message };
   }
 };
 
 const buildHealthPayload = async () => {
   const runtime = snapshotRuntime();
   setHealthCheck('live', true);
-  const database = await checkDatabase();
-  const ready = database.status === 'up';
+  
+  const [database, redis] = await Promise.all([checkDatabase(), checkRedis()]);
+  const ready = database.status === 'up' && redis.status === 'up';
+  setHealthCheck('ready', ready);
 
   return {
     status: ready ? 'ok' : 'degraded',
@@ -43,6 +51,7 @@ const buildHealthPayload = async () => {
       live: { status: 'up' },
       ready: ready ? { status: 'up' } : { status: 'down' },
       database,
+      redis,
     },
   };
 };

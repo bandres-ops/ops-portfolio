@@ -10,6 +10,7 @@ const { recordUnhandledError } = require('./observability/metrics');
 const { resolveEventAccess, verifyAccessToken } = require('./middleware/auth');
 const { createAdapter } = require('@socket.io/redis-adapter');
 const { redisClient, USE_REDIS } = require('./config/redis');
+const { Sentry } = require('./config/sentry');
 
 // Schema for validating location update payloads from staff sockets.
 const locationPayloadSchema = z.object({
@@ -52,12 +53,14 @@ const shutdown = (signal, error = null) => {
 
 process.on('uncaughtException', (error) => {
   recordUnhandledError('uncaught_exception');
+  if (process.env.SENTRY_DSN) Sentry.captureException(error);
   shutdown('uncaughtException', error);
 });
 
 process.on('unhandledRejection', (reason) => {
   recordUnhandledError('unhandled_rejection');
   const error = reason instanceof Error ? reason : new Error(String(reason));
+  if (process.env.SENTRY_DSN) Sentry.captureException(error);
   shutdown('unhandledRejection', error);
 });
 

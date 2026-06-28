@@ -18,16 +18,25 @@ const storage = multer.diskStorage({
   },
 });
 
+// SVG removed: can contain embedded JavaScript (<script>, event handlers)
 const ALLOWED_MIME_TYPES = [
   'image/jpeg',
   'image/png',
   'image/gif',
   'image/webp',
-  'image/svg+xml',
   'application/pdf',
 ];
 
-const ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.pdf'];
+const ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.pdf'];
+
+// Magic byte signatures for file type verification
+const MAGIC_BYTES = {
+  'image/jpeg': [Buffer.from([0xFF, 0xD8, 0xFF])],
+  'image/png': [Buffer.from([0x89, 0x50, 0x4E, 0x47])],
+  'image/gif': [Buffer.from('GIF87a'), Buffer.from('GIF89a')],
+  'image/webp': [Buffer.from('RIFF')], // RIFF....WEBP
+  'application/pdf': [Buffer.from('%PDF')],
+};
 
 const fileFilter = (req, file, cb) => {
   const ext = path.extname(file.originalname).toLowerCase();
@@ -41,6 +50,47 @@ const fileFilter = (req, file, cb) => {
   }
 };
 
+/**
+ * Validates uploaded file's actual content against known magic byte signatures.
+ * Must be used AFTER multer has written the file to disk.
+ */
+const validateMagicBytes = (req, res, next) => {
+  if (!req.file) return next();
+
+  const filePath = req.file.path;
+  const declaredMime = req.file.mimetype;
+  const signatures = MAGIC_BYTES[declaredMime];
+
+  if (!signatures) {
+    // No magic bytes check available for this type — allow (already passed mime+ext)
+    return next();
+  }
+
+  const fd = fs.openSync(filePath, 'r');
+  try {
+    const maxLen = Math.max(...signatures.map((s) => s.length));
+    const header = Buffer.alloc(maxLen);
+    fs.readSync(fd, header, 0, maxLen, 0);
+
+    const match = signatures.some((sig) => header.subarray(0, sig.length).equals(sig));
+    if (!match) {
+      // Delete the fraudulent file immediately
+      fs.unlinkSync(filePath);
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'INVALID_FILE_CONTENT',
+          message: 'El contenido del archivo no coincide con su tipo declarado.',
+        },
+      });
+    }
+
+    next();
+  } finally {
+    fs.closeSync(fd);
+  }
+};
+
 const uploadMiddleware = multer({
   storage: storage,
   limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB
@@ -49,4 +99,5 @@ const uploadMiddleware = multer({
 
 module.exports = {
   uploadMiddleware,
+  validateMagicBytes,
 };

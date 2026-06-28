@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const db = require('../config/database');
+const { JWT_SECRET } = require('../config/env');
 
 const PERMISSIONS = {
   REGISTRATIONS_READ: 'registrations.read',
@@ -132,7 +133,7 @@ const verifyAccessToken = async (token) => {
 
   let decoded;
   try {
-    decoded = jwt.verify(token, process.env.JWT_SECRET);
+    decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
   } catch {
     throw createAuthError('INVALID_TOKEN', 'Token invalido o expirado');
   }

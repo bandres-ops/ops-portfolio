@@ -4,6 +4,7 @@ const bcrypt = require('bcryptjs');
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
 const { refreshCookieOptions } = require('../config/refreshCookieOptions');
+const { JWT_REFRESH_SECRET } = require('../config/env');
 const { queuePasswordResetEmail } = require('../services/passwordResetEmail');
 const { resolveEventAccess } = require('../middleware/auth');
 const {
@@ -387,7 +388,7 @@ const refresh = async (req, res, next) => {
 
     let decoded;
     try {
-      decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
+      decoded = jwt.verify(refreshToken, JWT_REFRESH_SECRET, { algorithms: ['HS256'] });
     } catch {
       throw new AppError('Refresh token invalido o expirado', 401, 'INVALID_REFRESH_TOKEN');
     }

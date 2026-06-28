@@ -1,14 +1,8 @@
 const { logger } = require('../config/logger');
 const { recordError } = require('../observability/metrics');
-const fs = require('fs');
 
 const errorHandler = (err, req, res, next) => {
-  fs.writeFileSync('last_error.json', JSON.stringify({
-    message: err.message,
-    stack: err.stack,
-    name: err.name,
-    code: err.code
-  }, null, 2));
+
 
   const statusCode = err.statusCode || 500;
   const message = err.message || 'Error interno del servidor';

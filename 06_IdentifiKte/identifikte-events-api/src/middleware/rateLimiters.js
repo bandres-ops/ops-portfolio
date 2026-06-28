@@ -84,6 +84,14 @@ const uploadRateLimiter = createLimiter({
   prefix: 'rl:upload:',
 });
 
+// Protects MercadoPago webhook from DoS attacks
+const webhookRateLimiter = createLimiter({
+  windowMs: 60 * 1000,
+  limit: 30, // 30 req/min for webhooks from MP
+  message: 'Too many webhook requests.',
+  prefix: 'rl:webhook:',
+});
+
 // Rate limiter for authenticated admin/staff routes - uses user_id as key when available.
 // Falls back to IP for unauthenticated requests (should not happen on protected routes).
 const adminApiRateLimiter = (() => {
@@ -121,5 +129,6 @@ module.exports = {
   passwordResetConfirmRateLimiter,
   checkoutRateLimiter,
   uploadRateLimiter,
+  webhookRateLimiter,
   adminApiRateLimiter,
 };

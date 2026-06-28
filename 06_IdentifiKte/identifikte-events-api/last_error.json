@@ -1,6 +1,6 @@
 {
-  "message": "La moneda de pago no coincide",
-  "stack": "Error: La moneda de pago no coincide\n    at mercadoPagoWebhook (C:\\Users\\Brian\\ops-portfolio\\06_IdentifiKte\\identifikte-events-api\\src\\controllers\\mercadoPagoController.js:290:13)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)",
+  "message": "Email o contrasena incorrecta",
+  "stack": "Error: Email o contrasena incorrecta\n    at login (C:\\Users\\Brian\\ops-portfolio\\06_IdentifiKte\\identifikte-events-api\\src\\controllers\\authController.js:207:13)",
   "name": "Error",
-  "code": "CURRENCY_MISMATCH"
+  "code": "INVALID_CREDENTIALS"
 }

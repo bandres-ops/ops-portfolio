@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
+const { JWT_SECRET, JWT_REFRESH_SECRET } = require('../config/env');
 
 const ACCESS_TOKEN_TTL_SECONDS = 60 * 60;
 const REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
@@ -37,8 +38,9 @@ const buildSessionClaims = (user, session) => ({
 const signTokenPair = (user, session) => {
   const claims = buildSessionClaims(user, session);
 
-  const accessToken = jwt.sign(claims, process.env.JWT_SECRET, {
+  const accessToken = jwt.sign(claims, JWT_SECRET, {
     expiresIn: ACCESS_TOKEN_TTL_SECONDS,
+    algorithm: 'HS256',
   });
 
   const refreshToken = jwt.sign(
@@ -46,10 +48,11 @@ const signTokenPair = (user, session) => {
       id: user.id,
       familyId: session.familyId,
     },
-    process.env.JWT_REFRESH_SECRET,
+    JWT_REFRESH_SECRET,
     {
       expiresIn: REFRESH_TOKEN_TTL_SECONDS,
       jwtid: session.sessionId,
+      algorithm: 'HS256',
     }
   );
 
@@ -308,7 +311,7 @@ const logoutSession = async ({ accessToken, refreshToken, req }) =>
       if (refreshToken) {
         let decodedRefresh;
         try {
-          decodedRefresh = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
+          decodedRefresh = jwt.verify(refreshToken, JWT_REFRESH_SECRET, { algorithms: ['HS256'] });
         } catch {
           decodedRefresh = null;
         }
@@ -326,7 +329,7 @@ const logoutSession = async ({ accessToken, refreshToken, req }) =>
 
       if (accessToken) {
         try {
-          const decodedAccess = jwt.verify(accessToken, process.env.JWT_SECRET);
+          const decodedAccess = jwt.verify(accessToken, JWT_SECRET, { algorithms: ['HS256'] });
           if (targetUserId && decodedAccess.id && targetUserId !== decodedAccess.id) {
             throw new AppError('Token inválido o expirado', 401, 'INVALID_TOKEN');
           }

@@ -285,6 +285,15 @@ export default function PublicEventPage() {
     );
   }
 
+  const getFullLogoUrl = (url) => {
+    if (!url) return '';
+    if (url.startsWith('/')) {
+      const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+      return `${baseUrl}${url}`;
+    }
+    return url;
+  };
+
   const { name: title, description, startDate, endDate, location, capacity, coverUrl } = event;
   const isSoldOut = capacity !== null && capacity <= 0;
   

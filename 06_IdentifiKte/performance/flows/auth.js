@@ -16,13 +16,13 @@ export default function () {
   sleep(1);
 
   // 2. Refresh Token
-  const refreshUrl = `${BASE_URL}/api/public/refresh-token`;
+  const refreshUrl = `${BASE_URL}/api/auth/refresh`;
   const res = http.post(refreshUrl, null, { headers: getHeaders(token) });
-  
+
   check(res, {
     'refresh is 200': (r) => r.status === 200,
     'refresh returns new token': (r) => r.json('data.accessToken') !== undefined,
   });
-  
+
   sleep(1);
 }

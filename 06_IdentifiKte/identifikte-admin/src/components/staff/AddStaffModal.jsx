@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Copy } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import PermissionsGrid from './PermissionsGrid';
 import { DEFAULT_ROLE_PERMISSIONS, ROLE_OPTIONS } from './staffConstants';
@@ -27,6 +27,7 @@ export default function AddStaffModal({ onClose, onSubmit }) {
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
+  const [successData, setSuccessData] = useState(null);
 
   const handleRoleChange = (e) => {
     const r = e.target.value;
@@ -47,14 +48,23 @@ export default function AddStaffModal({ onClose, onSubmit }) {
 
     setLoading(true);
     try {
-      await onSubmit({
+      const response = await onSubmit({
         fullName: fullName.trim(),
         email: email.trim().toLowerCase(),
         role,
         permissions,
       });
+      
       toast.success(`Staff "${fullName.trim()}" agregado correctamente.`);
-      onClose();
+      
+      if (response?.data?.credentials?.temporaryPassword) {
+        setSuccessData({
+          email: response.data.credentials.email,
+          password: response.data.credentials.temporaryPassword
+        });
+      } else {
+        onClose();
+      }
     } catch (err) {
       const msg = err.response?.data?.error?.message || 'No se pudo agregar al staff. Revisá los datos.';
       setSubmitError(msg);
@@ -72,14 +82,54 @@ export default function AddStaffModal({ onClose, onSubmit }) {
       description="Asigná accesos y credenciales para el nuevo miembro."
       className="max-w-3xl"
     >
-      {submitError && (
+      {submitError && !successData && (
         <div className="flex items-center gap-2 p-3 mb-4 text-sm text-semantic-error bg-semantic-error/10 border border-semantic-error/20 rounded-md">
           <AlertCircle size={16} className="shrink-0" />
           <span>{submitError}</span>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-6 mt-4">
+      {successData ? (
+        <div className="flex flex-col items-center text-center py-6 space-y-4">
+          <div className="w-16 h-16 bg-semantic-success/10 text-semantic-success rounded-full flex items-center justify-center mb-2">
+            <CheckCircle2 size={32} />
+          </div>
+          <h3 className="text-xl font-bold text-text-primary">Staff creado con éxito</h3>
+          <p className="text-sm text-text-secondary max-w-md">
+            Comparte estas credenciales temporales con el nuevo miembro del staff para que pueda acceder a la aplicación móvil.
+          </p>
+          
+          <div className="w-full bg-surface-base border border-border-default rounded-xl p-4 mt-4 text-left">
+            <div className="mb-3">
+              <span className="text-xs text-text-tertiary uppercase font-bold tracking-wider">Email</span>
+              <div className="text-sm font-medium text-text-primary mt-1">{successData.email}</div>
+            </div>
+            <div>
+              <span className="text-xs text-text-tertiary uppercase font-bold tracking-wider">Contraseña Temporal</span>
+              <div className="flex items-center justify-between mt-1">
+                <code className="text-lg font-mono font-bold text-brand-primary">{successData.password}</code>
+                <Button 
+                  variant="secondary" 
+                  size="sm" 
+                  onClick={() => {
+                    navigator.clipboard.writeText(`Email: ${successData.email}\nContraseña: ${successData.password}`);
+                    toast.success('Credenciales copiadas al portapapeles');
+                  }}
+                >
+                  <Copy size={16} className="mr-2" /> Copiar
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-4 w-full">
+            <Button variant="primary" className="w-full" onClick={onClose}>
+              Entendido, cerrar
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} noValidate className="space-y-6 mt-4">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <label htmlFor="add-staff-fullname" className="text-sm font-medium text-text-primary">Nombre Completo</label>
@@ -146,6 +196,7 @@ export default function AddStaffModal({ onClose, onSubmit }) {
           </Button>
         </div>
       </form>
+      )}
     </Dialog>
   );
 }

@@ -33,8 +33,9 @@ export function useStaff(eventId) {
   }, [fetchStaff]);
 
   const createStaff = useCallback(async (payload) => {
-    await api.post(`/api/events/${eventId}/staff`, payload);
+    const response = await api.post(`/api/events/${eventId}/staff`, payload);
     await fetchStaff();
+    return response.data;
   }, [eventId, fetchStaff]);
 
   const updateStaff = useCallback(async (staffId, payload) => {

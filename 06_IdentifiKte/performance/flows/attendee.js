@@ -30,7 +30,7 @@ export default function () {
     formData: {
       full_name: `LoadTest ${randomString(5)}`,
       email: `test-${randomString(6)}@loadtest.com`,
-      phone: `+5411${randomString(8, '0123456789')}`,
+      phone: `+5411${Math.floor(Math.random() * 100000000)}`,
       ticket_type: 'General',
     },
     paymentMethod: 'mercadopago'

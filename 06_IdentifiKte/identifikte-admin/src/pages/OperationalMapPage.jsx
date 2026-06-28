@@ -526,7 +526,7 @@ export default function OperationalMapPage() {
               <div ref={mapRef} className="absolute inset-0 z-0" style={{ cursor: isEditingCheckpoints ? 'crosshair' : 'grab' }} />
               
               {!loading && !viewLocations.some((location) => location.latitude != null && location.longitude != null) && checkpoints.length === 0 && (
-                <div className="absolute inset-5 flex items-center justify-center bg-surface-white/70 backdrop-blur-md rounded-xl text-text-secondary font-bold z-[400] pointer-events-none">
+                <div className="absolute inset-5 flex items-center justify-center bg-surface-base/80 rounded-xl text-text-secondary font-bold z-[400] pointer-events-none border border-border-subtle shadow-sm">
                   Todavía no hay ubicaciones ni puntos de control.
                 </div>
               )}

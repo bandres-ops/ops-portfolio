@@ -3,6 +3,7 @@ import { LogOut, QrCode, Search, Map, Battery, BatteryCharging, Wifi, WifiOff, N
 import { useAuth } from '../context/AuthContext';
 import { useLocationReporter } from '../context/LocationContext';
 import { useTelemetry } from '../hooks/useTelemetry';
+import logo from '../assets/logo.svg';
 
 export function MobileShell({ eventName, children, eventId }) {
   const { user, logout } = useAuth();
@@ -35,9 +36,12 @@ export function MobileShell({ eventName, children, eventId }) {
       </div>
 
       <header className="mobile-topbar">
-        <div>
-          <div className="topbar-kicker">IdentifiKte Staff</div>
-          <h1>{eventName || 'Evento'}</h1>
+        <div className="flex items-center gap-2">
+          <img src={logo} alt="IdentifiKte Logo" className="w-8 h-8 drop-shadow-md" />
+          <div>
+            <div className="topbar-kicker">Staff</div>
+            <h1>{eventName || 'Evento'}</h1>
+          </div>
         </div>
 
         <div className={`status-pill ${location?.connected ? 'online' : 'offline'}`}>

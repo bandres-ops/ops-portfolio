@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Shield, LogIn, Loader2 } from 'lucide-react';
+import { LogIn, Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import logo from '../assets/logo.svg';
 
 export default function LoginPage() {
   const { login, logout } = useAuth();
@@ -40,7 +41,7 @@ export default function LoginPage() {
     <main className="min-h-screen bg-surface-base flex items-center justify-center p-4">
       <div className="w-full max-w-sm">
         <div className="flex flex-col items-center justify-center mb-8">
-          <Shield size={48} className="text-brand-primary mb-2" />
+          <img src={logo} alt="IdentifiKte Logo" className="w-16 h-16 mb-2 drop-shadow-md" />
           <span className="text-2xl font-bold tracking-tight">Staff</span>
         </div>
         

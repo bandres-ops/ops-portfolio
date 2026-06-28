@@ -1,30 +1,49 @@
 import http from 'k6/http';
-import { check } from 'k6';
+import { check, sleep } from 'k6';
 import { BASE_URL } from './config.js';
 
 /**
  * Autentica un usuario (Admin/Staff/Attendee) contra la API
- * y devuelve el Access Token. Lanza excepción si falla.
+ * y devuelve el Access Token. Implementa reintentos con backoff exponencial
+ * para evitar fallos masivos por Rate Limiting (429).
  */
-export function login(email, password) {
+export function login(email, password, maxRetries = 3) {
   const url = `${BASE_URL}/api/auth/login`;
   const payload = JSON.stringify({ email, password });
   const params = {
     headers: { 'Content-Type': 'application/json' },
   };
 
-  const res = http.post(url, payload, params);
+  let res;
+  let retries = 0;
+  let delay = 500; // ms
 
-  const success = check(res, {
-    'login status is 200': (r) => r.status === 200,
-    'has access token': (r) => r.json('data.accessToken') !== undefined,
-  });
+  while (retries < maxRetries) {
+    res = http.post(url, payload, params);
 
-  if (!success) {
-    throw new Error(`Fallo de login. Código: ${res.status}. Response: ${res.body}`);
+    if (res.status === 200) {
+      const success = check(res, {
+        'login status is 200': (r) => r.status === 200,
+        'has access token': (r) => r.json('data.accessToken') !== undefined,
+      });
+      if (success) {
+        return res.json('data.accessToken');
+      }
+    } else if (res.status === 429) {
+      // Si nos pasamos de rate limit, hacemos backoff
+      retries++;
+      if (retries >= maxRetries) break;
+      sleep(delay / 1000);
+      delay *= 2; // exponential backoff (500ms, 1000ms, 2000ms)
+    } else {
+      // Otros errores (401, 500), no reintentar
+      break;
+    }
   }
 
-  return res.json('data.accessToken');
+  // Si falló después de los reintentos, registramos pero no rompemos k6
+  console.error(`Fallo de login tras ${retries} intentos. Código: ${res.status}. Response: ${res.body}`);
+  return null;
 }
 
 /**

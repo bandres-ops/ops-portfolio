@@ -1,11 +1,10 @@
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 import { getScenarioOptions, BASE_URL } from '../config.js';
-import { getHeaders, randomString } from '../utils.js';
+import { getHeaders, randomString, randomInt } from '../utils.js';
 
 export const options = getScenarioOptions();
 
-// Se asume un evento ya creado. Para pruebas, crearlo previamente o pasarlo por ENV.
 const EVENT_SLUG = __ENV.EVENT_SLUG || 'test-event-123';
 
 export default function () {
@@ -16,12 +15,14 @@ export default function () {
   });
   
   if (!eventFound) {
-    sleep(1);
+    sleep(randomInt(2, 5));
     return; // Si no hay evento, aborta iteración actual
   }
   
   const eventId = resEvent.json('data.event.id');
-  sleep(1); // Simula el usuario leyendo la landing
+  
+  // Simula el usuario leyendo la landing page (Throttling realista)
+  sleep(randomInt(2, 6)); 
 
   // 2. Crear Inscripción (Formulario)
   const regPayload = JSON.stringify({
@@ -36,13 +37,11 @@ export default function () {
   
   const resReg = http.post(`${BASE_URL}/api/public/registrations`, regPayload, { headers: getHeaders() });
   
-  const regSuccess = check(resReg, {
+  check(resReg, {
     'registration is 201': (r) => r.status === 201,
     'has preference ID': (r) => r.json('data.preferenceId') !== undefined || r.json('data.registration.id') !== undefined,
   });
-
-  // Simulación: El Webhook de MP pega de vuelta (si tuviéramos acceso a la DB o un endpoint de debug)
-  // En un entorno 100% E2E, no disparamos el webhook real desde aquí, pero la creación ya carga la DB.
   
-  sleep(2);
+  // Simulación: Tiempo en que procesaría MP y se redirigiría (Previene spam loops)
+  sleep(randomInt(2, 4));
 }

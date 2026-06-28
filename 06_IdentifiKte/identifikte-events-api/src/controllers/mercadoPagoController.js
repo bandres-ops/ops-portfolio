@@ -211,6 +211,13 @@ const createRegistrationCheckout = async (req, res, next) => {
 };
 
 const mercadoPagoWebhook = async (req, res, next) => {
+  try {
+    // 1. Validacion de Firma y Replay Attacks
+    mercadoPagoService.verifyWebhookSignature(req);
+  } catch (err) {
+    return res.status(err.statusCode || 403).json({ success: false, error: err.message, code: err.code });
+  }
+
   const client = await db.pool.connect();
 
   try {
@@ -251,9 +258,27 @@ const mercadoPagoWebhook = async (req, res, next) => {
     }
 
     const registration = registrationResult.rows[0];
+
+    // 2. Autenticidad (Metadata validation against our DB)
+    if (payment.metadata?.event_id && payment.metadata.event_id !== registration.event_id) {
+      throw new AppError('El pago pertenece a otro evento', 409, 'EVENT_MISMATCH');
+    }
+
+    const nextStatus = mercadoPagoService.mapMercadoPagoStatus(payment.status);
+    const currentStatus = registration.payment_status;
+
+    // 3. Idempotencia: Si ya estaba pagado y el nuevo status es 'paid', abortar temprano (no error, solo 200 OK silencioso)
+    if (currentStatus === 'paid' && nextStatus === 'paid') {
+      await client.query('ROLLBACK');
+      return res.status(200).json({ success: true, ignored: true, reason: 'already_paid' });
+    }
+
     const expectedAmount = mercadoPagoService.normalizeAmount(registration.ticket_price ?? registration.settings?.price ?? 0);
     const paidAmount = mercadoPagoService.normalizeAmount(payment.transaction_amount ?? payment.total_amount ?? 0);
+    const { MERCADOPAGO_CURRENCY_ID } = require('../config/appConfig');
+    const expectedCurrency = MERCADOPAGO_CURRENCY_ID || 'ARS';
 
+    // 4. Validacion de Monto y Moneda
     if (paidAmount !== expectedAmount) {
       throw new AppError('El monto pagado no coincide con la inscripcion', 409, 'AMOUNT_MISMATCH', {
         expectedAmount,
@@ -261,8 +286,10 @@ const mercadoPagoWebhook = async (req, res, next) => {
       });
     }
 
-    const nextStatus = mercadoPagoService.mapMercadoPagoStatus(payment.status);
-    const currentStatus = registration.payment_status;
+    if (payment.currency_id && payment.currency_id.toUpperCase() !== expectedCurrency.toUpperCase()) {
+      throw new AppError('La moneda de pago no coincide', 409, 'CURRENCY_MISMATCH');
+    }
+
     const statusByPriority = {
       pending: 1,
       failed: 2,

@@ -1,6 +1,6 @@
 {
-  "message": "No hay cupos disponibles",
-  "stack": "Error: No hay cupos disponibles\n    at markPaid (C:\\Users\\Brian\\ops-portfolio\\06_IdentifiKte\\identifikte-events-api\\src\\controllers\\adminController.js:177:17)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)",
+  "message": "La moneda de pago no coincide",
+  "stack": "Error: La moneda de pago no coincide\n    at mercadoPagoWebhook (C:\\Users\\Brian\\ops-portfolio\\06_IdentifiKte\\identifikte-events-api\\src\\controllers\\mercadoPagoController.js:290:13)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)",
   "name": "Error",
-  "code": "SOLD_OUT"
+  "code": "CURRENCY_MISMATCH"
 }

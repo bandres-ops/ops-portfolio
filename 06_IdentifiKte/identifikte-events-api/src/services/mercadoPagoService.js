@@ -3,8 +3,10 @@ const {
   FRONTEND_URL,
   MERCADOPAGO_ACCESS_TOKEN,
   MERCADOPAGO_WEBHOOK_URL,
+  MERCADOPAGO_WEBHOOK_SECRET,
   MERCADOPAGO_CURRENCY_ID,
 } = require('../config/appConfig');
+const crypto = require('crypto');
 
 const MP_API_BASE_URL = 'https://api.mercadopago.com';
 const DEFAULT_CURRENCY = MERCADOPAGO_CURRENCY_ID || 'ARS';
@@ -173,10 +175,65 @@ const mapMercadoPagoStatus = (status) => {
 const getPaymentReferenceId = (payment) =>
   String(payment?.external_reference || payment?.metadata?.registration_id || '').trim();
 
+const verifyWebhookSignature = (req) => {
+  const secret = (MERCADOPAGO_WEBHOOK_SECRET || process.env.MERCADOPAGO_WEBHOOK_SECRET)?.trim();
+  if (!secret) {
+    // If no secret is configured, we can't validate the signature.
+    // As per user policy, if secret exists, validation is mandatory.
+    return true;
+  }
+
+  const signatureHeader = req.headers['x-signature'];
+  const requestId = req.headers['x-request-id'];
+  const dataId = req.body?.data?.id;
+
+  if (!signatureHeader || !requestId || !dataId) {
+    throw new AppError('Faltan cabeceras o datos de firma de Mercado Pago', 403, 'MERCADOPAGO_SIGNATURE_MISSING');
+  }
+
+  // Parse x-signature: "ts=1708866173,v1=..."
+  const parts = signatureHeader.split(',');
+  let ts = '';
+  let v1 = '';
+  for (const part of parts) {
+    const [key, value] = part.split('=');
+    if (key === 'ts') ts = value;
+    if (key === 'v1') v1 = value;
+  }
+
+  if (!ts || !v1) {
+    throw new AppError('Firma de Mercado Pago malformada', 403, 'MERCADOPAGO_SIGNATURE_INVALID');
+  }
+
+  // Replay Attack protection: reject requests older than 10 minutes
+  const currentTime = Math.floor(Date.now() / 1000);
+  if (currentTime - parseInt(ts, 10) > 600) {
+    throw new AppError('Replay attack detectado (timestamp expirado)', 403, 'MERCADOPAGO_TIMESTAMP_EXPIRED');
+  }
+
+  // Build manifest and compare
+  const manifest = `id:${dataId};request-id:${requestId};ts:${ts};`;
+  const hmac = crypto.createHmac('sha256', secret).update(manifest).digest('hex');
+
+  let isValid = false;
+  try {
+    isValid = crypto.timingSafeEqual(Buffer.from(hmac, 'utf8'), Buffer.from(v1, 'utf8'));
+  } catch {
+    isValid = false;
+  }
+
+  if (!isValid) {
+    throw new AppError('Firma de Mercado Pago invalida', 403, 'MERCADOPAGO_SIGNATURE_MISMATCH');
+  }
+
+  return true;
+};
+
 module.exports = {
   createCheckoutPreference,
   fetchPayment,
   mapMercadoPagoStatus,
   getPaymentReferenceId,
   normalizeAmount,
+  verifyWebhookSignature,
 };

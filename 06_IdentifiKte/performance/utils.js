@@ -7,7 +7,7 @@ import { BASE_URL } from './config.js';
  * y devuelve el Access Token. Lanza excepción si falla.
  */
 export function login(email, password) {
-  const url = `${BASE_URL}/api/public/login`;
+  const url = `${BASE_URL}/api/auth/login`;
   const payload = JSON.stringify({ email, password });
   const params = {
     headers: { 'Content-Type': 'application/json' },

@@ -1,6 +1,6 @@
 const xlsx = require('xlsx');
 const db = require('../config/database');
-const { logEvent } = require('../services/logger');
+const { logger } = require('../config/logger');
 
 async function importRegistrations(req, res, next) {
   try {
@@ -98,7 +98,7 @@ async function importRegistrations(req, res, next) {
       client.release();
     }
 
-    logEvent('info', 'Registrations imported', { eventId, imported, updated, skipped });
+    logger.info({ eventId, imported, updated, skipped }, 'Registrations imported');
 
     res.json({
       data: {
@@ -109,7 +109,7 @@ async function importRegistrations(req, res, next) {
       }
     });
   } catch (error) {
-    logEvent('error', 'Error importing registrations', { error: error.message, stack: error.stack });
+    logger.error({ error: error.message, stack: error.stack }, 'Error importing registrations');
     next(error);
   }
 }

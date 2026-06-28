@@ -174,7 +174,7 @@ export default function RegistrationDetailsModal({ registration, isOpen, onClose
                   <span className="w-1 h-4 bg-brand-primary rounded-full shadow-[0_0_5px_rgba(0,255,200,0.6)]"></span>
                   Identidad y Registro
                 </h3>
-                <div className="bg-[#111111] border border-border-subtle rounded-2xl p-5">
+                <div className="bg-surface-overlay border border-border-default rounded-2xl p-5">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-6 gap-x-4">
                     <div>
                       <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
@@ -232,7 +232,7 @@ export default function RegistrationDetailsModal({ registration, isOpen, onClose
                   <span className="w-1 h-4 bg-brand-secondary rounded-full shadow-[0_0_5px_rgba(0,190,255,0.6)]"></span>
                   Contacto y Ubicación
                 </h3>
-                <div className="bg-[#111111] border border-border-subtle rounded-2xl p-5">
+                <div className="bg-surface-overlay border border-border-default rounded-2xl p-5">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-6 gap-x-4">
                     <div>
                       <div className="flex items-center gap-1.5 text-text-tertiary mb-1">

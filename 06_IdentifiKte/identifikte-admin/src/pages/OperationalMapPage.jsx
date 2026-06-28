@@ -12,6 +12,7 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Loader } from '../components/ui/Loader';
+import { MapSearch } from '../components/ui/MapSearch';
 
 import 'leaflet/dist/leaflet.css';
 import {
@@ -59,6 +60,15 @@ export default function OperationalMapPage() {
   useEffect(() => {
     isEditingRef.current = isEditingCheckpoints;
   }, [isEditingCheckpoints]);
+
+  const handleMapSearch = useCallback((lat, lon) => {
+    if (mapInstanceRef.current) {
+      mapInstanceRef.current.flyTo([lat, lon], 14, {
+        animate: true,
+        duration: 1.5
+      });
+    }
+  }, []);
 
   const fetchLocations = async (showSpinner = true, includeHistory = historyEnabled) => {
     if (showSpinner) setLoading(true);
@@ -505,6 +515,7 @@ export default function OperationalMapPage() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-text-secondary bg-surface-base px-3 py-2 rounded-xl border border-border-default">
+                <MapSearch onSelectLocation={handleMapSearch} />
                 <button onClick={toggleFullscreen} className="flex items-center gap-1.5 px-2 py-1 rounded bg-surface-white border border-border-light hover:bg-surface-overlay transition-colors">
                   <Maximize size={12}/> Pantalla Completa
                 </button>

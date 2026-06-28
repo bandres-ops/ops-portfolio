@@ -228,9 +228,7 @@ export default function EventDashboardPage() {
     formData.append('file', file);
 
     try {
-      const { data } = await api.post(`/api/events/${eventId}/imports/registrations`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
+      const { data } = await api.post(`/api/events/${eventId}/imports/registrations`, formData);
       toast.success(data?.data?.message || 'Importación exitosa.');
       await fetchData();
     } catch (err) {

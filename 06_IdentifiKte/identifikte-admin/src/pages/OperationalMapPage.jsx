@@ -470,32 +470,40 @@ export default function OperationalMapPage() {
 
         {/* Stats */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
-          <Card className="flex items-center gap-3 hover:-translate-y-0.5 transition-transform duration-base">
-            <Users size={20} className="text-brand-primary shrink-0" />
+          <Card className="flex items-center gap-4 p-6 hover:-translate-y-0.5 transition-transform duration-base">
+            <div className="w-12 h-12 rounded-xl bg-brand-primary/10 text-brand-primary flex items-center justify-center shrink-0">
+              <Users size={24} />
+            </div>
             <div>
-              <div className="text-xl font-black text-text-primary leading-tight">{activeCount}</div>
-              <div className="text-xs text-text-secondary">Staff activos</div>
+              <div className="text-2xl font-black text-text-primary leading-tight">{activeCount}</div>
+              <div className="text-sm font-bold text-text-secondary">Staff activos</div>
             </div>
           </Card>
-          <Card className="flex items-center gap-3 hover:-translate-y-0.5 transition-transform duration-base">
-            <MapPin size={20} className="text-semantic-success shrink-0" />
+          <Card className="flex items-center gap-4 p-6 hover:-translate-y-0.5 transition-transform duration-base">
+            <div className="w-12 h-12 rounded-xl bg-semantic-success/10 text-semantic-success flex items-center justify-center shrink-0">
+              <MapPin size={24} />
+            </div>
             <div>
-              <div className="text-xl font-black text-text-primary leading-tight">{onlineCount}</div>
-              <div className="text-xs text-text-secondary">En línea</div>
+              <div className="text-2xl font-black text-text-primary leading-tight">{onlineCount}</div>
+              <div className="text-sm font-bold text-text-secondary">En línea</div>
             </div>
           </Card>
-          <Card className="flex items-center gap-3 hover:-translate-y-0.5 transition-transform duration-base">
-            <Clock3 size={20} className="text-purple-500 shrink-0" />
+          <Card className="flex items-center gap-4 p-6 hover:-translate-y-0.5 transition-transform duration-base">
+            <div className="w-12 h-12 rounded-xl bg-purple-500/10 text-purple-500 flex items-center justify-center shrink-0">
+              <Clock3 size={24} />
+            </div>
             <div>
-              <div className="text-xl font-black text-text-primary leading-tight">{formatTime(lastUpdate)}</div>
-              <div className="text-xs text-text-secondary">Última actualización</div>
+              <div className="text-2xl font-black text-text-primary leading-tight">{formatTime(lastUpdate)}</div>
+              <div className="text-sm font-bold text-text-secondary">Última actualización</div>
             </div>
           </Card>
-          <Card className="flex items-center gap-3 hover:-translate-y-0.5 transition-transform duration-base">
-            <Flag size={20} className="text-semantic-warning shrink-0" />
+          <Card className="flex items-center gap-4 p-6 hover:-translate-y-0.5 transition-transform duration-base">
+            <div className="w-12 h-12 rounded-xl bg-semantic-warning/10 text-semantic-warning flex items-center justify-center shrink-0">
+              <Flag size={24} />
+            </div>
             <div>
-              <div className="text-xl font-black text-text-primary leading-tight">{checkpoints.length}</div>
-              <div className="text-xs text-text-secondary">Puntos de control</div>
+              <div className="text-2xl font-black text-text-primary leading-tight">{checkpoints.length}</div>
+              <div className="text-sm font-bold text-text-secondary">Puntos de control</div>
             </div>
           </Card>
         </div>

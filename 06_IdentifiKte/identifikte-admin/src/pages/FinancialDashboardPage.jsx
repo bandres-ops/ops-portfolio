@@ -49,7 +49,7 @@ const StatCard = ({ icon: Icon, label, value, note, colorClass, bgClass }) => (
 );
 
 const SectionCard = ({ title, subtitle, children, className = '' }) => (
-  <Card className={`flex flex-col ${className}`}>
+  <Card className={`flex flex-col p-6 lg:p-8 ${className}`}>
     <div className="mb-6">
       <h2 className="text-lg font-bold text-text-primary">{title}</h2>
       {subtitle && <p className="text-sm text-text-secondary mt-1">{subtitle}</p>}
@@ -309,44 +309,38 @@ export default function FinancialDashboardPage() {
       <Sidebar eventId={eventId} className="z-10 relative" />
       <main className="flex-1 p-4 md:p-8 overflow-y-auto relative z-10">
         
-        {/* Hero Section */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-10 p-6 lg:p-8 rounded-[24px] bg-surface-base border border-border-default shadow-sm overflow-hidden relative">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-br from-brand-primary/5 to-semantic-success/5 blur-3xl rounded-full translate-x-1/3 -translate-y-1/3 pointer-events-none" />
-          
-          <div className="relative z-10">
-            <span className="inline-flex items-center gap-2 mb-3 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-brand-primary bg-brand-primary/10 border border-brand-primary/20 rounded-full">
+        {/* Header */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-10 relative z-10">
+          <div>
+            <span className="inline-flex items-center gap-2 mb-2 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-brand-primary bg-brand-primary/10 border border-brand-primary/20 rounded-full">
               {isEventView ? 'Reporte del evento' : 'Reporte global'}
             </span>
-            <h1 className="text-3xl lg:text-4xl font-black tracking-tight mb-2 text-text-primary">{scopeTitle}</h1>
-            <p className="text-text-secondary max-w-xl font-medium">{scopeSubtitle}</p>
+            <h1 className="text-3xl font-black tracking-tight text-text-primary">{scopeTitle}</h1>
+            <p className="text-text-secondary mt-1.5 font-medium">{scopeSubtitle}</p>
           </div>
           
-          <div className="flex flex-col items-start lg:items-end gap-3 relative z-10">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-border-default bg-surface-elevated text-text-primary text-sm font-bold shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-border-default bg-surface-elevated text-text-primary text-sm font-bold shadow-sm">
               <ArrowUpRight size={18} className="text-brand-primary" />
               <span>{isEventView ? 'Acceso por evento' : 'Vista consolidada'}</span>
             </div>
             
             {!isEventView && (
-              <div className="flex flex-wrap gap-2">
+              <div className="flex items-center gap-2">
                 <Button 
                   variant="secondary" 
-                  size="compact" 
                   onClick={() => handleExport('csv')} 
                   disabled={Boolean(exporting)}
-                  className="bg-surface-white/10 border-border-default/20 hover:bg-surface-white/20 text-text-inverse"
                 >
-                  <Download size={14} />
+                  <Download size={16} />
                   CSV
                 </Button>
                 <Button 
                   variant="secondary" 
-                  size="compact" 
                   onClick={() => handleExport('xlsx')} 
                   disabled={Boolean(exporting)}
-                  className="bg-surface-white/10 border-border-default/20 hover:bg-surface-white/20 text-text-inverse"
                 >
-                  <Download size={14} />
+                  <Download size={16} />
                   XLSX
                 </Button>
               </div>

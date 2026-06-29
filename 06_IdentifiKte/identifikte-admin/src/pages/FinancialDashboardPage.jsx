@@ -302,7 +302,7 @@ export default function FinancialDashboardPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-surface-overlay page-transition-enter relative overflow-hidden">
+    <div className="flex h-screen bg-surface-overlay page-transition-enter relative overflow-hidden">
       {/* Decorative Background */}
       <div className="absolute inset-0 h-[280px] bg-gradient-to-br from-brand-primary/5 to-semantic-success/5 pointer-events-none z-0" />
       

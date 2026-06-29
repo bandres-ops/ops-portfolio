@@ -97,7 +97,7 @@ export default function SuperAdminPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-surface-overlay page-transition-enter">
+    <div className="flex h-screen bg-surface-overlay page-transition-enter overflow-hidden">
       <Sidebar />
       <main className="flex-1 p-4 md:p-8 overflow-y-auto">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">

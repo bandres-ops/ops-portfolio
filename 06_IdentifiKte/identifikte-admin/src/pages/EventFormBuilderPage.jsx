@@ -238,7 +238,7 @@ export default function EventFormBuilderPage() {
   const activeSection = schema.sections[previewSectionIndex] || schema.sections[0];
 
   return (
-    <div className="flex min-h-screen bg-surface-overlay page-transition-enter relative">
+    <div className="flex h-screen bg-surface-overlay page-transition-enter relative overflow-hidden">
       {/* Checkout Config Modal */}
       {showPaymentConfig && (
         <div className="fixed inset-0 z-[60] bg-brand-primary/50 backdrop-blur-sm flex items-center justify-center p-4">

@@ -52,6 +52,7 @@ const enqueueEmailJob = async ({
   jobType,
   recipientEmail,
   payload,
+  correlationId,
   availableAt = new Date(),
   maxAttempts = DEFAULT_MAX_ATTEMPTS,
 }) => {
@@ -64,6 +65,11 @@ const enqueueEmailJob = async ({
 
   if (!jobType) {
     throw new Error('Email job type is required');
+  }
+
+  const finalPayload = { ...(payload ?? {}) };
+  if (correlationId) {
+    finalPayload._correlationId = correlationId;
   }
 
   const result = await executor.query(
@@ -80,7 +86,7 @@ const enqueueEmailJob = async ({
       VALUES ($1, $2, $3::jsonb, $4, 0, $5, $6)
       RETURNING *
     `,
-    [jobType, email, JSON.stringify(payload ?? {}), EMAIL_JOB_STATUSES.PENDING, maxAttempts, availableAt]
+    [jobType, email, JSON.stringify(finalPayload), EMAIL_JOB_STATUSES.PENDING, maxAttempts, availableAt]
   );
 
   return result.rows[0];

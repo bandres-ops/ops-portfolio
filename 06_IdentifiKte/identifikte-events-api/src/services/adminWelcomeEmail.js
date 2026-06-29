@@ -126,7 +126,7 @@ const sendAdminWelcomeEmail = async ({ user, temporaryPassword }) => {
   return info;
 };
 
-const queueAdminWelcomeEmail = async (payload, { client } = {}) => {
+const queueAdminWelcomeEmail = async (payload, { client, correlationId } = {}) => {
   const emailTo = String(payload?.user?.email || '').trim();
 
   if (!emailTo) {
@@ -138,6 +138,7 @@ const queueAdminWelcomeEmail = async (payload, { client } = {}) => {
     jobType: EMAIL_JOB_TYPES.ADMIN_WELCOME,
     recipientEmail: emailTo,
     payload,
+    correlationId,
   });
 
   logger.info(

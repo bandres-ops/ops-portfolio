@@ -73,6 +73,9 @@ app.use((req, res, next) => {
   if (req.id && !res.headersSent) {
     res.setHeader('X-Request-Id', req.id);
   }
+  if (req.correlationId && !res.headersSent) {
+    res.setHeader('X-Correlation-Id', req.correlationId);
+  }
 
   next();
 });

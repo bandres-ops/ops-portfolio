@@ -209,7 +209,7 @@ const markPaid = async (req, res, next) => {
           event: buildEventFromRegistrationRow(currentRegistration),
           qrImagePath: qrResult.qrImagePath,
         },
-        { client }
+        { client, correlationId: req.correlationId }
       );
       qrEmailQueued = true;
     }
@@ -289,7 +289,7 @@ const resendRegistrationQr = async (req, res, next) => {
         event: buildEventFromRegistrationRow(registration),
         qrImagePath: qrResult.qrImagePath,
       },
-      { client }
+      { client, correlationId: req.correlationId }
     );
 
     await client.query('COMMIT');

@@ -39,11 +39,14 @@ const dispatchEmailJob = async (job) => {
 };
 
 const processEmailJob = async (job) => {
+  const correlationId = job.payload?._correlationId;
+  const jobLogger = correlationId ? logger.child({ correlation_id: correlationId }) : logger;
+
   try {
     await dispatchEmailJob(job);
     await markEmailJobSent(db, job.id);
 
-    logger.info(
+    jobLogger.info(
       {
         jobId: job.id,
         jobType: job.job_type,
@@ -57,7 +60,7 @@ const processEmailJob = async (job) => {
   } catch (error) {
     const updatedJob = await markEmailJobFailed(db, job, error);
 
-    logger.error(
+    jobLogger.error(
       {
         jobId: job.id,
         jobType: job.job_type,

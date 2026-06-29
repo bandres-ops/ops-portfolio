@@ -108,7 +108,7 @@ const sendPasswordResetEmail = async ({ user, token }) => {
   return info;
 };
 
-const queuePasswordResetEmail = async (payload, { client } = {}) => {
+const queuePasswordResetEmail = async (payload, { client, correlationId } = {}) => {
   const emailTo = String(payload?.user?.email || '').trim();
 
   if (!emailTo) {
@@ -120,6 +120,7 @@ const queuePasswordResetEmail = async (payload, { client } = {}) => {
     jobType: EMAIL_JOB_TYPES.PASSWORD_RESET,
     recipientEmail: emailTo,
     payload,
+    correlationId,
   });
 
   logger.info(

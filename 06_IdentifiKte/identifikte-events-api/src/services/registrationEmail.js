@@ -224,7 +224,7 @@ const sendRegistrationQrEmail = async ({ registration, event, qrImagePath }) => 
   return info;
 };
 
-const queueRegistrationQrEmail = async (payload, { client } = {}) => {
+const queueRegistrationQrEmail = async (payload, { client, correlationId } = {}) => {
   const emailTo = String(payload?.registration?.email || '').trim();
   const registrationId = payload?.registration?.id || null;
   const eventId = payload?.event?.id || payload?.registration?.event_id || null;
@@ -238,6 +238,7 @@ const queueRegistrationQrEmail = async (payload, { client } = {}) => {
     jobType: EMAIL_JOB_TYPES.REGISTRATION_QR,
     recipientEmail: emailTo,
     payload,
+    correlationId,
   });
 
   logger.info(

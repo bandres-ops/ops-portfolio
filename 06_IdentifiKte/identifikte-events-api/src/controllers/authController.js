@@ -279,7 +279,7 @@ const requestPasswordReset = async (req, res, next) => {
             ]
           );
 
-          await queuePasswordResetEmail({ user, token }, { client });
+          await queuePasswordResetEmail({ user, token }, { client, correlationId: req.correlationId });
           await client.query('COMMIT');
         } catch (err) {
           await client.query('ROLLBACK');

@@ -184,7 +184,7 @@ const createRegistrationCheckout = async (req, res, next) => {
             event,
             qrImagePath: qrResult.qrImagePath,
           },
-          { client }
+          { client, correlationId: req.correlationId }
         );
       }
     }
@@ -389,7 +389,7 @@ const mercadoPagoWebhook = async (req, res, next) => {
             event: buildEventFromRegistrationRow(registration),
             qrImagePath: qrResult.qrImagePath,
           },
-          { client }
+          { client, correlationId: req.correlationId }
         );
       }
 

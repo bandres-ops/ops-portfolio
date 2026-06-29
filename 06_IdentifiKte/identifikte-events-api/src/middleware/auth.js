@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const db = require('../config/database');
 const { JWT_SECRET } = require('../config/env');
+const { Sentry } = require('../config/sentry');
 
 const PERMISSIONS = {
   REGISTRATIONS_READ: 'registrations.read',
@@ -183,6 +184,9 @@ const requireAuth = async (req, res, next) => {
 
   try {
     req.user = await verifyAccessToken(token);
+    if (Sentry && typeof Sentry.setUser === 'function') {
+      Sentry.setUser({ id: req.user.id, email: req.user.email, role: req.user.role });
+    }
     return next();
   } catch (err) {
     return res.status(err.statusCode || 401).json({

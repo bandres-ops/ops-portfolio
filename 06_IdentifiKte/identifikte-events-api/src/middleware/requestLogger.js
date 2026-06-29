@@ -16,6 +16,13 @@ const requestLogger = pinoHttp({
 
     return 'info';
   },
+  customProps: (req) => {
+    const correlationId = req.headers['x-correlation-id'] || req.id;
+    req.correlationId = correlationId;
+    return {
+      correlation_id: correlationId,
+    };
+  },
   customSuccessMessage: (req) => `${req.method} ${req.url}`,
   customErrorMessage: (req) => `${req.method} ${req.url} failed`,
 });

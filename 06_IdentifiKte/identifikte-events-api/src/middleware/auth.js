@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const db = require('../config/database');
 const { JWT_SECRET } = require('../config/env');
 const { Sentry } = require('../config/sentry');
+const { runWithTenantContext } = require('./tenantContext');
 
 const PERMISSIONS = {
   REGISTRATIONS_READ: 'registrations.read',
@@ -139,12 +140,14 @@ const verifyAccessToken = async (token) => {
     throw createAuthError('INVALID_TOKEN', 'Token invalido o expirado');
   }
 
-  const userResult = await db.query(
-    `SELECT id, email, role, status, token_version FROM users WHERE id = $1 LIMIT 1`,
-    [decoded.id]
-  );
-
-  const user = userResult.rows[0];
+  let user;
+  await runWithTenantContext({ bypassRLS: true }, async () => {
+    const userResult = await db.query(
+      `SELECT id, email, role, status, token_version, organization_id FROM users WHERE id = $1 LIMIT 1`,
+      [decoded.id]
+    );
+    user = userResult.rows[0];
+  });
   if (!user || user.status !== 'active') {
     throw createAuthError('INVALID_TOKEN', 'Token invalido o expirado');
   }
@@ -155,11 +158,15 @@ const verifyAccessToken = async (token) => {
   }
 
   if (decoded.sid) {
-    const sessionResult = await db.query(
-      `SELECT user_id, revoked_at, expires_at FROM auth_refresh_sessions WHERE jti = $1 LIMIT 1`,
-      [decoded.sid]
-    );
-    const session = sessionResult.rows[0];
+    let session;
+    await runWithTenantContext({ bypassRLS: true }, async () => {
+      const sessionResult = await db.query(
+        `SELECT user_id, revoked_at, expires_at FROM auth_refresh_sessions WHERE jti = $1 LIMIT 1`,
+        [decoded.sid]
+      );
+      session = sessionResult.rows[0];
+    });
+    
     const now = Date.now();
 
     if (
@@ -175,6 +182,7 @@ const verifyAccessToken = async (token) => {
   return {
     ...decoded,
     tokenVersion: user.token_version,
+    organizationId: user.organization_id,
   };
 };
 
@@ -187,7 +195,16 @@ const requireAuth = async (req, res, next) => {
     if (Sentry && typeof Sentry.setUser === 'function') {
       Sentry.setUser({ id: req.user.id, email: req.user.email, role: req.user.role });
     }
-    return next();
+
+    const context = {
+      organizationId: req.user.organizationId || null,
+      isSuperadmin: req.user.role === 'superadmin',
+      bypassRLS: false,
+    };
+
+    return require('./tenantContext').tenantStore.run(context, () => {
+      next();
+    });
   } catch (err) {
     return res.status(err.statusCode || 401).json({
       success: false,

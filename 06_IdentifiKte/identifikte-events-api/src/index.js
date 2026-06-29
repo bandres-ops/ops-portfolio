@@ -8,6 +8,7 @@ const { corsOptions } = require('./config/appConfig');
 const db = require('./config/database');
 const { recordUnhandledError } = require('./observability/metrics');
 const { resolveEventAccess, verifyAccessToken } = require('./middleware/auth');
+const { runWithTenantContext } = require('./middleware/tenantContext');
 const { createAdapter } = require('@socket.io/redis-adapter');
 const { redisClient, USE_REDIS } = require('./config/redis');
 const { Sentry } = require('./config/sentry');
@@ -102,37 +103,46 @@ io.on('connection', (socket) => {
   const requestedEventId = socket.handshake.auth?.eventId || socket.handshake.query?.eventId;
   const { user } = socket.data;
 
-  if (requestedEventId) {
-    resolveEventAccess(user, requestedEventId)
-      .then((access) => {
-        if (!access.allowed) {
-          logger.warn(
+  const context = {
+    organizationId: user.organizationId || null,
+    isSuperadmin: user.role === 'superadmin',
+    bypassRLS: false,
+  };
+
+  runWithTenantContext(context, () => {
+    if (requestedEventId) {
+      resolveEventAccess(user, requestedEventId)
+        .then((access) => {
+          if (!access.allowed) {
+            logger.warn(
+              { socketId: socket.id, userId: user.id, role: user.role, eventId: requestedEventId },
+              'Socket event access denied'
+            );
+            socket.disconnect(true);
+            return;
+          }
+
+          socket.data.eventId = requestedEventId;
+          socket.data.eventAccess = access;
+          socket.join(`event:${requestedEventId}`);
+
+          logger.info(
             { socketId: socket.id, userId: user.id, role: user.role, eventId: requestedEventId },
-            'Socket event access denied'
+            'Socket connected'
           );
+        })
+        .catch((err) => {
+          logger.error({ err, socketId: socket.id, userId: user.id }, 'Socket event access check failed');
           socket.disconnect(true);
-          return;
-        }
-
-        socket.data.eventId = requestedEventId;
-        socket.data.eventAccess = access;
-        socket.join(`event:${requestedEventId}`);
-
-        logger.info(
-          { socketId: socket.id, userId: user.id, role: user.role, eventId: requestedEventId },
-          'Socket connected'
-        );
-      })
-      .catch((err) => {
-        logger.error({ err, socketId: socket.id, userId: user.id }, 'Socket event access check failed');
-        socket.disconnect(true);
-      });
-  } else {
-    logger.info({ socketId: socket.id, userId: user.id, role: user.role, eventId: null }, 'Socket connected');
-  }
+        });
+    } else {
+      logger.info({ socketId: socket.id, userId: user.id, role: user.role, eventId: null }, 'Socket connected');
+    }
+  });
 
   socket.on('staff:update-location', async (data = {}, ack) => {
-    try {
+    runWithTenantContext(context, async () => {
+      try {
       if (socket.data.user.role !== 'staff') {
         if (typeof ack === 'function') ack({ success: false, error: 'FORBIDDEN' });
         return;
@@ -241,6 +251,7 @@ io.on('connection', (socket) => {
       logger.error({ err, socketId: socket.id, userId: socket.data.user?.id }, 'Socket location update failed');
       if (typeof ack === 'function') ack({ success: false, error: 'SERVER_ERROR' });
     }
+    });
   });
 });
 

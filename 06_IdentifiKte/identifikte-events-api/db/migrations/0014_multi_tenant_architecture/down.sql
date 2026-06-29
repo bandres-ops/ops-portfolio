@@ -1,0 +1,16 @@
+ALTER TABLE staff_geofence_status DROP COLUMN IF EXISTS organization_id;
+ALTER TABLE email_jobs DROP COLUMN IF EXISTS organization_id;
+ALTER TABLE password_reset_tokens DROP COLUMN IF EXISTS organization_id;
+ALTER TABLE auth_refresh_sessions DROP COLUMN IF EXISTS organization_id;
+ALTER TABLE audit_logs DROP COLUMN IF EXISTS organization_id;
+ALTER TABLE scans DROP COLUMN IF EXISTS organization_id;
+ALTER TABLE staff_locations DROP COLUMN IF EXISTS organization_id;
+ALTER TABLE staff DROP COLUMN IF EXISTS organization_id;
+DROP VIEW IF EXISTS registrations;
+ALTER TABLE registrations_base DROP COLUMN IF EXISTS organization_id;
+CREATE VIEW registrations AS SELECT * FROM registrations_base WHERE deleted_at IS NULL;
+DROP VIEW IF EXISTS events;
+ALTER TABLE events_base DROP COLUMN IF EXISTS organization_id;
+CREATE VIEW events AS SELECT * FROM events_base WHERE deleted_at IS NULL;
+ALTER TABLE users DROP COLUMN IF EXISTS organization_id;
+DROP TABLE IF EXISTS organizations;

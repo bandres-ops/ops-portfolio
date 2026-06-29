@@ -30,6 +30,7 @@ const buildSessionClaims = (user, session) => ({
   email: user.email,
   role: user.role,
   eventId: getScopedEventId(user),
+  organizationId: user.organization_id,
   tokenVersion: Number(user.token_version || 0),
   sid: session.sessionId,
   familyId: session.familyId,

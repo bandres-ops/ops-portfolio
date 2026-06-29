@@ -13,6 +13,7 @@ const {
   logoutSession,
   REFRESH_TOKEN_TTL_SECONDS,
 } = require('../services/refreshSessionStore');
+const { runWithTenantContext } = require('../middleware/tenantContext');
 
 const BCRYPT_ROUNDS = 12;
 const REFRESH_COOKIE_NAME = 'identifikte_refresh_token';
@@ -190,8 +191,9 @@ const verifyPassword = async (password, stored) => {
 const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex');
 
 const login = async (req, res, next) => {
-  try {
-    const { email, password } = req.body;
+  runWithTenantContext({ bypassRLS: true }, async () => {
+    try {
+      const { email, password } = req.body;
 
     if (!email || !password) {
       throw new AppError('Email y contrasena son requeridos', 400, 'MISSING_FIELDS');
@@ -238,11 +240,13 @@ const login = async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+  });
 };
 
 const requestPasswordReset = async (req, res, next) => {
-  const client = await db.pool.connect();
-  try {
+  runWithTenantContext({ bypassRLS: true }, async () => {
+    const client = await db.pool.connect();
+    try {
     const email = String(req.body?.email || '').trim().toLowerCase();
     const requestContext = getRequestContext(req);
 
@@ -298,11 +302,13 @@ const requestPasswordReset = async (req, res, next) => {
   } finally {
     client.release();
   }
+  });
 };
 
 const confirmPasswordReset = async (req, res, next) => {
-  const client = await db.pool.connect();
-  try {
+  runWithTenantContext({ bypassRLS: true }, async () => {
+    const client = await db.pool.connect();
+    try {
     const token = String(req.body?.token || '').trim();
     const newPassword = req.body?.newPassword;
 
@@ -379,11 +385,13 @@ const confirmPasswordReset = async (req, res, next) => {
   } finally {
     client.release();
   }
+  });
 };
 
 const refresh = async (req, res, next) => {
-  try {
-    const refreshToken = getRefreshTokenFromRequest(req);
+  runWithTenantContext({ bypassRLS: true }, async () => {
+    try {
+      const refreshToken = getRefreshTokenFromRequest(req);
     if (!refreshToken) throw new AppError('Refresh token requerido', 400, 'MISSING_TOKEN');
 
     let decoded;
@@ -414,6 +422,7 @@ const refresh = async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+  });
 };
 
 const extractBearerToken = (header) => {

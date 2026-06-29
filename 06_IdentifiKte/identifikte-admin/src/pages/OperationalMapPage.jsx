@@ -512,7 +512,7 @@ export default function OperationalMapPage() {
         <div className="grid grid-cols-1 lg:grid-cols-[1.75fr_0.95fr] gap-6 items-start">
           
           {/* Map Canvas */}
-          <Card className="flex flex-col h-full bg-surface-elevated">
+          <Card className="flex flex-col h-full bg-surface-elevated p-6 lg:p-8">
             <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-4">
               <div>
                 <h2 className="text-lg font-bold text-text-primary">Cobertura en vivo</h2>
@@ -553,7 +553,7 @@ export default function OperationalMapPage() {
           </Card>
 
           {/* Sidebar */}
-          <Card className="flex flex-col max-h-[850px] overflow-hidden bg-surface-elevated">
+          <Card className="flex flex-col max-h-[850px] overflow-hidden bg-surface-elevated p-6 lg:p-8">
             <div className="flex border-b border-border-default mb-4">
               <button 
                 onClick={() => setActiveTab('staff')}

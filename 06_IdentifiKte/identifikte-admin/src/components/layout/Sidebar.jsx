@@ -123,7 +123,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
   };
 
   return (
-    <aside className={`hidden md:flex flex-col w-64 h-screen bg-surface-base border-r border-border-default sticky top-0 transition-colors duration-fast ${className}`}>
+    <aside className={`hidden md:flex flex-col w-64 h-screen sticky top-0 bg-surface-base border-r border-border-default z-20 transition-colors duration-fast ${className}`}>
       <div className="p-6 pb-2">
         <h1 className="text-xl font-bold text-text-primary tracking-tight flex items-center gap-2.5">
           <img src={logo} alt="IdentifiKte logo" className="w-8 h-8" />

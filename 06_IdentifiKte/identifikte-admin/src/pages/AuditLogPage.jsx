@@ -145,10 +145,10 @@ export default function AuditLogPage() {
     <div className="flex min-h-screen bg-surface-overlay page-transition-enter">
       <Sidebar />
       <main className="flex-1 p-4 md:p-8 overflow-y-auto">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-text-primary">Auditoría</h1>
-            <p className="text-text-secondary mt-1">Consulta centralizada de acciones administrativas y operativas.</p>
+            <h1 className="text-3xl font-black tracking-tight text-text-primary">Auditoría</h1>
+            <p className="text-text-secondary mt-1.5 font-medium">Consulta centralizada de acciones administrativas y operativas.</p>
           </div>
           <Button variant="secondary" onClick={() => setRefreshKey((value) => value + 1)} disabled={loading}>
             <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
@@ -157,26 +157,26 @@ export default function AuditLogPage() {
         </div>
 
         {/* Hero Card */}
-        <div className="bg-gradient-to-br from-brand-primary/10 via-surface-base to-semantic-success/10 border border-border-default rounded-2xl p-6 mb-8 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 shadow-sm">
-          <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-xl bg-surface-inverse text-text-inverse flex items-center justify-center shrink-0 shadow-md">
-              <ShieldAlert size={24} />
+        <div className="bg-surface-base border border-border-default rounded-[24px] p-6 lg:p-8 mb-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8 shadow-sm">
+          <div className="flex items-start gap-5">
+            <div className="w-14 h-14 rounded-2xl bg-brand-primary text-text-inverse flex items-center justify-center shrink-0 shadow-md">
+              <ShieldAlert size={26} strokeWidth={2.5} />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-text-primary mb-1">Registro de actividad</h2>
-              <p className="text-text-secondary max-w-2xl text-sm leading-relaxed">
+              <h2 className="text-2xl font-bold text-text-primary mb-1.5">Registro de actividad</h2>
+              <p className="text-text-secondary max-w-2xl font-medium leading-relaxed">
                 Usuario, rol, acción, entidad, IP y agente quedan trazados para cada operación clave.
               </p>
             </div>
           </div>
           <div className="flex gap-4 w-full lg:w-auto">
-            <div className="flex-1 lg:min-w-[140px] p-4 bg-surface-base/80 backdrop-blur-md border border-border-subtle rounded-xl shadow-sm">
-              <span className="block text-2xl font-black text-text-primary">{pagination.total.toLocaleString('es-AR')}</span>
-              <span className="block text-xs font-medium text-text-secondary mt-1 uppercase tracking-wider">Eventos auditados</span>
+            <div className="flex-1 lg:min-w-[140px] p-4 bg-surface-elevated border border-border-subtle rounded-xl shadow-sm">
+              <span className="block text-3xl font-black text-text-primary tracking-tight">{pagination.total.toLocaleString('es-AR')}</span>
+              <span className="block text-[11px] font-bold text-text-secondary mt-1 uppercase tracking-widest">Eventos auditados</span>
             </div>
-            <div className="flex-1 lg:min-w-[140px] p-4 bg-surface-base/80 backdrop-blur-md border border-border-subtle rounded-xl shadow-sm">
-              <span className="block text-2xl font-black text-text-primary">{pagination.pages}</span>
-              <span className="block text-xs font-medium text-text-secondary mt-1 uppercase tracking-wider">Páginas</span>
+            <div className="flex-1 lg:min-w-[140px] p-4 bg-surface-elevated border border-border-subtle rounded-xl shadow-sm">
+              <span className="block text-3xl font-black text-text-primary tracking-tight">{pagination.pages}</span>
+              <span className="block text-[11px] font-bold text-text-secondary mt-1 uppercase tracking-widest">Páginas</span>
             </div>
           </div>
         </div>

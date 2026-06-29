@@ -436,7 +436,7 @@ export default function OperationalMapPage() {
       <main className="flex-1 p-4 md:p-8 overflow-y-auto">
         
         {/* Header */}
-        <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-4 mb-8">
+        <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-6 mb-10">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-text-primary">Mapa operativo</h1>
             <p className="text-text-secondary mt-1">Seguimiento en tiempo real del staff activo del evento.</p>
@@ -469,7 +469,7 @@ export default function OperationalMapPage() {
         <PageErrorBanner message={error} onRetry={() => fetchLocations(true, historyEnabled)} />
 
         {/* Stats */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
           <Card className="flex items-center gap-3 hover:-translate-y-0.5 transition-transform duration-base">
             <Users size={20} className="text-brand-primary shrink-0" />
             <div>

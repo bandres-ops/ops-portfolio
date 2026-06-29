@@ -23,16 +23,16 @@ const STATUS_BADGE = {
 function StatCard({ icon: Icon, label, value, colorClass, bgClass }) {
   return (
     <Card elevated hover className="relative overflow-hidden group">
-      <div className="absolute top-0 right-0 p-4 opacity-5 transition-transform duration-slow group-hover:scale-110 group-hover:rotate-6">
-        <Icon size={80} className={colorClass} />
+      <div className="absolute -top-4 -right-4 p-4 opacity-5 transition-transform duration-500 ease-out group-hover:scale-110 group-hover:rotate-12">
+        <Icon size={120} className={colorClass} />
       </div>
-      <div className="relative z-10 flex flex-col gap-4 p-2">
-        <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-sm ${bgClass} ${colorClass}`}>
-          <Icon size={22} strokeWidth={2.5} />
+      <div className="relative z-10 flex flex-col gap-5 p-2">
+        <div className={`w-14 h-14 rounded-[18px] flex items-center justify-center shrink-0 shadow-sm ${bgClass} ${colorClass}`}>
+          <Icon size={24} strokeWidth={2.5} />
         </div>
         <div>
-          <div className="text-3xl font-black text-text-primary tracking-tight mb-1">{value}</div>
-          <div className="text-sm font-medium text-text-secondary uppercase tracking-wider">{label}</div>
+          <div className="text-4xl font-black text-text-primary tracking-tight mb-1.5">{value}</div>
+          <div className="text-[13px] font-bold text-text-secondary uppercase tracking-[0.08em]">{label}</div>
         </div>
       </div>
     </Card>
@@ -100,13 +100,13 @@ export default function SuperAdminPage() {
     <div className="flex min-h-screen bg-surface-overlay page-transition-enter">
       <Sidebar />
       <main className="flex-1 p-4 md:p-8 overflow-y-auto">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-text-primary">Dashboard</h1>
-            <p className="text-text-secondary mt-1">Resumen global de todos los eventos</p>
+            <h1 className="text-3xl font-black tracking-tight text-text-primary">Dashboard</h1>
+            <p className="text-text-secondary mt-1.5 font-medium">Resumen global de todos los eventos</p>
           </div>
-          <Button variant="primary" onClick={() => setIsCreateOpen(true)}>
-            <Plus size={16} />
+          <Button variant="primary" onClick={() => setIsCreateOpen(true)} className="shadow-brand-primary/20">
+            <Plus size={18} />
             Crear Evento
           </Button>
         </div>
@@ -114,7 +114,7 @@ export default function SuperAdminPage() {
         <PageErrorBanner message={pageError} onRetry={refreshEvents} />
 
         {stats && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
             <StatCard 
               icon={CalendarDays} 
               label="Eventos activos" 

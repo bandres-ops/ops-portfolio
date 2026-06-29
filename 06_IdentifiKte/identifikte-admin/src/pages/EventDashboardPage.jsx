@@ -179,7 +179,7 @@ export default function EventDashboardPage() {
     <div className="flex min-h-screen bg-surface-overlay page-transition-enter">
       <Sidebar eventId={eventId} />
       <main className="flex-1 p-4 md:p-8 overflow-y-auto">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-text-primary">Inscripciones</h1>
             <p className="text-text-secondary mt-1">Gestión de asistentes del evento</p>
@@ -255,7 +255,7 @@ export default function EventDashboardPage() {
         </div>
 
         {stats && (
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-6 mb-10">
             <Card elevated hover className="relative overflow-hidden group">
               <div className="absolute -right-4 -top-4 p-4 opacity-5 transition-transform duration-slow group-hover:scale-110 group-hover:-rotate-6 text-brand-primary">
                 <Users size={80} />

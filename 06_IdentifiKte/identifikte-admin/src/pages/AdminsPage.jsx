@@ -284,7 +284,7 @@ export default function AdminsPage() {
     <div className="flex min-h-screen bg-surface-overlay page-transition-enter">
       <Sidebar />
       <main className="flex-1 p-4 md:p-8 overflow-y-auto">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-text-primary">Administradores</h1>
             <p className="text-text-secondary mt-1">Gestión de cuentas de administradores de la plataforma</p>

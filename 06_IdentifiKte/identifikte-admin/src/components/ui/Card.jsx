@@ -2,15 +2,15 @@ import { forwardRef } from 'react';
 
 export const Card = forwardRef(
   ({ className = '', elevated = false, hover = false, ...props }, ref) => {
-    const baseClasses = 'rounded-2xl border bg-surface-base text-text-primary overflow-hidden';
+    const baseClasses = 'rounded-[20px] border bg-surface-base text-text-primary overflow-hidden';
     let elevationClasses = '';
     
     if (elevated) {
       elevationClasses = 'border-border-subtle bg-surface-elevated shadow-premium';
-      if (hover) elevationClasses += ' hover:shadow-premium-hover transition-all duration-slow ease-standard hover:-translate-y-1';
+      if (hover) elevationClasses += ' hover:shadow-premium-hover transition-all duration-300 ease-out hover:-translate-y-1.5';
     } else {
       elevationClasses = 'shadow-sm border-border-default';
-      if (hover) elevationClasses += ' hover:shadow-premium hover:border-border-strong transition-all duration-base ease-standard hover:-translate-y-0.5';
+      if (hover) elevationClasses += ' hover:shadow-lg hover:border-border-strong transition-all duration-300 ease-out hover:-translate-y-1';
     }
 
     return (
@@ -22,21 +22,21 @@ Card.displayName = 'Card';
 
 export const CardHeader = forwardRef(
   ({ className = '', ...props }, ref) => (
-    <div ref={ref} className={`flex flex-col space-y-1.5 p-6 ${className}`} {...props} />
+    <div ref={ref} className={`flex flex-col space-y-2 p-8 ${className}`} {...props} />
   )
 );
 CardHeader.displayName = 'CardHeader';
 
 export const CardTitle = forwardRef(
   ({ className = '', ...props }, ref) => (
-    <h3 ref={ref} className={`font-semibold leading-none tracking-tight text-lg ${className}`} {...props} />
+    <h3 ref={ref} className={`font-bold leading-none tracking-tight text-xl ${className}`} {...props} />
   )
 );
 CardTitle.displayName = 'CardTitle';
 
 export const CardContent = forwardRef(
   ({ className = '', ...props }, ref) => (
-    <div ref={ref} className={`p-6 pt-0 ${className}`} {...props} />
+    <div ref={ref} className={`p-8 pt-0 ${className}`} {...props} />
   )
 );
 CardContent.displayName = 'CardContent';

@@ -16,24 +16,24 @@ export const Button = forwardRef(
     ref
   ) => {
     const baseClasses =
-      'inline-flex items-center justify-center rounded-md font-medium transition-all duration-fast ease-standard outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base active:scale-95 disabled:opacity-50 disabled:pointer-events-none';
+      'inline-flex items-center justify-center rounded-xl font-bold tracking-wide transition-all duration-300 ease-out outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none';
 
     const variantClasses = {
       primary:
-        'bg-brand-primary text-text-inverse hover:bg-brand-accent active:bg-brand-primary border border-transparent shadow-sm',
+        'bg-brand-primary text-text-inverse hover:bg-brand-primary/90 hover:shadow-md border border-transparent shadow-sm',
       secondary:
-        'bg-surface-elevated text-text-primary hover:bg-surface-overlay active:bg-surface-sunken border border-border-default shadow-sm',
+        'bg-surface-elevated text-text-primary hover:bg-surface-overlay active:bg-surface-sunken border border-border-default shadow-sm hover:shadow',
       ghost:
         'bg-transparent text-text-primary hover:bg-surface-elevated active:bg-surface-overlay border border-transparent',
       destructive:
-        'bg-semantic-error text-text-inverse hover:opacity-90 active:opacity-100 border border-transparent shadow-sm',
+        'bg-semantic-error text-text-inverse hover:bg-semantic-error/90 hover:shadow-md border border-transparent shadow-sm',
       danger:
-        'bg-semantic-error text-text-inverse hover:opacity-90 active:opacity-100 border border-transparent shadow-sm',
+        'bg-semantic-error text-text-inverse hover:bg-semantic-error/90 hover:shadow-md border border-transparent shadow-sm',
     };
 
     const sizeClasses = {
-      compact: 'h-8 px-3 text-sm gap-2',
-      default: 'h-10 px-4 text-base gap-2',
+      compact: 'h-9 px-4 text-sm gap-2',
+      default: 'h-12 px-6 text-[15px] gap-2.5',
     };
 
     const loadingSpinner = (

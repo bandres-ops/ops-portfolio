@@ -31,14 +31,19 @@ const formatMoney = (value, maximumFractionDigits = 0) =>
 const formatCount = (value) => numberFormatter.format(Number(value || 0));
 
 const StatCard = ({ icon: Icon, label, value, note, colorClass, bgClass }) => (
-  <Card className="flex flex-col sm:flex-row items-start sm:items-center gap-4 hover:-translate-y-0.5 transition-transform duration-base shadow-sm">
-    <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${bgClass} ${colorClass}`}>
-      <Icon size={24} />
+  <Card elevated hover className="relative overflow-hidden group">
+    <div className="absolute -top-4 -right-4 p-4 opacity-5 transition-transform duration-500 ease-out group-hover:scale-110 group-hover:rotate-12">
+      <Icon size={120} className={colorClass} />
     </div>
-    <div className="flex-1 min-w-0">
-      <div className="text-sm font-semibold text-text-secondary mb-1">{label}</div>
-      <div className="text-2xl font-black text-text-primary tracking-tight truncate" title={value}>{value}</div>
-      {note && <div className="text-xs text-text-tertiary mt-1 truncate" title={note}>{note}</div>}
+    <div className="relative z-10 flex flex-col gap-5 p-2">
+      <div className={`w-14 h-14 rounded-[18px] flex items-center justify-center shrink-0 shadow-sm ${bgClass} ${colorClass}`}>
+        <Icon size={24} strokeWidth={2.5} />
+      </div>
+      <div>
+        <div className="text-3xl font-black text-text-primary tracking-tight mb-1">{value}</div>
+        <div className="text-[13px] font-bold text-text-secondary uppercase tracking-[0.08em]">{label}</div>
+        {note && <div className="text-xs font-semibold text-text-tertiary mt-2">{note}</div>}
+      </div>
     </div>
   </Card>
 );
@@ -104,65 +109,106 @@ function MetricBars({ items, labelKey, valueKey, noteKey, noteFormatter, colorCl
   );
 }
 
-function MonthlyBars({ items }) {
-  const maxValue = Math.max(
-    ...items.flatMap((item) => [Number(item.income || 0), Number(item.pendingCollection || 0)]),
-    1
-  );
+import {
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Legend
+} from 'recharts';
 
-  if (items.length === 0) {
+function MonthlyBars({ items }) {
+  if (!items || items.length === 0) {
     return (
-      <div className="flex items-center justify-center h-48 border border-dashed border-border-default rounded-xl bg-surface-base text-text-secondary text-sm">
+      <div className="flex items-center justify-center h-48 border border-dashed border-border-default rounded-[20px] bg-surface-base text-text-secondary text-sm">
         Sin datos mensuales
       </div>
     );
   }
 
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap gap-4 text-xs font-medium text-text-secondary mb-2">
-        <span className="flex items-center gap-2">
-          <div className="w-2.5 h-2.5 rounded-full bg-gradient-to-r from-brand-primary to-blue-400" />
-          Ingresos cobrados
-        </span>
-        <span className="flex items-center gap-2">
-          <div className="w-2.5 h-2.5 rounded-full bg-gradient-to-r from-semantic-warning to-yellow-400" />
-          Pendientes
-        </span>
-      </div>
-      
-      <div className="flex flex-col gap-3">
-        {items.map((item) => {
-          const incomeWidth = Math.max((Number(item.income || 0) / maxValue) * 100, item.income > 0 ? 4 : 0);
-          const pendingWidth = Math.max((Number(item.pendingCollection || 0) / maxValue) * 100, item.pendingCollection > 0 ? 4 : 0);
+  // Format data for recharts
+  const data = items.map(item => ({
+    name: item.label || formatMonthLabel(item.month),
+    'Cobrado': Number(item.income || 0),
+    'Pendiente': Number(item.pendingCollection || 0),
+  }));
 
-          return (
-            <div key={item.month} className="grid grid-cols-1 md:grid-cols-[120px_1fr] gap-2 md:gap-4 items-start">
-              <div className="text-sm font-bold text-text-primary capitalize pt-1">
-                {item.label || formatMonthLabel(item.month)}
-              </div>
-              <div className="flex flex-col gap-2">
-                <div className="grid grid-cols-[1fr_auto] gap-3 items-center">
-                  <div className="h-2.5 bg-surface-overlay rounded-full overflow-hidden w-full">
-                    <div className="h-full rounded-full bg-gradient-to-r from-brand-primary to-blue-400" style={{ width: `${incomeWidth}%` }} />
-                  </div>
-                  <span className="text-xs font-bold text-text-secondary whitespace-nowrap min-w-[80px] text-right">
-                    {formatMoney(item.income)}
-                  </span>
-                </div>
-                <div className="grid grid-cols-[1fr_auto] gap-3 items-center">
-                  <div className="h-2.5 bg-surface-overlay rounded-full overflow-hidden w-full">
-                    <div className="h-full rounded-full bg-gradient-to-r from-semantic-warning to-yellow-400" style={{ width: `${pendingWidth}%` }} />
-                  </div>
-                  <span className="text-xs font-bold text-text-secondary whitespace-nowrap min-w-[80px] text-right">
-                    {formatMoney(item.pendingCollection)}
-                  </span>
-                </div>
-              </div>
+  const CustomTooltip = ({ active, payload, label }) => {
+    if (active && payload && payload.length) {
+      return (
+        <div className="bg-surface-base p-4 border border-border-default rounded-xl shadow-premium">
+          <p className="font-bold text-text-primary mb-2 capitalize">{label}</p>
+          {payload.map((entry, index) => (
+            <div key={index} className="flex items-center gap-2 mb-1">
+              <div className="w-3 h-3 rounded-full shadow-sm" style={{ backgroundColor: entry.color }} />
+              <span className="text-sm text-text-secondary">{entry.name}:</span>
+              <span className="text-sm font-bold text-text-primary">{formatMoney(entry.value)}</span>
             </div>
-          );
-        })}
-      </div>
+          ))}
+        </div>
+      );
+    }
+    return null;
+  };
+
+  return (
+    <div className="h-[350px] w-full mt-4">
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart
+          data={data}
+          margin={{ top: 10, right: 30, left: 10, bottom: 0 }}
+        >
+          <defs>
+            <linearGradient id="colorCobrado" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor="#000000" stopOpacity={0.3}/>
+              <stop offset="95%" stopColor="#000000" stopOpacity={0}/>
+            </linearGradient>
+            <linearGradient id="colorPendiente" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor="#F59E0B" stopOpacity={0.3}/>
+              <stop offset="95%" stopColor="#F59E0B" stopOpacity={0}/>
+            </linearGradient>
+          </defs>
+          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
+          <XAxis 
+            dataKey="name" 
+            axisLine={false} 
+            tickLine={false} 
+            tick={{ fill: '#6B7280', fontSize: 12, fontWeight: 500 }} 
+            dy={10}
+            className="capitalize"
+          />
+          <YAxis 
+            axisLine={false} 
+            tickLine={false} 
+            tick={{ fill: '#6B7280', fontSize: 12 }}
+            tickFormatter={(value) => `$${value > 1000 ? (value/1000).toFixed(0) + 'k' : value}`}
+            dx={-10}
+          />
+          <Tooltip content={<CustomTooltip />} />
+          <Legend wrapperStyle={{ paddingTop: '20px' }} iconType="circle" />
+          <Area 
+            type="monotone" 
+            dataKey="Cobrado" 
+            stroke="#000000" 
+            strokeWidth={3}
+            fillOpacity={1} 
+            fill="url(#colorCobrado)" 
+            activeDot={{ r: 6, strokeWidth: 0, fill: '#000000' }}
+          />
+          <Area 
+            type="monotone" 
+            dataKey="Pendiente" 
+            stroke="#F59E0B" 
+            strokeWidth={3}
+            fillOpacity={1} 
+            fill="url(#colorPendiente)" 
+            activeDot={{ r: 6, strokeWidth: 0, fill: '#F59E0B' }}
+          />
+        </AreaChart>
+      </ResponsiveContainer>
     </div>
   );
 }
@@ -264,19 +310,19 @@ export default function FinancialDashboardPage() {
       <main className="flex-1 p-4 md:p-8 overflow-y-auto relative z-10">
         
         {/* Hero Section */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-8 p-6 lg:p-8 rounded-3xl bg-surface-inverse text-text-inverse shadow-xl overflow-hidden relative">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-br from-brand-primary/20 to-purple-500/20 blur-3xl rounded-full translate-x-1/3 -translate-y-1/3 pointer-events-none" />
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-10 p-6 lg:p-8 rounded-[24px] bg-surface-base border border-border-default shadow-sm overflow-hidden relative">
+          <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-br from-brand-primary/5 to-semantic-success/5 blur-3xl rounded-full translate-x-1/3 -translate-y-1/3 pointer-events-none" />
           
           <div className="relative z-10">
             <span className="inline-flex items-center gap-2 mb-3 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-brand-primary bg-brand-primary/10 border border-brand-primary/20 rounded-full">
               {isEventView ? 'Reporte del evento' : 'Reporte global'}
             </span>
-            <h1 className="text-3xl lg:text-4xl font-black tracking-tight mb-2">{scopeTitle}</h1>
-            <p className="text-text-tertiary max-w-xl">{scopeSubtitle}</p>
+            <h1 className="text-3xl lg:text-4xl font-black tracking-tight mb-2 text-text-primary">{scopeTitle}</h1>
+            <p className="text-text-secondary max-w-xl font-medium">{scopeSubtitle}</p>
           </div>
           
           <div className="flex flex-col items-start lg:items-end gap-3 relative z-10">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-border-default/20 bg-surface-white/10 backdrop-blur-md text-sm font-bold shadow-sm">
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-border-default bg-surface-elevated text-text-primary text-sm font-bold shadow-sm">
               <ArrowUpRight size={18} className="text-brand-primary" />
               <span>{isEventView ? 'Acceso por evento' : 'Vista consolidada'}</span>
             </div>
@@ -317,7 +363,7 @@ export default function FinancialDashboardPage() {
           </div>
         ) : report ? (
           <>
-            <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+            <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
               <StatCard
                 icon={DollarSign}
                 label="Ingresos totales"
@@ -368,7 +414,7 @@ export default function FinancialDashboardPage() {
               />
             </section>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-10">
               <SectionCard
                 title="Ingresos mensuales"
                 subtitle="Evolución de cobros y pendientes en los últimos 12 meses."

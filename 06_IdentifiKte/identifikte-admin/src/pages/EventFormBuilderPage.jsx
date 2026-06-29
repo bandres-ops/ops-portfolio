@@ -283,7 +283,7 @@ export default function EventFormBuilderPage() {
       <main className="flex-1 p-4 md:p-8 overflow-y-auto h-screen">
         
         {/* Header */}
-        <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-6 mb-8">
+        <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-6 mb-10">
           <div>
             <span className="inline-flex items-center gap-2 mb-2 text-xs font-bold uppercase tracking-widest text-brand-primary bg-brand-primary/10 border border-brand-primary/20 px-3 py-1 rounded-full">
               Constructor Estilo Google Forms

@@ -10,16 +10,6 @@ const { tenantStore } = require('./tenantContext');
  *
  * @param {string} resourceType - The type of resource to check ('events', 'attendees', 'staff', 'storage', 'emails', 'qrs', 'api_calls')
  */
-const checkLimits = (resourceType) => {
-  return async (req, res, next) => {
-    try {
-      const context = tenantStore.getStore();
-      if (!context) {
-        throw new AppError('Tenant context missing', 500);
-      }
-
-      const { organizationId, isSuperadmin } = context;
-
 const checkOrgLimit = async (organizationId, resourceType) => {
   // 1. Get the organization's active plan limits
   const planResult = await db.query(`

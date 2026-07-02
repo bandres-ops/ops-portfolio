@@ -5,7 +5,8 @@ const { getPublicEventBySlug } = require('../controllers/publicController');
 const {
   createRegistrationCheckout,
   mercadoPagoWebhook,
-} = require('../controllers/mercadoPagoController');
+} = require('../controllers/paymentController');
+const { saasMercadoPagoWebhook } = require('../controllers/saasBillingController');
 const { resolveTenant } = require('../controllers/publicTenantController');
 const { getPublicEventValidation, createPublicRegistrationValidation } = require('../validation/requestSchemas');
 
@@ -25,5 +26,6 @@ router.post(
 );
 router.post('/events/:slug/upload', uploadRateLimiter, uploadMiddleware.single('file'), validateMagicBytes, uploadToCloud, uploadPublicFile);
 router.post('/payments/mercadopago/webhook', webhookRateLimiter, mercadoPagoWebhook);
+router.post('/saas/mercadopago/webhook', webhookRateLimiter, saasMercadoPagoWebhook);
 
 module.exports = router;

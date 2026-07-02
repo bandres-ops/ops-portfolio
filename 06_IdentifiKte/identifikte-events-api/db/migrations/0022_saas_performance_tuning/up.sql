@@ -13,7 +13,7 @@ CREATE INDEX IF NOT EXISTS idx_registrations_base_org_id ON registrations_base(o
 
 -- 3. Composite Indexes for Dashboards (metricsController.js & saasBillingController.js)
 -- These prevent in-memory sorts (Sort nodes in EXPLAIN ANALYZE) by combining filtering and sorting in the B-Tree.
-CREATE INDEX IF NOT EXISTS idx_audit_logs_org_created_at ON audit_logs(organization_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_org_timestamp ON audit_logs(organization_id, timestamp DESC);
 CREATE INDEX IF NOT EXISTS idx_email_logs_org_created_at ON email_logs(organization_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_invoices_org_created_at ON invoices(organization_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_payments_org_created_at ON payments(organization_id, created_at DESC);

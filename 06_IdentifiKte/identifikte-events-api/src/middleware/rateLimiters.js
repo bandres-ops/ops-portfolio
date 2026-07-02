@@ -48,24 +48,28 @@ const apiRateLimiter = createLimiter({
   windowMs: 60 * 1000,
   limit: 100,
   message: 'Too many API requests. Please try again in a minute.',
+  prefix: 'rl:api:',
 });
 
 const loginRateLimiter = createLimiter({
   windowMs: 60 * 1000,
   limit: 5,
   message: 'Too many login attempts. Please try again in a minute.',
+  prefix: 'rl:login:',
 });
 
 const passwordResetRequestRateLimiter = createLimiter({
   windowMs: 15 * 60 * 1000,
   limit: 3,
   message: 'Too many password reset requests. Please try again later.',
+  prefix: 'rl:pw_req:',
 });
 
 const passwordResetConfirmRateLimiter = createLimiter({
   windowMs: 15 * 60 * 1000,
   limit: 10,
   message: 'Too many password reset attempts. Please try again later.',
+  prefix: 'rl:pw_conf:',
 });
 
 // Protects MercadoPago checkout creation against logical abuse (spam registrations).

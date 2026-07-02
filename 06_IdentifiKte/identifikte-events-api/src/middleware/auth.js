@@ -198,8 +198,8 @@ const requireAuth = async (req, res, next) => {
 
     const context = {
       organizationId: req.user.organizationId || null,
-      isSuperadmin: req.user.role === 'superadmin',
-      bypassRLS: false,
+      isSuperadmin: req.user.role === 'superadmin' || req.user.role === 'saas_owner',
+      bypassRLS: req.user.role === 'saas_owner',
     };
 
     return require('./tenantContext').tenantStore.run(context, () => {
@@ -218,7 +218,7 @@ const resolveEventAccess = async (user, eventId) => {
     return { allowed: false, reason: 'MISSING_CONTEXT' };
   }
 
-  if (user.role === 'superadmin') {
+  if (user.role === 'superadmin' || user.role === 'saas_owner') {
     return { allowed: true, scope: 'superadmin', eventId, permissions: { '*': true } };
   }
 
@@ -291,7 +291,7 @@ const requirePermission = (...requiredPermissions) => (req, res, next) => {
   const permissions = req.eventAccess?.permissions || {};
   const permissionsList = requiredPermissions.flat().filter(Boolean);
 
-  if (req.user?.role === 'superadmin') {
+  if (req.user?.role === 'superadmin' || req.user?.role === 'saas_owner') {
     return next();
   }
 

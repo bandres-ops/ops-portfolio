@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router({ mergeParams: true });
 const { requireAuth, requireEventAccess, requirePermission, requireStaffAccess, PERMISSIONS } = require('../middleware/auth');
 const { auditAction } = require('../middleware/audit');
+const { checkLimits } = require('../middleware/checkLimits');
 const {
   getRegistrations,
   markPaid,
@@ -108,7 +109,7 @@ router.get(
   validateRequest(exportStaffValidation),
   exportStaff
 );
-router.post('/:eventId/staff', requirePermission(PERMISSIONS.STAFF_CREATE), validateRequest(addStaffValidation), auditAction({ action: 'create_staff', entity: 'staff' }), addStaff);
+router.post('/:eventId/staff', requirePermission(PERMISSIONS.STAFF_CREATE), checkLimits('staff'), validateRequest(addStaffValidation), auditAction({ action: 'create_staff', entity: 'staff' }), addStaff);
 router.patch('/:eventId/staff/:staffId', requirePermission(PERMISSIONS.STAFF_UPDATE), validateRequest(updateStaffValidation), auditAction({ action: 'edit_staff', entity: 'staff', getEntityId: (req) => req.params.staffId }), updateStaff);
 router.delete('/:eventId/staff/:staffId', requirePermission(PERMISSIONS.STAFF_DELETE), validateRequest(removeStaffValidation), auditAction({ action: 'deactivate_staff', entity: 'staff', getEntityId: (req) => req.params.staffId }), removeStaff);
 

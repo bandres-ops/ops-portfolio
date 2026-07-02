@@ -3,6 +3,7 @@ const { logger } = require('../config/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { sendMail } = require('./emailTransport');
 const { enqueueEmailJob, EMAIL_JOB_TYPES } = require('./emailJobQueue');
+const { checkOrgLimit } = require('../middleware/checkLimits');
 
 const QR_EMAIL_CID = 'registration-qr-code';
 
@@ -231,6 +232,18 @@ const queueRegistrationQrEmail = async (payload, { client, correlationId } = {})
 
   if (!emailTo) {
     throw new AppError('La inscripcion no tiene email para encolar el QR', 400, 'REGISTRATION_EMAIL_REQUIRED');
+  }
+
+  // Check email limits for the organization
+  const organizationId = payload?.event?.organization_id || payload?.registration?.organization_id;
+  if (organizationId) {
+    try {
+      await checkOrgLimit(organizationId, 'emails');
+    } catch (err) {
+      logger.warn({ organizationId, emailTo, err: err.message }, 'Email limit exceeded, skipping QR email queue');
+      // No lanzamos error para no fallar el checkout completo, simplemente no lo enviamos.
+      return null; 
+    }
   }
 
   const job = await enqueueEmailJob({

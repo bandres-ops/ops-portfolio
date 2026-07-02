@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IdentifiKte SaaS SuperAdmin</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Vue 3 -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- Axios -->
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#4F46E5',
+                        primaryHover: '#4338CA',
+                        dark: '#111827',
+                        darker: '#030712',
+                        panel: '#1F2937'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #030712;
+            color: #f3f4f6;
+            font-family: 'Inter', sans-serif;
+        }
+        .glass-panel {
+            background: rgba(31, 41, 55, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        /* Scrollbar styles */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #111827; }
+        ::-webkit-scrollbar-thumb { background: #374151; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #4b5563; }
+        
+        [v-cloak] { display: none; }
+    </style>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div id="app" v-cloak class="min-h-screen flex flex-col md:flex-row">
+        
+        <!-- Login Screen -->
+        <div v-if="!token" class="flex-1 flex items-center justify-center p-4">
+            <div class="glass-panel p-8 rounded-2xl w-full max-w-md shadow-2xl">
+                <div class="text-center mb-8">
+                    <i class="ph ph-shield-check text-5xl text-primary mb-4"></i>
+                    <h1 class="text-2xl font-bold text-white">SaaS SuperAdmin</h1>
+                    <p class="text-gray-400 mt-2">Login as SaaS Owner</p>
+                </div>
+                
+                <form @submit.prevent="login" class="space-y-6">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-1">Email</label>
+                        <input v-model="loginData.email" type="email" required class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300 mb-1">Password</label>
+                        <input v-model="loginData.password" type="password" required class="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors">
+                    </div>
+                    <div v-if="error" class="text-red-400 text-sm p-3 bg-red-900/30 rounded-lg border border-red-900/50">
+                        <i class="ph ph-warning-circle mr-1"></i> {{ error }}
+                    </div>
+                    <button type="submit" class="w-full bg-primary hover:bg-primaryHover text-white font-medium py-2.5 rounded-lg transition-colors flex items-center justify-center">
+                        <i v-if="loading" class="ph ph-spinner animate-spin mr-2"></i>
+                        Sign In
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Dashboard Layout -->
+        <template v-else>
+            <!-- Sidebar -->
+            <aside class="w-full md:w-64 glass-panel border-r border-gray-800 flex flex-col">
+                <div class="p-6 flex items-center space-x-3 border-b border-gray-800">
+                    <div class="bg-primary p-2 rounded-lg">
+                        <i class="ph ph-command text-xl text-white"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-bold text-lg leading-tight">IdentifiKte</h2>
+                        <span class="text-xs text-primary uppercase font-semibold tracking-wider">SaaS Panel</span>
+                    </div>
+                </div>
+                
+                <nav class="flex-1 p-4 space-y-2">
+                    <a href="#" @click.prevent="currentTab = 'metrics'" :class="['flex items-center px-4 py-3 rounded-lg transition-colors', currentTab === 'metrics' ? 'bg-primary/20 text-primary border border-primary/30' : 'text-gray-400 hover:bg-gray-800 hover:text-white']">
+                        <i class="ph ph-chart-line-up text-xl mr-3"></i> Overview
+                    </a>
+                    <a href="#" @click.prevent="currentTab = 'finance'" :class="['flex items-center px-4 py-3 rounded-lg transition-colors', currentTab === 'finance' ? 'bg-primary/20 text-primary border border-primary/30' : 'text-gray-400 hover:bg-gray-800 hover:text-white']">
+                        <i class="ph ph-currency-dollar text-xl mr-3"></i> Finance
+                    </a>
+                    <a href="#" @click.prevent="currentTab = 'activity'" :class="['flex items-center px-4 py-3 rounded-lg transition-colors', currentTab === 'activity' ? 'bg-primary/20 text-primary border border-primary/30' : 'text-gray-400 hover:bg-gray-800 hover:text-white']">
+                        <i class="ph ph-activity text-xl mr-3"></i> Activity Logs
+                    </a>
+                    <a href="#" @click.prevent="currentTab = 'system'" :class="['flex items-center px-4 py-3 rounded-lg transition-colors', currentTab === 'system' ? 'bg-primary/20 text-primary border border-primary/30' : 'text-gray-400 hover:bg-gray-800 hover:text-white']">
+                        <i class="ph ph-cpu text-xl mr-3"></i> System Status
+                    </a>
+                </nav>
+                
+                <div class="p-4 border-t border-gray-800">
+                    <div class="flex items-center mb-4 px-2">
+                        <div class="w-8 h-8 rounded-full bg-gray-700 flex items-center justify-center mr-3">
+                            <i class="ph ph-user text-gray-300"></i>
+                        </div>
+                        <div class="overflow-hidden">
+                            <div class="text-sm font-medium text-white truncate">{{ user?.email }}</div>
+                            <div class="text-xs text-gray-500">SaaS Owner</div>
+                        </div>
+                    </div>
+                    <button @click="logout" class="w-full flex items-center justify-center px-4 py-2 text-sm text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors border border-gray-700">
+                        <i class="ph ph-sign-out mr-2"></i> Logout
+                    </button>
+                </div>
+            </aside>
+
+            <!-- Main Content -->
+            <main class="flex-1 overflow-y-auto p-4 md:p-8">
+                <!-- Loading State -->
+                <div v-if="loading" class="flex items-center justify-center h-full">
+                    <i class="ph ph-spinner animate-spin text-4xl text-primary"></i>
+                </div>
+                
+                <!-- Metrics Tab -->
+                <div v-else-if="currentTab === 'metrics'" class="space-y-6">
+                    <header class="flex justify-between items-center mb-8">
+                        <div>
+                            <h1 class="text-2xl font-bold text-white">Platform Overview</h1>
+                            <p class="text-gray-400 mt-1">General metrics across all organizations</p>
+                        </div>
+                        <button @click="fetchData" class="p-2 rounded-lg bg-gray-800 hover:bg-gray-700 transition-colors border border-gray-700 text-gray-300">
+                            <i class="ph ph-arrows-clockwise text-xl"></i>
+                        </button>
+                    </header>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <!-- Stat Card 1 -->
+                        <div class="glass-panel p-5 rounded-xl">
+                            <div class="flex justify-between items-start mb-4">
+                                <div>
+                                    <p class="text-gray-400 text-sm font-medium">Organizations</p>
+                                    <h3 class="text-3xl font-bold text-white mt-1">{{ metrics.total_organizations || 0 }}</h3>
+                                </div>
+                                <div class="bg-blue-500/20 p-2 rounded-lg text-blue-400">
+                                    <i class="ph ph-buildings text-xl"></i>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Stat Card 2 -->
+                        <div class="glass-panel p-5 rounded-xl">
+                            <div class="flex justify-between items-start mb-4">
+                                <div>
+                                    <p class="text-gray-400 text-sm font-medium">Total Users</p>
+                                    <h3 class="text-3xl font-bold text-white mt-1">{{ metrics.total_users || 0 }}</h3>
+                                </div>
+                                <div class="bg-purple-500/20 p-2 rounded-lg text-purple-400">
+                                    <i class="ph ph-users text-xl"></i>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Stat Card 3 -->
+                        <div class="glass-panel p-5 rounded-xl">
+                            <div class="flex justify-between items-start mb-4">
+                                <div>
+                                    <p class="text-gray-400 text-sm font-medium">Total Events</p>
+                                    <h3 class="text-3xl font-bold text-white mt-1">{{ metrics.total_events || 0 }}</h3>
+                                </div>
+                                <div class="bg-green-500/20 p-2 rounded-lg text-green-400">
+                                    <i class="ph ph-calendar-star text-xl"></i>
+                                </div>
+                            </div>
+                            <div class="text-sm text-gray-500 mt-2">
+                                <span class="text-green-400 font-medium">{{ metrics.active_events || 0 }}</span> active now
+                            </div>
+                        </div>
+
+                        <!-- Stat Card 4 -->
+                        <div class="glass-panel p-5 rounded-xl">
+                            <div class="flex justify-between items-start mb-4">
+                                <div>
+                                    <p class="text-gray-400 text-sm font-medium">Monthly Usage</p>
+                                    <h3 class="text-3xl font-bold text-white mt-1">{{ metrics.monthly_registrations || 0 }}</h3>
+                                </div>
+                                <div class="bg-orange-500/20 p-2 rounded-lg text-orange-400">
+                                    <i class="ph ph-trend-up text-xl"></i>
+                                </div>
+                            </div>
+                            <div class="text-sm text-gray-500 mt-2">
+                                Registrations in last 30 days
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Finance Tab -->
+                <div v-else-if="currentTab === 'finance'" class="space-y-6">
+                    <header class="mb-8">
+                        <h1 class="text-2xl font-bold text-white">Financial Dashboard</h1>
+                        <p class="text-gray-400 mt-1">Platform-wide income and payments</p>
+                    </header>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+                        <div class="glass-panel p-6 rounded-xl flex items-center">
+                            <div class="bg-emerald-500/20 p-4 rounded-full text-emerald-400 mr-5">
+                                <i class="ph ph-money text-3xl"></i>
+                            </div>
+                            <div>
+                                <p class="text-gray-400 text-sm font-medium">Total Volume Processed</p>
+                                <h3 class="text-4xl font-bold text-white mt-1">${{ formatNumber(finance.stats?.total_income || 0) }}</h3>
+                            </div>
+                        </div>
+                        <div class="glass-panel p-6 rounded-xl flex items-center">
+                            <div class="bg-blue-500/20 p-4 rounded-full text-blue-400 mr-5">
+                                <i class="ph ph-receipt text-3xl"></i>
+                            </div>
+                            <div>
+                                <p class="text-gray-400 text-sm font-medium">Successful Transactions</p>
+                                <h3 class="text-4xl font-bold text-white mt-1">{{ formatNumber(finance.stats?.total_payments || 0) }}</h3>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="glass-panel rounded-xl overflow-hidden">
+                        <div class="p-5 border-b border-gray-800">
+                            <h3 class="text-lg font-bold text-white">Recent Payments</h3>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-gray-800/50 text-gray-400 text-sm">
+                                        <th class="p-4 font-medium">ID</th>
+                                        <th class="p-4 font-medium">Attendee</th>
+                                        <th class="p-4 font-medium">Event</th>
+                                        <th class="p-4 font-medium">Amount</th>
+                                        <th class="p-4 font-medium">Date</th>
+                                        <th class="p-4 font-medium">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="text-sm divide-y divide-gray-800/50">
+                                    <tr v-for="payment in finance.recentPayments" :key="payment.id" class="hover:bg-gray-800/30 transition-colors">
+                                        <td class="p-4 text-gray-500 font-mono text-xs">{{ payment.id.substring(0,8) }}...</td>
+                                        <td class="p-4 text-white">{{ payment.full_name }}</td>
+                                        <td class="p-4 text-gray-300">{{ payment.event_name }}</td>
+                                        <td class="p-4 text-emerald-400 font-medium">${{ payment.ticket_price }}</td>
+                                        <td class="p-4 text-gray-400">{{ formatDate(payment.paid_at) }}</td>
+                                        <td class="p-4">
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-emerald-500/20 text-emerald-400 border border-emerald-500/20">
+                                                {{ payment.payment_status }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                    <tr v-if="!finance.recentPayments?.length">
+                                        <td colspan="6" class="p-8 text-center text-gray-500">No recent payments found.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Activity Tab -->
+                <div v-else-if="currentTab === 'activity'" class="space-y-6">
+                    <header class="mb-8">
+                        <h1 class="text-2xl font-bold text-white">Global Audit Logs</h1>
+                        <p class="text-gray-400 mt-1">Platform-wide activity tracking</p>
+                    </header>
+
+                    <div class="glass-panel rounded-xl overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-gray-800/50 text-gray-400 text-sm">
+                                        <th class="p-4 font-medium">Timestamp</th>
+                                        <th class="p-4 font-medium">Action</th>
+                                        <th class="p-4 font-medium">Entity</th>
+                                        <th class="p-4 font-medium">User</th>
+                                        <th class="p-4 font-medium">Role</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="text-sm divide-y divide-gray-800/50">
+                                    <tr v-for="log in activity.logs" :key="log.id" class="hover:bg-gray-800/30 transition-colors">
+                                        <td class="p-4 text-gray-400 whitespace-nowrap">{{ formatDate(log.timestamp) }}</td>
+                                        <td class="p-4 text-white">
+                                            <span class="px-2 py-1 bg-gray-800 rounded border border-gray-700 text-xs font-mono">{{ log.action }}</span>
+                                        </td>
+                                        <td class="p-4 text-gray-300">{{ log.entity }}</td>
+                                        <td class="p-4 text-gray-300">{{ log.user_email || 'System' }}</td>
+                                        <td class="p-4">
+                                            <span v-if="log.user_role" :class="[
+                                                'inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border',
+                                                log.user_role === 'owner' || log.user_role === 'saas_owner' ? 'bg-primary/20 text-primary border-primary/30' :
+                                                log.user_role === 'superadmin' ? 'bg-orange-500/20 text-orange-400 border-orange-500/30' :
+                                                'bg-gray-800 text-gray-400 border-gray-700'
+                                            ]">
+                                                {{ log.user_role }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                    <tr v-if="!activity.logs?.length">
+                                        <td colspan="5" class="p-8 text-center text-gray-500">No activity logs found.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- System Tab -->
+                <div v-else-if="currentTab === 'system'" class="space-y-6">
+                    <header class="mb-8">
+                        <h1 class="text-2xl font-bold text-white">System Status</h1>
+                        <p class="text-gray-400 mt-1">Infrastructure and resource usage</p>
+                    </header>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="glass-panel p-6 rounded-xl border border-emerald-500/30 relative overflow-hidden">
+                            <div class="absolute top-0 right-0 p-4 opacity-10">
+                                <i class="ph ph-check-circle text-8xl text-emerald-500"></i>
+                            </div>
+                            <div class="relative z-10">
+                                <p class="text-gray-400 text-sm font-medium mb-1">Status</p>
+                                <div class="flex items-center">
+                                    <div class="w-3 h-3 rounded-full bg-emerald-500 mr-2 animate-pulse"></div>
+                                    <h3 class="text-2xl font-bold text-emerald-400">{{ system.status || 'Operational' }}</h3>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="glass-panel p-6 rounded-xl relative overflow-hidden">
+                            <div class="absolute top-0 right-0 p-4 opacity-10">
+                                <i class="ph ph-database text-8xl text-blue-500"></i>
+                            </div>
+                            <div class="relative z-10">
+                                <p class="text-gray-400 text-sm font-medium mb-1">Storage Used (DB)</p>
+                                <h3 class="text-3xl font-bold text-white">{{ system.databaseSize || '0 MB' }}</h3>
+                            </div>
+                        </div>
+
+                        <div class="glass-panel p-6 rounded-xl relative overflow-hidden">
+                            <div class="absolute top-0 right-0 p-4 opacity-10">
+                                <i class="ph ph-envelope text-8xl text-purple-500"></i>
+                            </div>
+                            <div class="relative z-10">
+                                <p class="text-gray-400 text-sm font-medium mb-1">Emails Sent</p>
+                                <h3 class="text-3xl font-bold text-white">{{ system.emails?.sent || 0 }}</h3>
+                                <p class="text-xs text-gray-500 mt-1">{{ system.emails?.pending || 0 }} pending</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </main>
+        </template>
+    </div>
+
+    <script>
+        const { createApp, ref, onMounted, reactive } = Vue;
+
+        createApp({
+            setup() {
+                const token = ref(localStorage.getItem('saas_token') || null);
+                const user = ref(JSON.parse(localStorage.getItem('saas_user') || 'null'));
+                const currentTab = ref('metrics');
+                const loading = ref(false);
+                const error = ref('');
+
+                const loginData = reactive({ email: '', password: '' });
+                
+                const metrics = ref({});
+                const finance = ref({});
+                const activity = ref({ logs: [] });
+                const system = ref({});
+
+                const api = axios.create({
+                    baseURL: '/api'
+                });
+
+                api.interceptors.request.use(config => {
+                    if (token.value) {
+                        config.headers.Authorization = `Bearer ${token.value}`;
+                    }
+                    return config;
+                });
+
+                api.interceptors.response.use(res => res, err => {
+                    if (err.response?.status === 401 || err.response?.status === 403) {
+                        logout();
+                    }
+                    return Promise.reject(err);
+                });
+
+                const login = async () => {
+                    error.value = '';
+                    loading.value = true;
+                    try {
+                        const res = await api.post('/auth/login', loginData);
+                        if (res.data.success) {
+                            if (res.data.data.user.role !== 'saas_owner' && res.data.data.user.role !== 'owner') {
+                                error.value = 'Access denied. SaaS Owner role required.';
+                                return;
+                            }
+                            token.value = res.data.data.accessToken;
+                            user.value = res.data.data.user;
+                            localStorage.setItem('saas_token', token.value);
+                            localStorage.setItem('saas_user', JSON.stringify(user.value));
+                            fetchData();
+                        }
+                    } catch (err) {
+                        error.value = err.response?.data?.error?.message || 'Login failed';
+                    } finally {
+                        loading.value = false;
+                    }
+                };
+
+                const logout = () => {
+                    token.value = null;
+                    user.value = null;
+                    localStorage.removeItem('saas_token');
+                    localStorage.removeItem('saas_user');
+                };
+
+                const fetchData = async () => {
+                    if (!token.value) return;
+                    loading.value = true;
+                    try {
+                        const [metricsRes, financeRes, systemRes, activityRes] = await Promise.all([
+                            api.get('/owner/metrics'),
+                            api.get('/owner/finance'),
+                            api.get('/owner/system-status'),
+                            api.get('/owner/activity?limit=15')
+                        ]);
+                        
+                        metrics.value = metricsRes.data.data;
+                        finance.value = financeRes.data.data;
+                        system.value = systemRes.data.data;
+                        activity.value = activityRes.data.data;
+                    } catch (err) {
+                        console.error('Failed to fetch data', err);
+                    } finally {
+                        loading.value = false;
+                    }
+                };
+
+                const formatNumber = (num) => {
+                    return new Intl.NumberFormat('en-US').format(num);
+                };
+
+                const formatDate = (dateString) => {
+                    if (!dateString) return '';
+                    return new Date(dateString).toLocaleString();
+                };
+
+                onMounted(() => {
+                    if (token.value) {
+                        fetchData();
+                    }
+                });
+
+                return {
+                    token, user, currentTab, loading, error, loginData,
+                    metrics, finance, activity, system,
+                    login, logout, fetchData, formatNumber, formatDate
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

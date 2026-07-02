@@ -1,0 +1,156 @@
+const db = require('../config/database');
+const { AppError } = require('../middleware/errorHandler');
+
+// GET /api/owner/metrics
+const getMetrics = async (req, res, next) => {
+  try {
+    const result = await db.query(`
+      SELECT
+        (SELECT COUNT(*) FROM organizations) AS total_organizations,
+        (SELECT COUNT(*) FROM users WHERE role = 'admin') AS total_admins,
+        (SELECT COUNT(*) FROM users) AS total_users,
+        (SELECT COUNT(*) FROM events) AS total_events,
+        (SELECT COUNT(*) FROM events WHERE status = 'active') AS active_events,
+        (SELECT COUNT(*) FROM registrations) AS total_registrations
+    `);
+
+    // monthly usage - registrations in the last 30 days
+    const monthlyResult = await db.query(`
+      SELECT COUNT(*) AS monthly_registrations
+      FROM registrations
+      WHERE created_at >= NOW() - INTERVAL '30 days'
+    `);
+
+    res.json({
+      success: true,
+      data: {
+        ...result.rows[0],
+        ...monthlyResult.rows[0],
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// GET /api/owner/finance
+const getFinance = async (req, res, next) => {
+  try {
+    const result = await db.query(`
+      SELECT
+        COALESCE(SUM(ticket_price), 0) AS total_income,
+        COUNT(*) AS total_payments
+      FROM registrations
+      WHERE payment_status = 'paid'
+    `);
+
+    // Recent payments
+    const recentPayments = await db.query(`
+      SELECT
+        r.id, r.full_name, r.ticket_price, r.paid_at, r.payment_status,
+        e.name AS event_name
+      FROM registrations r
+      JOIN events e ON r.event_id = e.id
+      WHERE r.payment_status = 'paid'
+      ORDER BY r.paid_at DESC
+      LIMIT 10
+    `);
+
+    res.json({
+      success: true,
+      data: {
+        stats: result.rows[0],
+        recentPayments: recentPayments.rows,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// GET /api/owner/system-status
+const getSystemStatus = async (req, res, next) => {
+  try {
+    const dbSizeResult = await db.query(`
+      SELECT pg_size_pretty(pg_database_size(current_database())) AS db_size
+    `);
+
+    let sentEmails = 0;
+    let pendingEmails = 0;
+    try {
+      const emailStats = await db.query(`
+        SELECT
+          COUNT(*) FILTER (WHERE status = 'sent') AS sent_emails,
+          COUNT(*) FILTER (WHERE status = 'pending') AS pending_emails
+        FROM email_jobs
+      `);
+      sentEmails = emailStats.rows[0].sent_emails;
+      pendingEmails = emailStats.rows[0].pending_emails;
+    } catch (e) {
+      // Ignoramos si la tabla no existe
+    }
+
+    res.json({
+      success: true,
+      data: {
+        databaseSize: dbSizeResult.rows[0].db_size,
+        emails: {
+          sent: sentEmails,
+          pending: pendingEmails,
+        },
+        status: 'Operational',
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// GET /api/owner/activity
+const getActivity = async (req, res, next) => {
+  try {
+    const page = parseInt(req.query.page ?? '1', 10) || 1;
+    const limit = parseInt(req.query.limit ?? '20', 10) || 20;
+    const offset = (page - 1) * limit;
+
+    const countResult = await db.query(`SELECT COUNT(*) FROM audit_logs`);
+    const total = parseInt(countResult.rows[0].count, 10);
+
+    const result = await db.query(
+      `SELECT
+         a.id,
+         a.action,
+         a.entity,
+         a.timestamp,
+         u.email AS user_email,
+         u.role AS user_role
+       FROM audit_logs a
+       LEFT JOIN users u ON u.id = a.user_id
+       ORDER BY a.timestamp DESC
+       LIMIT $1 OFFSET $2`,
+      [limit, offset]
+    );
+
+    res.json({
+      success: true,
+      data: {
+        logs: result.rows,
+        pagination: {
+          page,
+          limit,
+          total,
+          pages: Math.ceil(total / limit),
+        },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+module.exports = {
+  getMetrics,
+  getFinance,
+  getSystemStatus,
+  getActivity,
+};

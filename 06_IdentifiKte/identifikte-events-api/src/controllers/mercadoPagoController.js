@@ -3,6 +3,7 @@ const { AppError } = require('../middleware/errorHandler');
 const { normalizeRegistrationFormSchema, validateRegistrationSubmission } = require('../services/registrationFormSchema');
 const { ensureRegistrationQrCode } = require('../services/registrationQrCode');
 const { queueRegistrationQrEmail } = require('../services/registrationEmail');
+const { checkOrgLimit } = require('../middleware/checkLimits');
 const mercadoPagoService = require('../services/mercadoPagoService');
 const { logger } = require('../config/logger');
 
@@ -38,6 +39,7 @@ const loadLockedEventWithCapacity = async (client, slug) => {
         e.settings,
         e.registration_form_schema,
         e.status,
+        e.organization_id,
         COALESCE(NULLIF(e.settings->>'capacity', '')::int, 0) AS capacity,
         COALESCE(NULLIF(e.settings->>'price', '')::numeric, 0) AS price
       FROM events e
@@ -84,6 +86,10 @@ const createRegistrationCheckout = async (req, res, next) => {
     await client.query('BEGIN');
 
     const event = await loadLockedEventWithCapacity(client, slug);
+    
+    // Check attendees limit at the organization level
+    await checkOrgLimit(event.organization_id, 'attendees');
+
     const capacity = Number(event.capacity || 0);
     const occupiedSpots = Number(event.occupied_spots || 0);
 

@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { auditAction } = require('../middleware/audit');
+const { checkLimits } = require('../middleware/checkLimits');
 const {
   getSuperadminAdmins,
   getAllEvents,
@@ -53,7 +54,7 @@ router.post('/organizations/:id/owner', onlySuperadmin, validateRequest(createOw
 
 router.get('/events', requireRole('superadmin', 'admin'), validateRequest(getAllEventsValidation), getAllEvents);
 router.get('/audit-logs', onlySuperadmin, validateRequest(getAuditLogsValidation), getAuditLogs);
-router.post('/events', requireRole('superadmin', 'admin'), validateRequest(createEventValidation), auditAction({ action: 'create_event', entity: 'event' }), createEvent);
+router.post('/events', requireRole('superadmin', 'admin'), checkLimits('events'), validateRequest(createEventValidation), auditAction({ action: 'create_event', entity: 'event' }), createEvent);
 router.patch('/events/:eventId', requireRole('superadmin', 'admin'), validateRequest(updateEventValidation), auditAction({ action: 'edit_event', entity: 'event', getEntityId: (req) => req.params.eventId }), updateEvent);
 router.delete('/events/:eventId', requireRole('superadmin', 'admin'), validateRequest(deleteEventValidation), auditAction({ action: 'archive_event', entity: 'event', getEntityId: (req) => req.params.eventId }), deleteEvent);
 

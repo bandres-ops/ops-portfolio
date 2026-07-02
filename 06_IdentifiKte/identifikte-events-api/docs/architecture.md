@@ -8,6 +8,7 @@ IdentifiKte operates as a multi-tenant Software-as-a-Service (SaaS). It uses a s
 The `organizations` table is the root entity. Every tenant is represented as an Organization. 
 
 ### Roles
+- **SaaS Owner (`saas_owner`)**: The global owner of the SaaS platform. Has access to the global SaaS SuperAdmin dashboard (`/saas-panel`), bypasses RLS, and does not belong to any organization.
 - **Superadmin**: Global system administrators who can create organizations, manage superadmins, and access all events.
 - **Owner**: The administrator of an organization. Owners have full access (`*`) to all events and data within their organization.
 - **Admin**: An event-level or sub-level administrator within an organization.

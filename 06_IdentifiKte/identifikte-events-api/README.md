@@ -34,12 +34,20 @@ Backend en Node.js + Express + PostgreSQL.
 - `SUPERADMIN_EMAIL`: requerido solo para `npm run seed`.
 - `SUPERADMIN_PASSWORD`: requerido solo para `npm run seed`.
 
-## Bootstrap del primer SuperAdmin
+## Bootstrap del primer SuperAdmin y SaaS Owner
 
-El comando recomendado para inicializar el sistema sin tocar la base manualmente es interactivo y bloquea la creacion de un segundo superadmin.
+El sistema soporta múltiples niveles de administración. 
+- **SuperAdmin:** Gestiona organizaciones (Tenant admin).
+- **SaaS Owner:** El dueño global de la plataforma, con acceso al panel SaaS.
 
+Para crear un SuperAdmin de organización:
 ```bash
 npm run create-superadmin
+```
+
+Para crear el primer SaaS Owner global (necesario para acceder a `/saas-panel`):
+```bash
+npm run create-saas-owner
 ```
 
 El script solicita:
@@ -162,3 +170,13 @@ npm run db:restore -- backups/identifikte-production-2026-06-20T02-00-00Z.dump
 ```
 
 La restauracion completa, la automatizacion diaria y el plan de disaster recovery estan documentados en [docs/disaster-recovery.md](../docs/disaster-recovery.md).
+
+## Panel SuperAdmin SaaS
+
+El sistema incluye un dashboard moderno y exclusivo para el dueño global (SaaS Owner) servido estáticamente por la API.
+
+**Acceso:**
+- URL: `/saas-panel` (ej. `http://localhost:3000/saas-panel`)
+- Requiere cuenta con el rol `saas_owner`.
+- El panel es estático y no requiere un build step, está montado con Vue 3 y Tailwind CDN en la carpeta `public/saas-panel`.
+- Permite visualizar ingresos totales, organizaciones, uso mensual, y logs de auditoría globales.

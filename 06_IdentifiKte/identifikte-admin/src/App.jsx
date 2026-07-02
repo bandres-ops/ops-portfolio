@@ -20,6 +20,11 @@ const StaffScannerPage = lazy(() => import('./pages/StaffScannerPage'));
 const PublicEventPage = lazy(() => import('./pages/PublicEventPage'));
 const ConfigurationPage = lazy(() => import('./pages/ConfigurationPage'));
 
+const SaaSSettingsLayout = lazy(() => import('./components/layout/SaaSSettingsLayout'));
+const OrgBillingPage = lazy(() => import('./pages/settings/OrgBillingPage'));
+const OrgIdentityPage = lazy(() => import('./pages/settings/OrgIdentityPage'));
+const OrgDomainPage = lazy(() => import('./pages/settings/OrgDomainPage'));
+
 function LoadingScreen() {
   return <div style={{ padding: '2rem', textAlign: 'center' }}>Cargando...</div>;
 }
@@ -131,6 +136,18 @@ function AppRoutes() {
             </ProtectedRoute>
           )}
         />
+        <Route
+          path="/settings"
+          element={(
+            <ProtectedRoute scope={['superadmin', 'admin']}>
+              <SaaSSettingsLayout />
+            </ProtectedRoute>
+          )}
+        >
+          <Route path="billing" element={<OrgBillingPage />} />
+          <Route path="identity" element={<OrgIdentityPage />} />
+          <Route path="domain" element={<OrgDomainPage />} />
+        </Route>
         <Route
           path="/superadmin/users"
           element={(

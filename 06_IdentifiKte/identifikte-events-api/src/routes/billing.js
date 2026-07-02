@@ -9,6 +9,7 @@ const {
   getInvoices,
   getPayments,
   processPayment,
+} = require('../controllers/billingController');
 const { saasWebhook } = require('../controllers/saasWebhookController');
 const { webhookRateLimiter } = require('../middleware/rateLimiters');
 

@@ -101,7 +101,10 @@ export const Sidebar = ({ eventId, className = '' }) => {
     }
 
     if (user?.accessScope === 'admin') {
-      return [{ to: '/dashboard', label: 'Mis Eventos', icon: LayoutDashboard }];
+      return [
+        { to: '/dashboard', label: 'Mis Eventos', icon: LayoutDashboard },
+        { to: '/settings/billing', label: 'Workspace', icon: Settings }
+      ];
     }
 
     const nextEventId = user?.eventId;

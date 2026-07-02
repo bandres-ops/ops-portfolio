@@ -22,7 +22,7 @@ const domainTenantResolver = async (req, res, next) => {
     } else {
       // Look up in DB
       const result = await db.query(
-        `SELECT id FROM organizations WHERE domain = $1 OR slug = $1 LIMIT 1`,
+        `SELECT id FROM organizations WHERE custom_domain = $1 OR slug = $1 LIMIT 1`,
         [host]
       );
 

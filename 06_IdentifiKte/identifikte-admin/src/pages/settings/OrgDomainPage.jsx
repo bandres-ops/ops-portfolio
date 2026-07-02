@@ -1,0 +1,205 @@
+import { useState, useEffect } from 'react';
+import { Card } from '../../components/ui/Card';
+import { Button } from '../../components/ui/Button';
+import { useToast } from '../../context/ToastContext';
+import { api } from '../../services/api';
+import { Mail, Globe, CheckCircle, Save, AlertTriangle } from 'lucide-react';
+import PageErrorBanner from '../../components/PageErrorBanner';
+
+export default function OrgDomainPage() {
+  const toast = useToast();
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+  
+  const [domain, setDomain] = useState('');
+  const [emailSettings, setEmailSettings] = useState({
+    provider: 'smtp',
+    from_name: '',
+    from_email: '',
+    credentials: {}
+  });
+
+  const loadData = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const [brandingRes, emailRes] = await Promise.all([
+        api.get('/organization/branding'),
+        api.get('/organization/email/settings').catch(() => ({ data: { data: null } }))
+      ]);
+      
+      setDomain(brandingRes.data.data?.custom_domain || '');
+      
+      if (emailRes.data.data) {
+        setEmailSettings(emailRes.data.data);
+      }
+    } catch (err) {
+      console.error(err);
+      setError('Error cargando configuración de dominio y correos.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadData();
+  }, []);
+
+  const handleSaveDomain = async () => {
+    try {
+      setSaving(true);
+      await api.put('/organization/branding', { custom_domain: domain });
+      toast.success('Dominio actualizado');
+    } catch (err) {
+      toast.error('No pudimos guardar el dominio');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveEmail = async () => {
+    try {
+      setSaving(true);
+      await api.put('/organization/email/settings', emailSettings);
+      toast.success('Configuración de correo actualizada');
+    } catch (err) {
+      toast.error('Error al guardar credenciales de correo');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) return <div className="p-8 text-center text-text-tertiary">Cargando...</div>;
+
+  return (
+    <div className="space-y-6">
+      <PageErrorBanner message={error} onRetry={loadData} />
+      
+      {/* Custom Domain Section */}
+      <Card className="p-8">
+        <h2 className="text-lg font-black uppercase mb-6 flex items-center gap-2 border-b border-border-subtle pb-4">
+          <Globe className="text-brand-primary" /> Dominio Personalizado
+        </h2>
+        
+        <div className="bg-surface-base border border-border-default p-6 rounded-xl space-y-4">
+          <p className="text-sm text-text-secondary">
+            Usa tu propio dominio (ej. <strong>eventos.tuempresa.com</strong>) para que tus asistentes naveguen por la plataforma sin ver la marca de IdentifiKte.
+          </p>
+          
+          <div>
+            <label className="block text-xs font-bold text-text-secondary uppercase mb-2">Dominio Web</label>
+            <div className="flex gap-2">
+              <input 
+                type="text" 
+                className="flex-1 bg-surface-white border border-border-default rounded-lg px-3 py-2 text-sm"
+                placeholder="eventos.midominio.com"
+                value={domain}
+                onChange={e => setDomain(e.target.value)}
+              />
+              <Button variant="primary" onClick={handleSaveDomain} disabled={saving}>Guardar</Button>
+            </div>
+          </div>
+
+          <div className="mt-4 p-4 bg-surface-overlay rounded-lg border border-border-subtle text-xs text-text-tertiary">
+            <strong>Instrucciones DNS:</strong> Crea un registro <code>CNAME</code> en tu proveedor de dominio que apunte a <code>hosting.identifikte.com</code>.
+          </div>
+        </div>
+      </Card>
+
+      {/* Email Sender Section */}
+      <Card className="p-8">
+        <h2 className="text-lg font-black uppercase mb-6 flex items-center gap-2 border-b border-border-subtle pb-4">
+          <Mail className="text-brand-primary" /> Correos Salientes (Remitente)
+        </h2>
+
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-text-secondary uppercase mb-2">Nombre Remitente</label>
+              <input 
+                type="text" 
+                className="w-full bg-surface-base border border-border-default rounded-lg px-3 py-2 text-sm"
+                placeholder="IdentifiKte Tickets"
+                value={emailSettings.from_name}
+                onChange={e => setEmailSettings({...emailSettings, from_name: e.target.value})}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-text-secondary uppercase mb-2">Email Remitente</label>
+              <input 
+                type="email" 
+                className="w-full bg-surface-base border border-border-default rounded-lg px-3 py-2 text-sm"
+                placeholder="no-reply@midominio.com"
+                value={emailSettings.from_email}
+                onChange={e => setEmailSettings({...emailSettings, from_email: e.target.value})}
+              />
+            </div>
+          </div>
+
+          <div className="pt-4 border-t border-border-subtle">
+            <label className="block text-xs font-bold text-text-secondary uppercase mb-3">Proveedor de Correo (SMTP / Resend)</label>
+            <select 
+              className="w-full mb-4 bg-surface-base border border-border-default rounded-lg px-3 py-2 text-sm"
+              value={emailSettings.provider}
+              onChange={e => setEmailSettings({...emailSettings, provider: e.target.value})}
+            >
+              <option value="smtp">Servidor SMTP Tradicional</option>
+              <option value="resend">Resend (API)</option>
+            </select>
+
+            {emailSettings.provider === 'smtp' && (
+              <div className="grid grid-cols-2 gap-4 bg-surface-overlay p-4 rounded-xl border border-border-default">
+                <div className="col-span-2 md:col-span-1">
+                  <label className="block text-xs text-text-secondary mb-1">Servidor SMTP (Host)</label>
+                  <input type="text" className="w-full p-2 rounded border border-border-default text-sm"
+                    value={emailSettings.credentials.host || ''}
+                    onChange={e => setEmailSettings({...emailSettings, credentials: {...emailSettings.credentials, host: e.target.value}})}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-text-secondary mb-1">Puerto</label>
+                  <input type="number" className="w-full p-2 rounded border border-border-default text-sm"
+                    value={emailSettings.credentials.port || ''}
+                    onChange={e => setEmailSettings({...emailSettings, credentials: {...emailSettings.credentials, port: e.target.value}})}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-text-secondary mb-1">Usuario</label>
+                  <input type="text" className="w-full p-2 rounded border border-border-default text-sm"
+                    value={emailSettings.credentials.user || ''}
+                    onChange={e => setEmailSettings({...emailSettings, credentials: {...emailSettings.credentials, user: e.target.value}})}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-text-secondary mb-1">Contraseña</label>
+                  <input type="password" className="w-full p-2 rounded border border-border-default text-sm"
+                    value={emailSettings.credentials.pass || ''}
+                    onChange={e => setEmailSettings({...emailSettings, credentials: {...emailSettings.credentials, pass: e.target.value}})}
+                  />
+                </div>
+              </div>
+            )}
+
+            {emailSettings.provider === 'resend' && (
+              <div className="bg-surface-overlay p-4 rounded-xl border border-border-default">
+                <label className="block text-xs text-text-secondary mb-1">Resend API Key</label>
+                <input type="password" placeholder="re_..." className="w-full p-2 rounded border border-border-default text-sm"
+                  value={emailSettings.credentials.apiKey || ''}
+                  onChange={e => setEmailSettings({...emailSettings, credentials: {...emailSettings.credentials, apiKey: e.target.value}})}
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="flex justify-end">
+            <Button variant="primary" onClick={handleSaveEmail} disabled={saving} className="gap-2">
+              <Save size={16} />
+              Guardar Correos
+            </Button>
+          </div>
+        </div>
+      </Card>
+    </div>
+  );
+}

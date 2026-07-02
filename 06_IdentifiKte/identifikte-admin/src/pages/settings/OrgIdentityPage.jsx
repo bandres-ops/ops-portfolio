@@ -1,0 +1,123 @@
+import { useState, useEffect } from 'react';
+import { Card } from '../../components/ui/Card';
+import { Button } from '../../components/ui/Button';
+import { useToast } from '../../context/ToastContext';
+import { api } from '../../services/api';
+import { Upload, Palette, Save } from 'lucide-react';
+import PageErrorBanner from '../../components/PageErrorBanner';
+
+export default function OrgIdentityPage() {
+  const toast = useToast();
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+  
+  const [branding, setBranding] = useState({
+    logo_url: '',
+    brand_color: '#000000',
+    social_links: {}
+  });
+
+  const loadBranding = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const res = await api.get('/organization/branding');
+      if (res.data.data) {
+        setBranding({
+          logo_url: res.data.data.logo_url || '',
+          brand_color: res.data.data.brand_color || '#000000',
+          social_links: res.data.data.social_links || {}
+        });
+      }
+    } catch (err) {
+      console.error(err);
+      setError('Error cargando configuración visual.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadBranding();
+  }, []);
+
+  const handleSave = async () => {
+    try {
+      setSaving(true);
+      await api.put('/organization/branding', branding);
+      toast.success('Identidad visual actualizada');
+    } catch (err) {
+      toast.error('No pudimos guardar los cambios');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) return <div className="p-8 text-center text-text-tertiary">Cargando...</div>;
+
+  return (
+    <div className="space-y-6">
+      <PageErrorBanner message={error} onRetry={loadBranding} />
+      
+      <Card className="p-8">
+        <h2 className="text-lg font-black uppercase mb-6 flex items-center gap-2 border-b border-border-subtle pb-4">
+          <Palette className="text-brand-primary" /> Marca del Workspace
+        </h2>
+
+        <div className="space-y-8">
+          <div>
+            <label className="block text-xs font-bold text-text-secondary uppercase mb-3">Logotipo Global</label>
+            <div className="flex items-center gap-6">
+              <div 
+                className="w-24 h-24 rounded-full bg-surface-overlay border-2 border-dashed border-border-default flex items-center justify-center overflow-hidden"
+                style={{ borderColor: branding.brand_color }}
+              >
+                {branding.logo_url ? (
+                  <img src={branding.logo_url} alt="Logo" className="w-full h-full object-cover" />
+                ) : (
+                  <Palette className="text-text-tertiary" />
+                )}
+              </div>
+              <div className="flex-1">
+                <input 
+                  type="text" 
+                  className="w-full bg-surface-base border border-border-default rounded-lg px-3 py-2 text-sm"
+                  placeholder="https://tudominio.com/logo.png"
+                  value={branding.logo_url}
+                  onChange={e => setBranding({...branding, logo_url: e.target.value})}
+                />
+                <p className="text-xs text-text-tertiary mt-2">Pega la URL de tu logotipo institucional. Se mostrará en todos tus eventos.</p>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-text-secondary uppercase mb-3">Color Primario</label>
+            <div className="flex items-center gap-4">
+              <input 
+                type="color" 
+                className="w-12 h-12 rounded cursor-pointer border-0 p-0"
+                value={branding.brand_color}
+                onChange={e => setBranding({...branding, brand_color: e.target.value})}
+              />
+              <input 
+                type="text" 
+                className="w-32 bg-surface-base border border-border-default rounded-lg px-3 py-2 text-sm uppercase font-mono"
+                value={branding.brand_color}
+                onChange={e => setBranding({...branding, brand_color: e.target.value})}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-8 pt-6 border-t border-border-subtle flex justify-end">
+          <Button variant="primary" onClick={handleSave} disabled={saving} className="gap-2">
+            <Save size={16} />
+            {saving ? 'Guardando...' : 'Guardar Cambios'}
+          </Button>
+        </div>
+      </Card>
+    </div>
+  );
+}

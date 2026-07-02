@@ -473,6 +473,7 @@ export default function EventDashboardPage() {
                                 )}
                               </div>
                             </td>
+                          )}
                         </tr>
                       );
                     })}

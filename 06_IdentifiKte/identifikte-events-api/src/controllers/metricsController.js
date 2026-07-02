@@ -7,10 +7,10 @@ const xlsx = require('xlsx');
 const getSuperAdminDashboard = async (req, res, next) => {
   try {
     // DB Analytics
-    const [users, events, payments, emails, orgs] = await Promise.all([
+    const [users, events, revenue, emails, orgs] = await Promise.all([
       db.query('SELECT COUNT(*) as total FROM users'),
       db.query('SELECT COUNT(*) as total FROM events'),
-      db.query("SELECT COALESCE(SUM(amount), 0) as total FROM payments WHERE status = 'approved'"),
+      db.query("SELECT COALESCE(SUM(ticket_price), 0) as total FROM registrations WHERE payment_status = 'paid'"),
       db.query('SELECT COUNT(*) as total FROM email_logs'),
       db.query('SELECT COUNT(*) as total FROM organizations'),
     ]);
@@ -18,7 +18,7 @@ const getSuperAdminDashboard = async (req, res, next) => {
     const stats = {
       users: parseInt(users.rows[0].total, 10),
       events: parseInt(events.rows[0].total, 10),
-      revenue: parseFloat(payments.rows[0].total),
+      revenue: parseFloat(revenue.rows[0].total),
       emailsSent: parseInt(emails.rows[0].total, 10),
       organizations: parseInt(orgs.rows[0].total, 10),
     };
@@ -48,14 +48,14 @@ const getOrganizationDashboard = async (req, res, next) => {
     }
 
     // DB Analytics (Filtered by Organization implicitly via RLS if enabled, or explicitly here)
-    const [users, events, payments, emails] = await Promise.all([
+    const [users, events, revenue, emails] = await Promise.all([
       db.query(`
         SELECT COUNT(DISTINCT user_id) as total 
         FROM organization_members 
         WHERE organization_id = $1
       `, [organizationId]),
       db.query('SELECT COUNT(*) as total FROM events WHERE organization_id = $1', [organizationId]),
-      db.query("SELECT COALESCE(SUM(amount), 0) as total FROM payments WHERE status = 'approved' AND event_id IN (SELECT id FROM events WHERE organization_id = $1)", [organizationId]),
+      db.query("SELECT COALESCE(SUM(ticket_price), 0) as total FROM registrations WHERE payment_status = 'paid' AND event_id IN (SELECT id FROM events WHERE organization_id = $1)", [organizationId]),
       db.query('SELECT COUNT(*) as total FROM email_logs WHERE organization_id = $1', [organizationId]),
     ]);
 
@@ -67,7 +67,7 @@ const getOrganizationDashboard = async (req, res, next) => {
     const stats = {
       users: parseInt(users.rows[0].total, 10),
       events: eventsCount,
-      revenue: parseFloat(payments.rows[0].total),
+      revenue: parseFloat(revenue.rows[0].total),
       emailsSent: parseInt(emails.rows[0].total, 10),
       storageUsedMb: estimatedStorageMb,
     };
@@ -115,10 +115,10 @@ const exportData = async (req, res, next) => {
     let data = [];
     if (entity === 'payments') {
       const result = await db.query(`
-        SELECT p.id, p.amount, p.currency, p.status, p.created_at, e.title as event_title 
-        FROM payments p
-        JOIN events e ON p.event_id = e.id
-        WHERE e.organization_id = $1
+        SELECT r.id, r.full_name, r.email, r.ticket_price as amount, r.payment_status as status, r.created_at, e.title as event_title 
+        FROM registrations r
+        JOIN events e ON r.event_id = e.id
+        WHERE e.organization_id = $1 AND r.ticket_price > 0
       `, [organizationId]);
       data = result.rows;
     } else if (entity === 'emails') {

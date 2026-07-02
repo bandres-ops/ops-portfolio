@@ -67,12 +67,9 @@ async function importRegistrations(req, res, next) {
         else if (['refunded', 'reembolsado', 'reembolso'].includes(paymentStatus)) paymentStatus = 'refunded';
         else paymentStatus = 'pending';
 
-        // Check if registration already exists to count properly
-        const existsQuery = await client.query('SELECT id FROM registrations WHERE event_id = $1 AND email = $2', [eventId, email]);
-        const isUpdate = existsQuery.rowCount > 0;
-
-        // Upsert
-        await client.query(
+        // Upsert directly and use xmax to determine if it was an insert or update
+        // xmax = 0 means it was inserted (system column xmax is 0 for inserted rows)
+        const result = await client.query(
           `INSERT INTO registrations (event_id, full_name, email, phone, ticket_type, ticket_price, payment_status, updated_at)
            VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
            ON CONFLICT (event_id, email)
@@ -82,11 +79,13 @@ async function importRegistrations(req, res, next) {
              ticket_type = COALESCE(EXCLUDED.ticket_type, registrations.ticket_type),
              ticket_price = COALESCE(EXCLUDED.ticket_price, registrations.ticket_price),
              payment_status = EXCLUDED.payment_status,
-             updated_at = NOW()`,
+             updated_at = NOW()
+           RETURNING (xmax = 0) AS is_insert`,
           [eventId, fullName, email, phone, ticketType, ticketPrice, paymentStatus]
         );
 
-        if (isUpdate) updated++;
+        const isInsert = result.rows[0].is_insert;
+        if (!isInsert) updated++;
         else imported++;
       }
 

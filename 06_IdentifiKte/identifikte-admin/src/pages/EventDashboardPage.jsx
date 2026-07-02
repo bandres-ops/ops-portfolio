@@ -17,6 +17,7 @@ import { Loader } from '../components/ui/Loader';
 import { DropdownMenu, DropdownItem } from '../components/ui/DropdownMenu';
 import { useDebounce } from '../hooks/useDebounce';
 import RegistrationDetailsModal from '../components/data/RegistrationDetailsModal';
+import { TableVirtuoso } from 'react-virtuoso';
 
 const PAY_STATUS = {
   paid:    { label: 'Pagado',   variant: 'success' },
@@ -373,32 +374,37 @@ export default function EventDashboardPage() {
                   Reintentar
                 </Button>
               </div>
+            ) : registrations.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-64 text-text-tertiary">
+                <p>Sin resultados</p>
+              </div>
             ) : (
               <div className="px-4 pb-4">
-                <table className="w-full text-sm text-left text-text-secondary border-separate border-spacing-y-2">
-                  <thead className="text-[11px] font-bold text-text-tertiary uppercase tracking-wider">
-                    <tr>
-                      <th className="px-6 py-3">Nombre</th>
-                      <th className="px-6 py-3">Email</th>
-                      <th className="px-6 py-3 hidden md:table-cell">Teléfono</th>
-                      <th className="px-6 py-3 hidden lg:table-cell">Tipo</th>
-                      <th className="px-6 py-3">Estado</th>
-                      <th className="px-6 py-3 text-center">Check-in</th>
-                      <th className="px-6 py-3 hidden xl:table-cell">Fecha</th>
-                      {showActions && <th className="px-6 py-3 text-right">Acciones</th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {registrations.length === 0 ? (
+                  <TableVirtuoso
+                    style={{ height: 'calc(100vh - 300px)', minHeight: 400 }}
+                    data={registrations}
+                    components={{
+                      Table: (props) => <table {...props} className="w-full text-sm text-left text-text-secondary border-separate border-spacing-y-2" />,
+                      TableHead: React.forwardRef((props, ref) => <thead {...props} ref={ref} className="text-[11px] font-bold text-text-tertiary uppercase tracking-wider" />),
+                      TableRow: (props) => <tr {...props} className="bg-surface-base hover:bg-surface-elevated hover:shadow-premium transition-all duration-base group rounded-xl" />,
+                      TableBody: React.forwardRef((props, ref) => <tbody {...props} ref={ref} />),
+                    }}
+                    fixedHeaderContent={() => (
                       <tr>
-                        <td colSpan={showActions ? 8 : 7} className="px-6 py-12 text-center text-text-tertiary bg-surface-base rounded-xl">
-                          Sin resultados
-                        </td>
+                        <th className="px-6 py-3 bg-surface-elevated">Nombre</th>
+                        <th className="px-6 py-3 bg-surface-elevated">Email</th>
+                        <th className="px-6 py-3 hidden md:table-cell bg-surface-elevated">Teléfono</th>
+                        <th className="px-6 py-3 hidden lg:table-cell bg-surface-elevated">Tipo</th>
+                        <th className="px-6 py-3 bg-surface-elevated">Estado</th>
+                        <th className="px-6 py-3 text-center bg-surface-elevated">Check-in</th>
+                        <th className="px-6 py-3 hidden xl:table-cell bg-surface-elevated">Fecha</th>
+                        {showActions && <th className="px-6 py-3 text-right bg-surface-elevated">Acciones</th>}
                       </tr>
-                    ) : registrations.map((reg) => {
+                    )}
+                    itemContent={(index, reg) => {
                       const badge = PAY_STATUS[reg.payment_status] || PAY_STATUS.pending;
                       return (
-                        <tr key={reg.id} className="bg-surface-base hover:bg-surface-elevated hover:shadow-premium transition-all duration-base group rounded-xl">
+                        <>
                           <td className="px-6 py-4 font-bold text-text-primary rounded-l-xl border-y border-l border-transparent group-hover:border-border-subtle">{reg.full_name}</td>
                           <td className="px-6 py-4 font-mono text-xs border-y border-transparent group-hover:border-border-subtle">{reg.email}</td>
                           <td className="px-6 py-4 hidden md:table-cell border-y border-transparent group-hover:border-border-subtle">{reg.phone || '—'}</td>
@@ -454,11 +460,10 @@ export default function EventDashboardPage() {
                               </div>
                             </td>
                           )}
-                        </tr>
+                        </>
                       );
-                    })}
-                  </tbody>
-                </table>
+                    }}
+                  />
               </div>
             )}
           </div>

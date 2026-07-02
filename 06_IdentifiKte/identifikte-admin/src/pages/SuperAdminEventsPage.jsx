@@ -39,8 +39,11 @@ export default function SuperAdminEventsPage() {
   };
 
   useEffect(() => {
+    console.log("SuperAdminEventsPage: loadEvents triggered");
     loadEvents();
   }, []);
+
+  console.log("SuperAdminEventsPage: events array is", events);
 
   const formatMoney = (n) =>
     new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'USD' }).format(n || 0);
@@ -118,6 +121,7 @@ export default function SuperAdminEventsPage() {
                       )}
                       {rowVirtualizer.getVirtualItems().map(virtualRow => {
                         const event = events[virtualRow.index];
+                        if (!event) return null;
                         return (
                           <tr 
                             key={event.id} 

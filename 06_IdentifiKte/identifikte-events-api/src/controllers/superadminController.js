@@ -143,7 +143,7 @@ const getAllEvents = async (req, res, next) => {
 
     const total = parseInt(countResult.rows[0].count);
 
-    res.json({
+    const payload = {
       success: true,
       data: {
         events: result.rows.map((e) => ({
@@ -172,7 +172,11 @@ const getAllEvents = async (req, res, next) => {
           pages: Math.ceil(total / limit),
         },
       },
-    });
+    };
+    
+    console.log("DEBUG getAllEvents payload:", JSON.stringify(payload.data.events, null, 2));
+
+    res.json(payload);
   } catch (err) {
     next(err);
   }

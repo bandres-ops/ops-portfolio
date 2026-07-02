@@ -2,7 +2,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
+import { Dialog } from '../components/ui/Dialog';
+import { Input } from '../components/ui/Input';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import api from '../services/api';
 import { Sidebar } from '../components/layout/Sidebar';
 import { Check, X, Server, DollarSign, Activity, Users } from 'lucide-react';
@@ -15,6 +18,10 @@ export default function SaaSSuperAdminPage() {
   const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [newPlan, setNewPlan] = useState({ name: '', price: '', events_limit: '' });
+  const [creating, setCreating] = useState(false);
+  const toast = useToast();
   const parentRef = useRef(null);
 
   const rowVirtualizer = useVirtualizer({
@@ -30,9 +37,9 @@ export default function SaaSSuperAdminPage() {
       setError(null);
       
       const [metricsRes, orgsRes, plansRes] = await Promise.all([
-        api.get('/superadmin/saas/billing/metrics'),
-        api.get('/superadmin/organizations'),
-        api.get('/superadmin/saas/plans')
+        api.get('/api/superadmin/saas/billing/metrics'),
+        api.get('/api/superadmin/organizations'),
+        api.get('/api/superadmin/saas/plans')
       ]);
 
       setMetrics(metricsRes.data.data);
@@ -49,6 +56,26 @@ export default function SaaSSuperAdminPage() {
   useEffect(() => {
     void loadData();
   }, []);
+
+  const handleCreatePlan = async (e) => {
+    e.preventDefault();
+    try {
+      setCreating(true);
+      await api.post('/api/superadmin/saas/plans', {
+        name: newPlan.name,
+        price: Number(newPlan.price),
+        limits: { events_limit: Number(newPlan.events_limit) }
+      });
+      toast.success('Plan creado exitosamente');
+      setIsCreateOpen(false);
+      setNewPlan({ name: '', price: '', events_limit: '' });
+      loadData();
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Error al crear el plan');
+    } finally {
+      setCreating(false);
+    }
+  };
 
   const formatMoney = (n) =>
     new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'USD' }).format(n || 0);
@@ -156,7 +183,7 @@ export default function SaaSSuperAdminPage() {
               <Card>
                 <div className="flex items-center justify-between p-4 border-b border-border-subtle">
                   <h2 className="text-lg font-bold">Planes Disponibles</h2>
-                  <Button size="compact" variant="primary">Nuevo Plan</Button>
+                  <Button size="compact" variant="primary" onClick={() => setIsCreateOpen(true)}>Nuevo Plan</Button>
                 </div>
                 <div className="p-4 flex flex-col gap-4">
                   {plans.map(plan => (
@@ -178,6 +205,40 @@ export default function SaaSSuperAdminPage() {
           </>
         )}
       </main>
+
+      <Dialog isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} title="Crear Nuevo Plan">
+        <form onSubmit={handleCreatePlan} className="space-y-4">
+          <Input 
+            label="Nombre del Plan" 
+            required 
+            value={newPlan.name} 
+            onChange={e => setNewPlan({...newPlan, name: e.target.value})} 
+          />
+          <Input 
+            label="Precio Mensual (USD)" 
+            type="number" 
+            required 
+            min="0"
+            step="0.01"
+            value={newPlan.price} 
+            onChange={e => setNewPlan({...newPlan, price: e.target.value})} 
+          />
+          <Input 
+            label="Límite de Eventos Simultáneos" 
+            type="number" 
+            required 
+            min="1"
+            value={newPlan.events_limit} 
+            onChange={e => setNewPlan({...newPlan, events_limit: e.target.value})} 
+          />
+          <div className="flex justify-end gap-3 mt-6">
+            <Button type="button" variant="ghost" onClick={() => setIsCreateOpen(false)}>Cancelar</Button>
+            <Button type="submit" variant="primary" disabled={creating}>
+              {creating ? 'Creando...' : 'Crear Plan'}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
     </div>
   );
 }

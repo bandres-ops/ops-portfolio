@@ -1,6 +1,7 @@
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const StorageFactory = require('../services/storage/StorageFactory');
 
 const uploadsDir = path.join(process.cwd(), 'uploads');
 if (!fs.existsSync(uploadsDir)) {
@@ -97,7 +98,43 @@ const uploadMiddleware = multer({
   fileFilter,
 });
 
+/**
+ * Middleware para subir al proveedor Cloud después de validar.
+ */
+const uploadToCloud = async (req, res, next) => {
+  if (!req.file) return next();
+
+  try {
+    const storageProvider = StorageFactory.getInstance();
+    // Path inside the bucket (e.g., 'uploads/image.png')
+    const destinationPath = `uploads/${req.file.filename}`;
+    
+    // Subir archivo al Cloud (o copiarlo localmente)
+    await storageProvider.upload(req.file, destinationPath);
+    
+    // Eliminar el archivo temporal local (limpieza)
+    if (fs.existsSync(req.file.path)) {
+      fs.unlinkSync(req.file.path);
+    }
+    
+    next();
+  } catch (error) {
+    // Si la subida falla, limpiamos el archivo local y lanzamos el error
+    if (fs.existsSync(req.file.path)) {
+      fs.unlinkSync(req.file.path);
+    }
+    return res.status(500).json({
+      success: false,
+      error: {
+        code: 'UPLOAD_FAILED',
+        message: 'No se pudo subir el archivo al almacenamiento en la nube.',
+      },
+    });
+  }
+};
+
 module.exports = {
   uploadMiddleware,
   validateMagicBytes,
+  uploadToCloud,
 };

@@ -9,7 +9,7 @@ const {
 const { resolveTenant } = require('../controllers/publicTenantController');
 const { getPublicEventValidation, createPublicRegistrationValidation } = require('../validation/requestSchemas');
 
-const { uploadMiddleware, validateMagicBytes } = require('../middleware/upload');
+const { uploadMiddleware, validateMagicBytes, uploadToCloud } = require('../middleware/upload');
 const { uploadPublicFile } = require('../controllers/publicController');
 const { checkoutRateLimiter, uploadRateLimiter, webhookRateLimiter } = require('../middleware/rateLimiters');
 const { cachePublicEvent } = require('../middleware/cache');
@@ -23,7 +23,7 @@ router.post(
   validateRequest(createPublicRegistrationValidation),
   createRegistrationCheckout
 );
-router.post('/events/:slug/upload', uploadRateLimiter, uploadMiddleware.single('file'), validateMagicBytes, uploadPublicFile);
+router.post('/events/:slug/upload', uploadRateLimiter, uploadMiddleware.single('file'), validateMagicBytes, uploadToCloud, uploadPublicFile);
 router.post('/payments/mercadopago/webhook', webhookRateLimiter, mercadoPagoWebhook);
 
 module.exports = router;

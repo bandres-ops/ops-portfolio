@@ -149,6 +149,12 @@ const envSchema = z.object({
   SUPERADMIN_EMAIL: z.string().trim().optional(),
   SUPERADMIN_PASSWORD: z.string().optional(),
   RESEND_API_KEY: z.string().trim().optional(),
+  STORAGE_PROVIDER: z.enum(['local', 's3', 'r2', 'gcs', 'minio']).default('local'),
+  STORAGE_BUCKET: z.string().trim().optional(),
+  STORAGE_ENDPOINT: z.string().trim().optional(),
+  STORAGE_REGION: z.string().trim().optional(),
+  STORAGE_ACCESS_KEY: z.string().trim().optional(),
+  STORAGE_SECRET_KEY: z.string().trim().optional(),
 });
 
 const parsedEnvResult = envSchema.safeParse(process.env);
@@ -275,6 +281,12 @@ module.exports = {
   SUPERADMIN_EMAIL: parsedEnv.SUPERADMIN_EMAIL?.trim() || null,
   SUPERADMIN_PASSWORD: parsedEnv.SUPERADMIN_PASSWORD || null,
   RESEND_API_KEY: parsedEnv.RESEND_API_KEY?.trim() || null,
+  STORAGE_PROVIDER: parsedEnv.STORAGE_PROVIDER,
+  STORAGE_BUCKET: parsedEnv.STORAGE_BUCKET || null,
+  STORAGE_ENDPOINT: parsedEnv.STORAGE_ENDPOINT || null,
+  STORAGE_REGION: parsedEnv.STORAGE_REGION || null,
+  STORAGE_ACCESS_KEY: parsedEnv.STORAGE_ACCESS_KEY || null,
+  STORAGE_SECRET_KEY: parsedEnv.STORAGE_SECRET_KEY || null,
   ALLOWED_ORIGINS: Array.from(allowedOrigins),
   corsOptions,
   refreshCookieOptions,

@@ -45,7 +45,7 @@ export default function SaaSSuperAdminPage() {
       ]);
 
       setMetrics(metricsRes.data.data);
-      setOrganizations(orgsRes.data.data);
+      setOrganizations(orgsRes.data.data.organizations || orgsRes.data.data || []);
       setPlans(plansRes.data.data);
     } catch (err) {
       console.error(err);

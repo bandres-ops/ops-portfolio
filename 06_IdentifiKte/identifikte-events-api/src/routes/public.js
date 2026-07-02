@@ -5,7 +5,7 @@ const { getPublicEventBySlug } = require('../controllers/publicController');
 const {
   createRegistrationCheckout,
   mercadoPagoWebhook,
-} = require('../controllers/paymentController');
+} = require('../controllers/mercadoPagoController');
 const { saasMercadoPagoWebhook } = require('../controllers/saasBillingController');
 const { resolveTenant } = require('../controllers/publicTenantController');
 const { getPublicEventValidation, createPublicRegistrationValidation } = require('../validation/requestSchemas');

@@ -650,13 +650,13 @@ const getOrganizations = async (req, res, next) => {
 // POST /api/superadmin/organizations
 const createOrganization = async (req, res, next) => {
   try {
-    const { name } = req.body;
+    const { name, planId } = req.body;
 
     const result = await db.query(
-      `INSERT INTO organizations (name)
-       VALUES ($1)
+      `INSERT INTO organizations (name, active_plan_id)
+       VALUES ($1, $2)
        RETURNING *`,
-      [name.trim()]
+      [name.trim(), planId]
     );
 
     const newOrg = result.rows[0];

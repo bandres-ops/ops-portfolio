@@ -22,3 +22,7 @@ services:
     command: npm run dev
     ports:
       - "5174:5174"
+
+  redis:
+    ports:
+      - "6379:6379"

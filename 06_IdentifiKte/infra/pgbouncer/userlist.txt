@@ -1,0 +1,30 @@
+; ============================================================================
+; userlist.txt — PgBouncer User Authentication File
+; ============================================================================
+;
+; Format: "username" "hashed_or_plain_password"
+;
+; SECURITY: This file MUST NOT be committed to version control with real
+; credentials. It is rendered at deploy time by your secrets manager
+; (e.g., AWS Secrets Manager, Vault, Docker secrets, or environment
+; variable substitution via envsubst).
+;
+; For SCRAM-SHA-256 passwords (recommended), generate the hash using:
+;
+;   psql -U postgres -c "SELECT concat('\"', usename, '\" \"', passwd, '\"') FROM pg_shadow WHERE usename = '<your_db_user>';"
+;
+; The output looks like:
+;   "identifikte_app" "SCRAM-SHA-256$4096:..."
+;
+; For development/testing you may use plaintext passwords (md5 or plain),
+; but ALWAYS use SCRAM hashes in production.
+; ============================================================================
+
+; Application user — must match the user in DATABASE_URL
+"${DB_USER}" "${DB_PASSWORD}"
+
+; PgBouncer admin user (for monitoring via psql -p 5432 pgbouncer)
+"pgbouncer_admin" "${PGBOUNCER_ADMIN_PASSWORD}"
+
+; Read-only stats user (optional, for Prometheus exporter)
+"pgbouncer_stats" "${PGBOUNCER_STATS_PASSWORD}"

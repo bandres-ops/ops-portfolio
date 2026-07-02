@@ -16,7 +16,9 @@ const adminRoutes = require('./routes/admin');
 const publicRoutes = require('./routes/public');
 const systemRoutes = require('./routes/system');
 const ownerRoutes = require('./routes/owner');
+const organizationRoutes = require('./routes/organization');
 const billingRoutes = require('./routes/billing');
+const { domainTenantResolver } = require('./middleware/domainTenantResolver');
 
 const app = express();
 
@@ -94,8 +96,9 @@ app.use('/api/auth', authRoutes);
 // blocking staff sharing event venue Wi-Fi (shared IP problem)
 app.use('/api/superadmin', adminApiRateLimiter, superadminRoutes);
 app.use('/api/events', adminApiRateLimiter, adminRoutes);
-app.use('/api/public', publicRoutes);
+app.use('/api/public', domainTenantResolver, publicRoutes);
 app.use('/api/owner', adminApiRateLimiter, ownerRoutes);
+app.use('/api/organization', adminApiRateLimiter, organizationRoutes);
 app.use('/api/organization/billing', adminApiRateLimiter, billingRoutes);
 
 if (sentryEnabled) {

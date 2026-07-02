@@ -9,9 +9,13 @@ const {
   getInvoices,
   getPayments,
   processPayment,
-} = require('../controllers/billingController');
+const { saasWebhook } = require('../controllers/saasWebhookController');
+const { webhookRateLimiter } = require('../middleware/rateLimiters');
 
-// All billing routes require admin or superadmin role
+// Webhook for MercadoPago SaaS (Public)
+router.post('/mercadopago/webhook', webhookRateLimiter, saasWebhook);
+
+// All billing routes below require admin or superadmin role
 router.use(requireAuth);
 router.use(requireRole('admin', 'superadmin'));
 

@@ -19,6 +19,35 @@ class GatewayAdapter {
   }
 
   /**
+   * Create a recurring subscription checkout (e.g., MP Preapproval).
+   * @param {object} subscription - The internal subscription object.
+   * @param {object} plan - The plan object.
+   * @returns {Promise<object>} { checkoutUrl: string, providerSubscriptionId: string }
+   */
+  async createSubscriptionCheckout(subscription, plan) {
+    throw new Error('Method not implemented');
+  }
+
+  /**
+   * Create a one-off checkout (e.g., MP Preference) for a specific invoice.
+   * @param {object} invoice - The internal invoice object.
+   * @param {string} description - The description of the charge.
+   * @returns {Promise<object>} { checkoutUrl: string, preferenceId: string }
+   */
+  async createOneOffCheckout(invoice, description) {
+    throw new Error('Method not implemented');
+  }
+
+  /**
+   * Cancel an active subscription in the payment gateway.
+   * @param {string} providerSubscriptionId
+   * @returns {Promise<boolean>}
+   */
+  async cancelSubscription(providerSubscriptionId) {
+    throw new Error('Method not implemented');
+  }
+
+  /**
    * Process a refund for a specific transaction.
    * @param {string} transactionId
    * @param {number} amount

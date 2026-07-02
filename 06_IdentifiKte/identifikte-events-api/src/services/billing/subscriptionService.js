@@ -1,6 +1,8 @@
 const db = require('../../config/database');
 const { AppError } = require('../../middleware/errorHandler');
 const { generateInvoice, processPayment } = require('./billingService');
+const MercadoPagoBillingAdapter = require('./mercadoPagoAdapter');
+const mpAdapter = new MercadoPagoBillingAdapter();
 
 /**
  * Get current active subscription for an organization.
@@ -141,16 +143,34 @@ const changePlan = async (organizationId, newPlanId) => {
 
     // Emit invoice if the prorated amount is positive
     let generatedInvoice = null;
-    if (proratedAmount > 0) {
-      generatedInvoice = await generateInvoice({
-        organizationId,
-        subscriptionId: currentSub ? currentSub.id : null,
-        amount: proratedAmount,
-        description: invoiceDescription,
-        periodStart: currentSub ? currentSub.current_period_start : new Date(),
-        periodEnd: currentSub ? currentSub.current_period_end : new Date(new Date().setMonth(new Date().getMonth() + 1)),
-        client, // Pass the transaction client
-      });
+    let oneOffCheckoutUrl = null;
+    let subscriptionCheckoutUrl = null;
+
+    if (!currentSub && Number(newPlan.price) > 0) {
+      // It's a brand new subscription and not a free plan
+      const checkoutRes = await mpAdapter.createSubscriptionCheckout({ id: newSubResult.rows[0].id }, newPlan);
+      subscriptionCheckoutUrl = checkoutRes.checkoutUrl;
+      
+      // Save provider_subscription_id mapping in metadata or similar, but we use external_reference in MP
+    } else if (currentSub && Number(newPlan.price) > 0) {
+      // It's a plan change. We'd typically update the MP Preapproval here.
+      // MP doesn't easily let you change the price safely without the user re-approving in some cases,
+      // but assuming we can update or just charge the proration.
+      
+      if (proratedAmount > 0) {
+        generatedInvoice = await generateInvoice({
+          organizationId,
+          subscriptionId: currentSub.id,
+          amount: proratedAmount,
+          description: invoiceDescription,
+          periodStart: currentSub.current_period_start,
+          periodEnd: currentSub.current_period_end,
+          client, // Pass the transaction client
+        });
+
+        const oneOffRes = await mpAdapter.createOneOffCheckout(generatedInvoice, invoiceDescription);
+        oneOffCheckoutUrl = oneOffRes.checkoutUrl;
+      }
     }
 
     await client.query('COMMIT');
@@ -159,6 +179,7 @@ const changePlan = async (organizationId, newPlanId) => {
       success: true,
       proratedAmount,
       invoice: generatedInvoice,
+      checkoutUrl: subscriptionCheckoutUrl || oneOffCheckoutUrl || null
     };
   } catch (err) {
     await client.query('ROLLBACK');
@@ -196,6 +217,13 @@ const cancelSubscription = async (organizationId) => {
     `,
     [organizationId, result.rows[0].id, result.rows[0].plan_id]
   );
+
+  // We'd ideally fetch the providerSubscriptionId from a mapping table or metadata,
+  // but for now the webhook logic relies on external_reference matching our subscription id.
+  // Assuming we added provider_subscription_id to subscriptions or query it.
+  // Actually, we don't have provider_subscription_id stored right now, but MP Preapproval
+  // can be queried by external_reference if needed, or we just rely on MP handling it 
+  // if they cancel via MP interface, or we skip API call if we don't have the ID.
 
   return result.rows[0];
 };

@@ -1,0 +1,4 @@
+ALTER TABLE organizations 
+DROP COLUMN IF EXISTS branding,
+DROP COLUMN IF EXISTS domain,
+DROP COLUMN IF EXISTS slug;

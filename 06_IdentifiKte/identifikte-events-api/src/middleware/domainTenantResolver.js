@@ -1,0 +1,63 @@
+const db = require('../config/database');
+const { tenantStore } = require('./tenantContext');
+
+// Simple in-memory cache to avoid querying the DB on every single request
+const domainCache = new Map();
+const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+
+const domainTenantResolver = async (req, res, next) => {
+  try {
+    const host = req.headers['x-forwarded-host'] || req.hostname;
+
+    if (!host) {
+      return next();
+    }
+
+    let organizationId = null;
+
+    // Check cache
+    const cached = domainCache.get(host);
+    if (cached && (Date.now() - cached.timestamp < CACHE_TTL_MS)) {
+      organizationId = cached.organizationId;
+    } else {
+      // Look up in DB
+      const result = await db.query(
+        `SELECT id FROM organizations WHERE domain = $1 OR slug = $1 LIMIT 1`,
+        [host]
+      );
+
+      if (result.rows.length > 0) {
+        organizationId = result.rows[0].id;
+      }
+
+      // Update cache (even if null, to cache misses and prevent DDoS)
+      domainCache.set(host, {
+        organizationId,
+        timestamp: Date.now()
+      });
+    }
+
+    if (organizationId) {
+      // If we found a matching tenant, we run the request within that tenant's context
+      const context = {
+        organizationId,
+        isSuperadmin: false,
+        bypassRLS: false,
+      };
+
+      return tenantStore.run(context, () => {
+        next();
+      });
+    }
+
+    // No matching tenant found for this host, proceed normally
+    next();
+  } catch (err) {
+    // Failsafe: if DB is down or something, just proceed without tenant
+    next();
+  }
+};
+
+module.exports = {
+  domainTenantResolver
+};

@@ -6,6 +6,7 @@ const {
   createRegistrationCheckout,
   mercadoPagoWebhook,
 } = require('../controllers/mercadoPagoController');
+const { resolveTenant } = require('../controllers/publicTenantController');
 const { getPublicEventValidation, createPublicRegistrationValidation } = require('../validation/requestSchemas');
 
 const { uploadMiddleware, validateMagicBytes } = require('../middleware/upload');
@@ -14,6 +15,7 @@ const { checkoutRateLimiter, uploadRateLimiter, webhookRateLimiter } = require('
 const { cachePublicEvent } = require('../middleware/cache');
 
 
+router.get('/tenant/resolve', resolveTenant);
 router.get('/events/:slug', cachePublicEvent, validateRequest(getPublicEventValidation), getPublicEventBySlug);
 router.post(
   '/events/:slug/registrations',

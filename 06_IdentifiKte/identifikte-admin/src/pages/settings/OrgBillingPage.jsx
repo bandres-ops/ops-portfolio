@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../context/ToastContext';
@@ -14,6 +15,14 @@ export default function OrgBillingPage() {
   const [subscription, setSubscription] = useState(null);
   const [plans, setPlans] = useState([]);
   const [invoices, setInvoices] = useState([]);
+  const parentRef = useRef(null);
+
+  const rowVirtualizer = useVirtualizer({
+    count: invoices.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 48, // Approximate row height
+    overscan: 5,
+  });
 
   const loadData = async () => {
     try {
@@ -150,30 +159,49 @@ export default function OrgBillingPage() {
         {invoices.length === 0 ? (
           <p className="text-sm text-text-tertiary">No hay facturas aún.</p>
         ) : (
-          <table className="w-full text-left text-sm">
-            <thead className="bg-surface-base text-xs uppercase text-text-tertiary border-b border-border-default">
-              <tr>
-                <th className="px-4 py-3">Fecha</th>
-                <th className="px-4 py-3">Monto</th>
-                <th className="px-4 py-3">Estado</th>
-                <th className="px-4 py-3">Referencia</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border-subtle">
-              {invoices.map(inv => (
-                <tr key={inv.id} className="hover:bg-surface-elevated">
-                  <td className="px-4 py-3">{new Date(inv.created_at).toLocaleDateString()}</td>
-                  <td className="px-4 py-3 font-bold">${inv.amount}</td>
-                  <td className="px-4 py-3">
-                    <span className={`px-2 py-1 rounded text-[10px] font-bold uppercase ${inv.status === 'paid' ? 'bg-semantic-success/20 text-semantic-success' : 'bg-semantic-warning/20 text-semantic-warning'}`}>
-                      {inv.status}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 font-mono text-xs">{inv.id.substring(0,8)}</td>
+          <div 
+            ref={parentRef}
+            className="overflow-auto max-h-[400px]"
+          >
+            <table className="w-full text-left text-sm">
+              <thead className="bg-surface-base text-xs uppercase text-text-tertiary border-b border-border-default sticky top-0 z-10">
+                <tr>
+                  <th className="px-4 py-3">Fecha</th>
+                  <th className="px-4 py-3">Monto</th>
+                  <th className="px-4 py-3">Estado</th>
+                  <th className="px-4 py-3">Referencia</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-border-subtle">
+                {rowVirtualizer.getVirtualItems().length > 0 && (
+                  <tr style={{ height: `${rowVirtualizer.getVirtualItems()[0].start}px` }} />
+                )}
+                {rowVirtualizer.getVirtualItems().map(virtualRow => {
+                  const inv = invoices[virtualRow.index];
+                  return (
+                    <tr 
+                      key={inv.id} 
+                      ref={rowVirtualizer.measureElement}
+                      data-index={virtualRow.index}
+                      className="hover:bg-surface-elevated"
+                    >
+                      <td className="px-4 py-3">{new Date(inv.created_at).toLocaleDateString()}</td>
+                      <td className="px-4 py-3 font-bold">${inv.amount}</td>
+                      <td className="px-4 py-3">
+                        <span className={`px-2 py-1 rounded text-[10px] font-bold uppercase ${inv.status === 'paid' ? 'bg-semantic-success/20 text-semantic-success' : 'bg-semantic-warning/20 text-semantic-warning'}`}>
+                          {inv.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs">{inv.id.substring(0,8)}</td>
+                    </tr>
+                  );
+                })}
+                {rowVirtualizer.getVirtualItems().length > 0 && (
+                  <tr style={{ height: `${rowVirtualizer.getTotalSize() - rowVirtualizer.getVirtualItems()[rowVirtualizer.getVirtualItems().length - 1].end}px` }} />
+                )}
+              </tbody>
+            </table>
+          </div>
         )}
       </Card>
     </div>

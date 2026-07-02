@@ -17,7 +17,7 @@ import { Loader } from '../components/ui/Loader';
 import { DropdownMenu, DropdownItem } from '../components/ui/DropdownMenu';
 import { useDebounce } from '../hooks/useDebounce';
 import RegistrationDetailsModal from '../components/data/RegistrationDetailsModal';
-import { TableVirtuoso } from 'react-virtuoso';
+import { useVirtualizer } from '@tanstack/react-virtual';
 
 const PAY_STATUS = {
   paid:    { label: 'Pagado',   variant: 'success' },
@@ -47,9 +47,17 @@ export default function EventDashboardPage() {
   const [exportingKey, setExportingKey] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef(null);
+  const parentRef = useRef(null);
   const canUpdateRegistrations = hasPermission(user?.permissions, 'registrations.update');
   const canReadRegistrations = hasPermission(user?.permissions, 'registrations.read');
   const showActions = canUpdateRegistrations;
+
+  const rowVirtualizer = useVirtualizer({
+    count: registrations.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 64, // Altura estimada de la fila
+    overscan: 5,
+  });
 
   const fetchData = useCallback(async ({ silent = false } = {}) => {
     if (!silent) {
@@ -379,32 +387,38 @@ export default function EventDashboardPage() {
                 <p>Sin resultados</p>
               </div>
             ) : (
-              <div className="px-4 pb-4">
-                  <TableVirtuoso
-                    style={{ height: 'calc(100vh - 300px)', minHeight: 400 }}
-                    data={registrations}
-                    components={{
-                      Table: (props) => <table {...props} className="w-full text-sm text-left text-text-secondary border-separate border-spacing-y-2" />,
-                      TableHead: React.forwardRef((props, ref) => <thead {...props} ref={ref} className="text-[11px] font-bold text-text-tertiary uppercase tracking-wider" />),
-                      TableRow: (props) => <tr {...props} className="bg-surface-base hover:bg-surface-elevated hover:shadow-premium transition-all duration-base group rounded-xl" />,
-                      TableBody: React.forwardRef((props, ref) => <tbody {...props} ref={ref} />),
-                    }}
-                    fixedHeaderContent={() => (
-                      <tr>
-                        <th className="px-6 py-3 bg-surface-elevated">Nombre</th>
-                        <th className="px-6 py-3 bg-surface-elevated">Email</th>
-                        <th className="px-6 py-3 hidden md:table-cell bg-surface-elevated">Teléfono</th>
-                        <th className="px-6 py-3 hidden lg:table-cell bg-surface-elevated">Tipo</th>
-                        <th className="px-6 py-3 bg-surface-elevated">Estado</th>
-                        <th className="px-6 py-3 text-center bg-surface-elevated">Check-in</th>
-                        <th className="px-6 py-3 hidden xl:table-cell bg-surface-elevated">Fecha</th>
-                        {showActions && <th className="px-6 py-3 text-right bg-surface-elevated">Acciones</th>}
-                      </tr>
+              <div
+                ref={parentRef}
+                className="px-4 pb-4 overflow-auto"
+                style={{ height: 'calc(100vh - 300px)', minHeight: 400 }}
+              >
+                <table className="w-full text-sm text-left text-text-secondary border-separate border-spacing-y-2">
+                  <thead className="text-[11px] font-bold text-text-tertiary uppercase tracking-wider sticky top-0 bg-surface-overlay z-10">
+                    <tr>
+                      <th className="px-6 py-3 bg-surface-elevated">Nombre</th>
+                      <th className="px-6 py-3 bg-surface-elevated">Email</th>
+                      <th className="px-6 py-3 hidden md:table-cell bg-surface-elevated">Teléfono</th>
+                      <th className="px-6 py-3 hidden lg:table-cell bg-surface-elevated">Tipo</th>
+                      <th className="px-6 py-3 bg-surface-elevated">Estado</th>
+                      <th className="px-6 py-3 text-center bg-surface-elevated">Check-in</th>
+                      <th className="px-6 py-3 hidden xl:table-cell bg-surface-elevated">Fecha</th>
+                      {showActions && <th className="px-6 py-3 text-right bg-surface-elevated">Acciones</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rowVirtualizer.getVirtualItems().length > 0 && (
+                      <tr style={{ height: `${rowVirtualizer.getVirtualItems()[0].start}px` }} />
                     )}
-                    itemContent={(index, reg) => {
+                    {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+                      const reg = registrations[virtualRow.index];
                       const badge = PAY_STATUS[reg.payment_status] || PAY_STATUS.pending;
                       return (
-                        <>
+                        <tr
+                          key={virtualRow.index}
+                          ref={rowVirtualizer.measureElement}
+                          data-index={virtualRow.index}
+                          className="bg-surface-base hover:bg-surface-elevated hover:shadow-premium transition-all duration-base group rounded-xl"
+                        >
                           <td className="px-6 py-4 font-bold text-text-primary rounded-l-xl border-y border-l border-transparent group-hover:border-border-subtle">{reg.full_name}</td>
                           <td className="px-6 py-4 font-mono text-xs border-y border-transparent group-hover:border-border-subtle">{reg.email}</td>
                           <td className="px-6 py-4 hidden md:table-cell border-y border-transparent group-hover:border-border-subtle">{reg.phone || '—'}</td>
@@ -459,11 +473,14 @@ export default function EventDashboardPage() {
                                 )}
                               </div>
                             </td>
-                          )}
-                        </>
+                        </tr>
                       );
-                    }}
-                  />
+                    })}
+                    {rowVirtualizer.getVirtualItems().length > 0 && (
+                      <tr style={{ height: `${rowVirtualizer.getTotalSize() - rowVirtualizer.getVirtualItems()[rowVirtualizer.getVirtualItems().length - 1].end}px` }} />
+                    )}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>

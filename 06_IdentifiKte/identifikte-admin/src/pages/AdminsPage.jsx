@@ -342,7 +342,7 @@ export default function AdminsPage() {
               </div>
             ) : (
               <table className="w-full text-sm text-left text-text-secondary">
-                {/* TODO: TECH DEBT - Implementar virtualización de tabla (e.g., @tanstack/react-virtual) para soportar eventos masivos */}
+                {/* Eliminado: No se requiere virtualización ya que esta tabla cuenta con paginación desde el servidor (limit=20) */}
                 <thead className="text-xs text-text-tertiary uppercase bg-surface-elevated border-b border-border-default">
                   <tr>
                     <th className="px-6 py-4 font-medium">Nombre</th>

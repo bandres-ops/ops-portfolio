@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { useParams } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
@@ -220,7 +221,19 @@ export default function FinancialDashboardPage() {
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [exporting, setExporting] = useState('');
+  const [exporting, setExporting] = useState(false);
+  const parentRef = useRef(null);
+
+  const rowVirtualizer = useVirtualizer({
+    count: report?.events?.length || 0,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 56, // Approximate row height
+    overscan: 5,
+  });
+
+  const loadData = async () => {
+    setRefreshKey((value) => value + 1);
+  };
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -458,9 +471,12 @@ export default function FinancialDashboardPage() {
                   Sin datos disponibles
                 </div>
               ) : (
-                <div className="p-0 overflow-x-auto">
+                <div 
+                  ref={parentRef}
+                  className="p-0 overflow-auto max-h-[500px]"
+                >
                   <table className="w-full text-sm text-left text-text-secondary min-w-[800px]">
-                    <thead className="text-xs text-text-tertiary uppercase bg-surface-base border-b border-border-default">
+                    <thead className="text-xs text-text-tertiary uppercase bg-surface-base border-b border-border-default sticky top-0 z-10">
                       <tr>
                         <th className="px-6 py-4 font-bold">Evento</th>
                         <th className="px-6 py-4 font-bold">Estado</th>
@@ -471,16 +487,30 @@ export default function FinancialDashboardPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border-subtle bg-surface-white">
-                      {report.events.map((row) => (
-                        <tr key={row.eventId} className="hover:bg-surface-overlay transition-colors">
-                          <td className="px-6 py-4 font-bold text-text-primary">{row.eventName}</td>
-                          <td className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-text-tertiary">{row.eventStatus}</td>
-                          <td className="px-6 py-4 font-bold text-brand-primary">{formatMoney(row.income)}</td>
-                          <td className="px-6 py-4 font-semibold">{formatMoney(row.pendingCollection)}</td>
-                          <td className="px-6 py-4 font-bold">{formatCount(row.ticketsSold)}</td>
-                          <td className="px-6 py-4 text-text-tertiary">{formatMoney(row.averagePerRegistration, 2)}</td>
-                        </tr>
-                      ))}
+                      {rowVirtualizer.getVirtualItems().length > 0 && (
+                        <tr style={{ height: `${rowVirtualizer.getVirtualItems()[0].start}px` }} />
+                      )}
+                      {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+                        const row = report.events[virtualRow.index];
+                        return (
+                          <tr 
+                            key={row.eventId} 
+                            ref={rowVirtualizer.measureElement}
+                            data-index={virtualRow.index}
+                            className="hover:bg-surface-overlay transition-colors"
+                          >
+                            <td className="px-6 py-4 font-bold text-text-primary">{row.eventName}</td>
+                            <td className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-text-tertiary">{row.eventStatus}</td>
+                            <td className="px-6 py-4 font-bold text-brand-primary">{formatMoney(row.income)}</td>
+                            <td className="px-6 py-4 font-semibold">{formatMoney(row.pendingCollection)}</td>
+                            <td className="px-6 py-4 font-bold">{formatCount(row.ticketsSold)}</td>
+                            <td className="px-6 py-4 text-text-tertiary">{formatMoney(row.averagePerRegistration, 2)}</td>
+                          </tr>
+                        );
+                      })}
+                      {rowVirtualizer.getVirtualItems().length > 0 && (
+                        <tr style={{ height: `${rowVirtualizer.getTotalSize() - rowVirtualizer.getVirtualItems()[rowVirtualizer.getVirtualItems().length - 1].end}px` }} />
+                      )}
                     </tbody>
                   </table>
                 </div>

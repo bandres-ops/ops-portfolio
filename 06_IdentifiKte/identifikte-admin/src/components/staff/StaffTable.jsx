@@ -1,6 +1,7 @@
-import { useMemo, memo } from 'react';
+import React, { useMemo, memo, useRef } from 'react';
 import { Edit2, UserCheck, UserX } from 'lucide-react';
 import { PERMISSION_METADATA, ROLE_LABELS, STATUS_LABELS } from './staffConstants';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 
@@ -13,6 +14,14 @@ export default function StaffTable({
   canDeleteStaff = false,
 }) {
   const showActions = Boolean(onEdit || onDeactivate || onReactivate);
+  const parentRef = React.useRef(null);
+
+  const rowVirtualizer = useVirtualizer({
+    count: staffList.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 80,
+    overscan: 5,
+  });
 
   if (staffList.length === 0) {
     return (
@@ -23,9 +32,12 @@ export default function StaffTable({
   }
 
   return (
-    <div className="p-0 overflow-x-auto min-h-[400px]">
+    <div 
+      ref={parentRef}
+      className="p-0 overflow-auto min-h-[400px] max-h-[calc(100vh-250px)]"
+    >
       <table className="w-full text-sm text-left text-text-secondary">
-        <thead className="text-xs text-text-tertiary uppercase bg-surface-elevated border-b border-border-default">
+        <thead className="text-xs text-text-tertiary uppercase bg-surface-elevated border-b border-border-default sticky top-0 z-10">
           <tr>
             <th className="px-6 py-4 font-medium">Miembro</th>
             <th className="px-6 py-4 font-medium">Rol</th>
@@ -35,25 +47,36 @@ export default function StaffTable({
           </tr>
         </thead>
         <tbody className="divide-y divide-border-subtle bg-surface-base">
-          {staffList.map((staff) => (
-            <StaffRow
-              key={staff.id}
-              staff={staff}
-              onEdit={onEdit}
-              onDeactivate={onDeactivate}
-              onReactivate={onReactivate}
-              showActions={showActions}
-              canUpdateStaff={canUpdateStaff}
-              canDeleteStaff={canDeleteStaff}
-            />
-          ))}
+          {rowVirtualizer.getVirtualItems().length > 0 && (
+            <tr style={{ height: `${rowVirtualizer.getVirtualItems()[0].start}px` }} />
+          )}
+          {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+            const staff = staffList[virtualRow.index];
+            return (
+              <StaffRow
+                key={staff.id}
+                virtualRef={rowVirtualizer.measureElement}
+                data-index={virtualRow.index}
+                staff={staff}
+                onEdit={onEdit}
+                onDeactivate={onDeactivate}
+                onReactivate={onReactivate}
+                showActions={showActions}
+                canUpdateStaff={canUpdateStaff}
+                canDeleteStaff={canDeleteStaff}
+              />
+            );
+          })}
+          {rowVirtualizer.getVirtualItems().length > 0 && (
+            <tr style={{ height: `${rowVirtualizer.getTotalSize() - rowVirtualizer.getVirtualItems()[rowVirtualizer.getVirtualItems().length - 1].end}px` }} />
+          )}
         </tbody>
       </table>
     </div>
   );
 }
 
-const StaffRow = memo(function StaffRow({ staff, onEdit, onDeactivate, onReactivate, showActions, canUpdateStaff, canDeleteStaff }) {
+const StaffRow = memo(function StaffRow({ staff, onEdit, onDeactivate, onReactivate, showActions, canUpdateStaff, canDeleteStaff, virtualRef, ...virtualProps }) {
   const roleData = ROLE_LABELS[staff.role] || { label: staff.role };
   const isCoordinator = staff.role === 'coordinator';
   const isLead = staff.role === 'lead';
@@ -73,7 +96,7 @@ const StaffRow = memo(function StaffRow({ staff, onEdit, onDeactivate, onReactiv
   const isAllAccess = activePermissions.length === PERMISSION_METADATA.length;
 
   return (
-    <tr className="hover:bg-surface-overlay transition-colors duration-instant group">
+    <tr ref={virtualRef} {...virtualProps} className="hover:bg-surface-overlay transition-colors duration-instant group">
       <td className="px-6 py-4">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-full bg-gradient-to-br from-brand-primary to-brand-accent text-white flex items-center justify-center font-bold text-sm shrink-0">

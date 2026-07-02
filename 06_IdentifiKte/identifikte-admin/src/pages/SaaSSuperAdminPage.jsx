@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { useAuth } from '../context/AuthContext';
@@ -14,6 +15,14 @@ export default function SaaSSuperAdminPage() {
   const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const parentRef = useRef(null);
+
+  const rowVirtualizer = useVirtualizer({
+    count: organizations.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 64,
+    overscan: 5,
+  });
 
   const loadData = async () => {
     try {
@@ -95,9 +104,12 @@ export default function SaaSSuperAdminPage() {
               {/* Organizaciones List */}
               <Card className="xl:col-span-2">
                 <h2 className="text-lg font-bold p-4 border-b border-border-subtle">Organizaciones (Tenants)</h2>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left">
-                    <thead className="bg-surface-base text-xs uppercase text-text-tertiary">
+                <div 
+                  ref={parentRef}
+                  className="overflow-auto max-h-[500px]"
+                >
+                  <table className="w-full text-left text-sm">
+                    <thead className="bg-surface-base text-xs uppercase text-text-tertiary sticky top-0 z-10">
                       <tr>
                         <th className="px-6 py-3">Nombre</th>
                         <th className="px-6 py-3">Plan</th>
@@ -106,10 +118,19 @@ export default function SaaSSuperAdminPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border-subtle">
-                      {organizations.map(org => {
+                      {rowVirtualizer.getVirtualItems().length > 0 && (
+                        <tr style={{ height: `${rowVirtualizer.getVirtualItems()[0].start}px` }} />
+                      )}
+                      {rowVirtualizer.getVirtualItems().map(virtualRow => {
+                        const org = organizations[virtualRow.index];
                         const plan = plans.find(p => p.id === org.active_plan_id);
                         return (
-                          <tr key={org.id} className="hover:bg-surface-elevated">
+                          <tr 
+                            key={org.id} 
+                            ref={rowVirtualizer.measureElement}
+                            data-index={virtualRow.index}
+                            className="hover:bg-surface-elevated"
+                          >
                             <td className="px-6 py-4 font-bold">{org.name}</td>
                             <td className="px-6 py-4">
                               <span className="px-2 py-1 bg-brand-primary/10 text-brand-primary text-xs rounded-md">
@@ -123,6 +144,9 @@ export default function SaaSSuperAdminPage() {
                           </tr>
                         );
                       })}
+                      {rowVirtualizer.getVirtualItems().length > 0 && (
+                        <tr style={{ height: `${rowVirtualizer.getTotalSize() - rowVirtualizer.getVirtualItems()[rowVirtualizer.getVirtualItems().length - 1].end}px` }} />
+                      )}
                     </tbody>
                   </table>
                 </div>

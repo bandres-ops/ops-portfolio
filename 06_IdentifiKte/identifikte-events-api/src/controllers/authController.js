@@ -11,6 +11,7 @@ const {
   loginSession,
   refreshSession,
   logoutSession,
+  revokeAllSessionsForUser,
   REFRESH_TOKEN_TTL_SECONDS,
 } = require('../services/refreshSessionStore');
 const { runWithTenantContext } = require('../middleware/tenantContext');
@@ -356,10 +357,16 @@ const confirmPasswordReset = async (req, res, next) => {
       await client.query(
         `UPDATE users
          SET password_hash = $1,
+             token_version = token_version + 1,
              updated_at = NOW()
          WHERE id = $2`,
         [passwordHash, user.id]
       );
+
+      // Revoke all active refresh sessions so that any stolen tokens
+      // (e.g., from a compromised device) are immediately invalidated
+      // now that the user has changed their password.
+      await revokeAllSessionsForUser(client, user.id, 'password_reset');
 
       await client.query(
         `UPDATE password_reset_tokens

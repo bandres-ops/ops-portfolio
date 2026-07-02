@@ -1,6 +1,6 @@
 # IdentifiKte 🚀
 
-IdentifiKte es una plataforma integral de gestión de eventos, venta de tickets, y control de acceso offline/online, diseñada con arquitectura *Event-Driven* y capacidades *Offline-First* (PWA) para garantizar resiliencia en entornos de alta concurrencia y conectividad degradada (como estadios o recintos feriales).
+IdentifiKte es una plataforma SaaS B2B Multi-Tenant integral de gestión de eventos, venta de tickets, y control de acceso offline/online. Está diseñada con arquitectura *Event-Driven* y capacidades *Offline-First* (PWA) para garantizar resiliencia en entornos de alta concurrencia y conectividad degradada (como estadios o recintos feriales).
 
 ---
 

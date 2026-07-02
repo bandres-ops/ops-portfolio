@@ -19,6 +19,7 @@ const OperationalMapPage = lazy(() => import('./pages/OperationalMapPage'));
 const StaffScannerPage = lazy(() => import('./pages/StaffScannerPage'));
 const PublicEventPage = lazy(() => import('./pages/PublicEventPage'));
 const ConfigurationPage = lazy(() => import('./pages/ConfigurationPage'));
+const SuperAdminEventsPage = lazy(() => import('./pages/SuperAdminEventsPage'));
 
 const SaaSSettingsLayout = lazy(() => import('./components/layout/SaaSSettingsLayout'));
 const OrgBillingPage = lazy(() => import('./pages/settings/OrgBillingPage'));
@@ -153,6 +154,14 @@ function AppRoutes() {
           element={(
             <ProtectedRoute scope="superadmin">
               <AdminsPage />
+            </ProtectedRoute>
+          )}
+        />
+        <Route
+          path="/superadmin/events"
+          element={(
+            <ProtectedRoute scope="superadmin">
+              <SuperAdminEventsPage />
             </ProtectedRoute>
           )}
         />

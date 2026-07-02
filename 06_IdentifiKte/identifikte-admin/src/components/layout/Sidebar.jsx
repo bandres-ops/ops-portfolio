@@ -13,6 +13,7 @@ import {
   History,
   UserCog,
   Settings,
+  Calendar,
 } from 'lucide-react';
 import {
   canAccessScanner,
@@ -23,6 +24,7 @@ const superadminNav = [
   { to: '/superadmin/saas', label: 'Panel SaaS', icon: LayoutDashboard },
   { to: '/dashboard', label: 'Mis Eventos', icon: LayoutDashboard },
   { to: '/superadmin/users', label: 'Administradores', icon: UserCog },
+  { to: '/superadmin/events', label: 'Todos los Eventos', icon: Calendar },
   { to: '/superadmin/reports', label: 'Reportes', icon: BarChart3 },
   { to: '/superadmin/audit', label: 'Auditoría', icon: History },
 ];

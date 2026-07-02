@@ -1,0 +1,161 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Sidebar } from '../components/layout/Sidebar';
+import { Card } from '../components/ui/Card';
+import { Badge } from '../components/ui/Badge';
+import { Loader } from '../components/ui/Loader';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import api from '../services/api';
+import { useToast } from '../context/ToastContext';
+import { Calendar, Users, DollarSign, Building } from 'lucide-react';
+import PageErrorBanner from '../components/PageErrorBanner';
+
+export default function SuperAdminEventsPage() {
+  const [events, setEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const toast = useToast();
+  const parentRef = useRef(null);
+
+  const rowVirtualizer = useVirtualizer({
+    count: events.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 64,
+    overscan: 5,
+  });
+
+  const loadEvents = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const res = await api.get('/api/superadmin/events');
+      setEvents(res.data.data || []);
+    } catch (err) {
+      console.error(err);
+      setError(err.response?.data?.error?.message || err.response?.data?.message || 'Error al cargar eventos');
+      toast.error('Error al cargar eventos');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadEvents();
+  }, []);
+
+  const formatMoney = (n) =>
+    new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'USD' }).format(n || 0);
+
+  return (
+    <div className="min-h-screen bg-bg-app flex">
+      <Sidebar />
+      <main className="flex-1 p-8 ml-64 overflow-y-auto relative">
+        <div className="max-w-7xl mx-auto space-y-8">
+          {error && <PageErrorBanner title="Error" message={error} onRetry={loadEvents} />}
+
+          <div>
+            <h1 className="text-3xl font-black tracking-tight text-text-primary">Todos los Eventos</h1>
+            <p className="text-text-secondary mt-1.5 font-medium">Listado global de eventos en todos los tenants</p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <Card className="p-6">
+              <div className="flex justify-between items-start">
+                <div>
+                  <p className="text-xs font-bold text-text-tertiary mb-1 uppercase tracking-wider">Total Eventos</p>
+                  <p className="text-2xl font-black text-text-primary">{events.length}</p>
+                </div>
+                <div className="p-3 bg-brand-primary/10 text-brand-primary rounded-xl"><Calendar className="w-6 h-6" /></div>
+              </div>
+            </Card>
+            <Card className="p-6">
+              <div className="flex justify-between items-start">
+                <div>
+                  <p className="text-xs font-bold text-text-tertiary mb-1 uppercase tracking-wider">Registros Totales</p>
+                  <p className="text-2xl font-black text-text-primary">
+                    {events.reduce((acc, ev) => acc + parseInt(ev.total_registrations || 0, 10), 0)}
+                  </p>
+                </div>
+                <div className="p-3 bg-semantic-info/10 text-semantic-info rounded-xl"><Users className="w-6 h-6" /></div>
+              </div>
+            </Card>
+            <Card className="p-6">
+              <div className="flex justify-between items-start">
+                <div>
+                  <p className="text-xs font-bold text-text-tertiary mb-1 uppercase tracking-wider">Ingresos Globales</p>
+                  <p className="text-2xl font-black text-text-primary">
+                    {formatMoney(events.reduce((acc, ev) => acc + parseFloat(ev.revenue || 0), 0))}
+                  </p>
+                </div>
+                <div className="p-3 bg-semantic-success/10 text-semantic-success rounded-xl"><DollarSign className="w-6 h-6" /></div>
+              </div>
+            </Card>
+          </div>
+
+          <Card>
+            <div className="p-4 border-b border-border-subtle">
+              <h2 className="text-lg font-bold">Listado de Eventos</h2>
+            </div>
+            <div className="relative">
+              {loading ? (
+                <div className="p-12 flex justify-center"><Loader /></div>
+              ) : events.length === 0 ? (
+                <div className="p-12 text-center text-text-secondary">No hay eventos creados.</div>
+              ) : (
+                <div ref={parentRef} className="overflow-auto max-h-[600px]">
+                  <table className="w-full text-left text-sm">
+                    <thead className="bg-surface-base text-xs uppercase text-text-tertiary sticky top-0 z-10">
+                      <tr>
+                        <th className="px-6 py-3">Nombre</th>
+                        <th className="px-6 py-3">Organización (Tenant)</th>
+                        <th className="px-6 py-3">Fecha Inicio</th>
+                        <th className="px-6 py-3">Registros</th>
+                        <th className="px-6 py-3 text-right">Recaudación</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border-subtle">
+                      {rowVirtualizer.getVirtualItems().length > 0 && (
+                        <tr style={{ height: `${rowVirtualizer.getVirtualItems()[0].start}px` }} />
+                      )}
+                      {rowVirtualizer.getVirtualItems().map(virtualRow => {
+                        const event = events[virtualRow.index];
+                        return (
+                          <tr 
+                            key={event.id} 
+                            ref={rowVirtualizer.measureElement}
+                            data-index={virtualRow.index}
+                            className="hover:bg-surface-elevated transition-colors"
+                          >
+                            <td className="px-6 py-4 font-bold">{event.name}</td>
+                            <td className="px-6 py-4">
+                              <Badge variant="info" className="flex w-fit items-center gap-1.5 px-2.5 py-1">
+                                <Building className="w-3.5 h-3.5" />
+                                {event.organization_name || 'Desconocido'}
+                              </Badge>
+                            </td>
+                            <td className="px-6 py-4 text-sm text-text-secondary">
+                              {event.start_date ? new Date(event.start_date).toLocaleDateString() : '-'}
+                            </td>
+                            <td className="px-6 py-4">
+                              <span className="font-bold">{event.total_registrations || 0}</span>
+                              <span className="text-text-tertiary text-xs ml-1">total</span>
+                            </td>
+                            <td className="px-6 py-4 text-right font-medium text-semantic-success">
+                              {formatMoney(event.revenue)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {rowVirtualizer.getVirtualItems().length > 0 && (
+                        <tr style={{ height: `${rowVirtualizer.getTotalSize() - rowVirtualizer.getVirtualItems()[rowVirtualizer.getVirtualItems().length - 1].end}px` }} />
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </Card>
+        </div>
+      </main>
+    </div>
+  );
+}

@@ -127,12 +127,14 @@ const getAllEvents = async (req, res, next) => {
       `SELECT
         e.id, e.name, e.slug, e.status, e.start_date, e.end_date, e.location, e.settings, e.registration_form_schema, e.created_at,
         u.id AS admin_id, u.full_name AS admin_name, u.email AS admin_email,
+        o.id AS organization_id, o.name AS organization_name,
         (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id) AS total_registrations,
         (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id AND r.payment_status = 'paid') AS total_paid,
         (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id AND r.checked_in = true) AS total_checkin,
         (SELECT COALESCE(SUM(r.ticket_price), 0) FROM registrations r WHERE r.event_id = e.id AND r.payment_status = 'paid') AS revenue
        FROM events e
        JOIN users u ON e.admin_id = u.id
+       JOIN organizations o ON u.organization_id = o.id
        ${where}
        ORDER BY e.created_at DESC
        LIMIT $${idx++} OFFSET $${idx++}`,
@@ -730,6 +732,88 @@ const createOwner = async (req, res, next) => {
   }
 };
 
+const updateOrganization = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { name, active_plan_id } = req.body;
+
+    const org = await db.query('SELECT * FROM organizations WHERE id = $1 AND deleted_at IS NULL', [id]);
+    if (org.rows.length === 0) {
+      throw new AppError('Organización no encontrada', 404);
+    }
+
+    const updates = [];
+    const values = [];
+    let idx = 1;
+
+    if (name) {
+      updates.push(`name = $${idx++}`);
+      values.push(name.trim());
+    }
+    if (active_plan_id !== undefined) {
+      updates.push(`active_plan_id = $${idx++}`);
+      values.push(active_plan_id || null);
+    }
+
+    if (updates.length === 0) {
+      return res.json({ success: true, data: org.rows[0] });
+    }
+
+    updates.push(`updated_at = NOW()`);
+    values.push(id);
+
+    const result = await db.query(
+      `UPDATE organizations SET ${updates.join(', ')} WHERE id = $${idx} RETURNING *`,
+      values
+    );
+
+    res.json({ success: true, data: result.rows[0] });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const toggleOrganizationStatus = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const org = await db.query('SELECT * FROM organizations WHERE id = $1 AND deleted_at IS NULL', [id]);
+    if (org.rows.length === 0) {
+      throw new AppError('Organización no encontrada', 404);
+    }
+
+    const newStatus = org.rows[0].status === 'active' ? 'suspended' : 'active';
+
+    const result = await db.query(
+      'UPDATE organizations SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *',
+      [newStatus, id]
+    );
+
+    res.json({ success: true, data: result.rows[0] });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const deleteOrganization = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    
+    // Soft delete organization
+    const result = await db.query(
+      'UPDATE organizations SET deleted_at = NOW(), status = $1, updated_at = NOW() WHERE id = $2 AND deleted_at IS NULL RETURNING *',
+      ['deleted', id]
+    );
+
+    if (result.rows.length === 0) {
+      throw new AppError('Organización no encontrada', 404);
+    }
+
+    res.json({ success: true, message: 'Organización eliminada (soft-delete)' });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   getSuperadminAdmins,
   getAllEvents,
@@ -743,5 +827,8 @@ module.exports = {
   toggleAdminStatus,
   getOrganizations,
   createOrganization,
+  updateOrganization,
+  toggleOrganizationStatus,
+  deleteOrganization,
   createOwner,
 };

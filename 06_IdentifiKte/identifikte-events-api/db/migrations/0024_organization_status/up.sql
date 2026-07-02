@@ -1,0 +1,2 @@
+ALTER TABLE organizations ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'active';
+ALTER TABLE organizations ADD COLUMN deleted_at TIMESTAMP NULL;

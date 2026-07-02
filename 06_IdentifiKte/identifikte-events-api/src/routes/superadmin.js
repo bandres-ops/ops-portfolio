@@ -19,6 +19,9 @@ const {
   toggleAdminStatus,
   getOrganizations,
   createOrganization,
+  updateOrganization,
+  toggleOrganizationStatus,
+  deleteOrganization,
   createOwner,
 } = require('../controllers/superadminController');
 const { getSuperadminFinanceDashboard, exportSuperadminFinanceDashboard } = require('../controllers/financeController');
@@ -54,6 +57,9 @@ router.delete('/admins/:id', onlySuperadmin, validateRequest(toggleAdminStatusVa
 // Organization endpoints
 router.get('/organizations', onlySuperadmin, getOrganizations);
 router.post('/organizations', onlySuperadmin, validateRequest(createOrganizationValidation), auditAction({ action: 'create_organization', entity: 'organization' }), createOrganization);
+router.patch('/organizations/:id', onlySuperadmin, auditAction({ action: 'edit_organization', entity: 'organization', getEntityId: (req) => req.params.id }), updateOrganization);
+router.patch('/organizations/:id/status', onlySuperadmin, auditAction({ action: 'toggle_organization_status', entity: 'organization', getEntityId: (req) => req.params.id }), toggleOrganizationStatus);
+router.delete('/organizations/:id', onlySuperadmin, auditAction({ action: 'delete_organization', entity: 'organization', getEntityId: (req) => req.params.id }), deleteOrganization);
 router.post('/organizations/:id/owner', onlySuperadmin, validateRequest(createOwnerValidation), auditAction({ action: 'create_owner', entity: 'admin', getEntityId: (req) => req.params.id }), createOwner);
 
 // Metrics Dashboard

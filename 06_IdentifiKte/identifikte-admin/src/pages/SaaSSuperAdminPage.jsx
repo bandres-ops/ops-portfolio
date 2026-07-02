@@ -8,7 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import api from '../services/api';
 import { Sidebar } from '../components/layout/Sidebar';
-import { Check, X, Server, DollarSign, Activity, Users } from 'lucide-react';
+import { Check, X, Server, DollarSign, Activity, Users, Edit, Pause, Trash } from 'lucide-react';
 import PageErrorBanner from '../components/PageErrorBanner';
 
 export default function SaaSSuperAdminPage() {
@@ -22,6 +22,11 @@ export default function SaaSSuperAdminPage() {
   const [isCreateOrgOpen, setIsCreateOrgOpen] = useState(false);
   const [newPlan, setNewPlan] = useState({ name: '', price: '', events_limit: '' });
   const [newOrg, setNewOrg] = useState({ name: '', ownerName: '', ownerEmail: '', ownerPassword: '', planId: '' });
+  const [isEditOrgOpen, setIsEditOrgOpen] = useState(false);
+  const [isDeleteOrgOpen, setIsDeleteOrgOpen] = useState(false);
+  const [isSuspendOrgOpen, setIsSuspendOrgOpen] = useState(false);
+  const [selectedOrg, setSelectedOrg] = useState(null);
+  const [editOrgData, setEditOrgData] = useState({ name: '', active_plan_id: '' });
   const [creating, setCreating] = useState(false);
   const toast = useToast();
   const parentRef = useRef(null);
@@ -108,6 +113,52 @@ export default function SaaSSuperAdminPage() {
     }
   };
 
+  const handleEditOrg = async (e) => {
+    e.preventDefault();
+    try {
+      setCreating(true);
+      await api.patch(`/api/superadmin/organizations/${selectedOrg.id}`, {
+        name: editOrgData.name,
+        active_plan_id: editOrgData.active_plan_id || null,
+      });
+      toast.success('Organización actualizada exitosamente');
+      setIsEditOrgOpen(false);
+      loadData();
+    } catch (err) {
+      toast.error(err.response?.data?.error?.message || err.response?.data?.message || 'Error al actualizar la organización');
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleSuspendOrg = async () => {
+    try {
+      setCreating(true);
+      await api.patch(`/api/superadmin/organizations/${selectedOrg.id}/status`);
+      toast.success('Estado de la organización actualizado');
+      setIsSuspendOrgOpen(false);
+      loadData();
+    } catch (err) {
+      toast.error(err.response?.data?.error?.message || err.response?.data?.message || 'Error al cambiar estado');
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleDeleteOrg = async () => {
+    try {
+      setCreating(true);
+      await api.delete(`/api/superadmin/organizations/${selectedOrg.id}`);
+      toast.success('Organización eliminada exitosamente');
+      setIsDeleteOrgOpen(false);
+      loadData();
+    } catch (err) {
+      toast.error(err.response?.data?.error?.message || err.response?.data?.message || 'Error al eliminar');
+    } finally {
+      setCreating(false);
+    }
+  };
+
   const formatMoney = (n) =>
     new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'USD' }).format(n || 0);
 
@@ -180,6 +231,7 @@ export default function SaaSSuperAdminPage() {
                         <th className="px-6 py-3">Plan</th>
                         <th className="px-6 py-3">Dominio</th>
                         <th className="px-6 py-3">Creada</th>
+                        <th className="px-6 py-3 text-right">Acciones</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border-subtle">
@@ -205,6 +257,17 @@ export default function SaaSSuperAdminPage() {
                             <td className="px-6 py-4 text-sm text-text-secondary">{org.custom_domain || 'Por defecto'}</td>
                             <td className="px-6 py-4 text-sm text-text-secondary">
                               {new Date(org.created_at).toLocaleDateString()}
+                            </td>
+                            <td className="px-6 py-4 flex justify-end gap-1">
+                              <button className="p-1.5 text-semantic-info hover:bg-semantic-info/10 rounded transition-colors" title="Editar" onClick={(e) => { e.stopPropagation(); setSelectedOrg(org); setEditOrgData({ name: org.name, active_plan_id: org.active_plan_id || '' }); setIsEditOrgOpen(true); }}>
+                                <Edit className="w-4 h-4" />
+                              </button>
+                              <button className="p-1.5 text-semantic-warning hover:bg-semantic-warning/10 rounded transition-colors" title={org.status === 'suspended' ? 'Activar' : 'Suspender'} onClick={(e) => { e.stopPropagation(); setSelectedOrg(org); setIsSuspendOrgOpen(true); }}>
+                                <Pause className="w-4 h-4" />
+                              </button>
+                              <button className="p-1.5 text-semantic-error hover:bg-semantic-error/10 rounded transition-colors" title="Eliminar" onClick={(e) => { e.stopPropagation(); setSelectedOrg(org); setIsDeleteOrgOpen(true); }}>
+                                <Trash className="w-4 h-4" />
+                              </button>
                             </td>
                           </tr>
                         );
@@ -357,6 +420,67 @@ export default function SaaSSuperAdminPage() {
             </Button>
           </div>
         </form>
+      </Dialog>
+
+      {/* Edit Organization Dialog */}
+      <Dialog isOpen={isEditOrgOpen} onClose={() => setIsEditOrgOpen(false)} title="Editar Organización">
+        <form onSubmit={handleEditOrg} className="space-y-4">
+          <div>
+            <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Nombre de la Organización</label>
+            <Input required value={editOrgData.name} onChange={e => setEditOrgData({...editOrgData, name: e.target.value})} />
+          </div>
+          <div className="pt-2">
+            <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Plan Asignado</label>
+            <select
+              className="w-full h-11 bg-surface-base border border-border-subtle rounded-xl px-4 text-sm text-text-primary focus:outline-none focus:border-brand-primary/50 focus:ring-1 focus:ring-brand-primary/50 transition-all"
+              value={editOrgData.active_plan_id}
+              onChange={e => setEditOrgData({...editOrgData, active_plan_id: e.target.value})}
+            >
+              <option value="">-- Sin plan --</option>
+              {plans.map(p => (
+                <option key={p.id} value={p.id}>{p.name} (${p.price}/mes)</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex justify-end gap-3 mt-6">
+            <Button type="button" variant="ghost" onClick={() => setIsEditOrgOpen(false)}>Cancelar</Button>
+            <Button type="submit" variant="primary" disabled={creating}>{creating ? 'Guardando...' : 'Guardar Cambios'}</Button>
+          </div>
+        </form>
+      </Dialog>
+
+      {/* Suspend Confirmation Dialog */}
+      <Dialog isOpen={isSuspendOrgOpen} onClose={() => setIsSuspendOrgOpen(false)} title={selectedOrg?.status === 'suspended' ? 'Activar Organización' : 'Suspender Organización'}>
+        <div className="space-y-4">
+          <p className="text-text-secondary">
+            {selectedOrg?.status === 'suspended' 
+              ? `¿Estás seguro que deseas reactivar la organización "${selectedOrg?.name}"? Sus usuarios podrán volver a acceder al sistema.`
+              : `¿Estás seguro que deseas suspender la organización "${selectedOrg?.name}"? Perderán el acceso al panel y los eventos públicos dejarán de funcionar temporalmente.`}
+          </p>
+          <div className="flex justify-end gap-3 mt-6">
+            <Button type="button" variant="ghost" onClick={() => setIsSuspendOrgOpen(false)}>Cancelar</Button>
+            <Button type="button" variant="primary" className={selectedOrg?.status === 'suspended' ? 'bg-semantic-success text-white' : 'bg-semantic-warning text-white'} disabled={creating} onClick={handleSuspendOrg}>
+              {creating ? 'Procesando...' : (selectedOrg?.status === 'suspended' ? 'Sí, Activar' : 'Sí, Suspender')}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog isOpen={isDeleteOrgOpen} onClose={() => setIsDeleteOrgOpen(false)} title="Eliminar Organización">
+        <div className="space-y-4">
+          <p className="text-semantic-error font-bold">¡Atención! Esta acción es destructiva.</p>
+          <p className="text-text-secondary">
+            ¿Estás seguro que deseas eliminar la organización <strong>"{selectedOrg?.name}"</strong>? 
+            Se realizará un soft-delete, pero el tenant ya no estará disponible en el sistema.
+          </p>
+          <div className="flex justify-end gap-3 mt-6">
+            <Button type="button" variant="ghost" onClick={() => setIsDeleteOrgOpen(false)}>Cancelar</Button>
+            <Button type="button" variant="primary" className="bg-semantic-error text-white" disabled={creating} onClick={handleDeleteOrg}>
+              {creating ? 'Eliminando...' : 'Sí, Eliminar Definitivamente'}
+            </Button>
+          </div>
+        </div>
       </Dialog>
     </div>
   );

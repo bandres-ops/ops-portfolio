@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../context/ToastContext';
-import { api } from '../../services/api';
+import api from '../../services/api';
 import { Upload, Palette, Save } from 'lucide-react';
 import PageErrorBanner from '../../components/PageErrorBanner';
 

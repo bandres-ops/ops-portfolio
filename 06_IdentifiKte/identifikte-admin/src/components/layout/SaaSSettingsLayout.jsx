@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import Sidebar from './Sidebar';
+import { Sidebar } from './Sidebar';
 import { Settings, CreditCard, Palette, Mail } from 'lucide-react';
 
 const SETTINGS_TABS = [

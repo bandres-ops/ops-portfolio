@@ -3,7 +3,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../context/ToastContext';
-import { api } from '../../services/api';
+import api from '../../services/api';
 import { CreditCard, CheckCircle, Package } from 'lucide-react';
 import PageErrorBanner from '../../components/PageErrorBanner';
 

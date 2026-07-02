@@ -118,6 +118,11 @@ export default function SaaSSuperAdminPage() {
         <div className="mb-8">
           <h1 className="text-3xl font-black tracking-tight text-text-primary">Panel SaaS (Dueño)</h1>
           <p className="text-text-secondary mt-1.5 font-medium">Gestión global de la plataforma</p>
+          <div className="mt-6">
+            <Button id="huge-create-tenant-btn" size="default" variant="primary" className="bg-brand-primary text-white text-lg py-3 px-8 shadow-lg" onClick={() => setIsCreateOrgOpen(true)}>
+              + Crear Nueva Organización (Tenant)
+            </Button>
+          </div>
         </div>
 
         <PageErrorBanner message={error} onRetry={loadData} />
@@ -161,9 +166,8 @@ export default function SaaSSuperAdminPage() {
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
               {/* Organizaciones List */}
               <Card className="xl:col-span-2">
-                <div className="flex flex-wrap items-center justify-between p-4 border-b border-border-subtle gap-4">
+                <div className="p-4 border-b border-border-subtle">
                   <h2 className="text-lg font-bold">Organizaciones (Tenants)</h2>
-                  <Button id="create-tenant-btn" size="compact" variant="primary" onClick={() => setIsCreateOrgOpen(true)}>Nueva Organización</Button>
                 </div>
                 <div 
                   ref={parentRef}

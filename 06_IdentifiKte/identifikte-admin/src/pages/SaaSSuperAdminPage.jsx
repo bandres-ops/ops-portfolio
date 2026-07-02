@@ -73,7 +73,7 @@ export default function SaaSSuperAdminPage() {
       setNewPlan({ name: '', price: '', events_limit: '' });
       loadData();
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Error al crear el plan');
+      toast.error(err.response?.data?.error?.message || err.response?.data?.message || 'Error al crear el plan');
     } finally {
       setCreating(false);
     }
@@ -108,7 +108,7 @@ export default function SaaSSuperAdminPage() {
       setNewOrg({ name: '', ownerName: '', ownerEmail: '', ownerPassword: '', planId: '' });
       loadData();
     } catch (err) {
-      toast.error(err.response?.data?.error || err.response?.data?.message || 'Error al crear la organización');
+      toast.error(err.response?.data?.error?.message || err.response?.data?.message || 'Error al crear la organización');
     } finally {
       setCreating(false);
     }

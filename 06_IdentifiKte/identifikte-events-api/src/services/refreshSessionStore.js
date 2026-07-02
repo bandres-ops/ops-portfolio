@@ -69,12 +69,13 @@ const signTokenPair = (user, session) => {
 
 const insertRefreshSession = async (
   client,
-  { userId, sessionId, familyId, refreshToken, expiresAt, ipAddress, userAgent }
+  { userId, organizationId, sessionId, familyId, refreshToken, expiresAt, ipAddress, userAgent }
 ) => {
   const result = await client.query(
     `
       INSERT INTO auth_refresh_sessions (
         user_id,
+        organization_id,
         family_id,
         jti,
         token_hash,
@@ -84,7 +85,7 @@ const insertRefreshSession = async (
         last_ip,
         last_user_agent
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $6, $7)
+      VALUES ($1, $8, $2, $3, $4, $5, $6, $7, $6, $7)
       RETURNING *
     `,
     [
@@ -95,6 +96,7 @@ const insertRefreshSession = async (
       expiresAt,
       ipAddress,
       userAgent,
+      organizationId || null,
     ]
   );
 
@@ -124,7 +126,7 @@ const fetchSessionByRefreshToken = async (client, decoded, refreshToken) => {
   return byHash.rows[0] || null;
 };
 
-const createLegacyRefreshSession = async (client, userId, refreshToken, decoded, requestContext) => {
+const createLegacyRefreshSession = async (client, userId, organizationId, refreshToken, decoded, requestContext) => {
   const sessionId = crypto.randomUUID();
   const familyId = crypto.randomUUID();
   const expiresAt = new Date(decoded.exp * 1000);
@@ -133,6 +135,7 @@ const createLegacyRefreshSession = async (client, userId, refreshToken, decoded,
     `
       INSERT INTO auth_refresh_sessions (
         user_id,
+        organization_id,
         family_id,
         jti,
         token_hash,
@@ -142,7 +145,7 @@ const createLegacyRefreshSession = async (client, userId, refreshToken, decoded,
         last_ip,
         last_user_agent
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $6, $7)
+      VALUES ($1, $8, $2, $3, $4, $5, $6, $7, $6, $7)
       RETURNING *
     `,
     [
@@ -153,6 +156,7 @@ const createLegacyRefreshSession = async (client, userId, refreshToken, decoded,
       expiresAt,
       requestContext.ipAddress,
       requestContext.userAgent,
+      organizationId || null,
     ]
   );
 
@@ -172,6 +176,7 @@ const rotateRefreshSession = async (client, currentSession, user, requestContext
 
   await insertRefreshSession(client, {
     userId: user.id,
+    organizationId: user.organization_id || null,
     sessionId: nextSessionId,
     familyId: nextFamilyId,
     refreshToken: tokens.refreshToken,
@@ -241,6 +246,7 @@ const loginSession = async (user, req) =>
 
     await insertRefreshSession(client, {
       userId: user.id,
+      organizationId: user.organization_id || null,
       sessionId: session.sessionId,
       familyId: session.familyId,
       refreshToken: tokens.refreshToken,
@@ -269,6 +275,7 @@ const refreshSession = async ({ user, refreshToken, decoded, req }) =>
         session = await createLegacyRefreshSession(
           client,
           user.id,
+          user.organization_id || null,
           refreshToken,
           decoded,
           requestContext

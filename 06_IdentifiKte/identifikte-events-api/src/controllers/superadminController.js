@@ -716,7 +716,7 @@ const createOwner = async (req, res, next) => {
       },
       { correlationId: req.correlationId }
     ).catch((err) => {
-      logger.error({ err, userId: newOwner.id }, 'Error encolando owner welcome email');
+      console.error('Error encolando owner welcome email', { err, userId: newOwner.id });
     });
 
     res.status(201).json({

@@ -3,8 +3,8 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { useAuth } from '../context/AuthContext';
-import { api } from '../services/api';
-import Sidebar from '../components/Sidebar';
+import api from '../services/api';
+import { Sidebar } from '../components/layout/Sidebar';
 import { Check, X, Server, DollarSign, Activity, Users } from 'lucide-react';
 import PageErrorBanner from '../components/PageErrorBanner';
 

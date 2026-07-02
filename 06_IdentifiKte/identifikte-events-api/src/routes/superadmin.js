@@ -1,7 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const { requireAuth, requireRole } = require('../middleware/auth');
+const apicache = require('apicache');
 const { auditAction } = require('../middleware/audit');
+const { getSuperAdminDashboard, exportData } = require('../controllers/metricsController');
+const cache = apicache.middleware;
 const { checkLimits } = require('../middleware/checkLimits');
 const {
   getSuperadminAdmins,
@@ -51,6 +54,10 @@ router.delete('/admins/:id', onlySuperadmin, validateRequest(toggleAdminStatusVa
 router.get('/organizations', onlySuperadmin, getOrganizations);
 router.post('/organizations', onlySuperadmin, validateRequest(createOrganizationValidation), auditAction({ action: 'create_organization', entity: 'organization' }), createOrganization);
 router.post('/organizations/:id/owner', onlySuperadmin, validateRequest(createOwnerValidation), auditAction({ action: 'create_owner', entity: 'admin', getEntityId: (req) => req.params.id }), createOwner);
+
+// Metrics Dashboard
+router.get('/metrics/dashboard', cache('15 minutes'), getSuperAdminDashboard);
+router.get('/metrics/export', exportData);
 
 router.get('/events', requireRole('superadmin', 'admin'), validateRequest(getAllEventsValidation), getAllEvents);
 router.get('/audit-logs', onlySuperadmin, validateRequest(getAuditLogsValidation), getAuditLogs);

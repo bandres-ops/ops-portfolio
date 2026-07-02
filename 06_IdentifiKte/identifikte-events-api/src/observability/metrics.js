@@ -291,6 +291,53 @@ const renderMetrics = () => {
   ].join('\n');
 };
 
+const getMetricsJSON = () => {
+  const requestRows = Array.from(state.requests.values());
+  const latencyRows = Array.from(state.requestLatency.values());
+  const { uptimeSeconds, memory, cpuUsageRatio } = snapshotRuntime();
+
+  // Top Endpoints
+  const endpoints = requestRows.map(r => ({
+    route: r.labels.route,
+    method: r.labels.method,
+    statusClass: r.labels.status_class,
+    count: r.value
+  }));
+
+  const groupedEndpoints = {};
+  endpoints.forEach(e => {
+    const key = `${e.method} ${e.route}`;
+    if (!groupedEndpoints[key]) {
+      groupedEndpoints[key] = { route: e.route, method: e.method, totalRequests: 0, errors: 0 };
+    }
+    groupedEndpoints[key].totalRequests += e.count;
+    if (e.statusClass === '4xx' || e.statusClass === '5xx') {
+      groupedEndpoints[key].errors += e.count;
+    }
+  });
+
+  const topEndpoints = Object.values(groupedEndpoints)
+    .sort((a, b) => b.totalRequests - a.totalRequests)
+    .slice(0, 10);
+
+  // Response Times
+  const latencies = latencyRows.map(r => ({
+    route: r.labels.route,
+    method: r.labels.method,
+    avgMs: r.count > 0 ? (r.sum / r.count) * 1000 : 0
+  })).sort((a, b) => b.avgMs - a.avgMs).slice(0, 10);
+
+  return {
+    uptimeSeconds,
+    memoryMb: Math.round(memory.rss / 1024 / 1024),
+    cpuUsageRatio: Number(cpuUsageRatio.toFixed(2)),
+    topEndpoints,
+    slowestEndpoints: latencies,
+    totalRequests: requestRows.reduce((acc, r) => acc + r.value, 0),
+    totalErrors: requestRows.filter(r => r.labels.status_class === '4xx' || r.labels.status_class === '5xx').reduce((acc, r) => acc + r.value, 0),
+  };
+};
+
 module.exports = {
   observeRequest,
   recordError,
@@ -300,4 +347,5 @@ module.exports = {
   getRouteLabel,
   getStatusClass,
   snapshotRuntime,
+  getMetricsJSON,
 };

@@ -1,0 +1,166 @@
+const db = require('../config/database');
+const { getMetricsJSON } = require('../observability/metrics');
+const { tenantStore } = require('../middleware/tenantContext');
+const { AppError } = require('../middleware/errorHandler');
+const xlsx = require('xlsx');
+
+const getSuperAdminDashboard = async (req, res, next) => {
+  try {
+    // DB Analytics
+    const [users, events, payments, emails, orgs] = await Promise.all([
+      db.query('SELECT COUNT(*) as total FROM users'),
+      db.query('SELECT COUNT(*) as total FROM events'),
+      db.query("SELECT COALESCE(SUM(amount), 0) as total FROM payments WHERE status = 'approved'"),
+      db.query('SELECT COUNT(*) as total FROM email_logs'),
+      db.query('SELECT COUNT(*) as total FROM organizations'),
+    ]);
+
+    const stats = {
+      users: parseInt(users.rows[0].total, 10),
+      events: parseInt(events.rows[0].total, 10),
+      revenue: parseFloat(payments.rows[0].total),
+      emailsSent: parseInt(emails.rows[0].total, 10),
+      organizations: parseInt(orgs.rows[0].total, 10),
+    };
+
+    // Performance Metrics from Memory
+    const performance = getMetricsJSON();
+
+    res.json({
+      success: true,
+      data: {
+        stats,
+        performance
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const getOrganizationDashboard = async (req, res, next) => {
+  try {
+    const context = tenantStore.getStore();
+    const organizationId = context?.organizationId;
+
+    if (!organizationId) {
+      throw new AppError('No organization context found', 400);
+    }
+
+    // DB Analytics (Filtered by Organization implicitly via RLS if enabled, or explicitly here)
+    const [users, events, payments, emails] = await Promise.all([
+      db.query(`
+        SELECT COUNT(DISTINCT user_id) as total 
+        FROM organization_members 
+        WHERE organization_id = $1
+      `, [organizationId]),
+      db.query('SELECT COUNT(*) as total FROM events WHERE organization_id = $1', [organizationId]),
+      db.query("SELECT COALESCE(SUM(amount), 0) as total FROM payments WHERE status = 'approved' AND event_id IN (SELECT id FROM events WHERE organization_id = $1)", [organizationId]),
+      db.query('SELECT COUNT(*) as total FROM email_logs WHERE organization_id = $1', [organizationId]),
+    ]);
+
+    const eventsCount = parseInt(events.rows[0].total, 10);
+    
+    // Storage Estimation: 2MB per event on average (banners, logos)
+    const estimatedStorageMb = eventsCount * 2;
+
+    const stats = {
+      users: parseInt(users.rows[0].total, 10),
+      events: eventsCount,
+      revenue: parseFloat(payments.rows[0].total),
+      emailsSent: parseInt(emails.rows[0].total, 10),
+      storageUsedMb: estimatedStorageMb,
+    };
+
+    res.json({
+      success: true,
+      data: {
+        stats
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const getOrganizationLogs = async (req, res, next) => {
+  try {
+    const context = tenantStore.getStore();
+    const organizationId = context?.organizationId;
+
+    const [auditLogs, emailLogs] = await Promise.all([
+      db.query('SELECT action, entity, user_id, created_at FROM audit_logs WHERE organization_id = $1 ORDER BY created_at DESC LIMIT 50', [organizationId]),
+      db.query('SELECT to_email, subject, provider, status, created_at FROM email_logs WHERE organization_id = $1 ORDER BY created_at DESC LIMIT 50', [organizationId]),
+    ]);
+
+    // Format logs
+    const formattedAudit = auditLogs.rows.map(l => ({ type: 'audit', description: `${l.action} on ${l.entity}`, date: l.created_at }));
+    const formattedEmail = emailLogs.rows.map(l => ({ type: 'email', description: `Sent "${l.subject}" to ${l.to_email} via ${l.provider} (${l.status})`, date: l.created_at }));
+
+    // Merge and sort
+    const allLogs = [...formattedAudit, ...formattedEmail].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 100);
+
+    res.json({ success: true, data: allLogs });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const exportData = async (req, res, next) => {
+  try {
+    const { format = 'csv', entity = 'payments' } = req.query;
+    const context = tenantStore.getStore();
+    const organizationId = context?.organizationId;
+
+    let data = [];
+    if (entity === 'payments') {
+      const result = await db.query(`
+        SELECT p.id, p.amount, p.currency, p.status, p.created_at, e.title as event_title 
+        FROM payments p
+        JOIN events e ON p.event_id = e.id
+        WHERE e.organization_id = $1
+      `, [organizationId]);
+      data = result.rows;
+    } else if (entity === 'emails') {
+      const result = await db.query(`
+        SELECT to_email, subject, status, created_at 
+        FROM email_logs 
+        WHERE organization_id = $1
+      `, [organizationId]);
+      data = result.rows;
+    } else {
+      throw new AppError('Entity not supported for export', 400);
+    }
+
+    if (data.length === 0) {
+      data = [{ message: 'No data found' }];
+    }
+
+    // Create workbook
+    const worksheet = xlsx.utils.json_to_sheet(data);
+    const workbook = xlsx.utils.book_new();
+    xlsx.utils.book_append_sheet(workbook, worksheet, 'Export');
+
+    if (format === 'xlsx') {
+      const buf = xlsx.write(workbook, { type: 'buffer', bookType: 'xlsx' });
+      res.setHeader('Content-Disposition', `attachment; filename="${entity}-export.xlsx"`);
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      return res.send(buf);
+    } else {
+      // CSV
+      const csv = xlsx.write(workbook, { type: 'string', bookType: 'csv' });
+      res.setHeader('Content-Disposition', `attachment; filename="${entity}-export.csv"`);
+      res.setHeader('Content-Type', 'text/csv');
+      return res.send(csv);
+    }
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = {
+  getSuperAdminDashboard,
+  getOrganizationDashboard,
+  getOrganizationLogs,
+  exportData,
+};

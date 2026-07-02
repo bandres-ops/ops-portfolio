@@ -1,0 +1,159 @@
+import { useState, useEffect } from 'react';
+import { Card } from '../components/ui/Card';
+import { Button } from '../components/ui/Button';
+import { useAuth } from '../context/AuthContext';
+import { api } from '../services/api';
+import Sidebar from '../components/Sidebar';
+import { Check, X, Server, DollarSign, Activity, Users } from 'lucide-react';
+import PageErrorBanner from '../components/PageErrorBanner';
+
+export default function SaaSSuperAdminPage() {
+  const { user } = useAuth();
+  const [metrics, setMetrics] = useState(null);
+  const [organizations, setOrganizations] = useState([]);
+  const [plans, setPlans] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  const loadData = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      
+      const [metricsRes, orgsRes, plansRes] = await Promise.all([
+        api.get('/superadmin/saas/billing/metrics'),
+        api.get('/superadmin/organizations'),
+        api.get('/superadmin/saas/plans')
+      ]);
+
+      setMetrics(metricsRes.data.data);
+      setOrganizations(orgsRes.data.data);
+      setPlans(plansRes.data.data);
+    } catch (err) {
+      console.error(err);
+      setError('Error al cargar datos del SaaS');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadData();
+  }, []);
+
+  const formatMoney = (n) =>
+    new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'USD' }).format(n || 0);
+
+  return (
+    <div className="flex h-screen bg-surface-overlay overflow-hidden">
+      <Sidebar />
+      <main className="flex-1 p-4 md:p-8 overflow-y-auto">
+        <div className="mb-8">
+          <h1 className="text-3xl font-black tracking-tight text-text-primary">Panel SaaS (Dueño)</h1>
+          <p className="text-text-secondary mt-1.5 font-medium">Gestión global de la plataforma</p>
+        </div>
+
+        <PageErrorBanner message={error} onRetry={loadData} />
+
+        {loading ? (
+          <div className="text-center py-20">Cargando métricas...</div>
+        ) : (
+          <>
+            {metrics && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+                <Card className="flex items-center p-6 gap-4 border-l-4 border-brand-primary">
+                  <div className="p-3 bg-brand-primary/10 rounded-full">
+                    <DollarSign className="w-8 h-8 text-brand-primary" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold text-text-tertiary uppercase">MRR (Ingreso Mensual Recurrente)</p>
+                    <p className="text-3xl font-black">{formatMoney(metrics.mrr)}</p>
+                  </div>
+                </Card>
+                <Card className="flex items-center p-6 gap-4 border-l-4 border-semantic-success">
+                  <div className="p-3 bg-semantic-success/10 rounded-full">
+                    <Activity className="w-8 h-8 text-semantic-success" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold text-text-tertiary uppercase">Suscripciones Activas</p>
+                    <p className="text-3xl font-black">{metrics.active_subscriptions}</p>
+                  </div>
+                </Card>
+                <Card className="flex items-center p-6 gap-4 border-l-4 border-purple-500">
+                  <div className="p-3 bg-purple-500/10 rounded-full">
+                    <Users className="w-8 h-8 text-purple-500" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold text-text-tertiary uppercase">Organizaciones</p>
+                    <p className="text-3xl font-black">{organizations.length}</p>
+                  </div>
+                </Card>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
+              {/* Organizaciones List */}
+              <Card className="xl:col-span-2">
+                <h2 className="text-lg font-bold p-4 border-b border-border-subtle">Organizaciones (Tenants)</h2>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left">
+                    <thead className="bg-surface-base text-xs uppercase text-text-tertiary">
+                      <tr>
+                        <th className="px-6 py-3">Nombre</th>
+                        <th className="px-6 py-3">Plan</th>
+                        <th className="px-6 py-3">Dominio</th>
+                        <th className="px-6 py-3">Creada</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border-subtle">
+                      {organizations.map(org => {
+                        const plan = plans.find(p => p.id === org.active_plan_id);
+                        return (
+                          <tr key={org.id} className="hover:bg-surface-elevated">
+                            <td className="px-6 py-4 font-bold">{org.name}</td>
+                            <td className="px-6 py-4">
+                              <span className="px-2 py-1 bg-brand-primary/10 text-brand-primary text-xs rounded-md">
+                                {plan ? plan.name : 'N/A'}
+                              </span>
+                            </td>
+                            <td className="px-6 py-4 text-sm text-text-secondary">{org.custom_domain || 'Por defecto'}</td>
+                            <td className="px-6 py-4 text-sm text-text-secondary">
+                              {new Date(org.created_at).toLocaleDateString()}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+
+              {/* Plans */}
+              <Card>
+                <div className="flex items-center justify-between p-4 border-b border-border-subtle">
+                  <h2 className="text-lg font-bold">Planes Disponibles</h2>
+                  <Button size="compact" variant="primary">Nuevo Plan</Button>
+                </div>
+                <div className="p-4 flex flex-col gap-4">
+                  {plans.map(plan => (
+                    <div key={plan.id} className="p-4 border border-border-subtle rounded-lg flex flex-col gap-2 bg-surface-base">
+                      <div className="flex justify-between items-center">
+                        <span className="font-bold text-lg">{plan.name}</span>
+                        <span className="font-black text-semantic-success">{formatMoney(plan.price)}/mo</span>
+                      </div>
+                      <div className="text-xs text-text-secondary">
+                        <p>Eventos: {plan.limits.events === -1 ? 'Ilimitado' : plan.limits.events}</p>
+                        <p>Staff: {plan.limits.staff === -1 ? 'Ilimitado' : plan.limits.staff}</p>
+                        <p>Emails: {plan.limits.emails === -1 ? 'Ilimitado' : plan.limits.emails}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            </div>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}

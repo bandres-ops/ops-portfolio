@@ -10,6 +10,7 @@ const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
 const SuperAdminPage = lazy(() => import('./pages/SuperAdminPage'));
 const AuditLogPage = lazy(() => import('./pages/AuditLogPage'));
 const AdminsPage = lazy(() => import('./pages/AdminsPage'));
+const SaaSSuperAdminPage = lazy(() => import('./pages/SaaSSuperAdminPage'));
 const EventDashboardPage = lazy(() => import('./pages/EventDashboardPage'));
 const FinancialDashboardPage = lazy(() => import('./pages/FinancialDashboardPage'));
 const EventFormBuilderPage = lazy(() => import('./pages/EventFormBuilderPage'));
@@ -143,6 +144,14 @@ function AppRoutes() {
           element={(
             <ProtectedRoute scope="superadmin">
               <AuditLogPage />
+            </ProtectedRoute>
+          )}
+        />
+        <Route
+          path="/superadmin/saas"
+          element={(
+            <ProtectedRoute scope="superadmin">
+              <SaaSSuperAdminPage />
             </ProtectedRoute>
           )}
         />

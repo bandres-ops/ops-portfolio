@@ -39,7 +39,11 @@ export const getLandingRoute = (user) => {
   const eventId = user.eventId ? String(user.eventId) : '';
   const permissions = user.permissions || {};
 
-  if (user.accessScope === 'superadmin' || user.accessScope === 'admin') {
+  if (user.accessScope === 'superadmin') {
+    return '/superadmin/saas';
+  }
+
+  if (user.accessScope === 'admin') {
     return '/dashboard';
   }
 

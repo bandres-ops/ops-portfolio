@@ -22,6 +22,7 @@ const {
   createOwner,
 } = require('../controllers/superadminController');
 const { getSuperadminFinanceDashboard, exportSuperadminFinanceDashboard } = require('../controllers/financeController');
+const { getPlans, createPlan, assignPlanToOrg, getSaaSBillingMetrics } = require('../controllers/saasSuperadminController');
 const { validateRequest } = require('../middleware/validateRequest');
 const {
   getAllEventsValidation,
@@ -58,6 +59,12 @@ router.post('/organizations/:id/owner', onlySuperadmin, validateRequest(createOw
 // Metrics Dashboard
 router.get('/metrics/dashboard', cache('15 minutes'), getSuperAdminDashboard);
 router.get('/metrics/export', exportData);
+
+// SaaS endpoints
+router.get('/saas/plans', onlySuperadmin, getPlans);
+router.post('/saas/plans', onlySuperadmin, createPlan);
+router.post('/saas/organizations/:organizationId/plan', onlySuperadmin, assignPlanToOrg);
+router.get('/saas/billing/metrics', onlySuperadmin, getSaaSBillingMetrics);
 
 router.get('/events', requireRole('superadmin', 'admin'), validateRequest(getAllEventsValidation), getAllEvents);
 router.get('/audit-logs', onlySuperadmin, validateRequest(getAuditLogsValidation), getAuditLogs);

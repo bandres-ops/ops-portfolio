@@ -249,29 +249,38 @@ export default function SaaSSuperAdminPage() {
       {/* Plan Creation Dialog */}
       <Dialog isOpen={isCreatePlanOpen} onClose={() => setIsCreatePlanOpen(false)} title="Crear Nuevo Plan">
         <form onSubmit={handleCreatePlan} className="space-y-4">
-          <Input 
-            label="Nombre del Plan" 
-            required 
-            value={newPlan.name} 
-            onChange={e => setNewPlan({...newPlan, name: e.target.value})} 
-          />
-          <Input 
-            label="Precio Mensual (USD)" 
-            type="number" 
-            required 
-            min="0"
-            step="0.01"
-            value={newPlan.price} 
-            onChange={e => setNewPlan({...newPlan, price: e.target.value})} 
-          />
-          <Input 
-            label="Límite de Eventos Simultáneos" 
-            type="number" 
-            required 
-            min="1"
-            value={newPlan.events_limit} 
-            onChange={e => setNewPlan({...newPlan, events_limit: e.target.value})} 
-          />
+          <div>
+            <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Nombre del Plan</label>
+            <Input 
+              required 
+              placeholder="Ej: Enterprise"
+              value={newPlan.name} 
+              onChange={e => setNewPlan({...newPlan, name: e.target.value})} 
+            />
+          </div>
+          <div>
+            <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Precio Mensual (USD)</label>
+            <Input 
+              type="number" 
+              required 
+              placeholder="0.00"
+              min="0"
+              step="0.01"
+              value={newPlan.price} 
+              onChange={e => setNewPlan({...newPlan, price: e.target.value})} 
+            />
+          </div>
+          <div>
+            <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Límite de Eventos Simultáneos</label>
+            <Input 
+              type="number" 
+              required 
+              placeholder="1"
+              min="1"
+              value={newPlan.events_limit} 
+              onChange={e => setNewPlan({...newPlan, events_limit: e.target.value})} 
+            />
+          </div>
           <div className="flex justify-end gap-3 mt-6">
             <Button type="button" variant="ghost" onClick={() => setIsCreatePlanOpen(false)}>Cancelar</Button>
             <Button type="submit" variant="primary" disabled={creating}>
@@ -284,36 +293,48 @@ export default function SaaSSuperAdminPage() {
       {/* Organization Creation Dialog */}
       <Dialog isOpen={isCreateOrgOpen} onClose={() => setIsCreateOrgOpen(false)} title="Nueva Organización (Tenant)">
         <form onSubmit={handleCreateOrg} className="space-y-4">
-          <Input 
-            label="Nombre de la Organización" 
-            required 
-            value={newOrg.name} 
-            onChange={e => setNewOrg({...newOrg, name: e.target.value})} 
-          />
+          <div>
+            <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Nombre de la Organización</label>
+            <Input 
+              required 
+              placeholder="Ej: Acme Corp"
+              value={newOrg.name} 
+              onChange={e => setNewOrg({...newOrg, name: e.target.value})} 
+            />
+          </div>
           <div className="pt-2 border-t border-border-subtle mt-2">
             <h3 className="text-sm font-bold text-text-secondary mb-3 uppercase tracking-wider">Cuenta del Dueño</h3>
             <div className="space-y-3">
-              <Input 
-                label="Nombre Completo" 
-                required 
-                value={newOrg.ownerName} 
-                onChange={e => setNewOrg({...newOrg, ownerName: e.target.value})} 
-              />
-              <Input 
-                label="Email (Login)" 
-                type="email" 
-                required 
-                value={newOrg.ownerEmail} 
-                onChange={e => setNewOrg({...newOrg, ownerEmail: e.target.value})} 
-              />
-              <Input 
-                label="Contraseña" 
-                type="password" 
-                required 
-                minLength={8}
-                value={newOrg.ownerPassword} 
-                onChange={e => setNewOrg({...newOrg, ownerPassword: e.target.value})} 
-              />
+              <div>
+                <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Nombre Completo</label>
+                <Input 
+                  required 
+                  placeholder="Ej: Juan Pérez"
+                  value={newOrg.ownerName} 
+                  onChange={e => setNewOrg({...newOrg, ownerName: e.target.value})} 
+                />
+              </div>
+              <div>
+                <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Email (Login)</label>
+                <Input 
+                  type="email" 
+                  required 
+                  placeholder="admin@empresa.com"
+                  value={newOrg.ownerEmail} 
+                  onChange={e => setNewOrg({...newOrg, ownerEmail: e.target.value})} 
+                />
+              </div>
+              <div>
+                <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Contraseña</label>
+                <Input 
+                  type="password" 
+                  required 
+                  placeholder="Mínimo 8 caracteres"
+                  minLength={8}
+                  value={newOrg.ownerPassword} 
+                  onChange={e => setNewOrg({...newOrg, ownerPassword: e.target.value})} 
+                />
+              </div>
             </div>
           </div>
           <div className="pt-2 border-t border-border-subtle mt-2">

@@ -1,112 +1,109 @@
-const nodemailer = require('nodemailer');
-const { Resend } = require('resend');
-const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM, RESEND_API_KEY } = require('../config/env');
+const db = require('../config/database');
+const { tenantStore } = require('../middleware/tenantContext');
+const EmailProviderFactory = require('./email/providers/EmailProviderFactory');
+const { getMailerConfig } = require('./email/defaultMailer'); // We need to extract the old default config logic
+const { decrypt } = require('./cryptoService');
 const { AppError } = require('../middleware/errorHandler');
 
-let cachedTransporter = null;
-let resendClient = null;
+const getTenantEmailConfig = async (organizationId) => {
+  if (!organizationId) return null;
 
-const getMailerConfig = () => {
-  if (RESEND_API_KEY) {
-    if (!resendClient) {
-      resendClient = new Resend(RESEND_API_KEY);
-    }
+  const result = await db.query(
+    `SELECT email_settings FROM organizations WHERE id = $1`,
+    [organizationId]
+  );
+
+  if (result.rows.length === 0 || !result.rows[0].email_settings) {
+    return null;
+  }
+
+  const settings = result.rows[0].email_settings;
+  
+  if (!settings.provider || !settings.credentials) {
+    return null;
+  }
+
+  // Verify domain status
+  if (settings.domain_verification?.status !== 'verified') {
+    return null; // Fallback to default if not verified
+  }
+
+  // Decrypt credentials
+  try {
+    const decryptedCredsStr = decrypt(settings.credentials);
+    const credentials = JSON.parse(decryptedCredsStr);
     return {
-      provider: 'resend',
-      client: resendClient,
-      from: SMTP_FROM || 'IdentifiKte <onboarding@resend.dev>',
+      provider: settings.provider,
+      from_name: settings.from_name,
+      from_email: settings.from_email,
+      credentials
     };
-  }
-
-  if (!SMTP_HOST || !SMTP_PORT || !SMTP_USER || !SMTP_PASS || !SMTP_FROM) {
+  } catch (err) {
+    console.error('Failed to decrypt email credentials for org', organizationId, err);
     return null;
   }
-
-  return {
-    provider: 'smtp',
-    host: SMTP_HOST,
-    port: Number(SMTP_PORT),
-    secure: Number(SMTP_PORT) === 465,
-    auth: {
-      user: SMTP_USER,
-      pass: SMTP_PASS,
-    },
-    from: SMTP_FROM,
-  };
-};
-
-const getTransporter = () => {
-  const config = getMailerConfig();
-  if (!config) {
-    return null;
-  }
-
-  if (config.provider === 'resend') {
-    return { provider: 'resend', client: config.client, from: config.from };
-  }
-
-  if (!cachedTransporter) {
-    cachedTransporter = nodemailer.createTransport({
-      host: config.host,
-      port: config.port,
-      secure: config.secure,
-      auth: config.auth,
-    });
-  }
-
-  return {
-    provider: 'smtp',
-    transporter: cachedTransporter,
-    from: config.from,
-  };
 };
 
 const sendMail = async ({ to, subject, text, html, attachments = [] }) => {
-  const transporterConfig = getTransporter();
-
-  if (!transporterConfig) {
-    throw new AppError('Proveedor de email (SMTP / Resend) no configurado en el servidor', 503, 'EMAIL_NOT_CONFIGURED');
-  }
+  const context = tenantStore.getStore();
+  const organizationId = context?.organizationId;
 
   const emailTo = String(to || '').trim();
   if (!emailTo) {
     throw new AppError('El destinatario del email es requerido', 400, 'EMAIL_RECIPIENT_REQUIRED');
   }
 
-  if (transporterConfig.provider === 'resend') {
-    const resendAttachments = attachments.map(att => ({
-      filename: att.filename,
-      content: att.content,
-    }));
+  let providerInstance;
+  let providerName = 'system_default';
+  
+  try {
+    const tenantConfig = await getTenantEmailConfig(organizationId);
 
-    const response = await transporterConfig.client.emails.send({
-      from: transporterConfig.from,
-      to: [emailTo],
+    if (tenantConfig) {
+      providerInstance = EmailProviderFactory.create(tenantConfig);
+      providerName = tenantConfig.provider;
+    } else {
+      // Fallback to system default
+      const defaultConfig = getMailerConfig();
+      if (!defaultConfig) {
+        throw new AppError('Proveedor de email (SMTP / Resend) no configurado en el servidor', 503, 'EMAIL_NOT_CONFIGURED');
+      }
+      providerInstance = EmailProviderFactory.create(defaultConfig);
+      providerName = defaultConfig.provider;
+    }
+
+    const messageId = await providerInstance.send({
+      to: emailTo,
       subject,
       text,
       html,
-      attachments: resendAttachments.length > 0 ? resendAttachments : undefined,
+      attachments
     });
 
-    if (response.error) {
-      throw new Error(response.error.message || 'Error enviando email vía Resend');
+    // Log success
+    if (organizationId) {
+      await db.query(
+        `INSERT INTO email_logs (organization_id, to_email, subject, provider, status, provider_message_id) 
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [organizationId, emailTo, subject, providerName, 'sent', messageId]
+      );
     }
-    
-    return response.data;
-  }
 
-  return transporterConfig.transporter.sendMail({
-    from: transporterConfig.from,
-    to: emailTo,
-    subject,
-    text,
-    html,
-    attachments,
-  });
+    return messageId;
+
+  } catch (error) {
+    // Log failure
+    if (organizationId) {
+      await db.query(
+        `INSERT INTO email_logs (organization_id, to_email, subject, provider, status, error_message) 
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [organizationId, emailTo, subject, providerName, 'failed', error.message]
+      );
+    }
+    throw error;
+  }
 };
 
 module.exports = {
-  getMailerConfig,
-  getTransporter,
   sendMail,
 };

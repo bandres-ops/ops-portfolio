@@ -74,20 +74,24 @@ El archivo `.env` **nunca** está en GitHub por seguridad.
     ```bash
     docker cp identifikte_backup_20260702.dump identifikte-db-1:/tmp/backup.dump
     ```
-3.  **Eliminar DB actual (Si existe corrupción) y recrear:**
-    ```bash
-    docker exec -it identifikte-db-1 psql -U postgres -c "DROP DATABASE identifikte;"
-    docker exec -it identifikte-db-1 psql -U postgres -c "CREATE DATABASE identifikte;"
-    ```
-4.  **Restaurar los datos (Usando `pg_restore` para formato custom o `psql` para texto):**
-    ```bash
-    # Si es formato binario/custom (Recomendado):
-    docker exec -it identifikte-db-1 pg_restore -U postgres -d identifikte -1 /tmp/backup.dump
+3.  **Restaurar los datos (Usando scripts automatizados):**
+    IdentifiKte provee scripts SRE automatizados que se encargan de validar parámetros, desconectar sesiones activas, recrear el esquema y restaurar los datos mostrando el progreso.
     
-    # Si es archivo de texto .sql plano:
-    docker exec -it identifikte-db-1 psql -U postgres -d identifikte -f /tmp/backup.dump
+    *En Linux/macOS:*
+    ```bash
+    cd /opt/identifikte/identifikte-events-api/scripts
+    chmod +x restore.sh
+    ./restore.sh -f /tmp/backup.dump -h localhost -p 5432 -U postgres -d identifikte -W tu_password
     ```
-5.  **Verificar integridad:** Conectarse y verificar si la tabla `users` o `events` tiene datos.
+
+    *En Windows (PowerShell):*
+    ```powershell
+    cd \ruta\a\identifikte\identifikte-events-api\scripts
+    .\restore.ps1 -BackupFile "C:\temp\backup.dump" -DbHost "localhost" -DbPort "5432" -DbUser "postgres" -DbName "identifikte" -DbPass "tu_password"
+    ```
+
+    *Nota:* El script guardará los logs de la restauración en `restore_progress.log`.
+4.  **Verificar el resultado:** Consulte el [Manual de Verificación de Restauración](manuals/RESTORE_VERIFICATION.md) para confirmar el éxito del proceso.
 
 ---
 

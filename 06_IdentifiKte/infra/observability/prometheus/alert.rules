@@ -1,0 +1,53 @@
+groups:
+- name: SRE_Alerts
+  rules:
+  
+  # 1. PostgreSQL Down Alert
+  - alert: PostgreSQL_Down
+    expr: absent(container_memory_usage_bytes{name="identifikte-db-1"})
+    for: 1m
+    labels:
+      severity: critical
+    annotations:
+      summary: "PostgreSQL Database is down"
+      description: "The container identifikte-db-1 is not emitting metrics. Service might be down."
+
+  # 2. Redis Down Alert
+  - alert: Redis_Down
+    expr: absent(container_memory_usage_bytes{name="identifikte-redis-1"})
+    for: 1m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Redis Cache is down"
+      description: "The container identifikte-redis-1 is not emitting metrics."
+
+  # 3. Host CPU > 85%
+  - alert: High_CPU_Usage
+    expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 85
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "High CPU Usage ({{ $value }}%)"
+      description: "Host CPU usage has been above 85% for more than 5 minutes."
+
+  # 4. Host RAM > 90%
+  - alert: High_Memory_Usage
+    expr: (node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) / node_memory_MemTotal_bytes * 100 > 90
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "High Memory Usage ({{ $value }}%)"
+      description: "Host Memory usage is above 90%."
+
+  # 5. Host Disk > 90%
+  - alert: High_Disk_Usage
+    expr: (node_filesystem_size_bytes{fstype=~"ext4|xfs"} - node_filesystem_free_bytes{fstype=~"ext4|xfs"}) / node_filesystem_size_bytes{fstype=~"ext4|xfs"} * 100 > 90
+    for: 5m
+    labels:
+      severity: critical
+    annotations:
+      summary: "High Disk Usage ({{ $value }}%)"
+      description: "Host Disk usage is critically high (>90%). Check logs and backups."

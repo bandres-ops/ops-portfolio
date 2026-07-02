@@ -134,7 +134,7 @@ const getAllEvents = async (req, res, next) => {
         (SELECT COALESCE(SUM(r.ticket_price), 0) FROM registrations r WHERE r.event_id = e.id AND r.payment_status = 'paid') AS revenue
        FROM events e
        JOIN users u ON e.admin_id = u.id
-       JOIN organizations o ON u.organization_id = o.id
+       LEFT JOIN organizations o ON u.organization_id = o.id
        ${where}
        ORDER BY e.created_at DESC
        LIMIT $${idx++} OFFSET $${idx++}`,
@@ -156,6 +156,7 @@ const getAllEvents = async (req, res, next) => {
           settings: e.settings,
           registrationFormSchema: e.registration_form_schema,
           admin: { id: e.admin_id, name: e.admin_name, email: e.admin_email },
+          organization: { id: e.organization_id, name: e.organization_name },
           stats: {
             totalRegistrations: parseInt(e.total_registrations),
             totalPaid: parseInt(e.total_paid),
@@ -605,7 +606,7 @@ const getOrganizations = async (req, res, next) => {
     const { search } = req.query;
     const offset = (page - 1) * limit;
 
-    const conditions = [];
+    const conditions = ['deleted_at IS NULL'];
     const params = [];
     let idx = 1;
 
@@ -622,7 +623,7 @@ const getOrganizations = async (req, res, next) => {
     );
 
     const result = await db.query(
-      `SELECT id, name, created_at, updated_at
+      `SELECT *
        FROM organizations
        ${where}
        ORDER BY name ASC

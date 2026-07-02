@@ -28,7 +28,7 @@ export default function SuperAdminEventsPage() {
       setLoading(true);
       setError(null);
       const res = await api.get('/api/superadmin/events');
-      setEvents(res.data.data || []);
+      setEvents(res.data.data?.events || []);
     } catch (err) {
       console.error(err);
       setError(err.response?.data?.error?.message || err.response?.data?.message || 'Error al cargar eventos');
@@ -72,7 +72,7 @@ export default function SuperAdminEventsPage() {
                 <div>
                   <p className="text-xs font-bold text-text-tertiary mb-1 uppercase tracking-wider">Registros Totales</p>
                   <p className="text-2xl font-black text-text-primary">
-                    {events.reduce((acc, ev) => acc + parseInt(ev.total_registrations || 0, 10), 0)}
+                    {events.reduce((acc, ev) => acc + parseInt(ev.stats?.totalRegistrations || 0, 10), 0)}
                   </p>
                 </div>
                 <div className="p-3 bg-semantic-info/10 text-semantic-info rounded-xl"><Users className="w-6 h-6" /></div>
@@ -83,7 +83,7 @@ export default function SuperAdminEventsPage() {
                 <div>
                   <p className="text-xs font-bold text-text-tertiary mb-1 uppercase tracking-wider">Ingresos Globales</p>
                   <p className="text-2xl font-black text-text-primary">
-                    {formatMoney(events.reduce((acc, ev) => acc + parseFloat(ev.revenue || 0), 0))}
+                    {formatMoney(events.reduce((acc, ev) => acc + parseFloat(ev.stats?.revenue || 0), 0))}
                   </p>
                 </div>
                 <div className="p-3 bg-semantic-success/10 text-semantic-success rounded-xl"><DollarSign className="w-6 h-6" /></div>
@@ -129,18 +129,18 @@ export default function SuperAdminEventsPage() {
                             <td className="px-6 py-4">
                               <Badge variant="info" className="flex w-fit items-center gap-1.5 px-2.5 py-1">
                                 <Building className="w-3.5 h-3.5" />
-                                {event.organization_name || 'Desconocido'}
+                                {event.organization?.name || 'Desconocido'}
                               </Badge>
                             </td>
                             <td className="px-6 py-4 text-sm text-text-secondary">
-                              {event.start_date ? new Date(event.start_date).toLocaleDateString() : '-'}
+                              {event.dates?.startDate ? new Date(event.dates.startDate).toLocaleDateString() : '-'}
                             </td>
                             <td className="px-6 py-4">
-                              <span className="font-bold">{event.total_registrations || 0}</span>
+                              <span className="font-bold">{event.stats?.totalRegistrations || 0}</span>
                               <span className="text-text-tertiary text-xs ml-1">total</span>
                             </td>
                             <td className="px-6 py-4 text-right font-medium text-semantic-success">
-                              {formatMoney(event.revenue)}
+                              {formatMoney(event.stats?.revenue)}
                             </td>
                           </tr>
                         );

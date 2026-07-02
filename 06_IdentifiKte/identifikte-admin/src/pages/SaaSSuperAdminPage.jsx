@@ -161,9 +161,9 @@ export default function SaaSSuperAdminPage() {
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
               {/* Organizaciones List */}
               <Card className="xl:col-span-2">
-                <div className="flex items-center justify-between p-4 border-b border-border-subtle">
+                <div className="flex flex-wrap items-center justify-between p-4 border-b border-border-subtle gap-4">
                   <h2 className="text-lg font-bold">Organizaciones (Tenants)</h2>
-                  <Button id="create-tenant-btn" size="compact" variant="primary" onClick={() => setIsCreateOrgOpen(true)}>Crear Tenant</Button>
+                  <Button id="create-tenant-btn" size="compact" variant="primary" onClick={() => setIsCreateOrgOpen(true)}>Nueva Organización</Button>
                 </div>
                 <div 
                   ref={parentRef}

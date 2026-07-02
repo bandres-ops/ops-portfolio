@@ -222,6 +222,17 @@ const resolveEventAccess = async (user, eventId) => {
     return { allowed: true, scope: 'superadmin', eventId, permissions: { '*': true } };
   }
 
+  if (user.role === 'owner') {
+    const result = await db.query(
+      `SELECT id FROM events WHERE id = $1 LIMIT 1`,
+      [eventId]
+    );
+    if (result.rows.length > 0) {
+      return { allowed: true, scope: 'owner', eventId, permissions: { '*': true } };
+    }
+    return { allowed: false, reason: 'EVENT_FORBIDDEN' };
+  }
+
   if (user.role === 'admin') {
     const result = await db.query(
       `SELECT id

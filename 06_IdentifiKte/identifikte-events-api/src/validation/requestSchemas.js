@@ -233,6 +233,20 @@ const createAdminBodySchema = z
   })
   .strict();
 
+const createOrganizationBodySchema = z
+  .object({
+    name: z.string().trim().min(2, 'El nombre debe tener al menos 2 caracteres').max(255, 'El nombre es demasiado largo'),
+  })
+  .strict();
+
+const createOwnerBodySchema = z
+  .object({
+    fullName: z.string().trim().min(2, 'El nombre debe tener al menos 2 caracteres').max(120, 'El nombre es demasiado largo'),
+    email: z.string().trim().min(1, 'Email requerido').email('Email inválido'),
+    password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres').max(128, 'La contraseña es demasiado larga'),
+  })
+  .strict();
+
 const updateAdminBodySchema = z
   .object({
     fullName: z.string().trim().min(2, 'El nombre debe tener al menos 2 caracteres').max(120, 'El nombre es demasiado largo').optional(),
@@ -435,6 +449,8 @@ module.exports = {
   getAllEventsValidation: { query: eventListQuerySchema },
   getSuperadminAdminsValidation: { query: superadminAdminsQuerySchema },
   createAdminValidation: { body: createAdminBodySchema },
+  createOrganizationValidation: { body: createOrganizationBodySchema },
+  createOwnerValidation: { body: createOwnerBodySchema },
   updateAdminValidation: { params: adminIdParamsSchema, body: updateAdminBodySchema },
   toggleAdminStatusValidation: { params: adminIdParamsSchema },
   createEventValidation: { body: createEventBodySchema },

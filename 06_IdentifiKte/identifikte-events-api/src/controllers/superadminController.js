@@ -595,6 +595,141 @@ const toggleAdminStatus = async (req, res, next) => {
   }
 };
 
+// GET /api/superadmin/organizations
+const getOrganizations = async (req, res, next) => {
+  try {
+    const page = parseInt(req.query.page ?? '1', 10) || 1;
+    const limit = parseInt(req.query.limit ?? '20', 10) || 20;
+    const { search } = req.query;
+    const offset = (page - 1) * limit;
+
+    const conditions = [];
+    const params = [];
+    let idx = 1;
+
+    if (search) {
+      conditions.push(`name ILIKE $${idx++}`);
+      params.push(`%${search}%`);
+    }
+
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    const countResult = await db.query(
+      `SELECT COUNT(*) FROM organizations ${where}`,
+      params
+    );
+
+    const result = await db.query(
+      `SELECT id, name, created_at, updated_at
+       FROM organizations
+       ${where}
+       ORDER BY name ASC
+       LIMIT $${idx++} OFFSET $${idx++}`,
+      [...params, limit, offset]
+    );
+
+    const total = parseInt(countResult.rows[0].count, 10);
+
+    res.json({
+      success: true,
+      data: {
+        organizations: result.rows,
+        pagination: {
+          page,
+          limit,
+          total,
+          pages: Math.ceil(total / limit),
+        },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// POST /api/superadmin/organizations
+const createOrganization = async (req, res, next) => {
+  try {
+    const { name } = req.body;
+
+    const result = await db.query(
+      `INSERT INTO organizations (name)
+       VALUES ($1)
+       RETURNING *`,
+      [name.trim()]
+    );
+
+    const newOrg = result.rows[0];
+
+    req.auditEntityId = newOrg.id;
+    req.auditDetails = { name: newOrg.name };
+
+    res.status(201).json({
+      success: true,
+      data: {
+        organization: newOrg,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// POST /api/superadmin/organizations/:id/owner
+const createOwner = async (req, res, next) => {
+  try {
+    const { id: organizationId } = req.params;
+    const { fullName, email, password } = req.body;
+    const normalizedEmail = email.toLowerCase();
+
+    const orgCheck = await db.query(`SELECT id FROM organizations WHERE id = $1`, [organizationId]);
+    if (orgCheck.rows.length === 0) {
+      throw new AppError('Organización no encontrada', 404, 'ORG_NOT_FOUND');
+    }
+
+    const existing = await db.query(
+      `SELECT id FROM users WHERE email = $1`,
+      [normalizedEmail]
+    );
+    if (existing.rows.length > 0) {
+      throw new AppError('Ya existe un usuario con ese email', 409, 'EMAIL_ALREADY_EXISTS');
+    }
+
+    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+
+    const result = await db.query(
+      `INSERT INTO users (full_name, email, password_hash, role, status, organization_id)
+       VALUES ($1, $2, $3, 'owner', 'active', $4)
+       RETURNING id, full_name, email, role, status, organization_id, created_at`,
+      [fullName.trim(), normalizedEmail, passwordHash, organizationId]
+    );
+
+    const newOwner = result.rows[0];
+
+    req.auditEntityId = newOwner.id;
+    req.auditDetails = { email: newOwner.email, full_name: newOwner.full_name, organization_id: organizationId };
+
+    queueAdminWelcomeEmail(
+      {
+        user: newOwner,
+        temporaryPassword: password,
+      },
+      { correlationId: req.correlationId }
+    ).catch((err) => {
+      logger.error({ err, userId: newOwner.id }, 'Error encolando owner welcome email');
+    });
+
+    res.status(201).json({
+      success: true,
+      data: {
+        owner: newOwner,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   getSuperadminAdmins,
   getAllEvents,
@@ -606,4 +741,7 @@ module.exports = {
   createAdmin,
   updateAdmin,
   toggleAdminStatus,
+  getOrganizations,
+  createOrganization,
+  createOwner,
 };

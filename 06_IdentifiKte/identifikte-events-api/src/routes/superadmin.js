@@ -13,6 +13,9 @@ const {
   createAdmin,
   updateAdmin,
   toggleAdminStatus,
+  getOrganizations,
+  createOrganization,
+  createOwner,
 } = require('../controllers/superadminController');
 const { getSuperadminFinanceDashboard, exportSuperadminFinanceDashboard } = require('../controllers/financeController');
 const { validateRequest } = require('../middleware/validateRequest');
@@ -27,6 +30,8 @@ const {
   createAdminValidation,
   updateAdminValidation,
   toggleAdminStatusValidation,
+  createOrganizationValidation,
+  createOwnerValidation,
 } = require('../validation/requestSchemas');
 
 const onlySuperadmin = requireRole('superadmin');
@@ -40,6 +45,12 @@ router.get('/admins', onlySuperadmin, validateRequest(getSuperadminAdminsValidat
 router.post('/admins', onlySuperadmin, validateRequest(createAdminValidation), auditAction({ action: 'create_admin', entity: 'admin', getEntityId: (req, res) => res.locals?.adminId }), createAdmin);
 router.patch('/admins/:id', onlySuperadmin, validateRequest(updateAdminValidation), auditAction({ action: 'edit_admin', entity: 'admin', getEntityId: (req) => req.params.id }), updateAdmin);
 router.delete('/admins/:id', onlySuperadmin, validateRequest(toggleAdminStatusValidation), auditAction({ action: 'toggle_admin_status', entity: 'admin', getEntityId: (req) => req.params.id }), toggleAdminStatus);
+
+// Organization endpoints
+router.get('/organizations', onlySuperadmin, getOrganizations);
+router.post('/organizations', onlySuperadmin, validateRequest(createOrganizationValidation), auditAction({ action: 'create_organization', entity: 'organization' }), createOrganization);
+router.post('/organizations/:id/owner', onlySuperadmin, validateRequest(createOwnerValidation), auditAction({ action: 'create_owner', entity: 'admin', getEntityId: (req) => req.params.id }), createOwner);
+
 router.get('/events', requireRole('superadmin', 'admin'), validateRequest(getAllEventsValidation), getAllEvents);
 router.get('/audit-logs', onlySuperadmin, validateRequest(getAuditLogsValidation), getAuditLogs);
 router.post('/events', requireRole('superadmin', 'admin'), validateRequest(createEventValidation), auditAction({ action: 'create_event', entity: 'event' }), createEvent);

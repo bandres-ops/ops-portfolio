@@ -18,8 +18,10 @@ export default function SaaSSuperAdminPage() {
   const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isCreatePlanOpen, setIsCreatePlanOpen] = useState(false);
+  const [isCreateOrgOpen, setIsCreateOrgOpen] = useState(false);
   const [newPlan, setNewPlan] = useState({ name: '', price: '', events_limit: '' });
+  const [newOrg, setNewOrg] = useState({ name: '', ownerName: '', ownerEmail: '', ownerPassword: '', planId: '' });
   const [creating, setCreating] = useState(false);
   const toast = useToast();
   const parentRef = useRef(null);
@@ -67,11 +69,46 @@ export default function SaaSSuperAdminPage() {
         limits: { events_limit: Number(newPlan.events_limit) }
       });
       toast.success('Plan creado exitosamente');
-      setIsCreateOpen(false);
+      setIsCreatePlanOpen(false);
       setNewPlan({ name: '', price: '', events_limit: '' });
       loadData();
     } catch (err) {
       toast.error(err.response?.data?.error || 'Error al crear el plan');
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleCreateOrg = async (e) => {
+    e.preventDefault();
+    try {
+      setCreating(true);
+      // 1. Create Organization
+      const orgRes = await api.post('/api/superadmin/organizations', {
+        name: newOrg.name
+      });
+      const orgId = orgRes.data.data.organization.id;
+
+      // 2. Create Owner
+      await api.post(`/api/superadmin/organizations/${orgId}/owner`, {
+        fullName: newOrg.ownerName,
+        email: newOrg.ownerEmail,
+        password: newOrg.ownerPassword
+      });
+
+      // 3. Assign Plan
+      if (newOrg.planId) {
+        await api.post(`/api/superadmin/saas/organizations/${orgId}/plan`, {
+          planId: newOrg.planId
+        });
+      }
+
+      toast.success('Organización creada exitosamente');
+      setIsCreateOrgOpen(false);
+      setNewOrg({ name: '', ownerName: '', ownerEmail: '', ownerPassword: '', planId: '' });
+      loadData();
+    } catch (err) {
+      toast.error(err.response?.data?.error || err.response?.data?.message || 'Error al crear la organización');
     } finally {
       setCreating(false);
     }
@@ -130,7 +167,10 @@ export default function SaaSSuperAdminPage() {
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
               {/* Organizaciones List */}
               <Card className="xl:col-span-2">
-                <h2 className="text-lg font-bold p-4 border-b border-border-subtle">Organizaciones (Tenants)</h2>
+                <div className="flex items-center justify-between p-4 border-b border-border-subtle">
+                  <h2 className="text-lg font-bold">Organizaciones (Tenants)</h2>
+                  <Button size="compact" variant="primary" onClick={() => setIsCreateOrgOpen(true)}>Nueva Organización</Button>
+                </div>
                 <div 
                   ref={parentRef}
                   className="overflow-auto max-h-[500px]"
@@ -183,7 +223,7 @@ export default function SaaSSuperAdminPage() {
               <Card>
                 <div className="flex items-center justify-between p-4 border-b border-border-subtle">
                   <h2 className="text-lg font-bold">Planes Disponibles</h2>
-                  <Button size="compact" variant="primary" onClick={() => setIsCreateOpen(true)}>Nuevo Plan</Button>
+                  <Button size="compact" variant="primary" onClick={() => setIsCreatePlanOpen(true)}>Nuevo Plan</Button>
                 </div>
                 <div className="p-4 flex flex-col gap-4">
                   {plans.map(plan => (
@@ -206,7 +246,8 @@ export default function SaaSSuperAdminPage() {
         )}
       </main>
 
-      <Dialog isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} title="Crear Nuevo Plan">
+      {/* Plan Creation Dialog */}
+      <Dialog isOpen={isCreatePlanOpen} onClose={() => setIsCreatePlanOpen(false)} title="Crear Nuevo Plan">
         <form onSubmit={handleCreatePlan} className="space-y-4">
           <Input 
             label="Nombre del Plan" 
@@ -232,9 +273,68 @@ export default function SaaSSuperAdminPage() {
             onChange={e => setNewPlan({...newPlan, events_limit: e.target.value})} 
           />
           <div className="flex justify-end gap-3 mt-6">
-            <Button type="button" variant="ghost" onClick={() => setIsCreateOpen(false)}>Cancelar</Button>
+            <Button type="button" variant="ghost" onClick={() => setIsCreatePlanOpen(false)}>Cancelar</Button>
             <Button type="submit" variant="primary" disabled={creating}>
               {creating ? 'Creando...' : 'Crear Plan'}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      {/* Organization Creation Dialog */}
+      <Dialog isOpen={isCreateOrgOpen} onClose={() => setIsCreateOrgOpen(false)} title="Nueva Organización (Tenant)">
+        <form onSubmit={handleCreateOrg} className="space-y-4">
+          <Input 
+            label="Nombre de la Organización" 
+            required 
+            value={newOrg.name} 
+            onChange={e => setNewOrg({...newOrg, name: e.target.value})} 
+          />
+          <div className="pt-2 border-t border-border-subtle mt-2">
+            <h3 className="text-sm font-bold text-text-secondary mb-3 uppercase tracking-wider">Cuenta del Dueño</h3>
+            <div className="space-y-3">
+              <Input 
+                label="Nombre Completo" 
+                required 
+                value={newOrg.ownerName} 
+                onChange={e => setNewOrg({...newOrg, ownerName: e.target.value})} 
+              />
+              <Input 
+                label="Email (Login)" 
+                type="email" 
+                required 
+                value={newOrg.ownerEmail} 
+                onChange={e => setNewOrg({...newOrg, ownerEmail: e.target.value})} 
+              />
+              <Input 
+                label="Contraseña" 
+                type="password" 
+                required 
+                minLength={8}
+                value={newOrg.ownerPassword} 
+                onChange={e => setNewOrg({...newOrg, ownerPassword: e.target.value})} 
+              />
+            </div>
+          </div>
+          <div className="pt-2 border-t border-border-subtle mt-2">
+            <h3 className="text-sm font-bold text-text-secondary mb-3 uppercase tracking-wider">Asignación de Plan</h3>
+            <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Plan Inicial</label>
+            <select 
+              className="w-full h-11 bg-surface-base border border-border-subtle rounded-xl px-4 text-sm text-text-primary focus:outline-none focus:border-brand-primary/50 focus:ring-1 focus:ring-brand-primary/50 transition-all"
+              required
+              value={newOrg.planId}
+              onChange={e => setNewOrg({...newOrg, planId: e.target.value})}
+            >
+              <option value="">-- Selecciona un plan --</option>
+              {plans.map(p => (
+                <option key={p.id} value={p.id}>{p.name} (${p.price}/mes)</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex justify-end gap-3 mt-6">
+            <Button type="button" variant="ghost" onClick={() => setIsCreateOrgOpen(false)}>Cancelar</Button>
+            <Button type="submit" variant="primary" disabled={creating}>
+              {creating ? 'Creando...' : 'Crear Tenant'}
             </Button>
           </div>
         </form>

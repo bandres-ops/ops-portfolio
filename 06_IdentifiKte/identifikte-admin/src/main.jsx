@@ -16,7 +16,8 @@ class ErrorBoundary extends Component {
       return (
         <div style={{ padding: '20px', color: 'red', fontFamily: 'monospace' }}>
           <h2>Frontend Error</h2>
-          <pre style={{ whiteSpace: 'pre-wrap' }}>{this.state.error?.stack || this.state.error?.toString()}</pre>
+          <p style={{ fontWeight: 'bold' }}>{this.state.error?.message || this.state.error?.toString()}</p>
+          <pre style={{ whiteSpace: 'pre-wrap' }}>{this.state.error?.stack}</pre>
         </div>
       );
     }

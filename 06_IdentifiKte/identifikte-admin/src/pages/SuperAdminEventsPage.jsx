@@ -124,27 +124,27 @@ export default function SuperAdminEventsPage() {
                         if (!event) return null;
                         return (
                           <tr 
-                            key={event.id} 
+                            key={event.id || `virtual-${virtualRow.index}`} 
                             ref={rowVirtualizer.measureElement}
                             data-index={virtualRow.index}
                             className="hover:bg-surface-elevated transition-colors"
                           >
-                            <td className="px-6 py-4 font-bold">{event.name}</td>
+                            <td className="px-6 py-4 font-bold">{String(event?.name || 'Evento sin nombre')}</td>
                             <td className="px-6 py-4">
                               <Badge variant="info" className="flex w-fit items-center gap-1.5 px-2.5 py-1">
                                 <Building className="w-3.5 h-3.5" />
-                                {event.organization?.name || 'Desconocido'}
+                                {String(event?.organization?.name || 'Desconocido')}
                               </Badge>
                             </td>
                             <td className="px-6 py-4 text-sm text-text-secondary">
-                              {event.dates?.startDate ? new Date(event.dates.startDate).toLocaleDateString() : '-'}
+                              {event?.dates?.startDate ? String(new Date(event.dates.startDate).toLocaleDateString()) : '-'}
                             </td>
                             <td className="px-6 py-4">
-                              <span className="font-bold">{event.stats?.totalRegistrations || 0}</span>
+                              <span className="font-bold">{String(event?.stats?.totalRegistrations || 0)}</span>
                               <span className="text-text-tertiary text-xs ml-1">total</span>
                             </td>
                             <td className="px-6 py-4 text-right font-medium text-semantic-success">
-                              {formatMoney(event.stats?.revenue)}
+                              {String(formatMoney(event?.stats?.revenue || 0))}
                             </td>
                           </tr>
                         );

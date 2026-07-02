@@ -628,7 +628,8 @@ const uploadEventLogo = async (req, res, next) => {
       throw new AppError('No se proporcionó ningún archivo', 400, 'BAD_REQUEST');
     }
 
-    const fileUrl = `/uploads/${req.file.filename}`;
+    // publicUrl is set by the uploadToCloud middleware using the adapter's getPublicUrl()
+    const fileUrl = req.file.publicUrl || `/uploads/${req.file.filename}`;
     
     res.json({
       success: true,

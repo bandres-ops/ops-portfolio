@@ -106,28 +106,32 @@ const uploadToCloud = async (req, res, next) => {
 
   try {
     const storageProvider = StorageFactory.getInstance();
-    // Path inside the bucket (e.g., 'uploads/image.png')
-    const destinationPath = `uploads/${req.file.filename}`;
-    
-    // Subir archivo al Cloud (o copiarlo localmente)
-    await storageProvider.upload(req.file, destinationPath);
-    
-    // Eliminar el archivo temporal local (limpieza)
+    // Canonical key inside the storage backend (never changes regardless of provider)
+    const key = `uploads/${req.file.filename}`;
+
+    // Upload to cloud (or copy locally for local adapter)
+    const storedKey = await storageProvider.upload(req.file, key);
+
+    // Attach the resolved public URL and key to req.file for downstream controllers
+    req.file.storageKey = storedKey;
+    req.file.publicUrl  = storageProvider.getPublicUrl(storedKey);
+
+    // Remove the multer temp file after the upload succeeds
     if (fs.existsSync(req.file.path)) {
       fs.unlinkSync(req.file.path);
     }
-    
+
     next();
   } catch (error) {
-    // Si la subida falla, limpiamos el archivo local y lanzamos el error
-    if (fs.existsSync(req.file.path)) {
+    // Clean up temp file on failure
+    if (req.file && fs.existsSync(req.file.path)) {
       fs.unlinkSync(req.file.path);
     }
     return res.status(500).json({
       success: false,
       error: {
         code: 'UPLOAD_FAILED',
-        message: 'No se pudo subir el archivo al almacenamiento en la nube.',
+        message: 'No se pudo subir el archivo al almacenamiento.',
       },
     });
   }

@@ -12,11 +12,13 @@ const { getPublicEventValidation, createPublicRegistrationValidation } = require
 
 const { uploadMiddleware, validateMagicBytes, uploadToCloud } = require('../middleware/upload');
 const { uploadPublicFile } = require('../controllers/publicController');
+const { checkEmailExists } = require('../controllers/publicAttendeeController');
 const { checkoutRateLimiter, uploadRateLimiter, webhookRateLimiter } = require('../middleware/rateLimiters');
 const { cachePublicEvent } = require('../middleware/cache');
 
 
 router.get('/tenant/resolve', resolveTenant);
+router.get('/attendees/check-email', checkEmailExists);
 router.get('/events/:slug', cachePublicEvent, validateRequest(getPublicEventValidation), getPublicEventBySlug);
 router.post(
   '/events/:slug/registrations',

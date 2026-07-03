@@ -111,16 +111,54 @@ export default function PublicEventPage() {
   const [currentSectionIndex, setCurrentSectionIndex] = useState(0);
   const [sectionHistory, setSectionHistory] = useState([]); // to go back
 
+  const [emailExists, setEmailExists] = useState(false);
+  const [checkingEmail, setCheckingEmail] = useState(false);
+
+  useEffect(() => {
+    const email = formData?.email;
+    if (!email || !email.includes('@')) {
+      setEmailExists(false);
+      return;
+    }
+
+    const delayDebounceFn = setTimeout(async () => {
+      setCheckingEmail(true);
+      try {
+        const res = await api.get(`/api/public/attendees/check-email?email=${encodeURIComponent(email)}`);
+        setEmailExists(res.data?.data?.exists || false);
+      } catch (err) {
+        console.error('Error checking email', err);
+      } finally {
+        setCheckingEmail(false);
+      }
+    }, 500);
+
+    return () => clearTimeout(delayDebounceFn);
+  }, [formData?.email]);
+
   const topRef = useRef(null);
 
   useEffect(() => {
     fetchEvent();
   }, [fetchEvent]);
 
-  const schema = useMemo(() => {
+  const baseSchema = useMemo(() => {
     if (!event?.registrationFormSchema) return null;
     return normalizeSectionedSchema(event.registrationFormSchema);
   }, [event?.registrationFormSchema]);
+
+  const schema = useMemo(() => {
+    if (!baseSchema) return null;
+    if (!emailExists) return baseSchema;
+    
+    // Clone and remove password field if email exists
+    const newSchema = JSON.parse(JSON.stringify(baseSchema));
+    newSchema.sections = newSchema.sections.map(section => ({
+      ...section,
+      fields: section.fields.filter(f => f.key !== 'password')
+    }));
+    return newSchema;
+  }, [baseSchema, emailExists]);
 
   const allInputFields = useMemo(() => {
     if (!schema) return [];
@@ -134,8 +172,8 @@ export default function PublicEventPage() {
 
   useEffect(() => {
     if (schema) {
-      setFormData(buildInitialRegistrationValues(schema));
-      setFieldErrors(createEmptyFieldErrors(allInputFields));
+      setFormData(prev => ({ ...buildInitialRegistrationValues(schema), ...prev }));
+      setFieldErrors(prev => ({ ...createEmptyFieldErrors(allInputFields), ...prev }));
     }
   }, [schema, allInputFields]);
 

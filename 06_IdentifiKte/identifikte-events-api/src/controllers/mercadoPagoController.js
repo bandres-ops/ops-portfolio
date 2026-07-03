@@ -6,6 +6,7 @@ const { queueRegistrationQrEmail } = require('../services/registrationEmail');
 const { checkOrgLimit } = require('../middleware/checkLimits');
 const mercadoPagoService = require('../services/mercadoPagoService');
 const { logger } = require('../config/logger');
+const bcrypt = require('bcryptjs');
 
 const resolveWebhookPaymentId = (req) =>
   req.body?.data?.id ||
@@ -93,7 +94,26 @@ const createRegistrationCheckout = async (req, res, next) => {
     const capacity = Number(event.capacity || 0);
     const occupiedSpots = Number(event.occupied_spots || 0);
 
-    const normalizedSchema = normalizeRegistrationFormSchema(event.registration_form_schema);
+    let normalizedSchema = normalizeRegistrationFormSchema(event.registration_form_schema);
+    
+    const email = (req.body.email || '').toLowerCase().trim();
+    const existingAttendeeResult = await client.query(
+      `SELECT id FROM attendees WHERE email = $1 LIMIT 1`,
+      [email]
+    );
+    const attendeeExists = existingAttendeeResult.rows.length > 0;
+
+    if (attendeeExists) {
+      normalizedSchema.fields = normalizedSchema.fields.map(f => 
+        f.key === 'password' ? { ...f, required: false } : f
+      );
+      normalizedSchema.sections.forEach(sec => {
+        sec.fields = sec.fields.map(f => 
+          f.key === 'password' ? { ...f, required: false } : f
+        );
+      });
+    }
+
     const { coreValues, additionalData } = validateRegistrationSubmission(normalizedSchema, req.body);
     const calculateRegistrationTotal = require('../services/registrationFormSchema').calculateRegistrationTotal;
     const dynamicTotal = calculateRegistrationTotal(normalizedSchema, req.body);
@@ -143,6 +163,20 @@ const createRegistrationCheckout = async (req, res, next) => {
     if (capacity > 0 && adjustedOccupiedSpots >= capacity) {
       throw new AppError('No hay cupos disponibles', 409, 'SOLD_OUT');
     }
+
+    // Handle Attendee account creation if password is provided
+    if (additionalData.password && !attendeeExists) {
+      const salt = await bcrypt.genSalt(12);
+      const passwordHash = await bcrypt.hash(additionalData.password, salt);
+      
+      await client.query(
+        `INSERT INTO attendees (email, full_name, password_hash) VALUES ($1, $2, $3)`,
+        [email, coreValues.full_name, passwordHash]
+      );
+    }
+    
+    // Always remove password from additional_data before saving to registrations table
+    delete additionalData.password;
 
     const registrationResult = await client.query(
       `

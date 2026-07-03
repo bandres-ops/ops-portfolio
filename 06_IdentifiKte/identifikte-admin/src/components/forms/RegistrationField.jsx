@@ -1,4 +1,5 @@
-import { UploadCloud, X, FileText, Image as ImageIcon } from 'lucide-react';
+import { useState } from 'react';
+import { UploadCloud, X, FileText, Image as ImageIcon, Eye, EyeOff } from 'lucide-react';
 
 const getOptionLabel = (field) => (field.type === 'checkbox' ? field.label : field.placeholder || field.label);
 
@@ -11,6 +12,8 @@ export default function RegistrationField({
   readOnly = false,
   showSystemBadge = false,
 }) {
+  const [showPassword, setShowPassword] = useState(false);
+
   const currencyFormatter = new Intl.NumberFormat('es-AR', {
     style: 'currency',
     currency: 'ARS',
@@ -228,6 +231,26 @@ export default function RegistrationField({
               </label>
             </div>
           )}
+        </div>
+      ) : field.type === 'password' ? (
+        <div className="relative w-full">
+          <input
+            id={`field-${field.id}`}
+            type={showPassword ? 'text' : 'password'}
+            value={value ?? ''}
+            placeholder={field.placeholder || ''}
+            onChange={handleInputChange}
+            {...sharedProps}
+            className={`${sharedProps.className} pr-10`}
+          />
+          <button
+            type="button"
+            className="absolute inset-y-0 right-0 flex items-center pr-3 text-text-tertiary hover:text-text-secondary focus:outline-none"
+            onClick={() => setShowPassword(!showPassword)}
+            tabIndex={-1}
+          >
+            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
         </div>
       ) : (
         <input

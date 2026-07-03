@@ -37,7 +37,7 @@ const buildSessionUser = async (user) => {
     };
   }
 
-  if (user.role === 'admin') {
+  if (user.role === 'admin' || user.role === 'owner') {
     return {
       id: user.id,
       email: user.email,

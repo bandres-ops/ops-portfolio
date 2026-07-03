@@ -111,7 +111,7 @@ const getAllEvents = async (req, res, next) => {
       params.push(`%${search}%`);
     }
 
-    if (req.user.role === 'admin') {
+    if (['admin', 'owner'].includes(req.user.role)) {
       conditions.push(`e.admin_id = $${idx++}`);
       params.push(req.user.id);
     }
@@ -187,7 +187,7 @@ const createEvent = async (req, res, next) => {
   try {
     let { name, description, dates, location, settings, adminId, status } = req.body;
 
-    if (req.user.role === 'admin') {
+    if (['admin', 'owner'].includes(req.user.role)) {
       adminId = req.user.id;
       status = 'draft'; // Require superadmin approval
     } else {
@@ -195,7 +195,7 @@ const createEvent = async (req, res, next) => {
     }
 
     // Verificar que el admin existe
-    const adminCheck = await db.query(`SELECT id FROM users WHERE id = $1 AND role = 'admin'`, [adminId]);
+    const adminCheck = await db.query(`SELECT id FROM users WHERE id = $1 AND role IN ('admin', 'owner')`, [adminId]);
     if (adminCheck.rows.length === 0) {
       throw new AppError('Admin no encontrado', 404, 'ADMIN_NOT_FOUND');
     }
@@ -239,7 +239,7 @@ const updateEvent = async (req, res, next) => {
 
     let query = `SELECT id FROM events WHERE id = $1`;
     let queryParams = [eventId];
-    if (req.user.role === 'admin') {
+    if (['admin', 'owner'].includes(req.user.role)) {
       query += ` AND admin_id = $2`;
       queryParams.push(req.user.id);
     }
@@ -282,7 +282,7 @@ const deleteEvent = async (req, res, next) => {
     const { eventId } = req.params;
     let query = `UPDATE events SET status = 'archived', deleted_at = NOW(), updated_at = NOW() WHERE id = $1`;
     let queryParams = [eventId];
-    if (req.user.role === 'admin') {
+    if (['admin', 'owner'].includes(req.user.role)) {
       query += ` AND admin_id = $2`;
       queryParams.push(req.user.id);
     }
@@ -413,15 +413,16 @@ const getAuditLogs = async (req, res, next) => {
 // GET /api/superadmin/stats
 const getStats = async (req, res, next) => {
   try {
-    const adminFilter = req.user.role === 'admin' ? `WHERE admin_id = $1` : '';
-    const params = req.user.role === 'admin' ? [req.user.id] : [];
-    const adminEventFilter = req.user.role === 'admin' ? `WHERE event_id IN (SELECT id FROM events WHERE admin_id = $1)` : '';
+    const isAdminOrOwner = ['admin', 'owner'].includes(req.user.role);
+    const adminFilter = isAdminOrOwner ? `WHERE admin_id = $1` : '';
+    const params = isAdminOrOwner ? [req.user.id] : [];
+    const adminEventFilter = isAdminOrOwner ? `WHERE event_id IN (SELECT id FROM events WHERE admin_id = $1)` : '';
     const result = await db.query(`
       SELECT
         (SELECT COUNT(*) FROM events ${adminFilter}) AS active_events,
         (SELECT COUNT(*) FROM registrations ${adminEventFilter}) AS total_registrations,
-        (SELECT COALESCE(SUM(ticket_price), 0) FROM registrations WHERE payment_status = 'paid' ${req.user.role === 'admin' ? 'AND event_id IN (SELECT id FROM events WHERE admin_id = $1)' : ''}) AS monthly_revenue,
-        (SELECT COUNT(*) FROM registrations WHERE payment_status = 'paid' ${req.user.role === 'admin' ? 'AND event_id IN (SELECT id FROM events WHERE admin_id = $1)' : ''}) * 100.0 /
+        (SELECT COALESCE(SUM(ticket_price), 0) FROM registrations WHERE payment_status = 'paid' ${isAdminOrOwner ? 'AND event_id IN (SELECT id FROM events WHERE admin_id = $1)' : ''}) AS monthly_revenue,
+        (SELECT COUNT(*) FROM registrations WHERE payment_status = 'paid' ${isAdminOrOwner ? 'AND event_id IN (SELECT id FROM events WHERE admin_id = $1)' : ''}) * 100.0 /
           NULLIF((SELECT COUNT(*) FROM registrations ${adminEventFilter}), 0) AS payment_rate
     `, params);
 

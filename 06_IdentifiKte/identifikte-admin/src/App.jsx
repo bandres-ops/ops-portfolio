@@ -160,14 +160,7 @@ function AppRoutes() {
             </ProtectedRoute>
           )}
         />
-        <Route
-          path="/superadmin/events"
-          element={(
-            <ProtectedRoute scope="superadmin">
-              <SuperAdminEventsPage />
-            </ProtectedRoute>
-          )}
-        />
+
         <Route
           path="/superadmin/audit"
           element={(

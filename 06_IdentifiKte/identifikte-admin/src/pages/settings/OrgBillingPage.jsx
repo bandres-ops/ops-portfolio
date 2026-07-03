@@ -29,10 +29,10 @@ export default function OrgBillingPage() {
       setLoading(true);
       setError(null);
       const [subRes, plansRes, invRes] = await Promise.all([
-        api.get('/organization/billing/subscription'),
+        api.get('/api/organization/billing/subscription'),
         // using public endpoint or superadmin bypass, ideally a public one exists for plans
-        api.get('/superadmin/saas/plans').catch(() => ({ data: { data: [] }})), 
-        api.get('/organization/billing/invoices')
+        api.get('/api/superadmin/saas/plans').catch(() => ({ data: { data: [] }})),
+        api.get('/api/organization/billing/invoices')
       ]);
 
       setSubscription(subRes.data.data);
@@ -53,7 +53,7 @@ export default function OrgBillingPage() {
   const handleChangePlan = async (planId) => {
     try {
       setLoading(true);
-      const res = await api.post('/organization/billing/subscription/change-plan', { newPlanId: planId });
+      const res = await api.post('/api/organization/billing/subscription/change-plan', { newPlanId: planId });
       
       if (res.data.data.initPoint) {
         window.location.href = res.data.data.initPoint; // redirect to MercadoPago
@@ -71,7 +71,7 @@ export default function OrgBillingPage() {
     if (!window.confirm('¿Seguro que deseas cancelar tu suscripción? Se cobrará hasta fin de mes.')) return;
     try {
       setLoading(true);
-      await api.post('/organization/billing/subscription/cancel');
+      await api.post('/api/organization/billing/subscription/cancel');
       toast.success('Suscripción cancelada');
       await loadData();
     } catch (err) {

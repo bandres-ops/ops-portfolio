@@ -22,7 +22,7 @@ export default function OrgIdentityPage() {
     try {
       setLoading(true);
       setError(null);
-      const res = await api.get('/organization/branding');
+      const res = await api.get('/api/organization/branding');
       if (res.data.data) {
         setBranding({
           logo_url: res.data.data.logo_url || '',
@@ -45,7 +45,7 @@ export default function OrgIdentityPage() {
   const handleSave = async () => {
     try {
       setSaving(true);
-      await api.put('/organization/branding', branding);
+      await api.put('/api/organization/branding', branding);
       toast.success('Identidad visual actualizada');
     } catch (err) {
       toast.error('No pudimos guardar los cambios');

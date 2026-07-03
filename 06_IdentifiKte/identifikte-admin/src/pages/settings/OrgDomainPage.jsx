@@ -25,8 +25,8 @@ export default function OrgDomainPage() {
       setLoading(true);
       setError(null);
       const [brandingRes, emailRes] = await Promise.all([
-        api.get('/organization/branding'),
-        api.get('/organization/email/settings').catch(() => ({ data: { data: null } }))
+        api.get('/api/organization/branding'),
+        api.get('/api/organization/email/settings').catch(() => ({ data: { data: null } }))
       ]);
       
       setDomain(brandingRes.data.data?.custom_domain || '');
@@ -49,7 +49,7 @@ export default function OrgDomainPage() {
   const handleSaveDomain = async () => {
     try {
       setSaving(true);
-      await api.put('/organization/branding', { custom_domain: domain });
+      await api.put('/api/organization/branding', { custom_domain: domain });
       toast.success('Dominio actualizado');
     } catch (err) {
       toast.error('No pudimos guardar el dominio');
@@ -61,7 +61,7 @@ export default function OrgDomainPage() {
   const handleSaveEmail = async () => {
     try {
       setSaving(true);
-      await api.put('/organization/email/settings', emailSettings);
+      await api.put('/api/organization/email/settings', emailSettings);
       toast.success('Configuración de correo actualizada');
     } catch (err) {
       toast.error('Error al guardar credenciales de correo');

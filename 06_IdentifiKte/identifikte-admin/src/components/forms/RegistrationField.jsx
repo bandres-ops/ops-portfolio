@@ -11,6 +11,7 @@ export default function RegistrationField({
   disabled = false,
   readOnly = false,
   showSystemBadge = false,
+  darkContext = false,
 }) {
   const [showPassword, setShowPassword] = useState(false);
 
@@ -83,8 +84,11 @@ export default function RegistrationField({
     if (onChange) onChange(field.key, null);
   };
 
+  const inputBgClass = darkContext ? 'bg-[#0a0a0a]' : 'bg-surface-white';
+  const inputBorderClass = darkContext ? 'border-[#222]' : 'border-border-default';
+
   const sharedProps = {
-    className: `w-full min-h-[40px] px-3 py-2 border rounded-lg bg-surface-white text-text-primary text-sm font-sans transition-colors focus:outline-none focus:ring-4 ${error ? 'border-semantic-error focus:ring-semantic-error/20' : 'border-border-default focus:border-brand-primary focus:ring-brand-primary/20'} disabled:bg-surface-overlay disabled:text-text-secondary disabled:cursor-not-allowed`,
+    className: `w-full min-h-[40px] px-3 py-2 border rounded-lg ${inputBgClass} text-text-primary text-sm font-sans transition-colors focus:outline-none focus:ring-1 ${error ? 'border-semantic-error focus:ring-semantic-error/20' : `${inputBorderClass} focus:border-[#22c55e] focus:ring-[#22c55e]/20`} disabled:bg-surface-overlay disabled:text-text-secondary disabled:cursor-not-allowed`,
     disabled,
     readOnly,
     'aria-invalid': Boolean(error),
@@ -233,24 +237,47 @@ export default function RegistrationField({
           )}
         </div>
       ) : field.type === 'password' ? (
-        <div className="relative w-full">
-          <input
-            id={`field-${field.id}`}
-            type={showPassword ? 'text' : 'password'}
-            value={value ?? ''}
-            placeholder={field.placeholder || ''}
-            onChange={handleInputChange}
-            {...sharedProps}
-            className={`${sharedProps.className} pr-10`}
-          />
-          <button
-            type="button"
-            className="absolute inset-y-0 right-0 flex items-center pr-3 text-text-tertiary hover:text-text-secondary focus:outline-none"
-            onClick={() => setShowPassword(!showPassword)}
-            tabIndex={-1}
-          >
-            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-          </button>
+        <div className="flex flex-col gap-3 w-full">
+          <div className="relative w-full">
+            <input
+              id={`field-${field.id}`}
+              type={showPassword ? 'text' : 'password'}
+              value={value ?? ''}
+              placeholder={field.placeholder || ''}
+              onChange={handleInputChange}
+              {...sharedProps}
+              className={`${sharedProps.className} pr-10`}
+            />
+            <button
+              type="button"
+              className="absolute inset-y-0 right-0 flex items-center pr-3 text-text-tertiary hover:text-text-secondary focus:outline-none"
+              onClick={() => setShowPassword(!showPassword)}
+              tabIndex={-1}
+            >
+              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </div>
+          <div className={`p-5 rounded-xl border mt-2 ${darkContext ? 'bg-[#0a0a0a] border-[#222]' : 'bg-surface-overlay border-border-default'}`}>
+            <h4 className="text-[10px] font-black tracking-widest text-text-tertiary uppercase mb-4">REQUISITOS DE SEGURIDAD</h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-3 gap-x-4">
+              {[
+                { label: '9+ CARACTERES', valid: (value ?? '').length >= 9 },
+                { label: 'MAYÚSCULA (A)', valid: /[A-Z]/.test(value ?? '') },
+                { label: 'MINÚSCULA (a)', valid: /[a-z]/.test(value ?? '') },
+                { label: 'NÚMERO (1)', valid: /[0-9]/.test(value ?? '') },
+                { label: 'SÍMBOLO (#)', valid: /[^A-Za-z0-9]/.test(value ?? '') },
+              ].map((req, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <div className={`flex items-center justify-center w-4 h-4 rounded-full ${req.valid ? (darkContext ? 'bg-[#22c55e]/20 text-[#22c55e]' : 'bg-semantic-success/20 text-semantic-success') : 'bg-surface-elevated text-text-tertiary'}`}>
+                    {req.valid ? <Check size={10} strokeWidth={4} /> : <X size={10} strokeWidth={4} />}
+                  </div>
+                  <span className={`text-xs font-bold ${req.valid ? (darkContext ? 'text-[#22c55e]' : 'text-text-primary') : 'text-text-tertiary'}`}>
+                    {req.label}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       ) : (
         <input

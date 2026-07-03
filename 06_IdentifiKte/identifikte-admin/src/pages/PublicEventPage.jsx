@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import 'react-quill-new/dist/quill.snow.css';
 import {
@@ -345,6 +345,49 @@ export default function PublicEventPage() {
   const calculatedAdditions = calculateTotal(schema, formData);
   const totalAmount = basePrice + calculatedAdditions;
 
+  const groupedFields = useMemo(() => {
+    if (!currentSection || !currentSection.fields) return [];
+    
+    const emergencyKeys = ['emergency_contact_name', 'emergency_contact_phone'];
+    const medicalKeys = ['medical_allergies', 'medical_medication', 'medical_condition'];
+    
+    const emergencyGroup = { isGroup: true, title: 'CONTACTO DE EMERGENCIA', key: 'emergency_group', fields: [] };
+    const medicalGroup = { isGroup: true, title: 'INFORMACIÓN MÉDICA', key: 'medical_group', fields: [] };
+    
+    currentSection.fields.forEach(field => {
+      if (emergencyKeys.includes(field.key)) {
+        emergencyGroup.fields.push(field);
+      } else if (medicalKeys.includes(field.key)) {
+        medicalGroup.fields.push(field);
+      }
+    });
+    
+    let finalFields = [];
+    let emergencyAdded = false;
+    let medicalAdded = false;
+    
+    currentSection.fields.forEach(field => {
+      if (emergencyKeys.includes(field.key)) {
+        if (!emergencyAdded) {
+          finalFields.push(emergencyGroup);
+          emergencyAdded = true;
+        }
+      } else if (medicalKeys.includes(field.key)) {
+        if (!medicalAdded) {
+          finalFields.push(medicalGroup);
+          medicalAdded = true;
+        }
+      } else {
+        finalFields.push(field);
+      }
+    });
+    
+    return finalFields;
+  }, [currentSection]);
+
+  const showSchemaHeader = schema.title && schema.title.toLowerCase() !== 'formulario de inscripcion' && !schema.description?.includes('Datos requeridos');
+  const showSectionHeader = currentSection?.title && currentSection.title.toLowerCase() !== 'formulario de inscripcion';
+
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-text-primary page-transition-enter" data-theme="dark" ref={topRef}>
       <header className="absolute top-0 w-full z-50">
@@ -395,16 +438,18 @@ export default function PublicEventPage() {
               <p className="text-lg text-text-secondary">No quedan lugares disponibles para este evento en este momento.</p>
             </div>
           ) : (
-            <div className="bg-surface-elevated rounded-3xl p-6 sm:p-10 border border-border-default shadow-xl">
-              <div className="mb-8 pb-6 border-b border-border-default text-center">
-                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-text-primary mb-4">{schema.title}</h2>
-                {schema.description && (
-                  <div 
-                    className="prose prose-invert prose-sm md:prose-base mx-auto text-text-secondary ql-editor px-0"
-                    dangerouslySetInnerHTML={{ __html: schema.description }}
-                  />
-                )}
-              </div>
+            <div className="bg-[#050505] rounded-3xl p-6 sm:p-10 border border-[#222] shadow-xl">
+              {showSchemaHeader && (
+                <div className="mb-8 pb-6 border-b border-[#222] text-center">
+                  <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-text-primary mb-4">{schema.title}</h2>
+                  {schema.description && (
+                    <div 
+                      className="prose prose-invert prose-sm md:prose-base mx-auto text-text-secondary ql-editor px-0"
+                      dangerouslySetInnerHTML={{ __html: schema.description }}
+                    />
+                  )}
+                </div>
+              )}
 
               {isDraft && (
                 <div className="flex items-start gap-3 p-4 mb-6 bg-semantic-warning/10 border border-semantic-warning/30 text-semantic-warning-dark rounded-xl text-sm font-medium">
@@ -429,27 +474,53 @@ export default function PublicEventPage() {
               )}
 
               <form onSubmit={handleNext}>
-                {currentSection.title && <h3 className="text-xl font-bold text-text-primary text-center mb-4">{currentSection.title}</h3>}
-                {currentSection.description && (
+                {showSectionHeader && currentSection.title && <h3 className="text-xl font-bold text-text-primary text-center mb-4">{currentSection.title}</h3>}
+                {showSectionHeader && currentSection.description && (
                   <div 
                     className="prose prose-invert prose-sm md:prose-base mx-auto mb-8 text-text-secondary ql-editor px-0"
                     dangerouslySetInnerHTML={{ __html: currentSection.description }}
                   />
                 )}
 
-                <div className="flex flex-col gap-6 mb-8">
-                  {currentSection.fields.map((field) => {
-                    const isVisible = evaluateFieldLogic(field.logic, formData);
+                <div className="flex flex-col gap-8 mb-8">
+                  {groupedFields.map((item) => {
+                    if (item.isGroup) {
+                      const visibleFields = item.fields.filter(f => evaluateFieldLogic(f.logic, formData));
+                      if (visibleFields.length === 0) return null;
+                      return (
+                        <div key={item.key} className="p-6 rounded-xl border border-[#222] bg-[#0a0a0a] flex flex-col gap-6">
+                          <h4 className="text-[11px] font-bold tracking-widest text-text-tertiary uppercase flex items-center gap-1">
+                            {item.title} <span className="text-semantic-error text-lg leading-none">*</span>
+                          </h4>
+                          <div className="flex flex-col gap-6">
+                            {visibleFields.map(field => (
+                              <RegistrationField
+                                key={field.id}
+                                field={field}
+                                value={formData[field.key]}
+                                error={fieldErrors[field.key]}
+                                onChange={handleFieldChange}
+                                disabled={submitting}
+                                darkContext={true}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    }
+
+                    const isVisible = evaluateFieldLogic(item.logic, formData);
                     if (!isVisible) return null;
 
                     return (
                       <RegistrationField
-                        key={field.id}
-                        field={field}
-                        value={formData[field.key]}
-                        error={fieldErrors[field.key]}
+                        key={item.id}
+                        field={item}
+                        value={formData[item.key]}
+                        error={fieldErrors[item.key]}
                         onChange={handleFieldChange}
                         disabled={submitting}
+                        darkContext={true}
                       />
                     );
                   })}
@@ -465,13 +536,13 @@ export default function PublicEventPage() {
                   </div>
                 )}
 
-                <div className="flex flex-col-reverse sm:flex-row items-center justify-center gap-4 pt-8 border-t border-border-default">
+                <div className="flex flex-col-reverse sm:flex-row items-center justify-center gap-4 pt-8 border-t border-[#222]">
                   {sectionHistory.length > 0 && (
                     <button
                       type="button"
                       onClick={handleBack}
                       disabled={submitting}
-                      className="w-full sm:w-auto min-w-[140px] flex items-center justify-center px-6 py-3.5 bg-surface-overlay hover:bg-surface-sunken text-text-secondary font-bold uppercase text-sm rounded-xl transition-all disabled:opacity-50 border border-border-default"
+                      className="w-full sm:w-auto min-w-[140px] flex items-center justify-center px-6 py-3.5 bg-transparent hover:bg-[#111] text-text-secondary font-bold uppercase text-sm rounded-xl transition-all disabled:opacity-50 border border-[#222]"
                     >
                       <ArrowLeft size={18} className="mr-2" />
                       Atrás

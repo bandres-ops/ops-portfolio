@@ -25,7 +25,7 @@ const mapPublicEvent = (event) => {
 };
 
 const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
-  const statuses = includeFinished ? ['active', 'finished'] : ['active'];
+  const statuses = includeFinished ? ['active', 'finished', 'draft'] : ['active', 'draft'];
   const statusPlaceholders = statuses.map((_, index) => `$${index + 2}`).join(', ');
 
   const result = await db.query(

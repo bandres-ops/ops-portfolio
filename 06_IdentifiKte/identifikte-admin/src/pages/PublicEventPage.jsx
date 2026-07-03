@@ -333,8 +333,9 @@ export default function PublicEventPage() {
     return url;
   };
 
-  const { name: title, description, startDate, endDate, location, capacity, coverUrl } = event;
+  const { name: title, description, startDate, endDate, location, capacity, coverUrl, status } = event;
   const isSoldOut = capacity !== null && capacity <= 0;
+  const isDraft = status === 'draft';
   
   const currentSection = schema.sections[currentSectionIndex];
   const isLastStep = evaluateSectionNavigation(currentSection.navigation, formData) === 'submit';
@@ -427,6 +428,13 @@ export default function PublicEventPage() {
                   {schema.description && <p className="text-lg text-text-secondary">{schema.description}</p>}
                 </div>
 
+                {isDraft && (
+                  <div className="flex items-start gap-3 p-4 mb-6 bg-semantic-warning/10 border border-semantic-warning/30 text-semantic-warning-dark rounded-xl text-sm font-medium">
+                    <AlertCircle size={18} className="shrink-0 mt-0.5" />
+                    <span>Este evento se encuentra en modo borrador. Las inscripciones están deshabilitadas. Para publicarlo, cambia su estado a "Activo" en la configuración.</span>
+                  </div>
+                )}
+
                 {schema.sections.length > 1 && (
                   <div className="inline-flex items-center bg-brand-primary/10 text-brand-primary font-bold text-sm px-4 py-1.5 rounded-full uppercase tracking-wider mb-6">
                     Paso {sectionHistory.length + 1}
@@ -493,7 +501,7 @@ export default function PublicEventPage() {
                     
                     <Button
                       type="submit"
-                      disabled={submitting}
+                      disabled={submitting || isDraft}
                       className="w-full sm:w-auto"
                     >
                       {submitting ? (

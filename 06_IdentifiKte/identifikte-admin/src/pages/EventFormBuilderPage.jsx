@@ -293,12 +293,10 @@ export default function EventFormBuilderPage() {
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="secondary" size="compact" onClick={() => setShowPaymentConfig(true)}>Datos de Pago</Button>
             <Button variant="secondary" size="compact" onClick={fetchSchema} disabled={loading || saving}>Recargar</Button>
-            <Button variant="secondary" size="compact" onClick={copyPublicLink} disabled={!slug}>
-              <Link size={14} className="mr-2" />
+            <Button variant="secondary" size="compact" onClick={copyPublicLink} disabled={!slug} leftIcon={<Link size={14} />}>
               Copiar enlace
             </Button>
-            <Button onClick={handleSaveSchema} disabled={loading || saving}>
-              {saving ? <Loader2 size={16} className="animate-spin mr-2" /> : <Save size={16} className="mr-2" />}
+            <Button onClick={handleSaveSchema} disabled={loading || saving} leftIcon={saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}>
               {saving ? 'Guardando...' : 'Publicar'}
             </Button>
           </div>
@@ -312,8 +310,8 @@ export default function EventFormBuilderPage() {
               <Card key={section.id} className="p-0 overflow-hidden bg-surface-white border border-border-light shadow-sm">
                 
                 {/* Section Header */}
-                <div className="flex items-start justify-between bg-brand-primary border-b border-border-light text-white">
-                  <div className="flex-1 flex flex-col bg-surface-white rounded-t-2xl border-t-[6px] border-brand-primary p-5">
+                <div className="flex items-start justify-between bg-surface-base border-b border-border-default text-text-primary">
+                  <div className="flex-1 flex flex-col bg-surface-elevated rounded-t-2xl border-t-[6px] border-brand-primary p-5">
                     <input
                       type="text"
                       className="w-full bg-transparent border-none text-2xl font-bold text-text-primary placeholder:text-text-tertiary focus:outline-none mb-1 p-0"
@@ -332,8 +330,12 @@ export default function EventFormBuilderPage() {
                   {schema.sections.length > 1 && (
                     <button
                       type="button"
-                      className="p-2 m-4 bg-white/20 text-white border-none rounded-xl hover:bg-semantic-error hover:text-white transition-colors"
-                      onClick={() => removeSection(sIndex)}
+                      className="p-2 m-4 bg-surface-overlay text-text-secondary border border-border-default rounded-xl hover:bg-semantic-error hover:text-white hover:border-semantic-error transition-colors"
+                      onClick={() => {
+                        if (window.confirm('¿Estás seguro de eliminar esta sección por completo?')) {
+                          removeSection(sIndex);
+                        }
+                      }}
                       title="Eliminar sección"
                     >
                       <Trash2 size={18} />

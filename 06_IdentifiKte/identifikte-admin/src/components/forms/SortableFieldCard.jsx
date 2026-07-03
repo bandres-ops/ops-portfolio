@@ -57,15 +57,20 @@ export default function SortableFieldCard({ field, index, onEdit, onDelete }) {
           >
             <Edit3 size={14} /> Editar
           </button>
-          {!field.system && (
-            <button
-              type="button"
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border-default bg-surface-white text-semantic-error text-xs font-bold hover:bg-semantic-error/10 hover:border-semantic-error/30 transition-colors"
-              onClick={() => onDelete(index)}
-            >
-              <Trash2 size={14} /> Eliminar
-            </button>
-          )}
+          <button
+            type="button"
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border-default bg-surface-white text-semantic-error text-xs font-bold hover:bg-semantic-error/10 hover:border-semantic-error/30 transition-colors"
+            onClick={() => {
+              if (field.system) {
+                if (!window.confirm(`⚠️ ADVERTENCIA: Estás a punto de eliminar el campo de sistema "${field.label}".\n\nSi borras campos esenciales (como el Nombre o Email), el registro de participantes o las notificaciones automáticas podrían dejar de funcionar correctamente.\n\n¿Estás completamente seguro de continuar?`)) {
+                  return;
+                }
+              }
+              onDelete(index);
+            }}
+          >
+            <Trash2 size={14} /> Eliminar
+          </button>
         </div>
       </div>
     </div>

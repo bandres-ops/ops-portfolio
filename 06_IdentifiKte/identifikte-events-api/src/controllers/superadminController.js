@@ -24,7 +24,7 @@ const getSuperadminAdmins = async (req, res, next) => {
     const { search, status } = req.query;
     const offset = (page - 1) * limit;
 
-    const conditions = [`u.role = 'admin'`];
+    const conditions = [`u.role IN ('admin', 'owner')`];
     const params = [];
     let idx = 1;
 

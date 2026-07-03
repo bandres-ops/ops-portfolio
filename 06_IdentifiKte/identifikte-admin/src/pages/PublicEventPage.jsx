@@ -305,45 +305,7 @@ export default function PublicEventPage() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-screen gap-4 bg-surface-overlay p-8 text-center text-text-secondary">
-        <Loader2 size={32} className="animate-spin text-brand-primary" />
-        <p>Cargando información del evento...</p>
-      </div>
-    );
-  }
-
-  if (error || !event || !schema) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-screen gap-4 bg-surface-overlay p-8 text-center">
-        <AlertCircle size={48} className="text-semantic-error" />
-        <h1 className="text-3xl font-bold text-text-primary mb-0">Ups, algo salió mal</h1>
-        <p className="text-lg text-text-secondary">{error || 'El evento no existe o no está disponible.'}</p>
-        <Button onClick={() => window.location.href = '/'}>Volver al inicio</Button>
-      </div>
-    );
-  }
-
-  const getFullLogoUrl = (url) => {
-    if (!url) return '';
-    if (url.startsWith('/')) {
-      const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-      return `${baseUrl}${url}`;
-    }
-    return url;
-  };
-
-  const { name: title, description, startDate, endDate, location, capacity, coverUrl, status } = event;
-  const isSoldOut = capacity !== null && capacity <= 0;
-  const isDraft = status === 'draft';
-  
-  const currentSection = schema.sections[currentSectionIndex];
-  const isLastStep = evaluateSectionNavigation(currentSection.navigation, formData) === 'submit';
-  
-  const basePrice = Number(event.price || 0);
-  const calculatedAdditions = calculateTotal(schema, formData);
-  const totalAmount = basePrice + calculatedAdditions;
+  const currentSection = schema?.sections?.[currentSectionIndex];
 
   const groupedFields = useMemo(() => {
     if (!currentSection || !currentSection.fields) return [];
@@ -384,6 +346,45 @@ export default function PublicEventPage() {
     
     return finalFields;
   }, [currentSection]);
+
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen gap-4 bg-surface-overlay p-8 text-center text-text-secondary">
+        <Loader2 size={32} className="animate-spin text-brand-primary" />
+        <p>Cargando información del evento...</p>
+      </div>
+    );
+  }
+
+  if (error || !event || !schema) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen gap-4 bg-surface-overlay p-8 text-center">
+        <AlertCircle size={48} className="text-semantic-error" />
+        <h1 className="text-3xl font-bold text-text-primary mb-0">Ups, algo salió mal</h1>
+        <p className="text-lg text-text-secondary">{error || 'El evento no existe o no está disponible.'}</p>
+        <Button onClick={() => window.location.href = '/'}>Volver al inicio</Button>
+      </div>
+    );
+  }
+
+  const getFullLogoUrl = (url) => {
+    if (!url) return '';
+    if (url.startsWith('/')) {
+      const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+      return `${baseUrl}${url}`;
+    }
+    return url;
+  };
+
+  const { name: title, description, startDate, endDate, location, capacity, coverUrl, status } = event;
+  const isSoldOut = capacity !== null && capacity <= 0;
+  const isDraft = status === 'draft';
+  
+  const isLastStep = currentSection ? evaluateSectionNavigation(currentSection.navigation, formData) === 'submit' : false;
+  
+  const basePrice = Number(event.price || 0);
+  const calculatedAdditions = calculateTotal(schema, formData);
+  const totalAmount = basePrice + calculatedAdditions;
 
   const showSchemaHeader = schema.title && schema.title.toLowerCase() !== 'formulario de inscripcion' && !schema.description?.includes('Datos requeridos');
   const showSectionHeader = currentSection?.title && currentSection.title.toLowerCase() !== 'formulario de inscripcion';

@@ -222,16 +222,16 @@ export default function SaaSSuperAdminPage() {
                 </div>
                 <div 
                   ref={parentRef}
-                  className="overflow-auto max-h-[500px]"
+                  className="overflow-auto max-h-[500px] w-full"
                 >
                   <table className="w-full text-left text-sm">
                     <thead className="bg-surface-base text-xs uppercase text-text-tertiary sticky top-0 z-10">
                       <tr>
-                        <th className="px-6 py-3">Nombre</th>
-                        <th className="px-6 py-3">Plan</th>
-                        <th className="px-6 py-3">Dominio</th>
-                        <th className="px-6 py-3">Creada</th>
-                        <th className="px-6 py-3 text-right">Acciones</th>
+                        <th className="px-6 py-3 whitespace-nowrap">Nombre</th>
+                        <th className="px-6 py-3 whitespace-nowrap">Plan</th>
+                        <th className="px-6 py-3 whitespace-nowrap">Dominio</th>
+                        <th className="px-6 py-3 whitespace-nowrap">Creada</th>
+                        <th className="px-6 py-3 whitespace-nowrap text-center">Acciones</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border-subtle">
@@ -258,7 +258,7 @@ export default function SaaSSuperAdminPage() {
                             <td className="px-6 py-4 text-sm text-text-secondary">
                               {new Date(org.created_at).toLocaleDateString()}
                             </td>
-                            <td className="px-6 py-4 flex justify-end gap-1">
+                            <td className="px-6 py-4 flex justify-center gap-1 min-w-[120px]">
                               <button className="p-1.5 text-semantic-info hover:bg-semantic-info/10 rounded transition-colors" title="Editar" onClick={(e) => { e.stopPropagation(); setSelectedOrg(org); setEditOrgData({ name: org.name, active_plan_id: org.active_plan_id || '' }); setIsEditOrgOpen(true); }}>
                                 <Edit className="w-4 h-4" />
                               </button>
@@ -485,3 +485,4 @@ export default function SaaSSuperAdminPage() {
     </div>
   );
 }
+// Vite HMR Cache Bust: 2026-07-03

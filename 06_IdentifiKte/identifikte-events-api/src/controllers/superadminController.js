@@ -95,11 +95,11 @@ const getSuperadminAdmins = async (req, res, next) => {
 // GET /api/superadmin/events
 const getAllEvents = async (req, res, next) => {
   try {
-    const { page = 1, limit = 20, status, search } = req.query;
+    const { page = 1, limit = 50, search, status } = req.query;
     const offset = (page - 1) * limit;
 
-    let conditions = [];
-    let params = [];
+    const conditions = ['deleted_at IS NULL'];
+    const params = [];
     let idx = 1;
 
     if (status) {

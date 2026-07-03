@@ -429,19 +429,42 @@ export const parseOptionsText = (value) =>
     .map((line) => line.trim())
     .filter(Boolean)
     .map((line, index) => {
-      const [valuePart, labelPart, pricePart] = line.split('|').map((part) => part.trim());
-      const label = labelPart || valuePart;
-      const optionValue = valuePart || labelPart;
-      const price = pricePart && !isNaN(Number(pricePart)) ? Number(pricePart) : null;
-      if (!label || !optionValue) return null;
-      return { id: `${optionValue}-${index}`, label, value: normalizeFieldKey(optionValue) || optionValue, price };
+      const parts = line.split('|').map((part) => part.trim());
+      let label = parts[0];
+      let price = null;
+      let optionValue = null;
+
+      // Handle old formats gracefully (value|label or value|label|price)
+      if (parts.length === 3) {
+        optionValue = parts[0];
+        label = parts[1];
+        price = !isNaN(Number(parts[2])) ? Number(parts[2]) : null;
+      } else if (parts.length === 2) {
+        // Could be "Label|Precio" or "value|Label"
+        if (!isNaN(Number(parts[1]))) {
+          price = Number(parts[1]);
+        } else {
+          optionValue = parts[0];
+          label = parts[1];
+        }
+      }
+
+      if (!label) return null;
+      optionValue = optionValue || normalizeFieldKey(label) || `option_${index}`;
+      return { id: `${optionValue}-${index}`, label, value: optionValue, price };
     })
     .filter(Boolean);
 
 export const stringifyOptionsText = (options = []) =>
   options.map((option) => {
     const priceStr = option.price != null ? `|${option.price}` : '';
-    return `${option.value}|${option.label}${priceStr}`;
+    // Show old format only if the value differs from a normalized version of label,
+    // otherwise hide it to keep it simple for the user.
+    const normalizedLabel = normalizeFieldKey(option.label) || option.label;
+    if (option.value && option.value !== normalizedLabel && option.value !== `option_${options.indexOf(option)}`) {
+      return `${option.value}|${option.label}${priceStr}`;
+    }
+    return `${option.label}${priceStr}`;
   }).join('\n');
 
 export const calculateTotal = (schema, formData) => {

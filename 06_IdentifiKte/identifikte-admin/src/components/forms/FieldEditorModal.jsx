@@ -218,10 +218,10 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
                 className="w-full min-h-[110px] px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm resize-y"
                 value={form.optionsText}
                 onChange={(e) => setForm({ ...form, optionsText: e.target.value })}
-                placeholder="valor_1|Etiqueta 1&#10;valor_2|Etiqueta 2|Precio"
+                placeholder="Buenos Aires&#10;Córdoba&#10;VIP|5000"
               />
               <small className="text-xs text-text-tertiary">
-                Formato: <code className="bg-surface-overlay px-1 rounded">valor|Etiqueta</code> o <code className="bg-surface-overlay px-1 rounded">valor|Etiqueta|Precio</code>. Si el usuario elige esta opción, el precio se sumará al total.
+                Escribe una opción por línea. Si tiene un costo adicional, agrega <code className="bg-surface-overlay px-1 rounded">|precio</code> al final (ej: <code className="bg-surface-overlay px-1 rounded">VIP|5000</code>).
               </small>
             </div>
           )}

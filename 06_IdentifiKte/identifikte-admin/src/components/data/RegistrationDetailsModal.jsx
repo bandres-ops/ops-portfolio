@@ -28,7 +28,7 @@ const getCategoryForKey = (key) => {
   if (lower.includes('peregrinacion') || lower.includes('transporte') || lower.includes('logistica')) {
     return 'LOGISTICA_Y_PEREGRINACION';
   }
-  if (lower.includes('emergencia') || lower.includes('socorro') || lower.includes('clinica') || lower.includes('alergia') || lower.includes('medicacion') || lower.includes('medica')) {
+  if (lower.includes('emergencia') || lower.includes('socorro') || lower.includes('clinica') || lower.includes('alergia') || lower.includes('medicacion') || lower.includes('medica') || lower.includes('emergency') || lower.includes('medical')) {
     return 'SALUD_Y_EMERGENCIAS';
   }
   return 'INFORMACION_COMPLEMENTARIA';

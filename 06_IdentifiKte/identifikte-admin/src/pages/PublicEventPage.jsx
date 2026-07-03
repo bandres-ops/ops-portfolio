@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useRef, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
+import 'react-quill-new/dist/quill.snow.css';
 import {
   ArrowRight,
   ArrowLeft,
@@ -425,7 +426,12 @@ export default function PublicEventPage() {
                     <img src={getFullLogoUrl(settings.logo_url)} alt="Logo del evento" className="w-24 h-24 rounded-full object-cover mb-5 shadow-lg border-4 border-surface-base" />
                   )}
                   <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-text-primary mb-2">{schema.title}</h2>
-                  {schema.description && <p className="text-lg text-text-secondary">{schema.description}</p>}
+                  {schema.description && (
+                    <div 
+                      className="prose prose-sm md:prose-base max-w-none text-text-secondary ql-editor px-0 break-words [&_*]:break-words"
+                      dangerouslySetInnerHTML={{ __html: schema.description }}
+                    />
+                  )}
                 </div>
 
                 {isDraft && (
@@ -452,7 +458,7 @@ export default function PublicEventPage() {
                   {currentSection.title && <h3 className="text-xl font-bold text-text-primary mb-2">{currentSection.title}</h3>}
                   {currentSection.description && (
                     <div 
-                      className="prose prose-sm md:prose-base max-w-none mb-6 text-text-secondary ql-editor px-0"
+                      className="prose prose-sm md:prose-base max-w-none mb-6 text-text-secondary ql-editor px-0 break-words [&_*]:break-words"
                       dangerouslySetInnerHTML={{ __html: currentSection.description }}
                     />
                   )}

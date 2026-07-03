@@ -2,6 +2,7 @@ const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
 const { hashPassword } = require('./authController');
 const crypto = require('crypto');
+const { tenantStore } = require('../middleware/tenantContext');
 
 // GET /api/events/:eventId/staff
 const getStaff = async (req, res, next) => {
@@ -37,15 +38,17 @@ const addStaff = async (req, res, next) => {
     const { eventId } = req.params;
     const { email, fullName, role = 'checker', permissions = {} } = req.body;
 
+    const { organizationId } = tenantStore.getStore();
+
     // Crear usuario si no existe, o reutilizar existente
     let user = (await db.query(`SELECT id FROM users WHERE email = $1`, [email.toLowerCase()])).rows[0];
 
     const tempPassword = crypto.randomBytes(6).toString('hex') + 'Kk1!';
     if (!user) {
       user = (await db.query(
-        `INSERT INTO users (email, password_hash, full_name, role)
-         VALUES ($1, $2, $3, 'staff') RETURNING id`,
-        [email.toLowerCase(), await hashPassword(tempPassword), fullName]
+        `INSERT INTO users (email, password_hash, full_name, role, organization_id)
+         VALUES ($1, $2, $3, 'staff', $4) RETURNING id`,
+        [email.toLowerCase(), await hashPassword(tempPassword), fullName, organizationId]
       )).rows[0];
     }
 

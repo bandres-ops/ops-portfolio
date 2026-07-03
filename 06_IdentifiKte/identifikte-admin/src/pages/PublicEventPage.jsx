@@ -404,7 +404,12 @@ export default function PublicEventPage() {
 
                 <form onSubmit={handleNext}>
                   {currentSection.title && <h3 className="text-xl font-bold text-text-primary mb-2">{currentSection.title}</h3>}
-                  {currentSection.description && <p className="text-base text-text-secondary mb-6">{currentSection.description}</p>}
+                  {currentSection.description && (
+                    <div 
+                      className="prose prose-sm md:prose-base max-w-none mb-6 text-text-secondary ql-editor px-0"
+                      dangerouslySetInnerHTML={{ __html: currentSection.description }}
+                    />
+                  )}
 
                   <div className="flex flex-col gap-6 mb-8">
                     {currentSection.fields.map((field) => {

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import ReactQuill from 'react-quill';
+import 'react-quill/dist/quill.snow.css';
 import {
   DndContext,
   closestCenter,
@@ -319,13 +321,25 @@ export default function EventFormBuilderPage() {
                       onChange={(e) => updateSection(sIndex, { title: e.target.value })}
                       placeholder="Título de la sección"
                     />
-                    <input
-                      type="text"
-                      className="w-full bg-transparent border-none text-base text-text-secondary placeholder:text-text-tertiary focus:outline-none p-0"
-                      value={section.description}
-                      onChange={(e) => updateSection(sIndex, { description: e.target.value })}
-                      placeholder="Descripción opcional"
-                    />
+                    <div className="bg-surface-white [&_.ql-container]:min-h-[150px] [&_.ql-editor]:text-base [&_.ql-editor]:text-text-secondary [&_.ql-toolbar]:border-none [&_.ql-container]:border-none border rounded-xl overflow-hidden mt-3 shadow-sm focus-within:ring-2 focus-within:ring-brand-primary/20 focus-within:border-brand-primary">
+                      <ReactQuill
+                        theme="snow"
+                        value={section.description || ''}
+                        onChange={(content) => updateSection(sIndex, { description: content })}
+                        placeholder="Descripción opcional (añade formato, imágenes o bases y condiciones aquí)"
+                        modules={{
+                          toolbar: [
+                            [{ 'header': [1, 2, 3, false] }],
+                            ['bold', 'italic', 'underline', 'strike'],
+                            [{ 'color': [] }, { 'background': [] }],
+                            [{ 'align': [] }],
+                            [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+                            ['link', 'image'],
+                            ['clean']
+                          ],
+                        }}
+                      />
+                    </div>
                   </div>
                   {schema.sections.length > 1 && (
                     <button
@@ -411,7 +425,12 @@ export default function EventFormBuilderPage() {
               
               <div className="p-6 overflow-y-auto flex-1">
                 {activeSection.title && <h2 className="text-2xl font-bold text-text-primary mb-2 tracking-tight">{activeSection.title}</h2>}
-                {activeSection.description && <p className="text-base text-text-secondary mb-6">{activeSection.description}</p>}
+                {activeSection.description && (
+                  <div 
+                    className="prose prose-sm md:prose-base max-w-none mb-6 text-text-secondary ql-editor px-0"
+                    dangerouslySetInnerHTML={{ __html: activeSection.description }}
+                  />
+                )}
                 
                 <div className="flex flex-col gap-5">
                   {activeSection.fields

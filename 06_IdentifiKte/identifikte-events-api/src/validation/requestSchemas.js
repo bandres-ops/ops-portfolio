@@ -71,7 +71,7 @@ const navigationSchema = z
 const sectionSchema = z
   .object({
     id: z.string().trim().min(1).optional(),
-    title: z.string().trim().min(1, 'Titulo de sección requerido'),
+    title: z.string().trim().optional().default(''),
     description: z.string().trim().optional().default(''),
     fields: z.array(registrationFieldSchema).default([]),
     navigation: navigationSchema.optional().nullable(),
@@ -81,9 +81,9 @@ const sectionSchema = z
 const registrationFormSchemaSchema = z
   .object({
     version: z.coerce.number().int().min(1).default(1),
-    title: z.string().trim().min(1, 'Titulo requerido').default('Formulario de inscripcion'),
+    title: z.string().trim().optional().default(''),
     description: z.string().trim().optional().default(''),
-    submitLabel: z.string().trim().min(1, 'Label requerido').default('Enviar inscripcion'),
+    submitLabel: z.string().trim().optional().default('Enviar inscripcion'),
     paymentInfo: z.string().trim().optional().nullable(),
     fields: z.array(registrationFieldSchema).optional(),
     sections: z.array(sectionSchema).optional(),

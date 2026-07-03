@@ -387,7 +387,8 @@ export default function PublicEventPage() {
   const totalAmount = basePrice + calculatedAdditions;
 
   const showSchemaHeader = schema.title && schema.title.toLowerCase() !== 'formulario de inscripcion' && !schema.description?.includes('Datos requeridos');
-  const showSectionHeader = currentSection?.title && currentSection.title.toLowerCase() !== 'formulario de inscripcion';
+  const isDefaultSectionTitle = currentSection?.title ? /^Secci[oó]n \d+$/i.test(currentSection.title.trim()) : false;
+  const showSectionHeader = currentSection?.title && currentSection.title.toLowerCase() !== 'formulario de inscripcion' && !isDefaultSectionTitle;
 
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-text-primary page-transition-enter" data-theme="dark" ref={topRef}>

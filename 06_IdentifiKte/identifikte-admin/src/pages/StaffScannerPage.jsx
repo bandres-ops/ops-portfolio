@@ -100,6 +100,8 @@ export default function StaffScannerPage() {
   const [cameraStatus, setCameraStatus] = useState('idle');
   const [cameraError, setCameraError] = useState('');
   const [manualCode, setManualCode] = useState('');
+  const [searchResults, setSearchResults] = useState([]);
+  const [isSearching, setIsSearching] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [scanCount, setScanCount] = useState(0);
   const [lastResult, setLastResult] = useState(null);
@@ -208,6 +210,27 @@ export default function StaffScannerPage() {
       if (manualInputRef.current) {
         manualInputRef.current.focus();
       }
+    }
+  };
+
+  const handleSearch = async (query) => {
+    setManualCode(query);
+    if (!query || query.length < 3) {
+      setSearchResults([]);
+      return;
+    }
+    
+    setIsSearching(true);
+    try {
+      // Usamos el endpoint de registros para buscar por DNI o Nombre
+      const { data } = await api.get(`/api/events/${eventId}/registrations`, {
+        params: { search: query, limit: 5 }
+      });
+      setSearchResults(data?.data?.registrations || []);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setIsSearching(false);
     }
   };
 
@@ -387,7 +410,7 @@ export default function StaffScannerPage() {
 
       <main className="flex-1 p-4 md:p-8 overflow-y-auto">
         <div className="flex flex-col gap-6 mb-8">
-          <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+          <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 max-w-2xl mx-auto w-full">
             <div>
               <div className="inline-flex items-center gap-2 mb-3 px-3 py-1.5 text-xs font-bold uppercase tracking-widest text-brand-primary bg-surface-white border border-brand-primary/20 rounded-full shadow-sm">
                 <QrCode size={14} />
@@ -438,7 +461,7 @@ export default function StaffScannerPage() {
           )}
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_0.8fr] gap-6 items-start">
+        <div className="max-w-2xl mx-auto flex flex-col gap-6 items-stretch">
           <div className="flex flex-col gap-6">
             <Card className="flex flex-col bg-surface-elevated">
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-5 p-5 pb-0">
@@ -500,22 +523,16 @@ export default function StaffScannerPage() {
               </div>
             </Card>
 
-            <Card className="bg-surface-elevated">
+            <Card className="bg-surface-elevated p-5">
               <div className="flex items-start justify-between gap-4 mb-5">
                 <div>
                   <h2 className="text-lg font-bold text-text-primary tracking-tight">Ingreso manual</h2>
-                  <p className="text-sm text-text-secondary mt-1">Pega el código completo o solo el identificador del QR.</p>
+                  <p className="text-sm text-text-secondary mt-1">Busca por DNI, Nombre o Código QR.</p>
                 </div>
                 <Keyboard size={20} className="text-brand-primary shrink-0" />
               </div>
 
-              <form
-                className="flex flex-col gap-4"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  submitCode(manualCode, 'manual');
-                }}
-              >
+              <div className="relative flex flex-col gap-4">
                 <Input
                   ref={manualInputRef}
                   type="text"
@@ -523,16 +540,64 @@ export default function StaffScannerPage() {
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck="false"
-                  placeholder="identifikte:..."
+                  placeholder="Ej: 35123456 o Juan Pérez"
                   value={manualCode}
-                  onChange={(e) => setManualCode(e.target.value)}
-                  className="font-mono text-base"
+                  onChange={(e) => handleSearch(e.target.value)}
+                  className="font-sans text-base"
                 />
 
+                {manualCode.length >= 3 && (
+                  <div className="absolute top-[48px] left-0 right-0 z-50 max-h-60 overflow-y-auto bg-surface-elevated border border-border-default rounded-xl shadow-xl flex flex-col p-2 gap-1">
+                    {isSearching ? (
+                      <div className="p-3 text-center text-sm text-text-secondary flex justify-center items-center gap-2">
+                        <Loader2 size={14} className="animate-spin" /> Buscando...
+                      </div>
+                    ) : searchResults.length > 0 ? (
+                      searchResults.map((reg) => (
+                        <button
+                          key={reg.id}
+                          type="button"
+                          className="flex flex-col text-left p-3 hover:bg-surface-base rounded-lg transition-colors border border-transparent hover:border-border-subtle"
+                          onClick={() => {
+                            setSearchResults([]);
+                            setManualCode('');
+                            submitCode(reg.qrCodeValue || reg.qr_code, 'manual');
+                          }}
+                        >
+                          <div className="flex justify-between items-center w-full">
+                            <strong className="text-sm text-text-primary">{reg.full_name}</strong>
+                            {reg.checked_in && (
+                              <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-semantic-warning/10 text-semantic-warning">
+                                Ya ingresó
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex justify-between items-center mt-1 w-full text-xs text-text-secondary">
+                            <span>{reg.email}</span>
+                            <span className="font-mono bg-surface-overlay px-1.5 py-0.5 rounded border border-border-default">{shortCode(reg.qrCodeValue || reg.qr_code)}</span>
+                          </div>
+                        </button>
+                      ))
+                    ) : (
+                      <div className="p-3 text-center text-sm text-text-secondary">
+                        No se encontraron resultados
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div className="flex flex-col sm:flex-row gap-3">
-                  <Button type="submit" className="flex-1 justify-center" disabled={processing || !manualCode.trim()}>
+                  <Button 
+                    type="button" 
+                    className="flex-1 justify-center" 
+                    disabled={processing || !manualCode.trim()}
+                    onClick={() => {
+                      setSearchResults([]);
+                      submitCode(manualCode, 'manual');
+                    }}
+                  >
                     {processing ? <Loader2 size={18} className="animate-spin mr-2" /> : <ScanLine size={18} className="mr-2" />}
-                    {processing ? 'Validando' : 'Validar'}
+                    {processing ? 'Validando' : 'Validar Código'}
                   </Button>
                   <Button
                     type="button"
@@ -540,6 +605,7 @@ export default function StaffScannerPage() {
                     className="sm:w-32 justify-center"
                     onClick={() => {
                       setManualCode('');
+                      setSearchResults([]);
                       setLastResult(null);
                       setCameraError('');
                       if (manualInputRef.current) {
@@ -550,12 +616,12 @@ export default function StaffScannerPage() {
                     Limpiar
                   </Button>
                 </div>
-              </form>
+              </div>
             </Card>
           </div>
 
           <aside className="flex flex-col gap-6">
-            <Card className={`transition-colors duration-slow ${getResultToneClass(resultMeta?.tone)}`}>
+            <Card className={`p-5 transition-colors duration-slow ${getResultToneClass(resultMeta?.tone)}`}>
               <div className="flex items-start justify-between gap-4 mb-5">
                 <div>
                   <h2 className="text-lg font-bold text-text-primary tracking-tight">Resultado</h2>
@@ -609,7 +675,7 @@ export default function StaffScannerPage() {
               )}
             </Card>
 
-            <Card className="bg-surface-elevated">
+            <Card className="bg-surface-elevated p-5">
               <div className="flex items-start justify-between gap-4 mb-5">
                 <div>
                   <h2 className="text-lg font-bold text-text-primary tracking-tight">Últimos válidos</h2>

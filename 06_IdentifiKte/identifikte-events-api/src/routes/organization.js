@@ -12,8 +12,29 @@ const { getSettings, updateSettings, verifyDomain, getLogs } = require('../contr
 router.use(requireAuth);
 router.use(requireRole('admin', 'superadmin', 'owner', 'saas_owner'));
 
+const { uploadMiddleware, validateMagicBytes, uploadToCloud } = require('../middleware/upload');
+
 router.get('/branding', getBranding);
 router.put('/branding', auditAction({ action: 'update_branding', entity: 'organization' }), updateBranding);
+
+router.post('/branding/upload-logo', uploadMiddleware.single('file'), validateMagicBytes, uploadToCloud, async (req, res, next) => {
+  try {
+    const { organizationId } = require('../middleware/tenantContext').tenantStore.getStore();
+    const logoUrl = req.fileUrl; // Set by uploadToCloud
+    const db = require('../config/database');
+    const orgRes = await db.query('SELECT branding FROM organizations WHERE id = $1', [organizationId]);
+    const branding = orgRes.rows[0]?.branding || {};
+    branding.logo_url = logoUrl;
+    
+    await db.query(
+      'UPDATE organizations SET branding = $1, updated_at = NOW() WHERE id = $2',
+      [branding, organizationId]
+    );
+    res.json({ success: true, data: { logo_url: logoUrl } });
+  } catch (err) {
+    next(err);
+  }
+});
 
 router.get('/email/settings', getSettings);
 router.put('/email/settings', auditAction({ action: 'update_email_settings', entity: 'organization' }), updateSettings);

@@ -31,7 +31,7 @@ export default function OrgBillingPage() {
       const [subRes, plansRes, invRes] = await Promise.all([
         api.get('/api/organization/billing/subscription'),
         // using public endpoint or superadmin bypass, ideally a public one exists for plans
-        api.get('/api/superadmin/saas/plans').catch(() => ({ data: { data: [] }})),
+        api.get('/api/organization/billing/plans').catch(() => ({ data: { data: [] }})),
         api.get('/api/organization/billing/invoices')
       ]);
 

@@ -49,6 +49,25 @@ export default function OrgIdentityPage() {
       toast.success('Identidad visual actualizada');
     } catch (err) {
       toast.error('No pudimos guardar los cambios');
+      setSaving(false);
+    }
+  };
+
+  const handleLogoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      setSaving(true);
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await api.post('/api/organization/branding/upload-logo', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      setBranding({ ...branding, logo_url: res.data.data.logo_url });
+      toast.success('Logotipo subido exitosamente');
+    } catch (err) {
+      toast.error('Error al subir el logotipo');
     } finally {
       setSaving(false);
     }
@@ -79,7 +98,7 @@ export default function OrgIdentityPage() {
                   <Palette className="text-text-tertiary" />
                 )}
               </div>
-              <div className="flex-1">
+              <div className="flex-1 space-y-3">
                 <input 
                   type="text" 
                   className="w-full bg-surface-base border border-border-default rounded-lg px-3 py-2 text-sm"
@@ -87,7 +106,16 @@ export default function OrgIdentityPage() {
                   value={branding.logo_url}
                   onChange={e => setBranding({...branding, logo_url: e.target.value})}
                 />
-                <p className="text-xs text-text-tertiary mt-2">Pega la URL de tu logotipo institucional. Se mostrará en todos tus eventos.</p>
+                <div className="flex items-center gap-4">
+                  <span className="text-xs text-text-tertiary font-bold uppercase">O también puedes:</span>
+                  <label className="cursor-pointer">
+                    <span className="flex items-center gap-2 px-3 py-1.5 bg-surface-base border border-border-default hover:bg-surface-elevated rounded-lg text-sm font-bold transition-colors">
+                      <Upload size={14} /> Subir Imagen
+                    </span>
+                    <input type="file" className="hidden" accept="image/*" onChange={handleLogoUpload} disabled={saving} />
+                  </label>
+                </div>
+                <p className="text-xs text-text-tertiary">Este logotipo se mostrará en todos tus eventos.</p>
               </div>
             </div>
           </div>

@@ -207,6 +207,14 @@ export const normalizeSectionedSchema = (input) => {
         navigation: normalizeNavigation(sec.navigation),
       }));
 
+    if (sections.length > 0) {
+      const allExistingKeys = new Set(sections.flatMap(s => s.fields).map(f => f.key));
+      const missingSystemFields = DEFAULT_SECTION.fields.filter(f => f.system && !allExistingKeys.has(f.key));
+      if (missingSystemFields.length > 0) {
+        sections[0].fields.push(...structuredClone(missingSystemFields));
+      }
+    }
+
     return {
       version: 2,
       title: String(input.title || DEFAULT_REGISTRATION_FORM_SCHEMA.title).trim(),
@@ -221,6 +229,12 @@ export const normalizeSectionedSchema = (input) => {
   const flatFields = Array.isArray(input.fields)
     ? input.fields.map((f, fi) => normalizeFieldObject(f, fi)).filter(Boolean)
     : structuredClone(DEFAULT_SECTION.fields);
+
+  const allExistingKeys = new Set(flatFields.map(f => f.key));
+  const missingSystemFields = DEFAULT_SECTION.fields.filter(f => f.system && !allExistingKeys.has(f.key));
+  if (missingSystemFields.length > 0) {
+    flatFields.push(...structuredClone(missingSystemFields));
+  }
 
   return {
     version: 2,

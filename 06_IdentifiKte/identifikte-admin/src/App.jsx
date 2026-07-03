@@ -146,7 +146,7 @@ function AppRoutes() {
             </ProtectedRoute>
           )}
         >
-          <Route index element={<Navigate to="billing" replace />} />
+          <Route index element={<Navigate to="/settings/billing" replace />} />
           <Route path="billing" element={<OrgBillingPage />} />
           <Route path="billing/mp-callback" element={<MercadoPagoCallbackPage />} />
           <Route path="identity" element={<OrgIdentityPage />} />

@@ -496,7 +496,7 @@ const updateAdmin = async (req, res, next) => {
     const { fullName, email, password } = req.body;
 
     const existing = await db.query(
-      `SELECT id, email FROM users WHERE id = $1 AND role = 'admin'`,
+      `SELECT id, email FROM users WHERE id = $1 AND role IN ('admin', 'owner')`,
       [id]
     );
     if (existing.rows.length === 0) {
@@ -564,7 +564,7 @@ const toggleAdminStatus = async (req, res, next) => {
     const { id } = req.params;
 
     const existing = await db.query(
-      `SELECT id, status FROM users WHERE id = $1 AND role = 'admin'`,
+      `SELECT id, status FROM users WHERE id = $1 AND role IN ('admin', 'owner')`,
       [id]
     );
     if (existing.rows.length === 0) {

@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom';
-import { useMemo } from 'react';
+import { useMemo, useState, useEffect } from 'react';
+import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import logo from '../../assets/logo.svg';
 import {
@@ -78,6 +79,15 @@ const eventNavTemplate = [
 
 export const Sidebar = ({ eventId, className = '' }) => {
   const { user, logout } = useAuth();
+  const [branding, setBranding] = useState(null);
+
+  useEffect(() => {
+    if (user?.accessScope === 'admin') {
+      api.get('/api/organization/branding')
+         .then(res => setBranding(res.data.data?.branding))
+         .catch(() => {});
+    }
+  }, [user?.accessScope]);
 
   const nav = useMemo(() => {
     if (eventId) {
@@ -139,9 +149,13 @@ export const Sidebar = ({ eventId, className = '' }) => {
       </div>
 
       <div className="px-6 py-4 mb-2 flex items-center gap-3">
-        <div className="w-10 h-10 rounded-full bg-brand-primary text-text-inverse flex items-center justify-center font-bold text-lg">
-          {user?.fullName?.[0] || 'U'}
-        </div>
+        {branding?.logo_url ? (
+          <img src={branding.logo_url} alt="Workspace Logo" className="w-10 h-10 rounded-full object-cover border border-border-default bg-surface-base" />
+        ) : (
+          <div className="w-10 h-10 rounded-full bg-brand-primary text-text-inverse flex items-center justify-center font-bold text-lg shrink-0">
+            {user?.fullName?.[0] || 'U'}
+          </div>
+        )}
         <div className="overflow-hidden">
           <div className="font-semibold text-text-primary text-sm truncate">{user?.fullName || 'Usuario'}</div>
           <div className="text-xs text-text-secondary capitalize truncate">{user?.role}</div>

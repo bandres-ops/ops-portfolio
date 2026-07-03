@@ -25,9 +25,9 @@ export default function OrgIdentityPage() {
       const res = await api.get('/api/organization/branding');
       if (res.data.data) {
         setBranding({
-          logo_url: res.data.data.logo_url || '',
-          brand_color: res.data.data.brand_color || '#000000',
-          social_links: res.data.data.social_links || {}
+          logo_url: res.data.data.branding?.logo_url || '',
+          brand_color: res.data.data.branding?.brand_color || '#000000',
+          social_links: res.data.data.branding?.social_links || {}
         });
       }
     } catch (err) {
@@ -45,10 +45,11 @@ export default function OrgIdentityPage() {
   const handleSave = async () => {
     try {
       setSaving(true);
-      await api.put('/api/organization/branding', branding);
+      await api.put('/api/organization/branding', { branding });
       toast.success('Identidad visual actualizada');
     } catch (err) {
       toast.error('No pudimos guardar los cambios');
+    } finally {
       setSaving(false);
     }
   };

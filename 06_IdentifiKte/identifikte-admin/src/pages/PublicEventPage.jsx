@@ -367,14 +367,6 @@ export default function PublicEventPage() {
           
           <div className="flex flex-col gap-3 text-text-secondary items-center justify-center text-sm sm:text-base font-medium mb-10">
             <div className="flex items-center gap-2">
-              <CalendarDays size={18} className="text-[#22c55e]/70" />
-              <span>{formatDateRange(startDate, endDate)}</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <MapPin size={18} className="text-[#22c55e]/70" />
-              <span>{formatLocation(location)}</span>
-            </div>
-            <div className="flex items-center gap-2">
               <Users size={18} className="text-[#22c55e]/70" />
               <span>{capacity === null ? 'Participación libre' : capacity === 0 ? 'Sin lugares disponibles' : `${capacity} lugares disponibles`}</span>
             </div>

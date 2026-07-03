@@ -49,10 +49,12 @@ class MercadoPagoBillingAdapter extends GatewayAdapter {
     // Webhook for SaaS billing
     const webhookUrl = `${APP_BASE_URL || FRONTEND_URL}/api/organization/billing/mercadopago/webhook`;
 
+    const billingInterval = Number(plan.limits?.billing_interval_months || 1);
+
     const payload = {
       reason: `Suscripción al Plan ${plan.name} - IdentifiKte SaaS`,
       auto_recurring: {
-        frequency: 1,
+        frequency: billingInterval,
         frequency_type: 'months',
         transaction_amount: Number(plan.price),
         currency_id: 'ARS',

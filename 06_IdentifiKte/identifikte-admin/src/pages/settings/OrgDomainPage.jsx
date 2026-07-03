@@ -3,14 +3,16 @@ import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../context/ToastContext';
 import api from '../../services/api';
-import { Mail, Globe, CheckCircle, Save, AlertTriangle } from 'lucide-react';
+import { Mail, Globe, CheckCircle, Save, AlertTriangle, Lock } from 'lucide-react';
 import PageErrorBanner from '../../components/PageErrorBanner';
+import { Link } from 'react-router-dom';
 
 export default function OrgDomainPage() {
   const toast = useToast();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  const [isLocked, setIsLocked] = useState(false);
   
   const [domain, setDomain] = useState('');
   const [emailSettings, setEmailSettings] = useState({
@@ -24,15 +26,21 @@ export default function OrgDomainPage() {
     try {
       setLoading(true);
       setError(null);
-      const [brandingRes, emailRes] = await Promise.all([
+      const [brandingRes, emailRes, subRes] = await Promise.all([
         api.get('/api/organization/branding'),
-        api.get('/api/organization/email/settings').catch(() => ({ data: { data: null } }))
+        api.get('/api/organization/email/settings').catch(() => ({ data: { data: null } })),
+        api.get('/api/organization/billing/subscription').catch(() => ({ data: { data: null } }))
       ]);
       
       setDomain(brandingRes.data.data?.custom_domain || '');
       
       if (emailRes.data.data) {
         setEmailSettings(emailRes.data.data);
+      }
+      
+      const planName = subRes.data.data?.plan?.name || 'Starter';
+      if (planName === 'Starter') {
+        setIsLocked(true);
       }
     } catch (err) {
       console.error(err);
@@ -73,11 +81,32 @@ export default function OrgDomainPage() {
   if (loading) return <div className="p-8 text-center text-text-tertiary">Cargando...</div>;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 relative">
       <PageErrorBanner message={error} onRetry={loadData} />
+
+      {isLocked && (
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-surface-overlay/60 backdrop-blur-sm rounded-xl">
+          <div className="bg-surface-base border border-border-default shadow-xl rounded-2xl p-8 max-w-md text-center space-y-4">
+            <div className="w-16 h-16 bg-brand-primary/10 rounded-full flex items-center justify-center mx-auto mb-2">
+              <Lock className="w-8 h-8 text-brand-primary" />
+            </div>
+            <h3 className="text-xl font-black tracking-tight text-text-primary">Función Exclusiva</h3>
+            <p className="text-text-secondary">
+              Conecta tu propio dominio y configura tus credenciales SMTP actualizando al <strong>Plan Pro</strong> o superior.
+            </p>
+            <div className="pt-4">
+              <Link to="/settings/billing">
+                <Button variant="primary" className="w-full">
+                  Mejorar Plan
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
       
       {/* Custom Domain Section */}
-      <Card className="p-8">
+      <Card className={`p-8 ${isLocked ? 'opacity-30 pointer-events-none' : ''}`}>
         <h2 className="text-lg font-black uppercase mb-6 flex items-center gap-2 border-b border-border-subtle pb-4">
           <Globe className="text-brand-primary" /> Dominio Personalizado
         </h2>
@@ -107,8 +136,8 @@ export default function OrgDomainPage() {
         </div>
       </Card>
 
-      {/* Email Sender Section */}
-      <Card className="p-8">
+      {/* Email Sender Settings Section */}
+      <Card className={`p-8 ${isLocked ? 'opacity-30 pointer-events-none' : ''}`}>
         <h2 className="text-lg font-black uppercase mb-6 flex items-center gap-2 border-b border-border-subtle pb-4">
           <Mail className="text-brand-primary" /> Correos Salientes (Remitente)
         </h2>

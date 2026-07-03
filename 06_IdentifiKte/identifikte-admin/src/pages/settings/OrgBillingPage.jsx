@@ -161,12 +161,12 @@ export default function OrgBillingPage() {
                 <span className="self-start px-2 py-1 bg-brand-primary text-white text-[10px] font-bold uppercase rounded mb-3">Plan Actual</span>
               )}
               <h3 className="text-xl font-black">{plan.name}</h3>
-              <p className="text-3xl font-black my-4">${plan.price}<span className="text-sm font-medium text-text-tertiary">/mes</span></p>
+              <p className="text-3xl font-black my-4">${plan.price}<span className="text-sm font-medium text-text-tertiary">/{plan.limits?.billing_interval_months > 1 ? 'trimestre' : 'mes'}</span></p>
               
               <ul className="text-sm space-y-3 mb-8 flex-1">
-                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success" /> {plan.limits.events === -1 ? 'Eventos Ilimitados' : `${plan.limits.events} Eventos simultáneos`}</li>
-                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success" /> {plan.limits.staff === -1 ? 'Staff Ilimitado' : `Hasta ${plan.limits.staff} Staffs`}</li>
-                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success" /> {plan.limits.emails === -1 ? 'Correos Ilimitados' : `${plan.limits.emails} Correos / mes`}</li>
+                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success" /> {(plan.limits?.max_events || plan.limits?.events) > 1000 ? 'Eventos Ilimitados' : `${plan.limits?.max_events || plan.limits?.events || 1} Eventos / mes`}</li>
+                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success" /> {(plan.limits?.max_staff || plan.limits?.staff) > 1000 ? 'Staff Ilimitado' : `Hasta ${plan.limits?.max_staff || plan.limits?.staff || 1} Staffs`}</li>
+                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success" /> {(plan.limits?.max_emails || plan.limits?.emails) > 100000 ? 'Correos Ilimitados' : `${plan.limits?.max_emails || plan.limits?.emails || 1000} Correos / mes`}</li>
               </ul>
 
               {subscription?.plan_id !== plan.id && (

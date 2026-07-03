@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
-import { CreditCard, Mail, Palette, AlertTriangle, Key, Activity, Upload, X } from 'lucide-react';
+import { CreditCard, Mail, Palette, AlertTriangle, Key, Activity, Upload, X, Lock } from 'lucide-react';
 
 const MODULES = [
   {
@@ -57,6 +57,7 @@ const MODULES = [
 export default function ConfigurationPage() {
   const { eventId } = useParams();
   const toast = useToast();
+  const [isLocked, setIsLocked] = useState(false);
   
   const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -78,9 +79,18 @@ export default function ConfigurationPage() {
   const fetchData = async () => {
     try {
       setLoading(true);
-      const res = await api.get(`/api/events/${eventId}/settings`);
+      const [res, subRes] = await Promise.all([
+        api.get(`/api/events/${eventId}/settings`),
+        api.get('/api/organization/billing/subscription').catch(() => ({ data: { data: null } }))
+      ]);
       const ev = res.data.data.event;
       setEvent(ev);
+      
+      const planName = subRes.data.data?.plan?.name || 'Starter';
+      if (planName === 'Starter') {
+        setIsLocked(true);
+      }
+
       if (ev.settings) {
         setSettings({
           payment_methods: ev.settings.payment_methods || settings.payment_methods,
@@ -403,37 +413,58 @@ export default function ConfigurationPage() {
 
             {activeModal === 'domain' && (
               <div className="bg-surface-base rounded-2xl w-full max-w-lg overflow-hidden border border-border-default shadow-2xl relative">
-                <button onClick={() => setActiveModal(null)} className="absolute top-6 right-6 text-text-secondary hover:text-text-primary">
+                <button onClick={() => setActiveModal(null)} className="absolute top-6 right-6 text-text-secondary hover:text-text-primary z-20">
                   <X size={20} />
                 </button>
 
-                <div className="p-8 border-b border-border-subtle">
-                  <div className="flex items-center gap-3 text-brand-primary mb-1">
-                    <Mail size={20} />
-                    <h2 className="text-lg font-black uppercase tracking-tight">GESTOR DE IDENTIDADES</h2>
-                  </div>
-                  <p className="text-xs font-semibold text-text-tertiary uppercase tracking-widest">MULTI-PREFIJO HANSA OPS // SLR NODE</p>
-                </div>
-
-                <div className="p-8 space-y-6">
-                  <div>
-                    <label className="block text-[11px] font-bold text-text-secondary uppercase mb-1">CORREO REMITENTE (SENDER EMAIL)</label>
-                    <input 
-                      type="email" 
-                      className="w-full bg-surface-white border border-border-default rounded-lg px-3 py-2.5 text-sm text-text-primary focus:border-brand-primary outline-none"
-                      placeholder="administracion@evento.com"
-                      value={settings.email_sender}
-                      onChange={e => setSettings({ ...settings, email_sender: e.target.value })}
-                    />
-                    <p className="text-xs text-text-tertiary mt-2">
-                      Este correo será usado como remitente para enviar los QRs y notificaciones a los inscriptos.
+                {isLocked ? (
+                  <div className="p-12 flex flex-col items-center justify-center text-center space-y-4">
+                    <div className="w-16 h-16 bg-brand-primary/10 rounded-full flex items-center justify-center mx-auto mb-2">
+                      <Lock className="w-8 h-8 text-brand-primary" />
+                    </div>
+                    <h3 className="text-xl font-black tracking-tight text-text-primary">Función Exclusiva</h3>
+                    <p className="text-text-secondary">
+                      Configura el correo remitente de tus eventos actualizando al <strong>Plan Pro</strong> o superior.
                     </p>
+                    <div className="pt-4 w-full">
+                      <Link to="/settings/billing">
+                        <Button variant="primary" className="w-full">
+                          Mejorar Plan
+                        </Button>
+                      </Link>
+                    </div>
                   </div>
+                ) : (
+                  <>
+                    <div className="p-8 border-b border-border-subtle">
+                      <div className="flex items-center gap-3 text-brand-primary mb-1">
+                        <Mail size={20} />
+                        <h2 className="text-lg font-black uppercase tracking-tight">GESTOR DE IDENTIDADES</h2>
+                      </div>
+                      <p className="text-xs font-semibold text-text-tertiary uppercase tracking-widest">MULTI-PREFIJO HANSA OPS // SLR NODE</p>
+                    </div>
 
-                  <Button disabled={saving} onClick={() => saveSettings({ email_sender: settings.email_sender })} className="w-full h-12 text-sm font-bold tracking-wide">
-                    {saving ? 'GUARDANDO...' : 'VINCULAR ID'}
-                  </Button>
-                </div>
+                    <div className="p-8 space-y-6">
+                      <div>
+                        <label className="block text-[11px] font-bold text-text-secondary uppercase mb-1">CORREO REMITENTE (SENDER EMAIL)</label>
+                        <input 
+                          type="email" 
+                          className="w-full bg-surface-white border border-border-default rounded-lg px-3 py-2.5 text-sm text-text-primary focus:border-brand-primary outline-none"
+                          placeholder="administracion@evento.com"
+                          value={settings.email_sender}
+                          onChange={e => setSettings({ ...settings, email_sender: e.target.value })}
+                        />
+                        <p className="text-xs text-text-tertiary mt-2">
+                          Este correo será usado como remitente para enviar los QRs y notificaciones a los inscriptos.
+                        </p>
+                      </div>
+
+                      <Button disabled={saving} onClick={() => saveSettings({ email_sender: settings.email_sender })} className="w-full h-12 text-sm font-bold tracking-wide">
+                        {saving ? 'GUARDANDO...' : 'VINCULAR ID'}
+                      </Button>
+                    </div>
+                  </>
+                )}
               </div>
             )}
 

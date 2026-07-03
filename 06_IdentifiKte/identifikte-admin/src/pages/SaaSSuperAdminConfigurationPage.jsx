@@ -72,9 +72,9 @@ export default function SaaSSuperAdminConfigurationPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-bg-app flex">
+      <div className="flex h-screen bg-surface-overlay overflow-hidden">
         <Sidebar />
-        <main className="flex-1 p-8 ml-64 flex items-center justify-center">
+        <main className="flex-1 p-4 md:p-8 flex items-center justify-center">
           <p className="text-text-secondary">Cargando...</p>
         </main>
       </div>
@@ -82,9 +82,9 @@ export default function SaaSSuperAdminConfigurationPage() {
   }
 
   return (
-    <div className="min-h-screen bg-bg-app flex">
+    <div className="flex h-screen bg-surface-overlay overflow-hidden">
       <Sidebar />
-      <main className="flex-1 p-8 ml-64 overflow-y-auto">
+      <main className="flex-1 p-4 md:p-8 overflow-y-auto">
         <div className="max-w-4xl mx-auto space-y-8">
           {error && <PageErrorBanner title="Error" message={error} />}
 

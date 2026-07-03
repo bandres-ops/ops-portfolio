@@ -87,7 +87,7 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
   }, [adminSearch, open]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || isAdmin) return;
     let cancelled = false;
 
     const loadAdmins = async () => {
@@ -121,7 +121,7 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
     };
     loadAdmins();
     return () => { cancelled = true; };
-  }, [open, adminPage, adminSearch, adminReloadToken]);
+  }, [open, isAdmin, adminPage, adminSearch, adminReloadToken]);
 
   if (!open) return null;
 
@@ -183,10 +183,13 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
       const payload = {
         name: form.name.trim(),
         description: form.description.trim() || null,
-        dates: { startDate: new Date(form.startDate).toISOString(), endDate: new Date(form.endDate).toISOString() },
+        dates: {
+          startDate: form.startDate.includes('T') ? new Date(form.startDate).toISOString() : `${form.startDate}T00:00:00.000Z`,
+          endDate: form.endDate.includes('T') ? new Date(form.endDate).toISOString() : `${form.endDate}T23:59:59.000Z`,
+        },
         location: { address: form.location.trim() },
         settings: { capacity: Number(form.capacity), price: Number(form.price) },
-        adminId: form.adminId || null,
+        ...(isAdmin ? {} : { adminId: form.adminId || null }),
       };
       const { data } = await api.post('/api/superadmin/events', payload);
       const createdEvent = data?.data?.event;

@@ -1,4 +1,4 @@
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import { useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import logo from '../../assets/logo.svg';
@@ -78,7 +78,6 @@ const eventNavTemplate = [
 
 export const Sidebar = ({ eventId, className = '' }) => {
   const { user, logout } = useAuth();
-  const navigate = useNavigate();
 
   const nav = useMemo(() => {
     if (eventId) {
@@ -127,7 +126,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
 
   const handleLogout = async () => {
     await logout();
-    navigate('/login');
+    window.location.href = '/login';
   };
 
   return (

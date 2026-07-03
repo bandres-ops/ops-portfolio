@@ -271,7 +271,7 @@ const createEventBodySchema = z
       .strict(),
     location: objectSchema.optional().nullable(),
     settings: objectSchema.optional().nullable(),
-    adminId: uuidSchema.optional().nullable(),
+    adminId: z.preprocess((val) => (val === '' || val === null ? undefined : val), uuidSchema.optional()),
   })
   .strict();
 

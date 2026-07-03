@@ -61,6 +61,8 @@ const createCheckoutPreference = async ({
   registration,
   amount,
   currencyId = DEFAULT_CURRENCY,
+  tenantToken = null,
+  marketplaceFeeAmount = 0,
 }) => {
   if (process.env.NODE_ENV === 'test') {
     return {
@@ -70,9 +72,10 @@ const createCheckoutPreference = async ({
     };
   }
 
-  const accessToken = ensureMercadoPagoConfig();
+  const accessToken = tenantToken || ensureMercadoPagoConfig();
   const paymentUrls = buildPaymentUrls({ eventSlug: event.slug });
   const normalizedAmount = normalizeAmount(amount);
+  const normalizedFee = marketplaceFeeAmount > 0 ? normalizeAmount(marketplaceFeeAmount) : 0;
 
   if (normalizedAmount <= 0) {
     return null;
@@ -101,6 +104,7 @@ const createCheckoutPreference = async ({
       pending: paymentUrls.pendingUrl,
     },
     auto_return: 'approved',
+    marketplace_fee: normalizedFee > 0 ? normalizedFee : undefined,
     binary_mode: false,
     payer: {
       name: registration.full_name,
@@ -134,8 +138,8 @@ const createCheckoutPreference = async ({
   };
 };
 
-const fetchPayment = async (paymentId) => {
-  const accessToken = ensureMercadoPagoConfig();
+const fetchPayment = async (paymentId, tenantToken = null) => {
+  const accessToken = tenantToken || ensureMercadoPagoConfig();
   const normalizedPaymentId = String(paymentId || '').trim();
 
   if (!normalizedPaymentId) {

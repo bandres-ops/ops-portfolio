@@ -117,6 +117,8 @@ const envSchema = z.object({
   MERCADOPAGO_ACCESS_TOKEN: requiredText('MERCADOPAGO_ACCESS_TOKEN'),
   MERCADOPAGO_WEBHOOK_URL: requiredAbsoluteUrl('MERCADOPAGO_WEBHOOK_URL'),
   MERCADOPAGO_WEBHOOK_SECRET: z.string().trim().optional(),
+  MERCADOPAGO_CLIENT_ID: z.string().trim().optional(),
+  MERCADOPAGO_CLIENT_SECRET: z.string().trim().optional(),
   SMTP_HOST: z.preprocess(
     (value) => (typeof value === 'string' && value.trim() ? value.trim() : undefined),
     z.string().min(1).optional()
@@ -277,6 +279,8 @@ module.exports = {
   SMTP_FROM: parsedEnv.SMTP_FROM || null,
   MERCADOPAGO_WEBHOOK_URL: parsedEnv.MERCADOPAGO_WEBHOOK_URL.trim(),
   MERCADOPAGO_WEBHOOK_SECRET: parsedEnv.MERCADOPAGO_WEBHOOK_SECRET || null,
+  MERCADOPAGO_CLIENT_ID: parsedEnv.MERCADOPAGO_CLIENT_ID || null,
+  MERCADOPAGO_CLIENT_SECRET: parsedEnv.MERCADOPAGO_CLIENT_SECRET || null,
   PUBLIC_API_URL: parsedEnv.PUBLIC_API_URL?.trim() || null,
   MERCADOPAGO_CURRENCY_ID: parsedEnv.MERCADOPAGO_CURRENCY_ID?.trim() || 'ARS',
   LOG_LEVEL: parsedEnv.LOG_LEVEL?.trim() || 'info',

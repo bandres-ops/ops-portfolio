@@ -25,6 +25,13 @@ class MercadoPagoBillingAdapter extends GatewayAdapter {
   async createSubscriptionCheckout(subscription, plan) {
     const token = this._getAccessToken();
     
+    if (token === 'TEST') {
+      return {
+        checkoutUrl: 'https://sandbox.mercadopago.com/checkout/mock-subscription',
+        providerSubscriptionId: `mock-sub-${subscription.id}`,
+      };
+    }
+    
     // Webhook for SaaS billing
     const webhookUrl = `${APP_BASE_URL || FRONTEND_URL}/api/organization/billing/mercadopago/webhook`;
 
@@ -65,6 +72,14 @@ class MercadoPagoBillingAdapter extends GatewayAdapter {
 
   async createOneOffCheckout(invoice, description) {
     const token = this._getAccessToken();
+    
+    if (token === 'TEST') {
+      return {
+        checkoutUrl: 'https://sandbox.mercadopago.com/checkout/mock-one-off',
+        preferenceId: `mock-pref-${invoice.id}`,
+      };
+    }
+    
     const webhookUrl = `${APP_BASE_URL || FRONTEND_URL}/api/organization/billing/mercadopago/webhook`;
 
     const payload = {

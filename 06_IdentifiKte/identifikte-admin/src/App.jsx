@@ -25,6 +25,7 @@ const SaaSSettingsLayout = lazy(() => import('./components/layout/SaaSSettingsLa
 const OrgBillingPage = lazy(() => import('./pages/settings/OrgBillingPage'));
 const OrgIdentityPage = lazy(() => import('./pages/settings/OrgIdentityPage'));
 const OrgDomainPage = lazy(() => import('./pages/settings/OrgDomainPage'));
+const MercadoPagoCallbackPage = lazy(() => import('./pages/settings/MercadoPagoCallbackPage'));
 
 function LoadingScreen() {
   return <div style={{ padding: '2rem', textAlign: 'center' }}>Cargando...</div>;
@@ -146,6 +147,7 @@ function AppRoutes() {
           )}
         >
           <Route path="billing" element={<OrgBillingPage />} />
+          <Route path="billing/mp-callback" element={<MercadoPagoCallbackPage />} />
           <Route path="identity" element={<OrgIdentityPage />} />
           <Route path="domain" element={<OrgDomainPage />} />
         </Route>

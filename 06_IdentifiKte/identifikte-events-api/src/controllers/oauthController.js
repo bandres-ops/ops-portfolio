@@ -1,0 +1,163 @@
+const db = require('../config/database');
+const { AppError } = require('../middleware/errorHandler');
+const { tenantStore } = require('../middleware/tenantContext');
+const crypto = require('crypto');
+const { MERCADOPAGO_CLIENT_ID, MERCADOPAGO_CLIENT_SECRET, FRONTEND_URL, APP_BASE_URL } = require('../config/appConfig');
+
+const MP_API_BASE_URL = 'https://api.mercadopago.com';
+
+const getMpAuthUrl = async (req, res, next) => {
+  try {
+    const { organizationId } = tenantStore.getStore();
+    const clientId = MERCADOPAGO_CLIENT_ID;
+
+    // Use a random state parameter for security
+    const state = crypto.randomBytes(16).toString('hex');
+    
+    // In production, we'd store the state in the db/session to verify on callback.
+    // Here we'll just return it.
+    
+    const redirectUri = `${FRONTEND_URL}/settings/billing/mp-callback`;
+
+    if (!clientId || clientId === 'TEST') {
+      // Mock flow if no real client ID is set
+      return res.json({
+        success: true,
+        data: {
+          url: `${redirectUri}?code=MOCK_CODE_${organizationId}&state=${state}`
+        }
+      });
+    }
+
+    const authUrl = new URL('https://auth.mercadopago.com/authorization');
+    authUrl.searchParams.append('client_id', clientId);
+    authUrl.searchParams.append('response_type', 'code');
+    authUrl.searchParams.append('platform_id', 'mp');
+    authUrl.searchParams.append('state', state);
+    authUrl.searchParams.append('redirect_uri', redirectUri);
+
+    res.json({ success: true, data: { url: authUrl.toString() } });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const mpCallback = async (req, res, next) => {
+  try {
+    const { organizationId } = tenantStore.getStore();
+    const { code, state } = req.body;
+
+    if (!code) {
+      throw new AppError('Código de autorización es requerido', 400);
+    }
+
+    const clientId = MERCADOPAGO_CLIENT_ID;
+    const clientSecret = MERCADOPAGO_CLIENT_SECRET;
+    const redirectUri = `${FRONTEND_URL}/settings/billing/mp-callback`;
+
+    let tokenData;
+
+    if (!clientId || clientId === 'TEST' || code.startsWith('MOCK_CODE_')) {
+      // Mock token generation
+      tokenData = {
+        access_token: `mock_access_token_${organizationId}`,
+        refresh_token: `mock_refresh_token_${organizationId}`,
+        public_key: `mock_public_key_${organizationId}`,
+        user_id: `mock_user_id_${organizationId}`,
+        expires_in: 15552000 // 180 days
+      };
+    } else {
+      // Real token exchange
+      const response = await fetch(`${MP_API_BASE_URL}/oauth/token`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Accept': 'application/json'
+        },
+        body: new URLSearchParams({
+          client_secret: clientSecret,
+          client_id: clientId,
+          grant_type: 'authorization_code',
+          code: code,
+          redirect_uri: redirectUri
+        })
+      });
+
+      tokenData = await response.json();
+
+      if (!response.ok) {
+        throw new AppError(tokenData.message || 'Error al conectar con Mercado Pago', 502, 'MP_OAUTH_ERROR', tokenData);
+      }
+    }
+
+    // Save tokens in billing_details
+    const expiresAt = new Date();
+    expiresAt.setSeconds(expiresAt.getSeconds() + (tokenData.expires_in || 15552000));
+
+    await db.query(`
+      UPDATE billing_details 
+      SET mp_access_token = $1,
+          mp_refresh_token = $2,
+          mp_public_key = $3,
+          mp_user_id = $4,
+          mp_expires_at = $5,
+          updated_at = NOW()
+      WHERE organization_id = $6
+    `, [
+      tokenData.access_token,
+      tokenData.refresh_token,
+      tokenData.public_key,
+      String(tokenData.user_id),
+      expiresAt,
+      organizationId
+    ]);
+
+    res.json({ success: true, message: 'Mercado Pago conectado exitosamente' });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const disconnectMp = async (req, res, next) => {
+  try {
+    const { organizationId } = tenantStore.getStore();
+
+    await db.query(`
+      UPDATE billing_details 
+      SET mp_access_token = NULL,
+          mp_refresh_token = NULL,
+          mp_public_key = NULL,
+          mp_user_id = NULL,
+          mp_expires_at = NULL,
+          updated_at = NOW()
+      WHERE organization_id = $1
+    `, [organizationId]);
+
+    res.json({ success: true, message: 'Mercado Pago desconectado exitosamente' });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getMpStatus = async (req, res, next) => {
+  try {
+    const { organizationId } = tenantStore.getStore();
+
+    const result = await db.query(`
+      SELECT mp_access_token FROM billing_details WHERE organization_id = $1
+    `, [organizationId]);
+
+    const isConnected = !!result.rows[0]?.mp_access_token;
+
+    res.json({ success: true, data: { isConnected } });
+  } catch (err) {
+    next(err);
+  }
+};
+
+module.exports = {
+  getMpAuthUrl,
+  mpCallback,
+  disconnectMp,
+  getMpStatus
+};

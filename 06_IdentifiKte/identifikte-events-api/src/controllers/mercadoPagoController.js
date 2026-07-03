@@ -102,6 +102,28 @@ const createRegistrationCheckout = async (req, res, next) => {
     additionalData.total_amount = dynamicTotal;
     const amount = mercadoPagoService.normalizeAmount(event.price || 0) + dynamicTotal;
 
+    const orgQuery = await client.query(`
+      SELECT 
+        bd.mp_access_token, 
+        p.limits->>'marketplace_fee_percent' AS fee_percent
+      FROM organizations o
+      LEFT JOIN billing_details bd ON o.id = bd.organization_id
+      LEFT JOIN plans p ON o.active_plan_id = p.id
+      WHERE o.id = $1
+    `, [event.organization_id]);
+    
+    const tenantToken = orgQuery.rows[0]?.mp_access_token;
+    const feePercent = Number(orgQuery.rows[0]?.fee_percent || 8);
+
+    if (amount > 0 && !tenantToken) {
+      throw new AppError('El organizador de este evento aun no configuro los metodos de pago', 400, 'MP_NOT_CONFIGURED');
+    }
+
+    let marketplaceFeeAmount = 0;
+    if (amount > 0) {
+      marketplaceFeeAmount = (amount * feePercent) / 100;
+    }
+
     // Idempotency and Capacity adjustment
     const existingResult = await client.query(
       `SELECT id, payment_status FROM registrations WHERE event_id = $1 AND email = $2`,
@@ -205,6 +227,8 @@ const createRegistrationCheckout = async (req, res, next) => {
           event,
           registration,
           amount,
+          tenantToken,
+          marketplaceFeeAmount
         });
       } catch (err) {
         logger.error({ err, registrationId: registration.id }, 'Error creating MP checkout preference');
@@ -267,7 +291,17 @@ const mercadoPagoWebhook = async (req, res, next) => {
       return res.status(200).json({ success: true, ignored: true });
     }
 
-    const payment = await mercadoPagoService.fetchPayment(paymentId);
+    const mpUserId = req.body?.user_id;
+    let tenantToken = null;
+
+    if (mpUserId) {
+      const tokenRes = await client.query('SELECT mp_access_token FROM billing_details WHERE mp_user_id = $1', [String(mpUserId)]);
+      if (tokenRes.rows.length > 0) {
+        tenantToken = tokenRes.rows[0].mp_access_token;
+      }
+    }
+
+    const payment = await mercadoPagoService.fetchPayment(paymentId, tenantToken);
     const registrationId = mercadoPagoService.getPaymentReferenceId(payment);
 
     if (!registrationId) {

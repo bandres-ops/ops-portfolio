@@ -116,8 +116,8 @@ const uploadToCloud = async (req, res, next) => {
     req.file.storageKey = storedKey;
     req.file.publicUrl  = storageProvider.getPublicUrl(storedKey);
 
-    // Remove the multer temp file after the upload succeeds
-    if (fs.existsSync(req.file.path)) {
+    // Remove the multer temp file after the upload succeeds, unless it's LocalStorage which uses the same path
+    if (storageProvider.constructor.name !== 'StorageLocalAdapter' && fs.existsSync(req.file.path)) {
       fs.unlinkSync(req.file.path);
     }
 

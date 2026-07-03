@@ -20,7 +20,7 @@ router.put('/branding', auditAction({ action: 'update_branding', entity: 'organi
 router.post('/branding/upload-logo', uploadMiddleware.single('file'), validateMagicBytes, uploadToCloud, async (req, res, next) => {
   try {
     const { organizationId } = require('../middleware/tenantContext').tenantStore.getStore();
-    const logoUrl = req.fileUrl; // Set by uploadToCloud
+    const logoUrl = req.file.publicUrl; // Set by uploadToCloud
     const db = require('../config/database');
     const orgRes = await db.query('SELECT branding FROM organizations WHERE id = $1', [organizationId]);
     const branding = orgRes.rows[0]?.branding || {};
@@ -45,5 +45,11 @@ router.get('/email/logs', getLogs);
 router.get('/metrics/dashboard', cache('15 minutes'), getOrganizationDashboard);
 router.get('/metrics/logs', cache('1 minutes'), getOrganizationLogs);
 router.get('/metrics/export', exportData);
+
+const oauthController = require('../controllers/oauthController');
+router.get('/billing/mercadopago/auth-url', oauthController.getMpAuthUrl);
+router.post('/billing/mercadopago/callback', oauthController.mpCallback);
+router.delete('/billing/mercadopago/disconnect', oauthController.disconnectMp);
+router.get('/billing/mercadopago/status', oauthController.getMpStatus);
 
 module.exports = router;

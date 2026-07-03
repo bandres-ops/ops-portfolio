@@ -4,7 +4,7 @@ import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../context/ToastContext';
 import api from '../../services/api';
-import { CreditCard, CheckCircle, Package } from 'lucide-react';
+import { CreditCard, CheckCircle, Package, Link } from 'lucide-react';
 import PageErrorBanner from '../../components/PageErrorBanner';
 
 export default function OrgBillingPage() {
@@ -15,6 +15,7 @@ export default function OrgBillingPage() {
   const [subscription, setSubscription] = useState(null);
   const [plans, setPlans] = useState([]);
   const [invoices, setInvoices] = useState([]);
+  const [mpConnected, setMpConnected] = useState(false);
   const parentRef = useRef(null);
 
   const rowVirtualizer = useVirtualizer({
@@ -28,16 +29,18 @@ export default function OrgBillingPage() {
     try {
       setLoading(true);
       setError(null);
-      const [subRes, plansRes, invRes] = await Promise.all([
+      const [subRes, plansRes, invRes, mpRes] = await Promise.all([
         api.get('/api/organization/billing/subscription'),
         // using public endpoint or superadmin bypass, ideally a public one exists for plans
         api.get('/api/organization/billing/plans').catch(() => ({ data: { data: [] }})),
-        api.get('/api/organization/billing/invoices')
+        api.get('/api/organization/billing/invoices'),
+        api.get('/api/organization/billing/mercadopago/status').catch(() => ({ data: { data: { isConnected: false } } }))
       ]);
 
       setSubscription(subRes.data.data);
       setPlans(plansRes.data.data);
       setInvoices(invRes.data.data);
+      setMpConnected(mpRes.data.data.isConnected);
     } catch (err) {
       console.error(err);
       setError('Error cargando la información de facturación.');
@@ -55,8 +58,8 @@ export default function OrgBillingPage() {
       setLoading(true);
       const res = await api.post('/api/organization/billing/subscription/change-plan', { newPlanId: planId });
       
-      if (res.data.data.initPoint) {
-        window.location.href = res.data.data.initPoint; // redirect to MercadoPago
+      if (res.data.data.checkoutUrl) {
+        window.location.href = res.data.data.checkoutUrl; // redirect to MercadoPago
       } else {
         toast.success('Plan cambiado exitosamente');
         await loadData();
@@ -76,6 +79,32 @@ export default function OrgBillingPage() {
       await loadData();
     } catch (err) {
       toast.error('No se pudo cancelar la suscripción');
+      setLoading(false);
+    }
+  };
+
+  const handleConnectMp = async () => {
+    try {
+      setLoading(true);
+      const res = await api.get('/api/organization/billing/mercadopago/auth-url');
+      if (res.data.data.url) {
+        window.location.href = res.data.data.url;
+      }
+    } catch (err) {
+      toast.error('Error al iniciar la conexión con Mercado Pago');
+      setLoading(false);
+    }
+  };
+
+  const handleDisconnectMp = async () => {
+    if (!window.confirm('¿Seguro que deseas desconectar tu cuenta de Mercado Pago? No podrás vender entradas pagas hasta volver a conectarla.')) return;
+    try {
+      setLoading(true);
+      await api.delete('/api/organization/billing/mercadopago/disconnect');
+      toast.success('Mercado Pago desconectado');
+      await loadData();
+    } catch (err) {
+      toast.error('Error al desconectar Mercado Pago');
       setLoading(false);
     }
   };
@@ -147,6 +176,35 @@ export default function OrgBillingPage() {
               )}
             </div>
           ))}
+        </div>
+      </Card>
+
+      {/* Mercado Pago Connect */}
+      <Card className="p-8">
+        <h2 className="text-lg font-black uppercase mb-6 flex items-center gap-2 border-b border-border-subtle pb-4">
+          <Link className="text-brand-primary" /> Pasarela de Pagos (Mercado Pago)
+        </h2>
+        <div className="bg-surface-base p-6 border border-border-default rounded-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+          <div>
+            <h3 className="text-xl font-black mb-1">Recibe los pagos de tus eventos</h3>
+            <p className="text-sm text-text-secondary mb-2">
+              Vincula tu cuenta de Mercado Pago para procesar ventas de entradas de forma directa. Las ventas irán directamente a tu cuenta, descontando automáticamente el cargo por servicio de la plataforma.
+            </p>
+            <p className="text-sm">
+              Estado: <span className={`font-bold uppercase ${mpConnected ? 'text-semantic-success' : 'text-text-tertiary'}`}>{mpConnected ? 'Conectado' : 'Desconectado'}</span>
+            </p>
+          </div>
+          <div className="shrink-0">
+            {mpConnected ? (
+              <Button variant="outline" onClick={handleDisconnectMp}>
+                Desconectar Cuenta
+              </Button>
+            ) : (
+              <Button variant="primary" onClick={handleConnectMp}>
+                Vincular Mercado Pago
+              </Button>
+            )}
+          </div>
         </div>
       </Card>
 

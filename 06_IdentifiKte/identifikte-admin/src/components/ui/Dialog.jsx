@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-export const Dialog = ({ isOpen, onClose, title, children }) => {
+export const Dialog = ({ isOpen, onClose, title, description, children, className = '' }) => {
   const dialogRef = useRef(null);
 
   const onCloseRef = useRef(onClose);
@@ -73,12 +73,17 @@ export const Dialog = ({ isOpen, onClose, title, children }) => {
         aria-modal="true"
         aria-labelledby={title ? "dialog-title" : undefined}
         tabIndex={-1}
-        className="relative z-10 w-full max-w-lg bg-surface-base rounded-xl border border-border-default shadow-xl p-6 transition-all duration-fast ease-entrance outline-none"
+        className={`relative z-10 w-full ${className || 'max-w-lg'} bg-surface-base rounded-xl border border-border-default shadow-xl p-6 overflow-y-auto max-h-[90vh] transition-all duration-fast ease-entrance outline-none`}
       >
         {title && (
-          <h2 id="dialog-title" className="text-xl font-semibold mb-4 text-text-primary tracking-tight">
+          <h2 id="dialog-title" className="text-xl font-semibold mb-1 text-text-primary tracking-tight">
             {title}
           </h2>
+        )}
+        {description && (
+          <p className="text-sm text-text-secondary mb-4">
+            {description}
+          </p>
         )}
         {children}
       </div>

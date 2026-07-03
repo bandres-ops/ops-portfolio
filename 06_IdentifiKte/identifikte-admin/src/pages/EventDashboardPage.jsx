@@ -100,7 +100,7 @@ export default function EventDashboardPage() {
   const handleMarkPaid = async (regId) => {
     setMarkingId(regId);
     try {
-      await api.post(`/api/events/${eventId}/registrations/${regId}/mark-paid`);
+      await api.post(`/api/events/${eventId}/registrations/${regId}/mark-paid`, {});
       toast.success('Pago registrado correctamente.');
       await fetchData({ silent: true });
     } catch (err) {
@@ -122,7 +122,7 @@ export default function EventDashboardPage() {
 
     setResendingId(resendTarget.id);
     try {
-      await api.post(`/api/events/${eventId}/registrations/${resendTarget.id}/resend-qr`);
+      await api.post(`/api/events/${eventId}/registrations/${resendTarget.id}/resend-qr`, {});
       toast.success('QR reenviado correctamente.');
       setResendTarget(null);
       await fetchData({ silent: true });

@@ -410,7 +410,7 @@ export default function StaffScannerPage() {
 
       <main className="flex-1 p-4 md:p-8 overflow-y-auto">
         <div className="flex flex-col gap-6 mb-8">
-          <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 max-w-2xl mx-auto w-full">
+          <div className="flex flex-col gap-5 max-w-2xl mx-auto w-full">
             <div>
               <div className="inline-flex items-center gap-2 mb-3 px-3 py-1.5 text-xs font-bold uppercase tracking-widest text-brand-primary bg-surface-white border border-brand-primary/20 rounded-full shadow-sm">
                 <QrCode size={14} />
@@ -422,7 +422,8 @@ export default function StaffScannerPage() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center lg:justify-end gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-2">
               <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border ${cameraStatus === 'active' ? 'bg-semantic-success/10 text-semantic-success border-semantic-success/20' : cameraStatus === 'error' ? 'bg-semantic-error/10 text-semantic-error border-semantic-error/20' : 'bg-surface-white text-text-secondary border-border-default'}`}>
                 {cameraStatus === 'active' ? <Camera size={13} /> : cameraStatus === 'error' ? <CameraOff size={13} /> : <RotateCcw size={13} />}
                 {cameraStatus === 'active' ? 'Cámara activa' : cameraStatus === 'error' ? 'Sin cámara' : 'Listo para iniciar'}
@@ -439,14 +440,25 @@ export default function StaffScannerPage() {
                 {gpsStatus === 'active' ? <MapPin size={13} /> : <MapPinOff size={13} />}
                 {gpsStatus === 'active' ? 'GPS Activo' : gpsStatus === 'denied' ? 'GPS Denegado' : gpsStatus === 'error' ? 'GPS Error' : 'Activar GPS'}
               </button>
+            </div>
               
-              <div className="flex flex-wrap gap-2 lg:ml-auto">
-                <Button variant="secondary" size="compact" onClick={() => handleExportCheckins('csv')} disabled={exporting}>
-                  <Download size={13} />
+              <div className="flex flex-wrap items-center gap-2">
+                <Button 
+                  variant="secondary" 
+                  size="compact" 
+                  onClick={() => handleExportCheckins('csv')} 
+                  disabled={exporting}
+                  leftIcon={<Download size={13} />}
+                >
                   CSV
                 </Button>
-                <Button variant="secondary" size="compact" onClick={() => handleExportCheckins('xlsx')} disabled={exporting}>
-                  <Download size={13} />
+                <Button 
+                  variant="secondary" 
+                  size="compact" 
+                  onClick={() => handleExportCheckins('xlsx')} 
+                  disabled={exporting}
+                  leftIcon={<Download size={13} />}
+                >
                   XLSX
                 </Button>
               </div>
@@ -474,8 +486,8 @@ export default function StaffScannerPage() {
                   size="compact" 
                   onClick={cameraStatus === 'active' ? stopCamera : startCamera}
                   className="shrink-0 w-full sm:w-auto justify-center"
+                  leftIcon={cameraStatus === 'active' ? <CameraOff size={16} /> : <Camera size={16} />}
                 >
-                  {cameraStatus === 'active' ? <CameraOff size={16} /> : <Camera size={16} />}
                   {cameraStatus === 'active' ? 'Pausar' : 'Activar'}
                 </Button>
               </div>
@@ -595,8 +607,8 @@ export default function StaffScannerPage() {
                       setSearchResults([]);
                       submitCode(manualCode, 'manual');
                     }}
+                    leftIcon={processing ? <Loader2 size={18} className="animate-spin" /> : <ScanLine size={18} />}
                   >
-                    {processing ? <Loader2 size={18} className="animate-spin mr-2" /> : <ScanLine size={18} className="mr-2" />}
                     {processing ? 'Validando' : 'Validar Código'}
                   </Button>
                   <Button

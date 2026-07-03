@@ -61,6 +61,8 @@ export default function EventFormBuilderPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [slug, setSlug] = useState('');
+  const [eventName, setEventName] = useState('');
+  const [coverUrl, setCoverUrl] = useState('');
   
   const [editorField, setEditorField] = useState(null);
   const [editorSectionIndex, setEditorSectionIndex] = useState(null);
@@ -75,6 +77,8 @@ export default function EventFormBuilderPage() {
       const { data } = await api.get(`/api/events/${eventId}/form-schema`);
       const payload = data?.data?.registrationFormSchema;
       setSlug(data?.data?.slug || '');
+      setEventName(data?.data?.name || '');
+      setCoverUrl(data?.data?.coverUrl || '');
       if (payload) {
         setSchema(normalizeSectionedSchema(payload));
       } else {
@@ -424,10 +428,20 @@ export default function EventFormBuilderPage() {
               </p>
               
               <div className="p-6 overflow-y-auto flex-1">
-                {activeSection.title && <h2 className="text-2xl font-bold text-text-primary mb-2 tracking-tight">{activeSection.title}</h2>}
+                {previewSectionIndex === 0 && (
+                  <div className="flex flex-col items-center mb-8">
+                    {coverUrl && (
+                      <div className="w-32 h-32 mb-4 rounded-full bg-surface-white border-4 border-surface-overlay overflow-hidden shadow-xl">
+                        <img src={coverUrl.startsWith('/') ? `${import.meta.env.VITE_API_URL || 'http://localhost:3000'}${coverUrl}` : coverUrl} alt={eventName} className="w-full h-full object-cover" />
+                      </div>
+                    )}
+                    {eventName && <h2 className="text-2xl font-black text-brand-primary uppercase text-center tracking-tight">{eventName}</h2>}
+                  </div>
+                )}
+                {activeSection.title && <h2 className="text-xl font-bold text-text-primary mb-2 tracking-tight">{activeSection.title}</h2>}
                 {activeSection.description && (
                   <div 
-                    className="prose prose-sm md:prose-base max-w-none mb-6 text-text-secondary ql-editor px-0"
+                    className="prose prose-sm md:prose-base max-w-none mb-6 text-text-secondary ql-editor px-0 break-words [&_*]:break-words"
                     dangerouslySetInnerHTML={{ __html: activeSection.description }}
                   />
                 )}

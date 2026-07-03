@@ -2,7 +2,7 @@ const { z } = require('zod');
 
 const uuidSchema = z.string().uuid({ message: 'Debe ser un UUID válido' });
 const objectSchema = z.record(z.unknown());
-const registrationFieldTypes = ['text', 'textarea', 'select', 'checkbox', 'radio', 'date', 'number', 'file', 'heading', 'paragraph'];
+const registrationFieldTypes = ['text', 'textarea', 'select', 'checkbox', 'radio', 'date', 'number', 'file', 'heading', 'paragraph', 'password'];
 const registrationFieldKeySchema = z.string().trim().min(1, 'key requerido').regex(/^[a-z][a-z0-9_]*$/, {
   message: 'key debe usar snake_case',
 });

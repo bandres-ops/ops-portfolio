@@ -8,7 +8,7 @@ const getEventRegistrationFormSchema = async (req, res, next) => {
   try {
     const { eventId } = req.params;
     const result = await db.query(
-      `SELECT id, slug, registration_form_schema
+      `SELECT id, slug, name, cover_url, registration_form_schema
        FROM events
        WHERE id = $1
        LIMIT 1`,
@@ -23,6 +23,8 @@ const getEventRegistrationFormSchema = async (req, res, next) => {
       success: true,
       data: {
         slug: result.rows[0].slug,
+        name: result.rows[0].name,
+        coverUrl: result.rows[0].cover_url,
         registrationFormSchema: normalizeRegistrationFormSchema(result.rows[0].registration_form_schema),
       },
     });

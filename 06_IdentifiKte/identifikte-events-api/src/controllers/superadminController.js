@@ -98,7 +98,7 @@ const getAllEvents = async (req, res, next) => {
     const { page = 1, limit = 50, search, status } = req.query;
     const offset = (page - 1) * limit;
 
-    const conditions = ['deleted_at IS NULL'];
+    const conditions = ['e.deleted_at IS NULL'];
     const params = [];
     let idx = 1;
 

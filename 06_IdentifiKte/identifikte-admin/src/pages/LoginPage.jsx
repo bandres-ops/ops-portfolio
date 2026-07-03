@@ -22,7 +22,7 @@ export default function LoginPage() {
       const user = await login(email, password);
       
       if (role === 'admin') {
-        if (user.role !== 'admin' && user.role !== 'superadmin') {
+        if (!['admin', 'superadmin', 'owner'].includes(user.role)) {
           throw new Error('No tienes permisos de administrador. Usa el acceso STAFF.');
         }
         window.location.href = '/dashboard';

@@ -271,7 +271,7 @@ const createEventBodySchema = z
       .strict(),
     location: objectSchema.optional().nullable(),
     settings: objectSchema.optional().nullable(),
-    adminId: uuidSchema,
+    adminId: uuidSchema.optional().nullable(),
   })
   .strict();
 

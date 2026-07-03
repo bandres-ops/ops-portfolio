@@ -181,3 +181,4 @@ export const Sidebar = ({ eventId, className = '' }) => {
     </aside>
   );
 };
+// Vite HMR Cache Bust 3: 2026-07-03

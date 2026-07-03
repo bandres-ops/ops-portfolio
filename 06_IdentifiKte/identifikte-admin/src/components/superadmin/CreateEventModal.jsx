@@ -186,7 +186,7 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
         dates: { startDate: new Date(form.startDate).toISOString(), endDate: new Date(form.endDate).toISOString() },
         location: { address: form.location.trim() },
         settings: { capacity: Number(form.capacity), price: Number(form.price) },
-        adminId: form.adminId,
+        adminId: form.adminId || null,
       };
       const { data } = await api.post('/api/superadmin/events', payload);
       const createdEvent = data?.data?.event;
@@ -254,7 +254,7 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
             <label htmlFor="event-start" className="text-sm font-medium text-text-primary">Fecha inicio</label>
             <Input
               id="event-start"
-              type="datetime-local"
+              type="date"
               value={form.startDate}
               onChange={handleChange('startDate')}
               error={!!errors.startDate}
@@ -266,7 +266,7 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
             <label htmlFor="event-end" className="text-sm font-medium text-text-primary">Fecha fin</label>
             <Input
               id="event-end"
-              type="datetime-local"
+              type="date"
               value={form.endDate}
               onChange={handleChange('endDate')}
               error={!!errors.endDate}

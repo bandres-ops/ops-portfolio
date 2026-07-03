@@ -7,13 +7,16 @@ import { Dialog } from '../../components/ui/Dialog';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 
-export default function EditStaffModal({ staff, onClose, onSubmit }) {
+export default function EditStaffModal({ staff, onClose, onSubmit, onResetPassword }) {
   const toast = useToast();
   const [role, setRole] = useState(staff.role);
   const [permissions, setPermissions] = useState(staff.permissions || {});
   const [status, setStatus] = useState(staff.status);
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [resetting, setResetting] = useState(false);
+  const [newPassword, setNewPassword] = useState(null);
+  const [customPassword, setCustomPassword] = useState('');
 
   const handleRoleChange = (e) => {
     const r = e.target.value;
@@ -23,6 +26,25 @@ export default function EditStaffModal({ staff, onClose, onSubmit }) {
 
   const handlePermissionToggle = (key) => {
     setPermissions((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const handleResetPassword = async () => {
+    if (!onResetPassword) return;
+    setResetting(true);
+    setNewPassword(null);
+    setSubmitError('');
+    try {
+      const res = await onResetPassword(staff.id, customPassword || undefined);
+      setNewPassword(res?.data?.credentials?.temporaryPassword || 'Error al obtener contraseña');
+      toast.success(customPassword ? 'Contraseña actualizada exitosamente.' : 'Contraseña regenerada exitosamente.');
+      setCustomPassword('');
+    } catch (err) {
+      const msg = err.response?.data?.error?.message || 'No se pudo actualizar la contraseña.';
+      setSubmitError(msg);
+      toast.error(msg);
+    } finally {
+      setResetting(false);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -57,6 +79,21 @@ export default function EditStaffModal({ staff, onClose, onSubmit }) {
         </div>
       )}
 
+      {newPassword && (
+        <div className="flex flex-col gap-2 p-4 mb-4 text-sm bg-brand-primary/10 border border-brand-primary/20 rounded-md text-text-primary">
+          <p className="font-medium">¡Contraseña {customPassword ? 'actualizada' : 'regenerada'}!</p>
+          <p>
+            Copia esta contraseña y envíasela al miembro del staff.
+            No volverá a mostrarse.
+          </p>
+          <div className="flex items-center gap-2 mt-1">
+            <code className="px-3 py-1.5 bg-surface-base border border-border-default rounded text-brand-primary font-mono text-base select-all">
+              {newPassword}
+            </code>
+          </div>
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} noValidate className="space-y-6 mt-4">
         {/* Campos de solo lectura */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -67,6 +104,32 @@ export default function EditStaffModal({ staff, onClose, onSubmit }) {
           <div className="space-y-1.5">
             <label className="text-sm font-medium text-text-primary">Correo Electrónico</label>
             <Input value={staff.email} disabled readOnly />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4">
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium text-text-primary">Nueva Contraseña (Opcional)</label>
+            <div className="flex gap-2">
+              <Input 
+                value={customPassword} 
+                onChange={(e) => setCustomPassword(e.target.value)}
+                placeholder="Si lo dejas vacío, se generará una al azar" 
+                disabled={loading || resetting} 
+                className="flex-1" 
+              />
+              {onResetPassword && (
+                <Button 
+                  type="button" 
+                  variant="secondary" 
+                  onClick={handleResetPassword}
+                  disabled={loading || resetting}
+                  isLoading={resetting}
+                >
+                  {customPassword ? 'Actualizar Clave' : 'Regenerar Clave'}
+                </Button>
+              )}
+            </div>
           </div>
         </div>
 

@@ -32,7 +32,7 @@ const {
   getEventRegistrationFormSchema,
   updateEventRegistrationFormSchema,
 } = require('../controllers/eventFormController');
-const { getStaff, addStaff, updateStaff, removeStaff } = require('../controllers/staffController');
+const { getStaff, addStaff, updateStaff, removeStaff, resetStaffPassword } = require('../controllers/staffController');
 const { postLocation, getLocations } = require('../controllers/locationController');
 const { validateRequest } = require('../middleware/validateRequest');
 const {
@@ -111,6 +111,7 @@ router.get(
 );
 router.post('/:eventId/staff', requirePermission(PERMISSIONS.STAFF_CREATE), checkLimits('staff'), validateRequest(addStaffValidation), auditAction({ action: 'create_staff', entity: 'staff' }), addStaff);
 router.patch('/:eventId/staff/:staffId', requirePermission(PERMISSIONS.STAFF_UPDATE), validateRequest(updateStaffValidation), auditAction({ action: 'edit_staff', entity: 'staff', getEntityId: (req) => req.params.staffId }), updateStaff);
+router.post('/:eventId/staff/:staffId/reset-password', requirePermission(PERMISSIONS.STAFF_UPDATE), auditAction({ action: 'reset_staff_password', entity: 'staff', getEntityId: (req) => req.params.staffId }), resetStaffPassword);
 router.delete('/:eventId/staff/:staffId', requirePermission(PERMISSIONS.STAFF_DELETE), validateRequest(removeStaffValidation), auditAction({ action: 'deactivate_staff', entity: 'staff', getEntityId: (req) => req.params.staffId }), removeStaff);
 
 // Ubicación de staff

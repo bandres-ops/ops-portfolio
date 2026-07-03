@@ -21,24 +21,19 @@ export default function LoginPage() {
     try {
       const user = await login(email, password);
       
-      if (role === 'admin') {
-        if (!['admin', 'superadmin', 'owner'].includes(user.role)) {
-          throw new Error('No tienes permisos de administrador. Usa el acceso STAFF.');
-        }
-        window.location.href = '/dashboard';
-      } else {
-        if (user.role !== 'staff') {
-          throw new Error('No eres parte del staff operativo. Usa el ACCESO administrador.');
-        }
-        // Redirect to staff app. Hardcoded to localhost:5174 for dev, can use env in prod.
-        const staffUrl = import.meta.env.VITE_STAFF_APP_URL || 'http://localhost:5174';
-        window.location.href = staffUrl;
+      // Verificamos si el rol seleccionado coincide (solo para UX, App.jsx maneja el ruteo real)
+      if (role === 'admin' && !['admin', 'superadmin', 'owner'].includes(user.role)) {
+        toast.info('Ingresaste con credenciales de staff. Redirigiendo al escáner...');
+      } else if (role === 'staff' && user.role !== 'staff') {
+        toast.info('Ingresaste con credenciales de administrador. Redirigiendo al panel...');
       }
+      
+      // No hacemos window.location.href porque App.jsx a través de <LoginRoute> 
+      // y getLandingRoute() ya se encarga de redirigir al usuario al lugar correcto.
     } catch (err) {
       const msg = err.response?.data?.error?.message || err.message || 'Error al iniciar sesión';
       setError(msg);
       toast.error(msg);
-    } finally {
       setLoading(false);
     }
   };

@@ -121,4 +121,39 @@ const removeStaff = async (req, res, next) => {
   }
 };
 
-module.exports = { getStaff, addStaff, updateStaff, removeStaff };
+// POST /api/events/:eventId/staff/:staffId/reset-password
+const resetStaffPassword = async (req, res, next) => {
+  try {
+    const { eventId, staffId } = req.params;
+    const { newPassword } = req.body || {};
+
+    const staffResult = await db.query(
+      `SELECT user_id, email FROM staff WHERE id = $1 AND event_id = $2`,
+      [staffId, eventId]
+    );
+
+    if (staffResult.rows.length === 0) throw new AppError('Staff no encontrado', 404, 'NOT_FOUND');
+    const { user_id, email } = staffResult.rows[0];
+
+    const finalPassword = newPassword || (crypto.randomBytes(6).toString('hex') + 'Kk1!');
+    const passwordHash = await hashPassword(finalPassword);
+
+    await db.query(`UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2`, [passwordHash, user_id]);
+
+    req.auditEntityId = staffId;
+    res.json({
+      success: true,
+      data: {
+        credentials: {
+          email,
+          temporaryPassword: finalPassword,
+          message: newPassword ? 'Contraseña actualizada exitosamente' : 'Contraseña regenerada exitosamente',
+        },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+module.exports = { getStaff, addStaff, updateStaff, removeStaff, resetStaffPassword };

@@ -39,6 +39,7 @@ export default function StaffManagementPage() {
     updateStaff,
     deactivateStaff,
     reactivateStaff,
+    resetStaffPassword,
   } = useStaff(eventId);
 
   const [search, setSearch] = useState('');
@@ -193,6 +194,7 @@ export default function StaffManagementPage() {
           staff={editTarget}
           onClose={() => setEditTarget(null)}
           onSubmit={updateStaff}
+          onResetPassword={resetStaffPassword}
         />
       )}
 

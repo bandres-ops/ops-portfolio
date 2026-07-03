@@ -53,6 +53,11 @@ export function useStaff(eventId) {
     await fetchStaff();
   }, [eventId, fetchStaff]);
 
+  const resetStaffPassword = useCallback(async (staffId, newPassword) => {
+    const response = await api.post(`/api/events/${eventId}/staff/${staffId}/reset-password`, { newPassword });
+    return response.data;
+  }, [eventId]);
+
   return {
     staffList,
     loading,
@@ -62,5 +67,6 @@ export function useStaff(eventId) {
     updateStaff,
     deactivateStaff,
     reactivateStaff,
+    resetStaffPassword,
   };
 }

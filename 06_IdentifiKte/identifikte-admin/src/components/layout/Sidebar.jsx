@@ -27,6 +27,7 @@ const superadminNav = [
   { to: '/superadmin/users', label: 'Administradores', icon: UserCog },
   { to: '/superadmin/reports', label: 'Reportes', icon: BarChart3 },
   { to: '/superadmin/audit', label: 'Auditoría', icon: History },
+  { to: '/superadmin/configuration', label: 'Configuración', icon: Settings },
 ];
 // Cache bust 2
 

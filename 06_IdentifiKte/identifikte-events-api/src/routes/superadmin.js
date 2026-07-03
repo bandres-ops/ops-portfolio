@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const systemSettingsController = require('../controllers/systemSettingsController');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const apicache = require('apicache');
 const { auditAction } = require('../middleware/audit');
@@ -77,5 +78,9 @@ router.get('/audit-logs', onlySuperadmin, validateRequest(getAuditLogsValidation
 router.post('/events', requireRole('superadmin', 'admin', 'owner'), checkLimits('events'), validateRequest(createEventValidation), auditAction({ action: 'create_event', entity: 'event' }), createEvent);
 router.patch('/events/:eventId', requireRole('superadmin', 'admin', 'owner'), validateRequest(updateEventValidation), auditAction({ action: 'edit_event', entity: 'event', getEntityId: (req) => req.params.eventId }), updateEvent);
 router.delete('/events/:eventId', requireRole('superadmin', 'admin', 'owner'), validateRequest(deleteEventValidation), auditAction({ action: 'archive_event', entity: 'event', getEntityId: (req) => req.params.eventId }), deleteEvent);
+
+// Settings routes
+router.get('/settings', systemSettingsController.getSettings);
+router.put('/settings', systemSettingsController.updateSettings);
 
 module.exports = router;

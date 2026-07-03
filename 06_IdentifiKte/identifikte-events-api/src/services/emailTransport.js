@@ -64,7 +64,7 @@ const sendMail = async ({ to, subject, text, html, attachments = [] }) => {
       providerName = tenantConfig.provider;
     } else {
       // Fallback to system default
-      const defaultConfig = getMailerConfig();
+      const defaultConfig = await getMailerConfig();
       if (!defaultConfig) {
         throw new AppError('Proveedor de email (SMTP / Resend) no configurado en el servidor', 503, 'EMAIL_NOT_CONFIGURED');
       }

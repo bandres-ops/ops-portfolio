@@ -1,5 +1,7 @@
 const GatewayAdapter = require('./gatewayAdapter');
 const { AppError } = require('../../middleware/errorHandler');
+const db = require('../../config/database');
+const { decrypt } = require('../cryptoService');
 const {
   MERCADOPAGO_ACCESS_TOKEN,
   FRONTEND_URL,
@@ -14,7 +16,19 @@ class MercadoPagoBillingAdapter extends GatewayAdapter {
     this.providerName = 'mercadopago';
   }
 
-  _getAccessToken() {
+  async _getAccessToken() {
+    try {
+      const res = await db.query(`SELECT value FROM system_settings WHERE key = 'global_billing'`);
+      if (res.rows.length > 0) {
+        const val = res.rows[0].value;
+        if (val.enabled && val.mercadopago_token) {
+           return decrypt(val.mercadopago_token);
+        }
+      }
+    } catch (err) {
+      console.error('Failed to read MP token from DB, falling back to ENV', err);
+    }
+
     const token = MERCADOPAGO_ACCESS_TOKEN?.trim();
     if (!token) {
       throw new AppError('Mercado Pago no esta configurado', 500);
@@ -23,7 +37,7 @@ class MercadoPagoBillingAdapter extends GatewayAdapter {
   }
 
   async createSubscriptionCheckout(subscription, plan) {
-    const token = this._getAccessToken();
+    const token = await this._getAccessToken();
     
     if (token === 'TEST') {
       return {
@@ -70,8 +84,66 @@ class MercadoPagoBillingAdapter extends GatewayAdapter {
     };
   }
 
+  async charge(amount, currency = 'ARS', source = {}, context = {}) {
+    const token = await this._getAccessToken();
+    
+    if (token === 'TEST') {
+      return {
+        checkoutUrl: 'https://sandbox.mercadopago.com/checkout/mock-one-off',
+        preferenceId: `mock-pref-${context.invoiceId}`,
+      };
+    }
+    
+    const webhookUrl = `${APP_BASE_URL || FRONTEND_URL}/api/organization/billing/mercadopago/webhook`;
+
+    const payload = {
+      items: [
+        {
+          id: context.invoiceId,
+          title: context.description || 'Pago de Prorrateo - IdentifiKte SaaS',
+          quantity: 1,
+          unit_price: Number(amount),
+          currency_id: currency,
+        },
+      ],
+      external_reference: context.invoiceId,
+      metadata: {
+        invoice_id: context.invoiceId,
+        organization_id: context.organization_id,
+        is_saas_billing: true
+      },
+      notification_url: webhookUrl,
+      back_urls: {
+        success: `${FRONTEND_URL}/saas-panel/billing`,
+        failure: `${FRONTEND_URL}/saas-panel/billing`,
+        pending: `${FRONTEND_URL}/saas-panel/billing`,
+      },
+      auto_return: 'approved',
+    };
+
+    const response = await fetch(`${MP_API_BASE_URL}/checkout/preferences`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new AppError(data.message || 'Error al crear la preferencia en MP', 502, 'MP_PREFERENCE_ERROR', data);
+    }
+
+    return {
+      checkoutUrl: data.init_point,
+      preferenceId: data.id,
+    };
+  }
+
   async createOneOffCheckout(invoice, description) {
-    const token = this._getAccessToken();
+    const token = await this._getAccessToken();
     
     if (token === 'TEST') {
       return {
@@ -131,7 +203,7 @@ class MercadoPagoBillingAdapter extends GatewayAdapter {
   async cancelSubscription(providerSubscriptionId) {
     if (!providerSubscriptionId) return true;
 
-    const token = this._getAccessToken();
+    const token = await this._getAccessToken();
     const response = await fetch(`${MP_API_BASE_URL}/preapproval/${providerSubscriptionId}`, {
       method: 'PUT',
       headers: {

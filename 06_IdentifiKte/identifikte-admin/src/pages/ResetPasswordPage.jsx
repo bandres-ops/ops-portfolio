@@ -6,6 +6,7 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
+import { SEO } from '../components/ui/SEO';
 import logo from '../assets/logo.svg';
 
 export default function ResetPasswordPage() {
@@ -46,6 +47,11 @@ export default function ResetPasswordPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-surface-overlay p-4 page-transition-enter">
+      <SEO 
+        title="Restablecer Contraseña" 
+        description="Establece tu nueva contraseña de IdentifiKte" 
+        url={window.location.href} 
+      />
       <Card className="w-full max-w-md glass-elevated">
         <CardHeader className="text-center pb-2">
           <div className="flex justify-center mb-4">

@@ -5,6 +5,8 @@ import { Loader2 } from 'lucide-react';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
 
+import { SEO } from '../components/ui/SEO';
+
 export default function Login() {
   const navigate = useNavigate();
   const { login } = useAuth();
@@ -30,6 +32,11 @@ export default function Login() {
 
   return (
     <div className="min-h-screen p-6 flex flex-col justify-center bg-surface-base">
+      <SEO 
+        title="Iniciar Sesión" 
+        description="Ingresa para ver tus entradas" 
+        url={window.location.href} 
+      />
       <div className="w-full max-w-sm mx-auto">
         <h1 className="text-3xl font-bold text-text-primary mb-2">Bienvenido</h1>
         <p className="text-text-secondary mb-8">Ingresa para ver tus entradas.</p>

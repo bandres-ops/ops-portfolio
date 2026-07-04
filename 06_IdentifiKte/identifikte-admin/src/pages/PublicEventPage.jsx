@@ -29,6 +29,7 @@ import {
 import { useApi } from '../hooks/useApi';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
+import { SEO } from '../components/ui/SEO';
 import logo from '../assets/logo.svg';
 
 const currencyFormatter = new Intl.NumberFormat('es-AR', {
@@ -465,6 +466,16 @@ export default function PublicEventPage() {
 
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-text-primary page-transition-enter" data-theme="dark" ref={topRef}>
+      {event && (
+        <SEO 
+          title={title}
+          description={description}
+          image={coverUrl || getFullLogoUrl(settings?.logo_url)}
+          url={window.location.href}
+          favicon={getFullLogoUrl(settings?.logo_url)}
+          eventData={event}
+        />
+      )}
       <header className="absolute top-0 w-full z-50">
         <div className="max-w-3xl mx-auto px-6 py-4 flex items-center justify-center opacity-40 pointer-events-none">
           <img src={logo} alt="IdentifiKte logo" className="w-5 h-5 grayscale opacity-70" />

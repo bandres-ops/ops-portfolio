@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
 import { useToast } from '../context/ToastContext';
 import { Lock, Loader2, Eye, EyeOff } from 'lucide-react';
+import { SEO } from '../components/ui/SEO';
 import logo from '../assets/logo.svg';
 
 export default function LoginPage() {
@@ -41,6 +42,11 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#050505] relative overflow-hidden" data-theme="dark">
+      <SEO 
+        title="Iniciar Sesión" 
+        description="Accede al panel de administración de IdentifiKte" 
+        url={window.location.href} 
+      />
       {/* Background glow */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-hansa-green/5 rounded-full blur-[100px] pointer-events-none" />
       

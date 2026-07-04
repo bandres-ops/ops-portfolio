@@ -103,7 +103,7 @@ const getRegistrationStatus = async (req, res, next) => {
   try {
     const { id } = req.params;
     const result = await db.query(
-      'SELECT payment_status FROM registrations WHERE id = $1 LIMIT 1',
+      "SELECT payment_status, additional_data->>'mp_status' as mp_status FROM registrations WHERE id = $1 LIMIT 1",
       [id]
     );
 
@@ -115,6 +115,7 @@ const getRegistrationStatus = async (req, res, next) => {
       success: true,
       data: {
         payment_status: result.rows[0].payment_status,
+        mp_status: result.rows[0].mp_status
       },
     });
   } catch (err) {

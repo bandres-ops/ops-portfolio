@@ -57,7 +57,9 @@ export default function Profile() {
       let status = 'upcoming';
       const isPast = new Date(item.end_date) < now;
       
-      if (item.payment_status !== 'paid' || item.payment_status === 'refunded') {
+      if (item.payment_status === 'pending') {
+        status = 'pending';
+      } else if (item.payment_status !== 'paid' || item.payment_status === 'refunded') {
         status = 'cancelled';
       } else if (item.checked_in) {
         status = 'used';
@@ -274,6 +276,7 @@ export default function Profile() {
             {[
               { id: 'all', label: 'Todos' },
               { id: 'upcoming', label: 'Próximos' },
+              { id: 'pending', label: 'Pendientes' },
               { id: 'used', label: 'Usados' },
               { id: 'past', label: 'Pasados' },
               { id: 'cancelled', label: 'Cancelados' }
@@ -301,6 +304,7 @@ export default function Profile() {
                 const isCancelled = item._status === 'cancelled';
                 const isPast = item._status === 'past';
                 const isUsed = item._status === 'used';
+                const isPending = item._status === 'pending';
                 
                 return (
                   <button 
@@ -312,14 +316,16 @@ export default function Profile() {
                       isCancelled ? 'opacity-60 grayscale' : isPast ? 'opacity-80' : ''
                     }`}>
                       {isUpcoming && <div className="absolute top-0 left-0 w-1 h-full bg-brand-primary" />}
+                      {isPending && <div className="absolute top-0 left-0 w-1 h-full bg-semantic-warning" />}
                       <div className="flex justify-between items-start mb-2">
                         <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md ${
                           isUpcoming ? 'bg-brand-primary/20 text-brand-primary' :
+                          isPending ? 'bg-semantic-warning/20 text-semantic-warning-dark' :
                           isUsed ? 'bg-brand-secondary/20 text-brand-secondary' :
                           isCancelled ? 'bg-semantic-error/20 text-semantic-error' :
                           'bg-text-tertiary/20 text-text-secondary'
                         }`}>
-                          {isUpcoming ? 'Activo' : isUsed ? 'Usado' : isCancelled ? 'Cancelado/Rechazado' : 'Finalizado'}
+                          {isUpcoming ? 'Activo' : isPending ? 'Pago Pendiente' : isUsed ? 'Usado' : isCancelled ? 'Cancelado/Rechazado' : 'Finalizado'}
                         </span>
                         <span className="text-xs text-text-tertiary font-mono">{new Date(item.created_at).toLocaleDateString()}</span>
                       </div>

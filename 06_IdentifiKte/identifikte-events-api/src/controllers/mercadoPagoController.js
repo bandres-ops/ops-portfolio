@@ -447,6 +447,7 @@ const mercadoPagoWebhook = async (req, res, next) => {
             payment_status = $2,
             paid_at = $3,
             ticket_price = COALESCE(ticket_price, $4),
+            additional_data = jsonb_set(COALESCE(additional_data, '{}'::jsonb), '{mp_status}', to_jsonb($6::text)),
             updated_at = NOW()
         WHERE id = $5
         RETURNING *
@@ -457,6 +458,7 @@ const mercadoPagoWebhook = async (req, res, next) => {
         paidAt ? new Date(paidAt).toISOString() : null,
         expectedAmount,
         registration.id,
+        String(payment.status || '')
       ]
     );
 

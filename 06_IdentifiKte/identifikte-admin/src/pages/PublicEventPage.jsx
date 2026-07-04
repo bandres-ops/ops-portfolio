@@ -13,6 +13,7 @@ import {
   Ticket,
   Users,
   AlertCircle,
+  Clock,
 } from 'lucide-react';
 import api from '../services/api';
 import RegistrationField from '../components/forms/RegistrationField';
@@ -119,6 +120,7 @@ export default function PublicEventPage() {
   const [paymentStatus, setPaymentStatus] = useState(null);
   const [pollingCount, setPollingCount] = useState(0);
   const [registrationId, setRegistrationId] = useState(null);
+  const [rawMpStatus, setRawMpStatus] = useState(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -126,8 +128,16 @@ export default function PublicEventPage() {
     const extRef = params.get('external_reference');
 
     if (extRef && status) {
-      if (status === 'rejected' || status === 'null') {
-        setFormError('Mercado Pago no pudo procesar tu pago. Por favor, intenta nuevamente.');
+      setRawMpStatus(status);
+      if (status === 'rejected' || status === 'null' || status === 'cancelled' || status === 'charged_back' || status === 'refunded') {
+        const errorMessages = {
+          rejected: 'Tu pago fue rechazado. Intenta con otro medio de pago.',
+          cancelled: 'El pago fue cancelado o expiró el tiempo.',
+          refunded: 'El pago fue devuelto. La inscripción ha sido anulada.',
+          charged_back: 'El pago fue contra-cargado. La inscripción ha sido anulada.',
+          null: 'Mercado Pago no pudo procesar tu pago. Intenta nuevamente.',
+        };
+        setFormError(errorMessages[status] || errorMessages.rejected);
         setPaymentStatus('rejected');
       } else {
         setRegistrationId(extRef);
@@ -147,20 +157,31 @@ export default function PublicEventPage() {
         try {
           const res = await api.get(`/api/public/registrations/${registrationId}/status`);
           const status = res.data?.data?.payment_status;
+          const mp_status = res.data?.data?.mp_status;
+          if (mp_status) setRawMpStatus(mp_status);
 
-          if (status === 'paid') {
+          if (status === 'paid' || mp_status === 'approved') {
             setSuccessMessage('¡Pago exitoso! Tu inscripción ha sido confirmada.');
             setPaymentStatus('approved');
             clearInterval(intervalId);
-          } else if (status === 'failed' || status === 'refunded') {
-            setFormError('El pago fue rechazado. Por favor, intenta con otro medio de pago.');
+          } else if (status === 'failed' || status === 'refunded' || ['rejected', 'cancelled', 'refunded', 'charged_back'].includes(mp_status)) {
+            const errorMessages = {
+              rejected: 'El pago fue rechazado. Intenta con otro medio de pago.',
+              cancelled: 'El pago fue cancelado. Vuelve a intentar.',
+              refunded: 'El pago fue reembolsado. Tu inscripción fue anulada.',
+              charged_back: 'El pago fue contra-cargado.',
+            };
+            setFormError(errorMessages[mp_status] || 'El pago falló o fue cancelado.');
             setPaymentStatus('rejected');
             clearInterval(intervalId);
           } else {
             setPollingCount(prev => {
               if (prev >= 10) { // Timeout after ~30s
                 clearInterval(intervalId);
-                setSuccessMessage('Tu pago está en proceso. Te enviaremos un email cuando se acredite.');
+                const isProcess = mp_status === 'in_process' || mp_status === 'authorized';
+                setSuccessMessage(isProcess 
+                  ? 'Estamos procesando tu pago. Puede demorar unos minutos.' 
+                  : 'Tu pago está pendiente. Es normal si elegiste pagar en efectivo.');
                 setPaymentStatus('pending');
                 return prev;
               }
@@ -505,48 +526,88 @@ export default function PublicEventPage() {
         </div>
 
         <div id="registro" className="w-full">
-          {paymentStatus === 'verifying' ? (
-            <div className="flex flex-col items-center text-center py-12 px-4 bg-surface-elevated rounded-3xl border border-border-default shadow-xl">
-              <Loader2 size={64} className="animate-spin text-brand-primary mb-6" />
-              <h2 className="text-3xl font-bold text-text-primary mb-3">Verificando tu pago...</h2>
-              <p className="text-lg text-text-secondary">Por favor, no cierres esta ventana.</p>
-            </div>
-          ) : successMessage && paymentStatus !== 'rejected' ? (
-            <div className="flex flex-col items-center text-center py-10 px-4 bg-surface-elevated rounded-3xl border border-border-default shadow-xl">
-              <CheckCircle2 size={64} className={paymentStatus === 'pending' ? 'text-semantic-warning mb-6' : 'text-semantic-success mb-6'} />
-              <h2 className="text-3xl font-bold text-text-primary mb-3">
-                {paymentStatus === 'pending' ? 'Pago en Proceso' : '¡Inscripción Exitosa!'}
-              </h2>
-              <p className="text-lg text-text-secondary mb-8">{successMessage}</p>
-              <div className={`flex items-center gap-3 px-6 py-4 rounded-xl font-semibold border ${paymentStatus === 'pending' ? 'bg-semantic-warning/10 border-semantic-warning/30 text-semantic-warning-dark' : 'bg-semantic-success/10 border-semantic-success/30 text-semantic-success'}`}>
-                <Ticket size={24} />
-                <span>
-                  {paymentStatus === 'pending' 
-                    ? 'Te enviaremos tu entrada por correo una vez acreditado.'
-                    : 'Te enviamos un correo con los detalles de tu entrada.'}
-                </span>
-              </div>
-              {paymentStatus !== 'pending' && (
-                <div className="mt-8">
-                  <a 
-                    href={import.meta.env.VITE_ATTENDEE_APP_URL || 'http://localhost:5173'} 
-                    className="inline-flex items-center gap-2 bg-brand-primary text-[#0a0a0a] px-8 py-3.5 rounded-2xl font-black text-lg hover:bg-brand-secondary transition-colors"
-                  >
-                    Abrir Billetera QR
-                    <ArrowRight size={20} />
-                  </a>
+          {(() => {
+            if (paymentStatus === 'verifying') {
+              return (
+                <div className="flex flex-col items-center text-center py-12 px-4 bg-surface-elevated rounded-3xl border border-border-default shadow-xl">
+                  <Loader2 size={64} className="animate-spin text-brand-primary mb-6" />
+                  <h2 className="text-3xl font-bold text-text-primary mb-3">Verificando tu pago...</h2>
+                  <p className="text-lg text-text-secondary">Por favor, no cierres esta ventana.</p>
                 </div>
-              )}
-            </div>
-          ) : isSoldOut ? (
-            <div className="text-center py-12 px-4 bg-surface-elevated rounded-3xl border border-border-default shadow-xl">
-              <div className="inline-flex items-center px-4 py-1.5 bg-semantic-error/10 text-semantic-error font-extrabold text-sm uppercase tracking-wide rounded-full mb-6">
-                Agotado
-              </div>
-              <h2 className="text-2xl font-bold text-text-primary mb-3">Lo sentimos, las entradas están agotadas</h2>
-              <p className="text-lg text-text-secondary">No quedan lugares disponibles para este evento en este momento.</p>
-            </div>
-          ) : (
+              );
+            }
+
+            if (successMessage && paymentStatus !== 'rejected') {
+              const s = rawMpStatus || paymentStatus;
+              
+              let config = {
+                title: '¡Inscripción Exitosa!',
+                message: successMessage,
+                icon: <CheckCircle2 size={64} className="text-semantic-success mb-6" />,
+                alertClass: 'bg-semantic-success/10 border-semantic-success/30 text-semantic-success',
+                alertText: 'Te enviamos un correo con los detalles de tu entrada.',
+                showWallet: true
+              };
+
+              if (s === 'pending') {
+                config = {
+                  title: 'Pago Pendiente',
+                  message: 'Tu pago está pendiente. Es normal si elegiste pagar en efectivo.',
+                  icon: <Clock size={64} className="text-semantic-warning mb-6" />,
+                  alertClass: 'bg-semantic-warning/10 border-semantic-warning/30 text-semantic-warning-dark',
+                  alertText: 'Te enviaremos tu entrada por correo una vez acreditado.',
+                  showWallet: false
+                };
+              } else if (s === 'in_process' || s === 'authorized') {
+                config = {
+                  title: 'Pago en Proceso',
+                  message: 'Estamos procesando tu pago. Puede demorar unos minutos.',
+                  icon: <Loader2 size={64} className="animate-spin text-brand-primary mb-6" />,
+                  alertClass: 'bg-brand-primary/10 border-brand-primary/30 text-brand-primary',
+                  alertText: 'Te enviaremos tu entrada por correo una vez finalizado.',
+                  showWallet: false
+                };
+              }
+
+              return (
+                <div className="flex flex-col items-center text-center py-10 px-4 bg-surface-elevated rounded-3xl border border-border-default shadow-xl animate-in fade-in zoom-in duration-300">
+                  {config.icon}
+                  <h2 className="text-3xl font-bold text-text-primary mb-3">{config.title}</h2>
+                  <p className="text-lg text-text-secondary mb-8">{config.message}</p>
+                  
+                  <div className={`flex items-center gap-3 px-6 py-4 rounded-xl font-semibold border ${config.alertClass}`}>
+                    <Ticket size={24} />
+                    <span>{config.alertText}</span>
+                  </div>
+
+                  {config.showWallet && (
+                    <div className="mt-8">
+                      <a 
+                        href={import.meta.env.VITE_ATTENDEE_APP_URL || 'http://localhost:5173'} 
+                        className="inline-flex items-center gap-2 bg-brand-primary text-[#0a0a0a] px-8 py-3.5 rounded-2xl font-black text-lg hover:bg-brand-secondary transition-colors"
+                      >
+                        Abrir Billetera QR
+                        <ArrowRight size={20} />
+                      </a>
+                    </div>
+                  )}
+                </div>
+              );
+            }
+
+            if (isSoldOut) {
+              return (
+                <div className="text-center py-12 px-4 bg-surface-elevated rounded-3xl border border-border-default shadow-xl">
+                  <div className="inline-flex items-center px-4 py-1.5 bg-semantic-error/10 text-semantic-error font-extrabold text-sm uppercase tracking-wide rounded-full mb-6">
+                    Agotado
+                  </div>
+                  <h2 className="text-2xl font-bold text-text-primary mb-3">Lo sentimos, las entradas están agotadas</h2>
+                  <p className="text-lg text-text-secondary">No quedan lugares disponibles para este evento en este momento.</p>
+                </div>
+              );
+            }
+
+            return (
             <div className="bg-[#050505] rounded-3xl p-6 sm:p-10 border border-[#222] shadow-xl">
               {showSchemaHeader && (
                 <div className="mb-8 pb-6 border-b border-[#222] text-center">
@@ -684,7 +745,8 @@ export default function PublicEventPage() {
                 </div>
               </form>
             </div>
-          )}
+            );
+          })()}
         </div>
       </main>
       

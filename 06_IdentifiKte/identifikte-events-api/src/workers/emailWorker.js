@@ -13,6 +13,8 @@ const { sendRegistrationQrEmail } = require('../services/registrationEmail');
 const { sendAdminWelcomeEmail } = require('../services/adminWelcomeEmail');
 const { sendPendingPaymentEmail } = require('../services/pendingPaymentEmail');
 const { sendPasswordChangedEmail } = require('../services/passwordChangedEmail');
+const { sendEventReminderEmail } = require('../services/eventReminderEmail');
+const { scheduleReminders } = require('../services/eventReminderScheduler');
 
 const DEFAULT_POLL_INTERVAL_MS = 5000;
 const DEFAULT_BATCH_SIZE = 10;
@@ -44,6 +46,10 @@ const dispatchEmailJob = async (job) => {
 
   if (job.job_type === EMAIL_JOB_TYPES.PASSWORD_CHANGED) {
     return sendPasswordChangedEmail(payload);
+  }
+
+  if (job.job_type === EMAIL_JOB_TYPES.EVENT_REMINDER) {
+    return sendEventReminderEmail(payload);
   }
 
   throw new Error(`Unsupported email job type: ${job.job_type}`);
@@ -117,6 +123,8 @@ const startEmailWorker = async ({
   workerId = process.env.EMAIL_WORKER_ID || DEFAULT_WORKER_ID,
 } = {}) => {
   let stopping = false;
+  let lastScheduleRun = 0;
+  const SCHEDULER_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
 
   const stop = async () => {
     stopping = true;
@@ -125,6 +133,12 @@ const startEmailWorker = async ({
   const loop = async () => {
     while (!stopping) {
       try {
+        const now = Date.now();
+        if (now - lastScheduleRun >= SCHEDULER_INTERVAL_MS) {
+          lastScheduleRun = now;
+          await scheduleReminders().catch(err => logger.error({ err }, 'Scheduler error'));
+        }
+
         const processedCount = await pollOnce({ workerId, batchSize, visibilityTimeoutMs });
 
         if (processedCount === 0) {

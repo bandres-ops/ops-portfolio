@@ -128,7 +128,7 @@ const buildRegistrationQrEmailHtml = ({ registration, event }) => {
                             <div style="font-size:14px; line-height:1.7; color:#374151;">
                               <div><strong>Fecha:</strong> ${eventDates}</div>
                               <div><strong>Ubicacion:</strong> ${eventLocation}</div>
-                              ${qrCode ? \`<div><strong>Codigo:</strong> \${qrCode}</div>\` : ''}
+                              ${qrCode ? '<div><strong>Codigo:</strong> ' + qrCode + '</div>' : ''}
                             </div>
                           </td>
                         </tr>
@@ -145,11 +145,11 @@ const buildRegistrationQrEmailHtml = ({ registration, event }) => {
                   <tr>
                     <td style="padding-top:6px;">
                       <div style="margin:16px 0 24px 0; text-align:center;">
-                        ${frontendUrl ? \`<a href="\${frontendUrl}/wallet" style="display:inline-block; background:#111827; color:#fff; text-decoration:none; padding:12px 20px; border-radius:10px; font-weight:600; font-size:14px;">Ver en la Billetera</a>\` : ''}
+                        ${frontendUrl ? '<a href="' + frontendUrl + '/wallet" style="display:inline-block; background:#111827; color:#fff; text-decoration:none; padding:12px 20px; border-radius:10px; font-weight:600; font-size:14px;">Ver en la Billetera</a>' : ''}
                       </div>
                       <div style="font-size:14px; line-height:1.7; color:#4b5563;">
                         Si necesitas volver a abrir la plataforma, usa este enlace:
-                        ${frontendUrl ? \`<a href="\${frontendUrl}" style="color:#0f766e; text-decoration:none;">\${frontendUrl}</a>\` : 'Consulta con el equipo de acreditacion.'}
+                        ${frontendUrl ? '<a href="' + frontendUrl + '" style="color:#0f766e; text-decoration:none;">' + frontendUrl + '</a>' : 'Consulta con el equipo de acreditacion.'}
                       </div>
                     </td>
                   </tr>
@@ -159,7 +159,7 @@ const buildRegistrationQrEmailHtml = ({ registration, event }) => {
 
   return wrapEmailHtml({
     title: 'Tu QR esta listo',
-    preheader: \`Confirmamos tu pago para \${eventName}. Abre este correo para ver tu código QR de acceso.\`,
+    preheader: `Confirmamos tu pago para \${eventName}. Abre este correo para ver tu código QR de acceso.`,
     content
   });
 };

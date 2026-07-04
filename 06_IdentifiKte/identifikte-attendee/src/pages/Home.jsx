@@ -55,7 +55,12 @@ export default function Home() {
         ) : (
           <div className="flex flex-col gap-4">
             {registrations.map((reg) => (
-              <Link to={`/events/${reg.eventId}`} key={reg.id} className="block group">
+              <Link 
+                to={`/events/${reg.eventId}`} 
+                key={reg.id} 
+                className="block group rounded-2xl focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 outline-none"
+                aria-label={`Ver detalles del evento ${reg.Event?.name || 'Evento'}`}
+              >
                 <Card className="p-0 overflow-hidden hover:border-brand-primary transition-colors">
                   <div 
                     className="h-40 w-full bg-cover bg-center" 
@@ -83,9 +88,13 @@ export default function Home() {
                   <h4 className="text-lg font-bold mb-1">{reg.Event?.name || 'Evento'}</h4>
                   <p className="text-text-secondary text-sm">Ticket {reg.status}</p>
                 </div>
-                <div className="bg-semantic-success/20 text-semantic-success px-3 py-2 rounded-xl text-xs font-bold font-mono">
-                  {reg.id.slice(0, 8)}
-                </div>
+                <Link 
+                  to="/wallet" 
+                  className="text-brand-primary hover:text-brand-secondary font-bold text-sm p-2 rounded-lg focus-visible:ring-2 focus-visible:ring-brand-primary outline-none"
+                  aria-label={`Abrir billetera para ver QR de ${reg.Event?.name || 'Evento'}`}
+                >
+                  Ver QR
+                </Link>
               </Card>
             ))}
           </div>

@@ -6,6 +6,7 @@ const EMAIL_JOB_TYPES = {
   ADMIN_WELCOME: 'admin_welcome',
   PENDING_PAYMENT: 'pending_payment',
   PASSWORD_CHANGED: 'password_changed',
+  EVENT_REMINDER: 'event_reminder',
 };
 
 const EMAIL_JOB_STATUSES = {

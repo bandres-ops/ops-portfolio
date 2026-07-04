@@ -248,32 +248,36 @@ export default function Wallet() {
                 <div className="flex gap-2 mt-auto">
                   <button 
                     onClick={() => setSelectedTicket(ticket)}
-                    className="flex-1 py-2.5 bg-brand-primary hover:bg-brand-secondary text-[#0a0a0a] rounded-xl font-bold text-sm transition-colors flex justify-center items-center gap-1.5"
+                    className="flex-1 py-3 bg-brand-primary hover:bg-brand-secondary text-[#0a0a0a] rounded-xl font-bold text-sm transition-colors flex justify-center items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-offset-2 outline-none"
+                    aria-label="Abrir código QR de entrada"
                   >
-                    <QrCode size={16} /> Ver Entrada
+                    <QrCode size={18} /> Ver Entrada
                   </button>
                   {ticket.Event?.location && (
                     <button 
                       onClick={() => handleDirections(ticket)}
-                      className="p-2.5 bg-surface-overlay hover:bg-surface-sunken rounded-xl text-text-secondary transition-colors"
+                      className="p-3 bg-surface-overlay hover:bg-surface-sunken rounded-xl text-text-secondary transition-colors focus-visible:ring-2 focus-visible:ring-brand-primary outline-none"
                       title="Cómo llegar"
+                      aria-label="Abrir cómo llegar en mapas"
                     >
-                      <Map size={16} />
+                      <Map size={18} />
                     </button>
                   )}
                   <button 
                     onClick={() => handleCalendar(ticket)}
-                    className="p-2.5 bg-surface-overlay hover:bg-surface-sunken rounded-xl text-text-secondary transition-colors"
+                    className="p-3 bg-surface-overlay hover:bg-surface-sunken rounded-xl text-text-secondary transition-colors focus-visible:ring-2 focus-visible:ring-brand-primary outline-none"
                     title="Agregar al Calendario"
+                    aria-label="Agregar al Calendario"
                   >
-                    <CalendarPlus size={16} />
+                    <CalendarPlus size={18} />
                   </button>
                   <button 
                     onClick={() => handleShare(ticket)}
-                    className="p-2.5 bg-surface-overlay hover:bg-surface-sunken rounded-xl text-text-secondary transition-colors"
+                    className="p-3 bg-surface-overlay hover:bg-surface-sunken rounded-xl text-text-secondary transition-colors focus-visible:ring-2 focus-visible:ring-brand-primary outline-none"
                     title="Compartir"
+                    aria-label="Compartir entrada"
                   >
-                    <Share2 size={16} />
+                    <Share2 size={18} />
                   </button>
                 </div>
               </div>
@@ -284,14 +288,20 @@ export default function Wallet() {
 
       {/* QR Modal Overlay */}
       {selectedTicket && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+        <div 
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-title"
+        >
           <div 
             ref={ticketRef}
             className="w-full max-w-sm bg-[#ffffff] text-[#0f172a] rounded-[2rem] p-8 shadow-[0_20px_60px_-15px_rgba(34,197,94,0.3)] relative overflow-hidden animate-in zoom-in-95 duration-200"
           >
             <button 
               onClick={() => setSelectedTicket(null)}
-              className="absolute top-4 right-4 p-2 text-text-secondary hover:text-[#0f172a] hover:bg-black/5 rounded-full transition-colors z-20"
+              className="absolute top-4 right-4 p-2.5 text-text-secondary hover:text-[#0f172a] hover:bg-black/5 rounded-full transition-colors z-20 focus-visible:ring-2 focus-visible:ring-brand-primary outline-none"
+              aria-label="Cerrar ventana"
             >
               <X size={24} />
             </button>
@@ -302,12 +312,12 @@ export default function Wallet() {
             <div className="absolute top-[55%] left-4 right-4 h-0 border-t-2 border-dashed border-border-default transform -translate-y-1/2 opacity-30"></div>
 
             <div className="mb-6 text-center pt-2">
-              <h2 className="text-xl font-black leading-tight line-clamp-2">{selectedTicket.Event?.name || 'Evento'}</h2>
+              <h2 id="modal-title" className="text-xl font-black leading-tight line-clamp-2">{selectedTicket.Event?.name || 'Evento'}</h2>
               <p className="text-text-secondary text-xs font-medium mt-1">Presenta este QR al ingresar</p>
             </div>
             
             <div className="flex justify-center mb-8 relative z-10">
-              <div className="p-4 bg-white rounded-2xl shadow-sm border border-border-default/50">
+              <div className="p-4 bg-white rounded-2xl shadow-sm border border-border-default/50" aria-label={`Código QR para entrada ${selectedTicket.id.slice(0, 13)}`}>
                 <QRCodeSVG value={selectedTicket.qr_payload || selectedTicket.id} size={220} level="H" includeMargin={false} />
               </div>
             </div>
@@ -315,23 +325,25 @@ export default function Wallet() {
             <div className="mt-8 pt-6 border-t-2 border-solid border-border-default/20 text-center relative z-10">
               <p className="text-lg font-black truncate">{selectedTicket.full_name || user?.fullName || 'Asistente'}</p>
               <div className="flex items-center justify-center gap-2 mt-2">
-                <p className="text-xs font-mono font-bold text-text-secondary bg-black/5 inline-block px-3 py-1.5 rounded-lg">
+                <p className="text-xs font-mono font-bold text-text-secondary bg-black/5 inline-block px-3 py-1.5 rounded-lg" aria-label={`ID de entrada: ${selectedTicket.id.slice(0, 13)}`}>
                   ID: {selectedTicket.id.slice(0, 13).toUpperCase()}
                 </p>
                 <button 
                   onClick={() => handleCopyCode(selectedTicket)}
-                  className="p-1.5 text-text-secondary hover:text-brand-primary transition-colors"
+                  className="p-2.5 text-text-secondary hover:text-brand-primary transition-colors focus-visible:ring-2 focus-visible:ring-brand-primary outline-none rounded-full"
                   title="Copiar Código"
+                  aria-label="Copiar ID de la entrada"
                 >
-                  {copied ? <CheckCircle2 size={16} /> : <Copy size={16} />}
+                  {copied ? <CheckCircle2 size={18} /> : <Copy size={18} />}
                 </button>
               </div>
               <button
                 onClick={() => handleDownload(selectedTicket)}
                 disabled={isDownloading}
-                className="w-full mt-4 py-3 bg-[#0a0a0a] hover:bg-black text-white rounded-xl font-bold text-sm transition-colors flex justify-center items-center gap-2"
+                className="w-full mt-4 py-3 bg-[#0a0a0a] hover:bg-black text-white rounded-xl font-bold text-sm transition-colors flex justify-center items-center gap-2 focus-visible:ring-2 focus-visible:ring-brand-primary outline-none"
+                aria-label="Descargar imagen de la entrada"
               >
-                <Download size={16} /> {isDownloading ? 'Generando PNG...' : 'Descargar Pase (PNG)'}
+                <Download size={18} /> {isDownloading ? 'Generando PNG...' : 'Descargar Pase (PNG)'}
               </button>
             </div>
           </div>

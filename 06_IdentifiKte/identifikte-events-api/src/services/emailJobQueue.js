@@ -4,6 +4,8 @@ const EMAIL_JOB_TYPES = {
   REGISTRATION_QR: 'registration_qr',
   PASSWORD_RESET: 'password_reset',
   ADMIN_WELCOME: 'admin_welcome',
+  PENDING_PAYMENT: 'pending_payment',
+  PASSWORD_CHANGED: 'password_changed',
 };
 
 const EMAIL_JOB_STATUSES = {

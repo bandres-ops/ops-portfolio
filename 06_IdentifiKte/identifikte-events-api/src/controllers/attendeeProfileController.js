@@ -1,6 +1,7 @@
 const bcrypt = require('bcryptjs');
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
+const { queuePasswordChangedEmail } = require('../services/passwordChangedEmail');
 
 const getProfile = async (req, res, next) => {
   try {
@@ -85,6 +86,10 @@ const updatePassword = async (req, res, next) => {
       `UPDATE attendees SET password_hash = $1, token_version = token_version + 1, updated_at = NOW() WHERE id = $2`,
       [newHash, attendeeId]
     );
+
+    // Queue the security alert email
+    const fullUserResult = await db.query('SELECT * FROM attendees WHERE id = $1', [attendeeId]);
+    await queuePasswordChangedEmail({ user: fullUserResult.rows[0] });
 
     // After password change, we revoke all other sessions implicitly by token_version, but current one is invalid too.
     res.json({ success: true, message: 'Contraseña actualizada. Inicia sesión nuevamente.' });

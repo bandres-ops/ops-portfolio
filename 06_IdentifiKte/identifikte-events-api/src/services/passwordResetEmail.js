@@ -3,6 +3,7 @@ const { logger } = require('../config/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { sendMail } = require('./emailTransport');
 const { enqueueEmailJob, EMAIL_JOB_TYPES } = require('./emailJobQueue');
+const { wrapEmailHtml } = require('./email/emailLayout');
 
 const escapeHtml = (value) =>
   String(value ?? '')
@@ -24,8 +25,8 @@ const buildPasswordResetText = ({ user, token }) => {
   return [
     `Hola ${fullName},`,
     '',
-    'Recibimos una solicitud para restablecer tu contrasena.',
-    'Si fuiste vos, abrí este enlace para crear una nueva contrasena:',
+    'Recibimos una solicitud para restablecer tu contraseña.',
+    'Si fuiste vos, abrí este enlace para crear una nueva contraseña:',
     resetLink,
     '',
     'Este enlace vence en 30 minutos.',
@@ -37,32 +38,21 @@ const buildPasswordResetHtml = ({ user, token }) => {
   const fullName = escapeHtml(user?.full_name || 'usuario');
   const resetLink = escapeHtml(buildResetLink(token));
 
-  return `<!doctype html>
-<html lang="es">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Restablecer tu contrasena</title>
-  </head>
-  <body style="margin:0; padding:0; background:#f3f4f6; font-family:Arial,Helvetica,sans-serif; color:#111827;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f3f4f6; width:100%;">
-      <tr>
-        <td align="center" style="padding:32px 16px;">
-          <table role="presentation" width="640" cellspacing="0" cellpadding="0" border="0" style="width:640px; max-width:640px;">
+  const content = `
             <tr>
               <td style="background:linear-gradient(135deg,#0f172a 0%,#1f2937 100%); border-radius:24px 24px 0 0; padding:28px 32px; color:#fff;">
                 <div style="font-size:12px; letter-spacing:0.12em; text-transform:uppercase; color:#9ca3af;">IdentifiKte Events</div>
-                <div style="font-size:34px; line-height:1.1; font-weight:700; margin-top:8px;">Restablecer contrasena</div>
-                <div style="margin-top:10px; font-size:16px; line-height:1.5; color:#d1d5db;">Hola ${fullName}, recibimos una solicitud para crear una nueva contrasena.</div>
+                <div style="font-size:34px; line-height:1.1; font-weight:700; margin-top:8px;">Restablecer contraseña</div>
+                <div style="margin-top:10px; font-size:16px; line-height:1.5; color:#d1d5db;">Hola ${fullName}, recibimos una solicitud para crear una nueva contraseña.</div>
               </td>
             </tr>
             <tr>
-              <td style="background:#ffffff; padding:32px; border-radius:0 0 24px 24px; box-shadow:0 20px 40px rgba(15,23,42,0.12);">
+              <td class="content" style="background:#ffffff; padding:32px; border-radius:0 0 24px 24px; box-shadow:0 20px 40px rgba(15,23,42,0.12);">
                 <div style="font-size:15px; line-height:1.7; color:#374151;">
                   Usa este enlace para continuar. Vence en 30 minutos y solo puede usarse una vez.
                 </div>
                 <div style="margin:28px 0;">
-                  <a href="${resetLink}" style="display:inline-block; background:#2563eb; color:#fff; text-decoration:none; padding:14px 22px; border-radius:10px; font-weight:700;">Crear nueva contrasena</a>
+                  <a href="${resetLink}" style="display:inline-block; background:#2563eb; color:#fff; text-decoration:none; padding:14px 22px; border-radius:10px; font-weight:700;">Crear nueva contraseña</a>
                 </div>
                 <div style="font-size:13px; line-height:1.6; color:#6b7280; word-break:break-all;">
                   Si el boton no funciona, copia y pega este enlace en tu navegador:<br />
@@ -72,13 +62,13 @@ const buildPasswordResetHtml = ({ user, token }) => {
                   Si no pediste este cambio, podes ignorar este email.
                 </div>
               </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
-  </body>
-</html>`;
+            </tr>`;
+
+  return wrapEmailHtml({
+    title: 'Restablecer tu contraseña',
+    preheader: 'Recibimos una solicitud para restablecer tu contraseña. Usa este enlace para continuar.',
+    content
+  });
 };
 
 const sendPasswordResetEmail = async ({ user, token }) => {
@@ -89,7 +79,7 @@ const sendPasswordResetEmail = async ({ user, token }) => {
 
   const info = await sendMail({
     to: emailTo,
-    subject: 'Restablecer tu contrasena en IdentifiKte Events',
+    subject: 'Restablecer tu contraseña en IdentifiKte Events',
     text: buildPasswordResetText({ user, token }),
     html: buildPasswordResetHtml({ user, token }),
   });

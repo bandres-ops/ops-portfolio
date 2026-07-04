@@ -5,6 +5,7 @@ const { sendMail } = require('./emailTransport');
 const { enqueueEmailJob, EMAIL_JOB_TYPES } = require('./emailJobQueue');
 const { checkOrgLimit } = require('../middleware/checkLimits');
 const StorageFactory = require('./storage/StorageFactory');
+const { wrapEmailHtml } = require('./email/emailLayout');
 
 const QR_EMAIL_CID = 'registration-qr-code';
 
@@ -95,27 +96,7 @@ const buildRegistrationQrEmailHtml = ({ registration, event }) => {
   const eventLocation = escapeHtml(formatLocation(event?.location));
   const frontendUrl = escapeHtml(FRONTEND_URL || '');
 
-  return `<!doctype html>
-<html lang="es">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="x-apple-disable-message-reformatting" />
-    <title>Tu QR esta listo</title>
-    <style>
-      @media only screen and (max-width: 640px) {
-        .container { width: 100% !important; }
-        .content { padding: 24px 18px !important; }
-        .hero { font-size: 28px !important; line-height: 1.15 !important; }
-        .qr-box img { width: 220px !important; height: 220px !important; }
-      }
-    </style>
-  </head>
-  <body style="margin:0; padding:0; background:#f3f4f6; font-family:Arial,Helvetica,sans-serif; color:#111827;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f3f4f6; width:100%;">
-      <tr>
-        <td align="center" style="padding:32px 16px;">
-          <table role="presentation" class="container" width="640" cellspacing="0" cellpadding="0" border="0" style="width:640px; max-width:640px;">
+  const content = `
             <tr>
               <td style="background:linear-gradient(135deg,#111827 0%,#1f2937 100%); border-radius:24px 24px 0 0; padding:28px 32px; color:#fff;">
                 <div style="font-size:12px; letter-spacing:0.12em; text-transform:uppercase; color:#9ca3af;">IdentifiKte Events</div>
@@ -147,7 +128,7 @@ const buildRegistrationQrEmailHtml = ({ registration, event }) => {
                             <div style="font-size:14px; line-height:1.7; color:#374151;">
                               <div><strong>Fecha:</strong> ${eventDates}</div>
                               <div><strong>Ubicacion:</strong> ${eventLocation}</div>
-                              ${qrCode ? `<div><strong>Codigo:</strong> ${qrCode}</div>` : ''}
+                              ${qrCode ? \`<div><strong>Codigo:</strong> \${qrCode}</div>\` : ''}
                             </div>
                           </td>
                         </tr>
@@ -163,21 +144,24 @@ const buildRegistrationQrEmailHtml = ({ registration, event }) => {
                   </tr>
                   <tr>
                     <td style="padding-top:6px;">
+                      <div style="margin:16px 0 24px 0; text-align:center;">
+                        ${frontendUrl ? \`<a href="\${frontendUrl}/wallet" style="display:inline-block; background:#111827; color:#fff; text-decoration:none; padding:12px 20px; border-radius:10px; font-weight:600; font-size:14px;">Ver en la Billetera</a>\` : ''}
+                      </div>
                       <div style="font-size:14px; line-height:1.7; color:#4b5563;">
                         Si necesitas volver a abrir la plataforma, usa este enlace:
-                        ${frontendUrl ? `<a href="${frontendUrl}" style="color:#0f766e; text-decoration:none;">${frontendUrl}</a>` : 'Consulta con el equipo de acreditacion.'}
+                        ${frontendUrl ? \`<a href="\${frontendUrl}" style="color:#0f766e; text-decoration:none;">\${frontendUrl}</a>\` : 'Consulta con el equipo de acreditacion.'}
                       </div>
                     </td>
                   </tr>
                 </table>
               </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
-  </body>
-</html>`;
+            </tr>`;
+
+  return wrapEmailHtml({
+    title: 'Tu QR esta listo',
+    preheader: \`Confirmamos tu pago para \${eventName}. Abre este correo para ver tu código QR de acceso.\`,
+    content
+  });
 };
 
 const buildEmailSubject = ({ registration, event }) =>

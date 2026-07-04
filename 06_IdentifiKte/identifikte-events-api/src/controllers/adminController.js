@@ -3,6 +3,7 @@ const { AppError } = require('../middleware/errorHandler');
 const { registrationSortFields } = require('../validation/requestSchemas');
 const { ensureRegistrationQrCode } = require('../services/registrationQrCode');
 const { queueRegistrationQrEmail } = require('../services/registrationEmail');
+const { verifyQrPayload } = require('../services/qrCrypto');
 
 const registrationSortColumns = registrationSortFields.reduce((acc, field) => {
   acc[field] = field;
@@ -16,10 +17,10 @@ const normalizeScannerCode = (value) => {
   if (!trimmed) return '';
 
   if (trimmed.toLowerCase().startsWith(SCANNER_QR_PREFIX)) {
-    return trimmed.slice(SCANNER_QR_PREFIX.length).trim().toLowerCase();
+    return trimmed.slice(SCANNER_QR_PREFIX.length).trim();
   }
 
-  return trimmed.toLowerCase();
+  return trimmed;
 };
 
 const buildEventFromRegistrationRow = (row) => ({
@@ -332,21 +333,32 @@ const scanRegistration = async (req, res, next) => {
       throw new AppError('Codigo QR requerido', 400, 'VALIDATION_ERROR');
     }
 
+    let targetRegistrationId = null;
+    
+    // Parse the code
+    if (normalizedCode.startsWith('idk:v1:')) {
+      const eventResult = await db.pool.query('SELECT settings FROM events WHERE id = $1', [eventId]);
+      const event = eventResult.rows[0];
+      const secret = event?.settings?.qr_secret || process.env.JWT_SECRET || 'fallback-qr-secret-123';
+      
+      const payload = verifyQrPayload(normalizedCode, secret);
+      if (!payload || payload.eventId !== eventId) {
+        throw new AppError('Codigo QR invalido o corrupto', 400, 'INVALID_QR_PAYLOAD');
+      }
+      targetRegistrationId = payload.registrationId;
+    } else {
+      // Legacy QR code path (fallback if still using old QR string)
+      targetRegistrationId = normalizedCode;
+    }
+
     // 1. Intentar actualizar de forma atómica (Happy path)
+    const updateQuery = targetRegistrationId === normalizedCode 
+      ? `UPDATE registrations SET checked_in = TRUE, checked_in_at = NOW(), updated_at = NOW() WHERE event_id = $1 AND qr_code = $2 AND payment_status = 'paid' AND checked_in = FALSE RETURNING id, full_name, email, ticket_type, payment_status, checked_in, checked_in_at`
+      : `UPDATE registrations SET checked_in = TRUE, checked_in_at = NOW(), updated_at = NOW() WHERE event_id = $1 AND id = $2 AND payment_status = 'paid' AND checked_in = FALSE RETURNING id, full_name, email, ticket_type, payment_status, checked_in, checked_in_at`;
+
     const updateResult = await db.pool.query(
-      `
-        UPDATE registrations
-        SET checked_in = TRUE,
-            checked_in_at = NOW(),
-            updated_at = NOW()
-        WHERE event_id = $1 
-          AND qr_code = $2 
-          AND payment_status = 'paid' 
-          AND checked_in = FALSE
-        RETURNING 
-          id, full_name, email, ticket_type, payment_status, checked_in, checked_in_at
-      `,
-      [eventId, normalizedCode]
+      updateQuery,
+      [eventId, targetRegistrationId]
     );
 
     if (updateResult.rows.length > 0) {
@@ -384,21 +396,14 @@ const scanRegistration = async (req, res, next) => {
     }
 
     // 2. Si no se actualizó, averiguamos por qué (Fallbacks lentos pero poco frecuentes)
-    const checkResult = await db.pool.query(
-      `
-        SELECT
-          id,
-          full_name,
-          email,
-          ticket_type,
-          payment_status,
-          checked_in,
-          checked_in_at
-        FROM registrations
-        WHERE event_id = $1 AND qr_code = $2
-      `,
-      [eventId, normalizedCode]
-    );
+      const getQuery = targetRegistrationId === normalizedCode 
+        ? `SELECT id, full_name, email, ticket_type, payment_status, checked_in, checked_in_at FROM registrations WHERE event_id = $1 AND qr_code = $2`
+        : `SELECT id, full_name, email, ticket_type, payment_status, checked_in, checked_in_at FROM registrations WHERE event_id = $1 AND id = $2`;
+        
+      const checkResult = await db.pool.query(
+        getQuery,
+        [eventId, targetRegistrationId]
+      );
 
     const registration = checkResult.rows[0];
 

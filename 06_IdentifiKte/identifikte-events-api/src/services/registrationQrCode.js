@@ -2,12 +2,17 @@ const crypto = require('crypto');
 const QRCode = require('qrcode');
 const { AppError } = require('../middleware/errorHandler');
 const StorageFactory = require('./storage/StorageFactory');
+const { generateQrPayload } = require('./qrCrypto');
 
 const QR_GENERATION_ATTEMPTS = 5;
 
 const buildQrCodeValue = (qrCode) => `identifikte:${qrCode}`;
 
-const getQrKey = (qrCode) => `qr-codes/${qrCode}.png`;
+const getQrKey = (qrCode) => {
+  // Use a hash for the filename to keep it clean, since qrCode is now a long string with colons
+  const hash = crypto.createHash('md5').update(qrCode).digest('hex');
+  return `qr-codes/${hash}.png`;
+};
 
 const buildQrImageUrl = (qrCode) => StorageFactory.getInstance().getPublicUrl(getQrKey(qrCode));
 
@@ -60,7 +65,12 @@ const ensureRegistrationQrCode = async (client, registration) => {
   }
 
   for (let attempt = 1; attempt <= QR_GENERATION_ATTEMPTS; attempt += 1) {
-    const qrCode = crypto.randomUUID().replace(/-/g, '');
+    // Generate HMAC payload
+    const eventResult = await client.query('SELECT settings FROM events WHERE id = $1', [registration.event_id]);
+    const event = eventResult.rows[0];
+    const secret = event?.settings?.qr_secret || process.env.JWT_SECRET || 'fallback-qr-secret-123';
+    
+    const qrCode = generateQrPayload(registration.event_id, registration.id, secret);
     const qrKey = getQrKey(qrCode);
     const qrImageUrl = buildQrImageUrl(qrCode);
 

@@ -1,0 +1,51 @@
+const crypto = require('crypto');
+
+// Generate the QR payload with an HMAC signature
+// format: idk:v1:{eventId}:{registrationId}:{signature}
+const generateQrPayload = (eventId, registrationId, secret) => {
+  if (!eventId || !registrationId || !secret) {
+    throw new Error('eventId, registrationId, and secret are required to generate QR payload');
+  }
+  
+  const dataToSign = `${eventId}:${registrationId}`;
+  const hmac = crypto.createHmac('sha256', secret);
+  hmac.update(dataToSign);
+  
+  // Use a truncated base64 string for the signature to keep QR code size small and scannable
+  // 16 bytes (22 chars in base64) is plenty of security against random guessing
+  const signature = hmac.digest('base64').substring(0, 22).replace(/\+/g, '-').replace(/\//g, '_');
+  
+  return `idk:v1:${eventId}:${registrationId}:${signature}`;
+};
+
+// Verify the QR payload signature
+const verifyQrPayload = (payload, secret) => {
+  if (!payload || typeof payload !== 'string') return null;
+  
+  const parts = payload.split(':');
+  if (parts.length !== 5 || parts[0] !== 'idk' || parts[1] !== 'v1') {
+    return null; // Invalid format
+  }
+  
+  const eventId = parts[2];
+  const registrationId = parts[3];
+  const signature = parts[4];
+  
+  // Re-generate the expected signature
+  const expectedPayload = generateQrPayload(eventId, registrationId, secret);
+  
+  if (payload !== expectedPayload) {
+    return null; // Signature mismatch
+  }
+  
+  return {
+    eventId,
+    registrationId,
+    signature
+  };
+};
+
+module.exports = {
+  generateQrPayload,
+  verifyQrPayload
+};

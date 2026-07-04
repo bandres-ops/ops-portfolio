@@ -3,8 +3,9 @@ import { MobileShell } from '../components/layout/MobileShell';
 import { useAuth } from '../context/AuthContext';
 import { QRCodeSVG } from 'qrcode.react';
 import { EmptyState } from '../components/ui/EmptyState';
-import { useRef, useState } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import * as htmlToImage from 'html-to-image';
+import api from '../services/api';
 
 export default function Wallet() {
   const { user } = useAuth();
@@ -12,8 +13,36 @@ export default function Wallet() {
   const [copied, setCopied] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
-  
-  const activeRegistrations = user?.Registrations?.filter(r => r.payment_status === 'paid' || r.payment_status === 'pending') || [];
+  const [activeRegistrations, setActiveRegistrations] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchTickets = async () => {
+      try {
+        const { data } = await api.get('/api/attendee/profile/history');
+        // use activeTickets and map them as expected
+        const tickets = data?.data?.activeTickets || [];
+        // The API returns event_name, start_date, location inside the ticket object directly
+        // So we need to format it to match the expected structure: r.Event.name
+        const formatted = tickets.map(t => ({
+          ...t,
+          qr_payload: t.qr_payload,
+          Event: {
+            name: t.event_name,
+            start_date: t.start_date,
+            location: t.location
+          }
+        }));
+        setActiveRegistrations(formatted);
+      } catch (err) {
+        console.error('Error fetching tickets', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchTickets();
+  }, []);
+
   const activeReg = activeRegistrations[currentIndex];
 
   const handleNext = () => {
@@ -96,7 +125,9 @@ export default function Wallet() {
 
   return (
     <MobileShell>
-      {!activeReg ? (
+      {loading ? (
+        <div className="p-8 text-center"><p className="text-text-secondary font-bold">Cargando tus entradas...</p></div>
+      ) : !activeReg ? (
         <EmptyState 
           icon={QrCode}
           title="Sin Entradas Activas"
@@ -155,7 +186,7 @@ export default function Wallet() {
             
             <div className="flex justify-center mb-8 relative z-10">
               <div className="p-4 bg-white rounded-2xl shadow-sm border border-border-default/50">
-                <QRCodeSVG value={activeReg.id} size={220} level="H" includeMargin={false} />
+                <QRCodeSVG value={activeReg.qr_payload || activeReg.id} size={220} level="H" includeMargin={false} />
               </div>
             </div>
 

@@ -54,21 +54,27 @@ export default function Profile() {
     const now = new Date();
 
     return all.map(item => {
-      let status = 'upcoming';
       const isPast = new Date(item.end_date) < now;
-      
-      if (item.payment_status === 'pending') {
-        status = 'pending';
-      } else if (item.payment_status !== 'paid' || item.payment_status === 'refunded') {
-        status = 'cancelled';
-      } else if (item.checked_in) {
-        status = 'used';
-      } else if (isPast) {
-        status = 'past';
+      let _status;
+
+      // FIX: mirrors Wallet.jsx — correct precedence, refunded is its own state
+      if (['rejected', 'cancelled', 'charged_back'].includes(item.payment_status)) {
+        _status = 'cancelled';
+      } else if (item.payment_status === 'refunded') {
+        _status = 'refunded';
+      } else if (item.payment_status === 'pending') {
+        _status = 'pending';
+      } else if (item.payment_status === 'paid' && item.checked_in) {
+        _status = 'used';
+      } else if (item.payment_status === 'paid' && isPast) {
+        _status = 'past';
+      } else if (item.payment_status === 'paid') {
+        _status = 'upcoming';
       } else {
-        status = 'upcoming';
+        _status = 'unknown';
       }
-      return { ...item, _status: status };
+
+      return { ...item, _status };
     }).filter(item => {
       if (historySearch && !item.event_name?.toLowerCase().includes(historySearch.toLowerCase())) {
         return false;
@@ -77,6 +83,7 @@ export default function Profile() {
       return item._status === historyFilter;
     });
   })();
+
 
   const handleUpdateProfile = async (e) => {
     e.preventDefault();

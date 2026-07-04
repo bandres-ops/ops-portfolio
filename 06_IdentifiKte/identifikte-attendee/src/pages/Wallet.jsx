@@ -14,41 +14,50 @@ export default function Wallet() {
   const [isDownloading, setIsDownloading] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [allTickets, setAllTickets] = useState([]);
-  const [walletFilter, setWalletFilter] = useState('upcoming'); // upcoming, past, used, cancelled
+  const [walletFilter, setWalletFilter] = useState('all'); // FIX: default 'all' so pending payments are visible
   const [loading, setLoading] = useState(true);
-  const [transferTicket, setTransferTicket] = useState(null); // ticket being transferred
+  const [fetchError, setFetchError] = useState(false);
+  const [transferTicket, setTransferTicket] = useState(null);
   const [transferEmail, setTransferEmail] = useState('');
   const [transferLoading, setTransferLoading] = useState(false);
   const [transferSuccess, setTransferSuccess] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     const fetchTickets = async () => {
+      setFetchError(false);
       try {
         const { data } = await api.get('/api/attendee/profile/history');
         const tickets = data?.data?.allPurchases || [];
         const formatted = tickets.map(t => {
-          let status = 'upcoming';
           const isPast = new Date(t.end_date) < new Date();
-          
-          if (t.payment_status === 'pending') {
-            status = 'pending';
-          } else if (t.payment_status !== 'paid' || t.payment_status === 'refunded') {
-            status = 'cancelled';
-          } else if (t.checked_in) {
-            status = 'used';
-          } else if (isPast) {
-            status = 'past';
+          let _status;
+
+          // FIX: correct precedence — refunded is its own state, not 'cancelled'
+          if (['rejected', 'cancelled', 'charged_back'].includes(t.payment_status)) {
+            _status = 'cancelled';
+          } else if (t.payment_status === 'refunded') {
+            _status = 'refunded';
+          } else if (t.payment_status === 'pending') {
+            _status = 'pending';
+          } else if (t.payment_status === 'paid' && t.checked_in) {
+            _status = 'used';
+          } else if (t.payment_status === 'paid' && isPast) {
+            _status = 'past';
+          } else if (t.payment_status === 'paid') {
+            _status = 'upcoming';
           } else {
-            status = 'upcoming';
+            _status = 'unknown';
           }
 
           return {
             ...t,
-            _status: status,
+            _status,
             qr_payload: t.qr_payload,
             Event: {
               name: t.event_name,
               start_date: t.start_date,
+              end_date: t.end_date,
               location: t.location
             }
           };
@@ -56,12 +65,13 @@ export default function Wallet() {
         setAllTickets(formatted);
       } catch (err) {
         console.error('Error fetching tickets', err);
+        setFetchError(true); // FIX: surface error to user
       } finally {
         setLoading(false);
       }
     };
     fetchTickets();
-  }, []);
+  }, [retryCount]);
 
   const handleShare = async (ticket) => {
     const text = `Mi entrada para ${ticket.Event?.name || 'Evento'}. Código: ${ticket.id.slice(0, 13).toUpperCase()}`;
@@ -105,9 +115,9 @@ export default function Wallet() {
     navigator.clipboard.writeText(url).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-      alert('¡Enlace de tus entradas copiado al portapapeles!');
+      // FIX: use internal copied state toast instead of alert()
     }).catch(() => {
-      alert('No se pudo copiar el enlace.');
+      // silently fail — browser will show its own feedback
     });
   };
 
@@ -122,7 +132,10 @@ export default function Wallet() {
     }
 
     const startDate = new Date(ticket.Event.start_date);
-    const endDate = new Date(startDate.getTime() + 2 * 60 * 60 * 1000);
+    // FIX: use real event end_date instead of hardcoded +2h
+    const endDate = ticket.Event.end_date
+      ? new Date(ticket.Event.end_date)
+      : new Date(startDate.getTime() + 2 * 60 * 60 * 1000);
 
     const formatICSDate = (date) => {
       return date.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
@@ -246,6 +259,7 @@ export default function Wallet() {
       case 'pending': return 'bg-semantic-warning/20 text-semantic-warning-dark border-semantic-warning/30';
       case 'used': return 'bg-brand-secondary/20 text-brand-secondary border-brand-secondary/30';
       case 'cancelled': return 'bg-semantic-error/20 text-semantic-error border-semantic-error/30';
+      case 'refunded': return 'bg-blue-500/20 text-blue-400 border-blue-500/30';
       case 'past': return 'bg-surface-overlay text-text-secondary border-border-default/30';
       default: return 'bg-surface-overlay text-text-secondary border-border-default/30';
     }
@@ -256,9 +270,13 @@ export default function Wallet() {
       case 'upcoming': return 'Activo';
       case 'pending': return 'Pago Pendiente';
       case 'used': return 'Utilizado';
-      case 'cancelled': return 'Cancelado/Rechazado';
+      case 'cancelled': return 'Cancelado';
+      case 'refunded': return 'Reembolsado';
       case 'past': return 'Finalizado';
       default: return 'Desconocido';
+    }
+  };
+
   const filteredTickets = allTickets.filter(t => {
     if (walletFilter === 'all') return true;
     return t._status === walletFilter;
@@ -267,16 +285,72 @@ export default function Wallet() {
   return (
     <MobileShell>
       {loading ? (
-        <div className="p-8 text-center"><p className="text-text-secondary font-bold">Cargando tus entradas...</p></div>
+        <div className="p-8 text-center">
+          <Loader2 size={28} className="animate-spin text-brand-primary mx-auto mb-2" />
+          <p className="text-text-secondary font-bold">Cargando tus entradas...</p>
+        </div>
+      ) : fetchError ? (
+        // BLOCKER FIX: surface network errors instead of silently showing empty state
+        <div className="flex flex-col items-center justify-center py-16 px-6 text-center gap-4">
+          <div className="w-14 h-14 rounded-full bg-semantic-error/10 flex items-center justify-center">
+            <X size={28} className="text-semantic-error" />
+          </div>
+          <div>
+            <h2 className="font-black text-lg mb-1">No pudimos cargar tus entradas</h2>
+            <p className="text-text-secondary text-sm">Verifica tu conexión y vuelve a intentar.</p>
+          </div>
+          <button
+            onClick={() => { setLoading(true); setFetchError(false); setRetryCount(c => c + 1); }}
+            className="bg-brand-primary text-[#0a0a0a] px-6 py-2.5 rounded-xl font-black text-sm"
+          >
+            Reintentar
+          </button>
+        </div>
       ) : (
         <div className="flex flex-col pb-8 px-4 w-full max-w-md mx-auto">
-          <h1 className="text-2xl font-black mb-4">Tus Entradas</h1>
-          
+          <div className="flex justify-between items-center mb-4">
+            <h1 className="text-2xl font-black">Mis Entradas</h1>
+            {copied && (
+              <span className="text-xs font-bold text-brand-primary animate-in fade-in duration-200">¡Copiado!</span>
+            )}
+          </div>
+
+          {/* Filter tabs */}
+          <div className="flex gap-2 overflow-x-auto pb-3 mb-4 scrollbar-none -mx-1 px-1">
+            {[
+              { key: 'all', label: 'Todas' },
+              { key: 'upcoming', label: 'Próximas' },
+              { key: 'pending', label: 'Pendientes' },
+              { key: 'used', label: 'Usadas' },
+              { key: 'past', label: 'Pasadas' },
+              { key: 'cancelled', label: 'Canceladas' },
+              { key: 'refunded', label: 'Reembolsadas' },
+            ].map(f => (
+              <button
+                key={f.key}
+                onClick={() => setWalletFilter(f.key)}
+                className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                  walletFilter === f.key
+                    ? 'bg-brand-primary text-[#0a0a0a]'
+                    : 'bg-surface-elevated text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                {f.label}
+                {f.key !== 'all' && allTickets.filter(t => t._status === f.key).length > 0 && (
+                  <span className="ml-1 opacity-70">({allTickets.filter(t => t._status === f.key).length})</span>
+                )}
+              </button>
+            ))}
+          </div>
+
           {filteredTickets.length === 0 ? (
             <EmptyState 
               icon={QrCode}
-              title="Sin Entradas"
-              message="No tienes entradas en esta categoría en este momento."
+              title={walletFilter === 'all' ? 'Sin Entradas' : 'Sin resultados'}
+              message={walletFilter === 'all'
+                ? 'Registrate en un evento para ver tus entradas acá.'
+                : `No tienes entradas con estado "${walletFilter}". Proba otro filtro.`
+              }
             />
           ) : (
             <div className="flex flex-col gap-5">
@@ -336,38 +410,39 @@ export default function Wallet() {
                       <div className="grid grid-cols-4 gap-2">
                         <button 
                           onClick={() => handleShare(ticket)}
-                          className="flex flex-col items-center justify-center gap-1.5 bg-surface-elevated hover:bg-border-default/40 py-2.5 rounded-xl transition-colors border border-border-default/30"
-                          title="Compartir"
+                          aria-label="Compartir entrada"
+                          className="flex flex-col items-center justify-center gap-1.5 bg-surface-elevated hover:bg-border-default/40 py-3 rounded-xl transition-colors border border-border-default/30"
                         >
                           <Share2 size={18} className="text-brand-primary" />
-                          <span className="text-[9px] font-bold text-text-secondary uppercase">Compartir</span>
+                          {/* BLOCKER FIX: 9px → 11px min readable size */}
+                          <span className="text-[11px] font-bold text-text-secondary uppercase">Compartir</span>
                         </button>
                         
                         <button 
                           onClick={() => handleDownload(ticket)}
-                          className="flex flex-col items-center justify-center gap-1.5 bg-surface-elevated hover:bg-border-default/40 py-2.5 rounded-xl transition-colors border border-border-default/30"
-                          title="Descargar"
+                          aria-label="Descargar entrada como imagen"
+                          className="flex flex-col items-center justify-center gap-1.5 bg-surface-elevated hover:bg-border-default/40 py-3 rounded-xl transition-colors border border-border-default/30"
                         >
                           <Download size={18} className="text-brand-primary" />
-                          <span className="text-[9px] font-bold text-text-secondary uppercase">Descargar</span>
+                          <span className="text-[11px] font-bold text-text-secondary uppercase">Descargar</span>
                         </button>
                         
                         <button 
                           onClick={() => handleDirections(ticket)}
-                          className="flex flex-col items-center justify-center gap-1.5 bg-surface-elevated hover:bg-border-default/40 py-2.5 rounded-xl transition-colors border border-border-default/30"
-                          title="Cómo llegar"
+                          aria-label="Cómo llegar al evento"
+                          className="flex flex-col items-center justify-center gap-1.5 bg-surface-elevated hover:bg-border-default/40 py-3 rounded-xl transition-colors border border-border-default/30"
                         >
                           <Map size={18} className="text-brand-primary" />
-                          <span className="text-[9px] font-bold text-text-secondary uppercase">Llegar</span>
+                          <span className="text-[11px] font-bold text-text-secondary uppercase">Llegar</span>
                         </button>
 
                         <button 
                           onClick={() => handleCalendar(ticket)}
-                          className="flex flex-col items-center justify-center gap-1.5 bg-surface-elevated hover:bg-border-default/40 py-2.5 rounded-xl transition-colors border border-border-default/30"
-                          title="Calendario"
+                          aria-label="Agregar al calendario"
+                          className="flex flex-col items-center justify-center gap-1.5 bg-surface-elevated hover:bg-border-default/40 py-3 rounded-xl transition-colors border border-border-default/30"
                         >
                           <CalendarPlus size={18} className="text-brand-primary" />
-                          <span className="text-[9px] font-bold text-text-secondary uppercase">Calendario</span>
+                          <span className="text-[11px] font-bold text-text-secondary uppercase">Calendario</span>
                         </button>
                       </div>
 

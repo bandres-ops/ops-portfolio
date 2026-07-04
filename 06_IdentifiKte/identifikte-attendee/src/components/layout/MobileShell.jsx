@@ -24,11 +24,18 @@ export function MobileShell({ children }) {
         </NavLink>
         
         <NavLink 
-          to="/wallet" 
-          className="relative -top-3 w-14 h-14 rounded-full bg-gradient-to-br from-brand-primary to-brand-secondary flex items-center justify-center text-text-inverse shadow-[0_8px_16px_rgba(139,92,246,0.4)] transition-transform hover:scale-105 active:scale-95" 
+          to="/wallet"
           aria-label="Mis Entradas"
         >
-          <Wallet size={28} />
+          {({ isActive }) => (
+            <div className={`relative -top-3 w-14 h-14 rounded-full flex items-center justify-center shadow-[0_8px_16px_rgba(139,92,246,0.4)] transition-transform hover:scale-105 active:scale-95 ${
+              isActive
+                ? 'bg-gradient-to-br from-brand-primary to-brand-secondary ring-2 ring-brand-primary ring-offset-2 ring-offset-surface-base'
+                : 'bg-gradient-to-br from-brand-primary to-brand-secondary'
+            }`}>
+              <Wallet size={28} className="text-text-inverse" />
+            </div>
+          )}
         </NavLink>
         
         <NavLink 

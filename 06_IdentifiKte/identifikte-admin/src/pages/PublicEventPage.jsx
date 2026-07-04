@@ -114,7 +114,7 @@ export default function PublicEventPage() {
   const [formData, setFormData] = useState({});
   const [fieldErrors, setFieldErrors] = useState({});
   const [currentSectionIndex, setCurrentSectionIndex] = useState(0);
-  const [sectionHistory, setSectionHistory] = useState([]); // to go back
+  const [sectionHistory, setSectionHistory] = useState([]);
 
   const [emailExists, setEmailExists] = useState(false);
   const [checkingEmail, setCheckingEmail] = useState(false);
@@ -123,6 +123,8 @@ export default function PublicEventPage() {
   const [pollingCount, setPollingCount] = useState(0);
   const [registrationId, setRegistrationId] = useState(null);
   const [rawMpStatus, setRawMpStatus] = useState(null);
+  // FIX: use ref to prevent stale closure race condition in polling
+  const intervalRef = useRef(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -155,6 +157,10 @@ export default function PublicEventPage() {
     let intervalId;
 
     if (paymentStatus === 'verifying' && registrationId) {
+      // FIX: guard with ref to avoid duplicate intervals and stale closures
+      if (intervalRef.current) clearInterval(intervalRef.current);
+      let count = 0;
+
       const checkStatus = async () => {
         try {
           const res = await api.get(`/api/public/registrations/${registrationId}/status`);
@@ -165,7 +171,7 @@ export default function PublicEventPage() {
           if (status === 'paid' || mp_status === 'approved') {
             setSuccessMessage('¡Pago exitoso! Tu inscripción ha sido confirmada.');
             setPaymentStatus('approved');
-            clearInterval(intervalId);
+            clearInterval(intervalRef.current);
           } else if (status === 'failed' || status === 'refunded' || ['rejected', 'cancelled', 'refunded', 'charged_back'].includes(mp_status)) {
             const errorMessages = {
               rejected: 'El pago fue rechazado. Intenta con otro medio de pago.',
@@ -175,32 +181,29 @@ export default function PublicEventPage() {
             };
             setFormError(errorMessages[mp_status] || 'El pago falló o fue cancelado.');
             setPaymentStatus('rejected');
-            clearInterval(intervalId);
+            clearInterval(intervalRef.current);
           } else {
-            setPollingCount(prev => {
-              if (prev >= 10) { // Timeout after ~30s
-                clearInterval(intervalId);
-                const isProcess = mp_status === 'in_process' || mp_status === 'authorized';
-                setSuccessMessage(isProcess 
-                  ? 'Estamos procesando tu pago. Puede demorar unos minutos.' 
-                  : 'Tu pago está pendiente. Es normal si elegiste pagar en efectivo.');
-                setPaymentStatus('pending');
-                return prev;
-              }
-              return prev + 1;
-            });
+            count += 1;
+            if (count >= 10) { // Timeout after ~30s
+              clearInterval(intervalRef.current);
+              const isProcess = mp_status === 'in_process' || mp_status === 'authorized';
+              setSuccessMessage(isProcess 
+                ? 'Estamos procesando tu pago. Puede demorar unos minutos.' 
+                : 'Tu pago está pendiente. Es normal si elegiste pagar en efectivo.');
+              setPaymentStatus('pending');
+            }
           }
         } catch (err) {
           console.error('Error polling status', err);
         }
       };
 
-      intervalId = setInterval(checkStatus, 3000);
       checkStatus(); // trigger immediately
+      intervalRef.current = setInterval(checkStatus, 3000);
     }
 
     return () => {
-      if (intervalId) clearInterval(intervalId);
+      if (intervalRef.current) clearInterval(intervalRef.current);
     };
   }, [paymentStatus, registrationId]);
 
@@ -500,9 +503,10 @@ export default function PublicEventPage() {
         />
       )}
       <header className="absolute top-0 w-full z-50">
-        <div className="max-w-3xl mx-auto px-6 py-4 flex items-center justify-center opacity-40 pointer-events-none">
-          <img src={logo} alt="IdentifiKte logo" className="w-5 h-5 grayscale opacity-70" />
-          <span className="font-bold text-sm tracking-widest uppercase ml-2 text-text-tertiary">IdentifiKte</span>
+        {/* FIX: increased visibility — branding was opacity-40 which looked like phishing */}
+        <div className="max-w-3xl mx-auto px-6 py-4 flex items-center justify-center gap-2">
+          <img src={logo} alt="IdentifiKte logo" className="w-5 h-5 opacity-60" />
+          <span className="font-bold text-sm tracking-widest uppercase text-text-tertiary opacity-80">IdentifiKte</span>
         </div>
       </header>
 
@@ -615,7 +619,15 @@ export default function PublicEventPage() {
                   {config.showWallet && (
                     <div className="mt-8">
                       <a 
-                        href={import.meta.env.VITE_ATTENDEE_APP_URL || 'http://localhost:5173'} 
+                        href={import.meta.env.VITE_ATTENDEE_APP_URL || '#'}
+                        onClick={(e) => {
+                          // FIX: guard against localhost leaking to prod
+                          const url = import.meta.env.VITE_ATTENDEE_APP_URL;
+                          if (!url || url.includes('localhost')) {
+                            e.preventDefault();
+                            alert('Inicia sesión en la app de IdentifiKte para ver tus entradas.');
+                          }
+                        }}
                         className="inline-flex items-center gap-2 bg-brand-primary text-[#0a0a0a] px-8 py-3.5 rounded-2xl font-black text-lg hover:bg-brand-secondary transition-colors"
                       >
                         Abrir Mis Entradas
@@ -657,6 +669,14 @@ export default function PublicEventPage() {
                 <div className="flex items-start gap-3 p-4 mb-6 bg-semantic-warning/10 border border-semantic-warning/30 text-semantic-warning-dark rounded-xl text-sm font-medium">
                   <AlertCircle size={18} className="shrink-0 mt-0.5" />
                   <span>Este evento se encuentra en modo borrador. Las inscripciones están deshabilitadas. Para publicarlo, cambia su estado a "Activo" en la configuración.</span>
+                </div>
+              )}
+
+              {/* FIX: show total price from step 1 so user doesn't discover cost at last step */}
+              {totalAmount > 0 && (
+                <div className="flex items-center justify-between px-4 py-2.5 mb-6 bg-brand-primary/10 border border-brand-primary/20 rounded-xl">
+                  <span className="text-sm font-bold text-text-secondary">Total a pagar</span>
+                  <span className="text-base font-black text-brand-primary">{currencyFormatter.format(totalAmount)}</span>
                 </div>
               )}
 

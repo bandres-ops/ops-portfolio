@@ -1,0 +1,2 @@
+ALTER TABLE plans DROP COLUMN IF EXISTS interval_count;
+ALTER TABLE plans DROP COLUMN IF EXISTS interval_type;

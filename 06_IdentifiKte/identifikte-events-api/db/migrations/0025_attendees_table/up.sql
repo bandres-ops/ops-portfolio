@@ -1,4 +1,4 @@
-CREATE TABLE attendees (
+CREATE TABLE IF NOT EXISTS attendees (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     email VARCHAR(255) NOT NULL UNIQUE,
     full_name VARCHAR(255) NOT NULL,
@@ -7,4 +7,4 @@ CREATE TABLE attendees (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX idx_attendees_email ON attendees (email);
+CREATE INDEX IF NOT EXISTS idx_attendees_email ON attendees (email);

@@ -121,10 +121,10 @@ const changePlan = async (organizationId, newPlanId) => {
       const newSubResult = await client.query(
         `
           INSERT INTO subscriptions (organization_id, plan_id, status, current_period_start, current_period_end)
-          VALUES ($1, $2, 'active', NOW(), NOW() + INTERVAL '1 month')
+          VALUES ($1, $2, 'active', NOW(), NOW() + ($3 || ' ' || $4)::interval)
           RETURNING *
         `,
-        [organizationId, newPlanId]
+        [organizationId, newPlanId, newPlan.interval_count || 1, newPlan.interval_type || 'months']
       );
 
       await client.query(
@@ -147,8 +147,10 @@ const changePlan = async (organizationId, newPlanId) => {
     let subscriptionCheckoutUrl = null;
 
     if (!currentSub && Number(newPlan.price) > 0) {
+      // Find the active subscription again since newSubResult is scoped
+      const activeSubQuery = await client.query(`SELECT id FROM subscriptions WHERE organization_id = $1 AND status = 'active'`, [organizationId]);
       // It's a brand new subscription and not a free plan
-      const checkoutRes = await mpAdapter.createSubscriptionCheckout({ id: newSubResult.rows[0].id }, newPlan);
+      const checkoutRes = await mpAdapter.createSubscriptionCheckout({ id: activeSubQuery.rows[0].id }, newPlan);
       subscriptionCheckoutUrl = checkoutRes.checkoutUrl;
       
       // Save provider_subscription_id mapping in metadata or similar, but we use external_reference in MP

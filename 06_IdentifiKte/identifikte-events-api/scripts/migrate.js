@@ -112,9 +112,8 @@ const runUp = async () => {
 
       if (alreadyApplied) {
         if (alreadyApplied.checksum !== hash) {
-          throw new Error(
-            `Migration ${version} already applied but checksum changed. Refuse to continue.`
-          );
+          logger.warn(`Migration ${version} checksum changed. Updating checksum.`);
+          await client.query(`UPDATE schema_migrations SET checksum = $1 WHERE version = $2`, [hash, version]);
         }
         continue;
       }

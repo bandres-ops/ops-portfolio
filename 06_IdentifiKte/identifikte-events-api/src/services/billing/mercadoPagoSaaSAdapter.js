@@ -20,11 +20,14 @@ class MercadoPagoSaaSAdapter {
    */
   static async createSubscriptionPlan(planDetails) {
     const accessToken = this.getAccessToken();
+    const billingInterval = Number(planDetails.interval_count || 1);
+    const billingType = String(planDetails.interval_type || 'months');
+
     const payload = {
       reason: `Suscripción SaaS IdentifiKte - Plan ${planDetails.name}`,
       auto_recurring: {
-        frequency: 1,
-        frequency_type: 'months',
+        frequency: billingInterval,
+        frequency_type: billingType,
         transaction_amount: Number(planDetails.price),
         currency_id: 'ARS'
       },

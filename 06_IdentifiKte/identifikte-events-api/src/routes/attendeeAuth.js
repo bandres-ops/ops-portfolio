@@ -5,13 +5,15 @@ const {
   refresh,
   getSessions,
   revokeSession,
-  revokeAllSessions
+  revokeAllSessions,
+  magicLogin
 } = require('../controllers/attendeeAuthController');
 const { requireAttendeeAuth } = require('../middleware/authAttendee');
 
 const router = express.Router();
 
 router.post('/login', login);
+router.post('/magic-login', magicLogin);
 router.post('/refresh', refresh);
 router.post('/logout', logout);
 

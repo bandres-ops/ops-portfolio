@@ -215,11 +215,67 @@ const revokeAllSessions = async (req, res, next) => {
   }
 };
 
+const magicLogin = async (req, res, next) => {
+  try {
+    const { token } = req.body;
+    
+    if (!token) {
+      throw new AppError('Magic token requerido', 400, 'MISSING_MAGIC_TOKEN');
+    }
+
+    const jwt = require('jsonwebtoken');
+    const { JWT_SECRET } = require('../config/env');
+    
+    let decoded;
+    try {
+      decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+    } catch {
+      throw new AppError('Magic link inválido o expirado', 401, 'INVALID_MAGIC_LINK');
+    }
+    
+    if (!decoded.email || decoded.type !== 'magic_link') {
+      throw new AppError('Magic link inválido', 401, 'INVALID_MAGIC_LINK_PAYLOAD');
+    }
+
+    const result = await db.query(
+      `SELECT * FROM attendees WHERE email = $1 LIMIT 1`,
+      [decoded.email.toLowerCase().trim()]
+    );
+    const attendee = result.rows[0];
+
+    if (!attendee) {
+      throw new AppError('Cuenta de asistente no encontrada', 404, 'ATTENDEE_NOT_FOUND');
+    }
+
+    const tokens = await loginSession(attendee, req);
+    setRefreshCookie(res, tokens.refreshToken);
+
+    res.json({
+      success: true,
+      data: {
+        user: {
+          id: attendee.id,
+          email: attendee.email,
+          fullName: attendee.full_name,
+          role: 'attendee',
+        },
+        accessToken: tokens.accessToken,
+        tokens: {
+          accessToken: tokens.accessToken,
+        },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   login,
   refresh,
   logout,
   getSessions,
   revokeSession,
-  revokeAllSessions
+  revokeAllSessions,
+  magicLogin
 };

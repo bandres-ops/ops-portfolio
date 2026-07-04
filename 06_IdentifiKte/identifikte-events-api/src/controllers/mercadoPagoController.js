@@ -8,6 +8,9 @@ const { checkOrgLimit } = require('../middleware/checkLimits');
 const mercadoPagoService = require('../services/mercadoPagoService');
 const { logger } = require('../config/logger');
 const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const { JWT_SECRET } = require('../config/env');
+const crypto = require('crypto');
 
 const resolveWebhookPaymentId = (req) =>
   req.body?.data?.id ||
@@ -26,6 +29,22 @@ const buildEventFromRegistrationRow = (row) => ({
   location: row.event_location,
   settings: row.event_settings,
 });
+
+const generateMagicLinkToken = (email) => {
+  return jwt.sign({ email, type: 'magic_link' }, JWT_SECRET, { expiresIn: '15m' });
+};
+
+const ensureGuestAccount = async (client, email, fullName) => {
+  const result = await client.query('SELECT id FROM attendees WHERE email = $1', [email.toLowerCase().trim()]);
+  if (result.rows.length === 0) {
+    const salt = await bcrypt.genSalt(10);
+    const randomPassword = await bcrypt.hash(crypto.randomBytes(16).toString('hex'), salt);
+    await client.query(
+      'INSERT INTO attendees (email, full_name, password_hash) VALUES ($1, $2, $3)',
+      [email.toLowerCase().trim(), fullName, randomPassword]
+    );
+  }
+};
 
 const loadLockedEventWithCapacity = async (client, slug) => {
   const eventResult = await client.query(
@@ -165,17 +184,6 @@ const createRegistrationCheckout = async (req, res, next) => {
       throw new AppError('No hay cupos disponibles', 409, 'SOLD_OUT');
     }
 
-    // Handle Attendee account creation if password is provided
-    if (additionalData.password && !attendeeExists) {
-      const salt = await bcrypt.genSalt(12);
-      const passwordHash = await bcrypt.hash(additionalData.password, salt);
-      
-      await client.query(
-        `INSERT INTO attendees (email, full_name, password_hash) VALUES ($1, $2, $3)`,
-        [email, coreValues.full_name, passwordHash]
-      );
-    }
-    
     // Always remove password from additional_data before saving to registrations table
     delete additionalData.password;
 
@@ -236,6 +244,9 @@ const createRegistrationCheckout = async (req, res, next) => {
       qrResult = await ensureRegistrationQrCode(client, paidRegistration);
 
       if (qrResult) {
+        await ensureGuestAccount(client, paidRegistration.email, paidRegistration.full_name);
+        const magicToken = generateMagicLinkToken(paidRegistration.email);
+
         await queueRegistrationQrEmail(
           {
             registration: {
@@ -246,6 +257,7 @@ const createRegistrationCheckout = async (req, res, next) => {
             },
             event,
             qrImagePath: qrResult.qrImagePath,
+            magicToken
           },
           { client, correlationId: req.correlationId }
         );
@@ -458,11 +470,15 @@ const mercadoPagoWebhook = async (req, res, next) => {
       };
 
       if (currentStatus !== 'paid' || !registration.qr_code) {
+        await ensureGuestAccount(client, emailRegistration.email, emailRegistration.full_name);
+        const magicToken = generateMagicLinkToken(emailRegistration.email);
+
         await queueRegistrationQrEmail(
           {
             registration: emailRegistration,
             event: buildEventFromRegistrationRow(registration),
             qrKey: qrResult.qrKey,
+            magicToken
           },
           { client, correlationId: req.correlationId }
         );

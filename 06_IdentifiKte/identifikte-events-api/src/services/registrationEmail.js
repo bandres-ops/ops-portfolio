@@ -65,13 +65,15 @@ const formatLocation = (location) => {
   return 'Ubicacion a confirmar';
 };
 
-const buildRegistrationQrEmailText = ({ registration, event }) => {
+const buildRegistrationQrEmailText = (payload) => {
+  const { registration, event } = payload;
   const eventName = String(event?.name || 'Tu entrada').trim();
   const fullName = String(registration?.full_name || 'participante').trim();
   const qrCode = String(registration?.qr_code || '').trim();
   const eventDates = formatDateRange(event?.start_date, event?.end_date);
   const eventLocation = formatLocation(event?.location);
   const frontendUrl = String(FRONTEND_URL || '').trim();
+  const magicToken = payload?.magicToken || null;
 
   return [
     `Hola ${fullName},`,
@@ -80,7 +82,9 @@ const buildRegistrationQrEmailText = ({ registration, event }) => {
     `Fecha: ${eventDates}.`,
     `Ubicacion: ${eventLocation}.`,
     qrCode ? `Codigo QR: ${qrCode}.` : null,
-    frontendUrl ? `Si necesitas volver a abrir la web: ${frontendUrl}` : null,
+    magicToken 
+      ? `Si necesitas abrir tu Wallet mágicamente, haz clic aquí: ${frontendUrl}/magic-login?token=${magicToken}`
+      : frontendUrl ? `Si necesitas volver a abrir la web: ${frontendUrl}` : null,
     '',
     'Adjuntamos la imagen del QR en este email.',
   ]
@@ -88,13 +92,15 @@ const buildRegistrationQrEmailText = ({ registration, event }) => {
     .join('\n');
 };
 
-const buildRegistrationQrEmailHtml = ({ registration, event }) => {
+const buildRegistrationQrEmailHtml = (payload) => {
+  const { registration, event } = payload;
   const eventName = escapeHtml(event?.name || 'Tu entrada');
   const fullName = escapeHtml(registration?.full_name || 'participante');
   const qrCode = escapeHtml(registration?.qr_code || '');
   const eventDates = escapeHtml(formatDateRange(event?.start_date, event?.end_date));
   const eventLocation = escapeHtml(formatLocation(event?.location));
   const frontendUrl = escapeHtml(FRONTEND_URL || '');
+  const magicToken = payload?.magicToken || null;
 
   const content = `
             <tr>
@@ -145,7 +151,9 @@ const buildRegistrationQrEmailHtml = ({ registration, event }) => {
                   <tr>
                     <td style="padding-top:6px;">
                       <div style="margin:16px 0 24px 0; text-align:center;">
-                        ${frontendUrl ? '<a href="' + frontendUrl + '/wallet" style="display:inline-block; background:#111827; color:#fff; text-decoration:none; padding:12px 20px; border-radius:10px; font-weight:600; font-size:14px;">Ver en la Billetera</a>' : ''}
+                        ${magicToken 
+                          ? '<a href="' + frontendUrl + '/magic-login?token=' + magicToken + '" style="display:inline-block; background:#111827; color:#fff; text-decoration:none; padding:12px 20px; border-radius:10px; font-weight:600; font-size:14px;">Abrir Billetera Mágicamente</a>' 
+                          : frontendUrl ? '<a href="' + frontendUrl + '/wallet" style="display:inline-block; background:#111827; color:#fff; text-decoration:none; padding:12px 20px; border-radius:10px; font-weight:600; font-size:14px;">Ver en la Billetera</a>' : ''}
                       </div>
                       <div style="font-size:14px; line-height:1.7; color:#4b5563;">
                         Si necesitas volver a abrir la plataforma, usa este enlace:
@@ -167,7 +175,8 @@ const buildRegistrationQrEmailHtml = ({ registration, event }) => {
 const buildEmailSubject = ({ registration, event }) =>
   `Tu QR para ${String(event?.name || registration?.event_name || 'IdentifiKte Events').trim()}`;
 
-const sendRegistrationQrEmail = async ({ registration, event, qrKey }) => {
+const sendRegistrationQrEmail = async (payload) => {
+  const { registration, event, qrKey } = payload;
   const emailTo = String(registration?.email || '').trim();
   if (!emailTo) {
     throw new AppError('La inscripcion no tiene email para enviar el QR', 400, 'REGISTRATION_EMAIL_REQUIRED');
@@ -180,8 +189,8 @@ const sendRegistrationQrEmail = async ({ registration, event, qrKey }) => {
   const qrStream = await StorageFactory.getInstance().getStream(qrKey);
 
   const qrImageFileName = `qr-${String(registration?.qr_code || registration?.id || 'registration')}.png`;
-  const html = buildRegistrationQrEmailHtml({ registration, event });
-  const text = buildRegistrationQrEmailText({ registration, event });
+  const html = buildRegistrationQrEmailHtml({ registration, event, magicToken: payload.magicToken });
+  const text = buildRegistrationQrEmailText({ registration, event, magicToken: payload.magicToken });
 
   const info = await sendMail({
     to: emailTo,

@@ -123,7 +123,7 @@ export default function RegistrationDetailsModal({ registration, isOpen, onClose
                 {registration.full_name}
               </h2>
               <div className="text-xs text-text-tertiary font-mono tracking-widest mt-1 uppercase">
-                GESTIÓN DE TICKET #{getSystemId()}
+                GESTIÓN DE ENTRADA #{getSystemId()}
               </div>
             </div>
           </div>

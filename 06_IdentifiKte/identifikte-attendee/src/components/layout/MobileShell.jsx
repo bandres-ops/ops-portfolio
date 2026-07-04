@@ -26,7 +26,7 @@ export function MobileShell({ children }) {
         <NavLink 
           to="/wallet" 
           className="relative -top-3 w-14 h-14 rounded-full bg-gradient-to-br from-brand-primary to-brand-secondary flex items-center justify-center text-text-inverse shadow-[0_8px_16px_rgba(139,92,246,0.4)] transition-transform hover:scale-105 active:scale-95" 
-          aria-label="Billetera QR"
+          aria-label="Mis Entradas"
         >
           <Wallet size={28} />
         </NavLink>

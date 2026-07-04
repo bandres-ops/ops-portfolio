@@ -586,7 +586,7 @@ export default function PublicEventPage() {
                         href={import.meta.env.VITE_ATTENDEE_APP_URL || 'http://localhost:5173'} 
                         className="inline-flex items-center gap-2 bg-brand-primary text-[#0a0a0a] px-8 py-3.5 rounded-2xl font-black text-lg hover:bg-brand-secondary transition-colors"
                       >
-                        Abrir Billetera QR
+                        Abrir Mis Entradas
                         <ArrowRight size={20} />
                       </a>
                     </div>

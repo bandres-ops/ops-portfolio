@@ -68,7 +68,7 @@ export default function MagicLogin() {
             </div>
             <div>
               <h2 className="text-2xl font-bold text-text-primary mb-2">Iniciando sesión mágicamente...</h2>
-              <p className="text-text-secondary text-sm">Abriendo tu billetera de entradas</p>
+              <p className="text-text-secondary text-sm">Abriendo tus entradas</p>
             </div>
             <Loader2 size={24} className="animate-spin text-brand-primary mt-4" />
           </div>

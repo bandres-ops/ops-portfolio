@@ -384,7 +384,7 @@ export default function Profile() {
 
             {selectedReceipt._status === 'upcoming' && (
               <p className="text-center text-sm text-text-secondary mb-6 px-4">
-                Para ingresar al evento, debes presentar el Código QR desde tu Billetera.
+                Para ingresar al evento, debes presentar el Código QR desde tus Entradas.
               </p>
             )}
 

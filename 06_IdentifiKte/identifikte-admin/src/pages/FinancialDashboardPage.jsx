@@ -271,7 +271,7 @@ export default function FinancialDashboardPage() {
   const scopeTitle = isEventView ? 'Finanzas del evento' : 'Dashboard financiero';
   const scopeSubtitle = isEventView
     ? 'Resumen operativo y financiero del evento seleccionado.'
-    : 'Lectura consolidada de ingresos, cobranzas y tickets de todos los eventos.';
+    : 'Lectura consolidada de ingresos, cobranzas y entradas de todos los eventos.';
 
   const topEvent = report?.topEvent || null;
   const eventCards = useMemo(() => (report?.events || []).slice(0, 8), [report]);
@@ -397,7 +397,7 @@ export default function FinancialDashboardPage() {
               />
               <StatCard
                 icon={Ticket}
-                label="Tickets vendidos"
+                label="Entradas vendidas"
                 value={formatCount(report.summary.ticketsSold)}
                 note="Pagados"
                 colorClass="text-semantic-success"
@@ -405,7 +405,7 @@ export default function FinancialDashboardPage() {
               />
               <StatCard
                 icon={ReceiptText}
-                label="Tickets pendientes"
+                label="Entradas pendientes"
                 value={formatCount(report.summary.ticketsPending)}
                 note="En espera de cobro"
                 colorClass="text-semantic-error"
@@ -445,7 +445,7 @@ export default function FinancialDashboardPage() {
               </SectionCard>
 
               <SectionCard
-                title="Ingresos por categoría de ticket"
+                title="Ingresos por categoría de entrada"
                 subtitle="Comparativa de facturación por tipo de entrada."
               >
                 <MetricBars
@@ -463,7 +463,7 @@ export default function FinancialDashboardPage() {
             <Card className="flex flex-col overflow-hidden bg-surface-elevated">
               <div className="p-6 border-b border-border-default">
                 <h2 className="text-lg font-bold text-text-primary">Detalle por evento</h2>
-                <p className="text-sm text-text-secondary mt-1">Ingresos, tickets vendidos y pendientes de los eventos incluidos.</p>
+                <p className="text-sm text-text-secondary mt-1">Ingresos, entradas vendidas y pendientes de los eventos incluidos.</p>
               </div>
 
               {report.events.length === 0 ? (

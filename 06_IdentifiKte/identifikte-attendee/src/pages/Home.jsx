@@ -91,7 +91,7 @@ export default function Home() {
                 <Link 
                   to="/wallet" 
                   className="text-brand-primary hover:text-brand-secondary font-bold text-sm p-2 rounded-lg focus-visible:ring-2 focus-visible:ring-brand-primary outline-none"
-                  aria-label={`Abrir billetera para ver QR de ${reg.Event?.name || 'Evento'}`}
+                  aria-label={`Abrir entradas para ver QR de ${reg.Event?.name || 'Evento'}`}
                 >
                   Ver QR
                 </Link>

@@ -82,7 +82,7 @@ export default function Wallet() {
     navigator.clipboard.writeText(url).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-      alert('¡Enlace de la billetera copiado al portapapeles!');
+      alert('¡Enlace de tus entradas copiado al portapapeles!');
     }).catch(() => {
       alert('No se pudo copiar el enlace.');
     });

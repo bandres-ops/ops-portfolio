@@ -40,7 +40,7 @@ export default function Payments() {
           </div>
           <div>
             <h4 className="text-lg font-bold text-text-primary">MercadoPago</h4>
-            <p className="text-text-secondary text-sm">Conectado (Web Checkout)</p>
+            <p className="text-text-secondary text-sm">Conectado (Pago Web)</p>
           </div>
         </Card>
       </section>

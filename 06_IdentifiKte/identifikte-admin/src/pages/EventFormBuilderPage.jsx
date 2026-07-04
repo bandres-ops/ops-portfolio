@@ -251,7 +251,7 @@ export default function EventFormBuilderPage() {
           <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-surface-elevated p-6 sm:p-8 shadow-2xl flex flex-col">
             <div className="flex items-start justify-between gap-4 mb-6">
               <div>
-                <span className="block text-xs font-bold uppercase tracking-widest text-brand-primary mb-1">Checkout</span>
+                <span className="block text-xs font-bold uppercase tracking-widest text-brand-primary mb-1">Pago</span>
                 <h3 className="text-xl font-bold text-text-primary">Configuración de Pagos</h3>
               </div>
               <button 

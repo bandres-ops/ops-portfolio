@@ -13,24 +13,43 @@ export default function Wallet() {
   const [copied, setCopied] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState(null);
-  const [activeRegistrations, setActiveRegistrations] = useState([]);
+  const [allTickets, setAllTickets] = useState([]);
+  const [walletFilter, setWalletFilter] = useState('upcoming'); // upcoming, past, used, cancelled
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchTickets = async () => {
       try {
         const { data } = await api.get('/api/attendee/profile/history');
-        const tickets = data?.data?.activeTickets || [];
-        const formatted = tickets.map(t => ({
-          ...t,
-          qr_payload: t.qr_payload,
-          Event: {
-            name: t.event_name,
-            start_date: t.start_date,
-            location: t.location
+        const tickets = data?.data?.allPurchases || [];
+        const formatted = tickets.map(t => {
+          let status = 'upcoming';
+          const isPast = new Date(t.end_date) < new Date();
+          
+          if (t.payment_status === 'pending') {
+            status = 'pending';
+          } else if (t.payment_status !== 'paid' || t.payment_status === 'refunded') {
+            status = 'cancelled';
+          } else if (t.checked_in) {
+            status = 'used';
+          } else if (isPast) {
+            status = 'past';
+          } else {
+            status = 'upcoming';
           }
-        }));
-        setActiveRegistrations(formatted);
+
+          return {
+            ...t,
+            _status: status,
+            qr_payload: t.qr_payload,
+            Event: {
+              name: t.event_name,
+              start_date: t.start_date,
+              location: t.location
+            }
+          };
+        });
+        setAllTickets(formatted);
       } catch (err) {
         console.error('Error fetching tickets', err);
       } finally {
@@ -186,103 +205,147 @@ export default function Wallet() {
     return loc.name || loc.address || 'Ubicación a confirmar';
   };
 
+  const formatTime = (dateStr) => {
+    if (!dateStr) return '';
+    return new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit' }).format(new Date(dateStr));
+  };
+
   const getStatusColor = (status) => {
-    switch (status?.toLowerCase()) {
-      case 'paid': return 'bg-semantic-success/20 text-semantic-success border-semantic-success/30';
-      case 'pending': return 'bg-semantic-warning/20 text-semantic-warning border-semantic-warning/30';
+    switch (status) {
+      case 'upcoming': return 'bg-brand-primary/20 text-brand-primary border-brand-primary/30';
+      case 'pending': return 'bg-semantic-warning/20 text-semantic-warning-dark border-semantic-warning/30';
+      case 'used': return 'bg-brand-secondary/20 text-brand-secondary border-brand-secondary/30';
       case 'cancelled': return 'bg-semantic-error/20 text-semantic-error border-semantic-error/30';
+      case 'past': return 'bg-surface-overlay text-text-secondary border-border-default/30';
       default: return 'bg-surface-overlay text-text-secondary border-border-default/30';
     }
   };
 
   const getStatusText = (status) => {
-    switch (status?.toLowerCase()) {
-      case 'paid': return 'Pagado';
-      case 'pending': return 'Pendiente';
-      case 'cancelled': return 'Cancelado';
-      default: return status || 'Activo';
-    }
-  };
+    switch (status) {
+      case 'upcoming': return 'Activo';
+      case 'pending': return 'Pago Pendiente';
+      case 'used': return 'Utilizado';
+      case 'cancelled': return 'Cancelado/Rechazado';
+      case 'past': return 'Finalizado';
+      default: return 'Desconocido';
+  const filteredTickets = allTickets.filter(t => {
+    if (walletFilter === 'all') return true;
+    return t._status === walletFilter;
+  });
 
   return (
     <MobileShell>
       {loading ? (
         <div className="p-8 text-center"><p className="text-text-secondary font-bold">Cargando tus entradas...</p></div>
-      ) : activeRegistrations.length === 0 ? (
-        <EmptyState 
-          icon={QrCode}
-          title="Sin Entradas Activas"
-          message="No tienes ningún código QR para mostrar en este momento. Compra o solicita una entrada para ver tu código de acceso."
-        />
       ) : (
         <div className="flex flex-col pb-8 px-4 w-full max-w-md mx-auto">
-          <h1 className="text-2xl font-black mb-6">Tus Entradas</h1>
+          <h1 className="text-2xl font-black mb-4">Tus Entradas</h1>
           
-          <div className="flex flex-col gap-4">
-            {activeRegistrations.map((ticket) => (
-              <div key={ticket.id} className="bg-surface-base border border-border-default/40 rounded-2xl p-5 shadow-lg flex flex-col relative overflow-hidden">
-                <div className="absolute top-0 left-0 w-1.5 h-full bg-brand-primary"></div>
-                <div className="flex justify-between items-start mb-3">
-                  <h2 className="text-lg font-bold line-clamp-2 leading-tight pr-2">{ticket.Event?.name || 'Evento'}</h2>
-                  <div className={`shrink-0 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border ${getStatusColor(ticket.payment_status || ticket.status)}`}>
-                    {getStatusText(ticket.payment_status || ticket.status)}
-                  </div>
-                </div>
-
-                {/* Hidden canvas for share fallback */}
-                <div className="hidden">
-                  <QRCodeCanvas id={`qr-canvas-${ticket.id}`} value={ticket.qr_payload || ticket.id} size={512} level="H" />
-                </div>
+          {filteredTickets.length === 0 ? (
+            <EmptyState 
+              icon={QrCode}
+              title="Sin Entradas"
+              message="No tienes entradas en esta categoría en este momento."
+            />
+          ) : (
+            <div className="flex flex-col gap-5">
+              {filteredTickets.map((ticket) => {
+                const isValid = ticket._status === 'upcoming';
+                const isPast = ticket._status === 'past';
+                const isCancelled = ticket._status === 'cancelled';
                 
-                <div className="space-y-2 mb-5">
-                  <div className="flex items-center gap-2 text-text-secondary">
-                    <Calendar size={14} className="shrink-0 text-brand-primary" />
-                    <span className="text-sm font-medium truncate">{formatDate(ticket.Event?.start_date)}</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-text-secondary">
-                    <MapPin size={14} className="shrink-0 text-brand-primary" />
-                    <span className="text-sm font-medium truncate">{formatLocation(ticket.Event?.location)}</span>
-                  </div>
-                </div>
+                return (
+                  <div key={ticket.id} className={`bg-surface-base border border-border-default/40 rounded-3xl p-5 shadow-lg flex flex-col relative overflow-hidden transition-all ${
+                    isCancelled ? 'opacity-60 grayscale' : isPast ? 'opacity-80' : ''
+                  }`}>
+                    {isValid && <div className="absolute top-0 left-0 w-1.5 h-full bg-brand-primary"></div>}
+                    
+                    <div className="flex justify-between items-start mb-4">
+                      <h2 className="text-xl font-bold line-clamp-2 leading-tight pr-2 text-text-primary">{ticket.Event?.name || 'Evento'}</h2>
+                      <div className={`shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest border ${getStatusColor(ticket._status)}`}>
+                        {getStatusText(ticket._status)}
+                      </div>
+                    </div>
 
-                <div className="flex gap-2 mt-auto">
-                  <button 
-                    onClick={() => setSelectedTicket(ticket)}
-                    className="flex-1 py-3 bg-brand-primary hover:bg-brand-secondary text-[#0a0a0a] rounded-xl font-bold text-sm transition-colors flex justify-center items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-offset-2 outline-none"
-                    aria-label="Abrir código QR de entrada"
-                  >
-                    <QrCode size={18} /> Ver Entrada
-                  </button>
-                  {ticket.Event?.location && (
-                    <button 
-                      onClick={() => handleDirections(ticket)}
-                      className="p-3 bg-surface-overlay hover:bg-surface-sunken rounded-xl text-text-secondary transition-colors focus-visible:ring-2 focus-visible:ring-brand-primary outline-none"
-                      title="Cómo llegar"
-                      aria-label="Abrir cómo llegar en mapas"
-                    >
-                      <Map size={18} />
-                    </button>
-                  )}
-                  <button 
-                    onClick={() => handleCalendar(ticket)}
-                    className="p-3 bg-surface-overlay hover:bg-surface-sunken rounded-xl text-text-secondary transition-colors focus-visible:ring-2 focus-visible:ring-brand-primary outline-none"
-                    title="Agregar al Calendario"
-                    aria-label="Agregar al Calendario"
-                  >
-                    <CalendarPlus size={18} />
-                  </button>
-                  <button 
-                    onClick={() => handleShare(ticket)}
-                    className="p-3 bg-surface-overlay hover:bg-surface-sunken rounded-xl text-text-secondary transition-colors focus-visible:ring-2 focus-visible:ring-brand-primary outline-none"
-                    title="Compartir"
-                    aria-label="Compartir entrada"
-                  >
-                    <Share2 size={18} />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
+                    <div className="hidden">
+                      <QRCodeCanvas id={`qr-canvas-${ticket.id}`} value={ticket.qr_payload || ticket.id} size={512} level="H" />
+                    </div>
+                    
+                    <div className="space-y-3 mb-6 bg-surface-overlay/50 p-4 rounded-2xl border border-border-default/20">
+                      <div className="flex items-center gap-3 text-text-secondary">
+                        <div className="w-8 h-8 rounded-full bg-brand-primary/10 flex items-center justify-center shrink-0">
+                          <Calendar size={16} className="text-brand-primary" />
+                        </div>
+                        <div className="flex flex-col">
+                          <span className="text-xs font-bold text-text-tertiary uppercase tracking-wider">Fecha y Hora</span>
+                          <span className="text-sm font-medium text-text-primary">{formatDate(ticket.Event?.start_date)} • {formatTime(ticket.Event?.start_date)}</span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3 text-text-secondary">
+                        <div className="w-8 h-8 rounded-full bg-brand-primary/10 flex items-center justify-center shrink-0">
+                          <MapPin size={16} className="text-brand-primary" />
+                        </div>
+                        <div className="flex flex-col">
+                          <span className="text-xs font-bold text-text-tertiary uppercase tracking-wider">Ubicación</span>
+                          <span className="text-sm font-medium text-text-primary line-clamp-1">{formatLocation(ticket.Event?.location)}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-3 mt-auto">
+                      {isValid && (
+                        <button 
+                          onClick={() => setSelectedTicket(ticket)}
+                          className="w-full flex items-center justify-center gap-2 bg-brand-primary text-[#0a0a0a] py-3.5 rounded-xl font-black text-sm hover:bg-brand-secondary transition-colors"
+                        >
+                          <QrCode size={18} /> Ver QR de Ingreso
+                        </button>
+                      )}
+                      
+                      <div className="grid grid-cols-4 gap-2">
+                        <button 
+                          onClick={() => handleShare(ticket)}
+                          className="flex flex-col items-center justify-center gap-1.5 bg-surface-elevated hover:bg-border-default/40 py-2.5 rounded-xl transition-colors border border-border-default/30"
+                          title="Compartir"
+                        >
+                          <Share2 size={18} className="text-brand-primary" />
+                          <span className="text-[9px] font-bold text-text-secondary uppercase">Compartir</span>
+                        </button>
+                        
+                        <button 
+                          onClick={() => handleDownload(ticket)}
+                          className="flex flex-col items-center justify-center gap-1.5 bg-surface-elevated hover:bg-border-default/40 py-2.5 rounded-xl transition-colors border border-border-default/30"
+                          title="Descargar"
+                        >
+                          <Download size={18} className="text-brand-primary" />
+                          <span className="text-[9px] font-bold text-text-secondary uppercase">Descargar</span>
+                        </button>
+                        
+                        <button 
+                          onClick={() => handleDirections(ticket)}
+                          className="flex flex-col items-center justify-center gap-1.5 bg-surface-elevated hover:bg-border-default/40 py-2.5 rounded-xl transition-colors border border-border-default/30"
+                          title="Cómo llegar"
+                        >
+                          <Map size={18} className="text-brand-primary" />
+                          <span className="text-[9px] font-bold text-text-secondary uppercase">Llegar</span>
+                        </button>
+
+                        <button 
+                          onClick={() => handleCalendar(ticket)}
+                          className="flex flex-col items-center justify-center gap-1.5 bg-surface-elevated hover:bg-border-default/40 py-2.5 rounded-xl transition-colors border border-border-default/30"
+                          title="Calendario"
+                        >
+                          <CalendarPlus size={18} className="text-brand-primary" />
+                          <span className="text-[9px] font-bold text-text-secondary uppercase">Calendario</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 

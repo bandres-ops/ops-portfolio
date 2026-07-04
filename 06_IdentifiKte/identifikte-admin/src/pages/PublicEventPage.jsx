@@ -14,6 +14,8 @@ import {
   Users,
   AlertCircle,
   Clock,
+  ShieldCheck,
+  RefreshCw,
 } from 'lucide-react';
 import api from '../services/api';
 import RegistrationField from '../components/forms/RegistrationField';
@@ -529,10 +531,40 @@ export default function PublicEventPage() {
           {(() => {
             if (paymentStatus === 'verifying') {
               return (
-                <div className="flex flex-col items-center text-center py-12 px-4 bg-surface-elevated rounded-3xl border border-border-default shadow-xl">
-                  <Loader2 size={64} className="animate-spin text-brand-primary mb-6" />
-                  <h2 className="text-3xl font-bold text-text-primary mb-3">Verificando tu pago...</h2>
-                  <p className="text-lg text-text-secondary">Por favor, no cierres esta ventana.</p>
+                <div className="flex flex-col items-center text-center py-16 px-6 bg-surface-elevated rounded-[2.5rem] border border-brand-primary/20 shadow-2xl relative overflow-hidden animate-in zoom-in-95 duration-500">
+                  {/* Background Pulse Effect */}
+                  <div className="absolute inset-0 bg-brand-primary/5 animate-pulse rounded-[2.5rem]"></div>
+                  
+                  {/* Icon Container with multiple rings */}
+                  <div className="relative mb-8 mt-4">
+                    <div className="absolute inset-0 bg-brand-primary/20 rounded-full blur-2xl animate-pulse"></div>
+                    <div className="absolute inset-0 border-[3px] border-brand-primary/30 rounded-full animate-[spin_3s_linear_infinite]"></div>
+                    <div className="absolute inset-0 border-[3px] border-brand-primary/10 rounded-full animate-[spin_4s_linear_infinite_reverse] scale-110"></div>
+                    
+                    <div className="relative w-24 h-24 bg-surface-overlay rounded-full flex items-center justify-center border-2 border-brand-primary shadow-[0_0_30px_rgba(34,197,94,0.3)] z-10">
+                      <RefreshCw size={40} className="text-brand-primary animate-spin" />
+                    </div>
+                  </div>
+
+                  <h2 className="text-3xl sm:text-4xl font-black text-text-primary mb-4 tracking-tight relative z-10">
+                    Procesando pago...
+                  </h2>
+                  
+                  <div className="flex flex-col gap-2 mb-8 relative z-10">
+                    <p className="text-xl font-medium text-text-secondary">Estamos verificando la transacción.</p>
+                    <p className="text-base text-text-tertiary">Esto puede tardar unos segundos.</p>
+                  </div>
+                  
+                  <div className="flex items-center gap-3 px-6 py-4 rounded-2xl bg-semantic-warning/10 border border-semantic-warning/20 text-semantic-warning-dark font-bold relative z-10">
+                    <ShieldCheck size={24} className="text-semantic-warning" />
+                    <span>No cierres esta pantalla.</span>
+                  </div>
+                  
+                  {/* Secure connection indicator at bottom */}
+                  <div className="mt-8 flex items-center gap-2 text-xs font-mono text-text-tertiary uppercase tracking-widest relative z-10">
+                    <span className="w-2 h-2 rounded-full bg-semantic-success animate-pulse"></span>
+                    Conexión segura 256-bit
+                  </div>
                 </div>
               );
             }

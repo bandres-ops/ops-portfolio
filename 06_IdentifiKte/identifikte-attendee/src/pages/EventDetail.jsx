@@ -5,6 +5,7 @@ import { getEventDetail } from '../services/attendeeService';
 import { Skeleton } from '../components/ui/Skeleton';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Button } from '../components/ui/Button';
+import { HelpBlock } from '../components/ui/HelpBlock';
 
 export default function EventDetail() {
   const navigate = useNavigate();
@@ -106,6 +107,8 @@ export default function EventDetail() {
                 </div>
               </Link>
             </div>
+            
+            <HelpBlock event={event} />
           </div>
       </div>
     </div>

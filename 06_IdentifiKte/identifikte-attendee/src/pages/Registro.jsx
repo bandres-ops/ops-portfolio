@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
+import { HelpBlock } from '../components/ui/HelpBlock';
 
 export default function Registro() {
   const navigate = useNavigate();
@@ -44,6 +45,8 @@ export default function Registro() {
         <p className="text-center mt-8 text-text-secondary font-medium">
           ¿Ya tienes cuenta? <Link to="/login" className="text-brand-primary hover:text-brand-secondary transition-colors ml-1">Ingresa</Link>
         </p>
+
+        <HelpBlock />
       </div>
     </div>
   );

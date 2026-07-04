@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { Loader2 } from 'lucide-react';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
-
+import { HelpBlock } from '../components/ui/HelpBlock';
 import { SEO } from '../components/ui/SEO';
 
 export default function Login() {
@@ -81,6 +81,8 @@ export default function Login() {
         <p className="text-center mt-8 text-text-secondary font-medium">
           ¿No tienes cuenta? <Link to="/registro" className="text-brand-primary hover:text-brand-secondary transition-colors ml-1">Regístrate</Link>
         </p>
+
+        <HelpBlock />
       </div>
     </div>
   );

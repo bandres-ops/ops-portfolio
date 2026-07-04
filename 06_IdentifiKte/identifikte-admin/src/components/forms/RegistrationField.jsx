@@ -87,11 +87,17 @@ export default function RegistrationField({
   const inputBgClass = darkContext ? 'bg-[#0a0a0a]' : 'bg-surface-white';
   const inputBorderClass = darkContext ? 'border-[#222]' : 'border-border-default';
 
+  const ariaDescribedBy = [
+    field.helpText ? `help-${field.id}` : null,
+    error ? `err-field-${field.id}` : null,
+  ].filter(Boolean).join(' ') || undefined;
+
   const sharedProps = {
-    className: `w-full min-h-[40px] px-3 py-2 border rounded-lg ${inputBgClass} text-text-primary text-sm font-sans transition-colors focus:outline-none focus:ring-1 ${error ? 'border-semantic-error focus:ring-semantic-error/20' : `${inputBorderClass} focus:border-[#22c55e] focus:ring-[#22c55e]/20`} disabled:bg-surface-overlay disabled:text-text-secondary disabled:cursor-not-allowed`,
+    className: `w-full min-h-[40px] px-3 py-2 border rounded-lg ${inputBgClass} text-text-primary text-sm font-sans transition-colors focus:outline-none focus:ring-2 ${error ? 'border-semantic-error focus:ring-semantic-error' : `${inputBorderClass} focus:border-[#22c55e] focus:ring-[#22c55e]`} disabled:bg-surface-overlay disabled:text-text-secondary disabled:cursor-not-allowed`,
     disabled,
     readOnly,
     'aria-invalid': Boolean(error),
+    'aria-describedby': ariaDescribedBy,
   };
 
   const isStringValue = typeof value === 'string' && value.length > 0;
@@ -137,16 +143,16 @@ export default function RegistrationField({
   };
 
   return (
-    <div className={`flex flex-col gap-2 ${field.type === 'checkbox' ? 'flex-row items-start' : ''}`}>
+    <div className={`flex flex-col gap-2 ${field.type === 'checkbox' ? 'flex-row items-start' : ''}`} role={field.type === 'radio' ? 'radiogroup' : undefined} aria-labelledby={field.type === 'radio' ? `label-${field.id}` : undefined}>
       <div className="flex items-center gap-2">
-        <label className="text-sm font-semibold text-text-primary" htmlFor={`field-${field.id}`}>
+        <label id={`label-${field.id}`} className="text-sm font-semibold text-text-primary" htmlFor={`field-${field.id}`}>
           {field.label}
-          {field.required ? <span className="text-semantic-error ml-1">*</span> : null}
+          {field.required ? <span className="text-semantic-error ml-1" aria-hidden="true">*</span> : null}
         </label>
         {showSystemBadge && field.system ? <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase text-text-secondary bg-surface-overlay">Sistema</span> : null}
       </div>
 
-      {field.helpText ? <p className="text-xs text-text-secondary -mt-1 mb-1">{field.helpText}</p> : null}
+      {field.helpText ? <p id={`help-${field.id}`} className="text-xs text-text-secondary -mt-1 mb-1">{field.helpText}</p> : null}
 
       {field.type === 'textarea' ? (
         <textarea
@@ -250,9 +256,9 @@ export default function RegistrationField({
             />
             <button
               type="button"
-              className="absolute inset-y-0 right-0 flex items-center pr-3 text-text-tertiary hover:text-text-secondary focus:outline-none"
+              className="absolute inset-y-0 right-0 flex items-center pr-3 text-text-tertiary hover:text-text-secondary focus:outline-none focus:ring-2 focus:ring-[#22c55e] rounded-r-lg"
               onClick={() => setShowPassword(!showPassword)}
-              tabIndex={-1}
+              aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
             >
               {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
@@ -293,7 +299,7 @@ export default function RegistrationField({
         />
       )}
 
-      {error && <span className="text-xs font-medium text-semantic-error mt-1">{error}</span>}
+      {error && <span id={`err-field-${field.id}`} role="alert" className="text-xs font-medium text-semantic-error mt-1">{error}</span>}
     </div>
   );
 }

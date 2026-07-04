@@ -34,7 +34,7 @@ let refreshPromise = null;
 const performRefresh = async ({ allowLegacy = true } = {}) => {
   try {
     const { data } = await axios.post(
-      `${baseURL}/api/auth/refresh`,
+      `${baseURL}/api/attendee/auth/refresh`,
       {},
       { withCredentials: true }
     );
@@ -56,7 +56,7 @@ const performRefresh = async ({ allowLegacy = true } = {}) => {
     }
 
     const { data } = await axios.post(
-      `${baseURL}/api/auth/refresh`,
+      `${baseURL}/api/attendee/auth/refresh`,
       { refreshToken: legacyRefreshToken },
       { withCredentials: true }
     );
@@ -86,9 +86,9 @@ api.interceptors.response.use(
     const original = error.config || {};
     const requestUrl = original.url || '';
     const isAuthRoute =
-      requestUrl.includes('/api/auth/login') ||
-      requestUrl.includes('/api/auth/refresh') ||
-      requestUrl.includes('/api/auth/logout');
+      requestUrl.includes('/api/attendee/auth/login') ||
+      requestUrl.includes('/api/attendee/auth/refresh') ||
+      requestUrl.includes('/api/attendee/auth/logout');
 
     if (error.response?.status === 401 && !original._retry && !isAuthRoute) {
       original._retry = true;

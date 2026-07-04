@@ -2,7 +2,7 @@ import api from './api';
 import { clearAccessToken, setAccessToken } from './authTokenStore';
 
 export const login = async (email, password) => {
-  const { data } = await api.post('/api/auth/login', { email, password });
+  const { data } = await api.post('/api/attendee/auth/login', { email, password });
   const token = data?.data?.tokens?.accessToken || data?.data?.accessToken;
   if (token) {
     setAccessToken(token);
@@ -12,7 +12,7 @@ export const login = async (email, password) => {
 
 export const logout = async () => {
   try {
-    await api.post('/api/auth/logout');
+    await api.post('/api/attendee/auth/logout');
   } catch (error) {
     console.error('Logout failed:', error);
   } finally {
@@ -21,6 +21,6 @@ export const logout = async () => {
 };
 
 export const getProfile = async () => {
-  const { data } = await api.get('/api/users/profile');
+  const { data } = await api.get('/api/attendee/profile/me');
   return data?.data;
 };

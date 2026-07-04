@@ -19,6 +19,8 @@ const ownerRoutes = require('./routes/owner');
 const organizationRoutes = require('./routes/organization');
 const billingRoutes = require('./routes/billing');
 const uploadsRoutes = require('./routes/uploads');
+const attendeeAuthRoutes = require('./routes/attendeeAuth');
+const attendeeProfileRoutes = require('./routes/attendeeProfile');
 const { domainTenantResolver } = require('./middleware/domainTenantResolver');
 
 const app = express();
@@ -93,6 +95,8 @@ app.use(systemRoutes);
 
 app.use('/api', apiRateLimiter);
 app.use('/api/auth', authRoutes);
+app.use('/api/attendee/auth', attendeeAuthRoutes);
+app.use('/api/attendee/profile', attendeeProfileRoutes);
 // Use user_id-keyed rate limiter for authenticated routes to prevent
 // blocking staff sharing event venue Wi-Fi (shared IP problem)
 app.use('/api/superadmin', adminApiRateLimiter, superadminRoutes);

@@ -1,0 +1,25 @@
+const express = require('express');
+const {
+  getProfile,
+  updateProfile,
+  updatePassword,
+  updatePreferences,
+  getHistory,
+  deleteAccount,
+  exportData
+} = require('../controllers/attendeeProfileController');
+const { requireAttendeeAuth } = require('../middleware/authAttendee');
+
+const router = express.Router();
+
+router.use(requireAttendeeAuth);
+
+router.get('/me', getProfile);
+router.put('/me', updateProfile);
+router.put('/password', updatePassword);
+router.put('/preferences', updatePreferences);
+router.get('/history', getHistory);
+router.get('/export', exportData);
+router.delete('/account', deleteAccount);
+
+module.exports = router;

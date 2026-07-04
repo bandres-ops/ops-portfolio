@@ -8,6 +8,7 @@ const {
   deleteAccount,
   exportData
 } = require('../controllers/attendeeProfileController');
+const { initiateTransfer, cancelTransfer } = require('../controllers/ticketTransferController');
 const { requireAttendeeAuth } = require('../middleware/authAttendee');
 
 const router = express.Router();
@@ -21,5 +22,9 @@ router.put('/preferences', updatePreferences);
 router.get('/history', getHistory);
 router.get('/export', exportData);
 router.delete('/account', deleteAccount);
+
+// Ticket transfers (authenticated)
+router.post('/wallet/transfer/initiate', initiateTransfer);
+router.delete('/wallet/transfer/cancel', cancelTransfer);
 
 module.exports = router;

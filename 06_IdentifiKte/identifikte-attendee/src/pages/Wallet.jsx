@@ -1,4 +1,4 @@
-import { Share2, Download, QrCode, Copy, Calendar, MapPin, Building, CheckCircle2, X, CalendarPlus, Map } from 'lucide-react';
+import { Share2, Download, QrCode, Copy, Calendar, MapPin, Building, CheckCircle2, X, CalendarPlus, Map, ArrowRightLeft, Send, Loader2 } from 'lucide-react';
 import { MobileShell } from '../components/layout/MobileShell';
 import { useAuth } from '../context/AuthContext';
 import { QRCodeSVG, QRCodeCanvas } from 'qrcode.react';
@@ -16,6 +16,10 @@ export default function Wallet() {
   const [allTickets, setAllTickets] = useState([]);
   const [walletFilter, setWalletFilter] = useState('upcoming'); // upcoming, past, used, cancelled
   const [loading, setLoading] = useState(true);
+  const [transferTicket, setTransferTicket] = useState(null); // ticket being transferred
+  const [transferEmail, setTransferEmail] = useState('');
+  const [transferLoading, setTransferLoading] = useState(false);
+  const [transferSuccess, setTransferSuccess] = useState(false);
 
   useEffect(() => {
     const fetchTickets = async () => {
@@ -191,7 +195,33 @@ export default function Wallet() {
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
-  
+
+  const handleTransfer = async (e) => {
+    e.preventDefault();
+    if (!transferTicket || !transferEmail) return;
+    setTransferLoading(true);
+    try {
+      await api.post('/api/attendee/profile/wallet/transfer/initiate', {
+        ticket_id: transferTicket.id,
+        to_email: transferEmail,
+      });
+      setTransferSuccess(true);
+    } catch (err) {
+      const msg = err?.response?.data?.message || 'Error al iniciar la transferencia. Intenta de nuevo.';
+      alert(msg);
+    } finally {
+      setTransferLoading(false);
+    }
+  };
+
+  const closeTransferModal = () => {
+    setTransferTicket(null);
+    setTransferEmail('');
+    setTransferSuccess(false);
+    setTransferLoading(false);
+  };
+
+
   const formatDate = (dateStr) => {
     if (!dateStr) return 'Fecha a confirmar';
     return new Intl.DateTimeFormat('es-AR', {
@@ -340,6 +370,16 @@ export default function Wallet() {
                           <span className="text-[9px] font-bold text-text-secondary uppercase">Calendario</span>
                         </button>
                       </div>
+
+                      {isValid && (
+                        <button
+                          onClick={() => { setTransferTicket(ticket); setTransferSuccess(false); setTransferEmail(''); }}
+                          className="w-full flex items-center justify-center gap-2 bg-surface-elevated hover:bg-surface-sunken border border-border-default/40 py-2.5 rounded-xl text-xs font-bold text-text-secondary hover:text-text-primary transition-colors"
+                        >
+                          <ArrowRightLeft size={14} />
+                          Transferir Entrada
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -409,6 +449,76 @@ export default function Wallet() {
                 <Download size={18} /> {isDownloading ? 'Generando PNG...' : 'Descargar Pase (PNG)'}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Transfer Modal */}
+      {transferTicket && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+          role="dialog" aria-modal="true" aria-labelledby="transfer-modal-title"
+          onClick={(e) => { if (e.target === e.currentTarget) closeTransferModal(); }}
+        >
+          <div className="w-full max-w-sm bg-surface-base rounded-3xl p-6 shadow-2xl border border-border-default/30">
+            <div className="flex justify-between items-center mb-5">
+              <div className="flex items-center gap-2">
+                <ArrowRightLeft size={20} className="text-brand-primary" />
+                <h2 id="transfer-modal-title" className="text-lg font-black">Transferir Entrada</h2>
+              </div>
+              <button onClick={closeTransferModal} className="p-2 rounded-full hover:bg-surface-elevated transition-colors" aria-label="Cerrar">
+                <X size={20} />
+              </button>
+            </div>
+
+            {transferSuccess ? (
+              <div className="text-center py-6">
+                <div className="w-16 h-16 rounded-full bg-semantic-success/20 flex items-center justify-center mx-auto mb-4">
+                  <CheckCircle2 size={32} className="text-semantic-success" />
+                </div>
+                <h3 className="font-black text-lg mb-2">¡Enlace enviado!</h3>
+                <p className="text-text-secondary text-sm mb-6">Le enviamos un correo a <strong>{transferEmail}</strong> con el enlace para aceptar la entrada. Tiene 48 horas para hacerlo.</p>
+                <button onClick={closeTransferModal} className="w-full bg-brand-primary text-[#0a0a0a] py-3 rounded-xl font-black text-sm">
+                  Listo
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleTransfer}>
+                <div className="bg-surface-overlay/50 rounded-2xl p-4 mb-5 border border-border-default/20">
+                  <p className="text-xs font-bold text-text-tertiary uppercase tracking-wider mb-1">Entrada</p>
+                  <p className="font-bold text-text-primary truncate">{transferTicket.Event?.name}</p>
+                  <p className="text-xs text-text-secondary mt-1">{formatDate(transferTicket.Event?.start_date)}</p>
+                </div>
+
+                <div className="mb-5">
+                  <label htmlFor="transfer-email" className="block text-sm font-bold mb-2">Email del destinatario</label>
+                  <input
+                    id="transfer-email"
+                    type="email"
+                    required
+                    value={transferEmail}
+                    onChange={(e) => setTransferEmail(e.target.value)}
+                    placeholder="nombre@ejemplo.com"
+                    className="w-full bg-surface-overlay border border-border-default/40 rounded-xl px-4 py-3 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                  />
+                </div>
+
+                <div className="bg-semantic-warning/10 border border-semantic-warning/30 rounded-xl p-3 mb-5">
+                  <p className="text-xs text-semantic-warning-dark font-medium">
+                    ⚠️ Al transferir, <strong>perderás el acceso a esta entrada</strong> de forma permanente. Esta acción no se puede deshacer.
+                  </p>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={transferLoading || !transferEmail}
+                  className="w-full flex items-center justify-center gap-2 bg-brand-primary text-[#0a0a0a] py-3.5 rounded-xl font-black text-sm hover:bg-brand-secondary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  {transferLoading ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
+                  {transferLoading ? 'Enviando enlace...' : 'Enviar enlace de transferencia'}
+                </button>
+              </form>
+            )}
           </div>
         </div>
       )}

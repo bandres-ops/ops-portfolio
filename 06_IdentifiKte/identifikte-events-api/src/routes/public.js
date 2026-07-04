@@ -9,6 +9,7 @@ const {
 const { saasMercadoPagoWebhook } = require('../controllers/saasBillingController');
 const { resolveTenant } = require('../controllers/publicTenantController');
 const { getPublicEventValidation, createPublicRegistrationValidation } = require('../validation/requestSchemas');
+const { previewTransfer, acceptTransfer } = require('../controllers/ticketTransferController');
 
 const { uploadMiddleware, validateMagicBytes, uploadToCloud } = require('../middleware/upload');
 const { checkEmailExists } = require('../controllers/publicAttendeeController');
@@ -29,5 +30,9 @@ router.post(
 router.post('/events/:slug/upload', uploadRateLimiter, uploadMiddleware.single('file'), validateMagicBytes, uploadToCloud, uploadPublicFile);
 router.post('/payments/mercadopago/webhook', webhookRateLimiter, mercadoPagoWebhook);
 router.post('/saas/mercadopago/webhook', webhookRateLimiter, saasMercadoPagoWebhook);
+
+// Ticket transfers (public — no auth required so recipient can accept without account)
+router.get('/transfers/preview', previewTransfer);
+router.post('/transfers/accept', acceptTransfer);
 
 module.exports = router;

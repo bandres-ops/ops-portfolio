@@ -17,6 +17,7 @@ const Profile = lazy(() => import('./pages/Profile'));
 const Settings = lazy(() => import('./pages/Settings'));
 const Help = lazy(() => import('./pages/Help'));
 const Notifications = lazy(() => import('./pages/Notifications'));
+const TransferAccept = lazy(() => import('./pages/TransferAccept'));
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -42,6 +43,8 @@ function AppRoutes() {
         <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
         <Route path="/magic-login" element={<MagicLogin />} />
         <Route path="/registro" element={user ? <Navigate to="/" replace /> : <Registro />} />
+        {/* Public — no auth required, recipient accepts transfer link */}
+        <Route path="/transfer/accept" element={<TransferAccept />} />
         
         <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
         <Route path="/wallet" element={<ProtectedRoute><Wallet /></ProtectedRoute>} />

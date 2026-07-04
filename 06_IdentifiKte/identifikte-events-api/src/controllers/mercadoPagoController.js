@@ -461,7 +461,7 @@ const mercadoPagoWebhook = async (req, res, next) => {
           {
             registration: emailRegistration,
             event: buildEventFromRegistrationRow(registration),
-            qrImagePath: qrResult.qrImagePath,
+            qrKey: qrResult.qrKey,
           },
           { client, correlationId: req.correlationId }
         );

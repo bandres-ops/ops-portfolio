@@ -60,6 +60,30 @@ class StorageLocalAdapter extends BaseStorageAdapter {
   }
 
   /**
+   * Writes a buffer directly into the local upload directory.
+   *
+   * @param {Buffer} buffer
+   * @param {string} key
+   * @param {string} mimetype
+   * @returns {Promise<string>}
+   */
+  async uploadBuffer(buffer, key, _mimetype) {
+    const filename = path.basename(key);
+    // ensure subdirectories if key has them (e.g. qr-codes/123.png)
+    const dirname = path.dirname(key);
+    const destDir = path.join(this.baseDir, dirname);
+    
+    if (!fs.existsSync(destDir)) {
+      fs.mkdirSync(destDir, { recursive: true });
+    }
+
+    const destPath = path.join(destDir, filename);
+    await fs.promises.writeFile(destPath, buffer);
+
+    return key;
+  }
+
+  /**
    * @param {string} key — e.g. "uploads/image.png"
    * @returns {Promise<fs.ReadStream>}
    */

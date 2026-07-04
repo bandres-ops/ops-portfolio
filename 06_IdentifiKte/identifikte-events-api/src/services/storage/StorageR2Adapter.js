@@ -102,6 +102,23 @@ class StorageR2Adapter extends BaseStorageAdapter {
   }
 
   /**
+   * @param {Buffer} buffer
+   * @param {string} key
+   * @param {string} mimetype
+   * @returns {Promise<string>}
+   */
+  async uploadBuffer(buffer, key, mimetype) {
+    await this.client.send(new PutObjectCommand({
+      Bucket:      this.bucket,
+      Key:         key,
+      Body:        buffer,
+      ContentType: mimetype,
+    }));
+
+    return key;
+  }
+
+  /**
    * @param {string} key
    * @returns {Promise<NodeJS.ReadableStream>}
    */

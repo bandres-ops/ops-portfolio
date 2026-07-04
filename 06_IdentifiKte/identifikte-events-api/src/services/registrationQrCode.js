@@ -1,18 +1,15 @@
 const crypto = require('crypto');
-const fs = require('fs/promises');
-const path = require('path');
 const QRCode = require('qrcode');
 const { AppError } = require('../middleware/errorHandler');
+const StorageFactory = require('./storage/StorageFactory');
 
-const QR_IMAGE_DIR = path.resolve(__dirname, '..', '..', 'uploads', 'qr-codes');
-const QR_IMAGE_BASE_URL = '/uploads/qr-codes';
 const QR_GENERATION_ATTEMPTS = 5;
 
 const buildQrCodeValue = (qrCode) => `identifikte:${qrCode}`;
 
-const buildQrImageUrl = (qrCode) => `${QR_IMAGE_BASE_URL}/${qrCode}.png`;
+const getQrKey = (qrCode) => `qr-codes/${qrCode}.png`;
 
-const buildQrImagePath = (qrCode) => path.join(QR_IMAGE_DIR, `${qrCode}.png`);
+const buildQrImageUrl = (qrCode) => StorageFactory.getInstance().getPublicUrl(getQrKey(qrCode));
 
 const ensureQrImageBuffer = (qrCode) =>
   QRCode.toBuffer(buildQrCodeValue(qrCode), {
@@ -21,14 +18,6 @@ const ensureQrImageBuffer = (qrCode) =>
     margin: 2,
     scale: 8,
   });
-
-const cleanupFile = async (filePath) => {
-  try {
-    await fs.unlink(filePath);
-  } catch {
-    // If the file never landed on disk we can safely ignore the cleanup error.
-  }
-};
 
 const ensureRegistrationQrCode = async (client, registration) => {
   if (!client?.query) {
@@ -43,15 +32,13 @@ const ensureRegistrationQrCode = async (client, registration) => {
     throw new AppError('La inscripcion debe estar paga para generar el QR', 409, 'REGISTRATION_NOT_PAID');
   }
 
-  await fs.mkdir(QR_IMAGE_DIR, { recursive: true });
-
   if (registration.qr_code) {
     const qrCode = String(registration.qr_code);
+    const qrKey = getQrKey(qrCode);
     const qrImageUrl = buildQrImageUrl(qrCode);
-    const qrImagePath = buildQrImagePath(qrCode);
+    
     const qrImageBuffer = await ensureQrImageBuffer(qrCode);
-
-    await fs.writeFile(qrImagePath, qrImageBuffer);
+    await StorageFactory.getInstance().uploadBuffer(qrImageBuffer, qrKey, 'image/png');
 
     if (registration.qr_image_url !== qrImageUrl) {
       await client.query(
@@ -68,18 +55,18 @@ const ensureRegistrationQrCode = async (client, registration) => {
     return {
       qrCode,
       qrImageUrl,
-      qrImagePath,
+      qrKey,
     };
   }
 
   for (let attempt = 1; attempt <= QR_GENERATION_ATTEMPTS; attempt += 1) {
     const qrCode = crypto.randomUUID().replace(/-/g, '');
+    const qrKey = getQrKey(qrCode);
     const qrImageUrl = buildQrImageUrl(qrCode);
-    const qrImagePath = buildQrImagePath(qrCode);
 
     try {
       const qrImageBuffer = await ensureQrImageBuffer(qrCode);
-      await fs.writeFile(qrImagePath, qrImageBuffer);
+      await StorageFactory.getInstance().uploadBuffer(qrImageBuffer, qrKey, 'image/png');
 
       await client.query(
         `
@@ -95,10 +82,14 @@ const ensureRegistrationQrCode = async (client, registration) => {
       return {
         qrCode,
         qrImageUrl,
-        qrImagePath,
+        qrKey,
       };
     } catch (err) {
-      await cleanupFile(qrImagePath);
+      try {
+        await StorageFactory.getInstance().delete(qrKey);
+      } catch {
+        // Ignore deletion errors on cleanup
+      }
 
       if (err?.code === '23505' && attempt < QR_GENERATION_ATTEMPTS) {
         continue;

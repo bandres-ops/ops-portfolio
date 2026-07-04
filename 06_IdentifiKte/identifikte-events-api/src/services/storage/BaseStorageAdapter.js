@@ -29,6 +29,19 @@ class BaseStorageAdapter {
   }
 
   /**
+   * Upload a Buffer to the storage backend.
+   *
+   * @param {Buffer} buffer — the file content in memory
+   * @param {string} key — destination path inside the storage backend
+   * @param {string} mimetype — e.g. "image/png"
+   * @returns {Promise<string>} — the stored key
+   */
+  // eslint-disable-next-line no-unused-vars
+  async uploadBuffer(buffer, key, mimetype) {
+    throw new Error(`${this.constructor.name}.uploadBuffer() is not implemented`);
+  }
+
+  /**
    * Open a readable stream to the stored object.
    *
    * @param {string} key — the key returned by upload()

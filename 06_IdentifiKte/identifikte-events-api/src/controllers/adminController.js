@@ -206,8 +206,8 @@ const markPaid = async (req, res, next) => {
             qr_code: qrResult.qrCode,
             qr_image_url: qrResult.qrImageUrl,
           },
-          event: buildEventFromRegistrationRow(currentRegistration),
-          qrImagePath: qrResult.qrImagePath,
+          event: req.event,
+          qrKey: qrResult.qrKey,
         },
         { client, correlationId: req.correlationId }
       );
@@ -286,8 +286,8 @@ const resendRegistrationQr = async (req, res, next) => {
           qr_code: qrResult.qrCode,
           qr_image_url: qrResult.qrImageUrl,
         },
-        event: buildEventFromRegistrationRow(registration),
-        qrImagePath: qrResult.qrImagePath,
+        event: req.event,
+        qrKey: qrResult.qrKey,
       },
       { client, correlationId: req.correlationId }
     );

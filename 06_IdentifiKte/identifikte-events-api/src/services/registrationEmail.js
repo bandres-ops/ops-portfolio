@@ -4,6 +4,7 @@ const { AppError } = require('../middleware/errorHandler');
 const { sendMail } = require('./emailTransport');
 const { enqueueEmailJob, EMAIL_JOB_TYPES } = require('./emailJobQueue');
 const { checkOrgLimit } = require('../middleware/checkLimits');
+const StorageFactory = require('./storage/StorageFactory');
 
 const QR_EMAIL_CID = 'registration-qr-code';
 
@@ -182,15 +183,17 @@ const buildRegistrationQrEmailHtml = ({ registration, event }) => {
 const buildEmailSubject = ({ registration, event }) =>
   `Tu QR para ${String(event?.name || registration?.event_name || 'IdentifiKte Events').trim()}`;
 
-const sendRegistrationQrEmail = async ({ registration, event, qrImagePath }) => {
+const sendRegistrationQrEmail = async ({ registration, event, qrKey }) => {
   const emailTo = String(registration?.email || '').trim();
   if (!emailTo) {
     throw new AppError('La inscripcion no tiene email para enviar el QR', 400, 'REGISTRATION_EMAIL_REQUIRED');
   }
 
-  if (!qrImagePath) {
-    throw new AppError('La imagen del QR es requerida para enviar el email', 500, 'QR_IMAGE_REQUIRED');
+  if (!qrKey) {
+    throw new AppError('La clave del QR es requerida para enviar el email', 500, 'QR_IMAGE_REQUIRED');
   }
+
+  const qrStream = await StorageFactory.getInstance().getStream(qrKey);
 
   const qrImageFileName = `qr-${String(registration?.qr_code || registration?.id || 'registration')}.png`;
   const html = buildRegistrationQrEmailHtml({ registration, event });
@@ -204,7 +207,7 @@ const sendRegistrationQrEmail = async ({ registration, event, qrImagePath }) => 
     attachments: [
       {
         filename: qrImageFileName,
-        path: qrImagePath,
+        content: qrStream,
         cid: QR_EMAIL_CID,
         contentType: 'image/png',
       },

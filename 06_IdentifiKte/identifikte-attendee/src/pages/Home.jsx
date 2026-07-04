@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Bell, CalendarX2 } from 'lucide-react';
+import { CalendarX2 } from 'lucide-react';
 import { MobileShell } from '../components/layout/MobileShell';
 import { useAuth } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
@@ -36,9 +36,6 @@ export default function Home() {
           <h2 className="text-lg text-text-secondary">Hola,</h2>
           <h1 className="text-3xl font-bold text-text-primary">{user?.fullName?.split(' ')[0] || 'Asistente'}</h1>
         </div>
-        <button className="p-3 rounded-full bg-surface-overlay hover:bg-surface-sunken transition-colors" aria-label="Notificaciones">
-          <Bell size={24} className="text-text-primary" />
-        </button>
       </header>
 
       <section className="mb-8">
@@ -62,7 +59,7 @@ export default function Home() {
                 <Card className="p-0 overflow-hidden hover:border-brand-primary transition-colors">
                   <div 
                     className="h-40 w-full bg-cover bg-center" 
-                    style={{ backgroundImage: 'linear-gradient(to bottom, transparent, var(--color-surface-base)), url("https://images.unsplash.com/photo-1540039155732-68ee23e15b51?auto=format&fit=crop&q=80&w=800")' }}
+                    style={{ backgroundImage: `linear-gradient(to bottom, transparent, var(--color-surface-base)), url("${reg.Event?.settings?.coverImage || 'https://images.unsplash.com/photo-1540039155732-68ee23e15b51?auto=format&fit=crop&q=80&w=800'}")` }}
                   />
                   <div className="p-5">
                     <span className="text-brand-primary text-sm font-semibold tracking-wide uppercase">TICKET: {reg.status}</span>

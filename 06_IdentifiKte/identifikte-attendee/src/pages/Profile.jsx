@@ -130,7 +130,6 @@ export default function Profile() {
           { id: 'personal', icon: User, label: 'Datos Personales' },
           { id: 'security', icon: Shield, label: 'Seguridad y Sesiones' },
           { id: 'history', icon: Clock, label: 'Mis Entradas e Historial' },
-          { id: 'preferences', icon: Sliders, label: 'Preferencias' },
           { id: 'account', icon: HardDrive, label: 'Gestión de Cuenta' },
         ].map((item) => (
           <button key={item.id} onClick={() => setActiveSection(item.id)} className="block group w-full text-left">
@@ -258,29 +257,6 @@ export default function Profile() {
                 </div>
               )}
             </div>
-          </div>
-        </div>
-      )}
-
-      {activeSection === 'preferences' && (
-        <div className="pb-8">
-          {renderHeader('Preferencias')}
-          <div className="space-y-4">
-            <Card className="p-5 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <Globe className="text-brand-primary" size={20} />
-                <span className="font-bold">Idioma</span>
-              </div>
-              <span className="text-text-secondary text-sm font-medium">Español (ES)</span>
-            </Card>
-            <Card className="p-5 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <Bell className="text-brand-primary" size={20} />
-                <span className="font-bold">Notificaciones</span>
-              </div>
-              <span className="text-text-secondary text-sm font-medium">Activadas</span>
-            </Card>
-            <p className="text-xs text-text-secondary text-center mt-4">Estas configuraciones se expandirán en el futuro.</p>
           </div>
         </div>
       )}

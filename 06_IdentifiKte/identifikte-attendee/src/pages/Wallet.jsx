@@ -1,4 +1,4 @@
-import { Share2, Download, QrCode, Copy, Calendar, MapPin, Building, CheckCircle2 } from 'lucide-react';
+import { Share2, Download, QrCode, Copy, Calendar, MapPin, Building, CheckCircle2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { MobileShell } from '../components/layout/MobileShell';
 import { useAuth } from '../context/AuthContext';
 import { QRCodeSVG } from 'qrcode.react';
@@ -11,8 +11,18 @@ export default function Wallet() {
   const ticketRef = useRef(null);
   const [copied, setCopied] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [currentIndex, setCurrentIndex] = useState(0);
   
-  const activeReg = user?.Registrations?.[0]; // Get the first active ticket
+  const activeRegistrations = user?.Registrations?.filter(r => r.payment_status === 'paid' || r.payment_status === 'pending') || [];
+  const activeReg = activeRegistrations[currentIndex];
+
+  const handleNext = () => {
+    setCurrentIndex((prev) => (prev + 1) % activeRegistrations.length);
+  };
+
+  const handlePrev = () => {
+    setCurrentIndex((prev) => (prev - 1 + activeRegistrations.length) % activeRegistrations.length);
+  };
 
   const handleShare = async () => {
     if (navigator.share) {
@@ -94,12 +104,38 @@ export default function Wallet() {
         />
       ) : (
         <div className="flex flex-col items-center pb-8">
-          <div className="text-center mb-6">
+          <div className="text-center mb-6 w-full flex flex-col items-center relative">
             <h2 className="text-sm font-semibold tracking-widest text-brand-primary uppercase mb-1">Tu Entrada Oficial</h2>
-            <h1 className="text-3xl font-black text-text-primary mb-3 leading-tight">{activeReg.Event?.name || 'Evento'}</h1>
+            
+            <div className="flex items-center justify-between w-full px-2 mb-3">
+              {activeRegistrations.length > 1 ? (
+                <button onClick={handlePrev} className="p-2 text-text-secondary hover:text-text-primary bg-surface-overlay rounded-full transition-colors">
+                  <ChevronLeft size={24} />
+                </button>
+              ) : <div className="w-10"></div>}
+              
+              <h1 className="text-3xl font-black text-text-primary leading-tight text-center flex-1 px-2 line-clamp-2">
+                {activeReg.Event?.name || 'Evento'}
+              </h1>
+
+              {activeRegistrations.length > 1 ? (
+                <button onClick={handleNext} className="p-2 text-text-secondary hover:text-text-primary bg-surface-overlay rounded-full transition-colors">
+                  <ChevronRight size={24} />
+                </button>
+              ) : <div className="w-10"></div>}
+            </div>
+
             <div className={`inline-flex items-center px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-widest ${getStatusColor(activeReg.payment_status || activeReg.status)}`}>
               {getStatusText(activeReg.payment_status || activeReg.status)}
             </div>
+            
+            {activeRegistrations.length > 1 && (
+              <div className="flex gap-1.5 mt-4">
+                {activeRegistrations.map((_, idx) => (
+                  <div key={idx} className={`h-1.5 rounded-full transition-all ${idx === currentIndex ? 'w-4 bg-brand-primary' : 'w-1.5 bg-border-strong'}`} />
+                ))}
+              </div>
+            )}
           </div>
 
           <div 

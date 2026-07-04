@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { MapPin, Calendar, ArrowLeft, QrCode, Clock, Map as MapIcon } from 'lucide-react';
+import { MapPin, Calendar, ArrowLeft, QrCode } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getEventDetail } from '../services/attendeeService';
 import { Skeleton } from '../components/ui/Skeleton';
@@ -9,7 +9,6 @@ import { Button } from '../components/ui/Button';
 export default function EventDetail() {
   const navigate = useNavigate();
   const { id } = useParams();
-  const [activeTab, setActiveTab] = useState('info');
   const [loading, setLoading] = useState(true);
   const [event, setEvent] = useState(null);
 
@@ -75,28 +74,6 @@ export default function EventDetail() {
       </div>
 
       <div className="p-6 -mt-10 relative z-10">
-        <div className="flex p-1 bg-surface-elevated border border-border-default rounded-2xl mb-6 shadow-sm">
-          <button 
-            onClick={() => setActiveTab('info')} 
-            className={`flex-1 p-3 rounded-xl text-sm transition-all ${activeTab === 'info' ? 'bg-brand-primary text-text-inverse font-semibold shadow-md' : 'text-text-secondary hover:text-text-primary'}`}
-          >
-            Info
-          </button>
-          <button 
-            onClick={() => setActiveTab('schedule')} 
-            className={`flex-1 p-3 rounded-xl text-sm transition-all ${activeTab === 'schedule' ? 'bg-brand-primary text-text-inverse font-semibold shadow-md' : 'text-text-secondary hover:text-text-primary'}`}
-          >
-            Horarios
-          </button>
-          <button 
-            onClick={() => setActiveTab('map')} 
-            className={`flex-1 p-3 rounded-xl text-sm transition-all ${activeTab === 'map' ? 'bg-brand-primary text-text-inverse font-semibold shadow-md' : 'text-text-secondary hover:text-text-primary'}`}
-          >
-            Mapa
-          </button>
-        </div>
-
-        {activeTab === 'info' && (
           <div className="animate-in fade-in duration-300">
             <span className="inline-block bg-semantic-success/20 text-semantic-success px-3 py-1 rounded-full text-xs font-bold tracking-wider uppercase mb-2">
               ACTIVO
@@ -130,21 +107,6 @@ export default function EventDetail() {
               </Link>
             </div>
           </div>
-        )}
-
-        {activeTab === 'schedule' && (
-          <div className="animate-in fade-in duration-300">
-            <h3 className="text-xl font-bold text-text-primary mb-4">Cronograma</h3>
-            <EmptyState icon={Clock} title="Próximamente" message="El cronograma de este evento aún no está publicado." />
-          </div>
-        )}
-
-        {activeTab === 'map' && (
-          <div className="animate-in fade-in duration-300">
-            <h3 className="text-xl font-bold text-text-primary mb-4">Ubicaciones</h3>
-            <EmptyState icon={MapIcon} title="Próximamente" message="El mapa interactivo se habilitará cerca de la fecha." />
-          </div>
-        )}
       </div>
     </div>
   );

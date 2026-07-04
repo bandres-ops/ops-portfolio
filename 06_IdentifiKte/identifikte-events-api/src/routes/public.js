@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { validateRequest } = require('../middleware/validateRequest');
-const { getPublicEventBySlug } = require('../controllers/publicController');
+const { getPublicEventBySlug, uploadPublicFile, getRegistrationStatus } = require('../controllers/publicController');
 const {
   createRegistrationCheckout,
   mercadoPagoWebhook,
@@ -11,7 +11,6 @@ const { resolveTenant } = require('../controllers/publicTenantController');
 const { getPublicEventValidation, createPublicRegistrationValidation } = require('../validation/requestSchemas');
 
 const { uploadMiddleware, validateMagicBytes, uploadToCloud } = require('../middleware/upload');
-const { uploadPublicFile } = require('../controllers/publicController');
 const { checkEmailExists } = require('../controllers/publicAttendeeController');
 const { checkoutRateLimiter, uploadRateLimiter, webhookRateLimiter } = require('../middleware/rateLimiters');
 const { cachePublicEvent } = require('../middleware/cache');
@@ -20,6 +19,7 @@ const { cachePublicEvent } = require('../middleware/cache');
 router.get('/tenant/resolve', resolveTenant);
 router.get('/attendees/check-email', checkEmailExists);
 router.get('/events/:slug', cachePublicEvent, validateRequest(getPublicEventValidation), getPublicEventBySlug);
+router.get('/registrations/:id/status', getRegistrationStatus);
 router.post(
   '/events/:slug/registrations',
   checkoutRateLimiter,

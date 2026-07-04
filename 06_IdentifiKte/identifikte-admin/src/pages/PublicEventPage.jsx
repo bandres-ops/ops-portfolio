@@ -114,6 +114,71 @@ export default function PublicEventPage() {
 
   const [emailExists, setEmailExists] = useState(false);
   const [checkingEmail, setCheckingEmail] = useState(false);
+  
+  const [paymentStatus, setPaymentStatus] = useState(null);
+  const [pollingCount, setPollingCount] = useState(0);
+  const [registrationId, setRegistrationId] = useState(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const status = params.get('status');
+    const extRef = params.get('external_reference');
+
+    if (extRef && status) {
+      if (status === 'rejected' || status === 'null') {
+        setFormError('Mercado Pago no pudo procesar tu pago. Por favor, intenta nuevamente.');
+        setPaymentStatus('rejected');
+      } else {
+        setRegistrationId(extRef);
+        setPaymentStatus('verifying');
+      }
+      
+      // Limpiar URL
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, []);
+
+  useEffect(() => {
+    let intervalId;
+
+    if (paymentStatus === 'verifying' && registrationId) {
+      const checkStatus = async () => {
+        try {
+          const res = await api.get(`/api/public/registrations/${registrationId}/status`);
+          const status = res.data?.data?.payment_status;
+
+          if (status === 'paid') {
+            setSuccessMessage('¡Pago exitoso! Tu inscripción ha sido confirmada.');
+            setPaymentStatus('approved');
+            clearInterval(intervalId);
+          } else if (status === 'failed' || status === 'refunded') {
+            setFormError('El pago fue rechazado. Por favor, intenta con otro medio de pago.');
+            setPaymentStatus('rejected');
+            clearInterval(intervalId);
+          } else {
+            setPollingCount(prev => {
+              if (prev >= 10) { // Timeout after ~30s
+                clearInterval(intervalId);
+                setSuccessMessage('Tu pago está en proceso. Te enviaremos un email cuando se acredite.');
+                setPaymentStatus('pending');
+                return prev;
+              }
+              return prev + 1;
+            });
+          }
+        } catch (err) {
+          console.error('Error polling status', err);
+        }
+      };
+
+      intervalId = setInterval(checkStatus, 3000);
+      checkStatus(); // trigger immediately
+    }
+
+    return () => {
+      if (intervalId) clearInterval(intervalId);
+    };
+  }, [paymentStatus, registrationId]);
 
   useEffect(() => {
     const email = formData?.email;
@@ -220,9 +285,19 @@ export default function PublicEventPage() {
       }
 
       const { data } = await api.post(`/api/public/events/${event.slug}/registrations`, payload);
+      
+      const checkoutUrl = data?.data?.checkout?.checkoutUrl;
+      
+      if (checkoutUrl) {
+        window.location.href = checkoutUrl;
+        return; // Mantenemos el loader y redirigimos
+      }
+      
       setSuccessMessage(data?.data?.message || '¡Tu inscripción ha sido confirmada!');
       scrollToTop();
+      setSubmitting(false);
     } catch (err) {
+      setSubmitting(false);
       if (err.response?.data?.error?.details && Array.isArray(err.response.data.error.details)) {
         setFieldErrors(mapIssuesToFieldErrors(allInputFields, err.response.data.error.details));
         setFormError('Por favor revisa los campos en rojo.');
@@ -230,8 +305,6 @@ export default function PublicEventPage() {
         setFormError(err.response?.data?.error?.message || err.message || 'Ocurrió un error al procesar tu inscripción.');
       }
       scrollToTop();
-    } finally {
-      setSubmitting(false);
     }
   };
 
@@ -421,14 +494,26 @@ export default function PublicEventPage() {
         </div>
 
         <div id="registro" className="w-full">
-          {successMessage ? (
+          {paymentStatus === 'verifying' ? (
+            <div className="flex flex-col items-center text-center py-12 px-4 bg-surface-elevated rounded-3xl border border-border-default shadow-xl">
+              <Loader2 size={64} className="animate-spin text-brand-primary mb-6" />
+              <h2 className="text-3xl font-bold text-text-primary mb-3">Verificando tu pago...</h2>
+              <p className="text-lg text-text-secondary">Por favor, no cierres esta ventana.</p>
+            </div>
+          ) : successMessage && paymentStatus !== 'rejected' ? (
             <div className="flex flex-col items-center text-center py-10 px-4 bg-surface-elevated rounded-3xl border border-border-default shadow-xl">
-              <CheckCircle2 size={64} className="text-semantic-success mb-6" />
-              <h2 className="text-3xl font-bold text-text-primary mb-3">¡Inscripción Exitosa!</h2>
+              <CheckCircle2 size={64} className={paymentStatus === 'pending' ? 'text-semantic-warning mb-6' : 'text-semantic-success mb-6'} />
+              <h2 className="text-3xl font-bold text-text-primary mb-3">
+                {paymentStatus === 'pending' ? 'Pago en Proceso' : '¡Inscripción Exitosa!'}
+              </h2>
               <p className="text-lg text-text-secondary mb-8">{successMessage}</p>
-              <div className="flex items-center gap-3 px-6 py-4 bg-semantic-success/10 border border-semantic-success/30 rounded-xl text-semantic-success font-semibold">
+              <div className={`flex items-center gap-3 px-6 py-4 rounded-xl font-semibold border ${paymentStatus === 'pending' ? 'bg-semantic-warning/10 border-semantic-warning/30 text-semantic-warning-dark' : 'bg-semantic-success/10 border-semantic-success/30 text-semantic-success'}`}>
                 <Ticket size={24} />
-                <span>Te enviamos un correo con los detalles de tu entrada.</span>
+                <span>
+                  {paymentStatus === 'pending' 
+                    ? 'Te enviaremos tu entrada por correo una vez acreditado.'
+                    : 'Te enviamos un correo con los detalles de tu entrada.'}
+                </span>
               </div>
             </div>
           ) : isSoldOut ? (

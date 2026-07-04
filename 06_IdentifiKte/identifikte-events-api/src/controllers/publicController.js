@@ -99,8 +99,32 @@ const uploadPublicFile = async (req, res, next) => {
   }
 };
 
+const getRegistrationStatus = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const result = await db.query(
+      'SELECT payment_status FROM registrations WHERE id = $1 LIMIT 1',
+      [id]
+    );
+
+    if (result.rows.length === 0) {
+      throw new AppError('Inscripción no encontrada', 404, 'NOT_FOUND');
+    }
+
+    res.json({
+      success: true,
+      data: {
+        payment_status: result.rows[0].payment_status,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   getPublicEventBySlug,
   loadPublicEventBySlug,
   uploadPublicFile,
+  getRegistrationStatus,
 };

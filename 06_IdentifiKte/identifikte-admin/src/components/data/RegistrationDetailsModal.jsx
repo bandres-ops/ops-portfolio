@@ -51,6 +51,17 @@ export default function RegistrationDetailsModal({ registration, event, isOpen, 
     };
   }, [isOpen]);
 
+  const fieldLabels = useMemo(() => {
+    if (!event?.registration_form_schema?.sections) return {};
+    const labels = {};
+    event.registration_form_schema.sections.forEach(section => {
+      section.fields.forEach(f => {
+        labels[f.key] = f.label || f.key;
+      });
+    });
+    return labels;
+  }, [event]);
+
   if (!isOpen || !registration) return null;
 
   // Process additional data
@@ -62,17 +73,6 @@ export default function RegistrationDetailsModal({ registration, event, isOpen, 
     SALUD_Y_EMERGENCIAS: [],
     INFORMACION_COMPLEMENTARIA: [],
   };
-
-  const fieldLabels = useMemo(() => {
-    if (!event?.registration_form_schema?.sections) return {};
-    const labels = {};
-    event.registration_form_schema.sections.forEach(section => {
-      section.fields.forEach(f => {
-        labels[f.key] = f.label || f.key;
-      });
-    });
-    return labels;
-  }, [event]);
 
   Object.entries(additionalData).forEach(([key, value]) => {
     const label = fieldLabels[key] || key.replace(/_/g, ' ');

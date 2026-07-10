@@ -88,8 +88,7 @@ class StorageLocalAdapter extends BaseStorageAdapter {
    * @returns {Promise<fs.ReadStream>}
    */
   async getStream(key) {
-    const filename = path.basename(key);
-    const absolutePath = path.join(this.baseDir, filename);
+    const absolutePath = path.join(this.baseDir, key);
 
     if (!fs.existsSync(absolutePath)) {
       const err = new Error('File not found');

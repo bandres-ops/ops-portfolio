@@ -97,19 +97,27 @@ const buildRegistrationQrEmailHtml = (payload) => {
   const eventName = escapeHtml(event?.name || 'Tu entrada');
   const fullName = escapeHtml(registration?.full_name || 'participante');
   const qrCode = escapeHtml(registration?.qr_code || '');
-  const eventDates = escapeHtml(formatDateRange(event?.start_date, event?.end_date));
-  const eventLocation = escapeHtml(formatLocation(event?.location));
+  const eventDates = escapeHtml(formatDateRange(event?.start_date || registration?.event_start_date, event?.end_date || registration?.event_end_date));
+  const eventLocation = escapeHtml(formatLocation(event?.location || registration?.event_location));
   const frontendUrl = escapeHtml(FRONTEND_URL || '');
   const magicToken = payload?.magicToken || null;
 
   const qrImageUrl = escapeHtml(registration?.qr_image_url || '');
+  
+  // Organization Logo (from event.settings or registration.event_settings)
+  const orgSettings = event?.settings || registration?.event_settings || {};
+  const orgLogoUrl = escapeHtml(orgSettings.logo_url || '');
+  
+  const logoHtml = orgLogoUrl 
+    ? `<div style="text-align: center; margin-bottom: 20px;"><img src="${orgLogoUrl}" alt="Logo de la Organización" style="max-height: 80px; max-width: 200px; border-radius: 12px; object-fit: contain; background: #ffffff; padding: 4px;" /></div>`
+    : `<div style="font-size:12px; letter-spacing:0.12em; text-transform:uppercase; color:#9ca3af; text-align: center; margin-bottom: 16px;">IdentifiKte Events</div>`;
 
   const content = `
             <tr>
               <td style="background:linear-gradient(135deg,#111827 0%,#1f2937 100%); border-radius:24px 24px 0 0; padding:28px 32px; color:#fff;">
-                <div style="font-size:12px; letter-spacing:0.12em; text-transform:uppercase; color:#9ca3af;">IdentifiKte Events</div>
-                <div class="hero" style="font-size:34px; line-height:1.1; font-weight:700; margin-top:8px;">Tu QR esta listo</div>
-                <div style="margin-top:10px; font-size:16px; line-height:1.5; color:#d1d5db;">Hola ${fullName}, ya confirmamos tu pago para <strong style="color:#fff;">${eventName}</strong>.</div>
+                ${logoHtml}
+                <div class="hero" style="font-size:32px; line-height:1.2; font-weight:700; margin-top:8px; text-align: center;">¡Preparate para la Peregrinación!</div>
+                <div style="margin-top:16px; font-size:16px; line-height:1.5; color:#d1d5db; text-align: center;">Hola ${fullName}, tu pago ya fue confirmado y estás oficialmente inscripto/a en <strong style="color:#fff;">${eventName}</strong>.</div>
               </td>
             </tr>
             <tr>
@@ -118,7 +126,7 @@ const buildRegistrationQrEmailHtml = (payload) => {
                   <tr>
                     <td style="padding-bottom:24px;">
                       <div style="font-size:15px; line-height:1.7; color:#374151;">
-                        Guarda este email o presenta el QR al ingresar. Tambien adjuntamos la imagen para descargarla facilmente.
+                        Guardá este email. El código QR que ves abajo es tu pase de acceso; llevalo en tu celular el día del evento. (También tenés la imagen adjunta por las dudas).
                       </div>
                     </td>
                   </tr>
@@ -157,12 +165,11 @@ const buildRegistrationQrEmailHtml = (payload) => {
                           ? '<a href="' + frontendUrl + '/magic-login?token=' + magicToken + '" style="display:inline-block; background:#111827; color:#fff; text-decoration:none; padding:12px 20px; border-radius:10px; font-weight:600; font-size:14px;">Abrir Billetera Mágicamente</a>' 
                           : frontendUrl ? '<a href="' + frontendUrl + '/wallet" style="display:inline-block; background:#111827; color:#fff; text-decoration:none; padding:12px 20px; border-radius:10px; font-weight:600; font-size:14px;">Ver en la Billetera</a>' : ''}
                       </div>
-                      <div style="font-size:14px; line-height:1.7; color:#4b5563;">
-                        Si necesitas volver a abrir la plataforma, usa este enlace:
-                        ${frontendUrl ? '<a href="' + frontendUrl + '" style="color:#0f766e; text-decoration:none;">' + frontendUrl + '</a>' : 'Consulta con el equipo de acreditacion.'}
+                      <div style="font-size:14px; line-height:1.6; color:#4b5563; text-align:center;">
+                        <strong>Nota:</strong> No es estrictamente necesario que uses la aplicación, pero te resultará mucho más cómodo para guardar tu QR y gestionar tu acreditación.
+                        <br/><br/>
+                        ${frontendUrl ? `Si preferís usar la web, podés entrar acá: <a href="${frontendUrl}" style="color:#0f766e; text-decoration:none; font-weight:bold;">${frontendUrl}</a>` : ''}
                       </div>
-                    </td>
-                  </tr>
                 </table>
               </td>
             </tr>`;
@@ -190,7 +197,7 @@ const sendRegistrationQrEmail = async (payload) => {
 
   const qrStream = await StorageFactory.getInstance().getStream(qrKey);
 
-  const qrImageFileName = `qr-${String(registration?.qr_code || registration?.id || 'registration')}.png`;
+  const qrImageFileName = `qr-${registration?.id || 'acceso'}.png`;
   const html = buildRegistrationQrEmailHtml({ registration, event, magicToken: payload.magicToken });
   const text = buildRegistrationQrEmailText({ registration, event, magicToken: payload.magicToken });
 

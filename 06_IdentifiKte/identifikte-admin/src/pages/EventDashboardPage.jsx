@@ -35,6 +35,7 @@ export default function EventDashboardPage() {
   const toast = useToast();
   const [registrations, setRegistrations] = useState([]);
   const [stats, setStats] = useState(null);
+  const [event, setEvent] = useState(null);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 400);
   const [filterStatus, setFilterStatus] = useState('');
@@ -65,11 +66,12 @@ export default function EventDashboardPage() {
     }
     setLoadError('');
     try {
-      const [regRes, statsRes] = await Promise.allSettled([
+      const [regRes, statsRes, eventRes] = await Promise.allSettled([
         api.get(`/api/events/${eventId}/registrations`, {
           params: { search: debouncedSearch, status: filterStatus || undefined },
         }),
         api.get(`/api/events/${eventId}/stats`),
+        api.get(`/api/events/${eventId}`),
       ]);
 
       if (regRes.status === 'fulfilled') {
@@ -85,6 +87,10 @@ export default function EventDashboardPage() {
         setStats(statsRes.value.data.data);
       } else {
         toast.error(getErrorMessage(statsRes.reason, 'No pudimos cargar las estadisticas del evento.'));
+      }
+      
+      if (eventRes.status === 'fulfilled') {
+        setEvent(eventRes.value.data.data.event);
       }
     } finally {
       if (!silent) {

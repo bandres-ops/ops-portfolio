@@ -259,7 +259,7 @@ const createRegistrationCheckout = async (req, res, next) => {
               qr_image_url: qrResult.qrImageUrl,
             },
             event,
-            qrImagePath: qrResult.qrImagePath,
+            qrKey: qrResult.qrKey,
             magicToken
           },
           { client, correlationId: req.correlationId }

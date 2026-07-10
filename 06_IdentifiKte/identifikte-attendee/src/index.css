@@ -55,10 +55,10 @@
 
   /* Dark mode mappings */
   [data-theme="dark"] {
-    --color-brand-primary: #FFFFFF;
-    --color-brand-accent: #E5E7EB;
-    
-    --color-surface-base: #111827;
+    --color-brand-primary: #22c55e;
+    --color-brand-accent: #16a34a;
+
+    --color-surface-base: #0a0a0a;
     --color-surface-elevated: #1F2937;
     --color-surface-overlay: #374151;
     --color-surface-sunken: #000000;

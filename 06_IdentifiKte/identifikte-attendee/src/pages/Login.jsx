@@ -84,11 +84,7 @@ export default function Login() {
           </Button>
         </form>
 
-        <div className="flex justify-end mt-1 mb-4">
-          <Link to="/forgot-password" className="text-sm text-text-tertiary hover:text-brand-primary transition-colors">
-            ¿Olvidaste tu contraseña?
-          </Link>
-        </div>
+
 
         <p className="text-center mt-8 text-text-secondary font-medium">
           ¿No tienes cuenta? <Link to="/registro" className="text-brand-primary hover:text-brand-secondary transition-colors ml-1">Regístrate</Link>

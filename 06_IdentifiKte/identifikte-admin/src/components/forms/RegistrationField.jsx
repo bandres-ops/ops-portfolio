@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { UploadCloud, X, FileText, Image as ImageIcon, Eye, EyeOff } from 'lucide-react';
+import { UploadCloud, X, FileText, Image as ImageIcon, Eye, EyeOff, Check } from 'lucide-react';
 
 const getOptionLabel = (field) => (field.type === 'checkbox' ? field.label : field.placeholder || field.label);
 

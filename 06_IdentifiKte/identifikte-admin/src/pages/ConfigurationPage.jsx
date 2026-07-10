@@ -86,7 +86,7 @@ export default function ConfigurationPage() {
       const ev = res.data.data.event;
       setEvent(ev);
       
-      const planName = subRes.data.data?.plan?.name || 'Starter';
+      const planName = subRes.data.data?.plan_name || 'Starter';
       if (planName === 'Starter') {
         setIsLocked(true);
       }

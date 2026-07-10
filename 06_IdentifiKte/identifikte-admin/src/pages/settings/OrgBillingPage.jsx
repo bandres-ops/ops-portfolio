@@ -125,7 +125,7 @@ export default function OrgBillingPage() {
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-surface-base p-6 border border-border-default rounded-xl">
             <div>
               <p className="text-sm font-bold text-text-secondary uppercase mb-1">Tu Suscripción</p>
-              <h3 className="text-2xl font-black">{subscription.plan?.name || 'Suscripción Activa'}</h3>
+              <h3 className="text-2xl font-black">{subscription.plan_name || 'Suscripción Activa'}</h3>
               <p className="text-sm mt-1">
                 Estado: <span className={`font-bold uppercase ${subscription.status === 'active' ? 'text-semantic-success' : 'text-semantic-warning'}`}>{subscription.status}</span>
               </p>

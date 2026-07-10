@@ -389,7 +389,7 @@ export const createFieldTemplate = (type = 'text', order = 0) => {
     };
   }
 
-  const keySuffix = `${type}_${order + 1}`.toLowerCase();
+  const keySuffix = `${type}_${crypto.randomUUID().split('-')[0]}`.toLowerCase();
   const base = {
     id: crypto.randomUUID(),
     key: keySuffix,

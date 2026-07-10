@@ -44,7 +44,7 @@ const getTenantEmailConfig = async (organizationId) => {
   }
 };
 
-const sendMail = async ({ to, subject, text, html, attachments = [] }) => {
+const sendMail = async ({ to, subject, text, html, replyTo, attachments = [] }) => {
   const context = tenantStore.getStore();
   const organizationId = context?.organizationId;
 
@@ -77,6 +77,7 @@ const sendMail = async ({ to, subject, text, html, attachments = [] }) => {
       subject,
       text,
       html,
+      replyTo,
       attachments
     });
 

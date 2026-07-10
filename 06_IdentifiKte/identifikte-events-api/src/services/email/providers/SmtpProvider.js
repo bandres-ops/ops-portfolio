@@ -15,9 +15,10 @@ class SmtpProvider extends BaseProvider {
     });
   }
 
-  async send({ to, subject, text, html, attachments = [] }) {
+  async send({ to, subject, text, html, replyTo, attachments = [] }) {
     const info = await this.transporter.sendMail({
       from: this.getSender(),
+      replyTo: replyTo || undefined,
       to,
       subject,
       text,

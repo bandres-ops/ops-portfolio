@@ -1,7 +1,7 @@
 const BaseProvider = require('./BaseProvider');
 
 class ResendProvider extends BaseProvider {
-  async send({ to, subject, text, html, attachments = [] }) {
+  async send({ to, subject, text, html, replyTo, attachments = [] }) {
     const resendAttachments = attachments.map(att => ({
       filename: att.filename,
       content: att.content.toString('base64'),
@@ -15,6 +15,7 @@ class ResendProvider extends BaseProvider {
       },
       body: JSON.stringify({
         from: this.getSender(),
+        reply_to: replyTo || undefined,
         to: [to],
         subject,
         text,

@@ -41,7 +41,7 @@ export const SEO = ({
       {/* Standard metadata */}
       <title>{fullTitle}</title>
       <meta name="description" content={description} />
-      {canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
+      {url && <link rel="canonical" href={url} />}
       {favicon && <link rel="icon" href={favicon} />}
 
       {/* OpenGraph */}
@@ -67,6 +67,3 @@ export const SEO = ({
     </Helmet>
   );
 };
-
-// Help variable fix
-const canonicalUrl = url; // extracted so the jsx works fine

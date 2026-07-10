@@ -2,10 +2,11 @@
   "name": "identifikte",
   "private": true,
   "scripts": {
-    "dev": "concurrently \"npm run dev:api\" \"npm run dev:admin\" \"npm run dev:staff\" \"npm run dev:email\"",
+    "dev": "concurrently \"npm run dev:api\" \"npm run dev:admin\" \"npm run dev:staff\" \"npm run dev:attendee\" \"npm run dev:email\"",
     "dev:api": "cd identifikte-events-api && npm run dev",
     "dev:admin": "cd identifikte-admin && npm run dev",
     "dev:staff": "cd identifikte-admin/staff-mobile && npm run dev",
+    "dev:attendee": "cd identifikte-attendee && npm run dev",
     "dev:email": "cd identifikte-events-api && npm run email:worker",
     "create-superadmin": "cd identifikte-events-api && npm run create-superadmin"
   },

@@ -17,7 +17,7 @@ const PAY_STATUS_LABELS = {
 
 // Heuristic function to categorize additional data keys
 const getCategoryForLabel = (label) => {
-  const lower = String(label).toLowerCase();
+  const lower = String(label).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   
   if (lower.includes('dni') || lower.includes('pasaporte') || lower.includes('documento') || lower.includes('edad') || lower.includes('nacimiento')) {
     return 'IDENTIDAD_Y_REGISTRO';
@@ -28,7 +28,7 @@ const getCategoryForLabel = (label) => {
   if (lower.includes('peregrinacion') || lower.includes('transporte') || lower.includes('logistica')) {
     return 'LOGISTICA_Y_PEREGRINACION';
   }
-  if (lower.includes('emergencia') || lower.includes('socorro') || lower.includes('clinica') || lower.includes('alergia') || lower.includes('medicacion') || lower.includes('medica') || lower.includes('emergency') || lower.includes('medical') || lower.includes('enfermedad')) {
+  if (lower.includes('emergencia') || lower.includes('socorro') || lower.includes('clinica') || lower.includes('alergia') || lower.includes('medicacion') || lower.includes('medica') || lower.includes('emergency') || lower.includes('medical') || lower.includes('enfermedad') || lower.includes('condicion')) {
     return 'SALUD_Y_EMERGENCIAS';
   }
   return 'INFORMACION_COMPLEMENTARIA';

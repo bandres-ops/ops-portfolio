@@ -71,7 +71,7 @@ export default function EventDashboardPage() {
           params: { search: debouncedSearch, status: filterStatus || undefined },
         }),
         api.get(`/api/events/${eventId}/stats`),
-        api.get(`/api/events/${eventId}`),
+        api.get(`/api/events/${eventId}/form-schema`),
       ]);
 
       if (regRes.status === 'fulfilled') {
@@ -90,7 +90,9 @@ export default function EventDashboardPage() {
       }
       
       if (eventRes.status === 'fulfilled') {
-        setEvent(eventRes.value.data.data.event);
+        // We fetch form-schema, which returns { registrationFormSchema }
+        // The modal expects event.registration_form_schema
+        setEvent({ registration_form_schema: eventRes.value.data.data.registrationFormSchema });
       }
     } finally {
       if (!silent) {

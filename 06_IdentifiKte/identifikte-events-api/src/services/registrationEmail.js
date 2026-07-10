@@ -185,7 +185,8 @@ const buildEmailSubject = ({ registration, event }) =>
   `Tu QR para ${String(event?.name || registration?.event_name || 'IdentifiKte Events').trim()}`;
 
 const sendRegistrationQrEmail = async (payload) => {
-  const { registration, event, qrKey } = payload;
+  const { registration, event } = payload;
+  const qrKey = payload.qrKey || payload.qrImagePath;
   const emailTo = String(registration?.email || '').trim();
   if (!emailTo) {
     throw new AppError('La inscripcion no tiene email para enviar el QR', 400, 'REGISTRATION_EMAIL_REQUIRED');

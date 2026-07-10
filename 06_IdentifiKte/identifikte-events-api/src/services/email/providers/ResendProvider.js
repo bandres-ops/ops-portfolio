@@ -14,8 +14,6 @@ class ResendProvider extends BaseProvider {
       return {
         filename: att.filename,
         content: content.toString('base64'),
-        ...(att.cid && { id: att.cid }), // Some APIs use 'id' instead of 'cid' for inline
-        ...(att.cid && { cid: att.cid }),
       };
     }));
 

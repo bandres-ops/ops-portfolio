@@ -501,6 +501,7 @@ export default function EventDashboardPage() {
         
         <RegistrationDetailsModal
           registration={detailsTarget}
+          event={event}
           isOpen={!!detailsTarget}
           onClose={() => setDetailsTarget(null)}
         />

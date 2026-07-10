@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { X, User, Shield, ExternalLink, Calendar, MapPin, Activity, CheckCircle, Clock, AlertCircle } from 'lucide-react';
 
 const PAY_STATUS_COLORS = {
@@ -16,10 +16,10 @@ const PAY_STATUS_LABELS = {
 };
 
 // Heuristic function to categorize additional data keys
-const getCategoryForKey = (key) => {
-  const lower = String(key).toLowerCase();
+const getCategoryForLabel = (label) => {
+  const lower = String(label).toLowerCase();
   
-  if (lower.includes('dni') || lower.includes('pasaporte') || lower.includes('documento') || lower.includes('edad')) {
+  if (lower.includes('dni') || lower.includes('pasaporte') || lower.includes('documento') || lower.includes('edad') || lower.includes('nacimiento')) {
     return 'IDENTIDAD_Y_REGISTRO';
   }
   if (lower.includes('direccion') || lower.includes('localidad') || lower.includes('zona') || lower.includes('membresia')) {
@@ -28,13 +28,13 @@ const getCategoryForKey = (key) => {
   if (lower.includes('peregrinacion') || lower.includes('transporte') || lower.includes('logistica')) {
     return 'LOGISTICA_Y_PEREGRINACION';
   }
-  if (lower.includes('emergencia') || lower.includes('socorro') || lower.includes('clinica') || lower.includes('alergia') || lower.includes('medicacion') || lower.includes('medica') || lower.includes('emergency') || lower.includes('medical')) {
+  if (lower.includes('emergencia') || lower.includes('socorro') || lower.includes('clinica') || lower.includes('alergia') || lower.includes('medicacion') || lower.includes('medica') || lower.includes('emergency') || lower.includes('medical') || lower.includes('enfermedad')) {
     return 'SALUD_Y_EMERGENCIAS';
   }
   return 'INFORMACION_COMPLEMENTARIA';
 };
 
-export default function RegistrationDetailsModal({ registration, isOpen, onClose }) {
+export default function RegistrationDetailsModal({ registration, event, isOpen, onClose }) {
   const [activeTab, setActiveTab] = useState('perfil');
 
   // Lock body scroll when modal is open
@@ -63,9 +63,21 @@ export default function RegistrationDetailsModal({ registration, isOpen, onClose
     INFORMACION_COMPLEMENTARIA: [],
   };
 
+  const fieldLabels = useMemo(() => {
+    if (!event?.registration_form_schema?.sections) return {};
+    const labels = {};
+    event.registration_form_schema.sections.forEach(section => {
+      section.fields.forEach(f => {
+        labels[f.key] = f.label || f.key;
+      });
+    });
+    return labels;
+  }, [event]);
+
   Object.entries(additionalData).forEach(([key, value]) => {
-    const category = getCategoryForKey(key);
-    categories[category].push({ key, value });
+    const label = fieldLabels[key] || key.replace(/_/g, ' ');
+    const category = getCategoryForLabel(label);
+    categories[category].push({ key, label, value });
   });
 
   const renderValue = (val) => {
@@ -187,7 +199,7 @@ export default function RegistrationDetailsModal({ registration, isOpen, onClose
                       <div key={item.key}>
                         <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
                           <Activity size={12} />
-                          <span className="text-[10px] font-bold uppercase tracking-wider">{item.key.replace(/_/g, ' ')}</span>
+                          <span className="text-[10px] font-bold uppercase tracking-wider">{item.label}</span>
                         </div>
                         <div className="text-text-primary text-sm font-medium">{renderValue(item.value)}</div>
                       </div>
@@ -245,7 +257,7 @@ export default function RegistrationDetailsModal({ registration, isOpen, onClose
                       <div key={item.key}>
                         <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
                           <MapPin size={12} />
-                          <span className="text-[10px] font-bold uppercase tracking-wider">{item.key.replace(/_/g, ' ')}</span>
+                          <span className="text-[10px] font-bold uppercase tracking-wider">{item.label}</span>
                         </div>
                         <div className="text-text-primary text-sm font-medium">{renderValue(item.value)}</div>
                       </div>
@@ -266,7 +278,7 @@ export default function RegistrationDetailsModal({ registration, isOpen, onClose
                       {categories.LOGISTICA_Y_PEREGRINACION.map(item => (
                         <div key={item.key} className={categories.LOGISTICA_Y_PEREGRINACION.length === 1 ? 'col-span-1 sm:col-span-2 flex justify-between items-center' : ''}>
                           <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
-                            <span className="text-[10px] font-bold uppercase tracking-wider">{item.key.replace(/_/g, ' ')}</span>
+                            <span className="text-[10px] font-bold uppercase tracking-wider">{item.label}</span>
                           </div>
                           <div className="text-text-primary text-sm font-medium">{renderValue(item.value)}</div>
                         </div>
@@ -288,7 +300,7 @@ export default function RegistrationDetailsModal({ registration, isOpen, onClose
                       {categories.SALUD_Y_EMERGENCIAS.map(item => (
                         <div key={item.key} className="flex justify-between items-center border-b border-border-subtle/30 pb-3 last:border-0 last:pb-0">
                           <div className="flex items-center gap-1.5 text-error">
-                            <span className="text-[10px] font-bold uppercase tracking-wider">{item.key.replace(/_/g, ' ')}</span>
+                            <span className="text-[10px] font-bold uppercase tracking-wider">{item.label}</span>
                           </div>
                           <div className="text-text-primary text-sm font-medium">{renderValue(item.value)}</div>
                         </div>
@@ -309,7 +321,7 @@ export default function RegistrationDetailsModal({ registration, isOpen, onClose
                     <div className="grid grid-cols-1 gap-y-4">
                       {categories.INFORMACION_COMPLEMENTARIA.map(item => (
                         <div key={item.key} className="flex justify-between items-center border-b border-border-subtle/20 pb-3 last:border-0 last:pb-0">
-                          <div className="text-[10px] font-bold text-text-tertiary uppercase tracking-wider">{item.key.replace(/_/g, ' ')}</div>
+                          <div className="text-[10px] font-bold text-text-tertiary uppercase tracking-wider">{item.label}</div>
                           <div className="text-text-primary text-sm font-medium">{renderValue(item.value)}</div>
                         </div>
                       ))}

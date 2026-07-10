@@ -197,9 +197,10 @@ const createRegistrationCheckout = async (req, res, next) => {
           ticket_type,
           ticket_price,
           additional_data,
-          payment_status
+          payment_status,
+          organization_id
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, 'pending')
+        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, 'pending', $8)
         ON CONFLICT (event_id, email) DO UPDATE
         SET full_name = EXCLUDED.full_name,
             phone = EXCLUDED.phone,
@@ -207,6 +208,7 @@ const createRegistrationCheckout = async (req, res, next) => {
             ticket_price = EXCLUDED.ticket_price,
             additional_data = EXCLUDED.additional_data,
             payment_status = 'pending',
+            organization_id = EXCLUDED.organization_id,
             updated_at = NOW()
         WHERE registrations.payment_status IN ('pending', 'failed')
         RETURNING *
@@ -219,6 +221,7 @@ const createRegistrationCheckout = async (req, res, next) => {
         coreValues.ticket_type,
         amount,
         JSON.stringify(additionalData),
+        event.organization_id
       ]
     );
 

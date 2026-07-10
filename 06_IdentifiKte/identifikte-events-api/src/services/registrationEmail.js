@@ -249,6 +249,7 @@ const queueRegistrationQrEmail = async (payload, { client, correlationId } = {})
     recipientEmail: emailTo,
     payload,
     correlationId,
+    organizationId,
   });
 
   logger.info(

@@ -123,12 +123,15 @@ const queuePendingPaymentEmail = async (payload, { client, correlationId } = {})
     throw new AppError('El usuario no tiene email para encolar el aviso', 400, 'PENDING_PAYMENT_EMAIL_REQUIRED');
   }
 
+  const organizationId = payload?.event?.organization_id || payload?.registration?.organization_id;
+
   const job = await enqueueEmailJob({
     client,
     jobType: EMAIL_JOB_TYPES.PENDING_PAYMENT,
     recipientEmail: emailTo,
     payload,
     correlationId,
+    organizationId,
   });
 
   return job;

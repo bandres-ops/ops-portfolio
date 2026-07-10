@@ -60,6 +60,7 @@ const enqueueEmailJob = async ({
   correlationId,
   availableAt = new Date(),
   maxAttempts = DEFAULT_MAX_ATTEMPTS,
+  organizationId,
 }) => {
   const executor = getQueryExecutor(client);
   const email = String(recipientEmail || '').trim().toLowerCase();
@@ -86,12 +87,13 @@ const enqueueEmailJob = async ({
         status,
         attempts,
         max_attempts,
-        available_at
+        available_at,
+        organization_id
       )
-      VALUES ($1, $2, $3::jsonb, $4, 0, $5, $6)
+      VALUES ($1, $2, $3::jsonb, $4, 0, $5, $6, $7)
       RETURNING *
     `,
-    [jobType, email, JSON.stringify(finalPayload), EMAIL_JOB_STATUSES.PENDING, maxAttempts, availableAt]
+    [jobType, email, JSON.stringify(finalPayload), EMAIL_JOB_STATUSES.PENDING, maxAttempts, availableAt, organizationId]
   );
 
   return result.rows[0];

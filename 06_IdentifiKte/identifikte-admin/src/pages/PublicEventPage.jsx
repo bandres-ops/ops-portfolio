@@ -93,7 +93,8 @@ const createEmptyFieldErrors = (fields) =>
 
 const mapIssuesToFieldErrors = (fields, issues = []) =>
   issues.reduce((acc, issue) => {
-    const field = issue.path?.[0];
+    const pathArray = Array.isArray(issue.path) ? issue.path : (typeof issue.path === 'string' ? issue.path.split('.') : []);
+    const field = pathArray[pathArray.length - 1]; // Use the last segment, e.g. additional_data.phone -> phone
     if (field && field in acc && !acc[field]) {
       acc[field] = issue.message;
     }
@@ -340,9 +341,12 @@ export default function PublicEventPage() {
     } catch (err) {
       setSubmitting(false);
       if (err.response?.data?.error?.details && Array.isArray(err.response.data.error.details)) {
+        console.log("Backend validation details:", err.response.data.error.details);
+        console.log("All input fields:", allInputFields.map(f => f.key));
         setFieldErrors(mapIssuesToFieldErrors(allInputFields, err.response.data.error.details));
         setFormError('Por favor revisa los campos en rojo.');
       } else {
+        console.log("Backend error:", err.response?.data);
         setFormError(err.response?.data?.error?.message || err.message || 'Ocurrió un error al procesar tu inscripción.');
       }
       scrollToTop();

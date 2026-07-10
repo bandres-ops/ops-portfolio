@@ -109,7 +109,7 @@ const publicRegistrationBodySchema = z
     full_name: z.string().trim().min(1, 'Nombre completo requerido'),
     email: z.string().trim().min(1, 'Email requerido').email('Email inválido'),
     phone: z.string().trim().min(1, 'Teléfono requerido').max(30, 'Teléfono demasiado largo'),
-    ticket_type: z.string().trim().min(1, 'Tipo de entrada requerido').max(100, 'Tipo de entrada demasiado largo'),
+    ticket_type: z.string().trim().max(100, 'Tipo de entrada demasiado largo').optional().nullable().or(z.literal('')),
     additional_data: objectSchema.default({}),
   })
   .strict();

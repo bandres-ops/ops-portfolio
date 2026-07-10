@@ -74,10 +74,30 @@ export default function RegistrationDetailsModal({ registration, event, isOpen, 
     INFORMACION_COMPLEMENTARIA: [],
   };
 
+  const standardKeys = new Set(['full_name', 'email', 'password', 'phone']);
+  const processedKeys = new Set();
+
+  if (event?.registration_form_schema?.sections) {
+    event.registration_form_schema.sections.forEach(section => {
+      section.fields.forEach(f => {
+        if (f.type === 'paragraph' || f.type === 'title' || standardKeys.has(f.key)) return;
+        
+        const label = f.label || f.key;
+        const category = getCategoryForLabel(label);
+        const value = additionalData[f.key];
+        
+        categories[category].push({ key: f.key, label, value: (value === undefined || value === null || value === '') ? 'No especificado' : value });
+        processedKeys.add(f.key);
+      });
+    });
+  }
+
   Object.entries(additionalData).forEach(([key, value]) => {
-    const label = fieldLabels[key] || key.replace(/_/g, ' ');
-    const category = getCategoryForLabel(label);
-    categories[category].push({ key, label, value });
+    if (!processedKeys.has(key) && !standardKeys.has(key)) {
+      const label = fieldLabels[key] || key.replace(/_/g, ' ');
+      const category = getCategoryForLabel(label);
+      categories[category].push({ key, label, value });
+    }
   });
 
   const renderValue = (val) => {
@@ -266,14 +286,14 @@ export default function RegistrationDetailsModal({ registration, event, isOpen, 
                 </div>
               </div>
 
-              {/* Logística y Peregrinación (Only if exists) */}
+              {/* Logística y Peregrinación */}
               {categories.LOGISTICA_Y_PEREGRINACION.length > 0 && (
                 <div className="space-y-4">
                   <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-primary">
                     <span className="w-1 h-4 bg-green-500 rounded-full shadow-[0_0_5px_rgba(34,197,94,0.6)]"></span>
                     Logística y Peregrinación
                   </h3>
-                  <div className="bg-[#111111] border border-border-subtle rounded-2xl p-5">
+                  <div className="bg-surface-overlay border border-border-default rounded-2xl p-5">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-6 gap-x-4">
                       {categories.LOGISTICA_Y_PEREGRINACION.map(item => (
                         <div key={item.key} className={categories.LOGISTICA_Y_PEREGRINACION.length === 1 ? 'col-span-1 sm:col-span-2 flex justify-between items-center' : ''}>
@@ -295,14 +315,14 @@ export default function RegistrationDetailsModal({ registration, event, isOpen, 
                     <span className="w-1 h-4 bg-error rounded-full shadow-[0_0_5px_rgba(255,85,85,0.6)]"></span>
                     Protocolo de Salud y Emergencias
                   </h3>
-                  <div className="bg-[#111111] border border-border-subtle rounded-2xl p-5">
+                  <div className="bg-surface-overlay border border-border-default rounded-2xl p-5">
                     <div className="grid grid-cols-1 gap-y-6">
                       {categories.SALUD_Y_EMERGENCIAS.map(item => (
-                        <div key={item.key} className="flex justify-between items-center border-b border-border-subtle/30 pb-3 last:border-0 last:pb-0">
-                          <div className="flex items-center gap-1.5 text-error">
+                        <div key={item.key} className="flex justify-between items-center">
+                          <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
                             <span className="text-[10px] font-bold uppercase tracking-wider">{item.label}</span>
                           </div>
-                          <div className="text-text-primary text-sm font-medium">{renderValue(item.value)}</div>
+                          <div className="text-text-primary text-sm font-medium text-right">{renderValue(item.value)}</div>
                         </div>
                       ))}
                     </div>
@@ -314,15 +334,17 @@ export default function RegistrationDetailsModal({ registration, event, isOpen, 
               {categories.INFORMACION_COMPLEMENTARIA.length > 0 && (
                 <div className="space-y-4">
                   <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-primary">
-                    <span className="w-1 h-4 bg-text-tertiary rounded-full"></span>
+                    <span className="w-1 h-4 bg-brand-primary rounded-full shadow-[0_0_5px_rgba(0,255,200,0.6)]"></span>
                     Información Complementaria
                   </h3>
-                  <div className="bg-[#111111] border border-border-subtle rounded-2xl p-5">
-                    <div className="grid grid-cols-1 gap-y-4">
+                  <div className="bg-surface-overlay border border-border-default rounded-2xl p-5">
+                    <div className="grid grid-cols-1 gap-y-6">
                       {categories.INFORMACION_COMPLEMENTARIA.map(item => (
-                        <div key={item.key} className="flex justify-between items-center border-b border-border-subtle/20 pb-3 last:border-0 last:pb-0">
-                          <div className="text-[10px] font-bold text-text-tertiary uppercase tracking-wider">{item.label}</div>
-                          <div className="text-text-primary text-sm font-medium">{renderValue(item.value)}</div>
+                        <div key={item.key} className="flex justify-between items-center">
+                          <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
+                            <span className="text-[10px] font-bold uppercase tracking-wider">{item.label}</span>
+                          </div>
+                          <div className="text-text-primary text-sm font-medium text-right">{renderValue(item.value)}</div>
                         </div>
                       ))}
                     </div>
@@ -333,9 +355,9 @@ export default function RegistrationDetailsModal({ registration, event, isOpen, 
           )}
 
           {activeTab === 'seguridad' && (
-            <div className="flex flex-col items-center justify-center h-48 text-text-tertiary text-sm">
-              <Shield size={32} className="mb-2 opacity-50" />
-              <p>Seguridad y pagos en desarrollo</p>
+            <div className="flex items-center gap-3 p-4 rounded-xl bg-error/10 border border-error/20 text-error">
+              <AlertCircle size={20} className="shrink-0" />
+              <p className="text-sm">En desarrollo: Historial de pagos, reembolsos y cambios de titularidad.</p>
             </div>
           )}
 

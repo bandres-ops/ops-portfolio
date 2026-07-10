@@ -3,16 +3,16 @@ const router = express.Router();
 const StorageFactory = require('../services/storage/StorageFactory');
 const { AppError } = require('../middleware/errorHandler');
 
-router.get('/:filename', async (req, res, next) => {
+router.get(/(.*)/, async (req, res, next) => {
   try {
-    const { filename } = req.params;
+    const filename = req.params[0].replace(/^\//, ''); // Remove leading slash if any
     
-    if (!filename || filename.includes('/') || filename.includes('..')) {
+    if (!filename || filename.includes('..')) {
       throw new AppError('Archivo inválido', 400);
     }
 
     const storageProvider = StorageFactory.getInstance();
-    const filePath = `uploads/${filename}`;
+    const filePath = filename; // We will pass the full path without the /uploads prefix. Wait, StorageLocalAdapter getStream expects the key relative to uploads for S3 but for local it joins with baseDir.
 
     try {
       const stream = await storageProvider.getStream(filePath);

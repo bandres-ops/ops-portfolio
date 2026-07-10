@@ -2,9 +2,21 @@ const BaseProvider = require('./BaseProvider');
 
 class ResendProvider extends BaseProvider {
   async send({ to, subject, text, html, replyTo, attachments = [] }) {
-    const resendAttachments = attachments.map(att => ({
-      filename: att.filename,
-      content: att.content.toString('base64'),
+    const resendAttachments = await Promise.all(attachments.map(async (att) => {
+      let content = att.content;
+      if (content && typeof content.on === 'function') {
+        const chunks = [];
+        for await (const chunk of content) {
+          chunks.push(chunk);
+        }
+        content = Buffer.concat(chunks);
+      }
+      return {
+        filename: att.filename,
+        content: content.toString('base64'),
+        ...(att.cid && { id: att.cid }), // Some APIs use 'id' instead of 'cid' for inline
+        ...(att.cid && { cid: att.cid }),
+      };
     }));
 
     const response = await fetch('https://api.resend.com/emails', {

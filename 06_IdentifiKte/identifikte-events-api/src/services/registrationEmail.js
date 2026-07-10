@@ -102,6 +102,8 @@ const buildRegistrationQrEmailHtml = (payload) => {
   const frontendUrl = escapeHtml(FRONTEND_URL || '');
   const magicToken = payload?.magicToken || null;
 
+  const qrImageUrl = escapeHtml(registration?.qr_image_url || '');
+
   const content = `
             <tr>
               <td style="background:linear-gradient(135deg,#111827 0%,#1f2937 100%); border-radius:24px 24px 0 0; padding:28px 32px; color:#fff;">
@@ -144,7 +146,7 @@ const buildRegistrationQrEmailHtml = (payload) => {
                   <tr>
                     <td align="center" class="qr-box" style="padding:8px 0 20px 0;">
                       <div style="display:inline-block; padding:16px; background:#ffffff; border:1px solid #e5e7eb; border-radius:24px;">
-                        <img src="cid:${QR_EMAIL_CID}" alt="QR de acceso" width="280" height="280" style="display:block; width:280px; height:280px; border-radius:18px;" />
+                        <img src="${qrImageUrl || `cid:${QR_EMAIL_CID}`}" alt="QR de acceso" width="280" height="280" style="display:block; width:280px; height:280px; border-radius:18px;" />
                       </div>
                     </td>
                   </tr>

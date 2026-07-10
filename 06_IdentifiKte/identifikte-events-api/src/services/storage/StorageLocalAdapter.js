@@ -88,7 +88,9 @@ class StorageLocalAdapter extends BaseStorageAdapter {
    * @returns {Promise<fs.ReadStream>}
    */
   async getStream(key) {
-    const absolutePath = path.join(this.baseDir, key);
+    // Strip 'uploads/' prefix if present because baseDir is already the uploads directory
+    const cleanKey = key.startsWith('uploads/') ? key.replace('uploads/', '') : key;
+    const absolutePath = path.join(this.baseDir, cleanKey);
 
     if (!fs.existsSync(absolutePath)) {
       const err = new Error('File not found');
@@ -107,8 +109,8 @@ class StorageLocalAdapter extends BaseStorageAdapter {
    * @returns {string}
    */
   getPublicUrl(key) {
-    const filename = path.basename(key);
-    const relativePath = `/uploads/${filename}`;
+    const cleanKey = key.startsWith('uploads/') ? key.replace('uploads/', '') : key;
+    const relativePath = `/uploads/${cleanKey}`;
     return this.publicUrl ? `${this.publicUrl}${relativePath}` : relativePath;
   }
 
@@ -117,8 +119,8 @@ class StorageLocalAdapter extends BaseStorageAdapter {
    * @returns {Promise<void>}
    */
   async delete(key) {
-    const filename = path.basename(key);
-    const absolutePath = path.join(this.baseDir, filename);
+    const cleanKey = key.startsWith('uploads/') ? key.replace('uploads/', '') : key;
+    const absolutePath = path.join(this.baseDir, cleanKey);
 
     if (fs.existsSync(absolutePath)) {
       fs.unlinkSync(absolutePath);

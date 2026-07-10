@@ -363,7 +363,7 @@ export const splitRegistrationPayload = (schemaInput, formData) => {
 
   for (const field of schema.fields) {
     if (!INPUT_FIELD_TYPES.includes(field.type)) continue;
-    if (RESERVED_REGISTRATION_KEYS.includes(field.key)) continue;
+    if (['full_name', 'email', 'phone', 'ticket_type'].includes(field.key)) continue;
     const value = formData[field.key];
     if (value === undefined || value === null || value === '') continue;
     payload.additional_data[field.key] = value;

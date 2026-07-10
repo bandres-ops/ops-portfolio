@@ -112,7 +112,19 @@ export default function PublicEventPage() {
   const [formError, setFormError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   
-  const [formData, setFormData] = useState({});
+  const [formData, setFormData] = useState(() => {
+    try {
+      const saved = localStorage.getItem(`identifikte_draft_${slug}`);
+      if (saved) return JSON.parse(saved);
+    } catch (e) {}
+    return {};
+  });
+
+  useEffect(() => {
+    if (Object.keys(formData).length > 0) {
+      localStorage.setItem(`identifikte_draft_${slug}`, JSON.stringify(formData));
+    }
+  }, [formData, slug]);
   const [fieldErrors, setFieldErrors] = useState({});
   const [currentSectionIndex, setCurrentSectionIndex] = useState(0);
   const [sectionHistory, setSectionHistory] = useState([]);
@@ -324,6 +336,7 @@ export default function PublicEventPage() {
       setSuccessMessage(data?.data?.message || '¡Tu inscripción ha sido confirmada!');
       scrollToTop();
       setSubmitting(false);
+      localStorage.removeItem(`identifikte_draft_${slug}`);
     } catch (err) {
       setSubmitting(false);
       if (err.response?.data?.error?.details && Array.isArray(err.response.data.error.details)) {

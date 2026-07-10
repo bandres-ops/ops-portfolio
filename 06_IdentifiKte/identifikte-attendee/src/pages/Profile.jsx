@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { User, Settings, Shield, Clock, Sliders, HardDrive, LogOut, ChevronRight, ChevronLeft, Save, Trash2, Download, Smartphone, Bell, Globe, Search, X, QrCode, Receipt, Calendar } from 'lucide-react';
 import { MobileShell } from '../components/layout/MobileShell';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { Card } from '../components/ui/Card';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
@@ -9,6 +10,7 @@ import api from '../services/api';
 
 export default function Profile() {
   const { user, logout } = useAuth();
+  const { toast } = useToast();
   const [activeSection, setActiveSection] = useState('menu'); // menu, personal, security, history, preferences, account
   const [loading, setLoading] = useState(false);
   const [profileData, setProfileData] = useState(null);
@@ -89,24 +91,27 @@ export default function Profile() {
     e.preventDefault();
     try {
       await api.put('/api/attendee/profile/me', { fullName });
-      alert('Perfil actualizado');
+      toast.success('Perfil actualizado correctamente');
     } catch (err) {
-      alert('Error al actualizar');
+      toast.error('Error al actualizar tu perfil');
     }
   };
 
   const handleUpdatePassword = async (e) => {
     e.preventDefault();
-    if (passwords.new !== passwords.confirm) return alert('Las contraseñas no coinciden');
+    if (passwords.new !== passwords.confirm) {
+      toast.error('Las contraseñas no coinciden');
+      return;
+    }
     try {
       await api.put('/api/attendee/profile/password', { 
         currentPassword: passwords.current, 
         newPassword: passwords.new 
       });
-      alert('Contraseña actualizada. Por favor inicia sesión nuevamente.');
+      toast.success('Contraseña actualizada. Por favor inicia sesión nuevamente.');
       logout();
     } catch (err) {
-      alert(err.response?.data?.error?.message || 'Error al cambiar contraseña');
+      toast.error(err.response?.data?.error?.message || 'Error al cambiar contraseña');
     }
   };
 
@@ -114,8 +119,9 @@ export default function Profile() {
     try {
       await api.delete(`/api/attendee/auth/sessions/${familyId}`);
       setSessions(sessions.filter(s => s.family_id !== familyId));
+      toast.success('Sesión revocada exitosamente');
     } catch (err) {
-      alert('Error al cerrar la sesión');
+      toast.error('Error al revocar la sesión');
     }
   };
 
@@ -123,9 +129,10 @@ export default function Profile() {
     if (!confirm('¿Estás seguro de cerrar todas las sesiones, incluyendo esta?')) return;
     try {
       await api.delete('/api/attendee/auth/sessions/all');
+      toast.success('Sesiones cerradas exitosamente');
       logout();
     } catch (err) {
-      alert('Error al cerrar las sesiones');
+      toast.error('Error al cerrar las sesiones');
     }
   };
 
@@ -138,8 +145,9 @@ export default function Profile() {
       a.href = url;
       a.download = `identifikte_data_${user.id}.json`;
       a.click();
+      toast.success('Tus datos han sido exportados');
     } catch (err) {
-      alert('Error al exportar datos');
+      toast.error('Error al exportar datos');
     }
   };
 
@@ -147,10 +155,10 @@ export default function Profile() {
     if (!confirm('¿Estás SEGURO de eliminar tu cuenta? Esta acción es irreversible y anonimizará tus datos.')) return;
     try {
       await api.delete('/api/attendee/profile/account');
-      alert('Cuenta eliminada.');
+      toast.success('Cuenta eliminada.');
       logout();
     } catch (err) {
-      alert('Error al eliminar la cuenta');
+      toast.error('Error al eliminar la cuenta');
     }
   };
 

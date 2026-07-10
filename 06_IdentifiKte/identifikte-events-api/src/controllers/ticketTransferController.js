@@ -1,3 +1,5 @@
+const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../config/database');
 const { logger } = require('../config/logger');
@@ -197,6 +199,17 @@ const acceptTransfer = async (req, res, next) => {
     // Execute ownership transfer atomically
     await db.query('BEGIN');
     try {
+      // Ensure attendee account exists for recipient
+      const attendeeCheck = await db.query('SELECT id FROM attendees WHERE email = $1', [to_email.toLowerCase().trim()]);
+      if (attendeeCheck.rows.length === 0) {
+        const salt = await bcrypt.genSalt(10);
+        const randomPassword = await bcrypt.hash(crypto.randomBytes(16).toString('hex'), salt);
+        await db.query(
+          'INSERT INTO attendees (email, full_name, password_hash) VALUES ($1, $2, $3)',
+          [to_email.toLowerCase().trim(), 'Asistente (Transferencia)', randomPassword]
+        );
+      }
+
       // Update ticket email (ownership transfer)
       await db.query(
         `UPDATE registrations

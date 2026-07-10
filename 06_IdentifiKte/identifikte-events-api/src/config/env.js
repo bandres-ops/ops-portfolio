@@ -116,7 +116,11 @@ const envSchema = z.object({
   FRONTEND_URL: requiredText('FRONTEND_URL'),
   MERCADOPAGO_ACCESS_TOKEN: requiredText('MERCADOPAGO_ACCESS_TOKEN'),
   MERCADOPAGO_WEBHOOK_URL: requiredAbsoluteUrl('MERCADOPAGO_WEBHOOK_URL'),
-  MERCADOPAGO_WEBHOOK_SECRET: z.string().trim().optional(),
+  // P0 SECURITY FIX: required in production/staging — optional only for development/test
+  MERCADOPAGO_WEBHOOK_SECRET: z.preprocess(
+    (value) => (typeof value === 'string' ? value.trim() : undefined),
+    z.string().min(16, 'MERCADOPAGO_WEBHOOK_SECRET debe tener al menos 16 caracteres').optional()
+  ),
   MERCADOPAGO_CLIENT_ID: z.string().trim().optional(),
   MERCADOPAGO_CLIENT_SECRET: z.string().trim().optional(),
   SMTP_HOST: z.preprocess(
@@ -196,6 +200,18 @@ const isStaging = parsedEnv.NODE_ENV === 'staging';
 const isDevelopment = parsedEnv.NODE_ENV === 'development';
 const isTest = parsedEnv.NODE_ENV === 'test';
 const isDevelopmentLike = isDevelopment || isTest;
+
+// P0 SECURITY FIX: webhook secret is mandatory in production and staging.
+// Without it, any attacker can forge payment confirmations (free tickets).
+if (!isDevelopmentLike && !parsedEnv.MERCADOPAGO_WEBHOOK_SECRET) {
+  console.error(
+    '[SECURITY] MERCADOPAGO_WEBHOOK_SECRET es obligatorio en production/staging.\n' +
+    'Sin este valor, cualquier atacante puede confirmar pagos falsos enviando\n' +
+    'POST al endpoint del webhook. El servidor no puede iniciar de forma segura.\n' +
+    'Genera un secreto con: node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'hex\'))"'
+  );
+  process.exit(1);
+}
 
 const FRONTEND_URL = assertSafeOrigin(
   normalizeOrigin(parsedEnv.FRONTEND_URL, { label: 'FRONTEND_URL' }),

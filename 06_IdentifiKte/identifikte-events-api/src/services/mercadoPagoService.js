@@ -5,6 +5,7 @@ const {
   MERCADOPAGO_WEBHOOK_URL,
   MERCADOPAGO_WEBHOOK_SECRET,
   MERCADOPAGO_CURRENCY_ID,
+  isDevelopmentLike,
 } = require('../config/appConfig');
 const crypto = require('crypto');
 
@@ -190,8 +191,10 @@ const getPaymentReferenceId = (payment) =>
 const verifyWebhookSignature = (req) => {
   const secret = (MERCADOPAGO_WEBHOOK_SECRET || process.env.MERCADOPAGO_WEBHOOK_SECRET)?.trim();
   if (!secret) {
-    // If no secret is configured, we can't validate the signature.
-    // As per user policy, if secret exists, validation is mandatory.
+    if (!isDevelopmentLike) {
+      throw new AppError('MERCADOPAGO_WEBHOOK_SECRET no configurado. Validación obligatoria en producción.', 500, 'MERCADOPAGO_MISCONFIGURED');
+    }
+    // Only allow bypass in local development
     return true;
   }
 

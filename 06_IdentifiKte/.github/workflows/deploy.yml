@@ -34,3 +34,10 @@ jobs:
           context: ./identifikte-admin
           push: true
           tags: ${{ secrets.DOCKERHUB_USERNAME }}/identifikte-admin:latest,${{ secrets.DOCKERHUB_USERNAME }}/identifikte-admin:${{ github.ref_name }}
+
+      - name: Build and push Attendee
+        uses: docker/build-push-action@v5
+        with:
+          context: ./identifikte-attendee
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/identifikte-attendee:latest,${{ secrets.DOCKERHUB_USERNAME }}/identifikte-attendee:${{ github.ref_name }}

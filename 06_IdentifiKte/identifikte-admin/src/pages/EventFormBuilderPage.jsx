@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
+import DOMPurify from 'dompurify';
 import {
   DndContext,
   closestCenter,
@@ -442,7 +443,8 @@ export default function EventFormBuilderPage() {
                 {activeSection.description && (
                   <div 
                     className="prose prose-sm md:prose-base max-w-none mb-6 text-text-secondary ql-editor px-0 break-words [&_*]:break-words"
-                    dangerouslySetInnerHTML={{ __html: activeSection.description }}
+                    // P0 SECURITY FIX: sanitize preview HTML to prevent stored XSS
+                    dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(activeSection.description) }}
                   />
                 )}
                 

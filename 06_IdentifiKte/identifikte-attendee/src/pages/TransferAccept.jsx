@@ -151,7 +151,7 @@ export default function TransferAccept() {
             </div>
             <h2 className="text-xl font-black mb-2">¡Entrada aceptada!</h2>
             <p className="text-text-secondary text-sm mb-6">
-              Tu entrada ya está disponible en <strong>Mis Entradas</strong>. Podés ver el QR de acceso desde la app.
+              Tu entrada ya está en <strong>Mis Entradas</strong>. Ingresa con tu correo <strong>{info.to_email}</strong> para ver tu código QR de acceso.
             </p>
             <button
               onClick={() => navigate('/wallet')}

@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import Wallet from '../Wallet';
 import { useAuth } from '../../context/AuthContext';
+import api from '../../services/api';
 
 // Mock react-router
 vi.mock('react-router-dom', () => ({
@@ -20,36 +21,47 @@ vi.mock('../../components/layout/MobileShell', () => ({
   MobileShell: ({ children }) => <div data-testid="mobile-shell">{children}</div>
 }));
 
+// Mock API
+vi.mock('../../services/api', () => ({
+  default: { get: vi.fn() }
+}));
+
 describe('Wallet Page', () => {
-  it('renders EmptyState when user has no active registrations', () => {
-    useAuth.mockReturnValue({ user: { Registrations: [] } });
+  it('renders EmptyState when user has no active registrations', async () => {
+    useAuth.mockReturnValue({ user: { fullName: 'Test Attendee' } });
+    api.get.mockResolvedValueOnce({ data: { data: { allPurchases: [] } } });
     
     render(<Wallet />);
     
-    expect(screen.getByText('Sin Entradas Activas')).toBeInTheDocument();
-    expect(screen.getByText(/No tienes ningún código QR para mostrar/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('Sin Entradas')).toBeInTheDocument();
+      expect(screen.getByText(/Registrate en un evento para ver tus entradas acá/i)).toBeInTheDocument();
+    });
   });
 
-  it('renders QR code and ticket details when user has an active registration', () => {
-    useAuth.mockReturnValue({
-      user: {
-        fullName: 'Test Attendee',
-        Registrations: [
-          {
-            id: 'reg-test-1234567890',
-            status: 'paid',
-            Event: { name: 'Test Event 2024' }
-          }
-        ]
+  it('renders ticket details when user has an active registration', async () => {
+    useAuth.mockReturnValue({ user: { fullName: 'Test Attendee' } });
+    api.get.mockResolvedValueOnce({
+      data: {
+        data: {
+          allPurchases: [
+            {
+              id: 'reg-test-1234567890',
+              payment_status: 'paid',
+              event_name: 'Test Event 2024',
+              start_date: new Date().toISOString()
+            }
+          ]
+        }
       }
     });
 
     render(<Wallet />);
 
-    expect(screen.getByText('Test Event 2024')).toBeInTheDocument();
-    expect(screen.getByText('paid')).toBeInTheDocument();
-    expect(screen.getByText('Muestra este código')).toBeInTheDocument();
-    expect(screen.getByText('Test Attendee')).toBeInTheDocument();
-    expect(screen.getByText('ID: REG-TEST-1234')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('Test Event 2024')).toBeInTheDocument();
+      // It should render 'PRÓXIMA' since it's paid and not past
+      expect(screen.getByText('PRÓXIMA')).toBeInTheDocument();
+    });
   });
 });

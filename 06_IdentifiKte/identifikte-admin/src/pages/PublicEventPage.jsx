@@ -18,6 +18,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import api from '../services/api';
+import DOMPurify from 'dompurify';
 import RegistrationField from '../components/forms/RegistrationField';
 import {
   buildInitialRegistrationValues,
@@ -659,7 +660,8 @@ export default function PublicEventPage() {
                   {schema.description && (
                     <div 
                       className="prose prose-invert prose-sm md:prose-base mx-auto text-text-secondary ql-editor px-0"
-                      dangerouslySetInnerHTML={{ __html: schema.description }}
+                      // P0 SECURITY FIX: sanitize Quill HTML before render to prevent XSS
+                      dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(schema.description) }}
                     />
                   )}
                 </div>
@@ -700,7 +702,8 @@ export default function PublicEventPage() {
                 {showSectionHeader && currentSection.description && (
                   <div 
                     className="prose prose-invert prose-sm md:prose-base mx-auto mb-8 text-text-secondary ql-editor px-0"
-                    dangerouslySetInnerHTML={{ __html: currentSection.description }}
+                    // P0 SECURITY FIX: sanitize Quill HTML before render to prevent XSS
+                    dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(currentSection.description) }}
                   />
                 )}
 

@@ -9,6 +9,7 @@ const Splash = lazy(() => import('./pages/Splash'));
 const Login = lazy(() => import('./pages/Login'));
 const MagicLogin = lazy(() => import('./pages/MagicLogin'));
 const Registro = lazy(() => import('./pages/Registro'));
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
 const Home = lazy(() => import('./pages/Home'));
 const Wallet = lazy(() => import('./pages/Wallet'));
 const EventDetail = lazy(() => import('./pages/EventDetail'));
@@ -41,6 +42,7 @@ function AppRoutes() {
       <Routes>
         <Route path="/splash" element={<Splash />} />
         <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
+        <Route path="/forgot-password" element={user ? <Navigate to="/" replace /> : <ForgotPassword />} />
         <Route path="/magic-login" element={<MagicLogin />} />
         <Route path="/registro" element={user ? <Navigate to="/" replace /> : <Registro />} />
         {/* Public — no auth required, recipient accepts transfer link */}

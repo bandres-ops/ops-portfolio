@@ -60,6 +60,12 @@ export default function Login() {
             required
             disabled={loading}
           />
+
+          <div className="flex justify-end -mt-2">
+            <Link to="/forgot-password" className="text-sm font-medium text-brand-primary hover:text-brand-primary-hover transition-colors">
+              ¿Olvidaste tu contraseña?
+            </Link>
+          </div>
           
           {error && (
             <div className="p-3 mt-2 bg-semantic-error/10 border border-semantic-error/20 text-semantic-error rounded-xl text-sm font-medium">

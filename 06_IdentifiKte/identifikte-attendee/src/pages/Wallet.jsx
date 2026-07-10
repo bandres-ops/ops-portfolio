@@ -367,9 +367,15 @@ export default function Wallet() {
                     
                     <div className="flex justify-between items-start mb-4">
                       <h2 className="text-xl font-bold line-clamp-2 leading-tight pr-2 text-text-primary">{ticket.Event?.name || 'Evento'}</h2>
-                      <div className={`shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest border ${getStatusColor(ticket._status)}`}>
-                        {getStatusText(ticket._status)}
-                      </div>
+                      {ticket.pending_transfer_id ? (
+                        <div className="shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest border border-amber-500/30 text-amber-500 bg-amber-500/10">
+                          Transf. Pendiente
+                        </div>
+                      ) : (
+                        <div className={`shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest border ${getStatusColor(ticket._status)}`}>
+                          {getStatusText(ticket._status)}
+                        </div>
+                      )}
                     </div>
 
                     <div className="hidden">
@@ -449,10 +455,15 @@ export default function Wallet() {
                       {isValid && (
                         <button
                           onClick={() => { setTransferTicket(ticket); setTransferSuccess(false); setTransferEmail(''); }}
-                          className="w-full flex items-center justify-center gap-2 bg-surface-elevated hover:bg-surface-sunken border border-border-default/40 py-2.5 rounded-xl text-xs font-bold text-text-secondary hover:text-text-primary transition-colors"
+                          disabled={!!ticket.pending_transfer_id}
+                          className={`w-full flex items-center justify-center gap-2 border py-2.5 rounded-xl text-xs font-bold transition-colors ${
+                            ticket.pending_transfer_id 
+                            ? 'bg-surface-elevated/50 border-border-default/20 text-text-tertiary cursor-not-allowed' 
+                            : 'bg-surface-elevated hover:bg-surface-sunken border-border-default/40 text-text-secondary hover:text-text-primary'
+                          }`}
                         >
                           <ArrowRightLeft size={14} />
-                          Transferir Entrada
+                          {ticket.pending_transfer_id ? 'Transferencia en curso' : 'Transferir Entrada'}
                         </button>
                       )}
                     </div>

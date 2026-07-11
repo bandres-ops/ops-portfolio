@@ -277,12 +277,16 @@ export default function EventDashboardPage() {
               <div className="absolute -right-4 -top-4 p-4 opacity-5 transition-transform duration-slow group-hover:scale-110 group-hover:-rotate-6 text-brand-primary">
                 <Users size={80} />
               </div>
-              <CardContent className="p-5 flex flex-col relative z-10">
-                <div className="w-10 h-10 rounded-xl bg-brand-primary/10 flex items-center justify-center shrink-0 mb-3 shadow-sm">
-                  <Users size={20} className="text-brand-primary" strokeWidth={2.5} />
+              <CardContent className="p-5 relative z-10">
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-xs text-text-secondary uppercase tracking-wider font-semibold">Total</span>
+                  <div className="w-10 h-10 rounded-xl bg-brand-primary/10 flex items-center justify-center shrink-0 shadow-sm">
+                    <Users size={20} className="text-brand-primary" strokeWidth={2.5} />
+                  </div>
                 </div>
-                <span className="text-3xl font-black text-text-primary tracking-tight">{stats.total}</span>
-                <span className="text-xs text-text-secondary uppercase tracking-wider font-semibold mt-1">Total</span>
+                <div>
+                  <span className="text-3xl font-black text-text-primary tracking-tight">{stats.total}</span>
+                </div>
               </CardContent>
             </Card>
             
@@ -291,12 +295,16 @@ export default function EventDashboardPage() {
                 <div className="absolute -right-4 -top-4 p-4 opacity-5 transition-transform duration-slow group-hover:scale-110 group-hover:-rotate-6 text-semantic-success">
                   <CheckCircle size={80} />
                 </div>
-                <CardContent className="p-5 flex flex-col relative z-10">
-                  <div className="w-10 h-10 rounded-xl bg-semantic-success/10 flex items-center justify-center shrink-0 mb-3 shadow-sm">
-                    <CheckCircle size={20} className="text-semantic-success" strokeWidth={2.5} />
+                <CardContent className="p-5 relative z-10">
+                  <div className="flex items-center justify-between mb-4">
+                    <span className="text-xs text-text-secondary uppercase tracking-wider font-semibold">Pagados</span>
+                    <div className="w-10 h-10 rounded-xl bg-semantic-success/10 flex items-center justify-center shrink-0 shadow-sm">
+                      <CheckCircle size={20} className="text-semantic-success" strokeWidth={2.5} />
+                    </div>
                   </div>
-                  <span className="text-3xl font-black text-text-primary tracking-tight">{stats.paid}</span>
-                  <span className="text-xs text-text-secondary uppercase tracking-wider font-semibold mt-1">Pagados</span>
+                  <div>
+                    <span className="text-3xl font-black text-text-primary tracking-tight">{stats.paid}</span>
+                  </div>
                 </CardContent>
               </Card>
             )}
@@ -306,12 +314,16 @@ export default function EventDashboardPage() {
                 <div className="absolute -right-4 -top-4 p-4 opacity-5 transition-transform duration-slow group-hover:scale-110 group-hover:-rotate-6 text-semantic-warning">
                   <Clock size={80} />
                 </div>
-                <CardContent className="p-5 flex flex-col relative z-10">
-                  <div className="w-10 h-10 rounded-xl bg-semantic-warning/10 flex items-center justify-center shrink-0 mb-3 shadow-sm">
-                    <Clock size={20} className="text-semantic-warning" strokeWidth={2.5} />
+                <CardContent className="p-5 relative z-10">
+                  <div className="flex items-center justify-between mb-4">
+                    <span className="text-xs text-text-secondary uppercase tracking-wider font-semibold">Pendientes</span>
+                    <div className="w-10 h-10 rounded-xl bg-semantic-warning/10 flex items-center justify-center shrink-0 shadow-sm">
+                      <Clock size={20} className="text-semantic-warning" strokeWidth={2.5} />
+                    </div>
                   </div>
-                  <span className="text-3xl font-black text-text-primary tracking-tight">{stats.pending}</span>
-                  <span className="text-xs text-text-secondary uppercase tracking-wider font-semibold mt-1">Pendientes</span>
+                  <div>
+                    <span className="text-3xl font-black text-text-primary tracking-tight">{stats.pending}</span>
+                  </div>
                 </CardContent>
               </Card>
             )}
@@ -321,12 +333,16 @@ export default function EventDashboardPage() {
                 <div className="absolute -right-4 -top-4 p-4 opacity-5 transition-transform duration-slow group-hover:scale-110 group-hover:-rotate-6 text-semantic-error">
                   <AlertCircle size={80} />
                 </div>
-                <CardContent className="p-5 flex flex-col relative z-10">
-                  <div className="w-10 h-10 rounded-xl bg-semantic-error/10 flex items-center justify-center shrink-0 mb-3 shadow-sm">
-                    <AlertCircle size={20} className="text-semantic-error" strokeWidth={2.5} />
+                <CardContent className="p-5 relative z-10">
+                  <div className="flex items-center justify-between mb-4">
+                    <span className="text-xs text-text-secondary uppercase tracking-wider font-semibold">Fallidos</span>
+                    <div className="w-10 h-10 rounded-xl bg-semantic-error/10 flex items-center justify-center shrink-0 shadow-sm">
+                      <AlertCircle size={20} className="text-semantic-error" strokeWidth={2.5} />
+                    </div>
                   </div>
-                  <span className="text-3xl font-black text-text-primary tracking-tight">{stats.failed}</span>
-                  <span className="text-xs text-text-secondary uppercase tracking-wider font-semibold mt-1">Fallidos</span>
+                  <div>
+                    <span className="text-3xl font-black text-text-primary tracking-tight">{stats.failed}</span>
+                  </div>
                 </CardContent>
               </Card>
             )}
@@ -335,12 +351,16 @@ export default function EventDashboardPage() {
               <div className="absolute -right-4 -top-4 p-4 opacity-5 transition-transform duration-slow group-hover:scale-110 group-hover:-rotate-6 text-semantic-info">
                 <CheckCircle size={80} />
               </div>
-              <CardContent className="p-5 flex flex-col relative z-10">
-                <div className="w-10 h-10 rounded-xl bg-semantic-info/10 flex items-center justify-center shrink-0 mb-3 shadow-sm">
-                  <CheckCircle size={20} className="text-semantic-info" strokeWidth={2.5} />
+              <CardContent className="p-5 relative z-10">
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-xs text-text-secondary uppercase tracking-wider font-semibold">Presentes</span>
+                  <div className="w-10 h-10 rounded-xl bg-semantic-info/10 flex items-center justify-center shrink-0 shadow-sm">
+                    <CheckCircle size={20} className="text-semantic-info" strokeWidth={2.5} />
+                  </div>
                 </div>
-                <span className="text-3xl font-black text-text-primary tracking-tight">{stats.checked_in}</span>
-                <span className="text-xs text-text-secondary uppercase tracking-wider font-semibold mt-1">Presentes</span>
+                <div>
+                  <span className="text-3xl font-black text-text-primary tracking-tight">{stats.checked_in}</span>
+                </div>
               </CardContent>
             </Card>
             

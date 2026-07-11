@@ -26,13 +26,15 @@ function StatCard({ icon: Icon, label, value, colorClass, bgClass }) {
       <div className="absolute -top-4 -right-4 p-4 opacity-5 transition-transform duration-500 ease-out group-hover:scale-110 group-hover:rotate-12">
         <Icon size={120} className={colorClass} />
       </div>
-      <div className="relative z-10 flex flex-col gap-5 p-2">
-        <div className={`w-14 h-14 rounded-[18px] flex items-center justify-center shrink-0 shadow-sm ${bgClass} ${colorClass}`}>
-          <Icon size={24} strokeWidth={2.5} />
+      <div className="relative z-10 flex flex-col justify-between p-5 h-full">
+        <div className="flex items-center justify-between mb-4">
+          <div className="text-xs font-bold text-text-secondary uppercase tracking-wider">{label}</div>
+          <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm ${bgClass} ${colorClass}`}>
+            <Icon size={20} strokeWidth={2.5} />
+          </div>
         </div>
         <div>
           <div className="text-4xl font-black text-text-primary tracking-tight mb-1.5">{value}</div>
-          <div className="text-[13px] font-bold text-text-secondary uppercase tracking-[0.08em]">{label}</div>
         </div>
       </div>
     </Card>

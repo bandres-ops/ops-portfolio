@@ -477,9 +477,9 @@ export default function EventDashboardPage() {
                                     className="text-semantic-success border-semantic-success/30 hover:bg-semantic-success/10 shadow-none"
                                     onClick={() => handleMarkPaid(reg.id)}
                                     isLoading={markingId === reg.id}
-                                    title="Marcar como pagado"
+                                    title={stats && Number(stats.event_price) > 0 ? "Confirmar Pago y Enviar QR" : "Marcar como pagado"}
                                   >
-                                    Pagado
+                                    {stats && Number(stats.event_price) > 0 ? "Confirmar Pago | Enviar QR" : "Pagado"}
                                   </Button>
                                 )}
                                 {reg.payment_status === 'paid' && (

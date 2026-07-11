@@ -92,16 +92,26 @@ export default function RegistrationDetailsModal({ registration, event, isOpen, 
     });
   }
 
+  const uploadedFiles = [];
   Object.entries(additionalData).forEach(([key, value]) => {
     if (!processedKeys.has(key) && !standardKeys.has(key)) {
       const label = fieldLabels[key] || key.replace(/_/g, ' ');
       const category = getCategoryForLabel(label);
       categories[category].push({ key, label, value });
     }
+    
+    // Check if it's a file for the Seguridad tab
+    if (typeof value === 'string' && (value.startsWith('http://') || value.startsWith('https://') || value.startsWith('/uploads'))) {
+      const label = fieldLabels[key] || key.replace(/_/g, ' ');
+      uploadedFiles.push({ label, url: value });
+    } else if (typeof value === 'object' && value !== null && value.url) {
+      const label = fieldLabels[key] || key.replace(/_/g, ' ');
+      uploadedFiles.push({ label, url: value.url });
+    }
   });
 
   const renderValue = (val) => {
-    if (typeof val === 'string' && (val.startsWith('http://') || val.startsWith('https://'))) {
+    if (typeof val === 'string' && (val.startsWith('http://') || val.startsWith('https://') || val.startsWith('/uploads'))) {
       return (
         <a href={val} target="_blank" rel="noopener noreferrer" className="text-brand-primary hover:underline flex items-center gap-1">
           Ver archivo <ExternalLink size={14} />
@@ -355,9 +365,37 @@ export default function RegistrationDetailsModal({ registration, event, isOpen, 
           )}
 
           {activeTab === 'seguridad' && (
-            <div className="flex items-center gap-3 p-4 rounded-xl bg-error/10 border border-error/20 text-error">
-              <AlertCircle size={20} className="shrink-0" />
-              <p className="text-sm">En desarrollo: Historial de pagos, reembolsos y cambios de titularidad.</p>
+            <div className="space-y-6">
+              {Number(event?.price) > 0 && uploadedFiles.length > 0 && (
+                <div className="space-y-4">
+                  <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-primary">
+                    <span className="w-1 h-4 bg-brand-primary rounded-full shadow-[0_0_5px_rgba(0,255,200,0.6)]"></span>
+                    Comprobantes Subidos
+                  </h3>
+                  <div className="bg-surface-overlay border border-border-default rounded-2xl p-5">
+                    {uploadedFiles.map((file, i) => (
+                      <div key={i} className="mb-4 last:mb-0">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-text-tertiary mb-2">{file.label}</div>
+                        {file.url.match(/\.(jpeg|jpg|gif|png)$/i) ? (
+                           <a href={file.url} target="_blank" rel="noopener noreferrer" className="block max-w-sm rounded-lg border border-border-subtle overflow-hidden hover:opacity-90 transition-opacity">
+                             <img src={file.url} alt={file.label} className="w-full h-auto" />
+                           </a>
+                        ) : (
+                           <a href={file.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-surface-elevated border border-border-subtle text-brand-primary hover:bg-surface-hover transition-colors font-medium text-sm">
+                             <ExternalLink size={16} />
+                             Ver archivo ({file.url.split('.').pop().toUpperCase()})
+                           </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex items-center gap-3 p-4 rounded-xl bg-error/10 border border-error/20 text-error">
+                <AlertCircle size={20} className="shrink-0" />
+                <p className="text-sm">En desarrollo: Historial de pagos, reembolsos y cambios de titularidad.</p>
+              </div>
             </div>
           )}
 

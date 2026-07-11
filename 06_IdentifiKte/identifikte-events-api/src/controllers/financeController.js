@@ -141,8 +141,8 @@ const getFinanceReport = async ({ eventId = null } = {}) => {
       SELECT
         COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'paid'), 0) AS total_income,
         COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'pending'), 0) AS pending_collection,
-        COUNT(*) FILTER (WHERE r.payment_status = 'paid') AS tickets_sold,
-        COUNT(*) FILTER (WHERE r.payment_status = 'pending') AS tickets_pending,
+        COUNT(*) FILTER (WHERE r.payment_status = 'paid' AND r.ticket_price > 0) AS tickets_sold,
+        COUNT(*) FILTER (WHERE r.payment_status = 'pending' AND r.ticket_price > 0) AS tickets_pending,
         COALESCE(AVG(r.ticket_price) FILTER (WHERE r.payment_status = 'paid' AND r.ticket_price IS NOT NULL), 0) AS average_per_registration
       FROM registrations r
       INNER JOIN events e ON e.id = r.event_id
@@ -165,7 +165,7 @@ const getFinanceReport = async ({ eventId = null } = {}) => {
           date_trunc('month', COALESCE(r.paid_at, r.created_at)) AS month_start,
           COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'paid'), 0) AS income,
           COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'pending'), 0) AS pending_collection,
-          COUNT(*) FILTER (WHERE r.payment_status = 'paid') AS tickets_sold,
+          COUNT(*) FILTER (WHERE r.payment_status = 'paid' AND r.ticket_price > 0) AS tickets_sold,
           COUNT(*) FILTER (WHERE r.payment_status = 'pending') AS tickets_pending
         FROM registrations r
         INNER JOIN events e ON e.id = r.event_id
@@ -194,8 +194,8 @@ const getFinanceReport = async ({ eventId = null } = {}) => {
         e.status AS event_status,
         COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'paid'), 0) AS income,
         COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'pending'), 0) AS pending_collection,
-        COUNT(*) FILTER (WHERE r.payment_status = 'paid') AS tickets_sold,
-        COUNT(*) FILTER (WHERE r.payment_status = 'pending') AS tickets_pending,
+        COUNT(*) FILTER (WHERE r.payment_status = 'paid' AND r.ticket_price > 0) AS tickets_sold,
+        COUNT(*) FILTER (WHERE r.payment_status = 'pending' AND r.ticket_price > 0) AS tickets_pending,
         COALESCE(AVG(r.ticket_price) FILTER (WHERE r.payment_status = 'paid' AND r.ticket_price IS NOT NULL), 0) AS average_per_registration
       FROM events e
       LEFT JOIN registrations r ON r.event_id = e.id
@@ -211,8 +211,8 @@ const getFinanceReport = async ({ eventId = null } = {}) => {
       SELECT
         COALESCE(NULLIF(BTRIM(r.ticket_type), ''), 'Sin categoria') AS ticket_category,
         COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'paid'), 0) AS income,
-        COUNT(*) FILTER (WHERE r.payment_status = 'paid') AS tickets_sold,
-        COUNT(*) FILTER (WHERE r.payment_status = 'pending') AS tickets_pending,
+        COUNT(*) FILTER (WHERE r.payment_status = 'paid' AND r.ticket_price > 0) AS tickets_sold,
+        COUNT(*) FILTER (WHERE r.payment_status = 'pending' AND r.ticket_price > 0) AS tickets_pending,
         COALESCE(AVG(r.ticket_price) FILTER (WHERE r.payment_status = 'paid' AND r.ticket_price IS NOT NULL), 0) AS average_price
       FROM registrations r
       INNER JOIN events e ON e.id = r.event_id

@@ -274,7 +274,7 @@ export default function EventDashboardPage() {
         {stats && (
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-6 mb-10">
               <Card elevated hover className="group border border-border-subtle hover:border-brand-primary/30 hover:shadow-md transition-all duration-300 bg-surface-base">
-                <CardContent className="p-6 flex flex-col justify-between h-full">
+                <CardContent className="p-6 pt-6 flex flex-col justify-between h-full">
                   <div className="flex items-start justify-between mb-2">
                     <span className="text-sm font-medium text-text-secondary tracking-wide">TOTAL</span>
                     <div className="p-2 rounded-lg bg-brand-primary/10 text-brand-primary">
@@ -289,7 +289,7 @@ export default function EventDashboardPage() {
             
             {Number(stats.event_price) > 0 && (
               <Card elevated hover className="group border border-border-subtle hover:border-semantic-success/30 hover:shadow-md transition-all duration-300 bg-surface-base">
-                <CardContent className="p-6 flex flex-col justify-between h-full">
+                <CardContent className="p-6 pt-6 flex flex-col justify-between h-full">
                   <div className="flex items-start justify-between mb-2">
                     <span className="text-sm font-medium text-text-secondary tracking-wide">PAGADOS</span>
                     <div className="p-2 rounded-lg bg-semantic-success/10 text-semantic-success">
@@ -305,7 +305,7 @@ export default function EventDashboardPage() {
             
             {Number(stats.event_price) > 0 && (
               <Card elevated hover className="group border border-border-subtle hover:border-semantic-warning/30 hover:shadow-md transition-all duration-300 bg-surface-base">
-                <CardContent className="p-6 flex flex-col justify-between h-full">
+                <CardContent className="p-6 pt-6 flex flex-col justify-between h-full">
                   <div className="flex items-start justify-between mb-2">
                     <span className="text-sm font-medium text-text-secondary tracking-wide">PENDIENTES</span>
                     <div className="p-2 rounded-lg bg-semantic-warning/10 text-semantic-warning">
@@ -321,7 +321,7 @@ export default function EventDashboardPage() {
             
             {Number(stats.event_price) > 0 && (
               <Card elevated hover className="group border border-border-subtle hover:border-semantic-error/30 hover:shadow-md transition-all duration-300 bg-surface-base">
-                <CardContent className="p-6 flex flex-col justify-between h-full">
+                <CardContent className="p-6 pt-6 flex flex-col justify-between h-full">
                   <div className="flex items-start justify-between mb-2">
                     <span className="text-sm font-medium text-text-secondary tracking-wide">FALLIDOS</span>
                     <div className="p-2 rounded-lg bg-semantic-error/10 text-semantic-error">
@@ -336,7 +336,7 @@ export default function EventDashboardPage() {
             )}
             
             <Card elevated hover className="group border border-border-subtle hover:border-semantic-info/30 hover:shadow-md transition-all duration-300 bg-surface-base">
-              <CardContent className="p-6 flex flex-col justify-between h-full">
+              <CardContent className="p-6 pt-6 flex flex-col justify-between h-full">
                 <div className="flex items-start justify-between mb-2">
                   <span className="text-sm font-medium text-text-secondary tracking-wide">PRESENTES</span>
                   <div className="p-2 rounded-lg bg-semantic-info/10 text-semantic-info">

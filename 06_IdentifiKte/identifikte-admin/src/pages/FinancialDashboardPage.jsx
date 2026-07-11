@@ -33,7 +33,7 @@ const formatCount = (value) => numberFormatter.format(Number(value || 0));
 
 const StatCard = ({ icon: Icon, label, value, note, colorClass, bgClass }) => (
   <Card elevated hover className={`group border border-border-subtle hover:border-[${colorClass.replace('text-', '')}]/30 hover:shadow-md transition-all duration-300 bg-surface-base`}>
-    <CardContent className="p-6 flex flex-col justify-between h-full">
+    <CardContent className="p-6 pt-6 flex flex-col justify-between h-full">
       <div className="flex items-start justify-between mb-2">
         <div className="text-sm font-medium text-text-secondary tracking-wide uppercase pr-2">{label}</div>
         <div className={`p-2 rounded-lg flex items-center justify-center ${bgClass} ${colorClass}`}>
@@ -396,15 +396,15 @@ export default function FinancialDashboardPage() {
               />
               <StatCard
                 icon={Ticket}
-                label="Entradas vendidas"
+                label="Inscripciones pagadas"
                 value={formatCount(report.summary.ticketsSold)}
-                note="Pagados"
+                note="Con comprobante de pago"
                 colorClass="text-semantic-success"
                 bgClass="bg-semantic-success/10"
               />
               <StatCard
                 icon={ReceiptText}
-                label="Entradas pendientes"
+                label="Inscripciones con deuda"
                 value={formatCount(report.summary.ticketsPending)}
                 note="En espera de cobro"
                 colorClass="text-semantic-error"

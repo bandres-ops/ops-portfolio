@@ -34,7 +34,7 @@ const ensureRegistrationQrCode = async (client, registration) => {
   }
 
   if (registration.payment_status !== 'paid') {
-    throw new AppError('La inscripcion debe estar paga para generar el QR', 409, 'REGISTRATION_NOT_PAID');
+    throw new AppError('La inscripcion debe estar paga para generar el QR', 403, 'FORBIDDEN');
   }
 
   if (registration.qr_code) {
@@ -46,15 +46,19 @@ const ensureRegistrationQrCode = async (client, registration) => {
     await StorageFactory.getInstance().uploadBuffer(qrImageBuffer, qrKey, 'image/png');
 
     if (registration.qr_image_url !== qrImageUrl) {
-      await client.query(
+      const updateResult = await client.query(
         `
           UPDATE registrations
           SET qr_image_url = $1,
               updated_at = NOW()
-          WHERE id = $2
+          WHERE id = $2 AND payment_status = 'paid'
         `,
         [qrImageUrl, registration.id]
       );
+
+      if (updateResult.rowCount === 0) {
+         throw new AppError('TOCTOU abortado: el estado de la inscripción cambió y ya no está pagada.', 403, 'FORBIDDEN');
+      }
     }
 
     return {
@@ -78,16 +82,22 @@ const ensureRegistrationQrCode = async (client, registration) => {
       const qrImageBuffer = await ensureQrImageBuffer(qrCode);
       await StorageFactory.getInstance().uploadBuffer(qrImageBuffer, qrKey, 'image/png');
 
-      await client.query(
+      const updateResult = await client.query(
         `
           UPDATE registrations
           SET qr_code = $1,
               qr_image_url = $2,
               updated_at = NOW()
-          WHERE id = $3
+          WHERE id = $3 AND payment_status = 'paid'
         `,
         [qrCode, qrImageUrl, registration.id]
       );
+
+      if (updateResult.rowCount === 0) {
+        // Rollback uploaded file
+        try { await StorageFactory.getInstance().delete(qrKey); } catch (e) {}
+        throw new AppError('TOCTOU abortado: el estado de la inscripción cambió y ya no está pagada.', 403, 'FORBIDDEN');
+      }
 
       return {
         qrCode,

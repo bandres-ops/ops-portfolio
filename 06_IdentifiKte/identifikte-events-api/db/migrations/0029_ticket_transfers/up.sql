@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS ticket_transfers (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    ticket_id UUID NOT NULL REFERENCES registrations(id) ON DELETE CASCADE,
+    ticket_id UUID NOT NULL REFERENCES registrations_base(id) ON DELETE CASCADE,
     from_email VARCHAR(255) NOT NULL,
     to_email VARCHAR(255) NOT NULL,
     token VARCHAR(500) NOT NULL UNIQUE,

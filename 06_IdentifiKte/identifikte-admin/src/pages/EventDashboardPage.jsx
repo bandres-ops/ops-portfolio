@@ -17,6 +17,7 @@ import { Loader } from '../components/ui/Loader';
 import { DropdownMenu, DropdownItem } from '../components/ui/DropdownMenu';
 import { useDebounce } from '../hooks/useDebounce';
 import RegistrationDetailsModal from '../components/data/RegistrationDetailsModal';
+import PaymentConfirmationModal from '../components/data/PaymentConfirmationModal';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
 const PAY_STATUS = {
@@ -45,6 +46,7 @@ export default function EventDashboardPage() {
   const [resendTarget, setResendTarget] = useState(null);
   const [resendingId, setResendingId] = useState(null);
   const [detailsTarget, setDetailsTarget] = useState(null);
+  const [confirmPaymentTarget, setConfirmPaymentTarget] = useState(null);
   const [exportingKey, setExportingKey] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef(null);
@@ -364,7 +366,7 @@ export default function EventDashboardPage() {
         <Card className="flex flex-col">
           <div className="p-4 border-b border-border-default flex flex-col md:flex-row gap-4 items-center justify-between bg-surface-elevated">
             <div className="flex bg-surface-base p-1 rounded-lg border border-border-subtle w-full md:w-auto overflow-x-auto">
-              {[['', 'Todos'], ...(stats && Number(stats.event_price) > 0 ? [['paid', 'Pagados'], ['pending', 'Pendientes'], ['failed', 'Fallidos']] : [])].map(([val, lbl]) => (
+              {[['', 'Todos'], ...(stats && Number(stats.event_price) > 0 ? [['paid', 'Pagados'], ['pending', 'Pendientes'], ['failed', 'Fallidos'], ['manual_approved', 'Aprobados manuales']] : [])].map(([val, lbl]) => (
                 <button
                   key={val}
                   className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors duration-fast ${
@@ -475,7 +477,7 @@ export default function EventDashboardPage() {
                                     variant="secondary"
                                     size="compact"
                                     className="text-semantic-success border-semantic-success/30 hover:bg-semantic-success/10 shadow-none"
-                                    onClick={() => handleMarkPaid(reg.id)}
+                                    onClick={() => setConfirmPaymentTarget(reg)}
                                     isLoading={markingId === reg.id}
                                     title={stats && Number(stats.event_price) > 0 ? "Confirmar Pago y Enviar QR" : "Marcar como pagado"}
                                   >
@@ -521,6 +523,20 @@ export default function EventDashboardPage() {
             onClose={() => setResendTarget(null)}
           />
         )}
+        
+        <PaymentConfirmationModal
+          isOpen={!!confirmPaymentTarget}
+          onClose={() => setConfirmPaymentTarget(null)}
+          onConfirm={(id) => {
+             handleMarkPaid(id);
+             setConfirmPaymentTarget(null);
+          }}
+          registration={confirmPaymentTarget}
+          eventName={stats?.event_name}
+          eventPrice={stats?.event_price}
+          currentUser={user}
+          loading={markingId !== null}
+        />
         
         <RegistrationDetailsModal
           registration={detailsTarget}

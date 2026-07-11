@@ -210,13 +210,18 @@ const acceptTransfer = async (req, res, next) => {
         );
       }
 
-      // Update ticket email (ownership transfer)
-      await db.query(
+      // Update ticket email (ownership transfer) atomically ensuring it wasn't used
+      const updateResult = await db.query(
         `UPDATE registrations
          SET email = $1, updated_at = NOW()
-         WHERE id = $2`,
+         WHERE id = $2 AND checked_in = false
+         RETURNING id`,
         [to_email, ticket_id]
       );
+
+      if (updateResult.rowCount === 0) {
+        throw new AppError('Transferencia abortada: Esta entrada acaba de ser utilizada en el evento.', 409, 'TICKET_USED_RACE');
+      }
 
       // Mark transfer as accepted
       await db.query(

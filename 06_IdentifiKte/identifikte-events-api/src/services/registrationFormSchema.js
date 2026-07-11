@@ -247,17 +247,43 @@ const buildRegistrationFormValidationSchema = (schemaInput) => {
     if (field.type === 'file') return String(value).trim();
 
     if (field.type === 'number') {
-      const numeric = typeof value === 'number' ? value : Number(String(value).trim());
-      if (!Number.isFinite(numeric)) {
+      if (typeof value === 'object') {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field.key], message: `${field.label} debe ser un numero valido` });
         return value;
       }
-      if (field.min != null && numeric < field.min) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field.key], message: `${field.label} debe ser mayor o igual a ${field.min}` });
+      
+      const strVal = String(value).trim();
+      // Block scientific notation and anomalous formats (e.g. "1e50", "0x10", "-Infinity")
+      if (!/^-?\d+(\.\d+)?$/.test(strVal)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field.key], message: `${field.label} tiene un formato numerico invalido` });
+        return value;
       }
-      if (field.max != null && numeric > field.max) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field.key], message: `${field.label} debe ser menor o igual a ${field.max}` });
+
+      let numeric = Number(strVal);
+      
+      // SECURITY FIX: If the field affects the total price, ensure it is an integer and cannot be negative.
+      if (field.price) {
+        if (!Number.isInteger(numeric)) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field.key], message: `${field.label} debe ser un numero entero` });
+          return value;
+        }
+        const effectiveMin = Math.max(field.min ?? 0, 0);
+        if (numeric < effectiveMin) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field.key], message: `${field.label} debe ser mayor o igual a ${effectiveMin}` });
+        }
+      } else {
+        if (field.min != null && numeric < field.min) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field.key], message: `${field.label} debe ser mayor o igual a ${field.min}` });
+        }
       }
+
+      // SECURITY FIX: Absolute system max cap to prevent overflows, unless explicitly set lower
+      const SYSTEM_MAX = 1000000;
+      const effectiveMax = field.max != null ? Math.min(field.max, SYSTEM_MAX) : SYSTEM_MAX;
+      if (numeric > effectiveMax) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field.key], message: `${field.label} excede el valor maximo permitido` });
+      }
+
       return numeric;
     }
 

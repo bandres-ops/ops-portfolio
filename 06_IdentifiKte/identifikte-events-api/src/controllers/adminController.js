@@ -56,8 +56,12 @@ const getRegistrations = async (req, res, next) => {
     let idx = 2;
 
     if (status) {
-      conditions.push(`r.payment_status = $${idx++}`);
-      params.push(status);
+      if (status === 'manual_approved') {
+        conditions.push(`r.approved_by IS NOT NULL`);
+      } else {
+        conditions.push(`r.payment_status = $${idx++}`);
+        params.push(status);
+      }
     }
     if (search) {
       conditions.push(`(
@@ -83,12 +87,13 @@ const getRegistrations = async (req, res, next) => {
     const selectColumns = isStaffScope
       ? `r.id, r.event_id, r.full_name, r.email, r.phone, r.ticket_type, r.ticket_price,
          r.payment_status, r.checked_in, r.checked_in_at, r.paid_at, r.created_at, r.updated_at,
-         r.additional_data, r.qr_code AS "qrCodeValue"`
-      : `r.*, r.qr_code AS "qrCodeValue"`;
+         r.additional_data, r.approved_by, r.approved_at, u.full_name AS approved_by_name, r.qr_code AS "qrCodeValue"`
+      : `r.*, u.full_name AS approved_by_name, r.qr_code AS "qrCodeValue"`;
 
     const result = await db.query(
       `SELECT ${selectColumns}
        FROM registrations r
+       LEFT JOIN users u ON r.approved_by = u.id
        ${where}
        ORDER BY r.${sortColumn} DESC
        LIMIT $${idx++} OFFSET $${idx++}`,
@@ -104,6 +109,7 @@ const getRegistrations = async (req, res, next) => {
         COUNT(r.id) FILTER (WHERE r.payment_status = 'paid') AS paid,
         COUNT(r.id) FILTER (WHERE r.payment_status = 'pending') AS pending,
         COUNT(r.id) FILTER (WHERE r.payment_status = 'failed') AS failed,
+        COUNT(r.id) FILTER (WHERE r.approved_by IS NOT NULL) AS manual_approved,
         COUNT(r.id) FILTER (WHERE r.checked_in = true) AS checked_in
        FROM events e
        LEFT JOIN registrations r ON r.event_id = e.id
@@ -166,6 +172,21 @@ const markPaid = async (req, res, next) => {
       throw new AppError('Inscripcion no encontrada', 404, 'NOT_FOUND');
     }
 
+    // Estrategia Superior: Early Return (Short-Circuit)
+    // Evita I/O innecesario, previene MVCC bloat en PostgreSQL y garantiza idempotencia absoluta
+    if (currentRegistration.payment_status === 'paid') {
+      await client.query('ROLLBACK');
+      return res.json({
+        success: true,
+        data: {
+          registration: currentRegistration,
+          qrGenerated: false,
+          qrEmailQueued: false,
+          deliveryMethod: 'already_paid',
+        },
+      });
+    }
+
     const isOccupyingStatus = (s) => s === 'pending' || s === 'paid';
     if (!isOccupyingStatus(currentRegistration.payment_status)) {
       const capacity = Number(currentRegistration.event_settings?.capacity || 0);
@@ -182,10 +203,11 @@ const markPaid = async (req, res, next) => {
 
     const result = await client.query(
       `UPDATE registrations
-       SET payment_status = 'paid', paid_at = NOW(), notes = COALESCE($1, notes), updated_at = NOW()
+       SET payment_status = 'paid', paid_at = NOW(), notes = COALESCE($1, notes), updated_at = NOW(),
+           approved_by = $4, approved_at = NOW()
        WHERE id = $2 AND event_id = $3
        RETURNING *`,
-      [notes, regId, eventId]
+      [notes, regId, eventId, req.user.id]
     );
 
     const paidRegistration = result.rows[0] || currentRegistration;
@@ -278,6 +300,11 @@ const resendRegistrationQr = async (req, res, next) => {
     }
 
     const registration = registrationResult.rows[0];
+
+    if (registration.payment_status !== 'paid') {
+      throw new AppError('El pago de esta inscripción no está confirmado.', 403, 'FORBIDDEN');
+    }
+
     const qrResult = await ensureRegistrationQrCode(client, registration);
 
     await queueRegistrationQrEmail(
@@ -419,11 +446,18 @@ const scanRegistration = async (req, res, next) => {
     }
 
     if (registration.payment_status !== 'paid') {
+      let statusMessage = 'La inscripcion aun no esta paga';
+      if (registration.payment_status === 'charged_back') {
+        statusMessage = 'El ticket fue anulado por un contracargo fraudulento (chargeback)';
+      } else if (['refunded', 'cancelled'].includes(registration.payment_status)) {
+        statusMessage = 'El ticket fue cancelado o reembolsado';
+      }
+
       return res.json({
         success: true,
         data: {
           status: 'unpaid',
-          message: 'La inscripcion aun no esta paga',
+          message: statusMessage,
           code: normalizedCode,
           registration: {
             id: registration.id,

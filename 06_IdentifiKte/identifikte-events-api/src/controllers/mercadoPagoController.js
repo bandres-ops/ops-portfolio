@@ -136,11 +136,13 @@ const createRegistrationCheckout = async (req, res, next) => {
 
     const { coreValues, additionalData } = validateRegistrationSubmission(normalizedSchema, req.body);
     const calculateRegistrationTotal = require('../services/registrationFormSchema').calculateRegistrationTotal;
-    const dynamicTotal = calculateRegistrationTotal(normalizedSchema, req.body);
+    // SECURITY FIX: Execute mathematical calculations ONLY on strictly validated and sanitized Zod data, NEVER on raw req.body
+    const combinedValidData = { ...coreValues, ...additionalData };
+    const dynamicTotal = calculateRegistrationTotal(normalizedSchema, combinedValidData);
     
     // Save total_amount to additional_data
     additionalData.total_amount = dynamicTotal;
-    const amount = mercadoPagoService.normalizeAmount(event.price || 0) + dynamicTotal;
+    const amount = mercadoPagoService.normalizeAmount(mercadoPagoService.normalizeAmount(event.price || 0) + dynamicTotal);
 
     const orgQuery = await client.query(`
       SELECT 
@@ -166,13 +168,23 @@ const createRegistrationCheckout = async (req, res, next) => {
 
     // Idempotency and Capacity adjustment
     const existingResult = await client.query(
-      `SELECT id, payment_status FROM registrations WHERE event_id = $1 AND email = $2`,
+      `SELECT id, payment_status, ticket_type, updated_at FROM registrations WHERE event_id = $1 AND email = $2`,
       [event.id, coreValues.email.toLowerCase()]
     );
     const existing = existingResult.rows[0];
 
     if (existing && existing.payment_status === 'paid') {
       throw new AppError('Ya tienes una inscripción pagada para este evento.', 409, 'ALREADY_PAID');
+    }
+
+    // Pessimistic Cart Lock (15 minutes)
+    const lockWindowMinutes = 15;
+    if (existing && existing.payment_status === 'pending') {
+      const minutesSinceLastUpdate = (new Date() - new Date(existing.updated_at)) / 1000 / 60;
+      if (minutesSinceLastUpdate < lockWindowMinutes) {
+        const remainingMinutes = Math.ceil(lockWindowMinutes - minutesSinceLastUpdate);
+        throw new AppError(`Tienes un proceso de pago en curso para un ticket tipo "${existing.ticket_type}". Por favor complétalo o espera ${remainingMinutes} minutos para iniciar uno nuevo.`, 409, 'ACTIVE_CHECKOUT_SESSION');
+      }
     }
 
     let adjustedOccupiedSpots = occupiedSpots;
@@ -226,6 +238,11 @@ const createRegistrationCheckout = async (req, res, next) => {
     );
 
     const registration = registrationResult.rows[0];
+    
+    if (!registration) {
+      throw new AppError('Ya tienes una inscripción procesada para este evento.', 409, 'ALREADY_PAID');
+    }
+
     let checkout = null;
     let qrResult = null;
     let paidRegistration = null;
@@ -415,17 +432,29 @@ const mercadoPagoWebhook = async (req, res, next) => {
       throw new AppError('La moneda de pago no coincide', 409, 'CURRENCY_MISMATCH');
     }
 
-    const statusByPriority = {
-      pending: 1,
-      failed: 2,
-      refunded: 3,
-      paid: 4,
-    };
+    // 5. Máquina de Estados Profesional (Strict FSM)
+    let resolvedStatus = currentStatus;
+    const terminalStates = ['refunded', 'cancelled', 'charged_back'];
 
-    const resolvedStatus =
-      statusByPriority[nextStatus] >= statusByPriority[currentStatus]
-        ? nextStatus
-        : currentStatus;
+    if (terminalStates.includes(currentStatus) && !terminalStates.includes(nextStatus)) {
+      // Regla 1: Inmutabilidad Terminal. Si el ticket ya fue cancelado, reembolsado o contracargado,
+      // ignoramos webhooks tardíos de 'paid' o 'pending' para evitar revivir el ticket.
+      // (Nota: Permitimos transición entre estados terminales, ej. cancelled -> refunded).
+      await client.query('ROLLBACK');
+      return res.status(200).json({ success: true, ignored: true, reason: 'terminal_state_immutable' });
+    }
+
+    if (terminalStates.includes(nextStatus)) {
+      // Regla 2: Terminal Destructivo. Cualquier reembolso o contracargo invalida todo inmediatamente.
+      // Si el ticket era "paid", pasará a ser "refunded", "cancelled" o "charged_back".
+      resolvedStatus = nextStatus;
+    } else if (currentStatus === 'pending' && nextStatus === 'paid') {
+      // Regla 3: Aprobación. Si no está en estado terminal, se aprueba el ticket.
+      resolvedStatus = 'paid';
+    } else if (nextStatus === 'pending' && currentStatus !== 'paid') {
+      // Regla 4: Preservación. Ignora webhooks 'pending' retrasados si ya está 'paid'.
+      resolvedStatus = 'pending';
+    }
 
     const isOccupyingStatus = (s) => s === 'pending' || s === 'paid';
     if (!isOccupyingStatus(currentStatus) && isOccupyingStatus(resolvedStatus)) {
@@ -451,7 +480,9 @@ const mercadoPagoWebhook = async (req, res, next) => {
             paid_at = $3,
             ticket_price = COALESCE(ticket_price, $4),
             additional_data = jsonb_set(COALESCE(additional_data, '{}'::jsonb), '{mp_status}', to_jsonb($6::text)),
-            updated_at = NOW()
+            updated_at = NOW(),
+            qr_code = CASE WHEN $2 IN ('refunded', 'cancelled', 'charged_back') THEN NULL ELSE qr_code END,
+            qr_image_url = CASE WHEN $2 IN ('refunded', 'cancelled', 'charged_back') THEN NULL ELSE qr_image_url END
         WHERE id = $5
         RETURNING *
       `,

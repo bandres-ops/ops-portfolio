@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { X, User, Shield, ExternalLink, Calendar, MapPin, Activity, CheckCircle, Clock, AlertCircle } from 'lucide-react';
+import { MediaPreview } from '../ui/MediaPreview';
 
 const PAY_STATUS_COLORS = {
   paid: 'text-brand-primary',
@@ -257,6 +258,26 @@ export default function RegistrationDetailsModal({ registration, event, isOpen, 
                         {PAY_STATUS_LABELS[registration.payment_status] || registration.payment_status}
                       </div>
                     </div>
+                    {registration.approved_by_name && (
+                      <>
+                        <div>
+                          <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
+                            <Shield size={12} />
+                            <span className="text-[10px] font-bold uppercase tracking-wider">Aprobado por</span>
+                          </div>
+                          <div className="text-text-primary text-sm font-medium">{registration.approved_by_name}</div>
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
+                            <Clock size={12} />
+                            <span className="text-[10px] font-bold uppercase tracking-wider">Fecha Aprobación</span>
+                          </div>
+                          <div className="text-text-primary text-sm font-medium">
+                            {new Date(registration.approved_at).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute:'2-digit' })}
+                          </div>
+                        </div>
+                      </>
+                    )}
                     <div>
                       <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
                         <Activity size={12} />
@@ -376,16 +397,7 @@ export default function RegistrationDetailsModal({ registration, event, isOpen, 
                     {uploadedFiles.map((file, i) => (
                       <div key={i} className="mb-4 last:mb-0">
                         <div className="text-[10px] font-bold uppercase tracking-wider text-text-tertiary mb-2">{file.label}</div>
-                        {file.url.match(/\.(jpeg|jpg|gif|png)$/i) ? (
-                           <a href={file.url} target="_blank" rel="noopener noreferrer" className="block max-w-sm rounded-lg border border-border-subtle overflow-hidden hover:opacity-90 transition-opacity">
-                             <img src={file.url} alt={file.label} className="w-full h-auto" />
-                           </a>
-                        ) : (
-                           <a href={file.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-surface-elevated border border-border-subtle text-brand-primary hover:bg-surface-hover transition-colors font-medium text-sm">
-                             <ExternalLink size={16} />
-                             Ver archivo ({file.url.split('.').pop().toUpperCase()})
-                           </a>
-                        )}
+                        <MediaPreview url={file.url} alt={file.label} className="max-w-sm" />
                       </div>
                     ))}
                   </div>

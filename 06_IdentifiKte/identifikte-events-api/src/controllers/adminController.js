@@ -507,7 +507,8 @@ const getEventStats = async (req, res, next) => {
         COUNT(*) FILTER (WHERE payment_status = 'pending') AS pending,
         COUNT(*) FILTER (WHERE payment_status = 'failed') AS failed,
         COUNT(*) FILTER (WHERE checked_in = true) AS checked_in,
-        COALESCE(SUM(ticket_price) FILTER (WHERE payment_status = 'paid'), 0) AS revenue
+        COALESCE(SUM(ticket_price) FILTER (WHERE payment_status = 'paid'), 0) AS revenue,
+        (SELECT price FROM events WHERE id = $1) AS event_price
        FROM registrations WHERE event_id = $1`,
       [eventId]
     );

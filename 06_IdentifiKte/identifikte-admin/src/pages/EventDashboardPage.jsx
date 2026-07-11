@@ -286,44 +286,50 @@ export default function EventDashboardPage() {
               </CardContent>
             </Card>
             
-            <Card elevated hover className="relative overflow-hidden group">
-              <div className="absolute -right-4 -top-4 p-4 opacity-5 transition-transform duration-slow group-hover:scale-110 group-hover:-rotate-6 text-semantic-success">
-                <CheckCircle size={80} />
-              </div>
-              <CardContent className="p-5 flex flex-col relative z-10">
-                <div className="w-10 h-10 rounded-xl bg-semantic-success/10 flex items-center justify-center shrink-0 mb-3 shadow-sm">
-                  <CheckCircle size={20} className="text-semantic-success" strokeWidth={2.5} />
+            {Number(stats.event_price) > 0 && (
+              <Card elevated hover className="relative overflow-hidden group">
+                <div className="absolute -right-4 -top-4 p-4 opacity-5 transition-transform duration-slow group-hover:scale-110 group-hover:-rotate-6 text-semantic-success">
+                  <CheckCircle size={80} />
                 </div>
-                <span className="text-3xl font-black text-text-primary tracking-tight">{stats.paid}</span>
-                <span className="text-xs text-text-secondary uppercase tracking-wider font-semibold mt-1">Pagados</span>
-              </CardContent>
-            </Card>
+                <CardContent className="p-5 flex flex-col relative z-10">
+                  <div className="w-10 h-10 rounded-xl bg-semantic-success/10 flex items-center justify-center shrink-0 mb-3 shadow-sm">
+                    <CheckCircle size={20} className="text-semantic-success" strokeWidth={2.5} />
+                  </div>
+                  <span className="text-3xl font-black text-text-primary tracking-tight">{stats.paid}</span>
+                  <span className="text-xs text-text-secondary uppercase tracking-wider font-semibold mt-1">Pagados</span>
+                </CardContent>
+              </Card>
+            )}
             
-            <Card elevated hover className="relative overflow-hidden group">
-              <div className="absolute -right-4 -top-4 p-4 opacity-5 transition-transform duration-slow group-hover:scale-110 group-hover:-rotate-6 text-semantic-warning">
-                <Clock size={80} />
-              </div>
-              <CardContent className="p-5 flex flex-col relative z-10">
-                <div className="w-10 h-10 rounded-xl bg-semantic-warning/10 flex items-center justify-center shrink-0 mb-3 shadow-sm">
-                  <Clock size={20} className="text-semantic-warning" strokeWidth={2.5} />
+            {Number(stats.event_price) > 0 && (
+              <Card elevated hover className="relative overflow-hidden group">
+                <div className="absolute -right-4 -top-4 p-4 opacity-5 transition-transform duration-slow group-hover:scale-110 group-hover:-rotate-6 text-semantic-warning">
+                  <Clock size={80} />
                 </div>
-                <span className="text-3xl font-black text-text-primary tracking-tight">{stats.pending}</span>
-                <span className="text-xs text-text-secondary uppercase tracking-wider font-semibold mt-1">Pendientes</span>
-              </CardContent>
-            </Card>
+                <CardContent className="p-5 flex flex-col relative z-10">
+                  <div className="w-10 h-10 rounded-xl bg-semantic-warning/10 flex items-center justify-center shrink-0 mb-3 shadow-sm">
+                    <Clock size={20} className="text-semantic-warning" strokeWidth={2.5} />
+                  </div>
+                  <span className="text-3xl font-black text-text-primary tracking-tight">{stats.pending}</span>
+                  <span className="text-xs text-text-secondary uppercase tracking-wider font-semibold mt-1">Pendientes</span>
+                </CardContent>
+              </Card>
+            )}
             
-            <Card elevated hover className="relative overflow-hidden group">
-              <div className="absolute -right-4 -top-4 p-4 opacity-5 transition-transform duration-slow group-hover:scale-110 group-hover:-rotate-6 text-semantic-error">
-                <AlertCircle size={80} />
-              </div>
-              <CardContent className="p-5 flex flex-col relative z-10">
-                <div className="w-10 h-10 rounded-xl bg-semantic-error/10 flex items-center justify-center shrink-0 mb-3 shadow-sm">
-                  <AlertCircle size={20} className="text-semantic-error" strokeWidth={2.5} />
+            {Number(stats.event_price) > 0 && (
+              <Card elevated hover className="relative overflow-hidden group">
+                <div className="absolute -right-4 -top-4 p-4 opacity-5 transition-transform duration-slow group-hover:scale-110 group-hover:-rotate-6 text-semantic-error">
+                  <AlertCircle size={80} />
                 </div>
-                <span className="text-3xl font-black text-text-primary tracking-tight">{stats.failed}</span>
-                <span className="text-xs text-text-secondary uppercase tracking-wider font-semibold mt-1">Fallidos</span>
-              </CardContent>
-            </Card>
+                <CardContent className="p-5 flex flex-col relative z-10">
+                  <div className="w-10 h-10 rounded-xl bg-semantic-error/10 flex items-center justify-center shrink-0 mb-3 shadow-sm">
+                    <AlertCircle size={20} className="text-semantic-error" strokeWidth={2.5} />
+                  </div>
+                  <span className="text-3xl font-black text-text-primary tracking-tight">{stats.failed}</span>
+                  <span className="text-xs text-text-secondary uppercase tracking-wider font-semibold mt-1">Fallidos</span>
+                </CardContent>
+              </Card>
+            )}
             
             <Card elevated hover className="relative overflow-hidden group">
               <div className="absolute -right-4 -top-4 p-4 opacity-5 transition-transform duration-slow group-hover:scale-110 group-hover:-rotate-6 text-semantic-info">
@@ -338,20 +344,22 @@ export default function EventDashboardPage() {
               </CardContent>
             </Card>
             
-            <div className="col-span-2 lg:col-span-5 bg-surface-elevated shadow-sm border border-border-subtle rounded-2xl p-5 flex items-center gap-6">
-              <span className="text-sm font-semibold uppercase tracking-wider text-text-secondary whitespace-nowrap">Tasa de pago</span>
-              <span className="text-2xl font-black text-text-primary w-16">{payRate}%</span>
-              <div className="flex-1 h-3 bg-surface-overlay rounded-full overflow-hidden shadow-inner">
-                <div className="h-full bg-gradient-to-r from-brand-primary to-brand-accent transition-all duration-slow ease-standard" style={{ width: `${payRate}%` }} />
+            {Number(stats.event_price) > 0 && (
+              <div className="col-span-2 lg:col-span-5 bg-surface-elevated shadow-sm border border-border-subtle rounded-2xl p-5 flex items-center gap-6">
+                <span className="text-sm font-semibold uppercase tracking-wider text-text-secondary whitespace-nowrap">Tasa de pago</span>
+                <span className="text-2xl font-black text-text-primary w-16">{payRate}%</span>
+                <div className="flex-1 h-3 bg-surface-overlay rounded-full overflow-hidden shadow-inner">
+                  <div className="h-full bg-gradient-to-r from-brand-primary to-brand-accent transition-all duration-slow ease-standard" style={{ width: `${payRate}%` }} />
+                </div>
               </div>
-            </div>
+            )}
           </div>
         )}
 
         <Card className="flex flex-col">
           <div className="p-4 border-b border-border-default flex flex-col md:flex-row gap-4 items-center justify-between bg-surface-elevated">
             <div className="flex bg-surface-base p-1 rounded-lg border border-border-subtle w-full md:w-auto overflow-x-auto">
-              {[['', 'Todos'], ['paid', 'Pagados'], ['pending', 'Pendientes'], ['failed', 'Fallidos']].map(([val, lbl]) => (
+              {[['', 'Todos'], ...(stats && Number(stats.event_price) > 0 ? [['paid', 'Pagados'], ['pending', 'Pendientes'], ['failed', 'Fallidos']] : [])].map(([val, lbl]) => (
                 <button
                   key={val}
                   className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors duration-fast ${
@@ -407,7 +415,7 @@ export default function EventDashboardPage() {
                       <th className="px-6 py-3 bg-surface-elevated">Email</th>
                       <th className="px-6 py-3 hidden md:table-cell bg-surface-elevated">Teléfono</th>
                       <th className="px-6 py-3 hidden lg:table-cell bg-surface-elevated">Tipo</th>
-                      <th className="px-6 py-3 bg-surface-elevated">Estado</th>
+                      {stats && Number(stats.event_price) > 0 && <th className="px-6 py-3 bg-surface-elevated">Estado</th>}
                       <th className="px-6 py-3 text-center bg-surface-elevated">Check-in</th>
                       <th className="px-6 py-3 hidden xl:table-cell bg-surface-elevated">Fecha</th>
                       {showActions && <th className="px-6 py-3 text-right bg-surface-elevated">Acciones</th>}
@@ -433,9 +441,11 @@ export default function EventDashboardPage() {
                           <td className="px-6 py-4 hidden lg:table-cell border-y border-transparent group-hover:border-border-subtle">
                             <span className="bg-surface-overlay px-2 py-1 rounded-md text-xs font-medium text-text-primary">{reg.ticket_type || '—'}</span>
                           </td>
-                          <td className="px-6 py-4 border-y border-transparent group-hover:border-border-subtle">
-                            <Badge variant={badge.variant}>{badge.label}</Badge>
-                          </td>
+                          {stats && Number(stats.event_price) > 0 && (
+                            <td className="px-6 py-4 border-y border-transparent group-hover:border-border-subtle">
+                              <Badge variant={badge.variant}>{badge.label}</Badge>
+                            </td>
+                          )}
                           <td className="px-6 py-4 text-center border-y border-transparent group-hover:border-border-subtle">
                             {reg.checked_in
                               ? <Badge variant="success">✓</Badge>

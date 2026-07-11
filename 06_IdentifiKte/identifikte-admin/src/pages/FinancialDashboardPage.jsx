@@ -6,7 +6,7 @@ import api from '../services/api';
 import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
 import PageErrorBanner from '../components/PageErrorBanner';
-import { Card } from '../components/ui/Card';
+import { Card, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Loader } from '../components/ui/Loader';
 import {
@@ -32,22 +32,19 @@ const formatMoney = (value, maximumFractionDigits = 0) =>
 const formatCount = (value) => numberFormatter.format(Number(value || 0));
 
 const StatCard = ({ icon: Icon, label, value, note, colorClass, bgClass }) => (
-  <Card elevated hover className="relative overflow-hidden group">
-    <div className="absolute -top-4 -right-4 p-4 opacity-5 transition-transform duration-500 ease-out group-hover:scale-110 group-hover:rotate-12">
-      <Icon size={120} className={colorClass} />
-    </div>
-    <div className="relative z-10 flex flex-col justify-between p-5 h-full">
-      <div className="flex items-center justify-between mb-4">
-        <div className="text-xs font-bold text-text-secondary uppercase tracking-wider">{label}</div>
-        <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm ${bgClass} ${colorClass}`}>
-          <Icon size={20} strokeWidth={2.5} />
+  <Card elevated hover className={`group border border-border-subtle hover:border-[${colorClass.replace('text-', '')}]/30 hover:shadow-md transition-all duration-300 bg-surface-base`}>
+    <CardContent className="p-6 flex flex-col justify-between h-full">
+      <div className="flex items-start justify-between mb-2">
+        <div className="text-sm font-medium text-text-secondary tracking-wide uppercase pr-2">{label}</div>
+        <div className={`p-2 rounded-lg flex items-center justify-center ${bgClass} ${colorClass}`}>
+          <Icon size={20} strokeWidth={2} />
         </div>
       </div>
       <div>
-        <div className="text-3xl font-black text-text-primary tracking-tight mb-1">{value}</div>
+        <div className="text-4xl font-bold text-text-primary tracking-tight mb-1">{value}</div>
         {note && <div className="text-xs font-semibold text-text-tertiary mt-1">{note}</div>}
       </div>
-    </div>
+    </CardContent>
   </Card>
 );
 

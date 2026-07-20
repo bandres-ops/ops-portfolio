@@ -8,7 +8,8 @@ import { Card } from '../components/ui/Card';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
-import { Loader } from '../components/ui/Loader';
+import { Loader } from '../components/ui/Loader';
+import { EmptyState } from '../components/ui/EmptyState';
 
 const ACTION_LABELS = {
   login: 'Login',
@@ -269,7 +270,7 @@ export default function AuditLogPage() {
             </div>
           ) : logs.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-64 text-text-tertiary">
-              <p>No hay registros para los filtros seleccionados.</p>
+              <EmptyState icon={Search} title="Sin registros" message="No hay actividad de auditoría para los filtros seleccionados." />
             </div>
           ) : (
             <div className="p-0 overflow-x-auto min-h-[400px]">
@@ -345,3 +346,4 @@ export default function AuditLogPage() {
     </div>
   );
 }
+

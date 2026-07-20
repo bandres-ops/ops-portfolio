@@ -5,7 +5,8 @@ import { useToast } from '../../context/ToastContext';
 import api from '../../services/api';
 import { Mail, Globe, CheckCircle, Save, AlertTriangle, Lock } from 'lucide-react';
 import PageErrorBanner from '../../components/PageErrorBanner';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { Skeleton } from '../../components/ui/Skeleton';
 
 export default function OrgDomainPage() {
   const toast = useToast();
@@ -78,7 +79,7 @@ export default function OrgDomainPage() {
     }
   };
 
-  if (loading) return <div className="p-8 text-center text-text-tertiary">Cargando...</div>;
+  if (loading) return <div className="p-8 space-y-6"><Skeleton className="h-8 w-48" /><div className="space-y-4"><Skeleton className="h-32 w-full" /><Skeleton className="h-12 w-full" /></div></div>;
 
   return (
     <div className="space-y-6 relative">
@@ -232,3 +233,4 @@ export default function OrgDomainPage() {
     </div>
   );
 }
+

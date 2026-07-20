@@ -11,7 +11,8 @@ import PageErrorBanner from '../components/PageErrorBanner';
 import { Card, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
-import { Badge } from '../components/ui/Badge';
+import { Badge } from '../components/ui/Badge';
+import { EmptyState } from '../components/ui/EmptyState';
 
 const STATUS_BADGE = {
   active: { label: 'Activo', variant: 'success' },
@@ -165,7 +166,7 @@ export default function SuperAdminPage() {
             </div>
           ) : events.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-48 text-text-tertiary">
-              No hay eventos todavia.
+              <EmptyState icon={Calendar} title="Sin eventos" message="Aún no se ha creado ningún evento." />
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -270,3 +271,4 @@ export default function SuperAdminPage() {
     </div>
   );
 }
+

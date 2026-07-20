@@ -7,7 +7,8 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { Calendar, Users, DollarSign, Building } from 'lucide-react';
-import PageErrorBanner from '../components/PageErrorBanner';
+import PageErrorBanner from '../components/PageErrorBanner';
+import { EmptyState } from '../components/ui/EmptyState';
 
 export default function SuperAdminEventsPage() {
   const [events, setEvents] = useState([]);
@@ -102,7 +103,7 @@ export default function SuperAdminEventsPage() {
               {loading ? (
                 <div className="p-12 flex justify-center"><Loader /></div>
               ) : events.length === 0 ? (
-                <div className="p-12 text-center text-text-secondary">No hay eventos creados.</div>
+                <EmptyState icon={Calendar} title="Sin eventos" message="No hay eventos creados en la plataforma." />
               ) : (
                 <div ref={parentRef} className="overflow-auto max-h-[600px]">
                   <table className="w-full text-left text-sm">
@@ -163,3 +164,4 @@ export default function SuperAdminEventsPage() {
     </div>
   );
 }
+

@@ -1,9 +1,10 @@
 import React, { useMemo, memo, useRef } from 'react';
-import { Edit2, UserCheck, UserX } from 'lucide-react';
+import { Edit2, UserCheck, UserX , Users} from 'lucide-react';
 import { PERMISSION_METADATA, ROLE_LABELS, STATUS_LABELS } from './staffConstants';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Badge } from '../../components/ui/Badge';
-import { Button } from '../../components/ui/Button';
+import { Button } from '../../components/ui/Button';
+import { EmptyState } from '../ui/EmptyState';
 
 export default function StaffTable({
   staffList,
@@ -26,7 +27,7 @@ export default function StaffTable({
   if (staffList.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center h-64 text-text-tertiary text-center">
-        <p>No se encontraron miembros de staff asignados a este evento.</p>
+        <EmptyState icon={Users} title="Sin staff" message="No hay miembros de staff asignados a este evento." />
       </div>
     );
   }
@@ -189,3 +190,4 @@ const StaffRow = memo(function StaffRow({ staff, onEdit, onDeactivate, onReactiv
     </tr>
   );
 });
+

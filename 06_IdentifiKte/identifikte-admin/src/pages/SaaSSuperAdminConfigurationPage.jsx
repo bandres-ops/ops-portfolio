@@ -5,7 +5,8 @@ import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
 import PageErrorBanner from '../components/PageErrorBanner';
 import { useToast } from '../context/ToastContext';
-import api from '../services/api';
+import api from '../services/api';
+import { Skeleton } from '../components/ui/Skeleton';
 
 export default function SaaSSuperAdminConfigurationPage() {
   const toast = useToast();
@@ -75,7 +76,7 @@ export default function SaaSSuperAdminConfigurationPage() {
       <div className="flex h-screen bg-surface-overlay overflow-hidden">
         <Sidebar />
         <main className="flex-1 p-4 md:p-8 flex items-center justify-center">
-          <p className="text-text-secondary">Cargando...</p>
+          <div className="space-y-4"><Skeleton className="h-10 w-full" /><Skeleton className="h-20 w-full" /></div>
         </main>
       </div>
     );
@@ -218,3 +219,4 @@ export default function SaaSSuperAdminConfigurationPage() {
     </div>
   );
 }
+

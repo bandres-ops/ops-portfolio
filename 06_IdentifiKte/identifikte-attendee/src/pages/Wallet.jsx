@@ -5,7 +5,8 @@ import { QRCodeSVG, QRCodeCanvas } from 'qrcode.react';
 import { EmptyState } from '../components/ui/EmptyState';
 import { useRef, useState, useEffect } from 'react';
 import * as htmlToImage from 'html-to-image';
-import api from '../services/api';
+import api from '../services/api';
+import { Skeleton } from '../components/ui/Skeleton';
 
 export default function Wallet() {
   const { user } = useAuth();
@@ -21,6 +22,7 @@ export default function Wallet() {
   const [transferEmail, setTransferEmail] = useState('');
   const [transferLoading, setTransferLoading] = useState(false);
   const [transferSuccess, setTransferSuccess] = useState(false);
+  const toast = useToast();
   const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
@@ -196,7 +198,7 @@ export default function Wallet() {
         link.click();
       } catch (err) {
         console.error('Error downloading ticket', err);
-        alert('Hubo un error al descargar la entrada.');
+        toast.error('Hubo un error al descargar la entrada.');
       } finally {
         setIsDownloading(false);
       }
@@ -221,7 +223,7 @@ export default function Wallet() {
       setTransferSuccess(true);
     } catch (err) {
       const msg = err?.response?.data?.message || 'Error al iniciar la transferencia. Intenta de nuevo.';
-      alert(msg);
+      toast.error(msg);
     } finally {
       setTransferLoading(false);
     }
@@ -287,7 +289,7 @@ export default function Wallet() {
       {loading ? (
         <div className="p-8 text-center">
           <Loader2 size={28} className="animate-spin text-brand-primary mx-auto mb-2" />
-          <p className="text-text-secondary font-bold">Cargando tus entradas...</p>
+          <div className="flex flex-col gap-4 mt-4"><Skeleton className="h-32 w-full rounded-12" /><Skeleton className="h-32 w-full rounded-12" /></div>
         </div>
       ) : fetchError ? (
         // BLOCKER FIX: surface network errors instead of silently showing empty state
@@ -611,3 +613,6 @@ export default function Wallet() {
     </MobileShell>
   );
 }
+
+
+

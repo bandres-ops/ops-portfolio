@@ -9,7 +9,8 @@ import { useToast } from '../context/ToastContext';
 import api from '../services/api';
 import { Sidebar } from '../components/layout/Sidebar';
 import { Check, X, Server, DollarSign, Activity, Users, Edit, Pause, Trash } from 'lucide-react';
-import PageErrorBanner from '../components/PageErrorBanner';
+import PageErrorBanner from '../components/PageErrorBanner';
+import { Skeleton } from '../components/ui/Skeleton';
 
 export default function SaaSSuperAdminPage() {
   const { user } = useAuth();
@@ -486,3 +487,4 @@ export default function SaaSSuperAdminPage() {
   );
 }
 // Vite HMR Cache Bust: 2026-07-03
+

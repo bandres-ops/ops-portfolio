@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import L from 'leaflet';
-import { MapPin, RefreshCw, Wifi, WifiOff, Clock3, Users, Navigation, Route, Flag, Trash2, Edit3, Maximize } from 'lucide-react';
+import { MapPin, RefreshCw, Wifi, WifiOff, Clock3, Users, Navigation, Route, Flag, Trash2, Edit3, Maximize } from 'lucide-react';
+import { EmptyState } from '../components/ui/EmptyState';
 
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
@@ -12,10 +13,12 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Loader } from '../components/ui/Loader';
-import { MapSearch } from '../components/ui/MapSearch';
+import { MapSearch } from '../components/ui/MapSearch';
+import { EmptyState } from '../components/ui/EmptyState';
 
 import 'leaflet/dist/leaflet.css';
-import {
+import {
+import { EmptyState } from '../components/ui/EmptyState';
   ONLINE_WINDOW_MS,
   HISTORY_WINDOW_HOURS,
   DEFAULT_CENTER,
@@ -639,7 +642,7 @@ export default function OperationalMapPage() {
                 {activeTab === 'checkpoints' && checkpoints.length === 0 && (
                   <div className="p-8 flex flex-col items-center justify-center text-center text-text-secondary bg-surface-base rounded-xl border border-dashed border-border-default">
                     <Flag size={24} className="mb-3 text-text-tertiary" />
-                    <p className="mb-4 text-sm">No hay puntos de control creados.</p>
+                    <EmptyState icon={MapPin} title="Sin puntos de control" message="Crea un punto de control para visualizar su ubicación." />
                     <Button variant="secondary" onClick={() => setIsEditingCheckpoints(true)}>
                       Crear Checkpoint
                     </Button>
@@ -653,3 +656,4 @@ export default function OperationalMapPage() {
     </div>
   );
 }
+

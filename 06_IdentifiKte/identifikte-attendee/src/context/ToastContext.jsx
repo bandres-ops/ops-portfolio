@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
-import { CheckCircle, AlertCircle, AlertTriangle, X } from 'lucide-react';
+import { CheckCircle, AlertCircle, AlertTriangle, X, Info } from 'lucide-react';
 
 const ToastContext = createContext(null);
 
@@ -27,10 +27,11 @@ export function ToastProvider({ children }) {
   const success = useCallback((msg, dur) => addToast(msg, 'success', dur), [addToast]);
   const error = useCallback((msg, dur) => addToast(msg, 'error', dur), [addToast]);
   const warning = useCallback((msg, dur) => addToast(msg, 'warning', dur), [addToast]);
+  const info = useCallback((msg, dur) => addToast(msg, 'info', dur), [addToast]);
 
   const contextValue = useMemo(() => ({
-    addToast, success, error, warning, removeToast
-  }), [addToast, success, error, warning, removeToast]);
+    addToast, success, error, warning, info, removeToast
+  }), [addToast, success, error, warning, info, removeToast]);
 
   return (
     <ToastContext.Provider value={contextValue}>
@@ -57,6 +58,9 @@ function ToastContainer({ toasts, onRemove }) {
         } else if (toast.type === 'warning') {
           Icon = AlertTriangle;
           colorClasses = 'bg-surface-elevated border-semantic-warning text-semantic-warning border-l-semantic-warning';
+        } else if (toast.type === 'info') {
+          Icon = Info;
+          colorClasses = 'bg-surface-elevated border-brand-primary text-brand-primary border-l-brand-primary';
         }
 
         const animationState = toast.isLeaving 

@@ -6,7 +6,8 @@ import { useToast } from '../context/ToastContext';
 import { Card } from '../components/ui/Card';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
-import api from '../services/api';
+import api from '../services/api';
+import { EmptyState } from '../components/ui/EmptyState';
 
 export default function Profile() {
   const { user, logout } = useAuth();
@@ -312,7 +313,7 @@ export default function Profile() {
           
           <div className="space-y-3">
             {categorizedHistory.length === 0 ? (
-              <p className="text-center text-text-secondary mt-8 text-sm">No se encontraron eventos.</p>
+              <div className="mt-8"><EmptyState icon={Calendar} title="Sin eventos" message="Aún no has asistido a ningún evento." /></div>
             ) : (
               categorizedHistory.map(item => {
                 const isUpcoming = item._status === 'upcoming';
@@ -434,3 +435,4 @@ export default function Profile() {
     </MobileShell>
   );
 }
+

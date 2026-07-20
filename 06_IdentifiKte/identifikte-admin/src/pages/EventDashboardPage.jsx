@@ -160,7 +160,7 @@ export default function EventDashboardPage() {
         responseType: 'blob',
       });
       downloadResponseFile(response, `${resource}-${eventId}.${format}`);
-      toast.success(`ExportaciÃ³n de ${resource} generada.`);
+      toast.success(`Exportación de ${resource} generada.`);
     } catch (err) {
       console.error(err);
       toast.error(getErrorMessage(err, 'No se pudo exportar el reporte.'));
@@ -179,7 +179,7 @@ export default function EventDashboardPage() {
 
     try {
       const { data } = await api.post(`/api/events/${eventId}/imports/registrations`, formData);
-      toast.success(data?.data?.message || 'ImportaciÃ³n exitosa.');
+      toast.success(data?.data?.message || 'Importación exitosa.');
       await fetchData();
     } catch (err) {
       console.error(err);
@@ -203,7 +203,7 @@ export default function EventDashboardPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-text-primary">Inscripciones</h1>
-            <p className="text-text-secondary mt-1">GestiÃ³n de asistentes del evento</p>
+            <p className="text-text-secondary mt-1">Gestión de asistentes del evento</p>
           </div>
           <div className="flex flex-wrap gap-2">
             {canUpdateRegistrations && (
@@ -422,7 +422,7 @@ export default function EventDashboardPage() {
                     <tr>
                       <th className="px-6 py-3 bg-surface-elevated">Nombre</th>
                       <th className="px-6 py-3 bg-surface-elevated">Email</th>
-                      <th className="px-6 py-3 hidden md:table-cell bg-surface-elevated">TelÃ©fono</th>
+                      <th className="px-6 py-3 hidden md:table-cell bg-surface-elevated">Teléfono</th>
                       <th className="px-6 py-3 hidden lg:table-cell bg-surface-elevated">Tipo</th>
                       {stats && Number(stats.event_price) > 0 && <th className="px-6 py-3 bg-surface-elevated">Estado</th>}
                       <th className="px-6 py-3 text-center bg-surface-elevated">Check-in</th>
@@ -517,8 +517,8 @@ export default function EventDashboardPage() {
         {resendTarget && (
           <ConfirmDialog
             title="Reenviar QR"
-            message={`Â¿QuerÃ©s reenviar el QR de "${resendTarget.full_name}" a ${resendTarget.email}? Esta acciÃ³n no modifica la inscripciÃ³n.`}
-            confirmLabel="SÃ­, reenviar"
+            message={`¿Querés reenviar el QR de "${resendTarget.full_name}" a ${resendTarget.email}? Esta acción no modifica la inscripción.`}
+            confirmLabel="Sí, reenviar"
             confirmVariant="primary"
             loading={resendingId === resendTarget.id}
             onConfirm={handleConfirmResendQr}

@@ -1,8 +1,8 @@
-﻿import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
-import { CalendarDays, Users, DollarSign, TrendingUp, Plus, Search } from 'lucide-react';
+import { Calendar, CalendarDays, Users, DollarSign, TrendingUp, Plus, Search } from 'lucide-react';
 import CreateEventModal from '../components/superadmin/CreateEventModal';
 import EditEventModal from '../components/superadmin/EditEventModal';
 import { useToast } from '../context/ToastContext';

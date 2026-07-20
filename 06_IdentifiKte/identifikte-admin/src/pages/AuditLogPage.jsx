@@ -25,10 +25,10 @@ const ACTION_LABELS = {
 };
 
 const ENTITY_LABELS = {
-  auth: 'AutenticaciÃ³n',
+  auth: 'Autenticación',
   event: 'Evento',
   staff: 'Staff',
-  registration: 'InscripciÃ³n',
+  registration: 'Inscripción',
 };
 
 const ACTION_OPTIONS = ['', ...Object.keys(ACTION_LABELS)];
@@ -109,7 +109,7 @@ export default function AuditLogPage() {
         setPagination(response.data.data.pagination || { page: 1, limit: 50, total: 0, pages: 0 });
       } catch (err) {
         if (cancelled) return;
-        const message = err.response?.data?.error?.message || 'No se pudo cargar la auditorÃ­a.';
+        const message = err.response?.data?.error?.message || 'No se pudo cargar la auditoría.';
         setError(message);
         toast.error(message);
       } finally {
@@ -148,7 +148,7 @@ export default function AuditLogPage() {
       <main className="flex-1 p-4 md:p-8 overflow-y-auto">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
           <div>
-            <h1 className="text-3xl font-black tracking-tight text-text-primary">AuditorÃ­a</h1>
+            <h1 className="text-3xl font-black tracking-tight text-text-primary">Auditoría</h1>
             <p className="text-text-secondary mt-1.5 font-medium">Consulta centralizada de acciones administrativas y operativas.</p>
           </div>
           <Button variant="secondary" onClick={() => setRefreshKey((value) => value + 1)} disabled={loading}>
@@ -166,7 +166,7 @@ export default function AuditLogPage() {
             <div>
               <h2 className="text-2xl font-bold text-text-primary mb-1.5">Registro de actividad</h2>
               <p className="text-text-secondary max-w-2xl font-medium leading-relaxed">
-                Usuario, rol, acciÃ³n, entidad, IP y agente quedan trazados para cada operaciÃ³n clave.
+                Usuario, rol, acción, entidad, IP y agente quedan trazados para cada operación clave.
               </p>
             </div>
           </div>
@@ -177,7 +177,7 @@ export default function AuditLogPage() {
             </div>
             <div className="flex-1 lg:min-w-[140px] p-4 bg-surface-elevated border border-border-subtle rounded-xl shadow-sm">
               <span className="block text-3xl font-black text-text-primary tracking-tight">{pagination.pages}</span>
-              <span className="block text-[11px] font-bold text-text-secondary mt-1 uppercase tracking-widest">PÃ¡ginas</span>
+              <span className="block text-[11px] font-bold text-text-secondary mt-1 uppercase tracking-widest">Páginas</span>
             </div>
           </div>
         </div>
@@ -199,14 +199,14 @@ export default function AuditLogPage() {
               <label className="text-sm font-medium text-text-primary">Buscar</label>
               <Input
                 type="text"
-                placeholder="Usuario, acciÃ³n, IP o agente"
+                placeholder="Usuario, acción, IP o agente"
                 value={filters.search}
                 onChange={handleFilterChange('search')}
                 leftIcon={<Search size={16} />}
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-text-primary">AcciÃ³n</label>
+              <label className="text-sm font-medium text-text-primary">Acción</label>
               <select
                 className="w-full h-10 px-3 py-2 text-sm bg-surface-base border border-border-default rounded-md focus:outline-none focus:ring-2 focus:ring-brand-primary"
                 value={filters.action}
@@ -266,7 +266,7 @@ export default function AuditLogPage() {
           {loading ? (
             <div className="flex flex-col items-center justify-center h-64 text-text-tertiary">
               <Loader className="w-8 h-8 mb-4" />
-              <p>Cargando auditorÃ­a...</p>
+              <p>Cargando auditoría...</p>
             </div>
           ) : logs.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-64 text-text-tertiary">
@@ -280,7 +280,7 @@ export default function AuditLogPage() {
                     <th className="px-6 py-4 font-medium">Fecha</th>
                     <th className="px-6 py-4 font-medium">Usuario</th>
                     <th className="px-6 py-4 font-medium">Rol</th>
-                    <th className="px-6 py-4 font-medium">AcciÃ³n</th>
+                    <th className="px-6 py-4 font-medium">Acción</th>
                     <th className="px-6 py-4 font-medium">Entidad</th>
                     <th className="px-6 py-4 font-medium">Entity ID</th>
                     <th className="px-6 py-4 font-medium">Evento</th>
@@ -333,7 +333,7 @@ export default function AuditLogPage() {
                   Anterior
                 </Button>
                 <span className="text-sm font-medium text-text-primary">
-                  PÃ¡gina {pagination.page} de {Math.max(pagination.pages, 1)}
+                  Página {pagination.page} de {Math.max(pagination.pages, 1)}
                 </span>
                 <Button variant="secondary" size="compact" onClick={() => setPage((p) => Math.min(pagination.pages || 1, p + 1))} disabled={page >= pagination.pages}>
                   Siguiente

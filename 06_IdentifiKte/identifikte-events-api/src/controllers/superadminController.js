@@ -1,4 +1,5 @@
 const db = require('../config/database');
+const { logger } = require('../config/logger');
 const { AppError } = require('../middleware/errorHandler');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');

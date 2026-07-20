@@ -188,7 +188,11 @@ const revokeSession = async (req, res, next) => {
        throw new AppError('Se requiere ID de sesion', 400, 'BAD_REQUEST');
     }
 
-    await revokeSessionFamily(db.pool, familyId, 'manual_revocation');
+    const rowCount = await revokeSessionFamily(db.pool, familyId, 'manual_revocation', attendeeId);
+    
+    if (rowCount === 0) {
+      throw new AppError('Sesión no encontrada o ya revocada', 404, 'NOT_FOUND');
+    }
     
     res.json({ success: true, message: 'Sesión revocada' });
   } catch (err) {

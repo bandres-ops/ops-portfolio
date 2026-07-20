@@ -153,16 +153,22 @@ const rotateRefreshSession = async (client, currentSession, attendee, requestCon
   return tokens;
 };
 
-const revokeSessionFamily = async (client, familyId, reason = 'logout') => {
-  await client.query(
-    `
+const revokeSessionFamily = async (client, familyId, reason = 'logout', attendeeId = null) => {
+  let query = `
       UPDATE attendee_refresh_sessions
       SET revoked_at = NOW(),
           revoked_reason = COALESCE(revoked_reason, $2)
       WHERE family_id = $1 AND revoked_at IS NULL
-    `,
-    [familyId, reason]
-  );
+  `;
+  const params = [familyId, reason];
+
+  if (attendeeId) {
+    query += ` AND attendee_id = $3`;
+    params.push(attendeeId);
+  }
+
+  const result = await client.query(query, params);
+  return result.rowCount;
 };
 
 const revokeAllSessionsForAttendee = async (client, attendeeId, reason = 'logout') => {

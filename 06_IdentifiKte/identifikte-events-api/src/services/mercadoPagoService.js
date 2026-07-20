@@ -11,6 +11,24 @@ const crypto = require('crypto');
 
 const MP_API_BASE_URL = 'https://api.mercadopago.com';
 const DEFAULT_CURRENCY = MERCADOPAGO_CURRENCY_ID || 'ARS';
+const MP_API_TIMEOUT_MS = Number(process.env.MERCADOPAGO_API_TIMEOUT_MS) || 10000;
+
+const fetchWithTimeout = async (url, options = {}) => {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), MP_API_TIMEOUT_MS);
+  
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    clearTimeout(id);
+    return response;
+  } catch (error) {
+    clearTimeout(id);
+    if (error.name === 'AbortError' || error.message.includes('abort')) {
+      throw new AppError('Timeout en la conexion con MercadoPago', 504, 'MERCADOPAGO_TIMEOUT');
+    }
+    throw error;
+  }
+};
 
 const getAccessToken = () => MERCADOPAGO_ACCESS_TOKEN?.trim();
 
@@ -113,7 +131,7 @@ const createCheckoutPreference = async ({
     },
   };
 
-  const response = await fetch(`${MP_API_BASE_URL}/checkout/preferences`, {
+  const response = await fetchWithTimeout(`${MP_API_BASE_URL}/checkout/preferences`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -147,7 +165,7 @@ const fetchPayment = async (paymentId, tenantToken = null) => {
     throw new AppError('paymentId es requerido', 400, 'PAYMENT_ID_REQUIRED');
   }
 
-  const response = await fetch(`${MP_API_BASE_URL}/v1/payments/${encodeURIComponent(normalizedPaymentId)}`, {
+  const response = await fetchWithTimeout(`${MP_API_BASE_URL}/v1/payments/${encodeURIComponent(normalizedPaymentId)}`, {
     headers: {
       Authorization: `Bearer ${accessToken}`,
     },

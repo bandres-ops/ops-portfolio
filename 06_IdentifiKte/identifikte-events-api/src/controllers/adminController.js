@@ -1,4 +1,5 @@
 const db = require('../config/database');
+const { logger } = require('../config/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { registrationSortFields } = require('../validation/requestSchemas');
 const { ensureRegistrationQrCode } = require('../services/registrationQrCode');
@@ -360,28 +361,28 @@ const scanRegistration = async (req, res, next) => {
       throw new AppError('Codigo QR requerido', 400, 'VALIDATION_ERROR');
     }
 
-    let targetRegistrationId = null;
-    
-    // Parse the code
-    if (normalizedCode.startsWith('idk:v1:')) {
-      const eventResult = await db.pool.query('SELECT settings FROM events WHERE id = $1', [eventId]);
-      const event = eventResult.rows[0];
-      const secret = event?.settings?.qr_secret || process.env.JWT_SECRET || 'fallback-qr-secret-123';
-      
-      const payload = verifyQrPayload(normalizedCode, secret);
-      if (!payload || payload.eventId !== eventId) {
-        throw new AppError('Codigo QR invalido o corrupto', 400, 'INVALID_QR_PAYLOAD');
-      }
-      targetRegistrationId = payload.registrationId;
-    } else {
-      // Legacy QR code path (fallback if still using old QR string)
-      targetRegistrationId = normalizedCode;
+    // Require cryptographic verification for all QR codes
+    if (!normalizedCode.startsWith('idk:v1:')) {
+      throw new AppError('Formato de QR no válido o obsoleto. Se requiere código seguro (v1).', 400, 'INVALID_QR_FORMAT');
     }
 
+    const eventResult = await db.pool.query('SELECT settings FROM events WHERE id = $1', [eventId]);
+    const event = eventResult.rows[0];
+    const secret = event?.settings?.qr_secret || process.env.JWT_SECRET;
+    
+    if (!secret) {
+      throw new AppError('No se encontró un secreto válido para verificar el QR.', 500, 'MISSING_QR_SECRET');
+    }
+    
+    const payload = verifyQrPayload(normalizedCode, secret);
+    if (!payload || payload.eventId !== eventId) {
+      throw new AppError('Codigo QR invalido o corrupto', 400, 'INVALID_QR_PAYLOAD');
+    }
+    
+    const targetRegistrationId = payload.registrationId;
+
     // 1. Intentar actualizar de forma atómica (Happy path)
-    const updateQuery = targetRegistrationId === normalizedCode 
-      ? `UPDATE registrations SET checked_in = TRUE, checked_in_at = NOW(), updated_at = NOW() WHERE event_id = $1 AND qr_code = $2 AND payment_status = 'paid' AND checked_in = FALSE RETURNING id, full_name, email, ticket_type, payment_status, checked_in, checked_in_at`
-      : `UPDATE registrations SET checked_in = TRUE, checked_in_at = NOW(), updated_at = NOW() WHERE event_id = $1 AND id = $2 AND payment_status = 'paid' AND checked_in = FALSE RETURNING id, full_name, email, ticket_type, payment_status, checked_in, checked_in_at`;
+    const updateQuery = `UPDATE registrations SET checked_in = TRUE, checked_in_at = NOW(), updated_at = NOW() WHERE event_id = $1 AND id = $2 AND payment_status = 'paid' AND checked_in = FALSE RETURNING id, full_name, email, ticket_type, payment_status, checked_in, checked_in_at`;
 
     const updateResult = await db.pool.query(
       updateQuery,
@@ -423,9 +424,7 @@ const scanRegistration = async (req, res, next) => {
     }
 
     // 2. Si no se actualizó, averiguamos por qué (Fallbacks lentos pero poco frecuentes)
-      const getQuery = targetRegistrationId === normalizedCode 
-        ? `SELECT id, full_name, email, ticket_type, payment_status, checked_in, checked_in_at FROM registrations WHERE event_id = $1 AND qr_code = $2`
-        : `SELECT id, full_name, email, ticket_type, payment_status, checked_in, checked_in_at FROM registrations WHERE event_id = $1 AND id = $2`;
+      const getQuery = `SELECT id, full_name, email, ticket_type, payment_status, checked_in, checked_in_at FROM registrations WHERE event_id = $1 AND id = $2`;
         
       const checkResult = await db.pool.query(
         getQuery,
@@ -639,6 +638,15 @@ const updateEventSettings = async (req, res, next) => {
     const { eventId } = req.params;
     const settingsUpdate = req.body.settings || {};
 
+    const ALLOWED_KEYS = ['capacity', 'qr_secret', 'email_sender', 'coverUrl'];
+    const sanitizedSettings = {};
+    
+    for (const key of ALLOWED_KEYS) {
+      if (settingsUpdate[key] !== undefined) {
+        sanitizedSettings[key] = settingsUpdate[key];
+      }
+    }
+
     const { rows } = await db.query(
       `
       UPDATE events
@@ -646,7 +654,7 @@ const updateEventSettings = async (req, res, next) => {
       WHERE id = $2
       RETURNING *
       `,
-      [JSON.stringify(settingsUpdate), eventId]
+      [JSON.stringify(sanitizedSettings), eventId]
     );
 
     if (rows.length === 0) {

@@ -103,8 +103,10 @@ const initiateTransfer = async (req, res, next) => {
       : null;
 
     // Enqueue transfer email
-    await enqueueEmailJob(db, {
+    await enqueueEmailJob({
+      client: db,
       jobType: EMAIL_JOB_TYPES.TICKET_TRANSFER,
+      recipientEmail: to_email.toLowerCase(),
       payload: {
         toEmail: to_email.toLowerCase(),
         fromName: fromName,

@@ -37,7 +37,7 @@ const ensureRegistrationQrCode = async (client, registration) => {
     throw new AppError('La inscripcion debe estar paga para generar el QR', 403, 'FORBIDDEN');
   }
 
-  if (registration.qr_code) {
+  if (registration.qr_code && String(registration.qr_code).startsWith('idk:v1:')) {
     const qrCode = String(registration.qr_code);
     const qrKey = getQrKey(qrCode);
     const qrImageUrl = buildQrImageUrl(qrCode);
@@ -72,7 +72,11 @@ const ensureRegistrationQrCode = async (client, registration) => {
     // Generate HMAC payload
     const eventResult = await client.query('SELECT settings FROM events WHERE id = $1', [registration.event_id]);
     const event = eventResult.rows[0];
-    const secret = event?.settings?.qr_secret || process.env.JWT_SECRET || 'fallback-qr-secret-123';
+    const secret = event?.settings?.qr_secret || process.env.JWT_SECRET;
+    
+    if (!secret) {
+      throw new AppError('No se encontró un secreto válido (qr_secret o JWT_SECRET) para firmar el QR.', 500, 'MISSING_QR_SECRET');
+    }
     
     const qrCode = generateQrPayload(registration.event_id, registration.id, secret);
     const qrKey = getQrKey(qrCode);

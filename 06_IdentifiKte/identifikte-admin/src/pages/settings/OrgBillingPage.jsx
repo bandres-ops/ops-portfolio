@@ -5,20 +5,214 @@ import { Button } from '../../components/ui/Button';
 import { useToast } from '../../context/ToastContext';
 import api from '../../services/api';
 import { useOrgBillingData } from '../../hooks/useOrgBillingData';
-import { getErrorMessage } from '../../utils/errorHandler';
 import { CreditCard, CheckCircle, Package, Link , Receipt} from 'lucide-react';
-import React, { useState, useEffect, useRef } from 'react';
-import { useVirtualizer } from '@tanstack/react-virtual';
-import { Card } from '../../components/ui/Card';
-import { Button } from '../../components/ui/Button';
-import { useToast } from '../../context/ToastContext';
-import api from '../../services/api';
-import { useOrgBillingData } from '../../hooks/useOrgBillingData';
-import { getErrorMessage } from '../../utils/errorHandler';
-import { CreditCard, CheckCircle, Package, Link , Receipt} from 'lucide-react';
-import PageErrorBanner from '../../components/PageErrorBanner';
+import PageErrorBanner from '../../components/PageErrorBanner';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
+
+export default function OrgBillingPage() {
+  const toast = useToast();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  
+  const [subscription, setSubscription] = useState(null);
+  const [plans, setPlans] = useState([]);
+  const [invoices, setInvoices] = useState([]);
+  const [mpConnected, setMpConnected] = useState(false);
+  const parentRef = useRef(null);
+
+  const rowVirtualizer = useVirtualizer({
+    count: invoices.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 48, // Approximate row height
+    overscan: 5,
+  });
+
+  const loadData = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const [subRes, plansRes, invRes, mpRes] = await Promise.all([
+        api.get('/api/organization/billing/subscription'),
+        // using public endpoint or superadmin bypass, ideally a public one exists for plans
+        api.get('/api/organization/billing/plans').catch(() => ({ data: { data: [] }})),
+        api.get('/api/organization/billing/invoices'),
+        api.get('/api/organization/billing/mercadopago/status').catch(() => ({ data: { data: { isConnected: false } } }))
+      ]);
+
+      setSubscription(subRes.data.data);
+      setPlans(plansRes.data.data);
+      setInvoices(invRes.data.data);
+      setMpConnected(mpRes.data.data.isConnected);
+    } catch (err) {
+      console.error(err);
+      setError('Error cargando la información de facturación.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadData();
+  }, []);
+
+  const handleChangePlan = async (planId) => {
+    try {
+      setLoading(true);
+      const res = await api.post('/api/organization/billing/subscription/change-plan', { newPlanId: planId });
+      
+      if (res.data.data.checkoutUrl) {
+        window.location.href = res.data.data.checkoutUrl; // redirect to MercadoPago
+      } else {
+        toast.success('Plan cambiado exitosamente');
+        await loadData();
+      }
+    } catch (err) {
+      toast.error('No se pudo procesar el cambio de plan');
+      setLoading(false);
+    }
+  };
+
+  const handleCancelPlan = async () => {
+    if (!window.confirm('¿Seguro que deseas cancelar tu suscripción? Se cobrará hasta fin de mes.')) return;
+    try {
+      setLoading(true);
+      await api.post('/api/organization/billing/subscription/cancel');
+      toast.success('Suscripción cancelada');
+      await loadData();
+    } catch (err) {
+      toast.error('No se pudo cancelar la suscripción');
+      setLoading(false);
+    }
+  };
+
+  const handleConnectMp = async () => {
+    try {
+      setLoading(true);
+      const res = await api.get('/api/organization/billing/mercadopago/auth-url');
+      if (res.data.data.url) {
+        window.location.href = res.data.data.url;
+      }
+    } catch (err) {
+      toast.error('Error al iniciar la conexión con Mercado Pago');
+      setLoading(false);
+    }
+  };
+
+  const handleDisconnectMp = async () => {
+    if (!window.confirm('¿Seguro que deseas desconectar tu cuenta de Mercado Pago? No podrás vender entradas pagas hasta volver a conectarla.')) return;
+    try {
+      setLoading(true);
+      await api.delete('/api/organization/billing/mercadopago/disconnect');
+      toast.success('Mercado Pago desconectado');
+      await loadData();
+    } catch (err) {
+      toast.error('Error al desconectar Mercado Pago');
+      setLoading(false);
+    }
+  };
+
+  if (loading) return <div className="p-8 text-center text-text-tertiary">Cargando datos de facturación...</div>;
+
+  return (
+    <div className="space-y-6">
+      <PageErrorBanner message={error} onRetry={loadData} />
+      
+      {/* Current Plan */}
+      <Card className="p-8 border-t-4 border-t-brand-primary">
+        <h2 className="text-lg font-black uppercase mb-6 flex items-center gap-2 border-b border-border-subtle pb-4">
+          <Package className="text-brand-primary" /> Plan Actual
+        </h2>
+
+        {subscription ? (
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-surface-base p-6 border border-border-default rounded-xl">
+            <div>
+              <p className="text-sm font-bold text-text-secondary uppercase mb-1">Tu Suscripción</p>
+              <h3 className="text-2xl font-black">{subscription.plan_name || 'Suscripción Activa'}</h3>
+              <p className="text-sm mt-1">
+                Estado: <span className={`font-bold uppercase ${subscription.status === 'active' ? 'text-semantic-success' : 'text-semantic-warning'}`}>{subscription.status}</span>
+              </p>
+              {subscription.status === 'active' && (
+                <p className="text-xs text-text-tertiary mt-2">Próximo ciclo: {new Date(subscription.current_period_end).toLocaleDateString()}</p>
+              )}
+            </div>
+            
+            <div className="flex flex-col gap-2">
+              <Button variant="secondary" onClick={handleCancelPlan} disabled={subscription.status === 'cancelled'}>
+                {subscription.status === 'cancelled' ? 'Plan Cancelado' : 'Cancelar Suscripción'}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="bg-surface-overlay p-6 border border-border-default rounded-xl text-center">
+            <h3 className="text-lg font-bold mb-2">No tienes una suscripción activa</h3>
+            <p className="text-sm text-text-secondary">Selecciona un plan a continuación para potenciar tu organización.</p>
+          </div>
+        )}
+      </Card>
+
+      {/* Available Plans */}
+      <Card className="p-8">
+        <h2 className="text-lg font-black uppercase mb-6 flex items-center gap-2 border-b border-border-subtle pb-4">
+          <CreditCard className="text-brand-primary" /> Planes y Upgrades
+        </h2>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {plans.map(plan => (
+            <div key={plan.id} className={`p-6 border rounded-xl flex flex-col ${subscription?.plan_id === plan.id ? 'border-brand-primary bg-brand-primary/5 shadow-md' : 'border-border-default bg-surface-base'}`}>
+              {subscription?.plan_id === plan.id && (
+                <span className="self-start px-2 py-1 bg-brand-primary text-white text-[10px] font-bold uppercase rounded mb-3">Plan Actual</span>
+              )}
+              <h3 className="text-xl font-black">{plan.name}</h3>
+              <p className="text-3xl font-black my-4">${plan.price}<span className="text-sm font-medium text-text-tertiary">/{plan.limits?.billing_interval_months > 1 ? 'trimestre' : 'mes'}</span></p>
+              
+              <ul className="text-sm space-y-3 mb-8 flex-1">
+                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success" /> {(plan.limits?.max_events || plan.limits?.events) > 1000 ? 'Eventos Ilimitados' : `${plan.limits?.max_events || plan.limits?.events || 1} Eventos / mes`}</li>
+                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success" /> {(plan.limits?.max_staff || plan.limits?.staff) > 1000 ? 'Staff Ilimitado' : `Hasta ${plan.limits?.max_staff || plan.limits?.staff || 1} Staffs`}</li>
+                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success" /> {(plan.limits?.max_emails || plan.limits?.emails) > 100000 ? 'Correos Ilimitados' : `${plan.limits?.max_emails || plan.limits?.emails || 1000} Correos / mes`}</li>
+              </ul>
+
+              {subscription?.plan_id !== plan.id && (
+                <Button variant="primary" className="w-full" onClick={() => handleChangePlan(plan.id)}>
+                  Seleccionar Plan
+                </Button>
+              )}
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      {/* Mercado Pago Connect */}
+      <Card className="p-8">
+        <h2 className="text-lg font-black uppercase mb-6 flex items-center gap-2 border-b border-border-subtle pb-4">
+          <Link className="text-brand-primary" /> Pasarela de Pagos (Mercado Pago)
+        </h2>
+        <div className="bg-surface-base p-6 border border-border-default rounded-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+          <div>
+            <h3 className="text-xl font-black mb-1">Recibe los pagos de tus eventos</h3>
+            <p className="text-sm text-text-secondary mb-2">
+              Vincula tu cuenta de Mercado Pago para procesar ventas de entradas de forma directa. Las ventas irán directamente a tu cuenta, descontando automáticamente el cargo por servicio de la plataforma.
+            </p>
+            <p className="text-sm">
+              Estado: <span className={`font-bold uppercase ${mpConnected ? 'text-semantic-success' : 'text-text-tertiary'}`}>{mpConnected ? 'Conectado' : 'Desconectado'}</span>
+            </p>
+          </div>
+          <div className="shrink-0">
+            {mpConnected ? (
+              <Button variant="outline" onClick={handleDisconnectMp}>
+                Desconectar Cuenta
+              </Button>
+            ) : (
+              <Button variant="primary" onClick={handleConnectMp}>
+                Vincular Mercado Pago
+              </Button>
+            )}
+          </div>
+        </div>
+      </Card>
+
+      {/* Billing History */}
+      <Card className="p-8">
         <h2 className="text-lg font-black uppercase mb-6 flex items-center gap-2 border-b border-border-subtle pb-4">
           <CreditCard className="text-brand-primary" /> Historial de Facturación
         </h2>
@@ -74,7 +268,6 @@ import { EmptyState } from '../../components/ui/EmptyState';
     </div>
   );
 }
-
 
 
 

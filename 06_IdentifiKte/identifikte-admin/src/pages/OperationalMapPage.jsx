@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import L from 'leaflet';
-import { MapPin, RefreshCw, Wifi, WifiOff, Clock3, Users, Navigation, Route, Flag, Trash2, Edit3, Maximize } from 'lucide-react';
+import { MapPin, RefreshCw, Wifi, WifiOff, Clock3, Users, Navigation, Route, Flag, Trash2, Edit3, Maximize } from 'lucide-react';
+
 import { EmptyState } from '../components/ui/EmptyState';
 
 import { Sidebar } from '../components/layout/Sidebar';
@@ -13,12 +14,12 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Loader } from '../components/ui/Loader';
-import { MapSearch } from '../components/ui/MapSearch';
+import { MapSearch } from '../components/ui/MapSearch';
+
 import { EmptyState } from '../components/ui/EmptyState';
 
 import 'leaflet/dist/leaflet.css';
-import {
-import { EmptyState } from '../components/ui/EmptyState';
+import {
   ONLINE_WINDOW_MS,
   HISTORY_WINDOW_HOURS,
   DEFAULT_CENTER,
@@ -178,9 +179,9 @@ export default function OperationalMapPage() {
     // Escuchar alertas de Geofencing desde el backend
     socket.on('geofence:alert', (alert) => {
       if (alert.type === 'enter') {
-        toast.success(`📍 ${alert.staffName || 'Staff'} ingresó a ${alert.checkpointName}`);
+        toast.success(`ðŸ“ ${alert.staffName || 'Staff'} ingresÃ³ a ${alert.checkpointName}`);
       } else if (alert.type === 'exit') {
-        toast.info(`🏃 ${alert.staffName || 'Staff'} salió de ${alert.checkpointName}`);
+        toast.info(`ðŸƒ ${alert.staffName || 'Staff'} saliÃ³ de ${alert.checkpointName}`);
       }
     });
 
@@ -235,7 +236,7 @@ export default function OperationalMapPage() {
   }, [eventId]);
 
   const deleteCheckpoint = (id) => {
-    if (!window.confirm('¿Eliminar este punto de control?')) return;
+    if (!window.confirm('Â¿Eliminar este punto de control?')) return;
     const next = checkpoints.filter(c => c.id !== id);
     saveCheckpoints(next);
   };
@@ -454,14 +455,14 @@ export default function OperationalMapPage() {
               onClick={() => setIsEditingCheckpoints(!isEditingCheckpoints)}
             >
               <Flag size={14} />
-              {isEditingCheckpoints ? 'Click en mapa para añadir' : 'Gestionar Checkpoints'}
+              {isEditingCheckpoints ? 'Click en mapa para aÃ±adir' : 'Gestionar Checkpoints'}
             </button>
             <button
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${historyEnabled ? 'bg-brand-primary/10 text-brand-primary border-brand-primary/30' : 'bg-surface-white text-text-secondary border-border-default hover:bg-surface-overlay hover:text-brand-primary hover:border-brand-primary/30'}`}
               onClick={() => setHistoryEnabled((value) => !value)}
             >
               <Route size={14} />
-              {historyEnabled ? 'Trayecto histórico activo' : 'Activar trayecto histórico'}
+              {historyEnabled ? 'Trayecto histÃ³rico activo' : 'Activar trayecto histÃ³rico'}
             </button>
             <Button variant="secondary" size="compact" onClick={() => fetchLocations(false)} disabled={refreshing}>
               <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
@@ -488,7 +489,7 @@ export default function OperationalMapPage() {
             </div>
             <div>
               <div className="text-2xl font-black text-text-primary leading-tight">{onlineCount}</div>
-              <div className="text-sm font-bold text-text-secondary">En línea</div>
+              <div className="text-sm font-bold text-text-secondary">En lÃ­nea</div>
             </div>
           </Card>
           <Card className="flex items-center gap-4 p-6 hover:-translate-y-0.5 transition-transform duration-base">
@@ -497,7 +498,7 @@ export default function OperationalMapPage() {
             </div>
             <div>
               <div className="text-2xl font-black text-text-primary leading-tight">{formatTime(lastUpdate)}</div>
-              <div className="text-sm font-bold text-text-secondary">Última actualización</div>
+              <div className="text-sm font-bold text-text-secondary">Ãšltima actualizaciÃ³n</div>
             </div>
           </Card>
           <Card className="flex items-center gap-4 p-6 hover:-translate-y-0.5 transition-transform duration-base">
@@ -521,8 +522,8 @@ export default function OperationalMapPage() {
                 <h2 className="text-lg font-bold text-text-primary">Cobertura en vivo</h2>
                 <p className="text-sm text-text-secondary mt-1 max-w-lg">
                   {historyEnabled
-                    ? `Mostrando trayecto histórico de las últimas ${HISTORY_WINDOW_HOURS} horas y la última posición de cada staff.`
-                    : 'Los pines se actualizan automáticamente cuando llega una nueva ubicación.'}
+                    ? `Mostrando trayecto histÃ³rico de las Ãºltimas ${HISTORY_WINDOW_HOURS} horas y la Ãºltima posiciÃ³n de cada staff.`
+                    : 'Los pines se actualizan automÃ¡ticamente cuando llega una nueva ubicaciÃ³n.'}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-text-secondary bg-surface-base px-3 py-2 rounded-xl border border-border-default">
@@ -550,7 +551,7 @@ export default function OperationalMapPage() {
 
             {historyEnabled && (
               <div className="mt-4 p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-sm">
-                El trayecto se arma con los pings recibidos en las últimas {HISTORY_WINDOW_HOURS} horas.
+                El trayecto se arma con los pings recibidos en las Ãºltimas {HISTORY_WINDOW_HOURS} horas.
               </div>
             )}
           </Card>
@@ -598,14 +599,14 @@ export default function OperationalMapPage() {
 
                     <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-border-subtle text-xs text-text-secondary">
                       <span className="truncate" title={location.email}>{location.email}</span>
-                      <span className="shrink-0 font-medium">{location.latitude == null || location.longitude == null ? 'Sin pin' : 'Última posición'}</span>
+                      <span className="shrink-0 font-medium">{location.latitude == null || location.longitude == null ? 'Sin pin' : 'Ãšltima posiciÃ³n'}</span>
                     </div>
                   </div>
                 ))}
 
                 {activeTab === 'staff' && !viewLocations.length && !loading && (
                   <div className="p-8 text-center text-text-secondary bg-surface-base rounded-xl border border-dashed border-border-default">
-                    No hay staff activo con acceso a ubicación.
+                    No hay staff activo con acceso a ubicaciÃ³n.
                   </div>
                 )}
 
@@ -642,7 +643,7 @@ export default function OperationalMapPage() {
                 {activeTab === 'checkpoints' && checkpoints.length === 0 && (
                   <div className="p-8 flex flex-col items-center justify-center text-center text-text-secondary bg-surface-base rounded-xl border border-dashed border-border-default">
                     <Flag size={24} className="mb-3 text-text-tertiary" />
-                    <EmptyState icon={MapPin} title="Sin puntos de control" message="Crea un punto de control para visualizar su ubicaci�n." />
+                    <EmptyState icon={MapPin} title="Sin puntos de control" message="Crea un punto de control para visualizar su ubicación." />
                     <Button variant="secondary" onClick={() => setIsEditingCheckpoints(true)}>
                       Crear Checkpoint
                     </Button>

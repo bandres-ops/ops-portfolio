@@ -111,9 +111,8 @@ const pollOnce = async ({ workerId, batchSize, visibilityTimeoutMs }) => {
     visibilityTimeoutMs,
   });
 
-  for (const job of jobs) {
-    await processEmailJob(job);
-  }
+  // Procesamiento concurrente limitado por el batchSize (evita saturar al proveedor SMTP/API)
+  await Promise.allSettled(jobs.map(job => processEmailJob(job)));
 
   return jobs.length;
 };

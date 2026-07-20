@@ -3,6 +3,7 @@ const db = require('../config/database');
 
 const MAX_EXPORT_ROWS = 50000;
 const DEFAULT_EXPORT_ROWS = 50000;
+const CHUNK_SIZE = 2500;
 
 const sanitizeFilenamePart = (value) =>
   String(value || '')
@@ -27,57 +28,71 @@ const formatValue = (value) => {
   return String(value);
 };
 
-const buildCsv = (rows) => {
-  if (!rows.length) return '\ufeff';
-
-  const headers = Object.keys(rows[0]);
-  const escapeCell = (value) => {
-    const cell = formatValue(value);
-    const normalized = String(cell).replace(/\r?\n/g, ' ');
-    if (/[",;]/.test(normalized)) {
-      return `"${normalized.replace(/"/g, '""')}"`;
-    }
-    return normalized;
-  };
-
-  const lines = [
-    headers.join(','),
-    ...rows.map((row) => headers.map((header) => escapeCell(row[header])).join(',')),
-  ];
-
-  return `\ufeff${lines.join('\n')}`;
-};
-
-const buildWorkbookBuffer = (rows, sheetName) => {
-  const workbook = XLSX.utils.book_new();
-  const sheet = XLSX.utils.json_to_sheet(rows.map((row) => {
-    const normalized = {};
-    for (const [key, value] of Object.entries(row)) {
-      normalized[key] = formatValue(value);
-    }
-    return normalized;
-  }));
-
-  XLSX.utils.book_append_sheet(workbook, sheet, sheetName.slice(0, 31));
-  return XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
-};
-
-const sendDownload = (res, { rows, sheetName, filenameBase, format }) => {
+const sendDownloadStream = async (res, { fetchChunk, totalLimit, sheetName, filenameBase, format }) => {
   const safeBase = sanitizeFilenamePart(filenameBase);
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const filename = `${safeBase}-${stamp}.${format === 'xlsx' ? 'xlsx' : 'csv'}`;
 
   if (format === 'xlsx') {
-    const buffer = buildWorkbookBuffer(rows, sheetName);
+    const workbook = XLSX.utils.book_new();
+    let sheet;
+    let fetched = 0;
+
+    while (fetched < totalLimit) {
+      const limit = Math.min(CHUNK_SIZE, totalLimit - fetched);
+      const rows = await fetchChunk(limit, fetched);
+      if (!rows || rows.length === 0) break;
+
+      if (!sheet) {
+        sheet = XLSX.utils.json_to_sheet(rows);
+        XLSX.utils.book_append_sheet(workbook, sheet, sheetName.slice(0, 31));
+      } else {
+        XLSX.utils.sheet_add_json(sheet, rows, { skipHeader: true, origin: -1 });
+      }
+      fetched += rows.length;
+      if (rows.length < limit) break;
+    }
+
+    const buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     return res.send(buffer);
   }
 
-  const csv = buildCsv(rows);
+  // CSV Streaming
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-  return res.send(csv);
+  res.write('\ufeff');
+
+  let fetched = 0;
+  let headersWritten = false;
+
+  const escapeCell = (value) => {
+    const cell = formatValue(value);
+    const normalized = String(cell).replace(/\r?\n/g, ' ');
+    if (/[",;]/.test(normalized)) return `"${normalized.replace(/"/g, '""')}"`;
+    return normalized;
+  };
+
+  while (fetched < totalLimit) {
+    const limit = Math.min(CHUNK_SIZE, totalLimit - fetched);
+    const rows = await fetchChunk(limit, fetched);
+    if (!rows || rows.length === 0) break;
+
+    const headers = Object.keys(rows[0]);
+    if (!headersWritten) {
+      res.write(headers.join(',') + '\n');
+      headersWritten = true;
+    }
+
+    const lines = rows.map((row) => headers.map((header) => escapeCell(row[header])).join(','));
+    res.write(lines.join('\n') + '\n');
+
+    fetched += rows.length;
+    if (rows.length < limit) break;
+  }
+
+  return res.end();
 };
 
 const normalizeQuery = (query = {}) => ({
@@ -138,51 +153,53 @@ const exportRegistrations = async (req, res, next) => {
       paid_at: 'r.paid_at',
     };
     const sortColumn = sortMap[sort] || 'r.created_at';
+    
+    const limitIdx = idxRef.value++;
+    const offsetIdx = idxRef.value++;
 
-    const result = await db.query(
-      `
-        SELECT
-          r.id,
-          r.full_name,
-          r.email,
-          r.phone,
-          r.ticket_type,
-          r.ticket_price,
-          r.payment_status,
-          r.payment_id,
-          r.checked_in,
-          r.checked_in_at,
-          r.created_at,
-          r.paid_at,
-          r.qr_code,
-          r.notes
-        FROM registrations r
-        WHERE ${conditions.join(' AND ')}
-        ORDER BY ${sortColumn} DESC
-        LIMIT $${idxRef.value++} OFFSET $${idxRef.value++}
-      `,
-      [...params, limit, offset]
-    );
+    const baseQuery = `
+      SELECT
+        r.id,
+        r.full_name,
+        r.email,
+        r.phone,
+        r.ticket_type,
+        r.ticket_price,
+        r.payment_status,
+        r.checked_in,
+        r.checked_in_at,
+        r.paid_at,
+        r.created_at,
+        r.qr_code,
+        r.notes
+      FROM registrations r
+      WHERE ${conditions.join(' AND ')}
+      ORDER BY ${sortColumn} DESC
+      LIMIT $${limitIdx} OFFSET $${offsetIdx}
+    `;
 
-    const rows = result.rows.map((row) => ({
-      id: row.id,
-      nombre: row.full_name,
-      email: row.email,
-      telefono: row.phone || '',
-      tipo_entrada: row.ticket_type || '',
-      precio: row.ticket_price == null ? '' : Number(row.ticket_price),
-      estado_pago: row.payment_status,
-      payment_id: row.payment_id || '',
-      check_in: row.checked_in ? 'si' : 'no',
-      check_in_en: formatDateTime(row.checked_in_at),
-      creado_en: formatDateTime(row.created_at),
-      pagado_en: formatDateTime(row.paid_at),
-      qr_code: row.qr_code || '',
-      notas: row.notes || '',
-    }));
+    const fetchChunk = async (chunkLimit, chunkOffset) => {
+      const result = await db.query(baseQuery, [...params, chunkLimit, offset + chunkOffset]);
+      return result.rows.map((row) => ({
+        id: row.id,
+        nombre: row.full_name,
+        email: row.email,
+        telefono: row.phone || '',
+        tipo_entrada: row.ticket_type || '',
+        precio: row.ticket_price == null ? '' : Number(row.ticket_price),
+        estado_pago: row.payment_status,
+        check_in: row.checked_in ? 'si' : 'no',
+        check_in_en: formatDateTime(row.checked_in_at),
+        creado_en: formatDateTime(row.created_at),
+        pagado_en: formatDateTime(row.paid_at),
+        qr_code: row.qr_code || '',
+        notas: row.notes || '',
+      }));
+    };
 
-    return sendDownload(res, {
-      rows,
+    return sendDownloadStream(res, {
+      fetchChunk,
+      totalLimit: limit,
       sheetName: 'inscripciones',
       filenameBase: `inscripciones-${eventId}`,
       format,
@@ -228,44 +245,48 @@ const exportPayments = async (req, res, next) => {
     };
     const sortColumn = sortMap[sort] || 'r.paid_at';
 
-    const result = await db.query(
-      `
-        SELECT
-          r.id,
-          r.full_name,
-          r.email,
-          r.phone,
-          r.ticket_type,
-          r.ticket_price,
-          r.payment_status,
-          r.payment_id,
-          r.paid_at,
-          r.created_at,
-          r.qr_code
-        FROM registrations r
-        WHERE ${conditions.join(' AND ')}
-        ORDER BY ${sortColumn} DESC
-        LIMIT $${idxRef.value++} OFFSET $${idxRef.value++}
-      `,
-      [...params, limit, offset]
-    );
+    const limitIdx = idxRef.value++;
+    const offsetIdx = idxRef.value++;
 
-    const rows = result.rows.map((row) => ({
-      id: row.id,
-      nombre: row.full_name,
-      email: row.email,
-      telefono: row.phone || '',
-      tipo_entrada: row.ticket_type || '',
-      precio: row.ticket_price == null ? '' : Number(row.ticket_price),
-      estado_pago: row.payment_status,
-      payment_id: row.payment_id || '',
-      pagado_en: formatDateTime(row.paid_at),
-      creado_en: formatDateTime(row.created_at),
-      qr_code: row.qr_code || '',
-    }));
+    const baseQuery = `
+      SELECT
+        r.id,
+        r.full_name,
+        r.email,
+        r.phone,
+        r.ticket_type,
+        r.ticket_price,
+        r.payment_status,
+        r.payment_id,
+        r.paid_at,
+        r.created_at,
+        r.qr_code
+      FROM registrations r
+      WHERE ${conditions.join(' AND ')}
+      ORDER BY ${sortColumn} DESC
+      LIMIT $${limitIdx} OFFSET $${offsetIdx}
+    `;
 
-    return sendDownload(res, {
-      rows,
+    const fetchChunk = async (chunkLimit, chunkOffset) => {
+      const result = await db.query(baseQuery, [...params, chunkLimit, offset + chunkOffset]);
+      return result.rows.map((row) => ({
+        id: row.id,
+        nombre: row.full_name,
+        email: row.email,
+        telefono: row.phone || '',
+        tipo_entrada: row.ticket_type || '',
+        precio: row.ticket_price == null ? '' : Number(row.ticket_price),
+        estado_pago: row.payment_status,
+        payment_id: row.payment_id || '',
+        pagado_en: formatDateTime(row.paid_at),
+        creado_en: formatDateTime(row.created_at),
+        qr_code: row.qr_code || '',
+      }));
+    };
+
+    return sendDownloadStream(res, {
+      fetchChunk,
+      totalLimit: limit,
       sheetName: 'pagos',
       filenameBase: `pagos-${eventId}`,
       format,
@@ -292,48 +313,52 @@ const exportStaff = async (req, res, next) => {
     const searchClause = buildLikeClause(['s.full_name', 's.email', 's.role'], search, params, idxRef);
     if (searchClause) conditions.push(searchClause);
 
-    const result = await db.query(
-      `
-        SELECT
-          s.id,
-          s.email,
-          s.full_name,
-          s.role,
-          s.permissions,
-          s.status,
-          s.last_active,
-          s.created_at,
-          s.updated_at,
-          (SELECT row_to_json(loc) FROM (
-             SELECT latitude, longitude, accuracy, timestamp
-             FROM staff_locations sl
-             WHERE sl.staff_id = s.id
-             ORDER BY sl.timestamp DESC
-             LIMIT 1
-           ) loc) AS last_location
-        FROM staff s
-        WHERE ${conditions.join(' AND ')}
-        ORDER BY s.created_at ASC
-        LIMIT $${idxRef.value++} OFFSET $${idxRef.value++}
-      `,
-      [...params, limit, offset]
-    );
+    const limitIdx = idxRef.value++;
+    const offsetIdx = idxRef.value++;
 
-    const rows = result.rows.map((row) => ({
-      id: row.id,
-      nombre: row.full_name,
-      email: row.email,
-      rol: row.role,
-      estado: row.status,
-      permisos: formatValue(row.permissions),
-      ultima_actividad: formatDateTime(row.last_active),
-      creado_en: formatDateTime(row.created_at),
-      actualizado_en: formatDateTime(row.updated_at),
-      ultima_ubicacion: formatValue(row.last_location),
-    }));
+    const baseQuery = `
+      SELECT
+        s.id,
+        s.email,
+        s.full_name,
+        s.role,
+        s.permissions,
+        s.status,
+        s.last_active,
+        s.created_at,
+        s.updated_at,
+        (SELECT row_to_json(loc) FROM (
+           SELECT latitude, longitude, accuracy, timestamp
+           FROM staff_locations sl
+           WHERE sl.staff_id = s.id
+           ORDER BY sl.timestamp DESC
+           LIMIT 1
+         ) loc) AS last_location
+      FROM staff s
+      WHERE ${conditions.join(' AND ')}
+      ORDER BY s.created_at ASC
+      LIMIT $${limitIdx} OFFSET $${offsetIdx}
+    `;
 
-    return sendDownload(res, {
-      rows,
+    const fetchChunk = async (chunkLimit, chunkOffset) => {
+      const result = await db.query(baseQuery, [...params, chunkLimit, offset + chunkOffset]);
+      return result.rows.map((row) => ({
+        id: row.id,
+        nombre: row.full_name,
+        email: row.email,
+        rol: row.role,
+        estado: row.status,
+        permisos: formatValue(row.permissions),
+        ultima_actividad: formatDateTime(row.last_active),
+        creado_en: formatDateTime(row.created_at),
+        actualizado_en: formatDateTime(row.updated_at),
+        ultima_ubicacion: formatValue(row.last_location),
+      }));
+    };
+
+    return sendDownloadStream(res, {
+      fetchChunk,
+      totalLimit: limit,
       sheetName: 'staff',
       filenameBase: `staff-${eventId}`,
       format,
@@ -378,53 +403,57 @@ const exportCheckins = async (req, res, next) => {
     );
     if (searchClause) conditions.push(searchClause);
 
-    const result = await db.query(
-      `
-        SELECT
-          sc.id,
-          sc.scanned_at,
-          sc.staff_id,
-          staff.full_name AS staff_name,
-          staff.email AS staff_email,
-          reg.id AS registration_id,
-          reg.full_name AS attendee_name,
-          reg.email AS attendee_email,
-          reg.phone AS attendee_phone,
-          reg.ticket_type,
-          reg.ticket_price,
-          reg.payment_status,
-          reg.checked_in,
-          reg.checked_in_at,
-          reg.qr_code
-        FROM scans sc
-        JOIN staff staff ON staff.id = sc.staff_id
-        JOIN registrations reg ON reg.id = sc.registration_id
-        WHERE ${conditions.join(' AND ')}
-        ORDER BY sc.scanned_at DESC
-        LIMIT $${idxRef.value++} OFFSET $${idxRef.value++}
-      `,
-      [...params, limit, offset]
-    );
+    const limitIdx = idxRef.value++;
+    const offsetIdx = idxRef.value++;
 
-    const rows = result.rows.map((row) => ({
-      id: row.id,
-      escaneado_en: formatDateTime(row.scanned_at),
-      staff: row.staff_name,
-      staff_email: row.staff_email,
-      registration_id: row.registration_id,
-      asistente: row.attendee_name,
-      email: row.attendee_email,
-      telefono: row.attendee_phone || '',
-      tipo_entrada: row.ticket_type || '',
-      precio: row.ticket_price == null ? '' : Number(row.ticket_price),
-      estado_pago: row.payment_status,
-      checked_in: row.checked_in ? 'si' : 'no',
-      checked_in_at: formatDateTime(row.checked_in_at),
-      qr_code: row.qr_code || '',
-    }));
+    const baseQuery = `
+      SELECT
+        sc.id,
+        sc.scanned_at,
+        sc.staff_id,
+        staff.full_name AS staff_name,
+        staff.email AS staff_email,
+        reg.id AS registration_id,
+        reg.full_name AS attendee_name,
+        reg.email AS attendee_email,
+        reg.phone AS attendee_phone,
+        reg.ticket_type,
+        reg.ticket_price,
+        reg.payment_status,
+        reg.checked_in,
+        reg.checked_in_at,
+        reg.qr_code
+      FROM scans sc
+      JOIN staff staff ON staff.id = sc.staff_id
+      JOIN registrations reg ON reg.id = sc.registration_id
+      WHERE ${conditions.join(' AND ')}
+      ORDER BY sc.scanned_at DESC
+      LIMIT $${limitIdx} OFFSET $${offsetIdx}
+    `;
 
-    return sendDownload(res, {
-      rows,
+    const fetchChunk = async (chunkLimit, chunkOffset) => {
+      const result = await db.query(baseQuery, [...params, chunkLimit, offset + chunkOffset]);
+      return result.rows.map((row) => ({
+        id: row.id,
+        escaneado_en: formatDateTime(row.scanned_at),
+        staff: row.staff_name,
+        staff_email: row.staff_email,
+        registration_id: row.registration_id,
+        asistente: row.attendee_name,
+        email: row.attendee_email,
+        telefono: row.attendee_phone || '',
+        tipo_entrada: row.ticket_type || '',
+        precio: row.ticket_price == null ? '' : Number(row.ticket_price),
+        estado_pago: row.payment_status,
+        checked_in: row.checked_in ? 'si' : 'no',
+        checked_in_at: formatDateTime(row.checked_in_at),
+        qr_code: row.qr_code || '',
+      }));
+    };
+
+    return sendDownloadStream(res, {
+      fetchChunk,
+      totalLimit: limit,
       sheetName: 'checkins',
       filenameBase: `checkins-${eventId}`,
       format,

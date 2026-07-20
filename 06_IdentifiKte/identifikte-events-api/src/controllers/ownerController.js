@@ -5,13 +5,19 @@ const { AppError } = require('../middleware/errorHandler');
 const getMetrics = async (req, res, next) => {
   try {
     const result = await db.query(`
-      SELECT
-        (SELECT COUNT(*) FROM organizations) AS total_organizations,
-        (SELECT COUNT(*) FROM users WHERE role = 'admin') AS total_admins,
-        (SELECT COUNT(*) FROM users) AS total_users,
-        (SELECT COUNT(*) FROM events) AS total_events,
-        (SELECT COUNT(*) FROM events WHERE status = 'active') AS active_events,
-        (SELECT COUNT(*) FROM registrations) AS total_registrations
+      WITH u_stats AS (
+        SELECT COUNT(id)::int AS total_users, COUNT(id) FILTER (WHERE role = 'admin')::int AS total_admins FROM users
+      ),
+      e_stats AS (
+        SELECT COUNT(id)::int AS total_events, COUNT(id) FILTER (WHERE status = 'active')::int AS active_events FROM events
+      ),
+      o_stats AS (
+        SELECT COUNT(id)::int AS total_organizations FROM organizations
+      ),
+      r_stats AS (
+        SELECT COALESCE(reltuples::bigint, 0) AS total_registrations FROM pg_class WHERE relname = 'registrations_base'
+      )
+      SELECT * FROM u_stats, e_stats, o_stats, r_stats
     `);
 
     // monthly usage - registrations in the last 30 days

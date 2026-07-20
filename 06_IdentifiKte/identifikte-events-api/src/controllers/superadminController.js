@@ -125,20 +125,35 @@ const getAllEvents = async (req, res, next) => {
     );
 
     const result = await db.query(
-      `SELECT
-        e.id, e.name, e.slug, e.status, e.start_date, e.end_date, e.location, e.settings, e.registration_form_schema, e.created_at,
+      `WITH paginated_events AS (
+         SELECT e.id, e.name, e.slug, e.status, e.start_date, e.end_date, e.location, e.settings, e.registration_form_schema, e.created_at, e.admin_id
+         FROM events e
+         ${where}
+         ORDER BY e.created_at DESC
+         LIMIT $${idx++} OFFSET $${idx++}
+       )
+       SELECT
+        pe.id, pe.name, pe.slug, pe.status, pe.start_date, pe.end_date, pe.location, pe.settings, pe.registration_form_schema, pe.created_at,
         u.id AS admin_id, u.full_name AS admin_name, u.email AS admin_email,
         o.id AS organization_id, o.name AS organization_name,
-        (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id) AS total_registrations,
-        (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id AND r.payment_status = 'paid') AS total_paid,
-        (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id AND r.checked_in = true) AS total_checkin,
-        (SELECT COALESCE(SUM(r.ticket_price), 0) FROM registrations r WHERE r.event_id = e.id AND r.payment_status = 'paid') AS revenue
-       FROM events e
-       JOIN users u ON e.admin_id = u.id
+        COALESCE(r.total_registrations, 0)::int AS total_registrations,
+        COALESCE(r.total_paid, 0)::int AS total_paid,
+        COALESCE(r.total_checkin, 0)::int AS total_checkin,
+        COALESCE(r.revenue, 0) AS revenue
+       FROM paginated_events pe
+       JOIN users u ON pe.admin_id = u.id
        LEFT JOIN organizations o ON u.organization_id = o.id
-       ${where}
-       ORDER BY e.created_at DESC
-       LIMIT $${idx++} OFFSET $${idx++}`,
+       LEFT JOIN (
+         SELECT event_id,
+           COUNT(id) AS total_registrations,
+           COUNT(id) FILTER (WHERE payment_status = 'paid') AS total_paid,
+           COUNT(id) FILTER (WHERE checked_in = true) AS total_checkin,
+           SUM(ticket_price) FILTER (WHERE payment_status = 'paid') AS revenue
+         FROM registrations
+         WHERE event_id IN (SELECT id FROM paginated_events)
+         GROUP BY event_id
+       ) r ON r.event_id = pe.id
+       ORDER BY pe.created_at DESC`,
       [...params, limit, offset]
     );
 

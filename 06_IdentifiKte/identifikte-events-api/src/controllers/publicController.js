@@ -43,7 +43,7 @@ const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
         e.status,
         COALESCE(NULLIF(e.settings->>'capacity', '')::int, 0) AS capacity,
         COALESCE(NULLIF(e.settings->>'price', '')::numeric, 0) AS price,
-        (SELECT COUNT(id) FROM registrations WHERE event_id = e.id AND payment_status IN ('pending', 'paid')) AS occupied_spots
+        e.occupied_spots
       FROM events e
       WHERE e.slug = $1
         AND e.status IN (${statusPlaceholders})

@@ -106,16 +106,26 @@ const getRegistrations = async (req, res, next) => {
         e.id AS event_id,
         e.name AS event_name,
         e.status AS event_status,
-        COUNT(r.id) AS total,
-        COUNT(r.id) FILTER (WHERE r.payment_status = 'paid') AS paid,
-        COUNT(r.id) FILTER (WHERE r.payment_status = 'pending') AS pending,
-        COUNT(r.id) FILTER (WHERE r.payment_status = 'failed') AS failed,
-        COUNT(r.id) FILTER (WHERE r.approved_by IS NOT NULL) AS manual_approved,
-        COUNT(r.id) FILTER (WHERE r.checked_in = true) AS checked_in
+        COALESCE(r.total, 0)::int AS total,
+        COALESCE(r.paid, 0)::int AS paid,
+        COALESCE(r.pending, 0)::int AS pending,
+        COALESCE(r.failed, 0)::int AS failed,
+        COALESCE(r.manual_approved, 0)::int AS manual_approved,
+        COALESCE(r.checked_in, 0)::int AS checked_in
        FROM events e
-       LEFT JOIN registrations r ON r.event_id = e.id
-       WHERE e.id = $1
-       GROUP BY e.id, e.name, e.status`,
+       LEFT JOIN (
+         SELECT event_id,
+           COUNT(id) AS total,
+           COUNT(id) FILTER (WHERE payment_status = 'paid') AS paid,
+           COUNT(id) FILTER (WHERE payment_status = 'pending') AS pending,
+           COUNT(id) FILTER (WHERE payment_status = 'failed') AS failed,
+           COUNT(id) FILTER (WHERE approved_by IS NOT NULL) AS manual_approved,
+           COUNT(id) FILTER (WHERE checked_in = true) AS checked_in
+         FROM registrations
+         WHERE event_id = $1
+         GROUP BY event_id
+       ) r ON r.event_id = e.id
+       WHERE e.id = $1`,
       [eventId]
     );
 

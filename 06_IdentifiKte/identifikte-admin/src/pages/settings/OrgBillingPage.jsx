@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+﻿import React, { useState, useEffect, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -46,7 +46,7 @@ export default function OrgBillingPage() {
       setMpConnected(mpRes.data.data.isConnected);
     } catch (err) {
       console.error(err);
-      setError('Error cargando la información de facturación.');
+      setError('Error cargando la informaciÃ³n de facturaciÃ³n.');
     } finally {
       setLoading(false);
     }
@@ -74,14 +74,14 @@ export default function OrgBillingPage() {
   };
 
   const handleCancelPlan = async () => {
-    if (!window.confirm('¿Seguro que deseas cancelar tu suscripción? Se cobrará hasta fin de mes.')) return;
+    if (!window.confirm('Â¿Seguro que deseas cancelar tu suscripciÃ³n? Se cobrarÃ¡ hasta fin de mes.')) return;
     try {
       setLoading(true);
       await api.post('/api/organization/billing/subscription/cancel');
-      toast.success('Suscripción cancelada');
+      toast.success('SuscripciÃ³n cancelada');
       await loadData();
     } catch (err) {
-      toast.error('No se pudo cancelar la suscripción');
+      toast.error('No se pudo cancelar la suscripciÃ³n');
       setLoading(false);
     }
   };
@@ -94,13 +94,13 @@ export default function OrgBillingPage() {
         window.location.href = res.data.data.url;
       }
     } catch (err) {
-      toast.error('Error al iniciar la conexión con Mercado Pago');
+      toast.error('Error al iniciar la conexiÃ³n con Mercado Pago');
       setLoading(false);
     }
   };
 
   const handleDisconnectMp = async () => {
-    if (!window.confirm('¿Seguro que deseas desconectar tu cuenta de Mercado Pago? No podrás vender entradas pagas hasta volver a conectarla.')) return;
+    if (!window.confirm('Â¿Seguro que deseas desconectar tu cuenta de Mercado Pago? No podrÃ¡s vender entradas pagas hasta volver a conectarla.')) return;
     try {
       setLoading(true);
       await api.delete('/api/organization/billing/mercadopago/disconnect');
@@ -112,7 +112,7 @@ export default function OrgBillingPage() {
     }
   };
 
-  if (loading) return <div className="p-8 text-center text-text-tertiary">Cargando datos de facturación...</div>;
+  if (loading) return <div className="p-8 text-center text-text-tertiary">Cargando datos de facturaciÃ³n...</div>;
 
   return (
     <div className="space-y-6">
@@ -127,26 +127,26 @@ export default function OrgBillingPage() {
         {subscription ? (
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-surface-base p-6 border border-border-default rounded-xl">
             <div>
-              <p className="text-sm font-bold text-text-secondary uppercase mb-1">Tu Suscripción</p>
-              <h3 className="text-2xl font-black">{subscription.plan_name || 'Suscripción Activa'}</h3>
+              <p className="text-sm font-bold text-text-secondary uppercase mb-1">Tu SuscripciÃ³n</p>
+              <h3 className="text-2xl font-black">{subscription.plan_name || 'SuscripciÃ³n Activa'}</h3>
               <p className="text-sm mt-1">
                 Estado: <span className={`font-bold uppercase ${subscription.status === 'active' ? 'text-semantic-success' : 'text-semantic-warning'}`}>{subscription.status}</span>
               </p>
               {subscription.status === 'active' && (
-                <p className="text-xs text-text-tertiary mt-2">Próximo ciclo: {new Date(subscription.current_period_end).toLocaleDateString()}</p>
+                <p className="text-xs text-text-tertiary mt-2">PrÃ³ximo ciclo: {new Date(subscription.current_period_end).toLocaleDateString()}</p>
               )}
             </div>
             
             <div className="flex flex-col gap-2">
               <Button variant="secondary" onClick={handleCancelPlan} disabled={subscription.status === 'cancelled'}>
-                {subscription.status === 'cancelled' ? 'Plan Cancelado' : 'Cancelar Suscripción'}
+                {subscription.status === 'cancelled' ? 'Plan Cancelado' : 'Cancelar SuscripciÃ³n'}
               </Button>
             </div>
           </div>
         ) : (
           <div className="bg-surface-overlay p-6 border border-border-default rounded-xl text-center">
-            <h3 className="text-lg font-bold mb-2">No tienes una suscripción activa</h3>
-            <p className="text-sm text-text-secondary">Selecciona un plan a continuación para potenciar tu organización.</p>
+            <h3 className="text-lg font-bold mb-2">No tienes una suscripciÃ³n activa</h3>
+            <p className="text-sm text-text-secondary">Selecciona un plan a continuaciÃ³n para potenciar tu organizaciÃ³n.</p>
           </div>
         )}
       </Card>
@@ -191,7 +191,7 @@ export default function OrgBillingPage() {
           <div>
             <h3 className="text-xl font-black mb-1">Recibe los pagos de tus eventos</h3>
             <p className="text-sm text-text-secondary mb-2">
-              Vincula tu cuenta de Mercado Pago para procesar ventas de entradas de forma directa. Las ventas irán directamente a tu cuenta, descontando automáticamente el cargo por servicio de la plataforma.
+              Vincula tu cuenta de Mercado Pago para procesar ventas de entradas de forma directa. Las ventas irÃ¡n directamente a tu cuenta, descontando automÃ¡ticamente el cargo por servicio de la plataforma.
             </p>
             <p className="text-sm">
               Estado: <span className={`font-bold uppercase ${mpConnected ? 'text-semantic-success' : 'text-text-tertiary'}`}>{mpConnected ? 'Conectado' : 'Desconectado'}</span>
@@ -214,11 +214,11 @@ export default function OrgBillingPage() {
       {/* Billing History */}
       <Card className="p-8">
         <h2 className="text-lg font-black uppercase mb-6 flex items-center gap-2 border-b border-border-subtle pb-4">
-          <CreditCard className="text-brand-primary" /> Historial de Facturación
+          <CreditCard className="text-brand-primary" /> Historial de FacturaciÃ³n
         </h2>
 
         {invoices.length === 0 ? (
-          <p className="text-sm text-text-tertiary">No hay facturas aún.</p>
+          <p className="text-sm text-text-tertiary">No hay facturas aÃºn.</p>
         ) : (
           <div 
             ref={parentRef}

@@ -3,6 +3,8 @@ import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../context/ToastContext';
 import api from '../../services/api';
+import { validateFile } from '../../utils/fileValidation';
+import { getErrorMessage } from '../../utils/errorHandler';
 import { Upload, Palette, Save } from 'lucide-react';
 import PageErrorBanner from '../../components/PageErrorBanner';
 import { Skeleton } from '../../components/ui/Skeleton';
@@ -49,7 +51,7 @@ export default function OrgIdentityPage() {
       await api.put('/api/organization/branding', { branding });
       toast.success('Identidad visual actualizada');
     } catch (err) {
-      toast.error('No pudimos guardar los cambios');
+      toast.error(getErrorMessage(err, 'No pudimos guardar los cambios'));
     } finally {
       setSaving(false);
     }
@@ -58,6 +60,12 @@ export default function OrgIdentityPage() {
   const handleLogoUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    const { isValid, error } = validateFile(file, { maxSizeMB: 2, allowedMimeTypes: ['image/*'] });
+    if (!isValid) {
+      toast.error(error);
+      return;
+    }
 
     try {
       setSaving(true);
@@ -69,7 +77,7 @@ export default function OrgIdentityPage() {
       setBranding({ ...branding, logo_url: res.data.data.logo_url });
       toast.success('Logotipo subido exitosamente');
     } catch (err) {
-      toast.error('Error al subir el logotipo');
+      toast.error(getErrorMessage(err, 'Error al subir el logotipo'));
     } finally {
       setSaving(false);
     }
@@ -151,4 +159,6 @@ export default function OrgIdentityPage() {
     </div>
   );
 }
+
+
 

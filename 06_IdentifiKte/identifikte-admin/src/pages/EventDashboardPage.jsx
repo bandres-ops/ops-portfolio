@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
+import { validateFile } from '../utils/fileValidation';
 import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
@@ -549,6 +550,7 @@ export default function EventDashboardPage() {
     </div>
   );
 }
+
 
 
 

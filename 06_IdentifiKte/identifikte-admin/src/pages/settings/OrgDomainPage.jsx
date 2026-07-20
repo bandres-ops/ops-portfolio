@@ -3,6 +3,7 @@ import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../context/ToastContext';
 import api from '../../services/api';
+import { getErrorMessage } from '../../utils/errorHandler';
 import { Mail, Globe, CheckCircle, Save, AlertTriangle, Lock } from 'lucide-react';
 import PageErrorBanner from '../../components/PageErrorBanner';
 import { Link } from 'react-router-dom';
@@ -56,12 +57,20 @@ export default function OrgDomainPage() {
   }, []);
 
   const handleSaveDomain = async () => {
+    if (domain && domain.trim() !== '') {
+      const fqdnRegex = /^(?!:\/\/)(?:[a-zA-Z0-9-]{1,63}\.)+[a-zA-Z]{2,63}$/;
+      if (!fqdnRegex.test(domain.trim())) {
+        toast.error('El dominio no es válido. Asegúrate de usar un formato correcto sin espacios ni http:// (ej. tickets.empresa.com)');
+        return;
+      }
+    }
+    
     try {
       setSaving(true);
       await api.put('/api/organization/branding', { custom_domain: domain });
       toast.success('Dominio actualizado');
     } catch (err) {
-      toast.error('No pudimos guardar el dominio');
+      toast.error(getErrorMessage(err, 'No pudimos guardar el dominio'));
     } finally {
       setSaving(false);
     }
@@ -73,7 +82,7 @@ export default function OrgDomainPage() {
       await api.put('/api/organization/email/settings', emailSettings);
       toast.success('ConfiguraciÃ³n de correo actualizada');
     } catch (err) {
-      toast.error('Error al guardar credenciales de correo');
+      toast.error(getErrorMessage(err, 'Error al guardar credenciales de correo'));
     } finally {
       setSaving(false);
     }
@@ -233,4 +242,7 @@ export default function OrgDomainPage() {
     </div>
   );
 }
+
+
+
 

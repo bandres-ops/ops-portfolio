@@ -1,9 +1,9 @@
 import { useState, useCallback, useEffect } from 'react';
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
+import { getErrorMessage } from '../utils/errorHandler';
 
-const getErrorMessage = (err, fallback) =>
-  err?.response?.data?.error?.message || fallback;
+
 
 export function useEventDashboardData({ eventId, debouncedSearch, filterStatus }) {
   const toast = useToast();
@@ -66,3 +66,4 @@ export function useEventDashboardData({ eventId, debouncedSearch, filterStatus }
     fetchData
   };
 }
+

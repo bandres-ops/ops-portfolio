@@ -7,7 +7,8 @@ import { Card } from '../components/ui/Card';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
 import api from '../services/api';
-import { useProfileData } from '../hooks/useProfileData';
+import { useProfileData } from '../hooks/useProfileData';
+import { getErrorMessage } from '../utils/errorHandler';
 import { EmptyState } from '../components/ui/EmptyState';
 
 export default function Profile() {
@@ -57,7 +58,7 @@ export default function Profile() {
       await api.put('/api/attendee/profile/me', { fullName });
       toast.success('Perfil actualizado correctamente');
     } catch (err) {
-      toast.error('Error al actualizar tu perfil');
+      toast.error(getErrorMessage(err, 'Error al actualizar tu perfil'));
     }
   };
 
@@ -96,7 +97,7 @@ export default function Profile() {
       toast.success('Sesiones cerradas exitosamente');
       logout();
     } catch (err) {
-      toast.error('Error al cerrar las sesiones');
+      toast.error(getErrorMessage(err, 'Error al cerrar las sesiones'));
     }
   };
 
@@ -111,7 +112,7 @@ export default function Profile() {
       a.click();
       toast.success('Tus datos han sido exportados');
     } catch (err) {
-      toast.error('Error al exportar datos');
+      toast.error(getErrorMessage(err, 'Error al exportar datos'));
     }
   };
 
@@ -122,7 +123,7 @@ export default function Profile() {
       toast.success('Cuenta eliminada.');
       logout();
     } catch (err) {
-      toast.error('Error al eliminar la cuenta');
+      toast.error(getErrorMessage(err, 'Error al eliminar la cuenta'));
     }
   };
 
@@ -398,5 +399,7 @@ export default function Profile() {
     </MobileShell>
   );
 }
+
+
 
 

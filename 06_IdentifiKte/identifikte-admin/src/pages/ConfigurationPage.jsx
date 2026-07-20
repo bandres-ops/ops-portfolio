@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
+import { validateFile } from '../utils/fileValidation';
+import { getErrorMessage } from '../utils/errorHandler';
 import { useToast } from '../context/ToastContext';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -128,6 +130,12 @@ export default function ConfigurationPage() {
     const file = e.target.files[0];
     if (!file) return;
 
+    const { isValid, error } = validateFile(file, { maxSizeMB: 2, allowedMimeTypes: ['image/*'] });
+    if (!isValid) {
+      toast.error(error);
+      return;
+    }
+
     try {
       setUploading(true);
       const formData = new FormData();
@@ -139,7 +147,7 @@ export default function ConfigurationPage() {
       setSettings(prev => ({ ...prev, logo_url: newLogoUrl }));
       toast.success('Logo subido correctamente.');
     } catch (err) {
-      toast.error('Error al subir el logo.');
+      toast.error(getErrorMessage(err, 'Error al subir el logo.'));
     } finally {
       setUploading(false);
     }
@@ -536,3 +544,5 @@ export default function ConfigurationPage() {
     </div>
   );
 }
+
+

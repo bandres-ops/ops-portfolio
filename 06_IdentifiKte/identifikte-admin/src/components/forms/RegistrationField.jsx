@@ -76,6 +76,12 @@ export default function RegistrationField({
     if (!onChange || disabled || readOnly) return;
     const file = e.target.files[0];
     if (file) {
+      const { isValid, error } = validateFile(file, { maxSizeMB: 5 });
+      if (!isValid) {
+        alert(error); // RegistrationField lacks toast context directly here in all views, alert is safe fallback or we could surface it to the parent.
+        e.target.value = '';
+        return;
+      }
       onChange(field.key, file);
     }
   };
@@ -303,3 +309,4 @@ export default function RegistrationField({
     </div>
   );
 }
+

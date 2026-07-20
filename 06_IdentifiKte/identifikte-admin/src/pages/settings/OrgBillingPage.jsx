@@ -5,6 +5,7 @@ import { Button } from '../../components/ui/Button';
 import { useToast } from '../../context/ToastContext';
 import api from '../../services/api';
 import { useOrgBillingData } from '../../hooks/useOrgBillingData';
+import { getErrorMessage } from '../../utils/errorHandler';
 import { CreditCard, CheckCircle, Package, Link , Receipt} from 'lucide-react';
 import PageErrorBanner from '../../components/PageErrorBanner';
 import { Skeleton } from '../../components/ui/Skeleton';
@@ -68,7 +69,7 @@ export default function OrgBillingPage() {
         await loadData();
       }
     } catch (err) {
-      toast.error('No se pudo procesar el cambio de plan');
+      toast.error(getErrorMessage(err, 'No se pudo procesar el cambio de plan'));
       setLoading(false);
     }
   };
@@ -107,7 +108,7 @@ export default function OrgBillingPage() {
       toast.success('Mercado Pago desconectado');
       await loadData();
     } catch (err) {
-      toast.error('Error al desconectar Mercado Pago');
+      toast.error(getErrorMessage(err, 'Error al desconectar Mercado Pago'));
       setLoading(false);
     }
   };
@@ -268,6 +269,7 @@ export default function OrgBillingPage() {
     </div>
   );
 }
+
 
 
 

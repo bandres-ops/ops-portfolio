@@ -466,10 +466,10 @@ const createAdmin = async (req, res, next) => {
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
     const result = await db.query(
-      `INSERT INTO users (full_name, email, password_hash, role, status)
-       VALUES ($1, $2, $3, 'admin', 'active')
+      `INSERT INTO users (full_name, email, password_hash, role, status, organization_id)
+       VALUES ($1, $2, $3, 'admin', 'active', $4)
        RETURNING id, full_name, email, role, status, created_at`,
-      [fullName.trim(), normalizedEmail, passwordHash]
+      [fullName.trim(), normalizedEmail, passwordHash, req.user.organizationId]
     );
 
     const newAdmin = result.rows[0];

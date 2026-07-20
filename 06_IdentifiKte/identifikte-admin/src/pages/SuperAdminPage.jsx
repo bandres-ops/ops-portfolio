@@ -146,7 +146,7 @@ export default function SuperAdminPage() {
           </div>
         )}
 
-        <Card className="bg-surface-elevated">
+        <Card className="bg-surface-elevated p-6">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 p-1">
             <h2 className="text-lg font-bold text-text-primary">Mis Eventos</h2>
             <div className="w-full md:w-64">
@@ -161,11 +161,11 @@ export default function SuperAdminPage() {
           </div>
 
           {loading ? (
-            <div className="flex flex-col items-center justify-center h-48 text-text-tertiary">
+            <div className="flex flex-col items-center justify-center py-8 text-text-tertiary">
               Cargando eventos...
             </div>
           ) : events.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-48 text-text-tertiary">
+            <div className="flex flex-col items-center justify-center py-8 text-text-tertiary">
               <EmptyState icon={Calendar} title="Sin eventos" message="Aún no se ha creado ningún evento." />
             </div>
           ) : (

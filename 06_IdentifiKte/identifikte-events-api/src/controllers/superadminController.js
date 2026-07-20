@@ -1,4 +1,5 @@
 const db = require('../config/database');
+const UserRepository = require('../repositories/UserRepository');
 const { logger } = require('../config/logger');
 const { AppError } = require('../middleware/errorHandler');
 const crypto = require('crypto');
@@ -854,3 +855,4 @@ module.exports = {
   deleteOrganization,
   createOwner,
 };
+

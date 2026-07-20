@@ -474,8 +474,8 @@ export default function FinancialDashboardPage() {
                   ref={parentRef}
                   className="p-0 overflow-auto max-h-[500px]"
                 >
-                  <table className="w-full text-sm text-left text-text-secondary min-w-[800px]">
-                    <thead className="text-xs text-text-tertiary uppercase bg-surface-base border-b border-border-default sticky top-0 z-10">
+                  <table className="w-full text-sm text-left text-text-secondary block md:table md:min-w-[800px]">
+                    <thead className="hidden md:table-header-group text-xs text-text-tertiary uppercase bg-surface-base border-b border-border-default sticky top-0 z-10">
                       <tr>
                         <th className="px-6 py-4 font-bold">Evento</th>
                         <th className="px-6 py-4 font-bold">Estado</th>
@@ -498,7 +498,7 @@ export default function FinancialDashboardPage() {
                             data-index={virtualRow.index}
                             className="hover:bg-surface-overlay transition-colors"
                           >
-                            <td className="px-6 py-4 font-bold text-text-primary">{row.eventName}</td>
+                            <td className="block md:table-cell px-0 md:px-6 py-2 md:py-4 font-bold text-text-primary"><div className="md:hidden text-xs text-text-tertiary uppercase mb-1">Evento</div>{row.eventName}</td>
                             <td className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-text-tertiary">{row.eventStatus}</td>
                             <td className="px-6 py-4 font-bold text-brand-primary">{formatMoney(row.income)}</td>
                             <td className="px-6 py-4 font-semibold">{formatMoney(row.pendingCollection)}</td>
@@ -521,3 +521,4 @@ export default function FinancialDashboardPage() {
     </div>
   );
 }
+

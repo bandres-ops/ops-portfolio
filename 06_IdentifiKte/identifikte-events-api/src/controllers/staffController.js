@@ -1,4 +1,5 @@
 const db = require('../config/database');
+const UserRepository = require('../repositories/UserRepository');
 const { AppError } = require('../middleware/errorHandler');
 const { hashPassword } = require('./authController');
 const crypto = require('crypto');
@@ -157,3 +158,4 @@ const resetStaffPassword = async (req, res, next) => {
 };
 
 module.exports = { getStaff, addStaff, updateStaff, removeStaff, resetStaffPassword };
+

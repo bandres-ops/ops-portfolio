@@ -1,5 +1,6 @@
 const bcrypt = require('bcryptjs');
 const db = require('../config/database');
+const AttendeeRepository = require('../repositories/AttendeeRepository');
 const { AppError } = require('../middleware/errorHandler');
 const { refreshCookieOptions } = require('../config/refreshCookieOptions');
 const {
@@ -13,6 +14,7 @@ const {
 
 const BCRYPT_ROUNDS = 12;
 const REFRESH_COOKIE_NAME = 'identifikte_attendee_refresh_token';
+
 
 const getRefreshTokenFromRequest = (req) => {
   const cookies = (req.headers?.cookie || '').split(';').reduce((acc, part) => {
@@ -283,3 +285,5 @@ module.exports = {
   revokeAllSessions,
   magicLogin
 };
+
+

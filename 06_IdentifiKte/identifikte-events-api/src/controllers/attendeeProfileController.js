@@ -1,5 +1,6 @@
 const bcrypt = require('bcryptjs');
 const db = require('../config/database');
+const AttendeeRepository = require('../repositories/AttendeeRepository');
 const { AppError } = require('../middleware/errorHandler');
 const { queuePasswordChangedEmail } = require('../services/passwordChangedEmail');
 
@@ -250,3 +251,4 @@ module.exports = {
   deleteAccount,
   exportData,
 };
+

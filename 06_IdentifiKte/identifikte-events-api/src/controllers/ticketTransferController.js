@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../config/database');
+const AttendeeRepository = require('../repositories/AttendeeRepository');
 const { logger } = require('../config/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { JWT_SECRET, FRONTEND_URL } = require('../config/env');
@@ -356,3 +357,4 @@ const previewTransfer = async (req, res, next) => {
 };
 
 module.exports = { initiateTransfer, acceptTransfer, cancelTransfer, previewTransfer };
+

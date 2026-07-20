@@ -1,33 +1,51 @@
 import { useEffect, useRef } from 'react';
 
-export const Dialog = ({ isOpen, onClose, title, children }) => {
+export const Dialog = ({ isOpen, onClose, title, description, children, className = '' }) => {
   const dialogRef = useRef(null);
+  const previousFocusRef = useRef(null);
+
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
     
-    // Focus Trap Implementation - Robust filtering for visible and enabled elements
-    const focusableElements = Array.from(dialogRef.current.querySelectorAll(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-    )).filter(el => !el.hasAttribute('disabled') && !el.getAttribute('aria-hidden'));
-    
-    const firstElement = focusableElements[0];
-    const lastElement = focusableElements[focusableElements.length - 1];
+    // Guardar el elemento que tenA-a el foco antes de abrir el modal
+    previousFocusRef.current = document.activeElement;
+
+    const getFocusableElements = () => {
+      if (!dialogRef.current) return [];
+      return Array.from(dialogRef.current.querySelectorAll(
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      )).filter(el => !el.hasAttribute('disabled') && !el.getAttribute('aria-hidden') && el.tabIndex !== -1);
+    };
 
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
+      
       if (e.key === 'Tab') {
+        const focusableElements = getFocusableElements();
+        
         if (focusableElements.length === 0) {
           e.preventDefault();
           return;
         }
+
+        const firstElement = focusableElements[0];
+        const lastElement = focusableElements[focusableElements.length - 1];
+
+        // Si presionamos Shift + Tab
         if (e.shiftKey) {
-          if (document.activeElement === firstElement) {
+          if (document.activeElement === firstElement || !dialogRef.current.contains(document.activeElement)) {
             lastElement.focus();
             e.preventDefault();
           }
-        } else {
-          if (document.activeElement === lastElement) {
+        } 
+        // Si presionamos solo Tab
+        else {
+          if (document.activeElement === lastElement || !dialogRef.current.contains(document.activeElement)) {
             firstElement.focus();
             e.preventDefault();
           }
@@ -37,18 +55,27 @@ export const Dialog = ({ isOpen, onClose, title, children }) => {
 
     document.addEventListener('keydown', handleKeyDown);
     
-    // Auto-focus the first element or the dialog itself
-    // Use requestAnimationFrame to ensure the dialog is fully rendered before focusing
+    // Auto-focus al primer elemento
     requestAnimationFrame(() => {
-      if (firstElement) {
-        firstElement.focus();
+      const focusableElements = getFocusableElements();
+      if (focusableElements.length > 0) {
+        focusableElements[0].focus();
       } else {
         dialogRef.current?.focus();
       }
     });
 
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      // Restaurar foco
+      if (previousFocusRef.current && typeof previousFocusRef.current.focus === 'function') {
+        // En un timeout muy corto para evitar conflictos con desmontajes
+        setTimeout(() => {
+           previousFocusRef.current.focus();
+        }, 0);
+      }
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -68,12 +95,17 @@ export const Dialog = ({ isOpen, onClose, title, children }) => {
         aria-modal="true"
         aria-labelledby={title ? "dialog-title" : undefined}
         tabIndex={-1}
-        className="relative z-10 w-full max-w-lg bg-surface-base rounded-xl border border-border-default shadow-xl p-6 transition-all duration-fast ease-entrance outline-none"
+        className={"$relative z-10 w-full ${className || 'max-w-lg'} bg-surface-base rounded-xl border border-border-default shadow-xl p-6 overflow-y-auto max-h-[90vh] transition-all duration-fast ease-entrance outline-none"}
       >
         {title && (
           <h2 id="dialog-title" className="text-xl font-semibold mb-4 text-text-primary tracking-tight">
             {title}
           </h2>
+        )}
+        {description && (
+          <p className="text-sm text-text-secondary mb-4">
+            {description}
+          </p>
         )}
         {children}
       </div>

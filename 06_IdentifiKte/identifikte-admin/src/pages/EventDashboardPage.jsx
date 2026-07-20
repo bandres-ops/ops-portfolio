@@ -415,8 +415,8 @@ export default function EventDashboardPage() {
                 className="px-4 pb-4 overflow-auto"
                 style={{ height: 'calc(100vh - 300px)', minHeight: 400 }}
               >
-                <table className="w-full text-sm text-left text-text-secondary border-separate border-spacing-y-2">
-                  <thead className="text-[11px] font-bold text-text-tertiary uppercase tracking-wider sticky top-0 bg-surface-overlay z-10">
+                <table className="w-full text-sm text-left text-text-secondary block md:table md:border-separate md:border-spacing-y-2">
+                  <thead className="hidden md:table-header-group text-[11px] font-bold text-text-tertiary uppercase tracking-wider sticky top-0 bg-surface-overlay z-10">
                     <tr>
                       <th className="px-6 py-3 bg-surface-elevated">Nombre</th>
                       <th className="px-6 py-3 bg-surface-elevated">Email</th>
@@ -428,7 +428,7 @@ export default function EventDashboardPage() {
                       {showActions && <th className="px-6 py-3 text-right bg-surface-elevated">Acciones</th>}
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="block md:table-row-group">
                     {rowVirtualizer.getVirtualItems().length > 0 && (
                       <tr style={{ height: `${rowVirtualizer.getVirtualItems()[0].start}px` }} />
                     )}
@@ -440,30 +440,30 @@ export default function EventDashboardPage() {
                           key={virtualRow.index}
                           ref={rowVirtualizer.measureElement}
                           data-index={virtualRow.index}
-                          className="bg-surface-base hover:bg-surface-elevated hover:shadow-premium transition-all duration-base group rounded-xl"
+                          className="flex flex-col md:table-row bg-surface-base hover:bg-surface-elevated hover:shadow-premium transition-all duration-base group rounded-xl mb-4 md:mb-0 border border-border-default md:border-none p-4 md:p-0 relative"
                         >
-                          <td className="px-6 py-4 font-bold text-text-primary rounded-l-xl border-y border-l border-transparent group-hover:border-border-subtle">{reg.full_name}</td>
-                          <td className="px-6 py-4 font-mono text-xs border-y border-transparent group-hover:border-border-subtle">{reg.email}</td>
-                          <td className="px-6 py-4 hidden md:table-cell border-y border-transparent group-hover:border-border-subtle">{reg.phone || '—'}</td>
-                          <td className="px-6 py-4 hidden lg:table-cell border-y border-transparent group-hover:border-border-subtle">
+                          <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 font-bold text-text-primary rounded-t-xl md:rounded-l-xl md:rounded-tr-none border-y border-x md:border-x-0 md:border-l border-transparent group-hover:border-border-subtle"><div className="flex justify-between items-center w-full"><span>{reg.full_name}</span><div className="md:hidden">{reg.checked_in ? <Badge variant="success">?</Badge> : <span className="text-text-tertiary text-xs font-medium">-</span>}</div></div></td>
+                          <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 font-mono text-xs border-y border-transparent group-hover:border-border-subtle text-text-secondary">{reg.email}</td>
+                          <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 border-y border-transparent group-hover:border-border-subtle"><div className="md:hidden text-xs text-text-tertiary uppercase mt-2 mb-1">Tel�fono</div>{reg.phone || '—'}</td>
+                          <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 border-y border-transparent group-hover:border-border-subtle"><div className="md:hidden text-xs text-text-tertiary uppercase mt-2 mb-1">Tipo de Entrada</div>
                             <span className="bg-surface-overlay px-2 py-1 rounded-md text-xs font-medium text-text-primary">{reg.ticket_type || '—'}</span>
                           </td>
                           {stats && Number(stats.event_price) > 0 && (
-                            <td className="px-6 py-4 border-y border-transparent group-hover:border-border-subtle">
+                            <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 border-y border-transparent group-hover:border-border-subtle"><div className="md:hidden text-xs text-text-tertiary uppercase mt-2 mb-1">Pago</div>
                               <Badge variant={badge.variant}>{badge.label}</Badge>
                             </td>
                           )}
-                          <td className="px-6 py-4 text-center border-y border-transparent group-hover:border-border-subtle">
+                          <td className="hidden md:table-cell px-6 py-4 text-center border-y border-transparent group-hover:border-border-subtle">
                             {reg.checked_in
                               ? <Badge variant="success">✓</Badge>
                               : <span className="text-text-tertiary text-xs font-medium">—</span>}
                           </td>
-                          <td className="px-6 py-4 font-mono text-xs hidden xl:table-cell border-y border-transparent group-hover:border-border-subtle">
+                          <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 font-mono text-xs border-y border-transparent group-hover:border-border-subtle"><div className="md:hidden text-xs text-text-tertiary uppercase mt-2 mb-1">Fecha de creaci�n</div>
                             {new Date(reg.created_at).toLocaleDateString('es-AR')}
                           </td>
                           {showActions && (
-                            <td className="px-6 py-3 text-right rounded-r-xl border-y border-r border-transparent group-hover:border-border-subtle">
-                              <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-fast">
+                            <td className="block md:table-cell px-0 md:px-6 py-4 text-left md:text-right rounded-b-xl md:rounded-r-xl md:rounded-bl-none border-y border-r border-transparent group-hover:border-border-subtle mt-2 md:mt-0 pt-4 md:pt-3 border-t border-border-default md:border-transparent">
+                              <div className="flex justify-start md:justify-end gap-2 md:opacity-0 group-hover:opacity-100 transition-opacity duration-fast">
                                 <Button
                                   variant="ghost"
                                   size="compact"
@@ -548,3 +548,5 @@ export default function EventDashboardPage() {
     </div>
   );
 }
+
+

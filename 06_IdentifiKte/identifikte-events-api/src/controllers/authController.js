@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const db = require('../config/database');
+const UserRepository = require('../repositories/UserRepository');
 const { AppError } = require('../middleware/errorHandler');
 const { refreshCookieOptions } = require('../config/refreshCookieOptions');
 const { JWT_REFRESH_SECRET } = require('../config/env');
@@ -19,6 +20,7 @@ const { runWithTenantContext } = require('../middleware/tenantContext');
 const BCRYPT_ROUNDS = 12;
 const REFRESH_COOKIE_NAME = 'identifikte_refresh_token';
 const PASSWORD_RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
+
 
 const isBcryptHash = (stored) => typeof stored === 'string' && stored.startsWith('$2');
 const getScopedEventId = (user) => user.staff_event_id || user.admin_event_id || null;
@@ -473,3 +475,5 @@ module.exports = {
   createUser,
   hashPassword,
 };
+
+

@@ -1,8 +1,10 @@
 const db = require('../config/database');
+const OrganizationRepository = require('../repositories/OrganizationRepository');
 const { AppError } = require('../middleware/errorHandler');
 const { tenantStore } = require('../middleware/tenantContext');
 const { encrypt } = require('../services/cryptoService');
 const dns = require('node:dns/promises');
+
 
 const getSettings = async (req, res, next) => {
   try {
@@ -167,3 +169,5 @@ module.exports = {
   verifyDomain,
   getLogs
 };
+
+

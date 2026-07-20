@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import api, { refreshAuthSession } from '../services/api';
 import { clearAccessToken, setAccessToken } from '../services/authTokenStore';
 
@@ -44,7 +44,7 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  const login = async (email, password) => {
+    const login = useCallback(async (email, password) => {
     const { data } = await api.post('/api/auth/login', { email, password });
     const nextUser = data.data.user;
     const accessToken = data.data.accessToken || data.data.tokens?.accessToken;
@@ -55,9 +55,9 @@ export function AuthProvider({ children }) {
 
     setUser(nextUser);
     return nextUser;
-  };
+  }, []);
 
-  const logout = async () => {
+    const logout = useCallback(async () => {
     try {
       await api.post('/api/auth/logout', {});
     } catch (error) {
@@ -65,11 +65,11 @@ export function AuthProvider({ children }) {
     }
     clearAccessToken();
     setUser(null);
-  };
+  }, []);
 
   const contextValue = useMemo(
     () => ({ user, login, logout, loading }),
-    [user, loading]
+    [user, loading, login, logout]
   );
 
   return (
@@ -80,3 +80,5 @@ export function AuthProvider({ children }) {
 }
 
 export const useAuth = () => useContext(AuthContext);
+
+

@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import * as authService from '../services/authService';
 import { refreshAuthSession } from '../services/api';
 import { clearAccessToken } from '../services/authTokenStore';
@@ -39,24 +39,28 @@ export const AuthProvider = ({ children }) => {
     initializeAuth();
   }, []);
 
-  const login = async (email, password) => {
+    const login = useCallback(async (email, password) => {
     const userData = await authService.login(email, password);
     setUser(userData);
     localStorage.setItem('attendee_profile_cache', JSON.stringify(userData));
     return userData;
-  };
+  }, []);
 
-  const logout = async () => {
+    const logout = useCallback(async () => {
     await authService.logout();
     setUser(null);
     localStorage.removeItem('attendee_profile_cache');
-  };
+  }, []);
+
+  const contextValue = useMemo(() => ({ user, loading, login, logout }), [user, loading, login, logout]);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={contextValue}>
       {children}
     </AuthContext.Provider>
   );
 };
 
 export const useAuth = () => useContext(AuthContext);
+
+

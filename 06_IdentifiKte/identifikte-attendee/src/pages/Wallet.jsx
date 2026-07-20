@@ -5,7 +5,8 @@ import { QRCodeSVG, QRCodeCanvas } from 'qrcode.react';
 import { EmptyState } from '../components/ui/EmptyState';
 import { useRef, useState, useEffect } from 'react';
 import * as htmlToImage from 'html-to-image';
-import api from '../services/api';
+import api from '../services/api';
+import { useWalletTickets } from '../hooks/useWalletTickets';
 import { Skeleton } from '../components/ui/Skeleton';
 
 export default function Wallet() {
@@ -613,6 +614,7 @@ export default function Wallet() {
     </MobileShell>
   );
 }
+
 
 
 

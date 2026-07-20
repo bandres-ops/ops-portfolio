@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, memo } from 'react';
 import { Dialog } from '../ui/Dialog';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
@@ -12,7 +12,7 @@ const PAY_STATUS = {
   refunded:{ label: 'Reembolso', variant: 'error' },
 };
 
-export default function PaymentConfirmationModal({ isOpen, onClose, onConfirm, registration, eventName, currentUser, loading, eventPrice }) {
+const PaymentConfirmationModal = memo(function PaymentConfirmationModal({ isOpen, onClose, onConfirm, registration, eventName, currentUser, loading, eventPrice }) {
   const receiptUrl = useMemo(() => {
     if (!registration) return null;
     const additionalData = registration.additional_data || {};
@@ -129,4 +129,6 @@ export default function PaymentConfirmationModal({ isOpen, onClose, onConfirm, r
       </div>
     </Dialog>
   );
-}
+});
+
+export default PaymentConfirmationModal;

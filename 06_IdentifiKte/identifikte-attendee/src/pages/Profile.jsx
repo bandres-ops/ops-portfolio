@@ -6,52 +6,15 @@ import { useToast } from '../context/ToastContext';
 import { Card } from '../components/ui/Card';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
-import api from '../services/api';
+import api from '../services/api';
+import { useProfileData } from '../hooks/useProfileData';
 import { EmptyState } from '../components/ui/EmptyState';
 
 export default function Profile() {
   const { user, logout } = useAuth();
   const { toast } = useToast();
   const [activeSection, setActiveSection] = useState('menu'); // menu, personal, security, history, preferences, account
-  const [loading, setLoading] = useState(false);
-  const [profileData, setProfileData] = useState(null);
-  const [sessions, setSessions] = useState([]);
-  const [history, setHistory] = useState({ activeTickets: [], upcomingEvents: [], pastEvents: [], allPurchases: [] });
-  const [historyFilter, setHistoryFilter] = useState('all');
-  const [historySearch, setHistorySearch] = useState('');
-  const [selectedReceipt, setSelectedReceipt] = useState(null);
-  
-  // Forms state
-  const [fullName, setFullName] = useState(user?.fullName || '');
-  const [passwords, setPasswords] = useState({ current: '', new: '', confirm: '' });
-
-  useEffect(() => {
-    if (activeSection !== 'menu') {
-      fetchSectionData(activeSection);
-    }
-  }, [activeSection]);
-
-  const fetchSectionData = async (section) => {
-    setLoading(true);
-    try {
-      if (section === 'personal' || section === 'preferences') {
-        const { data } = await api.get('/api/attendee/profile/me');
-        setProfileData(data.data);
-        setFullName(data.data.fullName);
-      } else if (section === 'security') {
-        const { data } = await api.get('/api/attendee/auth/sessions');
-        setSessions(data.data.sessions);
-      } else if (section === 'history') {
-        const { data } = await api.get('/api/attendee/profile/history');
-        setHistory(data.data);
-      }
-    } catch (err) {
-      console.error('Error fetching section data', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  const { loading, profileData, fullName, setFullName, sessions, history, refetch: fetchSectionData } = useProfileData(activeSection);
   const categorizedHistory = (() => {
     const all = history.allPurchases || [];
     const now = new Date();
@@ -435,4 +398,5 @@ export default function Profile() {
     </MobileShell>
   );
 }
+
 

@@ -35,7 +35,7 @@ const getCategoryForLabel = (label) => {
   return 'INFORMACION_COMPLEMENTARIA';
 };
 
-export default function RegistrationDetailsModal({ registration, event, isOpen, onClose }) {
+const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ registration, event, isOpen, onClose }) {
   const [activeTab, setActiveTab] = useState('perfil');
 
   // Lock body scroll when modal is open
@@ -415,4 +415,6 @@ export default function RegistrationDetailsModal({ registration, event, isOpen, 
       </div>
     </div>
   );
-}
+});
+
+export default RegistrationDetailsModal;

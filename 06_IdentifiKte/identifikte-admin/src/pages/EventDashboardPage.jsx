@@ -19,6 +19,7 @@ import { useDebounce } from '../hooks/useDebounce';
 import RegistrationDetailsModal from '../components/data/RegistrationDetailsModal';
 import PaymentConfirmationModal from '../components/data/PaymentConfirmationModal';
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { useEventDashboardData } from '../hooks/useEventDashboardData';
 
 const PAY_STATUS = {
   paid:    { label: 'Pagado',   variant: 'success' },
@@ -548,5 +549,6 @@ export default function EventDashboardPage() {
     </div>
   );
 }
+
 
 

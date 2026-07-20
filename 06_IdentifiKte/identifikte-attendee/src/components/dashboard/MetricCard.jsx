@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, memo } from 'react';
 import { cn } from '../../utils/cn';
 import { cva } from 'class-variance-authority';
 
@@ -19,7 +19,7 @@ const metricVariants = cva(
 );
 
 // High density card optimized for quick scanning and numeric morphing
-export const MetricCard = ({ title, value, delta, variant, sparkline: Sparkline, className }) => {
+export const MetricCard = memo(({ title, value, delta, variant, sparkline: Sparkline, className }) => {
   const valueRef = useRef(null);
   
   // Real-time flash effect when value changes without full layout reflow
@@ -58,4 +58,4 @@ export const MetricCard = ({ title, value, delta, variant, sparkline: Sparkline,
       </div>
     </div>
   );
-};
+});

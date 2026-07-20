@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
 import { Search, RefreshCw, ShieldAlert, Filter } from 'lucide-react';
@@ -25,19 +25,19 @@ const ACTION_LABELS = {
 };
 
 const ENTITY_LABELS = {
-  auth: 'Autenticación',
+  auth: 'AutenticaciÃ³n',
   event: 'Evento',
   staff: 'Staff',
-  registration: 'Inscripción',
+  registration: 'InscripciÃ³n',
 };
 
 const ACTION_OPTIONS = ['', ...Object.keys(ACTION_LABELS)];
 const ENTITY_OPTIONS = ['', ...Object.keys(ENTITY_LABELS)];
 
 const formatDateTime = (value) => {
-  if (!value) return '—';
+  if (!value) return 'â€”';
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '—';
+  if (Number.isNaN(date.getTime())) return 'â€”';
   return new Intl.DateTimeFormat('es-AR', {
     dateStyle: 'medium',
     timeStyle: 'short',
@@ -55,9 +55,9 @@ const getBadgeVariant = (action) => {
 };
 
 const detailsSummary = (details) => {
-  if (!details || typeof details !== 'object') return '—';
+  if (!details || typeof details !== 'object') return 'â€”';
   const entries = Object.entries(details).filter(([key]) => key !== 'duration_ms' && key !== 'status_code');
-  if (entries.length === 0) return '—';
+  if (entries.length === 0) return 'â€”';
   return entries
     .slice(0, 2)
     .map(([key, value]) => {
@@ -65,7 +65,7 @@ const detailsSummary = (details) => {
       if (value && typeof value === 'object') return `${key}: {...}`;
       return `${key}: ${String(value)}`;
     })
-    .join(' · ');
+    .join(' Â· ');
 };
 
 export default function AuditLogPage() {
@@ -109,7 +109,7 @@ export default function AuditLogPage() {
         setPagination(response.data.data.pagination || { page: 1, limit: 50, total: 0, pages: 0 });
       } catch (err) {
         if (cancelled) return;
-        const message = err.response?.data?.error?.message || 'No se pudo cargar la auditoría.';
+        const message = err.response?.data?.error?.message || 'No se pudo cargar la auditorÃ­a.';
         setError(message);
         toast.error(message);
       } finally {
@@ -148,7 +148,7 @@ export default function AuditLogPage() {
       <main className="flex-1 p-4 md:p-8 overflow-y-auto">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
           <div>
-            <h1 className="text-3xl font-black tracking-tight text-text-primary">Auditoría</h1>
+            <h1 className="text-3xl font-black tracking-tight text-text-primary">AuditorÃ­a</h1>
             <p className="text-text-secondary mt-1.5 font-medium">Consulta centralizada de acciones administrativas y operativas.</p>
           </div>
           <Button variant="secondary" onClick={() => setRefreshKey((value) => value + 1)} disabled={loading}>
@@ -166,7 +166,7 @@ export default function AuditLogPage() {
             <div>
               <h2 className="text-2xl font-bold text-text-primary mb-1.5">Registro de actividad</h2>
               <p className="text-text-secondary max-w-2xl font-medium leading-relaxed">
-                Usuario, rol, acción, entidad, IP y agente quedan trazados para cada operación clave.
+                Usuario, rol, acciÃ³n, entidad, IP y agente quedan trazados para cada operaciÃ³n clave.
               </p>
             </div>
           </div>
@@ -177,7 +177,7 @@ export default function AuditLogPage() {
             </div>
             <div className="flex-1 lg:min-w-[140px] p-4 bg-surface-elevated border border-border-subtle rounded-xl shadow-sm">
               <span className="block text-3xl font-black text-text-primary tracking-tight">{pagination.pages}</span>
-              <span className="block text-[11px] font-bold text-text-secondary mt-1 uppercase tracking-widest">Páginas</span>
+              <span className="block text-[11px] font-bold text-text-secondary mt-1 uppercase tracking-widest">PÃ¡ginas</span>
             </div>
           </div>
         </div>
@@ -199,14 +199,14 @@ export default function AuditLogPage() {
               <label className="text-sm font-medium text-text-primary">Buscar</label>
               <Input
                 type="text"
-                placeholder="Usuario, acción, IP o agente"
+                placeholder="Usuario, acciÃ³n, IP o agente"
                 value={filters.search}
                 onChange={handleFilterChange('search')}
                 leftIcon={<Search size={16} />}
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-text-primary">Acción</label>
+              <label className="text-sm font-medium text-text-primary">AcciÃ³n</label>
               <select
                 className="w-full h-10 px-3 py-2 text-sm bg-surface-base border border-border-default rounded-md focus:outline-none focus:ring-2 focus:ring-brand-primary"
                 value={filters.action}
@@ -266,11 +266,11 @@ export default function AuditLogPage() {
           {loading ? (
             <div className="flex flex-col items-center justify-center h-64 text-text-tertiary">
               <Loader className="w-8 h-8 mb-4" />
-              <p>Cargando auditoría...</p>
+              <p>Cargando auditorÃ­a...</p>
             </div>
           ) : logs.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-64 text-text-tertiary">
-              <EmptyState icon={Search} title="Sin registros" message="No hay actividad de auditor�a para los filtros seleccionados." />
+              <EmptyState icon={Search} title="Sin registros" message="No hay actividad de auditoría para los filtros seleccionados." />
             </div>
           ) : (
             <div className="p-0 overflow-x-auto min-h-[400px]">
@@ -280,7 +280,7 @@ export default function AuditLogPage() {
                     <th className="px-6 py-4 font-medium">Fecha</th>
                     <th className="px-6 py-4 font-medium">Usuario</th>
                     <th className="px-6 py-4 font-medium">Rol</th>
-                    <th className="px-6 py-4 font-medium">Acción</th>
+                    <th className="px-6 py-4 font-medium">AcciÃ³n</th>
                     <th className="px-6 py-4 font-medium">Entidad</th>
                     <th className="px-6 py-4 font-medium">Entity ID</th>
                     <th className="px-6 py-4 font-medium">Evento</th>
@@ -301,7 +301,7 @@ export default function AuditLogPage() {
                       </td>
                       <td className="px-6 py-4">
                         <span className="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold bg-surface-elevated text-text-secondary border border-border-default">
-                          {log.role || '—'}
+                          {log.role || 'â€”'}
                         </span>
                       </td>
                       <td className="px-6 py-4">
@@ -310,10 +310,10 @@ export default function AuditLogPage() {
                         </Badge>
                       </td>
                       <td className="px-6 py-4 font-medium">{ENTITY_LABELS[log.entity] || log.entity}</td>
-                      <td className="px-6 py-4 text-xs font-mono text-text-tertiary break-words">{log.entity_id || '—'}</td>
-                      <td className="px-6 py-4">{log.event_name || '—'}</td>
-                      <td className="px-6 py-4 font-mono text-xs">{log.ip || '—'}</td>
-                      <td className="px-6 py-4 text-xs text-text-tertiary max-w-[150px] truncate" title={log.user_agent}>{log.user_agent || '—'}</td>
+                      <td className="px-6 py-4 text-xs font-mono text-text-tertiary break-words">{log.entity_id || 'â€”'}</td>
+                      <td className="px-6 py-4">{log.event_name || 'â€”'}</td>
+                      <td className="px-6 py-4 font-mono text-xs">{log.ip || 'â€”'}</td>
+                      <td className="px-6 py-4 text-xs text-text-tertiary max-w-[150px] truncate" title={log.user_agent}>{log.user_agent || 'â€”'}</td>
                       <td className="px-6 py-4 text-xs text-text-secondary max-w-[200px] truncate" title={detailsSummary(log.details)}>{detailsSummary(log.details)}</td>
                     </tr>
                   ))}
@@ -333,7 +333,7 @@ export default function AuditLogPage() {
                   Anterior
                 </Button>
                 <span className="text-sm font-medium text-text-primary">
-                  Página {pagination.page} de {Math.max(pagination.pages, 1)}
+                  PÃ¡gina {pagination.page} de {Math.max(pagination.pages, 1)}
                 </span>
                 <Button variant="secondary" size="compact" onClick={() => setPage((p) => Math.min(pagination.pages || 1, p + 1))} disabled={page >= pagination.pages}>
                   Siguiente

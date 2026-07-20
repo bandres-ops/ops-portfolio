@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useRef } from 'react';
+﻿import { useCallback, useEffect, useState, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
@@ -160,7 +160,7 @@ export default function EventDashboardPage() {
         responseType: 'blob',
       });
       downloadResponseFile(response, `${resource}-${eventId}.${format}`);
-      toast.success(`Exportación de ${resource} generada.`);
+      toast.success(`ExportaciÃ³n de ${resource} generada.`);
     } catch (err) {
       console.error(err);
       toast.error(getErrorMessage(err, 'No se pudo exportar el reporte.'));
@@ -179,7 +179,7 @@ export default function EventDashboardPage() {
 
     try {
       const { data } = await api.post(`/api/events/${eventId}/imports/registrations`, formData);
-      toast.success(data?.data?.message || 'Importación exitosa.');
+      toast.success(data?.data?.message || 'ImportaciÃ³n exitosa.');
       await fetchData();
     } catch (err) {
       console.error(err);
@@ -203,7 +203,7 @@ export default function EventDashboardPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-text-primary">Inscripciones</h1>
-            <p className="text-text-secondary mt-1">Gestión de asistentes del evento</p>
+            <p className="text-text-secondary mt-1">GestiÃ³n de asistentes del evento</p>
           </div>
           <div className="flex flex-wrap gap-2">
             {canUpdateRegistrations && (
@@ -422,7 +422,7 @@ export default function EventDashboardPage() {
                     <tr>
                       <th className="px-6 py-3 bg-surface-elevated">Nombre</th>
                       <th className="px-6 py-3 bg-surface-elevated">Email</th>
-                      <th className="px-6 py-3 hidden md:table-cell bg-surface-elevated">Teléfono</th>
+                      <th className="px-6 py-3 hidden md:table-cell bg-surface-elevated">TelÃ©fono</th>
                       <th className="px-6 py-3 hidden lg:table-cell bg-surface-elevated">Tipo</th>
                       {stats && Number(stats.event_price) > 0 && <th className="px-6 py-3 bg-surface-elevated">Estado</th>}
                       <th className="px-6 py-3 text-center bg-surface-elevated">Check-in</th>
@@ -446,9 +446,9 @@ export default function EventDashboardPage() {
                         >
                           <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 font-bold text-text-primary rounded-t-xl md:rounded-l-xl md:rounded-tr-none border-y border-x md:border-x-0 md:border-l border-transparent group-hover:border-border-subtle"><div className="flex justify-between items-center w-full"><span>{reg.full_name}</span><div className="md:hidden">{reg.checked_in ? <Badge variant="success">?</Badge> : <span className="text-text-tertiary text-xs font-medium">-</span>}</div></div></td>
                           <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 font-mono text-xs border-y border-transparent group-hover:border-border-subtle text-text-secondary">{reg.email}</td>
-                          <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 border-y border-transparent group-hover:border-border-subtle"><div className="md:hidden text-xs text-text-tertiary uppercase mt-2 mb-1">Tel�fono</div>{reg.phone || '—'}</td>
+                          <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 border-y border-transparent group-hover:border-border-subtle"><div className="md:hidden text-xs text-text-tertiary uppercase mt-2 mb-1">Teléfono</div>{reg.phone || 'â€”'}</td>
                           <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 border-y border-transparent group-hover:border-border-subtle"><div className="md:hidden text-xs text-text-tertiary uppercase mt-2 mb-1">Tipo de Entrada</div>
-                            <span className="bg-surface-overlay px-2 py-1 rounded-md text-xs font-medium text-text-primary">{reg.ticket_type || '—'}</span>
+                            <span className="bg-surface-overlay px-2 py-1 rounded-md text-xs font-medium text-text-primary">{reg.ticket_type || 'â€”'}</span>
                           </td>
                           {stats && Number(stats.event_price) > 0 && (
                             <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 border-y border-transparent group-hover:border-border-subtle"><div className="md:hidden text-xs text-text-tertiary uppercase mt-2 mb-1">Pago</div>
@@ -457,10 +457,10 @@ export default function EventDashboardPage() {
                           )}
                           <td className="hidden md:table-cell px-6 py-4 text-center border-y border-transparent group-hover:border-border-subtle">
                             {reg.checked_in
-                              ? <Badge variant="success">✓</Badge>
-                              : <span className="text-text-tertiary text-xs font-medium">—</span>}
+                              ? <Badge variant="success">âœ“</Badge>
+                              : <span className="text-text-tertiary text-xs font-medium">â€”</span>}
                           </td>
-                          <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 font-mono text-xs border-y border-transparent group-hover:border-border-subtle"><div className="md:hidden text-xs text-text-tertiary uppercase mt-2 mb-1">Fecha de creaci�n</div>
+                          <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 font-mono text-xs border-y border-transparent group-hover:border-border-subtle"><div className="md:hidden text-xs text-text-tertiary uppercase mt-2 mb-1">Fecha de creación</div>
                             {new Date(reg.created_at).toLocaleDateString('es-AR')}
                           </td>
                           {showActions && (
@@ -517,8 +517,8 @@ export default function EventDashboardPage() {
         {resendTarget && (
           <ConfirmDialog
             title="Reenviar QR"
-            message={`¿Querés reenviar el QR de "${resendTarget.full_name}" a ${resendTarget.email}? Esta acción no modifica la inscripción.`}
-            confirmLabel="Sí, reenviar"
+            message={`Â¿QuerÃ©s reenviar el QR de "${resendTarget.full_name}" a ${resendTarget.email}? Esta acciÃ³n no modifica la inscripciÃ³n.`}
+            confirmLabel="SÃ­, reenviar"
             confirmVariant="primary"
             loading={resendingId === resendTarget.id}
             onConfirm={handleConfirmResendQr}

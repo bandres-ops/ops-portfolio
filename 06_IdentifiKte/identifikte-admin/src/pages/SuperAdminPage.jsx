@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+ï»¿import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
@@ -166,7 +166,7 @@ export default function SuperAdminPage() {
             </div>
           ) : events.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-48 text-text-tertiary">
-              <EmptyState icon={Calendar} title="Sin eventos" message="Aún no se ha creado ningún evento." />
+              <EmptyState icon={Calendar} title="Sin eventos" message="AÃºn no se ha creado ningÃºn evento." />
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">

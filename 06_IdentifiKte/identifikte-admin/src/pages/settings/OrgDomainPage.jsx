@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+﻿import { useState, useEffect } from 'react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../context/ToastContext';
@@ -46,7 +46,7 @@ export default function OrgDomainPage() {
       }
     } catch (err) {
       console.error(err);
-      setError('Error cargando configuración de dominio y correos.');
+      setError('Error cargando configuraciÃ³n de dominio y correos.');
     } finally {
       setLoading(false);
     }
@@ -60,7 +60,7 @@ export default function OrgDomainPage() {
     if (domain && domain.trim() !== '') {
       const fqdnRegex = /^(?!:\/\/)(?:[a-zA-Z0-9-]{1,63}\.)+[a-zA-Z]{2,63}$/;
       if (!fqdnRegex.test(domain.trim())) {
-        toast.error('El dominio no es v�lido. Aseg�rate de usar un formato correcto sin espacios ni http:// (ej. tickets.empresa.com)');
+        toast.error('El dominio no es válido. Asegúrate de usar un formato correcto sin espacios ni http:// (ej. tickets.empresa.com)');
         return;
       }
     }
@@ -80,7 +80,7 @@ export default function OrgDomainPage() {
     try {
       setSaving(true);
       await api.put('/api/organization/email/settings', emailSettings);
-      toast.success('Configuración de correo actualizada');
+      toast.success('ConfiguraciÃ³n de correo actualizada');
     } catch (err) {
       toast.error(getErrorMessage(err, 'Error al guardar credenciales de correo'));
     } finally {
@@ -100,7 +100,7 @@ export default function OrgDomainPage() {
             <div className="w-16 h-16 bg-brand-primary/10 rounded-full flex items-center justify-center mx-auto mb-2">
               <Lock className="w-8 h-8 text-brand-primary" />
             </div>
-            <h3 className="text-xl font-black tracking-tight text-text-primary">Función Exclusiva</h3>
+            <h3 className="text-xl font-black tracking-tight text-text-primary">FunciÃ³n Exclusiva</h3>
             <p className="text-text-secondary">
               Conecta tu propio dominio y configura tus credenciales SMTP actualizando al <strong>Plan Pro</strong> o superior.
             </p>
@@ -211,7 +211,7 @@ export default function OrgDomainPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-text-secondary mb-1">Contraseña</label>
+                  <label className="block text-xs text-text-secondary mb-1">ContraseÃ±a</label>
                   <input type="password" className="w-full p-2 rounded border border-border-default text-sm"
                     value={emailSettings.credentials.pass || ''}
                     onChange={e => setEmailSettings({...emailSettings, credentials: {...emailSettings.credentials, pass: e.target.value}})}

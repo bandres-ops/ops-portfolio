@@ -16,7 +16,6 @@ import { Badge } from '../components/ui/Badge';
 import { Loader } from '../components/ui/Loader';
 import { MapSearch } from '../components/ui/MapSearch';
 
-import { EmptyState } from '../components/ui/EmptyState';
 
 import 'leaflet/dist/leaflet.css';
 import {

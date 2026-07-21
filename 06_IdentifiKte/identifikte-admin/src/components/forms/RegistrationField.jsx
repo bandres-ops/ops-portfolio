@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import DOMPurify from 'dompurify';
 import { UploadCloud, X, FileText, Image as ImageIcon, Eye, EyeOff, Check } from 'lucide-react';
 
 const getOptionLabel = (field) => (field.type === 'checkbox' ? field.label : field.placeholder || field.label);
@@ -29,7 +30,7 @@ export default function RegistrationField({
     const style = richText ? {
       fontFamily: richText.fontFamily,
       fontSize: richText.fontSize,
-      color: richText.color,
+      color: richText.color === '#1e293b' ? 'inherit' : richText.color,
       textAlign: richText.align,
       fontWeight: richText.bold ? '700' : '400',
       fontStyle: richText.italic ? 'italic' : 'normal',
@@ -40,12 +41,13 @@ export default function RegistrationField({
 
     const text = (richText && richText.text) ? richText.text : field.label;
 
+    const cleanText = DOMPurify.sanitize((text || '').replace(/&nbsp;|\u00A0/g, ' '));
     return (
-      <div className={`flex flex-col gap-2`}>
+      <div className={`flex flex-col gap-2 prose prose-invert prose-sm md:prose-base max-w-none text-text-secondary ql-render [&_*]:!bg-transparent [&_ul]:list-disc [&_ul]:list-inside [&_ol]:list-decimal [&_ol]:list-inside`}>
         {field.type === 'heading' ? (
-          <h3 style={style} className="break-words">{text}</h3>
+          <h3 className="text-text-primary text-xl font-bold" dangerouslySetInnerHTML={{ __html: cleanText }} />
         ) : (
-          <p style={style} className="break-words">{text}</p>
+          <div dangerouslySetInnerHTML={{ __html: cleanText }} />
         )}
       </div>
     );
@@ -92,6 +94,7 @@ export default function RegistrationField({
 
   const inputBgClass = darkContext ? 'bg-[#0a0a0a]' : 'bg-surface-white';
   const inputBorderClass = darkContext ? 'border-[#222]' : 'border-border-default';
+  const inputTextClass = darkContext ? 'text-white' : 'text-text-primary';
 
   const ariaDescribedBy = [
     field.helpText ? `help-${field.id}` : null,
@@ -99,7 +102,7 @@ export default function RegistrationField({
   ].filter(Boolean).join(' ') || undefined;
 
   const sharedProps = {
-    className: `w-full min-h-[40px] px-3 py-2 border rounded-lg ${inputBgClass} text-text-primary text-sm font-sans transition-colors focus:outline-none focus:ring-2 ${error ? 'border-semantic-error focus:ring-semantic-error' : `${inputBorderClass} focus:border-[#22c55e] focus:ring-[#22c55e]`} disabled:bg-surface-overlay disabled:text-text-secondary disabled:cursor-not-allowed`,
+    className: `w-full min-h-[40px] px-3 py-2 border rounded-lg ${inputBgClass} ${inputTextClass} text-sm font-sans transition-colors focus:outline-none focus:ring-2 ${error ? 'border-semantic-error focus:ring-semantic-error' : `${inputBorderClass} focus:border-[#22c55e] focus:ring-[#22c55e]`} disabled:bg-surface-overlay disabled:text-text-secondary disabled:cursor-not-allowed`,
     disabled,
     readOnly,
     'aria-invalid': Boolean(error),

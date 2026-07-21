@@ -494,8 +494,10 @@ export default function PublicEventPage() {
     return url;
   };
 
-  const { name: title, description, startDate, endDate, location, capacity, coverUrl, status } = event;
-  const isSoldOut = capacity !== null && capacity <= 0;
+  const { name: title, description, startDate, endDate, location, capacity, availableSpots, coverUrl, status } = event;
+  // Use availableSpots for rendering remaining places
+  const displayCapacity = availableSpots !== undefined ? availableSpots : capacity;
+  const isSoldOut = capacity !== null && displayCapacity <= 0;
   const isDraft = status === 'draft';
   
   const isLastStep = currentSection ? evaluateSectionNavigation(currentSection.navigation, formData) === 'submit' : false;
@@ -521,28 +523,21 @@ export default function PublicEventPage() {
         />
       )}
       <header className="absolute top-0 w-full z-50">
-        {/* FIX: increased visibility — branding was opacity-40 which looked like phishing */}
-        <div className="max-w-3xl mx-auto px-6 py-4 flex items-center justify-center gap-2">
-          {event?.organization?.branding?.logo_url ? (
-            <>
-              <img src={getFullLogoUrl(event.organization.branding.logo_url)} alt="Organization logo" className="h-6 opacity-80 object-contain" />
-              <span className="font-bold text-sm tracking-widest uppercase text-text-tertiary opacity-80">{event.organization.name}</span>
-            </>
-          ) : (
-            <>
-              <img src={logo} alt="IdentifiKte logo" className="w-5 h-5 opacity-60" />
-              <span className="font-bold text-sm tracking-widest uppercase text-text-tertiary opacity-80">IdentifiKte</span>
-            </>
-          )}
+        <div className="max-w-4xl mx-auto px-6 py-4 flex items-center justify-center gap-2">
+          <img src={logo} alt="IdentifiKte logo" className="w-6 h-6 opacity-80" />
+          <span className="font-bold text-sm tracking-widest uppercase text-text-tertiary opacity-80">IdentifiKte</span>
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto px-4 py-16 sm:py-24 relative z-10">
+      <main className="max-w-4xl mx-auto px-4 py-16 sm:py-24 relative z-10">
         <div className="flex flex-col items-center mb-12 text-center">
-          {settings?.logo_url && (
-            <div className="relative mb-8">
-              <div className="absolute inset-0 rounded-full blur-xl bg-[#22c55e]/20"></div>
-              <img src={getFullLogoUrl(settings.logo_url)} alt="Logo del evento" className="relative w-32 h-32 sm:w-40 sm:h-40 rounded-full object-cover shadow-2xl border border-[#22c55e]/30" />
+          {event?.organization?.branding?.logo_url && (
+            <div className="flex flex-col items-center mb-8">
+              <div className="relative mb-6">
+                <div className="absolute inset-0 rounded-full blur-xl bg-[#22c55e]/20"></div>
+                <img src={getFullLogoUrl(event.organization.branding.logo_url)} alt="Logo de la organización" className="relative w-32 h-32 sm:w-40 sm:h-40 rounded-full object-cover shadow-2xl border border-[#22c55e]/30 bg-white" />
+              </div>
+              <h2 className="text-2xl font-black tracking-widest uppercase text-[#22c55e]">{event.organization.name}</h2>
             </div>
           )}
           
@@ -551,7 +546,7 @@ export default function PublicEventPage() {
           <div className="flex flex-col gap-3 text-text-secondary items-center justify-center text-sm sm:text-base font-medium mb-10">
             <div className="flex items-center gap-2">
               <Users size={18} className="text-[#22c55e]/70" />
-              <span>{capacity === null ? 'Participación libre' : capacity === 0 ? 'Sin lugares disponibles' : `${capacity} lugares disponibles`}</span>
+              <span>{capacity === null ? 'Participación libre' : displayCapacity === 0 ? 'Sin lugares disponibles' : `${displayCapacity} lugares disponibles`}</span>
             </div>
           </div>
           
@@ -672,14 +667,13 @@ export default function PublicEventPage() {
 
             return (
             <div className="bg-[#050505] rounded-3xl p-6 sm:p-10 border border-[#222] shadow-xl">
-              {showSchemaHeader && (
-                <div className="mb-8 pb-6 border-b border-[#222] text-center">
-                  <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-text-primary mb-4">{schema.title}</h2>
-                  {schema.description && (
-                    <div 
-                      className="prose prose-invert prose-sm md:prose-base mx-auto text-text-secondary ql-editor px-0"
-                      // P0 SECURITY FIX: sanitize Quill HTML before render to prevent XSS
-                      dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(schema.description) }}
+              {(showSchemaHeader || (schema.description && !schema.description?.includes('Datos requeridos'))) && (
+                <div className="mb-8 pb-6 border-b border-[#222]">
+                  {showSchemaHeader && <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-text-primary text-center mb-4">{schema.title}</h2>}
+                  {schema.description && !schema.description?.includes('Datos requeridos') && (
+                    <div className="prose prose-invert prose-sm md:prose-base mx-auto text-text-secondary ql-render [&_*]:!bg-transparent [&_ul]:list-disc [&_ul]:list-inside [&_ol]:list-decimal [&_ol]:list-inside"
+                      // P0 SECURITY FIX: sanitize Quill HTML before render to prevent XSS, and replace nbsp to prevent word cuts
+                      dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize((schema.description || '').replace(/&nbsp;|\u00A0/g, ' ')) }}
                     />
                   )}
                 </div>
@@ -717,11 +711,10 @@ export default function PublicEventPage() {
 
               <form onSubmit={handleNext}>
                 {showSectionHeader && currentSection.title && <h3 className="text-xl font-bold text-text-primary text-center mb-4">{currentSection.title}</h3>}
-                {showSectionHeader && currentSection.description && (
-                  <div 
-                    className="prose prose-invert prose-sm md:prose-base mx-auto mb-8 text-text-secondary ql-editor px-0"
-                    // P0 SECURITY FIX: sanitize Quill HTML before render to prevent XSS
-                    dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(currentSection.description) }}
+                {currentSection.description && (
+                  <div className="prose prose-invert prose-sm md:prose-base mx-auto mb-8 text-text-secondary ql-render [&_*]:!bg-transparent [&_ul]:list-disc [&_ul]:list-inside [&_ol]:list-decimal [&_ol]:list-inside"
+                    // P0 SECURITY FIX: sanitize Quill HTML before render to prevent XSS, and replace nbsp to prevent word cuts
+                    dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize((currentSection.description || '').replace(/&nbsp;|\u00A0/g, ' ')) }}
                   />
                 )}
 

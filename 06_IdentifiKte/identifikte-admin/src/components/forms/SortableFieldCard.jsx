@@ -2,6 +2,7 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Edit3, Lock, Trash2, GripVertical } from 'lucide-react';
 import { getFieldKindLabel, DISPLAY_FIELD_TYPES } from '../../utils/registrationFormSchema';
+import DOMPurify from 'dompurify';
 
 export default function SortableFieldCard({ field, index, onEdit, onDelete }) {
   const {
@@ -39,7 +40,11 @@ export default function SortableFieldCard({ field, index, onEdit, onDelete }) {
       <div className="flex-1 p-4">
         <div className="flex items-start justify-between gap-4 mb-3">
           <div>
-            <strong className="block mb-1 text-base font-bold text-text-primary">{field.label}</strong>
+            {isDisplay ? (
+              <div className="ql-render prose prose-sm max-w-none text-text-primary" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize((field.richText?.text || field.label || '').replace(/&nbsp;|\u00A0/g, ' ')) }} />
+            ) : (
+              <strong className="block mb-1 text-base font-bold text-text-primary">{field.label}</strong>
+            )}
             {!isDisplay && <span className="text-xs text-text-secondary">{field.key} &middot; {getFieldKindLabel(field.type)}</span>}
             {isDisplay && <span className="text-xs text-text-secondary">{getFieldKindLabel(field.type)}</span>}
           </div>

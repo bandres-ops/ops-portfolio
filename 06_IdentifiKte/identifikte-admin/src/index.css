@@ -115,3 +115,87 @@
     box-shadow: 0 12px 30px -4px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
   }
 }
+/* ============================================================
+   Quill HTML rendering OUTSIDE the editor (public pages, previews)
+   We use a custom class "ql-render" on divs that display saved
+   Quill HTML via dangerouslySetInnerHTML.  This avoids colliding
+   with the real Quill editor which also uses .ql-editor.
+   ============================================================ */
+
+/* Bullet points for Quill lists rendered outside editor */
+.ql-render li[data-list="bullet"]::before {
+  content: '\2022';
+  display: inline-block;
+  width: 1.2em;
+  margin-left: -1.5em;
+  margin-right: 0.3em;
+  text-align: right;
+  white-space: nowrap;
+  color: inherit;
+}
+
+/* Ordered list numbers */
+.ql-render li[data-list="ordered"] {
+  counter-increment: list-0;
+}
+.ql-render li[data-list="ordered"]::before {
+  content: counter(list-0, decimal) '. ';
+  display: inline-block;
+  width: 1.2em;
+  margin-left: -1.5em;
+  margin-right: 0.3em;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Ensure list items have room for the pseudo-element */
+.ql-render li {
+  list-style-type: none;
+  padding-left: 1.5em;
+  position: relative;
+}
+
+/* Prevent word-break issues only in rendered output */
+.ql-render,
+.ql-render * {
+  word-break: normal !important;
+  overflow-wrap: anywhere !important;
+  hyphens: none !important;
+}
+
+/* Quill text alignment classes */
+.ql-render .ql-align-center { text-align: center; }
+.ql-render .ql-align-right { text-align: right; }
+.ql-render .ql-align-justify { text-align: justify; }
+
+/* Quill text colors */
+.ql-render .ql-color-white { color: #fff; }
+.ql-render .ql-color-red { color: #e60000; }
+.ql-render .ql-color-orange { color: #f90; }
+.ql-render .ql-color-yellow { color: #ff0; }
+.ql-render .ql-color-green { color: #008a00; }
+.ql-render .ql-color-blue { color: #06c; }
+.ql-render .ql-color-purple { color: #93f; }
+
+/* Quill background colors */
+.ql-render .ql-bg-black { background-color: #000; }
+.ql-render .ql-bg-red { background-color: #e60000; }
+.ql-render .ql-bg-orange { background-color: #f90; }
+.ql-render .ql-bg-yellow { background-color: #ff0; }
+.ql-render .ql-bg-green { background-color: #008a00; }
+.ql-render .ql-bg-blue { background-color: #06c; }
+.ql-render .ql-bg-purple { background-color: #93f; }
+
+/* Quill font sizes */
+.ql-render .ql-size-small { font-size: 0.75em; }
+.ql-render .ql-size-large { font-size: 1.5em; }
+.ql-render .ql-size-huge { font-size: 2.5em; }
+
+/* Quill font families */
+.ql-render .ql-font-serif { font-family: Georgia, 'Times New Roman', serif; }
+.ql-render .ql-font-monospace { font-family: Monaco, 'Courier New', monospace; }
+
+/* Quill headings */
+.ql-render h1 { font-size: 2em; }
+.ql-render h2 { font-size: 1.5em; }
+.ql-render h3 { font-size: 1.17em; }

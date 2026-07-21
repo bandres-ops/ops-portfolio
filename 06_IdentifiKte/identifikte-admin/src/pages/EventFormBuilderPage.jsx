@@ -441,10 +441,9 @@ export default function EventFormBuilderPage() {
                 )}
                 {activeSection.title && <h2 className="text-xl font-bold text-text-primary mb-2 tracking-tight">{activeSection.title}</h2>}
                 {activeSection.description && (
-                  <div 
-                    className="prose prose-sm md:prose-base max-w-none mb-6 text-text-secondary ql-editor px-0 break-words [&_*]:break-words"
-                    // P0 SECURITY FIX: sanitize preview HTML to prevent stored XSS
-                    dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(activeSection.description) }}
+                  <div className="prose prose-sm md:prose-base max-w-none mb-6 text-text-secondary ql-render [&_ul]:list-disc [&_ul]:list-inside [&_ol]:list-decimal [&_ol]:list-inside"
+                    // P0 SECURITY FIX: sanitize preview HTML to prevent stored XSS, and replace non-breaking spaces with normal spaces to fix word wrapping
+                    dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize((activeSection.description || '').replace(/&nbsp;|\u00A0/g, ' ')) }}
                   />
                 )}
                 

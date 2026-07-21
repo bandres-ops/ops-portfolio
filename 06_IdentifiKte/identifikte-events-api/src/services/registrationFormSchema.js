@@ -35,27 +35,27 @@ const DEFAULT_SECTION = {
     {
       id: 'emergency_contact_name', key: 'emergency_contact_name', label: 'Nombre de contacto de emergencia', type: 'text',
       required: true, placeholder: 'Ej: María Pérez', helpText: '', order: 4,
-      system: false, locked: false, options: [], min: null, max: null, step: null, defaultValue: '', logic: null, richText: null,
+      system: true, locked: false, options: [], min: null, max: null, step: null, defaultValue: '', logic: null, richText: null,
     },
     {
       id: 'emergency_contact_phone', key: 'emergency_contact_phone', label: 'Teléfono de contacto de emergencia', type: 'text',
       required: true, placeholder: 'Ej: +54 9 11 1234 5678', helpText: '', order: 5,
-      system: false, locked: false, options: [], min: null, max: null, step: null, defaultValue: '', logic: null, richText: null,
+      system: true, locked: false, options: [], min: null, max: null, step: null, defaultValue: '', logic: null, richText: null,
     },
     {
       id: 'medical_allergies', key: 'medical_allergies', label: 'Alergias conocidas', type: 'text',
       required: true, placeholder: 'Ninguna / Penicilina, Polen...', helpText: '', order: 6,
-      system: false, locked: false, options: [], min: null, max: null, step: null, defaultValue: '', logic: null, richText: null,
+      system: true, locked: false, options: [], min: null, max: null, step: null, defaultValue: '', logic: null, richText: null,
     },
     {
       id: 'medical_medication', key: 'medical_medication', label: 'Medicación actual', type: 'text',
       required: true, placeholder: 'Ninguna / Nombre del medicamento', helpText: '', order: 7,
-      system: false, locked: false, options: [], min: null, max: null, step: null, defaultValue: '', logic: null, richText: null,
+      system: true, locked: false, options: [], min: null, max: null, step: null, defaultValue: '', logic: null, richText: null,
     },
     {
       id: 'medical_condition', key: 'medical_condition', label: 'Condición médica relevante', type: 'text',
       required: true, placeholder: 'Diabetes, asma, epilepsia, etc. o \'Ninguna\'', helpText: '', order: 8,
-      system: false, locked: false, options: [], min: null, max: null, step: null, defaultValue: '', logic: null, richText: null,
+      system: true, locked: false, options: [], min: null, max: null, step: null, defaultValue: '', logic: null, richText: null,
     },
     {
       id: 'password', key: 'password', label: 'Contraseña para la app', type: 'password',
@@ -111,7 +111,7 @@ const normalizeFieldObject = (field, index) => {
   const validType = INPUT_FIELD_TYPES.includes(type) ? type : 'text';
   const key = normalizeFieldKey(field.key) || `field_${index}`;
 
-  const isStrictCore = ['full_name', 'email', 'phone'].includes(key);
+  const isStrictCore = ['full_name', 'email', 'phone', 'emergency_contact_name', 'emergency_contact_phone', 'medical_allergies', 'medical_medication', 'medical_condition'].includes(key);
   const isSystem = isStrictCore ? true : (RESERVED_REGISTRATION_KEYS.includes(key) ? false : Boolean(field.system));
 
   return {

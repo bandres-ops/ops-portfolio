@@ -43,8 +43,11 @@ const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
         e.status,
         COALESCE(NULLIF(e.settings->>'capacity', '')::int, 0) AS capacity,
         COALESCE(NULLIF(e.settings->>'price', '')::numeric, 0) AS price,
-        e.occupied_spots
+        e.occupied_spots,
+        o.name as org_name,
+        o.branding as org_branding
       FROM events e
+      LEFT JOIN organizations o ON e.organization_id = o.id
       WHERE e.slug = $1
         AND e.status IN (${statusPlaceholders})
       LIMIT 1
@@ -56,7 +59,14 @@ const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
     throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
   }
 
-  return mapPublicEvent(result.rows[0]);
+  const row = result.rows[0];
+  const mappedEvent = mapPublicEvent(row);
+  mappedEvent.organization = {
+    name: row.org_name,
+    branding: row.org_branding || {}
+  };
+  
+  return mappedEvent;
 };
 
 const getPublicEventBySlug = async (req, res, next) => {

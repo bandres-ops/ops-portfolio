@@ -40,7 +40,7 @@ export default function OrgDomainPage() {
         setEmailSettings(emailRes.data.data);
       }
       
-      const planName = subRes.data.data?.plan?.name || 'Starter';
+      const planName = subRes.data.data?.plan_name || 'Starter';
       if (planName === 'Starter') {
         setIsLocked(true);
       }
@@ -192,29 +192,29 @@ export default function OrgDomainPage() {
                 <div className="col-span-2 md:col-span-1">
                   <label className="block text-xs text-text-secondary mb-1">Servidor SMTP (Host)</label>
                   <input type="text" className="w-full p-2 rounded border border-border-default text-sm"
-                    value={emailSettings.credentials.host || ''}
-                    onChange={e => setEmailSettings({...emailSettings, credentials: {...emailSettings.credentials, host: e.target.value}})}
+                    value={emailSettings.credentials?.host || ''}
+                    onChange={e => setEmailSettings({...emailSettings, credentials: {...(emailSettings.credentials || {}), host: e.target.value}})}
                   />
                 </div>
                 <div>
                   <label className="block text-xs text-text-secondary mb-1">Puerto</label>
                   <input type="number" className="w-full p-2 rounded border border-border-default text-sm"
-                    value={emailSettings.credentials.port || ''}
-                    onChange={e => setEmailSettings({...emailSettings, credentials: {...emailSettings.credentials, port: e.target.value}})}
+                    value={emailSettings.credentials?.port || ''}
+                    onChange={e => setEmailSettings({...emailSettings, credentials: {...(emailSettings.credentials || {}), port: e.target.value}})}
                   />
                 </div>
                 <div>
                   <label className="block text-xs text-text-secondary mb-1">Usuario</label>
                   <input type="text" className="w-full p-2 rounded border border-border-default text-sm"
-                    value={emailSettings.credentials.user || ''}
-                    onChange={e => setEmailSettings({...emailSettings, credentials: {...emailSettings.credentials, user: e.target.value}})}
+                    value={emailSettings.credentials?.user || ''}
+                    onChange={e => setEmailSettings({...emailSettings, credentials: {...(emailSettings.credentials || {}), user: e.target.value}})}
                   />
                 </div>
                 <div>
                   <label className="block text-xs text-text-secondary mb-1">Contraseña</label>
                   <input type="password" className="w-full p-2 rounded border border-border-default text-sm"
-                    value={emailSettings.credentials.pass || ''}
-                    onChange={e => setEmailSettings({...emailSettings, credentials: {...emailSettings.credentials, pass: e.target.value}})}
+                    value={emailSettings.credentials?.pass || ''}
+                    onChange={e => setEmailSettings({...emailSettings, credentials: {...(emailSettings.credentials || {}), pass: e.target.value}})}
                   />
                 </div>
               </div>
@@ -224,8 +224,8 @@ export default function OrgDomainPage() {
               <div className="bg-surface-overlay p-4 rounded-xl border border-border-default">
                 <label className="block text-xs text-text-secondary mb-1">Resend API Key</label>
                 <input type="password" placeholder="re_..." className="w-full p-2 rounded border border-border-default text-sm"
-                  value={emailSettings.credentials.apiKey || ''}
-                  onChange={e => setEmailSettings({...emailSettings, credentials: {...emailSettings.credentials, apiKey: e.target.value}})}
+                  value={emailSettings.credentials?.apiKey || ''}
+                  onChange={e => setEmailSettings({...emailSettings, credentials: {...(emailSettings.credentials || {}), apiKey: e.target.value}})}
                 />
               </div>
             )}

@@ -220,11 +220,11 @@ const createEvent = async (req, res, next) => {
     const slug = generateSlug(name);
 
     const result = await db.query(
-      `INSERT INTO events (superadmin_id, admin_id, name, description, slug, start_date, end_date, location, settings, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      `INSERT INTO events (superadmin_id, admin_id, name, description, slug, start_date, end_date, location, settings, status, organization_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        RETURNING *`,
       [req.user.id, adminId, name, description, slug, dates.startDate, dates.endDate,
-       JSON.stringify(location || {}), JSON.stringify(settings || {}), status]
+       JSON.stringify(location || {}), JSON.stringify(settings || {}), status, req.user.organizationId]
     );
 
     req.auditEntityId = result.rows[0].id;

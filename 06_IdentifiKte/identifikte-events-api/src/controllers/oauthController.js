@@ -16,8 +16,10 @@ const getMpAuthUrl = async (req, res, next) => {
     
     // In production, we'd store the state in the db/session to verify on callback.
     // Here we'll just return it.
-    
-    const redirectUri = `${FRONTEND_URL}/settings/billing/mp-callback`;
+    // Use the origin of the request (the admin dashboard) for the callback URL,
+    // fallback to FRONTEND_URL if not present.
+    const adminUrl = req.headers.origin || FRONTEND_URL;
+    const redirectUri = `${adminUrl}/settings/billing/mp-callback`;
 
     if (!clientId || clientId === 'TEST') {
       // Mock flow if no real client ID is set
@@ -53,7 +55,8 @@ const mpCallback = async (req, res, next) => {
 
     const clientId = MERCADOPAGO_CLIENT_ID;
     const clientSecret = MERCADOPAGO_CLIENT_SECRET;
-    const redirectUri = `${FRONTEND_URL}/settings/billing/mp-callback`;
+    const adminUrl = req.headers.origin || FRONTEND_URL;
+    const redirectUri = `${adminUrl}/settings/billing/mp-callback`;
 
     let tokenData;
 

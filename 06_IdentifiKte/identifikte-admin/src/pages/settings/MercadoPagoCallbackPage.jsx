@@ -26,7 +26,7 @@ export default function MercadoPagoCallbackPage() {
         toast.success('Mercado Pago vinculado exitosamente');
       } catch (err) {
         console.error('Error linking MP account', err);
-        toast.error(err.response?.data?.error || 'Hubo un error al vincular la cuenta');
+        toast.error(err.response?.data?.error?.message || 'Hubo un error al vincular la cuenta');
       } finally {
         navigate('/settings/billing', { replace: true });
       }

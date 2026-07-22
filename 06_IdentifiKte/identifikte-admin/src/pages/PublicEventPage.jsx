@@ -686,13 +686,7 @@ export default function PublicEventPage() {
                 </div>
               )}
 
-              {/* FIX: show total price from step 1 so user doesn't discover cost at last step */}
-              {totalAmount > 0 && (
-                <div className="flex items-center justify-between px-4 py-2.5 mb-6 bg-brand-primary/10 border border-brand-primary/20 rounded-xl">
-                  <span className="text-sm font-bold text-text-secondary">Total a pagar</span>
-                  <span className="text-base font-black text-brand-primary">{currencyFormatter.format(totalAmount)}</span>
-                </div>
-              )}
+
 
               {schema.sections.length > 1 && (
                 <div className="flex justify-center mb-6">
@@ -762,13 +756,24 @@ export default function PublicEventPage() {
                   })}
                 </div>
 
-                {isLastStep && totalAmount > 0 && schema.paymentInfo && (
-                  <div className="p-5 rounded-xl bg-surface-overlay border border-border-default mb-8">
-                    <h4 className="flex items-center gap-2 mb-3 text-text-primary font-bold text-base">
-                      <BadgeDollarSign size={20} className="text-semantic-success" />
-                      Instrucciones de Pago
-                    </h4>
-                    <p className="whitespace-pre-wrap text-text-secondary text-sm">{schema.paymentInfo}</p>
+
+
+                {/* Total y pago reubicado al final del formulario por petición del usuario */}
+                {totalAmount > 0 && (
+                  <div className="mb-8 bg-[#0a0a0a] border border-[#22c55e]/30 rounded-xl overflow-hidden shadow-[0_0_15px_rgba(34,197,94,0.1)]">
+                    <div className="flex items-center justify-between px-5 py-4 bg-[#22c55e]/10">
+                      <span className="text-sm font-bold text-text-secondary uppercase tracking-widest">Total a pagar</span>
+                      <span className="text-xl font-black text-[#22c55e]">{currencyFormatter.format(totalAmount)}</span>
+                    </div>
+                    {isLastStep && schema.paymentInfo && (
+                      <div className="p-5 border-t border-[#22c55e]/20">
+                        <h4 className="flex items-center gap-2 mb-3 text-text-primary font-bold text-sm uppercase tracking-wide">
+                          <BadgeDollarSign size={18} className="text-[#22c55e]" />
+                          Instrucciones de Pago
+                        </h4>
+                        <p className="whitespace-pre-wrap text-text-secondary text-sm leading-relaxed">{schema.paymentInfo}</p>
+                      </div>
+                    )}
                   </div>
                 )}
 

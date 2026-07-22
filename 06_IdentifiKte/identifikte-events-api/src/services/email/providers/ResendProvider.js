@@ -11,10 +11,14 @@ class ResendProvider extends BaseProvider {
         }
         content = Buffer.concat(chunks);
       }
-      return {
+      const mappedAtt = {
         filename: att.filename,
         content: content.toString('base64'),
       };
+      if (att.cid) {
+        mappedAtt.content_id = att.cid;
+      }
+      return mappedAtt;
     }));
 
     const response = await fetch('https://api.resend.com/emails', {

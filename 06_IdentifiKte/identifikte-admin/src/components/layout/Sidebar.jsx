@@ -72,7 +72,7 @@ const eventNavTemplate = [
     to: (eventId) => `/event/${eventId}/settings`,
     label: 'Configuración',
     icon: Settings,
-    show: (user) => canUseEventSection(user, 'event.form.manage'),
+    show: (user) => user?.accessScope === 'admin' || user?.accessScope === 'superadmin' || user?.accessScope === 'owner',
   },
 ];
 

@@ -256,7 +256,7 @@ function AppRoutes() {
         <Route
           path="/event/:eventId/settings"
           element={(
-            <ProtectedRoute permissions={['event.form.manage']}>
+            <ProtectedRoute scope={['admin', 'superadmin', 'owner']}>
               <ConfigurationPage />
             </ProtectedRoute>
           )}

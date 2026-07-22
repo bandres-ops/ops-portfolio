@@ -114,8 +114,8 @@ const getAllEvents = async (req, res, next) => {
     }
 
     if (['admin', 'owner'].includes(req.user.role)) {
-      conditions.push(`e.admin_id = $${idx++}`);
-      params.push(req.user.id);
+      conditions.push(`e.organization_id = $${idx++}`);
+      params.push(req.user.organizationId);
     }
 
     const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
@@ -257,8 +257,8 @@ const updateEvent = async (req, res, next) => {
     let query = `SELECT id FROM events WHERE id = $1`;
     let queryParams = [eventId];
     if (['admin', 'owner'].includes(req.user.role)) {
-      query += ` AND admin_id = $2`;
-      queryParams.push(req.user.id);
+      query += ` AND organization_id = $2`;
+      queryParams.push(req.user.organizationId);
     }
 
     const existing = await db.query(query, queryParams);
@@ -300,8 +300,8 @@ const deleteEvent = async (req, res, next) => {
     let query = `UPDATE events SET status = 'archived', deleted_at = NOW(), updated_at = NOW() WHERE id = $1`;
     let queryParams = [eventId];
     if (['admin', 'owner'].includes(req.user.role)) {
-      query += ` AND admin_id = $2`;
-      queryParams.push(req.user.id);
+      query += ` AND organization_id = $2`;
+      queryParams.push(req.user.organizationId);
     }
     const result = await db.query(query, queryParams);
     if (result.rowCount === 0) throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
@@ -431,15 +431,15 @@ const getAuditLogs = async (req, res, next) => {
 const getStats = async (req, res, next) => {
   try {
     const isAdminOrOwner = ['admin', 'owner'].includes(req.user.role);
-    const adminFilter = isAdminOrOwner ? `WHERE admin_id = $1` : '';
-    const params = isAdminOrOwner ? [req.user.id] : [];
-    const adminEventFilter = isAdminOrOwner ? `WHERE event_id IN (SELECT id FROM events WHERE admin_id = $1)` : '';
+    const adminFilter = isAdminOrOwner ? `WHERE organization_id = $1` : '';
+    const params = isAdminOrOwner ? [req.user.organizationId] : [];
+    const adminEventFilter = isAdminOrOwner ? `WHERE event_id IN (SELECT id FROM events WHERE organization_id = $1)` : '';
     const result = await db.query(`
       SELECT
         (SELECT COUNT(*) FROM events ${adminFilter}) AS active_events,
         (SELECT COUNT(*) FROM registrations ${adminEventFilter}) AS total_registrations,
-        (SELECT COALESCE(SUM(ticket_price), 0) FROM registrations WHERE payment_status = 'paid' ${isAdminOrOwner ? 'AND event_id IN (SELECT id FROM events WHERE admin_id = $1)' : ''}) AS monthly_revenue,
-        (SELECT COUNT(*) FROM registrations WHERE payment_status = 'paid' ${isAdminOrOwner ? 'AND event_id IN (SELECT id FROM events WHERE admin_id = $1)' : ''}) * 100.0 /
+        (SELECT COALESCE(SUM(ticket_price), 0) FROM registrations WHERE payment_status = 'paid' ${isAdminOrOwner ? 'AND event_id IN (SELECT id FROM events WHERE organization_id = $1)' : ''}) AS monthly_revenue,
+        (SELECT COUNT(*) FROM registrations WHERE payment_status = 'paid' ${isAdminOrOwner ? 'AND event_id IN (SELECT id FROM events WHERE organization_id = $1)' : ''}) * 100.0 /
           NULLIF((SELECT COUNT(*) FROM registrations ${adminEventFilter}), 0) AS payment_rate
     `, params);
 

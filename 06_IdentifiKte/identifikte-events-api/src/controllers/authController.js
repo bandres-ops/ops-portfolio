@@ -35,6 +35,7 @@ const buildSessionUser = async (user) => {
       accessScope: 'superadmin',
       eventId: null,
       staffId: null,
+      organizationId: null,
       permissions: { '*': true },
     };
   }
@@ -48,13 +49,14 @@ const buildSessionUser = async (user) => {
       accessScope: 'admin',
       eventId: getScopedEventId(user),
       staffId: null,
+      organizationId: user.organization_id || null,
       permissions: { '*': true },
     };
   }
 
   const eventId = getScopedEventId(user);
   const access = eventId
-    ? await resolveEventAccess({ id: user.id, role: user.role }, eventId)
+    ? await resolveEventAccess({ id: user.id, role: user.role, organizationId: user.organization_id }, eventId)
     : { allowed: false, permissions: {} };
 
   return {
@@ -65,6 +67,7 @@ const buildSessionUser = async (user) => {
     accessScope: access.scope || 'staff',
     eventId,
     staffId: access.staffId || null,
+    organizationId: user.organization_id || null,
     staffRole: access.staffRole || null,
     permissions: access.permissions || {},
   };

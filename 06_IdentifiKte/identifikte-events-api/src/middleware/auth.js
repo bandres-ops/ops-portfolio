@@ -22,14 +22,20 @@ const PERMISSIONS = {
   SUPERADMIN_EVENTS_CREATE: 'superadmin.events.create',
   SUPERADMIN_EVENTS_UPDATE: 'superadmin.events.update',
   SUPERADMIN_EVENTS_ARCHIVE: 'superadmin.events.archive',
+  SCANNER_ACCESS: 'scanner.access',
 };
 
 const ROLE_DEFAULT_PERMISSIONS = {
+  kiosk: {
+    [PERMISSIONS.REGISTRATIONS_READ]: true,
+    [PERMISSIONS.EVENT_STATS_READ]: true,
+  },
   checker: {
     [PERMISSIONS.REGISTRATIONS_READ]: true,
     [PERMISSIONS.REGISTRATIONS_UPDATE]: true,
     [PERMISSIONS.REGISTRATIONS_MARK_PAID]: true,
     [PERMISSIONS.LOCATION_UPDATE]: true,
+    [PERMISSIONS.SCANNER_ACCESS]: true,
   },
   lead: {
     [PERMISSIONS.REGISTRATIONS_READ]: true,
@@ -41,6 +47,7 @@ const ROLE_DEFAULT_PERMISSIONS = {
     [PERMISSIONS.EVENT_FORM_MANAGE]: true,
     [PERMISSIONS.LOCATION_UPDATE]: true,
     [PERMISSIONS.LOCATION_READ]: true,
+    [PERMISSIONS.SCANNER_ACCESS]: true,
   },
   coordinator: {
     [PERMISSIONS.REGISTRATIONS_READ]: true,
@@ -55,6 +62,7 @@ const ROLE_DEFAULT_PERMISSIONS = {
     [PERMISSIONS.EVENT_FORM_MANAGE]: true,
     [PERMISSIONS.LOCATION_UPDATE]: true,
     [PERMISSIONS.LOCATION_READ]: true,
+    [PERMISSIONS.SCANNER_ACCESS]: true,
   },
 };
 
@@ -71,6 +79,7 @@ const EVENT_PERMISSION_KEYS = [
   PERMISSIONS.EVENT_FORM_MANAGE,
   PERMISSIONS.LOCATION_UPDATE,
   PERMISSIONS.LOCATION_READ,
+  PERMISSIONS.SCANNER_ACCESS,
 ];
 
 const mergePermissions = (...permissionSets) =>
@@ -224,8 +233,8 @@ const resolveEventAccess = async (user, eventId) => {
 
   if (user.role === 'owner') {
     const result = await db.query(
-      `SELECT id FROM events WHERE id = $1 LIMIT 1`,
-      [eventId]
+      `SELECT id FROM events WHERE id = $1 AND organization_id = $2 LIMIT 1`,
+      [eventId, user.organizationId]
     );
     if (result.rows.length > 0) {
       return { allowed: true, scope: 'owner', eventId, permissions: { '*': true } };
@@ -237,9 +246,9 @@ const resolveEventAccess = async (user, eventId) => {
     const result = await db.query(
       `SELECT id
        FROM events
-       WHERE id = $1 AND admin_id = $2
+       WHERE id = $1 AND organization_id = $2
        LIMIT 1`,
-      [eventId, user.id]
+      [eventId, user.organizationId]
     );
 
     if (result.rows.length > 0) {

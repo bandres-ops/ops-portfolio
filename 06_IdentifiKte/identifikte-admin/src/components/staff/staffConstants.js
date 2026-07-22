@@ -8,6 +8,12 @@ export const PERMISSION_METADATA = [
     group: 'Inscripciones',
   },
   {
+    key: 'scanner.access',
+    label: 'App de Escáner (Control de Acceso)',
+    desc: 'Permite acceder a la app de escáner para escanear y validar QR.',
+    group: 'Inscripciones',
+  },
+  {
     key: 'registrations.mark_paid',
     label: 'Registrar Pagos',
     desc: 'Permite marcar una inscripción pendiente como pagada.',
@@ -54,9 +60,14 @@ export const PERMISSION_METADATA = [
 // ─── Permisos por defecto según rol ───────────────────────────────────────────
 
 export const DEFAULT_ROLE_PERMISSIONS = {
+  kiosk: {
+    'registrations.read': true,
+    'event.stats.read': true,
+  },
   checker: {
     'registrations.read': true,
     'registrations.mark_paid': true,
+    'scanner.access': true,
   },
   lead: {
     'registrations.read': true,
@@ -64,6 +75,7 @@ export const DEFAULT_ROLE_PERMISSIONS = {
     'registrations.cancel': true,
     'event.stats.read': true,
     'staff.read': true,
+    'scanner.access': true,
   },
   coordinator: {
     'registrations.read': true,
@@ -74,6 +86,7 @@ export const DEFAULT_ROLE_PERMISSIONS = {
     'staff.create': true,
     'staff.update': true,
     'staff.delete': true,
+    'scanner.access': true,
   },
 };
 
@@ -83,6 +96,7 @@ export const ROLE_LABELS = {
   coordinator: { label: 'Coordinador', className: 'badge-coordinator' },
   lead: { label: 'Supervisor', className: 'badge-lead' },
   checker: { label: 'Controlador', className: 'badge-checker' },
+  kiosk: { label: 'Kiosco', className: 'badge-default' },
 };
 
 export const STATUS_LABELS = {
@@ -95,6 +109,7 @@ export const ROLE_OPTIONS = [
   { value: 'checker', label: 'Controlador (Checker)' },
   { value: 'lead', label: 'Supervisor (Lead)' },
   { value: 'coordinator', label: 'Coordinador (Coordinator)' },
+  { value: 'kiosk', label: 'Solo Lectura (Kiosco)' },
 ];
 
 export const STATUS_OPTIONS = [

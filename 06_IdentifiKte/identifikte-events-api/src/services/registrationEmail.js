@@ -25,10 +25,11 @@ const formatDateRange = (startDate, endDate) => {
       const date = new Date(value);
       if (Number.isNaN(date.getTime())) return null;
 
-      return date.toLocaleString('es-AR', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      });
+      const day = String(date.getDate()).padStart(2, '0');
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const year = date.getFullYear();
+
+      return `${day}/${month}/${year}`;
     })
     .filter(Boolean);
 

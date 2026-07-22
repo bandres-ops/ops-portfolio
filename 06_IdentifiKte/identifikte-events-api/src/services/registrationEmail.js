@@ -74,6 +74,7 @@ const buildRegistrationQrEmailText = (payload) => {
   const eventLocation = formatLocation(event?.location);
   const frontendUrl = String(FRONTEND_URL || '').trim();
   const magicToken = payload?.magicToken || null;
+  const hasPassword = Array.isArray(event?.registration_form_schema) && event.registration_form_schema.some(f => f.type === 'password');
 
   return [
     `Hola ${fullName},`,
@@ -82,9 +83,9 @@ const buildRegistrationQrEmailText = (payload) => {
     `Fecha: ${eventDates}.`,
     `Ubicacion: ${eventLocation}.`,
     qrCode ? `Codigo QR: ${qrCode}.` : null,
-    magicToken 
+    (hasPassword && magicToken)
       ? `Si necesitas abrir tu Wallet mágicamente, haz clic aquí: ${frontendUrl}/magic-login?token=${magicToken}`
-      : frontendUrl ? `Si necesitas volver a abrir la web: ${frontendUrl}` : null,
+      : (hasPassword && frontendUrl) ? `Si necesitas volver a abrir la web: ${frontendUrl}` : null,
     '',
     'Adjuntamos la imagen del QR en este email.',
   ]
@@ -160,6 +161,7 @@ const buildRegistrationQrEmailHtml = (payload) => {
                   </tr>
                   <tr>
                     <td style="padding-top:6px;">
+                      ${hasPassword ? `
                       <div style="margin:16px 0 24px 0; text-align:center;">
                         ${magicToken 
                           ? '<a href="' + frontendUrl + '/magic-login?token=' + magicToken + '" style="display:inline-block; background:#111827; color:#fff; text-decoration:none; padding:12px 20px; border-radius:10px; font-weight:600; font-size:14px;">Abrir Billetera Mágicamente</a>' 
@@ -170,6 +172,7 @@ const buildRegistrationQrEmailHtml = (payload) => {
                         <br/><br/>
                         ${frontendUrl ? `Si preferís usar la web, podés entrar acá: <a href="${frontendUrl}" style="color:#0f766e; text-decoration:none; font-weight:bold;">${frontendUrl}</a>` : ''}
                       </div>
+                      ` : ''}
                 </table>
               </td>
             </tr>`;

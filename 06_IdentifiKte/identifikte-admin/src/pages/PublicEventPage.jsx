@@ -612,12 +612,19 @@ export default function PublicEventPage() {
               };
 
               if (s === 'pending') {
+                const manualPaymentsEnabled = event?.settings?.payment_methods?.manual?.enabled === true;
+                const contactEmail = event?.settings?.email_sender || event?.org_name || 'la organización';
+                
                 config = {
-                  title: 'Pago Pendiente',
-                  message: 'Tu pago está pendiente. Es normal si elegiste pagar en efectivo.',
+                  title: 'Pago Pendiente / En Revisión',
+                  message: manualPaymentsEnabled 
+                    ? `En cuanto el equipo valide tu información y pago, te llegará el QR al correo.` 
+                    : 'Tu pago está pendiente. Es normal si elegiste pagar en efectivo.',
                   icon: <Clock size={64} className="text-semantic-warning mb-6" />,
                   alertClass: 'bg-semantic-warning/10 border-semantic-warning/30 text-semantic-warning-dark',
-                  alertText: 'Te enviaremos tu entrada por correo una vez acreditado.',
+                  alertText: manualPaymentsEnabled
+                    ? `Para preguntas e inquietudes contactar a ${contactEmail}`
+                    : 'Te enviaremos tu entrada por correo una vez acreditado.',
                   showWallet: false
                 };
               } else if (s === 'in_process' || s === 'authorized') {
@@ -642,7 +649,7 @@ export default function PublicEventPage() {
                     <span>{config.alertText}</span>
                   </div>
 
-                  {config.showWallet && (
+                  {config.showWallet && event?.registrationFormSchema?.some(field => field.type === 'password') && (
                     <div className="mt-8">
                       <a 
                         href={import.meta.env.VITE_ATTENDEE_APP_URL || 'http://localhost:5173'}

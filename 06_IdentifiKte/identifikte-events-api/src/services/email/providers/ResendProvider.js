@@ -18,6 +18,10 @@ class ResendProvider extends BaseProvider {
       if (att.cid) {
         mappedAtt.content_id = att.cid;
         mappedAtt.contentId = att.cid;
+        mappedAtt.content_disposition = att.contentDisposition || 'inline';
+      }
+      if (att.contentType) {
+        mappedAtt.content_type = att.contentType;
       }
       return mappedAtt;
     }));

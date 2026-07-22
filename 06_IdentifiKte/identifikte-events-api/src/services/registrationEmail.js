@@ -110,8 +110,6 @@ const buildRegistrationQrEmailHtml = (payload) => {
   const schema = event?.registration_form_schema ? normalizeRegistrationFormSchema(event.registration_form_schema) : null;
   const hasPassword = schema ? schema.fields.some(f => f.type === 'password' || f.key === 'password') : false;
 
-  const qrImageUrl = escapeHtml(registration?.qr_image_url || '');
-  
   // Organization Logo (from event.settings or registration.event_settings)
   const orgSettings = event?.settings || registration?.event_settings || {};
   const orgLogoUrl = escapeHtml(orgSettings.logo_url || '');
@@ -161,7 +159,7 @@ const buildRegistrationQrEmailHtml = (payload) => {
                   <tr>
                     <td align="center" class="qr-box" style="padding:8px 0 20px 0;">
                       <div style="display:inline-block; padding:16px; background:#ffffff; border:1px solid #e5e7eb; border-radius:24px;">
-                        <img src="${qrImageUrl || `cid:${QR_EMAIL_CID}`}" alt="QR de acceso" width="280" height="280" style="display:block; width:280px; height:280px; border-radius:18px;" />
+                        <img src="cid:${QR_EMAIL_CID}" alt="QR de acceso" width="280" height="280" style="display:block; width:280px; height:280px; border-radius:18px;" />
                       </div>
                     </td>
                   </tr>
@@ -232,6 +230,7 @@ const sendRegistrationQrEmail = async (payload) => {
         content: qrBuffer,
         cid: QR_EMAIL_CID,
         contentType: 'image/png',
+        contentDisposition: 'inline',
       },
     ],
   });

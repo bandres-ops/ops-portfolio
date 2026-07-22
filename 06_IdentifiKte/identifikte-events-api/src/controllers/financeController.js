@@ -271,7 +271,9 @@ const getFinanceReport = async ({ eventId = null } = {}) => {
   const projectedMap = {};
   let totalProjectedRevenue = 0;
   for (const row of projectedResult.rows) {
-    const projected = toNumber(row.capacity) * toNumber(row.price);
+    const eventStats = events.find(e => String(e.eventId) === String(row.event_id));
+    const avgPrice = eventStats?.averagePerRegistration > 0 ? eventStats.averagePerRegistration : toNumber(row.price);
+    const projected = toNumber(row.capacity) * avgPrice;
     projectedMap[row.event_id] = projected;
     totalProjectedRevenue += projected;
   }

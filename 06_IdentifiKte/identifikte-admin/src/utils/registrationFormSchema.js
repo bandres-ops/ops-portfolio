@@ -366,6 +366,12 @@ export const splitRegistrationPayload = (schemaInput, formData) => {
     if (['full_name', 'email', 'phone', 'ticket_type'].includes(field.key)) continue;
     const value = formData[field.key];
     if (value === undefined || value === null || value === '') continue;
+    
+    // Ignore empty objects for file fields (caused by localStorage draft serialization)
+    if (field.type === 'file' && typeof value === 'object' && !(value instanceof File) && Object.keys(value).length === 0) {
+      continue;
+    }
+
     payload.additional_data[field.key] = value;
   }
 

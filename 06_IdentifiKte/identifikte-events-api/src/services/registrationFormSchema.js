@@ -244,7 +244,15 @@ const buildRegistrationFormValidationSchema = (schemaInput) => {
       return true;
     }
     
-    if (field.type === 'file') return String(value).trim();
+    if (field.type === 'file') {
+      if (typeof value === 'object' && Object.keys(value).length === 0) {
+        if (field.required) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field.key], message: `${field.label} es obligatorio` });
+        }
+        return '';
+      }
+      return String(value).trim();
+    }
 
     if (field.type === 'number') {
       if (typeof value === 'object') {

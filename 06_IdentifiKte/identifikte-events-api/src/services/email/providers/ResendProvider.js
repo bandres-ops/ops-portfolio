@@ -17,6 +17,7 @@ class ResendProvider extends BaseProvider {
       };
       if (att.cid) {
         mappedAtt.content_id = att.cid;
+        mappedAtt.contentId = att.cid;
       }
       return mappedAtt;
     }));

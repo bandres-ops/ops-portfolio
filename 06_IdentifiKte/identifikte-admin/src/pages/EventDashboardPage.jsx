@@ -538,7 +538,7 @@ export default function EventDashboardPage() {
           }}
           registration={confirmPaymentTarget}
           eventName={stats?.event_name}
-          eventPrice={stats?.event_price}
+          eventPrice={confirmPaymentTarget?.ticket_price || stats?.event_price}
           currentUser={user}
           loading={markingId !== null}
         />

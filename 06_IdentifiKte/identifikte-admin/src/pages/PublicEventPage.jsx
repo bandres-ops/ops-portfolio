@@ -332,13 +332,14 @@ export default function PublicEventPage() {
 
       const { data } = await api.post(`/api/public/events/${event.slug}/registrations`, payload);
       
-      const checkoutUrl = data?.data?.checkout?.checkoutUrl;
+      const checkoutUrl = data?.data?.checkout_url || data?.data?.checkout?.checkoutUrl;
       
       if (checkoutUrl) {
         window.location.href = checkoutUrl;
         return; // Mantenemos el loader y redirigimos
       }
       
+      setPaymentStatus(data?.data?.payment_status || 'paid');
       setSuccessMessage(data?.data?.message || '¡Tu inscripción ha sido confirmada!');
       scrollToTop();
       setSubmitting(false);

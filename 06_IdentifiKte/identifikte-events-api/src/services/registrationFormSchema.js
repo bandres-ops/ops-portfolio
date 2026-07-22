@@ -374,8 +374,7 @@ const calculateRegistrationTotal = (schemaInput, body) => {
     const isVisible = evaluateFieldLogic(field.logic, combinedData);
     if (!isVisible) continue;
 
-    const isCore = RESERVED_REGISTRATION_KEYS.includes(field.key);
-    const val = isCore ? combinedData[field.key] : additionalData[field.key];
+    const val = combinedData[field.key];
     if (val == null || val === '') continue;
 
     if (field.type === 'checkbox' && (val === true || val === 'true' || val === 'on' || val === 1)) {

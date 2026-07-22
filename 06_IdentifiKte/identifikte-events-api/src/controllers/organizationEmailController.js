@@ -47,8 +47,12 @@ const updateSettings = async (req, res, next) => {
 
     // If new credentials were provided, encrypt them
     if (credentials && Object.keys(credentials).length > 0) {
-      const credsString = JSON.stringify(credentials);
-      credentialsToStore = encrypt(credsString);
+      if (credentials._configured && Object.keys(credentials).length === 1) {
+        // Frontend sent back the placeholder, keep existing credentials
+      } else {
+        const credsString = JSON.stringify(credentials);
+        credentialsToStore = encrypt(credsString);
+      }
     }
 
     const newSettings = {

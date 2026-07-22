@@ -278,7 +278,8 @@ const buildRegistrationFormValidationSchema = (schemaInput) => {
       }
 
       // SECURITY FIX: Absolute system max cap to prevent overflows, unless explicitly set lower
-      const SYSTEM_MAX = 1000000;
+      // Increased to 1 billion to allow large IDs (like DNI in Argentina)
+      const SYSTEM_MAX = 1000000000;
       const effectiveMax = field.max != null ? Math.min(field.max, SYSTEM_MAX) : SYSTEM_MAX;
       if (numeric > effectiveMax) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field.key], message: `${field.label} excede el valor maximo permitido` });

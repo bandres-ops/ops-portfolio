@@ -67,6 +67,25 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
+
+  useEffect(() => {
+    let channel;
+    try {
+      channel = new BroadcastChannel('identifikte_session');
+      channel.onmessage = (event) => {
+        if (event.data.type === 'LOGOUT') {
+          clearAccessToken();
+          localStorage.clear();
+          sessionStorage.clear();
+          window.location.href = '/login';
+        }
+      };
+    } catch (e) {
+      // Ignore
+    }
+    return () => channel?.close();
+  }, []);
+
   const contextValue = useMemo(
     () => ({ user, login, logout, loading }),
     [user, loading, login, logout]

@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { lazy, Suspense } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { SessionTimeout } from './components/layout/SessionTimeout';
 import { ToastProvider } from './context/ToastContext';
 import { canAccessScanner, getLandingRoute, hasAllPermissions } from './utils/access';
 

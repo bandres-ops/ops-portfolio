@@ -31,6 +31,13 @@ const formatMoney = (value) =>
     maximumFractionDigits: 0,
   }).format(Number(value || 0));
 
+const formatMoneyUSD = (value) =>
+  new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    maximumFractionDigits: 0,
+  }).format(Number(value || 0));
+
 const StatCard = ({ icon: Icon, label, value, note, colorClass, bgClass }) => (
   <Card elevated hover className={`group border border-border-subtle hover:shadow-md transition-all duration-300 bg-surface-base`}>
     <CardContent className="p-6 pt-6 flex flex-col justify-between h-full">
@@ -159,15 +166,15 @@ export default function SuperadminPlatformDashboardPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
               <StatCard
                 icon={DollarSign}
-                label="MRR (Suscripciones)"
-                value={formatMoney(data.mrr)}
+                label="MRR (Suscripciones en USD)"
+                value={formatMoneyUSD(data.mrr)}
                 note="Ingreso mensual recurrente"
                 colorClass="text-brand-primary"
                 bgClass="bg-brand-primary/10"
               />
               <StatCard
                 icon={TrendingUp}
-                label="Comisiones cobradas"
+                label="Comisiones cobradas (En ARS)"
                 value={formatMoney(data.commissions.collected)}
                 note={`Volumen total: ${formatMoney(data.commissions.totalVolumePaid)}`}
                 colorClass="text-semantic-success"
@@ -175,7 +182,7 @@ export default function SuperadminPlatformDashboardPage() {
               />
               <StatCard
                 icon={PercentCircle}
-                label="Comisiones pendientes"
+                label="Comisiones pendientes (En ARS)"
                 value={formatMoney(data.commissions.pending)}
                 note={`Volumen pendiente: ${formatMoney(data.commissions.totalVolumePending)}`}
                 colorClass="text-semantic-warning"
@@ -209,28 +216,7 @@ export default function SuperadminPlatformDashboardPage() {
               />
             </div>
 
-            {/* Ingreso total de la plataforma */}
-            <Card className="p-6 lg:p-8 mb-8 border-l-4 border-brand-primary">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-sm font-bold text-text-secondary uppercase tracking-wider mb-1">Ingreso total de la plataforma</h2>
-                  <div className="text-4xl font-black text-text-primary">
-                    {formatMoney(data.mrr + data.commissions.collected)}
-                  </div>
-                  <p className="text-sm text-text-tertiary mt-1">MRR + Comisiones cobradas</p>
-                </div>
-                <div className="flex gap-6">
-                  <div className="text-center">
-                    <div className="text-2xl font-bold text-semantic-success">{formatMoney(data.mrr)}</div>
-                    <div className="text-xs font-semibold text-text-tertiary uppercase">Suscripciones</div>
-                  </div>
-                  <div className="text-center">
-                    <div className="text-2xl font-bold text-brand-primary">{formatMoney(data.commissions.collected)}</div>
-                    <div className="text-xs font-semibold text-text-tertiary uppercase">Comisiones</div>
-                  </div>
-                </div>
-              </div>
-            </Card>
+
 
             {/* Monthly chart */}
             <Card className="p-6 lg:p-8 mb-8">
@@ -258,8 +244,8 @@ export default function SuperadminPlatformDashboardPage() {
                         <th className="px-4 py-3">Plan</th>
                         <th className="px-4 py-3 text-center">% Fee</th>
                         <th className="px-4 py-3 text-center">Eventos</th>
-                        <th className="px-4 py-3 text-right">Volumen vendido</th>
-                        <th className="px-4 py-3 text-right">Ingreso plataforma</th>
+                        <th className="px-4 py-3 text-right">Volumen vendido (ARS)</th>
+                        <th className="px-4 py-3 text-right">Comisiones cobradas (ARS)</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border-subtle">

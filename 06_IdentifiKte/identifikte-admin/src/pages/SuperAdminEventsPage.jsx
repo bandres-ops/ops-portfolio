@@ -47,7 +47,7 @@ export default function SuperAdminEventsPage() {
   console.log("SuperAdminEventsPage: events array is", events);
 
   const formatMoney = (n) =>
-    new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'USD' }).format(n || 0);
+    new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(n || 0);
 
   return (
     <div className="min-h-screen bg-bg-app flex">

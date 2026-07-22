@@ -95,7 +95,9 @@ const createRegistrationCheckout = async (req, res, next) => {
     const tenantToken = orgQuery.rows[0]?.mp_access_token;
     const feePercent = Number(orgQuery.rows[0]?.fee_percent || 8);
 
-    if (amount > 0 && !tenantToken) {
+    const manualPaymentsEnabled = event.settings?.payment_methods?.manual?.enabled === true || event.settings?.allow_offline_payments === true;
+
+    if (amount > 0 && !tenantToken && !manualPaymentsEnabled) {
       throw new AppError('El organizador de este evento aun no configuro los metodos de pago', 400, 'MP_NOT_CONFIGURED');
     }
 
@@ -151,7 +153,7 @@ const createRegistrationCheckout = async (req, res, next) => {
           organization_id
         )
         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, 'pending', $8)
-        ON CONFLICT (event_id, email) DO UPDATE
+        ON CONFLICT (event_id, email) WHERE deleted_at IS NULL DO UPDATE
         SET full_name = EXCLUDED.full_name,
             phone = EXCLUDED.phone,
             ticket_type = EXCLUDED.ticket_type,
@@ -226,7 +228,18 @@ const createRegistrationCheckout = async (req, res, next) => {
     await client.query('COMMIT');
 
     // Make external HTTP call outside the transaction
-    if (amount > 0) {
+    if (amount > 0 && !tenantToken && manualPaymentsEnabled) {
+      // Offline payment mode: skip Mercado Pago, return pending registration
+      return res.json({
+        success: true,
+        data: {
+          checkout_url: null,
+          registration: registration,
+          payment_status: 'pending',
+          qr_code: null
+        }
+      });
+    } else if (amount > 0) {
       try {
         checkout = await mercadoPagoService.createCheckoutPreference({
           event,

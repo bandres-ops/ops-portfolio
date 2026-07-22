@@ -70,7 +70,7 @@ process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
 
 const server = http.createServer(app);
-console.log('Restarting server for max system limit update...');
+console.log('Restarting server for ON CONFLICT fix...');
 const io = new Server(server, {
   cors: corsOptions,
 });

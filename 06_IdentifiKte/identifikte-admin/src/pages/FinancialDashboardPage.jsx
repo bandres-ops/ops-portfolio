@@ -41,7 +41,7 @@ const formatMoney = (value, currency = 'ARS', fractionDigits = 0) => {
 
 const formatCount = (value) => numberFormatter.format(Number(value || 0));
 
-const StatCard = ({ icon: Icon, label, value, note, colorClass, bgClass }) => (
+const StatCard = ({ icon: Icon, label, value, note, colorClass, bgClass, breakdown }) => (
   <Card elevated hover className={`group border border-border-subtle hover:border-[${colorClass.replace('text-', '')}]/30 hover:shadow-md transition-all duration-300 bg-surface-base`}>
     <CardContent className="p-6 pt-6 flex flex-col justify-between h-full">
       <div className="flex items-start justify-between mb-2">
@@ -53,6 +53,22 @@ const StatCard = ({ icon: Icon, label, value, note, colorClass, bgClass }) => (
       <div>
         <div className="text-4xl font-bold text-text-primary tracking-tight mb-1">{value}</div>
         {note && <div className="text-xs font-semibold text-text-tertiary mt-1">{note}</div>}
+        {breakdown && (
+          <div className="mt-3 pt-3 border-t border-border-subtle text-xs space-y-1">
+            <div className="flex justify-between text-text-secondary">
+              <span>Bruto:</span>
+              <span>{breakdown.gross}</span>
+            </div>
+            <div className="flex justify-between text-semantic-danger font-medium">
+              <span>Comisión IdentifiKte ({breakdown.feePercent}%):</span>
+              <span>- {breakdown.commission}</span>
+            </div>
+            <div className="flex justify-between text-text-primary font-bold pt-1 mt-1 border-t border-border-subtle/50">
+              <span>Neto a cobrar:</span>
+              <span>{breakdown.net}</span>
+            </div>
+          </div>
+        )}
       </div>
     </CardContent>
   </Card>
@@ -390,8 +406,14 @@ export default function FinancialDashboardPage() {
                 label="Ingresos totales"
                 value={formatMoney(report.summary.totalIncome, report.summary.currency)}
                 note="Cobrado en el rango disponible"
-                colorClass="text-blue-500"
-                bgClass="bg-blue-500/10"
+                colorClass="text-brand-primary"
+                bgClass="bg-brand-primary/10"
+                breakdown={report.summary.feePercent ? {
+                  gross: formatMoney(report.summary.totalIncome, report.summary.currency),
+                  feePercent: report.summary.feePercent,
+                  commission: formatMoney(report.summary.totalIncome * (report.summary.feePercent / 100), report.summary.currency),
+                  net: formatMoney(report.summary.totalIncome * (1 - report.summary.feePercent / 100), report.summary.currency)
+                } : null}
               />
               <StatCard
                 icon={CalendarDays}
@@ -408,6 +430,12 @@ export default function FinancialDashboardPage() {
                 note={`Vs Real: ${report.summary.revenueVsProjected || 0}%`}
                 colorClass="text-purple-600"
                 bgClass="bg-purple-600/10"
+                breakdown={report.summary.feePercent ? {
+                  gross: formatMoney(report.summary.projectedRevenue, report.summary.currency),
+                  feePercent: report.summary.feePercent,
+                  commission: formatMoney(report.summary.projectedRevenue * (report.summary.feePercent / 100), report.summary.currency),
+                  net: formatMoney(report.summary.projectedRevenue * (1 - report.summary.feePercent / 100), report.summary.currency)
+                } : null}
               />
               <StatCard
                 icon={Wallet}

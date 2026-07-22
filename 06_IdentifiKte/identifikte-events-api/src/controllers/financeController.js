@@ -310,6 +310,7 @@ const getEventFinanceDashboard = async (req, res, next) => {
       [eventId]
     );
     report.summary.currency = orgRes.rows[0]?.currency || 'ARS';
+    report.summary.feePercent = orgRes.rows[0]?.fee_percent || 8;
     
     res.json({ success: true, data: report });
   } catch (err) {
@@ -492,8 +493,10 @@ const getOwnerFinanceDashboard = async (req, res, next) => {
       throw new AppError('No se encontró la organización asociada a tu cuenta', 400);
     }
 
-    const orgRes = await db.query('SELECT currency FROM organizations WHERE id = $1', [organizationId]);
+    const orgRes = await db.query('SELECT o.currency,
+          feePercent, COALESCE((p.limits->>\'marketplace_fee_percent\')::numeric, 8) AS fee_percent FROM organizations o LEFT JOIN plans p ON o.active_plan_id = p.id WHERE o.id = $1', [organizationId]);
     const currency = orgRes.rows[0]?.currency || 'ARS';
+    const feePercent = orgRes.rows[0]?.fee_percent || 8;
 
     // Get all events for this org
     const eventsResult = await db.query(`

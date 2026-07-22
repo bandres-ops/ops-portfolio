@@ -618,19 +618,15 @@ export default function PublicEventPage() {
               };
 
               if (s === 'pending') {
-                const manualPaymentsEnabled = event?.settings?.payment_methods?.manual?.enabled === true;
-                const contactEmail = event?.organization?.email_settings?.sender_email || event?.settings?.email_sender || event?.organization?.name || 'la organización';
+                const orgName = event?.organization?.name || 'la organización';
+                const contactEmail = event?.organization?.email_settings?.sender_email || event?.settings?.email_sender || 'la organización';
                 
                 config = {
                   title: 'Pago Pendiente / En Revisión',
-                  message: manualPaymentsEnabled 
-                    ? `En cuanto el equipo valide tu información y pago, te llegará el QR al correo.` 
-                    : 'Tu pago está pendiente. Es normal si elegiste pagar en efectivo.',
+                  message: `Tu pago está pendiente. En cuanto el staff de ${orgName} lo confirme te llegará automáticamente tu QR al correo.`,
                   icon: <Clock size={64} className="text-semantic-warning mb-6" />,
                   alertClass: 'bg-semantic-warning/10 border-semantic-warning/30 text-semantic-warning-dark',
-                  alertText: manualPaymentsEnabled
-                    ? `Para preguntas e inquietudes contactar a ${contactEmail}`
-                    : 'Te enviaremos tu entrada por correo una vez acreditado.',
+                  alertText: `Si tienes alguna duda escríbenos a ${contactEmail}`,
                   showWallet: false
                 };
               } else if (s === 'in_process' || s === 'authorized') {

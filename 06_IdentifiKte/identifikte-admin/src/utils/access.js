@@ -31,7 +31,7 @@ export const hasAllPermissions = (permissions, requiredPermissions = []) =>
   requiredPermissions.every((permission) => hasPermission(permissions, permission));
 
 export const canAccessScanner = (user) =>
-  Boolean(user?.staffId && hasPermission(user?.permissions, 'scanner.access'));
+  Boolean(user?.accessScope === 'admin' || user?.accessScope === 'superadmin' || user?.accessScope === 'owner' || (user?.staffId && hasPermission(user?.permissions, 'scanner.access')));
 
 export const getLandingRoute = (user) => {
   if (!user) return '/login';

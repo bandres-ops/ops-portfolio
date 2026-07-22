@@ -567,6 +567,7 @@ const getOwnerFinanceDashboard = async (req, res, next) => {
       data: {
         summary: {
           currency,
+          feePercent,
           totalIncome,
           pendingCollection: totalPending,
           projectedRevenue: totalProjected,

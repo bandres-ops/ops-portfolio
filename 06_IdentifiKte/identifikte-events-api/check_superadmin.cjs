@@ -2,8 +2,18 @@ const { Pool } = require('pg');
 const pool = new Pool({ connectionString: process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/identifikte' });
 
 async function run() {
-  const res = await pool.query("SELECT email, full_name, role FROM users WHERE organization_id = '74157bfd-00b9-4c71-a866-84548227a8b1'");
-  console.log('Users in La Lujaneta:', res.rows);
+  // Check a sample event settings for price and capacity
+  const ev = await pool.query("SELECT id, name, settings FROM events_base LIMIT 1");
+  console.log('Sample event settings:', JSON.stringify(ev.rows[0]?.settings, null, 2));
+
+  // Check registrations columns  
+  const cols = await pool.query("SELECT column_name FROM information_schema.columns WHERE table_name = 'registrations_base'");
+  console.log('Registration columns:', cols.rows.map(r => r.column_name));
+
+  // Check view definition for events and registrations
+  const views = await pool.query("SELECT viewname FROM pg_views WHERE schemaname = 'public'");
+  console.log('Views:', views.rows.map(r => r.viewname));
+
   process.exit(0);
 }
 run().catch(console.error);

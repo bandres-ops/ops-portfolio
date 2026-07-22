@@ -255,6 +255,32 @@ const getFinanceReport = async ({ eventId = null } = {}) => {
 
   const topEvent = events[0] || null;
 
+  // Calculate projected revenue per event (capacity × price)
+  const projectedResult = await db.query(
+    `
+      SELECT
+        e.id AS event_id,
+        COALESCE((e.settings->>'capacity')::int, 0) AS capacity,
+        COALESCE((e.settings->>'price')::numeric, 0) AS price
+      FROM events e
+      ${scope.clause}
+    `,
+    scope.params
+  );
+
+  const projectedMap = {};
+  let totalProjectedRevenue = 0;
+  for (const row of projectedResult.rows) {
+    const projected = toNumber(row.capacity) * toNumber(row.price);
+    projectedMap[row.event_id] = projected;
+    totalProjectedRevenue += projected;
+  }
+
+  // Enrich events with projected revenue
+  for (const evt of events) {
+    evt.projectedRevenue = projectedMap[evt.eventId] || 0;
+  }
+
   return {
     scope: eventId ? 'event' : 'superadmin',
     eventId,
@@ -264,6 +290,7 @@ const getFinanceReport = async ({ eventId = null } = {}) => {
       ticketsSold: Number.parseInt(summary.tickets_sold, 10) || 0,
       ticketsPending: Number.parseInt(summary.tickets_pending, 10) || 0,
       averagePerRegistration: toNumber(summary.average_per_registration),
+      projectedRevenue: totalProjectedRevenue,
     },
     topEvent,
     monthly,
@@ -297,6 +324,233 @@ const getSuperadminFinanceDashboard = async (req, res, next) => {
   }
 };
 
+// GET /api/superadmin/platform-dashboard
+const getSuperadminPlatformDashboard = async (req, res, next) => {
+  try {
+    // 1. MRR from active subscriptions
+    const mrrResult = await db.query(`
+      SELECT COALESCE(SUM(p.price), 0) AS mrr
+      FROM subscriptions s
+      INNER JOIN plans p ON s.plan_id = p.id
+      WHERE s.status = 'active'
+    `);
+
+    // 2. Commission revenue (marketplace fee) across ALL organizations
+    const commissionResult = await db.query(`
+      SELECT
+        COALESCE(SUM(
+          r.ticket_price * COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 8) / 100
+        ) FILTER (WHERE r.payment_status = 'paid'), 0) AS commissions_collected,
+        COALESCE(SUM(
+          r.ticket_price * COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 8) / 100
+        ) FILTER (WHERE r.payment_status = 'pending'), 0) AS commissions_pending,
+        COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'paid'), 0) AS total_volume_paid,
+        COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'pending'), 0) AS total_volume_pending,
+        COUNT(*) FILTER (WHERE r.payment_status = 'paid' AND r.ticket_price > 0) AS total_tickets_sold,
+        COUNT(*) FILTER (WHERE r.payment_status = 'pending' AND r.ticket_price > 0) AS total_tickets_pending
+      FROM registrations r
+      INNER JOIN events e ON e.id = r.event_id
+      LEFT JOIN organizations o ON e.organization_id = o.id
+      LEFT JOIN plans p ON o.active_plan_id = p.id
+    `);
+
+    // 3. Platform counts
+    const countsResult = await db.query(`
+      SELECT
+        (SELECT COUNT(*) FROM organizations) AS total_organizations,
+        (SELECT COUNT(*) FROM events WHERE status = 'active') AS total_active_events,
+        (SELECT COUNT(*) FROM events) AS total_events
+    `);
+
+    // 4. Monthly commissions (last 12 months)
+    const monthlyResult = await db.query(`
+      WITH months AS (
+        SELECT generate_series(
+          date_trunc('month', NOW()) - INTERVAL '11 months',
+          date_trunc('month', NOW()),
+          INTERVAL '1 month'
+        ) AS month_start
+      ),
+      monthly_data AS (
+        SELECT
+          date_trunc('month', COALESCE(r.paid_at, r.created_at)) AS month_start,
+          COALESCE(SUM(
+            r.ticket_price * COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 8) / 100
+          ) FILTER (WHERE r.payment_status = 'paid'), 0) AS commissions,
+          COALESCE(SUM(
+            r.ticket_price * COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 8) / 100
+          ) FILTER (WHERE r.payment_status = 'pending'), 0) AS commissions_pending,
+          COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'paid'), 0) AS volume
+        FROM registrations r
+        INNER JOIN events e ON e.id = r.event_id
+        LEFT JOIN organizations o ON e.organization_id = o.id
+        LEFT JOIN plans p ON o.active_plan_id = p.id
+        WHERE r.payment_status IN ('paid', 'pending')
+        GROUP BY 1
+      )
+      SELECT
+        m.month_start,
+        COALESCE(d.commissions, 0) AS commissions,
+        COALESCE(d.commissions_pending, 0) AS commissions_pending,
+        COALESCE(d.volume, 0) AS volume
+      FROM months m
+      LEFT JOIN monthly_data d ON d.month_start = m.month_start
+      ORDER BY m.month_start
+    `);
+
+    // 5. Organization ranking by revenue generated for platform
+    const orgRankingResult = await db.query(`
+      SELECT
+        o.id AS org_id,
+        o.name AS org_name,
+        COALESCE(p.name, 'Sin plan') AS plan_name,
+        COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 8) AS fee_percent,
+        COUNT(DISTINCT e.id) AS event_count,
+        COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'paid'), 0) AS total_volume,
+        COALESCE(SUM(
+          r.ticket_price * COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 8) / 100
+        ) FILTER (WHERE r.payment_status = 'paid'), 0) AS platform_revenue
+      FROM organizations o
+      LEFT JOIN plans p ON o.active_plan_id = p.id
+      LEFT JOIN events e ON e.organization_id = o.id
+      LEFT JOIN registrations r ON r.event_id = e.id
+      GROUP BY o.id, o.name, p.name, p.limits
+      ORDER BY platform_revenue DESC
+    `);
+
+    const commission = commissionResult.rows[0] || {};
+    const counts = countsResult.rows[0] || {};
+
+    res.json({
+      success: true,
+      data: {
+        mrr: toNumber(mrrResult.rows[0]?.mrr),
+        commissions: {
+          collected: toNumber(commission.commissions_collected),
+          pending: toNumber(commission.commissions_pending),
+          totalVolumePaid: toNumber(commission.total_volume_paid),
+          totalVolumePending: toNumber(commission.total_volume_pending),
+          totalTicketsSold: parseInt(commission.total_tickets_sold, 10) || 0,
+          totalTicketsPending: parseInt(commission.total_tickets_pending, 10) || 0,
+        },
+        counts: {
+          organizations: parseInt(counts.total_organizations, 10) || 0,
+          activeEvents: parseInt(counts.total_active_events, 10) || 0,
+          totalEvents: parseInt(counts.total_events, 10) || 0,
+        },
+        monthly: monthlyResult.rows.map(row => ({
+          month: row.month_start,
+          label: normalizeMonthLabel(row.month_start),
+          commissions: toNumber(row.commissions),
+          commissionsPending: toNumber(row.commissions_pending),
+          volume: toNumber(row.volume),
+        })),
+        organizationRanking: orgRankingResult.rows.map(row => ({
+          orgId: row.org_id,
+          orgName: row.org_name,
+          planName: row.plan_name,
+          feePercent: toNumber(row.fee_percent),
+          eventCount: parseInt(row.event_count, 10) || 0,
+          totalVolume: toNumber(row.total_volume),
+          platformRevenue: toNumber(row.platform_revenue),
+        })),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// GET /api/owner/finance-dashboard — consolidated org-level report
+const getOwnerFinanceDashboard = async (req, res, next) => {
+  try {
+    const organizationId = req.user.organizationId;
+    if (!organizationId) {
+      throw new AppError('No se encontró la organización asociada a tu cuenta', 400);
+    }
+
+    // Get all events for this org
+    const eventsResult = await db.query(`
+      SELECT
+        e.id AS event_id,
+        e.name AS event_name,
+        e.status AS event_status,
+        COALESCE((e.settings->>'capacity')::int, 0) AS capacity,
+        COALESCE((e.settings->>'price')::numeric, 0) AS price,
+        COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'paid'), 0) AS income,
+        COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'pending'), 0) AS pending,
+        COUNT(*) FILTER (WHERE r.payment_status = 'paid' AND r.ticket_price > 0) AS tickets_sold,
+        COUNT(*) FILTER (WHERE r.payment_status = 'pending' AND r.ticket_price > 0) AS tickets_pending,
+        COUNT(*) AS total_registrations
+      FROM events e
+      LEFT JOIN registrations r ON r.event_id = e.id
+      WHERE e.organization_id = $1
+      GROUP BY e.id, e.name, e.status, e.settings
+      ORDER BY income DESC
+    `, [organizationId]);
+
+    let totalIncome = 0;
+    let totalPending = 0;
+    let totalProjected = 0;
+    let totalTicketsSold = 0;
+    let totalTicketsPending = 0;
+    let totalRegistrations = 0;
+
+    const events = eventsResult.rows.map(row => {
+      const projected = toNumber(row.capacity) * toNumber(row.price);
+      const income = toNumber(row.income);
+      const pending = toNumber(row.pending);
+      const sold = parseInt(row.tickets_sold, 10) || 0;
+      const pendingTickets = parseInt(row.tickets_pending, 10) || 0;
+      const regs = parseInt(row.total_registrations, 10) || 0;
+
+      totalIncome += income;
+      totalPending += pending;
+      totalProjected += projected;
+      totalTicketsSold += sold;
+      totalTicketsPending += pendingTickets;
+      totalRegistrations += regs;
+
+      return {
+        eventId: row.event_id,
+        eventName: row.event_name,
+        eventStatus: row.event_status,
+        capacity: parseInt(row.capacity, 10) || 0,
+        price: toNumber(row.price),
+        income,
+        pending,
+        projectedRevenue: projected,
+        ticketsSold: sold,
+        ticketsPending: pendingTickets,
+        totalRegistrations: regs,
+        occupancyPercent: parseInt(row.capacity, 10) > 0
+          ? Math.round((regs / parseInt(row.capacity, 10)) * 100)
+          : 0,
+      };
+    });
+
+    res.json({
+      success: true,
+      data: {
+        summary: {
+          totalIncome,
+          totalPending,
+          totalProjected,
+          totalTicketsSold,
+          totalTicketsPending,
+          totalRegistrations,
+          revenueVsProjected: totalProjected > 0
+            ? Math.round((totalIncome / totalProjected) * 100)
+            : 0,
+        },
+        events,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 const exportSuperadminFinanceDashboard = async (req, res, next) => {
   try {
     const report = await getFinanceReport();
@@ -318,4 +572,6 @@ module.exports = {
   getEventFinanceDashboard,
   getSuperadminFinanceDashboard,
   exportSuperadminFinanceDashboard,
+  getSuperadminPlatformDashboard,
+  getOwnerFinanceDashboard,
 };

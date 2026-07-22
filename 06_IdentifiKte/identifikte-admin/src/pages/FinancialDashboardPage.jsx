@@ -243,9 +243,14 @@ export default function FinancialDashboardPage() {
       setError('');
 
       try {
-        const url = isEventView
-          ? `/api/events/${eventId}/finance-dashboard`
-          : '/api/superadmin/finance-dashboard';
+        let url = '';
+        if (isEventView) {
+          url = `/api/events/${eventId}/finance-dashboard`;
+        } else {
+          // If no event view and accessScope is not superadmin (meaning owner), fetch owner dashboard
+          url = '/api/superadmin/owner-finance-dashboard';
+        }
+        
         const response = await api.get(url);
 
         if (cancelled) return;
@@ -385,6 +390,14 @@ export default function FinancialDashboardPage() {
                 note={displayEventNote}
                 colorClass="text-brand-primary"
                 bgClass="bg-brand-primary/10"
+              />
+              <StatCard
+                icon={TrendingUp}
+                label="Ingreso Proyectado"
+                value={formatMoney(report.summary.projectedRevenue)}
+                note={`Vs Real: ${report.summary.revenueVsProjected || 0}%`}
+                colorClass="text-purple-600"
+                bgClass="bg-purple-600/10"
               />
               <StatCard
                 icon={Wallet}

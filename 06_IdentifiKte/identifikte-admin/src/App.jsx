@@ -20,6 +20,7 @@ const OperationalMapPage = lazy(() => import('./pages/OperationalMapPage'));
 const StaffScannerPage = lazy(() => import('./pages/StaffScannerPage'));
 const PublicEventPage = lazy(() => import('./pages/PublicEventPage'));
 const ConfigurationPage = lazy(() => import('./pages/ConfigurationPage'));
+const SuperadminPlatformDashboardPage = lazy(() => import('./pages/SuperadminPlatformDashboardPage'));
 const SuperAdminEventsPage = lazy(() => import('./pages/SuperAdminEventsPage'));
 
 const SaaSSettingsLayout = lazy(() => import('./components/layout/SaaSSettingsLayout'));
@@ -190,6 +191,14 @@ function AppRoutes() {
           path="/superadmin/reports"
           element={(
             <ProtectedRoute scope="superadmin">
+              <SuperadminPlatformDashboardPage />
+            </ProtectedRoute>
+          )}
+        />
+        <Route
+          path="/reports"
+          element={(
+            <ProtectedRoute scope={['admin', 'owner']}>
               <FinancialDashboardPage />
             </ProtectedRoute>
           )}

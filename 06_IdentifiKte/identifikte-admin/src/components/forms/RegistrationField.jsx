@@ -25,7 +25,6 @@ export default function RegistrationField({
 
   const isDisplay = field.type === 'heading' || field.type === 'paragraph';
 
-  // Render Display Fields (Heading / Paragraph)
   if (isDisplay) {
     const { richText } = field;
     const style = richText ? {

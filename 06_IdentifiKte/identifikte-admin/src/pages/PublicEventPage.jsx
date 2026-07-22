@@ -465,6 +465,10 @@ export default function PublicEventPage() {
     return finalFields;
   }, [currentSection]);
 
+  const hasPaymentTotalField = useMemo(() => {
+    return schema?.sections?.some(s => s.fields?.some(f => f.type === 'payment_total')) || false;
+  }, [schema]);
+
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen gap-4 bg-surface-overlay p-8 text-center text-text-secondary">
@@ -742,6 +746,27 @@ export default function PublicEventPage() {
                     const isVisible = evaluateFieldLogic(item.logic, formData);
                     if (!isVisible) return null;
 
+                    if (item.type === 'payment_total') {
+                      if (totalAmount <= 0) return null;
+                      return (
+                        <div key={item.id} className="bg-[#0a0a0a] border border-[#22c55e]/30 rounded-xl overflow-hidden shadow-[0_0_15px_rgba(34,197,94,0.1)]">
+                          <div className="flex items-center justify-between px-5 py-4 bg-[#22c55e]/10">
+                            <span className="text-sm font-bold text-text-secondary uppercase tracking-widest">Total a pagar</span>
+                            <span className="text-xl font-black text-[#22c55e]">{currencyFormatter.format(totalAmount)}</span>
+                          </div>
+                          {isLastStep && schema.paymentInfo && (
+                            <div className="p-5 border-t border-[#22c55e]/20">
+                              <h4 className="flex items-center gap-2 mb-3 text-text-primary font-bold text-sm uppercase tracking-wide">
+                                <BadgeDollarSign size={18} className="text-[#22c55e]" />
+                                Instrucciones de Pago
+                              </h4>
+                              <p className="whitespace-pre-wrap text-text-secondary text-sm leading-relaxed">{schema.paymentInfo}</p>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    }
+
                     return (
                       <RegistrationField
                         key={item.id}
@@ -758,8 +783,8 @@ export default function PublicEventPage() {
 
 
 
-                {/* Total y pago reubicado al final del formulario por petición del usuario */}
-                {totalAmount > 0 && (
+                {/* Total y pago reubicado al final del formulario si no se insertó dinámicamente */}
+                {!hasPaymentTotalField && totalAmount > 0 && (
                   <div className="mb-8 bg-[#0a0a0a] border border-[#22c55e]/30 rounded-xl overflow-hidden shadow-[0_0_15px_rgba(34,197,94,0.1)]">
                     <div className="flex items-center justify-between px-5 py-4 bg-[#22c55e]/10">
                       <span className="text-sm font-bold text-text-secondary uppercase tracking-widest">Total a pagar</span>

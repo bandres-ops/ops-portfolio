@@ -70,6 +70,7 @@ process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
 
 const server = http.createServer(app);
+console.log('Restarting server for schema update...');
 const io = new Server(server, {
   cors: corsOptions,
 });

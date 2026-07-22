@@ -134,7 +134,7 @@ const normalizeFieldObject = (field, index) => {
     return {
       id: String(field.id || crypto.randomUUID()),
       key: String(field.key || `display_${index}`),
-      label: String(field.label || (type === 'heading' ? 'Encabezado' : 'Párrafo')).trim(),
+      label: String(field.label || (type === 'heading' ? 'Encabezado' : type === 'payment_total' ? 'Resumen de Pago' : 'Párrafo')).trim(),
       type,
       required: false, placeholder: '', helpText: '',
       order: Number.isInteger(field.order) ? field.order : index,
@@ -379,7 +379,7 @@ export const createFieldTemplate = (type = 'text', order = 0) => {
     return {
       id: crypto.randomUUID(),
       key: `display_${order + 1}`,
-      label: type === 'heading' ? 'Nuevo encabezado' : 'Nuevo párrafo',
+      label: type === 'heading' ? 'Nuevo encabezado' : type === 'payment_total' ? 'Resumen de Pago' : 'Nuevo párrafo',
       type,
       required: false, placeholder: '', helpText: '',
       order, system: false, locked: false, options: [],

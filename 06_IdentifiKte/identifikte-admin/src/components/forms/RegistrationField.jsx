@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import DOMPurify from 'dompurify';
 import { UploadCloud, X, FileText, Image as ImageIcon, Eye, EyeOff, Check } from 'lucide-react';
+import { validateFile } from '../../utils/fileValidation';
 
 const getOptionLabel = (field) => (field.type === 'checkbox' ? field.label : field.placeholder || field.label);
 
@@ -70,6 +71,11 @@ export default function RegistrationField({
     if (!onChange || disabled || readOnly) return;
     const file = e.dataTransfer.files[0];
     if (file) {
+      const { isValid, error } = validateFile(file, { maxSizeMB: 5 });
+      if (!isValid) {
+        alert(error);
+        return;
+      }
       onChange(field.key, file);
     }
   };

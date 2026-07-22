@@ -1,6 +1,8 @@
 const XLSX = require('xlsx');
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
+const { getConsumedOptions } = require('../services/registrationCore');
+const { normalizeRegistrationFormSchema } = require('../services/registrationFormSchema');
 
 const MAX_EXPORT_ROWS = 100;
 const DEFAULT_EXPORT_ROWS = 50;
@@ -255,11 +257,12 @@ const getFinanceReport = async ({ eventId = null } = {}) => {
 
   const topEvent = events[0] || null;
 
-  // Calculate projected revenue per event (capacity × price)
+  // Calculate projected revenue and add-ons metrics
   const projectedResult = await db.query(
     `
       SELECT
         e.id AS event_id,
+        e.registration_form_schema,
         COALESCE((e.settings->>'capacity')::int, 0) AS capacity,
         COALESCE((e.settings->>'price')::numeric, 0) AS price
       FROM events e
@@ -270,12 +273,74 @@ const getFinanceReport = async ({ eventId = null } = {}) => {
 
   const projectedMap = {};
   let totalProjectedRevenue = 0;
+  
+  // Add-ons data
+  let addonsIncome = 0;
+  let addonsProjected = 0;
+  let addonDetails = [];
+
   for (const row of projectedResult.rows) {
-    const eventStats = events.find(e => String(e.eventId) === String(row.event_id));
-    const avgPrice = eventStats?.averagePerRegistration > 0 ? eventStats.averagePerRegistration : toNumber(row.price);
-    const projected = toNumber(row.capacity) * avgPrice;
+    // 1. Base Projection
+    const basePrice = toNumber(row.price);
+    const projected = toNumber(row.capacity) * basePrice;
     projectedMap[row.event_id] = projected;
     totalProjectedRevenue += projected;
+    
+    // 2. Add-ons metrics
+    try {
+      const schema = normalizeRegistrationFormSchema(row.registration_form_schema);
+      const consumed = await getConsumedOptions(db, row.event_id);
+      
+      for (const field of schema.fields) {
+        if (['select', 'radio'].includes(field.type)) {
+          for (const option of (field.options || [])) {
+            if (option.price > 0) {
+              const count = consumed[field.key]?.[option.value] || 0;
+              const income = count * option.price;
+              const limitToUse = option.limit != null ? option.limit : (count > 0 ? count : 0);
+              const projectedAddon = limitToUse * option.price;
+              
+              addonsIncome += income;
+              addonsProjected += projectedAddon;
+              
+              if (limitToUse > 0 || count > 0) {
+                addonDetails.push({
+                   eventId: row.event_id,
+                   name: `${field.label}: ${option.label}`,
+                   price: option.price,
+                   limit: option.limit != null ? option.limit : null,
+                   consumed: count,
+                   income,
+                   projected: projectedAddon
+                });
+              }
+            }
+          }
+        } else if (field.type === 'checkbox' && field.price > 0) {
+           const count = consumed[field.key]?.count || 0;
+           const income = count * field.price;
+           const limitToUse = field.limit != null ? field.limit : (count > 0 ? count : 0);
+           const projectedAddon = limitToUse * field.price;
+           
+           addonsIncome += income;
+           addonsProjected += projectedAddon;
+           
+           if (limitToUse > 0 || count > 0) {
+             addonDetails.push({
+                eventId: row.event_id,
+                name: field.label,
+                price: field.price,
+                limit: field.limit != null ? field.limit : null,
+                consumed: count,
+                income,
+                projected: projectedAddon
+             });
+           }
+        }
+      }
+    } catch (err) {
+      // Ignore schema parse errors
+    }
   }
 
   // Enrich events with projected revenue
@@ -293,6 +358,11 @@ const getFinanceReport = async ({ eventId = null } = {}) => {
       ticketsPending: Number.parseInt(summary.tickets_pending, 10) || 0,
       averagePerRegistration: toNumber(summary.average_per_registration),
       projectedRevenue: totalProjectedRevenue,
+    },
+    addons: {
+      income: addonsIncome,
+      projected: addonsProjected,
+      details: addonDetails
     },
     topEvent,
     monthly,

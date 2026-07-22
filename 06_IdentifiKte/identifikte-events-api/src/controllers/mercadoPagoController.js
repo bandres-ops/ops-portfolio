@@ -4,7 +4,7 @@ const { normalizeRegistrationFormSchema, validateRegistrationSubmission } = requ
 const { ensureRegistrationQrCode } = require('../services/registrationQrCode');
 const { queueRegistrationQrEmail } = require('../services/registrationEmail');
 const { queuePendingPaymentEmail } = require('../services/pendingPaymentEmail');
-const { ensureGuestAccount, loadLockedEventWithCapacity } = require('../services/registrationCore');
+const { ensureGuestAccount, loadLockedEventWithCapacity, getConsumedOptions } = require('../services/registrationCore');
 const { checkOrgLimit } = require('../middleware/checkLimits');
 const mercadoPagoService = require('../services/mercadoPagoService');
 const { logger } = require('../config/logger');
@@ -73,6 +73,32 @@ const createRegistrationCheckout = async (req, res, next) => {
     }
 
     const { coreValues, additionalData } = validateRegistrationSubmission(normalizedSchema, req.body);
+    
+    // Validate consumed options (Inventory/Limits Check)
+    const consumedOptions = await getConsumedOptions(client, event.id);
+    for (const field of normalizedSchema.fields) {
+      if (['select', 'radio'].includes(field.type)) {
+        const selectedVal = additionalData[field.key];
+        if (selectedVal) {
+          const option = field.options?.find(o => String(o.value) === String(selectedVal));
+          if (option && option.limit != null) {
+            const consumed = consumedOptions[field.key]?.[option.value] || 0;
+            if (consumed >= option.limit) {
+              throw new AppError(`La opción "${option.label}" se encuentra agotada.`, 409, 'OPTION_SOLD_OUT');
+            }
+          }
+        }
+      } else if (field.type === 'checkbox') {
+        const isChecked = additionalData[field.key];
+        if (isChecked && field.limit != null) {
+          const consumed = consumedOptions[field.key]?.count || 0;
+          if (consumed >= field.limit) {
+            throw new AppError(`La opción "${field.label}" se encuentra agotada.`, 409, 'OPTION_SOLD_OUT');
+          }
+        }
+      }
+    }
+    
     const calculateRegistrationTotal = require('../services/registrationFormSchema').calculateRegistrationTotal;
     // SECURITY FIX: Execute mathematical calculations ONLY on strictly validated and sanitized Zod data, NEVER on raw req.body
     const combinedValidData = { ...coreValues, ...additionalData };

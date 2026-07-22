@@ -26,6 +26,7 @@ const cloneFieldForEditor = (field) => ({
   max: field.max ?? '',
   step: field.step ?? '',
   price: field.price ?? '',
+  limit: field.limit ?? '',
   system: Boolean(field.system),
   logic: field.logic || null,
   richText: field.richText || null,
@@ -51,6 +52,7 @@ const createEditorField = (form, fallbackId) => {
     max: form.max === '' || form.max == null ? null : Number(form.max),
     step: form.step === '' || form.step == null ? null : Number(form.step),
     price: form.price === '' || form.price == null ? null : Number(form.price),
+    limit: form.limit === '' || form.limit == null ? null : parseInt(Number(form.limit)),
     system: Boolean(form.system),
     logic: form.logic || null,
     richText: form.richText || null,
@@ -218,26 +220,42 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
                 className="w-full min-h-[110px] px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm resize-y"
                 value={form.optionsText}
                 onChange={(e) => setForm({ ...form, optionsText: e.target.value })}
-                placeholder="Buenos Aires&#10;Córdoba&#10;VIP|5000"
+                placeholder="Buenos Aires&#10;Córdoba&#10;Transporte|15000|100"
               />
               <small className="text-xs text-text-tertiary">
-                Escribe una opción por línea. Si tiene un costo adicional, agrega <code className="bg-surface-overlay px-1 rounded">|precio</code> al final (ej: <code className="bg-surface-overlay px-1 rounded">VIP|5000</code>).
+                Escribe una opción por línea. Para agregar costo y/o límite de cupos, agrega <code className="bg-surface-overlay px-1 rounded">|precio|cupos</code> al final (ej: <code className="bg-surface-overlay px-1 rounded">Transporte|15000|100</code>).
               </small>
             </div>
           )}
 
           {(form.type === 'checkbox' || form.type === 'number') && (
-            <div className="flex flex-col gap-2">
-              <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Precio (Opcional)</label>
-              <input
-                type="number"
-                className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
-                value={form.price}
-                onChange={(e) => setForm({ ...form, price: e.target.value })}
-                placeholder="Ej: 5000"
-              />
-              <small className="text-xs text-text-tertiary">{form.type === 'number' ? 'Se multiplicará por la cantidad ingresada.' : 'Se sumará al total si se marca.'}</small>
-            </div>
+            <>
+              <div className="flex flex-col gap-2">
+                <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Precio (Opcional)</label>
+                <input
+                  type="number"
+                  className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
+                  value={form.price}
+                  onChange={(e) => setForm({ ...form, price: e.target.value })}
+                  placeholder="Ej: 5000"
+                />
+                <small className="text-xs text-text-tertiary">{form.type === 'number' ? 'Se multiplicará por la cantidad ingresada.' : 'Se sumará al total si se marca.'}</small>
+              </div>
+              
+              {form.type === 'checkbox' && (
+                <div className="flex flex-col gap-2">
+                  <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Cupos máximos (Opcional)</label>
+                  <input
+                    type="number"
+                    className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
+                    value={form.limit}
+                    onChange={(e) => setForm({ ...form, limit: e.target.value })}
+                    placeholder="Ej: 100"
+                  />
+                  <small className="text-xs text-text-tertiary">Si se define, la opción se agotará al llegar a este límite.</small>
+                </div>
+              )}
+            </>
           )}
 
           {!isDisplay && (

@@ -14,6 +14,7 @@ export default function RegistrationField({
   readOnly = false,
   showSystemBadge = false,
   darkContext = false,
+  consumedOptions = {},
 }) {
   const [showPassword, setShowPassword] = useState(false);
 
@@ -198,40 +199,51 @@ export default function RegistrationField({
       ) : field.type === 'select' ? (
         <select id={`field-${field.id}`} value={value ?? ''} onChange={handleInputChange} {...sharedProps}>
           <option value="">Seleccionar...</option>
-          {(field.options || []).map((option) => (
-            <option key={option.id || option.value} value={option.value}>
-              {option.label} {option.price ? `(+${currencyFormatter(option.price)})` : ''}
-            </option>
-          ))}
+          {(field.options || []).map((option) => {
+            const consumed = consumedOptions[field.key]?.[option.value] || 0;
+            const isAgotado = option.limit != null && consumed >= option.limit;
+            return (
+              <option key={option.id || option.value} value={option.value} disabled={isAgotado}>
+                {option.label} {option.price ? `(+${currencyFormatter(option.price)})` : ''} {isAgotado ? '(Agotado)' : ''}
+              </option>
+            );
+          })}
         </select>
       ) : field.type === 'radio' ? (
         <div className="flex flex-col gap-2">
-          {(field.options || []).map((option) => (
-            <label key={option.id || option.value} className="flex items-center gap-2 cursor-pointer text-sm text-text-primary">
-              <input
-                type="radio"
-                name={field.key}
-                checked={String(value ?? '') === option.value}
-                value={option.value}
-                onChange={handleInputChange}
-                disabled={disabled}
-                className="m-0 cursor-pointer text-brand-primary focus:ring-brand-primary"
-              />
-              <span>{option.label} {option.price ? `(+${currencyFormatter(option.price)})` : ''}</span>
-            </label>
-          ))}
+          {(field.options || []).map((option) => {
+            const consumed = consumedOptions[field.key]?.[option.value] || 0;
+            const isAgotado = option.limit != null && consumed >= option.limit;
+            return (
+              <label key={option.id || option.value} className={`flex items-center gap-2 cursor-pointer text-sm ${isAgotado ? 'text-text-tertiary opacity-50' : 'text-text-primary'}`}>
+                <input
+                  type="radio"
+                  name={field.key}
+                  checked={String(value ?? '') === option.value}
+                  value={option.value}
+                  onChange={handleInputChange}
+                  disabled={disabled || isAgotado}
+                  className="m-0 cursor-pointer text-brand-primary focus:ring-brand-primary disabled:opacity-50"
+                />
+                <span>{option.label} {option.price ? `(+${currencyFormatter(option.price)})` : ''} {isAgotado ? '(Agotado)' : ''}</span>
+              </label>
+            );
+          })}
         </div>
       ) : field.type === 'checkbox' ? (
-        <label className="flex items-start gap-2 cursor-pointer text-sm text-text-primary -mt-1">
+        <label className={`flex items-start gap-2 cursor-pointer text-sm -mt-1 ${field.limit != null && (consumedOptions[field.key]?.count || 0) >= field.limit ? 'text-text-tertiary opacity-50' : 'text-text-primary'}`}>
           <input
             id={`field-${field.id}`}
             type="checkbox"
             checked={Boolean(value)}
             onChange={handleInputChange}
-            disabled={disabled}
-            className="mt-1 cursor-pointer text-brand-primary focus:ring-brand-primary rounded"
+            disabled={disabled || (field.limit != null && (consumedOptions[field.key]?.count || 0) >= field.limit)}
+            className="mt-1 cursor-pointer text-brand-primary focus:ring-brand-primary rounded disabled:opacity-50"
           />
-          <span>{getOptionLabel(field)} {field.price ? `(+${currencyFormatter(field.price)})` : ''}</span>
+          <span>
+            {getOptionLabel(field)} {field.price ? `(+${currencyFormatter(field.price)})` : ''} 
+            {field.limit != null && (consumedOptions[field.key]?.count || 0) >= field.limit ? ' (Agotado)' : ''}
+          </span>
         </label>
       ) : field.type === 'file' ? (
         <div className="w-full">

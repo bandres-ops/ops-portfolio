@@ -18,6 +18,7 @@ import {
   Ticket,
   TrendingUp,
   Wallet,
+  PlusCircle,
 } from 'lucide-react';
 
 const numberFormatter = new Intl.NumberFormat('es-AR');
@@ -313,11 +314,11 @@ export default function FinancialDashboardPage() {
     : formatMoney(topEvent?.income, report?.summary?.currency);
 
   const displayEventLabel = isEventView
-    ? 'Ingresos del evento'
+    ? (report?.events?.[0]?.eventName || 'Ingresos del evento')
     : 'Ingresos por evento';
 
   const displayEventNote = isEventView
-    ? 'Total cobrado'
+    ? 'Total cobrado en este evento'
     : (topEvent?.eventName || 'Sin eventos');
 
   const handleExport = async (format) => {
@@ -363,10 +364,12 @@ export default function FinancialDashboardPage() {
           </div>
           
           <div className="flex items-center gap-3">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-border-default bg-surface-elevated text-text-primary text-sm font-bold shadow-sm">
-              <ArrowUpRight size={18} className="text-brand-primary" />
-              <span>{isEventView ? 'Acceso por evento' : 'Vista consolidada'}</span>
-            </div>
+            {!isEventView && (
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-border-default bg-surface-elevated text-text-primary text-sm font-bold shadow-sm">
+                <ArrowUpRight size={18} className="text-brand-primary" />
+                <span>Vista consolidada</span>
+              </div>
+            )}
             
             {!isEventView && (
               <div className="flex items-center gap-2">
@@ -435,6 +438,20 @@ export default function FinancialDashboardPage() {
                   feePercent: report.summary.feePercent,
                   commission: formatMoney(report.summary.projectedRevenue * (report.summary.feePercent / 100), report.summary.currency),
                   net: formatMoney(report.summary.projectedRevenue * (1 - report.summary.feePercent / 100), report.summary.currency)
+                } : null}
+              />
+              <StatCard
+                icon={PlusCircle}
+                label="Ingresos por Adicionales"
+                value={formatMoney(report.addons?.income || 0, report.summary.currency)}
+                note={`Proyectado: ${formatMoney(report.addons?.projected || 0, report.summary.currency)}`}
+                colorClass="text-[#10b981]"
+                bgClass="bg-[#10b981]/10"
+                breakdown={report.summary.feePercent ? {
+                  gross: formatMoney(report.addons?.income || 0, report.summary.currency),
+                  feePercent: report.summary.feePercent,
+                  commission: formatMoney((report.addons?.income || 0) * (report.summary.feePercent / 100), report.summary.currency),
+                  net: formatMoney((report.addons?.income || 0) * (1 - report.summary.feePercent / 100), report.summary.currency)
                 } : null}
               />
               <StatCard
@@ -511,62 +528,132 @@ export default function FinancialDashboardPage() {
               </SectionCard>
             </div>
 
-            <Card className="flex flex-col overflow-hidden bg-surface-elevated">
-              <div className="p-6 border-b border-border-default">
-                <h2 className="text-lg font-bold text-text-primary">Detalle por evento</h2>
-                <p className="text-sm text-text-secondary mt-1">Ingresos, entradas vendidas y pendientes de los eventos incluidos.</p>
-              </div>
-
-              {report.events.length === 0 ? (
-                <div className="flex items-center justify-center h-32 text-text-secondary text-sm">
-                  Sin datos disponibles
+            {report.addons?.details?.length > 0 && (
+              <Card className="flex flex-col overflow-hidden bg-surface-elevated mb-10 border-brand-primary/20 shadow-sm">
+                <div className="p-6 border-b border-border-default bg-brand-primary/5">
+                  <h2 className="text-lg font-bold text-text-primary flex items-center gap-2">
+                    <PlusCircle size={20} className="text-brand-primary" />
+                    Estado de Adicionales (Stock)
+                  </h2>
+                  <p className="text-sm text-text-secondary mt-1">Ventas, disponibilidad y recaudación de opciones extra del formulario.</p>
                 </div>
-              ) : (
-                <div 
-                  ref={parentRef}
-                  className="p-0 overflow-auto max-h-[500px]"
-                >
-                  <table className="w-full text-sm text-left text-text-secondary block md:table md:min-w-[800px]">
-                    <thead className="hidden md:table-header-group text-xs text-text-tertiary uppercase bg-surface-base border-b border-border-default sticky top-0 z-10">
+                <div className="p-0 overflow-x-auto">
+                  <table className="w-full text-sm text-left text-text-secondary">
+                    <thead className="text-xs text-text-tertiary uppercase bg-surface-base border-b border-border-default">
                       <tr>
-                        <th className="px-6 py-4 font-bold">Evento</th>
-                        <th className="px-6 py-4 font-bold">Estado</th>
-                        <th className="px-6 py-4 font-bold">Ingresos</th>
-                        <th className="px-6 py-4 font-bold">Pendientes</th>
-                        <th className="px-6 py-4 font-bold">Vendidos</th>
-                        <th className="px-6 py-4 font-bold">Promedio</th>
+                        <th className="px-6 py-4 font-bold whitespace-nowrap">Opción Extra</th>
+                        <th className="px-6 py-4 font-bold whitespace-nowrap">Progreso de Cupos</th>
+                        <th className="px-6 py-4 font-bold whitespace-nowrap">Recaudado</th>
+                        <th className="px-6 py-4 font-bold whitespace-nowrap hidden sm:table-cell">Proyección Total</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border-subtle bg-surface-white">
-                      {rowVirtualizer.getVirtualItems().length > 0 && (
-                        <tr style={{ height: `${rowVirtualizer.getVirtualItems()[0].start}px` }} />
-                      )}
-                      {rowVirtualizer.getVirtualItems().map((virtualRow) => {
-                        const row = report.events[virtualRow.index];
+                      {report.addons.details.map((addon, i) => {
+                        const hasLimit = addon.limit != null;
+                        const percentage = hasLimit && addon.limit > 0 ? Math.min(100, Math.round((addon.consumed / addon.limit) * 100)) : 0;
+                        
                         return (
-                          <tr 
-                            key={row.eventId} 
-                            ref={rowVirtualizer.measureElement}
-                            data-index={virtualRow.index}
-                            className="hover:bg-surface-overlay transition-colors"
-                          >
-                            <td className="block md:table-cell px-0 md:px-6 py-2 md:py-4 font-bold text-text-primary"><div className="md:hidden text-xs text-text-tertiary uppercase mb-1">Evento</div>{row.eventName}</td>
-                            <td className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-text-tertiary">{row.eventStatus}</td>
-                            <td className="px-6 py-4 font-bold text-brand-primary">{formatMoney(row.income, report?.summary?.currency)}</td>
-                            <td className="px-6 py-4 font-semibold">{formatMoney(row.pendingCollection, report?.summary?.currency)}</td>
-                            <td className="px-6 py-4 font-bold">{formatCount(row.ticketsSold)}</td>
-                            <td className="px-6 py-4 text-text-tertiary">{formatMoney(row.averagePerRegistration, report?.summary?.currency, 2)}</td>
+                          <tr key={i} className="hover:bg-surface-overlay transition-colors">
+                            <td className="px-6 py-4">
+                              <p className="font-bold text-text-primary mb-1">{addon.name}</p>
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-surface-base text-text-tertiary border border-border-default">
+                                {formatMoney(addon.price, report?.summary?.currency)} C/U
+                              </span>
+                            </td>
+                            <td className="px-6 py-4">
+                              {hasLimit ? (
+                                <div className="w-full max-w-[200px]">
+                                  <div className="flex justify-between text-xs mb-1">
+                                    <span className="font-bold text-text-primary">{addon.consumed} vendidos</span>
+                                    <span className="text-text-tertiary font-medium">de {addon.limit}</span>
+                                  </div>
+                                  <div className="w-full bg-border-default rounded-full h-2">
+                                    <div 
+                                      className={`h-2 rounded-full ${percentage >= 100 ? 'bg-semantic-error' : percentage >= 80 ? 'bg-semantic-warning' : 'bg-brand-primary'}`} 
+                                      style={{ width: `${percentage}%` }}
+                                    ></div>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="flex items-center gap-1 text-sm font-medium">
+                                  <span className="text-text-primary font-bold">{addon.consumed}</span>
+                                  <span className="text-text-secondary">vendidos (Sin límite)</span>
+                                </div>
+                              )}
+                            </td>
+                            <td className="px-6 py-4 font-bold text-[#10b981]">
+                              {formatMoney(addon.income, report?.summary?.currency)}
+                            </td>
+                            <td className="px-6 py-4 font-semibold text-text-secondary hidden sm:table-cell">
+                              {hasLimit ? formatMoney(addon.projected, report?.summary?.currency) : '-'}
+                            </td>
                           </tr>
                         );
                       })}
-                      {rowVirtualizer.getVirtualItems().length > 0 && (
-                        <tr style={{ height: `${rowVirtualizer.getTotalSize() - rowVirtualizer.getVirtualItems()[rowVirtualizer.getVirtualItems().length - 1].end}px` }} />
-                      )}
                     </tbody>
                   </table>
                 </div>
-              )}
-            </Card>
+              </Card>
+            )}
+
+            {!isEventView && (
+              <Card className="flex flex-col overflow-hidden bg-surface-elevated">
+                <div className="p-6 border-b border-border-default">
+                  <h2 className="text-lg font-bold text-text-primary">Detalle por evento</h2>
+                  <p className="text-sm text-text-secondary mt-1">Ingresos, entradas vendidas y pendientes de los eventos incluidos.</p>
+                </div>
+
+                {report.events.length === 0 ? (
+                  <div className="flex items-center justify-center h-32 text-text-secondary text-sm">
+                    Sin datos disponibles
+                  </div>
+                ) : (
+                  <div 
+                    ref={parentRef}
+                    className="p-0 overflow-auto max-h-[500px]"
+                  >
+                    <table className="w-full text-sm text-left text-text-secondary block md:table md:min-w-[800px]">
+                      <thead className="hidden md:table-header-group text-xs text-text-tertiary uppercase bg-surface-base border-b border-border-default sticky top-0 z-10">
+                        <tr>
+                          <th className="px-6 py-4 font-bold">Evento</th>
+                          <th className="px-6 py-4 font-bold">Estado</th>
+                          <th className="px-6 py-4 font-bold">Ingresos</th>
+                          <th className="px-6 py-4 font-bold">Pendientes</th>
+                          <th className="px-6 py-4 font-bold">Vendidos</th>
+                          <th className="px-6 py-4 font-bold">Promedio</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border-subtle bg-surface-white">
+                        {rowVirtualizer.getVirtualItems().length > 0 && (
+                          <tr style={{ height: `${rowVirtualizer.getVirtualItems()[0].start}px` }} />
+                        )}
+                        {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+                          const row = report.events[virtualRow.index];
+                          return (
+                            <tr 
+                              key={row.eventId} 
+                              ref={rowVirtualizer.measureElement}
+                              data-index={virtualRow.index}
+                              className="hover:bg-surface-overlay transition-colors"
+                            >
+                              <td className="block md:table-cell px-0 md:px-6 py-2 md:py-4 font-bold text-text-primary"><div className="md:hidden text-xs text-text-tertiary uppercase mb-1">Evento</div>{row.eventName}</td>
+                              <td className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-text-tertiary">{row.eventStatus}</td>
+                              <td className="px-6 py-4 font-bold text-brand-primary">{formatMoney(row.income, report?.summary?.currency)}</td>
+                              <td className="px-6 py-4 font-semibold">{formatMoney(row.pendingCollection, report?.summary?.currency)}</td>
+                              <td className="px-6 py-4 font-bold">{formatCount(row.ticketsSold)}</td>
+                              <td className="px-6 py-4 text-text-tertiary">{formatMoney(row.averagePerRegistration, report?.summary?.currency, 2)}</td>
+                            </tr>
+                          );
+                        })}
+                        {rowVirtualizer.getVirtualItems().length > 0 && (
+                          <tr style={{ height: `${rowVirtualizer.getTotalSize() - rowVirtualizer.getVirtualItems()[rowVirtualizer.getVirtualItems().length - 1].end}px` }} />
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Card>
+            )}
           </>
         ) : null}
       </main>

@@ -87,8 +87,9 @@ const normalizeFieldOptions = (options = []) => {
       const label = String(opt.label ?? opt.value ?? '').trim();
       const value = String(opt.value ?? opt.label ?? '').trim();
       const price = opt.price != null && !isNaN(Number(opt.price)) ? Number(opt.price) : null;
+      const limit = opt.limit != null && !isNaN(Number(opt.limit)) && Number(opt.limit) >= 0 ? parseInt(Number(opt.limit)) : null;
       if (!label || !value) return null;
-      return { id: opt.id || `${value}-${i}`, label, value, price };
+      return { id: opt.id || `${value}-${i}`, label, value, price, limit };
     })
     .filter(Boolean);
 };
@@ -126,6 +127,7 @@ const normalizeFieldObject = (field, index) => {
     defaultValue: field.defaultValue ?? '', logic: field.logic || null, richText: field.richText || null,
     accept: validType === 'file' ? (field.accept || 'image/*,.pdf') : undefined,
     price: field.price != null && !isNaN(Number(field.price)) ? Number(field.price) : null,
+    limit: field.limit != null && !isNaN(Number(field.limit)) && Number(field.limit) >= 0 ? parseInt(Number(field.limit)) : null,
   };
 };
 

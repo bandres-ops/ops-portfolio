@@ -120,8 +120,9 @@ const normalizeFieldOptions = (options = []) => {
       const label = String(opt.label ?? opt.value ?? '').trim();
       const value = String(opt.value ?? opt.label ?? '').trim();
       const price = opt.price != null && !isNaN(Number(opt.price)) ? Number(opt.price) : null;
+      const limit = opt.limit != null && !isNaN(Number(opt.limit)) && Number(opt.limit) >= 0 ? parseInt(Number(opt.limit)) : null;
       if (!label || !value) return null;
-      return { id: opt.id || `${value}-${i}`, label, value, price };
+      return { id: opt.id || `${value}-${i}`, label, value, price, limit };
     })
     .filter(Boolean);
 };
@@ -168,6 +169,7 @@ const normalizeFieldObject = (field, index) => {
     richText: field.richText || null,
     accept: validType === 'file' ? (field.accept || 'image/*,.pdf') : undefined,
     price: field.price != null && !isNaN(Number(field.price)) ? Number(field.price) : null,
+    limit: field.limit != null && !isNaN(Number(field.limit)) && Number(field.limit) >= 0 ? parseInt(Number(field.limit)) : null,
   };
 };
 
@@ -439,14 +441,29 @@ export const parseOptionsText = (value) =>
       let label = parts[0];
       let price = null;
       let optionValue = null;
+      let limit = null;
 
-      // Handle old formats gracefully (value|label or value|label|price)
-      if (parts.length === 3) {
+      if (parts.length >= 4) {
+        // value|label|price|limit
         optionValue = parts[0];
         label = parts[1];
         price = !isNaN(Number(parts[2])) ? Number(parts[2]) : null;
+        limit = !isNaN(Number(parts[3])) && Number(parts[3]) >= 0 ? parseInt(Number(parts[3])) : null;
+      } else if (parts.length === 3) {
+        // Could be value|label|price OR label|price|limit
+        if (isNaN(Number(parts[1]))) {
+          // If middle part is not a number, it's value|label|price
+          optionValue = parts[0];
+          label = parts[1];
+          price = !isNaN(Number(parts[2])) ? Number(parts[2]) : null;
+        } else {
+          // If middle part IS a number, it's label|price|limit
+          optionValue = normalizeFieldKey(parts[0]);
+          label = parts[0];
+          price = !isNaN(Number(parts[1])) ? Number(parts[1]) : null;
+          limit = !isNaN(Number(parts[2])) && Number(parts[2]) >= 0 ? parseInt(Number(parts[2])) : null;
+        }
       } else if (parts.length === 2) {
-        // Could be "Label|Precio" or "value|Label"
         if (!isNaN(Number(parts[1]))) {
           price = Number(parts[1]);
         } else {
@@ -457,20 +474,21 @@ export const parseOptionsText = (value) =>
 
       if (!label) return null;
       optionValue = optionValue || normalizeFieldKey(label) || `option_${index}`;
-      return { id: `${optionValue}-${index}`, label, value: optionValue, price };
+      return { id: `${optionValue}-${index}`, label, value: optionValue, price, limit };
     })
     .filter(Boolean);
 
 export const stringifyOptionsText = (options = []) =>
   options.map((option) => {
     const priceStr = option.price != null ? `|${option.price}` : '';
+    const limitStr = option.limit != null ? `|${option.limit}` : '';
     // Show old format only if the value differs from a normalized version of label,
     // otherwise hide it to keep it simple for the user.
     const normalizedLabel = normalizeFieldKey(option.label) || option.label;
     if (option.value && option.value !== normalizedLabel && option.value !== `option_${options.indexOf(option)}`) {
-      return `${option.value}|${option.label}${priceStr}`;
+      return `${option.value}|${option.label}${priceStr}${limitStr}`;
     }
-    return `${option.label}${priceStr}`;
+    return `${option.label}${priceStr}${limitStr}`;
   }).join('\n');
 
 export const calculateTotal = (schema, formData) => {

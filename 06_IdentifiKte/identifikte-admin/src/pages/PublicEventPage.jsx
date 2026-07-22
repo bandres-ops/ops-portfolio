@@ -110,6 +110,7 @@ export default function PublicEventPage() {
   const fetchEventApi = useCallback(() => api.get(`/api/public/events/${slug}`), [slug]);
   const { data: eventResponse, loading, error, execute: fetchEvent } = useApi(fetchEventApi, true);
   const event = eventResponse?.data?.data?.event;
+  const consumedOptions = eventResponse?.data?.data?.consumedOptions || {};
   const settings = event?.settings;
 
   const [submitting, setSubmitting] = useState(false);
@@ -748,6 +749,7 @@ export default function PublicEventPage() {
                                 onChange={handleFieldChange}
                                 disabled={submitting}
                                 darkContext={true}
+                                consumedOptions={consumedOptions}
                               />
                             ))}
                           </div>
@@ -788,6 +790,7 @@ export default function PublicEventPage() {
                         onChange={handleFieldChange}
                         disabled={submitting}
                         darkContext={true}
+                        consumedOptions={consumedOptions}
                       />
                     );
                   })}

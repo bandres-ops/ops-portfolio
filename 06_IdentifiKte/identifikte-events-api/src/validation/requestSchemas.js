@@ -12,6 +12,7 @@ const registrationFieldOptionSchema = z
     label: z.string().trim().min(1, 'label requerido'),
     value: z.string().trim().min(1, 'value requerido'),
     price: z.number().optional().nullable(),
+    limit: z.number().int().nonnegative().optional().nullable(),
   })
   .strict();
 const registrationFieldSchema = z
@@ -33,6 +34,7 @@ const registrationFieldSchema = z
     defaultValue: z.unknown().optional().nullable(),
     logic: z.record(z.unknown()).optional().nullable(),
     price: z.number().optional().nullable(),
+    limit: z.number().int().nonnegative().optional().nullable(),
     richText: z.record(z.unknown()).optional().nullable(),
     accept: z.string().trim().optional().nullable(),
   })

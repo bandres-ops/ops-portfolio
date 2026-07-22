@@ -55,6 +55,8 @@ export default function EventDashboardPage() {
   const parentRef = useRef(null);
   const canUpdateRegistrations = hasPermission(user?.permissions, 'registrations.update');
   const canReadRegistrations = hasPermission(user?.permissions, 'registrations.read');
+  const canReadStats = hasPermission(user?.permissions, 'event.stats.read');
+  const canManageForm = hasPermission(user?.permissions, 'event.form.manage');
   const showActions = canUpdateRegistrations;
   const hasTicketType = event?.registration_form_schema?.some?.(s => s?.fields?.some?.(f => f.key === 'ticket_type')) || false;
 
@@ -71,13 +73,20 @@ export default function EventDashboardPage() {
     }
     setLoadError('');
     try {
-      const [regRes, statsRes, eventRes] = await Promise.allSettled([
+      const promises = [
         api.get(`/api/events/${eventId}/registrations`, {
           params: { search: debouncedSearch, status: filterStatus || undefined },
-        }),
-        api.get(`/api/events/${eventId}/stats`),
-        api.get(`/api/events/${eventId}/form-schema`),
-      ]);
+        })
+      ];
+
+      const statsIndex = canReadStats ? promises.push(api.get(`/api/events/${eventId}/stats`)) - 1 : -1;
+      const formSchemaIndex = canManageForm ? promises.push(api.get(`/api/events/${eventId}/form-schema`)) - 1 : -1;
+
+      const results = await Promise.allSettled(promises);
+
+      const regRes = results[0];
+      const statsRes = statsIndex !== -1 ? results[statsIndex] : null;
+      const eventRes = formSchemaIndex !== -1 ? results[formSchemaIndex] : null;
 
       if (regRes.status === 'fulfilled') {
         setRegistrations(regRes.value.data.data.registrations);
@@ -88,15 +97,15 @@ export default function EventDashboardPage() {
         toast.error(message);
       }
 
-      if (statsRes.status === 'fulfilled') {
-        setStats(statsRes.value.data.data);
-      } else {
-        toast.error(getErrorMessage(statsRes.reason, 'No pudimos cargar las estadisticas del evento.'));
+      if (statsRes) {
+        if (statsRes.status === 'fulfilled') {
+          setStats(statsRes.value.data.data);
+        } else {
+          toast.error(getErrorMessage(statsRes.reason, 'No pudimos cargar las estadisticas del evento.'));
+        }
       }
       
-      if (eventRes.status === 'fulfilled') {
-        // We fetch form-schema, which returns { registrationFormSchema }
-        // The modal expects event.registration_form_schema
+      if (eventRes && eventRes.status === 'fulfilled') {
         setEvent({ registration_form_schema: eventRes.value.data.data.registrationFormSchema });
       }
     } finally {

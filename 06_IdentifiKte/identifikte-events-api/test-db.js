@@ -1,6 +1,10 @@
 require('dotenv').config();
 const db = require('./src/config/database');
-db.query("UPDATE users SET role = 'staff', organization_id = '74157bfd-00b9-4c71-a866-84548227a8b1' WHERE email = 'rominaromi960@gmail.com'").then(res => {
-  console.log("Updated user!");
+
+async function checkSchema() {
+  const result = await db.query("SELECT column_name, is_nullable FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'organization_id'");
+  console.log(result.rows);
   process.exit(0);
-}).catch(console.error);
+}
+
+checkSchema().catch(console.error);

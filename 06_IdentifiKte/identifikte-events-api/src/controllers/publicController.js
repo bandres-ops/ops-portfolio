@@ -45,7 +45,8 @@ const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
         COALESCE(NULLIF(e.settings->>'price', '')::numeric, 0) AS price,
         e.occupied_spots,
         o.name as org_name,
-        o.branding as org_branding
+        o.branding as org_branding,
+        o.email_settings as org_email_settings
       FROM events e
       LEFT JOIN organizations o ON e.organization_id = o.id
       WHERE e.slug = $1
@@ -58,12 +59,12 @@ const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
   if (result.rows.length === 0) {
     throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
   }
-
   const row = result.rows[0];
   const mappedEvent = mapPublicEvent(row);
   mappedEvent.organization = {
     name: row.org_name,
-    branding: row.org_branding || {}
+    branding: row.org_branding || {},
+    email_settings: row.org_email_settings || {}
   };
   
   return mappedEvent;

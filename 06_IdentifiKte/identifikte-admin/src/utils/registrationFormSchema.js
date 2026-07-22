@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const INPUT_FIELD_TYPES = ['text', 'textarea', 'select', 'checkbox', 'radio', 'date', 'number', 'file', 'password'];
 export const DISPLAY_FIELD_TYPES = ['heading', 'paragraph'];
 export const REGISTRATION_FIELD_TYPES = [...INPUT_FIELD_TYPES, ...DISPLAY_FIELD_TYPES];
-export const RESERVED_REGISTRATION_KEYS = ['full_name', 'email', 'phone', 'ticket_type', 'emergency_contact_name', 'emergency_contact_phone', 'medical_allergies', 'medical_medication', 'medical_condition', 'password'];
+export const RESERVED_REGISTRATION_KEYS = ['full_name', 'email', 'phone', 'ticket_type', 'password'];
 
 export const DEFAULT_SECTION = {
   id: 'section_default',

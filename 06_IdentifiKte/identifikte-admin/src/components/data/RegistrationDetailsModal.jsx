@@ -95,6 +95,7 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
 
   const uploadedFiles = [];
   Object.entries(additionalData).forEach(([key, value]) => {
+    if (key === 'total_amount') return; // Hide calculated total amount
     if (!processedKeys.has(key) && !standardKeys.has(key)) {
       const label = fieldLabels[key] || key.replace(/_/g, ' ');
       const category = getCategoryForLabel(label);

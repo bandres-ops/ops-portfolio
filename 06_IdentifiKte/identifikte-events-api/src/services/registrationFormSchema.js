@@ -5,7 +5,7 @@ const { AppError } = require('../middleware/errorHandler');
 const INPUT_FIELD_TYPES = ['text', 'textarea', 'select', 'checkbox', 'radio', 'date', 'number', 'file', 'password'];
 const DISPLAY_FIELD_TYPES = ['heading', 'paragraph'];
 const REGISTRATION_FIELD_TYPES = [...INPUT_FIELD_TYPES, ...DISPLAY_FIELD_TYPES];
-const RESERVED_REGISTRATION_KEYS = ['full_name', 'email', 'phone', 'ticket_type', 'emergency_contact_name', 'emergency_contact_phone', 'medical_allergies', 'medical_medication', 'medical_condition', 'password'];
+const RESERVED_REGISTRATION_KEYS = ['full_name', 'email', 'phone', 'ticket_type', 'password'];
 
 const DEFAULT_SECTION = {
   id: 'section_default',

@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useState, useRef } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
@@ -56,6 +56,7 @@ export default function EventDashboardPage() {
   const canUpdateRegistrations = hasPermission(user?.permissions, 'registrations.update');
   const canReadRegistrations = hasPermission(user?.permissions, 'registrations.read');
   const showActions = canUpdateRegistrations;
+  const hasTicketType = event?.registration_form_schema?.some?.(s => s?.fields?.some?.(f => f.key === 'ticket_type')) || false;
 
   const rowVirtualizer = useVirtualizer({
     count: registrations.length,
@@ -423,7 +424,7 @@ export default function EventDashboardPage() {
                       <th className="px-6 py-3 bg-surface-elevated">Nombre</th>
                       <th className="px-6 py-3 bg-surface-elevated">Email</th>
                       <th className="px-6 py-3 hidden md:table-cell bg-surface-elevated">Teléfono</th>
-                      <th className="px-6 py-3 hidden lg:table-cell bg-surface-elevated">Tipo</th>
+                      {hasTicketType && <th className="px-6 py-3 hidden lg:table-cell bg-surface-elevated">Tipo</th>}
                       {stats && Number(stats.event_price) > 0 && <th className="px-6 py-3 bg-surface-elevated">Estado</th>}
                       <th className="px-6 py-3 text-center bg-surface-elevated">Check-in</th>
                       <th className="px-6 py-3 hidden xl:table-cell bg-surface-elevated">Fecha</th>
@@ -446,10 +447,12 @@ export default function EventDashboardPage() {
                         >
                           <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 font-bold text-text-primary rounded-t-xl md:rounded-l-xl md:rounded-tr-none border-y border-x md:border-x-0 md:border-l border-transparent group-hover:border-border-subtle"><div className="flex justify-between items-center w-full"><span>{reg.full_name}</span><div className="md:hidden">{reg.checked_in ? <Badge variant="success">?</Badge> : <span className="text-text-tertiary text-xs font-medium">-</span>}</div></div></td>
                           <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 font-mono text-xs border-y border-transparent group-hover:border-border-subtle text-text-secondary">{reg.email}</td>
-                          <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 border-y border-transparent group-hover:border-border-subtle"><div className="md:hidden text-xs text-text-tertiary uppercase mt-2 mb-1">Teléfono</div>{reg.phone || 'â€”'}</td>
-                          <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 border-y border-transparent group-hover:border-border-subtle"><div className="md:hidden text-xs text-text-tertiary uppercase mt-2 mb-1">Tipo de Entrada</div>
-                            <span className="bg-surface-overlay px-2 py-1 rounded-md text-xs font-medium text-text-primary">{reg.ticket_type || 'â€”'}</span>
-                          </td>
+                          <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 border-y border-transparent group-hover:border-border-subtle"><div className="md:hidden text-xs text-text-tertiary uppercase mt-2 mb-1">Teléfono</div>{reg.phone || '-'}</td>
+                          {hasTicketType && (
+                            <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 border-y border-transparent group-hover:border-border-subtle"><div className="md:hidden text-xs text-text-tertiary uppercase mt-2 mb-1">Tipo de Entrada</div>
+                              <span className="bg-surface-overlay px-2 py-1 rounded-md text-xs font-medium text-text-primary">{reg.ticket_type || '-'}</span>
+                            </td>
+                          )}
                           {stats && Number(stats.event_price) > 0 && (
                             <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 border-y border-transparent group-hover:border-border-subtle"><div className="md:hidden text-xs text-text-tertiary uppercase mt-2 mb-1">Pago</div>
                               <Badge variant={badge.variant}>{badge.label}</Badge>
@@ -457,8 +460,8 @@ export default function EventDashboardPage() {
                           )}
                           <td className="hidden md:table-cell px-6 py-4 text-center border-y border-transparent group-hover:border-border-subtle">
                             {reg.checked_in
-                              ? <Badge variant="success">âœ“</Badge>
-                              : <span className="text-text-tertiary text-xs font-medium">â€”</span>}
+                              ? <Badge variant="success">✓</Badge>
+                              : <span className="text-text-tertiary text-xs font-medium">-</span>}
                           </td>
                           <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 font-mono text-xs border-y border-transparent group-hover:border-border-subtle"><div className="md:hidden text-xs text-text-tertiary uppercase mt-2 mb-1">Fecha de creación</div>
                             {new Date(reg.created_at).toLocaleDateString('es-AR')}

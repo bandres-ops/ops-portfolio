@@ -254,6 +254,11 @@ export default function PublicEventPage() {
     return normalizeSectionedSchema(event.registrationFormSchema);
   }, [event?.registrationFormSchema]);
 
+  const requiresPassword = useMemo(() => {
+    if (!baseSchema) return false;
+    return baseSchema.sections.some(s => s.fields.some(f => f.key === 'password' || f.type === 'password'));
+  }, [baseSchema]);
+
   const schema = useMemo(() => {
     if (!baseSchema) return null;
     if (!emailExists) return baseSchema;
@@ -613,7 +618,7 @@ export default function PublicEventPage() {
 
               if (s === 'pending') {
                 const manualPaymentsEnabled = event?.settings?.payment_methods?.manual?.enabled === true;
-                const contactEmail = event?.settings?.email_sender || event?.org_name || 'la organización';
+                const contactEmail = event?.organization?.email_settings?.sender_email || event?.settings?.email_sender || event?.organization?.name || 'la organización';
                 
                 config = {
                   title: 'Pago Pendiente / En Revisión',
@@ -649,7 +654,7 @@ export default function PublicEventPage() {
                     <span>{config.alertText}</span>
                   </div>
 
-                  {config.showWallet && event?.registrationFormSchema?.some(field => field.type === 'password') && (
+                  {config.showWallet && requiresPassword && (
                     <div className="mt-8">
                       <a 
                         href={import.meta.env.VITE_ATTENDEE_APP_URL || 'http://localhost:5173'}

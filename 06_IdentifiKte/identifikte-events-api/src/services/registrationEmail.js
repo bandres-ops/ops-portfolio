@@ -74,7 +74,9 @@ const buildRegistrationQrEmailText = (payload) => {
   const eventLocation = formatLocation(event?.location);
   const frontendUrl = String(FRONTEND_URL || '').trim();
   const magicToken = payload?.magicToken || null;
-  const hasPassword = Array.isArray(event?.registration_form_schema) && event.registration_form_schema.some(f => f.type === 'password');
+  const { normalizeRegistrationFormSchema } = require('./registrationFormSchema');
+  const schema = event?.registration_form_schema ? normalizeRegistrationFormSchema(event.registration_form_schema) : null;
+  const hasPassword = schema ? schema.fields.some(f => f.type === 'password' || f.key === 'password') : false;
 
   return [
     `Hola ${fullName},`,
@@ -102,6 +104,10 @@ const buildRegistrationQrEmailHtml = (payload) => {
   const eventLocation = escapeHtml(formatLocation(event?.location || registration?.event_location));
   const frontendUrl = escapeHtml(FRONTEND_URL || '');
   const magicToken = payload?.magicToken || null;
+  
+  const { normalizeRegistrationFormSchema } = require('./registrationFormSchema');
+  const schema = event?.registration_form_schema ? normalizeRegistrationFormSchema(event.registration_form_schema) : null;
+  const hasPassword = schema ? schema.fields.some(f => f.type === 'password' || f.key === 'password') : false;
 
   const qrImageUrl = escapeHtml(registration?.qr_image_url || '');
   

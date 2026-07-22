@@ -44,7 +44,7 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-    const login = useCallback(async (email, password) => {
+  const login = useCallback(async (email, password) => {
     const { data } = await api.post('/api/auth/login', { email, password });
     const nextUser = data.data.user;
     const accessToken = data.data.accessToken || data.data.tokens?.accessToken;
@@ -57,16 +57,28 @@ export function AuthProvider({ children }) {
     return nextUser;
   }, []);
 
-    const logout = useCallback(async () => {
+  const logout = useCallback(async (broadcast = true) => {
     try {
       await api.post('/api/auth/logout', {});
     } catch (error) {
       console.error(error);
     }
     clearAccessToken();
-    setUser(null);
+    localStorage.clear();
+    sessionStorage.clear();
+    
+    if (broadcast) {
+      try {
+        const channel = new BroadcastChannel('identifikte_session');
+        channel.postMessage({ type: 'LOGOUT' });
+        channel.close();
+      } catch (e) {
+        // Ignore BroadcastChannel errors in unsupported environments
+      }
+    }
+    
+    window.location.href = '/login';
   }, []);
-
 
   useEffect(() => {
     let channel;
@@ -99,5 +111,3 @@ export function AuthProvider({ children }) {
 }
 
 export const useAuth = () => useContext(AuthContext);
-
-

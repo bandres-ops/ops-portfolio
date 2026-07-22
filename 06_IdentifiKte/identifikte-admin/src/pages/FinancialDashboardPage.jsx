@@ -22,12 +22,22 @@ import {
 
 const numberFormatter = new Intl.NumberFormat('es-AR');
 
-const formatMoney = (value, maximumFractionDigits = 0) =>
-  new Intl.NumberFormat('es-AR', {
+const formatMoney = (value, currency = 'ARS', fractionDigits = 0) => {
+  const locales = {
+    ARS: 'es-AR',
+    MXN: 'es-MX',
+    COP: 'es-CO',
+    CLP: 'es-CL',
+    USD: 'en-US',
+    EUR: 'es-ES'
+  };
+  return new Intl.NumberFormat(locales[currency] || 'es-AR', {
     style: 'currency',
-    currency: 'ARS',
-    maximumFractionDigits,
+    currency: currency || 'ARS',
+    maximumFractionDigits: fractionDigits,
+    minimumFractionDigits: fractionDigits,
   }).format(Number(value || 0));
+};
 
 const formatCount = (value) => numberFormatter.format(Number(value || 0));
 
@@ -69,7 +79,7 @@ const formatMonthLabel = (value) => {
   }).format(date).replace('.', '');
 };
 
-function MetricBars({ items, labelKey, valueKey, noteKey, noteFormatter, colorClass = 'bg-brand-primary', emptyLabel = 'Sin datos' }) {
+function MetricBars({ items, labelKey, valueKey, noteKey, noteFormatter, colorClass = 'bg-brand-primary', emptyLabel = 'Sin datos', currency = 'ARS' }) {
   const maxValue = Math.max(...items.map((item) => Number(item[valueKey] || 0)), 1);
 
   if (items.length === 0) {
@@ -100,7 +110,7 @@ function MetricBars({ items, labelKey, valueKey, noteKey, noteFormatter, colorCl
               <div className={`h-full rounded-full shadow-sm ${colorClass}`} style={{ width: `${width}%` }} />
             </div>
             <div className="text-sm font-bold text-text-primary whitespace-nowrap">
-              {formatMoney(value)}
+              {formatMoney(value, currency)}
             </div>
           </div>
         );
@@ -120,7 +130,7 @@ import {
   Legend
 } from 'recharts';
 
-function MonthlyBars({ items }) {
+function MonthlyBars({ items, currency = 'ARS' }) {
   if (!items || items.length === 0) {
     return (
       <div className="flex items-center justify-center h-48 border border-dashed border-border-default rounded-[20px] bg-surface-base text-text-secondary text-sm">
@@ -145,7 +155,7 @@ function MonthlyBars({ items }) {
             <div key={index} className="flex items-center gap-2 mb-1">
               <div className="w-3 h-3 rounded-full shadow-sm" style={{ backgroundColor: entry.color }} />
               <span className="text-sm text-text-secondary">{entry.name}:</span>
-              <span className="text-sm font-bold text-text-primary">{formatMoney(entry.value)}</span>
+              <span className="text-sm font-bold text-text-primary">{formatMoney(entry.value, currency)}</span>
             </div>
           ))}
         </div>
@@ -283,8 +293,8 @@ export default function FinancialDashboardPage() {
   const monthlyCards = report?.monthly || [];
 
   const displayEventIncome = isEventView
-    ? formatMoney(report?.summary?.totalIncome)
-    : formatMoney(topEvent?.income);
+    ? formatMoney(report?.summary?.totalIncome, report?.summary?.currency)
+    : formatMoney(topEvent?.income, report?.summary?.currency);
 
   const displayEventLabel = isEventView
     ? 'Ingresos del evento'
@@ -378,7 +388,7 @@ export default function FinancialDashboardPage() {
               <StatCard
                 icon={DollarSign}
                 label="Ingresos totales"
-                value={formatMoney(report.summary.totalIncome)}
+                value={formatMoney(report.summary.totalIncome, report.summary.currency)}
                 note="Cobrado en el rango disponible"
                 colorClass="text-blue-500"
                 bgClass="bg-blue-500/10"
@@ -394,7 +404,7 @@ export default function FinancialDashboardPage() {
               <StatCard
                 icon={TrendingUp}
                 label="Ingreso Proyectado"
-                value={formatMoney(report.summary.projectedRevenue)}
+                value={formatMoney(report.summary.projectedRevenue, report.summary.currency)}
                 note={`Vs Real: ${report.summary.revenueVsProjected || 0}%`}
                 colorClass="text-purple-600"
                 bgClass="bg-purple-600/10"
@@ -402,7 +412,7 @@ export default function FinancialDashboardPage() {
               <StatCard
                 icon={Wallet}
                 label="Pendientes de cobro"
-                value={formatMoney(report.summary.pendingCollection)}
+                value={formatMoney(report.summary.pendingCollection, report.summary.currency)}
                 note="Saldo esperado"
                 colorClass="text-semantic-warning"
                 bgClass="bg-semantic-warning/10"
@@ -426,7 +436,7 @@ export default function FinancialDashboardPage() {
               <StatCard
                 icon={TrendingUp}
                 label="Promedio por inscripción"
-                value={formatMoney(report.summary.averagePerRegistration, 2)}
+                value={formatMoney(report.summary.averagePerRegistration, report.summary.currency, 2)}
                 note="Promedio de inscripciones pagas"
                 colorClass="text-purple-500"
                 bgClass="bg-purple-500/10"
@@ -439,7 +449,7 @@ export default function FinancialDashboardPage() {
                 subtitle="Evolución de cobros y pendientes en los últimos 12 meses."
                 className="lg:col-span-2"
               >
-                <MonthlyBars items={monthlyCards} />
+                <MonthlyBars items={monthlyCards} currency={report?.summary?.currency} />
               </SectionCard>
 
               <SectionCard
@@ -447,6 +457,7 @@ export default function FinancialDashboardPage() {
                 subtitle={isEventView ? 'Desglose del evento actual.' : 'Ranking de eventos con mayor facturación.'}
               >
                 <MetricBars
+                  currency={report?.summary?.currency}
                   items={eventCards}
                   labelKey="eventName"
                   valueKey="income"
@@ -465,7 +476,7 @@ export default function FinancialDashboardPage() {
                   labelKey="ticketCategory"
                   valueKey="income"
                   noteKey="averagePrice"
-                  noteFormatter={(value) => `Promedio ${formatMoney(value, 2)}`}
+                  noteFormatter={(value) => `Promedio ${formatMoney(value, report?.summary?.currency, 2)}`}
                   colorClass="bg-semantic-success"
                   emptyLabel="No hay categorías para mostrar"
                 />
@@ -513,10 +524,10 @@ export default function FinancialDashboardPage() {
                           >
                             <td className="block md:table-cell px-0 md:px-6 py-2 md:py-4 font-bold text-text-primary"><div className="md:hidden text-xs text-text-tertiary uppercase mb-1">Evento</div>{row.eventName}</td>
                             <td className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-text-tertiary">{row.eventStatus}</td>
-                            <td className="px-6 py-4 font-bold text-brand-primary">{formatMoney(row.income)}</td>
-                            <td className="px-6 py-4 font-semibold">{formatMoney(row.pendingCollection)}</td>
+                            <td className="px-6 py-4 font-bold text-brand-primary">{formatMoney(row.income, report?.summary?.currency)}</td>
+                            <td className="px-6 py-4 font-semibold">{formatMoney(row.pendingCollection, report?.summary?.currency)}</td>
                             <td className="px-6 py-4 font-bold">{formatCount(row.ticketsSold)}</td>
-                            <td className="px-6 py-4 text-text-tertiary">{formatMoney(row.averagePerRegistration, 2)}</td>
+                            <td className="px-6 py-4 text-text-tertiary">{formatMoney(row.averagePerRegistration, report?.summary?.currency, 2)}</td>
                           </tr>
                         );
                       })}

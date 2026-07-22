@@ -181,6 +181,14 @@ export default function SuperadminPlatformDashboardPage() {
                 bgClass="bg-semantic-success/10"
               />
               <StatCard
+                icon={TrendingUp}
+                label="Comisión Proyectada (En ARS)"
+                value={formatMoney(data.commissions.projected)}
+                note={`Ganancia máxima potencial`}
+                colorClass="text-purple-600"
+                bgClass="bg-purple-600/10"
+              />
+              <StatCard
                 icon={PercentCircle}
                 label="Comisiones pendientes (En ARS)"
                 value={formatMoney(data.commissions.pending)}

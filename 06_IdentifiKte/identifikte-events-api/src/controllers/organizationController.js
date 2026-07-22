@@ -7,7 +7,7 @@ const getBranding = async (req, res, next) => {
     const { organizationId } = tenantStore.getStore();
     
     const result = await db.query(
-      `SELECT name, slug, domain, branding FROM organizations WHERE id = $1`,
+      `SELECT name, slug, domain, branding, currency FROM organizations WHERE id = $1`,
       [organizationId]
     );
 
@@ -24,7 +24,7 @@ const getBranding = async (req, res, next) => {
 const updateBranding = async (req, res, next) => {
   try {
     const { organizationId } = tenantStore.getStore();
-    const { name, slug, domain, branding } = req.body;
+    const { name, slug, domain, branding, currency } = req.body;
 
     // Optional: add validation for slug format (alphanumeric and dashes only)
     if (slug && !/^[a-z0-9-]+$/.test(slug)) {
@@ -51,6 +51,10 @@ const updateBranding = async (req, res, next) => {
       updates.push(`branding = $${paramIndex++}`);
       values.push(branding);
     }
+    if (currency !== undefined) {
+      updates.push(`currency = $${paramIndex++}`);
+      values.push(currency);
+    }
 
     if (updates.length === 0) {
       return res.json({ success: true, message: 'No hay cambios para actualizar' });
@@ -63,7 +67,7 @@ const updateBranding = async (req, res, next) => {
       UPDATE organizations 
       SET ${updates.join(', ')} 
       WHERE id = $${paramIndex}
-      RETURNING name, slug, domain, branding
+      RETURNING name, slug, domain, branding, currency
     `;
 
     try {

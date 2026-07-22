@@ -22,12 +22,12 @@ export default function SaaSSuperAdminPage() {
   const [isCreatePlanOpen, setIsCreatePlanOpen] = useState(false);
   const [isCreateOrgOpen, setIsCreateOrgOpen] = useState(false);
   const [newPlan, setNewPlan] = useState({ name: '', price: '', events_limit: '' });
-  const [newOrg, setNewOrg] = useState({ name: '', ownerName: '', ownerEmail: '', ownerPassword: '', planId: '' });
+  const [newOrg, setNewOrg] = useState({ name: '', ownerName: '', ownerEmail: '', ownerPassword: '', planId: '', currency: 'ARS' });
   const [isEditOrgOpen, setIsEditOrgOpen] = useState(false);
   const [isDeleteOrgOpen, setIsDeleteOrgOpen] = useState(false);
   const [isSuspendOrgOpen, setIsSuspendOrgOpen] = useState(false);
   const [selectedOrg, setSelectedOrg] = useState(null);
-  const [editOrgData, setEditOrgData] = useState({ name: '', active_plan_id: '' });
+  const [editOrgData, setEditOrgData] = useState({ name: '', active_plan_id: '', currency: 'ARS' });
   const [creating, setCreating] = useState(false);
   const toast = useToast();
   const parentRef = useRef(null);
@@ -92,7 +92,8 @@ export default function SaaSSuperAdminPage() {
       // 1. Create Organization (and assign plan simultaneously)
       const orgRes = await api.post('/api/superadmin/organizations', {
         name: newOrg.name,
-        planId: newOrg.planId
+        planId: newOrg.planId,
+        currency: newOrg.currency
       });
       const orgId = orgRes.data.data.organization.id;
 
@@ -121,6 +122,7 @@ export default function SaaSSuperAdminPage() {
       await api.patch(`/api/superadmin/organizations/${selectedOrg.id}`, {
         name: editOrgData.name,
         active_plan_id: editOrgData.active_plan_id || null,
+        currency: editOrgData.currency,
       });
       toast.success('Organización actualizada exitosamente');
       setIsEditOrgOpen(false);
@@ -260,7 +262,7 @@ export default function SaaSSuperAdminPage() {
                               {new Date(org.created_at).toLocaleDateString()}
                             </td>
                             <td className="px-6 py-4 flex justify-center gap-1 min-w-[120px]">
-                              <button className="p-1.5 text-semantic-info hover:bg-semantic-info/10 rounded transition-colors" title="Editar" onClick={(e) => { e.stopPropagation(); setSelectedOrg(org); setEditOrgData({ name: org.name, active_plan_id: org.active_plan_id || '' }); setIsEditOrgOpen(true); }}>
+                              <button className="p-1.5 text-semantic-info hover:bg-semantic-info/10 rounded transition-colors" title="Editar" onClick={(e) => { e.stopPropagation(); setSelectedOrg(org); setEditOrgData({ name: org.name, active_plan_id: org.active_plan_id || '', currency: org.currency || 'ARS' }); setIsEditOrgOpen(true); }}>
                                 <Edit className="w-4 h-4" />
                               </button>
                               <button className="p-1.5 text-semantic-warning hover:bg-semantic-warning/10 rounded transition-colors" title={org.status === 'suspended' ? 'Activar' : 'Suspender'} onClick={(e) => { e.stopPropagation(); setSelectedOrg(org); setIsSuspendOrgOpen(true); }}>
@@ -414,6 +416,25 @@ export default function SaaSSuperAdminPage() {
               ))}
             </select>
           </div>
+
+          <div className="pt-2 border-t border-border-subtle mt-2">
+            <h3 className="text-sm font-bold text-text-secondary mb-3 uppercase tracking-wider">Moneda</h3>
+            <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Moneda de la Organización</label>
+            <select
+              className="w-full h-11 bg-surface-base border border-border-subtle rounded-xl px-4 text-sm text-text-primary focus:outline-none focus:border-brand-primary/50 focus:ring-1 focus:ring-brand-primary/50 transition-all"
+              required
+              value={newOrg.currency}
+              onChange={e => setNewOrg({...newOrg, currency: e.target.value})}
+            >
+              <option value="ARS">ARS - Pesos Argentinos</option>
+              <option value="MXN">MXN - Pesos Mexicanos</option>
+              <option value="COP">COP - Pesos Colombianos</option>
+              <option value="CLP">CLP - Pesos Chilenos</option>
+              <option value="USD">USD - Dólares Estadounidenses</option>
+              <option value="EUR">EUR - Euros</option>
+            </select>
+          </div>
+
           <div className="flex justify-end gap-3 mt-6">
             <Button type="button" variant="ghost" onClick={() => setIsCreateOrgOpen(false)}>Cancelar</Button>
             <Button type="submit" variant="primary" disabled={creating}>
@@ -443,6 +464,25 @@ export default function SaaSSuperAdminPage() {
               ))}
             </select>
           </div>
+
+          <div className="pt-2 border-t border-border-subtle mt-2">
+            <h3 className="text-sm font-bold text-text-secondary mb-3 uppercase tracking-wider">Moneda</h3>
+            <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Moneda de la Organización</label>
+            <select
+              className="w-full h-11 bg-surface-base border border-border-subtle rounded-xl px-4 text-sm text-text-primary focus:outline-none focus:border-brand-primary/50 focus:ring-1 focus:ring-brand-primary/50 transition-all"
+              required
+              value={editOrgData.currency}
+              onChange={e => setEditOrgData({...editOrgData, currency: e.target.value})}
+            >
+              <option value="ARS">ARS - Pesos Argentinos</option>
+              <option value="MXN">MXN - Pesos Mexicanos</option>
+              <option value="COP">COP - Pesos Colombianos</option>
+              <option value="CLP">CLP - Pesos Chilenos</option>
+              <option value="USD">USD - Dólares Estadounidenses</option>
+              <option value="EUR">EUR - Euros</option>
+            </select>
+          </div>
+
           <div className="flex justify-end gap-3 mt-6">
             <Button type="button" variant="ghost" onClick={() => setIsEditOrgOpen(false)}>Cancelar</Button>
             <Button type="submit" variant="primary" disabled={creating}>{creating ? 'Guardando...' : 'Guardar Cambios'}</Button>

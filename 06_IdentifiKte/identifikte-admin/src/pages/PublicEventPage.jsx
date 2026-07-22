@@ -36,11 +36,14 @@ import { Button } from '../components/ui/Button';
 import { SEO } from '../components/ui/SEO';
 import logo from '../assets/logo.svg';
 
-const currencyFormatter = new Intl.NumberFormat('es-AR', {
-  style: 'currency',
-  currency: 'ARS',
-  maximumFractionDigits: 0,
-});
+const formatMoney = (value, currency = 'ARS') => {
+  const locales = { ARS: 'es-AR', MXN: 'es-MX', COP: 'es-CO', CLP: 'es-CL', USD: 'en-US', EUR: 'es-ES' };
+  return new Intl.NumberFormat(locales[currency] || 'es-AR', {
+    style: 'currency',
+    currency: currency,
+    maximumFractionDigits: 0
+  }).format(Number(value || 0));
+};
 
 const dateFormatter = new Intl.DateTimeFormat('es-AR', {
   weekday: 'long',
@@ -761,7 +764,7 @@ export default function PublicEventPage() {
                         <div key={item.id} className="bg-[#0a0a0a] border border-[#22c55e]/30 rounded-xl overflow-hidden shadow-[0_0_15px_rgba(34,197,94,0.1)]">
                           <div className="flex items-center justify-between px-5 py-4 bg-[#22c55e]/10">
                             <span className="text-sm font-bold text-text-secondary uppercase tracking-widest">Total a pagar</span>
-                            <span className="text-xl font-black text-[#22c55e]">{currencyFormatter.format(totalAmount)}</span>
+                            <span className="text-xl font-black text-[#22c55e]">{formatMoney(totalAmount, event?.organization?.currency)}</span>
                           </div>
                           {isLastStep && schema.paymentInfo && (
                             <div className="p-5 border-t border-[#22c55e]/20">
@@ -797,7 +800,7 @@ export default function PublicEventPage() {
                   <div className="mb-8 bg-[#0a0a0a] border border-[#22c55e]/30 rounded-xl overflow-hidden shadow-[0_0_15px_rgba(34,197,94,0.1)]">
                     <div className="flex items-center justify-between px-5 py-4 bg-[#22c55e]/10">
                       <span className="text-sm font-bold text-text-secondary uppercase tracking-widest">Total a pagar</span>
-                      <span className="text-xl font-black text-[#22c55e]">{currencyFormatter.format(totalAmount)}</span>
+                      <span className="text-xl font-black text-[#22c55e]">{formatMoney(totalAmount, event?.organization?.currency)}</span>
                     </div>
                     {isLastStep && schema.paymentInfo && (
                       <div className="p-5 border-t border-[#22c55e]/20">
@@ -837,7 +840,7 @@ export default function PublicEventPage() {
                     ) : isLastStep ? (
                       <>
                         {schema.submitLabel || 'Completar registro'}
-                        {totalAmount > 0 && ` (${currencyFormatter.format(totalAmount)})`}
+                        {totalAmount > 0 && ` (${formatMoney(totalAmount, event?.organization?.currency)})`}
                         <CheckCircle2 size={18} />
                       </>
                     ) : (

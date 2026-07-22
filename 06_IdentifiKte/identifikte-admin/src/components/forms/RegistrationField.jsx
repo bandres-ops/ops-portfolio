@@ -17,11 +17,14 @@ export default function RegistrationField({
 }) {
   const [showPassword, setShowPassword] = useState(false);
 
-  const currencyFormatter = new Intl.NumberFormat('es-AR', {
-    style: 'currency',
-    currency: 'ARS',
-    maximumFractionDigits: 0,
-  });
+  const currencyFormatter = (value, currency = 'ARS') => {
+    const locales = { ARS: 'es-AR', MXN: 'es-MX', COP: 'es-CO', CLP: 'es-CL', USD: 'en-US', EUR: 'es-ES' };
+    return new Intl.NumberFormat(locales[currency] || 'es-AR', {
+      style: 'currency',
+      currency: currency,
+      maximumFractionDigits: 0
+    }).format(Number(value || 0));
+  };
 
   const isDisplay = field.type === 'heading' || field.type === 'paragraph';
 
@@ -190,14 +193,14 @@ export default function RegistrationField({
             onChange={handleInputChange}
             {...sharedProps}
           />
-          {field.price ? <small className="block text-xs text-text-secondary mt-1">({currencyFormatter.format(field.price)} cada uno)</small> : null}
+          {field.price ? <small className="block text-xs text-text-secondary mt-1">({currencyFormatter(field.price)} cada uno)</small> : null}
         </div>
       ) : field.type === 'select' ? (
         <select id={`field-${field.id}`} value={value ?? ''} onChange={handleInputChange} {...sharedProps}>
           <option value="">Seleccionar...</option>
           {(field.options || []).map((option) => (
             <option key={option.id || option.value} value={option.value}>
-              {option.label} {option.price ? `(+${currencyFormatter.format(option.price)})` : ''}
+              {option.label} {option.price ? `(+${currencyFormatter(option.price)})` : ''}
             </option>
           ))}
         </select>
@@ -214,7 +217,7 @@ export default function RegistrationField({
                 disabled={disabled}
                 className="m-0 cursor-pointer text-brand-primary focus:ring-brand-primary"
               />
-              <span>{option.label} {option.price ? `(+${currencyFormatter.format(option.price)})` : ''}</span>
+              <span>{option.label} {option.price ? `(+${currencyFormatter(option.price)})` : ''}</span>
             </label>
           ))}
         </div>
@@ -228,7 +231,7 @@ export default function RegistrationField({
             disabled={disabled}
             className="mt-1 cursor-pointer text-brand-primary focus:ring-brand-primary rounded"
           />
-          <span>{getOptionLabel(field)} {field.price ? `(+${currencyFormatter.format(field.price)})` : ''}</span>
+          <span>{getOptionLabel(field)} {field.price ? `(+${currencyFormatter(field.price)})` : ''}</span>
         </label>
       ) : field.type === 'file' ? (
         <div className="w-full">

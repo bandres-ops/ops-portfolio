@@ -46,7 +46,8 @@ const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
         e.occupied_spots,
         o.name as org_name,
         o.branding as org_branding,
-        o.email_settings as org_email_settings
+        o.email_settings as org_email_settings,
+        o.currency as org_currency
       FROM events e
       LEFT JOIN organizations o ON e.organization_id = o.id
       WHERE e.slug = $1
@@ -64,7 +65,8 @@ const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
   mappedEvent.organization = {
     name: row.org_name,
     branding: row.org_branding || {},
-    email_settings: row.org_email_settings || {}
+    email_settings: row.org_email_settings || {},
+    currency: row.org_currency || 'ARS'
   };
   
   return mappedEvent;

@@ -303,6 +303,14 @@ const getEventFinanceDashboard = async (req, res, next) => {
   try {
     const { eventId } = req.params;
     const report = await getFinanceReport({ eventId });
+    
+    // Inject currency from organization
+    const orgRes = await db.query(
+      'SELECT o.currency FROM organizations o JOIN events e ON e.organization_id = o.id WHERE e.id = $1',
+      [eventId]
+    );
+    report.summary.currency = orgRes.rows[0]?.currency || 'ARS';
+    
     res.json({ success: true, data: report });
   } catch (err) {
     if (err instanceof AppError) {
@@ -352,6 +360,20 @@ const getSuperadminPlatformDashboard = async (req, res, next) => {
       INNER JOIN events e ON e.id = r.event_id
       LEFT JOIN organizations o ON e.organization_id = o.id
       LEFT JOIN plans p ON o.active_plan_id = p.id
+    `);
+
+    // 2.5 Projected Commission from all active events
+    const projectedCommissionResult = await db.query(`
+      SELECT
+        COALESCE(SUM(
+          COALESCE((e.settings->>'capacity')::numeric, 0) * 
+          COALESCE((e.settings->>'price')::numeric, 0) * 
+          COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 8) / 100
+        ), 0) AS projected_commission
+      FROM events e
+      LEFT JOIN organizations o ON e.organization_id = o.id
+      LEFT JOIN plans p ON o.active_plan_id = p.id
+      WHERE e.status = 'active'
     `);
 
     // 3. Platform counts
@@ -428,6 +450,7 @@ const getSuperadminPlatformDashboard = async (req, res, next) => {
         commissions: {
           collected: toNumber(commission.commissions_collected),
           pending: toNumber(commission.commissions_pending),
+          projected: toNumber(projectedCommissionResult.rows[0]?.projected_commission),
           totalVolumePaid: toNumber(commission.total_volume_paid),
           totalVolumePending: toNumber(commission.total_volume_pending),
           totalTicketsSold: parseInt(commission.total_tickets_sold, 10) || 0,
@@ -468,6 +491,9 @@ const getOwnerFinanceDashboard = async (req, res, next) => {
     if (!organizationId) {
       throw new AppError('No se encontró la organización asociada a tu cuenta', 400);
     }
+
+    const orgRes = await db.query('SELECT currency FROM organizations WHERE id = $1', [organizationId]);
+    const currency = orgRes.rows[0]?.currency || 'ARS';
 
     // Get all events for this org
     const eventsResult = await db.query(`
@@ -533,17 +559,21 @@ const getOwnerFinanceDashboard = async (req, res, next) => {
       success: true,
       data: {
         summary: {
+          currency,
           totalIncome,
-          totalPending,
-          totalProjected,
-          totalTicketsSold,
-          totalTicketsPending,
+          pendingCollection: totalPending,
+          projectedRevenue: totalProjected,
+          ticketsSold: totalTicketsSold,
+          ticketsPending: totalTicketsPending,
           totalRegistrations,
           revenueVsProjected: totalProjected > 0
             ? Math.round((totalIncome / totalProjected) * 100)
             : 0,
+          averagePerRegistration: totalTicketsSold > 0 ? (totalIncome / totalTicketsSold) : 0,
         },
         events,
+        topEvent: events[0] || null,
+        monthly: [], // Optional: add monthly chart support later for owner if needed
       },
     });
   } catch (err) {

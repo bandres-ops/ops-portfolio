@@ -136,7 +136,7 @@ const getAllEvents = async (req, res, next) => {
        SELECT
         pe.id, pe.name, pe.slug, pe.status, pe.start_date, pe.end_date, pe.location, pe.settings, pe.registration_form_schema, pe.created_at,
         u.id AS admin_id, u.full_name AS admin_name, u.email AS admin_email,
-        o.id AS organization_id, o.name AS organization_name,
+        o.id AS organization_id, o.name AS organization_name, o.currency AS organization_currency,
         COALESCE(r.total_registrations, 0)::int AS total_registrations,
         COALESCE(r.total_paid, 0)::int AS total_paid,
         COALESCE(r.total_checkin, 0)::int AS total_checkin,
@@ -173,7 +173,7 @@ const getAllEvents = async (req, res, next) => {
           settings: e.settings,
           registrationFormSchema: e.registration_form_schema,
           admin: { id: e.admin_id, name: e.admin_name, email: e.admin_email },
-          organization: { id: e.organization_id, name: e.organization_name },
+          organization: { id: e.organization_id, name: e.organization_name, currency: e.organization_currency || 'ARS' },
           stats: {
             totalRegistrations: parseInt(e.total_registrations),
             totalPaid: parseInt(e.total_paid),
@@ -675,13 +675,13 @@ const getOrganizations = async (req, res, next) => {
 // POST /api/superadmin/organizations
 const createOrganization = async (req, res, next) => {
   try {
-    const { name, planId } = req.body;
+    const { name, planId, currency = 'ARS' } = req.body;
 
     const result = await db.query(
-      `INSERT INTO organizations (name, active_plan_id)
-       VALUES ($1, $2)
+      `INSERT INTO organizations (name, active_plan_id, currency)
+       VALUES ($1, $2, $3)
        RETURNING *`,
-      [name.trim(), planId]
+      [name.trim(), planId, currency]
     );
 
     const newOrg = result.rows[0];
@@ -758,7 +758,7 @@ const createOwner = async (req, res, next) => {
 const updateOrganization = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { name, active_plan_id } = req.body;
+    const { name, active_plan_id, currency } = req.body;
 
     const org = await db.query('SELECT * FROM organizations WHERE id = $1 AND deleted_at IS NULL', [id]);
     if (org.rows.length === 0) {
@@ -776,6 +776,10 @@ const updateOrganization = async (req, res, next) => {
     if (active_plan_id !== undefined) {
       updates.push(`active_plan_id = $${idx++}`);
       values.push(active_plan_id || null);
+    }
+    if (currency) {
+      updates.push(`currency = $${idx++}`);
+      values.push(currency);
     }
 
     if (updates.length === 0) {

@@ -97,7 +97,7 @@ const buildRegistrationQrEmailText = (payload) => {
 
 const buildRegistrationQrEmailHtml = (payload) => {
   const { registration, event } = payload;
-  const eventName = escapeHtml(event?.name || 'Tu entrada');
+  const eventName = escapeHtml(event?.name || registration?.event_name || 'Tu entrada');
   const fullName = escapeHtml(registration?.full_name || 'participante');
   const qrCode = escapeHtml(registration?.qr_code || '');
   const eventDates = escapeHtml(formatDateRange(event?.start_date || registration?.event_start_date, event?.end_date || registration?.event_end_date));
@@ -123,7 +123,7 @@ const buildRegistrationQrEmailHtml = (payload) => {
             <tr>
               <td style="background:linear-gradient(135deg,#111827 0%,#1f2937 100%); border-radius:24px 24px 0 0; padding:28px 32px; color:#fff;">
                 ${logoHtml}
-                <div class="hero" style="font-size:32px; line-height:1.2; font-weight:700; margin-top:8px; text-align: center;">¡Preparate para la Peregrinación!</div>
+                <div class="hero" style="font-size:32px; line-height:1.2; font-weight:700; margin-top:8px; text-align: center;">¡Preparate para ${eventName}!</div>
                 <div style="margin-top:16px; font-size:16px; line-height:1.5; color:#d1d5db; text-align: center;">Hola ${fullName}, tu pago ya fue confirmado y estás oficialmente inscripto/a en <strong style="color:#fff;">${eventName}</strong>.</div>
               </td>
             </tr>
@@ -151,7 +151,6 @@ const buildRegistrationQrEmailHtml = (payload) => {
                             <div style="font-size:14px; line-height:1.7; color:#374151;">
                               <div><strong>Fecha:</strong> ${eventDates}</div>
                               <div><strong>Ubicacion:</strong> ${eventLocation}</div>
-                              ${qrCode ? '<div><strong>Codigo:</strong> ' + qrCode + '</div>' : ''}
                             </div>
                           </td>
                         </tr>
@@ -179,6 +178,9 @@ const buildRegistrationQrEmailHtml = (payload) => {
                         ${frontendUrl ? `Si preferís usar la web, podés entrar acá: <a href="${frontendUrl}" style="color:#0f766e; text-decoration:none; font-weight:bold;">${frontendUrl}</a>` : ''}
                       </div>
                       ` : ''}
+                      <div style="margin-top: 24px; padding-top: 24px; border-top: 1px solid #e5e7eb; font-size:14px; line-height:1.6; color:#4b5563; text-align:center;">
+                        Si tienes alguna duda comunícate a <strong>administracion@lalujaneta.com</strong> y nuestro equipo te las resolverá.
+                      </div>
                 </table>
               </td>
             </tr>`;

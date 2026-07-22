@@ -209,6 +209,12 @@ const sendRegistrationQrEmail = async (payload) => {
   }
 
   const qrStream = await StorageFactory.getInstance().getStream(qrKey);
+  const qrBuffer = await new Promise((resolve, reject) => {
+    const chunks = [];
+    qrStream.on('data', chunk => chunks.push(chunk));
+    qrStream.on('end', () => resolve(Buffer.concat(chunks)));
+    qrStream.on('error', reject);
+  });
 
   const qrImageFileName = `qr-${registration?.id || 'acceso'}.png`;
   const html = buildRegistrationQrEmailHtml({ registration, event, magicToken: payload.magicToken });
@@ -223,7 +229,7 @@ const sendRegistrationQrEmail = async (payload) => {
     attachments: [
       {
         filename: qrImageFileName,
-        content: qrStream,
+        content: qrBuffer,
         cid: QR_EMAIL_CID,
         contentType: 'image/png',
       },

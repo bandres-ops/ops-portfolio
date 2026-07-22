@@ -21,15 +21,14 @@ const normalizeMonthLabel = (value) => {
   return monthLabelFormatter.format(date).replace('.', '');
 };
 
-const buildScopeClause = (eventId, alias = 'e') => {
-  if (!eventId) {
-    return { clause: '', params: [] };
+const buildScopeClause = (eventId, organizationId, alias = 'e') => {
+  if (eventId) {
+    return { clause: `WHERE ${alias}.id = $1`, params: [eventId] };
   }
-
-  return {
-    clause: `WHERE ${alias}.id = $1`,
-    params: [eventId],
-  };
+  if (organizationId) {
+    return { clause: `WHERE e.organization_id = $1`, params: [organizationId] };
+  }
+  return { clause: '', params: [] };
 };
 
 const normalizeExportQuery = (query = {}) => ({
@@ -130,12 +129,14 @@ const sendFinanceExport = (res, { report, format, filenameBase, eventPage, event
   return res.send(csv);
 };
 
-const getFinanceReport = async ({ eventId = null } = {}) => {
-  const scope = buildScopeClause(eventId, 'e');
-  const summaryScope = buildScopeClause(eventId, 'e');
-  const registrationScope = buildScopeClause(eventId, 'r');
+const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) => {
+  const scope = buildScopeClause(eventId, organizationId, 'e');
+  const summaryScope = buildScopeClause(eventId, organizationId, 'e');
+  const registrationScope = buildScopeClause(eventId, organizationId, 'r');
   const monthlyWhere = eventId
     ? "WHERE e.id = $1 AND r.payment_status IN ('paid', 'pending')"
+    : organizationId 
+    ? "WHERE e.organization_id = $1 AND r.payment_status IN ('paid', 'pending')"
     : "WHERE r.payment_status IN ('paid', 'pending')";
 
   const summaryResult = await db.query(
@@ -349,7 +350,7 @@ const getFinanceReport = async ({ eventId = null } = {}) => {
   }
 
   return {
-    scope: eventId ? 'event' : 'superadmin',
+    scope: eventId ? 'event' : (organizationId ? 'organization' : 'superadmin'),
     eventId,
     summary: {
       totalIncome: toNumber(summary.total_income),
@@ -564,97 +565,36 @@ const getSuperadminPlatformDashboard = async (req, res, next) => {
 // GET /api/owner/finance-dashboard — consolidated org-level report
 const getOwnerFinanceDashboard = async (req, res, next) => {
   try {
-    const organizationId = req.user.organizationId;
-    if (!organizationId) {
-      throw new AppError('No se encontró la organización asociada a tu cuenta', 400);
+    const report = await getFinanceReport({ organizationId: req.user.organizationId });
+    const orgRes = await db.query(
+      `SELECT o.currency, COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 8) AS fee_percent 
+       FROM organizations o 
+       LEFT JOIN plans p ON o.active_plan_id = p.id 
+       WHERE o.id = $1`,
+      [req.user.organizationId]
+    );
+    report.summary.currency = orgRes.rows[0]?.currency || 'ARS';
+    report.summary.feePercent = orgRes.rows[0]?.fee_percent || 8;
+    res.json({ success: true, data: report });
+  } catch (err) {
+    if (err instanceof AppError) {
+      return next(err);
     }
+    next(err);
+  }
+};
 
-    const orgRes = await db.query(`SELECT o.currency,
-          COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 8) AS fee_percent FROM organizations o LEFT JOIN plans p ON o.active_plan_id = p.id WHERE o.id = $1`, [organizationId]);
-    const currency = orgRes.rows[0]?.currency || 'ARS';
-    const feePercent = orgRes.rows[0]?.fee_percent || 8;
+const exportOwnerFinanceDashboard = async (req, res, next) => {
+  try {
+    const report = await getFinanceReport({ organizationId: req.user.organizationId });
+    const { format, page, limit } = normalizeExportQuery(req.query);
 
-    // Get all events for this org
-    const eventsResult = await db.query(`
-      SELECT
-        e.id AS event_id,
-        e.name AS event_name,
-        e.status AS event_status,
-        COALESCE((e.settings->>'capacity')::int, 0) AS capacity,
-        COALESCE((e.settings->>'price')::numeric, 0) AS price,
-        COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'paid'), 0) AS income,
-        COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'pending'), 0) AS pending,
-        COUNT(*) FILTER (WHERE r.payment_status = 'paid' AND r.ticket_price > 0) AS tickets_sold,
-        COUNT(*) FILTER (WHERE r.payment_status = 'pending' AND r.ticket_price > 0) AS tickets_pending,
-        COUNT(*) AS total_registrations
-      FROM events e
-      LEFT JOIN registrations r ON r.event_id = e.id
-      WHERE e.organization_id = $1
-      GROUP BY e.id, e.name, e.status, e.settings
-      ORDER BY income DESC
-    `, [organizationId]);
-
-    let totalIncome = 0;
-    let totalPending = 0;
-    let totalProjected = 0;
-    let totalTicketsSold = 0;
-    let totalTicketsPending = 0;
-    let totalRegistrations = 0;
-
-    const events = eventsResult.rows.map(row => {
-      const projected = toNumber(row.capacity) * toNumber(row.price);
-      const income = toNumber(row.income);
-      const pending = toNumber(row.pending);
-      const sold = parseInt(row.tickets_sold, 10) || 0;
-      const pendingTickets = parseInt(row.tickets_pending, 10) || 0;
-      const regs = parseInt(row.total_registrations, 10) || 0;
-
-      totalIncome += income;
-      totalPending += pending;
-      totalProjected += projected;
-      totalTicketsSold += sold;
-      totalTicketsPending += pendingTickets;
-      totalRegistrations += regs;
-
-      return {
-        eventId: row.event_id,
-        eventName: row.event_name,
-        eventStatus: row.event_status,
-        capacity: parseInt(row.capacity, 10) || 0,
-        price: toNumber(row.price),
-        income,
-        pending,
-        projectedRevenue: projected,
-        ticketsSold: sold,
-        ticketsPending: pendingTickets,
-        totalRegistrations: regs,
-        occupancyPercent: parseInt(row.capacity, 10) > 0
-          ? Math.round((regs / parseInt(row.capacity, 10)) * 100)
-          : 0,
-      };
-    });
-
-    res.json({
-      success: true,
-      data: {
-        summary: {
-          currency,
-          feePercent,
-          totalIncome,
-          pendingCollection: totalPending,
-          projectedRevenue: totalProjected,
-          ticketsSold: totalTicketsSold,
-          ticketsPending: totalTicketsPending,
-          totalRegistrations,
-          revenueVsProjected: totalProjected > 0
-            ? Math.round((totalIncome / totalProjected) * 100)
-            : 0,
-          averagePerRegistration: totalTicketsSold > 0 ? (totalIncome / totalTicketsSold) : 0,
-        },
-        events,
-        topEvent: events[0] || null,
-        monthly: [], // Optional: add monthly chart support later for owner if needed
-      },
+    return sendFinanceExport(res, {
+      report,
+      format,
+      filenameBase: 'reporte-financiero',
+      eventPage: page,
+      eventLimit: limit,
     });
   } catch (err) {
     next(err);
@@ -684,4 +624,5 @@ module.exports = {
   exportSuperadminFinanceDashboard,
   getSuperadminPlatformDashboard,
   getOwnerFinanceDashboard,
+  exportOwnerFinanceDashboard,
 };

@@ -4,6 +4,7 @@ import api from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { Dialog } from '../../components/ui/Dialog';
 import { Input } from '../../components/ui/Input';
+import { DateTimeInput } from '../../components/ui/DateTimeInput';
 import { Button } from '../../components/ui/Button';
 
 const STATUS_OPTIONS = [
@@ -32,20 +33,11 @@ export default function EditEventModal({ open, onClose, onSaved, event }) {
   useEffect(() => {
     if (!open || !event) return;
 
-    // Formatear fechas para input datetime-local (YYYY-MM-DDThh:mm)
-    const formatForInput = (isoString) => {
-      if (!isoString) return '';
-      const date = new Date(isoString);
-      if (isNaN(date.getTime())) return '';
-      const tzoffset = date.getTimezoneOffset() * 60000; 
-      return (new Date(date.getTime() - tzoffset)).toISOString().slice(0, 16);
-    };
-
     setForm({
       name: event.name || '',
       description: event.description || '',
-      startDate: formatForInput(event.dates?.startDate),
-      endDate: formatForInput(event.dates?.endDate),
+      startDate: event.dates?.startDate || '',
+      endDate: event.dates?.endDate || '',
       location: typeof event.location === 'object' ? event.location.address || '' : event.location || '',
       capacity: event.settings?.capacity?.toString() || '',
       price: event.settings?.price?.toString() || '',
@@ -110,8 +102,8 @@ export default function EditEventModal({ open, onClose, onSaved, event }) {
         name: form.name.trim(),
         description: form.description.trim() || null,
         dates: {
-          startDate: new Date(form.startDate).toISOString(),
-          endDate: new Date(form.endDate).toISOString(),
+          startDate: form.startDate,
+          endDate: form.endDate,
         },
         location: {
           address: form.location.trim(),
@@ -182,9 +174,8 @@ export default function EditEventModal({ open, onClose, onSaved, event }) {
 
           <div className="space-y-1.5">
             <label htmlFor="event-edit-start" className="text-sm font-medium text-text-primary">Fecha inicio</label>
-            <Input
+            <DateTimeInput
               id="event-edit-start"
-              type="datetime-local"
               value={form.startDate}
               onChange={handleChange('startDate')}
               error={!!errors.startDate}
@@ -194,9 +185,8 @@ export default function EditEventModal({ open, onClose, onSaved, event }) {
 
           <div className="space-y-1.5">
             <label htmlFor="event-edit-end" className="text-sm font-medium text-text-primary">Fecha fin</label>
-            <Input
+            <DateTimeInput
               id="event-edit-end"
-              type="datetime-local"
               value={form.endDate}
               onChange={handleChange('endDate')}
               error={!!errors.endDate}

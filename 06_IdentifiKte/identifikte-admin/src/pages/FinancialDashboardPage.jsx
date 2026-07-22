@@ -322,11 +322,12 @@ export default function FinancialDashboardPage() {
     : (topEvent?.eventName || 'Sin eventos');
 
   const handleExport = async (format) => {
-    if (isEventView) return;
+    if (isEventView) return; // Currently only implemented for global owner report
 
     setExporting(format);
     try {
-      const response = await api.get('/api/superadmin/finance-dashboard/export', {
+      const url = '/api/superadmin/owner-finance-dashboard/export';
+      const response = await api.get(url, {
         params: {
           page: 1,
           limit: 100,
@@ -364,12 +365,6 @@ export default function FinancialDashboardPage() {
           </div>
           
           <div className="flex items-center gap-3">
-            {!isEventView && (
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-border-default bg-surface-elevated text-text-primary text-sm font-bold shadow-sm">
-                <ArrowUpRight size={18} className="text-brand-primary" />
-                <span>Vista consolidada</span>
-              </div>
-            )}
             
             {!isEventView && (
               <div className="flex items-center gap-2">
@@ -497,35 +492,22 @@ export default function FinancialDashboardPage() {
                 <MonthlyBars items={monthlyCards} currency={report?.summary?.currency} />
               </SectionCard>
 
-              <SectionCard
-                title="Ingresos por evento"
-                subtitle={isEventView ? 'Desglose del evento actual.' : 'Ranking de eventos con mayor facturación.'}
-              >
-                <MetricBars
-                  currency={report?.summary?.currency}
-                  items={eventCards}
-                  labelKey="eventName"
-                  valueKey="income"
-                  noteKey="eventStatus"
-                  colorClass="bg-brand-primary"
-                  emptyLabel="No hay eventos para mostrar"
-                />
-              </SectionCard>
-
-              <SectionCard
-                title="Ingresos por categoría de entrada"
-                subtitle="Comparativa de facturación por tipo de entrada."
-              >
-                <MetricBars
-                  items={categoryCards}
-                  labelKey="ticketCategory"
-                  valueKey="income"
-                  noteKey="averagePrice"
-                  noteFormatter={(value) => `Promedio ${formatMoney(value, report?.summary?.currency, 2)}`}
-                  colorClass="bg-semantic-success"
-                  emptyLabel="No hay categorías para mostrar"
-                />
-              </SectionCard>
+              {isEventView && (
+                <SectionCard
+                  title="Ingresos por categoría de entrada"
+                  subtitle="Comparativa de facturación por tipo de entrada."
+                >
+                  <MetricBars
+                    items={categoryCards}
+                    labelKey="ticketCategory"
+                    valueKey="income"
+                    noteKey="averagePrice"
+                    noteFormatter={(value) => `Promedio ${formatMoney(value, report?.summary?.currency, 2)}`}
+                    colorClass="bg-semantic-success"
+                    emptyLabel="No hay categorías para mostrar"
+                  />
+                </SectionCard>
+              )}
             </div>
 
             {report.addons?.details?.length > 0 && (

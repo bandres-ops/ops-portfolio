@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
@@ -30,6 +30,8 @@ import {
   X,
   Link,
   GripVertical,
+  Download,
+  Upload,
 } from 'lucide-react';
 
 import { Sidebar } from '../components/layout/Sidebar';
@@ -70,6 +72,8 @@ export default function EventFormBuilderPage() {
   const [editorFieldIndex, setEditorFieldIndex] = useState(null);
   const [previewSectionIndex, setPreviewSectionIndex] = useState(0);
   const [showPaymentConfig, setShowPaymentConfig] = useState(false);
+  
+  const fileInputRef = useRef(null);
 
   const fetchSchema = async () => {
     setLoading(true);
@@ -115,6 +119,37 @@ export default function EventFormBuilderPage() {
     navigator.clipboard.writeText(url).then(() => {
       toast.success('Enlace copiado al portapapeles.');
     });
+  };
+
+  const handleExportSchema = () => {
+    if (!schema) return;
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(schema, null, 2));
+    const downloadAnchorNode = document.createElement('a');
+    downloadAnchorNode.setAttribute("href",     dataStr);
+    downloadAnchorNode.setAttribute("download", `plantilla-formulario-${slug || 'evento'}.json`);
+    document.body.appendChild(downloadAnchorNode);
+    downloadAnchorNode.click();
+    downloadAnchorNode.remove();
+  };
+
+  const handleImportSchema = (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const json = JSON.parse(e.target.result);
+        const normalized = normalizeSectionedSchema(json);
+        setSchema(normalized);
+        setPreviewSectionIndex(0);
+        toast.success('Plantilla importada con éxito. Recuerda Publicar para guardar los cambios.');
+      } catch (err) {
+        console.error(err);
+        toast.error('El archivo no es una plantilla válida.');
+      }
+    };
+    reader.readAsText(file);
+    event.target.value = ''; // Reset input
   };
 
   // --- DND Logic ---
@@ -299,6 +334,9 @@ export default function EventFormBuilderPage() {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="secondary" size="compact" onClick={() => setShowPaymentConfig(true)}>Datos de Pago</Button>
+            <Button variant="secondary" size="compact" onClick={handleExportSchema} leftIcon={<Download size={14} />}>Exportar</Button>
+            <Button variant="secondary" size="compact" onClick={() => fileInputRef.current?.click()} leftIcon={<Upload size={14} />}>Importar</Button>
+            <input type="file" ref={fileInputRef} className="hidden" accept=".json" onChange={handleImportSchema} />
             <Button variant="secondary" size="compact" onClick={fetchSchema} disabled={loading || saving}>Recargar</Button>
             <Button variant="secondary" size="compact" onClick={copyPublicLink} disabled={!slug} leftIcon={<Link size={14} />}>
               Copiar enlace

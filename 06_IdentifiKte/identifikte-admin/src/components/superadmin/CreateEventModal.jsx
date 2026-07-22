@@ -5,6 +5,7 @@ import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../context/AuthContext';
 import { Dialog } from '../../components/ui/Dialog';
 import { Input } from '../../components/ui/Input';
+import { DateTimeInput } from '../../components/ui/DateTimeInput';
 import { Button } from '../../components/ui/Button';
 import { Loader } from '../../components/ui/Loader';
 
@@ -184,8 +185,8 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
         name: form.name.trim(),
         description: form.description.trim() || null,
         dates: {
-          startDate: form.startDate.includes('T') ? new Date(form.startDate).toISOString() : `${form.startDate}T00:00:00.000Z`,
-          endDate: form.endDate.includes('T') ? new Date(form.endDate).toISOString() : `${form.endDate}T23:59:59.000Z`,
+          startDate: form.startDate,
+          endDate: form.endDate,
         },
         location: { address: form.location.trim() },
         settings: { capacity: Number(form.capacity), price: Number(form.price) },
@@ -255,9 +256,8 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
 
           <div className="space-y-1.5">
             <label htmlFor="event-start" className="text-sm font-medium text-text-primary">Fecha inicio</label>
-            <Input
+            <DateTimeInput
               id="event-start"
-              type="date"
               value={form.startDate}
               onChange={handleChange('startDate')}
               error={!!errors.startDate}
@@ -267,9 +267,8 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
 
           <div className="space-y-1.5">
             <label htmlFor="event-end" className="text-sm font-medium text-text-primary">Fecha fin</label>
-            <Input
+            <DateTimeInput
               id="event-end"
-              type="date"
               value={form.endDate}
               onChange={handleChange('endDate')}
               error={!!errors.endDate}

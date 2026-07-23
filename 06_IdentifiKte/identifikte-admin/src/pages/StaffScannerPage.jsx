@@ -492,15 +492,14 @@ export default function StaffScannerPage() {
 
               <div className="p-5 pt-0">
                 <div className="relative min-h-[340px] sm:min-h-[420px] rounded-2xl overflow-hidden bg-brand-primary mb-4 border border-border-default shadow-inner">
-                  {cameraStatus === 'active' ? (
-                    <video
-                      ref={videoRef}
-                      className="w-full h-full min-h-[340px] sm:min-h-[420px] object-cover scale-x-[-1]"
-                      playsInline
-                      muted
-                      autoPlay
-                    />
-                  ) : (
+                  <video
+                    ref={videoRef}
+                    className={`w-full h-full min-h-[340px] sm:min-h-[420px] object-cover ${cameraStatus === 'active' ? 'block' : 'hidden'}`}
+                    playsInline
+                    muted
+                    autoPlay
+                  />
+                  {cameraStatus !== 'active' && (
                     <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-8 text-center text-text-inverse">
                       <div className="w-20 h-20 rounded-2xl flex items-center justify-center bg-white/10 border border-white/10 text-brand-subtle shadow-inner">
                         <Camera size={32} />

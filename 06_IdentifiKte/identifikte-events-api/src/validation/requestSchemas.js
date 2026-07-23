@@ -239,6 +239,7 @@ const createOrganizationBodySchema = z
   .object({
     name: z.string().trim().min(2, 'El nombre debe tener al menos 2 caracteres').max(255, 'El nombre es demasiado largo'),
     planId: z.string().uuid('ID de plan inválido'),
+    currencyId: z.string().min(3).max(3).optional(),
   })
   .strict();
 

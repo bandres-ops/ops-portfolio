@@ -392,7 +392,7 @@ const scanRegistration = async (req, res, next) => {
     const targetRegistrationId = payload.registrationId;
 
     // 1. Intentar actualizar de forma atómica (Happy path)
-    const updateQuery = `UPDATE registrations SET checked_in = TRUE, checked_in_at = NOW(), updated_at = NOW() WHERE event_id = $1 AND id = $2 AND payment_status = 'paid' AND checked_in = FALSE RETURNING id, full_name, email, ticket_type, payment_status, checked_in, checked_in_at`;
+    const updateQuery = `UPDATE registrations SET checked_in = TRUE, checked_in_at = NOW(), updated_at = NOW() WHERE event_id = $1 AND id = $2 AND payment_status = 'paid' AND checked_in = FALSE RETURNING id, full_name, email, ticket_type, payment_status, checked_in, checked_in_at, additional_data`;
 
     const updateResult = await db.pool.query(
       updateQuery,
@@ -428,13 +428,14 @@ const scanRegistration = async (req, res, next) => {
             payment_status: registration.payment_status,
             checked_in: true,
             checked_in_at: registration.checked_in_at,
+            additional_data: registration.additional_data,
           },
         },
       });
     }
 
     // 2. Si no se actualizó, averiguamos por qué (Fallbacks lentos pero poco frecuentes)
-      const getQuery = `SELECT id, full_name, email, ticket_type, payment_status, checked_in, checked_in_at FROM registrations WHERE event_id = $1 AND id = $2`;
+      const getQuery = `SELECT id, full_name, email, ticket_type, payment_status, checked_in, checked_in_at, additional_data FROM registrations WHERE event_id = $1 AND id = $2`;
         
       const checkResult = await db.pool.query(
         getQuery,
@@ -476,6 +477,7 @@ const scanRegistration = async (req, res, next) => {
             payment_status: registration.payment_status,
             checked_in: registration.checked_in,
             checked_in_at: registration.checked_in_at,
+            additional_data: registration.additional_data,
           },
         },
       });
@@ -496,6 +498,7 @@ const scanRegistration = async (req, res, next) => {
             payment_status: registration.payment_status,
             checked_in: true,
             checked_in_at: registration.checked_in_at,
+            additional_data: registration.additional_data,
           },
         },
       });

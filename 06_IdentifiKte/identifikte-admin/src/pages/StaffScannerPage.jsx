@@ -307,16 +307,38 @@ export default function StaffScannerPage() {
     
     const schema = formSchema.registrationFormSchema || formSchema;
     
-    // Group fields by block or just list them
-    schema.fields?.forEach(field => {
+    // Helper function to process a field
+    const processField = (field) => {
       if (addData[field.key] !== undefined && addData[field.key] !== null) {
+        let displayValue = addData[field.key];
+        let price = null;
+        
+        // Find if the selected option has a price
+        if (field.options && field.options.length > 0) {
+          const selectedOption = field.options.find(opt => opt.value === String(displayValue));
+          if (selectedOption && selectedOption.price > 0) {
+            price = selectedOption.price;
+          }
+        }
+        
         fields.push({
           label: field.label,
-          value: addData[field.key],
-          type: field.type
+          value: displayValue,
+          type: field.type,
+          price: price
         });
       }
-    });
+    };
+    
+    // Group fields by block or just list them
+    if (schema.sections) {
+      schema.sections.forEach(section => {
+        section.fields?.forEach(processField);
+      });
+    } else if (schema.fields) {
+      schema.fields.forEach(processField);
+    }
+    
     return fields;
   }, [selectedParticipant, formSchema]);
 
@@ -491,7 +513,7 @@ export default function StaffScannerPage() {
                       </div>
                       <div className="text-right flex flex-col">
                          <span className="text-xs text-text-secondary block">Tipo de Entrada</span>
-                         <span className="text-sm font-medium truncate max-w-[150px]">{selectedParticipant.ticket_type}</span>
+                         <span className="text-sm font-medium truncate max-w-[150px]">{selectedParticipant.ticket_type || 'General'}</span>
                       </div>
                    </div>
                  )}
@@ -504,7 +526,14 @@ export default function StaffScannerPage() {
                      <div className="grid grid-cols-1 gap-3">
                         {mappedCustomFields.map((field, idx) => (
                            <div key={idx} className="flex flex-col bg-surface-elevated p-3 rounded-lg border border-border-subtle">
-                              <span className="text-xs text-text-secondary mb-1">{field.label}</span>
+                              <div className="flex justify-between items-start">
+                                <span className="text-xs text-text-secondary mb-1">{field.label}</span>
+                                {field.price > 0 && (
+                                  <span className="text-xs font-bold text-green-600 bg-green-100 px-2 py-0.5 rounded-full">
+                                    +${Number(field.price).toLocaleString('es-AR')}
+                                  </span>
+                                )}
+                              </div>
                               <span className="text-sm font-medium text-text-primary">
                                  {Array.isArray(field.value) ? field.value.join(', ') : String(field.value)}
                               </span>

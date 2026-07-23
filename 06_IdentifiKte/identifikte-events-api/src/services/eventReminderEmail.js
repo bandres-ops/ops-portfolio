@@ -14,7 +14,7 @@ const escapeHtml = (value) =>
     .replace(/'/g, '&#39;');
 
 const formatDateRange = (startDate, endDate) => {
-  const dates = [startDate, endDate]
+  const dates = [startDate]
     .map((value) => {
       if (!value) return null;
       const date = new Date(value);
@@ -27,8 +27,7 @@ const formatDateRange = (startDate, endDate) => {
     .filter(Boolean);
 
   if (dates.length === 0) return 'Fecha a confirmar';
-  if (dates.length === 1) return dates[0];
-  return `${dates[0]} - ${dates[1]}`;
+  return dates[0];
 };
 
 const formatLocation = (location) => {

@@ -678,10 +678,10 @@ const createOrganization = async (req, res, next) => {
     const { name, planId, currency = 'ARS' } = req.body;
 
     const result = await db.query(
-      `INSERT INTO organizations (name, active_plan_id)
-       VALUES ($1, $2)
+      `INSERT INTO organizations (name, active_plan_id, currency)
+       VALUES ($1, $2, $3)
        RETURNING *`,
-      [name.trim(), planId]
+      [name.trim(), planId, currency]
     );
 
     const newOrg = result.rows[0];

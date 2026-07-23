@@ -256,15 +256,20 @@ export default function StaffScannerPage() {
   };
 
   const startCamera = async () => {
+    console.log('[Scanner Audit] startCamera() called. Current cameraStatus:', cameraStatus);
+    console.log('[Scanner Audit] videoRef.current exists before getUserMedia?:', !!videoRef.current);
+    
     setCameraError('');
 
     if (!navigator.mediaDevices?.getUserMedia) {
+      console.warn('[Scanner Audit] getUserMedia is not supported in this browser.');
       setCameraStatus('error');
       setCameraError('Este navegador no permite acceder a la camara.');
       return;
     }
 
     try {
+      console.log('[Scanner Audit] Requesting camera permission...');
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: 'environment'
@@ -272,23 +277,40 @@ export default function StaffScannerPage() {
         audio: false,
       });
 
+      console.log('[Scanner Audit] Camera permission granted. Stream obtained:', stream.id);
+      const videoTrack = stream.getVideoTracks()[0];
+      console.log('[Scanner Audit] Video track:', videoTrack ? `${videoTrack.label} (readyState: ${videoTrack.readyState})` : 'No video tracks found');
+
       streamRef.current = stream;
+      
+      console.log('[Scanner Audit] videoRef.current right after getUserMedia resolves:', !!videoRef.current);
       if (videoRef.current) {
+        console.log('[Scanner Audit] Assigning srcObject to videoRef.current...');
         videoRef.current.srcObject = stream;
-        await videoRef.current.play().catch(() => {});
+        
+        console.log('[Scanner Audit] Calling video.play()...');
+        await videoRef.current.play().then(() => {
+           console.log('[Scanner Audit] video.play() resolved successfully!');
+        }).catch((err) => {
+           console.error('[Scanner Audit] video.play() failed:', err);
+        });
+      } else {
+        console.warn('[Scanner Audit] CRITICAL: videoRef.current is NULL! Cannot assign srcObject.');
       }
 
       if (barcodeSupport) {
         detectorRef.current = new window.BarcodeDetector({ formats: ['qr_code'] });
+        console.log('[Scanner Audit] BarcodeDetector initialized.');
       }
 
+      console.log('[Scanner Audit] Setting cameraStatus to "active" -> Triggering React re-render');
       setCameraStatus('active');
 
       if (!barcodeSupport) {
         setCameraError('La camara esta activa, pero este navegador no detecta QR de forma nativa. Usar ingreso manual.');
       }
     } catch (err) {
-      console.error(err);
+      console.error('[Scanner Audit] getUserMedia failed:', err);
       setCameraStatus('error');
       setCameraError(err?.name === 'NotAllowedError'
         ? 'Permiso de camara denegado.'
@@ -378,17 +400,30 @@ export default function StaffScannerPage() {
   }, [barcodeSupport, cameraStatus, eventId]);
 
   useEffect(() => {
+    console.log('[Scanner Audit] Component mounted. Initializing startCamera()...');
     startCamera();
     if (manualInputRef.current) {
       manualInputRef.current.focus();
     }
 
     return () => {
+      console.log('[Scanner Audit] Component unmounting. Cleaning up...');
       stopCamera();
       stopGps();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Monitor cameraStatus changes
+  useEffect(() => {
+    console.log('[Scanner Audit] cameraStatus changed to:', cameraStatus);
+    if (cameraStatus === 'active') {
+      console.log('[Scanner Audit] After cameraStatus=active render, videoRef is:', !!videoRef.current);
+      if (videoRef.current) {
+         console.log('[Scanner Audit] videoRef.srcObject after active render:', !!videoRef.current.srcObject);
+      }
+    }
+  }, [cameraStatus]);
 
   const resultMeta = lastResult ? RESULT_META[lastResult.status] : null;
   const ResultIcon = resultMeta?.icon || ScanLine;
@@ -494,11 +529,18 @@ export default function StaffScannerPage() {
                 <div className="relative min-h-[340px] sm:min-h-[420px] rounded-2xl overflow-hidden bg-brand-primary mb-4 border border-border-default shadow-inner">
                   {cameraStatus === 'active' ? (
                     <video
-                      ref={videoRef}
+                      ref={(el) => {
+                         if (el && !videoRef.current) console.log('[Scanner Audit] <video> DOM element mounted!');
+                         videoRef.current = el;
+                      }}
                       className="w-full h-full min-h-[340px] sm:min-h-[420px] object-cover scale-x-[-1]"
                       playsInline
                       muted
                       autoPlay
+                      onLoadedMetadata={(e) => console.log('[Scanner Audit] Video Event: loadedmetadata. Resolution:', e.target.videoWidth, 'x', e.target.videoHeight)}
+                      onCanPlay={() => console.log('[Scanner Audit] Video Event: canplay')}
+                      onPlay={() => console.log('[Scanner Audit] Video Event: play')}
+                      onError={(e) => console.error('[Scanner Audit] Video Event: error', e.target.error)}
                     />
                   ) : (
                     <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-8 text-center text-text-inverse">

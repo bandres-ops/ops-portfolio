@@ -59,10 +59,10 @@ const normalizeScannerCode = (value) => {
   const trimmed = String(value || '').trim();
   if (!trimmed) return '';
 
-  const lower = trimmed.toLowerCase();
-  return lower.startsWith('identifikte:')
-    ? lower.slice('identifikte:'.length).trim()
-    : lower;
+  if (trimmed.toLowerCase().startsWith('identifikte:')) {
+    return trimmed.slice('identifikte:'.length).trim();
+  }
+  return trimmed;
 };
 
 const shortCode = (value) => {

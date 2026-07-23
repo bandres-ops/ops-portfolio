@@ -305,8 +305,10 @@ export default function StaffScannerPage() {
     const fields = [];
     const addData = selectedParticipant.additional_data;
     
+    const schema = formSchema.registrationFormSchema || formSchema;
+    
     // Group fields by block or just list them
-    formSchema.fields?.forEach(field => {
+    schema.fields?.forEach(field => {
       if (addData[field.key] !== undefined && addData[field.key] !== null) {
         fields.push({
           label: field.label,
@@ -462,19 +464,37 @@ export default function StaffScannerPage() {
             <div className="flex-1 overflow-y-auto p-6 bg-surface-base flex flex-col gap-6">
                
                {/* Status */}
-               <div className="flex items-center justify-between p-4 bg-surface-elevated rounded-xl border border-border-default">
-                  <div className="flex flex-col">
-                     <span className="text-sm font-bold text-text-secondary">Estado de Ingreso</span>
-                     <span className={`text-lg font-bold ${selectedParticipant.checked_in ? 'text-green-600' : 'text-gray-500'}`}>
-                        {selectedParticipant.checked_in ? 'ACREDITADO' : 'NO INGRESÓ'}
-                     </span>
-                  </div>
-                  {selectedParticipant.checked_in && (
-                     <div className="text-right">
-                        <span className="text-xs text-text-secondary block">Hora</span>
-                        <span className="text-sm font-medium">{formatDateTime(selectedParticipant.checked_in_at)}</span>
-                     </div>
-                  )}
+               <div className="flex flex-col gap-3">
+                 <div className="flex items-center justify-between p-4 bg-surface-elevated rounded-xl border border-border-default">
+                    <div className="flex flex-col">
+                       <span className="text-sm font-bold text-text-secondary">Estado de Ingreso</span>
+                       <span className={`text-lg font-bold ${selectedParticipant.checked_in ? 'text-green-600' : 'text-gray-500'}`}>
+                          {selectedParticipant.checked_in ? 'ACREDITADO' : 'NO INGRESÓ'}
+                       </span>
+                    </div>
+                    {selectedParticipant.checked_in && (
+                       <div className="text-right">
+                          <span className="text-xs text-text-secondary block">Hora</span>
+                          <span className="text-sm font-medium">{formatDateTime(selectedParticipant.checked_in_at)}</span>
+                       </div>
+                    )}
+                 </div>
+
+                 {/* Payment Info */}
+                 {(selectedParticipant.ticket_price !== undefined && selectedParticipant.ticket_price !== null) && (
+                   <div className="flex items-center justify-between p-4 bg-surface-elevated rounded-xl border border-border-default">
+                      <div className="flex flex-col">
+                         <span className="text-sm font-bold text-text-secondary">Monto Pagado</span>
+                         <span className="text-lg font-bold text-brand-primary">
+                            ${Number(selectedParticipant.ticket_price).toLocaleString('es-AR')}
+                         </span>
+                      </div>
+                      <div className="text-right flex flex-col">
+                         <span className="text-xs text-text-secondary block">Tipo de Entrada</span>
+                         <span className="text-sm font-medium truncate max-w-[150px]">{selectedParticipant.ticket_type}</span>
+                      </div>
+                   </div>
+                 )}
                </div>
 
                {/* Custom Fields */}

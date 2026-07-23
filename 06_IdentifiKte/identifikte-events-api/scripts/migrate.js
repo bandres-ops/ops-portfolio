@@ -15,7 +15,7 @@ const commandArg = process.argv[3];
 const migrationDirs = async () => {
   const entries = await fs.readdir(MIGRATIONS_DIR, { withFileTypes: true });
   return entries
-    .filter((entry) => entry.isDirectory() && /^\d{4}_[a-z0-9_]+$/i.test(entry.name))
+    .filter((entry) => entry.isDirectory() && /^\d{4}[a-z]?_[a-z0-9_]+$/i.test(entry.name))
     .map((entry) => entry.name)
     .sort();
 };

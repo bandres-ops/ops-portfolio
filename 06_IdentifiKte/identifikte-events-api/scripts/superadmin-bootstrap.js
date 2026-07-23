@@ -77,8 +77,8 @@ const createFirstSuperadmin = async ({ email, password, fullName }) => {
       const passwordHash = await hashPassword(parsed.password);
       const result = await client.query(
         `
-          INSERT INTO users (email, password_hash, full_name, role, status)
-          VALUES ($1, $2, $3, 'superadmin', 'active')
+          INSERT INTO users (email, password_hash, full_name, role, status, organization_id)
+          VALUES ($1, $2, $3, 'superadmin', 'active', '00000000-0000-0000-0000-000000000001')
           RETURNING id, email, full_name, role, status, created_at
         `,
         [parsed.email, passwordHash, parsed.fullName]

@@ -39,20 +39,17 @@ const askHidden = async (prompt) => {
 };
 
 const promptForData = async () => {
-  const rl = readline.createInterface({
-    input: process.stdin,
-    output: process.stdout,
-  });
+  const rlEmail = readline.createInterface({ input: process.stdin, output: process.stdout });
+  const email = await ask(rlEmail, 'Email: ');
+  rlEmail.close();
 
-  try {
-    const email = await ask(rl, 'Email: ');
-    const password = await askHidden('Password: ');
-    const fullName = await ask(rl, 'Full name: ');
+  const password = await askHidden('Password: ');
 
-    return { email, password, fullName };
-  } finally {
-    rl.close();
-  }
+  const rlName = readline.createInterface({ input: process.stdin, output: process.stdout });
+  const fullName = await ask(rlName, 'Full name: ');
+  rlName.close();
+
+  return { email, password, fullName };
 };
 
 const printValidationError = (error) => {

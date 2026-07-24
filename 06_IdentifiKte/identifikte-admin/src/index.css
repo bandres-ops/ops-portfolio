@@ -114,6 +114,13 @@
   .shadow-premium-hover {
     box-shadow: 0 12px 30px -4px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
   }
+
+  @keyframes scan {
+    0%, 100% { top: 0%; opacity: 0; }
+    10% { opacity: 1; }
+    90% { opacity: 1; }
+    95% { top: 100%; opacity: 0; }
+  }
 }
 /* ============================================================
    Quill HTML rendering OUTSIDE the editor (public pages, previews)

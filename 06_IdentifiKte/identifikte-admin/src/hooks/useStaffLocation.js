@@ -66,8 +66,8 @@ export function useStaffLocation(eventId, isStaff) {
       handleLocationError,
       {
         enableHighAccuracy: true,
-        maximumAge: 10000,
-        timeout: 20000
+        maximumAge: 15000,
+        timeout: 30000
       }
     );
 

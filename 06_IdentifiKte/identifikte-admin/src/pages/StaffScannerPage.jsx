@@ -351,7 +351,7 @@ export default function StaffScannerPage() {
     <div className="flex h-dvh bg-black overflow-hidden relative">
       
       {/* SIDEBAR FOR DESKTOP */}
-      <div className="hidden md:block shrink-0 bg-surface-base h-full border-r border-border-default">
+      <div className="hidden md:block shrink-0 bg-surface-base h-full border-r border-white/10">
         <Sidebar />
       </div>
       
@@ -359,18 +359,44 @@ export default function StaffScannerPage() {
       <div className="flex-1 flex flex-col relative min-w-0">
       
 
-        {/* GPS INDICATOR */}
-        <div className="absolute top-4 left-4 z-50 flex items-center gap-2 bg-black/60 backdrop-blur-md rounded-full px-3 py-1.5 border border-white/10 shadow-lg">
-          <MapPin size={14} className={locationStatus === 'success' ? 'text-green-500' : locationStatus === 'error' ? 'text-red-500' : 'text-yellow-500 animate-pulse'} />
-          <span className="text-[10px] font-bold text-white uppercase tracking-wider">
-            {locationStatus === 'success' ? 'GPS Activo' : locationStatus === 'error' ? 'GPS Bloqueado' : 'Buscando GPS...'}
-          </span>
+        
+        {/* PREMIUM HEADER WITH GLASSMORPHISM AND GPS */}
+        <div className="absolute top-0 left-0 right-0 z-50 flex items-center justify-between px-4 py-4 bg-gradient-to-b from-black/80 to-transparent">
+          <div className="flex items-center gap-2">
+            {/* Logo placeholder, using an icon or styled text */}
+            <div className="w-8 h-8 rounded-lg bg-brand-primary flex items-center justify-center text-white font-bold shadow-lg shadow-brand-primary/30">
+              ID
+            </div>
+            <span className="text-white font-bold tracking-widest uppercase text-sm drop-shadow-md">IdentifiKte</span>
+          </div>
+
+          <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border shadow-lg backdrop-blur-md transition-all ${
+            locationStatus === 'success' ? 'bg-green-500/10 border-green-500/30' : 
+            locationStatus === 'error' ? 'bg-red-500/10 border-red-500/30' : 
+            'bg-yellow-500/10 border-yellow-500/30'
+          }`}>
+            <MapPin size={12} className={
+              locationStatus === 'success' ? 'text-green-400' : 
+              locationStatus === 'error' ? 'text-red-400' : 
+              'text-yellow-400 animate-pulse'
+            } />
+            <span className={`text-[9px] font-bold uppercase tracking-wider ${
+              locationStatus === 'success' ? 'text-green-300' : 
+              locationStatus === 'error' ? 'text-red-300' : 
+              'text-yellow-300'
+            }`}>
+              {locationStatus === 'success' ? 'GPS OK' : locationStatus === 'error' ? 'GPS ERR' : 'GPS...'}
+            </span>
+          </div>
         </div>
         
         {locationStatus === 'error' && (
-          <div className="absolute top-16 left-4 right-4 z-50 bg-red-500/90 backdrop-blur-md text-white p-3 rounded-xl shadow-lg border border-red-400 text-xs font-medium">
-            <span className="font-bold uppercase tracking-wider block mb-1">¡Atención!</span>
-            {locationError || 'Por favor, permite el acceso a tu ubicación en tu navegador para el mapa operativo.'}
+          <div className="absolute bottom-[20dvh] left-4 right-4 z-40 bg-black/60 backdrop-blur-xl border border-red-500/30 text-white/90 p-3 rounded-xl shadow-2xl flex items-start gap-3 animate-in fade-in slide-in-from-bottom-5">
+             <MapPin size={20} className="text-red-400 shrink-0 mt-0.5" />
+             <div className="flex flex-col">
+               <span className="text-xs font-bold text-red-400 uppercase tracking-wider mb-0.5">GPS Inactivo</span>
+               <span className="text-[11px] leading-tight opacity-80">{locationError || 'Por favor activa tu ubicación para el mapa operativo.'}</span>
+             </div>
           </div>
         )}
 
@@ -390,14 +416,22 @@ export default function StaffScannerPage() {
             </div>
           )}
           
-          {/* Scanner Overlay Guide */}
-          <div className="absolute inset-0 pointer-events-none border-[40px] border-black/40">
-             <div className="w-full h-full border-2 border-white/20 relative">
-                <div className="absolute top-0 left-0 w-8 h-8 border-t-4 border-l-4 border-brand-primary" />
-                <div className="absolute top-0 right-0 w-8 h-8 border-t-4 border-r-4 border-brand-primary" />
-                <div className="absolute bottom-0 left-0 w-8 h-8 border-b-4 border-l-4 border-brand-primary" />
-                <div className="absolute bottom-0 right-0 w-8 h-8 border-b-4 border-r-4 border-brand-primary" />
-             </div>
+          {/* Premium Scanner Overlay Guide */}
+          <div className="absolute inset-0 pointer-events-none z-10 flex items-center justify-center">
+            {/* Darkened edges */}
+            <div className="absolute inset-0 border-[60px] border-black/60 backdrop-blur-[2px]" />
+            
+            {/* Reticle */}
+            <div className="relative w-full max-w-[280px] aspect-square">
+              {/* Corner brackets */}
+              <div className="absolute top-0 left-0 w-12 h-12 border-t-4 border-l-4 border-brand-primary rounded-tl-xl shadow-[0_0_15px_rgba(var(--color-brand-primary-rgb),0.5)]" />
+              <div className="absolute top-0 right-0 w-12 h-12 border-t-4 border-r-4 border-brand-primary rounded-tr-xl shadow-[0_0_15px_rgba(var(--color-brand-primary-rgb),0.5)]" />
+              <div className="absolute bottom-0 left-0 w-12 h-12 border-b-4 border-l-4 border-brand-primary rounded-bl-xl shadow-[0_0_15px_rgba(var(--color-brand-primary-rgb),0.5)]" />
+              <div className="absolute bottom-0 right-0 w-12 h-12 border-b-4 border-r-4 border-brand-primary rounded-br-xl shadow-[0_0_15px_rgba(var(--color-brand-primary-rgb),0.5)]" />
+              
+              {/* Scanning Laser Animation */}
+              <div className="absolute top-0 left-0 right-0 h-0.5 bg-brand-primary shadow-[0_0_8px_2px_rgba(var(--color-brand-primary-rgb),0.6)] animate-[scan_2.5s_ease-in-out_infinite]" />
+            </div>
           </div>
         </div>
 
@@ -416,8 +450,8 @@ export default function StaffScannerPage() {
         </div>
       )}
 
-      {/* BOTTOM SHEET */}
-      <div className="absolute bottom-0 left-0 right-0 z-20 bg-surface-base rounded-t-3xl shadow-2xl flex flex-col max-h-[60dvh] min-h-[40dvh]">
+      {/* PREMIUM BOTTOM SHEET */}
+      <div className="absolute bottom-0 left-0 right-0 z-30 bg-[#0A0A0A]/95 backdrop-blur-2xl border-t border-white/10 rounded-t-3xl shadow-[0_-10px_40px_rgba(0,0,0,0.8)] flex flex-col max-h-[60dvh] min-h-[40dvh]">
         {/* Drag handle */}
         <div className="w-full flex justify-center py-3">
           <div className="w-12 h-1.5 bg-border-default rounded-full" />
@@ -427,13 +461,13 @@ export default function StaffScannerPage() {
           
           {/* SEARCH INPUT */}
           <div className="relative shrink-0">
-            <Keyboard className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" size={18} />
+            <Keyboard className="absolute left-3 top-1/2 -translate-y-1/2 text-white/60" size={18} />
             <input
               type="text"
               placeholder="Buscar por DNI, Nombre o QR..."
               value={manualCode}
               onChange={(e) => handleSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-3 bg-surface-elevated border border-border-default rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-primary text-base"
+              className="w-full pl-10 pr-4 py-3 bg-white/5 border-white/5 text-white/90 border border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-primary text-base"
             />
           </div>
 
@@ -441,15 +475,15 @@ export default function StaffScannerPage() {
           <div className="flex-1 overflow-y-auto min-h-0">
             {manualCode.length >= 3 ? (
               <div className="flex flex-col gap-2">
-                <div className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-1 px-1 flex justify-between">
+                <div className="text-xs font-bold text-white/60 uppercase tracking-wider mb-1 px-1 flex justify-between">
                   Resultados de búsqueda
                   {isSearching && <Loader2 size={14} className="animate-spin" />}
                 </div>
                 {searchResults.length > 0 ? searchResults.map(reg => (
-                  <div key={reg.id} onClick={() => openParticipantModal(reg)} className="flex items-center justify-between p-3 bg-surface-elevated rounded-xl border border-border-default active:scale-[0.98] transition-transform">
+                  <div key={reg.id} onClick={() => openParticipantModal(reg)} className="flex items-center justify-between p-3 bg-white/5 border-white/5 text-white/90 rounded-xl border border-white/10 active:scale-[0.98] transition-transform">
                     <div className="flex flex-col overflow-hidden">
-                      <span className="font-bold text-text-primary truncate">{reg.full_name}</span>
-                      <span className="text-xs text-text-secondary truncate">{reg.email}</span>
+                      <span className="font-bold text-white/95 truncate">{reg.full_name}</span>
+                      <span className="text-xs text-white/60 truncate">{reg.email}</span>
                     </div>
                     <div className="flex flex-col items-end shrink-0 ml-2">
                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${reg.checked_in ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
@@ -458,27 +492,27 @@ export default function StaffScannerPage() {
                     </div>
                   </div>
                 )) : (
-                  <div className="p-4 text-center text-text-secondary text-sm">No se encontraron resultados</div>
+                  <div className="p-4 text-center text-white/60 text-sm">No se encontraron resultados</div>
                 )}
               </div>
             ) : (
               <div className="flex flex-col gap-2">
-                <div className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-1 px-1">
+                <div className="text-xs font-bold text-white/60 uppercase tracking-wider mb-1 px-1">
                   Últimos escaneos
                 </div>
                 {recentScans.length > 0 ? recentScans.map(scan => (
-                  <div key={scan.id} onClick={() => scan.registration && openParticipantModal(scan.registration)} className="flex items-center justify-between p-3 bg-surface-elevated rounded-xl border border-border-default active:scale-[0.98] transition-transform">
+                  <div key={scan.id} onClick={() => scan.registration && openParticipantModal(scan.registration)} className="flex items-center justify-between p-3 bg-white/5 border-white/5 text-white/90 rounded-xl border border-white/10 active:scale-[0.98] transition-transform">
                     <div className="flex items-center gap-3 overflow-hidden">
                        <div className={`w-2 h-10 rounded-full shrink-0 ${RESULT_META[scan.status]?.color || 'bg-gray-500'}`} />
                        <div className="flex flex-col overflow-hidden">
-                         <span className="font-bold text-text-primary truncate">{scan.registration?.full_name || 'Desconocido'}</span>
-                         <span className="text-xs text-text-secondary truncate">{formatDateTime(scan.scannedAt)}</span>
+                         <span className="font-bold text-white/95 truncate">{scan.registration?.full_name || 'Desconocido'}</span>
+                         <span className="text-xs text-white/60 truncate">{formatDateTime(scan.scannedAt)}</span>
                        </div>
                     </div>
-                    <ChevronRight size={18} className="text-text-subtle shrink-0" />
+                    <ChevronRight size={18} className="text-white/40 shrink-0" />
                   </div>
                 )) : (
-                  <div className="flex flex-col items-center justify-center py-8 text-text-secondary opacity-50">
+                  <div className="flex flex-col items-center justify-center py-8 text-white/60 opacity-50">
                      <History size={32} className="mb-2" />
                      <span className="text-sm">No hay escaneos recientes</span>
                   </div>
@@ -511,16 +545,16 @@ export default function StaffScannerPage() {
                
                {/* Status */}
                <div className="flex flex-col gap-3">
-                 <div className="flex items-center justify-between p-4 bg-surface-elevated rounded-xl border border-border-default">
+                 <div className="flex items-center justify-between p-4 bg-white/5 border-white/5 text-white/90 rounded-xl border border-white/10">
                     <div className="flex flex-col">
-                       <span className="text-sm font-bold text-text-secondary">Estado de Ingreso</span>
+                       <span className="text-sm font-bold text-white/60">Estado de Ingreso</span>
                        <span className={`text-lg font-bold ${selectedParticipant.checked_in ? 'text-green-600' : 'text-gray-500'}`}>
                           {selectedParticipant.checked_in ? 'ACREDITADO' : 'NO INGRESÓ'}
                        </span>
                     </div>
                     {selectedParticipant.checked_in && (
                        <div className="text-right">
-                          <span className="text-xs text-text-secondary block">Hora</span>
+                          <span className="text-xs text-white/60 block">Hora</span>
                           <span className="text-sm font-medium">{formatDateTime(selectedParticipant.checked_in_at)}</span>
                        </div>
                     )}
@@ -528,9 +562,9 @@ export default function StaffScannerPage() {
 
                  {/* Payment Info */}
                  {(selectedParticipant.ticket_price !== undefined && selectedParticipant.ticket_price !== null) && (
-                   <div className="flex items-center justify-between p-4 bg-surface-elevated rounded-xl border border-border-default">
+                   <div className="flex items-center justify-between p-4 bg-white/5 border-white/5 text-white/90 rounded-xl border border-white/10">
                       <div className="flex flex-col">
-                         <span className="text-sm font-bold text-text-secondary">Monto Pagado</span>
+                         <span className="text-sm font-bold text-white/60">Monto Pagado</span>
                          <span className="text-xl font-bold text-brand-primary">
                             ${Number(selectedParticipant.ticket_price).toLocaleString('es-AR')}
                          </span>
@@ -542,19 +576,19 @@ export default function StaffScannerPage() {
                {/* Custom Fields */}
                {mappedCustomFields.length > 0 && (
                   <div>
-                     <h3 className="text-sm font-bold text-text-primary uppercase tracking-wider mb-3">Datos del Formulario</h3>
+                     <h3 className="text-sm font-bold text-white/95 uppercase tracking-wider mb-3">Datos del Formulario</h3>
                      <div className="grid grid-cols-1 gap-3">
                         {mappedCustomFields.map((field, idx) => (
-                           <div key={idx} className="flex flex-col bg-surface-elevated p-3 rounded-lg border border-border-subtle">
+                           <div key={idx} className="flex flex-col bg-white/5 border-white/5 text-white/90 p-3 rounded-lg border border-border-subtle">
                               <div className="flex justify-between items-start">
-                                <span className="text-xs text-text-secondary mb-1">{field.label}</span>
+                                <span className="text-xs text-white/60 mb-1">{field.label}</span>
                                 {field.price > 0 && (
                                   <span className="text-xs font-bold text-green-600 bg-green-100 px-2 py-0.5 rounded-full">
                                     +${Number(field.price).toLocaleString('es-AR')}
                                   </span>
                                 )}
                               </div>
-                              <span className="text-sm font-medium text-text-primary">
+                              <span className="text-sm font-medium text-white/95">
                                  {Array.isArray(field.value) ? field.value.join(', ') : String(field.value)}
                               </span>
                            </div>
@@ -565,7 +599,7 @@ export default function StaffScannerPage() {
             </div>
             
             {/* Actions */}
-            <div className="p-4 bg-surface-elevated border-t border-border-default flex gap-3">
+            <div className="p-4 bg-white/5 border-white/5 text-white/90 border-t border-white/10 flex gap-3">
                {!selectedParticipant.checked_in ? (
                   <Button className="w-full" variant="primary" onClick={() => submitCode(selectedParticipant.qrCodeValue || selectedParticipant.qr_code, 'manual').then(() => setIsModalOpen(false))}>
                      Validar Ingreso

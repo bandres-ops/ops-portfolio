@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   CameraOff,
+  MapPin,
   CheckCircle2,
   Clock3,
   Keyboard,
@@ -90,7 +91,7 @@ export default function StaffScannerPage() {
   const [cameraStatus, setCameraStatus] = useState('idle');
 
   // Use geolocation for staff tracking (always active on this page)
-  useStaffLocation(eventId, true);
+  const { locationStatus, locationError } = useStaffLocation(eventId, true);
   
   // Search & History
   const [manualCode, setManualCode] = useState('');
@@ -357,6 +358,22 @@ export default function StaffScannerPage() {
       {/* SCANNER CONTAINER */}
       <div className="flex-1 flex flex-col relative min-w-0">
       
+
+        {/* GPS INDICATOR */}
+        <div className="absolute top-4 left-4 z-50 flex items-center gap-2 bg-black/60 backdrop-blur-md rounded-full px-3 py-1.5 border border-white/10 shadow-lg">
+          <MapPin size={14} className={locationStatus === 'success' ? 'text-green-500' : locationStatus === 'error' ? 'text-red-500' : 'text-yellow-500 animate-pulse'} />
+          <span className="text-[10px] font-bold text-white uppercase tracking-wider">
+            {locationStatus === 'success' ? 'GPS Activo' : locationStatus === 'error' ? 'GPS Bloqueado' : 'Buscando GPS...'}
+          </span>
+        </div>
+        
+        {locationStatus === 'error' && (
+          <div className="absolute top-16 left-4 right-4 z-50 bg-red-500/90 backdrop-blur-md text-white p-3 rounded-xl shadow-lg border border-red-400 text-xs font-medium">
+            <span className="font-bold uppercase tracking-wider block mb-1">¡Atención!</span>
+            {locationError || 'Por favor, permite el acceso a tu ubicación en tu navegador para el mapa operativo.'}
+          </div>
+        )}
+
         {/* FULL SCREEN CAMERA */}
         <div className="absolute inset-0 z-0 bg-black">
           <video

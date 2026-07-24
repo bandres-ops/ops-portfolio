@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import api from '../services/api';
 
 const PING_INTERVAL = 30000; // 30 seconds
@@ -6,16 +6,25 @@ const PING_INTERVAL = 30000; // 30 seconds
 export function useStaffLocation(eventId, isStaff) {
   const watchIdRef = useRef(null);
   const lastPingTimeRef = useRef(0);
+  const [locationStatus, setLocationStatus] = useState('idle'); // 'idle', 'loading', 'success', 'error'
+  const [locationError, setLocationError] = useState('');
 
   useEffect(() => {
-    // Only track if the user is staff and we have an eventId
-    if (!isStaff || !eventId || !navigator.geolocation) {
+    if (!isStaff || !eventId) return;
+
+    if (!navigator.geolocation) {
+      setLocationStatus('error');
+      setLocationError('El navegador no soporta geolocalización');
       return;
     }
 
+    setLocationStatus('loading');
+
     const sendLocationPing = async (position) => {
+      setLocationStatus('success');
+      setLocationError('');
+      
       const now = Date.now();
-      // Throttle pings to avoid spamming the backend
       if (now - lastPingTimeRef.current < PING_INTERVAL) {
         return;
       }
@@ -36,10 +45,22 @@ export function useStaffLocation(eventId, isStaff) {
     };
 
     const handleLocationError = (error) => {
-      console.error('Geolocation error:', error.message);
+      setLocationStatus('error');
+      switch(error.code) {
+        case error.PERMISSION_DENIED:
+          setLocationError('Permiso denegado. Activa el GPS.');
+          break;
+        case error.POSITION_UNAVAILABLE:
+          setLocationError('Ubicación no disponible.');
+          break;
+        case error.TIMEOUT:
+          setLocationError('Tiempo de espera agotado.');
+          break;
+        default:
+          setLocationError('Error de GPS: ' + error.message);
+      }
     };
 
-    // Watch position with high accuracy
     watchIdRef.current = navigator.geolocation.watchPosition(
       sendLocationPing,
       handleLocationError,
@@ -56,4 +77,6 @@ export function useStaffLocation(eventId, isStaff) {
       }
     };
   }, [eventId, isStaff]);
+
+  return { locationStatus, locationError };
 }

@@ -150,8 +150,8 @@ export const Sidebar = ({ eventId, className = '' }) => {
       </div>
 
       <div className="px-6 py-4 mb-2 flex items-center gap-3">
-        {branding?.logo_url ? (
-          <img src={branding.logo_url} alt="Workspace Logo" className="w-10 h-10 rounded-full object-cover border border-border-default bg-surface-base" />
+        {branding?.logo_url && !imgError ? (
+          <img src={branding.logo_url} alt="Workspace Logo" className="w-10 h-10 rounded-full object-cover border border-border-default bg-surface-base" onError={() => setImgError(true)} />
         ) : (
           <div className="w-10 h-10 rounded-full bg-brand-primary text-text-inverse flex items-center justify-center font-bold text-lg shrink-0">
             {user?.fullName?.[0] || 'U'}

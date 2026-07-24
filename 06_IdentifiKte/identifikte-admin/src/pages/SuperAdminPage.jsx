@@ -46,6 +46,16 @@ export default function SuperAdminPage() {
   const [events, setEvents] = useState([]);
   const [stats, setStats] = useState(null);
   const [search, setSearch] = useState('');
+
+  // Top card dynamic logic
+  const isAnyPaidEvent = events.some(e => Number(e.settings?.price || 0) > 0);
+  const topMetricLabel = isAnyPaidEvent ? 'Tasa de pago' : 'Tasa de asistencia';
+  const totalRegsForTop = events.reduce((sum, e) => sum + e.stats.totalRegistrations, 0);
+  const topMetricValue = totalRegsForTop > 0
+    ? isAnyPaidEvent
+      ? (events.reduce((sum, e) => sum + e.stats.totalPaid, 0) / totalRegsForTop) * 100
+      : (events.reduce((sum, e) => sum + e.stats.totalCheckIn, 0) / totalRegsForTop) * 100
+    : parseFloat(stats?.payment_rate || 0);
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState('');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -174,9 +184,13 @@ export default function SuperAdminPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {events.map((evt) => {
                 const badge = STATUS_BADGE[evt.status] || STATUS_BADGE.draft;
-                const payRate = evt.stats.totalRegistrations > 0
-                  ? Math.round((evt.stats.totalPaid / evt.stats.totalRegistrations) * 100)
+                const isPaidEvent = Number(evt.settings?.price || 0) > 0;
+                const metricRate = evt.stats.totalRegistrations > 0
+                  ? isPaidEvent
+                    ? Math.round((evt.stats.totalPaid / evt.stats.totalRegistrations) * 100)
+                    : Math.round((evt.stats.totalCheckIn / evt.stats.totalRegistrations) * 100)
                   : 0;
+                const metricLabel = isPaidEvent ? 'Tasa de Pago' : 'Tasa de Asistencia';
                 
                 return (
                   <Card key={evt.id} hover className="flex flex-col shadow-sm p-2">
@@ -210,11 +224,11 @@ export default function SuperAdminPage() {
                       
                       <div className="col-span-2 flex flex-col gap-1.5 mt-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-text-tertiary">Tasa de Pago</span>
-                          <span className="text-xs font-bold text-text-primary">{payRate}%</span>
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-text-tertiary">{metricLabel}</span>
+                          <span className="text-xs font-bold text-text-primary">{metricRate}%</span>
                         </div>
                         <div className="h-1.5 bg-surface-overlay rounded-full overflow-hidden">
-                          <div className="h-full bg-brand-primary transition-all duration-slow ease-standard" style={{ width: `${payRate}%` }} />
+                          <div className="h-full bg-brand-primary transition-all duration-slow ease-standard" style={{ width: `${metricRate}%` }} />
                         </div>
                       </div>
                     </div>

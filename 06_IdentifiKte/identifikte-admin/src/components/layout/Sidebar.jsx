@@ -79,6 +79,7 @@ const eventNavTemplate = [
 export const Sidebar = ({ eventId, className = '' }) => {
   const { user, logout } = useAuth();
   const [branding, setBranding] = useState(null);
+  const [imgError, setImgError] = useState(false);
 
   useEffect(() => {
     if (user?.accessScope === 'admin') {

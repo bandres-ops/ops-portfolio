@@ -13,7 +13,6 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [role, setRole] = useState('admin'); // 'admin' | 'staff'
   const [showPassword, setShowPassword] = useState(false);
 
   const handleSubmit = async (e) => {
@@ -23,11 +22,11 @@ export default function LoginPage() {
     try {
       const user = await login(email, password);
       
-      // Verificamos si el rol seleccionado coincide (solo para UX, App.jsx maneja el ruteo real)
-      if (role === 'admin' && !['admin', 'superadmin', 'owner'].includes(user.role)) {
-        toast.info('Ingresaste con credenciales de staff. Redirigiendo al escáner...');
-      } else if (role === 'staff' && user.role !== 'staff') {
-        toast.info('Ingresaste con credenciales de administrador. Redirigiendo al panel...');
+      // Mostrar un mensaje de bienvenida de acuerdo al rol
+      if (user.role === 'staff') {
+        toast.info('Ingresaste como Staff. Redirigiendo al escáner...');
+      } else {
+        toast.info('Sesión iniciada correctamente.');
       }
       
       // No hacemos window.location.href porque App.jsx a través de <LoginRoute> 
@@ -64,23 +63,6 @@ export default function LoginPage() {
           </p>
         </div>
 
-        <div className="flex bg-[#000000] rounded-full p-1 border border-white/5 mb-8">
-          <button
-            type="button"
-            onClick={() => setRole('admin')}
-            className={`flex-1 py-2.5 text-xs font-bold tracking-widest uppercase rounded-full transition-all ${role === 'admin' ? 'bg-[#1a1a1a] text-white shadow-sm' : 'text-zinc-600 hover:text-zinc-400'}`}
-          >
-            Acceso
-          </button>
-          <button
-            type="button"
-            onClick={() => setRole('staff')}
-            className={`flex-1 py-2.5 text-xs font-bold tracking-widest uppercase rounded-full transition-all ${role === 'staff' ? 'bg-[#1a1a1a] text-white shadow-sm' : 'text-zinc-600 hover:text-zinc-400'}`}
-          >
-            Staff
-          </button>
-        </div>
-
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
             <label className="text-[10px] font-bold text-hansa-green flex items-center gap-1.5 uppercase tracking-wider">
@@ -89,7 +71,7 @@ export default function LoginPage() {
             </label>
             <input
               type="email"
-              placeholder={role === 'admin' ? "admin@tuevento.com" : "operador@hansa.ops"}
+              placeholder="tu@correo.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full bg-[#050505] border border-white/5 rounded-xl px-4 py-3 text-sm text-white placeholder-zinc-700 focus:outline-none focus:border-hansa-green/50 focus:ring-1 focus:ring-hansa-green/50 transition-all font-mono"

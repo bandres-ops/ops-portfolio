@@ -160,15 +160,15 @@ export default function StaffScannerPage() {
     }
   };
 
-  const showOverlay = (type, message, participantName) => {
-    setOverlayState({ type, message, participantName });
+  const showOverlay = (type, message, participantName, ticketPrice) => {
+    setOverlayState({ type, message, participantName, ticketPrice });
     if (navigator.vibrate) {
       if (type === 'success') navigator.vibrate([100, 50, 100]);
       else navigator.vibrate([300]);
     }
     setTimeout(() => {
       setOverlayState(null);
-    }, 1200);
+    }, 1500);
   };
 
   const submitCode = async (rawCode) => {
@@ -199,7 +199,7 @@ export default function StaffScannerPage() {
       setRecentScans(prev => [newScan, ...prev].slice(0, 20));
 
       if (status === 'valid') {
-        showOverlay('success', 'Validado', result.registration?.full_name);
+        showOverlay('success', 'Validado', result.registration?.full_name, result.registration?.ticket_price);
       } else {
         showOverlay('error', result.message || 'QR Inválido', result.registration?.full_name);
       }
@@ -385,7 +385,13 @@ export default function StaffScannerPage() {
         <div className={`absolute inset-0 z-50 flex flex-col items-center justify-center text-white animate-in fade-in zoom-in duration-200 ${overlayState.type === 'success' ? 'bg-green-500' : 'bg-red-500'}`}>
           {overlayState.type === 'success' ? <CheckCircle2 size={100} className="mb-4" /> : <XCircle size={100} className="mb-4" />}
           <h2 className="text-4xl font-bold text-center px-4 mb-2">{overlayState.message}</h2>
-          {overlayState.participantName && <p className="text-xl font-medium opacity-90 text-center px-4">{overlayState.participantName}</p>}
+          {overlayState.participantName && <p className="text-xl font-medium opacity-90 text-center px-4 mb-2">{overlayState.participantName}</p>}
+          {overlayState.type === 'success' && overlayState.ticketPrice != null && (
+             <div className="bg-white/20 px-4 py-2 rounded-xl backdrop-blur-sm mt-4">
+               <span className="block text-sm opacity-80 text-center uppercase tracking-wider mb-1">Monto Pagado</span>
+               <span className="text-3xl font-bold">${Number(overlayState.ticketPrice).toLocaleString('es-AR')}</span>
+             </div>
+          )}
         </div>
       )}
 
@@ -475,9 +481,6 @@ export default function StaffScannerPage() {
                <p className="opacity-90">{selectedParticipant.email}</p>
                <div className="mt-4 flex gap-2 flex-wrap">
                   <span className="px-2 py-1 bg-white/20 rounded text-xs font-bold backdrop-blur-sm">
-                     {selectedParticipant.ticket_type}
-                  </span>
-                  <span className="px-2 py-1 bg-white/20 rounded text-xs font-bold backdrop-blur-sm">
                      {selectedParticipant.payment_status === 'paid' ? 'PAGADO' : 'PENDIENTE'}
                   </span>
                </div>
@@ -507,13 +510,9 @@ export default function StaffScannerPage() {
                    <div className="flex items-center justify-between p-4 bg-surface-elevated rounded-xl border border-border-default">
                       <div className="flex flex-col">
                          <span className="text-sm font-bold text-text-secondary">Monto Pagado</span>
-                         <span className="text-lg font-bold text-brand-primary">
+                         <span className="text-xl font-bold text-brand-primary">
                             ${Number(selectedParticipant.ticket_price).toLocaleString('es-AR')}
                          </span>
-                      </div>
-                      <div className="text-right flex flex-col">
-                         <span className="text-xs text-text-secondary block">Tipo de Entrada</span>
-                         <span className="text-sm font-medium truncate max-w-[150px]">{selectedParticipant.ticket_type || 'General'}</span>
                       </div>
                    </div>
                  )}

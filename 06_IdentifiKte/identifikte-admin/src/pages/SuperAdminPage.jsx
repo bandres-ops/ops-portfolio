@@ -150,8 +150,8 @@ export default function SuperAdminPage() {
             />
             <StatCard 
               icon={TrendingUp} 
-              label="Tasa de pago" 
-              value={`${parseFloat(stats.payment_rate || 0).toFixed(1)}%`} 
+              label={topMetricLabel}
+              value={`${topMetricValue.toFixed(1)}%`} 
               colorClass="text-semantic-warning" 
               bgClass="bg-semantic-warning/10" 
             />

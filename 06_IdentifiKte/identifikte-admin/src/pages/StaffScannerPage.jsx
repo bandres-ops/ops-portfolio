@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 
 import { Sidebar } from '../components/layout/Sidebar';
+import { useStaffLocation } from '../hooks/useStaffLocation';
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { Button } from '../components/ui/Button';
@@ -87,6 +88,9 @@ export default function StaffScannerPage() {
   const searchTimeoutRef = useRef(null);
 
   const [cameraStatus, setCameraStatus] = useState('idle');
+
+  // Use geolocation for staff tracking (always active on this page)
+  useStaffLocation(eventId, true);
   
   // Search & History
   const [manualCode, setManualCode] = useState('');

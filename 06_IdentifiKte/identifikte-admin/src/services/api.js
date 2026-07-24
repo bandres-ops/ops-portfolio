@@ -18,6 +18,7 @@ const normalizeAuthPayload = (payload = {}) => {
   const data = payload?.data || {};
   return {
     accessToken: data.accessToken || data.tokens?.accessToken || null,
+    refreshToken: data.tokens?.refreshToken || null,
     user: data.user || null,
   };
 };
@@ -25,15 +26,19 @@ const normalizeAuthPayload = (payload = {}) => {
 let refreshPromise = null;
 
 const performRefresh = async () => {
+  const localRefreshToken = localStorage.getItem('identifikte_refresh_token');
   const { data } = await axios.post(
     `${baseURL}/api/auth/refresh`,
-    {},
+    { refreshToken: localRefreshToken },
     { withCredentials: true }
   );
 
   const session = normalizeAuthPayload(data);
   if (session.accessToken) {
     setAccessToken(session.accessToken);
+  }
+  if (session.refreshToken) {
+    localStorage.setItem('identifikte_refresh_token', session.refreshToken);
   }
   return session;
 };

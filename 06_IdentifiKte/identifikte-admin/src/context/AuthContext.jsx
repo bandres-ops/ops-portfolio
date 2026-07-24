@@ -48,9 +48,13 @@ export function AuthProvider({ children }) {
     const { data } = await api.post('/api/auth/login', { email, password });
     const nextUser = data.data.user;
     const accessToken = data.data.accessToken || data.data.tokens?.accessToken;
+    const refreshToken = data.data.tokens?.refreshToken;
 
     if (accessToken) {
       setAccessToken(accessToken);
+    }
+    if (refreshToken) {
+      localStorage.setItem('identifikte_refresh_token', refreshToken);
     }
 
     setUser(nextUser);

@@ -664,7 +664,7 @@ const updateEventSettings = async (req, res, next) => {
     const { eventId } = req.params;
     const settingsUpdate = req.body.settings || {};
 
-    const ALLOWED_KEYS = ['capacity', 'qr_secret', 'email_sender', 'coverUrl'];
+    const ALLOWED_KEYS = ['capacity', 'qr_secret', 'email_sender', 'coverUrl', 'payment_methods', 'allow_offline_payments'];
     const sanitizedSettings = {};
     
     for (const key of ALLOWED_KEYS) {

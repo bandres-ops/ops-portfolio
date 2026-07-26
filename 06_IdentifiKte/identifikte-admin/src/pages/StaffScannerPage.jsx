@@ -173,11 +173,15 @@ export default function StaffScannerPage() {
     setOverlayState({ type, message, participantName, ticketPrice });
     if (navigator.vibrate) {
       if (type === 'success') navigator.vibrate([100, 50, 100]);
-      else navigator.vibrate([300]);
+      else navigator.vibrate([300, 100, 300]);
     }
-    setTimeout(() => {
-      setOverlayState(null);
-    }, 1500);
+    
+    // Auto-close ONLY success overlays. Error overlays remain open until dismissed.
+    if (type === 'success') {
+      setTimeout(() => {
+        setOverlayState(null);
+      }, 1500);
+    }
   };
 
   const submitCode = async (rawCode) => {
@@ -434,15 +438,15 @@ export default function StaffScannerPage() {
         </div>
 
       {/* VALIDATION OVERLAY */}
-      {overlayState && (
-        <div className={`absolute inset-0 z-50 flex flex-col items-center justify-center text-white animate-in fade-in zoom-in duration-200 ${overlayState.type === 'success' ? 'bg-green-500' : 'bg-red-500'}`}>
-          {overlayState.type === 'success' ? <CheckCircle2 size={100} className="mb-4" /> : <XCircle size={100} className="mb-4" />}
-          <h2 className="text-4xl font-bold text-center px-4 mb-2">{overlayState.message}</h2>
-          {overlayState.participantName && <p className="text-xl font-medium opacity-90 text-center px-4 mb-2">{overlayState.participantName}</p>}
-          {overlayState.type === 'success' && overlayState.ticketPrice != null && (
-             <div className="bg-white/20 px-4 py-2 rounded-xl backdrop-blur-sm mt-4">
-               <span className="block text-sm opacity-80 text-center uppercase tracking-wider mb-1">Monto Pagado</span>
-               <span className="text-3xl font-bold">${Number(overlayState.ticketPrice).toLocaleString('es-AR')}</span>
+      {overlayState && overlayState.type === 'success' && (
+        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center text-white animate-in fade-in zoom-in duration-200 bg-green-500/90 backdrop-blur-md">
+          <CheckCircle2 size={120} className="mb-4 drop-shadow-lg" />
+          <h2 className="text-5xl font-black text-center px-4 mb-2 drop-shadow-md uppercase tracking-wider">{overlayState.message}</h2>
+          {overlayState.participantName && <p className="text-2xl font-bold opacity-90 text-center px-4 mb-4 drop-shadow-md">{overlayState.participantName}</p>}
+          {overlayState.ticketPrice != null && (
+             <div className="bg-black/20 px-6 py-4 rounded-3xl backdrop-blur-sm mt-6 border border-white/20 shadow-xl">
+               <span className="block text-sm opacity-80 text-center uppercase tracking-widest mb-1 font-bold">Monto Pagado</span>
+               <span className="text-5xl font-black drop-shadow-md">${Number(overlayState.ticketPrice).toLocaleString('es-AR')}</span>
              </div>
           )}
         </div>
@@ -525,45 +529,58 @@ export default function StaffScannerPage() {
       <Dialog
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        className="max-w-md w-full !p-0 overflow-hidden flex flex-col max-h-[90dvh]"
+        className="max-w-md w-full !p-0 overflow-hidden flex flex-col max-h-[90dvh] bg-[#111] border border-white/10 rounded-2xl shadow-2xl shadow-black/80"
       >
         {selectedParticipant && (
-          <>
-            <div className={`p-6 text-white ${selectedParticipant.checked_in ? 'bg-green-600' : 'bg-brand-primary'}`}>
-               <h2 className="text-2xl font-bold mb-1">{selectedParticipant.full_name}</h2>
-               <p className="opacity-90">{selectedParticipant.email}</p>
-               <div className="mt-4 flex gap-2 flex-wrap">
-                  <span className="px-2 py-1 bg-white/20 rounded text-xs font-bold backdrop-blur-sm">
-                     {selectedParticipant.payment_status === 'paid' ? 'PAGADO' : 'PENDIENTE'}
-                  </span>
+          <div className="flex flex-col h-full relative">
+            {/* Premium Ticket Header */}
+            <div className={`p-6 relative overflow-hidden ${selectedParticipant.checked_in ? 'bg-gradient-to-br from-green-600 to-green-900' : 'bg-gradient-to-br from-brand-primary to-blue-900'}`}>
+               <div className="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-white via-transparent to-transparent" />
+               <div className="relative z-10 flex justify-between items-start mb-4">
+                 <div className="flex items-center gap-2">
+                   <div className="w-6 h-6 bg-white/20 rounded backdrop-blur p-1">
+                     <img src={logo} alt="Logo" className="w-full h-full object-contain filter brightness-0 invert" />
+                   </div>
+                   <span className="text-white/80 text-xs font-bold uppercase tracking-widest">Ticket Oficial</span>
+                 </div>
+                 <span className="px-3 py-1 bg-white/20 rounded-full text-[10px] font-bold text-white uppercase backdrop-blur-md border border-white/20 shadow-lg">
+                    {selectedParticipant.payment_status === 'paid' ? 'PAGADO' : 'PENDIENTE'}
+                 </span>
+               </div>
+               <div className="relative z-10">
+                 <h2 className="text-3xl font-black text-white mb-1 drop-shadow-md leading-tight">{selectedParticipant.full_name}</h2>
+                 <p className="text-white/80 font-medium text-sm">{selectedParticipant.email}</p>
                </div>
             </div>
             
-            <div className="flex-1 overflow-y-auto p-6 bg-surface-base flex flex-col gap-6">
-               
-               {/* Status */}
+            {/* Ticket Dashed Separator */}
+            <div className="relative h-4 bg-[#111]">
+               <div className="absolute top-1/2 left-0 right-0 h-[2px] -translate-y-1/2 border-t-2 border-dashed border-white/20"></div>
+               <div className="absolute top-1/2 left-0 w-4 h-4 bg-black/80 rounded-full -translate-x-1/2 -translate-y-1/2"></div>
+               <div className="absolute top-1/2 right-0 w-4 h-4 bg-black/80 rounded-full translate-x-1/2 -translate-y-1/2"></div>
+            </div>
+            
+            <div className="flex-1 overflow-y-auto p-6 bg-[#111] flex flex-col gap-6">
                <div className="flex flex-col gap-3">
-                 <div className="flex items-center justify-between p-4 bg-white/5 border-white/5 text-white/90 rounded-xl border border-white/10">
+                 <div className="flex items-center justify-between p-4 bg-white/5 text-white rounded-xl border border-white/10 shadow-inner">
                     <div className="flex flex-col">
-                       <span className="text-sm font-bold text-white/60">Estado de Ingreso</span>
-                       <span className={`text-lg font-bold ${selectedParticipant.checked_in ? 'text-green-600' : 'text-gray-500'}`}>
+                       <span className="text-xs font-bold text-white/50 uppercase tracking-wider mb-1">Estado de Ingreso</span>
+                       <span className={`text-xl font-black ${selectedParticipant.checked_in ? 'text-green-400 drop-shadow-[0_0_8px_rgba(74,222,128,0.5)]' : 'text-white/60'}`}>
                           {selectedParticipant.checked_in ? 'ACREDITADO' : 'NO INGRESÓ'}
                        </span>
                     </div>
                     {selectedParticipant.checked_in && (
                        <div className="text-right">
-                          <span className="text-xs text-white/60 block">Hora</span>
-                          <span className="text-sm font-medium">{formatDateTime(selectedParticipant.checked_in_at)}</span>
+                          <span className="text-xs font-bold text-white/50 uppercase tracking-wider block mb-1">Hora</span>
+                          <span className="text-sm font-bold text-white/90">{formatDateTime(selectedParticipant.checked_in_at)}</span>
                        </div>
                     )}
                  </div>
-
-                 {/* Payment Info */}
                  {(selectedParticipant.ticket_price !== undefined && selectedParticipant.ticket_price !== null) && (
-                   <div className="flex items-center justify-between p-4 bg-white/5 border-white/5 text-white/90 rounded-xl border border-white/10">
+                   <div className="flex items-center justify-between p-4 bg-white/5 text-white rounded-xl border border-white/10 shadow-inner">
                       <div className="flex flex-col">
-                         <span className="text-sm font-bold text-white/60">Monto Pagado</span>
-                         <span className="text-xl font-bold text-brand-primary">
+                         <span className="text-xs font-bold text-white/50 uppercase tracking-wider mb-1">Monto Pagado</span>
+                         <span className="text-2xl font-black text-white">
                             ${Number(selectedParticipant.ticket_price).toLocaleString('es-AR')}
                          </span>
                       </div>
@@ -571,22 +588,24 @@ export default function StaffScannerPage() {
                  )}
                </div>
 
-               {/* Custom Fields */}
                {mappedCustomFields.length > 0 && (
                   <div>
-                     <h3 className="text-sm font-bold text-white/95 uppercase tracking-wider mb-3">Datos del Formulario</h3>
+                     <h3 className="text-xs font-bold text-brand-primary uppercase tracking-widest mb-3 flex items-center gap-2">
+                        <span className="w-1.5 h-1.5 rounded-full bg-brand-primary animate-pulse"></span>
+                        Datos Adicionales
+                     </h3>
                      <div className="grid grid-cols-1 gap-3">
                         {mappedCustomFields.map((field, idx) => (
-                           <div key={idx} className="flex flex-col bg-white/5 border-white/5 text-white/90 p-3 rounded-lg border border-border-subtle">
+                           <div key={idx} className="flex flex-col bg-white/5 text-white p-3 rounded-xl border border-white/5">
                               <div className="flex justify-between items-start">
-                                <span className="text-xs text-white/60 mb-1">{field.label}</span>
+                                <span className="text-[10px] font-bold text-white/50 uppercase tracking-wider mb-1">{field.label}</span>
                                 {field.price > 0 && (
-                                  <span className="text-xs font-bold text-green-600 bg-green-100 px-2 py-0.5 rounded-full">
+                                  <span className="text-[10px] font-bold text-green-400 bg-green-400/10 px-2 py-0.5 rounded-full border border-green-400/20">
                                     +${Number(field.price).toLocaleString('es-AR')}
                                   </span>
                                 )}
                               </div>
-                              <span className="text-sm font-medium text-white/95">
+                              <span className="text-sm font-medium text-white/90">
                                  {Array.isArray(field.value) ? field.value.join(', ') : String(field.value)}
                               </span>
                            </div>
@@ -596,19 +615,41 @@ export default function StaffScannerPage() {
                )}
             </div>
             
-            {/* Actions */}
-            <div className="p-4 bg-white/5 border-white/5 text-white/90 border-t border-white/10 flex gap-3">
+            <div className="p-4 bg-white/5 border-t border-white/10 flex gap-3">
                {!selectedParticipant.checked_in ? (
-                  <Button className="w-full" variant="primary" onClick={() => submitCode(selectedParticipant.qrCodeValue || selectedParticipant.qr_code, 'manual').then(() => setIsModalOpen(false))}>
-                     Validar Ingreso
+                  <Button className="w-full shadow-lg shadow-brand-primary/30" variant="primary" onClick={() => submitCode(selectedParticipant.qrCodeValue || selectedParticipant.qr_code, 'manual').then(() => setIsModalOpen(false))}>
+                     Validar Ingreso Manual
                   </Button>
                ) : (
-                  <Button className="w-full" variant="danger" outline onClick={() => toggleCheckIn(selectedParticipant, false)}>
+                  <Button className="w-full bg-white/10 text-white hover:bg-white/20 border-white/20" outline onClick={() => toggleCheckIn(selectedParticipant, false)}>
                      Deshacer Ingreso
                   </Button>
                )}
             </div>
-          </>
+          </div>
+        )}
+      </Dialog>
+
+      {/* ERROR MODAL FOR OLD/INVALID SCANS */}
+      <Dialog
+        isOpen={!!overlayState && overlayState.type === 'error'}
+        onClose={() => setOverlayState(null)}
+        className="max-w-xs w-full !p-0 overflow-hidden flex flex-col bg-[#111] border border-red-500/30 rounded-3xl shadow-[0_0_50px_rgba(239,68,68,0.3)]"
+      >
+        {overlayState && overlayState.type === 'error' && (
+          <div className="p-8 flex flex-col items-center text-center">
+            <div className="w-20 h-20 rounded-full bg-red-500/20 flex items-center justify-center mb-6 relative">
+              <div className="absolute inset-0 rounded-full border-4 border-red-500 animate-ping opacity-20"></div>
+              <XCircle size={40} className="text-red-500" />
+            </div>
+            <h3 className="text-2xl font-black text-white mb-2 uppercase tracking-wide">Error</h3>
+            <p className="text-red-300 font-medium text-sm mb-6 leading-relaxed">
+              {overlayState.message}
+            </p>
+            <Button className="w-full bg-red-500 hover:bg-red-600 text-white border-none shadow-lg shadow-red-500/30" onClick={() => setOverlayState(null)}>
+              Cerrar
+            </Button>
+          </div>
         )}
       </Dialog>
       </div>

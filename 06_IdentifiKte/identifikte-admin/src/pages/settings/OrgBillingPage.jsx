@@ -32,12 +32,23 @@ export default function OrgBillingPage() {
     try {
       setLoading(true);
       setError(null);
-      const [subRes, plansRes, invRes, mpRes] = await Promise.all([
-        api.get('/api/organization/billing/subscription'),
-        // using public endpoint or superadmin bypass, ideally a public one exists for plans
-        api.get('/api/organization/billing/plans').catch(() => ({ data: { data: [] }})),
-        api.get('/api/organization/billing/invoices'),
-        api.get('/api/organization/billing/mercadopago/status').catch(() => ({ data: { data: { isConnected: false } } }))
+            const [subRes, plansRes, invRes, mpRes] = await Promise.all([
+        api.get('/api/organization/billing/subscription').catch(err => {
+          console.error('Subscription error', err);
+          return { data: { data: null } };
+        }),
+        api.get('/api/organization/billing/plans').catch(err => {
+          console.error('Plans error', err);
+          return { data: { data: [] } };
+        }),
+        api.get('/api/organization/billing/invoices').catch(err => {
+          console.error('Invoices error', err);
+          return { data: { data: [] } };
+        }),
+        api.get('/api/organization/billing/mercadopago/status').catch(err => {
+          console.error('MP error', err);
+          return { data: { data: { isConnected: false } } };
+        })
       ]);
 
       setSubscription(subRes.data.data);

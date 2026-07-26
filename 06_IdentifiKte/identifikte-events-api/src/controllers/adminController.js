@@ -127,7 +127,7 @@ const getRegistrations = async (req, res, next) => {
        ) r ON r.event_id = e.id
        WHERE e.id = $1`,
       [eventId]
-    );
+    ) : null;
 
     res.json({
       success: true,

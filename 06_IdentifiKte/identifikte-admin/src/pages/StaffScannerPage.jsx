@@ -192,7 +192,7 @@ export default function StaffScannerPage() {
     if (lastCodeRef.current === normalizedCode && Date.now() < cooldownRef.current) return;
 
     lastCodeRef.current = normalizedCode;
-    cooldownRef.current = Date.now() + 2000;
+    cooldownRef.current = Date.now() + 4000;
     processingRef.current = true;
 
     try {
@@ -209,7 +209,12 @@ export default function StaffScannerPage() {
         scannedAt: new Date().toISOString()
       };
 
-      setRecentScans(prev => [newScan, ...prev].slice(0, 20));
+      setRecentScans(prev => {
+        if (prev.length > 0 && prev[0].code === newScan.code && prev[0].status === newScan.status) {
+          return prev;
+        }
+        return [newScan, ...prev].slice(0, 20);
+      });
 
       if (status === 'valid') {
         showOverlay('success', 'Validado', result.registration?.full_name, result.registration?.ticket_price);
@@ -240,16 +245,14 @@ export default function StaffScannerPage() {
     setIsSearching(true);
     searchTimeoutRef.current = setTimeout(async () => {
       try {
-        const { data } = await api.get(`/api/events/${eventId}/registrations`, {
-          params: { search: query, limit: 10 }
-        });
-        setSearchResults(data?.data?.registrations || []);
+        const { data } = await api.get(`/api/events/${eventId}/scanner/search?q=${encodeURIComponent(query)}`);
+        setSearchResults(data.data.results || []);
       } catch (err) {
         console.error(err);
       } finally {
         setIsSearching(false);
       }
-    }, 300);
+    }, 250);
   };
 
   const openParticipantModal = (participant) => {
@@ -530,10 +533,10 @@ export default function StaffScannerPage() {
       <Dialog
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        className="max-w-md w-full !p-0 overflow-hidden flex flex-col max-h-[90dvh] bg-[#111] border border-white/10 rounded-2xl shadow-2xl shadow-black/80"
+        className="max-w-md w-full !p-0 overflow-hidden flex flex-col max-h-[90dvh] !bg-[#111] border border-white/10 rounded-2xl shadow-2xl shadow-black/80"
       >
         {selectedParticipant && (
-          <div className="flex flex-col h-full relative">
+          <div className="flex flex-col h-full relative bg-[#111] w-full">
             {/* Premium Ticket Header */}
             <div className={`p-6 relative overflow-hidden ${selectedParticipant.checked_in ? 'bg-gradient-to-br from-green-600 to-green-900' : 'bg-gradient-to-br from-brand-primary to-blue-900'}`}>
                <div className="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-white via-transparent to-transparent" />
@@ -543,6 +546,11 @@ export default function StaffScannerPage() {
                      <img 
                         src={user?.organization?.branding?.logo_url || logo} 
                         alt="Logo" 
+                        onError={(e) => {
+                          e.target.onerror = null;
+                          e.target.src = logo;
+                          e.target.className = 'max-w-full max-h-full object-contain filter brightness-0 invert opacity-50';
+                        }}
                         className={`max-w-full max-h-full object-contain ${!user?.organization?.branding?.logo_url ? 'filter brightness-0 invert opacity-50' : ''}`} 
                      />
                    </div>
@@ -620,7 +628,7 @@ export default function StaffScannerPage() {
                )}
             </div>
             
-            <div className="p-4 bg-white/5 border-t border-white/10 flex gap-3">
+            <div className="p-4 bg-white/5 border-t border-white/10 flex gap-3 relative z-20">
                {!selectedParticipant.checked_in ? (
                   <Button className="w-full shadow-lg shadow-brand-primary/30" variant="primary" onClick={() => submitCode(selectedParticipant.qrCodeValue || selectedParticipant.qr_code, 'manual').then(() => setIsModalOpen(false))}>
                      Validar Ingreso Manual

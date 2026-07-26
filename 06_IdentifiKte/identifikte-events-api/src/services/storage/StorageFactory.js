@@ -62,7 +62,16 @@ class StorageFactory {
   // ---------------------------------------------------------------------------
 
   static _create() {
-    const provider = (process.env.STORAGE_PROVIDER || 'local').toLowerCase().trim();
+    let provider = (process.env.STORAGE_PROVIDER || '').toLowerCase().trim();
+    if (!provider) {
+      if (process.env.STORAGE_ENDPOINT?.includes('r2') || process.env.S3_ENDPOINT?.includes('r2')) {
+        provider = 'r2';
+      } else if (process.env.STORAGE_BUCKET || process.env.S3_BUCKET) {
+        provider = 'r2'; // Assuming R2 since they have Cloudflare keys
+      } else {
+        provider = 'local';
+      }
+    }
 
     switch (provider) {
       case 'local':
@@ -73,19 +82,19 @@ class StorageFactory {
 
       case 's3':
         return new StorageS3Adapter({
-          bucket:          StorageFactory._require('STORAGE_BUCKET',      's3'),
-          region:          StorageFactory._require('STORAGE_REGION',      's3'),
-          accessKeyId:     StorageFactory._require('STORAGE_ACCESS_KEY',  's3'),
-          secretAccessKey: StorageFactory._require('STORAGE_SECRET_KEY',  's3'),
+          bucket:          process.env.STORAGE_BUCKET || process.env.S3_BUCKET,
+          region:          process.env.STORAGE_REGION || process.env.S3_REGION,
+          accessKeyId:     process.env.STORAGE_ACCESS_KEY || process.env.S3_ACCESS_KEY_ID,
+          secretAccessKey: process.env.STORAGE_SECRET_KEY || process.env.S3_SECRET_ACCESS_KEY,
           publicUrl:       process.env.STORAGE_PUBLIC_URL || undefined,
         });
 
       case 'r2':
         return new StorageR2Adapter({
-          bucket:          StorageFactory._require('STORAGE_BUCKET',    'r2'),
-          endpoint:        StorageFactory._require('STORAGE_ENDPOINT',  'r2'),
-          accessKeyId:     StorageFactory._require('STORAGE_ACCESS_KEY','r2'),
-          secretAccessKey: StorageFactory._require('STORAGE_SECRET_KEY','r2'),
+          bucket:          process.env.STORAGE_BUCKET || process.env.S3_BUCKET,
+          endpoint:        process.env.STORAGE_ENDPOINT || process.env.S3_ENDPOINT,
+          accessKeyId:     process.env.STORAGE_ACCESS_KEY || process.env.S3_ACCESS_KEY_ID,
+          secretAccessKey: process.env.STORAGE_SECRET_KEY || process.env.S3_SECRET_ACCESS_KEY,
           region:          process.env.STORAGE_REGION     || 'auto',
           publicUrl:       process.env.STORAGE_PUBLIC_URL || undefined,
         });

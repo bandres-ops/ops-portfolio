@@ -71,10 +71,7 @@ const getRegistrations = async (req, res, next) => {
         OR r.phone ILIKE $${idx}
         OR r.ticket_type ILIKE $${idx}
         OR r.qr_code ILIKE $${idx}
-        OR COALESCE(r.additional_data->>'dni', '') ILIKE $${idx}
-        OR COALESCE(r.additional_data->>'document', '') ILIKE $${idx}
-        OR COALESCE(r.additional_data->>'document_number', '') ILIKE $${idx}
-        OR COALESCE(r.additional_data->>'doc_number', '') ILIKE $${idx}
+        OR r.additional_data::text ILIKE $${idx}
       )`);
       params.push(`%${search}%`);
       idx++;

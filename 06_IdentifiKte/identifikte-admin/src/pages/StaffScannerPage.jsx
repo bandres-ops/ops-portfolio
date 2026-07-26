@@ -79,7 +79,7 @@ const formatDateTime = (value) => {
 };
 
 export default function StaffScannerPage() {
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
   const { eventId } = useParams();
   const toast = useToast();
   const videoRef = useRef(null);
@@ -538,10 +538,14 @@ export default function StaffScannerPage() {
                <div className="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-white via-transparent to-transparent" />
                <div className="relative z-10 flex justify-between items-start mb-4">
                  <div className="flex items-center gap-2">
-                   <div className="w-6 h-6 bg-white/20 rounded backdrop-blur p-1">
-                     <img src={logo} alt="Logo" className="w-full h-full object-contain filter brightness-0 invert" />
+                   <div className="w-8 h-8 bg-white rounded-lg p-1 shadow-md flex items-center justify-center overflow-hidden">
+                     <img 
+                        src={user?.organization?.branding?.logoUrl || logo} 
+                        alt="Logo" 
+                        className={`max-w-full max-h-full object-contain ${!user?.organization?.branding?.logoUrl ? 'filter brightness-0 invert opacity-50' : ''}`} 
+                     />
                    </div>
-                   <span className="text-white/80 text-xs font-bold uppercase tracking-widest">Ticket Oficial</span>
+                   <span className="text-white/80 text-xs font-bold uppercase tracking-widest">{user?.organization?.name || 'Ticket Oficial'}</span>
                  </div>
                  <span className="px-3 py-1 bg-white/20 rounded-full text-[10px] font-bold text-white uppercase backdrop-blur-md border border-white/20 shadow-lg">
                     {selectedParticipant.payment_status === 'paid' ? 'PAGADO' : 'PENDIENTE'}
@@ -621,7 +625,7 @@ export default function StaffScannerPage() {
                      Validar Ingreso Manual
                   </Button>
                ) : (
-                  <Button className="w-full bg-white/10 text-white hover:bg-white/20 border-white/20" outline onClick={() => toggleCheckIn(selectedParticipant, false)}>
+                  <Button className="w-full !bg-white/10 !text-white hover:!bg-white/20 !border-white/20" variant="outline" onClick={() => toggleCheckIn(selectedParticipant, false)}>
                      Deshacer Ingreso
                   </Button>
                )}

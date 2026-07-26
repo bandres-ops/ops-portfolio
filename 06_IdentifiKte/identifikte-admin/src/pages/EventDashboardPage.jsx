@@ -117,6 +117,13 @@ export default function EventDashboardPage() {
 
   useEffect(() => {
     void fetchData();
+
+    // Polling automático cada 15 segundos para refrescar check-ins y pagos
+    const interval = setInterval(() => {
+      void fetchData({ silent: true });
+    }, 15000);
+
+    return () => clearInterval(interval);
   }, [fetchData]);
 
   const handleMarkPaid = async (regId) => {

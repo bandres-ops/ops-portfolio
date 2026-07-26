@@ -114,22 +114,14 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
 
   const renderValue = (val) => {
     if (typeof val === 'string' && (val.startsWith('http://') || val.startsWith('https://') || val.startsWith('/uploads'))) {
-      return (
-        <a href={val} target="_blank" rel="noopener noreferrer" className="text-brand-primary hover:underline flex items-center gap-1">
-          Ver archivo <ExternalLink size={14} />
-        </a>
-      );
+      return <MediaPreview url={val} className="mt-2" />;
     }
     if (typeof val === 'boolean') {
       return val ? 'SÍ' : 'NO';
     }
     if (typeof val === 'object' && val !== null) {
       if (val.url) {
-         return (
-           <a href={val.url} target="_blank" rel="noopener noreferrer" className="text-brand-primary hover:underline flex items-center gap-1">
-             Ver archivo <ExternalLink size={14} />
-           </a>
-         );
+         return <MediaPreview url={val.url} className="mt-2" />;
       }
       return JSON.stringify(val);
     }

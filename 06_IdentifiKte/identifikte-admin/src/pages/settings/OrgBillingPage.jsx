@@ -164,17 +164,33 @@ export default function OrgBillingPage() {
                 <span className="self-start px-2 py-1 bg-brand-primary text-white text-[10px] font-bold uppercase rounded mb-3">Plan Actual</span>
               )}
               <h3 className="text-xl font-black">{plan.name}</h3>
-              <p className="text-3xl font-black my-4">${plan.price}<span className="text-sm font-medium text-text-tertiary">/{plan.limits?.billing_interval_months > 1 ? 'trimestre' : 'mes'}</span></p>
+              {plan.name === 'Enterprise' ? (
+                <div className="my-4">
+                  <p className="text-3xl font-black">A Medida</p>
+                  <p className="text-sm font-medium text-text-tertiary">Contactar a ventas</p>
+                </div>
+              ) : (
+                <p className="text-3xl font-black my-4">${plan.price}<span className="text-sm font-medium text-text-tertiary">/{plan.limits?.billing_interval_months > 1 ? 'trimestre' : 'mes'}</span></p>
+              )}
               
               <ul className="text-sm space-y-3 mb-8 flex-1">
-                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success" /> {(plan.limits?.max_events || plan.limits?.events) > 1000 ? 'Eventos Ilimitados' : `${plan.limits?.max_events || plan.limits?.events || 1} Eventos / mes`}</li>
-                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success" /> {(plan.limits?.max_staff || plan.limits?.staff) > 1000 ? 'Staff Ilimitado' : `Hasta ${plan.limits?.max_staff || plan.limits?.staff || 1} Staffs`}</li>
-                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success" /> {(plan.limits?.max_emails || plan.limits?.emails) > 100000 ? 'Correos Ilimitados' : `${plan.limits?.max_emails || plan.limits?.emails || 1000} Correos / mes`}</li>
+                {plan.limits?.marketplace_fee_percent != null && (
+                  <li className="flex gap-2 items-start">
+                    <CheckCircle size={14} className="text-brand-primary mt-0.5 shrink-0" />
+                    <span>
+                      <strong className="text-brand-primary">{plan.limits.marketplace_fee_percent}%</strong> de cargo por servicio <br/>
+                      <span className="text-xs text-text-tertiary">(Trasladable al comprador)</span>
+                    </span>
+                  </li>
+                )}
+                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> {(plan.limits?.max_events || plan.limits?.events) > 1000 ? 'Eventos Ilimitados' : `${plan.limits?.max_events || plan.limits?.events || 1} Eventos / mes`}</li>
+                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> {(plan.limits?.max_staff || plan.limits?.staff) > 1000 ? 'Staff Ilimitado' : `Hasta ${plan.limits?.max_staff || plan.limits?.staff || 1} Staffs`}</li>
+                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> {(plan.limits?.max_emails || plan.limits?.emails) > 100000 ? 'Correos Ilimitados' : `${plan.limits?.max_emails || plan.limits?.emails || 1000} Correos / mes`}</li>
               </ul>
 
               {subscription?.plan_id !== plan.id && (
-                <Button variant="primary" className="w-full" onClick={() => handleChangePlan(plan.id)}>
-                  Seleccionar Plan
+                <Button variant={plan.name === 'Enterprise' ? 'outline' : 'primary'} className="w-full" onClick={() => plan.name === 'Enterprise' ? window.open('mailto:ventas@identifikte.com') : handleChangePlan(plan.id)}>
+                  {plan.name === 'Enterprise' ? 'Contactar a Ventas' : 'Seleccionar Plan'}
                 </Button>
               )}
             </div>

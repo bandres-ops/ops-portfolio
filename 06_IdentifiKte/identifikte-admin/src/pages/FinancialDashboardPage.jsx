@@ -453,7 +453,7 @@ export default function FinancialDashboardPage() {
                 icon={Wallet}
                 label="Pendientes de cobro"
                 value={formatMoney(report.summary.pendingCollection, report.summary.currency)}
-                note="Saldo esperado"
+                note={`${formatCount(report.summary.ticketsPending)} inscripciones en espera`}
                 colorClass="text-semantic-warning"
                 bgClass="bg-semantic-warning/10"
               />
@@ -464,14 +464,6 @@ export default function FinancialDashboardPage() {
                 note="Con comprobante de pago"
                 colorClass="text-semantic-success"
                 bgClass="bg-semantic-success/10"
-              />
-              <StatCard
-                icon={ReceiptText}
-                label="Inscripciones con deuda"
-                value={formatCount(report.summary.ticketsPending)}
-                note="En espera de cobro"
-                colorClass="text-semantic-error"
-                bgClass="bg-semantic-error/10"
               />
               <StatCard
                 icon={TrendingUp}

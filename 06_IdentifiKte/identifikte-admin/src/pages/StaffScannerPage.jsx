@@ -361,46 +361,44 @@ export default function StaffScannerPage() {
 
         
         {/* PREMIUM HEADER WITH GLASSMORPHISM AND GPS */}
-        <div className="absolute top-0 left-0 right-0 z-50 flex items-center justify-between px-4 py-4 bg-gradient-to-b from-black/80 to-transparent">
+        <div className="absolute top-0 left-0 right-0 z-50 flex items-center justify-between px-4 py-4 bg-gradient-to-b from-black/80 via-black/40 to-transparent pointer-events-auto">
           <div className="flex items-center gap-2">
-            {/* Logo placeholder, using an icon or styled text */}
-            <div className="w-8 h-8 rounded-lg bg-brand-primary flex items-center justify-center text-white font-bold shadow-lg shadow-brand-primary/30">
-              ID
+            <div className="w-8 h-8 flex items-center justify-center">
+              <img src={logo} alt="IdentifiKte logo" className="w-full h-full object-contain drop-shadow-md" />
             </div>
             <span className="text-white font-bold tracking-widest uppercase text-sm drop-shadow-md">IdentifiKte</span>
           </div>
 
-          <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border shadow-lg backdrop-blur-md transition-all ${
-            locationStatus === 'success' ? 'bg-green-500/10 border-green-500/30' : 
-            locationStatus === 'error' ? 'bg-red-500/10 border-red-500/30' : 
-            'bg-yellow-500/10 border-yellow-500/30'
-          }`}>
-            <MapPin size={12} className={
-              locationStatus === 'success' ? 'text-green-400' : 
-              locationStatus === 'error' ? 'text-red-400' : 
-              'text-yellow-400 animate-pulse'
-            } />
-            <span className={`text-[9px] font-bold uppercase tracking-wider ${
-              locationStatus === 'success' ? 'text-green-300' : 
-              locationStatus === 'error' ? 'text-red-300' : 
-              'text-yellow-300'
+          <div className="flex items-center gap-2">
+            <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border shadow-lg backdrop-blur-md transition-all ${
+              locationStatus === 'success' ? 'bg-green-500/10 border-green-500/30' : 
+              locationStatus === 'error' ? 'bg-red-500/10 border-red-500/30' : 
+              'bg-yellow-500/10 border-yellow-500/30'
             }`}>
-              {locationStatus === 'success' ? 'GPS OK' : locationStatus === 'error' ? 'GPS ERR' : 'GPS...'}
-            </span>
+              <MapPin size={12} className={
+                locationStatus === 'success' ? 'text-green-400' : 
+                locationStatus === 'error' ? 'text-red-400' : 
+                'text-yellow-400 animate-pulse'
+              } />
+              <span className={`text-[9px] font-bold uppercase tracking-wider ${
+                locationStatus === 'success' ? 'text-green-300' : 
+                locationStatus === 'error' ? 'text-red-300' : 
+                'text-yellow-300'
+              }`}>
+                {locationStatus === 'success' ? 'GPS OK' : locationStatus === 'error' ? 'GPS ERR' : 'GPS...'}
+              </span>
+            </div>
+            
+            <button 
+              onClick={() => logout()}
+              className="w-8 h-8 flex items-center justify-center rounded-full bg-black/40 backdrop-blur-md border border-white/20 text-white/80 active:scale-95 transition-all"
+            >
+              <LogOut size={16} />
+            </button>
           </div>
         </div>
-        
-        {locationStatus === 'error' && (
-          <div className="absolute bottom-[20dvh] left-4 right-4 z-40 bg-black/60 backdrop-blur-xl border border-red-500/30 text-white/90 p-3 rounded-xl shadow-2xl flex items-start gap-3 animate-in fade-in slide-in-from-bottom-5">
-             <MapPin size={20} className="text-red-400 shrink-0 mt-0.5" />
-             <div className="flex flex-col">
-               <span className="text-xs font-bold text-red-400 uppercase tracking-wider mb-0.5">GPS Inactivo</span>
-               <span className="text-[11px] leading-tight opacity-80">{locationError || 'Por favor activa tu ubicación para el mapa operativo.'}</span>
-             </div>
-          </div>
-        )}
 
-        {/* FULL SCREEN CAMERA */}
+{/* FULL SCREEN CAMERA */}
         <div className="absolute inset-0 z-0 bg-black">
           <video
             ref={videoRef}
@@ -417,22 +415,18 @@ export default function StaffScannerPage() {
           )}
           
           {/* Premium Scanner Overlay Guide */}
-          <div className="absolute inset-0 pointer-events-none z-10 flex items-center justify-center">
-            {/* Darkened edges */}
-            <div className="absolute inset-0 border-[60px] border-black/60 backdrop-blur-[2px]" />
-            
-            {/* Reticle */}
-            <div className="relative w-full max-w-[280px] aspect-square">
+          <div className="absolute inset-0 pointer-events-none z-10 flex items-start justify-center pt-[20dvh]">
+            {/* Box shadow to dim the background outside the reticle */}
+            <div className="relative w-full max-w-[280px] aspect-square rounded-2xl shadow-[0_0_0_9999px_rgba(0,0,0,0.6)]">
               {/* Corner brackets */}
-              <div className="absolute top-0 left-0 w-12 h-12 border-t-4 border-l-4 border-brand-primary rounded-tl-xl shadow-[0_0_15px_rgba(var(--color-brand-primary-rgb),0.5)]" />
-              <div className="absolute top-0 right-0 w-12 h-12 border-t-4 border-r-4 border-brand-primary rounded-tr-xl shadow-[0_0_15px_rgba(var(--color-brand-primary-rgb),0.5)]" />
-              <div className="absolute bottom-0 left-0 w-12 h-12 border-b-4 border-l-4 border-brand-primary rounded-bl-xl shadow-[0_0_15px_rgba(var(--color-brand-primary-rgb),0.5)]" />
-              <div className="absolute bottom-0 right-0 w-12 h-12 border-b-4 border-r-4 border-brand-primary rounded-br-xl shadow-[0_0_15px_rgba(var(--color-brand-primary-rgb),0.5)]" />
+              <div className="absolute top-0 left-0 w-12 h-12 border-t-4 border-l-4 border-brand-primary rounded-tl-2xl shadow-[0_0_15px_rgba(var(--color-brand-primary-rgb),0.5)]" />
+              <div className="absolute top-0 right-0 w-12 h-12 border-t-4 border-r-4 border-brand-primary rounded-tr-2xl shadow-[0_0_15px_rgba(var(--color-brand-primary-rgb),0.5)]" />
+              <div className="absolute bottom-0 left-0 w-12 h-12 border-b-4 border-l-4 border-brand-primary rounded-bl-2xl shadow-[0_0_15px_rgba(var(--color-brand-primary-rgb),0.5)]" />
+              <div className="absolute bottom-0 right-0 w-12 h-12 border-b-4 border-r-4 border-brand-primary rounded-br-2xl shadow-[0_0_15px_rgba(var(--color-brand-primary-rgb),0.5)]" />
               
               {/* Scanning Laser Animation */}
               <div className="absolute top-0 left-0 right-0 h-0.5 bg-brand-primary shadow-[0_0_8px_2px_rgba(var(--color-brand-primary-rgb),0.6)] animate-[scan_2.5s_ease-in-out_infinite]" />
-            </div>
-          </div>
+            </div></div>
         </div>
 
       {/* VALIDATION OVERLAY */}

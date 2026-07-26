@@ -245,8 +245,10 @@ export default function StaffScannerPage() {
     setIsSearching(true);
     searchTimeoutRef.current = setTimeout(async () => {
       try {
-        const { data } = await api.get(`/api/events/${eventId}/scanner/search?q=${encodeURIComponent(query)}`);
-        setSearchResults(data.data.results || []);
+        const { data } = await api.get(`/api/events/${eventId}/registrations`, {
+          params: { search: query, limit: 10 }
+        });
+        setSearchResults(data?.data?.registrations || []);
       } catch (err) {
         console.error(err);
       } finally {

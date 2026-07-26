@@ -36,6 +36,7 @@ const buildSessionUser = async (user) => {
       eventId: null,
       staffId: null,
       organizationId: null,
+      organization: null,
       permissions: { '*': true },
     };
   }
@@ -50,6 +51,7 @@ const buildSessionUser = async (user) => {
       eventId: getScopedEventId(user),
       staffId: null,
       organizationId: user.organization_id || null,
+      organization: user.org_name ? { name: user.org_name, branding: user.org_branding } : null,
       permissions: { '*': true },
     };
   }
@@ -68,6 +70,7 @@ const buildSessionUser = async (user) => {
     eventId,
     staffId: access.staffId || null,
     organizationId: user.organization_id || null,
+    organization: user.org_name ? { name: user.org_name, branding: user.org_branding } : null,
     staffRole: access.staffRole || null,
     permissions: access.permissions || {},
   };
@@ -117,8 +120,11 @@ const fetchSessionUserByEmail = async (email) => {
        FROM events e
        WHERE e.admin_id = u.id
        ORDER BY e.created_at DESC
-       LIMIT 1) AS admin_event_id
+       LIMIT 1) AS admin_event_id,
+      o.branding as org_branding,
+      o.name as org_name
      FROM users u
+     LEFT JOIN organizations o ON u.organization_id = o.id
      WHERE u.email = $1 AND u.status = 'active'
      LIMIT 1`,
     [email.toLowerCase()]
@@ -139,8 +145,11 @@ const fetchSessionUserById = async (id) => {
        FROM events e
        WHERE e.admin_id = u.id
        ORDER BY e.created_at DESC
-       LIMIT 1) AS admin_event_id
+       LIMIT 1) AS admin_event_id,
+      o.branding as org_branding,
+      o.name as org_name
      FROM users u
+     LEFT JOIN organizations o ON u.organization_id = o.id
      WHERE u.id = $1 AND u.status = 'active'
      LIMIT 1`,
     [id]

@@ -246,7 +246,7 @@ export default function StaffScannerPage() {
     searchTimeoutRef.current = setTimeout(async () => {
       try {
         const { data } = await api.get(`/api/events/${eventId}/registrations`, {
-          params: { search: query, limit: 10 }
+          params: { search: query, limit: 10, skipStats: true }
         });
         setSearchResults(data?.data?.registrations || []);
       } catch (err) {
@@ -254,7 +254,7 @@ export default function StaffScannerPage() {
       } finally {
         setIsSearching(false);
       }
-    }, 250);
+    }, 450);
   };
 
   const openParticipantModal = (participant) => {
@@ -304,7 +304,7 @@ export default function StaffScannerPage() {
       } finally {
         detectLockRef.current = false;
       }
-    }, 150);
+    }, 350);
 
     return () => {
       if (scanTimerRef.current) window.clearInterval(scanTimerRef.current);

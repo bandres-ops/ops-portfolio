@@ -10,7 +10,8 @@ import {
   ShieldAlert,
   XCircle,
   ChevronRight,
-  History
+  History,
+  LogOut
 } from 'lucide-react';
 
 import logo from '../assets/logo.svg';

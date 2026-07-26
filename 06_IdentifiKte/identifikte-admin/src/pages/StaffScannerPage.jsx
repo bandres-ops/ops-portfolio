@@ -285,11 +285,12 @@ export default function StaffScannerPage() {
 
     scanTimerRef.current = window.setInterval(async () => {
       if (detectLockRef.current || processingRef.current || overlayState) return;
-      const video = videoRef.current;
-      if (!video || video.readyState < 2) return;
 
-      detectLockRef.current = true;
       try {
+        const video = videoRef.current;
+        if (!video || video.readyState !== 4) return;
+        
+        detectLockRef.current = true;
         const barcodes = await detectorRef.current.detect(video);
         const rawValue = barcodes?.[0]?.rawValue;
         if (rawValue) await submitCode(rawValue, 'camera');
@@ -298,7 +299,7 @@ export default function StaffScannerPage() {
       } finally {
         detectLockRef.current = false;
       }
-    }, 400);
+    }, 150);
 
     return () => {
       if (scanTimerRef.current) window.clearInterval(scanTimerRef.current);
@@ -540,9 +541,9 @@ export default function StaffScannerPage() {
                  <div className="flex items-center gap-2">
                    <div className="w-8 h-8 bg-white rounded-lg p-1 shadow-md flex items-center justify-center overflow-hidden">
                      <img 
-                        src={user?.organization?.branding?.logoUrl || logo} 
+                        src={user?.organization?.branding?.logo_url || logo} 
                         alt="Logo" 
-                        className={`max-w-full max-h-full object-contain ${!user?.organization?.branding?.logoUrl ? 'filter brightness-0 invert opacity-50' : ''}`} 
+                        className={`max-w-full max-h-full object-contain ${!user?.organization?.branding?.logo_url ? 'filter brightness-0 invert opacity-50' : ''}`} 
                      />
                    </div>
                    <span className="text-white/80 text-xs font-bold uppercase tracking-widest">{user?.organization?.name || 'Ticket Oficial'}</span>

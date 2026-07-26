@@ -281,6 +281,7 @@ export default function App() {
       <BrowserRouter>
         <AuthProvider>
           <ToastProvider>
+            <SessionTimeout timeout={19 * 60 * 1000} />
             <AppRoutes />
           </ToastProvider>
         </AuthProvider>

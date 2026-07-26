@@ -3,7 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import { Clock } from 'lucide-react';
 
 // Constantes de tiempo
-const INACTIVITY_TIMEOUT = 14 * 60 * 1000; // 14 minutos antes de mostrar modal
+const INACTIVITY_TIMEOUT = 19 * 60 * 1000; // 19 minutos antes de mostrar modal
 const MODAL_COUNTDOWN = 60; // 60 segundos de cuenta regresiva
 
 export function SessionTimeout() {

@@ -596,7 +596,7 @@ export default function StaffScannerPage() {
                       <div className="flex flex-col">
                          <span className="text-xs font-bold text-white/50 uppercase tracking-wider mb-1">Monto Pagado</span>
                          <span className="text-2xl font-black text-white">
-                            ${Number(selectedParticipant.ticket_price).toLocaleString('es-AR')}
+                            ${Number(Number(selectedParticipant.ticket_price) > 0 ? selectedParticipant.ticket_price : (selectedParticipant.additional_data?.total_amount || 0)).toLocaleString('es-AR')}
                          </span>
                       </div>
                    </div>

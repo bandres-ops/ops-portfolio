@@ -67,19 +67,22 @@ export default function OrgBillingPage() {
     void loadData();
   }, []);
 
-  const handleChangePlan = async (planId) => {
+    const handleChangePlan = async (planId) => {
     try {
       setLoading(true);
       const res = await api.post('/api/organization/billing/subscription/change-plan', { newPlanId: planId });
       
-      if (res.data.data.checkoutUrl) {
-        window.location.href = res.data.data.checkoutUrl; // redirect to MercadoPago
+      const checkoutUrl = res.data?.data?.checkoutUrl;
+      if (checkoutUrl) {
+        toast.info('Redirigiendo a la pasarela de pago...', { duration: 3000 });
+        window.location.href = checkoutUrl;
       } else {
         toast.success('Plan cambiado exitosamente');
-        await loadData();
+        loadData();
       }
     } catch (err) {
-      toast.error('No se pudo procesar el cambio de plan');
+      console.error(err);
+      toast.error(err.response?.data?.error?.message || 'Error al cambiar de plan');
       setLoading(false);
     }
   };

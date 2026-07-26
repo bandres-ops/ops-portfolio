@@ -156,7 +156,7 @@ const registrationSortFields = [
   'ticket_price',
   'paid_at',
 ];
-const registrationStatusFields = ['pending', 'paid', 'failed', 'refunded'];
+const registrationStatusFields = ['pending', 'paid', 'failed', 'refunded', 'manual_approved'];
 const exportFormatFields = ['csv', 'xlsx'];
 
 const eventStatusFields = ['draft', 'active', 'finished', 'archived'];

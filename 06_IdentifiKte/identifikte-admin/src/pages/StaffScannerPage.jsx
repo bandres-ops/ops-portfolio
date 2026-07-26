@@ -258,7 +258,7 @@ export default function StaffScannerPage() {
       } finally {
         setIsSearching(false);
       }
-    }, 450);
+    }, 200);
   };
 
   const openParticipantModal = (participant) => {
@@ -308,7 +308,7 @@ export default function StaffScannerPage() {
       } finally {
         detectLockRef.current = false;
       }
-    }, 350);
+    }, 200);
 
     return () => {
       if (scanTimerRef.current) window.clearInterval(scanTimerRef.current);

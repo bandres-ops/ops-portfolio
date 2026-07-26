@@ -13,6 +13,8 @@ import {
   History
 } from 'lucide-react';
 
+import logo from '../assets/logo.svg';
+import { useAuth } from '../context/AuthContext';
 import { Sidebar } from '../components/layout/Sidebar';
 import { useStaffLocation } from '../hooks/useStaffLocation';
 import api from '../services/api';
@@ -76,6 +78,7 @@ const formatDateTime = (value) => {
 };
 
 export default function StaffScannerPage() {
+  const { logout } = useAuth();
   const { eventId } = useParams();
   const toast = useToast();
   const videoRef = useRef(null);

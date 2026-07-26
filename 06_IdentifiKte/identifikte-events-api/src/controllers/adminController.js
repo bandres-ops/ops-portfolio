@@ -101,7 +101,7 @@ const getRegistrations = async (req, res, next) => {
       [...params, safeLimit, offset]
     );
 
-    const statsResult = req.query.skipStats !== 'true' ? await db.query(
+    const statsResult = !req.query.skipStats ? await db.query(
       `SELECT
         e.id AS event_id,
         e.name AS event_name,
@@ -139,7 +139,7 @@ const getRegistrations = async (req, res, next) => {
           total: parseInt(countResult.rows[0].count, 10),
           pages: Math.ceil(countResult.rows[0].count / safeLimit),
         },
-        ...(req.query.skipStats !== 'true' && { stats: statsResult.rows[0] }),
+        ...(!req.query.skipStats && { stats: statsResult.rows[0] }),
       },
     });
   } catch (err) {

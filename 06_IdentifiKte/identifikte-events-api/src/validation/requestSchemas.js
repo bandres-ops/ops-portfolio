@@ -325,6 +325,7 @@ const getRegistrationsQuerySchema = z.object({
   status: z.enum(registrationStatusFields).optional(),
   search: optionalSearchQuerySchema,
   sort: z.enum(registrationSortFields).default('created_at'),
+  skipStats: z.coerce.boolean().optional(),
 }).strict();
 
 const markPaidBodySchema = z

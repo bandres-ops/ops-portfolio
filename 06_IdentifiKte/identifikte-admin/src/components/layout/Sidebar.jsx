@@ -80,6 +80,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
   const { user, logout } = useAuth();
   const [branding, setBranding] = useState(null);
   const [imgError, setImgError] = useState(false);
+  const [isMobileOpen, setIsMobileOpen] = useState(false);
 
   useEffect(() => {
     if (user?.accessScope === 'admin') {
@@ -141,7 +142,31 @@ export const Sidebar = ({ eventId, className = '' }) => {
   };
 
   return (
-    <aside className={`hidden md:flex flex-col w-64 h-full bg-surface-base border-r border-border-default z-20 transition-colors duration-fast ${className}`}>
+    <>
+      {/* Mobile Toggle Button */}
+      <button
+        onClick={() => setIsMobileOpen(true)}
+        className="md:hidden fixed top-3 right-3 z-[60] p-2 bg-surface-base border border-border-default text-text-primary rounded-md shadow-sm"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+      </button>
+
+      {/* Mobile Overlay */}
+      {isMobileOpen && (
+        <div 
+          className="md:hidden fixed inset-0 bg-black/60 z-[65] backdrop-blur-sm"
+          onClick={() => setIsMobileOpen(false)}
+        />
+      )}
+
+      <aside className={`fixed md:relative inset-y-0 left-0 z-[70] transform ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0 transition-transform duration-300 flex flex-col w-64 h-[100dvh] md:h-full bg-surface-base border-r border-border-default shadow-2xl md:shadow-none ${className}`}>
+        {/* Mobile Close Button */}
+        <button
+          onClick={() => setIsMobileOpen(false)}
+          className="md:hidden absolute top-4 right-4 p-2 text-text-secondary hover:text-text-primary rounded-full hover:bg-surface-overlay"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
       <div className="p-6 pb-2">
         <h1 className="text-xl font-bold text-text-primary tracking-tight flex items-center gap-2.5">
           <img src={logo} alt="IdentifiKte logo" className="w-8 h-8" />
@@ -193,6 +218,6 @@ export const Sidebar = ({ eventId, className = '' }) => {
         </button>
       </div>
     </aside>
+    </>
   );
 };
-// Vite HMR Cache Bust 3: 2026-07-03

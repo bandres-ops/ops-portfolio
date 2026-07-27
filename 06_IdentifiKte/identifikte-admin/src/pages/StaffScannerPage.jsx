@@ -115,8 +115,13 @@ export default function StaffScannerPage() {
 
 
 
-  // Fetch Form Schema on mount
+  // Fetch Event Data & Form Schema on mount
+  const [eventData, setEventData] = useState(null);
   useEffect(() => {
+    api.get(`/api/events/${eventId}`)
+      .then(res => setEventData(res.data.data))
+      .catch(err => console.error("Error fetching event data:", err));
+      
     api.get(`/api/events/${eventId}/form-schema`)
       .then(res => setFormSchema(res.data.data))
       .catch(err => console.error("Error fetching form schema:", err));
@@ -330,8 +335,12 @@ export default function StaffScannerPage() {
     
     const schema = formSchema.registrationFormSchema || formSchema;
     
+    const hiddenKeys = ['desde_donde_sales', 'queres_micro', 'comprobante_de_pago'];
+
     // Helper function to process a field
     const processField = (field) => {
+      if (field.type === 'file' || hiddenKeys.includes(field.key)) return;
+
       if (addData[field.key] !== undefined && addData[field.key] !== null) {
         let displayValue = addData[field.key];
         let price = null;
@@ -368,8 +377,8 @@ export default function StaffScannerPage() {
   return (
     <div className="flex h-dvh bg-black overflow-hidden relative">
       
-      {/* SIDEBAR FOR DESKTOP */}
-      <div className="hidden md:block shrink-0 bg-surface-base h-full border-r border-white/10">
+      {/* SIDEBAR */}
+      <div className="shrink-0 bg-surface-base h-full border-r border-white/10">
         <Sidebar />
       </div>
       
@@ -550,17 +559,17 @@ export default function StaffScannerPage() {
                  <div className="flex items-center gap-3">
                    <div className="w-10 h-10 rounded-full shadow-md flex items-center justify-center overflow-hidden border border-white/10 bg-black/20">
                      <img 
-                        src={user?.organization?.branding?.logo_url || logo} 
+                        src={eventData?.organization?.branding?.logo_url || user?.organization?.branding?.logo_url || logo} 
                         alt="Logo" 
                         onError={(e) => {
                           e.target.onerror = null;
                           e.target.src = logo;
                           e.target.className = 'max-w-full max-h-full object-contain filter brightness-0 invert opacity-50';
                         }}
-                        className={`max-w-full max-h-full object-contain ${!user?.organization?.branding?.logo_url ? 'filter brightness-0 invert opacity-50' : ''}`} 
+                        className={`max-w-full max-h-full object-contain ${!(eventData?.organization?.branding?.logo_url || user?.organization?.branding?.logo_url) ? 'filter brightness-0 invert opacity-50' : ''}`} 
                      />
                    </div>
-                   <span className="text-white/90 text-sm font-bold uppercase tracking-widest">{user?.organization?.name || 'Ticket Oficial'}</span>
+                   <span className="text-white/90 text-sm font-bold uppercase tracking-widest">{eventData?.organization?.name || user?.organization?.name || 'Ticket Oficial'}</span>
                  </div>
                  <span className="px-3 py-1 bg-white/20 rounded-full text-[10px] font-bold text-white uppercase backdrop-blur-md border border-white/20 shadow-lg">
                     {selectedParticipant.payment_status === 'paid' ? 'PAGADO' : 'PENDIENTE'}
@@ -636,14 +645,17 @@ export default function StaffScannerPage() {
             
             <div className="p-4 bg-white/5 border-t border-white/10 flex gap-3 relative z-20">
                {!selectedParticipant.checked_in ? (
-                  <Button className="w-full shadow-lg shadow-brand-primary/30" variant="primary" onClick={() => submitCode(selectedParticipant.qrCodeValue || selectedParticipant.qr_code, 'manual').then(() => setIsModalOpen(false))}>
-                     Validar Ingreso Manual
+                  <Button className="flex-1 shadow-lg shadow-brand-primary/30" variant="primary" onClick={() => submitCode(selectedParticipant.qrCodeValue || selectedParticipant.qr_code, 'manual').then(() => setIsModalOpen(false))}>
+                     Validar Ingreso
                   </Button>
                ) : (
-                  <Button className="w-full !bg-white/10 !text-white hover:!bg-white/20 !border-white/20" variant="outline" onClick={() => toggleCheckIn(selectedParticipant, false)}>
+                  <Button className="flex-1 !bg-white/10 !text-white hover:!bg-white/20 !border-white/20" variant="outline" onClick={() => toggleCheckIn(selectedParticipant, false)}>
                      Deshacer Ingreso
                   </Button>
                )}
+               <Button className="flex-1" variant="outline" onClick={() => setIsModalOpen(false)}>
+                  Cerrar
+               </Button>
             </div>
           </div>
         )}

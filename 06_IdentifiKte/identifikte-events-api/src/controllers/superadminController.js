@@ -677,14 +677,37 @@ const createOrganization = async (req, res, next) => {
   try {
     const { name, planId, currency = 'ARS' } = req.body;
 
-    const result = await db.query(
-      `INSERT INTO organizations (name, active_plan_id, currency)
-       VALUES ($1, $2, $3)
-       RETURNING *`,
-      [name.trim(), planId, currency]
-    );
+    // Start a transaction since we are inserting into multiple tables
+    const client = await db.pool.connect();
+    let newOrg;
 
-    const newOrg = result.rows[0];
+    try {
+      await client.query('BEGIN');
+
+      const result = await client.query(
+        `INSERT INTO organizations (name, active_plan_id, currency)
+         VALUES ($1, $2, $3)
+         RETURNING *`,
+        [name.trim(), planId, currency]
+      );
+
+      newOrg = result.rows[0];
+
+      if (planId) {
+        await client.query(
+          `INSERT INTO subscriptions (organization_id, plan_id, status, current_period_start, current_period_end)
+           VALUES ($1, $2, 'active', NOW(), NOW() + INTERVAL '1 month')`,
+          [newOrg.id, planId]
+        );
+      }
+
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
 
     req.auditEntityId = newOrg.id;
     req.auditDetails = { name: newOrg.name };

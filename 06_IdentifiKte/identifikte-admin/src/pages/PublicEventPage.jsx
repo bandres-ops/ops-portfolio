@@ -555,7 +555,7 @@ export default function PublicEventPage() {
             <div className="flex flex-col items-center mb-8">
               <div className="relative mb-6">
                 <div className="absolute inset-0 rounded-full blur-xl bg-[#22c55e]/20"></div>
-                <img src={getFullLogoUrl(event.organization.branding.logo_url)} alt="Logo de la organización" className="relative w-32 h-32 sm:w-40 sm:h-40 rounded-full object-cover shadow-2xl border border-[#22c55e]/30 bg-white" />
+                <img src={getFullLogoUrl(event.organization.branding.logo_url)} alt="Logo de la organización" className="relative w-32 h-32 sm:w-40 sm:h-40 rounded-full object-contain shadow-2xl border border-[#22c55e]/30 bg-[#111] p-2" />
               </div>
               <h2 className="text-2xl font-black tracking-widest uppercase text-[#22c55e]">{event.organization.name}</h2>
             </div>

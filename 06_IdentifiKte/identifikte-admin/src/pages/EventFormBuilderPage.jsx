@@ -333,7 +333,6 @@ export default function EventFormBuilderPage() {
             <h1 className="text-3xl font-bold tracking-tight text-text-primary">Configurar Formulario</h1>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Button variant="secondary" size="compact" onClick={() => setShowPaymentConfig(true)}>Datos de Pago</Button>
             <Button variant="secondary" size="compact" onClick={handleExportSchema} leftIcon={<Download size={14} />}>Exportar</Button>
             <Button variant="secondary" size="compact" onClick={() => fileInputRef.current?.click()} leftIcon={<Upload size={14} />}>Importar</Button>
             <input type="file" ref={fileInputRef} className="hidden" accept=".json" onChange={handleImportSchema} />

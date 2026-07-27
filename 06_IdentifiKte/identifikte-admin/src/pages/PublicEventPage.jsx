@@ -520,6 +520,12 @@ export default function PublicEventPage() {
   const calculatedAdditions = calculateTotal(schema, formData);
   const totalAmount = basePrice + calculatedAdditions;
 
+  const hybrid = event?.settings?.financial?.hybrid;
+  const showHybrid = hybrid?.enabled;
+  const paymentInstructions = showHybrid 
+    ? `🏦 DATOS BANCARIOS\nAlias: ${hybrid.bankAlias || '-'}\nCBU/CVU: ${hybrid.bankCbu || '-'}\nTitular: ${hybrid.bankAccountName || '-'}\n${hybrid.instructions ? `\n📌 INSTRUCCIONES ADICIONALES:\n${hybrid.instructions}` : ''}`
+    : schema.paymentInfo;
+
   const showSchemaHeader = schema.title && schema.title.toLowerCase() !== 'formulario de inscripcion' && !schema.description?.includes('Datos requeridos');
   const isDefaultSectionTitle = currentSection?.title ? /^Secci[oó]n \d+$/i.test(currentSection.title.trim()) : false;
   const showSectionHeader = currentSection?.title && currentSection.title.toLowerCase() !== 'formulario de inscripcion' && !isDefaultSectionTitle;
@@ -768,13 +774,13 @@ export default function PublicEventPage() {
                             <span className="text-sm font-bold text-text-secondary uppercase tracking-widest">Total a pagar</span>
                             <span className="text-xl font-black text-[#22c55e]">{formatMoney(totalAmount, event?.organization?.currency)}</span>
                           </div>
-                          {isLastStep && schema.paymentInfo && (
+                          {isLastStep && paymentInstructions && (
                             <div className="p-5 border-t border-[#22c55e]/20">
                               <h4 className="flex items-center gap-2 mb-3 text-text-primary font-bold text-sm uppercase tracking-wide">
                                 <BadgeDollarSign size={18} className="text-[#22c55e]" />
                                 Instrucciones de Pago
                               </h4>
-                              <p className="whitespace-pre-wrap text-text-secondary text-sm leading-relaxed">{schema.paymentInfo}</p>
+                              <p className="whitespace-pre-wrap text-text-secondary text-sm leading-relaxed">{paymentInstructions}</p>
                             </div>
                           )}
                         </div>

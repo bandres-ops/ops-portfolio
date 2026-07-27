@@ -11,7 +11,8 @@ import {
   XCircle,
   ChevronRight,
   History,
-  LogOut
+  LogOut,
+  AlertCircle
 } from 'lucide-react';
 
 import logo from '../assets/logo.svg';
@@ -22,6 +23,7 @@ import api from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { Button } from '../components/ui/Button';
 import { Dialog } from '../components/ui/Dialog';
+import ConfirmDialog from '../components/staff/ConfirmDialog';
 
 const RESULT_META = {
   valid: {

@@ -69,7 +69,7 @@ export function MapSearch({ onSelectLocation }) {
   };
 
   return (
-    <div className="relative z-[1000] w-full max-w-xs" ref={containerRef}>
+    <div className="relative z-[50] w-full max-w-xs" ref={containerRef}>
       <div className="relative">
         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
           <Search size={14} className="text-text-tertiary" />

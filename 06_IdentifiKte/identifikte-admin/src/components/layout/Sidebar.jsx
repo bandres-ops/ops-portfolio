@@ -159,7 +159,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
         />
       )}
 
-      <aside className={`fixed md:relative inset-y-0 left-0 z-[70] transform ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0 transition-transform duration-300 flex flex-col w-64 h-[100dvh] md:h-full bg-surface-base border-r border-border-default shadow-2xl md:shadow-none ${className}`}>
+      <aside className={`fixed md:relative inset-y-0 right-0 md:right-auto md:left-0 z-[70] transform ${isMobileOpen ? 'translate-x-0' : 'translate-x-full'} md:translate-x-0 transition-transform duration-300 flex flex-col w-64 h-[100dvh] md:h-full bg-surface-base border-l md:border-l-0 md:border-r border-border-default shadow-2xl md:shadow-none ${className}`}>
         {/* Mobile Close Button */}
         <button
           onClick={() => setIsMobileOpen(false)}

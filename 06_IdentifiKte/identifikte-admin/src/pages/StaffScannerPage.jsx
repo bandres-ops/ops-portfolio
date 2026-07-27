@@ -688,18 +688,18 @@ export default function StaffScannerPage() {
         )}
       </Dialog>
 
-      <ConfirmDialog
-        isOpen={undoConfirmOpen}
-        onClose={() => setUndoConfirmOpen(false)}
-        onConfirm={() => {
-          toggleCheckIn(selectedParticipant, false);
-          setUndoConfirmOpen(false);
-        }}
-        title="Deshacer Ingreso"
-        message={`¿Estás seguro que deseas deshacer el ingreso de ${selectedParticipant?.full_name}?`}
-        confirmText="Sí, deshacer"
-        cancelText="Cancelar"
-      />
+      {undoConfirmOpen && (
+        <ConfirmDialog
+          onClose={() => setUndoConfirmOpen(false)}
+          onConfirm={() => {
+            toggleCheckIn(selectedParticipant, false);
+            setUndoConfirmOpen(false);
+          }}
+          title="Deshacer Ingreso"
+          message={`¿Estás seguro que deseas deshacer el ingreso de ${selectedParticipant?.full_name || 'este participante'}?`}
+          confirmLabel="Sí, deshacer"
+        />
+      )}
 
       {/* ERROR MODAL FOR OLD/INVALID SCANS */}
       <Dialog

@@ -10,6 +10,8 @@ const { getSettings, updateSettings, verifyDomain, getLogs } = require('../contr
 
 // All organization settings routes require admin or superadmin role
 router.use(requireAuth);
+const { tenantMiddleware } = require('../middleware/tenantContext');
+router.use(tenantMiddleware);
 router.use(requireRole('admin', 'superadmin', 'owner', 'saas_owner'));
 
 const { uploadMiddleware, validateMagicBytes, uploadToCloud } = require('../middleware/upload');
@@ -19,7 +21,7 @@ router.put('/branding', auditAction({ action: 'update_branding', entity: 'organi
 
 router.post('/branding/upload-logo', uploadMiddleware.single('file'), validateMagicBytes, uploadToCloud, async (req, res, next) => {
   try {
-    const { organizationId } = require('../middleware/tenantContext').tenantStore.getStore();
+    const organizationId = req.user.organizationId;
     const logoUrl = req.file.publicUrl; // Set by uploadToCloud
     const db = require('../config/database');
     const orgRes = await db.query('SELECT branding FROM organizations WHERE id = $1', [organizationId]);

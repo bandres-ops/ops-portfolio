@@ -457,7 +457,7 @@ const getSuperadminPlatformDashboard = async (req, res, next) => {
     // 3. Platform counts
     const countsResult = await db.query(`
       SELECT
-        (SELECT COUNT(*) FROM organizations) AS total_organizations,
+        (SELECT COUNT(*) FROM organizations WHERE deleted_at IS NULL AND name != 'Default Organization') AS total_organizations,
         (SELECT COUNT(*) FROM events WHERE status = 'active') AS total_active_events,
         (SELECT COUNT(*) FROM events) AS total_events
     `);
@@ -514,6 +514,7 @@ const getSuperadminPlatformDashboard = async (req, res, next) => {
       LEFT JOIN plans p ON o.active_plan_id = p.id
       LEFT JOIN events e ON e.organization_id = o.id
       LEFT JOIN registrations r ON r.event_id = e.id
+      WHERE o.deleted_at IS NULL AND o.name != 'Default Organization'
       GROUP BY o.id, o.name, p.name, p.limits
       ORDER BY platform_revenue DESC
     `);

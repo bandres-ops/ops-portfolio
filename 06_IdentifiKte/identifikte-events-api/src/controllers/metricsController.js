@@ -12,7 +12,7 @@ const getSuperAdminDashboard = async (req, res, next) => {
       db.query('SELECT COUNT(*) as total FROM events'),
       db.query("SELECT COALESCE(SUM(ticket_price), 0) as total FROM registrations WHERE payment_status = 'paid'"),
       db.query('SELECT COUNT(*) as total FROM email_logs'),
-      db.query('SELECT COUNT(*) as total FROM organizations'),
+      db.query("SELECT COUNT(*) as total FROM organizations WHERE deleted_at IS NULL AND name != 'Default Organization'"),
     ]);
 
     const stats = {

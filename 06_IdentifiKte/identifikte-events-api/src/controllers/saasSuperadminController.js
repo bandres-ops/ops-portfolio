@@ -76,21 +76,24 @@ const getSaaSBillingMetrics = async (req, res, next) => {
       SELECT COALESCE(SUM(p.price), 0) as mrr
       FROM subscriptions s
       JOIN plans p ON s.plan_id = p.id
-      WHERE s.status = 'active'
+      JOIN organizations o ON s.organization_id = o.id
+      WHERE s.status = 'active' AND o.name != 'Default Organization'
     `);
 
     // Contar suscripciones activas
     const subsResult = await db.query(`
       SELECT COUNT(*) as total_active
-      FROM subscriptions
-      WHERE status = 'active'
+      FROM subscriptions s
+      JOIN organizations o ON s.organization_id = o.id
+      WHERE s.status = 'active' AND o.name != 'Default Organization'
     `);
 
     // Facturación total histórica
     const revenueResult = await db.query(`
       SELECT COALESCE(SUM(amount), 0) as total_revenue
-      FROM invoices
-      WHERE status = 'paid'
+      FROM invoices i
+      JOIN organizations o ON i.organization_id = o.id
+      WHERE i.status = 'paid' AND o.name != 'Default Organization'
     `);
 
     res.json({

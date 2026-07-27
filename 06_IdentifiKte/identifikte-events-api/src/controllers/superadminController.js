@@ -628,7 +628,7 @@ const getOrganizations = async (req, res, next) => {
     const { search } = req.query;
     const offset = (page - 1) * limit;
 
-    const conditions = ['deleted_at IS NULL'];
+    const conditions = ['deleted_at IS NULL', `name != 'Default Organization'`];
     const params = [];
     let idx = 1;
 

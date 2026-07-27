@@ -29,27 +29,9 @@ const getActiveSubscription = async (organizationId) => {
  * If downgrading, it could return a negative value (credit).
  */
 const calculateProration = (currentPlanPrice, newPlanPrice, currentPeriodStart, currentPeriodEnd) => {
-  const now = new Date();
-  const start = new Date(currentPeriodStart);
-  const end = new Date(currentPeriodEnd);
-
-  // If the period already ended or we haven't started (edge case), just return the new price
-  if (now > end || now < start) {
-    return Number(newPlanPrice);
-  }
-
-  const totalPeriodMs = end.getTime() - start.getTime();
-  const remainingMs = end.getTime() - now.getTime();
-  
-  const remainingRatio = remainingMs / totalPeriodMs;
-
-  const currentPlanRemainingValue = Number(currentPlanPrice) * remainingRatio;
-  const newPlanRemainingCost = Number(newPlanPrice) * remainingRatio;
-
-  const proratedDifference = newPlanRemainingCost - currentPlanRemainingValue;
-  
-  // Format to 2 decimals
-  return Number(proratedDifference.toFixed(2));
+  // Prorating disabled per user request.
+  // Any plan change now requires paying the full price of the new plan immediately.
+  return Number(newPlanPrice);
 };
 
 /**

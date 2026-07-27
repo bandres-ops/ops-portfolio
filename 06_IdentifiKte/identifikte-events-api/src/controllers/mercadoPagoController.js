@@ -255,6 +255,14 @@ const createRegistrationCheckout = async (req, res, next) => {
 
     // Make external HTTP call outside the transaction
     if (amount > 0 && !tenantToken && manualPaymentsEnabled) {
+      await queuePendingPaymentEmail(
+        {
+          registration,
+          event
+        },
+        { client: undefined, correlationId: req.correlationId }
+      );
+
       // Offline payment mode: skip Mercado Pago, return pending registration
       return res.json({
         success: true,

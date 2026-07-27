@@ -175,7 +175,7 @@ export default function ConfigurationPage() {
     <div className="flex h-screen bg-surface-base font-sans">
       <Sidebar eventId={eventId} />
       
-      <main className="flex-1 overflow-y-auto p-8 relative">
+      <main className="flex-1 min-w-0 overflow-y-auto p-8 relative">
         <div className="max-w-5xl mx-auto">
           
           <div className="flex flex-col items-center mb-12 text-center">

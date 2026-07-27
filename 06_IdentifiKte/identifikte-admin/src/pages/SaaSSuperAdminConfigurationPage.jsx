@@ -75,7 +75,7 @@ export default function SaaSSuperAdminConfigurationPage() {
     return (
       <div className="flex h-screen bg-surface-overlay overflow-hidden">
         <Sidebar />
-        <main className="flex-1 p-4 md:p-8 flex items-center justify-center">
+        <main className="flex-1 min-w-0 p-4 md:p-8 flex items-center justify-center">
           <div className="space-y-4"><Skeleton className="h-10 w-full" /><Skeleton className="h-20 w-full" /></div>
         </main>
       </div>
@@ -85,7 +85,7 @@ export default function SaaSSuperAdminConfigurationPage() {
   return (
     <div className="flex h-screen bg-surface-overlay overflow-hidden">
       <Sidebar />
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto">
+      <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto">
         <div className="max-w-4xl mx-auto space-y-8">
           {error && <PageErrorBanner title="Error" message={error} />}
 

@@ -55,18 +55,18 @@ const StatCard = ({ icon: Icon, label, value, note, colorClass, bgClass, breakdo
         <div className="text-4xl font-bold text-text-primary tracking-tight mb-1">{value}</div>
         {note && <div className="text-xs font-semibold text-text-tertiary mt-1">{note}</div>}
         {breakdown && (
-          <div className="mt-3 pt-3 border-t border-border-subtle text-xs space-y-1">
-            <div className="flex justify-between text-text-secondary">
+          <div className="mt-3 pt-3 border-t border-border-subtle text-xs space-y-2">
+            <div className="flex justify-between gap-2 text-text-secondary">
               <span>Bruto:</span>
-              <span>{breakdown.gross}</span>
+              <span className="shrink-0">{breakdown.gross}</span>
             </div>
-            <div className="flex justify-between text-semantic-danger font-medium">
-              <span>Comisión IdentifiKte ({breakdown.feePercent}%):</span>
-              <span>- {breakdown.commission}</span>
+            <div className="flex justify-between gap-2 text-semantic-danger font-medium">
+              <span className="truncate">Comisión ({breakdown.feePercent}%):</span>
+              <span className="shrink-0">- {breakdown.commission}</span>
             </div>
-            <div className="flex justify-between text-text-primary font-bold pt-1 mt-1 border-t border-border-subtle/50">
+            <div className="flex justify-between gap-2 text-text-primary font-bold pt-1 mt-1 border-t border-border-subtle/50">
               <span>Neto a cobrar:</span>
-              <span>{breakdown.net}</span>
+              <span className="shrink-0">{breakdown.net}</span>
             </div>
           </div>
         )}
@@ -351,8 +351,8 @@ export default function FinancialDashboardPage() {
       {/* Decorative Background */}
       <div className="absolute inset-0 h-[280px] bg-gradient-to-br from-brand-primary/5 to-semantic-success/5 pointer-events-none z-0" />
       
-      <Sidebar eventId={eventId} className="z-10 relative" />
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto relative z-10">
+      <Sidebar eventId={eventId} className="z-10" />
+      <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto relative z-10">
         
         {/* Header */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-10 relative z-10">

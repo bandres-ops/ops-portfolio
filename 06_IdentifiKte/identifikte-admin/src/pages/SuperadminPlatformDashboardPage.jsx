@@ -143,7 +143,7 @@ export default function SuperadminPlatformDashboardPage() {
   return (
     <div className="flex h-screen bg-surface-overlay overflow-hidden">
       <Sidebar />
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto">
+      <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto">
         <div className="mb-8">
           <div className="inline-block px-3 py-1 bg-brand-primary/10 text-brand-primary text-xs font-bold uppercase tracking-widest rounded-full mb-3">
             Reporte de plataforma

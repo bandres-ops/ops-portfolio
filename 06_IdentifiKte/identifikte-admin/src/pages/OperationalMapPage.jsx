@@ -436,7 +436,7 @@ export default function OperationalMapPage() {
   return (
     <div className="flex h-screen bg-surface-overlay page-transition-enter overflow-hidden">
       <Sidebar eventId={eventId} />
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto">
+      <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto">
         
         {/* Header */}
         <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-6 mb-10">

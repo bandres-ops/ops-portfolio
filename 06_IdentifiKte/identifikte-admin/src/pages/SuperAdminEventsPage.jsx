@@ -54,7 +54,7 @@ export default function SuperAdminEventsPage() {
   return (
     <div className="min-h-screen bg-bg-app flex">
       <Sidebar />
-      <main className="flex-1 p-8 ml-64 overflow-y-auto relative">
+      <main className="flex-1 min-w-0 p-8 ml-64 overflow-y-auto relative">
         <div className="max-w-7xl mx-auto space-y-8">
           {error && <PageErrorBanner title="Error" message={error} onRetry={loadEvents} />}
 

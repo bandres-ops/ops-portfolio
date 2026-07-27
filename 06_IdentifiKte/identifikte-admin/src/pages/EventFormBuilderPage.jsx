@@ -253,7 +253,7 @@ export default function EventFormBuilderPage() {
     return (
       <div className="flex min-h-screen bg-surface-overlay">
         <Sidebar eventId={eventId} />
-        <main className="flex-1 p-4 md:p-8 flex items-center justify-center">
+        <main className="flex-1 min-w-0 p-4 md:p-8 flex items-center justify-center">
           <div className="flex items-center gap-3 px-6 py-4 bg-surface-white rounded-xl shadow-sm border border-border-light text-text-secondary font-medium">
             <Loader2 size={18} className="animate-spin text-brand-primary" />
             Cargando constructor...
@@ -267,7 +267,7 @@ export default function EventFormBuilderPage() {
     return (
       <div className="flex min-h-screen bg-surface-overlay">
         <Sidebar eventId={eventId} />
-        <main className="flex-1 p-4 md:p-8 flex items-center justify-center">
+        <main className="flex-1 min-w-0 p-4 md:p-8 flex items-center justify-center">
           <div className="flex items-center gap-3 px-6 py-4 bg-semantic-error/10 text-semantic-error border border-semantic-error/30 rounded-xl font-medium">
             <AlertCircle size={20} />
             {error}
@@ -322,7 +322,7 @@ export default function EventFormBuilderPage() {
       )}
 
       <Sidebar eventId={eventId} />
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto h-screen">
+      <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto h-screen">
         
         {/* Header */}
         <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-6 mb-10">

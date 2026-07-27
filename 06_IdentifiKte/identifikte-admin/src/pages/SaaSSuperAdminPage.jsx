@@ -168,7 +168,7 @@ export default function SaaSSuperAdminPage() {
   return (
     <div className="flex h-screen bg-surface-overlay overflow-hidden">
       <Sidebar />
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto">
+      <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto">
         <div className="mb-8">
           <h1 className="text-3xl font-black tracking-tight text-text-primary">Panel SaaS (Dueño)</h1>
           <p className="text-text-secondary mt-1.5 font-medium">Gestión global de la plataforma</p>

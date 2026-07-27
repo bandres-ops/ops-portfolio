@@ -111,7 +111,7 @@ export default function SuperAdminPage() {
   return (
     <div className="flex h-screen bg-surface-overlay page-transition-enter overflow-hidden">
       <Sidebar />
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto">
+      <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
           <div>
             <h1 className="text-3xl font-black tracking-tight text-text-primary">Dashboard</h1>

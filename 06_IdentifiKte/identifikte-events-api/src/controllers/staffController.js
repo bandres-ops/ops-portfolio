@@ -58,9 +58,9 @@ const addStaff = async (req, res, next) => {
     if (dup.rows.length > 0) throw new AppError('Este usuario ya es staff de este evento', 409, 'DUPLICATE_STAFF');
 
     const staffResult = await db.query(
-      `INSERT INTO staff (event_id, user_id, email, full_name, role, permissions)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-      [eventId, user.id, email.toLowerCase(), fullName, role, JSON.stringify(permissions)]
+      `INSERT INTO staff (event_id, user_id, email, full_name, role, permissions, organization_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [eventId, user.id, email.toLowerCase(), fullName, role, JSON.stringify(permissions), organizationId]
     );
 
     req.auditEntityId = staffResult.rows[0].id;

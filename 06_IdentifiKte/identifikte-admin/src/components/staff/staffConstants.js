@@ -32,6 +32,12 @@ export const PERMISSION_METADATA = [
     group: 'Evento',
   },
   {
+    key: 'location.read',
+    label: 'Mapa Operativo (Ver)',
+    desc: 'Permite acceder al mapa en vivo para monitorear al staff.',
+    group: 'Evento',
+  },
+  {
     key: 'staff.read',
     label: 'Ver Staff',
     desc: 'Permite listar los miembros del staff y sus roles.',
@@ -74,6 +80,7 @@ export const DEFAULT_ROLE_PERMISSIONS = {
     'registrations.mark_paid': true,
     'registrations.cancel': true,
     'event.stats.read': true,
+    'location.read': true,
     'staff.read': true,
     'scanner.access': true,
   },
@@ -82,6 +89,7 @@ export const DEFAULT_ROLE_PERMISSIONS = {
     'registrations.mark_paid': true,
     'registrations.cancel': true,
     'event.stats.read': true,
+    'location.read': true,
     'staff.read': true,
     'staff.create': true,
     'staff.update': true,

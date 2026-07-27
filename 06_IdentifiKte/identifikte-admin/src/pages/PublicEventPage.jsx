@@ -520,10 +520,10 @@ export default function PublicEventPage() {
   const calculatedAdditions = calculateTotal(schema, formData);
   const totalAmount = basePrice + calculatedAdditions;
 
-  const hybrid = event?.settings?.financial?.hybrid;
-  const showHybrid = hybrid?.enabled;
-  const paymentInstructions = showHybrid 
-    ? `🏦 DATOS BANCARIOS\nAlias: ${hybrid.bankAlias || '-'}\nCBU/CVU: ${hybrid.bankCbu || '-'}\nTitular: ${hybrid.bankAccountName || '-'}\n${hybrid.instructions ? `\n📌 INSTRUCCIONES ADICIONALES:\n${hybrid.instructions}` : ''}`
+  const manualPayment = event?.settings?.payment_methods?.manual;
+  const showManualPayment = manualPayment?.enabled;
+  const paymentInstructions = showManualPayment 
+    ? `🏦 DATOS BANCARIOS\nAlias: ${manualPayment.alias || '-'}\nCBU/CVU: ${manualPayment.cbu || '-'}\nTitular: ${manualPayment.owner || '-'}\n${manualPayment.instructions ? `\n📌 INSTRUCCIONES ADICIONALES:\n${manualPayment.instructions}` : ''}`
     : schema.paymentInfo;
 
   const showSchemaHeader = schema.title && schema.title.toLowerCase() !== 'formulario de inscripcion' && !schema.description?.includes('Datos requeridos');

@@ -16,6 +16,7 @@ const {
   getEventSettings,
   updateEventSettings,
   uploadEventLogo,
+  auditMedicalReveal,
 } = require('../controllers/adminController');
 const { getEventFinanceDashboard } = require('../controllers/financeController');
 const {
@@ -88,6 +89,7 @@ router.get(
 );
 router.post('/:eventId/registrations/:regId/mark-paid', requirePermission(PERMISSIONS.REGISTRATIONS_MARK_PAID), validateRequest(markPaidValidation), auditAction({ action: 'mark_paid', entity: 'registration' }), markPaid);
 router.post('/:eventId/registrations/:regId/resend-qr', requirePermission(PERMISSIONS.REGISTRATIONS_MARK_PAID), validateRequest(resendRegistrationQrValidation), resendRegistrationQr);
+router.post('/:eventId/scanner/:regId/audit-medical', requireStaffAccess, auditAction({ action: 'reveal_medical_info', entity: 'registration', getEntityId: (req) => req.params.regId }), auditMedicalReveal);
 router.post('/:eventId/scanner/scan', requireStaffAccess, requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(scanRegistrationValidation), auditAction({ action: 'checkin_qr', entity: 'registration' }), scanRegistration);
 router.delete('/:eventId/registrations/:regId', requirePermission(PERMISSIONS.REGISTRATIONS_CANCEL), validateRequest(cancelRegistrationValidation), cancelRegistration);
 router.delete('/:eventId/registrations/:regId/delete', requirePermission(PERMISSIONS.REGISTRATIONS_CANCEL), validateRequest(cancelRegistrationValidation), deleteRegistration);

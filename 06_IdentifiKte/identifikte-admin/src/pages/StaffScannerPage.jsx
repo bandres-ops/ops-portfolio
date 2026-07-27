@@ -110,10 +110,18 @@ export default function StaffScannerPage() {
   
   // Overlay state
   const [overlayState, setOverlayState] = useState(null); // { type: 'success' | 'error', message: string, participantName: string }
+  const [undoConfirmOpen, setUndoConfirmOpen] = useState(false);
+  const [showMedicalInfo, setShowMedicalInfo] = useState(false);
 
   const [barcodeSupport] = useState(() => typeof window !== 'undefined' && 'BarcodeDetector' in window);
 
-
+  const maskEmail = (email) => {
+    if (!email) return '';
+    const [localPart, domain] = email.split('@');
+    if (!localPart || !domain) return email;
+    if (localPart.length <= 1) return `*@${domain}`;
+    return `${localPart[0]}${'*'.repeat(localPart.length - 1)}@${domain}`;
+  };
 
   // Fetch Event Data & Form Schema on mount
   const [eventData, setEventData] = useState(null);
@@ -126,6 +134,25 @@ export default function StaffScannerPage() {
       .then(res => setFormSchema(res.data.data))
       .catch(err => console.error("Error fetching form schema:", err));
   }, [eventId]);
+
+  const stopCamera = () => {
+    if (scanTimerRef.current) {
+      window.clearInterval(scanTimerRef.current);
+      scanTimerRef.current = null;
+    }
+
+  };
+
+  const handleMedicalReveal = async () => {
+    if (!selectedParticipant) return;
+    try {
+      await api.post(`/api/events/${eventId}/scanner/${selectedParticipant.id}/audit-medical`);
+    } catch (err) {
+      console.error("Error logging medical info access:", err);
+    } finally {
+      setShowMedicalInfo(true);
+    }
+  };
 
   const stopCamera = () => {
     if (scanTimerRef.current) {
@@ -268,6 +295,7 @@ export default function StaffScannerPage() {
 
   const openParticipantModal = (participant) => {
     setSelectedParticipant(participant);
+    setShowMedicalInfo(false);
     setIsModalOpen(true);
   };
 
@@ -335,29 +363,25 @@ export default function StaffScannerPage() {
     
     const schema = formSchema.registrationFormSchema || formSchema;
     
-    const hiddenKeys = ['desde_donde_sales', 'queres_micro', 'comprobante_de_pago'];
+    // Strict allowlist based on label content (case-insensitive, ignoring accents)
+    const normalize = (str) => str ? str.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") : "";
+    const allowedKeywords = ['contacto', 'emergencia', 'alergia', 'medicacion', 'medica', 'medico', 'dni'];
 
     // Helper function to process a field
     const processField = (field) => {
-      if (field.type === 'file' || hiddenKeys.includes(field.key)) return;
+      const normLabel = normalize(field.label);
+      const isAllowed = allowedKeywords.some(kw => normLabel.includes(kw));
+      
+      if (!isAllowed) return;
 
       if (addData[field.key] !== undefined && addData[field.key] !== null) {
         let displayValue = addData[field.key];
-        let price = null;
-        
-        // Find if the selected option has a price
-        if (field.options && field.options.length > 0) {
-          const selectedOption = field.options.find(opt => opt.value === String(displayValue));
-          if (selectedOption && selectedOption.price > 0) {
-            price = selectedOption.price;
-          }
-        }
         
         fields.push({
           label: field.label,
           value: displayValue,
           type: field.type,
-          price: price
+          price: null
         });
       }
     };
@@ -504,7 +528,7 @@ export default function StaffScannerPage() {
                   <div key={reg.id} onClick={() => openParticipantModal(reg)} className="flex items-center justify-between p-3 bg-white/5 border-white/5 text-white/90 rounded-xl border border-white/10 active:scale-[0.98] transition-transform">
                     <div className="flex flex-col overflow-hidden">
                       <span className="font-bold text-white/95 truncate">{reg.full_name}</span>
-                      <span className="text-xs text-white/60 truncate">{reg.email}</span>
+                      <span className="text-xs text-white/60 truncate">{maskEmail(reg.email)}</span>
                     </div>
                     <div className="flex flex-col items-end shrink-0 ml-2">
                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${reg.checked_in ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
@@ -559,17 +583,17 @@ export default function StaffScannerPage() {
                  <div className="flex items-center gap-3">
                    <div className="w-10 h-10 rounded-full shadow-md flex items-center justify-center overflow-hidden border border-white/10 bg-black/20">
                      <img 
-                        src={eventData?.organization?.branding?.logo_url || user?.organization?.branding?.logo_url || logo} 
+                        src={formSchema?.organizationBranding?.logo_url || eventData?.organization?.branding?.logo_url || user?.organization?.branding?.logo_url || logo} 
                         alt="Logo" 
                         onError={(e) => {
                           e.target.onerror = null;
                           e.target.src = logo;
                           e.target.className = 'max-w-full max-h-full object-contain filter brightness-0 invert opacity-50';
                         }}
-                        className={`max-w-full max-h-full object-contain ${!(eventData?.organization?.branding?.logo_url || user?.organization?.branding?.logo_url) ? 'filter brightness-0 invert opacity-50' : ''}`} 
+                        className={`max-w-full max-h-full object-contain ${!(formSchema?.organizationBranding?.logo_url || eventData?.organization?.branding?.logo_url || user?.organization?.branding?.logo_url) ? 'filter brightness-0 invert opacity-50' : ''}`} 
                      />
                    </div>
-                   <span className="text-white/90 text-sm font-bold uppercase tracking-widest">{eventData?.organization?.name || user?.organization?.name || 'Ticket Oficial'}</span>
+                   <span className="text-white/90 text-sm font-bold uppercase tracking-widest">{formSchema?.organizationName || eventData?.organization?.name || user?.organization?.name || 'Ticket Oficial'}</span>
                  </div>
                  <span className="px-3 py-1 bg-white/20 rounded-full text-[10px] font-bold text-white uppercase backdrop-blur-md border border-white/20 shadow-lg">
                     {selectedParticipant.payment_status === 'paid' ? 'PAGADO' : 'PENDIENTE'}
@@ -577,7 +601,7 @@ export default function StaffScannerPage() {
                </div>
                <div className="relative z-10">
                  <h2 className="text-3xl font-black text-white mb-1 drop-shadow-md leading-tight">{selectedParticipant.full_name}</h2>
-                 <p className="text-white/80 font-medium text-sm">{selectedParticipant.email}</p>
+                 <p className="text-white/80 font-medium text-sm">{maskEmail(selectedParticipant.email)}</p>
                </div>
             </div>
             
@@ -618,27 +642,34 @@ export default function StaffScannerPage() {
 
                {mappedCustomFields.length > 0 && (
                   <div>
-                     <h3 className="text-xs font-bold text-brand-primary uppercase tracking-widest mb-3 flex items-center gap-2">
-                        <span className="w-1.5 h-1.5 rounded-full bg-brand-primary animate-pulse"></span>
-                        Datos Adicionales
+                     <h3 className="text-xs font-bold text-red-500 uppercase tracking-widest mb-3 flex items-center gap-2">
+                        <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>
+                        Información Médica / Emergencia
                      </h3>
-                     <div className="grid grid-cols-1 gap-3">
-                        {mappedCustomFields.map((field, idx) => (
-                           <div key={idx} className="flex flex-col bg-white/5 text-white p-3 rounded-xl border border-white/5">
-                              <div className="flex justify-between items-start">
-                                <span className="text-[10px] font-bold text-white/50 uppercase tracking-wider mb-1">{field.label}</span>
-                                {field.price > 0 && (
-                                  <span className="text-[10px] font-bold text-green-400 bg-green-400/10 px-2 py-0.5 rounded-full border border-green-400/20">
-                                    +${Number(field.price).toLocaleString('es-AR')}
-                                  </span>
-                                )}
+                     
+                     {!showMedicalInfo ? (
+                        <Button 
+                           variant="primary" 
+                           className="w-full !bg-red-500/20 !text-red-400 !border-red-500/50 hover:!bg-red-500/30 font-bold tracking-wider uppercase text-sm h-12 flex items-center justify-center gap-2"
+                           onClick={handleMedicalReveal}
+                        >
+                           <AlertCircle size={18} />
+                           Revelar Info Médica
+                        </Button>
+                     ) : (
+                        <div className="grid grid-cols-1 gap-3 animate-in fade-in zoom-in duration-300">
+                           {mappedCustomFields.map((field, idx) => (
+                              <div key={idx} className="flex flex-col bg-red-500/10 text-white p-3 rounded-xl border border-red-500/20">
+                                 <div className="flex justify-between items-start">
+                                   <span className="text-[10px] font-bold text-red-300/80 uppercase tracking-wider mb-1">{field.label}</span>
+                                 </div>
+                                 <span className="text-sm font-medium text-white/90">
+                                    {Array.isArray(field.value) ? field.value.join(', ') : String(field.value)}
+                                 </span>
                               </div>
-                              <span className="text-sm font-medium text-white/90">
-                                 {Array.isArray(field.value) ? field.value.join(', ') : String(field.value)}
-                              </span>
-                           </div>
-                        ))}
-                     </div>
+                           ))}
+                        </div>
+                     )}
                   </div>
                )}
             </div>
@@ -649,7 +680,7 @@ export default function StaffScannerPage() {
                      Validar Ingreso
                   </Button>
                ) : (
-                  <Button className="flex-1 !bg-white/10 !text-white hover:!bg-white/20 !border-white/20" variant="outline" onClick={() => toggleCheckIn(selectedParticipant, false)}>
+                  <Button className="flex-1 !bg-white/10 !text-white hover:!bg-white/20 !border-white/20" variant="outline" onClick={() => setUndoConfirmOpen(true)}>
                      Deshacer Ingreso
                   </Button>
                )}
@@ -660,6 +691,19 @@ export default function StaffScannerPage() {
           </div>
         )}
       </Dialog>
+
+      <ConfirmDialog
+        isOpen={undoConfirmOpen}
+        onClose={() => setUndoConfirmOpen(false)}
+        onConfirm={() => {
+          toggleCheckIn(selectedParticipant, false);
+          setUndoConfirmOpen(false);
+        }}
+        title="Deshacer Ingreso"
+        message={`¿Estás seguro que deseas deshacer el ingreso de ${selectedParticipant?.full_name}?`}
+        confirmText="Sí, deshacer"
+        cancelText="Cancelar"
+      />
 
       {/* ERROR MODAL FOR OLD/INVALID SCANS */}
       <Dialog

@@ -521,6 +521,16 @@ const scanRegistration = async (req, res, next) => {
   }
 };
 
+// POST /api/events/:eventId/scanner/:regId/audit-medical
+const auditMedicalReveal = async (req, res, next) => {
+  try {
+    // El middleware de auditAction ya registró la acción, sólo devolvemos éxito
+    res.json({ success: true, message: 'Acceso a información médica registrado correctamente.' });
+  } catch (err) {
+    next(err);
+  }
+};
+
 // DELETE /api/events/:eventId/registrations/:regId
 const cancelRegistration = async (req, res, next) => {
   try {
@@ -726,4 +736,5 @@ module.exports = {
   getEventSettings,
   updateEventSettings,
   uploadEventLogo,
+  auditMedicalReveal,
 };

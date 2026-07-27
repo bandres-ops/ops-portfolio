@@ -135,13 +135,7 @@ export default function StaffScannerPage() {
       .catch(err => console.error("Error fetching form schema:", err));
   }, [eventId]);
 
-  const stopCamera = () => {
-    if (scanTimerRef.current) {
-      window.clearInterval(scanTimerRef.current);
-      scanTimerRef.current = null;
-    }
 
-  };
 
   const handleMedicalReveal = async () => {
     if (!selectedParticipant) return;

@@ -160,7 +160,7 @@ const registrationStatusFields = ['pending', 'paid', 'failed', 'refunded', 'manu
 const exportFormatFields = ['csv', 'xlsx'];
 
 const eventStatusFields = ['draft', 'active', 'finished', 'archived'];
-const staffRoleFields = ['coordinator', 'checker', 'lead'];
+const staffRoleFields = ['coordinator', 'checker', 'lead', 'kiosk'];
 const staffStatusFields = ['active', 'inactive', 'suspended'];
 const auditActionFields = [
   'login',

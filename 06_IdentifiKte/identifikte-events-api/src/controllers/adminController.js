@@ -85,8 +85,8 @@ const getRegistrations = async (req, res, next) => {
     const selectColumns = isStaffScope
       ? `r.id, r.event_id, r.full_name, r.email, r.phone, r.ticket_type, r.ticket_price,
          r.payment_status, r.checked_in, r.checked_in_at, r.paid_at, r.created_at, r.updated_at,
-         r.additional_data, r.approved_by, r.approved_at, u.full_name AS approved_by_name, r.qr_code AS "qrCodeValue"`
-      : `r.*, u.full_name AS approved_by_name, r.qr_code AS "qrCodeValue"`;
+         r.additional_data, r.approved_by, r.approved_at, u.full_name AS approved_by_name, u.email AS approved_by_email, r.qr_code AS "qrCodeValue"`
+      : `r.*, u.full_name AS approved_by_name, u.email AS approved_by_email, r.qr_code AS "qrCodeValue"`;
 
     const result = await db.query(
       `SELECT ${selectColumns}

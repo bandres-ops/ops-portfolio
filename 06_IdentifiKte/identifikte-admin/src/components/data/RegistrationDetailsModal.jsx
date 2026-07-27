@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { X, User, Shield, ExternalLink, Calendar, MapPin, Activity, CheckCircle, Clock, AlertCircle } from 'lucide-react';
 import { MediaPreview } from '../ui/MediaPreview';
+import { useAuth } from '../../context/AuthContext';
+import { canUseEventSection } from '../../utils/access';
 
 const PAY_STATUS_COLORS = {
   paid: 'text-brand-primary',
@@ -37,6 +39,24 @@ const getCategoryForLabel = (label) => {
 
 const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ registration, event, isOpen, onClose }) {
   const [activeTab, setActiveTab] = useState('perfil');
+  const { user } = useAuth();
+
+  const isHighLevelAdmin = canUseEventSection(user, 'staff.read');
+
+  const maskEmail = (email) => {
+    if (!email) return '';
+    const [localPart, domain] = String(email).split('@');
+    if (!localPart || !domain) return email;
+    if (localPart.length <= 1) return `*@${domain}`;
+    return `${localPart[0]}${'*'.repeat(localPart.length - 1)}@${domain}`;
+  };
+
+  const maskDNI = (dni) => {
+    if (!dni) return '';
+    const str = String(dni);
+    if (str.length <= 4) return '*'.repeat(str.length);
+    return `${str.substring(0, 2)}${'*'.repeat(str.length - 4)}${str.substring(str.length - 2)}`;
+  };
 
   // Lock body scroll when modal is open
   useEffect(() => {
@@ -225,7 +245,11 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
                           <Activity size={12} />
                           <span className="text-[10px] font-bold uppercase tracking-wider">{item.label}</span>
                         </div>
-                        <div className="text-text-primary text-sm font-medium">{renderValue(item.value)}</div>
+                        <div className="text-text-primary text-sm font-medium">
+                           {(!isHighLevelAdmin && String(item.label).toLowerCase().includes('dni')) 
+                              ? maskDNI(renderValue(item.value)) 
+                              : renderValue(item.value)}
+                        </div>
                       </div>
                     ))}
                     <div>
@@ -233,7 +257,9 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
                         <ExternalLink size={12} />
                         <span className="text-[10px] font-bold uppercase tracking-wider">Email de Contacto</span>
                       </div>
-                      <div className="text-text-primary text-sm font-medium">{registration.email}</div>
+                      <div className="text-text-primary text-sm font-medium">
+                        {isHighLevelAdmin ? registration.email : maskEmail(registration.email)}
+                      </div>
                     </div>
                     <div>
                       <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
@@ -258,7 +284,10 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
                             <Shield size={12} />
                             <span className="text-[10px] font-bold uppercase tracking-wider">Aprobado por</span>
                           </div>
-                          <div className="text-text-primary text-sm font-medium">{registration.approved_by_name}</div>
+                          <div className="text-text-primary text-sm font-medium">
+                            {registration.approved_by_name}
+                            {registration.approved_by_email ? ` (${registration.approved_by_email})` : ` (${registration.approved_by})`}
+                          </div>
                         </div>
                         <div>
                           <div className="flex items-center gap-1.5 text-text-tertiary mb-1">

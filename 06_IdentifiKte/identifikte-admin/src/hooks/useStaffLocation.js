@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import api from '../services/api';
+import { Capacitor, registerPlugin } from '@capacitor/core';
+
+// Registrar plugin de Capacitor (solo funciona en nativo)
+const BackgroundGeolocation = registerPlugin('BackgroundGeolocation');
 
 const PING_INTERVAL = 30000; // 30 seconds
 
@@ -12,12 +16,6 @@ export function useStaffLocation(eventId, isStaff) {
   useEffect(() => {
     if (!isStaff || !eventId) return;
 
-    if (!navigator.geolocation) {
-      setLocationStatus('error');
-      setLocationError('El navegador no soporta geolocalización');
-      return;
-    }
-
     setLocationStatus('loading');
 
     const sendLocationPing = async (position) => {
@@ -29,7 +27,11 @@ export function useStaffLocation(eventId, isStaff) {
         return;
       }
 
-      const { latitude, longitude, accuracy } = position.coords;
+      // El formato de coordenadas varía ligeramente entre el plugin nativo y web
+      const latitude = position.latitude ?? position.coords?.latitude;
+      const longitude = position.longitude ?? position.coords?.longitude;
+      const accuracy = position.accuracy ?? position.coords?.accuracy;
+      const timestamp = position.time ? new Date(position.time).toISOString() : new Date(position.timestamp).toISOString();
       
       try {
         lastPingTimeRef.current = now;
@@ -37,7 +39,7 @@ export function useStaffLocation(eventId, isStaff) {
           latitude,
           longitude,
           accuracy,
-          timestamp: new Date(position.timestamp).toISOString()
+          timestamp
         });
       } catch (err) {
         console.error('Failed to ping staff location:', err);
@@ -46,33 +48,67 @@ export function useStaffLocation(eventId, isStaff) {
 
     const handleLocationError = (error) => {
       setLocationStatus('error');
-      switch(error.code) {
-        case error.PERMISSION_DENIED:
-          setLocationError('Permiso denegado. Activa el GPS.');
-          break;
-        case error.POSITION_UNAVAILABLE:
-          setLocationError('Ubicación no disponible.');
-          break;
-        case error.TIMEOUT:
-          setLocationError('Tiempo de espera agotado.');
-          break;
-        default:
-          setLocationError('Error de GPS: ' + error.message);
+      setLocationError('Error de GPS: ' + (error.message || error.code));
+    };
+
+    let watcherId = null;
+
+    const startWatching = async () => {
+      if (Capacitor.isNativePlatform()) {
+        // MODO NATIVO (Capacitor + Background Geolocation)
+        try {
+          watcherId = await BackgroundGeolocation.addWatcher(
+            {
+              backgroundMessage: 'La app está enviando tu ubicación en segundo plano.',
+              backgroundTitle: 'GPS Activo',
+              requestPermissions: true,
+              stale: false,
+              distanceFilter: 10 // Enviar ping cada 10 metros de movimiento
+            },
+            (location, error) => {
+              if (error) {
+                if (error.code === 'NOT_AUTHORIZED') {
+                  setLocationError('Permiso de GPS en todo momento denegado.');
+                  setLocationStatus('error');
+                } else {
+                  handleLocationError(error);
+                }
+                return;
+              }
+              if (location) {
+                sendLocationPing(location);
+              }
+            }
+          );
+        } catch (error) {
+          handleLocationError(error);
+        }
+      } else {
+        // MODO WEB (Navegador Estándar)
+        if (!navigator.geolocation) {
+          setLocationStatus('error');
+          setLocationError('El navegador no soporta geolocalización');
+          return;
+        }
+
+        watchIdRef.current = navigator.geolocation.watchPosition(
+          sendLocationPing,
+          handleLocationError,
+          {
+            enableHighAccuracy: true,
+            maximumAge: 15000,
+            timeout: 30000
+          }
+        );
       }
     };
 
-    watchIdRef.current = navigator.geolocation.watchPosition(
-      sendLocationPing,
-      handleLocationError,
-      {
-        enableHighAccuracy: true,
-        maximumAge: 15000,
-        timeout: 30000
-      }
-    );
+    startWatching();
 
     return () => {
-      if (watchIdRef.current !== null) {
+      if (Capacitor.isNativePlatform() && watcherId) {
+        BackgroundGeolocation.removeWatcher({ id: watcherId });
+      } else if (watchIdRef.current !== null) {
         navigator.geolocation.clearWatch(watchIdRef.current);
       }
     };

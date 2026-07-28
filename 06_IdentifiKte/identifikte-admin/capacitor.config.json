@@ -1,0 +1,6 @@
+{
+  "appId": "com.identifikte.scanner",
+  "appName": "IdentifiKte",
+  "webDir": "dist",
+  "bundledWebRuntime": false
+}

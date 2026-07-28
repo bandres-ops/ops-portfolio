@@ -604,8 +604,19 @@ export default function OperationalMapPage() {
               </div>
             ) : (
               <div className="flex flex-col gap-3 overflow-y-auto pr-1">
-                {activeTab === 'staff' && viewLocations.map((location) => (
-                  <div key={location.staff_id} className="p-3.5 bg-surface-base border border-border-light rounded-xl shadow-sm hover:border-border-default transition-colors">
+                {activeTab === 'staff' && viewLocations.map((location) => {
+                  const hasCoords = location.latitude != null && location.longitude != null;
+                  return (
+                  <div 
+                    key={location.staff_id} 
+                    onClick={() => {
+                      if (hasCoords && mapInstanceRef.current) {
+                        mapInstanceRef.current.flyTo([location.latitude, location.longitude], 17, { animate: true, duration: 1.5 });
+                        window.scrollTo({ top: 0, behavior: 'smooth' }); // Scroll up on mobile
+                      }
+                    }}
+                    className={`p-3.5 bg-surface-base border border-border-light rounded-xl shadow-sm transition-colors ${hasCoords ? 'cursor-pointer hover:border-brand-primary hover:bg-surface-elevated' : 'hover:border-border-default'}`}
+                  >
                     <div className="flex items-start justify-between gap-3 mb-2.5">
                       <div className="min-w-0">
                         <div className="font-bold text-text-primary truncate" title={location.full_name}>{location.full_name}</div>
@@ -626,7 +637,7 @@ export default function OperationalMapPage() {
                       <span className="shrink-0 font-medium">{location.latitude == null || location.longitude == null ? 'Sin pin' : 'Última posición'}</span>
                     </div>
                   </div>
-                ))}
+                )})}
 
                 {activeTab === 'staff' && !viewLocations.length && !loading && (
                   <div className="p-8 text-center text-text-secondary bg-surface-base rounded-xl border border-dashed border-border-default">

@@ -19,6 +19,7 @@ import logo from '../assets/logo.svg';
 import { useAuth } from '../context/AuthContext';
 import { Sidebar } from '../components/layout/Sidebar';
 import { useStaffLocation } from '../hooks/useStaffLocation';
+import { BrowserQRCodeReader } from '@zxing/library';
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { Button } from '../components/ui/Button';
@@ -198,10 +199,6 @@ export default function StaffScannerPage() {
         await videoRef.current.play().catch(() => {});
       }
 
-      if (barcodeSupport) {
-        detectorRef.current = new window.BarcodeDetector({ formats: ['qr_code'] });
-      }
-
       setCameraStatus('active');
     } catch (err) {
       console.error(err);
@@ -330,7 +327,7 @@ export default function StaffScannerPage() {
   };
 
   useEffect(() => {
-    if (cameraStatus !== 'active' || !barcodeSupport || !detectorRef.current) return;
+    if (cameraStatus !== 'active' || !detectorRef.current) return;
 
     scanTimerRef.current = window.setInterval(async () => {
       if (detectLockRef.current || processingRef.current || overlayState) return;
@@ -340,11 +337,11 @@ export default function StaffScannerPage() {
         if (!video || video.readyState !== 4) return;
         
         detectLockRef.current = true;
-        const barcodes = await detectorRef.current.detect(video);
-        const rawValue = barcodes?.[0]?.rawValue;
+        const result = await detectorRef.current.decode(video);
+        const rawValue = result?.getText();
         if (rawValue) await submitCode(rawValue, 'camera');
       } catch (err) {
-        console.error(err);
+        // ZXing tira un error cuando no encuentra QR (NotFoundException), lo ignoramos silenciosamente
       } finally {
         detectLockRef.current = false;
       }
@@ -353,9 +350,12 @@ export default function StaffScannerPage() {
     return () => {
       if (scanTimerRef.current) window.clearInterval(scanTimerRef.current);
     };
-  }, [barcodeSupport, cameraStatus, eventId, overlayState]);
+  }, [cameraStatus, eventId, overlayState]);
 
   useEffect(() => {
+    // Inicializar ZXing
+    detectorRef.current = new BrowserQRCodeReader();
+    
     startCamera();
     
     // Lifecycle listener for when the app goes to background / foreground

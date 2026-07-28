@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import api from '../services/api';
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Preferences } from '@capacitor/preferences';
 
 // Registrar plugin de Capacitor (solo funciona en nativo)
 const BackgroundGeolocation = registerPlugin('BackgroundGeolocation');
@@ -18,6 +19,36 @@ export function useStaffLocation(eventId, isStaff, enabled = true) {
 
     setLocationStatus('loading');
 
+    const savePingOffline = async (ping) => {
+      try {
+        const { value } = await Preferences.get({ key: 'offline_pings' });
+        const pings = value ? JSON.parse(value) : [];
+        pings.push(ping);
+        await Preferences.set({ key: 'offline_pings', value: JSON.stringify(pings) });
+      } catch (e) {
+        console.error('Mochila offline falló:', e);
+      }
+    };
+
+    const syncOfflinePings = async () => {
+      try {
+        const { value } = await Preferences.get({ key: 'offline_pings' });
+        if (value) {
+          const pings = JSON.parse(value);
+          if (pings.length > 0) {
+            console.log(`Sincronizando mochila offline: ${pings.length} waypoints...`);
+            for (const ping of pings) {
+              await api.post(`/api/events/${eventId}/location`, ping);
+            }
+            await Preferences.remove({ key: 'offline_pings' });
+            console.log('Mochila sincronizada y vaciada exitosamente.');
+          }
+        }
+      } catch (e) {
+        console.error('Fallo al sincronizar mochila offline:', e);
+      }
+    };
+
     const sendLocationPing = async (position) => {
       setLocationStatus('success');
       setLocationError('');
@@ -32,17 +63,19 @@ export function useStaffLocation(eventId, isStaff, enabled = true) {
       const longitude = position.longitude ?? position.coords?.longitude;
       const accuracy = position.accuracy ?? position.coords?.accuracy;
       const timestamp = position.time ? new Date(position.time).toISOString() : new Date(position.timestamp).toISOString();
+      const payload = { latitude, longitude, accuracy, timestamp };
       
       try {
         lastPingTimeRef.current = now;
-        await api.post(`/api/events/${eventId}/location`, {
-          latitude,
-          longitude,
-          accuracy,
-          timestamp
-        });
+        
+        // 1. Intentar sincronizar datos anteriores perdidos
+        await syncOfflinePings();
+
+        // 2. Enviar el ping actual
+        await api.post(`/api/events/${eventId}/location`, payload);
       } catch (err) {
-        console.error('Failed to ping staff location:', err);
+        console.error('Red caída o error del servidor. Guardando en mochila offline.', err);
+        await savePingOffline(payload);
       }
     };
 

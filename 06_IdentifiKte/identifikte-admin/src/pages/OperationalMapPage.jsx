@@ -304,11 +304,7 @@ export default function OperationalMapPage() {
 
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-    const markers = L.markerClusterGroup({
-      maxClusterRadius: 40,
-      showCoverageOnHover: false,
-      zoomToBoundsOnClick: true
-    }).addTo(map);
+    const markers = L.layerGroup().addTo(map);
     const routes = L.layerGroup().addTo(map);
     const checks = L.layerGroup().addTo(map);
 

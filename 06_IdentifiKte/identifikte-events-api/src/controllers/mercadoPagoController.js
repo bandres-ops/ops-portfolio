@@ -102,8 +102,54 @@ const createRegistrationCheckout = async (req, res, next) => {
     const calculateRegistrationTotal = require('../services/registrationFormSchema').calculateRegistrationTotal;
     // SECURITY FIX: Execute mathematical calculations ONLY on strictly validated and sanitized Zod data, NEVER on raw req.body
     const combinedValidData = { ...coreValues, ...additionalData };
-    const dynamicTotal = calculateRegistrationTotal(normalizedSchema, combinedValidData);
-    
+    let dynamicTotal = calculateRegistrationTotal(normalizedSchema, combinedValidData);
+
+    // Apply Coupon Logic
+    const couponCode = req.body.coupon_code ? String(req.body.coupon_code).trim().toUpperCase() : null;
+    let appliedCoupon = null;
+
+    if (couponCode) {
+      const couponRes = await client.query(
+        `SELECT * FROM event_coupons WHERE event_id = $1 AND code = $2 FOR UPDATE`,
+        [event.id, couponCode]
+      );
+      if (couponRes.rows.length > 0) {
+        const coupon = couponRes.rows[0];
+        const now = new Date();
+        
+        const isStarted = !coupon.valid_from || new Date(coupon.valid_from) <= now;
+        const isNotExpired = !coupon.valid_until || new Date(coupon.valid_until) >= now;
+        const hasUsesLeft = coupon.usage_limit === null || coupon.times_used < coupon.usage_limit;
+
+        if (isStarted && isNotExpired && hasUsesLeft) {
+          appliedCoupon = coupon;
+          const discountVal = Number(coupon.discount_value);
+          
+          if (coupon.discount_type === 'percentage') {
+            dynamicTotal = dynamicTotal - (dynamicTotal * (discountVal / 100));
+          } else {
+            dynamicTotal = dynamicTotal - discountVal;
+          }
+          if (dynamicTotal < 0) dynamicTotal = 0;
+          
+          additionalData.applied_coupon = {
+            code: coupon.code,
+            discount_type: coupon.discount_type,
+            discount_value: discountVal
+          };
+
+          await client.query(
+            `UPDATE event_coupons SET times_used = times_used + 1 WHERE id = $1`,
+            [coupon.id]
+          );
+        } else {
+          throw new AppError('El código de descuento no es válido o ha expirado.', 400, 'INVALID_COUPON');
+        }
+      } else {
+        throw new AppError('El código de descuento no es válido.', 400, 'INVALID_COUPON');
+      }
+    }
+
     // Save total_amount to additional_data
     additionalData.total_amount = dynamicTotal;
     const amount = mercadoPagoService.normalizeAmount(mercadoPagoService.normalizeAmount(event.price || 0) + dynamicTotal);

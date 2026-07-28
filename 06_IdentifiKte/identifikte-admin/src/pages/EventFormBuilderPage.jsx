@@ -55,6 +55,8 @@ import {
 
 import FieldEditorModal from '../components/forms/FieldEditorModal';
 import SortableFieldCard from '../components/forms/SortableFieldCard';
+import CouponsConfigModal from '../components/forms/CouponsConfigModal';
+import { Tag as TagIcon } from 'lucide-react';
 
 export default function EventFormBuilderPage() {
   const { eventId } = useParams();
@@ -72,6 +74,7 @@ export default function EventFormBuilderPage() {
   const [editorFieldIndex, setEditorFieldIndex] = useState(null);
   const [previewSectionIndex, setPreviewSectionIndex] = useState(0);
   const [showPaymentConfig, setShowPaymentConfig] = useState(false);
+  const [showCouponsConfig, setShowCouponsConfig] = useState(false);
   
   const fileInputRef = useRef(null);
 
@@ -321,6 +324,11 @@ export default function EventFormBuilderPage() {
         </div>
       )}
 
+      {/* Coupons Config Modal */}
+      {showCouponsConfig && (
+        <CouponsConfigModal eventId={eventId} onClose={() => setShowCouponsConfig(false)} />
+      )}
+
       <Sidebar eventId={eventId} />
       <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto h-screen">
         
@@ -333,6 +341,7 @@ export default function EventFormBuilderPage() {
             <h1 className="text-3xl font-bold tracking-tight text-text-primary">Configurar Formulario</h1>
           </div>
           <div className="flex flex-wrap items-center gap-3">
+            <Button variant="secondary" size="compact" onClick={() => setShowCouponsConfig(true)} leftIcon={<TagIcon size={14} />}>Cupones</Button>
             <Button variant="secondary" size="compact" onClick={handleExportSchema} leftIcon={<Download size={14} />}>Exportar</Button>
             <Button variant="secondary" size="compact" onClick={() => fileInputRef.current?.click()} leftIcon={<Upload size={14} />}>Importar</Button>
             <input type="file" ref={fileInputRef} className="hidden" accept=".json" onChange={handleImportSchema} />

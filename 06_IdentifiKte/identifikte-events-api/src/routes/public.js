@@ -31,8 +31,13 @@ router.post('/events/:slug/upload', uploadRateLimiter, uploadMiddleware.single('
 router.post('/payments/mercadopago/webhook', webhookRateLimiter, mercadoPagoWebhook);
 router.post('/saas/mercadopago/webhook', webhookRateLimiter, saasMercadoPagoWebhook);
 
+const { validateCouponPublic } = require('../controllers/couponController');
+
 // Ticket transfers (public — no auth required so recipient can accept without account)
 router.get('/transfers/preview', previewTransfer);
 router.post('/transfers/accept', acceptTransfer);
+
+// Public coupon validation
+router.post('/events/:slug/validate-coupon', validateCouponPublic);
 
 module.exports = router;

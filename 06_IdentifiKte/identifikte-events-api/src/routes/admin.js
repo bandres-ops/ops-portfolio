@@ -137,4 +137,11 @@ router.get(
   exportCheckins
 );
 
+const { getCoupons, createCoupon, deleteCoupon } = require('../controllers/couponController');
+
+// Cupones de descuento
+router.get('/:eventId/coupons', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), getCoupons);
+router.post('/:eventId/coupons', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), createCoupon);
+router.delete('/:eventId/coupons/:couponId', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), deleteCoupon);
+
 module.exports = router;

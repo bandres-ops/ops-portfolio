@@ -141,6 +141,12 @@ export default function PublicEventPage() {
   const [pollingCount, setPollingCount] = useState(0);
   const [registrationId, setRegistrationId] = useState(null);
   const [rawMpStatus, setRawMpStatus] = useState(null);
+  
+  const [couponCode, setCouponCode] = useState('');
+  const [validatingCoupon, setValidatingCoupon] = useState(false);
+  const [couponError, setCouponError] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  
   // FIX: use ref to prevent stale closure race condition in polling
   const intervalRef = useRef(null);
 
@@ -314,6 +320,9 @@ export default function PublicEventPage() {
     setFormError('');
     try {
       const payload = splitRegistrationPayload(schema, validatedData);
+      if (appliedCoupon) {
+        payload.coupon_code = appliedCoupon.code;
+      }
       
       // We must serialize additional_data and upload any files first
       for (const [key, value] of Object.entries(payload.additional_data)) {
@@ -433,6 +442,29 @@ export default function PublicEventPage() {
     }
   };
 
+  const handleApplyCoupon = async (e) => {
+    e.preventDefault();
+    if (!couponCode) return;
+    setValidatingCoupon(true);
+    setCouponError('');
+    try {
+      const { data } = await api.post(`/api/public/events/${slug}/validate-coupon`, { code: couponCode });
+      setAppliedCoupon(data.data);
+      setCouponError('');
+    } catch (err) {
+      setCouponError(err.response?.data?.error?.message || 'Cupón inválido');
+      setAppliedCoupon(null);
+    } finally {
+      setValidatingCoupon(false);
+    }
+  };
+  
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponCode('');
+    setCouponError('');
+  };
+
   const currentSection = schema?.sections?.[currentSectionIndex];
 
   const groupedFields = useMemo(() => {
@@ -519,6 +551,16 @@ export default function PublicEventPage() {
   const basePrice = Number(event.price || 0);
   const calculatedAdditions = calculateTotal(schema, formData);
   const totalAmount = basePrice + calculatedAdditions;
+  
+  let finalAmount = totalAmount;
+  if (appliedCoupon && totalAmount > 0) {
+    if (appliedCoupon.discount_type === 'percentage') {
+      finalAmount = totalAmount - (totalAmount * (appliedCoupon.discount_value / 100));
+    } else {
+      finalAmount = totalAmount - appliedCoupon.discount_value;
+    }
+    if (finalAmount < 0) finalAmount = 0;
+  }
 
   const manualPayment = event?.settings?.payment_methods?.manual;
   const showManualPayment = manualPayment?.enabled;
@@ -770,9 +812,23 @@ export default function PublicEventPage() {
                       if (totalAmount <= 0) return null;
                       return (
                         <div key={item.id} className="bg-[#0a0a0a] border border-[#22c55e]/30 rounded-xl overflow-hidden shadow-[0_0_15px_rgba(34,197,94,0.1)]">
-                          <div className="flex items-center justify-between px-5 py-4 bg-[#22c55e]/10">
-                            <span className="text-sm font-bold text-text-secondary uppercase tracking-widest">Total a pagar</span>
-                            <span className="text-xl font-black text-[#22c55e]">{formatMoney(totalAmount, event?.organization?.currency)}</span>
+                          <div className="flex flex-col px-5 py-4 bg-[#22c55e]/10">
+                            <div className="flex items-center justify-between mb-2">
+                              <span className="text-sm font-bold text-text-secondary uppercase tracking-widest">Subtotal</span>
+                              <span className={`text-lg font-black ${appliedCoupon ? 'text-text-tertiary line-through' : 'text-[#22c55e]'}`}>{formatMoney(totalAmount, event?.organization?.currency)}</span>
+                            </div>
+                            
+                            {appliedCoupon && (
+                              <div className="flex items-center justify-between mb-2 text-brand-primary">
+                                <span className="text-sm font-bold uppercase tracking-widest">Descuento ({appliedCoupon.code})</span>
+                                <span className="text-lg font-black">- {formatMoney(totalAmount - finalAmount, event?.organization?.currency)}</span>
+                              </div>
+                            )}
+
+                            <div className="flex items-center justify-between mt-2 pt-2 border-t border-[#22c55e]/20">
+                              <span className="text-base font-bold text-text-primary uppercase tracking-widest">Total a pagar</span>
+                              <span className="text-2xl font-black text-[#22c55e]">{formatMoney(finalAmount, event?.organization?.currency)}</span>
+                            </div>
                           </div>
                           {isLastStep && paymentInstructions && (
                             <div className="p-5 border-t border-[#22c55e]/20">
@@ -807,9 +863,23 @@ export default function PublicEventPage() {
                 {/* Total y pago reubicado al final del formulario si no se insertó dinámicamente */}
                 {!hasPaymentTotalField && totalAmount > 0 && (
                   <div className="mb-8 bg-[#0a0a0a] border border-[#22c55e]/30 rounded-xl overflow-hidden shadow-[0_0_15px_rgba(34,197,94,0.1)]">
-                    <div className="flex items-center justify-between px-5 py-4 bg-[#22c55e]/10">
-                      <span className="text-sm font-bold text-text-secondary uppercase tracking-widest">Total a pagar</span>
-                      <span className="text-xl font-black text-[#22c55e]">{formatMoney(totalAmount, event?.organization?.currency)}</span>
+                    <div className="flex flex-col px-5 py-4 bg-[#22c55e]/10">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-sm font-bold text-text-secondary uppercase tracking-widest">Subtotal</span>
+                        <span className={`text-lg font-black ${appliedCoupon ? 'text-text-tertiary line-through' : 'text-[#22c55e]'}`}>{formatMoney(totalAmount, event?.organization?.currency)}</span>
+                      </div>
+                      
+                      {appliedCoupon && (
+                        <div className="flex items-center justify-between mb-2 text-brand-primary">
+                          <span className="text-sm font-bold uppercase tracking-widest">Descuento ({appliedCoupon.code})</span>
+                          <span className="text-lg font-black">- {formatMoney(totalAmount - finalAmount, event?.organization?.currency)}</span>
+                        </div>
+                      )}
+
+                      <div className="flex items-center justify-between mt-2 pt-2 border-t border-[#22c55e]/20">
+                        <span className="text-base font-bold text-text-primary uppercase tracking-widest">Total a pagar</span>
+                        <span className="text-2xl font-black text-[#22c55e]">{formatMoney(finalAmount, event?.organization?.currency)}</span>
+                      </div>
                     </div>
                     {isLastStep && paymentInstructions && (
                       <div className="p-5 border-t border-[#22c55e]/20">
@@ -820,6 +890,46 @@ export default function PublicEventPage() {
                         <p className="whitespace-pre-wrap text-text-secondary text-sm leading-relaxed">{paymentInstructions}</p>
                       </div>
                     )}
+                  </div>
+                )}
+
+                {/* Coupon Input Area */}
+                {isLastStep && totalAmount > 0 && !appliedCoupon && (
+                  <div className="mb-8 flex flex-col gap-2">
+                    <label className="text-sm font-bold text-text-secondary uppercase tracking-wider">¿Tienes un código de descuento?</label>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={couponCode}
+                        onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                        placeholder="Ingresa tu código"
+                        className="flex-1 bg-[#111] border border-[#333] rounded-xl px-4 py-3 text-text-primary uppercase placeholder:text-text-tertiary focus:outline-none focus:border-brand-primary"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleApplyCoupon}
+                        disabled={validatingCoupon || !couponCode}
+                        className="px-6 py-3 bg-[#222] hover:bg-[#333] text-text-primary font-bold rounded-xl transition-colors disabled:opacity-50"
+                      >
+                        {validatingCoupon ? <Loader2 size={18} className="animate-spin" /> : 'Aplicar'}
+                      </button>
+                    </div>
+                    {couponError && <span className="text-sm text-semantic-error">{couponError}</span>}
+                  </div>
+                )}
+                {isLastStep && appliedCoupon && (
+                  <div className="mb-8 flex items-center justify-between p-4 bg-brand-primary/10 border border-brand-primary/30 rounded-xl">
+                    <div className="flex flex-col">
+                      <span className="text-brand-primary font-bold uppercase tracking-wider">Cupón aplicado: {appliedCoupon.code}</span>
+                      <span className="text-sm text-text-secondary">Descuento aplicado al total</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleRemoveCoupon}
+                      className="text-text-tertiary hover:text-semantic-error transition-colors text-sm underline"
+                    >
+                      Quitar
+                    </button>
                   </div>
                 )}
 
@@ -849,7 +959,7 @@ export default function PublicEventPage() {
                     ) : isLastStep ? (
                       <>
                         {schema.submitLabel || 'Completar registro'}
-                        {totalAmount > 0 && ` (${formatMoney(totalAmount, event?.organization?.currency)})`}
+                        {finalAmount > 0 && ` (${formatMoney(finalAmount, event?.organization?.currency)})`}
                         <CheckCircle2 size={18} />
                       </>
                     ) : (

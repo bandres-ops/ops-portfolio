@@ -24,7 +24,7 @@ export const normalizeLocation = (item) => {
   };
 };
 
-import { formatDistanceToNow } from 'date-fns';
+import { formatDistanceToNowStrict } from 'date-fns';
 import { es } from 'date-fns/locale';
 
 export const formatTime = (value) => {
@@ -32,7 +32,7 @@ export const formatTime = (value) => {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return 'Sin posición';
 
-  return `hace ${formatDistanceToNow(date, { locale: es })}`;
+  return `Hace ${formatDistanceToNowStrict(date, { locale: es })}`;
 };
 
 export const formatCoords = (location) => {

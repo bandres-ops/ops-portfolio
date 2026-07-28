@@ -296,8 +296,8 @@ export default function OperationalMapPage() {
       touchZoom: true,
     }).setView(DEFAULT_CENTER, 4);
 
-    // Tiles estilo oscuro (CartoDB Dark Matter)
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    // Tiles estilo Google Maps / Profesional (Carto Voyager)
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
       attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
       maxZoom: 19,
     }).addTo(map);
@@ -521,7 +521,7 @@ export default function OperationalMapPage() {
               <Clock3 size={24} />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-2xl font-black text-text-primary leading-tight truncate">{formatTime(lastUpdate)}</div>
+              <div className="text-lg font-black text-text-primary leading-tight truncate">{formatTime(lastUpdate)}</div>
               <div className="text-sm font-bold text-text-secondary truncate">Última actualización</div>
             </div>
           </Card>

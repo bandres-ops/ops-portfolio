@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import api from '../services/api';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import { Geolocation } from '@capacitor/geolocation';
 
-const PING_INTERVAL = 30000; // 30 segundos entre pings al servidor
+// Importar el plugin nativo de segundo plano
+const BackgroundGeolocation = registerPlugin('BackgroundGeolocation');
+
+const PING_INTERVAL = 30000; // 30 segundos entre pings
 
 export function useStaffLocation(eventId, isStaff) {
   const watchIdRef = useRef(null);
+  const bgWatchIdRef = useRef(null);
   const lastPingTimeRef = useRef(0);
+  
   const [locationStatus, setLocationStatus] = useState('off');
   const [locationError, setLocationError] = useState('');
 
@@ -62,77 +67,89 @@ export function useStaffLocation(eventId, isStaff) {
   const startGPS = useCallback(async () => {
     if (!isStaff || !eventId) return;
 
-    // Limpiar intento anterior
+    // Limpiar intentos anteriores
     if (watchIdRef.current !== null) {
       navigator.geolocation.clearWatch(watchIdRef.current);
       watchIdRef.current = null;
+    }
+    if (bgWatchIdRef.current !== null) {
+      BackgroundGeolocation.removeWatcher({ id: bgWatchIdRef.current }).catch(() => {});
+      bgWatchIdRef.current = null;
     }
 
     setLocationStatus('loading');
     setLocationError('');
 
-    // Paso 1: Pedir permisos nativos si estamos en la app
+    // Función de respaldo Web (usada en PCs, iOS web, o como fallback)
+    const startWebGPS = () => {
+      if (!navigator.geolocation) {
+        setLocationStatus('error');
+        setLocationError('GPS no soportado');
+        return;
+      }
+      watchIdRef.current = navigator.geolocation.watchPosition(
+        (position) => {
+          setLocationStatus('success');
+          setLocationError('');
+          sendPing(position.coords.latitude, position.coords.longitude, position.coords.accuracy);
+        },
+        (error) => {
+          setLocationStatus('error');
+          setLocationError(error.message || 'Error GPS');
+        },
+        { enableHighAccuracy: true, timeout: 60000, maximumAge: 15000 }
+      );
+    };
+
+    // Si estamos en entorno nativo (Android), intentar con el plugin de Foreground Service
     if (Capacitor.isNativePlatform()) {
       try {
+        // Pedir permisos nativos usando Capacitor (Solo Primer Plano, por el Manifest)
         const perm = await Geolocation.requestPermissions({ permissions: ['location'] });
         if (perm.location !== 'granted') {
           setLocationStatus('error');
           setLocationError('Permiso denegado');
           return;
         }
-      } catch (permErr) {
-        // Si el plugin de Capacitor falla (ej: Google Play Services no disponible),
-        // NO nos detenemos. El permiso puede ya estar dado en Configuración del teléfono.
-        // Seguimos adelante e intentamos con la API web.
-        console.warn('Capacitor permissions failed, trying web API:', permErr.message || permErr);
-      }
-    }
 
-    // Paso 2: Usar la API WEB pura del navegador (navigator.geolocation)
-    // Esta API funciona en TODOS los WebViews de Android, incluyendo GrapheneOS,
-    // siempre y cuando los permisos nativos estén dados (ya sea por el paso 1 o manualmente).
-    if (!navigator.geolocation) {
-      setLocationStatus('error');
-      setLocationError('GPS no soportado');
-      return;
-    }
-
-    watchIdRef.current = navigator.geolocation.watchPosition(
-      // Éxito: recibimos coordenadas
-      (position) => {
-        setLocationStatus('success');
-        setLocationError('');
-        sendPing(
-          position.coords.latitude,
-          position.coords.longitude,
-          position.coords.accuracy
+        // Iniciar el watcher de segundo plano con Foreground Service activo
+        bgWatchIdRef.current = await BackgroundGeolocation.addWatcher(
+          {
+            backgroundMessage: 'Transmitiendo ubicación al coordinador del evento.',
+            backgroundTitle: 'IdentifiKte GPS Activo',
+            requestPermissions: true, // Esto pide permiso extra si hace falta, pero el Manifest lo capó
+            stale: false,
+            distanceFilter: 5 // Solo emitir si se mueve 5 metros (ahorra MUCHA batería)
+          },
+          (location, error) => {
+            if (error) {
+              console.error('Error BackgroundGeolocation:', error);
+              if (error.code === 'NOT_AUTHORIZED') {
+                setLocationStatus('error');
+                setLocationError('Permiso denegado por el usuario');
+              } else {
+                setLocationStatus('error');
+                setLocationError(error.message || 'Error nativo');
+              }
+              return;
+            }
+            if (location) {
+              setLocationStatus('success');
+              setLocationError('');
+              sendPing(location.latitude, location.longitude, location.accuracy);
+            }
+          }
         );
-      },
-      // Error: algo falló
-      (error) => {
-        setLocationStatus('error');
-        // Mostrar el error REAL para que el usuario pueda reportarlo
-        switch (error.code) {
-          case error.PERMISSION_DENIED:
-            setLocationError('Permiso denegado');
-            break;
-          case error.POSITION_UNAVAILABLE:
-            setLocationError('GPS no disponible');
-            break;
-          case error.TIMEOUT:
-            setLocationError('Timeout GPS');
-            break;
-          default:
-            setLocationError('Error: ' + error.message);
-        }
-      },
-      // Opciones
-      {
-        enableHighAccuracy: true,
-        timeout: 60000, // 60 segundos para cold start sin A-GPS
-        maximumAge: 15000,
+
+      } catch (err) {
+        // Si el plugin de Foreground falla (ej. GrapheneOS sin Play Services), hacemos fallback seguro al web
+        console.warn('Fallo BackgroundGeolocation, cayendo a Web fallback:', err);
+        startWebGPS();
       }
-    );
+    } else {
+      // Si estamos en Web
+      startWebGPS();
+    }
   }, [isStaff, eventId, sendPing]);
 
   // Cleanup al desmontar
@@ -140,7 +157,9 @@ export function useStaffLocation(eventId, isStaff) {
     return () => {
       if (watchIdRef.current !== null) {
         navigator.geolocation.clearWatch(watchIdRef.current);
-        watchIdRef.current = null;
+      }
+      if (bgWatchIdRef.current !== null && Capacitor.isNativePlatform()) {
+        BackgroundGeolocation.removeWatcher({ id: bgWatchIdRef.current }).catch(() => {});
       }
     };
   }, []);

@@ -7,14 +7,14 @@ const BackgroundGeolocation = registerPlugin('BackgroundGeolocation');
 
 const PING_INTERVAL = 30000; // 30 seconds
 
-export function useStaffLocation(eventId, isStaff) {
+export function useStaffLocation(eventId, isStaff, enabled = true) {
   const watchIdRef = useRef(null);
   const lastPingTimeRef = useRef(0);
   const [locationStatus, setLocationStatus] = useState('idle'); // 'idle', 'loading', 'success', 'error'
   const [locationError, setLocationError] = useState('');
 
   useEffect(() => {
-    if (!isStaff || !eventId) return;
+    if (!isStaff || !eventId || !enabled) return;
 
     setLocationStatus('loading');
 

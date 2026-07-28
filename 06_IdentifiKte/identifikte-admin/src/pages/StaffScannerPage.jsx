@@ -95,9 +95,10 @@ export default function StaffScannerPage() {
   const searchTimeoutRef = useRef(null);
 
   const [cameraStatus, setCameraStatus] = useState('idle');
+  const [cameraInitialized, setCameraInitialized] = useState(false);
 
-  // Use geolocation for staff tracking (always active on this page)
-  const { locationStatus, locationError } = useStaffLocation(eventId, true);
+  // Use geolocation for staff tracking (only start after camera init)
+  const { locationStatus, locationError } = useStaffLocation(eventId, true, cameraInitialized);
   
   // Search & History
   const [manualCode, setManualCode] = useState('');
@@ -123,6 +124,13 @@ export default function StaffScannerPage() {
     if (!localPart || !domain) return email;
     if (localPart.length <= 1) return `*@${domain}`;
     return `${localPart[0]}${'*'.repeat(localPart.length - 1)}@${domain}`;
+  };
+
+  const maskDNI = (dni) => {
+    if (!dni) return '';
+    const str = String(dni);
+    if (str.length <= 4) return '****';
+    return `***${str.slice(-4)}`;
   };
 
   // Fetch Event Data & Form Schema on mount
@@ -198,6 +206,9 @@ export default function StaffScannerPage() {
     } catch (err) {
       console.error(err);
       setCameraStatus('error');
+    } finally {
+      // Start GPS sequence only after camera permission resolves (success or fail)
+      setCameraInitialized(true);
     }
   };
 
@@ -373,6 +384,10 @@ export default function StaffScannerPage() {
       if (addData[field.key] !== undefined && addData[field.key] !== null) {
         let displayValue = addData[field.key];
         
+        if (normLabel.includes('dni') || normLabel.includes('documento')) {
+          displayValue = maskDNI(displayValue);
+        }
+        
         fields.push({
           label: field.label,
           value: displayValue,
@@ -455,9 +470,15 @@ export default function StaffScannerPage() {
             autoPlay
           />
           {cameraStatus !== 'active' && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-8 text-center text-white bg-surface-overlay">
-              <CameraOff size={32} className="opacity-50" />
-              <span className="text-sm opacity-70">Cámara inactiva</span>
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-8 text-center text-white bg-[#0A0A0A] z-20">
+              <div className="w-20 h-20 rounded-full bg-red-500/10 flex items-center justify-center mb-2">
+                 <CameraOff size={40} className="text-red-400 opacity-90" />
+              </div>
+              <h3 className="text-xl font-black uppercase tracking-wider text-white">Cámara inactiva</h3>
+              <p className="text-sm opacity-70 max-w-xs mb-4">No se detectaron permisos de cámara o hubo un error al iniciar. Sin cámara, el escáner no puede funcionar.</p>
+              <Button onClick={startCamera} variant="outline" className="border-brand-primary text-brand-primary hover:bg-brand-primary/10">
+                Solicitar Permisos
+              </Button>
             </div>
           )}
           

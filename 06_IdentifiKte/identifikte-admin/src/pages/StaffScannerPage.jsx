@@ -158,7 +158,7 @@ export default function StaffScannerPage() {
     }
   };
 
-  const stopCamera = () => {
+  const stopCamera = (status = 'idle') => {
     if (scanTimerRef.current) {
       window.clearInterval(scanTimerRef.current);
       scanTimerRef.current = null;
@@ -173,7 +173,7 @@ export default function StaffScannerPage() {
       videoRef.current.srcObject = null;
     }
 
-    setCameraStatus('idle');
+    setCameraStatus(status);
   };
 
   const startCamera = async () => {
@@ -186,8 +186,8 @@ export default function StaffScannerPage() {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { 
           facingMode: 'environment',
-          width: { ideal: 720 },
-          height: { ideal: 720 }
+          width: { ideal: 480 },
+          height: { ideal: 480 }
         },
         audio: false,
       });
@@ -348,7 +348,7 @@ export default function StaffScannerPage() {
       } finally {
         detectLockRef.current = false;
       }
-    }, 200);
+    }, 500);
 
     return () => {
       if (scanTimerRef.current) window.clearInterval(scanTimerRef.current);
@@ -357,7 +357,21 @@ export default function StaffScannerPage() {
 
   useEffect(() => {
     startCamera();
+    
+    // Lifecycle listener for when the app goes to background / foreground
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        // App is back in the foreground
+        startCamera();
+      } else {
+        // App went to the background
+        stopCamera('paused');
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       stopCamera();
     };
   }, []);

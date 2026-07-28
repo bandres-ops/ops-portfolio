@@ -54,8 +54,39 @@ export function useStaffLocation(eventId, isStaff, enabled = true) {
     let watcherId = null;
 
     const startWatching = async () => {
+      const startWebWatching = () => {
+        if (!navigator.geolocation) {
+          setLocationStatus('error');
+          setLocationError('El navegador no soporta geolocalización');
+          return;
+        }
+
+        watchIdRef.current = navigator.geolocation.watchPosition(
+          sendLocationPing,
+          handleLocationError,
+          {
+            enableHighAccuracy: true,
+            maximumAge: 15000,
+            timeout: 30000
+          }
+        );
+      };
+
       if (Capacitor.isNativePlatform()) {
         // MODO NATIVO (Capacitor + Background Geolocation)
+        
+        // GrapheneOS Fallback: Si en 10 segundos no hay ping, activamos GPS web
+        const fallbackTimer = setTimeout(() => {
+           if (lastPingTimeRef.current === 0) {
+              console.warn("GPS nativo atascado (¿Sin Google Play Services?). Cambiando a GPS Web.");
+              if (watcherId) {
+                BackgroundGeolocation.removeWatcher({ id: watcherId }).catch(() => {});
+                watcherId = null;
+              }
+              startWebWatching();
+           }
+        }, 10000);
+
         try {
           watcherId = await BackgroundGeolocation.addWatcher(
             {
@@ -76,30 +107,18 @@ export function useStaffLocation(eventId, isStaff, enabled = true) {
                 return;
               }
               if (location) {
+                clearTimeout(fallbackTimer); // Si hubo éxito, cancelamos el fallback
                 sendLocationPing(location);
               }
             }
           );
         } catch (error) {
+          clearTimeout(fallbackTimer);
           handleLocationError(error);
         }
       } else {
         // MODO WEB (Navegador Estándar)
-        if (!navigator.geolocation) {
-          setLocationStatus('error');
-          setLocationError('El navegador no soporta geolocalización');
-          return;
-        }
-
-        watchIdRef.current = navigator.geolocation.watchPosition(
-          sendLocationPing,
-          handleLocationError,
-          {
-            enableHighAccuracy: true,
-            maximumAge: 15000,
-            timeout: 30000
-          }
-        );
+        startWebWatching();
       }
     };
 

@@ -98,8 +98,8 @@ export default function StaffScannerPage() {
   const [cameraStatus, setCameraStatus] = useState('idle');
   const [cameraInitialized, setCameraInitialized] = useState(false);
 
-  // Use geolocation for staff tracking (only start after camera init)
-  const { locationStatus, locationError } = useStaffLocation(eventId, true, cameraInitialized);
+  // Use geolocation for staff tracking (manual trigger)
+  const { locationStatus, locationError, startGPS } = useStaffLocation(eventId, true);
   
   // Search & History
   const [manualCode, setManualCode] = useState('');
@@ -446,24 +446,36 @@ export default function StaffScannerPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border shadow-lg backdrop-blur-md transition-all ${
+            <button 
+              onClick={() => {
+                if (locationStatus !== 'success' && locationStatus !== 'loading') {
+                  startGPS();
+                }
+              }}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border shadow-lg backdrop-blur-md transition-all active:scale-95 ${
               locationStatus === 'success' ? 'bg-green-500/10 border-green-500/30' : 
               locationStatus === 'error' ? 'bg-red-500/10 border-red-500/30' : 
-              'bg-yellow-500/10 border-yellow-500/30'
+              locationStatus === 'loading' ? 'bg-yellow-500/10 border-yellow-500/30' :
+              'bg-white/10 border-white/20'
             }`}>
               <MapPin size={12} className={
                 locationStatus === 'success' ? 'text-green-400' : 
                 locationStatus === 'error' ? 'text-red-400' : 
-                'text-yellow-400 animate-pulse'
+                locationStatus === 'loading' ? 'text-yellow-400 animate-pulse' :
+                'text-white/60'
               } />
               <span className={`text-[9px] font-bold uppercase tracking-wider ${
                 locationStatus === 'success' ? 'text-green-300' : 
                 locationStatus === 'error' ? 'text-red-300' : 
-                'text-yellow-300'
+                locationStatus === 'loading' ? 'text-yellow-300' :
+                'text-white/60'
               }`}>
-                {locationStatus === 'success' ? 'GPS OK' : locationStatus === 'error' ? 'GPS ERR' : 'GPS...'}
+                {locationStatus === 'success' ? 'GPS OK' : 
+                 locationStatus === 'error' ? 'GPS ERR' : 
+                 locationStatus === 'loading' ? 'GPS...' : 
+                 'GPS OFF'}
               </span>
-            </div>
+            </button>
             
             <button 
               onClick={() => logout()}

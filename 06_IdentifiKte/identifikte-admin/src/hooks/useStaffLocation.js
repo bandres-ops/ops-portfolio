@@ -9,16 +9,14 @@ const BackgroundGeolocation = registerPlugin('BackgroundGeolocation');
 
 const PING_INTERVAL = 30000; // 30 seconds
 
-export function useStaffLocation(eventId, isStaff, enabled = true) {
+export function useStaffLocation(eventId, isStaff) {
   const watchIdRef = useRef(null);
+  const watcherIdRef = useRef(null);
   const lastPingTimeRef = useRef(0);
-  const [locationStatus, setLocationStatus] = useState('idle'); // 'idle', 'loading', 'success', 'error'
+  const [locationStatus, setLocationStatus] = useState('off'); // 'off', 'loading', 'success', 'error'
   const [locationError, setLocationError] = useState('');
 
-  useEffect(() => {
-    if (!isStaff || !eventId || !enabled) return;
-
-    setLocationStatus('loading');
+  // Quitamos el useEffect para que no arranque solo.
 
     const savePingOffline = async (ping) => {
       try {
@@ -85,9 +83,10 @@ export function useStaffLocation(eventId, isStaff, enabled = true) {
       setLocationError('Error de GPS: ' + (error.message || error.code));
     };
 
-    let watcherId = null;
-
-    const startWatching = async () => {
+    const startGPS = async () => {
+      if (!isStaff || !eventId) return;
+      setLocationStatus('loading');
+      
       const startWebWatching = () => {
         if (!navigator.geolocation) {
           setLocationStatus('error');
@@ -125,16 +124,16 @@ export function useStaffLocation(eventId, isStaff, enabled = true) {
         const fallbackTimer = setTimeout(() => {
            if (lastPingTimeRef.current === 0) {
               console.warn("GPS nativo atascado (¿Sin Google Play Services?). Cambiando a GPS Web.");
-              if (watcherId) {
-                BackgroundGeolocation.removeWatcher({ id: watcherId }).catch(() => {});
-                watcherId = null;
+              if (watcherIdRef.current) {
+                BackgroundGeolocation.removeWatcher({ id: watcherIdRef.current }).catch(() => {});
+                watcherIdRef.current = null;
               }
               startWebWatching();
            }
         }, 10000);
 
         try {
-          watcherId = await BackgroundGeolocation.addWatcher(
+          watcherIdRef.current = await BackgroundGeolocation.addWatcher(
             {
               backgroundMessage: 'La app está enviando tu ubicación en segundo plano.',
               backgroundTitle: 'GPS Activo',
@@ -168,16 +167,15 @@ export function useStaffLocation(eventId, isStaff, enabled = true) {
       }
     };
 
-    startWatching();
-
+  useEffect(() => {
     return () => {
-      if (Capacitor.isNativePlatform() && watcherId) {
-        BackgroundGeolocation.removeWatcher({ id: watcherId });
+      if (Capacitor.isNativePlatform() && watcherIdRef.current) {
+        BackgroundGeolocation.removeWatcher({ id: watcherIdRef.current });
       } else if (watchIdRef.current !== null) {
         navigator.geolocation.clearWatch(watchIdRef.current);
       }
     };
-  }, [eventId, isStaff]);
+  }, []);
 
-  return { locationStatus, locationError };
+  return { locationStatus, locationError, startGPS };
 }

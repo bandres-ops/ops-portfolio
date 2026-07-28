@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import api from '../services/api';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
+import { Geolocation } from '@capacitor/geolocation';
 
 // Registrar plugin de Capacitor (solo funciona en nativo)
 const BackgroundGeolocation = registerPlugin('BackgroundGeolocation');
@@ -106,6 +107,18 @@ export function useStaffLocation(eventId, isStaff, enabled = true) {
       };
 
       if (Capacitor.isNativePlatform()) {
+        // 0. Forzar el popup de permisos del sistema operativo primero!
+        try {
+          const perm = await Geolocation.requestPermissions();
+          if (perm.location !== 'granted') {
+             setLocationStatus('error');
+             setLocationError('GPS denegado por el usuario.');
+             return; // Si el usuario lo niega, nos detenemos aquí.
+          }
+        } catch (e) {
+          console.warn("No se pudo lanzar el diálogo de permisos:", e);
+        }
+
         // MODO NATIVO (Capacitor + Background Geolocation)
         
         // GrapheneOS Fallback: Si en 10 segundos no hay ping, activamos GPS web

@@ -400,7 +400,7 @@ export default function OperationalMapPage() {
           weight: 1,
           fillColor: location.is_online ? '#14b8a6' : '#94a3b8',
           fillOpacity: 0.15,
-        }).addTo(mapInstanceRef.current);
+        }).addTo(markerLayer);
       }
 
       // Colores por rol

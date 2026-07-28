@@ -471,7 +471,7 @@ export default function StaffScannerPage() {
                 'text-white/60'
               }`}>
                 {locationStatus === 'success' ? 'GPS OK' : 
-                 locationStatus === 'error' ? 'GPS ERR' : 
+                 locationStatus === 'error' ? (locationError ? locationError.substring(0, 25) : 'GPS ERR') : 
                  locationStatus === 'loading' ? 'GPS...' : 
                  'GPS OFF'}
               </span>

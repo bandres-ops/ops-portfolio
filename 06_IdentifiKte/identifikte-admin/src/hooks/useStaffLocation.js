@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import api from '../services/api';
 import { Capacitor } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
@@ -12,7 +12,7 @@ export function useStaffLocation(eventId, isStaff) {
   const [locationStatus, setLocationStatus] = useState('off');
   const [locationError, setLocationError] = useState('');
 
-  const savePingOffline = async (ping) => {
+  const savePingOffline = useCallback(async (ping) => {
     try {
       const { value } = await Preferences.get({ key: 'offline_pings' });
       const pings = value ? JSON.parse(value) : [];
@@ -21,41 +21,33 @@ export function useStaffLocation(eventId, isStaff) {
     } catch (e) {
       console.error('Mochila offline falló:', e);
     }
-  };
+  }, []);
 
-  const syncOfflinePings = async () => {
+  const syncOfflinePings = useCallback(async () => {
     try {
       const { value } = await Preferences.get({ key: 'offline_pings' });
       if (!value) return;
       const pings = JSON.parse(value);
       if (pings.length === 0) return;
-      console.log(`Sincronizando mochila offline: ${pings.length} waypoints...`);
       for (const ping of pings) {
         await api.post(`/api/events/${eventId}/location`, ping);
       }
       await Preferences.remove({ key: 'offline_pings' });
-      console.log('Mochila sincronizada y vaciada.');
     } catch (e) {
       console.error('Fallo al sincronizar mochila offline:', e);
     }
-  };
+  }, [eventId]);
 
-  const sendLocationPing = async (position) => {
-    setLocationStatus('success');
-    setLocationError('');
-
+  const sendPing = useCallback(async (latitude, longitude, accuracy) => {
     const now = Date.now();
     if (now - lastPingTimeRef.current < PING_INTERVAL) return;
 
-    // @capacitor/geolocation devuelve coords en position.coords
-    const latitude = position.coords?.latitude ?? position.latitude;
-    const longitude = position.coords?.longitude ?? position.longitude;
-    const accuracy = position.coords?.accuracy ?? position.accuracy;
-    const timestamp = position.timestamp
-      ? new Date(position.timestamp).toISOString()
-      : new Date().toISOString();
-
-    const payload = { latitude, longitude, accuracy, timestamp };
+    const payload = {
+      latitude,
+      longitude,
+      accuracy,
+      timestamp: new Date().toISOString(),
+    };
 
     try {
       lastPingTimeRef.current = now;
@@ -65,62 +57,89 @@ export function useStaffLocation(eventId, isStaff) {
       console.error('Red caída. Guardando en mochila offline.', err);
       await savePingOffline(payload);
     }
-  };
+  }, [eventId, syncOfflinePings, savePingOffline]);
 
-  const startGPS = async () => {
+  const startGPS = useCallback(async () => {
     if (!isStaff || !eventId) return;
-    
-    // Evitar arrancar dos veces
-    if (watchIdRef.current !== null) return;
-    
-    setLocationStatus('loading');
 
-    try {
-      if (Capacitor.isNativePlatform()) {
-        // Paso 1: pedir permiso explícitamente usando el plugin oficial
+    // Limpiar intento anterior
+    if (watchIdRef.current !== null) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+
+    setLocationStatus('loading');
+    setLocationError('');
+
+    // Paso 1: Pedir permisos nativos si estamos en la app
+    if (Capacitor.isNativePlatform()) {
+      try {
         const perm = await Geolocation.requestPermissions({ permissions: ['location'] });
         if (perm.location !== 'granted') {
           setLocationStatus('error');
-          setLocationError('Permiso de GPS denegado. Toca para reintentar.');
+          setLocationError('Permiso denegado');
           return;
         }
+      } catch (permErr) {
+        // Si el plugin de Capacitor falla (ej: Google Play Services no disponible),
+        // NO nos detenemos. El permiso puede ya estar dado en Configuración del teléfono.
+        // Seguimos adelante e intentamos con la API web.
+        console.warn('Capacitor permissions failed, trying web API:', permErr.message || permErr);
       }
-
-      // Paso 2: iniciar rastreo con el plugin oficial
-      // En nativo usa el GPS del sistema, en web usa navigator.geolocation
-      watchIdRef.current = await Geolocation.watchPosition(
-        {
-          enableHighAccuracy: true,
-          timeout: 30000,
-          maximumAge: 10000,
-          enableLocationFallback: true, // Usa LocationManager si Play Services no está (GrapheneOS)
-        },
-        (position, err) => {
-          if (err) {
-            console.error('GPS watch error:', err);
-            setLocationStatus('error');
-            setLocationError('Error GPS: ' + (err.message || err.code || 'Desconocido'));
-            return;
-          }
-          if (position) {
-            sendLocationPing(position);
-          }
-        }
-      );
-
-    } catch (err) {
-      console.error('Error al iniciar GPS:', err);
-      setLocationStatus('error');
-      setLocationError('No se pudo iniciar el GPS. Toca para reintentar.');
-      watchIdRef.current = null;
     }
-  };
 
-  // Cleanup al desmontar el componente
+    // Paso 2: Usar la API WEB pura del navegador (navigator.geolocation)
+    // Esta API funciona en TODOS los WebViews de Android, incluyendo GrapheneOS,
+    // siempre y cuando los permisos nativos estén dados (ya sea por el paso 1 o manualmente).
+    if (!navigator.geolocation) {
+      setLocationStatus('error');
+      setLocationError('GPS no soportado');
+      return;
+    }
+
+    watchIdRef.current = navigator.geolocation.watchPosition(
+      // Éxito: recibimos coordenadas
+      (position) => {
+        setLocationStatus('success');
+        setLocationError('');
+        sendPing(
+          position.coords.latitude,
+          position.coords.longitude,
+          position.coords.accuracy
+        );
+      },
+      // Error: algo falló
+      (error) => {
+        setLocationStatus('error');
+        // Mostrar el error REAL para que el usuario pueda reportarlo
+        switch (error.code) {
+          case error.PERMISSION_DENIED:
+            setLocationError('Permiso denegado');
+            break;
+          case error.POSITION_UNAVAILABLE:
+            setLocationError('GPS no disponible');
+            break;
+          case error.TIMEOUT:
+            setLocationError('Timeout GPS');
+            break;
+          default:
+            setLocationError('Error: ' + error.message);
+        }
+      },
+      // Opciones
+      {
+        enableHighAccuracy: true,
+        timeout: 60000, // 60 segundos para cold start sin A-GPS
+        maximumAge: 15000,
+      }
+    );
+  }, [isStaff, eventId, sendPing]);
+
+  // Cleanup al desmontar
   useEffect(() => {
     return () => {
       if (watchIdRef.current !== null) {
-        Geolocation.clearWatch({ id: watchIdRef.current }).catch(() => {});
+        navigator.geolocation.clearWatch(watchIdRef.current);
         watchIdRef.current = null;
       }
     };

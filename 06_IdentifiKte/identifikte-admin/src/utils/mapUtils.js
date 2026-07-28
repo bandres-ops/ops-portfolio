@@ -24,15 +24,15 @@ export const normalizeLocation = (item) => {
   };
 };
 
+import { formatDistanceToNow } from 'date-fns';
+import { es } from 'date-fns/locale';
+
 export const formatTime = (value) => {
   if (!value) return 'Sin posición';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return 'Sin posición';
 
-  const diff = Date.now() - date.getTime();
-  if (diff < 60 * 1000) return 'Hace segundos';
-  if (diff < 60 * 60 * 1000) return `Hace ${Math.max(1, Math.round(diff / (60 * 1000)))} min`;
-  return date.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+  return `hace ${formatDistanceToNow(date, { locale: es })}`;
 };
 
 export const formatCoords = (location) => {

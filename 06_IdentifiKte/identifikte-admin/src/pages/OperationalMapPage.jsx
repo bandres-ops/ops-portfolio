@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import L from 'leaflet';
+import 'leaflet.markercluster';
+import 'leaflet.markercluster/dist/MarkerCluster.css';
+import 'leaflet.markercluster/dist/MarkerCluster.Default.css';
 import { MapPin, RefreshCw, Wifi, WifiOff, Clock3, Users, Navigation, Route, Flag, Trash2, Edit3, Maximize } from 'lucide-react';
 
 import { EmptyState } from '../components/ui/EmptyState';
@@ -293,15 +296,19 @@ export default function OperationalMapPage() {
       touchZoom: true,
     }).setView(DEFAULT_CENTER, 4);
 
-    // Tiles estilo Google Maps / Profesional (Carto Voyager)
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    // Tiles estilo oscuro (CartoDB Dark Matter)
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
       attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
       maxZoom: 19,
     }).addTo(map);
 
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-    const markers = L.layerGroup().addTo(map);
+    const markers = L.markerClusterGroup({
+      maxClusterRadius: 40,
+      showCoverageOnHover: false,
+      zoomToBoundsOnClick: true
+    }).addTo(map);
     const routes = L.layerGroup().addTo(map);
     const checks = L.layerGroup().addTo(map);
 
@@ -385,13 +392,31 @@ export default function OperationalMapPage() {
 
     // Dibujar Staff
     points.forEach((location) => {
-      const marker = L.circleMarker([location.latitude, location.longitude], {
-        radius: historyEnabled ? 9 : 9,
-        color: location.is_online ? '#0f766e' : '#64748b',
-        weight: 2,
-        fillColor: location.is_online ? '#14b8a6' : '#94a3b8',
-        fillOpacity: 0.9,
+      // Circulo de precision (Accuracy)
+      if (location.accuracy && location.accuracy <= 500) { // Limitar circulos ridiculamente grandes
+        L.circle([location.latitude, location.longitude], {
+          radius: location.accuracy,
+          color: location.is_online ? '#14b8a6' : '#94a3b8',
+          weight: 1,
+          fillColor: location.is_online ? '#14b8a6' : '#94a3b8',
+          fillOpacity: 0.15,
+        }).addTo(mapInstanceRef.current);
+      }
+
+      // Colores por rol
+      const roleColor = location.role === 'coordinator' ? '#ef4444' : location.role === 'lead' ? '#f59e0b' : '#3b82f6';
+      const bgColor = location.is_online ? roleColor : '#64748b';
+      const opacityClass = location.is_online ? '' : 'opacity: 0.6; filter: grayscale(1);';
+      const initials = (location.full_name || '??').substring(0, 2).toUpperCase();
+
+      const icon = L.divIcon({
+        className: 'custom-div-icon',
+        html: `<div style="background-color: ${bgColor}; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 11px; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3); ${opacityClass}">${initials}</div>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14]
       });
+
+      const marker = L.marker([location.latitude, location.longitude], { icon });
 
       marker.bindPopup(buildPopupHtml(location), {
         closeButton: false,

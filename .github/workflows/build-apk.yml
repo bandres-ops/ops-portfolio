@@ -38,17 +38,42 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
-      - name: Build APK with Gradle
+      - name: Generate or restore consistent keystore
+        working-directory: ./06_IdentifiKte/identifikte-admin/android
+        run: |
+          # Si el secreto existe, usarlo. Si no, generar uno nuevo y guardarlo como artefacto.
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_B64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_B64 }}" | base64 --decode > app/identifikte.jks
+            echo "Keystore restaurado desde secreto."
+          else
+            keytool -genkeypair -v \
+              -keystore app/identifikte.jks \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -alias identifikte \
+              -dname "CN=IdentifiKte, OU=Ops, O=IdentifiKte, L=BuenosAires, S=BuenosAires, C=AR" \
+              -storepass identifikte2025 \
+              -keypass identifikte2025 \
+              -noprompt
+            echo "Keystore nuevo generado. Subelo a Secrets para reutilizarlo:"
+            base64 app/identifikte.jks
+          fi
+
+      - name: Build Signed APK with Gradle
         working-directory: ./06_IdentifiKte/identifikte-admin/android
         run: |
           sudo apt-get install -y dos2unix
           dos2unix ./gradlew
           chmod +x ./gradlew
-          ./gradlew assembleDebug --stacktrace
+          ./gradlew assembleRelease \
+            -Pandroid.injected.signing.store.file=$(pwd)/app/identifikte.jks \
+            -Pandroid.injected.signing.store.password=identifikte2025 \
+            -Pandroid.injected.signing.key.alias=identifikte \
+            -Pandroid.injected.signing.key.password=identifikte2025 \
+            --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: IdentifiKte-Scanner
-          path: ./06_IdentifiKte/identifikte-admin/android/app/build/outputs/apk/debug/app-debug.apk
+          path: ./06_IdentifiKte/identifikte-admin/android/app/build/outputs/apk/release/app-release.apk
           retention-days: 7

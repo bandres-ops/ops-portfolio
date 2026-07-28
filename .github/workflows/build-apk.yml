@@ -22,8 +22,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: 'npm'
-          cache-dependency-path: ./06_IdentifiKte/identifikte-admin/package-lock.json
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -32,7 +30,7 @@ jobs:
           java-version: '17'
 
       - name: Install NPM Dependencies
-        run: npm ci
+        run: npm install
 
       - name: Build Web App
         run: npm run build

@@ -80,3 +80,19 @@ export const canUseEventSection = (user, permission) => {
   if (user?.accessScope === 'superadmin' || user?.accessScope === 'admin') return true;
   return Boolean(user?.permissions && hasPermission(user.permissions, permission));
 };
+
+// Cashless is Enterprise-only. Owners always see it; staff need the cashless.access permission.
+export const canUseCashless = (user, event = null) => {
+  if (!user) return false;
+  // Superadmin can always see everything
+  if (user.accessScope === 'superadmin') return true;
+  // For owners/admins: only if their org has Enterprise plan
+  if (user.accessScope === 'admin' || user.role === 'owner') {
+    return user.orgPlanName?.toLowerCase() === 'enterprise';
+  }
+  // Staff: need explicit cashless.access permission AND the org must be Enterprise
+  return (
+    hasPermission(user.permissions, 'cashless.access') ||
+    hasPermission(user.permissions, 'event.form.manage')
+  );
+};

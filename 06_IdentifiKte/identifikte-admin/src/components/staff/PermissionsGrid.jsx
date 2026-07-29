@@ -1,8 +1,19 @@
 import { ShieldAlert } from 'lucide-react';
 import { PERMISSION_METADATA } from './staffConstants';
+import { useAuth } from '../../context/AuthContext';
 
 export default function PermissionsGrid({ permissions, onChange, disabled = false }) {
-  const groups = [...new Set(PERMISSION_METADATA.map((p) => p.group))];
+  const { user } = useAuth();
+  
+  // Filter out cashless.access if not enterprise and not superadmin
+  const isEnterprise = user?.orgPlanName?.toLowerCase() === 'enterprise';
+  const isSuperadmin = user?.accessScope === 'superadmin';
+  const availableMetadata = PERMISSION_METADATA.filter(p => {
+    if (p.key === 'cashless.access' && !isEnterprise && !isSuperadmin) return false;
+    return true;
+  });
+
+  const groups = [...new Set(availableMetadata.map((p) => p.group))];
 
   return (
     <div className="space-y-4">
@@ -19,7 +30,7 @@ export default function PermissionsGrid({ permissions, onChange, disabled = fals
             {group}
           </span>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 p-3 bg-surface-base border border-border-subtle rounded-lg">
-            {PERMISSION_METADATA.filter((p) => p.group === group).map((perm) => (
+            {availableMetadata.filter((p) => p.group === group).map((perm) => (
               <label
                 key={perm.key}
                 className={`flex items-start gap-3 p-2 rounded-md transition-colors ${

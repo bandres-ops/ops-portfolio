@@ -52,6 +52,7 @@ const buildSessionUser = async (user) => {
       staffId: null,
       organizationId: user.organization_id || null,
       organization: user.org_name ? { name: user.org_name, branding: user.org_branding } : null,
+      orgPlanName: user.org_plan_name || null,
       permissions: { '*': true },
     };
   }
@@ -122,9 +123,12 @@ const fetchSessionUserByEmail = async (email) => {
        ORDER BY e.created_at DESC
        LIMIT 1) AS admin_event_id,
       o.branding as org_branding,
-      o.name as org_name
+      o.name as org_name,
+      p.name as org_plan_name
      FROM users u
      LEFT JOIN organizations o ON u.organization_id = o.id
+     LEFT JOIN subscriptions sub ON sub.organization_id = o.id AND sub.status = 'active'
+     LEFT JOIN plans p ON p.id = sub.plan_id
      WHERE u.email = $1 AND u.status = 'active'
      LIMIT 1`,
     [email.toLowerCase()]
@@ -147,9 +151,12 @@ const fetchSessionUserById = async (id) => {
        ORDER BY e.created_at DESC
        LIMIT 1) AS admin_event_id,
       o.branding as org_branding,
-      o.name as org_name
+      o.name as org_name,
+      p.name as org_plan_name
      FROM users u
      LEFT JOIN organizations o ON u.organization_id = o.id
+     LEFT JOIN subscriptions sub ON sub.organization_id = o.id AND sub.status = 'active'
+     LEFT JOIN plans p ON p.id = sub.plan_id
      WHERE u.id = $1 AND u.status = 'active'
      LIMIT 1`,
     [id]

@@ -20,6 +20,7 @@ import {
 import {
   canAccessScanner,
   canUseEventSection,
+  canUseCashless,
 } from '../../utils/access';
 
 const superadminNav = [
@@ -73,7 +74,7 @@ const eventNavTemplate = [
     to: (eventId) => `/event/${eventId}/cashless`,
     label: 'Comercios (Cashless)',
     icon: Store,
-    show: (user) => canUseEventSection(user, 'event.form.manage'),
+    show: (user) => canUseCashless(user),
   },
   {
     to: (eventId) => `/event/${eventId}/map`,

@@ -218,6 +218,8 @@ export default function OrgBillingPage() {
                 <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> Eventos Ilimitados</li>
                 <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> Staff Ilimitado</li>
                 <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> Marca Blanca</li>
+                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-brand-primary shrink-0" /> <strong className="text-brand-primary">Comercios Cashless 🏪</strong></li>
+                <li className="flex gap-2 items-center text-text-tertiary text-xs ml-6 -mt-1">Foodtrucks, tiendas y cobros NFC/QR desde la app</li>
               </ul>
             </div>
             

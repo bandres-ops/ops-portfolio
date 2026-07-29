@@ -61,6 +61,12 @@ export const PERMISSION_METADATA = [
     desc: 'Permite revocar el acceso de staff al evento.',
     group: 'Staff',
   },
+  {
+    key: 'cashless.access',
+    label: 'Comercios (Cashless)',
+    desc: 'Permite ver y administrar los comercios del evento.',
+    group: 'Comercios',
+  },
 ];
 
 // ─── Permisos por defecto según rol ───────────────────────────────────────────

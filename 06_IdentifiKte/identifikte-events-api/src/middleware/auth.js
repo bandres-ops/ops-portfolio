@@ -17,6 +17,7 @@ const PERMISSIONS = {
   LOCATION_UPDATE: 'location.update',
   LOCATION_READ: 'location.read',
   EVENT_FORM_MANAGE: 'event.form.manage',
+  CASHLESS_ACCESS: 'cashless.access',
   SUPERADMIN_STATS_READ: 'superadmin.stats.read',
   SUPERADMIN_EVENTS_READ: 'superadmin.events.read',
   SUPERADMIN_EVENTS_CREATE: 'superadmin.events.create',

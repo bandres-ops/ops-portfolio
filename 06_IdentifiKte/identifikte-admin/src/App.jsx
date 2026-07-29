@@ -3,7 +3,7 @@ import { lazy, Suspense } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SessionTimeout } from './components/layout/SessionTimeout';
 import { ToastProvider } from './context/ToastContext';
-import { canAccessScanner, getLandingRoute, hasAllPermissions } from './utils/access';
+import { canAccessScanner, getLandingRoute, hasAllPermissions, canUseCashless } from './utils/access';
 
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
@@ -36,7 +36,7 @@ function LoadingScreen() {
   return <div style={{ padding: '2rem', textAlign: 'center' }}>Cargando...</div>;
 }
 
-function ProtectedRoute({ children, scope, permissions = [], requireStaffSession = false }) {
+function ProtectedRoute({ children, scope, permissions = [], requireStaffSession = false, requireCashless = false }) {
   const { user, loading } = useAuth();
 
   if (loading) return <LoadingScreen />;
@@ -50,6 +50,7 @@ function ProtectedRoute({ children, scope, permissions = [], requireStaffSession
   }
   
   if (requireStaffSession && !canAccessScanner(user)) return <Navigate to={getLandingRoute(user)} replace />;
+  if (requireCashless && !canUseCashless(user)) return <Navigate to={getLandingRoute(user)} replace />;
   if (permissions.length > 0) {
     const isGlobalAdmin = user.accessScope === 'superadmin' || user.accessScope === 'admin';
     if (!isGlobalAdmin && !hasAllPermissions(user.permissions, permissions)) {
@@ -242,7 +243,7 @@ function AppRoutes() {
         <Route
           path="/event/:eventId/cashless"
           element={(
-            <ProtectedRoute permissions={['event.form.manage']}>
+            <ProtectedRoute requireCashless>
               <CashlessVendorsPage />
             </ProtectedRoute>
           )}

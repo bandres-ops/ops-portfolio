@@ -113,16 +113,16 @@ export default function ConfigurationPage() {
     fetchData();
   }, [eventId]);
 
-  const saveSettings = async (newSettings) => {
+  const saveSettings = async (newSettings, showToast = true) => {
     try {
       setSaving(true);
       const updatedSettings = { ...settings, ...newSettings };
       await api.patch(`/api/events/${eventId}/settings`, { settings: updatedSettings });
       setSettings(updatedSettings);
-      toast.success('Configuración guardada correctamente.');
+      if (showToast) toast.success('Configuración guardada correctamente.');
       setActiveModal(null);
     } catch (err) {
-      toast.error('Error al guardar la configuración.');
+      if (showToast) toast.error('Error al guardar la configuración.');
     } finally {
       setSaving(false);
     }
@@ -147,7 +147,8 @@ export default function ConfigurationPage() {
       
       const newLogoUrl = res.data.data.url;
       setSettings(prev => ({ ...prev, logo_url: newLogoUrl }));
-      toast.success('Logo subido correctamente.');
+      await saveSettings({ logo_url: newLogoUrl }, false); // Auto-save silently or with its own toast
+      toast.success('Logo subido y guardado correctamente.');
     } catch (err) {
       toast.error(getErrorMessage(err, 'Error al subir el logo.'));
     } finally {

@@ -4,7 +4,6 @@ import { Button } from '../ui/Button';
 import { X, Trash2, Plus, Loader2, Tag, Calendar, Percent, DollarSign } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../../context/ToastContext';
-import { parse, isValid } from 'date-fns';
 
 export default function CouponsConfigModal({ eventId, onClose }) {
   const toast = useToast();
@@ -24,7 +23,7 @@ export default function CouponsConfigModal({ eventId, onClose }) {
   const fetchCoupons = async () => {
     setLoading(true);
     try {
-      const { data } = await api.get(`/api/admin/events/${eventId}/coupons`);
+      const { data } = await api.get(`/api/events/${eventId}/coupons`);
       setCoupons(data.data || []);
     } catch (err) {
       toast.error('Error al cargar los cupones');
@@ -47,24 +46,8 @@ export default function CouponsConfigModal({ eventId, onClose }) {
     
     setCreating(true);
     try {
-      let parsedFrom = null;
-      let parsedUntil = null;
-      
-      const parseCustomDate = (dateString) => {
-        if (!dateString) return null;
-        const parsed = parse(dateString, 'dd/MM/yyyy HH:mm', new Date());
-        if (!isValid(parsed)) throw new Error(`Formato de fecha inválido. Usa el formato DD/MM/YYYY HH:MM (Ej: 30/12/2026 14:30)`);
-        return parsed.toISOString();
-      };
-      
-      try {
-        parsedFrom = parseCustomDate(newCoupon.valid_from);
-        parsedUntil = parseCustomDate(newCoupon.valid_until);
-      } catch (err) {
-        toast.error(err.message);
-        setCreating(false);
-        return;
-      }
+      let parsedFrom = newCoupon.valid_from ? new Date(newCoupon.valid_from).toISOString() : null;
+      let parsedUntil = newCoupon.valid_until ? new Date(newCoupon.valid_until).toISOString() : null;
 
       const payload = {
         ...newCoupon,
@@ -75,7 +58,7 @@ export default function CouponsConfigModal({ eventId, onClose }) {
         valid_until: parsedUntil,
       };
 
-      await api.post(`/api/admin/events/${eventId}/coupons`, payload);
+      await api.post(`/api/events/${eventId}/coupons`, payload);
       toast.success('Cupón creado exitosamente');
       setNewCoupon({
         code: '',
@@ -96,7 +79,7 @@ export default function CouponsConfigModal({ eventId, onClose }) {
   const handleDelete = async (couponId) => {
     if (!window.confirm('¿Seguro que deseas eliminar este cupón?')) return;
     try {
-      await api.delete(`/api/admin/events/${eventId}/coupons/${couponId}`);
+      await api.delete(`/api/events/${eventId}/coupons/${couponId}`);
       toast.success('Cupón eliminado');
       fetchCoupons();
     } catch (err) {
@@ -194,8 +177,7 @@ export default function CouponsConfigModal({ eventId, onClose }) {
                   <Calendar size={12} /> Válido Desde (Opcional)
                 </label>
                 <input
-                  type="text"
-                  placeholder="DD/MM/YYYY HH:MM"
+                  type="datetime-local"
                   className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary"
                   value={newCoupon.valid_from}
                   onChange={(e) => setNewCoupon({ ...newCoupon, valid_from: e.target.value })}
@@ -207,8 +189,7 @@ export default function CouponsConfigModal({ eventId, onClose }) {
                   <Calendar size={12} /> Válido Hasta (Opcional)
                 </label>
                 <input
-                  type="text"
-                  placeholder="DD/MM/YYYY HH:MM"
+                  type="datetime-local"
                   className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary"
                   value={newCoupon.valid_until}
                   onChange={(e) => setNewCoupon({ ...newCoupon, valid_until: e.target.value })}

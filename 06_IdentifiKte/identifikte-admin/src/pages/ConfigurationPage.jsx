@@ -20,8 +20,8 @@ const MODULES = [
   },
   {
     id: 'domain',
-    title: 'CORREOS & DOMINIOS',
-    description: 'REMITENTES Y DNS VERIFICADOS',
+    title: 'COMUNICACIONES (EMAILS Y WHATSAPP)',
+    description: 'REMITENTES Y NOTIFICACIONES',
     icon: Mail,
     status: 'pro',
     active: true,
@@ -72,6 +72,7 @@ export default function ConfigurationPage() {
       manual: { enabled: false, alias: '', cbu: '', owner: '', instructions: '' }
     },
     email_sender: '',
+    whatsapp_enabled: false,
     logo_url: ''
   });
 
@@ -97,6 +98,7 @@ export default function ConfigurationPage() {
         setSettings({
           payment_methods: ev.settings.payment_methods || settings.payment_methods,
           email_sender: ev.settings.email_sender || '',
+          whatsapp_enabled: ev.settings.whatsapp_enabled || false,
           logo_url: ev.settings.logo_url || ''
         });
       }
@@ -447,12 +449,12 @@ export default function ConfigurationPage() {
                     <div className="p-8 border-b border-border-subtle">
                       <div className="flex items-center gap-3 text-brand-primary mb-1">
                         <Mail size={20} />
-                        <h2 className="text-lg font-black uppercase tracking-tight">GESTOR DE IDENTIDADES</h2>
+                        <h2 className="text-lg font-black uppercase tracking-tight">COMUNICACIONES</h2>
                       </div>
-                      <p className="text-xs font-semibold text-text-tertiary uppercase tracking-widest">MULTI-PREFIJO HANSA OPS // SLR NODE</p>
+                      <p className="text-xs font-semibold text-text-tertiary uppercase tracking-widest">EMAIL REMITENTE Y WHATSAPP</p>
                     </div>
 
-                    <div className="p-8 space-y-6">
+                    <div className="p-8 space-y-8">
                       <div>
                         <label className="block text-[11px] font-bold text-text-secondary uppercase mb-1">CORREO REMITENTE (SENDER EMAIL)</label>
                         <input 
@@ -467,8 +469,29 @@ export default function ConfigurationPage() {
                         </p>
                       </div>
 
-                      <Button disabled={saving} onClick={() => saveSettings({ email_sender: settings.email_sender })} className="w-full h-12 text-sm font-bold tracking-wide">
-                        {saving ? 'GUARDANDO...' : 'VINCULAR ID'}
+                      <div className="bg-surface-overlay border border-border-default rounded-xl p-6">
+                        <div className="flex items-center justify-between mb-2">
+                          <div>
+                            <h3 className="font-bold text-text-primary text-sm">NOTIFICACIONES POR WHATSAPP</h3>
+                            <p className="text-xs text-text-secondary">ENVÍA EL QR DIRECTO AL BOLSILLO DEL ASISTENTE</p>
+                          </div>
+                          <label className="relative inline-flex items-center cursor-pointer">
+                            <input 
+                              type="checkbox" 
+                              className="sr-only peer" 
+                              checked={settings.whatsapp_enabled}
+                              onChange={e => setSettings({ ...settings, whatsapp_enabled: e.target.checked })}
+                            />
+                            <div className="w-11 h-6 bg-border-default rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#25D366]"></div>
+                          </label>
+                        </div>
+                        <p className="text-[10px] text-text-tertiary uppercase tracking-wider mt-2">
+                          * ESTE SERVICIO ES UN ADD-ON PREMIUM. AL ACTIVARLO ACEPTAS EL CARGO EXTRA EN TU FACTURACIÓN.
+                        </p>
+                      </div>
+
+                      <Button disabled={saving} onClick={() => saveSettings({ email_sender: settings.email_sender, whatsapp_enabled: settings.whatsapp_enabled })} className="w-full h-12 text-sm font-bold tracking-wide">
+                        {saving ? 'GUARDANDO...' : 'GUARDAR CONFIGURACIÓN'}
                       </Button>
                     </div>
                   </>

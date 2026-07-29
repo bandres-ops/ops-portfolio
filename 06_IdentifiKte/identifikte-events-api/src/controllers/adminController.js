@@ -531,17 +531,46 @@ const auditMedicalReveal = async (req, res, next) => {
   }
 };
 
-// DELETE /api/events/:eventId/registrations/:regId
 const cancelRegistration = async (req, res, next) => {
+  const client = await db.pool.connect();
   try {
     const { eventId, regId } = req.params;
-    await db.query(
-      `UPDATE registrations SET payment_status = 'refunded', updated_at = NOW() WHERE id = $1 AND event_id = $2`,
+    
+    await client.query('BEGIN');
+    
+    // Lock ticket for update
+    const ticketResult = await client.query(
+      `SELECT id, checked_in, payment_status FROM registrations WHERE id = $1 AND event_id = $2 FOR UPDATE`,
       [regId, eventId]
     );
+    
+    if (ticketResult.rows.length === 0) {
+      throw new AppError('Inscripcion no encontrada', 404, 'NOT_FOUND');
+    }
+    
+    const ticket = ticketResult.rows[0];
+    
+    if (ticket.checked_in) {
+      throw new AppError('No se puede cancelar una entrada que ya ha sido utilizada (checked-in).', 409, 'TICKET_ALREADY_USED');
+    }
+    
+    if (ticket.payment_status === 'refunded' || ticket.payment_status === 'cancelled') {
+      await client.query('ROLLBACK');
+      return res.json({ success: true, message: 'La inscripcion ya estaba cancelada o reembolsada' });
+    }
+
+    await client.query(
+      `UPDATE registrations SET payment_status = 'refunded', updated_at = NOW() WHERE id = $1`,
+      [regId]
+    );
+    
+    await client.query('COMMIT');
     res.json({ success: true, message: 'Inscripcion cancelada' });
   } catch (err) {
+    await client.query('ROLLBACK');
     next(err);
+  } finally {
+    client.release();
   }
 };
 

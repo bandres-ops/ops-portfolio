@@ -169,39 +169,39 @@ const acceptTransfer = async (req, res, next) => {
     }
     const transferId = transferResult.rows[0].id;
 
-    // Verify ticket still belongs to original owner and is valid
-    const ticketResult = await db.query(
-      `SELECT id, checked_in, payment_status, event_id FROM registrations WHERE id = $1 LIMIT 1`,
-      [ticket_id]
-    );
-    const ticket = ticketResult.rows[0];
-
-    if (!ticket) {
-      throw new AppError('La entrada ya no existe', 404, 'TICKET_NOT_FOUND');
-    }
-    if (ticket.checked_in) {
-      throw new AppError('Esta entrada ya fue utilizada y no puede ser transferida', 400, 'TICKET_USED');
-    }
-    if (ticket.payment_status !== 'paid') {
-      throw new AppError('Esta entrada ya no es válida para transferencia', 400, 'TICKET_INVALID');
-    }
-
-    // Check if to_email already has a registration for same event (UNIQUE constraint on event_id + email)
-    const duplicateCheck = await db.query(
-      `SELECT id FROM registrations WHERE event_id = $1 AND email = $2 LIMIT 1`,
-      [ticket.event_id, to_email]
-    );
-    if (duplicateCheck.rows[0]) {
-      throw new AppError(
-        'El destinatario ya tiene una entrada para este evento.',
-        409,
-        'DUPLICATE_REGISTRATION'
-      );
-    }
-
     // Execute ownership transfer atomically
     await db.query('BEGIN');
     try {
+      // Verify ticket still belongs to original owner and is valid
+      const ticketResult = await db.query(
+        `SELECT id, checked_in, payment_status, event_id FROM registrations WHERE id = $1 FOR UPDATE`,
+        [ticket_id]
+      );
+      const ticket = ticketResult.rows[0];
+
+      if (!ticket) {
+        throw new AppError('La entrada ya no existe', 404, 'TICKET_NOT_FOUND');
+      }
+      if (ticket.checked_in) {
+        throw new AppError('Esta entrada ya fue utilizada y no puede ser transferida', 400, 'TICKET_USED');
+      }
+      if (ticket.payment_status !== 'paid') {
+        throw new AppError('Esta entrada ya no es válida para transferencia', 400, 'TICKET_INVALID');
+      }
+
+      // Check if to_email already has a registration for same event (UNIQUE constraint on event_id + email)
+      const duplicateCheck = await db.query(
+        `SELECT id FROM registrations WHERE event_id = $1 AND email = $2 LIMIT 1`,
+        [ticket.event_id, to_email]
+      );
+      if (duplicateCheck.rows[0]) {
+        throw new AppError(
+          'El destinatario ya tiene una entrada para este evento.',
+          409,
+          'DUPLICATE_REGISTRATION'
+        );
+      }
+
       // Ensure attendee account exists for recipient
       const attendeeCheck = await db.query('SELECT id FROM attendees WHERE email = $1', [to_email.toLowerCase().trim()]);
       if (attendeeCheck.rows.length === 0) {

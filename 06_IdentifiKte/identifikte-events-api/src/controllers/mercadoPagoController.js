@@ -406,25 +406,89 @@ const mercadoPagoWebhook = async (req, res, next) => {
     if (referenceId.startsWith('WALLET_')) {
       const walletTxId = referenceId.replace('WALLET_', '');
       
-      const nextStatus = mercadoPagoService.mapMercadoPagoStatus(payment.status);
-      if (nextStatus === 'paid') {
-        const txResult = await client.query(
-          `SELECT * FROM wallet_transactions WHERE id = $1 AND reference_id = 'PENDING' FOR UPDATE`,
+      await client.query('BEGIN');
+      try {
+        // Step 1: Read the transaction WITHOUT locking to know which wallet to lock first (anti-deadlock)
+        const initialTxResult = await client.query(
+          `SELECT wallet_id FROM wallet_transactions WHERE id = $1`,
           [walletTxId]
         );
-        if (txResult.rows.length > 0) {
-          const tx = txResult.rows[0];
+        
+        if (initialTxResult.rows.length === 0) {
+          await client.query('ROLLBACK');
+          return res.status(200).json({ success: true, ignored: true, reason: 'wallet_tx_not_found' });
+        }
+        
+        const walletId = initialTxResult.rows[0].wallet_id;
+        
+        // Step 2: Lock wallet FIRST (anti-deadlock order: wallets -> wallet_transactions)
+        await client.query(`SELECT id FROM wallets WHERE id = $1 FOR UPDATE`, [walletId]);
+        
+        // Step 3: Lock transaction SECOND
+        const txResult = await client.query(
+          `SELECT * FROM wallet_transactions WHERE id = $1 FOR UPDATE`,
+          [walletTxId]
+        );
+        const tx = txResult.rows[0];
+
+        const nextStatus = mercadoPagoService.mapMercadoPagoStatus(payment.status);
+        
+        // Handle Topup Approval
+        if (nextStatus === 'paid' && tx.reference_id === 'PENDING') {
           await client.query(
             `UPDATE wallet_transactions SET reference_id = $1 WHERE id = $2`,
             [paymentId, walletTxId]
           );
           await client.query(
             `UPDATE wallets SET balance = balance + $1, updated_at = NOW() WHERE id = $2`,
-            [tx.amount, tx.wallet_id]
+            [tx.amount, walletId]
           );
         }
+        
+        // Handle Topup Reversal / Chargeback / Refund
+        // If the webhook reports refunded/charged_back, AND we already applied the funds (reference_id = paymentId)
+        const terminalNegativeStates = ['refunded', 'charged_back', 'cancelled'];
+        if (terminalNegativeStates.includes(nextStatus) && tx.reference_id === paymentId) {
+          // Prevent double deducting by checking if we already registered a refund for this paymentId
+          const refundCheck = await client.query(
+            `SELECT id FROM wallet_transactions WHERE wallet_id = $1 AND reference_id = $2 AND type = 'REFUND'`,
+            [walletId, `REFUND_${paymentId}`]
+          );
+          
+          if (refundCheck.rows.length === 0) {
+            // Deduct funds from wallet (can go negative, which means they owe money)
+            await client.query(
+              `UPDATE wallets SET balance = balance - $1, updated_at = NOW() WHERE id = $2`,
+              [tx.amount, walletId]
+            );
+            
+            // Register compensation transaction
+            await client.query(
+              `INSERT INTO wallet_transactions (wallet_id, type, amount, description, reference_id)
+               VALUES ($1, 'REFUND', $2, 'Reverso de recarga por contracargo/reembolso', $3)`,
+              [walletId, -Math.abs(tx.amount), `REFUND_${paymentId}`]
+            );
+            
+            // Mark original transaction as reversed
+            await client.query(
+              `UPDATE wallet_transactions SET reference_id = $1 WHERE id = $2`,
+              [`REVERSED_${paymentId}`, walletTxId]
+            );
+          }
+        } else if (terminalNegativeStates.includes(nextStatus) && tx.reference_id === 'PENDING') {
+           // It failed before being paid, just mark as failed
+           await client.query(
+             `UPDATE wallet_transactions SET reference_id = $1 WHERE id = $2`,
+             [`FAILED_${paymentId}`, walletTxId]
+           );
+        }
+
+        await client.query('COMMIT');
+        return res.status(200).json({ success: true });
+      } catch (txErr) {
+        await client.query('ROLLBACK');
+        throw txErr;
       }
-      return res.status(200).json({ success: true });
     }
 
     const registrationId = referenceId;

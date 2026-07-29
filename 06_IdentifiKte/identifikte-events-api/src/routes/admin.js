@@ -77,6 +77,11 @@ router.get(
   getEventFinanceDashboard
 );
 router.get(
+  '/:eventId/audit-logs',
+  requirePermission(PERMISSIONS.STAFF_READ),
+  getEventAuditLogs
+);
+router.get(
   '/:eventId/exports/registrations',
   requirePermission(PERMISSIONS.REGISTRATIONS_READ),
   validateRequest(exportRegistrationsValidation),

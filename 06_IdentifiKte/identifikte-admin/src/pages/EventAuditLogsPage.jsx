@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
-import { Search, RefreshCw, ShieldAlert, Filter } from 'lucide-react';
+import { Search, RefreshCw, ShieldAlert, Filter, History } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import PageErrorBanner from '../components/PageErrorBanner';
 import { Card } from '../components/ui/Card';
@@ -23,6 +23,8 @@ const ACTION_LABELS = {
   deactivate_staff: 'Desactivar staff',
   mark_paid: 'Marcar pago',
   checkin_qr: 'Check-in QR',
+  reveal_medical_info: 'Ver info médica',
+  reset_staff_password: 'Reset contraseña',
 };
 
 const ENTITY_LABELS = {
@@ -31,6 +33,24 @@ const ENTITY_LABELS = {
   staff: 'Staff',
   registration: 'Inscripción',
 };
+
+const ACTION_OPTIONS = [
+  { value: '', label: 'Todas' },
+  { value: 'checkin_qr', label: 'Check-in QR' },
+  { value: 'mark_paid', label: 'Marcar pago' },
+  { value: 'create_staff', label: 'Crear staff' },
+  { value: 'edit_staff', label: 'Editar staff' },
+  { value: 'deactivate_staff', label: 'Desactivar staff' },
+  { value: 'reset_staff_password', label: 'Reset contraseña' },
+  { value: 'reveal_medical_info', label: 'Ver info médica' },
+];
+
+const ROLE_OPTIONS = [
+  { value: '', label: 'Todos' },
+  { value: 'owner', label: 'Owner' },
+  { value: 'admin', label: 'Admin' },
+  { value: 'staff', label: 'Staff' },
+];
 
 const formatDateTime = (value) => {
   if (!value) return '—';
@@ -45,7 +65,8 @@ const formatDateTime = (value) => {
 const getBadgeVariant = (action) => {
   if (['login', 'create_event', 'create_staff'].includes(action)) return 'success';
   if (['logout', 'archive_event', 'deactivate_staff'].includes(action)) return 'warning';
-  if (['mark_paid', 'checkin_qr'].includes(action)) return 'primary';
+  if (['checkin_qr'].includes(action)) return 'primary';
+  if (['mark_paid'].includes(action)) return 'success';
   return 'default';
 };
 
@@ -72,13 +93,34 @@ export default function EventAuditLogsPage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ page: 1, limit: 50, total: 0, totalPages: 0 });
-  const [search, setSearch] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [filters, setFilters] = useState({
+    search: '',
+    action: '',
+    role: '',
+    fromDate: '',
+    toDate: '',
+  });
+
+  const toDateStart = (d) => d ? `${d}T00:00:00.000Z` : undefined;
+  const toDateEnd   = (d) => d ? `${d}T23:59:59.999Z` : undefined;
 
   const queryParams = useMemo(() => ({
     page,
     limit: 50,
-    search: search || undefined,
-  }), [page, search]);
+    search: filters.search || undefined,
+    action: filters.action || undefined,
+    role: filters.role || undefined,
+    from: toDateStart(filters.fromDate) || undefined,
+    to: toDateEnd(filters.toDate) || undefined,
+  }), [page, filters]);
+
+  const resetFilters = () => {
+    setFilters({ search: '', action: '', role: '', fromDate: '', toDate: '' });
+    setPage(1);
+  };
+
+  const hasActiveFilters = Object.values(filters).some(Boolean);
 
   useEffect(() => {
     let cancelled = false;
@@ -112,38 +154,117 @@ export default function EventAuditLogsPage() {
     <div className="flex h-screen bg-surface-overlay page-transition-enter overflow-hidden">
       <Sidebar />
       <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto">
+
+        {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
           <div>
             <h1 className="text-3xl font-black tracking-tight text-text-primary">Auditoría del Evento</h1>
-            <p className="text-text-secondary mt-1.5 font-medium">Historial de acciones de tu equipo.</p>
+            <p className="text-text-secondary mt-1.5 font-medium">Historial de acciones de tu equipo en este evento.</p>
           </div>
-          <Button variant="secondary" onClick={() => setRefreshKey((value) => value + 1)} disabled={loading}>
-            <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+          <Button variant="secondary" onClick={() => setRefreshKey((v) => v + 1)} disabled={loading}>
+            <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
             Actualizar
           </Button>
         </div>
 
         {error && <PageErrorBanner message={error} className="mb-6" />}
 
-        <Card elevated className="flex flex-col h-full md:h-[calc(100vh-200px)]">
-          <div className="p-4 border-b border-border-default bg-surface-elevated rounded-t-xl">
-            <div className="flex items-center gap-4">
-              <div className="relative w-full max-w-sm">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-tertiary" />
-                <Input
-                  type="text"
-                  placeholder="Buscar usuario o acción..."
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setPage(1);
-                  }}
-                  className="pl-9 h-10 w-full"
-                />
-              </div>
+        {/* Hero Card */}
+        <div className="bg-surface-base border border-border-default rounded-[24px] p-6 lg:p-8 mb-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8 shadow-sm">
+          <div className="flex items-start gap-5">
+            <div className="w-14 h-14 rounded-2xl bg-brand-primary text-text-inverse flex items-center justify-center shrink-0 shadow-md">
+              <History size={26} strokeWidth={2.5} />
+            </div>
+            <div>
+              <h2 className="text-2xl font-bold text-text-primary mb-1.5">Registro de actividad</h2>
+              <p className="text-text-secondary max-w-2xl font-medium leading-relaxed">
+                Cada escaneo, pago, acción de staff y modificación queda registrado con su usuario, rol, fecha e IP.
+              </p>
+            </div>
+          </div>
+          <div className="flex gap-4 w-full lg:w-auto">
+            <div className="flex-1 lg:min-w-[140px] p-4 bg-surface-elevated border border-border-subtle rounded-xl shadow-sm">
+              <span className="block text-3xl font-black text-text-primary tracking-tight">{pagination.total.toLocaleString('es-AR')}</span>
+              <span className="block text-[11px] font-bold text-text-secondary mt-1 uppercase tracking-widest">Acciones registradas</span>
+            </div>
+            <div className="flex-1 lg:min-w-[140px] p-4 bg-surface-elevated border border-border-subtle rounded-xl shadow-sm">
+              <span className="block text-3xl font-black text-text-primary tracking-tight">{pagination.totalPages || 0}</span>
+              <span className="block text-[11px] font-bold text-text-secondary mt-1 uppercase tracking-widest">Páginas</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Filters */}
+        <Card className="mb-6 bg-surface-elevated">
+          <div className="flex items-center justify-between p-4 border-b border-border-default">
+            <div className="flex items-center gap-2 text-text-primary">
+              <Filter size={18} />
+              <h2 className="font-semibold">Filtros</h2>
+              {hasActiveFilters && (
+                <span className="ml-1 px-2 py-0.5 rounded-full text-xs font-bold bg-brand-primary text-text-inverse">Activos</span>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" size="compact" onClick={resetFilters}>Limpiar</Button>
+              <Button variant="ghost" size="compact" onClick={() => setFiltersOpen((v) => !v)}>
+                {filtersOpen ? 'Ocultar' : 'Mostrar'}
+              </Button>
             </div>
           </div>
 
+          {filtersOpen && (
+            <div className="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium text-text-primary">Buscar</label>
+                <div className="relative">
+                  <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary pointer-events-none" />
+                  <Input
+                    type="text"
+                    placeholder="Usuario, acción..."
+                    value={filters.search}
+                    onChange={(e) => { setFilters((f) => ({ ...f, search: e.target.value })); setPage(1); }}
+                    className="pl-9"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium text-text-primary">Acción</label>
+                <select
+                  value={filters.action}
+                  onChange={(e) => { setFilters((f) => ({ ...f, action: e.target.value })); setPage(1); }}
+                  className="w-full h-10 rounded-lg border border-border-default bg-surface-base text-text-primary px-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                >
+                  {ACTION_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium text-text-primary">Rol</label>
+                <select
+                  value={filters.role}
+                  onChange={(e) => { setFilters((f) => ({ ...f, role: e.target.value })); setPage(1); }}
+                  className="w-full h-10 rounded-lg border border-border-default bg-surface-base text-text-primary px-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                >
+                  {ROLE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium text-text-primary">Desde</label>
+                <Input type="date" value={filters.fromDate} onChange={(e) => { setFilters((f) => ({ ...f, fromDate: e.target.value })); setPage(1); }} />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium text-text-primary">Hasta</label>
+                <Input type="date" value={filters.toDate} onChange={(e) => { setFilters((f) => ({ ...f, toDate: e.target.value })); setPage(1); }} />
+              </div>
+            </div>
+          )}
+        </Card>
+
+        {/* Table */}
+        <Card elevated className="flex flex-col h-full md:h-[calc(100vh-580px)]">
           {loading && logs.length === 0 ? (
             <div className="flex-1 flex items-center justify-center p-12">
               <Loader size="lg" />
@@ -153,7 +274,7 @@ export default function EventAuditLogsPage() {
               <EmptyState
                 icon={ShieldAlert}
                 title="Sin resultados"
-                description={search ? "No se encontraron logs que coincidan con tu búsqueda." : "Aún no hay acciones registradas."}
+                description={hasActiveFilters ? 'No hay logs que coincidan con los filtros.' : 'Aún no hay acciones registradas para este evento.'}
               />
             </div>
           ) : (
@@ -191,7 +312,7 @@ export default function EventAuditLogsPage() {
                         </Badge>
                       </td>
                       <td className="px-6 py-4 font-medium">{ENTITY_LABELS[log.entity] || log.entity}</td>
-                      <td className="px-6 py-4 text-xs font-mono text-text-tertiary break-words">{log.entity_id || '—'}</td>
+                      <td className="px-6 py-4 text-xs font-mono text-text-tertiary break-words max-w-[180px] truncate" title={log.entity_id}>{log.entity_id || '—'}</td>
                       <td className="px-6 py-4 text-xs text-text-secondary max-w-[200px] truncate" title={detailsSummary(log.details)}>{detailsSummary(log.details)}</td>
                     </tr>
                   ))}
@@ -199,7 +320,7 @@ export default function EventAuditLogsPage() {
               </table>
             </div>
           )}
-          
+
           {!loading && logs.length > 0 && (
             <div className="flex flex-col md:flex-row items-center justify-between p-4 border-t border-border-default bg-surface-elevated gap-4">
               <span className="text-sm text-text-secondary">
@@ -219,6 +340,7 @@ export default function EventAuditLogsPage() {
             </div>
           )}
         </Card>
+
       </main>
     </div>
   );

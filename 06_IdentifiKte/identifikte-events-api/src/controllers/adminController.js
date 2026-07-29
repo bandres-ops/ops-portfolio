@@ -726,7 +726,7 @@ const uploadEventLogo = async (req, res, next) => {
 const getEventAuditLogs = async (req, res, next) => {
   try {
     const eventId = req.params.eventId;
-    const { page = 1, limit = 50, search } = req.query;
+    const { page = 1, limit = 50, search, action, role, from, to } = req.query;
     const offset = (page - 1) * limit;
 
     const conditions = ['a.event_id = $1'];
@@ -743,13 +743,30 @@ const getEventAuditLogs = async (req, res, next) => {
       idx++;
     }
 
+    if (action) {
+      conditions.push(`a.action = $${idx++}`);
+      params.push(action);
+    }
+
+    if (role) {
+      conditions.push(`a.role = $${idx++}`);
+      params.push(role);
+    }
+
+    if (from) {
+      conditions.push(`a.timestamp >= $${idx++}`);
+      params.push(from);
+    }
+
+    if (to) {
+      conditions.push(`a.timestamp <= $${idx++}`);
+      params.push(to);
+    }
+
     const where = `WHERE ${conditions.join(' AND ')}`;
 
     const countResult = await db.query(
-      `SELECT COUNT(*)
-       FROM audit_logs a
-       LEFT JOIN users u ON u.id = a.user_id
-       ${where}`,
+      `SELECT COUNT(*) FROM audit_logs a LEFT JOIN users u ON u.id = a.user_id ${where}`,
       params
     );
 
@@ -762,6 +779,7 @@ const getEventAuditLogs = async (req, res, next) => {
          a.entity,
          a.entity_id,
          a.timestamp,
+         a.details,
          u.full_name AS user_name,
          u.email AS user_email
        FROM audit_logs a
@@ -773,6 +791,7 @@ const getEventAuditLogs = async (req, res, next) => {
     );
 
     res.json({
+      success: true,
       data: result.rows,
       pagination: {
         total: parseInt(countResult.rows[0].count, 10),

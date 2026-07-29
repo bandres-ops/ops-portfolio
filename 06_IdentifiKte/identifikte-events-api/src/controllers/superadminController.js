@@ -331,8 +331,8 @@ const getAuditLogs = async (req, res, next) => {
     } = req.query;
 
     const offset = (page - 1) * limit;
-    // Excluir logs de staff para el Superadmin de forma segura contra valores NULL
-    const conditions = ["a.role IS DISTINCT FROM 'staff'"];
+    // SuperAdmin audit: solo acciones a nivel organización (sin event_id) y nunca del staff
+    const conditions = ["a.role IS DISTINCT FROM 'staff'", "a.event_id IS NULL"];
     const params = [];
     let idx = 1;
 

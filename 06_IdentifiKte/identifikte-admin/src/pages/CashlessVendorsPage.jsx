@@ -232,16 +232,17 @@ export default function CashlessVendorsPage() {
         </form>
       </Dialog>
 
-      <ConfirmDialog
-        isOpen={!!deleteTarget}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={handleDelete}
-        title="Eliminar Comercio"
-        message={`¿Estás seguro que deseas eliminar permanentemente a "${deleteTarget?.name}"? Ya no podrá cobrar en el evento.`}
-        confirmText="Eliminar"
-        confirmVariant="error"
-        loading={isDeleting}
-      />
+      {!!deleteTarget && (
+        <ConfirmDialog
+          onClose={() => setDeleteTarget(null)}
+          onConfirm={handleDelete}
+          title="Eliminar Comercio"
+          message={`¿Estás seguro que deseas eliminar permanentemente a "${deleteTarget?.name}"? Ya no podrá cobrar en el evento.`}
+          confirmLabel="Eliminar"
+          confirmVariant="danger"
+          loading={isDeleting}
+        />
+      )}
     </div>
   );
 }

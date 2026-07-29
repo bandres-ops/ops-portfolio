@@ -1,0 +1,50 @@
+name: Multi-Cloud PostgreSQL Backup (Neon -> R2)
+
+on:
+  schedule:
+    - cron: '0 2 * * *' # Run every day at 2:00 AM UTC
+  workflow_dispatch: # Allow manual trigger
+
+jobs:
+  backup:
+    name: Backup and Upload to Cloudflare R2
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-16
+
+      - name: Generate Backup Name
+        id: vars
+        run: |
+          TIMESTAMP=$(date +'%Y-%m-%d_%H-%M-%S')
+          echo "FILENAME=identifikte-backup-${TIMESTAMP}.dump" >> $GITHUB_ENV
+          echo "TIMESTAMP=${TIMESTAMP}" >> $GITHUB_ENV
+
+      - name: Execute pg_dump
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          echo "Starting backup of Neon Database..."
+          # Dump the database in custom format (-Fc), avoiding privilege warnings (-O -x)
+          pg_dump -d "$DATABASE_URL" -O -x -Fc -f ${{ env.FILENAME }}
+          echo "Backup completed: ${{ env.FILENAME }}"
+          ls -lh ${{ env.FILENAME }}
+
+      - name: Install AWS CLI
+        run: |
+          sudo apt-get install -y awscli
+
+      - name: Upload to Cloudflare R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+        run: |
+          echo "Uploading to Cloudflare R2..."
+          aws s3 cp ${{ env.FILENAME }} s3://$BUCKET_NAME/${{ env.FILENAME }} --endpoint-url $R2_ENDPOINT
+          echo "Upload complete!"

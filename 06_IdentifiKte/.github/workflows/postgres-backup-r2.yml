@@ -29,9 +29,9 @@ jobs:
         run: |
           echo "Starting backup of Neon Database..."
           # Dump the database in custom format (-Fc), avoiding privilege warnings (-O -x)
-          pg_dump -d "$DATABASE_URL" -O -x -Fc -f ${{ env.FILENAME }}
-          echo "Backup completed: ${{ env.FILENAME }}"
-          ls -lh ${{ env.FILENAME }}
+          pg_dump -d "$DATABASE_URL" -O -x -Fc -f "$FILENAME"
+          echo "Backup completed: $FILENAME"
+          ls -lh "$FILENAME"
 
       - name: Install AWS CLI
         run: |
@@ -46,5 +46,5 @@ jobs:
           BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
         run: |
           echo "Uploading to Cloudflare R2..."
-          aws s3 cp ${{ env.FILENAME }} s3://$BUCKET_NAME/${{ env.FILENAME }} --endpoint-url $R2_ENDPOINT
+          aws s3 cp "$FILENAME" "s3://$BUCKET_NAME/$FILENAME" --endpoint-url "$R2_ENDPOINT"
           echo "Upload complete!"

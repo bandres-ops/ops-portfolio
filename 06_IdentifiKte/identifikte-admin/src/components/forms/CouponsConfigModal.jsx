@@ -4,6 +4,7 @@ import { Button } from '../ui/Button';
 import { X, Trash2, Plus, Loader2, Tag, Calendar, Percent, DollarSign } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../../context/ToastContext';
+import { parse, isValid } from 'date-fns';
 
 export default function CouponsConfigModal({ eventId, onClose }) {
   const toast = useToast();
@@ -46,13 +47,32 @@ export default function CouponsConfigModal({ eventId, onClose }) {
     
     setCreating(true);
     try {
+      let parsedFrom = null;
+      let parsedUntil = null;
+      
+      const parseCustomDate = (dateString) => {
+        if (!dateString) return null;
+        const parsed = parse(dateString, 'dd/MM/yyyy HH:mm', new Date());
+        if (!isValid(parsed)) throw new Error(`Formato de fecha inválido. Usa el formato DD/MM/YYYY HH:MM (Ej: 30/12/2026 14:30)`);
+        return parsed.toISOString();
+      };
+      
+      try {
+        parsedFrom = parseCustomDate(newCoupon.valid_from);
+        parsedUntil = parseCustomDate(newCoupon.valid_until);
+      } catch (err) {
+        toast.error(err.message);
+        setCreating(false);
+        return;
+      }
+
       const payload = {
         ...newCoupon,
         code: newCoupon.code.toUpperCase(),
         discount_value: Number(newCoupon.discount_value),
         usage_limit: newCoupon.usage_limit ? Number(newCoupon.usage_limit) : null,
-        valid_from: newCoupon.valid_from ? new Date(newCoupon.valid_from).toISOString() : null,
-        valid_until: newCoupon.valid_until ? new Date(newCoupon.valid_until).toISOString() : null,
+        valid_from: parsedFrom,
+        valid_until: parsedUntil,
       };
 
       await api.post(`/api/admin/events/${eventId}/coupons`, payload);
@@ -174,7 +194,8 @@ export default function CouponsConfigModal({ eventId, onClose }) {
                   <Calendar size={12} /> Válido Desde (Opcional)
                 </label>
                 <input
-                  type="datetime-local"
+                  type="text"
+                  placeholder="DD/MM/YYYY HH:MM"
                   className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary"
                   value={newCoupon.valid_from}
                   onChange={(e) => setNewCoupon({ ...newCoupon, valid_from: e.target.value })}
@@ -186,7 +207,8 @@ export default function CouponsConfigModal({ eventId, onClose }) {
                   <Calendar size={12} /> Válido Hasta (Opcional)
                 </label>
                 <input
-                  type="datetime-local"
+                  type="text"
+                  placeholder="DD/MM/YYYY HH:MM"
                   className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary"
                   value={newCoupon.valid_until}
                   onChange={(e) => setNewCoupon({ ...newCoupon, valid_until: e.target.value })}
@@ -233,8 +255,8 @@ export default function CouponsConfigModal({ eventId, onClose }) {
                           {coupon.times_used} / {coupon.usage_limit || '∞'}
                         </td>
                         <td className="p-3 text-sm text-text-secondary">
-                          {coupon.valid_from ? new Date(coupon.valid_from).toLocaleDateString() : 'Siempre'} - 
-                          {coupon.valid_until ? new Date(coupon.valid_until).toLocaleDateString() : 'Siempre'}
+                          {coupon.valid_from ? new Date(coupon.valid_from).toLocaleString('es-AR') : 'Siempre'} - 
+                          {coupon.valid_until ? new Date(coupon.valid_until).toLocaleString('es-AR') : 'Siempre'}
                         </td>
                         <td className="p-3 text-right">
                           <button

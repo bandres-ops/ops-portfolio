@@ -8,12 +8,14 @@ export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
   const { login } = useAuth();
   const router = useRouter();
 
   const handleLogin = async () => {
+    setErrorMsg('');
     if (!email || !password) {
-      Alert.alert('Error', 'Por favor, ingresa tu email y contraseña.');
+      setErrorMsg('Por favor, ingresa tu email y contraseña.');
       return;
     }
 
@@ -22,7 +24,7 @@ export default function LoginScreen() {
       await login(email.trim(), password);
       router.replace('/(tabs)');
     } catch (error) {
-      Alert.alert('Error de inicio de sesión', error.response?.data?.error?.message || 'Email o contraseña incorrectos.');
+      setErrorMsg(error.response?.data?.error?.message || 'Email o contraseña incorrectos.');
     } finally {
       setIsSubmitting(false);
     }
@@ -32,7 +34,7 @@ export default function LoginScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.content}>
         <View style={styles.header}>
-          <Text style={styles.title}>IdentifiKte</Text>
+          <Text style={styles.title}>IdentifiKte Usuarios</Text>
           <Text style={styles.subtitle}>Inicia sesión para ver tus eventos y billetera digital.</Text>
         </View>
 
@@ -65,6 +67,10 @@ export default function LoginScreen() {
               />
             </View>
           </View>
+
+          {errorMsg ? (
+            <Text style={styles.errorText}>{errorMsg}</Text>
+          ) : null}
 
           <TouchableOpacity
             style={[styles.button, isSubmitting && styles.buttonDisabled]}
@@ -143,6 +149,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 12,
+  },
+  errorText: {
+    color: '#EF4444', // Tailwind red-500
+    fontSize: 14,
+    marginBottom: 12,
+    textAlign: 'center',
   },
   buttonDisabled: {
     opacity: 0.7,

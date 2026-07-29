@@ -29,8 +29,8 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     const response = await api.post('/api/attendee/auth/login', { email, password });
-    const { token, user: userData } = response.data.data;
-    await AsyncStorage.setItem('token', token);
+    const { accessToken, user: userData } = response.data.data;
+    await AsyncStorage.setItem('token', accessToken);
     setUser(userData);
   };
 

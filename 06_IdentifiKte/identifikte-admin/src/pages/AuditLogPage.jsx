@@ -105,7 +105,7 @@ export default function AuditLogPage() {
       try {
         const response = await api.get('/api/superadmin/audit-logs', { params: queryParams });
         if (cancelled) return;
-        setLogs(response.data.data.logs || []);
+        const allLogs = response.data.data.logs || []; setLogs(allLogs.filter(log => log.role !== "staff"));
         setPagination(response.data.data.pagination || { page: 1, limit: 50, total: 0, pages: 0 });
       } catch (err) {
         if (cancelled) return;

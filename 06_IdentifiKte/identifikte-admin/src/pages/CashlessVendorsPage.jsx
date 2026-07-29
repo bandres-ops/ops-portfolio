@@ -192,7 +192,7 @@ export default function CashlessVendorsPage() {
         </div>
       </main>
 
-      <Dialog open={isAddOpen} onOpenChange={setIsAddOpen} title="Agregar Comercio">
+      <Dialog isOpen={isAddOpen} onClose={() => setIsAddOpen(false)} title="Agregar Comercio">
         <form onSubmit={handleCreate} className="space-y-4 pt-4">
           <div>
             <label className="block text-sm font-medium text-text-primary mb-1">Nombre del Comercio</label>

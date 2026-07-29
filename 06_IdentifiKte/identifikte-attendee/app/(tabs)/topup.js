@@ -1,103 +1,123 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, TextInput, Alert, ActivityIndicator } from 'react-native';
-import * as Linking from 'expo-linking';
-import { CreditCard, Banknote } from 'lucide-react-native';
+import { View, Text, StyleSheet, SafeAreaView, TextInput, TouchableOpacity, ActivityIndicator, Alert, Linking, ScrollView } from 'react-native';
+import { useEventContext } from '../../context/EventContext';
+import api from '../../utils/api';
+import { PlusCircle, Wallet, CreditCard } from 'lucide-react-native';
 
-const PRESET_AMOUNTS = [1000, 2000, 5000, 10000];
+const PREDEFINED_AMOUNTS = [5000, 10000, 20000];
 
 export default function TopupScreen() {
+  const { selectedEventId } = useEventContext();
   const [amount, setAmount] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handleTopup = async () => {
-    const numAmount = parseInt(amount.replace(/\D/g, ''), 10);
-    if (!numAmount || numAmount < 500) {
-      Alert.alert('Monto Inválido', 'El monto mínimo de recarga es de $500.');
+    const numAmount = parseFloat(amount);
+    if (!numAmount || numAmount <= 0) {
+      Alert.alert('Monto inválido', 'Por favor, ingresa un monto válido mayor a 0.');
+      return;
+    }
+
+    if (!selectedEventId) {
+      Alert.alert('Error', 'No has seleccionado un evento.');
       return;
     }
 
     setLoading(true);
     try {
-      // Simular llamada al backend para obtener link de pago
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      const response = await api.post(`/api/attendee/profile/wallet/cashless/${selectedEventId}/topup`, {
+        amount: numAmount
+      });
+
+      const { paymentPreference } = response.data.data;
       
-      // Mock Mercado Pago link (en producción usaría el `init_point` que devuelve la API)
-      const mockInitPoint = `https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=mock-pref-id-${numAmount}`;
-      
-      Alert.alert(
-        'Redirección a Mercado Pago',
-        'Serás redirigido a la pasarela de pagos. Tu saldo se actualizará automáticamente una vez completado el pago.',
-        [
-          { text: 'Cancelar', style: 'cancel', onPress: () => setLoading(false) },
-          { 
-            text: 'Ir a pagar', 
-            onPress: () => {
-              Linking.openURL(mockInitPoint);
-              setLoading(false);
-              setAmount('');
-            }
-          }
-        ]
-      );
+      // Mercado Pago usually returns init_point or sandbox_init_point
+      // The backend should ideally pass checkoutUrl directly
+      const url = paymentPreference?.checkoutUrl || paymentPreference?.init_point || paymentPreference?.sandbox_init_point;
+
+      if (url) {
+        // Open the URL in the device's default browser for the best security and UX
+        await Linking.openURL(url);
+      } else {
+        Alert.alert('Error', 'No se pudo generar el link de pago.');
+      }
     } catch (error) {
+      console.error('Error in topup:', error);
+      Alert.alert('Error', 'Hubo un problema al intentar procesar la recarga.');
+    } finally {
       setLoading(false);
-      Alert.alert('Error', 'Hubo un problema al inicializar el pago.');
+      setAmount('');
     }
   };
 
+  if (!selectedEventId) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.emptyState}>
+          <Wallet size={48} color="#CBD5E1" />
+          <Text style={styles.emptyTitle}>Selecciona un evento</Text>
+          <Text style={styles.emptySubtitle}>Ve a la pestaña Eventos y selecciona uno para recargar tu billetera digital.</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <View style={styles.iconCircle}>
-          <CreditCard size={32} color="#2563EB" />
-        </View>
-        <Text style={styles.title}>Recargar Saldo</Text>
-        <Text style={styles.subtitle}>Carga dinero a tu pulsera para consumir en el evento sin hacer filas.</Text>
-      </View>
-
-      <View style={styles.formContainer}>
-        <Text style={styles.label}>¿Cuánto deseas recargar?</Text>
-        <View style={styles.inputWrapper}>
-          <Text style={styles.currencySymbol}>$</Text>
-          <TextInput
-            style={styles.input}
-            keyboardType="number-pad"
-            placeholder="0"
-            value={amount}
-            onChangeText={setAmount}
-            maxLength={6}
-          />
+      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+        <View style={styles.header}>
+          <Text style={styles.title}>Recargar Saldo</Text>
+          <Text style={styles.subtitle}>Agrega dinero a tu billetera para comprar comida y bebida sin usar efectivo.</Text>
         </View>
 
-        <View style={styles.presetsGrid}>
-          {PRESET_AMOUNTS.map((preset) => (
-            <TouchableOpacity 
-              key={preset} 
-              style={styles.presetButton}
-              onPress={() => setAmount(preset.toString())}
-            >
-              <Text style={styles.presetText}>${preset.toLocaleString('es-AR')}</Text>
-            </TouchableOpacity>
-          ))}
+        <View style={styles.card}>
+          <Text style={styles.label}>Ingresa el monto a recargar</Text>
+          <View style={styles.inputContainer}>
+            <Text style={styles.currencySymbol}>$</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="0"
+              keyboardType="numeric"
+              value={amount}
+              onChangeText={setAmount}
+              editable={!loading}
+            />
+          </View>
+
+          <View style={styles.presetContainer}>
+            {PREDEFINED_AMOUNTS.map((preset) => (
+              <TouchableOpacity
+                key={preset}
+                style={styles.presetButton}
+                onPress={() => setAmount(preset.toString())}
+                disabled={loading}
+              >
+                <Text style={styles.presetText}>${preset.toLocaleString('es-AR')}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <View style={styles.infoBox}>
+            <CreditCard size={20} color="#2563EB" />
+            <Text style={styles.infoText}>
+              Serás redirigido a Mercado Pago para completar la transacción de forma 100% segura.
+            </Text>
+          </View>
         </View>
-      </View>
+      </ScrollView>
 
       <View style={styles.footer}>
-        <TouchableOpacity 
-          style={[styles.payButton, loading && styles.payButtonDisabled]} 
+        <TouchableOpacity
+          style={[styles.button, loading && styles.buttonDisabled]}
           onPress={handleTopup}
           disabled={loading || !amount}
         >
           {loading ? (
-            <ActivityIndicator color="white" />
+            <ActivityIndicator color="#FFFFFF" />
           ) : (
-            <Text style={styles.payButtonText}>Ir a Pagar</Text>
+            <Text style={styles.buttonText}>Recargar ${amount ? parseFloat(amount).toLocaleString('es-AR') : '0'}</Text>
           )}
         </TouchableOpacity>
-        <View style={styles.securePayment}>
-          <Banknote size={16} color="#64748B" />
-          <Text style={styles.secureText}>Pagos seguros procesados por Mercado Pago</Text>
-        </View>
       </View>
     </SafeAreaView>
   );
@@ -108,38 +128,32 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F8FAFC',
   },
-  header: {
-    alignItems: 'center',
-    padding: 32,
-    backgroundColor: 'white',
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+  scrollContent: {
+    padding: 24,
   },
-  iconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: '#EFF6FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
+  header: {
+    marginBottom: 32,
   },
   title: {
-    fontSize: 24,
-    fontWeight: '700',
+    fontSize: 28,
+    fontWeight: 'bold',
     color: '#0F172A',
     marginBottom: 8,
   },
   subtitle: {
-    fontSize: 15,
+    fontSize: 16,
     color: '#64748B',
-    textAlign: 'center',
-    lineHeight: 22,
-    paddingHorizontal: 24,
+    lineHeight: 24,
   },
-  formContainer: {
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
     padding: 24,
-    flex: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 12,
+    elevation: 4,
   },
   label: {
     fontSize: 16,
@@ -147,85 +161,98 @@ const styles = StyleSheet.create({
     color: '#334155',
     marginBottom: 16,
   },
-  inputWrapper: {
+  inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'white',
-    borderRadius: 16,
-    paddingHorizontal: 24,
     borderWidth: 2,
     borderColor: '#E2E8F0',
+    borderRadius: 16,
+    paddingHorizontal: 20,
+    height: 72,
     marginBottom: 24,
   },
   currencySymbol: {
     fontSize: 32,
-    fontWeight: '700',
+    fontWeight: 'bold',
     color: '#0F172A',
     marginRight: 8,
   },
   input: {
     flex: 1,
-    fontSize: 40,
-    fontWeight: '700',
+    fontSize: 36,
+    fontWeight: 'bold',
     color: '#0F172A',
-    paddingVertical: 16,
   },
-  presetsGrid: {
+  presetContainer: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
+    justifyContent: 'space-between',
+    marginBottom: 24,
   },
   presetButton: {
     flex: 1,
-    minWidth: '45%',
-    backgroundColor: 'white',
-    paddingVertical: 16,
+    backgroundColor: '#F1F5F9',
+    paddingVertical: 12,
     borderRadius: 12,
+    marginHorizontal: 4,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
   },
   presetText: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '600',
-    color: '#2563EB',
+    color: '#475569',
+  },
+  infoBox: {
+    flexDirection: 'row',
+    backgroundColor: '#EFF6FF',
+    padding: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    gap: 12,
+  },
+  infoText: {
+    flex: 1,
+    fontSize: 13,
+    color: '#1E3A8A',
+    lineHeight: 20,
   },
   footer: {
     padding: 24,
-    backgroundColor: 'white',
+    backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: '#E2E8F0',
   },
-  payButton: {
+  button: {
     backgroundColor: '#2563EB',
-    paddingVertical: 18,
+    height: 56,
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#2563EB',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 4,
   },
-  payButtonDisabled: {
-    backgroundColor: '#93C5FD',
-    shadowOpacity: 0,
+  buttonDisabled: {
+    backgroundColor: '#94A3B8',
   },
-  payButtonText: {
-    color: 'white',
+  buttonText: {
+    color: '#FFFFFF',
     fontSize: 18,
-    fontWeight: '700',
+    fontWeight: 'bold',
   },
-  securePayment: {
-    flexDirection: 'row',
+  emptyState: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 16,
-    gap: 8,
+    padding: 40,
   },
-  secureText: {
-    fontSize: 12,
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#475569',
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  emptySubtitle: {
+    fontSize: 14,
     color: '#64748B',
+    textAlign: 'center',
+    lineHeight: 20,
   },
 });

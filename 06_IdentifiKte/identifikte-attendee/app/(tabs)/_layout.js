@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Wallet, PlusCircle, History } from 'lucide-react-native';
+import { Wallet, PlusCircle, History, Trophy } from 'lucide-react-native';
 
 export default function TabLayout() {
   return (
@@ -10,6 +10,13 @@ export default function TabLayout() {
         tabBarInactiveTintColor: '#64748B',
       }}
     >
+      <Tabs.Screen
+        name="races"
+        options={{
+          title: 'Eventos',
+          tabBarIcon: ({ color }) => <Trophy size={24} color={color} />,
+        }}
+      />
       <Tabs.Screen
         name="index"
         options={{

@@ -1,79 +1,42 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, FlatList, ActivityIndicator } from 'react-native';
-import { Store, PlusCircle, Calendar, History } from 'lucide-react-native';
-
-const MOCK_TRANSACTIONS = [
-  {
-    id: '1',
-    type: 'purchase',
-    amount: -1500,
-    vendorName: 'Hamburguesas Carlitos',
-    date: '2026-07-28T20:30:00Z',
-  },
-  {
-    id: '2',
-    type: 'purchase',
-    amount: -800,
-    vendorName: 'Bebidas Refresh',
-    date: '2026-07-28T19:45:00Z',
-  },
-  {
-    id: '3',
-    type: 'topup',
-    amount: 5000,
-    vendorName: 'Mercado Pago (Recarga)',
-    date: '2026-07-28T18:00:00Z',
-  },
-];
+import React, { useState, useEffect, useCallback } from 'react';
+import { View, Text, StyleSheet, SafeAreaView, ActivityIndicator, FlatList, RefreshControl } from 'react-native';
+import { useEventContext } from '../../context/EventContext';
+import api from '../../utils/api';
+import { History, ArrowDownLeft, ArrowUpRight, Clock } from 'lucide-react-native';
 
 export default function HistoryScreen() {
-  const [loading, setLoading] = useState(true);
+  const { selectedEventId } = useEventContext();
   const [transactions, setTransactions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const fetchTransactions = useCallback(async () => {
+    if (!selectedEventId) {
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
+    try {
+      const response = await api.get(`/api/attendee/profile/wallet/cashless/${selectedEventId}/transactions`);
+      setTransactions(response.data.data || []);
+    } catch (error) {
+      console.error('Error fetching transactions:', error);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [selectedEventId]);
 
   useEffect(() => {
-    // Simulando carga de datos desde el backend
-    setTimeout(() => {
-      setTransactions(MOCK_TRANSACTIONS);
-      setLoading(false);
-    }, 1000);
-  }, []);
+    fetchTransactions();
+  }, [fetchTransactions]);
 
-  const renderItem = ({ item }) => {
-    const isTopup = item.type === 'topup';
-    
-    return (
-      <View style={styles.transactionCard}>
-        <View style={[styles.iconBox, isTopup ? styles.iconBoxTopup : styles.iconBoxPurchase]}>
-          {isTopup ? (
-            <PlusCircle size={24} color="#16A34A" />
-          ) : (
-            <Store size={24} color="#2563EB" />
-          )}
-        </View>
-        
-        <View style={styles.transactionInfo}>
-          <Text style={styles.vendorName}>{item.vendorName}</Text>
-          <View style={styles.dateWrapper}>
-            <Calendar size={14} color="#64748B" />
-            <Text style={styles.dateText}>
-              {new Date(item.date).toLocaleString('es-AR', {
-                day: '2-digit',
-                month: 'short',
-                hour: '2-digit',
-                minute: '2-digit'
-              })}
-            </Text>
-          </View>
-        </View>
-        
-        <Text style={[styles.amount, isTopup ? styles.amountPositive : styles.amountNegative]}>
-          {isTopup ? '+' : ''}${Math.abs(item.amount).toLocaleString('es-AR')}
-        </Text>
-      </View>
-    );
+  const onRefresh = () => {
+    setRefreshing(true);
+    fetchTransactions();
   };
 
-  if (loading) {
+  if (loading && !refreshing) {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color="#2563EB" />
@@ -81,24 +44,65 @@ export default function HistoryScreen() {
     );
   }
 
+  if (!selectedEventId) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.emptyState}>
+          <History size={48} color="#CBD5E1" />
+          <Text style={styles.emptyTitle}>Selecciona un evento</Text>
+          <Text style={styles.emptySubtitle}>Ve a la pestaña Eventos y selecciona uno para ver tu historial de transacciones.</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const renderTransaction = ({ item }) => {
+    // Assuming TOPUP is positive/incoming, and SPEND is negative/outgoing
+    const isTopup = item.type === 'TOPUP';
+    
+    return (
+      <View style={styles.transactionCard}>
+        <View style={[styles.iconContainer, isTopup ? styles.iconTopup : styles.iconSpend]}>
+          {isTopup ? (
+            <ArrowDownLeft size={24} color="#16A34A" />
+          ) : (
+            <ArrowUpRight size={24} color="#DC2626" />
+          )}
+        </View>
+        <View style={styles.transactionInfo}>
+          <Text style={styles.transactionTitle}>
+            {isTopup ? 'Recarga de Saldo' : 'Consumo (Comercio)'}
+          </Text>
+          <View style={styles.dateRow}>
+            <Clock size={12} color="#64748B" />
+            <Text style={styles.transactionDate}>
+              {new Date(item.created_at).toLocaleString('es-AR')}
+            </Text>
+          </View>
+        </View>
+        <View style={styles.amountContainer}>
+          <Text style={[styles.transactionAmount, isTopup ? styles.amountPositive : styles.amountNegative]}>
+            {isTopup ? '+' : '-'}${Math.abs(parseFloat(item.amount)).toLocaleString('es-AR')}
+          </Text>
+          <Text style={styles.statusText}>{item.reference_id === 'PENDING' ? 'Pendiente' : 'Aprobado'}</Text>
+        </View>
+      </View>
+    );
+  };
+
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Historial de Movimientos</Text>
-        <Text style={styles.subtitle}>Tus últimas recargas y consumos</Text>
-      </View>
-
       <FlatList
         data={transactions}
         keyExtractor={(item) => item.id}
-        renderItem={renderItem}
+        renderItem={renderTransaction}
         contentContainerStyle={styles.listContainer}
-        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <History size={48} color="#CBD5E1" />
             <Text style={styles.emptyTitle}>Sin movimientos</Text>
-            <Text style={styles.emptyDesc}>No has realizado recargas ni consumos aún.</Text>
+            <Text style={styles.emptySubtitle}>Aún no has realizado recargas ni consumos en este evento.</Text>
           </View>
         }
       />
@@ -116,22 +120,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  header: {
-    padding: 24,
-    backgroundColor: 'white',
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#0F172A',
-    marginBottom: 4,
-  },
-  subtitle: {
-    fontSize: 15,
-    color: '#64748B',
-  },
   listContainer: {
     padding: 16,
     gap: 12,
@@ -139,53 +127,50 @@ const styles = StyleSheet.create({
   transactionCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'white',
+    backgroundColor: '#FFFFFF',
     padding: 16,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
+    borderColor: '#E2E8F0',
   },
-  iconBox: {
+  iconContainer: {
     width: 48,
     height: 48,
-    borderRadius: 12,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 16,
   },
-  iconBoxTopup: {
+  iconTopup: {
     backgroundColor: '#DCFCE7',
   },
-  iconBoxPurchase: {
-    backgroundColor: '#EFF6FF',
+  iconSpend: {
+    backgroundColor: '#FEE2E2',
   },
   transactionInfo: {
     flex: 1,
   },
-  vendorName: {
+  transactionTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#1E293B',
+    color: '#0F172A',
     marginBottom: 4,
   },
-  dateWrapper: {
+  dateRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
   },
-  dateText: {
-    fontSize: 13,
+  transactionDate: {
+    fontSize: 12,
     color: '#64748B',
-    textTransform: 'capitalize',
   },
-  amount: {
-    fontSize: 18,
-    fontWeight: '700',
+  amountContainer: {
+    alignItems: 'flex-end',
+  },
+  transactionAmount: {
+    fontSize: 16,
+    fontWeight: 'bold',
   },
   amountPositive: {
     color: '#16A34A',
@@ -193,21 +178,29 @@ const styles = StyleSheet.create({
   amountNegative: {
     color: '#0F172A',
   },
+  statusText: {
+    fontSize: 12,
+    color: '#64748B',
+    marginTop: 4,
+  },
   emptyState: {
-    padding: 48,
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    padding: 40,
+    marginTop: 60,
   },
   emptyTitle: {
     fontSize: 18,
-    fontWeight: '600',
-    color: '#334155',
+    fontWeight: 'bold',
+    color: '#475569',
     marginTop: 16,
     marginBottom: 8,
   },
-  emptyDesc: {
+  emptySubtitle: {
     fontSize: 14,
     color: '#64748B',
     textAlign: 'center',
+    lineHeight: 20,
   },
 });

@@ -1,23 +1,47 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, ActivityIndicator, Dimensions } from 'react-native';
+import React, { useState, useEffect, useCallback } from 'react';
+import { View, Text, StyleSheet, SafeAreaView, ActivityIndicator, Dimensions, ScrollView, RefreshControl } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
+import { useAuth } from '../../context/AuthContext';
+import { useEventContext } from '../../context/EventContext';
+import api from '../../utils/api';
+import { Wallet } from 'lucide-react-native';
 
 const { width } = Dimensions.get('window');
 
 export default function WalletScreen() {
+  const { user } = useAuth();
+  const { selectedEventId } = useEventContext();
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [balance, setBalance] = useState(0);
-  const [qrValue, setQrValue] = useState('demo-qr-id-1234');
+
+  const fetchBalance = useCallback(async () => {
+    if (!selectedEventId) {
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
+    try {
+      const response = await api.get(`/api/attendee/profile/wallet/cashless/${selectedEventId}/balance`);
+      setBalance(parseFloat(response.data.data.balance || 0));
+    } catch (error) {
+      console.error('Error fetching balance:', error);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [selectedEventId]);
 
   useEffect(() => {
-    // Simulando carga de datos desde el backend
-    setTimeout(() => {
-      setBalance(4500);
-      setLoading(false);
-    }, 1000);
-  }, []);
+    fetchBalance();
+  }, [fetchBalance]);
 
-  if (loading) {
+  const onRefresh = () => {
+    setRefreshing(true);
+    fetchBalance();
+  };
+
+  if (loading && !refreshing) {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color="#2563EB" />
@@ -25,30 +49,50 @@ export default function WalletScreen() {
     );
   }
 
+  if (!selectedEventId) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.emptyState}>
+          <Wallet size={48} color="#CBD5E1" />
+          <Text style={styles.emptyTitle}>Selecciona un evento</Text>
+          <Text style={styles.emptySubtitle}>Ve a la pestaña Eventos y selecciona uno para ver tu billetera digital.</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // QR value can be simply the attendee's user ID for the scanner to charge
+  const qrValue = user?.id || 'invalid';
+
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.greeting}>Hola, Asistente</Text>
-        <Text style={styles.subtitle}>Esta es tu Billetera Digital</Text>
-      </View>
-
-      <View style={styles.balanceCard}>
-        <Text style={styles.balanceLabel}>Saldo Disponible</Text>
-        <Text style={styles.balanceAmount}>${balance.toLocaleString('es-AR')}</Text>
-      </View>
-
-      <View style={styles.qrContainer}>
-        <Text style={styles.qrInstruction}>Muestra este código para pagar</Text>
-        <View style={styles.qrWrapper}>
-          <QRCode
-            value={qrValue}
-            size={width * 0.65}
-            color="#0F172A"
-            backgroundColor="white"
-          />
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      >
+        <View style={styles.header}>
+          <Text style={styles.greeting}>Hola, {user?.full_name?.split(' ')[0]}</Text>
+          <Text style={styles.subtitle}>Esta es tu Billetera Digital</Text>
         </View>
-        <Text style={styles.qrCodeText}>{qrValue}</Text>
-      </View>
+
+        <View style={styles.balanceCard}>
+          <Text style={styles.balanceLabel}>Saldo Disponible</Text>
+          <Text style={styles.balanceAmount}>${balance.toLocaleString('es-AR')}</Text>
+        </View>
+
+        <View style={styles.qrContainer}>
+          <Text style={styles.qrInstruction}>Muestra este código para pagar</Text>
+          <View style={styles.qrWrapper}>
+            <QRCode
+              value={qrValue}
+              size={width * 0.65}
+              color="#0F172A"
+              backgroundColor="white"
+            />
+          </View>
+          <Text style={styles.qrCodeText}>Tu código de pago seguro</Text>
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -58,6 +102,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F8FAFC',
   },
+  scrollContent: {
+    paddingBottom: 40,
+  },
   center: {
     flex: 1,
     justifyContent: 'center',
@@ -65,11 +112,11 @@ const styles = StyleSheet.create({
   },
   header: {
     padding: 24,
-    paddingTop: 32,
+    paddingTop: 16,
   },
   greeting: {
     fontSize: 24,
-    fontWeight: '700',
+    fontWeight: 'bold',
     color: '#0F172A',
   },
   subtitle: {
@@ -78,66 +125,79 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   balanceCard: {
-    backgroundColor: '#2563EB',
     marginHorizontal: 24,
-    borderRadius: 16,
+    backgroundColor: '#2563EB',
+    borderRadius: 20,
     padding: 24,
     shadowColor: '#2563EB',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.2,
+    shadowRadius: 12,
     elevation: 8,
-    alignItems: 'center',
   },
   balanceLabel: {
     color: '#BFDBFE',
     fontSize: 14,
     fontWeight: '500',
-    textTransform: 'uppercase',
-    letterSpacing: 1,
+    marginBottom: 8,
   },
   balanceAmount: {
-    color: 'white',
-    fontSize: 48,
-    fontWeight: '800',
-    marginTop: 8,
+    color: '#FFFFFF',
+    fontSize: 36,
+    fontWeight: 'bold',
   },
   qrContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    margin: 24,
     marginTop: 32,
-    backgroundColor: 'white',
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-    padding: 24,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 32,
+    alignItems: 'center',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.05,
     shadowRadius: 12,
     elevation: 4,
   },
   qrInstruction: {
     fontSize: 16,
-    color: '#475569',
+    fontWeight: '600',
+    color: '#0F172A',
     marginBottom: 24,
-    fontWeight: '500',
   },
   qrWrapper: {
-    padding: 24,
-    backgroundColor: 'white',
-    borderRadius: 24,
+    padding: 16,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
-    shadowRadius: 24,
-    elevation: 8,
+    shadowRadius: 8,
+    elevation: 4,
   },
   qrCodeText: {
     marginTop: 24,
     fontSize: 14,
-    color: '#94A3B8',
-    fontFamily: 'monospace',
-    letterSpacing: 2,
+    color: '#64748B',
+    textAlign: 'center',
+  },
+  emptyState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 40,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#475569',
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  emptySubtitle: {
+    fontSize: 14,
+    color: '#64748B',
+    textAlign: 'center',
+    lineHeight: 20,
   },
 });

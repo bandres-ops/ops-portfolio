@@ -18,6 +18,12 @@ const {
   uploadEventLogo,
   auditMedicalReveal,
 } = require('../controllers/adminController');
+const {
+  getVendorProfile,
+  chargeWallet,
+  createVendor,
+  getVendors
+} = require('../controllers/cashlessController');
 const { getEventFinanceDashboard } = require('../controllers/financeController');
 const {
   exportRegistrations,
@@ -91,6 +97,12 @@ router.post('/:eventId/registrations/:regId/mark-paid', requirePermission(PERMIS
 router.post('/:eventId/registrations/:regId/resend-qr', requirePermission(PERMISSIONS.REGISTRATIONS_MARK_PAID), validateRequest(resendRegistrationQrValidation), resendRegistrationQr);
 router.post('/:eventId/scanner/:regId/audit-medical', requireStaffAccess, auditAction({ action: 'reveal_medical_info', entity: 'registration', getEntityId: (req) => req.params.regId }), auditMedicalReveal);
 router.post('/:eventId/scanner/scan', requireStaffAccess, requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(scanRegistrationValidation), auditAction({ action: 'checkin_qr', entity: 'registration' }), scanRegistration);
+
+// Cashless (Admin & Scanner)
+router.get('/:eventId/cashless/vendors', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), getVendors);
+router.post('/:eventId/cashless/vendors', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), createVendor);
+router.get('/:eventId/scanner/cashless/profile', requireStaffAccess, getVendorProfile);
+router.post('/:eventId/scanner/cashless/charge', requireStaffAccess, chargeWallet);
 router.delete('/:eventId/registrations/:regId', requirePermission(PERMISSIONS.REGISTRATIONS_CANCEL), validateRequest(cancelRegistrationValidation), cancelRegistration);
 router.delete('/:eventId/registrations/:regId/delete', requirePermission(PERMISSIONS.REGISTRATIONS_CANCEL), validateRequest(cancelRegistrationValidation), deleteRegistration);
 router.get('/:eventId/form-schema', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), validateRequest(getEventFormSchemaValidation), getEventRegistrationFormSchema);

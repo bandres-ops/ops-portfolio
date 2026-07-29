@@ -358,6 +358,41 @@ const getVendors = async (req, res, next) => {
   }
 };
 
+const deleteVendor = async (req, res, next) => {
+  const client = await db.pool.connect();
+  try {
+    const { eventId, vendorId } = req.params;
+
+    await client.query('BEGIN');
+
+    const vendorRes = await client.query('SELECT user_id FROM vendors WHERE id = $1 AND event_id = $2', [vendorId, eventId]);
+    if (vendorRes.rows.length === 0) {
+      throw new AppError('Comercio no encontrado', 404);
+    }
+    const userId = vendorRes.rows[0].user_id;
+
+    await client.query('DELETE FROM vendors WHERE id = $1 AND event_id = $2', [vendorId, eventId]);
+
+    if (userId) {
+      await client.query("DELETE FROM staff WHERE event_id = $1 AND user_id = $2 AND role = 'kiosk'", [eventId, userId]);
+    }
+
+    await client.query('COMMIT');
+
+    res.json({ success: true, message: 'Comercio eliminado exitosamente' });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    // If it violates foreign key constraint (e.g. transactions exist), throw a readable error
+    if (err.code === '23503') {
+      next(new AppError('No se puede eliminar el comercio porque ya tiene transacciones registradas.', 400));
+    } else {
+      next(err);
+    }
+  } finally {
+    client.release();
+  }
+};
+
 module.exports = {
   getWalletBalance,
   getWalletTransactions,
@@ -365,5 +400,6 @@ module.exports = {
   getVendorProfile,
   chargeWallet,
   createVendor,
-  getVendors
+  getVendors,
+  deleteVendor
 };

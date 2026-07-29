@@ -22,8 +22,9 @@ const {
 const {
   getVendorProfile,
   chargeWallet,
+  getVendors,
   createVendor,
-  getVendors
+  deleteVendor,
 } = require('../controllers/cashlessController');
 const { getEventFinanceDashboard } = require('../controllers/financeController');
 const {
@@ -107,6 +108,7 @@ router.post('/:eventId/scanner/scan', requireStaffAccess, requirePermission(PERM
 // Cashless (Admin & Scanner)
 router.get('/:eventId/cashless/vendors', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), getVendors);
 router.post('/:eventId/cashless/vendors', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), createVendor);
+router.delete('/:eventId/cashless/vendors/:vendorId', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), deleteVendor);
 router.get('/:eventId/scanner/cashless/profile', requireStaffAccess, getVendorProfile);
 router.post('/:eventId/scanner/cashless/charge', requireStaffAccess, chargeWallet);
 router.delete('/:eventId/registrations/:regId', requirePermission(PERMISSIONS.REGISTRATIONS_CANCEL), validateRequest(cancelRegistrationValidation), cancelRegistration);

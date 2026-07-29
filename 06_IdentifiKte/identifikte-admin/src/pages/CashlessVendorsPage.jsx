@@ -132,14 +132,8 @@ export default function CashlessVendorsPage() {
                   <Store className="w-12 h-12 mb-4 opacity-20" />
                   <p className="text-lg font-medium text-text-primary">No se encontraron comercios</p>
                   <p className="mt-1">
-                    {search ? 'Intenta con otros términos de búsqueda.' : 'Comienza agregando un nuevo comercio.'}
+                    {search ? 'Intenta con otros términos de búsqueda.' : 'Puedes agregar uno usando el botón de arriba a la derecha.'}
                   </p>
-                  {!search && (
-                    <Button onClick={() => setIsAddOpen(true)} variant="outline" className="mt-4">
-                      <Plus className="w-4 h-4 mr-2" />
-                      Agregar Comercio
-                    </Button>
-                  )}
                 </div>
               ) : (
                 <table className="w-full text-sm text-left">

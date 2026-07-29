@@ -331,7 +331,8 @@ const getAuditLogs = async (req, res, next) => {
     } = req.query;
 
     const offset = (page - 1) * limit;
-    const conditions = [];
+    // Excluir logs de staff para el Superadmin
+    const conditions = ["a.role != 'staff'"];
     const params = [];
     let idx = 1;
 

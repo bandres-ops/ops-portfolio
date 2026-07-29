@@ -44,7 +44,7 @@ export default function WalletScreen() {
   if (loading && !refreshing) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#2563EB" />
+        <ActivityIndicator size="large" color="#22c55e" />
       </View>
     );
   }
@@ -126,17 +126,17 @@ const styles = StyleSheet.create({
   },
   balanceCard: {
     marginHorizontal: 24,
-    backgroundColor: '#2563EB',
+    backgroundColor: '#000000',
     borderRadius: 20,
     padding: 24,
-    shadowColor: '#2563EB',
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.2,
     shadowRadius: 12,
     elevation: 8,
   },
   balanceLabel: {
-    color: '#BFDBFE',
+    color: '#9CA3AF',
     fontSize: 14,
     fontWeight: '500',
     marginBottom: 8,

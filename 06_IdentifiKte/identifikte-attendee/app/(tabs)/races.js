@@ -45,7 +45,7 @@ export default function RacesScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#2563EB" />
+        <ActivityIndicator size="large" color="#22c55e" />
       </View>
     );
   }
@@ -71,7 +71,7 @@ export default function RacesScreen() {
 
         <View style={styles.actionRow}>
           <Text style={styles.actionText}>Abrir Billetera Cashless</Text>
-          <ChevronRight size={18} color="#2563EB" />
+          <ChevronRight size={18} color="#000000" />
         </View>
       </View>
     </TouchableOpacity>
@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
     paddingTop: 16,
   },
   actionText: {
-    color: '#2563EB',
+    color: '#000000',
     fontSize: 14,
     fontWeight: '600',
   },

@@ -39,7 +39,7 @@ export default function HistoryScreen() {
   if (loading && !refreshing) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#2563EB" />
+        <ActivityIndicator size="large" color="#22c55e" />
       </View>
     );
   }

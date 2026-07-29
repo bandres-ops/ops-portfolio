@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   button: {
-    backgroundColor: '#2563EB',
+    backgroundColor: '#000000',
     height: 56,
     borderRadius: 12,
     alignItems: 'center',

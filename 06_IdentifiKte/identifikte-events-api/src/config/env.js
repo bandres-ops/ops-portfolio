@@ -12,6 +12,8 @@ const DEFAULT_DEV_ALLOWED_ORIGINS = [
   'http://127.0.0.1:5175',
   'http://localhost:4173',
   'http://127.0.0.1:4173',
+  'http://localhost:8081',
+  'http://127.0.0.1:8081',
 ];
 const LOOPBACK_HOSTNAMES = new Set(['localhost', '127.0.0.1', '::1']);
 

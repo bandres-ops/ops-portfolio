@@ -98,7 +98,7 @@ export default function TopupScreen() {
           </View>
 
           <View style={styles.infoBox}>
-            <CreditCard size={20} color="#2563EB" />
+            <CreditCard size={20} color="#22c55e" />
             <Text style={styles.infoText}>
               Serás redirigido a Mercado Pago para completar la transacción de forma 100% segura.
             </Text>
@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
   },
   infoBox: {
     flexDirection: 'row',
-    backgroundColor: '#EFF6FF',
+    backgroundColor: '#DCFCE7', // Tailwind green-100
     padding: 16,
     borderRadius: 12,
     alignItems: 'center',
@@ -212,7 +212,7 @@ const styles = StyleSheet.create({
   infoText: {
     flex: 1,
     fontSize: 13,
-    color: '#1E3A8A',
+    color: '#166534', // Tailwind green-800
     lineHeight: 20,
   },
   footer: {
@@ -222,7 +222,7 @@ const styles = StyleSheet.create({
     borderTopColor: '#E2E8F0',
   },
   button: {
-    backgroundColor: '#2563EB',
+    backgroundColor: '#000000',
     height: 56,
     borderRadius: 16,
     alignItems: 'center',

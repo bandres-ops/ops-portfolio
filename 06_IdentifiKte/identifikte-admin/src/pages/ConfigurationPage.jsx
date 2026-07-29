@@ -472,17 +472,21 @@ export default function ConfigurationPage() {
                       <div className="bg-surface-overlay border border-border-default rounded-xl p-6">
                         <div className="flex items-center justify-between mb-2">
                           <div>
-                            <h3 className="font-bold text-text-primary text-sm">NOTIFICACIONES POR WHATSAPP</h3>
+                            <h3 className="font-bold text-text-primary text-sm flex items-center gap-2">
+                              NOTIFICACIONES POR WHATSAPP
+                              <span className="text-[10px] bg-brand-primary/20 text-brand-primary px-2 py-0.5 rounded-full uppercase tracking-widest font-bold">Próximamente</span>
+                            </h3>
                             <p className="text-xs text-text-secondary">ENVÍA EL QR DIRECTO AL BOLSILLO DEL ASISTENTE</p>
                           </div>
-                          <label className="relative inline-flex items-center cursor-pointer">
+                          <label className="relative inline-flex items-center cursor-not-allowed opacity-50">
                             <input 
                               type="checkbox" 
                               className="sr-only peer" 
-                              checked={settings.whatsapp_enabled}
-                              onChange={e => setSettings({ ...settings, whatsapp_enabled: e.target.checked })}
+                              checked={false}
+                              disabled
+                              onChange={() => {}}
                             />
-                            <div className="w-11 h-6 bg-border-default rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#25D366]"></div>
+                            <div className="w-11 h-6 bg-border-default rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
                           </label>
                         </div>
                         <p className="text-[10px] text-text-tertiary uppercase tracking-wider mt-2">

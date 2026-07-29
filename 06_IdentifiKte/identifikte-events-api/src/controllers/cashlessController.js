@@ -1,5 +1,6 @@
 const { AppError } = require('../middleware/errorHandler');
 const db = require('../config/database');
+const { hashPassword } = require('./authController');
 
 // --- ATTENDEE WALLET --- //
 
@@ -272,25 +273,64 @@ const chargeWallet = async (req, res, next) => {
 // --- ADMIN MANAGEMENT --- //
 
 const createVendor = async (req, res, next) => {
+  const client = await db.pool.connect();
   try {
     const { eventId } = req.params;
-    const { name, description, user_id } = req.body;
+    const { name, description, email, password } = req.body;
 
-    const { rows } = await db.query(
-      `
-      INSERT INTO vendors (event_id, name, description, user_id)
-      VALUES ($1, $2, $3, $4)
-      RETURNING *
-      `,
-      [eventId, name, description, user_id]
+    if (!name || !email || !password) {
+      throw new AppError('Todos los campos son obligatorios', 400);
+    }
+
+    await client.query('BEGIN');
+
+    // Get event org
+    const eventRes = await client.query('SELECT organization_id FROM events WHERE id = $1', [eventId]);
+    if (eventRes.rows.length === 0) throw new AppError('Evento no encontrado', 404);
+    const orgId = eventRes.rows[0].organization_id;
+
+    // Create or find user
+    let user = (await client.query('SELECT id FROM users WHERE email = $1', [email.toLowerCase()])).rows[0];
+    const hash = await hashPassword(password);
+    
+    if (!user) {
+      user = (await client.query(
+        'INSERT INTO users (email, password_hash, full_name, role, organization_id) VALUES ($1, $2, $3, $4, $5) RETURNING id',
+        [email.toLowerCase(), hash, name, 'staff', orgId]
+      )).rows[0];
+    } else {
+      await client.query('UPDATE users SET password_hash = $1, full_name = COALESCE(full_name, $2) WHERE id = $3', [hash, name, user.id]);
+    }
+
+    // Add to staff with kiosk role + scanner access
+    const permissions = { 'scanner.access': true };
+    await client.query(
+      `INSERT INTO staff (event_id, user_id, email, full_name, role, permissions, organization_id)
+       VALUES ($1, $2, $3, $4, 'kiosk', $5, $6)
+       ON CONFLICT (event_id, user_id) DO UPDATE
+       SET permissions = staff.permissions || $5::jsonb`,
+      [eventId, user.id, email.toLowerCase(), name, JSON.stringify(permissions), orgId]
     );
 
-    res.json({
+    // Create vendor
+    const { rows } = await client.query(
+      `INSERT INTO vendors (event_id, name, description, user_id)
+       VALUES ($1, $2, $3, $4)
+       RETURNING *`,
+      [eventId, name, description || '', user.id]
+    );
+
+    await client.query('COMMIT');
+
+    res.status(201).json({
       success: true,
-      data: rows[0]
+      data: { vendor: { ...rows[0], user_name: name, user_email: email.toLowerCase() } }
     });
   } catch (err) {
+    await client.query('ROLLBACK');
     next(err);
+  } finally {
+    client.release();
   }
 };
 

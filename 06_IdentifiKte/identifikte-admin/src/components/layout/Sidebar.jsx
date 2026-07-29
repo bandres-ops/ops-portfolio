@@ -15,6 +15,7 @@ import {
   UserCog,
   Settings,
   Calendar,
+  Store,
 } from 'lucide-react';
 import {
   canAccessScanner,
@@ -60,6 +61,12 @@ const eventNavTemplate = [
     to: (eventId) => `/event/${eventId}/forms`,
     label: 'Formulario',
     icon: SlidersHorizontal,
+    show: (user) => canUseEventSection(user, 'event.form.manage'),
+  },
+  {
+    to: (eventId) => `/event/${eventId}/cashless`,
+    label: 'Comercios (Cashless)',
+    icon: Store,
     show: (user) => canUseEventSection(user, 'event.form.manage'),
   },
   {

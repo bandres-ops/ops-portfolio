@@ -152,10 +152,90 @@ const createCheckoutPreference = async ({
 
   return {
     preferenceId: data.id,
-    checkoutUrl: data.init_point || data.sandbox_init_point || null,
-    sandboxCheckoutUrl: data.sandbox_init_point || null,
+    checkoutUrl: data.init_point,
+    sandboxCheckoutUrl: data.sandbox_init_point,
   };
 };
+
+const createWalletTopupPreference = async ({
+  event,
+  walletTransaction,
+  amount,
+  currencyId = DEFAULT_CURRENCY,
+  tenantToken = null,
+  marketplaceFeeAmount = 0,
+}) => {
+  if (process.env.NODE_ENV === 'test') {
+    return {
+      preferenceId: `test_topup_${walletTransaction.id}`,
+      checkoutUrl: 'http://localhost/mock-checkout-topup',
+      sandboxCheckoutUrl: 'http://localhost/mock-checkout-topup',
+    };
+  }
+
+  const accessToken = tenantToken || ensureMercadoPagoConfig();
+  const paymentUrls = buildPaymentUrls({ eventSlug: event.slug });
+  const normalizedAmount = normalizeAmount(amount);
+  const normalizedFee = marketplaceFeeAmount > 0 ? normalizeAmount(marketplaceFeeAmount) : 0;
+
+  if (normalizedAmount <= 0) {
+    return null;
+  }
+
+  const payload = {
+    items: [
+      {
+        id: walletTransaction.id,
+        title: `Recarga de Saldo - ${event.name}`,
+        quantity: 1,
+        unit_price: normalizedAmount,
+        currency_id: currencyId,
+      },
+    ],
+    external_reference: `WALLET_${walletTransaction.id}`,
+    metadata: {
+      event_id: event.id,
+      event_slug: event.slug,
+      wallet_tx_id: walletTransaction.id,
+      type: 'wallet_topup'
+    },
+    notification_url: paymentUrls.webhookUrl,
+    back_urls: {
+      success: paymentUrls.successUrl,
+      failure: paymentUrls.failureUrl,
+      pending: paymentUrls.pendingUrl,
+    },
+    auto_return: 'approved',
+    marketplace_fee: normalizedFee > 0 ? normalizedFee : undefined,
+    binary_mode: false,
+  };
+
+  const response = await fetchWithTimeout(`${MP_API_BASE_URL}/checkout/preferences`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new AppError(
+      data?.message || data?.error || 'No pudimos crear la preferencia de recarga',
+      502,
+      'MERCADOPAGO_PREFERENCE_ERROR',
+      data
+    );
+  }
+
+  return {
+    preferenceId: data.id,
+    checkoutUrl: data.init_point,
+    sandboxCheckoutUrl: data.sandbox_init_point,
+  };
+};
+
 
 const fetchPayment = async (paymentId, tenantToken = null) => {
   const accessToken = tenantToken || ensureMercadoPagoConfig();
@@ -266,6 +346,7 @@ const verifyWebhookSignature = (req) => {
 
 module.exports = {
   createCheckoutPreference,
+  createWalletTopupPreference,
   fetchPayment,
   mapMercadoPagoStatus,
   getPaymentReferenceId,

@@ -392,11 +392,37 @@ const mercadoPagoWebhook = async (req, res, next) => {
     }
 
     const payment = await mercadoPagoService.fetchPayment(paymentId, tenantToken);
-    const registrationId = mercadoPagoService.getPaymentReferenceId(payment);
+    const referenceId = mercadoPagoService.getPaymentReferenceId(payment);
 
-    if (!registrationId) {
+    if (!referenceId) {
       throw new AppError('Mercado Pago no envio una referencia valida', 400, 'MERCADOPAGO_REFERENCE_REQUIRED');
     }
+
+    if (referenceId.startsWith('WALLET_')) {
+      const walletTxId = referenceId.replace('WALLET_', '');
+      
+      const nextStatus = mercadoPagoService.mapMercadoPagoStatus(payment.status);
+      if (nextStatus === 'paid') {
+        const txResult = await client.query(
+          `SELECT * FROM wallet_transactions WHERE id = $1 AND reference_id = 'PENDING' FOR UPDATE`,
+          [walletTxId]
+        );
+        if (txResult.rows.length > 0) {
+          const tx = txResult.rows[0];
+          await client.query(
+            `UPDATE wallet_transactions SET reference_id = $1 WHERE id = $2`,
+            [paymentId, walletTxId]
+          );
+          await client.query(
+            `UPDATE wallets SET balance = balance + $1, updated_at = NOW() WHERE id = $2`,
+            [tx.amount, tx.wallet_id]
+          );
+        }
+      }
+      return res.status(200).json({ success: true });
+    }
+
+    const registrationId = referenceId;
 
     await client.query('BEGIN');
 

@@ -67,7 +67,6 @@ const getWalletTransactions = async (req, res, next) => {
 };
 
 const topupWallet = async (req, res, next) => {
-  // TODO: Integrate with Mercado Pago Split Payment. For now, simulate a direct top-up.
   const client = await db.pool.connect();
   try {
     const { eventId } = req.params;
@@ -79,6 +78,29 @@ const topupWallet = async (req, res, next) => {
     }
 
     await client.query('BEGIN');
+
+    // Get event to build MP preference
+    const { rows: eventRows } = await client.query(
+      `SELECT e.*, o.id as organization_id, p.limits->>'marketplace_fee_percent' as fee_percent, bd.mp_access_token 
+       FROM events_base e 
+       JOIN organizations o ON e.organization_id = o.id
+       LEFT JOIN billing_details bd ON o.id = bd.organization_id
+       LEFT JOIN plans p ON o.active_plan_id = p.id
+       WHERE e.id = $1 AND e.deleted_at IS NULL`,
+      [eventId]
+    );
+
+    if (eventRows.length === 0) {
+      throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
+    }
+
+    const event = eventRows[0];
+    const tenantToken = event.mp_access_token;
+    const feePercent = Number(event.fee_percent || 8);
+
+    if (!tenantToken) {
+      throw new AppError('El organizador de este evento aún no configuró los métodos de pago', 400, 'MP_NOT_CONFIGURED');
+    }
 
     // Get or create wallet and lock it for update
     const { rows: walletRows } = await client.query(
@@ -93,33 +115,44 @@ const topupWallet = async (req, res, next) => {
 
     const wallet = walletRows[0];
 
-    // Create transaction
+    // Create transaction in PENDING state
     const { rows: txRows } = await client.query(
       `
-      INSERT INTO wallet_transactions (wallet_id, type, amount, description)
-      VALUES ($1, 'TOPUP', $2, 'Recarga de Saldo')
+      INSERT INTO wallet_transactions (wallet_id, type, amount, description, reference_id)
+      VALUES ($1, 'TOPUP', $2, 'Recarga de Saldo', 'PENDING')
       RETURNING *
       `,
       [wallet.id, amount]
     );
 
-    // Update balance
-    const { rows: updatedWallet } = await client.query(
-      `
-      UPDATE wallets SET balance = balance + $1, updated_at = NOW()
-      WHERE id = $2
-      RETURNING *
-      `,
-      [amount, wallet.id]
-    );
+    const walletTransaction = txRows[0];
+
+    let marketplaceFeeAmount = 0;
+    if (amount > 0) {
+      marketplaceFeeAmount = (amount * feePercent) / 100;
+    }
+
+    // Generate MercadoPago Checkout Preference
+    const mercadoPagoService = require('../services/mercadoPagoService');
+    const paymentPreference = await mercadoPagoService.createWalletTopupPreference({
+      event,
+      walletTransaction,
+      amount,
+      tenantToken,
+      marketplaceFeeAmount
+    });
+
+    if (!paymentPreference) {
+      throw new AppError('Error al crear preferencia de pago', 500, 'MP_PREFERENCE_FAILED');
+    }
 
     await client.query('COMMIT');
 
     res.json({
       success: true,
       data: {
-        wallet: updatedWallet[0],
-        transaction: txRows[0]
+        walletTransaction,
+        checkout: paymentPreference
       }
     });
   } catch (err) {

@@ -31,8 +31,13 @@ const buildEventFromRegistrationRow = (row) => ({
   settings: row.event_settings,
 });
 
+const crypto = require('crypto');
 const generateMagicLinkToken = (email) => {
-  return jwt.sign({ email, type: 'magic_link' }, JWT_SECRET, { expiresIn: '15m' });
+  const { MAGIC_LINK_SECRET } = require('../config/env');
+  return jwt.sign({ email, type: 'magic_link' }, MAGIC_LINK_SECRET, { 
+    expiresIn: '15m',
+    jwtid: crypto.randomUUID()
+  });
 };
 
 const createRegistrationCheckout = async (req, res, next) => {

@@ -72,10 +72,24 @@ const ensureRegistrationQrCode = async (client, registration) => {
     // Generate HMAC payload
     const eventResult = await client.query('SELECT settings FROM events WHERE id = $1', [registration.event_id]);
     const event = eventResult.rows[0];
-    const secret = event?.settings?.qr_secret || process.env.JWT_SECRET;
+    let secret = event?.settings?.qr_secret;
     
     if (!secret) {
-      throw new AppError('No se encontró un secreto válido (qr_secret o JWT_SECRET) para firmar el QR.', 500, 'MISSING_QR_SECRET');
+      // Generate a new secure secret for this specific event
+      secret = crypto.randomBytes(32).toString('hex');
+      const updatedSettings = {
+        ...(event?.settings || {}),
+        qr_secret: secret
+      };
+      
+      const updateEventResult = await client.query(
+        `UPDATE events SET settings = $1, updated_at = NOW() WHERE id = $2`,
+        [JSON.stringify(updatedSettings), registration.event_id]
+      );
+
+      if (updateEventResult.rowCount === 0) {
+        throw new AppError('No se pudo guardar el secreto generado para el evento.', 500, 'QR_SECRET_UPDATE_FAILED');
+      }
     }
     
     const qrCode = generateQrPayload(registration.event_id, registration.id, secret);

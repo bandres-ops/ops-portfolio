@@ -232,47 +232,76 @@ const magicLogin = async (req, res, next) => {
     }
 
     const jwt = require('jsonwebtoken');
-    const { JWT_SECRET } = require('../config/env');
+    const { MAGIC_LINK_SECRET } = require('../config/env');
     
     let decoded;
     try {
-      decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+      decoded = jwt.verify(token, MAGIC_LINK_SECRET, { algorithms: ['HS256'] });
     } catch {
       throw new AppError('Magic link inválido o expirado', 401, 'INVALID_MAGIC_LINK');
     }
     
-    if (!decoded.email || decoded.type !== 'magic_link') {
+    if (!decoded.email || decoded.type !== 'magic_link' || !decoded.jti) {
       throw new AppError('Magic link inválido', 401, 'INVALID_MAGIC_LINK_PAYLOAD');
     }
 
-    const result = await db.query(
-      `SELECT * FROM attendees WHERE email = $1 LIMIT 1`,
-      [decoded.email.toLowerCase().trim()]
-    );
-    const attendee = result.rows[0];
+    const client = await db.pool.connect();
+    try {
+      await client.query('BEGIN');
 
-    if (!attendee) {
-      throw new AppError('Cuenta de asistente no encontrada', 404, 'ATTENDEE_NOT_FOUND');
-    }
+      // Check if token was already used
+      const tokenCheck = await client.query(
+        `SELECT jti FROM magic_link_tokens WHERE jti = $1 FOR UPDATE`,
+        [decoded.jti]
+      );
 
-    const tokens = await loginSession(attendee, req);
-    setRefreshCookie(res, tokens.refreshToken);
+      if (tokenCheck.rows.length > 0) {
+        throw new AppError('Este magic link ya fue utilizado', 401, 'MAGIC_LINK_ALREADY_USED');
+      }
 
-    res.json({
-      success: true,
-      data: {
-        user: {
-          id: attendee.id,
-          email: attendee.email,
-          fullName: attendee.full_name,
-          role: 'attendee',
-        },
-        accessToken: tokens.accessToken,
-        tokens: {
+      // Mark as used
+      const expiresAt = new Date(decoded.exp * 1000);
+      await client.query(
+        `INSERT INTO magic_link_tokens (jti, expires_at) VALUES ($1, $2)`,
+        [decoded.jti, expiresAt]
+      );
+
+      const result = await client.query(
+        `SELECT * FROM attendees WHERE email = $1 LIMIT 1`,
+        [decoded.email.toLowerCase().trim()]
+      );
+      const attendee = result.rows[0];
+
+      if (!attendee) {
+        throw new AppError('Cuenta de asistente no encontrada', 404, 'ATTENDEE_NOT_FOUND');
+      }
+
+      const tokens = await loginSession(attendee, req);
+      setRefreshCookie(res, tokens.refreshToken);
+
+      await client.query('COMMIT');
+      
+      res.json({
+        success: true,
+        data: {
+          user: {
+            id: attendee.id,
+            email: attendee.email,
+            fullName: attendee.full_name,
+            role: 'attendee',
+          },
           accessToken: tokens.accessToken,
+          tokens: {
+            accessToken: tokens.accessToken,
+          },
         },
-      },
-    });
+      });
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err; // throw to outer try-catch
+    } finally {
+      client.release();
+    }
   } catch (err) {
     next(err);
   }

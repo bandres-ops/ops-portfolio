@@ -375,10 +375,10 @@ const scanRegistration = async (req, res, next) => {
 
     const eventResult = await db.pool.query('SELECT settings FROM events WHERE id = $1', [eventId]);
     const event = eventResult.rows[0];
-    const secret = event?.settings?.qr_secret || process.env.JWT_SECRET;
+    const secret = event?.settings?.qr_secret;
     
     if (!secret) {
-      throw new AppError('No se encontró un secreto válido para verificar el QR.', 500, 'MISSING_QR_SECRET');
+      throw new AppError('Este evento no tiene QRs válidos generados (falta qr_secret).', 400, 'MISSING_QR_SECRET');
     }
     
     const payload = verifyQrPayload(normalizedCode, secret);

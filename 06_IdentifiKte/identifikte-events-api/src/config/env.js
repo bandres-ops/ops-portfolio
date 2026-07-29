@@ -299,6 +299,7 @@ module.exports = {
   MERCADOPAGO_WEBHOOK_SECRET: parsedEnv.MERCADOPAGO_WEBHOOK_SECRET || null,
   MERCADOPAGO_CLIENT_ID: parsedEnv.MERCADOPAGO_CLIENT_ID || null,
   MERCADOPAGO_CLIENT_SECRET: parsedEnv.MERCADOPAGO_CLIENT_SECRET || null,
+  MAGIC_LINK_SECRET: parsedEnv.MAGIC_LINK_SECRET || require('crypto').createHmac('sha256', parsedEnv.JWT_SECRET || 'fallback').update('identifikte_magic_link').digest('hex'),
   PUBLIC_API_URL: parsedEnv.PUBLIC_API_URL?.trim() || null,
   MERCADOPAGO_CURRENCY_ID: parsedEnv.MERCADOPAGO_CURRENCY_ID?.trim() || 'ARS',
   LOG_LEVEL: parsedEnv.LOG_LEVEL?.trim() || 'info',

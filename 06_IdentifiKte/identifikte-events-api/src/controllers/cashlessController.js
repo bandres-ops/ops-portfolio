@@ -1,5 +1,5 @@
-const AppError = require('../utils/appError');
-const db = require('../config/db');
+const { AppError } = require('../middleware/errorHandler');
+const db = require('../config/database');
 
 // --- ATTENDEE WALLET --- //
 

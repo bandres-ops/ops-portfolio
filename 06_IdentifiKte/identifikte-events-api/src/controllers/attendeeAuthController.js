@@ -23,7 +23,9 @@ const getRefreshTokenFromRequest = (req) => {
     acc[rawName] = decodeURIComponent(rawValueParts.join('='));
     return acc;
   }, {});
-  return cookies[REFRESH_COOKIE_NAME] || req.body?.refreshToken || null;
+  // Refresh token must come exclusively from the HttpOnly cookie.
+  // Accepting it from req.body would defeat the cookie's XSS protection.
+  return cookies[REFRESH_COOKIE_NAME] || null;
 };
 
 const setRefreshCookie = (res, refreshToken) => {

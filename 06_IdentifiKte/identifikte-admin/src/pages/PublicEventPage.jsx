@@ -360,12 +360,9 @@ export default function PublicEventPage() {
     } catch (err) {
       setSubmitting(false);
       if (err.response?.data?.error?.details && Array.isArray(err.response.data.error.details)) {
-        console.log("Backend validation details:", err.response.data.error.details);
-        console.log("All input fields:", allInputFields.map(f => f.key));
         setFieldErrors(mapIssuesToFieldErrors(allInputFields, err.response.data.error.details));
         setFormError('Por favor revisa los campos en rojo.');
       } else {
-        console.log("Backend error:", err.response?.data);
         setFormError(err.response?.data?.error?.message || err.message || 'Ocurrió un error al procesar tu inscripción.');
       }
       scrollToTop();

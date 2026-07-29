@@ -190,8 +190,6 @@ const getAllEvents = async (req, res, next) => {
         },
       },
     };
-    
-    console.log("DEBUG getAllEvents payload:", JSON.stringify(payload.data.events, null, 2));
 
     res.json(payload);
   } catch (err) {

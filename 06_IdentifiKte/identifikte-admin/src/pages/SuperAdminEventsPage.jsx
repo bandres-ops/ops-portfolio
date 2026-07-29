@@ -7,7 +7,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { Calendar, Users, DollarSign, Building } from 'lucide-react';
-import PageErrorBanner from '../components/PageErrorBanner';
+import PageErrorBanner from '../components/PageErrorBanner';
 import { EmptyState } from '../components/ui/EmptyState';
 
 export default function SuperAdminEventsPage() {
@@ -40,11 +40,8 @@ export default function SuperAdminEventsPage() {
   };
 
   useEffect(() => {
-    console.log("SuperAdminEventsPage: loadEvents triggered");
     loadEvents();
   }, []);
-
-  console.log("SuperAdminEventsPage: events array is", events);
 
   const formatMoney = (n, currency = 'ARS') => {
     const locales = { ARS: 'es-AR', MXN: 'es-MX', COP: 'es-CO', CLP: 'es-CL', USD: 'en-US', EUR: 'es-ES' };
@@ -126,8 +123,8 @@ export default function SuperAdminEventsPage() {
                         const event = events[virtualRow.index];
                         if (!event) return null;
                         return (
-                          <tr 
-                            key={event.id || `virtual-${virtualRow.index}`} 
+                          <tr
+                            key={event.id || `virtual-${virtualRow.index}`}
                             ref={rowVirtualizer.measureElement}
                             data-index={virtualRow.index}
                             className="hover:bg-surface-elevated transition-colors"
@@ -166,4 +163,3 @@ export default function SuperAdminEventsPage() {
     </div>
   );
 }
-

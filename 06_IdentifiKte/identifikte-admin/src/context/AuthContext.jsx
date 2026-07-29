@@ -47,14 +47,12 @@ export function AuthProvider({ children }) {
   const login = useCallback(async (email, password) => {
     const { data } = await api.post('/api/auth/login', { email, password });
     const nextUser = data.data.user;
+    // Access token stored in-memory only (authTokenStore).
+    // Refresh token is managed exclusively by the backend via HttpOnly cookie.
     const accessToken = data.data.accessToken || data.data.tokens?.accessToken;
-    const refreshToken = data.data.tokens?.refreshToken;
 
     if (accessToken) {
       setAccessToken(accessToken);
-    }
-    if (refreshToken) {
-      localStorage.setItem('identifikte_refresh_token', refreshToken);
     }
 
     setUser(nextUser);

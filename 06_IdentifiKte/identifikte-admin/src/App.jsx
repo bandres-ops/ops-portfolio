@@ -24,6 +24,7 @@ const ConfigurationPage = lazy(() => import('./pages/ConfigurationPage'));
 const SuperadminPlatformDashboardPage = lazy(() => import('./pages/SuperadminPlatformDashboardPage'));
 const SuperAdminEventsPage = lazy(() => import('./pages/SuperAdminEventsPage'));
 const CashlessVendorsPage = lazy(() => import('./pages/CashlessVendorsPage'));
+const EventAuditLogsPage = lazy(() => import('./pages/EventAuditLogsPage'));
 
 const SaaSSettingsLayout = lazy(() => import('./components/layout/SaaSSettingsLayout'));
 const OrgBillingPage = lazy(() => import('./pages/settings/OrgBillingPage'));
@@ -243,6 +244,14 @@ function AppRoutes() {
           element={(
             <ProtectedRoute permissions={['event.form.manage']}>
               <CashlessVendorsPage />
+            </ProtectedRoute>
+          )}
+        />
+        <Route
+          path="/event/:eventId/audit"
+          element={(
+            <ProtectedRoute permissions={['staff.read']}>
+              <EventAuditLogsPage />
             </ProtectedRoute>
           )}
         />

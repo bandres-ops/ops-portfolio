@@ -40,6 +40,12 @@ const eventNavTemplate = [
     show: (user) => canAccessScanner(user),
   },
   {
+    to: (eventId) => `/event/${eventId}/audit`,
+    label: 'Auditoría',
+    icon: History,
+    show: (user) => canUseEventSection(user, 'staff.read'),
+  },
+  {
     to: (eventId) => `/event/${eventId}`,
     label: 'Inscripciones',
     icon: Users,

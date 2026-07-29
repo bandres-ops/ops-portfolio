@@ -723,6 +723,69 @@ const uploadEventLogo = async (req, res, next) => {
   }
 };
 
+const getEventAuditLogs = async (req, res, next) => {
+  try {
+    const eventId = req.params.eventId;
+    const { page = 1, limit = 50, search } = req.query;
+    const offset = (page - 1) * limit;
+
+    const conditions = ['a.event_id = $1'];
+    const params = [eventId];
+    let idx = 2;
+
+    if (search) {
+      conditions.push(`(
+        u.full_name ILIKE $${idx}
+        OR u.email ILIKE $${idx}
+        OR a.action ILIKE $${idx}
+      )`);
+      params.push(`%${search}%`);
+      idx++;
+    }
+
+    const where = `WHERE ${conditions.join(' AND ')}`;
+
+    const countResult = await db.query(
+      `SELECT COUNT(*)
+       FROM audit_logs a
+       LEFT JOIN users u ON u.id = a.user_id
+       ${where}`,
+      params
+    );
+
+    const result = await db.query(
+      `SELECT
+         a.id,
+         a.user_id,
+         a.role,
+         a.action,
+         a.entity,
+         a.entity_id,
+         a.timestamp,
+         u.full_name AS user_name,
+         u.email AS user_email
+       FROM audit_logs a
+       LEFT JOIN users u ON u.id = a.user_id
+       ${where}
+       ORDER BY a.timestamp DESC
+       LIMIT $${idx} OFFSET $${idx + 1}`,
+      [...params, limit, offset]
+    );
+
+    res.json({
+      data: result.rows,
+      pagination: {
+        total: parseInt(countResult.rows[0].count, 10),
+        page: parseInt(page, 10),
+        limit: parseInt(limit, 10),
+        totalPages: Math.ceil(parseInt(countResult.rows[0].count, 10) / limit),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   getRegistrations,
   markPaid,
@@ -737,4 +800,5 @@ module.exports = {
   updateEventSettings,
   uploadEventLogo,
   auditMedicalReveal,
+  getEventAuditLogs,
 };

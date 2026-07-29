@@ -17,6 +17,7 @@ const {
   updateEventSettings,
   uploadEventLogo,
   auditMedicalReveal,
+  getEventAuditLogs,
 } = require('../controllers/adminController');
 const {
   getVendorProfile,
@@ -107,6 +108,7 @@ router.delete('/:eventId/registrations/:regId', requirePermission(PERMISSIONS.RE
 router.delete('/:eventId/registrations/:regId/delete', requirePermission(PERMISSIONS.REGISTRATIONS_CANCEL), validateRequest(cancelRegistrationValidation), deleteRegistration);
 router.get('/:eventId/form-schema', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), validateRequest(getEventFormSchemaValidation), getEventRegistrationFormSchema);
 router.put('/:eventId/form-schema', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), validateRequest(updateEventFormSchemaValidation), updateEventRegistrationFormSchema);
+router.get('/:eventId/audit-logs', requirePermission(PERMISSIONS.STAFF_READ), getEventAuditLogs);
 
 router.get('/:eventId/settings/checkpoints', requirePermission(PERMISSIONS.LOCATION_READ), getEventCheckpoints);
 router.patch('/:eventId/settings/checkpoints', requirePermission(PERMISSIONS.LOCATION_UPDATE), updateEventCheckpoints);

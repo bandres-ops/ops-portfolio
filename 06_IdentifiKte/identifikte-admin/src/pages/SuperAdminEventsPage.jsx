@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Sidebar } from '../components/layout/Sidebar';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
@@ -48,6 +48,14 @@ export default function SuperAdminEventsPage() {
     return new Intl.NumberFormat(locales[currency] || 'es-AR', { style: 'currency', currency }).format(n || 0);
   };
 
+  const totalRegistrations = useMemo(() => {
+    return events.reduce((acc, ev) => acc + parseInt(ev.stats?.totalRegistrations || 0, 10), 0);
+  }, [events]);
+
+  const totalRevenue = useMemo(() => {
+    return events.reduce((acc, ev) => acc + parseFloat(ev.stats?.revenue || 0), 0);
+  }, [events]);
+
   return (
     <div className="min-h-screen bg-bg-app flex">
       <Sidebar />
@@ -75,7 +83,7 @@ export default function SuperAdminEventsPage() {
                 <div>
                   <p className="text-xs font-bold text-text-tertiary mb-1 uppercase tracking-wider">Registros Totales</p>
                   <p className="text-2xl font-black text-text-primary">
-                    {events.reduce((acc, ev) => acc + parseInt(ev.stats?.totalRegistrations || 0, 10), 0)}
+                    {totalRegistrations}
                   </p>
                 </div>
                 <div className="p-3 bg-semantic-info/10 text-semantic-info rounded-xl"><Users className="w-6 h-6" /></div>
@@ -86,7 +94,7 @@ export default function SuperAdminEventsPage() {
                 <div>
                   <p className="text-xs font-bold text-text-tertiary mb-1 uppercase tracking-wider">Ingresos Globales</p>
                   <p className="text-2xl font-black text-text-primary">
-                    {formatMoney(events.reduce((acc, ev) => acc + parseFloat(ev.stats?.revenue || 0), 0))}
+                    {formatMoney(totalRevenue)}
                   </p>
                 </div>
                 <div className="p-3 bg-semantic-success/10 text-semantic-success rounded-xl"><DollarSign className="w-6 h-6" /></div>

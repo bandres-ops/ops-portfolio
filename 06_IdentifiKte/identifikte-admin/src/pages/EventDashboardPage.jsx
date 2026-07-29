@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useRef } from 'react';
+import { useCallback, useEffect, useState, useRef, useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
@@ -58,7 +58,10 @@ export default function EventDashboardPage() {
   const canReadStats = hasPermission(user?.permissions, 'event.stats.read');
   const canManageForm = hasPermission(user?.permissions, 'event.form.manage');
   const showActions = canUpdateRegistrations;
-  const hasTicketType = event?.registration_form_schema?.some?.(s => s?.fields?.some?.(f => f.key === 'ticket_type')) || false;
+  
+  const hasTicketType = useMemo(() => {
+    return event?.registration_form_schema?.some?.(s => s?.fields?.some?.(f => f.key === 'ticket_type')) || false;
+  }, [event]);
 
   const rowVirtualizer = useVirtualizer({
     count: registrations.length,

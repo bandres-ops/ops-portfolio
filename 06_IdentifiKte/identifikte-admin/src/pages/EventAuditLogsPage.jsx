@@ -152,7 +152,7 @@ export default function EventAuditLogsPage() {
 
   return (
     <div className="flex h-screen bg-surface-overlay page-transition-enter overflow-hidden">
-      <Sidebar />
+      <Sidebar eventId={eventId} />
       <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto">
 
         {/* Header */}

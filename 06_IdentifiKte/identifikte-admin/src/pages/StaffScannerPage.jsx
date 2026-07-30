@@ -428,7 +428,7 @@ export default function StaffScannerPage() {
       
       {/* SIDEBAR */}
       <div className="shrink-0 bg-surface-base h-full border-r border-white/10">
-        <Sidebar />
+        <Sidebar eventId={eventId} />
       </div>
       
       {/* SCANNER CONTAINER */}

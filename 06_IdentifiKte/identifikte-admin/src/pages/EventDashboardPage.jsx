@@ -15,6 +15,8 @@ import { Badge } from '../components/ui/Badge';
 import { Card, CardContent } from '../components/ui/Card';
 import { Dialog } from '../components/ui/Dialog';
 import { Loader } from '../components/ui/Loader';
+import { EmptyState } from '../components/ui/EmptyState';
+import { TableSkeleton } from '../components/ui/Skeleton';
 import { DropdownMenu, DropdownItem } from '../components/ui/DropdownMenu';
 import { useDebounce } from '../hooks/useDebounce';
 import RegistrationDetailsModal from '../components/data/RegistrationDetailsModal';
@@ -415,9 +417,8 @@ export default function EventDashboardPage() {
 
           <div className="p-0 overflow-x-auto min-h-[400px]">
             {loading ? (
-              <div className="flex flex-col items-center justify-center h-64 text-text-tertiary">
-                <Loader className="w-8 h-8 mb-4" />
-                <p>Cargando inscripciones...</p>
+              <div className="p-6">
+                <TableSkeleton rows={6} columns={hasTicketType ? 8 : 7} />
               </div>
             ) : loadError ? (
               <div className="flex flex-col items-center justify-center h-64 text-semantic-error">
@@ -428,8 +429,12 @@ export default function EventDashboardPage() {
                 </Button>
               </div>
             ) : registrations.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-64 text-text-tertiary">
-                <p>Sin resultados</p>
+              <div className="p-6">
+                <EmptyState 
+                  icon={Users} 
+                  title="No hay inscripciones" 
+                  message={debouncedSearch ? "No encontramos a ningún asistente con esos términos de búsqueda." : "Aún no hay inscripciones para este evento. Cuando alguien se registre, aparecerá en esta tabla de forma automática."}
+                />
               </div>
             ) : (
               <div

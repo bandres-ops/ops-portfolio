@@ -235,3 +235,4 @@ export const Sidebar = ({ eventId, className = '' }) => {
     </>
   );
 };
+

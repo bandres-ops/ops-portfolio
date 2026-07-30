@@ -79,7 +79,7 @@
 /* Page Transitions */
 @layer utilities {
   .page-transition-enter {
-    animation: fade-in var(--duration-fast) var(--ease-entrance) forwards;
+    animation: fade-in-up 400ms var(--ease-entrance) forwards;
   }
 
   .page-transition-exit {
@@ -87,7 +87,7 @@
     transition: opacity var(--duration-instant) var(--ease-exit);
   }
 
-  /* Glassmorphism System - Supported via relative colors internally by Tailwind */
+  /* Glassmorphism System */
   .glass-surface {
     background-color: color-mix(in srgb, var(--color-surface-base) 85%, transparent);
     backdrop-filter: blur(12px);
@@ -100,9 +100,8 @@
     box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
   }
   
-  /* Missing keyframes mapping manually for older browsers if needed, though mostly handled by tailwind */
-  @keyframes fade-in {
-    0% { opacity: 0; transform: translateY(4px); }
+  @keyframes fade-in-up {
+    0% { opacity: 0; transform: translateY(12px); }
     100% { opacity: 1; transform: translateY(0); }
   }
 

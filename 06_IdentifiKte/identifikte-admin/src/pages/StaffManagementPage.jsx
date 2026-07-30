@@ -20,6 +20,7 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Card } from '../components/ui/Card';
 import { Loader } from '../components/ui/Loader';
+import { TableSkeleton } from '../components/ui/Skeleton';
 
 export default function StaffManagementPage() {
   const { eventId } = useParams();
@@ -212,3 +213,4 @@ export default function StaffManagementPage() {
     </div>
   );
 }
+

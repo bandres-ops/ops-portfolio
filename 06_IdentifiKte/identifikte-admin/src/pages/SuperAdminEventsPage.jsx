@@ -9,6 +9,7 @@ import { useToast } from '../context/ToastContext';
 import { Calendar, Users, DollarSign, Building } from 'lucide-react';
 import PageErrorBanner from '../components/PageErrorBanner';
 import { EmptyState } from '../components/ui/EmptyState';
+import { TableSkeleton } from '../components/ui/Skeleton';
 
 export default function SuperAdminEventsPage() {
   const [events, setEvents] = useState([]);
@@ -108,13 +109,13 @@ export default function SuperAdminEventsPage() {
             </div>
             <div className="relative">
               {loading ? (
-                <div className="p-12 flex justify-center"><Loader /></div>
+                <div className="p-6"><TableSkeleton rows={4} columns={5} /></div>
               ) : events.length === 0 ? (
-                <EmptyState icon={Calendar} title="Sin eventos" message="No hay eventos creados en la plataforma." />
+                <div className="p-6"><EmptyState icon={Calendar} title="Sin eventos" message="No hay eventos creados en la plataforma." /></div>
               ) : (
                 <div ref={parentRef} className="overflow-auto max-h-[600px]">
                   <table className="w-full text-left text-sm">
-                    <thead className="bg-surface-base text-xs uppercase text-text-tertiary sticky top-0 z-10">
+                    <thead className="bg-surface-elevated/90 backdrop-blur-md text-xs uppercase text-text-tertiary sticky top-0 z-10">
                       <tr>
                         <th className="px-6 py-3">Nombre</th>
                         <th className="px-6 py-3">Organización (Tenant)</th>
@@ -171,3 +172,4 @@ export default function SuperAdminEventsPage() {
     </div>
   );
 }
+

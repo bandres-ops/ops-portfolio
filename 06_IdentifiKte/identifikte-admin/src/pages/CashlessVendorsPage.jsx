@@ -8,6 +8,8 @@ import PageErrorBanner from '../components/PageErrorBanner';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Loader } from '../components/ui/Loader';
+import { EmptyState } from '../components/ui/EmptyState';
+import { TableSkeleton } from '../components/ui/Skeleton';
 import ConfirmDialog from '../components/staff/ConfirmDialog';
 import { Dialog } from '../components/ui/Dialog';
 
@@ -137,7 +139,7 @@ export default function CashlessVendorsPage() {
                 </div>
               ) : (
                 <table className="w-full text-sm text-left">
-                  <thead className="bg-surface-elevated text-text-secondary font-medium border-b border-border-default sticky top-0 z-10">
+                  <thead className="bg-surface-elevated/90 backdrop-blur-md text-text-secondary font-medium border-b border-border-default sticky top-0 z-10">
                     <tr>
                       <th className="px-6 py-4 truncate">Nombre del Comercio</th>
                       <th className="px-6 py-4">Usuario (Email)</th>
@@ -240,3 +242,4 @@ export default function CashlessVendorsPage() {
     </div>
   );
 }
+

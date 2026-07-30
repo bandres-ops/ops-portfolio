@@ -38,7 +38,7 @@ export default function StaffTable({
       className="p-0 overflow-auto min-h-[400px] max-h-[calc(100vh-250px)]"
     >
       <table className="w-full text-sm text-left text-text-secondary">
-        <thead className="text-xs text-text-tertiary uppercase bg-surface-elevated border-b border-border-default sticky top-0 z-10">
+        <thead className="text-xs text-text-tertiary uppercase bg-surface-elevated/90 backdrop-blur-md border-b border-border-default sticky top-0 z-10">
           <tr>
             <th className="px-6 py-4 font-medium">Miembro</th>
             <th className="px-6 py-4 font-medium">Rol</th>
@@ -190,4 +190,5 @@ const StaffRow = memo(function StaffRow({ staff, onEdit, onDeactivate, onReactiv
     </tr>
   );
 });
+
 

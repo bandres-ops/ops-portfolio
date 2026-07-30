@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { User, Settings, Shield, Clock, Sliders, HardDrive, LogOut, ChevronRight, ChevronLeft, Save, Trash2, Download, Smartphone, Bell, Globe, Search, X, QrCode, Receipt, Calendar } from 'lucide-react';
 import { MobileShell } from '../components/layout/MobileShell';
 import { useAuth } from '../context/AuthContext';
@@ -374,7 +374,7 @@ export default function Profile() {
               </div>
               <div className="flex justify-between items-center pt-1">
                 <span className="text-sm text-text-secondary">Total Pagado</span>
-                <span className="text-lg font-black text-brand-primary">${Number(selectedReceipt.ticket_price || 0).toLocaleString()}</span>
+                <span className="text-2xl font-mono font-black text-[#22c55e] animate-pulse">${Number(selectedReceipt.ticket_price || 0).toLocaleString()}</span>
               </div>
             </div>
 

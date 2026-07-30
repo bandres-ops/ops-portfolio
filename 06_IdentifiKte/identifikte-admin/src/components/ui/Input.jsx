@@ -9,13 +9,13 @@ export const Input = forwardRef(
     const [localError, setLocalError] = useState('');
 
     const baseClasses =
-      'flex h-10 w-full rounded-md border bg-surface-base hover:bg-surface-elevated focus:bg-surface-base px-3 py-2 text-base text-text-primary placeholder:text-text-tertiary transition-colors duration-fast ease-standard outline-none disabled:cursor-not-allowed disabled:opacity-50';
+      'flex h-11 w-full rounded-lg border bg-surface-elevated hover:bg-surface-base focus:bg-surface-base px-4 py-2 text-[15px] text-text-primary placeholder:text-text-tertiary transition-all duration-300 ease-out outline-none disabled:cursor-not-allowed disabled:opacity-50 shadow-sm';
 
     const activeError = error || localError;
 
     const stateClasses = activeError
-      ? 'border-semantic-error focus:border-semantic-error focus:ring-2 focus:ring-semantic-error'
-      : 'border-border-default hover:border-border-strong focus:border-brand-primary focus:ring-2 focus:ring-brand-primary';
+      ? 'border-semantic-error focus:border-semantic-error focus:ring-4 focus:ring-semantic-error/20'
+      : 'border-border-default hover:border-border-strong hover:shadow focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/10';
 
     const iconPadding = leftIcon ? 'pl-10' : '';
 

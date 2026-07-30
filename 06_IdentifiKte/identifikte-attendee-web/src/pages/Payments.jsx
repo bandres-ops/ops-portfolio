@@ -71,7 +71,7 @@ export default function Payments() {
                     <p className="text-text-secondary text-xs mt-0.5">{new Date(p.createdAt).toLocaleDateString()}</p>
                   </div>
                 </div>
-                <strong className="text-base font-bold text-text-primary">${p.amount}</strong>
+                <strong className="text-lg font-mono font-black text-[#22c55e] animate-pulse">${p.amount}</strong>
               </Card>
             ))
           )}
@@ -80,3 +80,4 @@ export default function Payments() {
     </MobileShell>
   );
 }
+

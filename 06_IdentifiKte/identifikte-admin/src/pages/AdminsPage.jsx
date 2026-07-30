@@ -12,6 +12,7 @@ import { Dialog } from '../components/ui/Dialog';
 import { Loader } from '../components/ui/Loader';
 import { useDebounce } from '../hooks/useDebounce';
 import { EmptyState } from '../components/ui/EmptyState';
+import { TableSkeleton } from '../components/ui/Skeleton';
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -344,7 +345,7 @@ export default function AdminsPage() {
             ) : (
               <table className="w-full text-sm text-left text-text-secondary">
                 {/* Eliminado: No se requiere virtualización ya que esta tabla cuenta con paginación desde el servidor (limit=20) */}
-                <thead className="text-xs text-text-tertiary uppercase bg-surface-elevated border-b border-border-default">
+                <thead className="text-xs text-text-tertiary uppercase bg-surface-elevated/90 backdrop-blur-md border-b border-border-default sticky top-0 z-10">
                   <tr>
                     <th className="px-6 py-4 font-medium">Nombre</th>
                     <th className="px-6 py-4 font-medium">Email</th>
@@ -412,4 +413,5 @@ export default function AdminsPage() {
     </div>
   );
 }
+
 

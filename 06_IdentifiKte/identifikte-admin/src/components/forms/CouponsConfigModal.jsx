@@ -4,6 +4,7 @@ import { Button } from '../ui/Button';
 import { X, Trash2, Plus, Loader2, Tag, Calendar, Percent, DollarSign } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../../context/ToastContext';
+import { TableSkeleton } from '../ui/Skeleton';
 
 export default function CouponsConfigModal({ eventId, onClose }) {
   const toast = useToast();
@@ -208,7 +209,7 @@ export default function CouponsConfigModal({ eventId, onClose }) {
           <div className="flex flex-col gap-3">
             <h4 className="font-bold text-text-primary">Cupones Activos</h4>
             {loading ? (
-              <div className="flex justify-center p-8"><Loader2 className="animate-spin text-brand-primary" /></div>
+              <div className="p-4"><TableSkeleton rows={3} columns={5} /></div>
             ) : coupons.length === 0 ? (
               <div className="p-8 text-center text-text-tertiary bg-surface-base rounded-xl border border-dashed border-border-default">
                 No hay cupones creados aún.

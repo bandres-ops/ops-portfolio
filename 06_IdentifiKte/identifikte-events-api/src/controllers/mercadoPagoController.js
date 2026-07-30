@@ -4,7 +4,7 @@ const { normalizeRegistrationFormSchema, validateRegistrationSubmission } = requ
 const { ensureRegistrationQrCode } = require('../services/registrationQrCode');
 const { queueRegistrationQrEmail } = require('../services/registrationEmail');
 const { queuePendingPaymentEmail } = require('../services/pendingPaymentEmail');
-const { ensureGuestAccount, loadLockedEventWithCapacity, getConsumedOptions } = require('../services/registrationCore');
+const { ensureGuestAccount, loadEventForCheckout, getConsumedOptions } = require('../services/registrationCore');
 const { checkOrgLimit } = require('../middleware/checkLimits');
 const mercadoPagoService = require('../services/mercadoPagoService');
 const { logger } = require('../config/logger');
@@ -49,7 +49,7 @@ const createRegistrationCheckout = async (req, res, next) => {
     // Serialize registrations per event so the capacity check and insert see a stable count.
     await client.query('BEGIN');
 
-    const event = await loadLockedEventWithCapacity(client, slug);
+    const event = await loadEventForCheckout(client, slug);
     
     // Check attendees limit at the organization level
     await checkOrgLimit(event.organization_id, 'attendees');
@@ -360,6 +360,10 @@ const createRegistrationCheckout = async (req, res, next) => {
       // Ignore rollback errors.
     }
 
+    if (err?.message && err.message.includes('SOLD_OUT_TRIGGER')) {
+      return next(new AppError('No hay cupos disponibles. El evento está lleno.', 409, 'SOLD_OUT'));
+    }
+
     if (err?.code === '23505') {
       return next(new AppError('Ya existe una inscripcion con ese email para este evento', 409, 'REGISTRATION_DUPLICATE'));
     }
@@ -574,20 +578,6 @@ const mercadoPagoWebhook = async (req, res, next) => {
       resolvedStatus = 'pending';
     }
 
-    const isOccupyingStatus = (s) => s === 'pending' || s === 'paid';
-    if (!isOccupyingStatus(currentStatus) && isOccupyingStatus(resolvedStatus)) {
-      const capacity = Number(registration.event_settings?.capacity || 0);
-      if (capacity > 0) {
-        const occupancyResult = await client.query(
-          `SELECT COUNT(*) AS occupied_spots FROM registrations WHERE event_id = $1 AND payment_status IN ('pending', 'paid')`,
-          [registration.event_id]
-        );
-        if (Number(occupancyResult.rows[0].occupied_spots) >= capacity) {
-          throw new AppError('No hay cupos disponibles', 409, 'SOLD_OUT');
-        }
-      }
-    }
-
     const paidAt = resolvedStatus === 'paid' ? registration.paid_at || new Date() : registration.paid_at;
 
     const updatedRegistrationResult = await client.query(
@@ -669,6 +659,10 @@ const mercadoPagoWebhook = async (req, res, next) => {
       await client.query('ROLLBACK');
     } catch {
       // Ignore rollback errors.
+    }
+
+    if (err?.message && err.message.includes('SOLD_OUT_TRIGGER')) {
+      return res.status(409).json({ success: false, error: 'No hay cupos disponibles. El evento está lleno.', code: 'SOLD_OUT' });
     }
 
     next(err);

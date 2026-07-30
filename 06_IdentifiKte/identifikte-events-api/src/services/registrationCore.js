@@ -14,7 +14,7 @@ const ensureGuestAccount = async (client, email, fullName) => {
   }
 };
 
-const loadLockedEventWithCapacity = async (client, slug) => {
+const loadEventForCheckout = async (client, slug) => {
   const eventResult = await client.query(
     `
       SELECT
@@ -30,11 +30,11 @@ const loadLockedEventWithCapacity = async (client, slug) => {
         e.status,
         e.organization_id,
         COALESCE(NULLIF(e.settings->>'capacity', '')::int, 0) AS capacity,
-        COALESCE(NULLIF(e.settings->>'price', '')::numeric, 0) AS price
+        COALESCE(NULLIF(e.settings->>'price', '')::numeric, 0) AS price,
+        e.occupied_spots
       FROM events e
       WHERE e.slug = $1
         AND e.status IN ('active', 'finished')
-      FOR UPDATE
     `,
     [slug]
   );
@@ -49,20 +49,7 @@ const loadLockedEventWithCapacity = async (client, slug) => {
     throw new AppError('Este evento ya finalizo', 410, 'EVENT_FINISHED');
   }
 
-  const occupancyResult = await client.query(
-    `
-      SELECT COUNT(*) AS occupied_spots
-      FROM registrations
-      WHERE event_id = $1
-        AND payment_status IN ('pending', 'paid')
-    `,
-    [event.id]
-  );
-
-  return {
-    ...event,
-    occupied_spots: occupancyResult.rows[0]?.occupied_spots || 0,
-  };
+  return event;
 };
 
 const getConsumedOptions = async (client, eventId) => {
@@ -100,6 +87,6 @@ const getConsumedOptions = async (client, eventId) => {
 
 module.exports = {
   ensureGuestAccount,
-  loadLockedEventWithCapacity,
+  loadEventForCheckout,
   getConsumedOptions
 };

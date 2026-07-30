@@ -195,19 +195,7 @@ const markPaid = async (req, res, next) => {
       });
     }
 
-    const isOccupyingStatus = (s) => s === 'pending' || s === 'paid';
-    if (!isOccupyingStatus(currentRegistration.payment_status)) {
-      const capacity = Number(currentRegistration.event_settings?.capacity || 0);
-      if (capacity > 0) {
-        const occupancyResult = await client.query(
-          `SELECT COUNT(*) AS occupied_spots FROM registrations WHERE event_id = $1 AND payment_status IN ('pending', 'paid')`,
-          [eventId]
-        );
-        if (Number(occupancyResult.rows[0].occupied_spots) >= capacity) {
-          throw new AppError('No hay cupos disponibles', 409, 'SOLD_OUT');
-        }
-      }
-    }
+    // Capacity check is now delegated to PostgreSQL triggers to prevent race conditions
 
     const result = await client.query(
       `UPDATE registrations
@@ -266,6 +254,10 @@ const markPaid = async (req, res, next) => {
       await client.query('ROLLBACK');
     } catch {
       // Ignore rollback errors.
+    }
+
+    if (err?.message && err.message.includes('SOLD_OUT_TRIGGER')) {
+      return next(new AppError('No hay cupos disponibles. El evento está lleno.', 409, 'SOLD_OUT'));
     }
 
     next(err);

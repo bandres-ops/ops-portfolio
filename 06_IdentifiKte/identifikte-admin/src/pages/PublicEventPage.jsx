@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import 'react-quill-new/dist/quill.snow.css';
 import {
   ArrowRight,
@@ -106,6 +106,10 @@ const mapIssuesToFieldErrors = (fields, issues = []) =>
 
 export default function PublicEventPage() {
   const { slug } = useParams();
+  const navigate = useNavigate();
+  
+  const [loadingTextIndex, setLoadingTextIndex] = useState(0);
+  const loadingTexts = ["Conectando con el banco...", "Asegurando tu cupo...", "Generando entrada oficial..."];
   
   const fetchEventApi = useCallback(() => api.get(`/api/public/events/${slug}`), [slug]);
   const { data: eventResponse, loading, error, execute: fetchEvent } = useApi(fetchEventApi, true);
@@ -176,6 +180,15 @@ export default function PublicEventPage() {
       window.history.replaceState({}, '', window.location.pathname);
     }
   }, []);
+
+  useEffect(() => {
+    if (paymentStatus === 'verifying') {
+      const timer = setInterval(() => {
+        setLoadingTextIndex(prev => (prev + 1) % loadingTexts.length);
+      }, 2500);
+      return () => clearInterval(timer);
+    }
+  }, [paymentStatus]);
 
   useEffect(() => {
     let intervalId;
@@ -523,7 +536,7 @@ export default function PublicEventPage() {
         <AlertCircle size={48} className="text-semantic-error" />
         <h1 className="text-3xl font-bold text-text-primary mb-0">Ups, algo salió mal</h1>
         <p className="text-lg text-text-secondary">{error || 'El evento no existe o no está disponible.'}</p>
-        <Button onClick={() => window.location.href = '/'}>Volver al inicio</Button>
+        <Button onClick={() => navigate('/')}>Volver al inicio</Button>
       </div>
     );
   }
@@ -635,8 +648,10 @@ export default function PublicEventPage() {
                     Procesando pago...
                   </h2>
                   
-                  <div className="flex flex-col gap-2 mb-8 relative z-10">
-                    <p className="text-xl font-medium text-text-secondary">Estamos verificando la transacción.</p>
+                  <div className="flex flex-col gap-2 mb-8 relative z-10 min-h-[4rem] items-center">
+                    <p className="text-xl font-medium text-text-secondary animate-pulse transition-opacity duration-300">
+                      {loadingTexts[loadingTextIndex]}
+                    </p>
                     <p className="text-base text-text-tertiary">Esto puede tardar unos segundos.</p>
                   </div>
                   

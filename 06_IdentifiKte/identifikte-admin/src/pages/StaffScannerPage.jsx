@@ -212,8 +212,8 @@ export default function StaffScannerPage() {
   const showOverlay = (type, message, participantName, ticketPrice) => {
     setOverlayState({ type, message, participantName, ticketPrice });
     if (navigator.vibrate) {
-      if (type === 'success') navigator.vibrate([100, 50, 100]);
-      else navigator.vibrate([300, 100, 300]);
+      if (type === 'success') navigator.vibrate([200]);
+      else navigator.vibrate([50, 50, 50]);
     }
     
     // Auto-close ONLY success overlays. Error overlays remain open until dismissed.
@@ -502,7 +502,7 @@ export default function StaffScannerPage() {
               </div>
               <h3 className="text-xl font-black uppercase tracking-wider text-white">Cámara inactiva</h3>
               <p className="text-sm opacity-70 max-w-xs mb-4">No se detectaron permisos de cámara o hubo un error al iniciar. Sin cámara, el escáner no puede funcionar.</p>
-              <Button onClick={startCamera} variant="outline" className="border-brand-primary text-brand-primary hover:bg-brand-primary/10">
+              <Button onClick={startCamera} variant="outline" className="border-brand-primary text-brand-primary hover:bg-brand-primary/10 min-h-[56px] w-full text-lg">
                 Solicitar Permisos
               </Button>
             </div>
@@ -693,7 +693,7 @@ export default function StaffScannerPage() {
                      {!showMedicalInfo ? (
                         <Button 
                            variant="primary" 
-                           className="w-full !bg-red-500/20 !text-red-400 !border-red-500/50 hover:!bg-red-500/30 font-bold tracking-wider uppercase text-sm h-12 flex items-center justify-center gap-2"
+                           className="w-full !bg-red-500/20 !text-red-400 !border-red-500/50 hover:!bg-red-500/30 font-bold tracking-wider uppercase text-sm min-h-[56px] flex items-center justify-center gap-2"
                            onClick={handleMedicalReveal}
                         >
                            <AlertCircle size={18} />
@@ -719,15 +719,15 @@ export default function StaffScannerPage() {
             
             <div className="p-4 bg-white/5 border-t border-white/10 flex gap-3 relative z-20">
                {!selectedParticipant.checked_in ? (
-                  <Button className="flex-1 shadow-lg shadow-brand-primary/30" variant="primary" onClick={() => submitCode(selectedParticipant.qrCodeValue || selectedParticipant.qr_code, 'manual').then(() => setIsModalOpen(false))}>
+                  <Button className="flex-1 shadow-lg shadow-brand-primary/30 min-h-[56px] text-lg" variant="primary" onClick={() => submitCode(selectedParticipant.qrCodeValue || selectedParticipant.qr_code, 'manual').then(() => setIsModalOpen(false))}>
                      Validar Ingreso
                   </Button>
                ) : (
-                  <Button className="flex-1 !bg-white/10 !text-white hover:!bg-white/20 !border-white/20" variant="outline" onClick={() => setUndoConfirmOpen(true)}>
+                  <Button className="flex-1 !bg-white/10 !text-white hover:!bg-white/20 !border-white/20 min-h-[56px] text-lg" variant="outline" onClick={() => setUndoConfirmOpen(true)}>
                      Deshacer Ingreso
                   </Button>
                )}
-               <Button className="flex-1" variant="outline" onClick={() => setIsModalOpen(false)}>
+               <Button className="flex-1 min-h-[56px] text-lg" variant="outline" onClick={() => setIsModalOpen(false)}>
                   Cerrar
                </Button>
             </div>
@@ -764,7 +764,7 @@ export default function StaffScannerPage() {
             <p className="text-red-300 font-medium text-sm mb-6 leading-relaxed">
               {overlayState.message}
             </p>
-            <Button className="w-full bg-red-500 hover:bg-red-600 text-white border-none shadow-lg shadow-red-500/30" onClick={() => setOverlayState(null)}>
+            <Button className="w-full bg-red-500 hover:bg-red-600 text-white border-none shadow-lg shadow-red-500/30 min-h-[56px] text-lg mt-4" onClick={() => setOverlayState(null)}>
               Cerrar
             </Button>
           </div>

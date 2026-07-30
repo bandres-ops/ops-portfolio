@@ -317,7 +317,8 @@ export default function RegistrationField({
       ) : (
         <input
           id={`field-${field.id}`}
-          type={field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text'}
+          type={(field.type === 'tel' || /phone|telefono|whatsapp|celular/i.test(field.key)) ? 'tel' : field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text'}
+          inputMode={(field.type === 'tel' || /phone|telefono|whatsapp|celular/i.test(field.key)) ? 'tel' : (/dni|documento/i.test(field.key) || field.type === 'number') ? 'numeric' : undefined}
           value={value ?? ''}
           placeholder={field.placeholder || ''}
           min={field.min}

@@ -12,6 +12,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { JWT_SECRET } = require('../config/env');
 const crypto = require('crypto');
+const { generateMagicLinkToken } = require('../services/cryptoService');
 
 const resolveWebhookPaymentId = (req) =>
   req.body?.data?.id ||
@@ -31,14 +32,7 @@ const buildEventFromRegistrationRow = (row) => ({
   settings: row.event_settings,
 });
 
-const crypto = require('crypto');
-const generateMagicLinkToken = (email) => {
-  const { MAGIC_LINK_SECRET } = require('../config/env');
-  return jwt.sign({ email, type: 'magic_link' }, MAGIC_LINK_SECRET, { 
-    expiresIn: '15m',
-    jwtid: crypto.randomUUID()
-  });
-};
+
 
 const createRegistrationCheckout = async (req, res, next) => {
   const client = await db.pool.connect();

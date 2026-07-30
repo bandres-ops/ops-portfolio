@@ -1,4 +1,5 @@
 const db = require('../config/database');
+const registrationRepository = require('../repositories/RegistrationRepository');
 const { logger } = require('../config/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { registrationSortFields } = require('../validation/requestSchemas');
@@ -52,91 +53,29 @@ const getRegistrations = async (req, res, next) => {
       throw new AppError('Parametro sort invalido', 400, 'VALIDATION_ERROR');
     }
 
-    let conditions = [`r.event_id = $1`];
-    let params = [eventId];
-    let idx = 2;
+    const filters = { status, search, sortColumn };
+    const pagination = { safeLimit, offset };
 
-    if (status) {
-      if (status === 'manual_approved') {
-        conditions.push(`r.approved_by IS NOT NULL`);
-      } else {
-        conditions.push(`r.payment_status = $${idx++}`);
-        params.push(status);
-      }
-    }
-    if (search) {
-      conditions.push(`(
-        r.full_name ILIKE $${idx}
-        OR r.email ILIKE $${idx}
-        OR r.phone ILIKE $${idx}
-        OR r.ticket_type ILIKE $${idx}
-        OR r.qr_code ILIKE $${idx}
-        OR r.additional_data::text ILIKE $${idx}
-      )`);
-      params.push(`%${search}%`);
-      idx++;
-    }
-
-    const where = `WHERE ${conditions.join(' AND ')}`;
-
-    const countResult = await db.query(`SELECT COUNT(*) FROM registrations r ${where}`, params);
-
-    // Select columns based on access scope to prevent PII leakage for staff.
-    const selectColumns = isStaffScope
-      ? `r.id, r.event_id, r.full_name, r.email, r.phone, r.ticket_type, r.ticket_price,
-         r.payment_status, r.checked_in, r.checked_in_at, r.paid_at, r.created_at, r.updated_at,
-         r.additional_data, r.approved_by, r.approved_at, u.full_name AS approved_by_name, u.email AS approved_by_email, r.qr_code AS "qrCodeValue"`
-      : `r.*, u.full_name AS approved_by_name, u.email AS approved_by_email, r.qr_code AS "qrCodeValue"`;
-
-    const result = await db.query(
-      `SELECT ${selectColumns}
-       FROM registrations r
-       LEFT JOIN users u ON r.approved_by = u.id
-       ${where}
-       ORDER BY r.${sortColumn} DESC
-       LIMIT $${idx++} OFFSET $${idx++}`,
-      [...params, safeLimit, offset]
+    const { total, registrations } = await registrationRepository.findRegistrationsWithFilters(
+      eventId,
+      filters,
+      pagination,
+      isStaffScope
     );
 
-    const statsResult = !req.query.skipStats ? await db.query(
-      `SELECT
-        e.id AS event_id,
-        e.name AS event_name,
-        e.status AS event_status,
-        COALESCE(r.total, 0)::int AS total,
-        COALESCE(r.paid, 0)::int AS paid,
-        COALESCE(r.pending, 0)::int AS pending,
-        COALESCE(r.failed, 0)::int AS failed,
-        COALESCE(r.manual_approved, 0)::int AS manual_approved,
-        COALESCE(r.checked_in, 0)::int AS checked_in
-       FROM events e
-       LEFT JOIN (
-         SELECT event_id,
-           COUNT(id) AS total,
-           COUNT(id) FILTER (WHERE payment_status = 'paid') AS paid,
-           COUNT(id) FILTER (WHERE payment_status = 'pending') AS pending,
-           COUNT(id) FILTER (WHERE payment_status = 'failed') AS failed,
-           COUNT(id) FILTER (WHERE approved_by IS NOT NULL) AS manual_approved,
-           COUNT(id) FILTER (WHERE checked_in = true) AS checked_in
-         FROM registrations
-         WHERE event_id = $1
-         GROUP BY event_id
-       ) r ON r.event_id = e.id
-       WHERE e.id = $1`,
-      [eventId]
-    ) : null;
+    const stats = !req.query.skipStats ? await registrationRepository.getEventRegistrationStats(eventId) : null;
 
     res.json({
       success: true,
       data: {
-        registrations: result.rows,
+        registrations,
         pagination: {
           page: safePage,
           limit: safeLimit,
-          total: parseInt(countResult.rows[0].count, 10),
-          pages: Math.ceil(countResult.rows[0].count / safeLimit),
+          total,
+          pages: Math.ceil(total / safeLimit),
         },
-        ...(!req.query.skipStats && { stats: statsResult.rows[0] }),
+        ...(!req.query.skipStats && { stats }),
       },
     });
   } catch (err) {

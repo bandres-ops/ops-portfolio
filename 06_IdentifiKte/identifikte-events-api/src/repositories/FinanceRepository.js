@@ -1,0 +1,152 @@
+const BaseRepository = require('./BaseRepository');
+
+class FinanceRepository extends BaseRepository {
+  buildScopeClause(eventId, organizationId, alias = 'e') {
+    if (eventId) {
+      return { clause: `WHERE ${alias}.id = $1`, params: [eventId] };
+    }
+    if (organizationId) {
+      return { clause: `WHERE ${alias}.organization_id = $1`, params: [organizationId] };
+    }
+    return { clause: '', params: [] };
+  }
+
+  getMonthlyWhereClause(eventId, organizationId) {
+    if (eventId) {
+      return "WHERE e.id = $1 AND r.payment_status IN ('paid', 'pending')";
+    }
+    if (organizationId) {
+      return "WHERE e.organization_id = $1 AND r.payment_status IN ('paid', 'pending')";
+    }
+    return "WHERE r.payment_status IN ('paid', 'pending')";
+  }
+
+  async getSummaryMetrics(eventId, organizationId, client = null) {
+    const summaryScope = this.buildScopeClause(eventId, organizationId, 'e');
+    const result = await this.query(
+      `
+        SELECT
+          COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'paid'), 0) AS total_income,
+          COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'pending'), 0) AS pending_collection,
+          COUNT(*) FILTER (WHERE r.payment_status = 'paid' AND r.ticket_price > 0) AS tickets_sold,
+          COUNT(*) FILTER (WHERE r.payment_status = 'pending' AND r.ticket_price > 0) AS tickets_pending,
+          COALESCE(AVG(r.ticket_price) FILTER (WHERE r.payment_status = 'paid' AND r.ticket_price IS NOT NULL), 0) AS average_per_registration
+        FROM registrations r
+        INNER JOIN events e ON e.id = r.event_id
+        ${summaryScope.clause}
+      `,
+      summaryScope.params,
+      client
+    );
+    return result.rows[0] || {};
+  }
+
+  async getMonthlyMetrics(eventId, organizationId, client = null) {
+    const scopeParams = this.buildScopeClause(eventId, organizationId, 'r').params;
+    const monthlyWhere = this.getMonthlyWhereClause(eventId, organizationId);
+    
+    const result = await this.query(
+      `
+        WITH months AS (
+          SELECT generate_series(
+            date_trunc('month', NOW()) - INTERVAL '11 months',
+            date_trunc('month', NOW()),
+            INTERVAL '1 month'
+          ) AS month_start
+        ),
+        monthly_data AS (
+          SELECT
+            date_trunc('month', COALESCE(r.paid_at, r.created_at)) AS month_start,
+            COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'paid'), 0) AS income,
+            COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'pending'), 0) AS pending_collection,
+            COUNT(*) FILTER (WHERE r.payment_status = 'paid' AND r.ticket_price > 0) AS tickets_sold,
+            COUNT(*) FILTER (WHERE r.payment_status = 'pending') AS tickets_pending
+          FROM registrations r
+          INNER JOIN events e ON e.id = r.event_id
+          ${monthlyWhere}
+          GROUP BY 1
+        )
+        SELECT
+          m.month_start,
+          COALESCE(d.income, 0) AS income,
+          COALESCE(d.pending_collection, 0) AS pending_collection,
+          COALESCE(d.tickets_sold, 0) AS tickets_sold,
+          COALESCE(d.tickets_pending, 0) AS tickets_pending
+        FROM months m
+        LEFT JOIN monthly_data d ON d.month_start = m.month_start
+        ORDER BY m.month_start
+      `,
+      scopeParams,
+      client
+    );
+    return result.rows;
+  }
+
+  async getEventMetrics(eventId, organizationId, client = null) {
+    const scope = this.buildScopeClause(eventId, organizationId, 'e');
+    const result = await this.query(
+      `
+        SELECT
+          e.id AS event_id,
+          e.name AS event_name,
+          e.slug AS event_slug,
+          e.status AS event_status,
+          COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'paid'), 0) AS income,
+          COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'pending'), 0) AS pending_collection,
+          COUNT(*) FILTER (WHERE r.payment_status = 'paid' AND r.ticket_price > 0) AS tickets_sold,
+          COUNT(*) FILTER (WHERE r.payment_status = 'pending' AND r.ticket_price > 0) AS tickets_pending,
+          COALESCE(AVG(r.ticket_price) FILTER (WHERE r.payment_status = 'paid' AND r.ticket_price IS NOT NULL), 0) AS average_per_registration
+        FROM events e
+        LEFT JOIN registrations r ON r.event_id = e.id
+        ${scope.clause}
+        GROUP BY e.id, e.name, e.slug, e.status
+        ORDER BY income DESC, e.name ASC
+      `,
+      scope.params,
+      client
+    );
+    return result.rows;
+  }
+
+  async getCategoryMetrics(eventId, organizationId, client = null) {
+    const scope = this.buildScopeClause(eventId, organizationId, 'r');
+    const result = await this.query(
+      `
+        SELECT
+          COALESCE(NULLIF(BTRIM(r.ticket_type), ''), 'Sin categoria') AS ticket_category,
+          COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'paid'), 0) AS income,
+          COUNT(*) FILTER (WHERE r.payment_status = 'paid' AND r.ticket_price > 0) AS tickets_sold,
+          COUNT(*) FILTER (WHERE r.payment_status = 'pending' AND r.ticket_price > 0) AS tickets_pending,
+          COALESCE(AVG(r.ticket_price) FILTER (WHERE r.payment_status = 'paid' AND r.ticket_price IS NOT NULL), 0) AS average_price
+        FROM registrations r
+        INNER JOIN events e ON e.id = r.event_id
+        ${scope.clause}
+        GROUP BY 1
+        ORDER BY income DESC, ticket_category ASC
+      `,
+      scope.params,
+      client
+    );
+    return result.rows;
+  }
+
+  async getProjectedMetrics(eventId, organizationId, client = null) {
+    const scope = this.buildScopeClause(eventId, organizationId, 'e');
+    const result = await this.query(
+      `
+        SELECT
+          e.id AS event_id,
+          e.registration_form_schema,
+          COALESCE((e.settings->>'capacity')::int, 0) AS capacity,
+          COALESCE((e.settings->>'price')::numeric, 0) AS price
+        FROM events e
+        ${scope.clause}
+      `,
+      scope.params,
+      client
+    );
+    return result.rows;
+  }
+}
+
+module.exports = new FinanceRepository();

@@ -1,0 +1,158 @@
+require('dotenv').config();
+const db = require('../config/database');
+const { logger } = require('../config/logger');
+const {
+  EXPORT_JOB_TYPES,
+  claimExportJobs,
+  markExportJobFailed,
+  markExportJobCompleted,
+} = require('../services/exportJobQueue');
+const { getFinanceReport } = require('../controllers/financeController');
+const { sendFinanceExport } = require('../services/FinanceExportService');
+const StorageFactory = require('../services/storage/StorageFactory');
+
+const DEFAULT_POLL_INTERVAL_MS = 10000;
+const DEFAULT_BATCH_SIZE = 2; // Keep it low as finance exports are memory-heavy
+
+const processExportJob = async (job) => {
+  const jobLogger = logger.child({ jobId: job.id, jobType: job.job_type });
+  jobLogger.info('Processing export job');
+
+  try {
+    if (job.job_type === EXPORT_JOB_TYPES.FINANCE_EXPORT) {
+      const { organizationId, format, page, limit, filenameBase } = job.payload;
+
+      // 1. Fetch data
+      const report = await getFinanceReport({ organizationId });
+      
+      // 2. Generate file locally (simulate what sendFinanceExport did but into buffer)
+      // We will reuse the FinanceExportService logic. Wait, sendFinanceExport writes to a Response.
+      // We need to bypass the Response and just get the buffer.
+      // Let's require the internal build functions.
+      let fileBuffer;
+      
+      // I will just require XLSX and do it.
+      // But we can't easily access buildFinanceWorkbook since it's not exported.
+      // So I will just update FinanceExportService later to export it, or I can just mock the response object.
+      const mockRes = {
+        buffer: null,
+        setHeader: () => {},
+        send: (data) => {
+          mockRes.buffer = data;
+        },
+      };
+      
+      await sendFinanceExport(mockRes, {
+        report,
+        format,
+        filenameBase,
+        eventPage: page,
+        eventLimit: limit,
+      });
+      
+      fileBuffer = mockRes.buffer;
+
+      if (!fileBuffer) {
+        throw new Error('No se pudo generar el archivo de exportación');
+      }
+
+      // Ensure buffer for upload
+      if (typeof fileBuffer === 'string') {
+        fileBuffer = Buffer.from(fileBuffer, 'utf8');
+      }
+
+      // 3. Upload to Storage
+      const storage = StorageFactory.getInstance();
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const safeBase = String(filenameBase || 'reporte').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '-');
+      const filename = `${safeBase}-${stamp}.${format === 'xlsx' ? 'xlsx' : 'csv'}`;
+      const storageKey = `exports/${job.id}/${filename}`;
+      
+      // We need to pass the buffer as a stream or directly depending on the StorageFactory implementation.
+      // Assuming storage.upload supports Buffer directly or via a simple wrapper.
+      // Wait, StorageLocalAdapter in this project supports Buffers directly.
+      const uploadedKey = await storage.upload(fileBuffer, storageKey);
+      const publicUrl = storage.getPublicUrl(uploadedKey);
+
+      await markExportJobCompleted(db, job.id, publicUrl);
+      jobLogger.info({ publicUrl }, 'Export job completed successfully');
+      
+      return { status: 'completed', url: publicUrl };
+    }
+
+    throw new Error(`Unsupported export job type: ${job.job_type}`);
+  } catch (error) {
+    await markExportJobFailed(db, job.id, error);
+    jobLogger.error({ err: error }, 'Export job failed');
+    return { status: 'failed' };
+  }
+};
+
+const pollOnce = async ({ batchSize }) => {
+  const jobs = await claimExportJobs({
+    client: db,
+    limit: batchSize,
+  });
+
+  for (const job of jobs) {
+    await processExportJob(job);
+  }
+
+  return jobs.length;
+};
+
+const startFinanceWorker = async ({
+  pollIntervalMs = DEFAULT_POLL_INTERVAL_MS,
+  batchSize = DEFAULT_BATCH_SIZE,
+} = {}) => {
+  let stopping = false;
+
+  const stop = async () => {
+    stopping = true;
+  };
+
+  const loop = async () => {
+    while (!stopping) {
+      try {
+        const processedCount = await pollOnce({ batchSize });
+
+        if (processedCount === 0) {
+          await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+        }
+      } catch (error) {
+        logger.error({ err: error }, 'Finance worker poll failed');
+        await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+      }
+    }
+  };
+
+  process.on('SIGINT', async () => {
+    logger.warn('Finance worker stopping');
+    await stop();
+  });
+
+  process.on('SIGTERM', async () => {
+    logger.warn('Finance worker stopping');
+    await stop();
+  });
+
+  logger.info({ pollIntervalMs, batchSize }, 'Finance worker started');
+  await loop();
+
+  return { stop };
+};
+
+if (require.main === module) {
+  startFinanceWorker()
+    .catch((error) => {
+      logger.error({ err: error }, 'Finance worker crashed');
+      process.exitCode = 1;
+    })
+    .finally(async () => {
+      await db.pool.end();
+    });
+}
+
+module.exports = {
+  startFinanceWorker,
+};

@@ -25,7 +25,7 @@ const {
   deleteOrganization,
   createOwner,
 } = require('../controllers/superadminController');
-const { getSuperadminFinanceDashboard, exportSuperadminFinanceDashboard, getSuperadminPlatformDashboard, getOwnerFinanceDashboard, exportOwnerFinanceDashboard } = require('../controllers/financeController');
+const { getSuperadminFinanceDashboard, exportSuperadminFinanceDashboard, getSuperadminPlatformDashboard, getOwnerFinanceDashboard, exportOwnerFinanceDashboard, getFinanceExportStatus } = require('../controllers/financeController');
 const { getPlans, createPlan, assignPlanToOrg, getSaaSBillingMetrics } = require('../controllers/saasSuperadminController');
 const { validateRequest } = require('../middleware/validateRequest');
 const {
@@ -52,6 +52,7 @@ router.get('/finance-dashboard', onlySuperadmin, getSuperadminFinanceDashboard);
 router.get('/platform-dashboard', onlySuperadmin, getSuperadminPlatformDashboard);
 router.get('/owner-finance-dashboard', requireRole('superadmin', 'admin', 'owner'), getOwnerFinanceDashboard);
 router.get('/owner-finance-dashboard/export', requireRole('superadmin', 'admin', 'owner'), validateRequest(exportFinanceDashboardValidation), exportOwnerFinanceDashboard);
+router.get('/finance-export/status/:jobId', requireRole('superadmin', 'admin', 'owner'), getFinanceExportStatus);
 router.get('/finance-dashboard/export', onlySuperadmin, validateRequest(exportFinanceDashboardValidation), exportSuperadminFinanceDashboard);
 router.get('/admins', onlySuperadmin, validateRequest(getSuperadminAdminsValidation), getSuperadminAdmins);
 router.post('/admins', onlySuperadmin, validateRequest(createAdminValidation), auditAction({ action: 'create_admin', entity: 'admin', getEntityId: (req, res) => res.locals?.adminId }), createAdmin);

@@ -322,26 +322,53 @@ export default function FinancialDashboardPage() {
     : (topEvent?.eventName || 'Sin eventos');
 
   const handleExport = async (format) => {
-    if (isEventView) return; // Currently only implemented for global owner report
+    if (isEventView) return;
 
     setExporting(format);
     try {
-      const url = '/api/superadmin/owner-finance-dashboard/export';
-      const response = await api.get(url, {
-        params: {
-          page: 1,
-          limit: 100,
-          format,
-        },
-        responseType: 'blob',
+      const exportUrl = '/api/superadmin/owner-finance-dashboard/export';
+      const initResponse = await api.get(exportUrl, {
+        params: { page: 1, limit: 100, format },
       });
-      downloadResponseFile(response, `reporte-financiero.${format}`);
+
+      const jobId = initResponse.data?.data?.jobId;
+      if (!jobId) throw new Error('No se recibió el ID del trabajo de exportación');
+
+      toast.success(initResponse.data?.message || 'Exportación iniciada');
+
+      const checkStatus = async () => {
+        try {
+          const statusRes = await api.get(`/api/superadmin/finance-export/status/${jobId}`);
+          const job = statusRes.data?.data;
+
+          if (job?.status === 'completed' && job?.fileUrl) {
+            setExporting('');
+            toast.success('Reporte generado. Descargando...');
+            window.location.href = job.fileUrl;
+            return;
+          }
+
+          if (job?.status === 'failed') {
+            setExporting('');
+            toast.error(job?.errorMessage || 'Falló la generación del reporte.');
+            return;
+          }
+
+          // Keep polling
+          setTimeout(checkStatus, 3000);
+        } catch (err) {
+          console.error(err);
+          setExporting('');
+          toast.error('Error verificando estado de exportación.');
+        }
+      };
+
+      setTimeout(checkStatus, 2000);
     } catch (err) {
       console.error(err);
-      const message = err.response?.data?.error?.message || 'No se pudo exportar el reporte financiero.';
+      const message = err.response?.data?.error?.message || err.message || 'No se pudo iniciar la exportación.';
       setError(message);
       toast.error(message);
-    } finally {
       setExporting('');
     }
   };

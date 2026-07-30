@@ -1,4 +1,6 @@
 const db = require('../config/database');
+const financeRepository = require('../repositories/FinanceRepository');
+const exportJobQueue = require('../services/exportJobQueue');
 const { AppError } = require('../middleware/errorHandler');
 const { getConsumedOptions } = require('../services/registrationCore');
 const { normalizeRegistrationFormSchema } = require('../services/registrationFormSchema');
@@ -28,104 +30,13 @@ const normalizeExportQuery = (query = {}) => ({
 });
 
 const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) => {
-  const scope = buildScopeClause(eventId, organizationId, 'e');
-  const summaryScope = buildScopeClause(eventId, organizationId, 'e');
-  const registrationScope = buildScopeClause(eventId, organizationId, 'r');
-  const monthlyWhere = eventId
-    ? "WHERE e.id = $1 AND r.payment_status IN ('paid', 'pending')"
-    : organizationId 
-    ? "WHERE e.organization_id = $1 AND r.payment_status IN ('paid', 'pending')"
-    : "WHERE r.payment_status IN ('paid', 'pending')";
+  const summaryResultRows = await financeRepository.getSummaryMetrics(eventId, organizationId);
+  const monthlyResultRows = await financeRepository.getMonthlyMetrics(eventId, organizationId);
+  const eventsResultRows = await financeRepository.getEventMetrics(eventId, organizationId);
+  const categoriesResultRows = await financeRepository.getCategoryMetrics(eventId, organizationId);
 
-  const summaryResult = await db.query(
-    `
-      SELECT
-        COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'paid'), 0) AS total_income,
-        COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'pending'), 0) AS pending_collection,
-        COUNT(*) FILTER (WHERE r.payment_status = 'paid' AND r.ticket_price > 0) AS tickets_sold,
-        COUNT(*) FILTER (WHERE r.payment_status = 'pending' AND r.ticket_price > 0) AS tickets_pending,
-        COALESCE(AVG(r.ticket_price) FILTER (WHERE r.payment_status = 'paid' AND r.ticket_price IS NOT NULL), 0) AS average_per_registration
-      FROM registrations r
-      INNER JOIN events e ON e.id = r.event_id
-      ${summaryScope.clause}
-    `,
-    summaryScope.params
-  );
-
-  const monthlyResult = await db.query(
-    `
-      WITH months AS (
-        SELECT generate_series(
-          date_trunc('month', NOW()) - INTERVAL '11 months',
-          date_trunc('month', NOW()),
-          INTERVAL '1 month'
-        ) AS month_start
-      ),
-      monthly_data AS (
-        SELECT
-          date_trunc('month', COALESCE(r.paid_at, r.created_at)) AS month_start,
-          COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'paid'), 0) AS income,
-          COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'pending'), 0) AS pending_collection,
-          COUNT(*) FILTER (WHERE r.payment_status = 'paid' AND r.ticket_price > 0) AS tickets_sold,
-          COUNT(*) FILTER (WHERE r.payment_status = 'pending') AS tickets_pending
-        FROM registrations r
-        INNER JOIN events e ON e.id = r.event_id
-        ${monthlyWhere}
-        GROUP BY 1
-      )
-      SELECT
-        m.month_start,
-        COALESCE(d.income, 0) AS income,
-        COALESCE(d.pending_collection, 0) AS pending_collection,
-        COALESCE(d.tickets_sold, 0) AS tickets_sold,
-        COALESCE(d.tickets_pending, 0) AS tickets_pending
-      FROM months m
-      LEFT JOIN monthly_data d ON d.month_start = m.month_start
-      ORDER BY m.month_start
-    `,
-    registrationScope.params
-  );
-
-  const eventsResult = await db.query(
-    `
-      SELECT
-        e.id AS event_id,
-        e.name AS event_name,
-        e.slug AS event_slug,
-        e.status AS event_status,
-        COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'paid'), 0) AS income,
-        COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'pending'), 0) AS pending_collection,
-        COUNT(*) FILTER (WHERE r.payment_status = 'paid' AND r.ticket_price > 0) AS tickets_sold,
-        COUNT(*) FILTER (WHERE r.payment_status = 'pending' AND r.ticket_price > 0) AS tickets_pending,
-        COALESCE(AVG(r.ticket_price) FILTER (WHERE r.payment_status = 'paid' AND r.ticket_price IS NOT NULL), 0) AS average_per_registration
-      FROM events e
-      LEFT JOIN registrations r ON r.event_id = e.id
-      ${scope.clause}
-      GROUP BY e.id, e.name, e.slug, e.status
-      ORDER BY income DESC, e.name ASC
-    `,
-    scope.params
-  );
-
-  const categoriesResult = await db.query(
-    `
-      SELECT
-        COALESCE(NULLIF(BTRIM(r.ticket_type), ''), 'Sin categoria') AS ticket_category,
-        COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'paid'), 0) AS income,
-        COUNT(*) FILTER (WHERE r.payment_status = 'paid' AND r.ticket_price > 0) AS tickets_sold,
-        COUNT(*) FILTER (WHERE r.payment_status = 'pending' AND r.ticket_price > 0) AS tickets_pending,
-        COALESCE(AVG(r.ticket_price) FILTER (WHERE r.payment_status = 'paid' AND r.ticket_price IS NOT NULL), 0) AS average_price
-      FROM registrations r
-      INNER JOIN events e ON e.id = r.event_id
-      ${registrationScope.clause}
-      GROUP BY 1
-      ORDER BY income DESC, ticket_category ASC
-    `,
-    registrationScope.params
-  );
-
-  const summary = summaryResult.rows[0] || {};
-  const events = eventsResult.rows.map((row) => ({
+  const summary = summaryResultRows || {};
+  const events = eventsResultRows.map((row) => ({
     eventId: row.event_id,
     eventName: row.event_name,
     eventSlug: row.event_slug,
@@ -137,7 +48,7 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
     averagePerRegistration: toNumber(row.average_per_registration),
   }));
 
-  const monthly = monthlyResult.rows.map((row) => ({
+  const monthly = monthlyResultRows.map((row) => ({
     month: row.month_start,
     label: normalizeMonthLabel(row.month_start),
     income: toNumber(row.income),
@@ -146,7 +57,7 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
     ticketsPending: Number.parseInt(row.tickets_pending, 10) || 0,
   }));
 
-  const ticketCategories = categoriesResult.rows.map((row) => ({
+  const ticketCategories = categoriesResultRows.map((row) => ({
     ticketCategory: row.ticket_category,
     income: toNumber(row.income),
     ticketsSold: Number.parseInt(row.tickets_sold, 10) || 0,
@@ -157,18 +68,7 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
   const topEvent = events[0] || null;
 
   // Calculate projected revenue and add-ons metrics
-  const projectedResult = await db.query(
-    `
-      SELECT
-        e.id AS event_id,
-        e.registration_form_schema,
-        COALESCE((e.settings->>'capacity')::int, 0) AS capacity,
-        COALESCE((e.settings->>'price')::numeric, 0) AS price
-      FROM events e
-      ${scope.clause}
-    `,
-    scope.params
-  );
+  const projectedResultRows = await financeRepository.getProjectedMetrics(eventId, organizationId);
 
   const projectedMap = {};
   let totalProjectedRevenue = 0;
@@ -178,7 +78,7 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
   let addonsProjected = 0;
   let addonDetails = [];
 
-  for (const row of projectedResult.rows) {
+  for (const row of projectedResultRows) {
     // 1. Base Projection
     const basePrice = toNumber(row.price);
     const projected = toNumber(row.capacity) * basePrice;
@@ -483,17 +383,58 @@ const getOwnerFinanceDashboard = async (req, res, next) => {
   }
 };
 
+const getFinanceExportStatus = async (req, res, next) => {
+  try {
+    const { jobId } = req.params;
+    const job = await exportJobQueue.getExportJobStatus(db, jobId);
+
+    if (!job) {
+      throw new AppError('Job de exportación no encontrado', 404, 'NOT_FOUND');
+    }
+
+    // Verify access
+    if (job.organization_id && req.user.organizationId !== job.organization_id && req.user.role !== 'superadmin') {
+      throw new AppError('No tienes acceso a este job', 403, 'FORBIDDEN');
+    }
+
+    res.json({
+      success: true,
+      data: {
+        id: job.id,
+        status: job.status,
+        fileUrl: job.file_url,
+        errorMessage: job.error_message,
+        createdAt: job.created_at,
+        completedAt: job.completed_at,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 const exportOwnerFinanceDashboard = async (req, res, next) => {
   try {
-    const report = await getFinanceReport({ organizationId: req.user.organizationId });
     const { format, page, limit } = normalizeExportQuery(req.query);
 
-    return sendFinanceExport(res, {
-      report,
-      format,
-      filenameBase: 'reporte-financiero',
-      eventPage: page,
-      eventLimit: limit,
+    const job = await exportJobQueue.enqueueExportJob({
+      client: db,
+      jobType: exportJobQueue.EXPORT_JOB_TYPES.FINANCE_EXPORT,
+      payload: {
+        format,
+        page,
+        limit,
+        organizationId: req.user.organizationId,
+        filenameBase: 'reporte-financiero',
+      },
+      organizationId: req.user.organizationId,
+      requestedBy: req.user.id,
+    });
+
+    res.status(202).json({
+      success: true,
+      message: 'Exportación encolada. Revisa el estado del trabajo en unos momentos.',
+      data: { jobId: job.id },
     });
   } catch (err) {
     next(err);
@@ -502,15 +443,26 @@ const exportOwnerFinanceDashboard = async (req, res, next) => {
 
 const exportSuperadminFinanceDashboard = async (req, res, next) => {
   try {
-    const report = await getFinanceReport();
     const { format, page, limit } = normalizeExportQuery(req.query);
 
-    return sendFinanceExport(res, {
-      report,
-      format,
-      filenameBase: 'reporte-financiero',
-      eventPage: page,
-      eventLimit: limit,
+    const job = await exportJobQueue.enqueueExportJob({
+      client: db,
+      jobType: exportJobQueue.EXPORT_JOB_TYPES.FINANCE_EXPORT,
+      payload: {
+        format,
+        page,
+        limit,
+        organizationId: null, // superadmin exports all
+        filenameBase: 'reporte-financiero',
+      },
+      organizationId: null,
+      requestedBy: req.user.id,
+    });
+
+    res.status(202).json({
+      success: true,
+      message: 'Exportación encolada. Revisa el estado del trabajo en unos momentos.',
+      data: { jobId: job.id },
     });
   } catch (err) {
     next(err);
@@ -524,4 +476,6 @@ module.exports = {
   getSuperadminPlatformDashboard,
   getOwnerFinanceDashboard,
   exportOwnerFinanceDashboard,
+  getFinanceExportStatus,
+  getFinanceReport,
 };

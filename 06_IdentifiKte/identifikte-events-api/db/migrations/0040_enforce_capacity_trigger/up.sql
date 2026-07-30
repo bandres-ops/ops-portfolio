@@ -1,5 +1,5 @@
-﻿CREATE OR REPLACE FUNCTION update_event_occupied_spots()
-RETURNS TRIGGER AS $}
+CREATE OR REPLACE FUNCTION update_event_occupied_spots()
+RETURNS TRIGGER AS $$
 DECLARE
     v_capacity INT;
     v_new_spots INT;
@@ -44,4 +44,4 @@ BEGIN
     END IF;
     RETURN NULL;
 END;
-$} LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql;

@@ -5,7 +5,14 @@ const errorHandler = (err, req, res, next) => {
 
 
   const statusCode = err.statusCode || 500;
-  const message = err.message || 'Error interno del servidor';
+  
+  // SECURITY FIX: Prevent leaking internal database errors (Information Disclosure) in production.
+  // Only expose the actual message if it's an intentional AppError or we are not in production.
+  const isProduction = process.env.NODE_ENV === 'production';
+  const message = (err.statusCode || !isProduction) 
+    ? (err.message || 'Error interno del servidor')
+    : 'Error interno del servidor';
+    
   const code = err.code || 'INTERNAL_ERROR';
   const details = err.details;
 

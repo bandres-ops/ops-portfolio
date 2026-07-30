@@ -165,6 +165,10 @@ const envSchema = z.object({
   STORAGE_REGION: z.string().trim().optional(),
   STORAGE_ACCESS_KEY: z.string().trim().optional(),
   STORAGE_SECRET_KEY: z.string().trim().optional(),
+  TRUST_PROXY_HOPS: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() ? Number(value) : undefined),
+    z.number().int().min(1).optional()
+  ),
 });
 
 const parsedEnvResult = envSchema.safeParse(process.env);
@@ -312,6 +316,7 @@ module.exports = {
   STORAGE_REGION: parsedEnv.STORAGE_REGION || null,
   STORAGE_ACCESS_KEY: parsedEnv.STORAGE_ACCESS_KEY || null,
   STORAGE_SECRET_KEY: parsedEnv.STORAGE_SECRET_KEY || null,
+  TRUST_PROXY_HOPS: parsedEnv.TRUST_PROXY_HOPS || 1, // Default to 1 for standard single proxy
   ALLOWED_ORIGINS: Array.from(allowedOrigins),
   corsOptions,
   refreshCookieOptions,

@@ -1,9 +1,14 @@
+const { LRUCache } = require('lru-cache');
 const db = require('../config/database');
 const { tenantStore } = require('./tenantContext');
 
-// Simple in-memory cache to avoid querying the DB on every single request
-const domainCache = new Map();
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+
+// Use LRUCache to prevent Memory Leak / DoS by bounding the cache size
+const domainCache = new LRUCache({
+  max: 5000,
+  ttl: CACHE_TTL_MS,
+});
 
 const domainTenantResolver = async (req, res, next) => {
   try {

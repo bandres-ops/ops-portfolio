@@ -54,31 +54,37 @@ const loadEventForCheckout = async (client, slug) => {
 
 const getConsumedOptions = async (client, eventId) => {
   const result = await client.query(
-    `SELECT additional_data 
-     FROM registrations 
-     WHERE event_id = $1 
-       AND payment_status NOT IN ('failed', 'rejected', 'cancelled', 'refunded', 'charged_back')`,
+    `
+      SELECT
+        kv.key,
+        kv.value,
+        COUNT(*)::int as occurrences
+      FROM registrations r,
+      jsonb_each_text(r.additional_data) kv
+      WHERE r.event_id = $1 
+        AND r.payment_status NOT IN ('failed', 'rejected', 'cancelled', 'refunded', 'charged_back')
+        AND kv.value IS NOT NULL 
+        AND kv.value != ''
+      GROUP BY kv.key, kv.value
+    `,
     [eventId]
   );
   
   const consumed = {};
   
   for (const row of result.rows) {
-    const data = row.additional_data || {};
-    for (const [key, val] of Object.entries(data)) {
-      if (val === undefined || val === null || val === '') continue;
-      
-      if (!consumed[key]) consumed[key] = {};
-      
-      // If it's a checkbox (boolean)
-      if (typeof val === 'boolean' || val === 'true') {
-        consumed[key].count = (consumed[key].count || 0) + 1;
-      } 
-      // If it's a select/radio (string)
-      else if (typeof val === 'string' && val.trim() !== '') {
-        const optionVal = val.trim();
-        consumed[key][optionVal] = (consumed[key][optionVal] || 0) + 1;
-      }
+    const { key, value, occurrences } = row;
+    
+    if (!consumed[key]) consumed[key] = {};
+    
+    // Checkboxes / Booleanos
+    if (value === 'true') {
+      consumed[key].count = (consumed[key].count || 0) + occurrences;
+    } 
+    // Selects / Radios / Strings
+    else {
+      const optionVal = value.trim();
+      consumed[key][optionVal] = (consumed[key][optionVal] || 0) + occurrences;
     }
   }
   

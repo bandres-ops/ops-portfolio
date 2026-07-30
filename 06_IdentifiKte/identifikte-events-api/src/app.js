@@ -1,7 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
-const { corsOptions } = require('./config/appConfig');
+const { corsOptions, TRUST_PROXY_HOPS } = require('./config/appConfig');
 const { requestLogger } = require('./middleware/requestLogger');
 const { observabilityMiddleware } = require('./middleware/observability');
 const { errorHandler } = require('./middleware/errorHandler');
@@ -36,7 +36,9 @@ const noopIo = {
 };
 
 app.set('io', noopIo);
-app.set('trust proxy', 1);
+
+// SECURITY FIX: Configurable trust proxy for correct Rate Limiting IP detection
+app.set('trust proxy', TRUST_PROXY_HOPS);
 app.disable('x-powered-by');
 
 const sentryEnabled = initSentry(app);

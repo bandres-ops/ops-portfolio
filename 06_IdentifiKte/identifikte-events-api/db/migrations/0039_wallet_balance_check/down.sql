@@ -1,0 +1,3 @@
+BEGIN;
+ALTER TABLE wallets DROP CONSTRAINT IF EXISTS wallets_balance_check;
+COMMIT;

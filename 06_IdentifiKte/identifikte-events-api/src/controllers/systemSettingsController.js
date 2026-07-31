@@ -10,9 +10,20 @@ const getSettings = async (req, res, next) => {
     result.rows.forEach(row => {
       let val = row.value;
       
-      // Mask sensitive data
-      if (row.key === 'global_email' && val.credentials?.pass) {
-        val.credentials.pass = '********';
+      // Mask sensitive data and decrypt if necessary
+      if (row.key === 'global_email' && val.credentials) {
+        if (val.credentials.encrypted) {
+          try {
+            const decrypted = JSON.parse(decrypt(val.credentials.encrypted));
+            val.credentials = decrypted;
+          } catch (e) {
+            console.error('Failed to decrypt global_email for frontend', e);
+            val.credentials = {};
+          }
+        }
+        if (val.credentials.pass) {
+          val.credentials.pass = '********';
+        }
       }
       if (row.key === 'global_billing' && val.mercadopago_token) {
         val.mercadopago_token = '********';
@@ -34,27 +45,37 @@ const updateSettings = async (req, res, next) => {
   const client = await db.pool.connect();
   try {
     await client.query('BEGIN');
-    const updates = req.body; // e.g. { global_email: {...}, global_billing: {...} }
+    const updates = req.body;
 
-    // Retrieve current settings to preserve passwords if masked ones are sent
     const currentRes = await client.query(`SELECT key, value FROM system_settings`);
     const current = {};
     currentRes.rows.forEach(r => current[r.key] = r.value);
 
     if (updates.global_email) {
       let emailVal = updates.global_email;
-      if (emailVal.credentials?.pass === '********') {
-        emailVal.credentials.pass = current.global_email?.credentials?.pass;
+      let currentEmail = current.global_email || {};
+      let currentCreds = currentEmail.credentials || {};
+      let currentPass = currentCreds.pass;
+      
+      // Decrypt current credentials if they are encrypted
+      if (currentCreds.encrypted) {
+        try {
+          const decrypted = JSON.parse(decrypt(currentCreds.encrypted));
+          currentPass = decrypted.pass;
+        } catch (e) {
+          console.error('Failed to decrypt current global_email for update', e);
+        }
       }
-      // If we wanted to encrypt, we could encrypt the pass here, but we'll store it as plain JSON or encrypt the whole credential block if required by emailTransport.
-      // Currently emailTransport.js decrypts `credentials` block for orgs. For system config, we will decrypt it in defaultMailer if we encrypt it here.
-      // To keep it simple and consistent with how env vars are stored, we will store them unencrypted in the JSONB, just like we would in .env, BUT since it's DB we should encrypt the password.
-      if (emailVal.credentials?.pass && emailVal.credentials.pass !== current.global_email?.credentials?.pass) {
-         // encrypt just the password if we want, or leave as is. Let's just encrypt the whole credential block like orgs do.
+
+      // Restore password if masked
+      if (emailVal.credentials && emailVal.credentials.pass === '********') {
+        emailVal.credentials.pass = currentPass || '';
+      }
+      
+      // Always re-encrypt the credentials object before saving
+      if (emailVal.credentials && (emailVal.credentials.host || emailVal.credentials.user)) {
          const credStr = JSON.stringify(emailVal.credentials);
          emailVal.credentials = { encrypted: encrypt(credStr) };
-      } else if (emailVal.credentials?.pass === '********' || !emailVal.credentials?.pass) {
-         emailVal.credentials = current.global_email?.credentials;
       }
       
       await client.query(

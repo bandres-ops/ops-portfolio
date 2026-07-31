@@ -74,6 +74,8 @@ const buildRegistrationQrEmailText = (payload) => {
   const { normalizeRegistrationFormSchema } = require('./registrationFormSchema');
   const schema = event?.registration_form_schema ? normalizeRegistrationFormSchema(event.registration_form_schema) : null;
   const hasPassword = schema ? schema.fields.some(f => f.type === 'password' || f.key === 'password') : false;
+  
+  const orgSettings = event?.settings || registration?.event_settings || {};
 
   return [
     `Hola ${fullName},`,
@@ -81,6 +83,7 @@ const buildRegistrationQrEmailText = (payload) => {
     `Tu pago fue confirmado y ya tenes tu QR para ${eventName}.`,
     `Fecha: ${eventDates}.`,
     `Ubicacion: ${eventLocation}.`,
+    orgSettings.custom_email_message ? `\nMensaje del organizador:\n${orgSettings.custom_email_message}\n` : null,
     qrCode ? `Codigo QR: ${qrCode}.` : null,
     (hasPassword && magicToken)
       ? `Si necesitas abrir tu Wallet mágicamente, haz clic aquí: ${frontendUrl}/magic-login?token=${magicToken}`
@@ -131,6 +134,11 @@ const buildRegistrationQrEmailHtml = (payload) => {
                       <div style="font-size:15px; line-height:1.7; color:#374151;">
                         Guardá este email. El código QR que ves abajo es tu pase de acceso; llevalo en tu celular el día del evento. (También tenés la imagen adjunta por las dudas).
                       </div>
+                      ${orgSettings.custom_email_message ? `
+                      <div style="margin-top:20px; padding:20px; background:#f8fafc; border-left:4px solid #0f766e; border-radius:8px; font-size:15px; line-height:1.6; color:#1f2937; white-space: pre-wrap;">
+                        ${escapeHtml(orgSettings.custom_email_message)}
+                      </div>
+                      ` : ''}
                     </td>
                   </tr>
                   <tr>

@@ -73,6 +73,7 @@ export default function ConfigurationPage() {
     },
     sender_name: '',
     email_sender: '',
+    custom_email_message: '',
     whatsapp_enabled: false,
     logo_url: ''
   });
@@ -100,6 +101,7 @@ export default function ConfigurationPage() {
           payment_methods: ev.settings.payment_methods || settings.payment_methods,
           sender_name: ev.settings.sender_name || '',
           email_sender: ev.settings.email_sender || '',
+          custom_email_message: ev.settings.custom_email_message || '',
           whatsapp_enabled: ev.settings.whatsapp_enabled || false,
           logo_url: ev.settings.logo_url || ''
         });
@@ -484,6 +486,19 @@ export default function ConfigurationPage() {
                         Si configuras estos campos, los correos de este evento se enviarán usando este nombre y este correo como respuesta, pero usando el motor de la organización.
                       </p>
 
+                      <div>
+                        <label className="block text-[11px] font-bold text-text-secondary uppercase mb-1">MENSAJE PERSONALIZADO DEL EVENTO</label>
+                        <textarea 
+                          className="w-full bg-surface-white border border-border-default rounded-lg px-3 py-2.5 text-sm text-text-primary focus:border-brand-primary outline-none min-h-[100px]"
+                          placeholder="Ej: Recuerda traer tu DNI y ropa cómoda..."
+                          value={settings.custom_email_message}
+                          onChange={e => setSettings({ ...settings, custom_email_message: e.target.value })}
+                        />
+                        <p className="text-xs text-text-tertiary mt-2">
+                          Este mensaje aparecerá destacado justo debajo del texto principal y antes del Código QR en el correo de confirmación de las entradas.
+                        </p>
+                      </div>
+
                       <div className="bg-surface-overlay border border-border-default rounded-xl p-6">
                         <div className="flex items-center justify-between mb-2">
                           <div>
@@ -509,7 +524,7 @@ export default function ConfigurationPage() {
                         </p>
                       </div>
 
-                      <Button disabled={saving} onClick={() => saveSettings({ sender_name: settings.sender_name, email_sender: settings.email_sender, whatsapp_enabled: settings.whatsapp_enabled })} className="w-full h-12 text-sm font-bold tracking-wide">
+                      <Button disabled={saving} onClick={() => saveSettings({ sender_name: settings.sender_name, email_sender: settings.email_sender, custom_email_message: settings.custom_email_message, whatsapp_enabled: settings.whatsapp_enabled })} className="w-full h-12 text-sm font-bold tracking-wide">
                         {saving ? 'GUARDANDO...' : 'GUARDAR CONFIGURACIÓN'}
                       </Button>
                     </div>

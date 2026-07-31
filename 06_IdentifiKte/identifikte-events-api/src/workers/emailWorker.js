@@ -1,6 +1,7 @@
 require('dotenv').config();
 const db = require('../config/database');
 const { logger } = require('../config/logger');
+const { tenantStore } = require('../middleware/tenantContext');
 const {
   EMAIL_JOB_TYPES,
   DEFAULT_VISIBILITY_TIMEOUT_MS,
@@ -65,7 +66,11 @@ const processEmailJob = async (job) => {
   const jobLogger = correlationId ? logger.child({ correlation_id: correlationId }) : logger;
 
   try {
-    await dispatchEmailJob(job);
+    // Inject the tenant context so child functions (like sendMail) can resolve the org credentials
+    await tenantStore.run({ organizationId: job.organization_id }, async () => {
+      await dispatchEmailJob(job);
+    });
+    
     await markEmailJobSent(db, job.id);
 
     jobLogger.info(

@@ -218,6 +218,8 @@ const sendRegistrationQrEmail = async (payload) => {
   const info = await sendMail({
     to: emailTo,
     replyTo: event?.settings?.email_sender || undefined,
+    fromName: event?.settings?.sender_name || undefined,
+    fromEmail: event?.settings?.email_sender || undefined,
     subject: buildEmailSubject({ registration, event }),
     text,
     html,

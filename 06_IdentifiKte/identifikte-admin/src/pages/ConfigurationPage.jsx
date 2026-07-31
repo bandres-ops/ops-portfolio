@@ -71,6 +71,7 @@ export default function ConfigurationPage() {
       mercado_pago: { enabled: false, access_token: '', public_key: '' },
       manual: { enabled: false, alias: '', cbu: '', owner: '', instructions: '' }
     },
+    sender_name: '',
     email_sender: '',
     whatsapp_enabled: false,
     logo_url: ''
@@ -97,6 +98,7 @@ export default function ConfigurationPage() {
       if (ev.settings) {
         setSettings({
           payment_methods: ev.settings.payment_methods || settings.payment_methods,
+          sender_name: ev.settings.sender_name || '',
           email_sender: ev.settings.email_sender || '',
           whatsapp_enabled: ev.settings.whatsapp_enabled || false,
           logo_url: ev.settings.logo_url || ''
@@ -456,19 +458,31 @@ export default function ConfigurationPage() {
                     </div>
 
                     <div className="p-8 space-y-8">
-                      <div>
-                        <label className="block text-[11px] font-bold text-text-secondary uppercase mb-1">CORREO REMITENTE (SENDER EMAIL)</label>
-                        <input 
-                          type="email" 
-                          className="w-full bg-surface-white border border-border-default rounded-lg px-3 py-2.5 text-sm text-text-primary focus:border-brand-primary outline-none"
-                          placeholder="administracion@evento.com"
-                          value={settings.email_sender}
-                          onChange={e => setSettings({ ...settings, email_sender: e.target.value })}
-                        />
-                        <p className="text-xs text-text-tertiary mt-2">
-                          Este correo será usado como remitente para enviar los QRs y notificaciones a los inscriptos.
-                        </p>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-[11px] font-bold text-text-secondary uppercase mb-1">NOMBRE REMITENTE</label>
+                          <input 
+                            type="text" 
+                            className="w-full bg-surface-white border border-border-default rounded-lg px-3 py-2.5 text-sm text-text-primary focus:border-brand-primary outline-none"
+                            placeholder="Staff del Evento"
+                            value={settings.sender_name}
+                            onChange={e => setSettings({ ...settings, sender_name: e.target.value })}
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-text-secondary uppercase mb-1">CORREO (REPLY-TO)</label>
+                          <input 
+                            type="email" 
+                            className="w-full bg-surface-white border border-border-default rounded-lg px-3 py-2.5 text-sm text-text-primary focus:border-brand-primary outline-none"
+                            placeholder="info@evento.com"
+                            value={settings.email_sender}
+                            onChange={e => setSettings({ ...settings, email_sender: e.target.value })}
+                          />
+                        </div>
                       </div>
+                      <p className="text-xs text-text-tertiary mt-2">
+                        Si configuras estos campos, los correos de este evento se enviarán usando este nombre y este correo como respuesta, pero usando el motor de la organización.
+                      </p>
 
                       <div className="bg-surface-overlay border border-border-default rounded-xl p-6">
                         <div className="flex items-center justify-between mb-2">
@@ -495,7 +509,7 @@ export default function ConfigurationPage() {
                         </p>
                       </div>
 
-                      <Button disabled={saving} onClick={() => saveSettings({ email_sender: settings.email_sender, whatsapp_enabled: settings.whatsapp_enabled })} className="w-full h-12 text-sm font-bold tracking-wide">
+                      <Button disabled={saving} onClick={() => saveSettings({ sender_name: settings.sender_name, email_sender: settings.email_sender, whatsapp_enabled: settings.whatsapp_enabled })} className="w-full h-12 text-sm font-bold tracking-wide">
                         {saving ? 'GUARDANDO...' : 'GUARDAR CONFIGURACIÓN'}
                       </Button>
                     </div>

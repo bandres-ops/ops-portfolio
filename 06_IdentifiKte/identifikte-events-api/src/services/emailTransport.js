@@ -50,7 +50,7 @@ const getTenantEmailConfig = async (organizationId) => {
   }
 };
 
-const sendMail = async ({ to, subject, text, html, replyTo, attachments = [] }) => {
+const sendMail = async ({ to, subject, text, html, replyTo, fromName, fromEmail, attachments = [] }) => {
   const context = tenantStore.getStore();
   const organizationId = context?.organizationId;
 
@@ -66,15 +66,24 @@ const sendMail = async ({ to, subject, text, html, replyTo, attachments = [] }) 
     const tenantConfig = await getTenantEmailConfig(organizationId);
 
     if (tenantConfig) {
-      providerInstance = EmailProviderFactory.create(tenantConfig);
-      providerName = tenantConfig.provider;
+      const providerConfig = {
+        ...tenantConfig,
+        from_name: fromName || tenantConfig.from_name,
+        from_email: fromEmail || tenantConfig.from_email
+      };
+      providerInstance = EmailProviderFactory.create(providerConfig);
+      providerName = providerConfig.provider;
     } else {
       // Fallback to system default
       const defaultConfig = await getMailerConfig();
       if (!defaultConfig) {
         throw new AppError('Proveedor de email (SMTP / Resend) no configurado en el servidor', 503, 'EMAIL_NOT_CONFIGURED');
       }
-      providerInstance = EmailProviderFactory.create(defaultConfig);
+      providerInstance = EmailProviderFactory.create({
+        ...defaultConfig,
+        from_name: fromName || defaultConfig.from_name,
+        from_email: fromEmail || defaultConfig.from_email
+      });
       providerName = defaultConfig.provider;
     }
 

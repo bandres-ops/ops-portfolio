@@ -17,9 +17,22 @@ const getSettings = async (req, res, next) => {
 
     let settings = result.rows[0]?.email_settings || {};
 
-    // Remove raw credentials from output for security
+    // Mask sensitive credentials
     if (settings.credentials) {
-      settings.credentials = { _configured: true };
+      if (settings.credentials.encrypted) {
+        try {
+          const decrypted = JSON.parse(decrypt(settings.credentials.encrypted));
+          settings.credentials = decrypted;
+        } catch (e) {
+          settings.credentials = {};
+        }
+      }
+      
+      // Mask the password/apikey but keep the rest
+      if (settings.credentials.pass) settings.credentials.pass = '********';
+      if (settings.credentials.api_key) settings.credentials.api_key = '********';
+      if (settings.credentials.apiKey) settings.credentials.api_key = '********'; // Fallback just in case
+      settings.credentials._configured = true;
     }
 
     res.json({ success: true, data: settings });
@@ -47,12 +60,24 @@ const updateSettings = async (req, res, next) => {
 
     // If new credentials were provided, encrypt them
     if (credentials && Object.keys(credentials).length > 0) {
-      if (credentials._configured && Object.keys(credentials).length === 1) {
-        // Frontend sent back the placeholder, keep existing credentials
-      } else {
-        const credsString = JSON.stringify(credentials);
-        credentialsToStore = encrypt(credsString);
+      // If the DB has encrypted credentials, we need to decrypt them to preserve passwords
+      let decryptedCurrentCreds = {};
+      if (currentSettings.credentials?.encrypted) {
+        try {
+          decryptedCurrentCreds = JSON.parse(decrypt(currentSettings.credentials.encrypted));
+        } catch (e) {}
       }
+
+      const newCreds = { ...credentials };
+      
+      // Preserve existing passwords if they sent back the mask
+      if (newCreds.pass === '********') newCreds.pass = decryptedCurrentCreds.pass;
+      if (newCreds.api_key === '********') newCreds.api_key = decryptedCurrentCreds.api_key;
+      // also check camelCase apiKey just in case
+      if (newCreds.apiKey === '********') newCreds.apiKey = decryptedCurrentCreds.api_key;
+
+      const credsString = JSON.stringify(newCreds);
+      credentialsToStore = { encrypted: encrypt(credsString) };
     }
 
     const newSettings = {
@@ -78,7 +103,17 @@ const updateSettings = async (req, res, next) => {
     );
 
     // Remove credentials before returning
-    newSettings.credentials = { _configured: true };
+    if (newSettings.credentials) {
+      if (newSettings.credentials.encrypted) {
+        try {
+          const decrypted = JSON.parse(decrypt(newSettings.credentials.encrypted));
+          newSettings.credentials = decrypted;
+        } catch (e) {}
+      }
+      if (newSettings.credentials.pass) newSettings.credentials.pass = '********';
+      if (newSettings.credentials.api_key) newSettings.credentials.api_key = '********';
+      newSettings.credentials._configured = true;
+    }
 
     res.json({ success: true, data: newSettings });
   } catch (error) {

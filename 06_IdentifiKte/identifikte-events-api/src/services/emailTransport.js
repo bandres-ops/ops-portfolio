@@ -30,7 +30,13 @@ const getTenantEmailConfig = async (organizationId) => {
 
   // Decrypt credentials
   try {
-    const decryptedCredsStr = decrypt(settings.credentials);
+    const encryptedStr = typeof settings.credentials === 'string' 
+      ? settings.credentials 
+      : settings.credentials?.encrypted;
+
+    if (!encryptedStr) return null;
+
+    const decryptedCredsStr = decrypt(encryptedStr);
     const credentials = JSON.parse(decryptedCredsStr);
     return {
       provider: settings.provider,

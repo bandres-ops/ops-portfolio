@@ -106,9 +106,10 @@ const buildRegistrationQrEmailHtml = (payload) => {
   const schema = event?.registration_form_schema ? normalizeRegistrationFormSchema(event.registration_form_schema) : null;
   const hasPassword = schema ? schema.fields.some(f => f.type === 'password' || f.key === 'password') : false;
 
-  // Organization Logo (from event.settings or registration.event_settings)
+  // Organization Settings (from event.settings or registration.event_settings)
   const orgSettings = event?.settings || registration?.event_settings || {};
   const orgLogoUrl = escapeHtml(orgSettings.logo_url || '');
+  const orgContactEmail = escapeHtml(orgSettings.email_sender || orgSettings.contact_email || 'hola@identifikte.app');
   
   const logoHtml = orgLogoUrl 
     ? `<div style="text-align: center; margin-bottom: 20px;"><img src="${orgLogoUrl}" alt="Logo de la Organización" style="max-height: 80px; max-width: 200px; border-radius: 12px; object-fit: contain; background: #ffffff; padding: 4px;" /></div>`
@@ -174,7 +175,7 @@ const buildRegistrationQrEmailHtml = (payload) => {
                       </div>
                       ` : ''}
                       <div style="margin-top: 24px; padding-top: 24px; border-top: 1px solid #e5e7eb; font-size:14px; line-height:1.6; color:#4b5563; text-align:center;">
-                        Si tienes alguna duda comunícate a <strong>administracion@lalujaneta.com</strong> y nuestro equipo te las resolverá.
+                        Si tienes alguna duda comunícate a <strong>${orgContactEmail}</strong> y nuestro equipo te las resolverá.
                       </div>
                 </table>
               </td>

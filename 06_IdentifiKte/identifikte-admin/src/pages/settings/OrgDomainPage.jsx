@@ -6,7 +6,7 @@ import api from '../../services/api';
 import { getErrorMessage } from '../../utils/errorHandler';
 import { Mail, Globe, CheckCircle, Save, AlertTriangle, Lock } from 'lucide-react';
 import PageErrorBanner from '../../components/PageErrorBanner';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Skeleton } from '../../components/ui/Skeleton';
 
 export default function OrgDomainPage() {
@@ -24,6 +24,9 @@ export default function OrgDomainPage() {
     credentials: {}
   });
 
+  const [showApiKeyInput, setShowApiKeyInput] = useState(false);
+  const [showPassInput, setShowPassInput] = useState(false);
+
   const loadData = async () => {
     try {
       setLoading(true);
@@ -38,6 +41,8 @@ export default function OrgDomainPage() {
       
       if (emailRes.data.data) {
         setEmailSettings(emailRes.data.data);
+        setShowApiKeyInput(!emailRes.data.data.credentials?.has_api_key);
+        setShowPassInput(!emailRes.data.data.credentials?.has_pass);
       }
       
       const planName = subRes.data.data?.plan_name || 'Starter';
@@ -212,10 +217,22 @@ export default function OrgDomainPage() {
                 </div>
                 <div>
                   <label className="block text-xs text-text-secondary mb-1">Contraseña</label>
-                  <input type="password" className="w-full p-2 rounded border border-border-default text-sm"
-                    value={emailSettings.credentials?.pass || ''}
-                    onChange={e => setEmailSettings({...emailSettings, credentials: {...(emailSettings.credentials || {}), pass: e.target.value}})}
-                  />
+                  {!showPassInput && emailSettings.credentials?.has_pass ? (
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1 bg-surface-white border border-border-default rounded-lg px-3 py-2 text-sm text-text-secondary flex items-center gap-2">
+                        <CheckCircle size={14} className="text-status-success" />
+                        <span>Configurada (••••••••)</span>
+                      </div>
+                      <Button variant="outline" onClick={() => setShowPassInput(true)}>
+                        Cambiar
+                      </Button>
+                    </div>
+                  ) : (
+                    <input type="password" placeholder="••••••••" className="w-full p-2 rounded border border-border-default text-sm"
+                      value={emailSettings.credentials?.pass || ''}
+                      onChange={e => setEmailSettings({...emailSettings, credentials: {...(emailSettings.credentials || {}), pass: e.target.value}})}
+                    />
+                  )}
                 </div>
               </div>
             )}
@@ -223,10 +240,22 @@ export default function OrgDomainPage() {
             {emailSettings.provider === 'resend' && (
               <div className="bg-surface-overlay p-4 rounded-xl border border-border-default">
                 <label className="block text-xs text-text-secondary mb-1">Resend API Key</label>
-                <input type="password" placeholder="re_..." className="w-full p-2 rounded border border-border-default text-sm"
-                  value={emailSettings.credentials?.apiKey || ''}
-                  onChange={e => setEmailSettings({...emailSettings, credentials: {...(emailSettings.credentials || {}), apiKey: e.target.value}})}
-                />
+                {!showApiKeyInput && emailSettings.credentials?.has_api_key ? (
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1 bg-surface-white border border-border-default rounded-lg px-3 py-2 text-sm text-text-secondary flex items-center gap-2">
+                      <CheckCircle size={14} className="text-status-success" />
+                      <span>API Key configurada (••••••••••••••••)</span>
+                    </div>
+                    <Button variant="outline" onClick={() => setShowApiKeyInput(true)}>
+                      Cambiar API Key
+                    </Button>
+                  </div>
+                ) : (
+                  <input type="password" placeholder="re_..." className="w-full p-2 rounded border border-border-default text-sm"
+                    value={emailSettings.credentials?.api_key || ''}
+                    onChange={e => setEmailSettings({...emailSettings, credentials: {...(emailSettings.credentials || {}), api_key: e.target.value}})}
+                  />
+                )}
               </div>
             )}
           </div>

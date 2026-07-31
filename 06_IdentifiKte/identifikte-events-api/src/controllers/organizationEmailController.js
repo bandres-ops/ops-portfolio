@@ -70,11 +70,16 @@ const updateSettings = async (req, res, next) => {
 
       const newCreds = { ...credentials };
       
+      // Normalize camelCase apiKey to api_key to support older frontend clients
+      if (newCreds.apiKey && newCreds.apiKey !== '********') {
+        newCreds.api_key = newCreds.apiKey;
+        delete newCreds.apiKey;
+      }
+
       // Preserve existing passwords if they sent back the mask
       if (newCreds.pass === '********') newCreds.pass = decryptedCurrentCreds.pass;
       if (newCreds.api_key === '********') newCreds.api_key = decryptedCurrentCreds.api_key;
-      // also check camelCase apiKey just in case
-      if (newCreds.apiKey === '********') newCreds.apiKey = decryptedCurrentCreds.api_key;
+      if (newCreds.apiKey === '********') newCreds.api_key = decryptedCurrentCreds.api_key;
 
       const credsString = JSON.stringify(newCreds);
       credentialsToStore = { encrypted: encrypt(credsString) };

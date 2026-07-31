@@ -29,7 +29,7 @@ class ResendProvider extends BaseProvider {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${this.config.credentials.api_key}`,
+        'Authorization': `Bearer ${this.config.credentials.api_key || this.config.credentials.apiKey}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({

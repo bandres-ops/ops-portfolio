@@ -132,7 +132,7 @@ const buildRegistrationQrEmailHtml = (payload) => {
                   <tr>
                     <td style="padding-bottom:24px;">
                       <div style="font-size:15px; line-height:1.7; color:#374151;">
-                        ¡Qué bueno tenerte! Guardá este email ya que el código QR que ves abajo es tu pase de acceso oficial para el evento. En el transcurso de las próximas horas, nuestro equipo te agregará al grupo de WhatsApp para pasarte toda la info.
+                        ¡Qué bueno que seas parte de La Lujaneta! Guardá este email ya que el código QR que ves abajo es tu pase de acceso oficial para el evento. En el transcurso de las próximas horas, nuestro equipo te agregará al grupo de WhatsApp para pasarte toda la info.
                       </div>
                       ${orgSettings.custom_email_message ? `
                       <div style="margin-top:20px; padding:20px; background:#f8fafc; border-left:4px solid #0f766e; border-radius:8px; font-size:15px; line-height:1.6; color:#1f2937; white-space: pre-wrap;">

@@ -5,6 +5,10 @@
   "bundledWebRuntime": false,
   "server": {
     "url": "https://identifikte.app",
-    "cleartext": true
+    "cleartext": true,
+    "allowNavigation": [
+      "identifikte.app",
+      "*.identifikte.app"
+    ]
   }
 }

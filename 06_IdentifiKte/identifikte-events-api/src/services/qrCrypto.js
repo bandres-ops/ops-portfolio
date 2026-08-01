@@ -20,25 +20,24 @@ const generateQrPayload = (eventId, registrationId, secret) => {
 
 // Verify the QR payload signature
 const verifyQrPayload = (payload, secret) => {
-  if (!payload || typeof payload !== 'string') return null;
+  if (!payload || typeof payload !== 'string') return { valid: false, reason: 'Payload vacio o no es string' };
   
   const parts = payload.split(':');
-  if (parts.length !== 5 || parts[0] !== 'idk' || parts[1] !== 'v1') {
-    return null; // Invalid format
-  }
+  if (parts.length !== 5) return { valid: false, reason: `Formato invalido: tiene ${parts.length} partes, esperaba 5` };
+  if (parts[0] !== 'idk' || parts[1] !== 'v1') return { valid: false, reason: 'Prefijo idk:v1 faltante' };
   
   const eventId = parts[2];
   const registrationId = parts[3];
   const signature = parts[4];
   
-  // Re-generate the expected signature
   const expectedPayload = generateQrPayload(eventId, registrationId, secret);
   
   if (payload !== expectedPayload) {
-    return null; // Signature mismatch
+    return { valid: false, reason: `Firma incorrecta (Expected: ${expectedPayload.substring(expectedPayload.length - 10)}, Got: ${payload.substring(payload.length - 10)})` };
   }
   
   return {
+    valid: true,
     eventId,
     registrationId,
     signature

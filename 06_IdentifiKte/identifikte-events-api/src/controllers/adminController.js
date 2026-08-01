@@ -313,8 +313,12 @@ const scanRegistration = async (req, res, next) => {
     }
     
     const payload = verifyQrPayload(normalizedCode, secret);
-    if (!payload || payload.eventId !== eventId) {
-      throw new AppError('Codigo QR invalido o corrupto', 400, 'INVALID_QR_PAYLOAD');
+    if (!payload.valid) {
+      throw new AppError(`Codigo QR invalido o corrupto (Razón: ${payload.reason})`, 400, 'INVALID_QR_PAYLOAD');
+    }
+    
+    if (payload.eventId !== eventId) {
+      throw new AppError(`Codigo QR invalido: Pertenece a otro evento (QR: ${payload.eventId}, Actual: ${eventId})`, 400, 'INVALID_QR_PAYLOAD');
     }
     
     const targetRegistrationId = payload.registrationId;

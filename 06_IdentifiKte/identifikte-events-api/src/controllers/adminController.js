@@ -310,6 +310,7 @@ const scanRegistration = async (req, res, next) => {
     
     if (!secret) {
       throw new AppError('Este evento no tiene QRs válidos generados (falta qr_secret).', 400, 'MISSING_QR_SECRET');
+    }
     const payload = verifyQrPayload(normalizedCode, secret);
     
     // Check event mismatch first (even if signature is invalid, because different events have different secrets!)

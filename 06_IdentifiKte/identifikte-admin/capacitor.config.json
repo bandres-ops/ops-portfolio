@@ -4,7 +4,7 @@
   "webDir": "dist",
   "bundledWebRuntime": false,
   "server": {
-    "url": "https://identifikte.vercel.app",
+    "url": "https://identifikte.app",
     "cleartext": true
   }
 }

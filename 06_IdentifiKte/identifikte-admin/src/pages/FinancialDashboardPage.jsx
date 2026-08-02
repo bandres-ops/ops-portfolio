@@ -428,7 +428,7 @@ export default function FinancialDashboardPage() {
             <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
               <StatCard
                 icon={DollarSign}
-                label="Ingresos totales"
+                label="Recaudación actual (Base + Extras)"
                 value={formatMoney(report.summary.totalIncome, report.summary.currency)}
                 note="Cobrado en el rango disponible"
                 colorClass="text-brand-primary"
@@ -441,25 +441,17 @@ export default function FinancialDashboardPage() {
                 } : null}
               />
               <StatCard
-                icon={CalendarDays}
-                label={displayEventLabel}
-                value={displayEventIncome}
-                note={displayEventNote}
-                colorClass="text-brand-primary"
-                bgClass="bg-brand-primary/10"
-              />
-              <StatCard
                 icon={TrendingUp}
-                label="Ingreso Proyectado"
-                value={formatMoney(report.summary.projectedRevenue, report.summary.currency)}
-                note={`Vs Real: ${report.summary.revenueVsProjected || 0}%`}
+                label="Ingreso Proyectado Total"
+                value={formatMoney((report.summary.projectedRevenue || 0) + (report.addons?.projected || 0), report.summary.currency)}
+                note={`Base: ${formatMoney(report.summary.projectedRevenue, report.summary.currency)} | Adicionales: ${formatMoney(report.addons?.projected || 0, report.summary.currency)}`}
                 colorClass="text-purple-600"
                 bgClass="bg-purple-600/10"
                 breakdown={report.summary.feePercent ? {
-                  gross: formatMoney(report.summary.projectedRevenue, report.summary.currency),
+                  gross: formatMoney((report.summary.projectedRevenue || 0) + (report.addons?.projected || 0), report.summary.currency),
                   feePercent: report.summary.feePercent,
-                  commission: formatMoney(report.summary.projectedRevenue * (report.summary.feePercent / 100), report.summary.currency),
-                  net: formatMoney(report.summary.projectedRevenue * (1 - report.summary.feePercent / 100), report.summary.currency)
+                  commission: formatMoney(((report.summary.projectedRevenue || 0) + (report.addons?.projected || 0)) * (report.summary.feePercent / 100), report.summary.currency),
+                  net: formatMoney(((report.summary.projectedRevenue || 0) + (report.addons?.projected || 0)) * (1 - report.summary.feePercent / 100), report.summary.currency)
                 } : null}
               />
               <StatCard
@@ -494,9 +486,9 @@ export default function FinancialDashboardPage() {
               />
               <StatCard
                 icon={TrendingUp}
-                label="Promedio por inscripción"
+                label="Ticket Promedio"
                 value={formatMoney(report.summary.averagePerRegistration, report.summary.currency, 2)}
-                note="Promedio de inscripciones pagas"
+                note="Gasto promedio por persona"
                 colorClass="text-purple-500"
                 bgClass="bg-purple-500/10"
               />
@@ -511,7 +503,7 @@ export default function FinancialDashboardPage() {
                 <MonthlyBars items={monthlyCards} currency={report?.summary?.currency} />
               </SectionCard>
 
-              {isEventView && (
+              {isEventView && categoryCards.length > 0 && (
                 <SectionCard
                   title="Ingresos por categoría de entrada"
                   subtitle="Comparativa de facturación por tipo de entrada."

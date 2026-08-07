@@ -1,6 +1,7 @@
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
 const { normalizeRegistrationFormSchema } = require('../services/registrationFormSchema');
+const { getConsumedOptions } = require('../services/registrationCore');
 
 const mapPublicEvent = (event) => {
   const capacity = Number(event.capacity || 0);
@@ -76,10 +77,21 @@ const getPublicEventBySlug = async (req, res, next) => {
   try {
     const { slug } = req.params;
 
+    const event = await loadPublicEventBySlug(slug, { includeFinished: true });
+
+    // Fetch consumed option counts so the frontend can show sold-out options
+    let consumedOptions = {};
+    try {
+      consumedOptions = await getConsumedOptions(db, event.id);
+    } catch (err) {
+      // Non-critical: if this fails, the form still works (just without sold-out indicators)
+    }
+
     res.json({
       success: true,
       data: {
-        event: await loadPublicEventBySlug(slug, { includeFinished: true }),
+        event,
+        consumedOptions,
       },
     });
   } catch (err) {

@@ -117,15 +117,15 @@ jobs:
 
       - name: Test (Admin)
         working-directory: identifikte-admin
-        run: npm run test -- --run
+        run: npm run test --if-present
 
       - name: Test (Staff Mobile)
         working-directory: identifikte-admin/staff-mobile
-        run: npm run test -- --run
+        run: npm run test --if-present
 
       - name: Test (Attendee)
         working-directory: identifikte-attendee
-        run: npm run test -- --run
+        run: npm run test --if-present
 
       - name: Build (API)
         working-directory: identifikte-events-api
@@ -149,7 +149,7 @@ jobs:
 
       - name: Run E2E Tests (Playwright)
         working-directory: e2e-audit
-        run: npx playwright test || echo "Warning: webServer config may be needed for E2E in CI"
+        run: npx playwright test
 
       - name: Archive E2E Report
         if: always()

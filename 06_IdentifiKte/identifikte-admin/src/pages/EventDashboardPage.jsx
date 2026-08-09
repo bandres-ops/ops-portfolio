@@ -80,6 +80,9 @@ export default function EventDashboardPage() {
     const opts = [];
     for (const field of fields) {
       if ((field.type === 'select' || field.type === 'radio') && Array.isArray(field.options) && field.options.length > 0) {
+        // Only include fields where at least one option has price or limit (addon/stock fields)
+        const isAddonField = field.options.some(o => o.price != null || o.limit != null);
+        if (!isAddonField) continue;
         for (const opt of field.options) {
           if (!opt.value) continue;
           opts.push({

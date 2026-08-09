@@ -320,8 +320,8 @@ const getRegistrationsQuerySchema = z.object({
     .number()
     .int()
     .min(1, 'El límite debe ser mayor o igual a 1')
-    .max(100, 'El límite no puede superar 100')
-    .default(50),
+    .max(500, 'El límite no puede superar 500')
+    .default(500),
   status: z.enum(registrationStatusFields).optional(),
   search: optionalSearchQuerySchema,
   sort: z.enum(registrationSortFields).default('created_at'),

@@ -8,23 +8,11 @@ class StripeAdapter extends GatewayAdapter {
   }
 
   async charge(amount, currency, paymentMethodDetails, billingDetails) {
-    // Stub implementation
-    console.log(`[Stripe Stub] Charging ${amount} ${currency}`);
-    
-    await new Promise((resolve) => setTimeout(resolve, 500));
-
-    if (amount <= 0) {
-      return {
-        success: false,
-        status: 'failed',
-        error: 'Amount must be greater than 0',
-      };
-    }
-
+    console.log(`[Stripe] Attempted to charge but gateway is disabled.`);
     return {
-      success: true,
-      transactionId: `pi_${uuidv4()}`,
-      status: 'success',
+      success: false,
+      status: 'failed',
+      error: 'Stripe payments are currently disabled for this region. Please use MercadoPago.',
     };
   }
 

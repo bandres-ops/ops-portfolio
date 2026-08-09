@@ -7,6 +7,9 @@ const mapPublicEvent = (event) => {
   const capacity = Number(event.capacity || 0);
   const occupiedSpots = Number(event.occupied_spots || 0);
 
+  const safeSettings = { ...(event.settings || {}) };
+  delete safeSettings.qr_secret;
+
   return {
     id: event.id,
     name: event.name,
@@ -15,7 +18,7 @@ const mapPublicEvent = (event) => {
     startDate: event.start_date,
     endDate: event.end_date,
     location: event.location,
-    settings: event.settings,
+    settings: safeSettings,
     registrationFormSchema: normalizeRegistrationFormSchema(event.registration_form_schema),
     status: event.status,
     capacity,
@@ -26,7 +29,7 @@ const mapPublicEvent = (event) => {
 };
 
 const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
-  const statuses = includeFinished ? ['active', 'finished', 'draft'] : ['active', 'draft'];
+  const statuses = includeFinished ? ['active', 'finished'] : ['active'];
   const statusPlaceholders = statuses.map((_, index) => `$${index + 2}`).join(', ');
 
   const result = await db.query(
@@ -66,7 +69,6 @@ const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
   mappedEvent.organization = {
     name: row.org_name,
     branding: row.org_branding || {},
-    email_settings: row.org_email_settings || {},
     currency: row.org_currency || 'ARS'
   };
   

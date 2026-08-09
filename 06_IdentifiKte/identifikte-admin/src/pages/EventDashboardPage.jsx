@@ -44,6 +44,7 @@ export default function EventDashboardPage() {
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 400);
   const [filterStatus, setFilterStatus] = useState('');
+  const [filterAddon, setFilterAddon] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [markingId, setMarkingId] = useState(null);
@@ -65,8 +66,56 @@ export default function EventDashboardPage() {
     return event?.registration_form_schema?.some?.(s => s?.fields?.some?.(f => f.key === 'ticket_type')) || false;
   }, [event]);
 
+  // Extract filterable addon fields (select/radio with options, checkbox with price/limit)
+  const addonFilterOptions = useMemo(() => {
+    if (!event?.registration_form_schema) return [];
+    const schema = event.registration_form_schema;
+    let fields = [];
+    if (Array.isArray(schema?.fields)) {
+      fields = schema.fields;
+    } else {
+      const sections = Array.isArray(schema) ? schema : Array.isArray(schema?.sections) ? schema.sections : [];
+      fields = sections.flatMap(s => Array.isArray(s?.fields) ? s.fields : []);
+    }
+    const opts = [];
+    for (const field of fields) {
+      if ((field.type === 'select' || field.type === 'radio') && Array.isArray(field.options) && field.options.length > 0) {
+        for (const opt of field.options) {
+          if (!opt.value) continue;
+          opts.push({
+            label: `${field.label}: ${opt.label || opt.value}`,
+            filterKey: `${field.key}::${opt.value}`,
+          });
+        }
+      } else if (field.type === 'checkbox' && (field.price != null || field.limit != null)) {
+        opts.push({
+          label: `${field.label}: Sí`,
+          filterKey: `${field.key}::__checked__`,
+        });
+      }
+    }
+    return opts;
+  }, [event?.registration_form_schema]);
+
+  // Filter registrations by selected addon option
+  const filteredRegistrations = useMemo(() => {
+    if (!filterAddon) return registrations;
+    const sepIdx = filterAddon.indexOf('::');
+    if (sepIdx === -1) return registrations;
+    const key = filterAddon.slice(0, sepIdx);
+    const value = filterAddon.slice(sepIdx + 2);
+    return registrations.filter(reg => {
+      const ad = reg.additional_data || {};
+      if (value === '__checked__') {
+        const v = ad[key];
+        return v === true || v === 'true' || v === 'on' || v === 1;
+      }
+      return String(ad[key] || '') === value;
+    });
+  }, [registrations, filterAddon]);
+
   const rowVirtualizer = useVirtualizer({
-    count: registrations.length,
+    count: filteredRegistrations.length,
     getScrollElement: () => parentRef.current,
     estimateSize: () => 64, // Altura estimada de la fila
     overscan: 5,
@@ -404,6 +453,18 @@ export default function EventDashboardPage() {
                 </button>
               ))}
             </div>
+            {addonFilterOptions.length > 0 && (
+              <select
+                value={filterAddon}
+                onChange={(e) => setFilterAddon(e.target.value)}
+                className="bg-surface-base border border-border-subtle rounded-lg px-3 py-2 text-sm font-medium text-text-secondary focus:outline-none focus:ring-1 focus:ring-brand-primary min-w-0 w-full md:w-auto"
+              >
+                <option value="">Todos los adicionales</option>
+                {addonFilterOptions.map(opt => (
+                  <option key={opt.filterKey} value={opt.filterKey}>{opt.label}</option>
+                ))}
+              </select>
+            )}
             <div className="w-full md:w-64">
               <Input
                 type="text"
@@ -428,12 +489,12 @@ export default function EventDashboardPage() {
                   Reintentar
                 </Button>
               </div>
-            ) : registrations.length === 0 ? (
+            ) : filteredRegistrations.length === 0 ? (
               <div className="p-6">
                 <EmptyState 
                   icon={Users} 
                   title="No hay inscripciones" 
-                  message={debouncedSearch ? "No encontramos a ningún asistente con esos términos de búsqueda." : "Aún no hay inscripciones para este evento. Cuando alguien se registre, aparecerá en esta tabla de forma automática."}
+                  message={debouncedSearch || filterAddon ? "No encontramos asistentes con los filtros seleccionados." : "Aún no hay inscripciones para este evento. Cuando alguien se registre, aparecerá en esta tabla de forma automática."}
                 />
               </div>
             ) : (
@@ -460,7 +521,7 @@ export default function EventDashboardPage() {
                       <tr style={{ height: `${rowVirtualizer.getVirtualItems()[0].start}px` }} />
                     )}
                     {rowVirtualizer.getVirtualItems().map((virtualRow) => {
-                      const reg = registrations[virtualRow.index];
+                      const reg = filteredRegistrations[virtualRow.index];
                       const badge = PAY_STATUS[reg.payment_status] || PAY_STATUS.pending;
                       return (
                         <tr

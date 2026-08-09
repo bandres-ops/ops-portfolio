@@ -6,7 +6,7 @@ import { validateFile } from '../utils/fileValidation';
 import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
-import { AlertCircle, CheckCircle, Clock, Download, RefreshCw, Search, Users, ExternalLink, Upload, FileText, FileSpreadsheet } from 'lucide-react';
+import { AlertCircle, CheckCircle, Clock, Download, RefreshCw, Search, Users, ExternalLink, Upload, FileText, FileSpreadsheet, ChevronLeft, ChevronRight } from 'lucide-react';
 import ConfirmDialog from '../components/staff/ConfirmDialog';
 import { hasPermission } from '../utils/access';
 import { Button } from '../components/ui/Button';
@@ -45,6 +45,8 @@ export default function EventDashboardPage() {
   const debouncedSearch = useDebounce(search, 400);
   const [filterStatus, setFilterStatus] = useState('');
   const [filterAddon, setFilterAddon] = useState('');
+  const [page, setPage] = useState(1);
+  const [paginationInfo, setPaginationInfo] = useState({ total: 0, pages: 1 });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [markingId, setMarkingId] = useState(null);
@@ -132,7 +134,7 @@ export default function EventDashboardPage() {
     try {
       const promises = [
         api.get(`/api/events/${eventId}/registrations`, {
-          params: { search: debouncedSearch, status: filterStatus || undefined },
+          params: { search: debouncedSearch, status: filterStatus || undefined, page, limit: 50 },
         })
       ];
 
@@ -147,6 +149,9 @@ export default function EventDashboardPage() {
 
       if (regRes.status === 'fulfilled') {
         setRegistrations(regRes.value.data.data.registrations);
+        if (regRes.value.data.data.pagination) {
+          setPaginationInfo(regRes.value.data.data.pagination);
+        }
       } else {
         const message = getErrorMessage(regRes.reason, 'No pudimos cargar las inscripciones.');
         setRegistrations([]);
@@ -170,7 +175,12 @@ export default function EventDashboardPage() {
         setLoading(false);
       }
     }
-  }, [eventId, debouncedSearch, filterStatus, toast]);
+  }, [eventId, debouncedSearch, filterStatus, page, toast]);
+
+  // Reset page when filters change
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, filterStatus, filterAddon]);
 
   useEffect(() => {
     void fetchData();
@@ -603,6 +613,38 @@ export default function EventDashboardPage() {
               </div>
             )}
           </div>
+          
+          {/* Pagination Controls */}
+          {paginationInfo.pages > 1 && (
+            <div className="flex items-center justify-between px-6 py-4 border-t border-border-default bg-surface-elevated">
+              <div className="text-sm text-text-secondary">
+                Mostrando <span className="font-medium text-text-primary">{registrations.length}</span> de <span className="font-medium text-text-primary">{paginationInfo.total}</span> inscripciones
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  variant="secondary"
+                  size="compact"
+                  onClick={() => setPage(p => Math.max(1, p - 1))}
+                  disabled={page === 1 || loading}
+                  leftIcon={<ChevronLeft size={16} />}
+                >
+                  Anterior
+                </Button>
+                <div className="flex items-center justify-center min-w-10 px-2 text-sm font-medium text-text-primary bg-surface-base border border-border-subtle rounded-lg">
+                  {page} / {paginationInfo.pages}
+                </div>
+                <Button
+                  variant="secondary"
+                  size="compact"
+                  onClick={() => setPage(p => Math.min(paginationInfo.pages, p + 1))}
+                  disabled={page === paginationInfo.pages || loading}
+                  rightIcon={<ChevronRight size={16} />}
+                >
+                  Siguiente
+                </Button>
+              </div>
+            </div>
+          )}
         </Card>
 
         {resendTarget && (

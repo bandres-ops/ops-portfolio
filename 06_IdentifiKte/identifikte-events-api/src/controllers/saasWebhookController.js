@@ -22,6 +22,13 @@ const handlePayment = async (client, paymentId) => {
   const payment = await fetchMpEntity(`/v1/payments/${paymentId}`);
   const status = mapMercadoPagoStatus(payment.status);
 
+  // ESCUDO DE IDEMPOTENCIA: Evitar registrar el mismo cobro dos veces
+  const existingPaymentRes = await client.query(
+    `SELECT id FROM payments WHERE provider_payment_id = $1`, 
+    [String(payment.id)]
+  );
+  if (existingPaymentRes.rows.length > 0) return; // Ya fue procesado
+
   // Determine if it's a one-off invoice or a recurring subscription payment
   const isOneOff = payment.metadata && payment.metadata.is_saas_billing;
   
@@ -56,10 +63,6 @@ const handlePayment = async (client, paymentId) => {
     if (subRes.rows.length === 0) return; // Not ours
     
     const subscription = subRes.rows[0];
-
-    // Check if an invoice for this payment ID already exists to prevent duplicates
-    const existingPaymentRes = await client.query(`SELECT id FROM payments WHERE provider_payment_id = $1`, [String(payment.id)]);
-    if (existingPaymentRes.rows.length > 0) return; // Already processed
 
     // It's a renewal! Create an invoice for this period
     const invoiceRes = await client.query(

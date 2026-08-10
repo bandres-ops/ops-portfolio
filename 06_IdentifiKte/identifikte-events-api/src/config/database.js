@@ -20,10 +20,10 @@ pool.connect = function (callback) {
     try {
       if (context) {
         if (context.isSuperadmin || context.bypassRLS) {
-          await client.query(`SET SESSION app.is_superadmin = '1'`);
+          await client.query(`SELECT set_config('app.is_superadmin', '1', false)`);
         } else if (context.organizationId) {
-          await client.query(`SET SESSION app.current_org_id = '${context.organizationId}'`);
-          await client.query(`SET SESSION app.is_superadmin = '0'`);
+          await client.query(`SELECT set_config('app.current_org_id', $1, false)`, [String(context.organizationId)]);
+          await client.query(`SELECT set_config('app.is_superadmin', '0', false)`);
         }
       }
     } catch (err) {
@@ -35,7 +35,7 @@ pool.connect = function (callback) {
     const originalRelease = client.release.bind(client);
     client.release = function (err) {
       // Reset variables to avoid connection leaks
-      client.query(`RESET app.current_org_id; RESET app.is_superadmin;`).catch(e => {
+      client.query(`SELECT set_config('app.current_org_id', '', false); SELECT set_config('app.is_superadmin', '', false);`).catch(e => {
         if (e.message !== 'Connection terminated') {
           logger.error({ err: e }, 'Failed to reset session variables on client release');
         }

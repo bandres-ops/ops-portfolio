@@ -71,7 +71,7 @@ const processExportJob = async (job) => {
       // We need to pass the buffer as a stream or directly depending on the StorageFactory implementation.
       // Assuming storage.upload supports Buffer directly or via a simple wrapper.
       // Wait, StorageLocalAdapter in this project supports Buffers directly.
-      const uploadedKey = await storage.upload(fileBuffer, storageKey);
+      const uploadedKey = await storage.uploadBuffer(fileBuffer, storageKey);
       const publicUrl = storage.getPublicUrl(uploadedKey);
 
       await markExportJobCompleted(db, job.id, publicUrl);

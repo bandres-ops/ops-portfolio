@@ -33,8 +33,7 @@ const verifyQrPayload = (payload, secret) => {
   const expectedPayload = generateQrPayload(eventId, registrationId, secret);
   
   if (payload !== expectedPayload) {
-    const secPrefix = secret ? secret.substring(0, 4) : 'null';
-    return { valid: false, reason: `Firma incorrecta (S:${secPrefix}, E:${expectedPayload.substring(expectedPayload.length - 10)}, G:${payload.substring(payload.length - 10)})`, eventId };
+    return { valid: false, reason: 'Firma incorrecta', eventId };
   }
   
   return {

@@ -320,10 +320,14 @@ const verifyWebhookSignature = (req) => {
     throw new AppError('Firma de Mercado Pago malformada', 403, 'MERCADOPAGO_SIGNATURE_INVALID');
   }
 
-  // Replay Attack protection: reject requests older than 10 minutes
+  // Replay Attack protection: reject requests older than 10 minutes or from the future
   const currentTime = Math.floor(Date.now() / 1000);
-  if (currentTime - parseInt(ts, 10) > 600) {
+  const tsInt = parseInt(ts, 10);
+  if (currentTime - tsInt > 600) {
     throw new AppError('Replay attack detectado (timestamp expirado)', 403, 'MERCADOPAGO_TIMESTAMP_EXPIRED');
+  }
+  if (tsInt - currentTime > 300) { // allow 5 mins clock skew
+    throw new AppError('Replay attack detectado (timestamp futuro)', 403, 'MERCADOPAGO_TIMESTAMP_FUTURE');
   }
 
   // Build manifest and compare

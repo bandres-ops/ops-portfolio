@@ -6,6 +6,7 @@ const { requestLogger } = require('./middleware/requestLogger');
 const { observabilityMiddleware } = require('./middleware/observability');
 const { errorHandler } = require('./middleware/errorHandler');
 const { apiRateLimiter, adminApiRateLimiter } = require('./middleware/rateLimiters');
+const { requireAuth } = require('./middleware/auth');
 const helmet = require('helmet');
 const compression = require('compression');
 const { initSentry, Sentry } = require('./config/sentry');
@@ -101,12 +102,12 @@ app.use('/api/attendee/auth', attendeeAuthRoutes);
 app.use('/api/attendee/profile', attendeeProfileRoutes);
 // Use user_id-keyed rate limiter for authenticated routes to prevent
 // blocking staff sharing event venue Wi-Fi (shared IP problem)
-app.use('/api/superadmin', adminApiRateLimiter, superadminRoutes);
-app.use('/api/events', adminApiRateLimiter, adminRoutes);
+app.use('/api/superadmin', requireAuth, adminApiRateLimiter, superadminRoutes);
+app.use('/api/events', requireAuth, adminApiRateLimiter, adminRoutes);
 app.use('/api/public', domainTenantResolver, publicRoutes);
-app.use('/api/owner', adminApiRateLimiter, ownerRoutes);
-app.use('/api/organization', adminApiRateLimiter, organizationRoutes);
-app.use('/api/organization/billing', adminApiRateLimiter, billingRoutes);
+app.use('/api/owner', requireAuth, adminApiRateLimiter, ownerRoutes);
+app.use('/api/organization', requireAuth, adminApiRateLimiter, organizationRoutes);
+app.use('/api/organization/billing', requireAuth, adminApiRateLimiter, billingRoutes);
 
 if (sentryEnabled) {
   app.use(Sentry.Handlers.errorHandler());

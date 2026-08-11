@@ -126,6 +126,8 @@ export default function OrgBillingPage() {
     }
   };
 
+
+
   if (loading) return <div className="p-8 text-center text-text-tertiary">Cargando datos de facturación...</div>;
 
   return (
@@ -133,9 +135,9 @@ export default function OrgBillingPage() {
       <PageErrorBanner message={error} onRetry={loadData} />
       
       {/* Current Plan */}
-      <Card className="p-8 border-t-4 border-t-brand-primary">
-        <h2 className="text-lg font-black uppercase mb-6 flex items-center gap-2 border-b border-border-subtle pb-4">
-          <Package className="text-brand-primary" /> Plan Actual
+      <Card className="p-8">
+        <h2 className="text-lg font-bold text-text-primary mb-6 flex items-center gap-3 border-b border-border-default pb-4">
+          <Package className="text-brand-green" /> Plan Actual
         </h2>
 
         {subscription ? (
@@ -167,25 +169,25 @@ export default function OrgBillingPage() {
 
       {/* Available Plans */}
       <Card className="p-8">
-        <h2 className="text-lg font-black uppercase mb-6 flex items-center gap-2 border-b border-border-subtle pb-4">
-          <CreditCard className="text-brand-primary" /> Planes y Upgrades
+        <h2 className="text-lg font-bold text-text-primary mb-6 flex items-center gap-3 border-b border-border-default pb-4">
+          <CreditCard className="text-brand-green" /> Planes y Upgrades
         </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
           {plans.filter(p => p.name !== 'Enterprise').map(plan => (
-            <div key={plan.id} className={`p-6 border rounded-xl flex flex-col ${subscription?.plan_id === plan.id ? 'border-brand-primary bg-brand-primary/5 shadow-md scale-[1.02] transition-transform' : 'border-border-default bg-surface-base hover:border-brand-primary/50 transition-colors'}`}>
+            <div key={plan.id} className={`p-6 border rounded-xl flex flex-col transition-colors duration-150 ${subscription?.plan_id === plan.id ? 'border-brand-green bg-brand-green/5' : 'border-border-strong bg-surface-overlay hover:border-brand-green/50'}`}>
               {subscription?.plan_id === plan.id && (
-                <span className="self-start px-2 py-1 bg-brand-primary text-white text-[10px] font-bold uppercase rounded mb-3">Plan Actual</span>
+                <span className="self-start px-2 py-1 bg-brand-green text-brand-black text-[10px] font-bold uppercase tracking-wider rounded mb-3">Plan Actual</span>
               )}
-              <h3 className="text-xl font-black">{plan.name}</h3>
-              <p className="text-3xl font-black my-4">${plan.price}<span className="text-sm font-medium text-text-tertiary">/{plan.limits?.billing_interval_months > 1 ? 'trimestre' : 'mes'}</span></p>
+              <h3 className="text-xl font-bold text-text-primary">{plan.name}</h3>
+              <p className="text-3xl font-bold text-text-primary my-4">${plan.price}<span className="text-sm font-medium text-text-tertiary">/{plan.limits?.billing_interval_months > 1 ? 'trimestre' : 'mes'}</span></p>
               
               <ul className="text-sm space-y-3 mb-8 flex-1">
                 {plan.limits?.marketplace_fee_percent != null && (
                   <li className="flex gap-2 items-start">
-                    <CheckCircle size={14} className="text-brand-primary mt-0.5 shrink-0" />
+                    <CheckCircle size={16} className="text-brand-green mt-0.5 shrink-0" />
                     <span>
-                      <strong className="text-brand-primary">{plan.limits.marketplace_fee_percent}%</strong> de cargo por servicio <br/>
+                      <strong className="text-brand-green">{plan.limits.marketplace_fee_percent}%</strong> de cargo por servicio <br/>
                       <span className="text-[10px] text-text-tertiary uppercase font-bold tracking-wider">(Trasladable al comprador)</span>
                     </span>
                   </li>
@@ -205,29 +207,29 @@ export default function OrgBillingPage() {
         </div>
 
         {plans.find(p => p.name === 'Enterprise') && (
-          <div className={`p-8 border rounded-xl flex flex-col md:flex-row items-center justify-between gap-8 ${subscription?.plan_id === plans.find(p => p.name === 'Enterprise').id ? 'border-brand-primary bg-brand-primary/5 shadow-md' : 'border-brand-primary/30 bg-gradient-to-r from-surface-base to-brand-primary/5'}`}>
+          <div className={`p-8 border rounded-xl flex flex-col md:flex-row items-center justify-between gap-8 transition-colors duration-150 ${subscription?.plan_id === plans.find(p => p.name === 'Enterprise').id ? 'border-brand-green bg-brand-green/5' : 'border-brand-green/30 bg-gradient-to-r from-surface-overlay to-brand-green/5 hover:border-brand-green/50'}`}>
             <div className="flex-1">
               {subscription?.plan_id === plans.find(p => p.name === 'Enterprise').id && (
-                <span className="inline-block px-2 py-1 bg-brand-primary text-white text-[10px] font-bold uppercase rounded mb-3">Plan Actual</span>
+                <span className="inline-block px-2 py-1 bg-brand-green text-brand-black text-[10px] font-bold uppercase tracking-wider rounded mb-3">Plan Actual</span>
               )}
-              <h3 className="text-2xl font-black mb-2">Enterprise</h3>
+              <h3 className="text-2xl font-bold text-text-primary mb-2">Enterprise</h3>
               <p className="text-text-secondary mb-4">La solución definitiva para productoras y grandes festivales que requieren máxima personalización y control total.</p>
               
               <ul className="text-sm flex flex-wrap gap-x-6 gap-y-2">
-                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-brand-primary shrink-0" /> <strong className="text-brand-primary">Comisiones negociables</strong></li>
+                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-brand-green shrink-0" /> <strong className="text-brand-green">Comisiones negociables</strong></li>
                 <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> Eventos Ilimitados</li>
                 <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> Staff Ilimitado</li>
                 <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> Marca Blanca</li>
-                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-brand-primary shrink-0" /> <strong className="text-brand-primary">Comercios Cashless 🏪</strong></li>
+                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-brand-green shrink-0" /> <strong className="text-brand-green">Comercios Cashless 🏪</strong></li>
                 <li className="flex gap-2 items-center text-text-tertiary text-xs ml-6 -mt-1">Foodtrucks, tiendas y cobros NFC/QR desde la app</li>
               </ul>
             </div>
             
             <div className="shrink-0 w-full md:w-auto text-center md:text-right flex flex-col items-center md:items-end">
-               <p className="text-3xl font-black mb-1">A Medida</p>
+               <p className="text-3xl font-bold text-text-primary mb-1">A Medida</p>
                <p className="text-sm font-medium text-text-tertiary mb-4">Contacta a ventas</p>
                <Button variant="primary" size="lg" className="w-full md:w-auto" onClick={() => window.open('https://wa.me/5491100000000?text=Hola,%20me%20interesa%20el%20plan%20Enterprise%20de%20Identifikte.', '_blank')}>
-                 Hablar con un asesor
+          Hablar con un asesor
                </Button>
             </div>
           </div>
@@ -236,12 +238,12 @@ export default function OrgBillingPage() {
 
       {/* Mercado Pago Connect */}
       <Card className="p-8">
-        <h2 className="text-lg font-black uppercase mb-6 flex items-center gap-2 border-b border-border-subtle pb-4">
-          <Link className="text-brand-primary" /> Pasarela de Pagos (Mercado Pago)
+        <h2 className="text-lg font-bold text-text-primary mb-6 flex items-center gap-3 border-b border-border-default pb-4">
+          <Link className="text-brand-green" /> Pasarela de Pagos (Mercado Pago)
         </h2>
-        <div className="bg-surface-base p-6 border border-border-default rounded-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div className="bg-surface-overlay p-6 border border-border-default rounded-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
-            <h3 className="text-xl font-black mb-1">Recibe los pagos de tus eventos</h3>
+            <h3 className="text-xl font-bold text-text-primary mb-1">Recibe los pagos de tus eventos</h3>
             <p className="text-sm text-text-secondary mb-2">
               Vincula tu cuenta de Mercado Pago para procesar ventas de entradas de forma directa. Las ventas irán directamente a tu cuenta, descontando automáticamente el cargo por servicio de la plataforma.
             </p>
@@ -265,8 +267,8 @@ export default function OrgBillingPage() {
 
       {/* Billing History */}
       <Card className="p-8">
-        <h2 className="text-lg font-black uppercase mb-6 flex items-center gap-2 border-b border-border-subtle pb-4">
-          <CreditCard className="text-brand-primary" /> Historial de Facturación
+        <h2 className="text-lg font-bold text-text-primary mb-6 flex items-center gap-3 border-b border-border-default pb-4">
+          <Receipt className="text-brand-green" /> Historial de Facturación
         </h2>
 
         {invoices.length === 0 ? (
@@ -285,7 +287,7 @@ export default function OrgBillingPage() {
                   <th className="px-4 py-3">Referencia</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border-subtle">
+              <tbody className="divide-y divide-border-default">
                 {rowVirtualizer.getVirtualItems().length > 0 && (
                   <tr style={{ height: `${rowVirtualizer.getVirtualItems()[0].start}px` }} />
                 )}
@@ -296,7 +298,7 @@ export default function OrgBillingPage() {
                       key={inv.id} 
                       ref={rowVirtualizer.measureElement}
                       data-index={virtualRow.index}
-                      className="hover:bg-surface-elevated"
+                      className="hover:bg-surface-overlay transition-colors duration-150"
                     >
                       <td className="px-4 py-3">{new Date(inv.created_at).toLocaleDateString()}</td>
                       <td className="px-4 py-3 font-bold">${inv.amount}</td>

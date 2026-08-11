@@ -11,28 +11,28 @@ import PageErrorBanner from '../components/PageErrorBanner';
 import { Card, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
-import { Badge } from '../components/ui/Badge';
+import { Badge } from '../components/ui/Badge';
 import { EmptyState } from '../components/ui/EmptyState';
 
 const STATUS_BADGE = {
   active: { label: 'Activo', variant: 'success' },
   draft: { label: 'Borrador', variant: 'warning' },
-  finished: { label: 'Finalizado', variant: 'primary' },
+  finished: { label: 'Finalizado', variant: 'info' },
   archived: { label: 'Archivado', variant: 'default' },
 };
 
 function StatCard({ icon: Icon, label, value, colorClass, bgClass }) {
   return (
-    <Card elevated hover className={`group border border-border-subtle hover:border-[${colorClass.replace('text-', '')}]/30 hover:shadow-md transition-all duration-300 bg-surface-base`}>
-      <CardContent className="p-6 pt-6 flex flex-col justify-between h-full">
-        <div className="flex items-start justify-between mb-2">
-          <div className="text-sm font-medium text-text-secondary tracking-wide uppercase pr-2">{label}</div>
-          <div className={`p-2 rounded-lg flex items-center justify-center ${bgClass} ${colorClass}`}>
+    <Card className="flex flex-col justify-between h-full group hover:border-border-strong transition-colors duration-150">
+      <CardContent className="p-6 flex flex-col justify-between h-full gap-4">
+        <div className="flex items-start justify-between">
+          <div className="text-sm font-semibold text-text-secondary tracking-wide uppercase pr-2">{label}</div>
+          <div className={`p-2.5 rounded-[10px] flex items-center justify-center ${bgClass} ${colorClass}`}>
             <Icon size={20} strokeWidth={2} />
           </div>
         </div>
         <div>
-          <div className="text-4xl font-bold text-text-primary tracking-tight mb-1.5">{value}</div>
+          <div className="text-3xl font-bold text-text-primary tracking-tight">{value}</div>
         </div>
       </CardContent>
     </Card>
@@ -193,42 +193,42 @@ export default function SuperAdminPage() {
                 const metricLabel = isPaidEvent ? 'Tasa de Pago' : 'Tasa de Asistencia';
                 
                 return (
-                  <Card key={evt.id} hover className="flex flex-col shadow-sm p-2">
-                    <div className="flex items-start justify-between gap-4 mb-3">
+                  <Card key={evt.id} hover className="flex flex-col p-5">
+                    <div className="flex items-start justify-between gap-4 mb-4">
                       <div className="flex-1">
-                        <h3 className="text-lg font-extrabold text-text-primary leading-tight line-clamp-2 mb-1">{evt.name}</h3>
+                        <h3 className="text-lg font-bold text-text-primary leading-tight line-clamp-2 mb-1.5">{evt.name}</h3>
                         <div className="flex items-center gap-2 text-xs text-text-tertiary font-medium">
-                          <CalendarDays size={12} />
+                          <CalendarDays size={14} />
                           <span>{new Date(evt.dates.startDate).toLocaleDateString('es-AR')}</span>
                         </div>
                       </div>
                       <Badge variant={badge.variant} className="shrink-0">{badge.label}</Badge>
                     </div>
                     
-                    <div className="flex items-center gap-2 text-sm text-text-secondary mb-5 bg-surface-overlay/50 rounded-lg p-2 border border-border-subtle">
-                      <div className="w-6 h-6 rounded-full bg-brand-primary/10 flex items-center justify-center shrink-0">
-                        <Users size={12} className="text-brand-primary" />
+                    <div className="flex items-center gap-2 text-sm text-text-secondary mb-5 bg-surface-input rounded-md p-2 border border-border-default">
+                      <div className="w-6 h-6 rounded bg-surface-elevated flex items-center justify-center shrink-0">
+                        <Users size={12} className="text-text-tertiary" />
                       </div>
                       <span className="font-medium truncate">{evt.admin.name}</span>
                     </div>
                     
-                    <div className="grid grid-cols-2 gap-y-4 gap-x-2 py-4 border-y border-border-subtle mb-5">
+                    <div className="grid grid-cols-2 gap-y-4 gap-x-2 py-4 border-y border-border-default mb-5">
                       <div className="flex flex-col gap-1">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-text-tertiary">Inscriptos</span>
-                        <span className="text-xl font-black text-text-primary">{evt.stats.totalRegistrations}</span>
+                        <span className="text-[11px] font-semibold uppercase tracking-wide text-text-tertiary">Inscriptos</span>
+                        <span className="text-2xl font-bold text-text-primary">{evt.stats.totalRegistrations}</span>
                       </div>
                       <div className="flex flex-col gap-1">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-text-tertiary">Ingresos</span>
-                        <span className="text-xl font-black text-semantic-success">{formatMoney(evt.stats.revenue)}</span>
+                        <span className="text-[11px] font-semibold uppercase tracking-wide text-text-tertiary">Ingresos</span>
+                        <span className="text-2xl font-bold text-semantic-success">{formatMoney(evt.stats.revenue)}</span>
                       </div>
                       
-                      <div className="col-span-2 flex flex-col gap-1.5 mt-2">
+                      <div className="col-span-2 flex flex-col gap-2 mt-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-text-tertiary">{metricLabel}</span>
+                          <span className="text-[11px] font-semibold uppercase tracking-wide text-text-tertiary">{metricLabel}</span>
                           <span className="text-xs font-bold text-text-primary">{metricRate}%</span>
                         </div>
-                        <div className="h-1.5 bg-surface-overlay rounded-full overflow-hidden">
-                          <div className="h-full bg-brand-primary transition-all duration-slow ease-standard" style={{ width: `${metricRate}%` }} />
+                        <div className="h-2 bg-surface-input rounded-full overflow-hidden border border-border-default">
+                          <div className="h-full bg-brand-green transition-all duration-slow ease-standard" style={{ width: `${metricRate}%` }} />
                         </div>
                       </div>
                     </div>
@@ -246,7 +246,7 @@ export default function SuperAdminPage() {
                       <Button
                         variant="secondary"
                         size="compact"
-                        className="flex-1 bg-surface-base"
+                        className="flex-1 bg-surface-input"
                         onClick={() => setEditingEvent(evt)}
                       >
                         Editar

@@ -16,24 +16,24 @@ export const Button = forwardRef(
     ref
   ) => {
     const baseClasses =
-      'inline-flex items-center justify-center font-semibold tracking-normal transition-all duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-brand-green focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none border border-transparent';
+      'inline-flex items-center justify-center font-medium tracking-normal transition-colors duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-brand-green focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none border border-transparent';
 
     const variantClasses = {
       primary:
-        'bg-brand-green text-brand-black-deep hover:bg-brand-green-start shadow-sm',
+        'bg-brand-green text-brand-black hover:brightness-110',
       secondary:
-        'bg-surface-elevated text-text-primary hover:bg-surface-overlay active:bg-surface-sunken border-border-default',
+        'bg-surface-input text-text-primary hover:bg-surface-elevated border-border-default',
       ghost:
-        'bg-transparent text-text-primary hover:bg-surface-elevated active:bg-surface-overlay',
+        'bg-transparent text-text-primary hover:bg-surface-elevated border-transparent',
       destructive:
-        'bg-semantic-error text-text-inverse hover:bg-semantic-error/90 shadow-sm',
+        'bg-semantic-error text-white hover:bg-semantic-error/90',
       danger:
-        'bg-semantic-error text-text-inverse hover:bg-semantic-error/90 shadow-sm',
+        'bg-semantic-error/10 text-semantic-error hover:bg-semantic-error/20 border-semantic-error/30',
     };
 
     const sizeClasses = {
-      compact: 'h-10 px-4 text-sm rounded-[9px] gap-2',
-      default: 'h-12 px-6 text-[15px] rounded-xl gap-2.5',
+      compact: 'h-8 px-3 text-xs rounded-lg gap-1.5',
+      default: 'h-11 px-5 text-sm rounded-[10px] gap-2',
     };
 
     const loadingSpinner = (

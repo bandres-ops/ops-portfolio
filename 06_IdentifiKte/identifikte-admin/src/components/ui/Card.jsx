@@ -2,15 +2,15 @@ import { forwardRef } from 'react';
 
 export const Card = forwardRef(
   ({ className = '', elevated = false, hover = false, ...props }, ref) => {
-    const baseClasses = 'rounded-2xl border bg-surface-base text-text-primary overflow-hidden';
+    const baseClasses = 'rounded-xl border bg-surface-overlay text-text-primary overflow-hidden';
     let elevationClasses = '';
     
     if (elevated) {
-      elevationClasses = 'border-border-subtle bg-surface-elevated shadow-sm';
-      if (hover) elevationClasses += ' hover:shadow transition-all duration-150 ease-out hover:-translate-y-0.5';
+      elevationClasses = 'border-border-default shadow-none';
+      if (hover) elevationClasses += ' hover:border-border-strong transition-colors duration-150 ease-out';
     } else {
-      elevationClasses = 'shadow-sm border-border-default';
-      if (hover) elevationClasses += ' hover:shadow hover:border-border-strong transition-all duration-150 ease-out hover:-translate-y-0.5';
+      elevationClasses = 'border-border-default shadow-none';
+      if (hover) elevationClasses += ' hover:border-border-strong transition-colors duration-150 ease-out';
     }
 
     return (
@@ -22,7 +22,7 @@ Card.displayName = 'Card';
 
 export const CardHeader = forwardRef(
   ({ className = '', ...props }, ref) => (
-    <div ref={ref} className={`flex flex-col space-y-2 p-8 ${className}`} {...props} />
+    <div ref={ref} className={`flex flex-col space-y-1.5 p-6 ${className}`} {...props} />
   )
 );
 CardHeader.displayName = 'CardHeader';
@@ -36,7 +36,7 @@ CardTitle.displayName = 'CardTitle';
 
 export const CardContent = forwardRef(
   ({ className = '', ...props }, ref) => (
-    <div ref={ref} className={`p-8 pt-0 ${className}`} {...props} />
+    <div ref={ref} className={`p-6 pt-0 ${className}`} {...props} />
   )
 );
 CardContent.displayName = 'CardContent';

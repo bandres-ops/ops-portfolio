@@ -361,104 +361,104 @@ export default function EventDashboardPage() {
 
         {stats && (
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-6 mb-10">
-              <Card elevated hover className="group border border-border-subtle hover:border-brand-primary/30 hover:shadow-md transition-all duration-300 bg-surface-base">
-                <CardContent className="p-6 pt-6 flex flex-col justify-between h-full">
-                  <div className="flex items-start justify-between mb-2">
-                    <span className="text-sm font-medium text-text-secondary tracking-wide">TOTAL</span>
-                    <div className="p-2 rounded-lg bg-brand-primary/10 text-brand-primary">
+              <Card hover className="group flex flex-col justify-between h-full transition-colors duration-150">
+                <CardContent className="p-6 flex flex-col justify-between h-full gap-4">
+                  <div className="flex items-start justify-between">
+                    <span className="text-sm font-semibold text-text-secondary tracking-wide uppercase">TOTAL</span>
+                    <div className="p-2.5 rounded-[10px] bg-brand-green/10 text-brand-green">
                       <Users size={20} strokeWidth={2} />
                     </div>
                   </div>
                   <div>
-                    <span className="text-4xl font-bold text-text-primary tracking-tight">{stats.total}</span>
+                    <span className="text-3xl font-bold text-text-primary tracking-tight">{stats.total}</span>
                   </div>
                 </CardContent>
               </Card>
             
             {Number(stats.event_price) > 0 && (
-              <Card elevated hover className="group border border-border-subtle hover:border-semantic-success/30 hover:shadow-md transition-all duration-300 bg-surface-base">
-                <CardContent className="p-6 pt-6 flex flex-col justify-between h-full">
-                  <div className="flex items-start justify-between mb-2">
-                    <span className="text-sm font-medium text-text-secondary tracking-wide">PAGADOS</span>
-                    <div className="p-2 rounded-lg bg-semantic-success/10 text-semantic-success">
+              <Card hover className="group flex flex-col justify-between h-full transition-colors duration-150">
+                <CardContent className="p-6 flex flex-col justify-between h-full gap-4">
+                  <div className="flex items-start justify-between">
+                    <span className="text-sm font-semibold text-text-secondary tracking-wide uppercase">PAGADOS</span>
+                    <div className="p-2.5 rounded-[10px] bg-semantic-success/10 text-semantic-success">
                       <CheckCircle size={20} strokeWidth={2} />
                     </div>
                   </div>
                   <div>
-                    <span className="text-4xl font-bold text-text-primary tracking-tight">{stats.paid}</span>
+                    <span className="text-3xl font-bold text-text-primary tracking-tight">{stats.paid}</span>
                   </div>
                 </CardContent>
               </Card>
             )}
             
             {Number(stats.event_price) > 0 && (
-              <Card elevated hover className="group border border-border-subtle hover:border-semantic-warning/30 hover:shadow-md transition-all duration-300 bg-surface-base">
-                <CardContent className="p-6 pt-6 flex flex-col justify-between h-full">
-                  <div className="flex items-start justify-between mb-2">
-                    <span className="text-sm font-medium text-text-secondary tracking-wide">PENDIENTES</span>
-                    <div className="p-2 rounded-lg bg-semantic-warning/10 text-semantic-warning">
+              <Card hover className="group flex flex-col justify-between h-full transition-colors duration-150">
+                <CardContent className="p-6 flex flex-col justify-between h-full gap-4">
+                  <div className="flex items-start justify-between">
+                    <span className="text-sm font-semibold text-text-secondary tracking-wide uppercase">PENDIENTES</span>
+                    <div className="p-2.5 rounded-[10px] bg-semantic-warning/10 text-semantic-warning">
                       <Clock size={20} strokeWidth={2} />
                     </div>
                   </div>
                   <div>
-                    <span className="text-4xl font-bold text-text-primary tracking-tight">{stats.pending}</span>
+                    <span className="text-3xl font-bold text-text-primary tracking-tight">{stats.pending}</span>
                   </div>
                 </CardContent>
               </Card>
             )}
             
             {Number(stats.event_price) > 0 && (
-              <Card elevated hover className="group border border-border-subtle hover:border-semantic-error/30 hover:shadow-md transition-all duration-300 bg-surface-base">
-                <CardContent className="p-6 pt-6 flex flex-col justify-between h-full">
-                  <div className="flex items-start justify-between mb-2">
-                    <span className="text-sm font-medium text-text-secondary tracking-wide">FALLIDOS</span>
-                    <div className="p-2 rounded-lg bg-semantic-error/10 text-semantic-error">
+              <Card hover className="group flex flex-col justify-between h-full transition-colors duration-150">
+                <CardContent className="p-6 flex flex-col justify-between h-full gap-4">
+                  <div className="flex items-start justify-between">
+                    <span className="text-sm font-semibold text-text-secondary tracking-wide uppercase">FALLIDOS</span>
+                    <div className="p-2.5 rounded-[10px] bg-semantic-error/10 text-semantic-error">
                       <AlertCircle size={20} strokeWidth={2} />
                     </div>
                   </div>
                   <div>
-                    <span className="text-4xl font-bold text-text-primary tracking-tight">{stats.failed}</span>
+                    <span className="text-3xl font-bold text-text-primary tracking-tight">{stats.failed}</span>
                   </div>
                 </CardContent>
               </Card>
             )}
             
-            <Card elevated hover className="group border border-border-subtle hover:border-semantic-info/30 hover:shadow-md transition-all duration-300 bg-surface-base">
-              <CardContent className="p-6 pt-6 flex flex-col justify-between h-full">
-                <div className="flex items-start justify-between mb-2">
-                  <span className="text-sm font-medium text-text-secondary tracking-wide">PRESENTES</span>
-                  <div className="p-2 rounded-lg bg-semantic-info/10 text-semantic-info">
+            <Card hover className="group flex flex-col justify-between h-full transition-colors duration-150">
+              <CardContent className="p-6 flex flex-col justify-between h-full gap-4">
+                <div className="flex items-start justify-between">
+                  <span className="text-sm font-semibold text-text-secondary tracking-wide uppercase">PRESENTES</span>
+                  <div className="p-2.5 rounded-[10px] bg-semantic-info/10 text-semantic-info">
                     <CheckCircle size={20} strokeWidth={2} />
                   </div>
                 </div>
                 <div>
-                  <span className="text-4xl font-bold text-text-primary tracking-tight">{stats.checked_in}</span>
+                  <span className="text-3xl font-bold text-text-primary tracking-tight">{stats.checked_in}</span>
                 </div>
               </CardContent>
             </Card>
             
             {Number(stats.event_price) > 0 && (
-              <div className="col-span-2 lg:col-span-5 bg-surface-elevated shadow-sm border border-border-subtle rounded-2xl p-5 flex items-center gap-6">
+              <div className="col-span-2 lg:col-span-5 bg-surface-overlay border border-border-default rounded-xl p-5 flex items-center gap-6">
                 <span className="text-sm font-semibold uppercase tracking-wider text-text-secondary whitespace-nowrap">Tasa de pago</span>
-                <span className="text-2xl font-black text-text-primary w-16">{payRate}%</span>
-                <div className="flex-1 h-3 bg-surface-overlay rounded-full overflow-hidden shadow-inner">
-                  <div className="h-full bg-gradient-to-r from-brand-primary to-brand-accent transition-all duration-slow ease-standard" style={{ width: `${payRate}%` }} />
+                <span className="text-2xl font-bold text-text-primary w-16">{payRate}%</span>
+                <div className="flex-1 h-2 bg-surface-input rounded-full overflow-hidden border border-border-default">
+                  <div className="h-full bg-brand-green transition-all duration-slow ease-standard" style={{ width: `${payRate}%` }} />
                 </div>
               </div>
             )}
           </div>
         )}
 
-        <Card className="flex flex-col">
-          <div className="p-4 border-b border-border-default flex flex-col md:flex-row gap-4 items-center justify-between bg-surface-elevated">
-            <div className="flex bg-surface-base p-1 rounded-lg border border-border-subtle w-full md:w-auto overflow-x-auto">
+        <Card className="flex flex-col bg-surface-base border-none">
+          <div className="p-4 border-b border-border-strong flex flex-col md:flex-row gap-4 items-center justify-between bg-surface-overlay rounded-t-xl">
+            <div className="flex bg-surface-input p-1 rounded-lg border border-border-default w-full md:w-auto overflow-x-auto">
               {[['', 'Todos'], ...(stats && Number(stats.event_price) > 0 ? [['paid', 'Pagados'], ['pending', 'Pendientes'], ['failed', 'Fallidos'], ['manual_approved', 'Aprobados manuales']] : [])].map(([val, lbl]) => (
                 <button
                   key={val}
                   className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors duration-fast ${
                     filterStatus === val 
-                      ? 'bg-surface-overlay text-text-primary shadow-sm' 
-                      : 'text-text-secondary hover:text-text-primary hover:bg-surface-overlay/50'
+                      ? 'bg-surface-elevated text-text-primary shadow-sm border border-border-strong' 
+                      : 'text-text-secondary hover:text-text-primary hover:bg-surface-elevated/50 border border-transparent'
                   }`}
                   onClick={() => setFilterStatus(val)}
                 >
@@ -470,7 +470,7 @@ export default function EventDashboardPage() {
               <select
                 value={filterAddon}
                 onChange={(e) => setFilterAddon(e.target.value)}
-                className="bg-surface-base border border-border-subtle rounded-lg px-3 py-2 text-sm font-medium text-text-secondary focus:outline-none focus:ring-1 focus:ring-brand-primary min-w-0 w-full md:w-auto"
+                className="bg-surface-input border border-border-strong rounded-lg px-3 py-2 text-sm font-medium text-text-secondary focus:outline-none focus:ring-1 focus:ring-brand-green min-w-0 w-full md:w-auto"
               >
                 <option value="">Todos los adicionales</option>
                 {addonFilterOptions.map(opt => (
@@ -541,31 +541,31 @@ export default function EventDashboardPage() {
                           key={virtualRow.index}
                           ref={rowVirtualizer.measureElement}
                           data-index={virtualRow.index}
-                          className="flex flex-col md:table-row bg-surface-base hover:bg-surface-elevated hover:shadow-premium transition-all duration-base group rounded-xl mb-4 md:mb-0 border border-border-default md:border-none p-4 md:p-0 relative"
+                          className="flex flex-col md:table-row bg-surface-base hover:bg-surface-overlay transition-colors duration-150 group rounded-xl mb-4 md:mb-0 border border-border-default md:border-none p-4 md:p-0 relative"
                         >
-                          <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 font-bold text-text-primary rounded-t-xl md:rounded-l-xl md:rounded-tr-none border-y border-x md:border-x-0 md:border-l border-transparent group-hover:border-border-subtle"><div className="flex justify-between items-center w-full"><span>{reg.full_name}</span><div className="md:hidden">{reg.checked_in ? <Badge variant="success">?</Badge> : <span className="text-text-tertiary text-xs font-medium">-</span>}</div></div></td>
-                          <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 font-mono text-xs border-y border-transparent group-hover:border-border-subtle text-text-secondary">{reg.email}</td>
-                          <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 border-y border-transparent group-hover:border-border-subtle"><div className="md:hidden text-xs text-text-tertiary uppercase mt-2 mb-1">Teléfono</div>{reg.phone || '-'}</td>
+                          <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 font-bold text-text-primary rounded-t-xl md:rounded-l-xl md:rounded-tr-none border-y border-x md:border-x-0 md:border-l border-transparent group-hover:border-border-strong"><div className="flex justify-between items-center w-full"><span>{reg.full_name}</span><div className="md:hidden">{reg.checked_in ? <Badge variant="success">✓</Badge> : <span className="text-text-tertiary text-xs font-medium">-</span>}</div></div></td>
+                          <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 font-mono text-xs border-y border-transparent group-hover:border-border-strong text-text-secondary">{reg.email}</td>
+                          <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 border-y border-transparent group-hover:border-border-strong"><div className="md:hidden text-xs text-text-tertiary uppercase mt-2 mb-1">Teléfono</div>{reg.phone || '-'}</td>
                           {hasTicketType && (
-                            <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 border-y border-transparent group-hover:border-border-subtle"><div className="md:hidden text-xs text-text-tertiary uppercase mt-2 mb-1">Tipo de Entrada</div>
+                            <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 border-y border-transparent group-hover:border-border-strong"><div className="md:hidden text-xs text-text-tertiary uppercase mt-2 mb-1">Tipo de Entrada</div>
                               <span className="bg-surface-overlay px-2 py-1 rounded-md text-xs font-medium text-text-primary">{reg.ticket_type || '-'}</span>
                             </td>
                           )}
                           {stats && Number(stats.event_price) > 0 && (
-                            <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 border-y border-transparent group-hover:border-border-subtle"><div className="md:hidden text-xs text-text-tertiary uppercase mt-2 mb-1">Pago</div>
+                            <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 border-y border-transparent group-hover:border-border-strong"><div className="md:hidden text-xs text-text-tertiary uppercase mt-2 mb-1">Pago</div>
                               <Badge variant={badge.variant}>{badge.label}</Badge>
                             </td>
                           )}
-                          <td className="hidden md:table-cell px-6 py-4 text-center border-y border-transparent group-hover:border-border-subtle">
+                          <td className="hidden md:table-cell px-6 py-4 text-center border-y border-transparent group-hover:border-border-strong">
                             {reg.checked_in
                               ? <Badge variant="success">✓</Badge>
                               : <span className="text-text-tertiary text-xs font-medium">-</span>}
                           </td>
-                          <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 font-mono text-xs border-y border-transparent group-hover:border-border-subtle"><div className="md:hidden text-xs text-text-tertiary uppercase mt-2 mb-1">Fecha de creación</div>
+                          <td className="block md:table-cell px-0 md:px-6 py-1 md:py-4 font-mono text-xs border-y border-transparent group-hover:border-border-strong"><div className="md:hidden text-xs text-text-tertiary uppercase mt-2 mb-1">Fecha de creación</div>
                             {new Date(reg.created_at).toLocaleDateString('es-AR')}
                           </td>
                           {showActions && (
-                            <td className="block md:table-cell px-0 md:px-6 py-4 text-left md:text-right rounded-b-xl md:rounded-r-xl md:rounded-bl-none border-y border-r border-transparent group-hover:border-border-subtle mt-2 md:mt-0 pt-4 md:pt-3 border-t border-border-default md:border-transparent">
+                            <td className="block md:table-cell px-0 md:px-6 py-4 text-left md:text-right rounded-b-xl md:rounded-r-xl md:rounded-bl-none border-y border-r border-transparent group-hover:border-border-strong mt-2 md:mt-0 pt-4 md:pt-3 border-t border-border-default md:border-transparent">
                               <div className="flex justify-start md:justify-end gap-2 md:opacity-0 group-hover:opacity-100 transition-opacity duration-fast">
                                 <Button
                                   variant="ghost"

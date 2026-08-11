@@ -83,6 +83,7 @@ export default function OrgIdentityPage() {
     }
   };
 
+
   if (loading) return <div className="p-8 space-y-6"><Skeleton className="h-8 w-48" /><div className="space-y-4"><Skeleton className="h-32 w-full" /><Skeleton className="h-12 w-full" /></div></div>;
 
   return (
@@ -90,8 +91,8 @@ export default function OrgIdentityPage() {
       <PageErrorBanner message={error} onRetry={loadBranding} />
       
       <Card className="p-8">
-        <h2 className="text-lg font-black uppercase mb-6 flex items-center gap-2 border-b border-border-subtle pb-4">
-          <Palette className="text-brand-primary" /> Marca del Workspace
+        <h2 className="text-lg font-bold text-text-primary mb-6 flex items-center gap-3 border-b border-border-default pb-4">
+          <Palette className="text-brand-green" /> Marca del Workspace
         </h2>
 
         <div className="space-y-8">
@@ -99,7 +100,7 @@ export default function OrgIdentityPage() {
             <label className="block text-xs font-bold text-text-secondary uppercase mb-3">Logotipo Global</label>
             <div className="flex items-center gap-6">
               <div 
-                className="w-24 h-24 rounded-full bg-surface-overlay border-2 border-dashed border-border-default flex items-center justify-center overflow-hidden"
+                className="w-24 h-24 rounded-full bg-surface-overlay border-2 border-dashed border-border-strong flex items-center justify-center overflow-hidden"
                 style={{ borderColor: branding.brand_color }}
               >
                 {branding.logo_url ? (
@@ -111,7 +112,7 @@ export default function OrgIdentityPage() {
               <div className="flex-1 space-y-3">
                 <input 
                   type="text" 
-                  className="w-full bg-surface-base border border-border-default rounded-lg px-3 py-2 text-sm"
+                  className="w-full bg-surface-input border border-border-strong rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-brand-green transition-all"
                   placeholder="https://tudominio.com/logo.png"
                   value={branding.logo_url}
                   onChange={e => setBranding({...branding, logo_url: e.target.value})}
@@ -119,7 +120,7 @@ export default function OrgIdentityPage() {
                 <div className="flex items-center gap-4">
                   <span className="text-xs text-text-tertiary font-bold uppercase">O también puedes:</span>
                   <label className="cursor-pointer">
-                    <span className="flex items-center gap-2 px-3 py-1.5 bg-surface-base border border-border-default hover:bg-surface-elevated rounded-lg text-sm font-bold transition-colors">
+                    <span className="flex items-center gap-2 px-3 py-1.5 bg-surface-input border border-border-strong hover:bg-surface-elevated rounded-lg text-sm font-bold transition-colors">
                       <Upload size={14} /> Subir Imagen
                     </span>
                     <input type="file" className="hidden" accept="image/*" onChange={handleLogoUpload} disabled={saving} />
@@ -141,7 +142,7 @@ export default function OrgIdentityPage() {
               />
               <input 
                 type="text" 
-                className="w-32 bg-surface-base border border-border-default rounded-lg px-3 py-2 text-sm uppercase font-mono"
+                className="w-32 bg-surface-input border border-border-strong rounded-lg px-3 py-2 text-sm uppercase font-mono focus:outline-none focus:ring-1 focus:ring-brand-green transition-all"
                 value={branding.brand_color}
                 onChange={e => setBranding({...branding, brand_color: e.target.value})}
               />
@@ -149,7 +150,7 @@ export default function OrgIdentityPage() {
           </div>
         </div>
 
-        <div className="mt-8 pt-6 border-t border-border-subtle flex justify-end">
+        <div className="mt-8 pt-6 border-t border-border-default flex justify-end">
           <Button variant="primary" onClick={handleSave} disabled={saving} className="gap-2">
             <Save size={16} />
             {saving ? 'Guardando...' : 'Guardar Cambios'}
@@ -159,6 +160,3 @@ export default function OrgIdentityPage() {
     </div>
   );
 }
-
-
-

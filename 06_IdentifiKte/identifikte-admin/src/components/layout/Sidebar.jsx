@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { useMemo, useState, useEffect } from 'react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -96,6 +96,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
   const [imgError, setImgError] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const location = useLocation();
 
   useEffect(() => {
     if (user?.accessScope === 'admin') {
@@ -215,7 +216,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
         )}
       </div>
 
-      <nav className={`flex-1 space-y-1 overflow-y-auto outline-none ${isCollapsed ? 'px-2' : 'px-4'}`}>
+      <nav className={`flex-1 space-y-2 overflow-y-auto outline-none ${isCollapsed ? 'px-2' : 'px-4'}`}>
         {nav.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
@@ -223,14 +224,14 @@ export const Sidebar = ({ eventId, className = '' }) => {
             end
             title={isCollapsed ? label : undefined}
             className={({ isActive }) =>
-              `flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-all duration-150 outline-none ${
+              `flex items-center gap-3 py-2.5 rounded-lg text-sm font-medium transition-colors duration-150 outline-none ${
                 isActive 
-                  ? 'bg-brand-green/10 text-brand-green shadow-sm' 
-                  : 'text-text-tertiary hover:text-white hover:bg-white/5'
-              } ${isCollapsed ? 'justify-center' : ''}`
+                  ? 'bg-brand-dark-green text-white border-l-[3px] border-brand-green pl-[9px] pr-3' 
+                  : 'text-text-secondary hover:text-white hover:bg-white/5 border-l-[3px] border-transparent pl-[9px] pr-3'
+              } ${isCollapsed ? 'justify-center pl-0 pr-0 border-none' : ''}`
             }
           >
-            <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <Icon className={`w-[22px] h-[22px] shrink-0 ${isCollapsed ? (location.pathname === to ? 'text-brand-green' : '') : ''}`} aria-hidden="true" />
             {!isCollapsed && <span>{label}</span>}
           </NavLink>
         ))}

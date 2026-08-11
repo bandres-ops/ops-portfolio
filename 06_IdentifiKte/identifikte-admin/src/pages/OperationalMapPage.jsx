@@ -466,19 +466,19 @@ export default function OperationalMapPage() {
             <p className="text-text-secondary mt-1">Seguimiento en tiempo real del staff activo del evento.</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold tracking-wide border ${connected ? 'bg-semantic-success/10 text-semantic-success border-semantic-success/20' : 'bg-brand-primary/10 text-brand-primary border-brand-primary/20'}`}>
+            <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold tracking-wide border ${connected ? 'bg-semantic-success/10 text-semantic-success border-semantic-success/20' : 'bg-brand-green/10 text-brand-green border-brand-green/20'}`}>
               {connected ? <Wifi size={14} /> : <WifiOff size={14} />}
               {connected ? 'En vivo' : 'Reconectando'}
             </span>
             <button
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${isEditingCheckpoints ? 'bg-semantic-warning/10 text-semantic-warning border-semantic-warning/30' : 'bg-surface-white text-text-secondary border-border-default hover:bg-surface-overlay hover:text-brand-primary hover:border-brand-primary/30'}`}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${isEditingCheckpoints ? 'bg-semantic-warning/10 text-semantic-warning border-semantic-warning/30' : 'bg-surface-overlay text-text-secondary border-border-default hover:bg-surface-elevated hover:text-brand-green hover:border-brand-green/30'}`}
               onClick={() => setIsEditingCheckpoints(!isEditingCheckpoints)}
             >
               <Flag size={14} />
               {isEditingCheckpoints ? 'Click en mapa para añadir' : 'Gestionar Checkpoints'}
             </button>
             <button
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${historyEnabled ? 'bg-brand-primary/10 text-brand-primary border-brand-primary/30' : 'bg-surface-white text-text-secondary border-border-default hover:bg-surface-overlay hover:text-brand-primary hover:border-brand-primary/30'}`}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${historyEnabled ? 'bg-brand-green/10 text-brand-green border-brand-green/30' : 'bg-surface-overlay text-text-secondary border-border-default hover:bg-surface-elevated hover:text-brand-green hover:border-brand-green/30'}`}
               onClick={() => setHistoryEnabled((value) => !value)}
             >
               <Route size={14} />
@@ -494,8 +494,8 @@ export default function OperationalMapPage() {
 
         {/* Stats */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
-          <Card className="flex items-center gap-4 p-6 hover:-translate-y-0.5 transition-transform duration-base">
-            <div className="w-12 h-12 rounded-xl bg-brand-primary/10 text-brand-primary flex items-center justify-center shrink-0">
+          <Card className="flex items-center gap-4 p-6 hover:-translate-y-0.5 transition-transform duration-base border border-border-default bg-surface-base">
+            <div className="w-12 h-12 rounded-xl bg-brand-green/10 text-brand-green flex items-center justify-center shrink-0">
               <Users size={24} />
             </div>
             <div className="min-w-0 flex-1">
@@ -503,7 +503,7 @@ export default function OperationalMapPage() {
               <div className="text-sm font-bold text-text-secondary truncate">Staff activos</div>
             </div>
           </Card>
-          <Card className="flex items-center gap-4 p-6 hover:-translate-y-0.5 transition-transform duration-base">
+          <Card className="flex items-center gap-4 p-6 hover:-translate-y-0.5 transition-transform duration-base border border-border-default bg-surface-base">
             <div className="w-12 h-12 rounded-xl bg-semantic-success/10 text-semantic-success flex items-center justify-center shrink-0">
               <MapPin size={24} />
             </div>
@@ -512,7 +512,7 @@ export default function OperationalMapPage() {
               <div className="text-sm font-bold text-text-secondary truncate">En línea</div>
             </div>
           </Card>
-          <Card className="flex items-center gap-4 p-6 hover:-translate-y-0.5 transition-transform duration-base">
+          <Card className="flex items-center gap-4 p-6 hover:-translate-y-0.5 transition-transform duration-base border border-border-default bg-surface-base">
             <div className="w-12 h-12 rounded-xl bg-purple-500/10 text-purple-500 flex items-center justify-center shrink-0">
               <Clock3 size={24} />
             </div>
@@ -521,7 +521,7 @@ export default function OperationalMapPage() {
               <div className="text-sm font-bold text-text-secondary truncate">Última actualización</div>
             </div>
           </Card>
-          <Card className="flex items-center gap-4 p-6 hover:-translate-y-0.5 transition-transform duration-base">
+          <Card className="flex items-center gap-4 p-6 hover:-translate-y-0.5 transition-transform duration-base border border-border-default bg-surface-base">
             <div className="w-12 h-12 rounded-xl bg-semantic-warning/10 text-semantic-warning flex items-center justify-center shrink-0">
               <Flag size={24} />
             </div>
@@ -546,9 +546,9 @@ export default function OperationalMapPage() {
                     : 'Los pines se actualizan automáticamente cuando llega una nueva ubicación.'}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-text-secondary bg-surface-base px-3 py-2 rounded-xl border border-border-default">
+              <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-text-secondary bg-surface-input px-3 py-2 rounded-xl border border-border-default">
                 <MapSearch onSelectLocation={handleMapSearch} />
-                <button onClick={toggleFullscreen} className="flex items-center gap-1.5 px-2 py-1 rounded bg-surface-white border border-border-light hover:bg-surface-overlay transition-colors">
+                <button onClick={toggleFullscreen} className="flex items-center gap-1.5 px-2 py-1 rounded bg-surface-overlay border border-border-default hover:bg-surface-elevated transition-colors">
                   <Maximize size={12}/> Pantalla Completa
                 </button>
                 <span className="flex items-center gap-1.5">
@@ -565,7 +565,7 @@ export default function OperationalMapPage() {
               </div>
             </div>
 
-            <div className="relative min-h-[620px] rounded-2xl overflow-hidden border border-border-light bg-surface-base z-0">
+            <div className="relative min-h-[620px] rounded-2xl overflow-hidden border border-border-strong bg-surface-base z-0">
               <div ref={mapRef} className="absolute inset-0 z-0" style={{ cursor: isEditingCheckpoints ? 'crosshair' : 'grab' }} />
             </div>
 
@@ -581,13 +581,13 @@ export default function OperationalMapPage() {
             <div className="flex border-b border-border-default mb-4">
               <button 
                 onClick={() => setActiveTab('staff')}
-                className={`flex-1 p-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'staff' ? 'text-brand-primary border-brand-primary' : 'text-text-secondary border-transparent hover:text-text-primary'}`}
+                className={`flex-1 p-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'staff' ? 'text-brand-green border-brand-green' : 'text-text-secondary border-transparent hover:text-text-primary'}`}
               >
                 Staff Activo
               </button>
               <button 
                 onClick={() => setActiveTab('checkpoints')}
-                className={`flex-1 p-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'checkpoints' ? 'text-brand-primary border-brand-primary' : 'text-text-secondary border-transparent hover:text-text-primary'}`}
+                className={`flex-1 p-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'checkpoints' ? 'text-brand-green border-brand-green' : 'text-text-secondary border-transparent hover:text-text-primary'}`}
               >
                 Checkpoints
               </button>
@@ -611,7 +611,7 @@ export default function OperationalMapPage() {
                         window.scrollTo({ top: 0, behavior: 'smooth' }); // Scroll up on mobile
                       }
                     }}
-                    className={`p-3.5 bg-surface-base border border-border-light rounded-xl shadow-sm transition-colors ${hasCoords ? 'cursor-pointer hover:border-brand-primary hover:bg-surface-elevated' : 'hover:border-border-default'}`}
+                    className={`p-3.5 bg-surface-base border border-border-default rounded-xl shadow-sm transition-colors ${hasCoords ? 'cursor-pointer hover:border-brand-green hover:bg-surface-overlay' : 'hover:border-border-strong'}`}
                   >
                     <div className="flex items-start justify-between gap-3 mb-2.5">
                       <div className="min-w-0">
@@ -624,11 +624,11 @@ export default function OperationalMapPage() {
                     </div>
 
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-text-secondary mb-2.5">
-                      <span className="font-mono bg-surface-overlay px-1.5 py-0.5 rounded border border-border-subtle">{formatCoords(location)}</span>
+                      <span className="font-mono bg-surface-input px-1.5 py-0.5 rounded border border-border-strong">{formatCoords(location)}</span>
                       <span>{formatTime(location.last_seen_at)}</span>
                     </div>
 
-                    <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-border-subtle text-xs text-text-secondary">
+                    <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-border-default text-xs text-text-secondary">
                       <span className="truncate" title={location.email}>{location.email}</span>
                       <span className="shrink-0 font-medium">{location.latitude == null || location.longitude == null ? 'Sin pin' : 'Última posición'}</span>
                     </div>
@@ -644,7 +644,7 @@ export default function OperationalMapPage() {
                 {activeTab === 'checkpoints' && checkpoints.map((c) => {
                   const staffInside = getStaffInsideCheckpoint(c);
                   return (
-                    <div key={c.id} className="p-3.5 bg-surface-base border border-border-light border-l-4 border-l-semantic-warning rounded-xl shadow-sm hover:border-border-default transition-colors">
+                    <div key={c.id} className="p-3.5 bg-surface-base border border-border-default border-l-4 border-l-semantic-warning rounded-xl shadow-sm hover:border-border-strong transition-colors">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <div className="font-bold text-text-primary truncate" title={c.name}>{c.name}</div>
@@ -660,7 +660,7 @@ export default function OperationalMapPage() {
                       </div>
 
                       <div className="mt-3 flex flex-col gap-1 text-sm">
-                        <span className="font-bold text-brand-primary">Staff adentro ahora: {staffInside.length}</span>
+                        <span className="font-bold text-brand-green">Staff adentro ahora: {staffInside.length}</span>
                         {staffInside.length > 0 && (
                           <span className="text-[11px] text-text-secondary leading-tight">
                             {staffInside.map(s => s.full_name).join(', ')}

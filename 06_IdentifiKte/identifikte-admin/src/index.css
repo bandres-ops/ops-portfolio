@@ -9,19 +9,19 @@
   --color-brand-black: #0A0A0A;
   --color-brand-black-deep: #000000;
   
-  --color-surface-base: #FFFFFF;
-  --color-surface-elevated: #F8F9FA;
-  --color-surface-overlay: #F1F3F5;
-  --color-surface-sunken: #E9ECEF;
+  --color-surface-base: #0A0A0A;
+  --color-surface-elevated: #121212;
+  --color-surface-overlay: #1A1A1A;
+  --color-surface-sunken: #000000;
   
-  --color-text-primary: #111827;
-  --color-text-secondary: #4B5563;
-  --color-text-tertiary: #6B7280;
-  --color-text-inverse: #FFFFFF;
+  --color-text-primary: #FFFFFF;
+  --color-text-secondary: #A3A3A3;
+  --color-text-tertiary: #737373;
+  --color-text-inverse: #0A0A0A;
   
-  --color-border-default: #E5E7EB;
-  --color-border-subtle: #F3F4F6;
-  --color-border-strong: #D1D5DB;
+  --color-border-default: #262626;
+  --color-border-subtle: #1A1A1A;
+  --color-border-strong: #404040;
   
   --color-semantic-success: #047857;
   --color-semantic-warning: #B45309;
@@ -70,21 +70,6 @@
     --ease-exit: cubic-bezier(0.4, 0.0, 1.0, 1.0);
   }
 
-  /* Dark mode mappings */
-  [data-theme="dark"] {
-    --color-surface-base: #0A0A0A;
-    --color-surface-elevated: #1F2937;
-    --color-surface-overlay: #374151;
-    --color-surface-sunken: #000000;
-    
-    --color-text-primary: #FFFFFF;
-    --color-text-secondary: #D1D5DB;
-    --color-text-tertiary: #6B7280;
-    --color-text-inverse: #111827;
-    
-    --color-border-default: #374151;
-    --color-border-subtle: #1F2937;
-    --color-border-strong: #4B5563;
   }
 }
 

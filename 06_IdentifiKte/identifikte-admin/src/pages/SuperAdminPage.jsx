@@ -8,12 +8,13 @@ import EditEventModal from '../components/superadmin/EditEventModal';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import PageErrorBanner from '../components/PageErrorBanner';
-import { Card, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Badge } from '../components/ui/Badge';
 import { EmptyState } from '../components/ui/EmptyState';
 import { PageLoader } from '../components/ui/PageLoader';
+import { StatStrip } from '../components/ui/StatStrip';
+import { PageHeader } from '../components/ui/PageHeader';
 
 const STATUS_BADGE = {
   active: { label: 'Activo', variant: 'success' },
@@ -21,24 +22,6 @@ const STATUS_BADGE = {
   finished: { label: 'Finalizado', variant: 'info' },
   archived: { label: 'Archivado', variant: 'default' },
 };
-
-function StatCard({ icon: Icon, label, value, colorClass, bgClass }) {
-  return (
-    <Card className="flex flex-col justify-between h-full group hover:border-border-strong transition-colors duration-150">
-      <CardContent className="p-6 flex flex-col justify-between h-full gap-4">
-        <div className="flex items-start justify-between">
-          <div className="text-sm font-semibold text-text-secondary tracking-wide uppercase pr-2">{label}</div>
-          <div className={`p-2.5 rounded-[10px] flex items-center justify-center ${bgClass} ${colorClass}`}>
-            <Icon size={20} strokeWidth={2} />
-          </div>
-        </div>
-        <div>
-          <div className="text-3xl font-bold text-text-primary tracking-tight">{value}</div>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
 
 export default function SuperAdminPage() {
   const { user } = useAuth();
@@ -48,7 +31,6 @@ export default function SuperAdminPage() {
   const [stats, setStats] = useState(null);
   const [search, setSearch] = useState('');
 
-  // Top card dynamic logic
   const isAnyPaidEvent = events.some(e => Number(e.settings?.price || 0) > 0);
   const topMetricLabel = isAnyPaidEvent ? 'Tasa de pago' : 'Tasa de asistencia';
   const totalRegsForTop = events.reduce((sum, e) => sum + e.stats.totalRegistrations, 0);
@@ -110,59 +92,41 @@ export default function SuperAdminPage() {
   };
 
   return (
-    <div className="flex h-screen bg-surface-overlay page-transition-enter overflow-hidden">
+    <div className="flex h-screen bg-surface-base page-transition-enter overflow-hidden">
       <Sidebar />
-      <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
-          <div>
-            <h1 className="text-3xl font-black tracking-tight text-text-primary">Dashboard</h1>
-            <p className="text-text-secondary mt-1.5 font-medium">Resumen global de todos los eventos</p>
-          </div>
-          <Button variant="primary" onClick={() => setIsCreateOpen(true)} className="shadow-brand-primary/20">
-            <Plus size={18} />
-            Crear Evento
-          </Button>
-        </div>
+      <main className="flex-1 min-w-0 p-5 md:p-8 overflow-y-auto">
+
+        {/* ── Header ── */}
+        <PageHeader
+          title="Dashboard"
+          subtitle="Resumen global de todos los eventos"
+          actions={
+            <Button variant="primary" leftIcon={<Plus size={16} />} onClick={() => setIsCreateOpen(true)}>
+              Crear evento
+            </Button>
+          }
+        />
 
         <PageErrorBanner message={pageError} onRetry={refreshEvents} />
 
+        {/* ── Stat Strip (replaces 4 individual cards) ── */}
         {stats && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
-            <StatCard 
-              icon={CalendarDays} 
-              label="Eventos activos" 
-              value={stats.active_events} 
-              colorClass="text-brand-primary" 
-              bgClass="bg-brand-primary/10" 
-            />
-            <StatCard 
-              icon={Users} 
-              label="Total asistentes" 
-              value={parseInt(stats.total_registrations).toLocaleString('es-AR')} 
-              colorClass="text-purple-600" 
-              bgClass="bg-purple-600/10" 
-            />
-            <StatCard 
-              icon={DollarSign} 
-              label="Ingresos este mes" 
-              value={formatMoney(stats.monthly_revenue)} 
-              colorClass="text-semantic-success" 
-              bgClass="bg-semantic-success/10" 
-            />
-            <StatCard 
-              icon={TrendingUp} 
-              label={topMetricLabel}
-              value={`${topMetricValue.toFixed(1)}%`} 
-              colorClass="text-semantic-warning" 
-              bgClass="bg-semantic-warning/10" 
-            />
-          </div>
+          <StatStrip
+            className="mb-8"
+            items={[
+              { label: 'Eventos activos', value: stats.active_events, icon: CalendarDays, color: 'success' },
+              { label: 'Total asistentes', value: parseInt(stats.total_registrations).toLocaleString('es-AR'), icon: Users, color: 'metric' },
+              { label: 'Ingresos este mes', value: formatMoney(stats.monthly_revenue), icon: DollarSign, color: 'success' },
+              { label: topMetricLabel, value: `${topMetricValue.toFixed(1)}%`, icon: TrendingUp, color: 'warning' },
+            ]}
+          />
         )}
 
-        <Card className="bg-surface-elevated p-6">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 p-1">
-            <h2 className="text-lg font-bold text-text-primary">Mis Eventos</h2>
-            <div className="w-full md:w-64">
+        {/* ── Events Section (open surface, no wrapper card) ── */}
+        <div className="mb-8">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+            <h2 className="text-lg font-semibold text-text-primary">Mis eventos</h2>
+            <div className="w-full md:w-72">
               <Input
                 type="text"
                 placeholder="Buscar eventos..."
@@ -176,11 +140,18 @@ export default function SuperAdminPage() {
           {loading ? (
             <PageLoader text="Cargando eventos..." />
           ) : events.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-8 text-text-tertiary">
-              <EmptyState icon={Calendar} title="Sin eventos" message="Aún no se ha creado ningún evento." />
-            </div>
+            <EmptyState
+              icon={Calendar}
+              title="Sin eventos"
+              message="Aún no se ha creado ningún evento. Creá uno con el botón de arriba."
+              action={
+                <Button variant="primary" leftIcon={<Plus size={16} />} onClick={() => setIsCreateOpen(true)}>
+                  Crear evento
+                </Button>
+              }
+            />
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
               {events.map((evt) => {
                 const badge = STATUS_BADGE[evt.status] || STATUS_BADGE.draft;
                 const isPaidEvent = Number(evt.settings?.price || 0) > 0;
@@ -189,82 +160,74 @@ export default function SuperAdminPage() {
                     ? Math.round((evt.stats.totalPaid / evt.stats.totalRegistrations) * 100)
                     : Math.round((evt.stats.totalCheckIn / evt.stats.totalRegistrations) * 100)
                   : 0;
-                const metricLabel = isPaidEvent ? 'Tasa de Pago' : 'Tasa de Asistencia';
-                
+                const metricLabel = isPaidEvent ? 'Pago' : 'Asistencia';
+
                 return (
-                  <Card key={evt.id} hover className="flex flex-col p-5">
-                    <div className="flex items-start justify-between gap-4 mb-4">
-                      <div className="flex-1">
-                        <h3 className="text-lg font-bold text-text-primary leading-tight line-clamp-2 mb-1.5">{evt.name}</h3>
-                        <div className="flex items-center gap-2 text-xs text-text-tertiary font-medium">
-                          <CalendarDays size={14} />
+                  <div
+                    key={evt.id}
+                    className="group bg-surface-overlay border border-border-default rounded-xl p-5 hover:border-border-strong hover:bg-surface-hover transition-colors duration-150 flex flex-col"
+                  >
+                    {/* Top: name + badge */}
+                    <div className="flex items-start justify-between gap-3 mb-3">
+                      <div className="min-w-0 flex-1">
+                        <h3 className="text-[15px] font-semibold text-text-primary leading-snug line-clamp-2">{evt.name}</h3>
+                        <div className="flex items-center gap-1.5 mt-1 text-xs text-text-tertiary">
+                          <CalendarDays size={12} />
                           <span>{new Date(evt.dates.startDate).toLocaleDateString('es-AR')}</span>
                         </div>
                       </div>
-                      <Badge variant={badge.variant} className="shrink-0">{badge.label}</Badge>
+                      <Badge variant={badge.variant}>{badge.label}</Badge>
                     </div>
-                    
-                    <div className="flex items-center gap-2 text-sm text-text-secondary mb-5 bg-surface-input rounded-md p-2 border border-border-default">
-                      <div className="w-6 h-6 rounded bg-surface-elevated flex items-center justify-center shrink-0">
-                        <Users size={12} className="text-text-tertiary" />
+
+                    {/* Org info */}
+                    <div className="flex items-center gap-2 text-xs text-text-secondary mb-4">
+                      <div className="w-5 h-5 rounded bg-surface-input flex items-center justify-center shrink-0">
+                        <Users size={10} className="text-text-tertiary" />
                       </div>
-                      <span className="font-medium truncate">{evt.admin.name}</span>
+                      <span className="truncate">{evt.admin.name}</span>
                     </div>
-                    
-                    <div className="grid grid-cols-2 gap-y-4 gap-x-2 py-4 border-y border-border-default mb-5">
-                      <div className="flex flex-col gap-1">
-                        <span className="text-[11px] font-semibold uppercase tracking-wide text-text-tertiary">Inscriptos</span>
-                        <span className="text-2xl font-bold text-text-primary">{evt.stats.totalRegistrations}</span>
+
+                    {/* Metrics row */}
+                    <div className="grid grid-cols-3 gap-3 py-3 border-t border-border-subtle mb-4">
+                      <div>
+                        <div className="text-[10px] font-medium uppercase tracking-wider text-text-tertiary mb-0.5">Inscriptos</div>
+                        <div className="text-lg font-bold text-text-primary">{evt.stats.totalRegistrations}</div>
                       </div>
-                      <div className="flex flex-col gap-1">
-                        <span className="text-[11px] font-semibold uppercase tracking-wide text-text-tertiary">Ingresos</span>
-                        <span className="text-2xl font-bold text-semantic-success">{formatMoney(evt.stats.revenue)}</span>
+                      <div>
+                        <div className="text-[10px] font-medium uppercase tracking-wider text-text-tertiary mb-0.5">Ingresos</div>
+                        <div className="text-lg font-bold text-semantic-success">{formatMoney(evt.stats.revenue)}</div>
                       </div>
-                      
-                      <div className="col-span-2 flex flex-col gap-2 mt-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-semibold uppercase tracking-wide text-text-tertiary">{metricLabel}</span>
-                          <span className="text-xs font-bold text-text-primary">{metricRate}%</span>
+                      <div>
+                        <div className="text-[10px] font-medium uppercase tracking-wider text-text-tertiary mb-0.5">{metricLabel}</div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-lg font-bold text-text-primary">{metricRate}%</span>
                         </div>
-                        <div className="h-2 bg-surface-input rounded-full overflow-hidden border border-border-default">
-                          <div className="h-full bg-brand-green transition-all duration-slow ease-standard" style={{ width: `${metricRate}%` }} />
+                        <div className="h-1 bg-surface-input rounded-full overflow-hidden mt-1">
+                          <div className="h-full bg-brand-green rounded-full transition-all duration-500" style={{ width: `${metricRate}%` }} />
                         </div>
                       </div>
                     </div>
-                    
+
+                    {/* Actions */}
                     <div className="flex gap-2 mt-auto">
                       {user?.accessScope === 'superadmin' && evt.status === 'draft' && (
-                        <Button
-                          variant="primary"
-                          className="flex-1"
-                          onClick={() => handleApproveEvent(evt.id)}
-                        >
+                        <Button variant="primary" size="compact" className="flex-1" onClick={() => handleApproveEvent(evt.id)}>
                           Aprobar
                         </Button>
                       )}
-                      <Button
-                        variant="secondary"
-                        size="compact"
-                        className="flex-1 bg-surface-input"
-                        onClick={() => setEditingEvent(evt)}
-                      >
+                      <Button variant="ghost" size="compact" className="flex-1" onClick={() => setEditingEvent(evt)}>
                         Editar
                       </Button>
-                      <Button
-                        variant="primary"
-                        size="compact"
-                        className="flex-1"
-                        onClick={() => navigate(`/event/${evt.id}`)}
-                      >
+                      <Button variant="primary" size="compact" className="flex-1" onClick={() => navigate(`/event/${evt.id}`)}>
                         Gestionar
                       </Button>
                     </div>
-                  </Card>
+                  </div>
                 );
               })}
             </div>
           )}
-        </Card>
+        </div>
 
         {isCreateOpen && (
           <CreateEventModal
@@ -286,4 +249,3 @@ export default function SuperAdminPage() {
     </div>
   );
 }
-

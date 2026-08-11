@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-export const Dialog = ({ isOpen, onClose, title, description, children, className = '' }) => {
+export const Dialog = ({ isOpen, onClose, title, description, children, className = '', size = 'default' }) => {
   const dialogRef = useRef(null);
   const previousFocusRef = useRef(null);
 
@@ -12,7 +12,6 @@ export const Dialog = ({ isOpen, onClose, title, description, children, classNam
   useEffect(() => {
     if (!isOpen) return;
     
-    // Guardar el elemento que tenA-a el foco antes de abrir el modal
     previousFocusRef.current = document.activeElement;
 
     const getFocusableElements = () => {
@@ -36,15 +35,12 @@ export const Dialog = ({ isOpen, onClose, title, description, children, classNam
         const firstElement = focusableElements[0];
         const lastElement = focusableElements[focusableElements.length - 1];
 
-        // Si presionamos Shift + Tab
         if (e.shiftKey) {
           if (document.activeElement === firstElement || !dialogRef.current.contains(document.activeElement)) {
             lastElement.focus();
             e.preventDefault();
           }
-        } 
-        // Si presionamos solo Tab
-        else {
+        } else {
           if (document.activeElement === lastElement || !dialogRef.current.contains(document.activeElement)) {
             firstElement.focus();
             e.preventDefault();
@@ -55,7 +51,6 @@ export const Dialog = ({ isOpen, onClose, title, description, children, classNam
 
     document.addEventListener('keydown', handleKeyDown);
     
-    // Auto-focus al primer elemento
     requestAnimationFrame(() => {
       const focusableElements = getFocusableElements();
       if (focusableElements.length > 0) {
@@ -67,9 +62,7 @@ export const Dialog = ({ isOpen, onClose, title, description, children, classNam
 
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      // Restaurar foco
       if (previousFocusRef.current && typeof previousFocusRef.current.focus === 'function') {
-        // En un timeout muy corto para evitar conflictos con desmontajes
         setTimeout(() => {
            previousFocusRef.current.focus();
         }, 0);
@@ -79,33 +72,78 @@ export const Dialog = ({ isOpen, onClose, title, description, children, classNam
 
   if (!isOpen) return null;
 
+  const isDrawer = size === 'drawer';
+
+  const sizeClasses = {
+    small: 'max-w-md',
+    default: 'max-w-lg',
+    wide: 'max-w-2xl',
+    full: 'max-w-4xl',
+    drawer: '', // handled separately
+  };
+
+  if (isDrawer) {
+    return (
+      <div className="fixed inset-0 z-[9999] flex justify-end">
+        <div
+          className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+          onClick={onClose}
+          aria-hidden="true"
+        />
+        <div
+          ref={dialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={title ? "dialog-title" : undefined}
+          tabIndex={-1}
+          className={`relative w-full max-w-md bg-surface-base border-l border-border-default shadow-2xl flex flex-col overflow-y-auto drawer-enter outline-none ${className}`}
+        >
+          {title && (
+            <div className="flex items-center justify-between p-5 border-b border-border-subtle">
+              <h2 id="dialog-title" className="text-base font-semibold text-text-primary">{title}</h2>
+              <button
+                onClick={onClose}
+                className="p-1.5 text-text-tertiary hover:text-text-primary hover:bg-surface-hover rounded-lg transition-colors"
+                aria-label="Cerrar"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+              </button>
+            </div>
+          )}
+          {description && (
+            <p className="px-5 pt-3 text-sm text-text-secondary">{description}</p>
+          )}
+          <div className="flex-1 p-5 overflow-y-auto">
+            {children}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      {/* Backdrop */}
       <div 
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-base ease-standard"
+        className="absolute inset-0 bg-black/50 backdrop-blur-sm transition-opacity duration-base ease-standard"
         onClick={onClose}
         aria-hidden="true"
       />
       
-      {/* Dialog Surface */}
       <div 
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? "dialog-title" : undefined}
         tabIndex={-1}
-        className={`relative z-10 w-full ${className || 'max-w-lg'} bg-surface-base rounded-xl border border-border-default shadow-xl p-6 overflow-y-auto max-h-[90vh] transition-all duration-fast ease-entrance outline-none`}
+        className={`relative z-10 w-full ${sizeClasses[size] || sizeClasses.default} bg-surface-base rounded-xl border border-border-default shadow-2xl p-6 overflow-y-auto max-h-[90vh] outline-none ${className}`}
       >
         {title && (
-          <h2 id="dialog-title" className="text-xl font-semibold mb-4 text-text-primary tracking-tight">
+          <h2 id="dialog-title" className="text-lg font-semibold mb-4 text-text-primary tracking-tight">
             {title}
           </h2>
         )}
         {description && (
-          <p className="text-sm text-text-secondary mb-4">
-            {description}
-          </p>
+          <p className="text-sm text-text-secondary mb-4">{description}</p>
         )}
         {children}
       </div>

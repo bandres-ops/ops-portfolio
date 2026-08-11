@@ -1,111 +1,149 @@
 @import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
 
 @theme {
+  /* ── Brand ── */
   --color-brand-green: #00E887;
   --color-brand-dark-green: #063C2D;
+  --color-brand-petrol: #102A25;
   --color-brand-black: #0B0D0E;
   --color-brand-black-deep: #000000;
   --color-brand-primary: var(--color-brand-green);
+
+  /* ── Surfaces ── */
   --color-surface-base: #151719;
   --color-surface-elevated: #191C1E;
   --color-surface-overlay: #1D2022;
   --color-surface-input: #25292B;
-  
+  --color-surface-hover: #222628;
+
+  /* ── Text ── */
   --color-text-primary: #F4F6F5;
   --color-text-secondary: #929A9D;
-  --color-text-tertiary: #6C7275;
+  --color-text-tertiary: #687176;
   --color-text-inverse: #0B0D0E;
-  
+
+  /* ── Borders ── */
   --color-border-default: #303538;
   --color-border-subtle: #25292B;
   --color-border-strong: #404548;
-  
+  --color-border-input: #3A4043;
+
+  /* ── Semantic ── */
   --color-semantic-success: #00E887;
   --color-semantic-warning: #D99016;
   --color-semantic-error: #E55353;
   --color-semantic-info: #4C8DFF;
   --color-semantic-metric: #9B5CFF;
 
+  /* ── Motion ── */
   --default-transition-duration: 200ms;
   --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
-  
-  --font-sans: Geist, Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* ── Typography ── */
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
-/* Base resets */
+/* ═══════════════════════════════════════════════════════
+   BASE LAYER
+   ═══════════════════════════════════════════════════════ */
 @layer base {
   body {
     background-color: var(--color-surface-base);
     color: var(--color-text-primary);
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     font-family: var(--font-sans);
-    font-size: 15px;
-    line-height: 1.5;
+    font-size: 14px;
+    line-height: 1.6;
     font-weight: 400;
+    letter-spacing: -0.006em;
   }
-  
-  h1 { font-size: 28px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; }
-  h2 { font-size: 20px; line-height: 1.3; font-weight: 650; letter-spacing: -0.01em; }
-  h3 { font-size: 16px; line-height: 1.4; font-weight: 600; }
-  label { font-size: 12px; font-weight: 500; letter-spacing: 0.01em; }
+
+  /* ── Typography Scale ── */
+  h1 { font-size: 28px; line-height: 1.2; font-weight: 700; letter-spacing: -0.025em; }
+  h2 { font-size: 20px; line-height: 1.3; font-weight: 650; letter-spacing: -0.015em; }
+  h3 { font-size: 16px; line-height: 1.4; font-weight: 600; letter-spacing: -0.01em; }
+  label { font-size: 12px; font-weight: 500; letter-spacing: 0.02em; color: var(--color-text-secondary); }
   caption { font-size: 11px; font-weight: 500; }
 
-  /* Accessibility global fallback */
+  /* ── Focus ── */
   *:focus-visible {
     outline: 2px solid var(--color-brand-green);
     outline-offset: 2px;
   }
 
-  /* Custom Transitions & Timings */
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--color-border-default); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--color-border-strong); }
+
+  /* ── Timing tokens ── */
   :root {
     --duration-instant: 100ms;
     --duration-fast: 150ms;
     --duration-base: 200ms;
     --duration-slow: 300ms;
-    
+
     --ease-standard: cubic-bezier(0.2, 0.0, 0, 1.0);
     --ease-entrance: cubic-bezier(0.0, 0.0, 0.2, 1.0);
     --ease-exit: cubic-bezier(0.4, 0.0, 1.0, 1.0);
   }
 }
 
-/* Page Transitions */
+/* ═══════════════════════════════════════════════════════
+   UTILITIES
+   ═══════════════════════════════════════════════════════ */
 @layer utilities {
+  /* ── Page transitions ── */
   .page-transition-enter {
-    animation: fade-in-up 400ms var(--ease-entrance) forwards;
+    animation: fade-in-up 350ms var(--ease-entrance) forwards;
   }
-
   .page-transition-exit {
     opacity: 0;
     transition: opacity var(--duration-instant) var(--ease-exit);
   }
+  @keyframes fade-in-up {
+    0% { opacity: 0; transform: translateY(8px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
 
-  /* Premium Surfaces System (No Glassmorphism) */
+  /* ── Surfaces ── */
   .glass-surface {
     background-color: var(--color-surface-base);
     border: 1px solid var(--color-border-subtle);
   }
-  
   .glass-elevated {
     background-color: var(--color-surface-elevated);
     border: 1px solid var(--color-border-subtle);
-    box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.05);
-  }
-  
-  @keyframes fade-in-up {
-    0% { opacity: 0; transform: translateY(12px); }
-    100% { opacity: 1; transform: translateY(0); }
   }
 
-  /* Premium Shadows */
-  .shadow-premium {
-    box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05), 0 0 3px rgba(0,0,0,0.02);
-  }
-  
-  .shadow-premium-hover {
-    box-shadow: 0 12px 30px -4px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
+  /* ── Section divider ── */
+  .section-divider {
+    height: 1px;
+    background: var(--color-border-subtle);
+    border: none;
+    margin: 0;
   }
 
+  /* ── Drawer slide-in ── */
+  @keyframes slide-in-right {
+    0% { transform: translateX(100%); }
+    100% { transform: translateX(0); }
+  }
+  @keyframes slide-out-right {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(100%); }
+  }
+  .drawer-enter {
+    animation: slide-in-right 250ms var(--ease-entrance) forwards;
+  }
+  .drawer-exit {
+    animation: slide-out-right 200ms var(--ease-exit) forwards;
+  }
+
+  /* ── Scanner ── */
   @keyframes scan {
     0%, 100% { top: 0%; opacity: 0; }
     10% { opacity: 1; }
@@ -113,14 +151,10 @@
     95% { top: 100%; opacity: 0; }
   }
 }
-/* ============================================================
-   Quill HTML rendering OUTSIDE the editor (public pages, previews)
-   We use a custom class "ql-render" on divs that display saved
-   Quill HTML via dangerouslySetInnerHTML.  This avoids colliding
-   with the real Quill editor which also uses .ql-editor.
-   ============================================================ */
 
-/* Bullet points for Quill lists rendered outside editor */
+/* ═══════════════════════════════════════════════════════
+   QUILL RENDERING (preserved from original)
+   ═══════════════════════════════════════════════════════ */
 .ql-render li[data-list="bullet"]::before {
   content: '\2022';
   display: inline-block;
@@ -131,8 +165,6 @@
   white-space: nowrap;
   color: inherit;
 }
-
-/* Ordered list numbers */
 .ql-render li[data-list="ordered"] {
   counter-increment: list-0;
 }
@@ -145,28 +177,20 @@
   text-align: right;
   white-space: nowrap;
 }
-
-/* Ensure list items have room for the pseudo-element */
 .ql-render li {
   list-style-type: none;
   padding-left: 1.5em;
   position: relative;
 }
-
-/* Prevent word-break issues only in rendered output */
 .ql-render,
 .ql-render * {
   word-break: normal !important;
   overflow-wrap: anywhere !important;
   hyphens: none !important;
 }
-
-/* Quill text alignment classes */
 .ql-render .ql-align-center { text-align: center; }
 .ql-render .ql-align-right { text-align: right; }
 .ql-render .ql-align-justify { text-align: justify; }
-
-/* Quill text colors */
 .ql-render .ql-color-white { color: #fff; }
 .ql-render .ql-color-red { color: #e60000; }
 .ql-render .ql-color-orange { color: #f90; }
@@ -174,8 +198,6 @@
 .ql-render .ql-color-green { color: #008a00; }
 .ql-render .ql-color-blue { color: #06c; }
 .ql-render .ql-color-purple { color: #93f; }
-
-/* Quill background colors */
 .ql-render .ql-bg-black { background-color: #000; }
 .ql-render .ql-bg-red { background-color: #e60000; }
 .ql-render .ql-bg-orange { background-color: #f90; }
@@ -183,17 +205,11 @@
 .ql-render .ql-bg-green { background-color: #008a00; }
 .ql-render .ql-bg-blue { background-color: #06c; }
 .ql-render .ql-bg-purple { background-color: #93f; }
-
-/* Quill font sizes */
 .ql-render .ql-size-small { font-size: 0.75em; }
 .ql-render .ql-size-large { font-size: 1.5em; }
 .ql-render .ql-size-huge { font-size: 2.5em; }
-
-/* Quill font families */
 .ql-render .ql-font-serif { font-family: Georgia, 'Times New Roman', serif; }
 .ql-render .ql-font-monospace { font-family: Monaco, 'Courier New', monospace; }
-
-/* Quill headings */
 .ql-render h1 { font-size: 2em; }
 .ql-render h2 { font-size: 1.5em; }
 .ql-render h3 { font-size: 1.17em; }

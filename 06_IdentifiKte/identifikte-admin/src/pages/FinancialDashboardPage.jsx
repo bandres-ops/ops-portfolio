@@ -6,9 +6,7 @@ import api from '../services/api';
 import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
 import PageErrorBanner from '../components/PageErrorBanner';
-import { Card, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
-import { Loader } from '../components/ui/Loader';
 import {
   ArrowUpRight,
   CalendarDays,
@@ -19,20 +17,29 @@ import {
   TrendingUp,
   Wallet,
   PlusCircle,
+  FileSpreadsheet,
+  FileText
 } from 'lucide-react';
 import { PageLoader } from '../components/ui/PageLoader';
+import { StatStrip } from '../components/ui/StatStrip';
+import { PageHeader } from '../components/ui/PageHeader';
+import { EmptyState } from '../components/ui/EmptyState';
+
+import {
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Legend
+} from 'recharts';
 
 const numberFormatter = new Intl.NumberFormat('es-AR');
 
 const formatMoney = (value, currency = 'ARS', fractionDigits = 0) => {
-  const locales = {
-    ARS: 'es-AR',
-    MXN: 'es-MX',
-    COP: 'es-CO',
-    CLP: 'es-CL',
-    USD: 'en-US',
-    EUR: 'es-ES'
-  };
+  const locales = { ARS: 'es-AR', MXN: 'es-MX', COP: 'es-CO', CLP: 'es-CL', USD: 'en-US', EUR: 'es-ES' };
   return new Intl.NumberFormat(locales[currency] || 'es-AR', {
     style: 'currency',
     currency: currency || 'ARS',
@@ -43,58 +50,10 @@ const formatMoney = (value, currency = 'ARS', fractionDigits = 0) => {
 
 const formatCount = (value) => numberFormatter.format(Number(value || 0));
 
-const StatCard = ({ icon: Icon, label, value, note, colorClass, bgClass, breakdown }) => (
-  <Card elevated hover className={`group border border-border-subtle hover:border-[${colorClass.replace('text-', '')}]/30 hover:shadow-md transition-all duration-300 bg-surface-base`}>
-    <CardContent className="p-6 pt-6 flex flex-col justify-between h-full">
-      <div className="flex items-start justify-between mb-2">
-        <div className="text-sm font-medium text-text-secondary tracking-wide uppercase pr-2">{label}</div>
-        <div className={`p-2 rounded-lg flex items-center justify-center ${bgClass} ${colorClass}`}>
-          <Icon size={20} strokeWidth={2} />
-        </div>
-      </div>
-      <div>
-        <div className="text-4xl font-bold text-text-primary tracking-tight mb-1">{value}</div>
-        {note && <div className="text-xs font-semibold text-text-tertiary mt-1">{note}</div>}
-        {breakdown && (
-          <div className="mt-3 pt-3 border-t border-border-subtle text-xs space-y-2">
-            <div className="flex justify-between gap-2 text-text-secondary">
-              <span>Bruto:</span>
-              <span className="shrink-0">{breakdown.gross}</span>
-            </div>
-            <div className="flex justify-between gap-2 text-semantic-danger font-medium">
-              <span className="truncate">Comisión ({breakdown.feePercent}%):</span>
-              <span className="shrink-0">- {breakdown.commission}</span>
-            </div>
-            <div className="flex justify-between gap-2 text-text-primary font-bold pt-1 mt-1 border-t border-border-subtle/50">
-              <span>Neto a cobrar:</span>
-              <span className="shrink-0">{breakdown.net}</span>
-            </div>
-          </div>
-        )}
-      </div>
-    </CardContent>
-  </Card>
-);
-
-const SectionCard = ({ title, subtitle, children, className = '' }) => (
-  <Card className={`flex flex-col p-6 lg:p-8 ${className}`}>
-    <div className="mb-6">
-      <h2 className="text-lg font-bold text-text-primary">{title}</h2>
-      {subtitle && <p className="text-sm text-text-secondary mt-1">{subtitle}</p>}
-    </div>
-    <div className="flex-1">
-      {children}
-    </div>
-  </Card>
-);
-
 const formatMonthLabel = (value) => {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return String(value || '');
-  return new Intl.DateTimeFormat('es-AR', {
-    month: 'short',
-    year: 'numeric',
-  }).format(date).replace('.', '');
+  return new Intl.DateTimeFormat('es-AR', { month: 'short', year: 'numeric' }).format(date).replace('.', '');
 };
 
 function MetricBars({ items, labelKey, valueKey, noteKey, noteFormatter, colorClass = 'bg-brand-primary', emptyLabel = 'Sin datos', currency = 'ARS' }) {
@@ -109,25 +68,25 @@ function MetricBars({ items, labelKey, valueKey, noteKey, noteFormatter, colorCl
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       {items.map((item) => {
         const value = Number(item[valueKey] || 0);
         const width = Math.max((value / maxValue) * 100, value > 0 ? 4 : 0);
 
         return (
           <div key={String(item[labelKey])} className="grid grid-cols-1 md:grid-cols-[180px_1fr_auto] gap-2 md:gap-4 items-center">
-            <div className="flex flex-col gap-0.5 min-w-0">
-              <span className="text-sm font-bold text-text-primary truncate" title={item[labelKey]}>{item[labelKey]}</span>
+            <div className="flex flex-col min-w-0">
+              <span className="text-sm font-semibold text-text-primary truncate" title={item[labelKey]}>{item[labelKey]}</span>
               {noteKey && (
-                <span className="text-xs text-text-secondary truncate">
+                <span className="text-[11px] font-medium text-text-tertiary uppercase tracking-wider truncate mt-0.5">
                   {noteFormatter ? noteFormatter(item[noteKey], item) : item[noteKey]}
                 </span>
               )}
             </div>
-            <div className="h-3 bg-surface-overlay rounded-full overflow-hidden w-full hidden md:block">
-              <div className={`h-full rounded-full shadow-sm ${colorClass}`} style={{ width: `${width}%` }} />
+            <div className="h-1.5 bg-surface-input rounded-full overflow-hidden w-full hidden md:block">
+              <div className={`h-full rounded-full transition-all duration-500 ease-out ${colorClass}`} style={{ width: `${width}%` }} />
             </div>
-            <div className="text-sm font-bold text-text-primary whitespace-nowrap">
+            <div className="text-[15px] font-bold text-text-primary whitespace-nowrap md:text-right">
               {formatMoney(value, currency)}
             </div>
           </div>
@@ -137,27 +96,15 @@ function MetricBars({ items, labelKey, valueKey, noteKey, noteFormatter, colorCl
   );
 }
 
-import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Legend
-} from 'recharts';
-
 function MonthlyBars({ items, currency = 'ARS' }) {
   if (!items || items.length === 0) {
     return (
-      <div className="flex items-center justify-center h-48 border border-dashed border-border-default rounded-[20px] bg-surface-base text-text-secondary text-sm">
+      <div className="flex items-center justify-center h-48 border border-dashed border-border-default rounded-xl bg-surface-base text-text-secondary text-sm">
         Sin datos mensuales
       </div>
     );
   }
 
-  // Format data for recharts
   const data = items.map(item => ({
     name: item.label || formatMonthLabel(item.month),
     'Cobrado': Number(item.income || 0),
@@ -167,12 +114,14 @@ function MonthlyBars({ items, currency = 'ARS' }) {
   const CustomTooltip = ({ active, payload, label }) => {
     if (active && payload && payload.length) {
       return (
-        <div className="bg-surface-base p-4 border border-border-default rounded-xl shadow-premium">
-          <p className="font-bold text-text-primary mb-2 capitalize">{label}</p>
+        <div className="bg-surface-elevated p-4 border border-border-default rounded-xl shadow-2xl">
+          <p className="font-bold text-text-primary mb-3 capitalize text-sm">{label}</p>
           {payload.map((entry, index) => (
-            <div key={index} className="flex items-center gap-2 mb-1">
-              <div className="w-3 h-3 rounded-full shadow-sm" style={{ backgroundColor: entry.color }} />
-              <span className="text-sm text-text-secondary">{entry.name}:</span>
+            <div key={index} className="flex items-center justify-between gap-6 mb-1.5 last:mb-0">
+              <div className="flex items-center gap-2">
+                <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: entry.color }} />
+                <span className="text-xs font-medium text-text-secondary">{entry.name}:</span>
+              </div>
               <span className="text-sm font-bold text-text-primary">{formatMoney(entry.value, currency)}</span>
             </div>
           ))}
@@ -183,57 +132,54 @@ function MonthlyBars({ items, currency = 'ARS' }) {
   };
 
   return (
-    <div className="h-[350px] w-full mt-4">
+    <div className="h-[300px] w-full mt-4">
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart
-          data={data}
-          margin={{ top: 10, right: 30, left: 10, bottom: 0 }}
-        >
+        <AreaChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
           <defs>
             <linearGradient id="colorCobrado" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#000000" stopOpacity={0.3}/>
-              <stop offset="95%" stopColor="#000000" stopOpacity={0}/>
+              <stop offset="5%" stopColor="#00E887" stopOpacity={0.2}/>
+              <stop offset="95%" stopColor="#00E887" stopOpacity={0}/>
             </linearGradient>
             <linearGradient id="colorPendiente" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#F59E0B" stopOpacity={0.3}/>
-              <stop offset="95%" stopColor="#F59E0B" stopOpacity={0}/>
+              <stop offset="5%" stopColor="#D99016" stopOpacity={0.2}/>
+              <stop offset="95%" stopColor="#D99016" stopOpacity={0}/>
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
+          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#25292B" />
           <XAxis 
             dataKey="name" 
             axisLine={false} 
             tickLine={false} 
-            tick={{ fill: '#6B7280', fontSize: 12, fontWeight: 500 }} 
-            dy={10}
+            tick={{ fill: '#929A9D', fontSize: 11, fontWeight: 500 }} 
+            dy={15}
             className="capitalize"
           />
           <YAxis 
             axisLine={false} 
             tickLine={false} 
-            tick={{ fill: '#6B7280', fontSize: 12 }}
+            tick={{ fill: '#929A9D', fontSize: 11, fontWeight: 500 }}
             tickFormatter={(value) => `$${value > 1000 ? (value/1000).toFixed(0) + 'k' : value}`}
             dx={-10}
           />
-          <Tooltip content={<CustomTooltip />} />
-          <Legend wrapperStyle={{ paddingTop: '20px' }} iconType="circle" />
+          <Tooltip content={<CustomTooltip />} cursor={{ stroke: '#303538', strokeWidth: 1, strokeDasharray: '4 4' }} />
+          <Legend wrapperStyle={{ paddingTop: '20px', fontSize: '12px', fontWeight: 500, color: '#929A9D' }} iconType="circle" />
           <Area 
             type="monotone" 
             dataKey="Cobrado" 
-            stroke="#000000" 
-            strokeWidth={3}
+            stroke="#00E887" 
+            strokeWidth={2}
             fillOpacity={1} 
             fill="url(#colorCobrado)" 
-            activeDot={{ r: 6, strokeWidth: 0, fill: '#000000' }}
+            activeDot={{ r: 5, strokeWidth: 0, fill: '#00E887' }}
           />
           <Area 
             type="monotone" 
             dataKey="Pendiente" 
-            stroke="#F59E0B" 
-            strokeWidth={3}
+            stroke="#D99016" 
+            strokeWidth={2}
             fillOpacity={1} 
             fill="url(#colorPendiente)" 
-            activeDot={{ r: 6, strokeWidth: 0, fill: '#F59E0B' }}
+            activeDot={{ r: 5, strokeWidth: 0, fill: '#D99016' }}
           />
         </AreaChart>
       </ResponsiveContainer>
@@ -248,39 +194,26 @@ export default function FinancialDashboardPage() {
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState('');
   const parentRef = useRef(null);
 
   const rowVirtualizer = useVirtualizer({
     count: report?.events?.length || 0,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => 56, // Approximate row height
+    estimateSize: () => 56,
     overscan: 5,
   });
 
-  const loadData = async () => {
-    setRefreshKey((value) => value + 1);
-  };
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-
     const fetchReport = async () => {
       setLoading(true);
       setError('');
-
       try {
-        let url = '';
-        if (isEventView) {
-          url = `/api/events/${eventId}/finance-dashboard`;
-        } else {
-          // If no event view and accessScope is not superadmin (meaning owner), fetch owner dashboard
-          url = '/api/superadmin/owner-finance-dashboard';
-        }
-        
+        let url = isEventView ? `/api/events/${eventId}/finance-dashboard` : '/api/superadmin/owner-finance-dashboard';
         const response = await api.get(url);
-
         if (cancelled) return;
         setReport(response.data.data);
       } catch (err) {
@@ -292,35 +225,18 @@ export default function FinancialDashboardPage() {
         if (!cancelled) setLoading(false);
       }
     };
-
     fetchReport();
-
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [eventId, isEventView, refreshKey, toast]);
 
-  const scopeTitle = isEventView ? 'Finanzas del evento' : 'Dashboard financiero';
+  const scopeTitle = isEventView ? 'Dashboard financiero' : 'Reporte financiero global';
   const scopeSubtitle = isEventView
-    ? 'Resumen operativo y financiero del evento seleccionado.'
+    ? 'Resumen operativo y financiero del evento'
     : 'Lectura consolidada de ingresos, cobranzas y entradas de todos los eventos.';
 
   const topEvent = report?.topEvent || null;
-  const eventCards = useMemo(() => (report?.events || []).slice(0, 8), [report]);
   const categoryCards = useMemo(() => (report?.ticketCategories || []).slice(0, 8), [report]);
   const monthlyCards = report?.monthly || [];
-
-  const displayEventIncome = isEventView
-    ? formatMoney(report?.summary?.totalIncome, report?.summary?.currency)
-    : formatMoney(topEvent?.income, report?.summary?.currency);
-
-  const displayEventLabel = isEventView
-    ? (report?.events?.[0]?.eventName || 'Ingresos del evento')
-    : 'Ingresos por evento';
-
-  const displayEventNote = isEventView
-    ? 'Total cobrado en este evento'
-    : (topEvent?.eventName || 'Sin eventos');
 
   const handleExport = async (format) => {
     if (isEventView) return;
@@ -354,8 +270,6 @@ export default function FinancialDashboardPage() {
             toast.error(job?.errorMessage || 'Falló la generación del reporte.');
             return;
           }
-
-          // Keep polling
           setTimeout(checkStatus, 3000);
         } catch (err) {
           console.error(err);
@@ -363,7 +277,6 @@ export default function FinancialDashboardPage() {
           toast.error('Error verificando estado de exportación.');
         }
       };
-
       setTimeout(checkStatus, 2000);
     } catch (err) {
       console.error(err);
@@ -375,47 +288,32 @@ export default function FinancialDashboardPage() {
   };
 
   return (
-    <div className="flex h-screen bg-surface-overlay page-transition-enter relative overflow-hidden">
-      {/* Decorative Background */}
-      <div className="absolute inset-0 h-[280px] bg-gradient-to-br from-brand-primary/5 to-semantic-success/5 pointer-events-none z-0" />
+    <div className="flex h-screen bg-surface-base page-transition-enter relative overflow-hidden">
+      {/* Brand petrol top banner */}
+      <div className="absolute top-0 left-0 right-0 h-[240px] bg-brand-petrol pointer-events-none z-0 border-b border-border-default" />
       
       <Sidebar eventId={eventId} className="z-10" />
-      <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto relative z-10">
+      <main className="flex-1 min-w-0 p-5 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
         
-        {/* Header */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-10 relative z-10">
-          <div>
-            <span className="inline-flex items-center gap-2 mb-2 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-brand-primary bg-brand-primary/10 border border-brand-primary/20 rounded-full">
-              {isEventView ? 'Reporte del evento' : 'Reporte global'}
-            </span>
-            <h1 className="text-3xl font-black tracking-tight text-text-primary">{scopeTitle}</h1>
-            <p className="text-text-secondary mt-1.5 font-medium">{scopeSubtitle}</p>
-          </div>
-          
-          <div className="flex items-center gap-3">
-            
-            {!isEventView && (
+        {/* ── Header ── */}
+        <PageHeader
+          badge={isEventView ? 'Reporte del evento' : 'Reporte global'}
+          title={<span className="text-white">{scopeTitle}</span>}
+          subtitle={<span className="text-white/70">{scopeSubtitle}</span>}
+          className="mb-8"
+          actions={
+            !isEventView && (
               <div className="flex items-center gap-2">
-                <Button 
-                  variant="secondary" 
-                  onClick={() => handleExport('csv')} 
-                  disabled={Boolean(exporting)}
-                >
-                  <Download size={16} />
-                  CSV
+                <Button variant="secondary" size="compact" className="bg-surface-overlay border-border-default hover:bg-surface-elevated text-white" onClick={() => handleExport('csv')} disabled={Boolean(exporting)}>
+                  <FileText size={16} /> CSV
                 </Button>
-                <Button 
-                  variant="secondary" 
-                  onClick={() => handleExport('xlsx')} 
-                  disabled={Boolean(exporting)}
-                >
-                  <Download size={16} />
-                  XLSX
+                <Button variant="secondary" size="compact" className="bg-surface-overlay border-border-default hover:bg-surface-elevated text-white" onClick={() => handleExport('xlsx')} disabled={Boolean(exporting)}>
+                  <FileSpreadsheet size={16} /> XLSX
                 </Button>
               </div>
-            )}
-          </div>
-        </div>
+            )
+          }
+        />
 
         <PageErrorBanner message={error} onRetry={() => setRefreshKey((value) => value + 1)} />
 
@@ -423,159 +321,157 @@ export default function FinancialDashboardPage() {
           <PageLoader text="Cargando dashboard financiero..." />
         ) : report ? (
           <>
-            <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
-              <StatCard
-                icon={DollarSign}
-                label="Recaudación actual (Base + Extras)"
-                value={formatMoney(report.summary.totalIncome, report.summary.currency)}
-                note="Cobrado en el rango disponible"
-                colorClass="text-brand-primary"
-                bgClass="bg-brand-primary/10"
-                breakdown={report.summary.feePercent ? {
-                  gross: formatMoney(report.summary.totalIncome, report.summary.currency),
-                  feePercent: report.summary.feePercent,
-                  commission: formatMoney(report.summary.totalIncome * (report.summary.feePercent / 100), report.summary.currency),
-                  net: formatMoney(report.summary.totalIncome * (1 - report.summary.feePercent / 100), report.summary.currency)
-                } : null}
+            {/* ── Stat Strips ── */}
+            <div className="flex flex-col gap-4 mb-8">
+              <StatStrip
+                items={[
+                  { 
+                    label: 'Recaudación actual', 
+                    value: formatMoney(report.summary.totalIncome, report.summary.currency), 
+                    meta: report.summary.feePercent ? `Neto: ${formatMoney(report.summary.totalIncome * (1 - report.summary.feePercent / 100), report.summary.currency)}` : null,
+                    icon: DollarSign, 
+                    color: 'success' 
+                  },
+                  { 
+                    label: 'Ingreso proyectado', 
+                    value: formatMoney((report.summary.projectedRevenue || 0) + (report.addons?.projected || 0), report.summary.currency), 
+                    meta: `Base + Adicionales`,
+                    icon: TrendingUp, 
+                    color: 'metric' 
+                  },
+                  { 
+                    label: 'Ingresos por adicionales', 
+                    value: formatMoney(report.addons?.income || 0, report.summary.currency), 
+                    meta: `Proyectado: ${formatMoney(report.addons?.projected || 0, report.summary.currency)}`,
+                    icon: PlusCircle, 
+                    color: 'info' 
+                  }
+                ]}
               />
-              <StatCard
-                icon={TrendingUp}
-                label="Ingreso Proyectado Total"
-                value={formatMoney((report.summary.projectedRevenue || 0) + (report.addons?.projected || 0), report.summary.currency)}
-                note={`Base: ${formatMoney(report.summary.projectedRevenue, report.summary.currency)} | Adicionales: ${formatMoney(report.addons?.projected || 0, report.summary.currency)}`}
-                colorClass="text-purple-600"
-                bgClass="bg-purple-600/10"
-                breakdown={report.summary.feePercent ? {
-                  gross: formatMoney((report.summary.projectedRevenue || 0) + (report.addons?.projected || 0), report.summary.currency),
-                  feePercent: report.summary.feePercent,
-                  commission: formatMoney(((report.summary.projectedRevenue || 0) + (report.addons?.projected || 0)) * (report.summary.feePercent / 100), report.summary.currency),
-                  net: formatMoney(((report.summary.projectedRevenue || 0) + (report.addons?.projected || 0)) * (1 - report.summary.feePercent / 100), report.summary.currency)
-                } : null}
+              <StatStrip
+                items={[
+                  { 
+                    label: 'Pendientes de cobro', 
+                    value: formatMoney(report.summary.pendingCollection, report.summary.currency), 
+                    meta: `${formatCount(report.summary.ticketsPending)} inscripciones en espera`,
+                    icon: Wallet, 
+                    color: 'warning' 
+                  },
+                  { 
+                    label: 'Inscripciones pagadas', 
+                    value: formatCount(report.summary.ticketsSold), 
+                    meta: 'Con comprobante de pago',
+                    icon: Ticket, 
+                    color: 'success' 
+                  },
+                  { 
+                    label: 'Ticket Promedio', 
+                    value: formatMoney(report.summary.averagePerRegistration, report.summary.currency, 2), 
+                    meta: 'Gasto promedio por persona',
+                    icon: ReceiptText, 
+                    color: 'default' 
+                  }
+                ]}
               />
-              <StatCard
-                icon={PlusCircle}
-                label="Ingresos por Adicionales"
-                value={formatMoney(report.addons?.income || 0, report.summary.currency)}
-                note={`Proyectado: ${formatMoney(report.addons?.projected || 0, report.summary.currency)}`}
-                colorClass="text-[#10b981]"
-                bgClass="bg-[#10b981]/10"
-                breakdown={report.summary.feePercent ? {
-                  gross: formatMoney(report.addons?.income || 0, report.summary.currency),
-                  feePercent: report.summary.feePercent,
-                  commission: formatMoney((report.addons?.income || 0) * (report.summary.feePercent / 100), report.summary.currency),
-                  net: formatMoney((report.addons?.income || 0) * (1 - report.summary.feePercent / 100), report.summary.currency)
-                } : null}
-              />
-              <StatCard
-                icon={Wallet}
-                label="Pendientes de cobro"
-                value={formatMoney(report.summary.pendingCollection, report.summary.currency)}
-                note={`${formatCount(report.summary.ticketsPending)} inscripciones en espera`}
-                colorClass="text-semantic-warning"
-                bgClass="bg-semantic-warning/10"
-              />
-              <StatCard
-                icon={Ticket}
-                label="Inscripciones pagadas"
-                value={formatCount(report.summary.ticketsSold)}
-                note="Con comprobante de pago"
-                colorClass="text-semantic-success"
-                bgClass="bg-semantic-success/10"
-              />
-              <StatCard
-                icon={TrendingUp}
-                label="Ticket Promedio"
-                value={formatMoney(report.summary.averagePerRegistration, report.summary.currency, 2)}
-                note="Gasto promedio por persona"
-                colorClass="text-purple-500"
-                bgClass="bg-purple-500/10"
-              />
-            </section>
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-10">
-              <SectionCard
-                title="Ingresos mensuales"
-                subtitle="Evolución de cobros y pendientes en los últimos 12 meses."
-                className="lg:col-span-2"
-              >
-                <MonthlyBars items={monthlyCards} currency={report?.summary?.currency} />
-              </SectionCard>
-
-              {isEventView && categoryCards.length > 0 && (
-                <SectionCard
-                  title="Ingresos por categoría de entrada"
-                  subtitle="Comparativa de facturación por tipo de entrada."
-                >
-                  <MetricBars
-                    items={categoryCards}
-                    labelKey="ticketCategory"
-                    valueKey="income"
-                    noteKey="averagePrice"
-                    noteFormatter={(value) => `Promedio ${formatMoney(value, report?.summary?.currency, 2)}`}
-                    colorClass="bg-semantic-success"
-                    emptyLabel="No hay categorías para mostrar"
-                  />
-                </SectionCard>
-              )}
             </div>
 
-            {report.addons?.details?.length > 0 && (
-              <Card className="flex flex-col overflow-hidden bg-surface-elevated mb-10 border-brand-primary/20 shadow-sm">
-                <div className="p-6 border-b border-border-default bg-brand-primary/5">
-                  <h2 className="text-lg font-bold text-text-primary flex items-center gap-2">
-                    <PlusCircle size={20} className="text-brand-primary" />
-                    Estado de Adicionales (Stock)
-                  </h2>
-                  <p className="text-sm text-text-secondary mt-1">Ventas, disponibilidad y recaudación de opciones extra del formulario.</p>
+            {/* ── Main Layout ── */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+              {/* Chart (takes 2 columns) */}
+              <div className="lg:col-span-2 bg-surface-overlay border border-border-default rounded-xl p-6">
+                <div className="mb-6">
+                  <h2 className="text-base font-semibold text-text-primary">Evolución mensual</h2>
+                  <p className="text-xs text-text-secondary mt-1">Ingresos cobrados vs pendientes en los últimos 12 meses.</p>
                 </div>
-                <div className="p-0 overflow-x-auto">
-                  <table className="w-full text-sm text-left text-text-secondary">
-                    <thead className="text-xs text-text-tertiary uppercase bg-surface-base border-b border-border-default">
+                <MonthlyBars items={monthlyCards} currency={report?.summary?.currency} />
+              </div>
+
+              {/* Categories Breakdown */}
+              <div className="bg-surface-overlay border border-border-default rounded-xl p-6 flex flex-col">
+                <div className="mb-6">
+                  <h2 className="text-base font-semibold text-text-primary">Ingresos por categoría</h2>
+                  <p className="text-xs text-text-secondary mt-1">Comparativa de facturación por tipo de entrada.</p>
+                </div>
+                <div className="flex-1">
+                  {!isEventView || categoryCards.length === 0 ? (
+                    <EmptyState 
+                      icon={Ticket} 
+                      title="Sin categorías" 
+                      message="No hay desglose de categorías disponible." 
+                      compact 
+                    />
+                  ) : (
+                    <MetricBars
+                      items={categoryCards}
+                      labelKey="ticketCategory"
+                      valueKey="income"
+                      noteKey="averagePrice"
+                      noteFormatter={(value) => `Promedio ${formatMoney(value, report?.summary?.currency, 2)}`}
+                      colorClass="bg-brand-green"
+                      currency={report?.summary?.currency}
+                    />
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* ── Addons Table ── */}
+            {report.addons?.details?.length > 0 && (
+              <div className="bg-surface-overlay border border-border-default rounded-xl overflow-hidden mb-8 flex flex-col">
+                <div className="p-5 border-b border-border-subtle bg-surface-elevated">
+                  <h2 className="text-base font-semibold text-text-primary flex items-center gap-2">
+                    <PlusCircle size={18} className="text-text-tertiary" />
+                    Estado de Adicionales
+                  </h2>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm text-left">
+                    <thead className="bg-surface-base border-b border-border-default">
                       <tr>
-                        <th className="px-6 py-4 font-bold whitespace-nowrap">Opción Extra</th>
-                        <th className="px-6 py-4 font-bold whitespace-nowrap">Progreso de Cupos</th>
-                        <th className="px-6 py-4 font-bold whitespace-nowrap">Recaudado</th>
-                        <th className="px-6 py-4 font-bold whitespace-nowrap hidden sm:table-cell">Proyección Total</th>
+                        <th className="px-5 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider">Opción Extra</th>
+                        <th className="px-5 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider">Disponibilidad</th>
+                        <th className="px-5 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider">Recaudado</th>
+                        <th className="px-5 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider hidden sm:table-cell">Proyección Total</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-border-subtle bg-surface-white">
+                    <tbody className="divide-y divide-border-subtle">
                       {report.addons.details.map((addon, i) => {
                         const hasLimit = addon.limit != null;
                         const percentage = hasLimit && addon.limit > 0 ? Math.min(100, Math.round((addon.consumed / addon.limit) * 100)) : 0;
                         
                         return (
-                          <tr key={i} className="hover:bg-surface-overlay transition-colors">
-                            <td className="px-6 py-4">
-                              <p className="font-bold text-text-primary mb-1">{addon.name}</p>
-                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-surface-base text-text-tertiary border border-border-default">
-                                {formatMoney(addon.price, report?.summary?.currency)} C/U
+                          <tr key={i} className="hover:bg-surface-hover transition-colors">
+                            <td className="px-5 py-4">
+                              <div className="font-semibold text-text-primary mb-1">{addon.name}</div>
+                              <span className="text-[11px] font-medium text-text-tertiary">
+                                {formatMoney(addon.price, report?.summary?.currency)} c/u
                               </span>
                             </td>
-                            <td className="px-6 py-4">
+                            <td className="px-5 py-4">
                               {hasLimit ? (
                                 <div className="w-full max-w-[200px]">
-                                  <div className="flex justify-between text-xs mb-1">
-                                    <span className="font-bold text-text-primary">{addon.consumed} vendidos</span>
-                                    <span className="text-text-tertiary font-medium">de {addon.limit}</span>
+                                  <div className="flex justify-between text-xs mb-1.5">
+                                    <span className="font-semibold text-text-primary">{addon.consumed} vendidos</span>
+                                    <span className="text-text-tertiary">de {addon.limit}</span>
                                   </div>
-                                  <div className="w-full bg-border-default rounded-full h-2">
+                                  <div className="w-full bg-surface-input rounded-full h-1.5 overflow-hidden">
                                     <div 
-                                      className={`h-2 rounded-full ${percentage >= 100 ? 'bg-semantic-error' : percentage >= 80 ? 'bg-semantic-warning' : 'bg-brand-primary'}`} 
+                                      className={`h-full rounded-full ${percentage >= 100 ? 'bg-semantic-error' : percentage >= 80 ? 'bg-semantic-warning' : 'bg-brand-primary'}`} 
                                       style={{ width: `${percentage}%` }}
                                     ></div>
                                   </div>
                                 </div>
                               ) : (
-                                <div className="flex items-center gap-1 text-sm font-medium">
-                                  <span className="text-text-primary font-bold">{addon.consumed}</span>
-                                  <span className="text-text-secondary">vendidos (Sin límite)</span>
+                                <div className="flex items-center gap-1.5 text-sm">
+                                  <span className="text-text-primary font-semibold">{addon.consumed}</span>
+                                  <span className="text-text-secondary">vendidos</span>
                                 </div>
                               )}
                             </td>
-                            <td className="px-6 py-4 font-bold text-[#10b981]">
+                            <td className="px-5 py-4 font-bold text-semantic-success">
                               {formatMoney(addon.income, report?.summary?.currency)}
                             </td>
-                            <td className="px-6 py-4 font-semibold text-text-secondary hidden sm:table-cell">
+                            <td className="px-5 py-4 text-text-secondary hidden sm:table-cell font-medium">
                               {hasLimit ? formatMoney(addon.projected, report?.summary?.currency) : '-'}
                             </td>
                           </tr>
@@ -584,71 +480,66 @@ export default function FinancialDashboardPage() {
                     </tbody>
                   </table>
                 </div>
-              </Card>
+              </div>
             )}
 
+            {/* ── Global Events Breakdown (Superadmin) ── */}
             {!isEventView && (
-              <Card className="flex flex-col overflow-hidden bg-surface-elevated">
-                <div className="p-6 border-b border-border-default">
-                  <h2 className="text-lg font-bold text-text-primary">Detalle por evento</h2>
-                  <p className="text-sm text-text-secondary mt-1">Ingresos, entradas vendidas y pendientes de los eventos incluidos.</p>
+              <div className="bg-surface-overlay border border-border-default rounded-xl overflow-hidden flex flex-col">
+                <div className="p-5 border-b border-border-subtle bg-surface-elevated">
+                  <h2 className="text-base font-semibold text-text-primary">Detalle por evento</h2>
+                  <p className="text-xs text-text-secondary mt-1">Ingresos y entradas vendidas globalmente.</p>
                 </div>
 
                 {report.events.length === 0 ? (
-                  <div className="flex items-center justify-center h-32 text-text-secondary text-sm">
-                    Sin datos disponibles
-                  </div>
+                  <EmptyState icon={CalendarDays} title="Sin eventos" message="No hay eventos para mostrar." compact />
                 ) : (
-                  <div 
-                    ref={parentRef}
-                    className="p-0 overflow-auto max-h-[500px]"
-                  >
-                    <table className="w-full text-sm text-left text-text-secondary block md:table md:min-w-[800px]">
-                      <thead className="hidden md:table-header-group text-xs text-text-tertiary uppercase bg-surface-base border-b border-border-default sticky top-0 z-10">
+                  <div className="overflow-x-auto" ref={parentRef} style={{ maxHeight: '400px' }}>
+                    <table className="w-full text-sm text-left">
+                      <thead className="bg-surface-base border-b border-border-default sticky top-0 z-10">
                         <tr>
-                          <th className="px-6 py-4 font-bold">Evento</th>
-                          <th className="px-6 py-4 font-bold">Estado</th>
-                          <th className="px-6 py-4 font-bold">Ingresos</th>
-                          <th className="px-6 py-4 font-bold">Pendientes</th>
-                          <th className="px-6 py-4 font-bold">Vendidos</th>
-                          <th className="px-6 py-4 font-bold">Promedio</th>
+                          <th className="px-5 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider">Evento</th>
+                          <th className="px-5 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider text-right">Inscripciones (Pagadas)</th>
+                          <th className="px-5 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider text-right">Pendientes</th>
+                          <th className="px-5 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider text-right">Recaudación</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-border-subtle bg-surface-white">
-                        {rowVirtualizer.getVirtualItems().length > 0 && (
-                          <tr style={{ height: `${rowVirtualizer.getVirtualItems()[0].start}px` }} />
-                        )}
+                      <tbody className="divide-y divide-border-subtle">
                         {rowVirtualizer.getVirtualItems().map((virtualRow) => {
-                          const row = report.events[virtualRow.index];
+                          const event = report.events[virtualRow.index];
                           return (
-                            <tr 
-                              key={row.eventId} 
+                            <tr
+                              key={virtualRow.index}
                               ref={rowVirtualizer.measureElement}
                               data-index={virtualRow.index}
-                              className="hover:bg-surface-overlay transition-colors"
+                              className="hover:bg-surface-hover transition-colors"
                             >
-                              <td className="block md:table-cell px-0 md:px-6 py-2 md:py-4 font-bold text-text-primary"><div className="md:hidden text-xs text-text-tertiary uppercase mb-1">Evento</div>{row.eventName}</td>
-                              <td className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-text-tertiary">{row.eventStatus}</td>
-                              <td className="px-6 py-4 font-bold text-brand-primary">{formatMoney(row.income, report?.summary?.currency)}</td>
-                              <td className="px-6 py-4 font-semibold">{formatMoney(row.pendingCollection, report?.summary?.currency)}</td>
-                              <td className="px-6 py-4 font-bold">{formatCount(row.ticketsSold)}</td>
-                              <td className="px-6 py-4 text-text-tertiary">{formatMoney(row.averagePerRegistration, report?.summary?.currency, 2)}</td>
+                              <td className="px-5 py-3 font-semibold text-text-primary">
+                                {event.eventName}
+                              </td>
+                              <td className="px-5 py-3 text-right font-medium text-text-primary">
+                                {formatCount(event.ticketsSold)}
+                              </td>
+                              <td className="px-5 py-3 text-right text-text-secondary">
+                                {formatCount(event.ticketsPending)}
+                              </td>
+                              <td className="px-5 py-3 text-right font-bold text-semantic-success">
+                                {formatMoney(event.income, report?.summary?.currency)}
+                              </td>
                             </tr>
                           );
                         })}
-                        {rowVirtualizer.getVirtualItems().length > 0 && (
-                          <tr style={{ height: `${rowVirtualizer.getTotalSize() - rowVirtualizer.getVirtualItems()[rowVirtualizer.getVirtualItems().length - 1].end}px` }} />
-                        )}
                       </tbody>
                     </table>
                   </div>
                 )}
-              </Card>
+              </div>
             )}
           </>
-        ) : null}
+        ) : (
+          <EmptyState icon={TrendingUp} title="No hay datos" message="No se pudo cargar la información." />
+        )}
       </main>
     </div>
   );
 }
-

@@ -12,6 +12,7 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { TableSkeleton } from '../components/ui/Skeleton';
 import ConfirmDialog from '../components/staff/ConfirmDialog';
 import { Dialog } from '../components/ui/Dialog';
+import { PageHeader } from '../components/ui/PageHeader';
 
 export default function CashlessVendorsPage() {
   const { eventId } = useParams();
@@ -86,109 +87,118 @@ export default function CashlessVendorsPage() {
   };
 
   return (
-    <div className="flex h-screen bg-surface-base overflow-hidden">
-      <Sidebar eventId={eventId} className="shrink-0" />
+    <div className="flex h-screen bg-surface-base page-transition-enter overflow-hidden">
+      <Sidebar eventId={eventId} />
+      <main className="flex-1 min-w-0 p-5 md:p-8 overflow-y-auto">
+        
+        {/* Header */}
+        <PageHeader
+          title="Comercios (Cashless)"
+          subtitle="Administra los foodtrucks y tiendas. Crea cuentas para que puedan iniciar sesión en la App Scanner y cobrar."
+          actions={
+            <Button variant="primary" onClick={() => setIsAddOpen(true)} leftIcon={<Plus size={16} />}>
+              Nuevo Comercio
+            </Button>
+          }
+        />
 
-      <main className="flex-1 flex flex-col h-full relative overflow-y-auto w-full">
-        <div className="max-w-6xl mx-auto w-full p-4 sm:p-6 lg:p-8">
+        <PageErrorBanner error={error} className="mb-8" />
+
+        {/* Toolbar & Table */}
+        <div className="bg-surface-overlay border border-border-default rounded-xl overflow-hidden mb-8">
           
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-            <div>
-              <h1 className="text-2xl font-bold text-text-primary tracking-tight">Comercios (Cashless)</h1>
-              <p className="text-text-secondary mt-1 max-w-2xl">
-                Administra los foodtrucks y tiendas. Crea cuentas para que puedan iniciar sesión en la App Scanner y cobrar.
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <Button onClick={() => setIsAddOpen(true)} className="w-full sm:w-auto shadow-sm">
-                <Plus className="w-4 h-4 mr-2" />
-                Nuevo Comercio
-              </Button>
+          <div className="p-4 border-b border-border-subtle bg-surface-elevated">
+            <div className="w-full md:w-80">
+              <Input
+                type="text"
+                placeholder="Buscar por nombre o email..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                leftIcon={<Search size={16} />}
+              />
             </div>
           </div>
 
-          <PageErrorBanner error={error} />
-
-          <div className="bg-surface-base border border-border-default rounded-xl shadow-sm overflow-hidden mb-8">
-            <div className="p-4 border-b border-border-default flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface-base">
-              <div className="relative w-full sm:w-72">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-secondary" />
-                <Input
-                  type="text"
-                  placeholder="Buscar comercio por nombre o email..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="pl-9 h-10 w-full"
-                />
+          <div className="bg-surface-base min-h-[400px]">
+            {loading ? (
+              <div className="p-6">
+                <TableSkeleton rows={5} columns={4} />
               </div>
-            </div>
-
-            <div className="overflow-x-auto min-h-[400px]">
-              {loading ? (
-                <PageLoader text="Cargando comercios..." />
-              ) : filteredVendors.length === 0 ? (
-                <div className="p-12 flex flex-col items-center justify-center text-text-secondary">
-                  <Store className="w-12 h-12 mb-4 opacity-20" />
-                  <p className="text-lg font-medium text-text-primary">No se encontraron comercios</p>
-                  <p className="mt-1">
-                    {search ? 'Intenta con otros términos de búsqueda.' : 'Puedes agregar uno usando el botón de arriba a la derecha.'}
-                  </p>
-                </div>
-              ) : (
-                <table className="w-full text-sm text-left">
-                  <thead className="bg-surface-elevated/90 backdrop-blur-md text-text-secondary font-medium border-b border-border-default sticky top-0 z-10">
+            ) : filteredVendors.length === 0 ? (
+              <EmptyState 
+                icon={Store} 
+                title="No hay comercios" 
+                message={search ? 'No hay resultados que coincidan con la búsqueda.' : 'Crea el primer comercio para empezar a cobrar en el evento.'} 
+              />
+            ) : (
+              <div className="overflow-x-auto w-full custom-scrollbar" style={{ maxHeight: 'calc(100vh - 350px)' }}>
+                <table className="w-full text-sm text-left border-collapse">
+                  <thead className="sticky top-0 bg-surface-overlay shadow-sm z-10">
                     <tr>
-                      <th className="px-6 py-4 truncate">Nombre del Comercio</th>
-                      <th className="px-6 py-4">Usuario (Email)</th>
-                      <th className="px-6 py-4 text-right">Ventas Totales</th>
-                      <th className="px-6 py-4 text-center">Acciones</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap">Comercio</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap hidden sm:table-cell">Usuario (Email)</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap text-right">Ventas Totales</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap text-right">Acciones</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border-default">
+                  <tbody className="divide-y divide-border-subtle">
                     {filteredVendors.map((vendor) => (
-                      <tr key={vendor.id} className="hover:bg-surface-elevated transition-colors bg-surface-base">
-                        <td className="px-6 py-4">
+                      <tr key={vendor.id} className="group hover:bg-surface-hover transition-colors duration-150">
+                        <td className="px-5 py-4">
                           <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-full bg-brand-primary/10 flex items-center justify-center text-brand-primary shrink-0">
-                              <Store className="w-4 h-4" />
+                            <div className="w-9 h-9 rounded-xl bg-brand-primary/10 text-brand-primary flex items-center justify-center shrink-0">
+                              <Store size={18} />
                             </div>
-                            <div className="font-medium text-text-primary truncate max-w-[200px]">
-                              {vendor.name}
+                            <div>
+                              <div className="font-semibold text-text-primary mb-0.5">{vendor.name}</div>
+                              <div className="text-xs text-text-tertiary sm:hidden font-mono">{vendor.email}</div>
                             </div>
                           </div>
                         </td>
-                        <td className="px-6 py-4">
-                          <div className="text-text-secondary font-mono text-xs">{vendor.email}</div>
+                        <td className="px-5 py-4 hidden sm:table-cell">
+                          <div className="text-xs text-text-secondary font-mono bg-surface-input px-2 py-1 rounded-md inline-block">
+                            {vendor.email}
+                          </div>
                         </td>
-                        <td className="px-6 py-4 text-right">
-                          <span className="font-semibold text-brand-primary text-base">
+                        <td className="px-5 py-4 text-right">
+                          <span className="font-bold text-semantic-success text-base">
                             ${Number(vendor.total_sales_amount || 0).toLocaleString('es-AR')}
                           </span>
                         </td>
-                        <td className="px-6 py-4 text-center">
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            onClick={() => setDeleteTarget(vendor)}
-                            className="text-error hover:bg-error/10 hover:text-error"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
+                        <td className="px-5 py-4 text-right">
+                          <div className="flex justify-end opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                            <Button 
+                              variant="ghost" 
+                              size="compact" 
+                              onClick={() => setDeleteTarget(vendor)}
+                              className="text-semantic-error hover:bg-semantic-error/10 hover:border-semantic-error/20"
+                            >
+                              Eliminar
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-              )}
-            </div>
+              </div>
+            )}
           </div>
+          
+          {!loading && filteredVendors.length > 0 && (
+            <div className="px-5 py-3 border-t border-border-default bg-surface-elevated">
+              <span className="text-xs text-text-secondary">
+                Mostrando <span className="font-semibold text-text-primary">{filteredVendors.length}</span> comercios
+              </span>
+            </div>
+          )}
         </div>
       </main>
 
       <Dialog isOpen={isAddOpen} onClose={() => setIsAddOpen(false)} title="Agregar Comercio">
-        <form onSubmit={handleCreate} className="space-y-4 pt-4">
-          <div>
-            <label className="block text-sm font-medium text-text-primary mb-1">Nombre del Comercio</label>
+        <form onSubmit={handleCreate} className="space-y-5 pt-4">
+          <div className="space-y-2">
+            <label className="text-xs font-semibold text-text-secondary uppercase tracking-wider">Nombre del Comercio</label>
             <Input
               value={newVendorName}
               onChange={(e) => setNewVendorName(e.target.value)}
@@ -196,8 +206,8 @@ export default function CashlessVendorsPage() {
               required
             />
           </div>
-          <div>
-            <label className="block text-sm font-medium text-text-primary mb-1">Email de Acceso (App Scanner)</label>
+          <div className="space-y-2">
+            <label className="text-xs font-semibold text-text-secondary uppercase tracking-wider">Email de Acceso (App Scanner)</label>
             <Input
               type="email"
               value={newVendorEmail}
@@ -205,22 +215,22 @@ export default function CashlessVendorsPage() {
               placeholder="carlitos@gmail.com"
               required
             />
-            <p className="text-xs text-text-secondary mt-1">Con este email iniciarán sesión en la App Scanner.</p>
+            <p className="text-[11px] text-text-tertiary">Con este email iniciarán sesión en la App Scanner.</p>
           </div>
-          <div>
-            <label className="block text-sm font-medium text-text-primary mb-1">Contraseña temporal</label>
+          <div className="space-y-2">
+            <label className="text-xs font-semibold text-text-secondary uppercase tracking-wider">Contraseña temporal</label>
             <Input
               type="password"
               value={newVendorPassword}
               onChange={(e) => setNewVendorPassword(e.target.value)}
-              placeholder="Minimo 6 caracteres"
+              placeholder="Mínimo 6 caracteres"
               required
               minLength={6}
             />
           </div>
-          <div className="flex justify-end gap-3 pt-4 border-t border-border-default">
+          <div className="flex justify-end gap-3 pt-4 border-t border-border-subtle mt-6">
             <Button variant="outline" type="button" onClick={() => setIsAddOpen(false)}>Cancelar</Button>
-            <Button type="submit" loading={isCreating}>Crear Comercio</Button>
+            <Button variant="primary" type="submit" isLoading={isCreating}>Crear Comercio</Button>
           </div>
         </form>
       </Dialog>
@@ -231,12 +241,11 @@ export default function CashlessVendorsPage() {
           onConfirm={handleDelete}
           title="Eliminar Comercio"
           message={`¿Estás seguro que deseas eliminar permanentemente a "${deleteTarget?.name}"? Ya no podrá cobrar en el evento.`}
-          confirmLabel="Eliminar"
-          confirmVariant="danger"
+          confirmLabel="Sí, eliminar"
+          confirmVariant="primary"
           loading={isDeleting}
         />
       )}
     </div>
   );
 }
-

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Plus, Search, AlertCircle, Download } from 'lucide-react';
+import { Plus, Search, AlertCircle, Download, MoreVertical, FileText, FileSpreadsheet } from 'lucide-react';
 
 import { Sidebar } from '../components/layout/Sidebar';
 import { useAuth } from '../context/AuthContext';
@@ -18,15 +18,15 @@ import PageErrorBanner from '../components/PageErrorBanner';
 
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
-import { Card } from '../components/ui/Card';
-import { Loader } from '../components/ui/Loader';
+import { DropdownMenu, DropdownItem } from '../components/ui/DropdownMenu';
 import { PageLoader } from '../components/ui/PageLoader';
-import { TableSkeleton } from '../components/ui/Skeleton';
+import { PageHeader } from '../components/ui/PageHeader';
 
 export default function StaffManagementPage() {
   const { eventId } = useParams();
   const { user } = useAuth();
   const toast = useToast();
+  
   const canReadStaff = hasPermission(user?.permissions, 'staff.read');
   const canCreateStaff = hasPermission(user?.permissions, 'staff.create');
   const canUpdateStaff = hasPermission(user?.permissions, 'staff.update');
@@ -88,12 +88,7 @@ export default function StaffManagementPage() {
     setExporting(true);
     try {
       const response = await api.get(`/api/events/${eventId}/exports/staff`, {
-        params: {
-          page: 1,
-          limit: 100,
-          search: search || undefined,
-          format,
-        },
+        params: { page: 1, limit: 100, search: search || undefined, format },
         responseType: 'blob',
       });
       downloadResponseFile(response, `staff-${eventId}.${format}`);
@@ -107,77 +102,85 @@ export default function StaffManagementPage() {
   };
 
   return (
-    <div className="flex h-screen bg-surface-overlay page-transition-enter overflow-hidden">
+    <div className="flex h-screen bg-surface-base page-transition-enter overflow-hidden">
       <Sidebar eventId={eventId} />
 
-      <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-text-primary">Gestión de Staff</h1>
-            <p className="text-text-secondary mt-1">
-              Roles, permisos granulares y control de accesos del evento.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            {canExportStaff && (
-              <>
-                <Button variant="secondary" onClick={() => handleExport('csv')} disabled={exporting}>
-                  <Download size={16} className="mr-2" />
-                  CSV
+      <main className="flex-1 min-w-0 p-5 md:p-8 overflow-y-auto">
+        <PageHeader
+          title="Gestión de Staff"
+          subtitle="Roles, permisos granulares y control de accesos del equipo para este evento."
+          actions={
+            <div className="flex items-center gap-2">
+              {canExportStaff && (
+                <DropdownMenu
+                  trigger={
+                    <Button variant="outline" size="compact" leftIcon={<Download size={16} />} disabled={exporting}>
+                      Exportar
+                    </Button>
+                  }
+                  align="end"
+                >
+                  <DropdownItem icon={<FileText size={14} />} onClick={() => handleExport('csv')}>Exportar a CSV</DropdownItem>
+                  <DropdownItem icon={<FileSpreadsheet size={14} />} onClick={() => handleExport('xlsx')}>Exportar a XLSX</DropdownItem>
+                </DropdownMenu>
+              )}
+              {canCreateStaff && (
+                <Button
+                  id="btn-add-staff"
+                  variant="primary"
+                  leftIcon={<Plus size={16} />}
+                  onClick={() => setIsAddOpen(true)}
+                >
+                  Agregar Staff
                 </Button>
-                <Button variant="secondary" onClick={() => handleExport('xlsx')} disabled={exporting}>
-                  <Download size={16} className="mr-2" />
-                  XLSX
-                </Button>
-              </>
-            )}
-            {canCreateStaff && (
-              <Button
-                id="btn-add-staff"
-                variant="primary"
-                leftIcon={<Plus size={16} />}
-                onClick={() => setIsAddOpen(true)}
-              >
-                Agregar Staff
-              </Button>
+              )}
+            </div>
+          }
+        />
+
+        <PageErrorBanner message={error} className="mb-8" />
+
+        <div className="bg-surface-overlay border border-border-default rounded-xl overflow-hidden mb-8">
+          
+          {/* Toolbar */}
+          <div className="p-4 border-b border-border-subtle flex flex-col md:flex-row md:items-center justify-between gap-4 bg-surface-elevated">
+            <div className="w-full md:w-80">
+              <Input
+                id="search-staff"
+                type="text"
+                placeholder="Buscar por nombre o email..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                leftIcon={<Search size={16} />}
+              />
+            </div>
+          </div>
+
+          {/* Table */}
+          <div className="bg-surface-base min-h-[400px]">
+            {loading ? (
+              <PageLoader text="Cargando lista de staff..." />
+            ) : (
+              <StaffTable
+                staffList={filteredStaff}
+                onEdit={canUpdateStaff ? (staff) => setEditTarget(staff) : undefined}
+                onDeactivate={canDeleteStaff ? (staff) => setDeactivateTarget(staff) : undefined}
+                onReactivate={canUpdateStaff ? handleReactivate : undefined}
+                canUpdateStaff={canUpdateStaff}
+                canDeleteStaff={canDeleteStaff}
+              />
             )}
           </div>
-        </div>
-
-        <PageErrorBanner message={error} />
-
-        <Card className="mb-6 p-4 bg-surface-elevated flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="w-full md:w-96">
-            <Input
-              id="search-staff"
-              type="text"
-              placeholder="Buscar por nombre o email..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              leftIcon={<Search size={16} />}
-            />
-          </div>
+          
+          {/* Pagination/Status */}
           {!loading && (
-            <div className="text-sm font-medium text-text-secondary shrink-0">
-              {filteredStaff.length} {filteredStaff.length === 1 ? 'miembro' : 'miembros'}
+            <div className="px-5 py-3 border-t border-border-default bg-surface-elevated">
+              <span className="text-xs text-text-secondary">
+                Mostrando <span className="font-semibold text-text-primary">{filteredStaff.length}</span> miembros de staff
+              </span>
             </div>
           )}
-        </Card>
-
-        <Card className="flex flex-col">
-          {loading ? (
-            <PageLoader text="Cargando lista de staff..." />
-          ) : (
-            <StaffTable
-              staffList={filteredStaff}
-              onEdit={canUpdateStaff ? (staff) => setEditTarget(staff) : undefined}
-              onDeactivate={canDeleteStaff ? (staff) => setDeactivateTarget(staff) : undefined}
-              onReactivate={canUpdateStaff ? handleReactivate : undefined}
-              canUpdateStaff={canUpdateStaff}
-              canDeleteStaff={canDeleteStaff}
-            />
-          )}
-        </Card>
+        </div>
       </main>
 
       {/* Modales */}
@@ -202,7 +205,7 @@ export default function StaffManagementPage() {
           title="Confirmar desactivación"
           message={`¿Estás seguro de que querés desactivar a "${deactivateTarget.full_name}"? Perderá acceso inmediato al evento.`}
           confirmLabel="Sí, desactivar"
-          confirmVariant="danger"
+          confirmVariant="primary"
           loading={deactivating}
           onConfirm={handleConfirmDeactivate}
           onClose={() => setDeactivateTarget(null)}
@@ -211,4 +214,3 @@ export default function StaffManagementPage() {
     </div>
   );
 }
-

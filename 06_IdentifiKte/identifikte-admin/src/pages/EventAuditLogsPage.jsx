@@ -2,15 +2,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
-import { Search, RefreshCw, ShieldAlert, Filter, History } from 'lucide-react';
+import { Search, RefreshCw, ShieldAlert, History, SlidersHorizontal, ChevronRight } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import PageErrorBanner from '../components/PageErrorBanner';
-import { Card } from '../components/ui/Card';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
-import { Loader } from '../components/ui/Loader';
 import { EmptyState } from '../components/ui/EmptyState';
+import { FilterDrawer, FilterChip } from '../components/ui/FilterDrawer';
+import { Dialog } from '../components/ui/Dialog';
+import { PageHeader } from '../components/ui/PageHeader';
+import { TableSkeleton } from '../components/ui/Skeleton';
 
 const ACTION_LABELS = {
   login: 'Login',
@@ -35,7 +37,7 @@ const ENTITY_LABELS = {
 };
 
 const ACTION_OPTIONS = [
-  { value: '', label: 'Todas' },
+  { value: '', label: 'Todas las acciones' },
   { value: 'checkin_qr', label: 'Check-in QR' },
   { value: 'mark_paid', label: 'Marcar pago' },
   { value: 'create_staff', label: 'Crear staff' },
@@ -46,7 +48,7 @@ const ACTION_OPTIONS = [
 ];
 
 const ROLE_OPTIONS = [
-  { value: '', label: 'Todos' },
+  { value: '', label: 'Todos los roles' },
   { value: 'owner', label: 'Owner' },
   { value: 'admin', label: 'Admin' },
   { value: 'staff', label: 'Staff' },
@@ -63,10 +65,9 @@ const formatDateTime = (value) => {
 };
 
 const getBadgeVariant = (action) => {
-  if (['login', 'create_event', 'create_staff'].includes(action)) return 'success';
+  if (['login', 'create_event', 'create_staff', 'mark_paid'].includes(action)) return 'success';
   if (['logout', 'archive_event', 'deactivate_staff'].includes(action)) return 'warning';
-  if (['checkin_qr'].includes(action)) return 'primary';
-  if (['mark_paid'].includes(action)) return 'success';
+  if (['checkin_qr'].includes(action)) return 'metric';
   return 'default';
 };
 
@@ -93,7 +94,9 @@ export default function EventAuditLogsPage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ page: 1, limit: 50, total: 0, totalPages: 0 });
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
+  const [selectedLog, setSelectedLog] = useState(null);
+  
   const [filters, setFilters] = useState({
     search: '',
     action: '',
@@ -124,7 +127,6 @@ export default function EventAuditLogsPage() {
 
   useEffect(() => {
     let cancelled = false;
-
     const fetchLogs = async () => {
       setLoading(true);
       setError('');
@@ -142,204 +144,264 @@ export default function EventAuditLogsPage() {
         if (!cancelled) setLoading(false);
       }
     };
-
     fetchLogs();
-
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [eventId, queryParams, refreshKey, toast]);
 
   return (
-    <div className="flex h-screen bg-surface-overlay page-transition-enter overflow-hidden">
+    <div className="flex h-screen bg-surface-base page-transition-enter overflow-hidden">
       <Sidebar eventId={eventId} />
-      <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto">
+      <main className="flex-1 min-w-0 p-5 md:p-8 overflow-y-auto">
 
         {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
-          <div>
-            <h1 className="text-3xl font-black tracking-tight text-text-primary">Auditoría del Evento</h1>
-            <p className="text-text-secondary mt-1.5 font-medium">Historial de acciones de tu equipo en este evento.</p>
-          </div>
-          <Button variant="secondary" onClick={() => setRefreshKey((v) => v + 1)} disabled={loading}>
-            <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
-            Actualizar
-          </Button>
-        </div>
+        <PageHeader
+          title="Auditoría del Evento"
+          subtitle="Historial de acciones de tu equipo en este evento. Cada escaneo, pago, y modificación queda registrado con usuario, rol e IP."
+          actions={
+            <Button variant="secondary" onClick={() => setRefreshKey((v) => v + 1)} disabled={loading}>
+              <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+              Actualizar
+            </Button>
+          }
+        />
 
-        {error && <PageErrorBanner message={error} className="mb-6" />}
+        {error && <PageErrorBanner message={error} className="mb-8" />}
 
-        {/* Hero Card */}
-        <div className="bg-surface-base border border-border-default rounded-[24px] p-6 lg:p-8 mb-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8 shadow-sm">
-          <div className="flex items-start gap-5">
-            <div className="w-14 h-14 rounded-2xl bg-brand-primary text-text-inverse flex items-center justify-center shrink-0 shadow-md">
-              <History size={26} strokeWidth={2.5} />
+        {/* Toolbar & Filters */}
+        <div className="bg-surface-overlay border border-border-default rounded-xl overflow-hidden mb-8">
+          <div className="p-4 border-b border-border-subtle flex flex-col md:flex-row md:items-center gap-4 justify-between bg-surface-elevated">
+            <div className="w-full md:w-80">
+              <Input
+                type="text"
+                placeholder="Buscar por usuario o acción..."
+                value={filters.search}
+                onChange={(e) => { setFilters(f => ({ ...f, search: e.target.value })); setPage(1); }}
+                leftIcon={<Search size={16} />}
+              />
             </div>
-            <div>
-              <h2 className="text-2xl font-bold text-text-primary mb-1.5">Registro de actividad</h2>
-              <p className="text-text-secondary max-w-2xl font-medium leading-relaxed">
-                Cada escaneo, pago, acción de staff y modificación queda registrado con su usuario, rol, fecha e IP.
-              </p>
-            </div>
-          </div>
-          <div className="flex gap-4 w-full lg:w-auto">
-            <div className="flex-1 lg:min-w-[140px] p-4 bg-surface-elevated border border-border-subtle rounded-xl shadow-sm">
-              <span className="block text-3xl font-black text-text-primary tracking-tight">{pagination.total.toLocaleString('es-AR')}</span>
-              <span className="block text-[11px] font-bold text-text-secondary mt-1 uppercase tracking-widest">Acciones registradas</span>
-            </div>
-            <div className="flex-1 lg:min-w-[140px] p-4 bg-surface-elevated border border-border-subtle rounded-xl shadow-sm">
-              <span className="block text-3xl font-black text-text-primary tracking-tight">{pagination.totalPages || 0}</span>
-              <span className="block text-[11px] font-bold text-text-secondary mt-1 uppercase tracking-widest">Páginas</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Filters */}
-        <Card className="mb-6 bg-surface-elevated">
-          <div className="flex items-center justify-between p-4 border-b border-border-default">
-            <div className="flex items-center gap-2 text-text-primary">
-              <Filter size={18} />
-              <h2 className="font-semibold">Filtros</h2>
-              {hasActiveFilters && (
-                <span className="ml-1 px-2 py-0.5 rounded-full text-xs font-bold bg-brand-primary text-text-inverse">Activos</span>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              <Button variant="ghost" size="compact" onClick={resetFilters}>Limpiar</Button>
-              <Button variant="ghost" size="compact" onClick={() => setFiltersOpen((v) => !v)}>
-                {filtersOpen ? 'Ocultar' : 'Mostrar'}
+            <div className="flex items-center gap-2 w-full md:w-auto">
+              <Button 
+                variant="outline" 
+                className="shrink-0 w-full md:w-auto"
+                leftIcon={<SlidersHorizontal size={16} />}
+                onClick={() => setIsFilterDrawerOpen(true)}
+              >
+                Filtros avanzados {(filters.action || filters.role || filters.fromDate || filters.toDate) ? ' (Activos)' : ''}
               </Button>
             </div>
           </div>
 
-          {filtersOpen && (
-            <div className="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              <div className="space-y-1.5">
-                <label className="text-sm font-medium text-text-primary">Buscar</label>
-                <div className="relative">
-                  <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary pointer-events-none" />
-                  <Input
-                    type="text"
-                    placeholder="Usuario, acción..."
-                    value={filters.search}
-                    onChange={(e) => { setFilters((f) => ({ ...f, search: e.target.value })); setPage(1); }}
-                    className="pl-9"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-sm font-medium text-text-primary">Acción</label>
-                <select
-                  value={filters.action}
-                  onChange={(e) => { setFilters((f) => ({ ...f, action: e.target.value })); setPage(1); }}
-                  className="w-full h-10 rounded-lg border border-border-default bg-surface-base text-text-primary px-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
-                >
-                  {ACTION_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-sm font-medium text-text-primary">Rol</label>
-                <select
-                  value={filters.role}
-                  onChange={(e) => { setFilters((f) => ({ ...f, role: e.target.value })); setPage(1); }}
-                  className="w-full h-10 rounded-lg border border-border-default bg-surface-base text-text-primary px-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
-                >
-                  {ROLE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-sm font-medium text-text-primary">Desde</label>
-                <Input type="date" value={filters.fromDate} onChange={(e) => { setFilters((f) => ({ ...f, fromDate: e.target.value })); setPage(1); }} />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-sm font-medium text-text-primary">Hasta</label>
-                <Input type="date" value={filters.toDate} onChange={(e) => { setFilters((f) => ({ ...f, toDate: e.target.value })); setPage(1); }} />
-              </div>
+          {/* Active Filters Bar */}
+          {hasActiveFilters && (
+            <div className="px-5 py-3 border-b border-border-subtle bg-surface-base flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium text-text-tertiary uppercase tracking-wider mr-2">Filtros:</span>
+              {filters.search && <FilterChip label="Búsqueda" value={filters.search} onRemove={() => setFilters(f => ({...f, search: ''}))} />}
+              {filters.action && <FilterChip label="Acción" value={ACTION_LABELS[filters.action] || filters.action} onRemove={() => setFilters(f => ({...f, action: ''}))} />}
+              {filters.role && <FilterChip label="Rol" value={filters.role} onRemove={() => setFilters(f => ({...f, role: ''}))} />}
+              {filters.fromDate && <FilterChip label="Desde" value={filters.fromDate} onRemove={() => setFilters(f => ({...f, fromDate: ''}))} />}
+              {filters.toDate && <FilterChip label="Hasta" value={filters.toDate} onRemove={() => setFilters(f => ({...f, toDate: ''}))} />}
+              <button className="text-xs text-brand-green hover:text-brand-green/80 font-medium ml-2" onClick={resetFilters}>
+                Limpiar todos
+              </button>
             </div>
           )}
-        </Card>
 
-        {/* Table */}
-        <Card elevated className="flex flex-col h-full md:h-[calc(100vh-580px)]">
-          {loading && logs.length === 0 ? (
-            <div className="flex-1 flex items-center justify-center p-12">
-              <Loader size="lg" />
-            </div>
-          ) : !loading && logs.length === 0 ? (
-            <div className="flex-1 flex items-center justify-center">
+          {/* Table */}
+          <div className="bg-surface-base min-h-[400px]">
+            {loading ? (
+              <div className="p-6">
+                <TableSkeleton rows={8} columns={5} />
+              </div>
+            ) : !loading && logs.length === 0 ? (
               <EmptyState
                 icon={ShieldAlert}
                 title="Sin resultados"
-                description={hasActiveFilters ? 'No hay logs que coincidan con los filtros.' : 'Aún no hay acciones registradas para este evento.'}
+                message={hasActiveFilters ? 'No hay logs que coincidan con los filtros.' : 'Aún no hay acciones registradas para este evento.'}
+                compact={false}
               />
-            </div>
-          ) : (
-            <div className="flex-1 overflow-auto custom-scrollbar">
-              <table className="w-full text-sm text-left">
-                <thead className="sticky top-0 bg-surface-elevated text-xs uppercase text-text-secondary border-b border-border-default z-10 shadow-sm">
-                  <tr>
-                    <th className="px-6 py-4 font-medium">Fecha</th>
-                    <th className="px-6 py-4 font-medium">Usuario</th>
-                    <th className="px-6 py-4 font-medium">Rol</th>
-                    <th className="px-6 py-4 font-medium">Acción</th>
-                    <th className="px-6 py-4 font-medium">Entidad</th>
-                    <th className="px-6 py-4 font-medium">Entity ID</th>
-                    <th className="px-6 py-4 font-medium">Detalles</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-subtle bg-surface-base">
-                  {logs.map((log) => (
-                    <tr key={log.id} className="hover:bg-surface-overlay transition-colors duration-instant">
-                      <td className="px-6 py-4 font-mono text-xs">{formatDateTime(log.timestamp)}</td>
-                      <td className="px-6 py-4">
-                        <div className="flex flex-col gap-0.5">
-                          <span className="font-semibold text-text-primary">{log.user_name || 'Usuario eliminado'}</span>
-                          <span className="text-xs text-text-secondary break-words">{log.user_email || log.user_id}</span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold bg-surface-elevated text-text-secondary border border-border-default">
-                          {log.role || '—'}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <Badge variant={getBadgeVariant(log.action)}>
-                          {ACTION_LABELS[log.action] || log.action}
-                        </Badge>
-                      </td>
-                      <td className="px-6 py-4 font-medium">{ENTITY_LABELS[log.entity] || log.entity}</td>
-                      <td className="px-6 py-4 text-xs font-mono text-text-tertiary break-words max-w-[180px] truncate" title={log.entity_id}>{log.entity_id || '—'}</td>
-                      <td className="px-6 py-4 text-xs text-text-secondary max-w-[200px] truncate" title={detailsSummary(log.details)}>{detailsSummary(log.details)}</td>
+            ) : (
+              <div className="overflow-x-auto w-full custom-scrollbar" style={{ maxHeight: 'calc(100vh - 350px)' }}>
+                <table className="w-full text-sm text-left border-collapse">
+                  <thead className="sticky top-0 bg-surface-overlay shadow-sm z-10">
+                    <tr>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap">Fecha</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap">Usuario</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap">Acción</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap hidden md:table-cell">Entidad</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap hidden lg:table-cell">Detalles Rápidos</th>
+                      <th className="px-5 py-3 border-b border-border-default"></th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  </thead>
+                  <tbody className="divide-y divide-border-subtle">
+                    {logs.map((log) => (
+                      <tr 
+                        key={log.id} 
+                        className="group hover:bg-surface-hover transition-colors duration-150 cursor-pointer"
+                        onClick={() => setSelectedLog(log)}
+                      >
+                        <td className="px-5 py-4 whitespace-nowrap">
+                          <div className="font-mono text-xs text-text-secondary">{formatDateTime(log.timestamp)}</div>
+                        </td>
+                        <td className="px-5 py-4">
+                          <div className="font-semibold text-text-primary mb-0.5">{log.user_name || 'Usuario eliminado'}</div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs text-text-secondary">{log.user_email || log.user_id}</span>
+                            {log.role && (
+                              <span className="text-[10px] uppercase font-bold text-text-tertiary bg-surface-input px-1.5 py-0.5 rounded">{log.role}</span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-5 py-4 whitespace-nowrap">
+                          <Badge variant={getBadgeVariant(log.action)}>
+                            {ACTION_LABELS[log.action] || log.action}
+                          </Badge>
+                        </td>
+                        <td className="px-5 py-4 font-medium text-text-secondary hidden md:table-cell">
+                          {ENTITY_LABELS[log.entity] || log.entity}
+                        </td>
+                        <td className="px-5 py-4 text-xs text-text-tertiary hidden lg:table-cell max-w-[200px] truncate">
+                          {detailsSummary(log.details)}
+                        </td>
+                        <td className="px-5 py-4 text-right text-text-tertiary group-hover:text-text-primary transition-colors">
+                          <ChevronRight size={18} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
 
+          {/* Pagination */}
           {!loading && logs.length > 0 && (
-            <div className="flex flex-col md:flex-row items-center justify-between p-4 border-t border-border-default bg-surface-elevated gap-4">
-              <span className="text-sm text-text-secondary">
-                Mostrando {logs.length} de {pagination.total?.toLocaleString('es-AR')} registros
+            <div className="flex items-center justify-between px-5 py-3 border-t border-border-default bg-surface-elevated">
+              <span className="text-xs text-text-secondary">
+                Mostrando <span className="font-semibold text-text-primary">{logs.length}</span> de <span className="font-semibold text-text-primary">{pagination.total?.toLocaleString('es-AR')}</span> registros
               </span>
-              <div className="flex items-center gap-4">
-                <Button variant="secondary" size="compact" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1}>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="compact" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1}>
                   Anterior
                 </Button>
-                <span className="text-sm font-medium text-text-primary">
-                  Página {pagination.page} de {Math.max(pagination.totalPages, 1)}
+                <span className="text-sm font-medium text-text-primary px-2">
+                  {pagination.page} / {Math.max(pagination.totalPages, 1)}
                 </span>
-                <Button variant="secondary" size="compact" onClick={() => setPage((p) => Math.min(pagination.totalPages || 1, p + 1))} disabled={page >= pagination.totalPages}>
+                <Button variant="outline" size="compact" onClick={() => setPage((p) => Math.min(pagination.totalPages || 1, p + 1))} disabled={page >= pagination.totalPages}>
                   Siguiente
                 </Button>
               </div>
             </div>
           )}
-        </Card>
+        </div>
+
+        {/* ── Modals & Drawers ── */}
+
+        <FilterDrawer
+          isOpen={isFilterDrawerOpen}
+          onClose={() => setIsFilterDrawerOpen(false)}
+          onClear={resetFilters}
+          title="Filtros de Auditoría"
+        >
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <label className="text-xs font-medium text-text-secondary uppercase tracking-wider">Acción</label>
+              <select
+                value={filters.action}
+                onChange={(e) => { setFilters((f) => ({ ...f, action: e.target.value })); setPage(1); }}
+                className="w-full bg-surface-input border border-border-input rounded-[10px] px-3.5 py-2.5 text-sm text-text-primary focus:outline-none focus:border-brand-green focus:ring-1 focus:ring-brand-green/30"
+              >
+                {ACTION_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </div>
+            
+            <div className="space-y-2">
+              <label className="text-xs font-medium text-text-secondary uppercase tracking-wider">Rol de usuario</label>
+              <select
+                value={filters.role}
+                onChange={(e) => { setFilters((f) => ({ ...f, role: e.target.value })); setPage(1); }}
+                className="w-full bg-surface-input border border-border-input rounded-[10px] px-3.5 py-2.5 text-sm text-text-primary focus:outline-none focus:border-brand-green focus:ring-1 focus:ring-brand-green/30"
+              >
+                {ROLE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-medium text-text-secondary uppercase tracking-wider">Desde</label>
+              <Input type="date" value={filters.fromDate} onChange={(e) => { setFilters((f) => ({ ...f, fromDate: e.target.value })); setPage(1); }} />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-medium text-text-secondary uppercase tracking-wider">Hasta</label>
+              <Input type="date" value={filters.toDate} onChange={(e) => { setFilters((f) => ({ ...f, toDate: e.target.value })); setPage(1); }} />
+            </div>
+          </div>
+        </FilterDrawer>
+
+        <Dialog
+          isOpen={!!selectedLog}
+          onClose={() => setSelectedLog(null)}
+          title="Detalle del Log"
+          size="drawer"
+        >
+          {selectedLog && (
+            <div className="space-y-6">
+              <div>
+                <h4 className="text-xs font-bold text-text-tertiary uppercase tracking-wider mb-2">Información General</h4>
+                <div className="bg-surface-elevated rounded-xl p-4 border border-border-subtle space-y-3">
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-text-secondary">Fecha</span>
+                    <span className="text-sm font-mono text-text-primary">{formatDateTime(selectedLog.timestamp)}</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-text-secondary">Acción</span>
+                    <Badge variant={getBadgeVariant(selectedLog.action)}>{ACTION_LABELS[selectedLog.action] || selectedLog.action}</Badge>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-text-secondary">Entidad</span>
+                    <span className="text-sm font-medium text-text-primary">{ENTITY_LABELS[selectedLog.entity] || selectedLog.entity}</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-text-secondary">Entity ID</span>
+                    <span className="text-xs font-mono text-text-primary truncate ml-4">{selectedLog.entity_id || '—'}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h4 className="text-xs font-bold text-text-tertiary uppercase tracking-wider mb-2">Usuario e IP</h4>
+                <div className="bg-surface-elevated rounded-xl p-4 border border-border-subtle space-y-3">
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-text-secondary">Nombre</span>
+                    <span className="text-sm font-medium text-text-primary">{selectedLog.user_name || '—'}</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-text-secondary">Email/ID</span>
+                    <span className="text-sm font-medium text-text-primary">{selectedLog.user_email || selectedLog.user_id}</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-text-secondary">Rol</span>
+                    <span className="text-xs font-bold uppercase tracking-wider text-text-tertiary">{selectedLog.role || '—'}</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-text-secondary">IP</span>
+                    <span className="text-sm font-mono text-text-primary">{selectedLog.ip_address || '—'}</span>
+                  </div>
+                </div>
+              </div>
+
+              {selectedLog.details && Object.keys(selectedLog.details).length > 0 && (
+                <div>
+                  <h4 className="text-xs font-bold text-text-tertiary uppercase tracking-wider mb-2">Detalles (JSON)</h4>
+                  <div className="bg-surface-input rounded-xl p-4 border border-border-default overflow-x-auto">
+                    <pre className="text-xs font-mono text-text-secondary whitespace-pre-wrap break-all">
+                      {JSON.stringify(selectedLog.details, null, 2)}
+                    </pre>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </Dialog>
 
       </main>
     </div>

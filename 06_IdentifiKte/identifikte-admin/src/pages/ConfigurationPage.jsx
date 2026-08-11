@@ -8,50 +8,52 @@ import { useToast } from '../context/ToastContext';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { PageLoader } from '../components/ui/PageLoader';
-import { CreditCard, Mail, Palette, AlertTriangle, Key, Activity, Upload, X, Lock } from 'lucide-react';
+import { PageHeader } from '../components/ui/PageHeader';
+import { Input } from '../components/ui/Input';
+import { CreditCard, Mail, Palette, AlertTriangle, Key, Activity, Upload, X, Lock, CheckCircle2 } from 'lucide-react';
 
 const MODULES = [
   {
     id: 'billing',
-    title: 'RECAUDACIÓN',
-    description: 'GATEWAYS DE PAGO Y COMISIONES',
+    title: 'Recaudación',
+    description: 'Gateways de pago y comisiones.',
     icon: CreditCard,
     status: 'pro',
     active: true,
   },
   {
     id: 'domain',
-    title: 'COMUNICACIONES (EMAILS Y WHATSAPP)',
-    description: 'REMITENTES Y NOTIFICACIONES',
+    title: 'Comunicaciones',
+    description: 'Remitentes, emails y WhatsApp.',
     icon: Mail,
     status: 'pro',
     active: true,
   },
   {
     id: 'identity',
-    title: 'IDENTIDAD VISUAL',
-    description: 'LOGO, COLORES DEL SITIO PÚBLICO',
+    title: 'Identidad Visual',
+    description: 'Logo y colores del sitio público.',
     icon: Palette,
     active: true,
   },
   {
     id: 'scanner',
-    title: 'ESCÁNER',
-    description: 'MENSAJES Y COMPORTAMIENTO DEL QR',
+    title: 'Escáner (Scanner App)',
+    description: 'Mensajes y comportamiento del QR.',
     icon: Activity,
     active: false,
   },
   {
     id: 'security',
-    title: 'ALERTAS DE SEGURIDAD',
-    description: 'DETECCIÓN DE FRAUDE Y ACCESO',
+    title: 'Alertas de Seguridad',
+    description: 'Detección de fraude y acceso.',
     icon: AlertTriangle,
     active: false,
   },
   {
     id: 'api',
-    title: 'WEBHOOKS & API',
-    description: 'INTEGRACIÓN CON SISTEMAS EXTERNOS',
+    title: 'Webhooks & API',
+    description: 'Integración con sistemas externos.',
     icon: Key,
     active: false,
   }
@@ -65,7 +67,7 @@ export default function ConfigurationPage() {
   const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(true);
   
-  const [activeModal, setActiveModal] = useState(null); // 'billing', 'domain', 'identity'
+  const [activeModal, setActiveModal] = useState(null);
   
   const [settings, setSettings] = useState({
     payment_methods: {
@@ -152,7 +154,7 @@ export default function ConfigurationPage() {
       
       const newLogoUrl = res.data.data.url;
       setSettings(prev => ({ ...prev, logo_url: newLogoUrl }));
-      await saveSettings({ logo_url: newLogoUrl }, false); // Auto-save silently or with its own toast
+      await saveSettings({ logo_url: newLogoUrl }, false);
       toast.success('Logo subido y guardado correctamente.');
     } catch (err) {
       toast.error(getErrorMessage(err, 'Error al subir el logo.'));
@@ -179,93 +181,96 @@ export default function ConfigurationPage() {
     return url;
   };
 
+  const activeModulesCount = MODULES.filter(m => m.active).length;
+
   return (
-    <div className="flex h-screen bg-surface-base font-sans">
+    <div className="flex h-screen bg-surface-base page-transition-enter overflow-hidden">
       <Sidebar eventId={eventId} />
       
-      <main className="flex-1 min-w-0 overflow-y-auto p-8 relative">
-        <div className="max-w-5xl mx-auto">
+      <main className="flex-1 min-w-0 overflow-y-auto p-5 md:p-8">
+        
+        <PageHeader
+          badge="Ajustes Avanzados"
+          title="Configuración del Evento"
+          subtitle="Administra la recaudación, identidad visual y parámetros generales del evento."
+        />
+
+        <div className="max-w-6xl">
           
-          <div className="flex flex-col items-center mb-12 text-center">
+          <div className="flex items-center gap-4 mb-8 bg-surface-overlay border border-border-default p-6 rounded-xl shadow-sm">
             {settings.logo_url ? (
-              <img src={getFullLogoUrl(settings.logo_url)} alt="Logo" className="w-24 h-24 rounded-full object-cover border-4 border-brand-primary/20 mb-4 shadow-lg" />
+              <img src={getFullLogoUrl(settings.logo_url)} alt="Logo" className="w-16 h-16 rounded-full object-cover shadow-sm bg-surface-white" />
             ) : (
-              <div className="w-24 h-24 rounded-full bg-surface-overlay border border-border-default flex items-center justify-center mb-4">
-                <Palette className="w-8 h-8 text-text-tertiary" />
+              <div className="w-16 h-16 rounded-full bg-surface-elevated border border-border-subtle flex items-center justify-center shrink-0">
+                <Palette className="w-6 h-6 text-text-tertiary" />
               </div>
             )}
-            
-            <h1 className="text-3xl font-black text-text-primary tracking-tight uppercase">
-              {event?.name}
-            </h1>
-            <p className="text-sm font-semibold tracking-widest text-text-tertiary uppercase mt-1">
-              PANEL DE CONTROL AVANZADO
-            </p>
-            <p className="text-xs text-text-secondary mt-1">
-              CONFIGURACIÓN DEL ECOSISTEMA
-            </p>
-            
-            <div className="mt-6 flex items-center gap-2 bg-surface-overlay px-4 py-1.5 rounded-full border border-border-subtle">
-              <div className="w-2 h-2 rounded-full bg-brand-primary ring-2 ring-brand-primary/20 animate-pulse" />
-              <span className="text-xs font-bold text-brand-primary">3 MÓDULOS ACTIVOS</span>
+            <div>
+              <h2 className="text-xl font-bold text-text-primary tracking-tight">{event?.name}</h2>
+              <div className="flex items-center gap-2 mt-1">
+                <div className="w-2 h-2 rounded-full bg-brand-primary ring-2 ring-brand-primary/20" />
+                <span className="text-xs font-medium text-text-secondary">Ecosistema Activo ({activeModulesCount} módulos)</span>
+              </div>
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {MODULES.map(mod => (
-              <Card 
+              <div 
                 key={mod.id} 
-                className={`p-6 border flex flex-col items-start ${mod.active ? 'hover:border-brand-primary cursor-pointer transition-colors shadow-sm bg-surface-white border-border-default' : 'opacity-60 grayscale cursor-not-allowed bg-surface-base border-border-subtle'}`}
+                className={`bg-surface-elevated rounded-xl p-6 border transition-all duration-200 flex flex-col ${mod.active ? 'hover:border-brand-primary hover:shadow-md cursor-pointer border-border-default' : 'opacity-50 grayscale cursor-not-allowed border-border-subtle'}`}
                 onClick={() => mod.active && setActiveModal(mod.id)}
               >
-                <div className="w-full flex justify-between items-start mb-4">
-                  <div className={`p-2.5 rounded-xl ${mod.active ? 'bg-brand-primary/10 text-brand-primary' : 'bg-surface-overlay text-text-tertiary'}`}>
-                    <mod.icon size={20} />
+                <div className="flex justify-between items-start mb-4">
+                  <div className={`p-3 rounded-xl ${mod.active ? 'bg-brand-primary/10 text-brand-primary' : 'bg-surface-input text-text-tertiary'}`}>
+                    <mod.icon size={22} />
                   </div>
                   {mod.status === 'pro' && (
-                    <span className="text-[10px] font-bold bg-brand-primary/10 text-brand-primary px-2 py-0.5 rounded">PRO</span>
+                    <span className="text-[10px] font-bold bg-brand-primary/10 text-brand-primary px-2 py-0.5 rounded uppercase tracking-wider">Pro</span>
                   )}
                 </div>
                 
-                <h3 className="text-sm font-black text-text-primary mb-1">{mod.title}</h3>
-                <p className="text-[11px] font-semibold tracking-wide text-text-tertiary">{mod.description}</p>
+                <h3 className="text-base font-bold text-text-primary mb-1">{mod.title}</h3>
+                <p className="text-sm text-text-secondary leading-relaxed">{mod.description}</p>
                 
-                <div className="mt-6 text-[10px] font-bold text-text-secondary uppercase">
-                  {mod.active ? 'CONFIGURAR \u2192' : 'PRÓXIMAMENTE'}
+                <div className="mt-auto pt-5">
+                  <span className={`text-xs font-semibold ${mod.active ? 'text-brand-primary' : 'text-text-tertiary uppercase tracking-wider'}`}>
+                    {mod.active ? 'Configurar módulo \u2192' : 'Próximamente'}
+                  </span>
                 </div>
-              </Card>
+              </div>
             ))}
           </div>
-
         </div>
 
         {/* Modals overlay */}
         {activeModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-surface-overlay/80 p-4 backdrop-blur-sm">
             
             {activeModal === 'billing' && (
-              <div className="bg-surface-base rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto border border-border-default shadow-2xl relative">
-                <button onClick={() => setActiveModal(null)} className="absolute top-6 right-6 text-text-secondary hover:text-text-primary">
+              <div className="bg-surface-elevated rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto border border-border-default shadow-2xl relative">
+                <button onClick={() => setActiveModal(null)} className="absolute top-6 right-6 text-text-tertiary hover:text-text-primary transition-colors">
                   <X size={20} />
                 </button>
                 
                 <div className="p-8 border-b border-border-subtle">
-                  <div className="flex items-center gap-3 text-brand-primary mb-1">
-                    <CreditCard size={20} />
-                    <h2 className="text-lg font-black uppercase tracking-tight">MÓDULO DE RECAUDACIÓN</h2>
+                  <div className="flex items-center gap-3 text-brand-primary mb-2">
+                    <CreditCard size={22} />
+                    <h2 className="text-xl font-bold text-text-primary tracking-tight">Recaudación</h2>
                   </div>
-                  <p className="text-xs font-semibold text-text-tertiary uppercase tracking-widest">CONFIGURACIÓN UNIVERSAL DE FLUJOS FINANCIEROS</p>
+                  <p className="text-sm text-text-secondary">Configuración de los métodos y pasarelas de pago del evento.</p>
                 </div>
                 
-                <div className="p-8 flex flex-col gap-8">
+                <div className="p-8 flex flex-col gap-6 bg-surface-base">
+                  
                   {/* Mercado Pago */}
                   <div className="bg-surface-overlay border border-border-default rounded-xl p-6">
-                    <div className="flex items-center justify-between mb-6">
+                    <div className="flex items-start justify-between mb-6 gap-4">
                       <div>
-                        <h3 className="font-bold text-text-primary">GATEWAY MERCADO PAGO</h3>
-                        <p className="text-xs text-text-secondary">COBROS AUTOMÁTICOS VÍA TARJETA Y EFECTIVO</p>
+                        <h3 className="font-semibold text-text-primary">Gateway Mercado Pago</h3>
+                        <p className="text-sm text-text-secondary mt-1">Cobros automáticos vía tarjeta y saldo.</p>
                       </div>
-                      <label className="relative inline-flex items-center cursor-pointer">
+                      <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
                         <input 
                           type="checkbox" 
                           className="sr-only peer" 
@@ -278,17 +283,16 @@ export default function ConfigurationPage() {
                             }
                           })}
                         />
-                        <div className="w-11 h-6 bg-border-default rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-primary"></div>
+                        <div className="w-11 h-6 bg-border-strong rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-primary"></div>
                       </label>
                     </div>
                     
                     {settings.payment_methods.mercado_pago.enabled && (
-                      <div className="space-y-4">
+                      <div className="space-y-4 pt-4 border-t border-border-subtle">
                         <div>
-                          <label className="block text-[11px] font-bold text-text-secondary uppercase mb-1">ACCESS TOKEN (PRODUCCIÓN)</label>
-                          <input 
+                          <label className="block text-xs font-semibold text-text-secondary mb-1.5 uppercase tracking-wider">Access Token (Producción)</label>
+                          <Input 
                             type="text" 
-                            className="w-full bg-surface-white border border-border-default rounded-lg px-3 py-2 text-sm text-text-primary focus:border-brand-primary focus:ring-1 focus:ring-brand-primary outline-none"
                             placeholder="APP_USR-..."
                             value={settings.payment_methods.mercado_pago.access_token}
                             onChange={e => setSettings({
@@ -301,10 +305,9 @@ export default function ConfigurationPage() {
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-text-secondary uppercase mb-1">PUBLIC KEY (OPCIONAL)</label>
-                          <input 
+                          <label className="block text-xs font-semibold text-text-secondary mb-1.5 uppercase tracking-wider">Public Key (Opcional)</label>
+                          <Input 
                             type="text" 
-                            className="w-full bg-surface-white border border-border-default rounded-lg px-3 py-2 text-sm text-text-primary focus:border-brand-primary focus:ring-1 focus:ring-brand-primary outline-none"
                             placeholder="APP_USR-..."
                             value={settings.payment_methods.mercado_pago.public_key}
                             onChange={e => setSettings({
@@ -322,12 +325,12 @@ export default function ConfigurationPage() {
                   
                   {/* Manual */}
                   <div className="bg-surface-overlay border border-border-default rounded-xl p-6">
-                    <div className="flex items-center justify-between mb-6">
+                    <div className="flex items-start justify-between mb-6 gap-4">
                       <div>
-                        <h3 className="font-bold text-text-primary">COBRO MANUAL (HÍBRIDO)</h3>
-                        <p className="text-xs text-text-secondary">EL ADMINISTRADOR VALIDA EL COMPROBANTE</p>
+                        <h3 className="font-semibold text-text-primary">Cobro Manual (Híbrido)</h3>
+                        <p className="text-sm text-text-secondary mt-1">El asistente transfiere y el administrador aprueba el comprobante.</p>
                       </div>
-                      <label className="relative inline-flex items-center cursor-pointer">
+                      <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
                         <input 
                           type="checkbox" 
                           className="sr-only peer" 
@@ -340,19 +343,18 @@ export default function ConfigurationPage() {
                             }
                           })}
                         />
-                        <div className="w-11 h-6 bg-border-default rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-primary"></div>
+                        <div className="w-11 h-6 bg-border-strong rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-primary"></div>
                       </label>
                     </div>
 
                     {settings.payment_methods.manual.enabled && (
-                      <div className="space-y-4">
-                        <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-4 pt-4 border-t border-border-subtle">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div>
-                            <label className="block text-[11px] font-bold text-text-secondary uppercase mb-1">ALIAS BANCARIO</label>
-                            <input 
+                            <label className="block text-xs font-semibold text-text-secondary mb-1.5 uppercase tracking-wider">Alias Bancario</label>
+                            <Input 
                               type="text" 
-                              className="w-full bg-surface-white border border-border-default rounded-lg px-3 py-2 text-sm text-text-primary outline-none"
-                              placeholder="EJ: EVENTO.HANSA"
+                              placeholder="Ej: evento.hansa"
                               value={settings.payment_methods.manual.alias}
                               onChange={e => setSettings({
                                 ...settings,
@@ -364,10 +366,9 @@ export default function ConfigurationPage() {
                             />
                           </div>
                           <div>
-                            <label className="block text-[11px] font-bold text-text-secondary uppercase mb-1">CBU / CVU</label>
-                            <input 
+                            <label className="block text-xs font-semibold text-text-secondary mb-1.5 uppercase tracking-wider">CBU / CVU</label>
+                            <Input 
                               type="text" 
-                              className="w-full bg-surface-white border border-border-default rounded-lg px-3 py-2 text-sm text-text-primary outline-none"
                               placeholder="22 dígitos..."
                               value={settings.payment_methods.manual.cbu}
                               onChange={e => setSettings({
@@ -381,11 +382,10 @@ export default function ConfigurationPage() {
                           </div>
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-text-secondary uppercase mb-1">TITULAR DE LA CUENTA</label>
-                          <input 
+                          <label className="block text-xs font-semibold text-text-secondary mb-1.5 uppercase tracking-wider">Titular de la cuenta</label>
+                          <Input 
                             type="text" 
-                            className="w-full bg-surface-white border border-border-default rounded-lg px-3 py-2 text-sm text-text-primary outline-none"
-                            placeholder="NOMBRE COMPLETO O RAZÓN SOCIAL"
+                            placeholder="Nombre completo o Razón Social"
                             value={settings.payment_methods.manual.owner}
                             onChange={e => setSettings({
                               ...settings,
@@ -397,10 +397,10 @@ export default function ConfigurationPage() {
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-text-secondary uppercase mb-1">INSTRUCCIONES ESPECIALES</label>
+                          <label className="block text-xs font-semibold text-text-secondary mb-1.5 uppercase tracking-wider">Instrucciones Especiales</label>
                           <textarea 
-                            className="w-full bg-surface-white border border-border-default rounded-lg px-3 py-2 text-sm text-text-primary outline-none min-h-[80px]"
-                            placeholder="ej: Enviar comprobante con DNI en el asunto..."
+                            className="w-full bg-surface-input border border-border-input rounded-xl px-4 py-3 text-sm text-text-primary focus:border-brand-primary focus:ring-1 focus:ring-brand-primary outline-none min-h-[100px] resize-y"
+                            placeholder="Ej: Enviar comprobante con DNI en el asunto..."
                             value={settings.payment_methods.manual.instructions}
                             onChange={e => setSettings({
                               ...settings,
@@ -415,119 +415,111 @@ export default function ConfigurationPage() {
                     )}
                   </div>
 
-                  <div className="bg-semantic-error/5 border border-semantic-error/20 p-4 rounded-xl flex gap-3 text-semantic-error text-xs font-semibold">
-                    <AlertTriangle size={16} className="shrink-0 mt-0.5" />
-                    <span>ACCESO RESTRINGIDO: SÓLO EL DUEÑO Y SUPERADMIN PUEDEN MODIFICAR CONFIGURACIONES FINANCIERAS.</span>
+                  <div className="bg-semantic-warning/10 border border-semantic-warning/20 p-4 rounded-xl flex items-start gap-3 text-semantic-warning">
+                    <AlertTriangle size={18} className="shrink-0 mt-0.5" />
+                    <div className="text-sm">
+                      <p className="font-bold">Acceso restringido</p>
+                      <p className="opacity-90 mt-0.5">Sólo el dueño de la organización y los SuperAdmins pueden modificar la configuración financiera.</p>
+                    </div>
                   </div>
                   
-                  <Button disabled={saving} onClick={() => saveSettings({ payment_methods: settings.payment_methods })} className="w-full h-12 text-sm font-bold tracking-wide">
-                    {saving ? 'GUARDANDO...' : 'GUARDAR CONFIGURACIÓN'}
-                  </Button>
+                  <div className="flex justify-end pt-2 border-t border-border-default">
+                    <Button variant="primary" isLoading={saving} onClick={() => saveSettings({ payment_methods: settings.payment_methods })}>
+                      Guardar configuración
+                    </Button>
+                  </div>
                 </div>
               </div>
             )}
 
             {activeModal === 'domain' && (
-              <div className="bg-surface-base rounded-2xl w-full max-w-lg overflow-hidden border border-border-default shadow-2xl relative">
-                <button onClick={() => setActiveModal(null)} className="absolute top-6 right-6 text-text-secondary hover:text-text-primary z-20">
+              <div className="bg-surface-elevated rounded-2xl w-full max-w-xl overflow-hidden border border-border-default shadow-2xl relative">
+                <button onClick={() => setActiveModal(null)} className="absolute top-6 right-6 text-text-tertiary hover:text-text-primary z-20">
                   <X size={20} />
                 </button>
 
                 {isLocked ? (
-                  <div className="p-12 flex flex-col items-center justify-center text-center space-y-4">
-                    <div className="w-16 h-16 bg-brand-primary/10 rounded-full flex items-center justify-center mx-auto mb-2">
+                  <div className="p-12 flex flex-col items-center justify-center text-center">
+                    <div className="w-16 h-16 bg-brand-primary/10 rounded-full flex items-center justify-center mb-6">
                       <Lock className="w-8 h-8 text-brand-primary" />
                     </div>
-                    <h3 className="text-xl font-black tracking-tight text-text-primary">Función Exclusiva</h3>
-                    <p className="text-text-secondary">
-                      Configura el correo remitente de tus eventos actualizando al <strong>Plan Pro</strong> o superior.
+                    <h3 className="text-xl font-bold text-text-primary mb-2">Función Exclusiva</h3>
+                    <p className="text-text-secondary mb-8">
+                      Configura el correo remitente personalizado para tus eventos actualizando al plan Pro.
                     </p>
-                    <div className="pt-4 w-full">
-                      <Link to="/settings/billing">
-                        <Button variant="primary" className="w-full">
-                          Mejorar Plan
-                        </Button>
-                      </Link>
-                    </div>
+                    <Link to="/settings/billing" className="w-full">
+                      <Button variant="primary" className="w-full">Mejorar Plan</Button>
+                    </Link>
                   </div>
                 ) : (
                   <>
                     <div className="p-8 border-b border-border-subtle">
-                      <div className="flex items-center gap-3 text-brand-primary mb-1">
-                        <Mail size={20} />
-                        <h2 className="text-lg font-black uppercase tracking-tight">COMUNICACIONES</h2>
+                      <div className="flex items-center gap-3 text-brand-primary mb-2">
+                        <Mail size={22} />
+                        <h2 className="text-xl font-bold text-text-primary tracking-tight">Comunicaciones</h2>
                       </div>
-                      <p className="text-xs font-semibold text-text-tertiary uppercase tracking-widest">EMAIL REMITENTE Y WHATSAPP</p>
+                      <p className="text-sm text-text-secondary">Remitente de emails y notificaciones por WhatsApp.</p>
                     </div>
 
-                    <div className="p-8 space-y-8">
-                      <div className="grid grid-cols-2 gap-4">
+                    <div className="p-8 space-y-6 bg-surface-base">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                          <label className="block text-[11px] font-bold text-text-secondary uppercase mb-1">NOMBRE REMITENTE</label>
-                          <input 
+                          <label className="block text-xs font-semibold text-text-secondary mb-1.5 uppercase tracking-wider">Nombre Remitente</label>
+                          <Input 
                             type="text" 
-                            className="w-full bg-surface-white border border-border-default rounded-lg px-3 py-2.5 text-sm text-text-primary focus:border-brand-primary outline-none"
                             placeholder="Staff del Evento"
                             value={settings.sender_name}
                             onChange={e => setSettings({ ...settings, sender_name: e.target.value })}
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-text-secondary uppercase mb-1">CORREO (REPLY-TO)</label>
-                          <input 
+                          <label className="block text-xs font-semibold text-text-secondary mb-1.5 uppercase tracking-wider">Correo (Reply-To)</label>
+                          <Input 
                             type="email" 
-                            className="w-full bg-surface-white border border-border-default rounded-lg px-3 py-2.5 text-sm text-text-primary focus:border-brand-primary outline-none"
                             placeholder="info@evento.com"
                             value={settings.email_sender}
                             onChange={e => setSettings({ ...settings, email_sender: e.target.value })}
                           />
                         </div>
                       </div>
-                      <p className="text-xs text-text-tertiary mt-2">
-                        Si configuras estos campos, los correos de este evento se enviarán usando este nombre y este correo como respuesta, pero usando el motor de la organización.
+                      <p className="text-[11px] text-text-tertiary">
+                        Si configuras estos campos, los correos de este evento se enviarán usando este nombre y correo como respuesta.
                       </p>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-text-secondary uppercase mb-1">MENSAJE PERSONALIZADO DEL EVENTO</label>
+                        <label className="block text-xs font-semibold text-text-secondary mb-1.5 uppercase tracking-wider">Mensaje personalizado del evento</label>
                         <textarea 
-                          className="w-full bg-surface-white border border-border-default rounded-lg px-3 py-2.5 text-sm text-text-primary focus:border-brand-primary outline-none min-h-[100px]"
+                          className="w-full bg-surface-input border border-border-input rounded-xl px-4 py-3 text-sm text-text-primary focus:border-brand-primary focus:ring-1 focus:ring-brand-primary outline-none min-h-[100px] resize-y"
                           placeholder="Ej: Recuerda traer tu DNI y ropa cómoda..."
                           value={settings.custom_email_message}
                           onChange={e => setSettings({ ...settings, custom_email_message: e.target.value })}
                         />
-                        <p className="text-xs text-text-tertiary mt-2">
-                          Este mensaje aparecerá destacado justo debajo del texto principal y antes del Código QR en el correo de confirmación de las entradas.
+                        <p className="text-[11px] text-text-tertiary mt-2">
+                          Este mensaje aparecerá destacado en el correo de confirmación de las entradas, justo antes del código QR.
                         </p>
                       </div>
 
-                      <div className="bg-surface-overlay border border-border-default rounded-xl p-6">
-                        <div className="flex items-center justify-between mb-2">
+                      <div className="bg-surface-overlay border border-border-default rounded-xl p-5">
+                        <div className="flex items-start justify-between gap-4">
                           <div>
-                            <h3 className="font-bold text-text-primary text-sm flex items-center gap-2">
-                              NOTIFICACIONES POR WHATSAPP
-                              <span className="text-[10px] bg-brand-primary/20 text-brand-primary px-2 py-0.5 rounded-full uppercase tracking-widest font-bold">Próximamente</span>
+                            <h3 className="font-semibold text-text-primary text-sm flex items-center gap-2">
+                              Notificaciones por WhatsApp
+                              <span className="text-[10px] bg-brand-primary/10 text-brand-primary px-2 py-0.5 rounded uppercase font-bold tracking-wider">Próximamente</span>
                             </h3>
-                            <p className="text-xs text-text-secondary">ENVÍA EL QR DIRECTO AL BOLSILLO DEL ASISTENTE</p>
+                            <p className="text-xs text-text-secondary mt-1">Envía el QR directo al asistente.</p>
                           </div>
-                          <label className="relative inline-flex items-center cursor-not-allowed opacity-50">
-                            <input 
-                              type="checkbox" 
-                              className="sr-only peer" 
-                              checked={false}
-                              disabled
-                              onChange={() => {}}
-                            />
-                            <div className="w-11 h-6 bg-border-default rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
+                          <label className="relative inline-flex items-center cursor-not-allowed opacity-50 shrink-0">
+                            <input type="checkbox" className="sr-only peer" checked={false} disabled onChange={() => {}} />
+                            <div className="w-11 h-6 bg-border-strong rounded-full peer"></div>
                           </label>
                         </div>
-                        <p className="text-[10px] text-text-tertiary uppercase tracking-wider mt-2">
-                          * ESTE SERVICIO ES UN ADD-ON PREMIUM. AL ACTIVARLO ACEPTAS EL CARGO EXTRA EN TU FACTURACIÓN.
-                        </p>
                       </div>
 
-                      <Button disabled={saving} onClick={() => saveSettings({ sender_name: settings.sender_name, email_sender: settings.email_sender, custom_email_message: settings.custom_email_message, whatsapp_enabled: settings.whatsapp_enabled })} className="w-full h-12 text-sm font-bold tracking-wide">
-                        {saving ? 'GUARDANDO...' : 'GUARDAR CONFIGURACIÓN'}
-                      </Button>
+                      <div className="flex justify-end pt-4 border-t border-border-default">
+                        <Button variant="primary" isLoading={saving} onClick={() => saveSettings({ sender_name: settings.sender_name, email_sender: settings.email_sender, custom_email_message: settings.custom_email_message, whatsapp_enabled: settings.whatsapp_enabled })}>
+                          Guardar configuración
+                        </Button>
+                      </div>
                     </div>
                   </>
                 )}
@@ -535,50 +527,48 @@ export default function ConfigurationPage() {
             )}
 
             {activeModal === 'identity' && (
-              <div className="bg-surface-base rounded-2xl w-full max-w-xl overflow-hidden border border-border-default shadow-2xl relative">
-                <button onClick={() => setActiveModal(null)} className="absolute top-6 right-6 text-text-secondary hover:text-text-primary z-10">
+              <div className="bg-surface-elevated rounded-2xl w-full max-w-md overflow-hidden border border-border-default shadow-2xl relative">
+                <button onClick={() => setActiveModal(null)} className="absolute top-6 right-6 text-text-tertiary hover:text-text-primary z-10 transition-colors">
                   <X size={20} />
                 </button>
 
                 <div className="p-8 border-b border-border-subtle">
-                  <div className="flex items-center gap-3 text-brand-primary mb-1">
-                    <Palette size={20} />
-                    <h2 className="text-lg font-black uppercase tracking-tight">IDENTIDAD VISUAL</h2>
+                  <div className="flex items-center gap-3 text-brand-primary mb-2">
+                    <Palette size={22} />
+                    <h2 className="text-xl font-bold text-text-primary tracking-tight">Identidad Visual</h2>
                   </div>
-                  <p className="text-xs font-semibold text-text-tertiary uppercase tracking-widest">LOGO DE LA PÁGINA DE COMPRA</p>
+                  <p className="text-sm text-text-secondary">Logo de la página de compra y correos.</p>
                 </div>
 
-                <div className="p-8 flex gap-8">
-                  <div className="flex-1 space-y-6">
-                    <div>
-                      <label className="block text-[11px] font-bold text-text-secondary uppercase mb-3">LOGOTIPO DEL EVENTO</label>
-                      <div className="flex items-center gap-4">
-                        <div className="w-20 h-20 bg-surface-overlay rounded-xl border border-border-default flex items-center justify-center overflow-hidden shrink-0">
-                          {settings.logo_url ? (
-                            <img src={getFullLogoUrl(settings.logo_url)} alt="Logo" className="w-full h-full object-cover" />
-                          ) : (
-                            <Palette className="w-6 h-6 text-text-tertiary" />
-                          )}
-                        </div>
-                        <div className="flex-1">
-                          <input 
-                            type="file" 
-                            id="logoUpload" 
-                            className="hidden" 
-                            accept="image/*"
-                            onChange={handleLogoUpload}
-                          />
-                          <label 
-                            htmlFor="logoUpload" 
-                            className="w-full flex items-center justify-center gap-2 bg-surface-overlay hover:bg-surface-elevated border border-border-default text-text-primary font-bold text-xs py-2.5 rounded-lg cursor-pointer transition-colors"
-                          >
-                            <Upload size={14} />
-                            {uploading ? 'SUBIENDO...' : 'SUBIR DESDE DISPOSITIVO'}
-                          </label>
-                          <p className="text-[10px] text-text-tertiary mt-2 uppercase">O PEGA UNA URL EXTERNA:</p>
-                          <input 
+                <div className="p-8 flex flex-col gap-6 bg-surface-base">
+                  <div>
+                    <label className="block text-xs font-semibold text-text-secondary mb-3 uppercase tracking-wider">Logotipo del evento</label>
+                    <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
+                      <div className="w-24 h-24 bg-surface-overlay rounded-full border border-border-default flex items-center justify-center overflow-hidden shrink-0 shadow-sm">
+                        {settings.logo_url ? (
+                          <img src={getFullLogoUrl(settings.logo_url)} alt="Logo" className="w-full h-full object-cover bg-surface-white" />
+                        ) : (
+                          <Palette className="w-8 h-8 text-text-tertiary" />
+                        )}
+                      </div>
+                      <div className="flex-1 w-full space-y-3">
+                        <input 
+                          type="file" 
+                          id="logoUpload" 
+                          className="hidden" 
+                          accept="image/*"
+                          onChange={handleLogoUpload}
+                        />
+                        <label 
+                          htmlFor="logoUpload" 
+                          className="w-full flex items-center justify-center gap-2 bg-surface-overlay hover:bg-surface-hover border border-border-default text-text-primary font-semibold text-sm py-2 rounded-lg cursor-pointer transition-colors shadow-sm"
+                        >
+                          {uploading ? 'Subiendo...' : <><Upload size={16} /> Subir desde dispositivo</>}
+                        </label>
+                        <div>
+                          <p className="text-[11px] text-text-tertiary mb-1 font-medium">O usa una URL de imagen:</p>
+                          <Input 
                             type="text" 
-                            className="w-full bg-surface-white border border-border-default rounded-md px-2 py-1.5 text-xs text-text-secondary mt-1 outline-none"
                             placeholder="https://..."
                             value={settings.logo_url}
                             onChange={e => setSettings({ ...settings, logo_url: e.target.value })}
@@ -586,9 +576,11 @@ export default function ConfigurationPage() {
                         </div>
                       </div>
                     </div>
-                    
-                    <Button disabled={saving} onClick={() => saveSettings({ logo_url: settings.logo_url })} className="w-full h-12 text-sm font-bold tracking-wide">
-                      {saving ? 'GUARDANDO...' : 'GUARDAR IDENTIDAD VISUAL'}
+                  </div>
+                  
+                  <div className="flex justify-end pt-4 border-t border-border-default">
+                    <Button variant="primary" isLoading={saving} onClick={() => saveSettings({ logo_url: settings.logo_url })}>
+                      Guardar identidad
                     </Button>
                   </div>
                 </div>
@@ -602,5 +594,3 @@ export default function ConfigurationPage() {
     </div>
   );
 }
-
-

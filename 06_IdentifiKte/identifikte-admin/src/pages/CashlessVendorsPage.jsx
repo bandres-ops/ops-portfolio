@@ -7,7 +7,7 @@ import { useCashlessVendors } from '../hooks/useCashlessVendors';
 import PageErrorBanner from '../components/PageErrorBanner';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
-import { Loader } from '../components/ui/Loader';
+import { PageLoader } from '../components/ui/PageLoader';
 import { EmptyState } from '../components/ui/EmptyState';
 import { TableSkeleton } from '../components/ui/Skeleton';
 import ConfirmDialog from '../components/staff/ConfirmDialog';
@@ -125,10 +125,7 @@ export default function CashlessVendorsPage() {
 
             <div className="overflow-x-auto min-h-[400px]">
               {loading ? (
-                <div className="p-12 flex flex-col items-center justify-center text-text-secondary">
-                  <Loader className="w-8 h-8 mb-4 text-brand-primary" />
-                  <p>Cargando comercios...</p>
-                </div>
+                <PageLoader text="Cargando comercios..." />
               ) : filteredVendors.length === 0 ? (
                 <div className="p-12 flex flex-col items-center justify-center text-text-secondary">
                   <Store className="w-12 h-12 mb-4 opacity-20" />

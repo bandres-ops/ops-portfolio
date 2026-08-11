@@ -31,6 +31,8 @@ import {
   calculateTotal,
 } from '../utils/registrationFormSchema';
 import { useApi } from '../hooks/useApi';
+import { toast } from 'react-hot-toast';
+import { PageLoader } from '../components/ui/PageLoader';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { SEO } from '../components/ui/SEO';
@@ -522,12 +524,7 @@ export default function PublicEventPage() {
   }, [schema]);
 
   if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-screen gap-4 bg-surface-overlay p-8 text-center text-text-secondary">
-        <Loader2 size={32} className="animate-spin text-brand-primary" />
-        <p>Cargando información del evento...</p>
-      </div>
-    );
+    return <PageLoader text="Cargando información del evento..." />;
   }
 
   if (error || !event || !schema) {

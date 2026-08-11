@@ -13,6 +13,7 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Badge } from '../components/ui/Badge';
 import { EmptyState } from '../components/ui/EmptyState';
+import { PageLoader } from '../components/ui/PageLoader';
 
 const STATUS_BADGE = {
   active: { label: 'Activo', variant: 'success' },
@@ -173,9 +174,7 @@ export default function SuperAdminPage() {
           </div>
 
           {loading ? (
-            <div className="flex flex-col items-center justify-center py-8 text-text-tertiary">
-              Cargando eventos...
-            </div>
+            <PageLoader text="Cargando eventos..." />
           ) : events.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-8 text-text-tertiary">
               <EmptyState icon={Calendar} title="Sin eventos" message="Aún no se ha creado ningún evento." />

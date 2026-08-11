@@ -7,6 +7,7 @@ import { getErrorMessage } from '../utils/errorHandler';
 import { useToast } from '../context/ToastContext';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
+import { PageLoader } from '../components/ui/PageLoader';
 import { CreditCard, Mail, Palette, AlertTriangle, Key, Activity, Upload, X, Lock } from 'lucide-react';
 
 const MODULES = [
@@ -163,8 +164,8 @@ export default function ConfigurationPage() {
   if (loading) return (
     <div className="flex h-screen bg-surface-base">
       <Sidebar eventId={eventId} />
-      <div className="flex-1 flex items-center justify-center">
-        <p className="text-text-tertiary">Cargando...</p>
+      <div className="flex-1 flex flex-col items-center justify-center">
+        <PageLoader text="Cargando configuración..." />
       </div>
     </div>
   );

@@ -17,6 +17,7 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Loader } from '../components/ui/Loader';
+import { PageLoader } from '../components/ui/PageLoader';
 import { MapSearch } from '../components/ui/MapSearch';
 
 
@@ -594,10 +595,7 @@ export default function OperationalMapPage() {
             </div>
 
             {loading ? (
-              <div className="flex flex-col items-center justify-center h-48 text-text-tertiary">
-                <Loader className="w-8 h-8 mb-4" />
-                <p>Cargando datos...</p>
-              </div>
+              <PageLoader text="Cargando datos..." />
             ) : (
               <div className="flex flex-col gap-3 overflow-y-auto pr-1">
                 {activeTab === 'staff' && viewLocations.map((location) => {

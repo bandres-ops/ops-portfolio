@@ -182,7 +182,7 @@ export default function SaaSSuperAdminPage() {
         <PageErrorBanner message={error} onRetry={loadData} />
 
         {loading ? (
-          <div className="text-center py-20">Cargando métricas...</div>
+          <PageLoader text="Cargando métricas..." />
         ) : (
           <>
             {metrics && (

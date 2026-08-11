@@ -20,6 +20,7 @@ import {
   Wallet,
   PlusCircle,
 } from 'lucide-react';
+import { PageLoader } from '../components/ui/PageLoader';
 
 const numberFormatter = new Intl.NumberFormat('es-AR');
 
@@ -419,10 +420,7 @@ export default function FinancialDashboardPage() {
         <PageErrorBanner message={error} onRetry={() => setRefreshKey((value) => value + 1)} />
 
         {loading ? (
-          <div className="flex flex-col items-center justify-center h-64 text-text-tertiary">
-            <Loader className="w-8 h-8 mb-4" />
-            <p>Cargando dashboard financiero...</p>
-          </div>
+          <PageLoader text="Cargando dashboard financiero..." />
         ) : report ? (
           <>
             <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">

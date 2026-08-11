@@ -20,6 +20,7 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Card } from '../components/ui/Card';
 import { Loader } from '../components/ui/Loader';
+import { PageLoader } from '../components/ui/PageLoader';
 import { TableSkeleton } from '../components/ui/Skeleton';
 
 export default function StaffManagementPage() {
@@ -165,10 +166,7 @@ export default function StaffManagementPage() {
 
         <Card className="flex flex-col">
           {loading ? (
-            <div className="flex flex-col items-center justify-center h-64 text-text-tertiary">
-              <Loader className="w-8 h-8 mb-4" />
-              <p>Cargando lista de staff...</p>
-            </div>
+            <PageLoader text="Cargando lista de staff..." />
           ) : (
             <StaffTable
               staffList={filteredStaff}

@@ -57,6 +57,7 @@ import FieldEditorModal from '../components/forms/FieldEditorModal';
 import SortableFieldCard from '../components/forms/SortableFieldCard';
 import CouponsConfigModal from '../components/forms/CouponsConfigModal';
 import { Tag as TagIcon } from 'lucide-react';
+import { PageLoader } from '../components/ui/PageLoader';
 
 export default function EventFormBuilderPage() {
   const { eventId } = useParams();
@@ -257,10 +258,7 @@ export default function EventFormBuilderPage() {
       <div className="flex min-h-screen bg-surface-overlay">
         <Sidebar eventId={eventId} />
         <main className="flex-1 min-w-0 p-4 md:p-8 flex items-center justify-center">
-          <div className="flex items-center gap-3 px-6 py-4 bg-surface-white rounded-xl shadow-sm border border-border-light text-text-secondary font-medium">
-            <Loader2 size={18} className="animate-spin text-brand-primary" />
-            Cargando constructor...
-          </div>
+          <PageLoader text="Cargando constructor..." />
         </main>
       </div>
     );

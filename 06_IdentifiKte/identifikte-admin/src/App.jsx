@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { SessionTimeout } from './components/layout/SessionTimeout';
 import { ToastProvider } from './context/ToastContext';
 import { canAccessScanner, getLandingRoute, hasAllPermissions, canUseCashless } from './utils/access';
+import { PageLoader } from './components/ui/PageLoader';
 
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
@@ -33,7 +34,7 @@ const OrgDomainPage = lazy(() => import('./pages/settings/OrgDomainPage'));
 const MercadoPagoCallbackPage = lazy(() => import('./pages/settings/MercadoPagoCallbackPage'));
 
 function LoadingScreen() {
-  return <div style={{ padding: '2rem', textAlign: 'center' }}>Cargando...</div>;
+  return <PageLoader text="Verificando sesión..." />;
 }
 
 function ProtectedRoute({ children, scope, permissions = [], requireStaffSession = false, requireCashless = false }) {

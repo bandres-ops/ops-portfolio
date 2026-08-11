@@ -16,24 +16,24 @@ export const Button = forwardRef(
     ref
   ) => {
     const baseClasses =
-      'inline-flex items-center justify-center rounded-xl font-bold tracking-wide transition-all duration-300 ease-out outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none';
+      'inline-flex items-center justify-center font-semibold tracking-normal transition-all duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-brand-green focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none border border-transparent';
 
     const variantClasses = {
       primary:
-        'bg-brand-primary text-text-inverse hover:bg-brand-primary/90 hover:shadow-md border border-transparent shadow-sm',
+        'bg-brand-green text-brand-black-deep hover:bg-brand-green-start shadow-sm',
       secondary:
-        'bg-surface-elevated text-text-primary hover:bg-surface-overlay active:bg-surface-sunken border border-border-default shadow-sm hover:shadow',
+        'bg-surface-elevated text-text-primary hover:bg-surface-overlay active:bg-surface-sunken border-border-default',
       ghost:
-        'bg-transparent text-text-primary hover:bg-surface-elevated active:bg-surface-overlay border border-transparent',
+        'bg-transparent text-text-primary hover:bg-surface-elevated active:bg-surface-overlay',
       destructive:
-        'bg-semantic-error text-text-inverse hover:bg-semantic-error/90 hover:shadow-md border border-transparent shadow-sm',
+        'bg-semantic-error text-text-inverse hover:bg-semantic-error/90 shadow-sm',
       danger:
-        'bg-semantic-error text-text-inverse hover:bg-semantic-error/90 hover:shadow-md border border-transparent shadow-sm',
+        'bg-semantic-error text-text-inverse hover:bg-semantic-error/90 shadow-sm',
     };
 
     const sizeClasses = {
-      compact: 'h-9 px-4 text-sm gap-2',
-      default: 'h-12 px-6 text-[15px] gap-2.5',
+      compact: 'h-10 px-4 text-sm rounded-[9px] gap-2',
+      default: 'h-12 px-6 text-[15px] rounded-xl gap-2.5',
     };
 
     const loadingSpinner = (

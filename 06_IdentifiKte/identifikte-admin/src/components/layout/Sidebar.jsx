@@ -173,16 +173,16 @@ export const Sidebar = ({ eventId, className = '' }) => {
         />
       )}
 
-      <aside className={`fixed md:relative inset-y-0 right-0 md:right-auto md:left-0 z-[70] transform ${isMobileOpen ? 'translate-x-0' : 'translate-x-full'} md:translate-x-0 transition-transform duration-300 flex flex-col w-64 h-[100dvh] md:h-full bg-surface-base border-l md:border-l-0 md:border-r border-border-default shadow-2xl md:shadow-none ${className}`}>
+      <aside className={`fixed md:relative inset-y-0 right-0 md:right-auto md:left-0 z-[70] transform ${isMobileOpen ? 'translate-x-0' : 'translate-x-full'} md:translate-x-0 transition-transform duration-300 flex flex-col w-64 h-[100dvh] md:h-full bg-brand-black border-l md:border-l-0 md:border-r border-surface-elevated/10 shadow-2xl md:shadow-none ${className}`}>
         {/* Mobile Close Button */}
         <button
           onClick={() => setIsMobileOpen(false)}
-          className="md:hidden absolute top-4 right-4 p-2 text-text-secondary hover:text-text-primary rounded-full hover:bg-surface-overlay"
+          className="md:hidden absolute top-4 right-4 p-2 text-text-tertiary hover:text-white rounded-full hover:bg-white/10"
         >
           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         </button>
       <div className="p-6 pb-2">
-        <h1 className="text-xl font-bold text-text-primary tracking-tight flex items-center gap-2.5">
+        <h1 className="text-xl font-bold text-white tracking-tight flex items-center gap-2.5">
           <img src={logo} alt="IdentifiKte logo" className="w-8 h-8" />
           IdentifiKte
         </h1>
@@ -190,15 +190,15 @@ export const Sidebar = ({ eventId, className = '' }) => {
 
       <div className="px-6 py-4 mb-2 flex items-center gap-3">
         {branding?.logo_url && !imgError ? (
-          <img src={branding.logo_url} alt="Workspace Logo" className="w-10 h-10 rounded-full object-cover border border-border-default bg-surface-base" onError={() => setImgError(true)} />
+          <img src={branding.logo_url} alt="Workspace Logo" className="w-10 h-10 rounded-full object-cover border border-white/10 bg-brand-black" onError={() => setImgError(true)} />
         ) : (
-          <div className="w-10 h-10 rounded-full bg-brand-primary text-text-inverse flex items-center justify-center font-bold text-lg shrink-0">
+          <div className="w-10 h-10 rounded-full bg-brand-green text-brand-black-deep flex items-center justify-center font-bold text-lg shrink-0">
             {user?.fullName?.[0] || 'U'}
           </div>
         )}
         <div className="overflow-hidden">
-          <div className="font-semibold text-text-primary text-sm truncate">{user?.fullName || 'Usuario'}</div>
-          <div className="text-xs text-text-secondary capitalize truncate">{user?.role}</div>
+          <div className="font-semibold text-white text-sm truncate">{user?.fullName || 'Usuario'}</div>
+          <div className="text-xs text-text-tertiary capitalize truncate">{user?.role}</div>
         </div>
       </div>
 
@@ -209,10 +209,10 @@ export const Sidebar = ({ eventId, className = '' }) => {
             to={to}
             end
             className={({ isActive }) =>
-              `flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-all duration-fast ease-standard outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-1 focus-visible:ring-offset-surface-base ${
+              `flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-all duration-150 outline-none ${
                 isActive 
-                  ? 'bg-surface-elevated text-brand-primary shadow-sm' 
-                  : 'text-text-secondary hover:text-text-primary hover:bg-surface-overlay'
+                  ? 'bg-brand-green/10 text-brand-green shadow-sm' 
+                  : 'text-text-tertiary hover:text-white hover:bg-white/5'
               }`
             }
           >

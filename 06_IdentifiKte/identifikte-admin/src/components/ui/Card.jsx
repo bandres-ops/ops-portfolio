@@ -2,15 +2,15 @@ import { forwardRef } from 'react';
 
 export const Card = forwardRef(
   ({ className = '', elevated = false, hover = false, ...props }, ref) => {
-    const baseClasses = 'rounded-[20px] border bg-surface-base text-text-primary overflow-hidden';
+    const baseClasses = 'rounded-2xl border bg-surface-base text-text-primary overflow-hidden';
     let elevationClasses = '';
     
     if (elevated) {
-      elevationClasses = 'border-border-subtle bg-surface-elevated shadow-premium';
-      if (hover) elevationClasses += ' hover:shadow-premium-hover transition-all duration-300 ease-out hover:-translate-y-1.5';
+      elevationClasses = 'border-border-subtle bg-surface-elevated shadow-sm';
+      if (hover) elevationClasses += ' hover:shadow transition-all duration-150 ease-out hover:-translate-y-0.5';
     } else {
       elevationClasses = 'shadow-sm border-border-default';
-      if (hover) elevationClasses += ' hover:shadow-lg hover:border-border-strong transition-all duration-300 ease-out hover:-translate-y-1';
+      if (hover) elevationClasses += ' hover:shadow hover:border-border-strong transition-all duration-150 ease-out hover:-translate-y-0.5';
     }
 
     return (

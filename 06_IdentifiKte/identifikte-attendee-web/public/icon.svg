@@ -1,15 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
-  <!-- Rounded green background -->
-  <rect width="200" height="200" rx="48" ry="48" fill="#1B9E72"/>
-  
-  <!-- Left bars -->
-  <rect x="46" y="50" width="12" height="100" fill="#111111"/>
-  <rect x="70" y="50" width="12" height="100" fill="#111111"/>
-  
-  <!-- Center circle (ring) -->
-  <circle cx="100" cy="100" r="12" stroke="#111111" stroke-width="10"/>
-  
-  <!-- Right bars -->
-  <rect x="118" y="50" width="12" height="100" fill="#111111"/>
-  <rect x="142" y="50" width="12" height="100" fill="#111111"/>
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" fill="#000000" />
+  <rect x="64" y="64" width="384" height="384" rx="96" stroke="#00E676" stroke-width="24" fill="none" />
+  <rect x="116" y="136" width="28" height="240" fill="#00E676" />
+  <rect x="172" y="136" width="28" height="240" fill="#00E676" />
+  <circle cx="256" cy="256" r="24" fill="#00E676" />
+  <rect x="312" y="136" width="28" height="240" fill="#00E676" />
+  <rect x="368" y="136" width="28" height="240" fill="#00E676" />
 </svg>

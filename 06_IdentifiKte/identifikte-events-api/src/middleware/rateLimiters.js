@@ -83,7 +83,7 @@ const checkoutRateLimiter = createLimiter({
 // Protects public file upload endpoint.
 const uploadRateLimiter = createLimiter({
   windowMs: 60 * 1000,
-  limit: 10,
+  limit: 5,
   message: 'Too many upload requests. Please wait a minute before trying again.',
   prefix: 'rl:upload:',
 });

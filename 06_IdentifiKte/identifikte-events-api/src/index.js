@@ -89,8 +89,7 @@ app.set('io', io);
 io.use((socket, next) => {
   const token =
     socket.handshake.auth?.token ||
-    socket.handshake.headers.authorization?.split(' ')[1] ||
-    socket.handshake.query?.token;
+    socket.handshake.headers.authorization?.split(' ')[1];
 
   verifyAccessToken(token)
     .then((user) => {

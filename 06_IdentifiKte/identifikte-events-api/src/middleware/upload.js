@@ -97,7 +97,7 @@ const validateMagicBytes = (req, res, next) => {
 
 const uploadMiddleware = multer({
   storage: storage,
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB
+  limits: { fileSize: 2 * 1024 * 1024 }, // 2 MB
   fileFilter,
 });
 

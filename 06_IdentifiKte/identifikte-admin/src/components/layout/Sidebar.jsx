@@ -196,11 +196,13 @@ export const Sidebar = ({ eventId, className = '' }) => {
         </button>
 
         <div className={`flex items-center p-5 pb-3 ${isCollapsed ? 'justify-center px-3' : ''}`}>
-          <img 
-            src="/logo-identifikte.png" 
-            alt="IdentifiKte" 
-            className={`shrink-0 mix-blend-screen ${isCollapsed ? 'w-7 h-7 object-cover object-left' : 'h-7 w-auto object-contain'}`} 
-          />
+          <div className={`${isCollapsed ? 'w-10 h-10 overflow-hidden' : 'h-10'} flex items-center justify-start shrink-0 mix-blend-screen`}>
+            <img 
+              src="/logo-identifikte.png" 
+              alt="IdentifiKte" 
+              className={`h-10 w-auto max-w-none ${isCollapsed ? 'object-cover object-left' : 'object-contain'}`} 
+            />
+          </div>
         </div>
 
         {/* ── Workspace / User ── */}

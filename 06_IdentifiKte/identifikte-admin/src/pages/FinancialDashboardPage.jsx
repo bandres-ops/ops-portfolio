@@ -102,10 +102,10 @@ function MonthlyBars({ items, currency = 'ARS' }) {
 
   if (!items || items.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-[350px] bg-surface-base text-text-secondary text-sm rounded-xl">
+      <div className="flex flex-col items-center justify-center h-[300px] bg-surface-base text-text-secondary text-sm rounded-xl">
         <TrendingUp size={32} className="mb-3 text-text-tertiary" />
         <p className="font-semibold text-text-primary">Todavía no hay datos suficientes</p>
-        <p className="text-xs text-text-tertiary mt-1">El gráfico se generará al registrar ingresos.</p>
+        <p className="text-xs text-text-tertiary mt-1">Los ingresos aparecerán cuando existan movimientos.</p>
       </div>
     );
   }
@@ -120,6 +120,7 @@ function MonthlyBars({ items, currency = 'ARS' }) {
     let name = item.label || formatMonthLabel(item.month);
     if (!Number.isNaN(d.getTime())) {
       name = new Intl.DateTimeFormat('es-AR', { month: 'short', year: '2-digit' }).format(d).replace('.', '');
+      name = name.charAt(0).toUpperCase() + name.slice(1);
     }
     return {
       name,
@@ -132,7 +133,7 @@ function MonthlyBars({ items, currency = 'ARS' }) {
 
   if (allZero && data.length > 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-[350px] bg-surface-base text-text-secondary text-sm rounded-xl">
+      <div className="flex flex-col items-center justify-center h-[300px] bg-surface-base text-text-secondary text-sm rounded-xl">
         <TrendingUp size={32} className="mb-3 text-text-tertiary" />
         <p className="font-semibold text-text-primary">Sin ingresos registrados</p>
         <p className="text-xs text-text-tertiary mt-1">Aún no hay movimientos en este período.</p>
@@ -177,56 +178,75 @@ function MonthlyBars({ items, currency = 'ARS' }) {
     return null;
   };
 
+  const renderLegend = () => (
+    <div className="flex items-center justify-end gap-5 text-[11px] font-semibold text-text-secondary mb-2 md:mb-0">
+      <div className="flex items-center gap-2">
+        <div className="w-2.5 h-2.5 rounded-sm bg-brand-green" />
+        <span>Cobrado</span>
+      </div>
+      <div className="flex items-center gap-2">
+        <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: '#D99016' }} />
+        <span>Pendiente</span>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="flex flex-col w-full">
-      <div className="flex justify-end mb-4">
-        <div className="flex bg-surface-base border border-border-default rounded-lg p-0.5">
-          {[6, 12, 'all'].map(p => (
-            <button
-              key={p}
-              onClick={() => setPeriod(p)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
-                period === p ? 'bg-surface-elevated text-white shadow-sm' : 'text-text-tertiary hover:text-text-secondary'
-              }`}
-            >
-              {p === 'all' ? 'Histórico' : `${p} meses`}
-            </button>
-          ))}
+    <div className="flex flex-col w-full h-full">
+      {/* ── Header Compartido ── */}
+      <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-4">
+        <div>
+          <h2 className="text-base font-semibold text-text-primary">Evolución mensual</h2>
+          <p className="text-xs text-text-secondary mt-1">Ingresos cobrados vs pendientes en el tiempo.</p>
+        </div>
+        <div className="flex flex-col md:items-end gap-2 shrink-0">
+          <div className="flex bg-surface-base border border-border-default rounded-lg p-0.5 self-start md:self-auto">
+            {[6, 12, 'all'].map(p => (
+              <button
+                key={p}
+                onClick={() => setPeriod(p)}
+                className={`px-3 py-1 text-[11px] font-bold rounded-md transition-colors ${
+                  period === p ? 'bg-surface-elevated text-white shadow-sm' : 'text-text-tertiary hover:text-text-secondary'
+                }`}
+              >
+                {p === 'all' ? 'Histórico' : `${p} meses`}
+              </button>
+            ))}
+          </div>
+          <div className="hidden md:block">{renderLegend()}</div>
         </div>
       </div>
-      <div className="h-[320px] w-full">
+      <div className="md:hidden">{renderLegend()}</div>
+
+      {/* ── Gráfico ── */}
+      <div className="h-[280px] md:h-[320px] w-full mt-2 relative">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={data} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
+          <ComposedChart data={data} margin={{ top: 20, right: 25, left: 10, bottom: 20 }}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#25292B" />
             <XAxis 
               dataKey="name" 
               axisLine={false} 
               tickLine={false} 
-              tick={{ fill: '#929A9D', fontSize: 11, fontWeight: 500 }} 
+              tick={{ fill: '#929A9D', fontSize: 10, fontWeight: 600 }} 
               dy={15}
-              className="capitalize"
               minTickGap={15}
             />
             <YAxis 
               axisLine={false} 
               tickLine={false} 
-              tick={{ fill: '#929A9D', fontSize: 11, fontWeight: 500 }}
+              tick={{ fill: '#929A9D', fontSize: 10, fontWeight: 600 }}
               tickFormatter={(value) => `$${value >= 1000000 ? (value/1000000).toFixed(value % 1000000 === 0 ? 0 : 1).replace('.', ',') + 'M' : value >= 1000 ? (value/1000).toFixed(0) + 'k' : value}`}
               dx={-10}
-              width={65}
+              width={55}
+              domain={[0, 'dataMax']}
+              scale="linear"
             />
             <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(255,255,255,0.02)' }} />
-            <Legend 
-              verticalAlign="top" 
-              align="right" 
-              wrapperStyle={{ paddingBottom: '20px', fontSize: '12px', fontWeight: 500, color: '#929A9D' }} 
-              iconType="circle" 
-            />
             <Bar 
               dataKey="Cobrado" 
               fill="#00E887" 
-              radius={[4, 4, 0, 0]}
-              maxBarSize={40}
+              radius={[6, 6, 0, 0]}
+              maxBarSize={30}
             />
             <Line 
               type="monotone" 
@@ -435,12 +455,6 @@ export default function FinancialDashboardPage() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
               {/* Chart (takes 2 or 3 columns depending on categories) */}
               <div className={`${(!isEventView || categoryCards.length === 0) ? 'lg:col-span-3' : 'lg:col-span-2'} bg-surface-overlay border border-border-default rounded-xl p-6`}>
-                <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-2">
-                  <div>
-                    <h2 className="text-base font-semibold text-text-primary">Evolución mensual</h2>
-                    <p className="text-xs text-text-secondary mt-1">Ingresos cobrados vs pendientes en el tiempo.</p>
-                  </div>
-                </div>
                 <MonthlyBars items={monthlyCards} currency={report?.summary?.currency} />
               </div>
 

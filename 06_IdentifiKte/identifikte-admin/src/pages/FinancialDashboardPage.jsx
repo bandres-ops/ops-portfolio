@@ -6,36 +6,20 @@ import api from '../services/api';
 import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
 import PageErrorBanner from '../components/PageErrorBanner';
-import { Button } from '../components/ui/Button';
-import {
-  ArrowUpRight,
-  CalendarDays,
-  DollarSign,
-  Download,
-  ReceiptText,
-  Ticket,
-  TrendingUp,
-  Wallet,
-  PlusCircle,
-  FileSpreadsheet,
-  FileText
-} from 'lucide-react';
-import { PageLoader } from '../components/ui/PageLoader';
-import { StatStrip } from '../components/ui/StatStrip';
+import React, { useEffect, useMemo, useState } from 'react';
+import { DollarSign, Wallet, TrendingUp, Search, CalendarDays, Ticket, ReceiptText, PlusCircle, FileText, FileSpreadsheet, ChevronLeft } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { Link, useNavigate } from 'react-router-dom';
+import Sidebar from '../components/layout/Sidebar';
 import { PageHeader } from '../components/ui/PageHeader';
+import { PageLoader } from '../components/ui/PageLoader';
+import { PageErrorBanner } from '../components/ui/PageErrorBanner';
 import { EmptyState } from '../components/ui/EmptyState';
-
-import {
-  ComposedChart,
-  Bar,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Legend
-} from 'recharts';
+import { StatStrip } from '../components/ui/StatStrip';
+import { MetricBars } from '../components/ui/MetricBars';
+import { GlobalEventsTable } from '../components/ui/GlobalEventsTable';
+import { useToast } from '../context/ToastContext';
+import api from '../services/api';
 
 const numberFormatter = new Intl.NumberFormat('es-AR');
 
@@ -97,7 +81,7 @@ function MetricBars({ items, labelKey, valueKey, noteKey, noteFormatter, colorCl
   );
 }
 
-function MonthlyBars({ items, currency = 'ARS' }) {
+function MonthlyBars({ items, currency = 'ARS', title = 'Evolución mensual', subtitle = 'Ingresos cobrados vs pendientes en el tiempo.' }) {
   const [period, setPeriod] = useState(12);
 
   if (!items || items.length === 0) {
@@ -196,8 +180,8 @@ function MonthlyBars({ items, currency = 'ARS' }) {
       {/* ── Header Compartido ── */}
       <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-4">
         <div>
-          <h2 className="text-base font-semibold text-text-primary">Evolución mensual</h2>
-          <p className="text-xs text-text-secondary mt-1">Ingresos cobrados vs pendientes en el tiempo.</p>
+          <h2 className="text-base font-semibold text-text-primary">{title}</h2>
+          <p className="text-xs text-text-secondary mt-1">{subtitle}</p>
         </div>
         <div className="flex flex-col md:items-end gap-2 shrink-0">
           <div className="flex bg-surface-base border border-border-default rounded-lg p-0.5 self-start md:self-auto">
@@ -378,7 +362,16 @@ export default function FinancialDashboardPage() {
         {/* ── Header ── */}
         <PageHeader
           badge={isEventView ? 'Reporte del evento' : 'Reporte global'}
-          title={<span className="text-white">{scopeTitle}</span>}
+          title={
+            <div className="flex items-center gap-3">
+              {isEventView && (
+                <Link to="/reports" className="text-text-tertiary hover:text-white transition-colors bg-surface-overlay/50 p-1.5 rounded-md border border-border-default hover:bg-surface-elevated">
+                  <ChevronLeft size={20} />
+                </Link>
+              )}
+              <span className="text-white">{scopeTitle}</span>
+            </div>
+          }
           subtitle={<span className="text-white/70">{scopeSubtitle}</span>}
           className="mb-8"
           actions={
@@ -474,7 +467,12 @@ export default function FinancialDashboardPage() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
               {/* Chart (takes 2 or 3 columns depending on categories) */}
               <div className={`${(!isEventView || categoryCards.length === 0) ? 'lg:col-span-3' : 'lg:col-span-2'} bg-surface-overlay border border-border-default rounded-xl p-6`}>
-                <MonthlyBars items={monthlyCards} currency={report?.summary?.currency} />
+                <MonthlyBars 
+                  items={monthlyCards} 
+                  currency={report?.summary?.currency} 
+                  title={isEventView ? `Evolución de ingresos del evento` : 'Evolución consolidada'}
+                  subtitle={isEventView ? 'Ingresos cobrados vs pendientes en el tiempo para este evento.' : 'Ingresos cobrados vs pendientes consolidados de todos tus eventos.'}
+                />
               </div>
 
               {/* Categories Breakdown */}
@@ -500,7 +498,7 @@ export default function FinancialDashboardPage() {
             </div>
 
             {/* ── Addons Table ── */}
-            {report.addons?.details?.length > 0 && (
+            {isEventView && report.addons?.details?.length > 0 && (
               <div className="bg-surface-overlay border border-border-default rounded-xl overflow-hidden mb-8 flex flex-col">
                 <div className="p-5 border-b border-border-subtle bg-surface-elevated">
                   <h2 className="text-base font-semibold text-text-primary flex items-center gap-2">
@@ -569,55 +567,7 @@ export default function FinancialDashboardPage() {
 
             {/* ── Global Events Breakdown (Superadmin) ── */}
             {!isEventView && (
-              <div className="bg-surface-overlay border border-border-default rounded-xl overflow-hidden flex flex-col">
-                <div className="p-5 border-b border-border-subtle bg-surface-elevated">
-                  <h2 className="text-base font-semibold text-text-primary">Detalle por evento</h2>
-                  <p className="text-xs text-text-secondary mt-1">Ingresos y entradas vendidas globalmente.</p>
-                </div>
-
-                {report.events.length === 0 ? (
-                  <EmptyState icon={CalendarDays} title="Sin eventos" message="No hay eventos para mostrar." compact />
-                ) : (
-                  <div className="overflow-x-auto" ref={parentRef} style={{ maxHeight: '400px' }}>
-                    <table className="w-full text-sm text-left">
-                      <thead className="bg-surface-base border-b border-border-default sticky top-0 z-10">
-                        <tr>
-                          <th className="px-5 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider">Evento</th>
-                          <th className="px-5 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider text-right">Inscripciones (Pagadas)</th>
-                          <th className="px-5 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider text-right">Pendientes</th>
-                          <th className="px-5 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider text-right">Recaudación</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border-subtle">
-                        {rowVirtualizer.getVirtualItems().map((virtualRow) => {
-                          const event = report.events[virtualRow.index];
-                          return (
-                            <tr
-                              key={virtualRow.index}
-                              ref={rowVirtualizer.measureElement}
-                              data-index={virtualRow.index}
-                              className="hover:bg-surface-hover transition-colors"
-                            >
-                              <td className="px-5 py-3 font-semibold text-text-primary">
-                                {event.eventName}
-                              </td>
-                              <td className="px-5 py-3 text-right font-medium text-text-primary">
-                                {formatCount(event.ticketsSold)}
-                              </td>
-                              <td className="px-5 py-3 text-right text-text-secondary">
-                                {formatCount(event.ticketsPending)}
-                              </td>
-                              <td className="px-5 py-3 text-right font-bold text-semantic-success">
-                                {formatMoney(event.income, report?.summary?.currency)}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
+              <GlobalEventsTable events={report.events} currency={report?.summary?.currency} />
             )}
           </>
         ) : (

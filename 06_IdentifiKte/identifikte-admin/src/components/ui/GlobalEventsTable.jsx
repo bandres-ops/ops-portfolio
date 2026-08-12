@@ -2,7 +2,20 @@ import { useState, useMemo } from 'react';
 import { CalendarDays, ArrowUpDown, ExternalLink, Search } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { EmptyState } from './EmptyState';
-import { formatMoney, formatCount } from '../../utils/formatters';
+
+const numberFormatter = new Intl.NumberFormat('es-AR');
+
+const formatMoney = (value, currency = 'ARS', fractionDigits = 0) => {
+  const locales = { ARS: 'es-AR', MXN: 'es-MX', COP: 'es-CO', CLP: 'es-CL', USD: 'en-US', EUR: 'es-ES' };
+  return new Intl.NumberFormat(locales[currency] || 'es-AR', {
+    style: 'currency',
+    currency: currency || 'ARS',
+    maximumFractionDigits: fractionDigits,
+    minimumFractionDigits: fractionDigits,
+  }).format(Number(value || 0));
+};
+
+const formatCount = (value) => numberFormatter.format(Number(value || 0));
 
 export function GlobalEventsTable({ events = [], currency = 'ARS' }) {
   const navigate = useNavigate();

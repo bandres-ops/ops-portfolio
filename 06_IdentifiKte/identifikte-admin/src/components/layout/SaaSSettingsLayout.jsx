@@ -10,11 +10,13 @@ const SETTINGS_TABS = [
 
 export default function SaaSSettingsLayout() {
   return (
-    <div className="flex h-screen bg-surface-overlay overflow-hidden">
+    <div className="flex h-screen bg-surface-base overflow-hidden relative">
+      {/* Brand petrol top banner */}
+      <div className="absolute top-0 left-0 right-0 h-[240px] bg-brand-petrol pointer-events-none z-0 border-b border-border-default" />
       <Sidebar />
-      <main className="flex-1 flex flex-col h-screen overflow-hidden">
+      <main className="flex-1 flex flex-col h-screen overflow-hidden relative z-10">
         
-        <header className="px-8 py-6 border-b border-border-subtle bg-surface-base shrink-0">
+        <header className="px-8 py-6 border-b border-border-subtle bg-transparent shrink-0">
           <div className="flex items-center gap-3 mb-2">
             <div className="w-10 h-10 rounded-full bg-brand-primary/10 text-brand-primary flex items-center justify-center">
               <Settings size={20} />
@@ -45,7 +47,7 @@ export default function SaaSSettingsLayout() {
           </nav>
         </header>
 
-        <div className="flex-1 overflow-y-auto p-8 bg-surface-overlay">
+        <div className="flex-1 overflow-y-auto p-8 custom-scrollbar">
           <div className="max-w-4xl mx-auto">
             <Outlet />
           </div>

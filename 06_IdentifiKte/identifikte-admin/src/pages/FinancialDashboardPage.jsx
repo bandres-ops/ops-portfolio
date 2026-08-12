@@ -365,7 +365,6 @@ export default function FinancialDashboardPage() {
         
         {/* ── Header ── */}
         <PageHeader
-          badge={isEventView ? 'Reporte del evento' : 'Reporte global'}
           title={
             <div className="flex items-center gap-3">
               <span className="text-white">{scopeTitle}</span>

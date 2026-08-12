@@ -185,10 +185,12 @@ export default function ConfigurationPage() {
   const activeModulesCount = MODULES.filter(m => m.active).length;
 
   return (
-    <div className="flex h-screen bg-surface-base page-transition-enter overflow-hidden">
+    <div className="flex h-screen bg-surface-base page-transition-enter overflow-hidden relative">
+      {/* Brand petrol top banner */}
+      <div className="absolute top-0 left-0 right-0 h-[240px] bg-brand-petrol pointer-events-none z-0 border-b border-border-default" />
       <Sidebar eventId={eventId} />
       
-      <main className="flex-1 min-w-0 overflow-y-auto p-5 md:p-8">
+      <main className="flex-1 min-w-0 overflow-y-auto p-5 md:p-8 relative z-10 custom-scrollbar">
         
         <PageHeader
           badge="Ajustes Avanzados"

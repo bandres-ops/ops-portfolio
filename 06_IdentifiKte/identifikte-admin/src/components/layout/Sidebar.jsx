@@ -224,7 +224,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
         {/* ── Collapse toggle (Desktop only) ── */}
         <button 
           onClick={() => setIsCollapsed(!isCollapsed)}
-          className="hidden md:flex absolute top-1/2 -translate-y-1/2 -right-3 z-10 w-6 h-6 bg-[#1D2022] hover:bg-[#25292B] border border-[#303538] text-[#929A9D] hover:text-[#F4F6F5] focus:border-[#00E887] focus:outline-none items-center justify-center rounded-full transition-all duration-200 before:absolute before:-inset-3 shadow-sm hover:shadow-md"
+          className="hidden md:flex absolute top-1/2 -translate-y-1/2 -right-3 z-10 w-6 h-6 bg-[#1D2022] hover:bg-[#25292B] border border-[#303538] text-[#929A9D] hover:text-[#F4F6F5] focus:border-[#00E887] focus:outline-none items-center justify-center rounded-md transition-all duration-200 before:absolute before:-inset-3 shadow-sm hover:shadow-md"
           title={isCollapsed ? "Expandir menú" : "Contraer menú"}
           aria-label={isCollapsed ? "Expandir menú" : "Contraer menú"}
         >

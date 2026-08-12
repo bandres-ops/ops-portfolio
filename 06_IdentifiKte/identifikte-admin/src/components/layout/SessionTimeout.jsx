@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { Clock } from 'lucide-react';
-import { BrandLogo } from '../ui/BrandLogo';
+import { useToast } from '../../context/ToastContext';
 
 // Constantes de tiempo
 const INACTIVITY_TIMEOUT = 19 * 60 * 1000; // 19 minutos antes de mostrar modal
@@ -9,6 +9,7 @@ const MODAL_COUNTDOWN = 60; // 60 segundos de cuenta regresiva
 
 export function SessionTimeout() {
   const { user, logout } = useAuth();
+  const toast = useToast();
   const [showModal, setShowModal] = useState(false);
   const [timeLeft, setTimeLeft] = useState(MODAL_COUNTDOWN);
   const lastActivityRef = useRef(Date.now());
@@ -106,6 +107,7 @@ export function SessionTimeout() {
     setTimeLeft(MODAL_COUNTDOWN);
     lastActivityRef.current = Date.now();
     channelRef.current?.postMessage({ type: 'ACTIVITY' });
+    toast.success('Sesión renovada', { duration: 2000 });
   };
 
   const handleLogout = () => {
@@ -123,51 +125,49 @@ export function SessionTimeout() {
 
   return (
     <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
-      {/* Backdrop super oscuro para máximo contraste */}
-      <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
+      <div className="absolute inset-0 bg-[rgba(5,10,9,0.64)] backdrop-blur-[4px]" />
       
-      {/* Modal Card, estilo oscuro de seguridad */}
-      <div className="relative bg-[#0F0F0F] border border-green-900/30 rounded-2xl p-8 w-full max-w-md shadow-[0_0_50px_rgba(0,0,0,0.8)] text-center font-sans overflow-hidden">
+      <div 
+        role="dialog" 
+        aria-modal="true"
+        className="relative bg-[#1D2022] border border-[#303538] rounded-[20px] p-7 md:p-9 w-[calc(100%-32px)] max-w-[440px] shadow-2xl font-sans"
+      >
+        <div className="w-12 h-12 bg-[#063C2D] rounded-full flex items-center justify-center mx-auto mb-5">
+          <Clock className="text-[#00E887] w-6 h-6" />
+        </div>
         
-        {/* Glow effect sutil arriba */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-1 bg-green-500/20 blur-md rounded-full" />
+        <h2 className="text-[#F4F6F5] font-bold text-xl text-center mb-2">
+          Tu sesión está por expirar
+        </h2>
         
-        <div className="flex flex-col items-center">
-          <div className="w-12 h-12 bg-green-500/10 rounded-full flex items-center justify-center mb-4">
-            <Clock className="text-green-500 w-6 h-6" />
-          </div>
-          
-          <h2 className="text-white font-bold text-xl tracking-wide uppercase mb-1">Sesión por expirar</h2>
-          <p className="text-green-500 text-xs font-semibold tracking-[0.2em] mb-8">Detección de inactividad</p>
+        <p className="text-[#929A9D] text-sm text-center mb-6">
+          Detectamos que no hubo actividad durante un tiempo.
+        </p>
 
-          <div className="flex items-center justify-center space-x-2 text-white font-mono text-5xl mb-8">
-            <span className="text-gray-500 text-3xl">⏱</span>
-            <span>{formatTime(timeLeft)}</span>
-          </div>
-
-          <p className="text-gray-400 text-sm mb-2">Parece que has estado inactivo por un tiempo.</p>
-          <p className="text-white font-medium mb-8">¿Deseas mantener tu sesión abierta?</p>
-
-          <div className="flex items-center justify-center gap-4 w-full">
-            <button 
-              onClick={handleLogout}
-              className="flex-1 py-3 px-4 rounded-xl border border-gray-800 text-gray-400 hover:text-white hover:bg-gray-800/50 transition-all text-sm font-semibold tracking-wide uppercase"
-            >
-              Salir Ahora
-            </button>
-            <button 
-              onClick={handleContinue}
-              className="flex-1 py-3 px-4 rounded-xl bg-green-600 hover:bg-green-500 text-white transition-all text-sm font-bold tracking-wide shadow-[0_0_20px_rgba(22,163,74,0.3)] hover:shadow-[0_0_30px_rgba(22,163,74,0.5)]"
-            >
-              Seguir Aquí
-            </button>
+        <div className="flex justify-center mb-6">
+          <div className={`font-mono text-5xl font-semibold transition-colors duration-300 ${timeLeft <= 10 ? 'text-[#E55353]' : timeLeft <= 20 ? 'text-[#D99016]' : 'text-[#F4F6F5]'}`}>
+            {formatTime(timeLeft)}
           </div>
         </div>
 
-        <div className="mt-8 pt-4 border-t border-gray-800/50">
-          <p className="text-gray-600 text-[10px] uppercase tracking-widest font-semibold flex justify-center items-center gap-1">
-            Protocolo de Seguridad <BrandLogo />
-          </p>
+        <p className="text-[#F4F6F5] font-medium text-center mb-8">
+          ¿Querés mantener tu sesión abierta?
+        </p>
+
+        <div className="flex flex-col-reverse md:flex-row gap-3 md:gap-4 w-full">
+          <button 
+            onClick={handleLogout}
+            className="flex-1 h-[44px] rounded-[10px] bg-transparent hover:bg-[#25292B] border border-[#3A4043] text-[#C8D0D2] transition-colors text-sm font-semibold flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-[#00E887]"
+          >
+            Cerrar sesión
+          </button>
+          <button 
+            onClick={handleContinue}
+            autoFocus
+            className="flex-1 h-[44px] rounded-[10px] bg-[#00E887] hover:bg-[#00D079] text-[#0B0D0E] transition-colors text-sm font-semibold flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[#1D2022] focus:ring-[#00E887]"
+          >
+            Continuar trabajando
+          </button>
         </div>
       </div>
     </div>

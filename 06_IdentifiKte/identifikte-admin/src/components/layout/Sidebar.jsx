@@ -185,7 +185,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
         />
       )}
 
-      <aside className={`fixed md:relative inset-y-0 right-0 md:right-auto md:left-0 z-[70] transform ${isMobileOpen ? 'translate-x-0' : 'translate-x-full'} md:translate-x-0 transition-all duration-300 flex flex-col ${isCollapsed ? 'w-[72px]' : 'w-60'} h-[100dvh] md:h-full bg-brand-black shadow-2xl md:shadow-none ${className}`}>
+      <aside className={`fixed md:relative inset-y-0 right-0 md:right-auto md:left-0 z-[70] transform ${isMobileOpen ? 'translate-x-0' : 'translate-x-full'} md:translate-x-0 transition-all duration-200 flex flex-col ${isCollapsed ? 'w-[72px]' : 'w-60'} h-[100dvh] md:h-full bg-[#0B0D0E] shadow-2xl md:shadow-none ${className}`}>
         
         {/* Mobile Close */}
         <button
@@ -221,11 +221,12 @@ export const Sidebar = ({ eventId, className = '' }) => {
           )}
         </div>
 
-        {/* ── Collapse toggle ── */}
+        {/* ── Collapse toggle (Desktop only) ── */}
         <button 
           onClick={() => setIsCollapsed(!isCollapsed)}
-          className="hidden md:flex mx-3 mb-2 p-1.5 items-center justify-center text-text-tertiary hover:text-white hover:bg-white/5 rounded-lg transition-colors"
-          title={isCollapsed ? "Expandir" : "Contraer"}
+          className="hidden md:flex absolute top-[84px] -right-4 z-10 w-8 h-8 bg-[#1D2022] hover:bg-[#25292B] border border-[#303538] text-[#929A9D] hover:text-[#F4F6F5] focus:border-[#00E887] focus:outline-none items-center justify-center rounded-full transition-all duration-200 before:absolute before:-inset-2"
+          title={isCollapsed ? "Expandir menú" : "Contraer menú"}
+          aria-label={isCollapsed ? "Expandir menú" : "Contraer menú"}
         >
           <ChevronLeft size={16} className={`transform transition-transform duration-200 ${isCollapsed ? 'rotate-180' : ''}`} />
         </button>

@@ -43,7 +43,7 @@ export default function ForgotPasswordPage() {
         {/* Fondo Decorativo Sutil (Datos/Eventos) */}
         <div className="absolute inset-0 z-[-1] pointer-events-none overflow-hidden bg-[#102A25]">
           {/* Trama abstracta de red/nodos */}
-          <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" className="absolute inset-0 opacity-[0.08]">
+          <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" className="absolute inset-0 opacity-[0.04]">
             <defs>
               <pattern id="data-mesh" x="0" y="0" width="120" height="120" patternUnits="userSpaceOnUse">
                 <circle cx="30" cy="30" r="1.5" fill="#00E887" />
@@ -61,12 +61,12 @@ export default function ForgotPasswordPage() {
           </svg>
           
           {/* Máscaras para desvanecer la trama sutilmente */}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#102A25]/90 via-[#102A25]/20 to-transparent" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#102A25]/90 via-[#102A25]/10 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#102A25] via-[#102A25]/60 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#102A25] via-[#102A25]/50 to-transparent" />
           
           {/* Profundidad visual: Luces desenfocadas */}
-          <div className="absolute -top-[10%] -left-[10%] w-[60%] h-[60%] rounded-full bg-[#063C2D] blur-[120px] opacity-50" />
-          <div className="absolute top-[60%] -right-[10%] w-[60%] h-[60%] rounded-full bg-[#00E887] blur-[150px] opacity-10" />
+          <div className="absolute -top-[10%] -left-[10%] w-[60%] h-[60%] rounded-full bg-[#063C2D] blur-[120px] opacity-40" />
+          <div className="absolute top-[60%] -right-[10%] w-[60%] h-[60%] rounded-full bg-[#00E887] blur-[150px] opacity-[0.06]" />
         </div>
 
         {/* Contenido principal del panel (Logo + Mensaje) */}
@@ -74,7 +74,7 @@ export default function ForgotPasswordPage() {
           <img 
             src="/logo-identifikte.png" 
             alt="IdentifiKTe Logo" 
-            className="w-[420px] lg:w-[520px] xl:w-[620px] h-auto object-contain -mb-16 md:-mb-24 origin-left relative z-0 pointer-events-none"
+            className="w-[380px] lg:w-[480px] xl:w-[560px] h-auto object-contain -mb-12 md:-mb-16 origin-left relative z-0 pointer-events-none"
             style={{ filter: 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.24))' }}
           />
           <h2 className="relative z-10 text-[30px] xl:text-[34px] font-[700] tracking-tight text-[#F4F6F5] leading-snug mb-4 max-w-[430px]">
@@ -98,7 +98,7 @@ export default function ForgotPasswordPage() {
             <img 
               src="/logo-identifikte.png" 
               alt="IdentifiKTe Logo" 
-              className="w-[280px] sm:w-[380px] h-auto object-contain -mb-10 relative z-0 pointer-events-none"
+              className="w-[260px] sm:w-[340px] h-auto object-contain -mb-8 relative z-0 pointer-events-none"
               style={{ filter: 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.24))' }}
             />
           </div>

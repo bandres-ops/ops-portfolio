@@ -1,25 +1,19 @@
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { useParams } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
 import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
 import PageErrorBanner from '../components/PageErrorBanner';
-import React, { useEffect, useMemo, useState } from 'react';
 import { DollarSign, Wallet, TrendingUp, Search, CalendarDays, Ticket, ReceiptText, PlusCircle, FileText, FileSpreadsheet, ChevronLeft } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { Link, useNavigate } from 'react-router-dom';
-import Sidebar from '../components/layout/Sidebar';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageLoader } from '../components/ui/PageLoader';
-import { PageErrorBanner } from '../components/ui/PageErrorBanner';
 import { EmptyState } from '../components/ui/EmptyState';
 import { StatStrip } from '../components/ui/StatStrip';
 import { MetricBars } from '../components/ui/MetricBars';
 import { GlobalEventsTable } from '../components/ui/GlobalEventsTable';
-import { useToast } from '../context/ToastContext';
-import api from '../services/api';
 
 const numberFormatter = new Intl.NumberFormat('es-AR');
 

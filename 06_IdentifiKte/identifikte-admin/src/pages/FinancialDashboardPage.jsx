@@ -12,7 +12,6 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { PageLoader } from '../components/ui/PageLoader';
 import { EmptyState } from '../components/ui/EmptyState';
 import { StatStrip } from '../components/ui/StatStrip';
-import { MetricBars } from '../components/ui/MetricBars';
 import { GlobalEventsTable } from '../components/ui/GlobalEventsTable';
 
 const numberFormatter = new Intl.NumberFormat('es-AR');

@@ -52,26 +52,49 @@ export default function ResetPasswordPage() {
       />
 
       {/* Panel Izquierdo (Branding - Oculto en Mobile) */}
-      <div className="hidden lg:flex lg:w-5/12 xl:w-1/2 flex-col justify-between bg-surface-overlay border-r border-border-default relative overflow-hidden p-10 xl:p-16 z-0">
-        <div className="absolute inset-0 z-[-1] opacity-20 pointer-events-none">
-          <div className="absolute -top-[20%] -left-[10%] w-[70%] h-[70%] rounded-full bg-brand-primary blur-[120px]" />
-          <div className="absolute top-[60%] -right-[20%] w-[60%] h-[60%] rounded-full bg-[#4C8DFF] blur-[120px]" />
+      <div className="hidden lg:flex lg:w-5/12 xl:w-1/2 flex-col justify-between relative overflow-hidden p-10 xl:p-16 z-0">
+        {/* Fondo Decorativo Sutil (Datos/Eventos) */}
+        <div className="absolute inset-0 z-[-1] pointer-events-none overflow-hidden bg-[#102A25]">
+          {/* Trama abstracta de red/nodos */}
+          <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" className="absolute inset-0 opacity-[0.08]">
+            <defs>
+              <pattern id="data-mesh" x="0" y="0" width="120" height="120" patternUnits="userSpaceOnUse">
+                <circle cx="30" cy="30" r="1.5" fill="#00E887" />
+                <circle cx="90" cy="20" r="1" fill="#007BFF" />
+                <circle cx="10" cy="90" r="1.5" fill="#007BFF" />
+                <circle cx="80" cy="100" r="2" fill="#00E887" />
+                <circle cx="50" cy="60" r="1" fill="#00E887" />
+                <path d="M30,30 L90,20 L50,60 Z" fill="none" stroke="#00E887" strokeWidth="0.5" />
+                <path d="M30,30 L10,90 L50,60 Z" fill="none" stroke="#007BFF" strokeWidth="0.3" />
+                <path d="M90,20 L80,100 L50,60 Z" fill="none" stroke="#00E887" strokeWidth="0.4" />
+                <path d="M10,90 L80,100 Z" fill="none" stroke="#007BFF" strokeWidth="0.3" />
+              </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#data-mesh)" />
+          </svg>
+          
+          {/* Máscaras para desvanecer la trama sutilmente */}
+          <div className="absolute inset-0 bg-gradient-to-b from-[#102A25]/90 via-[#102A25]/20 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#102A25]/90 via-[#102A25]/10 to-transparent" />
+          
+          {/* Profundidad visual: Luces desenfocadas */}
+          <div className="absolute -top-[10%] -left-[10%] w-[60%] h-[60%] rounded-full bg-[#063C2D] blur-[120px] opacity-50" />
+          <div className="absolute top-[60%] -right-[10%] w-[60%] h-[60%] rounded-full bg-[#00E887] blur-[150px] opacity-10" />
         </div>
-        
-        <div className="absolute inset-0 bg-surface-overlay/80 backdrop-blur-3xl z-[-1]" />
 
-        <div className="relative z-10 flex flex-col justify-center h-full">
+        {/* Contenido principal del panel (Logo + Mensaje) */}
+        <div className="relative z-10 flex flex-col justify-start pt-[15%] 2xl:pt-[20%] h-full">
           <img 
             src="/logo-identifikte.png" 
             alt="IdentifiKTe Logo" 
-            className="w-[280px] md:w-[320px] h-auto object-contain mb-12 origin-left"
-            style={{ filter: 'drop-shadow(0 8px 20px rgba(0, 0, 0, 0.22))' }}
+            className="w-[280px] lg:w-[320px] xl:w-[340px] h-auto object-contain mb-10 origin-left"
+            style={{ filter: 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.24))' }}
           />
-          <h2 className="text-3xl xl:text-4xl font-bold tracking-tight text-text-primary leading-tight mb-4 max-w-md">
-            Gestioná tus eventos, asistentes y operaciones desde un solo lugar.
+          <h2 className="text-[30px] xl:text-[34px] font-[700] tracking-tight text-[#F4F6F5] leading-snug mb-4 max-w-[430px]">
+            Gestioná tus eventos y operaciones desde un solo lugar.
           </h2>
-          <p className="text-lg text-text-secondary max-w-sm">
-            Plataforma integral para el control de accesos, métricas y finanzas.
+          <p className="text-[15px] xl:text-[16px] text-[#929A9D] max-w-[430px] leading-relaxed">
+            Una plataforma integral para controlar accesos, asistentes, métricas y finanzas.
           </p>
         </div>
 
@@ -88,8 +111,8 @@ export default function ResetPasswordPage() {
             <img 
               src="/logo-identifikte.png" 
               alt="IdentifiKTe Logo" 
-              className="w-[220px] sm:w-[260px] h-auto object-contain"
-              style={{ filter: 'drop-shadow(0 8px 20px rgba(0, 0, 0, 0.22))' }}
+              className="w-[190px] sm:w-[240px] h-auto object-contain"
+              style={{ filter: 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.24))' }}
             />
           </div>
 

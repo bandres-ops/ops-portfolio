@@ -47,28 +47,47 @@ export default function LoginPage() {
       <div className="hidden lg:flex lg:w-5/12 xl:w-1/2 flex-col justify-between bg-[#102A25] border-r border-[#303538] relative overflow-hidden px-16 xl:px-24 py-12 z-0">
         
         {/* Fondo abstracto (Patrón de nodos/conexiones sutil) */}
-        <div className="absolute inset-0 z-[-1] opacity-30 pointer-events-none"
-             style={{
-               backgroundImage: `radial-gradient(circle at 2px 2px, rgba(0, 232, 135, 0.15) 1px, transparent 0)`,
-               backgroundSize: '40px 40px'
-             }}>
-          <div className="absolute top-0 right-0 w-full h-full bg-gradient-to-b from-transparent to-[#102A25] via-[#102A25]/80" />
-          <div className="absolute top-0 right-0 w-full h-full bg-gradient-to-r from-transparent to-[#102A25] via-[#102A25]/80" />
-          <div className="absolute -top-[20%] -left-[10%] w-[70%] h-[70%] rounded-full bg-[#063C2D] blur-[120px]" />
-          <div className="absolute top-[60%] -right-[20%] w-[60%] h-[60%] rounded-full bg-[#063C2D] blur-[120px]" />
+        {/* Fondo Decorativo Sutil (Datos/Eventos) */}
+        <div className="absolute inset-0 z-[-1] pointer-events-none overflow-hidden bg-[#102A25]">
+          {/* Trama abstracta de red/nodos */}
+          <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" className="absolute inset-0 opacity-[0.08]">
+            <defs>
+              <pattern id="data-mesh" x="0" y="0" width="120" height="120" patternUnits="userSpaceOnUse">
+                <circle cx="30" cy="30" r="1.5" fill="#00E887" />
+                <circle cx="90" cy="20" r="1" fill="#007BFF" />
+                <circle cx="10" cy="90" r="1.5" fill="#007BFF" />
+                <circle cx="80" cy="100" r="2" fill="#00E887" />
+                <circle cx="50" cy="60" r="1" fill="#00E887" />
+                <path d="M30,30 L90,20 L50,60 Z" fill="none" stroke="#00E887" strokeWidth="0.5" />
+                <path d="M30,30 L10,90 L50,60 Z" fill="none" stroke="#007BFF" strokeWidth="0.3" />
+                <path d="M90,20 L80,100 L50,60 Z" fill="none" stroke="#00E887" strokeWidth="0.4" />
+                <path d="M10,90 L80,100 Z" fill="none" stroke="#007BFF" strokeWidth="0.3" />
+              </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#data-mesh)" />
+          </svg>
+          
+          {/* Máscaras para desvanecer la trama sutilmente */}
+          <div className="absolute inset-0 bg-gradient-to-b from-[#102A25]/90 via-[#102A25]/20 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#102A25]/90 via-[#102A25]/10 to-transparent" />
+          
+          {/* Profundidad visual: Luces desenfocadas */}
+          <div className="absolute -top-[10%] -left-[10%] w-[60%] h-[60%] rounded-full bg-[#063C2D] blur-[120px] opacity-50" />
+          <div className="absolute top-[60%] -right-[10%] w-[60%] h-[60%] rounded-full bg-[#00E887] blur-[150px] opacity-10" />
         </div>
 
+        {/* Contenido principal del panel (Logo + Mensaje) */}
         <div className="relative z-10 flex flex-col justify-start pt-[15%] 2xl:pt-[20%] h-full">
           <img 
             src="/logo-identifikte.png" 
             alt="IdentifiKTe Logo" 
-            className="w-[320px] md:w-[400px] lg:w-[460px] h-auto object-contain mb-12 origin-left"
-            style={{ filter: 'drop-shadow(0 12px 24px rgba(0, 0, 0, 0.8))' }}
+            className="w-[280px] lg:w-[320px] xl:w-[340px] h-auto object-contain mb-10 origin-left"
+            style={{ filter: 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.24))' }}
           />
-          <h2 className="text-[32px] xl:text-[36px] font-bold tracking-tight text-[#F4F6F5] leading-snug mb-4 max-w-[480px]">
+          <h2 className="text-[30px] xl:text-[34px] font-[700] tracking-tight text-[#F4F6F5] leading-snug mb-4 max-w-[430px]">
             Gestioná tus eventos y operaciones desde un solo lugar.
           </h2>
-          <p className="text-[16px] text-[#929A9D] max-w-[440px] leading-relaxed">
+          <p className="text-[15px] xl:text-[16px] text-[#929A9D] max-w-[430px] leading-relaxed">
             Una plataforma integral para controlar accesos, asistentes, métricas y finanzas.
           </p>
         </div>
@@ -85,8 +104,8 @@ export default function LoginPage() {
             <img 
               src="/logo-identifikte.png" 
               alt="IdentifiKTe Logo" 
-              className="w-[260px] sm:w-[320px] h-auto object-contain"
-              style={{ filter: 'drop-shadow(0 12px 24px rgba(0, 0, 0, 0.8))' }}
+              className="w-[190px] sm:w-[240px] h-auto object-contain"
+              style={{ filter: 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.24))' }}
             />
           </div>
 

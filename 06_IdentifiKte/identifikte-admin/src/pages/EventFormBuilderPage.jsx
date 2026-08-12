@@ -318,7 +318,7 @@ export default function EventFormBuilderPage() {
       )}
 
       <Sidebar eventId={eventId} />
-      <main className="flex-1 min-w-0 p-5 md:p-8 overflow-y-auto">
+      <main className="flex-1 min-w-0 p-5 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
         
         {/* Header */}
         <PageHeader

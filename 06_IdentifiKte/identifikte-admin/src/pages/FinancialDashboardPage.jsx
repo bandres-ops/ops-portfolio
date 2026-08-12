@@ -13,6 +13,7 @@ import { PageLoader } from '../components/ui/PageLoader';
 import { EmptyState } from '../components/ui/EmptyState';
 import { StatStrip } from '../components/ui/StatStrip';
 import { GlobalEventsTable } from '../components/ui/GlobalEventsTable';
+import { Button } from '../components/ui/Button';
 
 const numberFormatter = new Intl.NumberFormat('es-AR');
 

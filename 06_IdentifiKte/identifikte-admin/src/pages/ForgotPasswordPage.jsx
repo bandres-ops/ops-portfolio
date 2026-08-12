@@ -51,7 +51,7 @@ export default function ForgotPasswordPage() {
           <img 
             src="/logo-identifikte.png" 
             alt="IdentifiKTe Logo" 
-            className="w-[260px] md:w-[280px] h-auto object-contain mb-8 origin-left drop-shadow-sm"
+            className="w-[280px] md:w-[320px] h-auto object-contain mb-12 origin-left drop-shadow-[0_8px_20px_rgba(0,0,0,0.22)]"
           />
           <h2 className="text-3xl xl:text-4xl font-bold tracking-tight text-text-primary leading-tight mb-4 max-w-md">
             Gestioná tus eventos, asistentes y operaciones desde un solo lugar.
@@ -74,7 +74,7 @@ export default function ForgotPasswordPage() {
             <img 
               src="/logo-identifikte.png" 
               alt="IdentifiKTe Logo" 
-              className="w-[180px] sm:w-[240px] h-auto object-contain drop-shadow-sm"
+              className="w-[220px] sm:w-[260px] h-auto object-contain drop-shadow-[0_8px_20px_rgba(0,0,0,0.22)]"
             />
           </div>
 

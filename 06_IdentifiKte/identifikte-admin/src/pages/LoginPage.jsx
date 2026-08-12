@@ -56,9 +56,9 @@ export default function LoginPage() {
 
         <div className="relative z-10 flex flex-col justify-center h-full">
           <img 
-            src="/logo-identifikte.png" 
+            src="/logo-h.svg" 
             alt="IdentifiKTe Logo" 
-            className="w-32 h-32 md:w-40 md:h-40 rounded-full object-cover shadow-2xl mb-8 origin-left border border-white/10 bg-[#111] p-1"
+            className="w-28 h-28 md:w-36 md:h-36 object-cover rounded-2xl shadow-2xl mb-8 origin-left border border-white/5"
           />
           <h2 className="text-3xl xl:text-4xl font-bold tracking-tight text-text-primary leading-tight mb-4 max-w-md">
             Gestioná tus eventos, asistentes y operaciones desde un solo lugar.
@@ -80,9 +80,9 @@ export default function LoginPage() {
           {/* Logo en Mobile */}
           <div className="lg:hidden flex justify-center mb-10">
             <img 
-              src="/logo-identifikte.png" 
+              src="/logo-h.svg" 
               alt="IdentifiKTe Logo" 
-              className="w-24 h-24 rounded-full object-cover shadow-2xl border border-white/10 bg-[#111] p-1"
+              className="w-20 h-20 object-cover rounded-xl shadow-2xl border border-white/5"
             />
           </div>
 

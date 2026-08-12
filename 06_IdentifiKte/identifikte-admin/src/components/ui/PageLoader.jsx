@@ -1,5 +1,5 @@
 import React from 'react';
-// Logo import removed, using public path
+import logo from '../../assets/logo.svg';
 
 export const PageLoader = ({ text = "Cargando..." }) => {
   return (
@@ -9,14 +9,12 @@ export const PageLoader = ({ text = "Cargando..." }) => {
         <div className="absolute inset-0 rounded-full border-t-2 border-brand-green animate-spin opacity-80" style={{ animationDuration: '1.5s' }}></div>
         <div className="absolute inset-2 rounded-full border-b-2 border-l-2 border-brand-green/40 animate-spin opacity-60" style={{ animationDuration: '2s', animationDirection: 'reverse' }}></div>
         
-        {/* Logo pulsando en el centro (Recortado para mostrar solo el símbolo) */}
-        <div className="w-12 h-12 overflow-hidden flex items-center justify-start animate-pulse z-10 drop-shadow-lg mix-blend-screen">
-          <img 
-            src="/logo-identifikte.png" 
-            alt="IdentifiKte Loading" 
-            className="h-12 w-auto max-w-none object-cover object-left" 
-          />
-        </div>
+        {/* Logo pulsando en el centro (SVG Transparente) */}
+        <img 
+          src={logo} 
+          alt="IdentifiKte Loading" 
+          className="w-14 h-14 object-contain animate-pulse z-10 drop-shadow-lg" 
+        />
       </div>
       <p className="text-xs font-bold text-text-secondary tracking-widest uppercase animate-pulse">{text}</p>
     </div>

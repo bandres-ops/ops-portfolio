@@ -2,7 +2,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { useMemo, useState, useEffect } from 'react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-// Logo import removed in favor of public path
+import logo from '../../assets/logo.svg';
 import {
   LayoutDashboard,
   Users,
@@ -195,14 +195,12 @@ export const Sidebar = ({ eventId, className = '' }) => {
           <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         </button>
 
-        <div className={`flex items-center p-5 pb-3 ${isCollapsed ? 'justify-center px-3' : ''}`}>
-          <div className={`${isCollapsed ? 'w-10 h-10 overflow-hidden' : 'h-10'} flex items-center justify-start shrink-0 mix-blend-screen`}>
-            <img 
-              src="/logo-identifikte.png" 
-              alt="IdentifiKte" 
-              className={`h-10 w-auto max-w-none ${isCollapsed ? 'object-cover object-left' : 'object-contain'}`} 
-            />
-          </div>
+        {/* ── Brand ── */}
+        <div className={`flex items-center gap-3 p-5 pb-4 ${isCollapsed ? 'justify-center px-3' : ''}`}>
+          <img src={logo} alt="IdentifiKte" className="w-10 h-10 shrink-0 drop-shadow-md" />
+          {!isCollapsed && (
+            <span className="text-xl font-bold text-white tracking-tight">IdentifiKte</span>
+          )}
         </div>
 
         {/* ── Workspace / User ── */}

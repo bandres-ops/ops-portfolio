@@ -73,16 +73,25 @@ const getBadgeVariant = (action) => {
 
 const detailsSummary = (details) => {
   if (!details || typeof details !== 'object') return '—';
-  const entries = Object.entries(details).filter(([key]) => key !== 'duration_ms' && key !== 'status_code');
-  if (entries.length === 0) return '—';
-  return entries
-    .slice(0, 2)
-    .map(([key, value]) => {
-      if (Array.isArray(value)) return `${key}: [${value.join(', ')}]`;
-      if (value && typeof value === 'object') return `${key}: {...}`;
-      return `${key}: ${String(value)}`;
-    })
-    .join(' · ');
+  
+  const summaries = [];
+  
+  if (details.next_payment_status) summaries.push(`Nuevo estado: ${details.next_payment_status === 'paid' ? 'Aprobado' : details.next_payment_status}`);
+  if (details.amount) summaries.push(`Monto: $${details.amount}`);
+  if (details.method) summaries.push(`Método: ${details.method}`);
+  if (details.status) summaries.push(`Estado: ${details.status}`);
+  if (details.checkin_method) summaries.push(`Vía: ${details.checkin_method}`);
+  
+  if (summaries.length > 0) return summaries.join(' · ');
+  
+  // Generic fallback if we don't know the exact keys
+  const values = Object.values(details)
+    .filter(val => typeof val === 'string' || typeof val === 'number')
+    .filter(val => String(val).length < 25);
+    
+  if (values.length > 0) return values.slice(0, 2).join(' · ');
+  
+  return 'Ver registro completo';
 };
 
 export default function EventAuditLogsPage() {
@@ -160,9 +169,14 @@ export default function EventAuditLogsPage() {
           title="Auditoría del Evento"
           subtitle="Historial de acciones de tu equipo en este evento. Cada escaneo, pago, y modificación queda registrado con usuario, rol e IP."
           actions={
-            <Button variant="secondary" onClick={() => setRefreshKey((v) => v + 1)} disabled={loading}>
-              <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
-              Actualizar
+            <Button 
+              variant="outline" 
+              className="border-border-default bg-surface-base hover:bg-surface-hover text-text-primary transition-all shadow-sm rounded-lg"
+              onClick={() => setRefreshKey((v) => v + 1)} 
+              disabled={loading}
+            >
+              <RefreshCw size={15} className={loading ? 'animate-spin' : 'text-text-secondary'} />
+              <span className="font-semibold text-[13px]">Actualizar</span>
             </Button>
           }
         />

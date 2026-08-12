@@ -5,12 +5,11 @@ import api from '../services/api';
 import { validateFile } from '../utils/fileValidation';
 import { getErrorMessage } from '../utils/errorHandler';
 import { useToast } from '../context/ToastContext';
-import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { PageLoader } from '../components/ui/PageLoader';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Input } from '../components/ui/Input';
-import { CreditCard, Mail, Palette, AlertTriangle, Key, Activity, Upload, X, Lock, CheckCircle2 } from 'lucide-react';
+import { CreditCard, Mail, Palette, AlertTriangle, Key, Activity, Upload, X, Lock } from 'lucide-react';
 
 const MODULES = [
   {

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Plus, Search, AlertCircle, Download, MoreVertical, FileText, FileSpreadsheet } from 'lucide-react';
+import { Plus, Search, Download, FileText, FileSpreadsheet } from 'lucide-react';
 
 import { Sidebar } from '../components/layout/Sidebar';
 import { useAuth } from '../context/AuthContext';

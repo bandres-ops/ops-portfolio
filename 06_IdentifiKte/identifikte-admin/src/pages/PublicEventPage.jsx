@@ -31,7 +31,6 @@ import {
   calculateTotal,
 } from '../utils/registrationFormSchema';
 import { useApi } from '../hooks/useApi';
-import { toast } from 'react-hot-toast';
 import { PageLoader } from '../components/ui/PageLoader';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';

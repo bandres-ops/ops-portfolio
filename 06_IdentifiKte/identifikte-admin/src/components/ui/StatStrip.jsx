@@ -29,18 +29,15 @@ export const StatStrip = ({ items = [], className = '' }) => {
   if (!items.length) return null;
 
   return (
-    <div className={`bg-surface-overlay border border-border-default rounded-xl overflow-hidden ${className}`}>
-      <div className="grid grid-cols-2 lg:grid-cols-none" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+    <div className={`bg-border-subtle border border-border-default rounded-xl overflow-hidden ${className}`}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-none lg:grid-flow-col lg:auto-cols-fr gap-[1px]">
         {items.map((item, idx) => {
           const Icon = item.icon;
           const color = item.color || 'default';
           return (
             <div
               key={idx}
-              className={`relative flex items-start gap-3 p-5 ${
-                idx > 0 ? 'border-l border-border-subtle max-lg:border-l-0 max-lg:odd:border-l-0 max-lg:nth-child-n-plus-3:border-t max-lg:[&:nth-child(n+3)]:border-t' : ''
-              } ${idx >= 2 ? 'max-lg:border-t max-lg:border-border-subtle' : ''}`}
-              style={idx > 0 ? {} : {}}
+              className="relative flex items-start gap-3 p-5 bg-surface-overlay"
             >
               {Icon && (
                 <div className={`p-2 rounded-lg shrink-0 ${iconBgMap[color]}`}>
@@ -51,7 +48,7 @@ export const StatStrip = ({ items = [], className = '' }) => {
                 <div className="text-[11px] font-medium text-text-tertiary uppercase tracking-wider mb-1 truncate">
                   {item.label}
                 </div>
-                <div className={`text-2xl font-bold tracking-tight leading-none ${colorMap[color]}`}>
+                <div className={`text-2xl font-bold tracking-tight leading-none ${colorMap[color]} truncate`}>
                   {item.value}
                 </div>
                 {item.meta && (

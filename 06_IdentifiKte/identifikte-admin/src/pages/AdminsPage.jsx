@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, memo } from 'react';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
-import { Plus, Search, Pencil, Power, Loader2, AlertCircle , Users} from 'lucide-react';
+import { Plus, Search, Pencil, Power, Loader2, AlertCircle, Users } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import PageErrorBanner from '../components/PageErrorBanner';
 import { Button } from '../components/ui/Button';
@@ -10,9 +10,7 @@ import { Badge } from '../components/ui/Badge';
 import { Card, CardContent } from '../components/ui/Card';
 import { Dialog } from '../components/ui/Dialog';
 import { Loader } from '../components/ui/Loader';
-import { useDebounce } from '../hooks/useDebounce';
-import { EmptyState } from '../components/ui/EmptyState';
-import { TableSkeleton } from '../components/ui/Skeleton';
+import { useDebounce } from '../hooks/useDebounce';
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -184,38 +182,43 @@ function ConfirmToggleModal({ admin, onClose, onConfirm, loading }) {
 
 const AdminRow = memo(function AdminRow({ admin, setModal }) {
   return (
-    <tr className="hover:bg-surface-overlay transition-colors duration-instant group">
-      <td className="px-6 py-4 font-medium text-text-primary">{admin.name}</td>
-      <td className="px-6 py-4 font-mono text-xs">{admin.email}</td>
+    <tr className="hover:bg-surface-elevated transition-colors group">
+      <td className="px-6 py-4 font-bold text-text-primary">{admin.name}</td>
+      <td className="px-6 py-4 text-[13px] text-text-secondary font-mono">{admin.email}</td>
       <td className="px-6 py-4">
-        <Badge variant={admin.status === 'active' ? 'success' : 'default'}>
+        <span className={`px-2 py-0.5 text-[11px] font-bold rounded-md border ${
+          admin.status === 'active' 
+            ? 'bg-semantic-success/10 text-semantic-success border-semantic-success/20' 
+            : 'bg-surface-elevated text-text-tertiary border-border-default'
+        }`}>
           {admin.status === 'active' ? 'Activo' : 'Inactivo'}
-        </Badge>
+        </span>
       </td>
-      <td className="px-6 py-4 font-mono text-xs hidden md:table-cell">
+      <td className="px-6 py-4 text-[13px] text-text-tertiary hidden md:table-cell">
         {new Date(admin.createdAt).toLocaleDateString('es-AR')}
       </td>
       <td className="px-6 py-4 text-right">
-        <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-fast">
-          <Button
+        <div className="flex justify-end gap-1 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
+          <button
             id={`btn-edit-admin-${admin.id}`}
-            variant="ghost"
-            size="compact"
+            className="p-1.5 text-text-tertiary hover:text-text-primary hover:bg-surface-overlay rounded transition-colors"
             title="Editar"
             onClick={() => setModal({ type: 'edit', admin })}
           >
-            <Pencil size={15} />
-          </Button>
-          <Button
+            <Pencil className="w-4 h-4" />
+          </button>
+          <button
             id={`btn-toggle-admin-${admin.id}`}
-            variant="ghost"
-            size="compact"
-            className={admin.status === 'active' ? 'text-semantic-error hover:bg-semantic-error/10' : 'text-semantic-success hover:bg-semantic-success/10'}
+            className={`p-1.5 rounded transition-colors ${
+              admin.status === 'active' 
+                ? 'text-text-tertiary hover:text-semantic-warning hover:bg-semantic-warning/10' 
+                : 'text-text-tertiary hover:text-semantic-success hover:bg-semantic-success/10'
+            }`}
             title={admin.status === 'active' ? 'Desactivar' : 'Activar'}
             onClick={() => setModal({ type: 'toggle', admin })}
           >
-            <Power size={15} />
-          </Button>
+            <Power className="w-4 h-4" />
+          </button>
         </div>
       </td>
     </tr>
@@ -304,22 +307,25 @@ export default function AdminsPage() {
         <PageErrorBanner message={pageError} onRetry={loadAdmins} />
 
         {/* Filtros */}
-        <Card className="mb-6 p-4 bg-surface-elevated flex flex-col md:flex-row gap-4">
-          <div className="w-full md:w-96">
-            <Input
+        <div className="mb-6 flex flex-col md:flex-row gap-4">
+          <div className="w-full md:w-96 relative">
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-text-tertiary">
+              <Search size={16} />
+            </div>
+            <input
               ref={searchRef}
               id="search-admins"
               type="text"
+              className="w-full h-11 pl-10 pr-4 bg-surface-base border border-border-subtle rounded-xl text-sm focus:outline-none focus:border-brand-primary/50 focus:ring-1 focus:ring-brand-primary/50 transition-all placeholder:text-text-tertiary text-text-primary"
               placeholder="Buscar por nombre o email..."
               value={search}
               onChange={handleSearchChange}
-              leftIcon={<Search size={16} />}
             />
           </div>
           <div className="w-full md:w-48">
             <select
               id="filter-admin-status"
-              className="w-full h-10 px-3 py-2 text-sm bg-surface-base border border-border-default rounded-md focus:outline-none focus:ring-2 focus:ring-brand-primary"
+              className="w-full h-11 px-4 bg-surface-base border border-border-subtle rounded-xl text-sm focus:outline-none focus:border-brand-primary/50 focus:ring-1 focus:ring-brand-primary/50 transition-all text-text-primary"
               value={statusFilter}
               onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
             >
@@ -328,33 +334,47 @@ export default function AdminsPage() {
               <option value="inactive">Inactivos</option>
             </select>
           </div>
-        </Card>
+        </div>
 
         {/* Tabla */}
-        <Card className="flex flex-col">
-          <div className="p-0 overflow-x-auto min-h-[400px]">
+        <div className="flex flex-col">
+          <div className="overflow-x-auto min-h-[400px] bg-surface-base border border-border-subtle rounded-xl">
             {loading ? (
               <div className="flex flex-col items-center justify-center h-64 text-text-tertiary">
                 <Loader className="w-8 h-8 mb-4" />
-                <p>Cargando administradores...</p>
+                <p className="text-sm font-medium">Cargando administradores...</p>
               </div>
             ) : admins.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-64 text-text-tertiary text-center">
-                <p>{search || statusFilter ? 'No se encontraron administradores con esos filtros.' : 'Todavía no hay administradores.'}</p>
+              <div className="flex flex-col items-center justify-center h-[400px] text-text-secondary text-center px-4 border-2 border-dashed border-border-subtle m-4 rounded-xl">
+                <div className="w-12 h-12 rounded-full bg-surface-elevated flex items-center justify-center mb-4">
+                  <Users className="w-6 h-6 text-text-tertiary" />
+                </div>
+                <h3 className="text-lg font-bold text-text-primary mb-1">
+                  {search || statusFilter ? 'No se encontraron resultados' : 'Sin administradores'}
+                </h3>
+                <p className="text-sm mb-4">
+                  {search || statusFilter 
+                    ? 'Probá cambiando los filtros o la búsqueda para encontrar lo que buscás.' 
+                    : 'Todavía no hay cuentas de administrador en la plataforma.'}
+                </p>
+                {!(search || statusFilter) && (
+                  <Button variant="secondary" onClick={() => setModal({ type: 'create' })} leftIcon={<Plus size={16} />}>
+                    Crear el primero
+                  </Button>
+                )}
               </div>
             ) : (
-              <table className="w-full text-sm text-left text-text-secondary">
-                {/* Eliminado: No se requiere virtualización ya que esta tabla cuenta con paginación desde el servidor (limit=20) */}
-                <thead className="text-xs text-text-tertiary uppercase bg-surface-elevated/90 backdrop-blur-md border-b border-border-default sticky top-0 z-10">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-surface-elevated/50 text-[11px] font-bold uppercase tracking-wider text-text-tertiary sticky top-0 z-10">
                   <tr>
-                    <th className="px-6 py-4 font-medium">Nombre</th>
-                    <th className="px-6 py-4 font-medium">Email</th>
-                    <th className="px-6 py-4 font-medium">Estado</th>
-                    <th className="px-6 py-4 font-medium hidden md:table-cell">Creado</th>
-                    <th className="px-6 py-4 font-medium text-right">Acciones</th>
+                    <th className="px-6 py-4 whitespace-nowrap">Nombre</th>
+                    <th className="px-6 py-4 whitespace-nowrap">Email</th>
+                    <th className="px-6 py-4 whitespace-nowrap">Estado</th>
+                    <th className="px-6 py-4 whitespace-nowrap hidden md:table-cell">Creado</th>
+                    <th className="px-6 py-4 whitespace-nowrap text-right">Acciones</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border-subtle bg-surface-base">
+                <tbody className="divide-y divide-border-subtle">
                   {admins.map((admin) => (
                     <AdminRow key={admin.id} admin={admin} setModal={setModal} />
                   ))}
@@ -362,7 +382,7 @@ export default function AdminsPage() {
               </table>
             )}
           </div>
-        </Card>
+        </div>
 
         {/* Paginación */}
         {pagination.pages > 1 && (
@@ -413,5 +433,3 @@ export default function AdminsPage() {
     </div>
   );
 }
-
-

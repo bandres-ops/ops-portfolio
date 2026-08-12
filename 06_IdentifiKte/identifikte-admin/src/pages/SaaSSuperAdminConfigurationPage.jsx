@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
 import { Sidebar } from '../components/layout/Sidebar';
-import { Card } from '../components/ui/Card';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
 import PageErrorBanner from '../components/PageErrorBanner';
 import { useToast } from '../context/ToastContext';
-import api from '../services/api';
+import api from '../services/api';
 import { Skeleton } from '../components/ui/Skeleton';
+import { CreditCard, Mail, Settings } from 'lucide-react';
 
 export default function SaaSSuperAdminConfigurationPage() {
   const toast = useToast();
@@ -76,7 +76,7 @@ export default function SaaSSuperAdminConfigurationPage() {
       <div className="flex h-screen bg-surface-overlay overflow-hidden">
         <Sidebar />
         <main className="flex-1 min-w-0 p-4 md:p-8 flex items-center justify-center">
-          <div className="space-y-4"><Skeleton className="h-10 w-full" /><Skeleton className="h-20 w-full" /></div>
+          <div className="space-y-4 w-full max-w-4xl"><Skeleton className="h-10 w-full" /><Skeleton className="h-64 w-full" /></div>
         </main>
       </div>
     );
@@ -86,129 +86,159 @@ export default function SaaSSuperAdminConfigurationPage() {
     <div className="flex h-screen bg-surface-overlay overflow-hidden">
       <Sidebar />
       <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto">
-        <div className="max-w-4xl mx-auto space-y-8">
+        <div className="max-w-4xl mx-auto">
           {error && <PageErrorBanner title="Error" message={error} />}
 
-          <div>
-            <h1 className="text-3xl font-black tracking-tight text-text-primary">Configuración Global</h1>
-            <p className="text-text-secondary mt-1.5 font-medium">Administra las credenciales maestras y la configuración base del SaaS.</p>
+          <div className="mb-10">
+            <h1 className="text-2xl font-bold tracking-tight text-text-primary">Configuración Global</h1>
+            <p className="text-text-secondary mt-1 font-medium">Administra las credenciales maestras y parámetros core de IdentifiKte.</p>
           </div>
 
-          <form onSubmit={handleSave} className="space-y-6">
+          <form onSubmit={handleSave} className="space-y-8">
             
-            <Card className="p-6 space-y-6">
-              <div>
-                <h2 className="text-xl font-bold text-text-primary">Facturación SaaS (Mercado Pago)</h2>
-                <p className="text-sm text-text-secondary mt-1">Configura las credenciales maestras para el cobro del Marketplace Fee y suscripciones.</p>
+            {/* Facturación */}
+            <div className="bg-surface-base border border-border-subtle rounded-xl overflow-hidden">
+              <div className="p-6 border-b border-border-subtle bg-surface-elevated/30 flex items-start gap-4">
+                <div className="w-10 h-10 rounded-lg bg-brand-primary/10 text-brand-primary flex items-center justify-center shrink-0">
+                  <CreditCard size={20} />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-text-primary">Facturación SaaS (Mercado Pago)</h2>
+                  <p className="text-sm text-text-secondary mt-1">Credenciales para procesar cobros, marketplace fee y split payments.</p>
+                </div>
               </div>
-
-              <div className="flex items-center gap-3">
-                <input 
-                  type="checkbox"
-                  id="billing-enabled"
-                  checked={form.global_billing.enabled}
-                  onChange={(e) => setForm(f => ({ ...f, global_billing: { ...f.global_billing, enabled: e.target.checked } }))}
-                  className="w-4 h-4 rounded text-brand-primary border-surface-border bg-surface-white"
-                />
-                <label htmlFor="billing-enabled" className="text-sm font-medium text-text-primary">Habilitar Facturación Global</label>
-              </div>
-
-              {form.global_billing.enabled && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-                  <div className="space-y-1.5">
-                    <label className="text-sm font-medium text-text-primary">Mercado Pago Access Token</label>
-                    <Input 
-                      type="password"
-                      placeholder="APP_USR-..."
-                      value={form.global_billing.mercadopago_token}
-                      onChange={(e) => setForm(f => ({ ...f, global_billing: { ...f.global_billing, mercadopago_token: e.target.value } }))}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-sm font-medium text-text-primary">Marketplace Fee (%) por defecto</label>
-                    <Input 
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="0.01"
-                      placeholder="Ej. 5"
-                      value={form.global_billing.marketplace_fee}
-                      onChange={(e) => setForm(f => ({ ...f, global_billing: { ...f.global_billing, marketplace_fee: Number(e.target.value) } }))}
-                    />
+              
+              <div className="p-6 space-y-6">
+                <div className="flex items-center gap-3">
+                  <div className="relative flex items-start">
+                    <div className="flex items-center h-5">
+                      <input 
+                        type="checkbox"
+                        id="billing-enabled"
+                        checked={form.global_billing.enabled}
+                        onChange={(e) => setForm(f => ({ ...f, global_billing: { ...f.global_billing, enabled: e.target.checked } }))}
+                        className="w-4 h-4 rounded text-brand-primary border-border-default bg-surface-elevated focus:ring-brand-primary focus:ring-offset-surface-base"
+                      />
+                    </div>
+                    <div className="ml-3 text-sm">
+                      <label htmlFor="billing-enabled" className="font-medium text-text-primary">Habilitar Facturación Global</label>
+                      <p className="text-text-tertiary">Activa el motor de pagos para toda la plataforma.</p>
+                    </div>
                   </div>
                 </div>
-              )}
-            </Card>
 
-            <Card className="p-6 space-y-6">
-              <div>
-                <h2 className="text-xl font-bold text-text-primary">Servidor de Correos Global (SMTP)</h2>
-                <p className="text-sm text-text-secondary mt-1">Configura el servidor de salida predeterminado para toda la plataforma.</p>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <input 
-                  type="checkbox"
-                  id="email-enabled"
-                  checked={form.global_email.enabled}
-                  onChange={(e) => setForm(f => ({ ...f, global_email: { ...f.global_email, enabled: e.target.checked } }))}
-                  className="w-4 h-4 rounded text-brand-primary border-surface-border bg-surface-white"
-                />
-                <label htmlFor="email-enabled" className="text-sm font-medium text-text-primary">Habilitar SMTP Global</label>
-              </div>
-
-              {form.global_email.enabled && (
-                <>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-                    <div className="space-y-1.5">
-                      <label className="text-sm font-medium text-text-primary">Servidor SMTP (Host)</label>
-                      <Input 
-                        placeholder="Ej. smtp.mailgun.org"
-                        value={form.global_email.credentials.host}
-                        onChange={(e) => setForm(f => ({ ...f, global_email: { ...f.global_email, credentials: { ...f.global_email.credentials, host: e.target.value } } }))}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="text-sm font-medium text-text-primary">Puerto</label>
-                      <Input 
-                        type="number"
-                        placeholder="587 o 465"
-                        value={form.global_email.credentials.port}
-                        onChange={(e) => setForm(f => ({ ...f, global_email: { ...f.global_email, credentials: { ...f.global_email.credentials, port: e.target.value } } }))}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="text-sm font-medium text-text-primary">Usuario SMTP</label>
-                      <Input 
-                        placeholder="Usuario"
-                        value={form.global_email.credentials.user}
-                        onChange={(e) => setForm(f => ({ ...f, global_email: { ...f.global_email, credentials: { ...f.global_email.credentials, user: e.target.value } } }))}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="text-sm font-medium text-text-primary">Contraseña SMTP</label>
+                {form.global_billing.enabled && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-border-subtle">
+                    <div className="space-y-2">
+                      <label className="text-[13px] font-bold text-text-secondary uppercase tracking-wider">Mercado Pago Access Token</label>
                       <Input 
                         type="password"
-                        placeholder="********"
-                        value={form.global_email.credentials.pass}
-                        onChange={(e) => setForm(f => ({ ...f, global_email: { ...f.global_email, credentials: { ...f.global_email.credentials, pass: e.target.value } } }))}
+                        placeholder="APP_USR-..."
+                        value={form.global_billing.mercadopago_token}
+                        onChange={(e) => setForm(f => ({ ...f, global_billing: { ...f.global_billing, mercadopago_token: e.target.value } }))}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-[13px] font-bold text-text-secondary uppercase tracking-wider">Marketplace Fee (%)</label>
+                      <Input 
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.01"
+                        placeholder="Ej. 5"
+                        value={form.global_billing.marketplace_fee}
+                        onChange={(e) => setForm(f => ({ ...f, global_billing: { ...f.global_billing, marketplace_fee: Number(e.target.value) } }))}
                       />
                     </div>
                   </div>
-                  <div className="space-y-1.5 pt-2">
-                    <label className="text-sm font-medium text-text-primary">Email de Origen (Remitente)</label>
-                    <Input 
-                      placeholder="IdentifiKte <hola@identifikte.com>"
-                      value={form.global_email.from_email}
-                      onChange={(e) => setForm(f => ({ ...f, global_email: { ...f.global_email, from_email: e.target.value } }))}
-                    />
-                  </div>
-                </>
-              )}
-            </Card>
+                )}
+              </div>
+            </div>
 
-            <div className="flex justify-end pt-4">
-              <Button type="submit" variant="primary" isLoading={saving}>
+            {/* Email */}
+            <div className="bg-surface-base border border-border-subtle rounded-xl overflow-hidden">
+              <div className="p-6 border-b border-border-subtle bg-surface-elevated/30 flex items-start gap-4">
+                <div className="w-10 h-10 rounded-lg bg-[#9B5CFF]/10 text-[#9B5CFF] flex items-center justify-center shrink-0">
+                  <Mail size={20} />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-text-primary">Servidor de Correos (SMTP)</h2>
+                  <p className="text-sm text-text-secondary mt-1">Servidor transaccional base para enviar tickets, recuperaciones y notificaciones.</p>
+                </div>
+              </div>
+              
+              <div className="p-6 space-y-6">
+                <div className="flex items-center gap-3">
+                  <div className="relative flex items-start">
+                    <div className="flex items-center h-5">
+                      <input 
+                        type="checkbox"
+                        id="email-enabled"
+                        checked={form.global_email.enabled}
+                        onChange={(e) => setForm(f => ({ ...f, global_email: { ...f.global_email, enabled: e.target.checked } }))}
+                        className="w-4 h-4 rounded text-brand-primary border-border-default bg-surface-elevated focus:ring-brand-primary focus:ring-offset-surface-base"
+                      />
+                    </div>
+                    <div className="ml-3 text-sm">
+                      <label htmlFor="email-enabled" className="font-medium text-text-primary">Habilitar SMTP Global</label>
+                      <p className="text-text-tertiary">Si se desactiva, no se enviarán correos desde el sistema central.</p>
+                    </div>
+                  </div>
+                </div>
+
+                {form.global_email.enabled && (
+                  <div className="pt-4 border-t border-border-subtle">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                      <div className="space-y-2">
+                        <label className="text-[13px] font-bold text-text-secondary uppercase tracking-wider">Host (Servidor)</label>
+                        <Input 
+                          placeholder="Ej. smtp.mailgun.org"
+                          value={form.global_email.credentials.host}
+                          onChange={(e) => setForm(f => ({ ...f, global_email: { ...f.global_email, credentials: { ...f.global_email.credentials, host: e.target.value } } }))}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-[13px] font-bold text-text-secondary uppercase tracking-wider">Puerto</label>
+                        <Input 
+                          type="number"
+                          placeholder="587 o 465"
+                          value={form.global_email.credentials.port}
+                          onChange={(e) => setForm(f => ({ ...f, global_email: { ...f.global_email, credentials: { ...f.global_email.credentials, port: e.target.value } } }))}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-[13px] font-bold text-text-secondary uppercase tracking-wider">Usuario SMTP</label>
+                        <Input 
+                          placeholder="Usuario"
+                          value={form.global_email.credentials.user}
+                          onChange={(e) => setForm(f => ({ ...f, global_email: { ...f.global_email, credentials: { ...f.global_email.credentials, user: e.target.value } } }))}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-[13px] font-bold text-text-secondary uppercase tracking-wider">Contraseña SMTP</label>
+                        <Input 
+                          type="password"
+                          placeholder="********"
+                          value={form.global_email.credentials.pass}
+                          onChange={(e) => setForm(f => ({ ...f, global_email: { ...f.global_email, credentials: { ...f.global_email.credentials, pass: e.target.value } } }))}
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-[13px] font-bold text-text-secondary uppercase tracking-wider">Email de Origen (From)</label>
+                      <Input 
+                        placeholder="IdentifiKte <hola@identifikte.com>"
+                        value={form.global_email.from_email}
+                        onChange={(e) => setForm(f => ({ ...f, global_email: { ...f.global_email, from_email: e.target.value } }))}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-4 pb-10">
+              <Button type="submit" variant="primary" isLoading={saving} leftIcon={<Settings size={18} />}>
                 Guardar Configuración
               </Button>
             </div>
@@ -219,4 +249,3 @@ export default function SaaSSuperAdminConfigurationPage() {
     </div>
   );
 }
-

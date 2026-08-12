@@ -9,7 +9,7 @@ import { useToast } from '../context/ToastContext';
 import api from '../services/api';
 import { Sidebar } from '../components/layout/Sidebar';
 import { Check, X, Server, DollarSign, Activity, Users, Edit, Pause, Trash } from 'lucide-react';
-import PageErrorBanner from '../components/PageErrorBanner';
+import PageErrorBanner from '../components/PageErrorBanner';
 import { Skeleton } from '../components/ui/Skeleton';
 import { PageLoader } from '../components/ui/PageLoader';
 
@@ -170,14 +170,18 @@ export default function SaaSSuperAdminPage() {
     <div className="flex h-screen bg-surface-overlay overflow-hidden">
       <Sidebar />
       <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto">
-        <div className="mb-8">
-          <h1 className="text-3xl font-black tracking-tight text-text-primary">Panel SaaS (Dueño)</h1>
-          <p className="text-text-secondary mt-1.5 font-medium">Gestión global de la plataforma</p>
-          <div className="mt-6">
-            <Button id="huge-create-tenant-btn" size="default" variant="primary" className="bg-brand-primary text-white text-lg py-3 px-8 shadow-lg" onClick={() => setIsCreateOrgOpen(true)}>
-              + Crear Nueva Organización (Tenant)
-            </Button>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-text-primary">Panel SaaS</h1>
+            <p className="text-text-secondary mt-1 font-medium">Gestión global de la plataforma</p>
           </div>
+          <Button 
+            id="huge-create-tenant-btn" 
+            variant="primary" 
+            onClick={() => setIsCreateOrgOpen(true)}
+          >
+            Nueva organización
+          </Button>
         </div>
 
         <PageErrorBanner message={error} onRetry={loadData} />
@@ -187,55 +191,49 @@ export default function SaaSSuperAdminPage() {
         ) : (
           <>
             {metrics && (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
-                <Card className="flex items-center p-6 gap-4 border-l-4 border-brand-primary">
-                  <div className="p-3 bg-brand-primary/10 rounded-full">
-                    <DollarSign className="w-8 h-8 text-brand-primary" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold text-text-tertiary uppercase">MRR (Ingreso Mensual Recurrente)</p>
-                    <p className="text-3xl font-black">{formatMoney(metrics.mrr)}</p>
-                  </div>
-                </Card>
-                <Card className="flex items-center p-6 gap-4 border-l-4 border-semantic-success">
-                  <div className="p-3 bg-semantic-success/10 rounded-full">
-                    <Activity className="w-8 h-8 text-semantic-success" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold text-text-tertiary uppercase">Suscripciones Activas</p>
-                    <p className="text-3xl font-black">{metrics.active_subscriptions}</p>
-                  </div>
-                </Card>
-                <Card className="flex items-center p-6 gap-4 border-l-4 border-purple-500">
-                  <div className="p-3 bg-purple-500/10 rounded-full">
-                    <Users className="w-8 h-8 text-purple-500" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold text-text-tertiary uppercase">Organizaciones</p>
-                    <p className="text-3xl font-black">{organizations.length}</p>
-                  </div>
-                </Card>
+              <div className="flex flex-col md:flex-row items-center justify-between bg-surface-elevated/30 border border-border-subtle rounded-xl p-4 md:p-6 mb-8 gap-6 md:gap-0 divide-y md:divide-y-0 md:divide-x divide-border-subtle">
+                <div className="flex-1 px-4 text-center md:text-left w-full">
+                  <p className="text-[12px] font-bold text-text-tertiary uppercase tracking-wider mb-1 flex items-center justify-center md:justify-start gap-2">
+                    <DollarSign size={14} className="text-[#00E887]" />
+                    MRR
+                  </p>
+                  <p className="text-2xl font-black text-text-primary">{formatMoney(metrics.mrr)}</p>
+                </div>
+                <div className="flex-1 px-4 text-center md:text-left w-full pt-4 md:pt-0">
+                  <p className="text-[12px] font-bold text-text-tertiary uppercase tracking-wider mb-1 flex items-center justify-center md:justify-start gap-2">
+                    <Activity size={14} className="text-[#00E887]" />
+                    Suscripciones activas
+                  </p>
+                  <p className="text-2xl font-black text-text-primary">{metrics.active_subscriptions}</p>
+                </div>
+                <div className="flex-1 px-4 text-center md:text-left w-full pt-4 md:pt-0">
+                  <p className="text-[12px] font-bold text-text-tertiary uppercase tracking-wider mb-1 flex items-center justify-center md:justify-start gap-2">
+                    <Users size={14} className="text-[#9B5CFF]" />
+                    Organizaciones
+                  </p>
+                  <p className="text-2xl font-black text-text-primary">{organizations.length}</p>
+                </div>
               </div>
             )}
 
-            <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
+            <div className="grid grid-cols-1 xl:grid-cols-4 gap-8">
               {/* Organizaciones List */}
-              <Card className="xl:col-span-2">
-                <div className="p-4 border-b border-border-subtle">
-                  <h2 className="text-lg font-bold">Organizaciones (Tenants)</h2>
+              <div className="xl:col-span-3">
+                <div className="mb-4">
+                  <h2 className="text-lg font-bold text-text-primary">Organizaciones</h2>
                 </div>
                 <div 
                   ref={parentRef}
-                  className="overflow-auto max-h-[500px] w-full"
+                  className="overflow-auto max-h-[500px] w-full bg-surface-base border border-border-subtle rounded-xl"
                 >
                   <table className="w-full text-left text-sm">
-                    <thead className="bg-surface-base text-xs uppercase text-text-tertiary sticky top-0 z-10">
+                    <thead className="bg-surface-elevated/50 text-[11px] font-bold uppercase tracking-wider text-text-tertiary sticky top-0 z-10">
                       <tr>
-                        <th className="px-6 py-3 whitespace-nowrap">Nombre</th>
-                        <th className="px-6 py-3 whitespace-nowrap">Plan</th>
-                        <th className="px-6 py-3 whitespace-nowrap">Dominio</th>
-                        <th className="px-6 py-3 whitespace-nowrap">Creada</th>
-                        <th className="px-6 py-3 whitespace-nowrap text-center">Acciones</th>
+                        <th className="px-5 py-3 whitespace-nowrap">Organización</th>
+                        <th className="px-5 py-3 whitespace-nowrap">Plan</th>
+                        <th className="px-5 py-3 whitespace-nowrap">Dominio</th>
+                        <th className="px-5 py-3 whitespace-nowrap">Creada</th>
+                        <th className="px-5 py-3 whitespace-nowrap text-right">Acciones</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border-subtle">
@@ -250,28 +248,30 @@ export default function SaaSSuperAdminPage() {
                             key={org.id} 
                             ref={rowVirtualizer.measureElement}
                             data-index={virtualRow.index}
-                            className="hover:bg-surface-elevated"
+                            className="hover:bg-surface-elevated transition-colors group"
                           >
-                            <td className="px-6 py-4 font-bold">{org.name}</td>
-                            <td className="px-6 py-4">
-                              <span className="px-2 py-1 bg-brand-primary/10 text-brand-primary text-xs rounded-md">
+                            <td className="px-5 py-4 font-medium text-text-primary">{org.name}</td>
+                            <td className="px-5 py-4">
+                              <span className="px-2 py-0.5 bg-surface-elevated text-text-secondary text-xs font-semibold rounded-md border border-border-default">
                                 {plan ? plan.name : 'N/A'}
                               </span>
                             </td>
-                            <td className="px-6 py-4 text-sm text-text-secondary">{org.custom_domain || 'Por defecto'}</td>
-                            <td className="px-6 py-4 text-sm text-text-secondary">
+                            <td className="px-5 py-4 text-[13px] font-mono text-text-tertiary">{org.custom_domain || 'Por defecto'}</td>
+                            <td className="px-5 py-4 text-[13px] text-text-tertiary">
                               {new Date(org.created_at).toLocaleDateString()}
                             </td>
-                            <td className="px-6 py-4 flex justify-center gap-1 min-w-[120px]">
-                              <button className="p-1.5 text-semantic-info hover:bg-semantic-info/10 rounded transition-colors" title="Editar" onClick={(e) => { e.stopPropagation(); setSelectedOrg(org); setEditOrgData({ name: org.name, active_plan_id: org.active_plan_id || '', currency: org.currency || 'ARS' }); setIsEditOrgOpen(true); }}>
-                                <Edit className="w-4 h-4" />
-                              </button>
-                              <button className="p-1.5 text-semantic-warning hover:bg-semantic-warning/10 rounded transition-colors" title={org.status === 'suspended' ? 'Activar' : 'Suspender'} onClick={(e) => { e.stopPropagation(); setSelectedOrg(org); setIsSuspendOrgOpen(true); }}>
-                                <Pause className="w-4 h-4" />
-                              </button>
-                              <button className="p-1.5 text-semantic-error hover:bg-semantic-error/10 rounded transition-colors" title="Eliminar" onClick={(e) => { e.stopPropagation(); setSelectedOrg(org); setIsDeleteOrgOpen(true); }}>
-                                <Trash className="w-4 h-4" />
-                              </button>
+                            <td className="px-5 py-4 text-right">
+                              <div className="flex justify-end gap-1 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
+                                <button className="p-1.5 text-text-tertiary hover:text-text-primary hover:bg-surface-overlay rounded transition-colors" title="Editar" onClick={(e) => { e.stopPropagation(); setSelectedOrg(org); setEditOrgData({ name: org.name, active_plan_id: org.active_plan_id || '', currency: org.currency || 'ARS' }); setIsEditOrgOpen(true); }}>
+                                  <Edit className="w-4 h-4" />
+                                </button>
+                                <button className="p-1.5 text-text-tertiary hover:text-semantic-warning hover:bg-semantic-warning/10 rounded transition-colors" title={org.status === 'suspended' ? 'Activar' : 'Suspender'} onClick={(e) => { e.stopPropagation(); setSelectedOrg(org); setIsSuspendOrgOpen(true); }}>
+                                  <Pause className="w-4 h-4" />
+                                </button>
+                                <button className="p-1.5 text-text-tertiary hover:text-semantic-error hover:bg-semantic-error/10 rounded transition-colors" title="Eliminar" onClick={(e) => { e.stopPropagation(); setSelectedOrg(org); setIsDeleteOrgOpen(true); }}>
+                                  <Trash className="w-4 h-4" />
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         );
@@ -282,30 +282,30 @@ export default function SaaSSuperAdminPage() {
                     </tbody>
                   </table>
                 </div>
-              </Card>
+              </div>
 
               {/* Plans */}
-              <Card>
-                <div className="flex items-center justify-between p-4 border-b border-border-subtle">
-                  <h2 className="text-lg font-bold">Planes Disponibles</h2>
-                  <Button size="compact" variant="primary" onClick={() => setIsCreatePlanOpen(true)}>Nuevo Plan</Button>
+              <div className="xl:col-span-1">
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-lg font-bold text-text-primary">Planes</h2>
+                  <Button size="compact" variant="secondary" onClick={() => setIsCreatePlanOpen(true)}>Nuevo</Button>
                 </div>
-                <div className="p-4 flex flex-col gap-4">
+                <div className="flex flex-col gap-3">
                   {plans.map(plan => (
-                    <div key={plan.id} className="p-4 border border-border-subtle rounded-lg flex flex-col gap-2 bg-surface-base">
-                      <div className="flex justify-between items-center">
-                        <span className="font-bold text-lg">{plan.name}</span>
-                        <span className="font-black text-semantic-success">{formatMoney(plan.price)}/mo</span>
+                    <div key={plan.id} className="p-4 border border-border-subtle rounded-xl flex flex-col gap-2 bg-surface-base hover:border-border-default transition-colors">
+                      <div className="flex justify-between items-start">
+                        <span className="font-semibold text-sm text-text-primary">{plan.name}</span>
+                        <span className="font-bold text-[13px] text-[#00E887]">{formatMoney(plan.price)}/mo</span>
                       </div>
-                      <div className="text-xs text-text-secondary">
-                        <p>Eventos: {plan.limits.events === -1 ? 'Ilimitado' : plan.limits.events}</p>
-                        <p>Staff: {plan.limits.staff === -1 ? 'Ilimitado' : plan.limits.staff}</p>
-                        <p>Emails: {plan.limits.emails === -1 ? 'Ilimitado' : plan.limits.emails}</p>
+                      <div className="text-[11px] font-medium text-text-tertiary grid grid-cols-2 gap-y-1">
+                        <div>Eventos: <span className="text-text-secondary">{plan.limits.events === -1 ? '∞' : plan.limits.events}</span></div>
+                        <div>Staff: <span className="text-text-secondary">{plan.limits.staff === -1 ? '∞' : plan.limits.staff}</span></div>
+                        <div>Emails: <span className="text-text-secondary">{plan.limits.emails === -1 ? '∞' : plan.limits.emails}</span></div>
                       </div>
                     </div>
                   ))}
                 </div>
-              </Card>
+              </div>
             </div>
           </>
         )}
@@ -527,5 +527,3 @@ export default function SaaSSuperAdminPage() {
     </div>
   );
 }
-// Vite HMR Cache Bust: 2026-07-03
-

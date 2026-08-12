@@ -241,7 +241,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
                 className={({ isActive }) =>
                   `group flex items-center gap-3 rounded-lg text-[13px] font-medium transition-all duration-150 outline-none relative ${
                     isActive 
-                      ? 'bg-brand-dark-green/80 text-white' 
+                      ? 'bg-[#063C2D]/40 text-white' 
                       : 'text-text-secondary hover:text-white hover:bg-white/[0.04]'
                   } ${isCollapsed ? 'justify-center p-2.5' : 'py-2 px-3'}`
                 }
@@ -250,12 +250,12 @@ export const Sidebar = ({ eventId, className = '' }) => {
                   <>
                     {/* Active indicator bar */}
                     {isActive && !isCollapsed && (
-                      <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 bg-brand-green rounded-r-full" />
+                      <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 bg-[#00E887] rounded-r-full shadow-[0_0_8px_rgba(0,232,135,0.4)]" />
                     )}
-                    <Icon className={`w-[18px] h-[18px] shrink-0 ${isActive ? 'text-brand-green' : 'text-text-tertiary group-hover:text-text-secondary'}`} aria-hidden="true" />
+                    <Icon className={`w-[18px] h-[18px] shrink-0 ${isActive ? 'text-[#00E887]' : 'text-text-tertiary group-hover:text-text-secondary'}`} aria-hidden="true" />
                     {!isCollapsed && <span>{label}</span>}
                     {isActive && isCollapsed && (
-                      <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 bg-brand-green rounded-full" />
+                      <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 bg-[#00E887] rounded-full shadow-[0_0_8px_rgba(0,232,135,0.4)]" />
                     )}
                   </>
                 )}

@@ -320,45 +320,49 @@ export default function FinancialDashboardPage() {
     setExporting(format);
     try {
       const exportUrl = '/api/superadmin/owner-finance-dashboard/export';
-      const initResponse = await api.get(exportUrl, {
+      
+      const response = await api.get(exportUrl, {
         params: { page: 1, limit: 100, format },
+        responseType: 'blob',
       });
 
-      const jobId = initResponse.data?.data?.jobId;
-      if (!jobId) throw new Error('No se recibió el ID del trabajo de exportación');
+      const blob = new Blob([response.data]);
+      const url = window.URL.createObjectURL(blob);
+      
+      let filename = `reporte-financiero-${new Date().getTime()}.${format}`;
+      const contentDisposition = response.headers['content-disposition'];
+      if (contentDisposition && contentDisposition.includes('filename="')) {
+        const matches = /filename="([^"]+)"/.exec(contentDisposition);
+        if (matches != null && matches[1]) filename = matches[1];
+      }
 
-      toast.success(initResponse.data?.message || 'Exportación iniciada');
-
-      const checkStatus = async () => {
-        try {
-          const statusRes = await api.get(`/api/superadmin/finance-export/status/${jobId}`);
-          const job = statusRes.data?.data;
-
-          if (job?.status === 'completed' && job?.fileUrl) {
-            setExporting('');
-            toast.success('Reporte generado. Descargando...');
-            window.location.href = job.fileUrl;
-            return;
-          }
-
-          if (job?.status === 'failed') {
-            setExporting('');
-            toast.error(job?.errorMessage || 'Falló la generación del reporte.');
-            return;
-          }
-          setTimeout(checkStatus, 3000);
-        } catch (err) {
-          console.error(err);
-          setExporting('');
-          toast.error('Error verificando estado de exportación.');
-        }
-      };
-      setTimeout(checkStatus, 2000);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      a.remove();
+      
+      toast.success('Reporte descargado correctamente.');
     } catch (err) {
       console.error(err);
-      const message = err.response?.data?.error?.message || err.message || 'No se pudo iniciar la exportación.';
-      setError(message);
+      let message = 'No se pudo generar la exportación.';
+      
+      if (err.response?.data instanceof Blob) {
+        try {
+          const text = await err.response.data.text();
+          const json = JSON.parse(text);
+          message = json.error?.message || json.message || message;
+        } catch (e) {
+          // fallback to default
+        }
+      } else {
+        message = err.response?.data?.error?.message || err.message || message;
+      }
+      
       toast.error(message);
+    } finally {
       setExporting('');
     }
   };

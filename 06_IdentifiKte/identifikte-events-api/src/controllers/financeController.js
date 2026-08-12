@@ -417,24 +417,14 @@ const exportOwnerFinanceDashboard = async (req, res, next) => {
   try {
     const { format, page, limit } = normalizeExportQuery(req.query);
 
-    const job = await exportJobQueue.enqueueExportJob({
-      client: db,
-      jobType: exportJobQueue.EXPORT_JOB_TYPES.FINANCE_EXPORT,
-      payload: {
-        format,
-        page,
-        limit,
-        organizationId: req.user.organizationId,
-        filenameBase: 'reporte-financiero',
-      },
-      organizationId: req.user.organizationId,
-      requestedBy: req.user.id,
-    });
+    const report = await getFinanceReport({ organizationId: req.user.organizationId });
 
-    res.status(202).json({
-      success: true,
-      message: 'Exportación encolada. Revisa el estado del trabajo en unos momentos.',
-      data: { jobId: job.id },
+    return sendFinanceExport(res, {
+      report,
+      format,
+      filenameBase: 'reporte-financiero',
+      eventPage: page,
+      eventLimit: limit,
     });
   } catch (err) {
     next(err);
@@ -445,24 +435,14 @@ const exportSuperadminFinanceDashboard = async (req, res, next) => {
   try {
     const { format, page, limit } = normalizeExportQuery(req.query);
 
-    const job = await exportJobQueue.enqueueExportJob({
-      client: db,
-      jobType: exportJobQueue.EXPORT_JOB_TYPES.FINANCE_EXPORT,
-      payload: {
-        format,
-        page,
-        limit,
-        organizationId: null, // superadmin exports all
-        filenameBase: 'reporte-financiero',
-      },
-      organizationId: null,
-      requestedBy: req.user.id,
-    });
+    const report = await getFinanceReport({ organizationId: null });
 
-    res.status(202).json({
-      success: true,
-      message: 'Exportación encolada. Revisa el estado del trabajo en unos momentos.',
-      data: { jobId: job.id },
+    return sendFinanceExport(res, {
+      report,
+      format,
+      filenameBase: 'reporte-financiero-global',
+      eventPage: page,
+      eventLimit: limit,
     });
   } catch (err) {
     next(err);

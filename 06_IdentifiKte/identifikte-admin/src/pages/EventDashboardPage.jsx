@@ -452,13 +452,13 @@ export default function EventDashboardPage() {
                 <table className="w-full text-sm text-left border-collapse table-fixed">
                   <thead className="sticky top-0 bg-surface-overlay z-10 shadow-sm">
                     <tr>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap w-[20%]">Nombre</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap w-[20%]">Contacto</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap w-[40%] md:w-[20%]">Nombre</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap hidden md:table-cell w-[20%]">Contacto</th>
                       {hasTicketType && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap hidden lg:table-cell w-[12%]">Tipo</th>}
-                      {stats && Number(stats.event_price) > 0 && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap w-[10%]">Estado</th>}
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap text-center w-[8%]">Check-in</th>
+                      {stats && Number(stats.event_price) > 0 && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap hidden md:table-cell w-[10%]">Estado</th>}
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap text-center hidden md:table-cell w-[8%]">Check-in</th>
                       <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap hidden xl:table-cell w-[10%]">Fecha</th>
-                      {showActions && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap text-right w-[20%] min-w-[200px]">Acciones</th>}
+                      {showActions && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap text-right w-[60%] md:w-[20%] md:min-w-[200px]">Acciones</th>}
                     </tr>
                   </thead>
                   <tbody>

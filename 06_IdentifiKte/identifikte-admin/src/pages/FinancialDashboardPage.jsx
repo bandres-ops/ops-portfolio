@@ -383,12 +383,27 @@ export default function FinancialDashboardPage() {
           className="mb-8"
           actions={
             !isEventView && (
-              <div className="flex items-center gap-2">
-                <Button variant="secondary" size="compact" className="bg-surface-overlay border-border-default hover:bg-surface-elevated text-white" onClick={() => handleExport('csv')} disabled={Boolean(exporting)}>
-                  <FileText size={16} /> CSV
+              <div className="flex items-center gap-3 bg-surface-overlay/50 p-1.5 rounded-xl border border-border-default backdrop-blur-sm">
+                <Button 
+                  variant="ghost" 
+                  size="compact" 
+                  className="hover:bg-surface-elevated text-text-secondary hover:text-white rounded-lg px-4 gap-2 border border-transparent hover:border-border-default shadow-none hover:shadow-lg transition-all" 
+                  onClick={() => handleExport('csv')} 
+                  disabled={Boolean(exporting)}
+                >
+                  <FileText size={16} className="text-brand-primary" /> 
+                  <span className="font-semibold text-xs tracking-wide">CSV</span>
                 </Button>
-                <Button variant="secondary" size="compact" className="bg-surface-overlay border-border-default hover:bg-surface-elevated text-white" onClick={() => handleExport('xlsx')} disabled={Boolean(exporting)}>
-                  <FileSpreadsheet size={16} /> XLSX
+                <div className="w-[1px] h-4 bg-border-default"></div>
+                <Button 
+                  variant="ghost" 
+                  size="compact" 
+                  className="hover:bg-surface-elevated text-text-secondary hover:text-white rounded-lg px-4 gap-2 border border-transparent hover:border-border-default shadow-none hover:shadow-lg transition-all" 
+                  onClick={() => handleExport('xlsx')} 
+                  disabled={Boolean(exporting)}
+                >
+                  <FileSpreadsheet size={16} className="text-[#00E887]" /> 
+                  <span className="font-semibold text-xs tracking-wide">EXCEL</span>
                 </Button>
               </div>
             )

@@ -44,7 +44,7 @@ export default function LoginPage() {
       />
 
       {/* Panel Izquierdo (Branding - Oculto en Mobile) */}
-      <div className="hidden lg:flex lg:w-5/12 xl:w-1/2 flex-col justify-between bg-[#17221F] border-r border-[#303538] relative overflow-hidden p-12 xl:p-16 z-0">
+      <div className="hidden lg:flex lg:w-5/12 xl:w-1/2 flex-col justify-between bg-[#102A25] border-r border-[#303538] relative overflow-hidden px-16 xl:px-24 py-12 z-0">
         
         {/* Fondo abstracto (Patrón de nodos/conexiones sutil) */}
         <div className="absolute inset-0 z-[-1] opacity-30 pointer-events-none"
@@ -52,22 +52,22 @@ export default function LoginPage() {
                backgroundImage: `radial-gradient(circle at 2px 2px, rgba(0, 232, 135, 0.15) 1px, transparent 0)`,
                backgroundSize: '40px 40px'
              }}>
-          <div className="absolute top-0 right-0 w-full h-full bg-gradient-to-b from-transparent to-[#17221F] via-[#17221F]/80" />
-          <div className="absolute top-0 right-0 w-full h-full bg-gradient-to-r from-transparent to-[#17221F] via-[#17221F]/80" />
+          <div className="absolute top-0 right-0 w-full h-full bg-gradient-to-b from-transparent to-[#102A25] via-[#102A25]/80" />
+          <div className="absolute top-0 right-0 w-full h-full bg-gradient-to-r from-transparent to-[#102A25] via-[#102A25]/80" />
           <div className="absolute -top-[20%] -left-[10%] w-[70%] h-[70%] rounded-full bg-[#063C2D] blur-[120px]" />
           <div className="absolute top-[60%] -right-[20%] w-[60%] h-[60%] rounded-full bg-[#063C2D] blur-[120px]" />
         </div>
 
-        <div className="relative z-10 flex flex-col justify-center h-full">
+        <div className="relative z-10 flex flex-col justify-start pt-[15%] 2xl:pt-[20%] h-full">
           <img 
-            src="/logo-h.svg" 
+            src="/logo-identifikte.png" 
             alt="IdentifiKTe Logo" 
-            className="w-28 h-28 md:w-36 md:h-36 object-cover rounded-2xl shadow-2xl mb-8 origin-left border border-white/5 bg-[#151719]"
+            className="w-48 md:w-56 h-auto object-contain mb-12 origin-left drop-shadow-sm"
           />
-          <h2 className="text-3xl xl:text-[36px] font-bold tracking-tight text-[#F4F6F5] leading-tight mb-5 max-w-[480px]">
+          <h2 className="text-[32px] xl:text-[36px] font-bold tracking-tight text-[#F4F6F5] leading-snug mb-4 max-w-[480px]">
             Gestioná tus eventos y operaciones desde un solo lugar.
           </h2>
-          <p className="text-[17px] text-[#929A9D] max-w-[440px] leading-relaxed">
+          <p className="text-[16px] text-[#929A9D] max-w-[440px] leading-relaxed">
             Una plataforma integral para controlar accesos, asistentes, métricas y finanzas.
           </p>
         </div>
@@ -80,11 +80,11 @@ export default function LoginPage() {
         <div className="w-full max-w-[440px] flex flex-col my-auto page-transition-enter px-2 sm:px-0">
           
           {/* Logo en Mobile */}
-          <div className="lg:hidden flex justify-center mb-10">
+          <div className="lg:hidden flex justify-center mb-8">
             <img 
-              src="/logo-h.svg" 
+              src="/logo-identifikte.png" 
               alt="IdentifiKTe Logo" 
-              className="w-20 h-20 object-cover rounded-xl shadow-2xl border border-white/5 bg-[#151719]"
+              className="w-40 sm:w-48 h-auto object-contain drop-shadow-sm"
             />
           </div>
 

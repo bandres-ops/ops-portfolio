@@ -292,7 +292,7 @@ export default function EventDashboardPage() {
           title="Inscripciones"
           subtitle="Gestión de asistentes del evento"
           actions={
-            <>
+            <div className="flex items-center gap-3">
               {canUpdateRegistrations && (
                 <>
                   <input
@@ -304,7 +304,8 @@ export default function EventDashboardPage() {
                   />
                   <Button
                     variant="secondary"
-                    leftIcon={<Upload size={16} />}
+                    className="h-11 px-4 gap-2 bg-[#25292B] border-[#303538] text-[#F4F6F5] hover:bg-[#303538] transition-all rounded-lg font-medium border"
+                    leftIcon={<Upload size={18} className="text-[#929A9D]" />}
                     onClick={() => fileInputRef.current?.click()}
                     isLoading={isUploading}
                     disabled={isUploading || Boolean(exportingKey)}
@@ -318,7 +319,8 @@ export default function EventDashboardPage() {
                   trigger={
                     <Button
                       variant="primary"
-                      leftIcon={<Download size={16} />}
+                      className="h-11 px-4 gap-2 bg-[#00E887] text-[#063C2D] hover:bg-[#00E887]/90 border-none transition-all rounded-lg font-semibold shadow-none"
+                      leftIcon={<Download size={18} />}
                       isLoading={Boolean(exportingKey)}
                       disabled={isUploading || Boolean(exportingKey)}
                     >
@@ -335,7 +337,7 @@ export default function EventDashboardPage() {
                   <DropdownItem icon={<FileSpreadsheet size={16} />} onClick={() => handleExport('payments', 'xlsx', { status: 'paid' })}>Exportar XLSX</DropdownItem>
                 </DropdownMenu>
               )}
-            </>
+            </div>
           }
         />
 
@@ -377,23 +379,24 @@ export default function EventDashboardPage() {
               ))}
             </div>
 
-            <div className="flex items-center gap-2 w-full md:w-auto">
+            <div className="flex items-center gap-4 w-full md:w-auto">
               <div className="flex-1 md:w-72">
                 <Input
                   type="text"
                   placeholder="Buscar por nombre o email..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  leftIcon={<Search size={16} />}
+                  leftIcon={<Search size={18} className="text-[#929A9D]" />}
+                  className="bg-[#151719] border-[#303538] focus:border-[#00E887] text-[#F4F6F5] h-11"
                 />
               </div>
               <Button 
-                variant="outline" 
-                className="shrink-0"
-                leftIcon={<SlidersHorizontal size={16} />}
+                variant="secondary" 
+                className={`shrink-0 h-11 px-4 gap-2 transition-all rounded-[10px] font-medium border ${isFilterDrawerOpen ? 'bg-[#303538] border-[#303538] text-white shadow-inner' : 'bg-[#25292B] border-[#303538] text-[#F4F6F5] hover:bg-[#303538]'}`}
+                leftIcon={<SlidersHorizontal size={18} className={isFilterDrawerOpen ? "text-[#00E887]" : "text-[#929A9D]"} />}
                 onClick={() => setIsFilterDrawerOpen(true)}
               >
-                Filtros {(filterStatus || filterAddon) ? ' (1)' : ''}
+                Filtros {((filterStatus ? 1 : 0) + (filterAddon ? 1 : 0)) > 0 ? `(${((filterStatus ? 1 : 0) + (filterAddon ? 1 : 0))})` : ''}
               </Button>
             </div>
           </div>
@@ -447,13 +450,13 @@ export default function EventDashboardPage() {
                 <table className="w-full text-sm text-left border-collapse table-fixed">
                   <thead className="sticky top-0 bg-surface-overlay z-10 shadow-sm">
                     <tr>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap w-[22%]">Nombre</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap w-[22%]">Contacto</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap w-[20%]">Nombre</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap w-[20%]">Contacto</th>
                       {hasTicketType && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap hidden lg:table-cell w-[12%]">Tipo</th>}
-                      {stats && Number(stats.event_price) > 0 && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap w-[12%]">Estado</th>}
+                      {stats && Number(stats.event_price) > 0 && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap w-[10%]">Estado</th>}
                       <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap text-center w-[8%]">Check-in</th>
                       <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap hidden xl:table-cell w-[10%]">Fecha</th>
-                      {showActions && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap text-right w-[14%]">Acciones</th>}
+                      {showActions && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap text-right w-[20%] min-w-[200px]">Acciones</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -505,21 +508,21 @@ export default function EventDashboardPage() {
                           </td>
                           {showActions && (
                             <td className="px-5 py-4 text-right">
-                              <div className="flex justify-end gap-3 md:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-fast pr-1">
+                              <div className="flex justify-end items-center gap-3 md:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-fast pr-1">
                                 <Button
                                   variant="secondary"
                                   size="compact"
-                                  className="gap-2 bg-surface-base border-border-default hover:bg-surface-hover shadow-sm transition-all text-text-primary px-4 py-2"
+                                  className="gap-2 bg-[#25292B] hover:bg-[#303538] border-[#303538] text-[#F4F6F5] shadow-sm transition-all rounded-[8px] h-9 px-3.5"
                                   onClick={() => setDetailsTarget(reg)}
                                 >
-                                  <Eye size={15} className="text-brand-primary" />
+                                  <Eye size={15} className="text-[#929A9D]" />
                                   <span className="hidden lg:inline text-[13px] font-semibold">Detalles</span>
                                 </Button>
                                 {reg.payment_status !== 'paid' && (
                                   <Button
                                     variant="primary"
                                     size="compact"
-                                    className="gap-2 bg-semantic-success text-white hover:bg-semantic-success-dark px-4 py-2 shadow-sm transition-all border-none"
+                                    className="gap-2 bg-[#00E887] hover:bg-[#00E887]/80 text-[#063C2D] shadow-sm transition-all border-none rounded-[8px] h-9 px-3.5"
                                     onClick={() => setConfirmPaymentTarget(reg)}
                                     isLoading={markingId === reg.id}
                                   >
@@ -531,7 +534,7 @@ export default function EventDashboardPage() {
                                   <Button
                                     variant="outline"
                                     size="compact"
-                                    className="gap-2 border-brand-primary/40 hover:border-brand-primary hover:bg-brand-primary/10 text-brand-primary px-4 py-2 transition-all shadow-sm"
+                                    className="gap-2 bg-[#25292B] hover:bg-[#00E887]/10 border-[#303538] hover:border-[#00E887]/40 text-[#F4F6F5] hover:text-[#00E887] transition-all shadow-sm rounded-[8px] h-9 px-3.5"
                                     onClick={() => handleRequestResendQr(reg)}
                                     isLoading={resendingId === reg.id}
                                   >

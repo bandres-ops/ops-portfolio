@@ -5,7 +5,7 @@ import api from '../services/api';
 import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
-import { AlertCircle, CheckCircle, Clock, Download, RefreshCw, Search, Users, Upload, FileText, FileSpreadsheet, ChevronLeft, ChevronRight, SlidersHorizontal } from 'lucide-react';
+import { AlertCircle, CheckCircle, Clock, Download, RefreshCw, Search, Users, Upload, FileText, FileSpreadsheet, ChevronLeft, ChevronRight, SlidersHorizontal, Eye, QrCode } from 'lucide-react';
 import ConfirmDialog from '../components/staff/ConfirmDialog';
 import { hasPermission } from '../utils/access';
 import { Button } from '../components/ui/Button';
@@ -444,16 +444,16 @@ export default function EventDashboardPage() {
                 className="w-full overflow-auto custom-scrollbar"
                 style={{ height: 'calc(100vh - 350px)' }}
               >
-                <table className="w-full text-sm text-left border-collapse">
+                <table className="w-full text-sm text-left border-collapse table-fixed">
                   <thead className="sticky top-0 bg-surface-overlay z-10 shadow-sm">
                     <tr>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap">Nombre</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap">Contacto</th>
-                      {hasTicketType && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap hidden lg:table-cell">Tipo</th>}
-                      {stats && Number(stats.event_price) > 0 && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap">Estado</th>}
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap text-center">Check-in</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap hidden xl:table-cell">Fecha</th>
-                      {showActions && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap text-right">Acciones</th>}
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap w-[22%]">Nombre</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap w-[22%]">Contacto</th>
+                      {hasTicketType && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap hidden lg:table-cell w-[12%]">Tipo</th>}
+                      {stats && Number(stats.event_price) > 0 && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap w-[12%]">Estado</th>}
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap text-center w-[8%]">Check-in</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap hidden xl:table-cell w-[10%]">Fecha</th>
+                      {showActions && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap text-right w-[14%]">Acciones</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -507,31 +507,36 @@ export default function EventDashboardPage() {
                             <td className="px-5 py-4 text-right">
                               <div className="flex justify-end gap-2 md:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-fast">
                                 <Button
-                                  variant="ghost"
+                                  variant="secondary"
                                   size="compact"
+                                  className="gap-1.5 bg-surface-base border-border-default hover:bg-surface-hover shadow-sm transition-all text-text-primary px-3 py-1.5"
                                   onClick={() => setDetailsTarget(reg)}
                                 >
-                                  Detalles
+                                  <Eye size={14} className="text-brand-primary" />
+                                  <span className="hidden lg:inline text-xs font-semibold">Detalles</span>
                                 </Button>
                                 {reg.payment_status !== 'paid' && (
                                   <Button
-                                    variant="secondary"
+                                    variant="primary"
                                     size="compact"
-                                    className="text-semantic-success hover:bg-semantic-success/10 border-transparent hover:border-semantic-success/20"
+                                    className="gap-1.5 bg-semantic-success text-white hover:bg-semantic-success-dark px-3 py-1.5 shadow-sm transition-all border-none"
                                     onClick={() => setConfirmPaymentTarget(reg)}
                                     isLoading={markingId === reg.id}
                                   >
-                                    Aprobar
+                                    <CheckCircle size={14} />
+                                    <span className="hidden lg:inline text-xs font-semibold">Aprobar</span>
                                   </Button>
                                 )}
                                 {reg.payment_status === 'paid' && (
                                   <Button
                                     variant="outline"
                                     size="compact"
+                                    className="gap-1.5 border-brand-primary/30 hover:border-brand-primary hover:bg-brand-primary/10 text-brand-primary px-3 py-1.5 transition-all shadow-sm"
                                     onClick={() => handleRequestResendQr(reg)}
                                     isLoading={resendingId === reg.id}
                                   >
-                                    QR
+                                    <QrCode size={14} />
+                                    <span className="hidden lg:inline text-xs font-semibold">QR</span>
                                   </Button>
                                 )}
                               </div>

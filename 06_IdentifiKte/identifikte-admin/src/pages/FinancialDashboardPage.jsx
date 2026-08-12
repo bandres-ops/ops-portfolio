@@ -293,10 +293,10 @@ export default function FinancialDashboardPage() {
     return () => { cancelled = true; };
   }, [eventId, isEventView, refreshKey, toast]);
 
-  const scopeTitle = isEventView ? 'Dashboard financiero' : 'Reporte financiero global';
+  const scopeTitle = isEventView ? 'Dashboard financiero del evento' : 'Reporte financiero global de la organización';
   const scopeSubtitle = isEventView
-    ? 'Resumen operativo y financiero del evento'
-    : 'Lectura consolidada de ingresos, cobranzas y entradas de todos los eventos.';
+    ? 'Resumen operativo y financiero exclusivo de este evento'
+    : 'Lectura consolidada de ingresos, cobranzas y entradas a nivel global';
 
   const topEvent = report?.topEvent || null;
   const categoryCards = useMemo(() => (report?.ticketCategories || []).slice(0, 8), [report]);
@@ -368,11 +368,6 @@ export default function FinancialDashboardPage() {
           badge={isEventView ? 'Reporte del evento' : 'Reporte global'}
           title={
             <div className="flex items-center gap-3">
-              {isEventView && (
-                <Link to="/reports" className="text-text-tertiary hover:text-white transition-colors bg-surface-overlay/50 p-1.5 rounded-md border border-border-default hover:bg-surface-elevated">
-                  <ChevronLeft size={20} />
-                </Link>
-              )}
               <span className="text-white">{scopeTitle}</span>
             </div>
           }

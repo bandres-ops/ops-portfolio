@@ -381,7 +381,9 @@ export default function OperationalMapPage() {
   };
 
   return (
-    <div className="flex h-screen bg-surface-base page-transition-enter overflow-hidden">
+    <div className="flex h-screen bg-surface-base relative page-transition-enter overflow-hidden">
+      {/* Brand petrol top banner */}
+      <div className="absolute top-0 left-0 right-0 h-[240px] bg-brand-petrol pointer-events-none z-0 border-b border-border-default" />
       <Sidebar eventId={eventId} />
       <main className="flex-1 min-w-0 p-5 md:p-8 overflow-y-auto">
         

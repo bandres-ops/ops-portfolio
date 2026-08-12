@@ -62,8 +62,7 @@ export default function LoginPage() {
           <img 
             src="/logo-identifikte.png" 
             alt="IdentifiKTe Logo" 
-            className="w-[260px] md:w-[280px] h-auto object-contain mb-8 origin-left"
-            style={{ mixBlendMode: 'screen' }}
+            className="w-[260px] md:w-[280px] h-auto object-contain mb-8 origin-left drop-shadow-sm"
           />
           <h2 className="text-[32px] xl:text-[36px] font-bold tracking-tight text-[#F4F6F5] leading-snug mb-4 max-w-[480px]">
             Gestioná tus eventos y operaciones desde un solo lugar.
@@ -85,8 +84,7 @@ export default function LoginPage() {
             <img 
               src="/logo-identifikte.png" 
               alt="IdentifiKTe Logo" 
-              className="w-[180px] sm:w-[240px] h-auto object-contain"
-              style={{ mixBlendMode: 'screen' }}
+              className="w-[180px] sm:w-[240px] h-auto object-contain drop-shadow-sm"
             />
           </div>
 

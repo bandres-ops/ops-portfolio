@@ -27,13 +27,13 @@ export default function SaaSSettingsLayout() {
             </div>
           </div>
 
-          <nav className="flex gap-6 mt-6">
+          <nav className="flex gap-6 mt-6 overflow-x-auto [&::-webkit-scrollbar]:hidden">
             {SETTINGS_TABS.map(tab => (
               <NavLink
                 key={tab.path}
                 to={tab.path}
                 className={({ isActive }) => 
-                  `flex items-center gap-2 pb-3 px-1 text-sm font-bold uppercase tracking-wider border-b-2 transition-colors ${
+                  `flex items-center gap-2 pb-3 px-1 text-sm font-bold uppercase tracking-wider border-b-2 transition-colors whitespace-nowrap shrink-0 ${
                     isActive 
                       ? 'border-brand-primary text-brand-primary' 
                       : 'border-transparent text-text-tertiary hover:text-text-primary hover:border-border-default'

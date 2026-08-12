@@ -190,16 +190,16 @@ export default function SuperAdminPage() {
                     </div>
 
                     {/* Metrics row */}
-                    <div className="grid grid-cols-3 gap-3 py-3 border-t border-border-subtle mb-4">
-                      <div>
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-x-3 gap-y-4 py-3 border-t border-border-subtle mb-4">
+                      <div className="order-1">
                         <div className="text-[10px] font-medium uppercase tracking-wider text-text-tertiary mb-0.5">Inscriptos</div>
                         <div className="text-lg font-bold text-text-primary">{evt.stats.totalRegistrations}</div>
                       </div>
-                      <div>
+                      <div className="order-3 md:order-2 col-span-2 md:col-span-1">
                         <div className="text-[10px] font-medium uppercase tracking-wider text-text-tertiary mb-0.5">Ingresos</div>
                         <div className="text-lg font-bold text-semantic-success">{formatMoney(evt.stats.revenue)}</div>
                       </div>
-                      <div>
+                      <div className="order-2 md:order-3">
                         <div className="text-[10px] font-medium uppercase tracking-wider text-text-tertiary mb-0.5">{metricLabel}</div>
                         <div className="flex items-center gap-2">
                           <span className="text-lg font-bold text-text-primary">{metricRate}%</span>

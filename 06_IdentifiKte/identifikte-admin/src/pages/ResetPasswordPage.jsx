@@ -62,9 +62,9 @@ export default function ResetPasswordPage() {
 
         <div className="relative z-10 flex flex-col justify-center h-full">
           <img 
-            src="/logo-h.svg" 
+            src="/logo-identifikte.png" 
             alt="IdentifiKTe Logo" 
-            className="w-28 h-28 md:w-36 md:h-36 object-cover rounded-2xl shadow-2xl mb-8 origin-left border border-white/5"
+            className="w-[260px] md:w-[280px] h-auto object-contain mb-8 origin-left drop-shadow-sm"
           />
           <h2 className="text-3xl xl:text-4xl font-bold tracking-tight text-text-primary leading-tight mb-4 max-w-md">
             Gestioná tus eventos, asistentes y operaciones desde un solo lugar.
@@ -85,9 +85,9 @@ export default function ResetPasswordPage() {
           
           <div className="lg:hidden flex justify-center mb-10">
             <img 
-              src="/logo-h.svg" 
+              src="/logo-identifikte.png" 
               alt="IdentifiKTe Logo" 
-              className="w-20 h-20 object-cover rounded-xl shadow-2xl border border-white/5"
+              className="w-[180px] sm:w-[240px] h-auto object-contain drop-shadow-sm"
             />
           </div>
 

@@ -26,8 +26,9 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { EmptyState } from '../components/ui/EmptyState';
 
 import {
-  AreaChart,
-  Area,
+  ComposedChart,
+  Bar,
+  Line,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -97,34 +98,79 @@ function MetricBars({ items, labelKey, valueKey, noteKey, noteFormatter, colorCl
 }
 
 function MonthlyBars({ items, currency = 'ARS' }) {
+  const [period, setPeriod] = useState(12);
+
   if (!items || items.length === 0) {
     return (
-      <div className="flex items-center justify-center h-48 border border-dashed border-border-default rounded-xl bg-surface-base text-text-secondary text-sm">
-        Sin datos mensuales
+      <div className="flex flex-col items-center justify-center h-[350px] bg-surface-base text-text-secondary text-sm rounded-xl">
+        <TrendingUp size={32} className="mb-3 text-text-tertiary" />
+        <p className="font-semibold text-text-primary">Todavía no hay datos suficientes</p>
+        <p className="text-xs text-text-tertiary mt-1">El gráfico se generará al registrar ingresos.</p>
       </div>
     );
   }
 
-  const data = items.map(item => ({
-    name: item.label || formatMonthLabel(item.month),
-    'Cobrado': Number(item.income || 0),
-    'Pendiente': Number(item.pendingCollection || 0),
-  }));
+  let filteredItems = items;
+  if (period !== 'all') {
+    filteredItems = items.slice(-period);
+  }
+
+  const data = filteredItems.map(item => {
+    const d = new Date(item.month);
+    let name = item.label || formatMonthLabel(item.month);
+    if (!Number.isNaN(d.getTime())) {
+      name = new Intl.DateTimeFormat('es-AR', { month: 'short', year: '2-digit' }).format(d).replace('.', '');
+    }
+    return {
+      name,
+      'Cobrado': Number(item.income || 0),
+      'Pendiente': Number(item.pendingCollection || 0),
+    };
+  });
+
+  const allZero = data.every(d => d.Cobrado === 0 && d.Pendiente === 0);
+
+  if (allZero && data.length > 0) {
+    return (
+      <div className="flex flex-col items-center justify-center h-[350px] bg-surface-base text-text-secondary text-sm rounded-xl">
+        <TrendingUp size={32} className="mb-3 text-text-tertiary" />
+        <p className="font-semibold text-text-primary">Sin ingresos registrados</p>
+        <p className="text-xs text-text-tertiary mt-1">Aún no hay movimientos en este período.</p>
+      </div>
+    );
+  }
 
   const CustomTooltip = ({ active, payload, label }) => {
     if (active && payload && payload.length) {
+      const cobrado = payload.find(p => p.dataKey === 'Cobrado')?.value || 0;
+      const pendiente = payload.find(p => p.dataKey === 'Pendiente')?.value || 0;
+      const total = cobrado + pendiente;
+
       return (
-        <div className="bg-surface-elevated p-4 border border-border-default rounded-xl shadow-2xl">
-          <p className="font-bold text-text-primary mb-3 capitalize text-sm">{label}</p>
-          {payload.map((entry, index) => (
-            <div key={index} className="flex items-center justify-between gap-6 mb-1.5 last:mb-0">
+        <div className="bg-[#25292B] p-4 border border-[#3A4043] rounded-xl shadow-2xl min-w-[200px]">
+          <p className="font-bold text-text-primary mb-3 capitalize text-[13px] border-b border-border-default pb-2">{label}</p>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-2">
-                <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: entry.color }} />
-                <span className="text-xs font-medium text-text-secondary">{entry.name}:</span>
+                <div className="w-2.5 h-2.5 rounded-sm bg-brand-green" />
+                <span className="text-xs font-medium text-text-secondary">Cobrado</span>
               </div>
-              <span className="text-sm font-bold text-text-primary">{formatMoney(entry.value, currency)}</span>
+              <span className="text-[13px] font-bold text-white">{formatMoney(cobrado, currency)}</span>
             </div>
-          ))}
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2">
+                <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: '#D99016' }} />
+                <span className="text-xs font-medium text-text-secondary">Pendiente</span>
+              </div>
+              <span className="text-[13px] font-bold text-white">{formatMoney(pendiente, currency)}</span>
+            </div>
+            {total > 0 && (
+              <div className="flex items-center justify-between gap-4 pt-2 border-t border-border-subtle mt-1">
+                <span className="text-xs font-bold text-text-primary">Total</span>
+                <span className="text-[13px] font-bold text-white">{formatMoney(total, currency)}</span>
+              </div>
+            )}
+          </div>
         </div>
       );
     }
@@ -132,57 +178,67 @@ function MonthlyBars({ items, currency = 'ARS' }) {
   };
 
   return (
-    <div className="h-[300px] w-full mt-4">
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-          <defs>
-            <linearGradient id="colorCobrado" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#00E887" stopOpacity={0.2}/>
-              <stop offset="95%" stopColor="#00E887" stopOpacity={0}/>
-            </linearGradient>
-            <linearGradient id="colorPendiente" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#D99016" stopOpacity={0.2}/>
-              <stop offset="95%" stopColor="#D99016" stopOpacity={0}/>
-            </linearGradient>
-          </defs>
-          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#25292B" />
-          <XAxis 
-            dataKey="name" 
-            axisLine={false} 
-            tickLine={false} 
-            tick={{ fill: '#929A9D', fontSize: 11, fontWeight: 500 }} 
-            dy={15}
-            className="capitalize"
-          />
-          <YAxis 
-            axisLine={false} 
-            tickLine={false} 
-            tick={{ fill: '#929A9D', fontSize: 11, fontWeight: 500 }}
-            tickFormatter={(value) => `$${value > 1000 ? (value/1000).toFixed(0) + 'k' : value}`}
-            dx={-10}
-          />
-          <Tooltip content={<CustomTooltip />} cursor={{ stroke: '#303538', strokeWidth: 1, strokeDasharray: '4 4' }} />
-          <Legend wrapperStyle={{ paddingTop: '20px', fontSize: '12px', fontWeight: 500, color: '#929A9D' }} iconType="circle" />
-          <Area 
-            type="monotone" 
-            dataKey="Cobrado" 
-            stroke="#00E887" 
-            strokeWidth={2}
-            fillOpacity={1} 
-            fill="url(#colorCobrado)" 
-            activeDot={{ r: 5, strokeWidth: 0, fill: '#00E887' }}
-          />
-          <Area 
-            type="monotone" 
-            dataKey="Pendiente" 
-            stroke="#D99016" 
-            strokeWidth={2}
-            fillOpacity={1} 
-            fill="url(#colorPendiente)" 
-            activeDot={{ r: 5, strokeWidth: 0, fill: '#D99016' }}
-          />
-        </AreaChart>
-      </ResponsiveContainer>
+    <div className="flex flex-col w-full">
+      <div className="flex justify-end mb-4">
+        <div className="flex bg-surface-base border border-border-default rounded-lg p-0.5">
+          {[6, 12, 'all'].map(p => (
+            <button
+              key={p}
+              onClick={() => setPeriod(p)}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
+                period === p ? 'bg-surface-elevated text-white shadow-sm' : 'text-text-tertiary hover:text-text-secondary'
+              }`}
+            >
+              {p === 'all' ? 'Histórico' : `${p} meses`}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="h-[320px] w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={data} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#25292B" />
+            <XAxis 
+              dataKey="name" 
+              axisLine={false} 
+              tickLine={false} 
+              tick={{ fill: '#929A9D', fontSize: 11, fontWeight: 500 }} 
+              dy={15}
+              className="capitalize"
+              minTickGap={15}
+            />
+            <YAxis 
+              axisLine={false} 
+              tickLine={false} 
+              tick={{ fill: '#929A9D', fontSize: 11, fontWeight: 500 }}
+              tickFormatter={(value) => `$${value >= 1000000 ? (value/1000000).toFixed(value % 1000000 === 0 ? 0 : 1).replace('.', ',') + 'M' : value >= 1000 ? (value/1000).toFixed(0) + 'k' : value}`}
+              dx={-10}
+              width={65}
+            />
+            <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(255,255,255,0.02)' }} />
+            <Legend 
+              verticalAlign="top" 
+              align="right" 
+              wrapperStyle={{ paddingBottom: '20px', fontSize: '12px', fontWeight: 500, color: '#929A9D' }} 
+              iconType="circle" 
+            />
+            <Bar 
+              dataKey="Cobrado" 
+              fill="#00E887" 
+              radius={[4, 4, 0, 0]}
+              maxBarSize={40}
+            />
+            <Line 
+              type="monotone" 
+              dataKey="Pendiente" 
+              stroke="#D99016" 
+              strokeWidth={3}
+              dot={{ r: 4, strokeWidth: 0, fill: '#D99016' }}
+              activeDot={{ r: 6, strokeWidth: 0, fill: '#D99016' }}
+            />
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
     </div>
   );
 }
@@ -377,30 +433,25 @@ export default function FinancialDashboardPage() {
 
             {/* ── Main Layout ── */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-              {/* Chart (takes 2 columns) */}
-              <div className="lg:col-span-2 bg-surface-overlay border border-border-default rounded-xl p-6">
-                <div className="mb-6">
-                  <h2 className="text-base font-semibold text-text-primary">Evolución mensual</h2>
-                  <p className="text-xs text-text-secondary mt-1">Ingresos cobrados vs pendientes en los últimos 12 meses.</p>
+              {/* Chart (takes 2 or 3 columns depending on categories) */}
+              <div className={`${(!isEventView || categoryCards.length === 0) ? 'lg:col-span-3' : 'lg:col-span-2'} bg-surface-overlay border border-border-default rounded-xl p-6`}>
+                <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-2">
+                  <div>
+                    <h2 className="text-base font-semibold text-text-primary">Evolución mensual</h2>
+                    <p className="text-xs text-text-secondary mt-1">Ingresos cobrados vs pendientes en el tiempo.</p>
+                  </div>
                 </div>
                 <MonthlyBars items={monthlyCards} currency={report?.summary?.currency} />
               </div>
 
               {/* Categories Breakdown */}
-              <div className="bg-surface-overlay border border-border-default rounded-xl p-6 flex flex-col">
-                <div className="mb-6">
-                  <h2 className="text-base font-semibold text-text-primary">Ingresos por categoría</h2>
-                  <p className="text-xs text-text-secondary mt-1">Comparativa de facturación por tipo de entrada.</p>
-                </div>
-                <div className="flex-1">
-                  {!isEventView || categoryCards.length === 0 ? (
-                    <EmptyState 
-                      icon={Ticket} 
-                      title="Sin categorías" 
-                      message="No hay desglose de categorías disponible." 
-                      compact 
-                    />
-                  ) : (
+              {isEventView && categoryCards.length > 0 && (
+                <div className="bg-surface-overlay border border-border-default rounded-xl p-6 flex flex-col">
+                  <div className="mb-6">
+                    <h2 className="text-base font-semibold text-text-primary">Ingresos por categoría</h2>
+                    <p className="text-xs text-text-secondary mt-1">Comparativa de facturación por tipo de entrada.</p>
+                  </div>
+                  <div className="flex-1">
                     <MetricBars
                       items={categoryCards}
                       labelKey="ticketCategory"
@@ -410,9 +461,9 @@ export default function FinancialDashboardPage() {
                       colorClass="bg-brand-green"
                       currency={report?.summary?.currency}
                     />
-                  )}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             {/* ── Addons Table ── */}

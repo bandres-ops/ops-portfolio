@@ -1,5 +1,5 @@
 import React from 'react';
-import logo from '../../assets/logo.svg';
+// Logo import removed, using public path
 
 export const PageLoader = ({ text = "Cargando..." }) => {
   return (
@@ -11,9 +11,9 @@ export const PageLoader = ({ text = "Cargando..." }) => {
         
         {/* Logo pulsando en el centro */}
         <img 
-          src={logo} 
+          src="/logo-identifikte.png" 
           alt="IdentifiKte Loading" 
-          className="w-12 h-12 object-contain animate-pulse z-10 drop-shadow-lg" 
+          className="w-auto h-10 object-contain animate-pulse z-10 drop-shadow-lg mix-blend-screen" 
         />
       </div>
       <p className="text-xs font-bold text-text-secondary tracking-widest uppercase animate-pulse">{text}</p>

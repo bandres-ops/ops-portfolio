@@ -58,7 +58,7 @@ export default function LoginPage() {
           <img 
             src="/logo-identifikte.png" 
             alt="IdentifiKTe Logo" 
-            className="w-auto h-10 object-contain mb-8 origin-left"
+            className="w-32 h-32 md:w-40 md:h-40 rounded-full object-cover shadow-2xl mb-8 origin-left border border-white/10 bg-[#111] p-1"
           />
           <h2 className="text-3xl xl:text-4xl font-bold tracking-tight text-text-primary leading-tight mb-4 max-w-md">
             Gestioná tus eventos, asistentes y operaciones desde un solo lugar.
@@ -82,7 +82,7 @@ export default function LoginPage() {
             <img 
               src="/logo-identifikte.png" 
               alt="IdentifiKTe Logo" 
-              className="w-auto h-8 object-contain"
+              className="w-24 h-24 rounded-full object-cover shadow-2xl border border-white/10 bg-[#111] p-1"
             />
           </div>
 

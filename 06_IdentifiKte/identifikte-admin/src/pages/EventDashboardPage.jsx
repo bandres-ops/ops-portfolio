@@ -505,38 +505,38 @@ export default function EventDashboardPage() {
                           </td>
                           {showActions && (
                             <td className="px-5 py-4 text-right">
-                              <div className="flex justify-end gap-2 md:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-fast">
+                              <div className="flex justify-end gap-3 md:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-fast pr-1">
                                 <Button
                                   variant="secondary"
                                   size="compact"
-                                  className="gap-1.5 bg-surface-base border-border-default hover:bg-surface-hover shadow-sm transition-all text-text-primary px-3 py-1.5"
+                                  className="gap-2 bg-surface-base border-border-default hover:bg-surface-hover shadow-sm transition-all text-text-primary px-4 py-2"
                                   onClick={() => setDetailsTarget(reg)}
                                 >
-                                  <Eye size={14} className="text-brand-primary" />
-                                  <span className="hidden lg:inline text-xs font-semibold">Detalles</span>
+                                  <Eye size={15} className="text-brand-primary" />
+                                  <span className="hidden lg:inline text-[13px] font-semibold">Detalles</span>
                                 </Button>
                                 {reg.payment_status !== 'paid' && (
                                   <Button
                                     variant="primary"
                                     size="compact"
-                                    className="gap-1.5 bg-semantic-success text-white hover:bg-semantic-success-dark px-3 py-1.5 shadow-sm transition-all border-none"
+                                    className="gap-2 bg-semantic-success text-white hover:bg-semantic-success-dark px-4 py-2 shadow-sm transition-all border-none"
                                     onClick={() => setConfirmPaymentTarget(reg)}
                                     isLoading={markingId === reg.id}
                                   >
-                                    <CheckCircle size={14} />
-                                    <span className="hidden lg:inline text-xs font-semibold">Aprobar</span>
+                                    <CheckCircle size={15} />
+                                    <span className="hidden lg:inline text-[13px] font-semibold">Aprobar</span>
                                   </Button>
                                 )}
                                 {reg.payment_status === 'paid' && (
                                   <Button
                                     variant="outline"
                                     size="compact"
-                                    className="gap-1.5 border-brand-primary/30 hover:border-brand-primary hover:bg-brand-primary/10 text-brand-primary px-3 py-1.5 transition-all shadow-sm"
+                                    className="gap-2 border-brand-primary/40 hover:border-brand-primary hover:bg-brand-primary/10 text-brand-primary px-4 py-2 transition-all shadow-sm"
                                     onClick={() => handleRequestResendQr(reg)}
                                     isLoading={resendingId === reg.id}
                                   >
-                                    <QrCode size={14} />
-                                    <span className="hidden lg:inline text-xs font-semibold">QR</span>
+                                    <QrCode size={15} />
+                                    <span className="hidden lg:inline text-[13px] font-semibold">QR</span>
                                   </Button>
                                 )}
                               </div>

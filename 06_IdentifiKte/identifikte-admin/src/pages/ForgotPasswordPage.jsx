@@ -87,7 +87,7 @@ export default function ForgotPasswordPage() {
         </div>
 
         <div className="relative z-10 text-sm font-medium text-text-tertiary">
-          © {new Date().getFullYear()} <BrandLogo />. Todos los derechos reservados.
+          © {new Date().getFullYear()} IdentifiKte. Todos los derechos reservados.
         </div>
       </div>
 

@@ -198,7 +198,7 @@ export default function LoginPage() {
         {/* Footer global anclado al bottom del lado derecho */}
         <div className="absolute bottom-6 sm:bottom-10 w-full px-6 text-center lg:text-right lg:right-12 lg:px-0">
           <p className="text-[12px] font-medium text-[#687176]">
-            © {new Date().getFullYear()} <BrandLogo />. Todos los derechos reservados.
+            © {new Date().getFullYear()} IdentifiKte. Todos los derechos reservados.
           </p>
         </div>
       </div>

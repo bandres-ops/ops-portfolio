@@ -87,10 +87,10 @@ export default function ResetPasswordPage() {
           <img 
             src="/logo-identifikte.png" 
             alt="IdentifiKTe Logo" 
-            className="w-[360px] lg:w-[440px] xl:w-[500px] h-auto object-contain mb-10 origin-left"
+            className="w-[420px] lg:w-[520px] xl:w-[620px] h-auto object-contain -mb-16 md:-mb-24 origin-left relative z-0 pointer-events-none"
             style={{ filter: 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.24))' }}
           />
-          <h2 className="text-[30px] xl:text-[34px] font-[700] tracking-tight text-[#F4F6F5] leading-snug mb-4 max-w-[430px]">
+          <h2 className="relative z-10 text-[30px] xl:text-[34px] font-[700] tracking-tight text-[#F4F6F5] leading-snug mb-4 max-w-[430px]">
             Gestioná tus eventos y operaciones desde un solo lugar.
           </h2>
           <p className="text-[15px] xl:text-[16px] text-[#929A9D] max-w-[430px] leading-relaxed">
@@ -111,7 +111,7 @@ export default function ResetPasswordPage() {
             <img 
               src="/logo-identifikte.png" 
               alt="IdentifiKTe Logo" 
-              className="w-[260px] sm:w-[320px] h-auto object-contain"
+              className="w-[280px] sm:w-[380px] h-auto object-contain -mb-10 relative z-0 pointer-events-none"
               style={{ filter: 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.24))' }}
             />
           </div>

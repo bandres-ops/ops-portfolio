@@ -36,7 +36,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex bg-surface-base font-sans selection:bg-brand-primary/30 text-text-primary">
+    <div className="min-h-screen flex bg-[#151719] font-sans selection:bg-[#00E887]/30 text-[#F4F6F5]">
       <SEO 
         title="Iniciar Sesión | IdentifiKTe" 
         description="Ingresá a tu espacio de trabajo de IdentifiKTe" 
@@ -44,60 +44,62 @@ export default function LoginPage() {
       />
 
       {/* Panel Izquierdo (Branding - Oculto en Mobile) */}
-      <div className="hidden lg:flex lg:w-5/12 xl:w-1/2 flex-col justify-between bg-surface-overlay border-r border-border-default relative overflow-hidden p-10 xl:p-16 z-0">
+      <div className="hidden lg:flex lg:w-5/12 xl:w-1/2 flex-col justify-between bg-[#17221F] border-r border-[#303538] relative overflow-hidden p-12 xl:p-16 z-0">
         
-        {/* Fondo abstracto muy sutil */}
-        <div className="absolute inset-0 z-[-1] opacity-20 pointer-events-none">
-          <div className="absolute -top-[20%] -left-[10%] w-[70%] h-[70%] rounded-full bg-brand-primary blur-[120px]" />
-          <div className="absolute top-[60%] -right-[20%] w-[60%] h-[60%] rounded-full bg-[#4C8DFF] blur-[120px]" />
+        {/* Fondo abstracto (Patrón de nodos/conexiones sutil) */}
+        <div className="absolute inset-0 z-[-1] opacity-30 pointer-events-none"
+             style={{
+               backgroundImage: `radial-gradient(circle at 2px 2px, rgba(0, 232, 135, 0.15) 1px, transparent 0)`,
+               backgroundSize: '40px 40px'
+             }}>
+          <div className="absolute top-0 right-0 w-full h-full bg-gradient-to-b from-transparent to-[#17221F] via-[#17221F]/80" />
+          <div className="absolute top-0 right-0 w-full h-full bg-gradient-to-r from-transparent to-[#17221F] via-[#17221F]/80" />
+          <div className="absolute -top-[20%] -left-[10%] w-[70%] h-[70%] rounded-full bg-[#063C2D] blur-[120px]" />
+          <div className="absolute top-[60%] -right-[20%] w-[60%] h-[60%] rounded-full bg-[#063C2D] blur-[120px]" />
         </div>
-        
-        <div className="absolute inset-0 bg-surface-overlay/80 backdrop-blur-3xl z-[-1]" />
 
         <div className="relative z-10 flex flex-col justify-center h-full">
           <img 
             src="/logo-h.svg" 
             alt="IdentifiKTe Logo" 
-            className="w-28 h-28 md:w-36 md:h-36 object-cover rounded-2xl shadow-2xl mb-8 origin-left border border-white/5"
+            className="w-28 h-28 md:w-36 md:h-36 object-cover rounded-2xl shadow-2xl mb-8 origin-left border border-white/5 bg-[#151719]"
           />
-          <h2 className="text-3xl xl:text-4xl font-bold tracking-tight text-text-primary leading-tight mb-4 max-w-md">
-            Gestioná tus eventos, asistentes y operaciones desde un solo lugar.
+          <h2 className="text-3xl xl:text-[36px] font-bold tracking-tight text-[#F4F6F5] leading-tight mb-5 max-w-[480px]">
+            Gestioná tus eventos y operaciones desde un solo lugar.
           </h2>
-          <p className="text-lg text-text-secondary max-w-sm">
-            Plataforma integral para el control de accesos, métricas y finanzas.
+          <p className="text-[17px] text-[#929A9D] max-w-[440px] leading-relaxed">
+            Una plataforma integral para controlar accesos, asistentes, métricas y finanzas.
           </p>
         </div>
 
-        <div className="relative z-10 text-sm font-medium text-text-tertiary">
-          © {new Date().getFullYear()} IdentifiKTe. Todos los derechos reservados.
-        </div>
       </div>
 
       {/* Panel Derecho (Formulario) */}
-      <div className="flex-1 flex flex-col items-center justify-center p-6 sm:p-12 lg:p-16 relative">
-        <div className="w-full max-w-[420px] flex flex-col page-transition-enter">
+      <div className="flex-1 flex flex-col items-center p-6 sm:p-12 lg:p-16 relative bg-[#151719]">
+        
+        <div className="w-full max-w-[440px] flex flex-col my-auto page-transition-enter px-2 sm:px-0">
           
           {/* Logo en Mobile */}
           <div className="lg:hidden flex justify-center mb-10">
             <img 
               src="/logo-h.svg" 
               alt="IdentifiKTe Logo" 
-              className="w-20 h-20 object-cover rounded-xl shadow-2xl border border-white/5"
+              className="w-20 h-20 object-cover rounded-xl shadow-2xl border border-white/5 bg-[#151719]"
             />
           </div>
 
-          <div className="mb-8">
-            <h1 className="text-2xl sm:text-[28px] font-bold text-text-primary tracking-tight mb-2">
+          <div className="mb-10 text-center lg:text-left">
+            <h1 className="text-3xl font-bold text-[#F4F6F5] tracking-tight mb-2">
               Iniciar sesión
             </h1>
-            <p className="text-[15px] font-medium text-text-secondary">
+            <p className="text-[15px] font-medium text-[#929A9D]">
               Ingresá a tu espacio de trabajo
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div className="space-y-1.5">
-              <label htmlFor="email" className="block text-[13px] font-semibold text-text-secondary">
+          <form onSubmit={handleSubmit} className="space-y-6">
+            <div className="space-y-2">
+              <label htmlFor="email" className="block text-[13px] font-semibold text-[#C5CCCE]">
                 Correo electrónico
               </label>
               <input
@@ -106,18 +108,16 @@ export default function LoginPage() {
                 placeholder="tu@correo.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full h-12 bg-surface-input border border-border-input rounded-[10px] px-4 text-[15px] text-text-primary placeholder:text-text-tertiary focus:outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary transition-colors"
+                className="w-full h-12 bg-[#25292B] border border-[#303538] hover:border-[#3A4043] rounded-[10px] px-4 text-[15px] text-[#F4F6F5] placeholder:text-[#7F898D] focus:outline-none focus:border-[#00E887] focus:ring-1 focus:ring-[#00E887]/50 transition-all shadow-sm"
                 required
                 autoComplete="email"
               />
             </div>
 
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <label htmlFor="password" className="block text-[13px] font-semibold text-text-secondary">
-                  Contraseña
-                </label>
-              </div>
+            <div className="space-y-2">
+              <label htmlFor="password" className="block text-[13px] font-semibold text-[#C5CCCE]">
+                Contraseña
+              </label>
               <div className="relative">
                 <input
                   id="password"
@@ -125,14 +125,14 @@ export default function LoginPage() {
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full h-12 bg-surface-input border border-border-input rounded-[10px] px-4 pr-12 text-[15px] text-text-primary placeholder:text-text-tertiary focus:outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary transition-colors"
+                  className="w-full h-12 bg-[#25292B] border border-[#303538] hover:border-[#3A4043] rounded-[10px] px-4 pr-12 text-[15px] text-[#F4F6F5] placeholder:text-[#7F898D] focus:outline-none focus:border-[#00E887] focus:ring-1 focus:ring-[#00E887]/50 transition-all shadow-sm"
                   required
                   autoComplete="current-password"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 flex items-center pr-4 text-text-tertiary hover:text-text-primary transition-colors focus:outline-none"
+                  className="absolute inset-y-0 right-0 flex items-center pr-4 text-[#7F898D] hover:text-[#F4F6F5] transition-colors focus:outline-none focus-visible:text-[#00E887]"
                   aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -141,7 +141,7 @@ export default function LoginPage() {
             </div>
 
             {error && (
-              <div className="p-3 text-[13px] text-semantic-error bg-semantic-error/10 border border-semantic-error/20 rounded-lg mt-2 font-medium">
+              <div className="p-3 text-[14px] text-semantic-error bg-semantic-error/10 border border-semantic-error/20 rounded-[8px] mt-2 font-medium">
                 {error}
               </div>
             )}
@@ -149,28 +149,35 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full h-12 mt-2 bg-brand-primary text-brand-black font-semibold text-[15px] rounded-[10px] hover:bg-[#1ee690] active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100"
+              className="w-full h-12 mt-4 bg-[#00E887] text-[#151719] font-bold text-[15px] rounded-[10px] hover:bg-[#1ee690] hover:shadow-[0_0_15px_rgba(0,232,135,0.2)] active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100 disabled:hover:shadow-none"
             >
-              {loading ? <Loader2 size={18} className="animate-spin" /> : null}
+              {loading ? <Loader2 size={18} className="animate-spin text-[#151719]" /> : null}
               Iniciar sesión
             </button>
           </form>
 
-          <div className="mt-8 flex flex-col items-center gap-6">
+          <div className="mt-8 flex justify-center">
             <Link 
               to="/forgot-password" 
-              className="text-[14px] font-medium text-text-secondary hover:text-text-primary transition-colors focus-visible:outline-brand-primary rounded px-2 py-1"
+              className="text-[14px] font-medium text-[#929A9D] hover:text-[#00E887] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#00E887] rounded px-2 py-1"
             >
               ¿Olvidaste tu contraseña?
             </Link>
           </div>
-
-          <div className="mt-12 lg:hidden text-center">
-            <p className="text-[12px] text-text-tertiary font-medium">
-              IdentifiKTe · Gestión inteligente de eventos
+          
+          <div className="mt-10 lg:hidden text-center">
+            <p className="text-[12px] text-[#687176] font-medium">
+              Gestioná tus eventos y operaciones desde un solo lugar.
             </p>
           </div>
 
+        </div>
+
+        {/* Footer global anclado al bottom del lado derecho */}
+        <div className="absolute bottom-6 sm:bottom-10 w-full px-6 text-center lg:text-right lg:right-12 lg:px-0">
+          <p className="text-[12px] font-medium text-[#687176]">
+            © {new Date().getFullYear()} IdentifiKTe. Todos los derechos reservados.
+          </p>
         </div>
       </div>
     </div>

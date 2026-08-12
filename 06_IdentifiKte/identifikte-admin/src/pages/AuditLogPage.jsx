@@ -1,14 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
-import { Search, RefreshCw, ShieldAlert, Filter } from 'lucide-react';
+import { Search, RefreshCw, ShieldAlert, Filter, X, Eye } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import PageErrorBanner from '../components/PageErrorBanner';
-import { Input } from '../components/ui/Input';
-import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Loader } from '../components/ui/Loader';
-import { EmptyState } from '../components/ui/EmptyState';
+import { Chip } from '../components/ui/Chip';
 
 const ACTION_LABELS = {
   login: 'Login',
@@ -39,7 +37,7 @@ const formatDateTime = (value) => {
   if (Number.isNaN(date.getTime())) return '—';
   return new Intl.DateTimeFormat('es-AR', {
     dateStyle: 'medium',
-    timeStyle: 'short',
+    timeStyle: 'medium',
   }).format(date);
 };
 
@@ -53,20 +51,6 @@ const getBadgeVariant = (action) => {
   return 'default';
 };
 
-const detailsSummary = (details) => {
-  if (!details || typeof details !== 'object') return '—';
-  const entries = Object.entries(details).filter(([key]) => key !== 'duration_ms' && key !== 'status_code');
-  if (entries.length === 0) return '—';
-  return entries
-    .slice(0, 2)
-    .map(([key, value]) => {
-      if (Array.isArray(value)) return `${key}: [${value.join(', ')}]`;
-      if (value && typeof value === 'object') return `${key}: {...}`;
-      return `${key}: ${String(value)}`;
-    })
-    .join(' · ');
-};
-
 export default function AuditLogPage() {
   const toast = useToast();
   const [logs, setLogs] = useState([]);
@@ -75,6 +59,9 @@ export default function AuditLogPage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ page: 1, limit: 50, total: 0, pages: 0 });
+  const [isFiltersOpen, setIsFiltersOpen] = useState(false);
+  const [selectedLog, setSelectedLog] = useState(null); // Para el Drawer de Detalle
+  
   const [filters, setFilters] = useState({
     search: '',
     action: '',
@@ -129,6 +116,11 @@ export default function AuditLogPage() {
     setFilters((current) => ({ ...current, [key]: value }));
   };
 
+  const handleClearFilter = (key) => {
+    setPage(1);
+    setFilters((current) => ({ ...current, [key]: '' }));
+  };
+
   const resetFilters = () => {
     setPage(1);
     setFilters({
@@ -141,155 +133,165 @@ export default function AuditLogPage() {
     });
   };
 
+  const activeFiltersCount = Object.values(filters).filter(Boolean).length;
+
   return (
-    <div className="flex h-screen bg-surface-overlay overflow-hidden">
+    <div className="flex h-screen bg-[#151719] overflow-hidden">
       <Sidebar />
-      <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
+      <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto relative">
+        
+        {/* Header Compacto */}
+        <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 mb-6">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-text-primary">Auditoría Global</h1>
-            <p className="text-text-secondary mt-1 font-medium">Trazabilidad de acciones de superadministradores.</p>
+            <h1 className="text-2xl font-bold tracking-tight text-[#F4F6F5]">Auditoría Global</h1>
+            <p className="text-[#929A9D] mt-1 font-medium text-sm">
+              Trazabilidad de acciones administrativas y operativas de la plataforma.
+            </p>
           </div>
-          <Button variant="secondary" onClick={() => setRefreshKey((value) => value + 1)} disabled={loading}>
+          <button
+            onClick={() => setRefreshKey(v => v + 1)}
+            disabled={loading}
+            className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-[#25292B] border border-[#303538] text-[#F4F6F5] font-medium text-sm hover:bg-[#303538] transition-colors focus:outline-none focus:ring-2 focus:ring-[#00E887]/50 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
             <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
             Actualizar
-          </Button>
+          </button>
         </div>
 
-        {/* Hero Banner */}
-        <div className="bg-surface-elevated/30 border border-border-subtle rounded-xl p-6 mb-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-full bg-brand-primary/10 text-brand-primary flex items-center justify-center shrink-0">
-              <ShieldAlert size={24} />
+        {/* Resumen de actividad compacto */}
+        <div className="bg-[#1D2022] border border-[#303538] rounded-xl p-4 mb-6 flex flex-col md:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-[#00E887]/10 text-[#00E887] flex items-center justify-center shrink-0">
+              <ShieldAlert size={20} />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-text-primary">Registro de Actividad (Superadmin)</h2>
-              <p className="text-sm text-text-secondary font-medium mt-1">
-                Visualización de todo el historial operativo de la plataforma
-              </p>
+              <h2 className="text-sm font-bold text-[#F4F6F5]">Registro de actividad</h2>
+              <p className="text-xs text-[#929A9D] font-medium">Consulta centralizada de todas las acciones de Superadmin.</p>
             </div>
           </div>
-          <div className="flex gap-4">
-            <div className="text-right">
-              <span className="block text-2xl font-black text-text-primary">{pagination.total.toLocaleString('es-AR')}</span>
-              <span className="block text-[11px] font-bold text-text-secondary mt-0.5 uppercase tracking-wider">Eventos auditados</span>
-            </div>
+          <div className="flex items-center gap-4 text-right">
+             <div>
+                <span className="block text-xl font-black text-[#F4F6F5]">{pagination.total.toLocaleString('es-AR')}</span>
+                <span className="block text-[10px] font-bold text-[#929A9D] uppercase tracking-wider">Eventos auditados</span>
+             </div>
           </div>
         </div>
 
-        {/* Filters */}
-        <div className="mb-6 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-text-primary flex items-center gap-2">
-            <Filter size={18} className="text-text-tertiary" />
-            Filtros
-          </h2>
-          {(filters.search || filters.action || filters.entity || filters.eventId || filters.fromDate || filters.toDate) && (
-            <Button variant="ghost" size="compact" onClick={resetFilters}>
-              Limpiar filtros
-            </Button>
-          )}
-        </div>
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-8">
-          <div className="xl:col-span-2">
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-text-tertiary">
-                <Search size={16} />
-              </div>
-              <input
-                type="text"
-                className="w-full h-11 pl-10 pr-4 bg-surface-base border border-border-subtle rounded-xl text-sm focus:outline-none focus:border-brand-primary/50 focus:ring-1 focus:ring-brand-primary/50 transition-all placeholder:text-text-tertiary text-text-primary"
-                placeholder="Buscar por usuario o acción..."
-                value={filters.search}
-                onChange={handleFilterChange('search')}
-              />
+        {/* Barra de Controles */}
+        <div className="flex flex-col md:flex-row items-center gap-4 mb-4">
+          <div className="relative w-full md:w-96">
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#929A9D]">
+              <Search size={16} />
             </div>
+            <input
+              type="text"
+              className="w-full h-10 pl-10 pr-4 bg-[#25292B] border border-[#303538] rounded-lg text-sm focus:outline-none focus:border-[#00E887]/50 focus:ring-1 focus:ring-[#00E887]/50 transition-all placeholder:text-[#929A9D] text-[#F4F6F5]"
+              placeholder="Buscar por usuario o acción..."
+              value={filters.search}
+              onChange={handleFilterChange('search')}
+            />
           </div>
           
-          <select
-            className="w-full h-11 px-4 bg-surface-base border border-border-subtle rounded-xl text-sm focus:outline-none focus:border-brand-primary/50 focus:ring-1 focus:ring-brand-primary/50 transition-all text-text-primary"
-            value={filters.action}
-            onChange={handleFilterChange('action')}
+          <button
+            onClick={() => setIsFiltersOpen(!isFiltersOpen)}
+            className={`inline-flex items-center gap-2 h-10 px-4 rounded-lg border text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[#00E887]/50 ${
+              isFiltersOpen || activeFiltersCount > 0 
+                ? 'bg-[#00E887]/10 border-[#00E887]/30 text-[#00E887]' 
+                : 'bg-[#25292B] border-[#303538] text-[#F4F6F5] hover:bg-[#303538]'
+            }`}
           >
-            <option value="">Acción: Todas</option>
-            {ACTION_OPTIONS.filter(Boolean).map((action) => (
-              <option key={action} value={action}>{ACTION_LABELS[action]}</option>
-            ))}
-          </select>
-          
-          <select
-            className="w-full h-11 px-4 bg-surface-base border border-border-subtle rounded-xl text-sm focus:outline-none focus:border-brand-primary/50 focus:ring-1 focus:ring-brand-primary/50 transition-all text-text-primary"
-            value={filters.entity}
-            onChange={handleFilterChange('entity')}
-          >
-            <option value="">Entidad: Todas</option>
-            {ENTITY_OPTIONS.filter(Boolean).map((entity) => (
-              <option key={entity} value={entity}>{ENTITY_LABELS[entity]}</option>
-            ))}
-          </select>
-
-          <input
-            type="date"
-            className="w-full h-11 px-4 bg-surface-base border border-border-subtle rounded-xl text-sm focus:outline-none focus:border-brand-primary/50 focus:ring-1 focus:ring-brand-primary/50 transition-all text-text-primary"
-            value={filters.fromDate}
-            onChange={handleFilterChange('fromDate')}
-            title="Desde"
-          />
-
-          <input
-            type="date"
-            className="w-full h-11 px-4 bg-surface-base border border-border-subtle rounded-xl text-sm focus:outline-none focus:border-brand-primary/50 focus:ring-1 focus:ring-brand-primary/50 transition-all text-text-primary"
-            value={filters.toDate}
-            onChange={handleFilterChange('toDate')}
-            title="Hasta"
-          />
+            <Filter size={16} />
+            Filtros {activeFiltersCount > 0 && `(${activeFiltersCount})`}
+          </button>
         </div>
+
+        {/* Filtros Activos (Chips) */}
+        {activeFiltersCount > 0 && (
+          <div className="flex flex-wrap gap-2 mb-6">
+            {filters.action && (
+              <Chip onRemove={() => handleClearFilter('action')} className="bg-[#25292B] text-[#F4F6F5] border-[#303538]">
+                <span className="text-[#929A9D] mr-1">Acción:</span> {ACTION_LABELS[filters.action]}
+              </Chip>
+            )}
+            {filters.entity && (
+              <Chip onRemove={() => handleClearFilter('entity')} className="bg-[#25292B] text-[#F4F6F5] border-[#303538]">
+                <span className="text-[#929A9D] mr-1">Entidad:</span> {ENTITY_LABELS[filters.entity]}
+              </Chip>
+            )}
+            {filters.eventId && (
+              <Chip onRemove={() => handleClearFilter('eventId')} className="bg-[#25292B] text-[#F4F6F5] border-[#303538]">
+                <span className="text-[#929A9D] mr-1">Evento ID:</span> {filters.eventId}
+              </Chip>
+            )}
+            {filters.fromDate && (
+              <Chip onRemove={() => handleClearFilter('fromDate')} className="bg-[#25292B] text-[#F4F6F5] border-[#303538]">
+                <span className="text-[#929A9D] mr-1">Desde:</span> {new Date(filters.fromDate).toLocaleDateString('es-AR')}
+              </Chip>
+            )}
+            {filters.toDate && (
+              <Chip onRemove={() => handleClearFilter('toDate')} className="bg-[#25292B] text-[#F4F6F5] border-[#303538]">
+                <span className="text-[#929A9D] mr-1">Hasta:</span> {new Date(filters.toDate).toLocaleDateString('es-AR')}
+              </Chip>
+            )}
+            <button 
+              onClick={resetFilters}
+              className="text-xs font-bold text-[#E55353] hover:text-white px-2 transition-colors focus:outline-none"
+            >
+              Limpiar todos
+            </button>
+          </div>
+        )}
 
         <PageErrorBanner message={error} onRetry={() => setRefreshKey((value) => value + 1)} />
 
-        {/* Table */}
-        <div className="flex flex-col">
-          <div className="overflow-x-auto min-h-[400px] bg-surface-base border border-border-subtle rounded-xl">
+        {/* Tabla Principal */}
+        <div className="flex flex-col mt-4">
+          <div className="overflow-x-auto min-h-[400px] bg-[#1D2022] rounded-xl border border-[#303538]">
             {loading ? (
-              <div className="flex flex-col items-center justify-center h-64 text-text-tertiary">
+              <div className="flex flex-col items-center justify-center h-64 text-[#929A9D]">
                 <Loader className="w-8 h-8 mb-4" />
                 <p className="text-sm font-medium">Cargando auditoría...</p>
               </div>
             ) : logs.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-[400px] text-text-secondary text-center px-4 border-2 border-dashed border-border-subtle m-4 rounded-xl">
-                <div className="w-12 h-12 rounded-full bg-surface-elevated flex items-center justify-center mb-4">
-                  <Search className="w-6 h-6 text-text-tertiary" />
+              <div className="flex flex-col items-center justify-center h-[400px] text-[#929A9D] text-center px-4 border-2 border-dashed border-[#303538] m-4 rounded-xl">
+                <div className="w-12 h-12 rounded-full bg-[#25292B] flex items-center justify-center mb-4">
+                  <Search className="w-6 h-6 text-[#929A9D]" />
                 </div>
-                <h3 className="text-lg font-bold text-text-primary mb-1">Sin registros</h3>
-                <p className="text-sm">No hay actividad de auditoría para los filtros seleccionados.</p>
+                <h3 className="text-lg font-bold text-[#F4F6F5] mb-1">No se encontraron registros</h3>
+                <p className="text-sm">Probá cambiar los filtros o limpiar la búsqueda.</p>
               </div>
             ) : (
-              <table className="w-full text-left text-sm min-w-[1280px]">
-                <thead className="bg-surface-elevated/50 text-[11px] font-bold uppercase tracking-wider text-text-tertiary sticky top-0 z-10">
+              <table className="w-full text-left text-sm min-w-[1000px]">
+                <thead className="bg-[#25292B]/50 text-[11px] font-bold uppercase tracking-wider text-[#929A9D] sticky top-0 z-0">
                   <tr>
                     <th className="px-5 py-4 whitespace-nowrap">Fecha</th>
                     <th className="px-5 py-4 whitespace-nowrap">Usuario</th>
                     <th className="px-5 py-4 whitespace-nowrap">Rol</th>
                     <th className="px-5 py-4 whitespace-nowrap">Acción</th>
                     <th className="px-5 py-4 whitespace-nowrap">Entidad</th>
-                    <th className="px-5 py-4 whitespace-nowrap">Entity ID</th>
                     <th className="px-5 py-4 whitespace-nowrap">Evento</th>
-                    <th className="px-5 py-4 whitespace-nowrap">IP</th>
-                    <th className="px-5 py-4 whitespace-nowrap">Detalles</th>
+                    <th className="px-5 py-4 whitespace-nowrap text-right"></th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border-subtle">
+                <tbody className="divide-y divide-[#303538]">
                   {logs.map((log) => (
-                    <tr key={log.id} className="hover:bg-surface-elevated transition-colors group">
-                      <td className="px-5 py-4 text-[13px] text-text-tertiary font-mono">{formatDateTime(log.timestamp)}</td>
+                    <tr 
+                      key={log.id} 
+                      onClick={() => setSelectedLog(log)}
+                      className="hover:bg-[#25292B] transition-colors group cursor-pointer"
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => { if(e.key === 'Enter') setSelectedLog(log); }}
+                    >
+                      <td className="px-5 py-4 text-[13px] text-[#929A9D] font-mono">{formatDateTime(log.timestamp)}</td>
                       <td className="px-5 py-4">
                         <div className="flex flex-col gap-0.5">
-                          <span className="font-semibold text-text-primary">{log.user_name || 'Usuario eliminado'}</span>
-                          <span className="text-[11px] text-text-tertiary break-words font-mono">{log.user_email || log.user_id}</span>
+                          <span className="font-semibold text-[#F4F6F5]">{log.user_name || 'Usuario eliminado'}</span>
+                          <span className="text-[11px] text-[#929A9D] break-words font-mono">{log.user_email || log.user_id}</span>
                         </div>
                       </td>
                       <td className="px-5 py-4">
-                        <span className="inline-flex px-2 py-0.5 rounded-md text-[11px] font-bold bg-surface-elevated text-text-secondary border border-border-default uppercase">
+                        <span className="inline-flex px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#303538] text-[#F4F6F5] border border-[#303538] uppercase">
                           {log.role || '—'}
                         </span>
                       </td>
@@ -298,11 +300,15 @@ export default function AuditLogPage() {
                           {ACTION_LABELS[log.action] || log.action}
                         </Badge>
                       </td>
-                      <td className="px-5 py-4 text-[13px] font-medium text-text-secondary">{ENTITY_LABELS[log.entity] || log.entity}</td>
-                      <td className="px-5 py-4 text-[11px] font-mono text-text-tertiary break-words">{log.entity_id || '—'}</td>
-                      <td className="px-5 py-4 text-[13px] font-semibold text-text-secondary">{log.event_name || '—'}</td>
-                      <td className="px-5 py-4 text-[11px] font-mono text-text-tertiary">{log.ip || '—'}</td>
-                      <td className="px-5 py-4 text-[12px] text-text-tertiary max-w-[200px] truncate" title={detailsSummary(log.details)}>{detailsSummary(log.details)}</td>
+                      <td className="px-5 py-4 text-[13px] font-medium text-[#F4F6F5]">{ENTITY_LABELS[log.entity] || log.entity}</td>
+                      <td className="px-5 py-4 text-[13px] font-semibold text-[#F4F6F5]">{log.event_name || '—'}</td>
+                      <td className="px-5 py-4 text-right">
+                         <div className="flex justify-end opacity-0 group-hover:opacity-100 transition-opacity">
+                            <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded text-[11px] font-bold text-[#929A9D] bg-[#303538]">
+                               <Eye size={12} /> Ver detalle
+                            </span>
+                         </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -313,32 +319,213 @@ export default function AuditLogPage() {
         
         {/* Pagination */}
         {!loading && logs.length > 0 && pagination.pages > 1 && (
-          <div className="mt-6 flex items-center justify-between text-sm text-text-secondary">
+          <div className="mt-6 flex items-center justify-between text-sm text-[#929A9D]">
             <span>
               Mostrando {logs.length} de {pagination.total.toLocaleString('es-AR')} registros
             </span>
             <div className="flex items-center gap-4">
-              <Button
-                variant="secondary"
-                size="compact"
+              <button
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={loading || page <= 1}
+                className="h-8 px-3 rounded bg-[#25292B] border border-[#303538] text-[#F4F6F5] text-xs font-medium hover:bg-[#303538] disabled:opacity-50 transition-colors"
               >
                 Anterior
-              </Button>
-              <span className="font-medium text-text-primary">{page} / {pagination.pages}</span>
-              <Button
-                variant="secondary"
-                size="compact"
+              </button>
+              <span className="font-medium text-[#F4F6F5]">{page} / {pagination.pages}</span>
+              <button
                 onClick={() => setPage((p) => p + 1)}
                 disabled={loading || page >= pagination.pages}
+                className="h-8 px-3 rounded bg-[#25292B] border border-[#303538] text-[#F4F6F5] text-xs font-medium hover:bg-[#303538] disabled:opacity-50 transition-colors"
               >
                 Siguiente
-              </Button>
+              </button>
             </div>
           </div>
         )}
       </main>
+
+      {/* Drawer de Filtros */}
+      {isFiltersOpen && (
+        <div className="absolute inset-0 z-50 flex justify-end bg-black/50 transition-opacity duration-300">
+           <div 
+             className="w-full max-w-sm bg-[#1D2022] border-l border-[#303538] h-full shadow-2xl flex flex-col slide-in-from-right-full"
+             role="dialog"
+             aria-modal="true"
+             aria-labelledby="filters-title"
+           >
+              <div className="flex items-center justify-between p-6 border-b border-[#303538]">
+                 <h2 id="filters-title" className="text-lg font-bold text-[#F4F6F5]">Filtrar auditoría</h2>
+                 <button onClick={() => setIsFiltersOpen(false)} className="p-2 text-[#929A9D] hover:text-[#F4F6F5] rounded-lg hover:bg-[#303538] transition-colors focus:outline-none">
+                    <X size={20} />
+                 </button>
+              </div>
+              <div className="p-6 flex-1 overflow-y-auto flex flex-col gap-5">
+                 <div className="space-y-1.5">
+                   <label className="text-xs font-bold text-[#929A9D] uppercase tracking-wider">Acción</label>
+                   <select
+                     className="w-full h-11 px-4 bg-[#25292B] border border-[#303538] rounded-xl text-sm focus:outline-none focus:border-[#00E887]/50 focus:ring-1 focus:ring-[#00E887]/50 transition-all text-[#F4F6F5]"
+                     value={filters.action}
+                     onChange={handleFilterChange('action')}
+                   >
+                     <option value="">Todas</option>
+                     {ACTION_OPTIONS.filter(Boolean).map((action) => (
+                       <option key={action} value={action}>{ACTION_LABELS[action]}</option>
+                     ))}
+                   </select>
+                 </div>
+                 
+                 <div className="space-y-1.5">
+                   <label className="text-xs font-bold text-[#929A9D] uppercase tracking-wider">Entidad</label>
+                   <select
+                     className="w-full h-11 px-4 bg-[#25292B] border border-[#303538] rounded-xl text-sm focus:outline-none focus:border-[#00E887]/50 focus:ring-1 focus:ring-[#00E887]/50 transition-all text-[#F4F6F5]"
+                     value={filters.entity}
+                     onChange={handleFilterChange('entity')}
+                   >
+                     <option value="">Todas</option>
+                     {ENTITY_OPTIONS.filter(Boolean).map((entity) => (
+                       <option key={entity} value={entity}>{ENTITY_LABELS[entity]}</option>
+                     ))}
+                   </select>
+                 </div>
+
+                 <div className="space-y-1.5">
+                   <label className="text-xs font-bold text-[#929A9D] uppercase tracking-wider">Evento ID</label>
+                   <input
+                     type="text"
+                     className="w-full h-11 px-4 bg-[#25292B] border border-[#303538] rounded-xl text-sm focus:outline-none focus:border-[#00E887]/50 focus:ring-1 focus:ring-[#00E887]/50 transition-all placeholder:text-[#929A9D] text-[#F4F6F5]"
+                     placeholder="UUID del evento..."
+                     value={filters.eventId}
+                     onChange={handleFilterChange('eventId')}
+                   />
+                 </div>
+
+                 <div className="space-y-1.5">
+                   <label className="text-xs font-bold text-[#929A9D] uppercase tracking-wider">Desde</label>
+                   <input
+                     type="date"
+                     className="w-full h-11 px-4 bg-[#25292B] border border-[#303538] rounded-xl text-sm focus:outline-none focus:border-[#00E887]/50 focus:ring-1 focus:ring-[#00E887]/50 transition-all text-[#F4F6F5]"
+                     value={filters.fromDate}
+                     onChange={handleFilterChange('fromDate')}
+                   />
+                 </div>
+
+                 <div className="space-y-1.5">
+                   <label className="text-xs font-bold text-[#929A9D] uppercase tracking-wider">Hasta</label>
+                   <input
+                     type="date"
+                     className="w-full h-11 px-4 bg-[#25292B] border border-[#303538] rounded-xl text-sm focus:outline-none focus:border-[#00E887]/50 focus:ring-1 focus:ring-[#00E887]/50 transition-all text-[#F4F6F5]"
+                     value={filters.toDate}
+                     onChange={handleFilterChange('toDate')}
+                   />
+                 </div>
+              </div>
+              <div className="p-6 border-t border-[#303538] bg-[#1D2022] flex gap-3">
+                 <button 
+                   onClick={() => { resetFilters(); setIsFiltersOpen(false); }}
+                   className="flex-1 h-11 rounded-lg border border-[#303538] bg-[#25292B] text-[#F4F6F5] font-bold text-sm hover:bg-[#303538] transition-colors focus:outline-none"
+                 >
+                    Limpiar
+                 </button>
+                 <button 
+                   onClick={() => setIsFiltersOpen(false)}
+                   className="flex-1 h-11 rounded-lg bg-[#00E887] text-[#0B0D0E] font-bold text-sm hover:bg-[#00E887]/90 transition-colors focus:outline-none"
+                 >
+                    Aplicar filtros
+                 </button>
+              </div>
+           </div>
+        </div>
+      )}
+
+      {/* Drawer de Detalle (Slide Over Lateral) */}
+      {selectedLog && (
+         <div className="absolute inset-0 z-50 flex justify-end bg-black/50 transition-opacity duration-300">
+           <div 
+             className="w-full max-w-2xl bg-[#1D2022] border-l border-[#303538] h-full shadow-2xl flex flex-col slide-in-from-right-full"
+             role="dialog"
+             aria-modal="true"
+             aria-labelledby="detail-title"
+           >
+              <div className="flex items-center justify-between p-6 border-b border-[#303538]">
+                 <div>
+                    <h2 id="detail-title" className="text-xl font-bold text-[#F4F6F5]">Detalle de actividad</h2>
+                    <p className="text-xs text-[#929A9D] mt-1 font-mono">{formatDateTime(selectedLog.timestamp)}</p>
+                 </div>
+                 <button onClick={() => setSelectedLog(null)} className="p-2 text-[#929A9D] hover:text-[#F4F6F5] rounded-lg hover:bg-[#303538] transition-colors focus:outline-none">
+                    <X size={20} />
+                 </button>
+              </div>
+              
+              <div className="p-6 flex-1 overflow-y-auto space-y-8">
+                 {/* Metadata */}
+                 <div className="grid grid-cols-2 gap-6 bg-[#25292B] p-5 rounded-xl border border-[#303538]">
+                    <div>
+                       <label className="block text-[10px] font-bold text-[#929A9D] uppercase tracking-wider mb-1">Acción</label>
+                       <Badge variant={getBadgeVariant(selectedLog.action)}>
+                         {ACTION_LABELS[selectedLog.action] || selectedLog.action}
+                       </Badge>
+                    </div>
+                    <div>
+                       <label className="block text-[10px] font-bold text-[#929A9D] uppercase tracking-wider mb-1">Entidad</label>
+                       <span className="text-sm font-semibold text-[#F4F6F5]">{ENTITY_LABELS[selectedLog.entity] || selectedLog.entity}</span>
+                    </div>
+                    <div className="col-span-2">
+                       <label className="block text-[10px] font-bold text-[#929A9D] uppercase tracking-wider mb-1">Entity ID</label>
+                       <code className="text-xs text-[#00E887] font-mono break-all bg-[#1D2022] px-2 py-1 rounded border border-[#303538] select-all">
+                         {selectedLog.entity_id || '—'}
+                       </code>
+                    </div>
+                 </div>
+
+                 {/* User */}
+                 <div>
+                    <h3 className="text-sm font-bold text-[#F4F6F5] mb-3 flex items-center gap-2 border-b border-[#303538] pb-2">Información del Usuario</h3>
+                    <div className="grid grid-cols-2 gap-6">
+                       <div>
+                          <label className="block text-[10px] font-bold text-[#929A9D] uppercase tracking-wider mb-1">Nombre</label>
+                          <span className="text-sm text-[#F4F6F5] font-medium">{selectedLog.user_name || 'Usuario eliminado'}</span>
+                       </div>
+                       <div>
+                          <label className="block text-[10px] font-bold text-[#929A9D] uppercase tracking-wider mb-1">Rol</label>
+                          <span className="text-sm text-[#F4F6F5] font-medium uppercase">{selectedLog.role || '—'}</span>
+                       </div>
+                       <div className="col-span-2">
+                          <label className="block text-[10px] font-bold text-[#929A9D] uppercase tracking-wider mb-1">User ID / Email</label>
+                          <code className="text-xs text-[#929A9D] font-mono break-all">{selectedLog.user_email || selectedLog.user_id}</code>
+                       </div>
+                    </div>
+                 </div>
+
+                 {/* Network / Technical */}
+                 <div>
+                    <h3 className="text-sm font-bold text-[#F4F6F5] mb-3 flex items-center gap-2 border-b border-[#303538] pb-2">Datos Técnicos</h3>
+                    <div className="grid grid-cols-1 gap-4">
+                       <div>
+                          <label className="block text-[10px] font-bold text-[#929A9D] uppercase tracking-wider mb-1">IP Address</label>
+                          <span className="text-sm text-[#F4F6F5] font-mono">{selectedLog.ip || '—'}</span>
+                       </div>
+                       <div>
+                          <label className="block text-[10px] font-bold text-[#929A9D] uppercase tracking-wider mb-1">User Agent</label>
+                          <p className="text-xs text-[#929A9D] break-words bg-[#25292B] p-3 rounded-lg border border-[#303538]">
+                            {selectedLog.user_agent || '—'}
+                          </p>
+                       </div>
+                    </div>
+                 </div>
+
+                 {/* Extra Details */}
+                 {selectedLog.details && Object.keys(selectedLog.details).length > 0 && (
+                   <div>
+                      <h3 className="text-sm font-bold text-[#F4F6F5] mb-3 flex items-center gap-2 border-b border-[#303538] pb-2">Payload / Detalles completos</h3>
+                      <pre className="bg-[#151719] p-4 rounded-xl border border-[#303538] text-[11px] font-mono text-[#00E887] overflow-x-auto whitespace-pre-wrap break-words">
+                         {JSON.stringify(selectedLog.details, null, 2)}
+                      </pre>
+                   </div>
+                 )}
+              </div>
+           </div>
+         </div>
+      )}
     </div>
   );
 }

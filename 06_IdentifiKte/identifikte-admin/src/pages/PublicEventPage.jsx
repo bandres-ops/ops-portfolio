@@ -35,6 +35,7 @@ import { PageLoader } from '../components/ui/PageLoader';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { SEO } from '../components/ui/SEO';
+import { BrandLogo } from '../components/ui/BrandLogo';
 import logo from '../assets/logo.svg';
 
 const formatMoney = (value, currency = 'ARS') => {
@@ -592,8 +593,8 @@ export default function PublicEventPage() {
       )}
       <header className="absolute top-0 w-full z-50">
         <div className="max-w-4xl mx-auto px-6 py-4 flex items-center justify-center gap-2">
-          <img src={logo} alt="IdentifiKte logo" className="w-6 h-6 opacity-80" />
-          <span className="font-bold text-sm tracking-widest uppercase text-text-tertiary opacity-80">IdentifiKte</span>
+          <img src={logo} alt="IDENTIFIKTE logo" className="w-6 h-6 opacity-80" />
+          <BrandLogo className="opacity-80" />
         </div>
       </header>
 
@@ -985,8 +986,8 @@ export default function PublicEventPage() {
         </div>
       </main>
       
-      <footer className="text-center py-8 px-6 text-text-tertiary text-xs border-t border-border-light/20 relative z-10">
-        <p>Potenciado por <strong className="text-text-secondary tracking-wider">IdentifiKte</strong></p>
+      <footer className="py-8 text-center text-xs font-bold uppercase tracking-widest text-text-tertiary relative z-10 opacity-70">
+        <p>Potenciado por <strong className="text-text-secondary tracking-wider"><BrandLogo /></strong></p>
       </footer>
     </div>
   );

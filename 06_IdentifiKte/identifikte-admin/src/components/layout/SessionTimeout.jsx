@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { Clock } from 'lucide-react';
+import { BrandLogo } from '../ui/BrandLogo';
 
 // Constantes de tiempo
 const INACTIVITY_TIMEOUT = 19 * 60 * 1000; // 19 minutos antes de mostrar modal
@@ -164,8 +165,8 @@ export function SessionTimeout() {
         </div>
 
         <div className="mt-8 pt-4 border-t border-gray-800/50">
-          <p className="text-gray-600 text-[10px] uppercase tracking-widest font-semibold">
-            Protocolo de Seguridad Identifikte
+          <p className="text-gray-600 text-[10px] uppercase tracking-widest font-semibold flex justify-center items-center gap-1">
+            Protocolo de Seguridad <BrandLogo />
           </p>
         </div>
       </div>

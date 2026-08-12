@@ -4,6 +4,7 @@ import api from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { Loader2, CheckCircle2 } from 'lucide-react';
 import { SEO } from '../components/ui/SEO';
+import { BrandLogo } from '../components/ui/BrandLogo';
 
 export default function ForgotPasswordPage() {
   const toast = useToast();
@@ -33,8 +34,8 @@ export default function ForgotPasswordPage() {
   return (
     <div className="min-h-screen flex bg-surface-base font-sans selection:bg-brand-primary/30 text-text-primary">
       <SEO 
-        title="Recuperar Contraseña | IdentifiKTe" 
-        description="Recupera el acceso a tu espacio de trabajo de IdentifiKTe" 
+        title="Recuperar Contraseña | IDENTIFIKTE" 
+        description="Recupera el acceso a tu espacio de trabajo de IDENTIFIKTE" 
         url={window.location.href} 
       />
 
@@ -86,7 +87,7 @@ export default function ForgotPasswordPage() {
         </div>
 
         <div className="relative z-10 text-sm font-medium text-text-tertiary">
-          © {new Date().getFullYear()} IdentifiKTe. Todos los derechos reservados.
+          © {new Date().getFullYear()} <BrandLogo />. Todos los derechos reservados.
         </div>
       </div>
 
@@ -173,7 +174,7 @@ export default function ForgotPasswordPage() {
 
           <div className="mt-12 lg:hidden text-center">
             <p className="text-[12px] text-text-tertiary font-medium">
-              IdentifiKTe · Gestión inteligente de eventos
+              <BrandLogo /> · Gestión inteligente de eventos
             </p>
           </div>
 

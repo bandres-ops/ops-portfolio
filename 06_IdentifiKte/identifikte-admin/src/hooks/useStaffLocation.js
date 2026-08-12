@@ -116,7 +116,7 @@ export function useStaffLocation(eventId, isStaff) {
         bgWatchIdRef.current = await BackgroundGeolocation.addWatcher(
           {
             backgroundMessage: 'Transmitiendo ubicación al coordinador del evento.',
-            backgroundTitle: 'IdentifiKte GPS Activo',
+            backgroundTitle: 'IDENTIFIKTE GPS Activo',
             requestPermissions: true, // Esto pide permiso extra si hace falta, pero el Manifest lo capó
             stale: false,
             distanceFilter: 5 // Solo emitir si se mueve 5 metros (ahorra MUCHA batería)

@@ -12,7 +12,7 @@ export const PageLoader = ({ text = "Cargando..." }) => {
         {/* Logo pulsando en el centro (SVG Transparente) */}
         <img 
           src={logo} 
-          alt="IdentifiKte Loading" 
+          alt="IDENTIFIKTE Loading" 
           className="w-14 h-14 object-contain animate-pulse z-10 drop-shadow-lg" 
         />
       </div>

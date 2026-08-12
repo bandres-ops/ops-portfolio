@@ -4,6 +4,7 @@ import api from '../services/api';
 import { useToast } from '../context/ToastContext';
 import { Loader2, CheckCircle2, Eye, EyeOff } from 'lucide-react';
 import { SEO } from '../components/ui/SEO';
+import { BrandLogo } from '../components/ui/BrandLogo';
 
 export default function ResetPasswordPage() {
   const { token } = useParams();
@@ -46,8 +47,8 @@ export default function ResetPasswordPage() {
   return (
     <div className="min-h-screen flex bg-surface-base font-sans selection:bg-brand-primary/30 text-text-primary">
       <SEO 
-        title="Restablecer Contraseña | IdentifiKTe" 
-        description="Establece tu nueva contraseña de IdentifiKTe" 
+        title="Restablecer Contraseña | IDENTIFIKTE" 
+        description="Establece tu nueva contraseña de IDENTIFIKTE" 
         url={window.location.href} 
       />
 
@@ -99,7 +100,7 @@ export default function ResetPasswordPage() {
         </div>
 
         <div className="relative z-10 text-sm font-medium text-text-tertiary">
-          © {new Date().getFullYear()} IdentifiKTe. Todos los derechos reservados.
+          © {new Date().getFullYear()} <BrandLogo />. Todos los derechos reservados.
         </div>
       </div>
 
@@ -230,7 +231,7 @@ export default function ResetPasswordPage() {
 
           <div className="mt-12 lg:hidden text-center">
             <p className="text-[12px] text-text-tertiary font-medium">
-              IdentifiKTe · Gestión inteligente de eventos
+              <BrandLogo /> · Gestión inteligente de eventos
             </p>
           </div>
 

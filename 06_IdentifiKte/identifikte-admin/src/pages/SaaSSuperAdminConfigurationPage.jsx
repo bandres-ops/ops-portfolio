@@ -7,6 +7,7 @@ import { useToast } from '../context/ToastContext';
 import api from '../services/api';
 import { Skeleton } from '../components/ui/Skeleton';
 import { CreditCard, Mail, Settings } from 'lucide-react';
+import { BrandLogo } from '../components/ui/BrandLogo';
 
 export default function SaaSSuperAdminConfigurationPage() {
   const toast = useToast();
@@ -91,7 +92,7 @@ export default function SaaSSuperAdminConfigurationPage() {
 
           <div className="mb-10">
             <h1 className="text-2xl font-bold tracking-tight text-text-primary">Configuración Global</h1>
-            <p className="text-text-secondary mt-1 font-medium">Administra las credenciales maestras y parámetros core de IdentifiKte.</p>
+            <p className="text-text-secondary mt-1 font-medium">Administra las credenciales maestras y parámetros core de <BrandLogo />.</p>
           </div>
 
           <form onSubmit={handleSave} className="space-y-8">
@@ -227,7 +228,7 @@ export default function SaaSSuperAdminConfigurationPage() {
                     <div className="space-y-2">
                       <label className="text-[13px] font-bold text-text-secondary uppercase tracking-wider">Email de Origen (From)</label>
                       <Input 
-                        placeholder="IdentifiKte <hola@identifikte.com>"
+                        placeholder="IDENTIFIKTE <hola@identifikte.com>"
                         value={form.global_email.from_email}
                         onChange={(e) => setForm(f => ({ ...f, global_email: { ...f.global_email, from_email: e.target.value } }))}
                       />

@@ -25,6 +25,7 @@ import { useToast } from '../context/ToastContext';
 import { Button } from '../components/ui/Button';
 import { Dialog } from '../components/ui/Dialog';
 import ConfirmDialog from '../components/staff/ConfirmDialog';
+import { BrandLogo } from '../components/ui/BrandLogo';
 
 const RESULT_META = {
   valid: {
@@ -440,9 +441,9 @@ export default function StaffScannerPage() {
         <div className="absolute top-0 left-0 right-0 z-50 flex items-center justify-between px-4 py-4 bg-gradient-to-b from-black/80 via-black/40 to-transparent pointer-events-auto">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 flex items-center justify-center">
-              <img src={logo} alt="IdentifiKte logo" className="w-full h-full object-contain drop-shadow-md" />
+              <img src={logo} alt="IDENTIFIKTE logo" className="w-full h-full object-contain drop-shadow-md" />
             </div>
-            <span className="text-white font-bold tracking-widest uppercase text-sm drop-shadow-md">IdentifiKte</span>
+            <BrandLogo className="text-sm drop-shadow-md" />
           </div>
 
           <div className="flex items-center gap-2">

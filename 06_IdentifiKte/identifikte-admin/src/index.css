@@ -60,6 +60,25 @@
     letter-spacing: -0.006em;
   }
 
+  /* ── Brand ── */
+  :root {
+    --brand-white: #F4F6F5;
+    --brand-k-blue: #00AEEF; /* Valor temporal, cambiar al azul real */
+  }
+
+  .brand-wordmark {
+    font-family: "Manrope", "Inter", "Geist", sans-serif;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--brand-white);
+    line-height: 1;
+  }
+
+  .brand-k {
+    color: var(--brand-k-blue);
+  }
+
   /* ── Typography Scale ── */
   h1 { font-size: 28px; line-height: 1.2; font-weight: 700; letter-spacing: -0.025em; }
   h2 { font-size: 20px; line-height: 1.3; font-weight: 650; letter-spacing: -0.015em; }

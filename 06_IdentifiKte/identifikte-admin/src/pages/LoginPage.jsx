@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useToast } from '../context/ToastContext';
 import { Loader2, Eye, EyeOff } from 'lucide-react';
 import { SEO } from '../components/ui/SEO';
+import { BrandLogo } from '../components/ui/BrandLogo';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -38,8 +39,8 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex bg-[#151719] font-sans selection:bg-[#00E887]/30 text-[#F4F6F5]">
       <SEO 
-        title="Iniciar Sesión | IdentifiKTe" 
-        description="Ingresá a tu espacio de trabajo de IdentifiKTe" 
+        title="Iniciar Sesión | IDENTIFIKTE" 
+        description="Ingresá a tu espacio de trabajo de IDENTIFIKTE" 
         url={window.location.href} 
       />
 
@@ -197,7 +198,7 @@ export default function LoginPage() {
         {/* Footer global anclado al bottom del lado derecho */}
         <div className="absolute bottom-6 sm:bottom-10 w-full px-6 text-center lg:text-right lg:right-12 lg:px-0">
           <p className="text-[12px] font-medium text-[#687176]">
-            © {new Date().getFullYear()} IdentifiKTe. Todos los derechos reservados.
+            © {new Date().getFullYear()} <BrandLogo />. Todos los derechos reservados.
           </p>
         </div>
       </div>

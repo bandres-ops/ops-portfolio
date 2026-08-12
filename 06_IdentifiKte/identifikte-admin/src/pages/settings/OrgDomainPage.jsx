@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../context/ToastContext';
@@ -8,6 +8,7 @@ import { Mail, Globe, CheckCircle, Save, AlertTriangle, Lock } from 'lucide-reac
 import PageErrorBanner from '../../components/PageErrorBanner';
 import { Link } from 'react-router-dom';
 import { Skeleton } from '../../components/ui/Skeleton';
+import { BrandLogo } from '../../components/ui/BrandLogo';
 
 export default function OrgDomainPage() {
   const toast = useToast();
@@ -128,7 +129,7 @@ export default function OrgDomainPage() {
         
         <div className="bg-surface-base border border-border-default p-6 rounded-xl space-y-4">
           <p className="text-sm text-text-secondary">
-            Usa tu propio dominio (ej. <strong>eventos.tuempresa.com</strong>) para que tus asistentes naveguen por la plataforma sin ver la marca de IdentifiKte.
+            Usa tu propio dominio (ej. <strong>eventos.tuempresa.com</strong>) para que tus asistentes naveguen por la plataforma sin ver la marca de <BrandLogo />.
           </p>
           
           <div>
@@ -164,7 +165,7 @@ export default function OrgDomainPage() {
               <input 
                 type="text" 
                 className="w-full bg-surface-base border border-border-default rounded-lg px-3 py-2 text-sm"
-                placeholder="IdentifiKte Tickets"
+                placeholder="IDENTIFIKTE Tickets"
                 value={emailSettings.from_name}
                 onChange={e => setEmailSettings({...emailSettings, from_name: e.target.value})}
               />

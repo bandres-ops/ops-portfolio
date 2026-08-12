@@ -2,6 +2,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { useMemo, useState, useEffect } from 'react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { BrandLogo } from '../ui/BrandLogo';
 import logo from '../../assets/logo.svg';
 import {
   LayoutDashboard,
@@ -197,9 +198,9 @@ export const Sidebar = ({ eventId, className = '' }) => {
 
         {/* ── Brand ── */}
         <div className={`flex items-center gap-3 p-5 pb-4 ${isCollapsed ? 'justify-center px-3' : ''}`}>
-          <img src={logo} alt="IdentifiKte" className="w-10 h-10 shrink-0 drop-shadow-md" />
+          <img src={logo} alt="IdentifiKTe" className="w-10 h-10 shrink-0 drop-shadow-md" />
           {!isCollapsed && (
-            <span className="text-xl font-bold text-white tracking-tight">IdentifiKte</span>
+            <BrandLogo className="text-xl" />
           )}
         </div>
 

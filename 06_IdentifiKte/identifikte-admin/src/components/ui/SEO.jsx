@@ -10,7 +10,7 @@ export const SEO = ({
   favicon,
   eventData // Optional for Schema.org Event JSON-LD
 }) => {
-  const siteName = 'IdentifiKte';
+  const siteName = 'IDENTIFIKTE';
   const defaultImage = 'https://identifikte.com/default-og-image.png'; // Placeholder fallback
   const fullTitle = title ? `${title} | ${siteName}` : siteName;
 

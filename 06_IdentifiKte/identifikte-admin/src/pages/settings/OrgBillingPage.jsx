@@ -228,7 +228,7 @@ export default function OrgBillingPage() {
             <div className="shrink-0 w-full md:w-auto text-center md:text-right flex flex-col items-center md:items-end">
                <p className="text-3xl font-bold text-text-primary mb-1">A Medida</p>
                <p className="text-sm font-medium text-text-tertiary mb-4">Contacta a ventas</p>
-               <Button variant="primary" size="lg" className="w-full md:w-auto" onClick={() => window.open('https://wa.me/5491100000000?text=Hola,%20me%20interesa%20el%20plan%20Enterprise%20de%20Identifikte.', '_blank')}>
+               <Button variant="primary" size="lg" className="w-full md:w-auto" onClick={() => window.open('https://wa.me/5491100000000?text=Hola,%20me%20interesa%20el%20plan%20Enterprise%20de%20IDENTIFIKTE.', '_blank')}>
           Hablar con un asesor
                </Button>
             </div>

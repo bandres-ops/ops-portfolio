@@ -14,7 +14,17 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { StatStrip } from '../components/ui/StatStrip';
 import { GlobalEventsTable } from '../components/ui/GlobalEventsTable';
 import { Button } from '../components/ui/Button';
-
+import {
+  ComposedChart,
+  Bar,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Legend
+} from 'recharts';
 const numberFormatter = new Intl.NumberFormat('es-AR');
 
 const formatMoney = (value, currency = 'ARS', fractionDigits = 0) => {

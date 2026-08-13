@@ -46,7 +46,7 @@ const createRegistrationCheckout = async (req, res, next) => {
     const event = await loadEventForCheckout(client, slug);
     
     // Check attendees limit at the organization level
-    await checkOrgLimit(event.organization_id, 'attendees');
+    await checkOrgLimit(event.organization_id, 'attendees', client);
 
     const capacity = Number(event.capacity || 0);
     const occupiedSpots = Number(event.occupied_spots || 0);

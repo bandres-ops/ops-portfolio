@@ -10,9 +10,9 @@ const { tenantStore } = require('./tenantContext');
  *
  * @param {string} resourceType - The type of resource to check ('events', 'attendees', 'staff', 'storage', 'emails', 'qrs', 'api_calls')
  */
-const checkOrgLimit = async (organizationId, resourceType) => {
+const checkOrgLimit = async (organizationId, resourceType, client = db) => {
   // 1. Get the organization's active plan limits
-  const planResult = await db.query(`
+  const planResult = await client.query(`
     SELECT p.limits
     FROM organizations o
     JOIN plans p ON o.active_plan_id = p.id
@@ -35,22 +35,22 @@ const checkOrgLimit = async (organizationId, resourceType) => {
 
   switch (resourceType) {
     case 'events': {
-      const countRes = await db.query(`SELECT COUNT(*) FROM events_base WHERE organization_id = $1`, [organizationId]);
+      const countRes = await client.query(`SELECT COUNT(*) FROM events_base WHERE organization_id = $1`, [organizationId]);
       currentUsage = parseInt(countRes.rows[0].count, 10);
       break;
     }
     case 'attendees': {
-      const countRes = await db.query(`SELECT COUNT(*) FROM registrations_base WHERE organization_id = $1`, [organizationId]);
+      const countRes = await client.query(`SELECT COUNT(*) FROM registrations_base WHERE organization_id = $1`, [organizationId]);
       currentUsage = parseInt(countRes.rows[0].count, 10);
       break;
     }
     case 'staff': {
-      const countRes = await db.query(`SELECT COUNT(*) FROM staff WHERE organization_id = $1 AND status = 'active'`, [organizationId]);
+      const countRes = await client.query(`SELECT COUNT(*) FROM staff WHERE organization_id = $1 AND status = 'active'`, [organizationId]);
       currentUsage = parseInt(countRes.rows[0].count, 10);
       break;
     }
     case 'emails': {
-      const countRes = await db.query(`
+      const countRes = await client.query(`
         SELECT COUNT(*) FROM email_jobs 
         WHERE organization_id = $1 
         AND created_at >= date_trunc('month', CURRENT_DATE)

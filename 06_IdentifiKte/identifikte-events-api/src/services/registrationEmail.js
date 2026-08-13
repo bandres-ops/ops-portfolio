@@ -270,7 +270,7 @@ const queueRegistrationQrEmail = async (payload, { client, correlationId } = {})
   const organizationId = payload?.event?.organization_id || payload?.registration?.organization_id;
   if (organizationId) {
     try {
-      await checkOrgLimit(organizationId, 'emails');
+      await checkOrgLimit(organizationId, 'emails', client);
     } catch (err) {
       logger.warn({ organizationId, emailTo, err: err.message }, 'Email limit exceeded, skipping QR email queue');
       // No lanzamos error para no fallar el checkout completo, simplemente no lo enviamos.

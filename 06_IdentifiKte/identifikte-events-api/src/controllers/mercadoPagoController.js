@@ -272,10 +272,16 @@ const createRegistrationCheckout = async (req, res, next) => {
       );
 
       paidRegistration = paidRegistrationResult.rows[0];
-      qrResult = await ensureRegistrationQrCode(client, paidRegistration);
+    }
+
+    // Commit early to release pessimistic lock on 'events'
+    await client.query('COMMIT');
+
+    if (amount <= 0 && paidRegistration) {
+      qrResult = await ensureRegistrationQrCode(db, paidRegistration);
 
       if (qrResult) {
-        await ensureGuestAccount(client, paidRegistration.email, paidRegistration.full_name);
+        await ensureGuestAccount(db, paidRegistration.email, paidRegistration.full_name);
         const magicToken = generateMagicLinkToken(paidRegistration.email);
 
         await queueRegistrationQrEmail(
@@ -290,13 +296,10 @@ const createRegistrationCheckout = async (req, res, next) => {
             qrKey: qrResult.qrKey,
             magicToken
           },
-          { client, correlationId: req.correlationId }
+          { client: db, correlationId: req.correlationId }
         );
       }
     }
-
-    // Commit early to release pessimistic lock on 'events'
-    await client.query('COMMIT');
 
     // Make external HTTP call outside the transaction
     if (amount > 0 && !tenantToken && manualPaymentsEnabled) {

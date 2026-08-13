@@ -21,7 +21,7 @@ const rateLimitHandler = (message) => (req, res, next, options) => {
 };
 
 const createLimiter = ({ windowMs, limit, message, keyGenerator, prefix = 'rl:' }) => {
-  if (process.env.NODE_ENV === 'test') {
+  if (process.env.NODE_ENV === 'test' || process.env.NODE_ENV === 'development') {
     return (req, res, next) => next();
   }
   

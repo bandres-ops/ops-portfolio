@@ -141,7 +141,7 @@ export default function OrgBillingPage() {
         </h3>
 
         {subscription ? (
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-surface-base p-6 border border-border-default rounded-xl">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-surface-overlay p-5 border border-border-default rounded-xl">
             <div>
               <p className="text-sm font-bold text-text-secondary uppercase mb-1">Tu Suscripción</p>
               <h3 className="text-2xl font-black">{subscription.plan_name || 'Suscripción Activa'}</h3>
@@ -153,10 +153,14 @@ export default function OrgBillingPage() {
               )}
             </div>
             
-            <div className="flex flex-col gap-2">
-              <Button variant="secondary" onClick={handleCancelPlan} disabled={subscription.status === 'cancelled'}>
+            <div className="flex flex-col gap-2 md:items-end shrink-0">
+              <button 
+                onClick={handleCancelPlan} 
+                disabled={subscription.status === 'cancelled'}
+                className="text-xs font-semibold text-semantic-error hover:text-semantic-error/80 transition-colors px-3 py-2 border border-semantic-error/20 rounded-lg bg-semantic-error/5 hover:bg-semantic-error/10 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
                 {subscription.status === 'cancelled' ? 'Plan Cancelado' : 'Cancelar Suscripción'}
-              </Button>
+              </button>
             </div>
           </div>
         ) : (
@@ -173,9 +177,9 @@ export default function OrgBillingPage() {
           <CreditCard className="text-brand-green" size={20} /> Planes y Upgrades
         </h3>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6 items-stretch">
           {plans.filter(p => p.name !== 'Enterprise').map(plan => (
-            <div key={plan.id} className={`p-6 border rounded-xl flex flex-col transition-colors duration-150 ${subscription?.plan_id === plan.id ? 'border-brand-green bg-brand-green/5' : 'border-border-strong bg-surface-overlay hover:border-brand-green/50'}`}>
+            <div key={plan.id} className={`p-6 border rounded-xl flex flex-col h-full transition-colors duration-150 ${subscription?.plan_id === plan.id ? 'border-brand-green bg-brand-green/5' : 'border-border-strong bg-surface-overlay hover:border-brand-green/50'}`}>
               {subscription?.plan_id === plan.id && (
                 <span className="self-start px-2 py-1 bg-brand-green text-brand-black text-[10px] font-bold uppercase tracking-wider rounded mb-3">Plan Actual</span>
               )}
@@ -197,39 +201,38 @@ export default function OrgBillingPage() {
                 <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> {((plan.limits?.max_emails || plan.limits?.emails) < 0 || (plan.limits?.max_emails || plan.limits?.emails) > 100000) ? 'Correos Ilimitados' : `${plan.limits?.max_emails || plan.limits?.emails || 1000} Correos / mes`}</li>
               </ul>
 
-              {subscription?.plan_id !== plan.id && (
-                <Button variant="primary" className="w-full" onClick={() => handleChangePlan(plan.id)}>
-                  Seleccionar Plan
-                </Button>
-              )}
+              <div className="mt-auto pt-6">
+                {subscription?.plan_id !== plan.id && (
+                  <Button variant="primary" className="w-full" onClick={() => handleChangePlan(plan.id)}>
+                    Seleccionar Plan
+                  </Button>
+                )}
+              </div>
             </div>
           ))}
         </div>
 
         {plans.find(p => p.name === 'Enterprise') && (
-          <div className={`p-8 border rounded-xl flex flex-col md:flex-row items-center justify-between gap-8 transition-colors duration-150 ${subscription?.plan_id === plans.find(p => p.name === 'Enterprise').id ? 'border-brand-green bg-brand-green/5' : 'border-brand-green/30 bg-gradient-to-r from-surface-overlay to-brand-green/5 hover:border-brand-green/50'}`}>
+          <div className={`p-6 border rounded-xl flex flex-col md:flex-row items-center justify-between gap-6 transition-colors duration-150 ${subscription?.plan_id === plans.find(p => p.name === 'Enterprise').id ? 'border-brand-green bg-brand-green/5' : 'border-brand-green/30 bg-gradient-to-r from-surface-overlay to-brand-green/5 hover:border-brand-green/50'}`}>
             <div className="flex-1">
               {subscription?.plan_id === plans.find(p => p.name === 'Enterprise').id && (
-                <span className="inline-block px-2 py-1 bg-brand-green text-brand-black text-[10px] font-bold uppercase tracking-wider rounded mb-3">Plan Actual</span>
+                <span className="inline-block px-2 py-1 bg-brand-green text-brand-black text-[10px] font-bold uppercase tracking-wider rounded mb-2">Plan Actual</span>
               )}
-              <h3 className="text-2xl font-bold text-text-primary mb-2">Enterprise</h3>
-              <p className="text-text-secondary mb-4">La solución definitiva para productoras y grandes festivales que requieren máxima personalización y control total.</p>
+              <h3 className="text-xl font-bold text-text-primary mb-1">Enterprise</h3>
+              <p className="text-sm text-text-secondary mb-3">La solución definitiva para productoras y grandes festivales que requieren máxima personalización y control total.</p>
               
-              <ul className="text-sm flex flex-wrap gap-x-6 gap-y-2">
-                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-brand-green shrink-0" /> <strong className="text-brand-green">Comisiones negociables</strong></li>
-                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> Eventos Ilimitados</li>
-                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> Staff Ilimitado</li>
-                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> Marca Blanca</li>
-                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-brand-green shrink-0" /> <strong className="text-brand-green">Comercios Cashless 🏪</strong></li>
-                <li className="flex gap-2 items-center text-text-tertiary text-xs ml-6 -mt-1">Foodtrucks, tiendas y cobros NFC/QR desde la app</li>
+              <ul className="text-xs flex flex-wrap gap-x-4 gap-y-2">
+                <li className="flex gap-1.5 items-center"><CheckCircle size={14} className="text-brand-green shrink-0" /> <strong className="text-brand-green">Comisiones negociables</strong></li>
+                <li className="flex gap-1.5 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> Eventos & Staff Ilimitados</li>
+                <li className="flex gap-1.5 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> Marca Blanca</li>
+                <li className="flex gap-1.5 items-center"><CheckCircle size={14} className="text-brand-green shrink-0" /> <strong className="text-brand-green">Comercios Cashless 🏪</strong></li>
               </ul>
             </div>
             
             <div className="shrink-0 w-full md:w-auto text-center md:text-right flex flex-col items-center md:items-end">
-               <p className="text-3xl font-bold text-text-primary mb-1">A Medida</p>
-               <p className="text-sm font-medium text-text-tertiary mb-4">Contacta a ventas</p>
-               <Button variant="primary" size="lg" className="w-full md:w-auto" onClick={() => window.open('https://wa.me/5491100000000?text=Hola,%20me%20interesa%20el%20plan%20Enterprise%20de%20IDENTIFIKTE.', '_blank')}>
-          Hablar con un asesor
+               <p className="text-2xl font-bold text-text-primary mb-1">A Medida</p>
+               <Button variant="primary" className="w-full md:w-auto mt-2" onClick={() => window.open('https://wa.me/5491100000000?text=Hola,%20me%20interesa%20el%20plan%20Enterprise%20de%20IDENTIFIKTE.', '_blank')}>
+                 Hablar con un asesor
                </Button>
             </div>
           </div>

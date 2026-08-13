@@ -32,10 +32,9 @@ export default function SaaSSettingsLayout() {
   // Handle special routes like mp-callback that just need the Outlet
   if (location.pathname.includes('/mp-callback')) {
     return (
-      <div className="flex h-screen bg-surface-base overflow-hidden relative">
-        <div className="absolute top-0 left-0 right-0 h-[240px] bg-brand-petrol pointer-events-none z-0 border-b border-border-default" />
+      <div className="flex h-screen bg-surface-base overflow-hidden relative flex-col">
         <Sidebar />
-        <main className="flex-1 flex flex-col h-screen overflow-hidden relative z-10 p-8 custom-scrollbar">
+        <main className="flex-1 flex flex-col overflow-hidden relative z-10 p-8 custom-scrollbar">
           <Outlet />
         </main>
       </div>
@@ -85,41 +84,40 @@ export default function SaaSSettingsLayout() {
   };
 
   return (
-    <div className="flex h-screen bg-surface-base overflow-hidden relative">
-      <div className="absolute top-0 left-0 right-0 h-[240px] bg-brand-petrol pointer-events-none z-0 border-b border-border-default" />
+    <div className="flex h-screen bg-surface-base overflow-hidden relative flex-col md:flex-row">
       <Sidebar />
       <main className="flex-1 flex flex-col h-screen overflow-hidden relative z-10">
         
         {/* Header */}
-        <header className="px-5 md:px-8 pt-8 pb-4 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-brand-primary/10 text-brand-primary flex items-center justify-center">
-              <Settings size={20} />
+        <header className="px-5 md:px-8 py-8 shrink-0 bg-brand-petrol border-b border-border-default">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-full bg-surface-white/10 text-[#F4F6F5] flex items-center justify-center">
+              <Settings size={24} />
             </div>
             <div>
-              <h1 className="text-2xl md:text-[28px] font-bold text-text-primary tracking-tight">Configuración del Workspace</h1>
-              <p className="text-sm text-text-secondary mt-1 hidden md:block">Administrá la identidad, suscripción y comunicaciones de tu organización.</p>
+              <h1 className="text-2xl md:text-[28px] font-bold text-[#F4F6F5] tracking-tight">Configuración del Workspace</h1>
+              <p className="text-sm text-[#F4F6F5]/80 mt-1 hidden md:block">Administrá la identidad, suscripción y comunicaciones de tu organización.</p>
             </div>
           </div>
         </header>
 
-        <div className="flex-1 overflow-y-auto px-5 md:px-8 pb-12 custom-scrollbar scroll-smooth" id="settings-scroll-container">
-          <div className="max-w-[1200px] mx-auto flex flex-col lg:flex-row gap-8 items-start">
+        <div className="flex-1 overflow-y-auto px-5 md:px-8 pt-8 pb-12 custom-scrollbar scroll-smooth" id="settings-scroll-container">
+          <div className="max-w-5xl flex flex-col lg:flex-row gap-10 items-start">
             
             {/* Index / Sidebar Navigation */}
-            <aside className="w-full lg:w-56 shrink-0 sticky top-0 lg:top-4 bg-surface-base/95 backdrop-blur z-20 py-4 lg:py-0 border-b border-border-default lg:border-none lg:bg-transparent -mx-5 px-5 lg:mx-0 lg:px-0">
-              <nav className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible [&::-webkit-scrollbar]:hidden pb-1 lg:pb-0">
+            <aside className="w-full lg:w-56 shrink-0 sticky top-0 bg-surface-base/95 backdrop-blur z-20 py-4 lg:py-0 lg:bg-transparent -mx-5 px-5 lg:mx-0 lg:px-0">
+              <nav className="flex lg:flex-col gap-2 overflow-x-auto lg:overflow-visible [&::-webkit-scrollbar]:hidden pb-2 lg:pb-0">
                 {SECTIONS.map(section => (
                   <button
                     key={section.id}
                     onClick={() => scrollToSection(section.id)}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap ${
+                    className={`flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap ${
                       activeSection === section.id 
-                        ? 'bg-brand-primary/10 text-brand-primary' 
+                        ? 'bg-brand-petrol text-[#00E887]' 
                         : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
                     }`}
                   >
-                    <section.icon size={16} />
+                    <section.icon size={18} />
                     {section.label}
                   </button>
                 ))}
@@ -127,10 +125,10 @@ export default function SaaSSettingsLayout() {
             </aside>
 
             {/* Main Content Areas */}
-            <div className="flex-1 flex flex-col gap-16 pb-32 min-w-0 w-full pt-4 lg:pt-0">
+            <div className="flex-1 flex flex-col gap-16 pb-32 min-w-0 w-full pt-2 lg:pt-0">
               
-              <section id="summary" ref={sectionRefs.summary} className="space-y-4 scroll-mt-24">
-                <h2 className="text-xl font-bold text-text-primary">Resumen del workspace</h2>
+              <section id="summary" ref={sectionRefs.summary} className="space-y-4 scroll-mt-8">
+                <h2 className="text-[22px] font-bold text-text-primary">Resumen del workspace</h2>
                 <div className="bg-surface-overlay border border-border-default rounded-xl p-6 flex flex-col sm:flex-row gap-6 items-center sm:items-start">
                   <div className="w-16 h-16 rounded-lg bg-surface-input flex items-center justify-center shrink-0 border border-border-subtle overflow-hidden text-2xl font-black text-text-tertiary">
                      {user?.name?.charAt(0) || 'W'}
@@ -148,22 +146,22 @@ export default function SaaSSettingsLayout() {
 
               <hr className="border-border-subtle" />
 
-              <section id="billing" ref={sectionRefs.billing} className="scroll-mt-24">
-                 <h2 className="text-xl font-bold text-text-primary mb-6">Suscripción y pagos</h2>
+              <section id="billing" ref={sectionRefs.billing} className="scroll-mt-8">
+                 <h2 className="text-[22px] font-bold text-text-primary mb-6">Suscripción y pagos</h2>
                  <OrgBillingSection />
               </section>
 
               <hr className="border-border-subtle" />
 
-              <section id="identity" ref={sectionRefs.identity} className="scroll-mt-24">
-                 <h2 className="text-xl font-bold text-text-primary mb-6">Identidad visual</h2>
+              <section id="identity" ref={sectionRefs.identity} className="scroll-mt-8">
+                 <h2 className="text-[22px] font-bold text-text-primary mb-6">Identidad visual</h2>
                  <OrgIdentitySection />
               </section>
 
               <hr className="border-border-subtle" />
 
-              <section id="domain" ref={sectionRefs.domain} className="scroll-mt-24">
-                 <h2 className="text-xl font-bold text-text-primary mb-6">Dominios y correos</h2>
+              <section id="domain" ref={sectionRefs.domain} className="scroll-mt-8">
+                 <h2 className="text-[22px] font-bold text-text-primary mb-6">Dominios y correos</h2>
                  <OrgDomainSection />
               </section>
 

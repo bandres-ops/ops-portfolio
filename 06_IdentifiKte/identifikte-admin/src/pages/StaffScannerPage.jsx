@@ -437,42 +437,32 @@ export default function StaffScannerPage() {
       
 
         
-        {/* PREMIUM HEADER WITH GLASSMORPHISM AND GPS */}
-        <div className="absolute top-0 left-0 right-0 z-50 flex items-center justify-between px-4 py-4 bg-gradient-to-b from-black/80 via-black/40 to-transparent pointer-events-auto">
+        {/* HEADER */}
+        <div className="absolute top-0 left-0 right-0 z-50 flex items-center justify-between px-4 py-4 pointer-events-auto bg-gradient-to-b from-black/70 to-transparent">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 flex items-center justify-center">
-              <img src={logo} alt="IDENTIFIKTE logo" className="w-full h-full object-contain drop-shadow-md" />
+            <div className="w-7 h-7 flex items-center justify-center">
+              <img src={logo} alt="IDENTIFIKTE logo" className="w-full h-full object-contain" />
             </div>
-            <BrandLogo className="text-sm drop-shadow-md" />
+            <BrandLogo className="text-sm drop-shadow-md text-white" />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             <button 
               onClick={() => {
                 if (locationStatus !== 'success' && locationStatus !== 'loading') {
                   startGPS();
                 }
               }}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border shadow-lg backdrop-blur-md transition-all active:scale-95 ${
-              locationStatus === 'success' ? 'bg-green-500/10 border-green-500/30' : 
-              locationStatus === 'error' ? 'bg-red-500/10 border-red-500/30' : 
-              locationStatus === 'loading' ? 'bg-yellow-500/10 border-yellow-500/30' :
-              'bg-white/10 border-white/20'
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full backdrop-blur-md transition-all active:scale-95 ${
+              locationStatus === 'success' ? 'bg-green-500/20 text-green-400' : 
+              locationStatus === 'error' ? 'bg-red-500/20 text-red-400' : 
+              locationStatus === 'loading' ? 'bg-yellow-500/20 text-yellow-400' :
+              'bg-[#25292B]/80 text-white/60'
             }`}>
-              <MapPin size={12} className={
-                locationStatus === 'success' ? 'text-green-400' : 
-                locationStatus === 'error' ? 'text-red-400' : 
-                locationStatus === 'loading' ? 'text-yellow-400 animate-pulse' :
-                'text-white/60'
-              } />
-              <span className={`text-[9px] font-bold uppercase tracking-wider ${
-                locationStatus === 'success' ? 'text-green-300' : 
-                locationStatus === 'error' ? 'text-red-300' : 
-                locationStatus === 'loading' ? 'text-yellow-300' :
-                'text-white/60'
-              }`}>
+              <MapPin size={12} className={locationStatus === 'loading' ? 'animate-pulse' : ''} />
+              <span className="text-[10px] font-bold uppercase tracking-wider">
                 {locationStatus === 'success' ? 'GPS OK' : 
-                 locationStatus === 'error' ? (locationError ? locationError.substring(0, 25) : 'GPS ERR') : 
+                 locationStatus === 'error' ? 'GPS ERR' : 
                  locationStatus === 'loading' ? 'GPS...' : 
                  'GPS OFF'}
               </span>
@@ -480,9 +470,10 @@ export default function StaffScannerPage() {
             
             <button 
               onClick={() => logout()}
-              className="w-8 h-8 flex items-center justify-center rounded-full bg-black/40 backdrop-blur-md border border-white/20 text-white/80 active:scale-95 transition-all"
+              className="w-10 h-10 flex items-center justify-center rounded-full bg-[#25292B]/90 backdrop-blur-md text-white active:scale-95 transition-all shadow-sm"
+              aria-label="Cerrar sesión"
             >
-              <LogOut size={16} />
+              <LogOut size={18} />
             </button>
           </div>
         </div>
@@ -509,101 +500,111 @@ export default function StaffScannerPage() {
             </div>
           )}
           
-          {/* Premium Scanner Overlay Guide */}
-          <div className="absolute inset-0 pointer-events-none z-10 flex items-start justify-center pt-[20dvh]">
-            {/* Box shadow to dim the background outside the reticle */}
-            <div className="relative w-full max-w-[280px] aspect-square rounded-2xl shadow-[0_0_0_9999px_rgba(0,0,0,0.6)]">
+          {/* Scanner Guide Overlay */}
+          <div className="absolute inset-0 pointer-events-none z-10 flex flex-col items-center pt-[20dvh]">
+            <div className="relative w-[280px] h-[280px] rounded-3xl shadow-[0_0_0_9999px_rgba(0,0,0,0.4)]">
               {/* Corner brackets */}
-              <div className="absolute top-0 left-0 w-12 h-12 border-t-4 border-l-4 border-brand-primary rounded-tl-2xl shadow-[0_0_15px_rgba(var(--color-brand-primary-rgb),0.5)]" />
-              <div className="absolute top-0 right-0 w-12 h-12 border-t-4 border-r-4 border-brand-primary rounded-tr-2xl shadow-[0_0_15px_rgba(var(--color-brand-primary-rgb),0.5)]" />
-              <div className="absolute bottom-0 left-0 w-12 h-12 border-b-4 border-l-4 border-brand-primary rounded-bl-2xl shadow-[0_0_15px_rgba(var(--color-brand-primary-rgb),0.5)]" />
-              <div className="absolute bottom-0 right-0 w-12 h-12 border-b-4 border-r-4 border-brand-primary rounded-br-2xl shadow-[0_0_15px_rgba(var(--color-brand-primary-rgb),0.5)]" />
+              <div className="absolute top-0 left-0 w-10 h-10 border-t-2 border-l-2 border-brand-green rounded-tl-3xl" />
+              <div className="absolute top-0 right-0 w-10 h-10 border-t-2 border-r-2 border-brand-green rounded-tr-3xl" />
+              <div className="absolute bottom-0 left-0 w-10 h-10 border-b-2 border-l-2 border-brand-green rounded-bl-3xl" />
+              <div className="absolute bottom-0 right-0 w-10 h-10 border-b-2 border-r-2 border-brand-green rounded-br-3xl" />
               
-              {/* Scanning Laser Animation */}
-              <div className="absolute top-0 left-0 right-0 h-0.5 bg-brand-primary shadow-[0_0_8px_2px_rgba(var(--color-brand-primary-rgb),0.6)] animate-[scan_2.5s_ease-in-out_infinite]" />
-            </div></div>
+              {/* Laser */}
+              <div className="absolute top-0 left-4 right-4 h-0.5 bg-brand-green/60 animate-[scan_3s_ease-in-out_infinite]" />
+            </div>
+            <p className="mt-6 text-sm font-medium text-white/80 tracking-wide drop-shadow-md bg-black/30 px-4 py-1.5 rounded-full backdrop-blur-sm">Apuntá al código QR de la entrada</p>
+          </div>
         </div>
 
       {/* VALIDATION OVERLAY */}
-      {overlayState && overlayState.type === 'success' && (
-        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center text-white animate-in fade-in zoom-in duration-200 bg-green-500/90 backdrop-blur-md">
-          <CheckCircle2 size={120} className="mb-4 drop-shadow-lg" />
-          <h2 className="text-5xl font-black text-center px-4 mb-2 drop-shadow-md uppercase tracking-wider">{overlayState.message}</h2>
-          {overlayState.participantName && <p className="text-2xl font-bold opacity-90 text-center px-4 mb-4 drop-shadow-md">{overlayState.participantName}</p>}
-          {overlayState.ticketPrice != null && (
-             <div className="bg-black/20 px-6 py-4 rounded-3xl backdrop-blur-sm mt-6 border border-white/20 shadow-xl">
-               <span className="block text-sm opacity-80 text-center uppercase tracking-widest mb-1 font-bold">Monto Pagado</span>
-               <span className="text-5xl font-black drop-shadow-md">${Number(overlayState.ticketPrice).toLocaleString('es-AR')}</span>
-             </div>
-          )}
+      {overlayState && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center p-4 animate-in fade-in zoom-in duration-200 backdrop-blur-sm bg-black/60">
+          <div className={`w-full max-w-sm rounded-3xl p-8 flex flex-col items-center text-center shadow-2xl ${overlayState.type === 'success' ? 'bg-[#063C2D] border border-[#00E887]' : overlayState.type === 'warning' ? 'bg-[#1D2022] border border-[#D99016]' : 'bg-[#1D2022] border border-[#E55353]'}`}>
+            {overlayState.type === 'success' ? (
+              <CheckCircle2 size={80} className="mb-4 text-[#00E887] drop-shadow-lg" />
+            ) : overlayState.type === 'warning' ? (
+              <ShieldAlert size={80} className="mb-4 text-[#D99016] drop-shadow-lg" />
+            ) : (
+              <XCircle size={80} className="mb-4 text-[#E55353] drop-shadow-lg" />
+            )}
+            <h2 className={`text-2xl font-black px-4 mb-2 uppercase tracking-wider ${overlayState.type === 'success' ? 'text-[#00E887]' : overlayState.type === 'warning' ? 'text-[#D99016]' : 'text-[#E55353]'}`}>{overlayState.message}</h2>
+            {overlayState.participantName && <p className="text-xl font-bold text-white opacity-90 px-4 mb-4">{overlayState.participantName}</p>}
+            
+            {overlayState.type !== 'success' && (
+              <Button className={`w-full mt-4 min-h-[56px] text-lg font-bold border-none shadow-lg text-white ${overlayState.type === 'warning' ? 'bg-[#D99016] hover:bg-[#D99016]/80' : 'bg-[#E55353] hover:bg-[#E55353]/80'}`} onClick={() => setOverlayState(null)}>
+                Cerrar
+              </Button>
+            )}
+          </div>
         </div>
       )}
 
       {/* PREMIUM BOTTOM SHEET */}
-      <div className="absolute bottom-0 left-0 right-0 z-30 bg-[#0A0A0A]/95 backdrop-blur-2xl border-t border-white/10 rounded-t-3xl shadow-[0_-10px_40px_rgba(0,0,0,0.8)] flex flex-col max-h-[60dvh] min-h-[40dvh]">
+      <div className="absolute bottom-0 left-0 right-0 z-30 bg-[#151719] border-t border-[#303538] rounded-t-[24px] shadow-[0_-10px_40px_rgba(0,0,0,0.8)] flex flex-col max-h-[60dvh] min-h-[40dvh]">
         {/* Drag handle */}
-        <div className="w-full flex justify-center py-3">
-          <div className="w-12 h-1.5 bg-border-default rounded-full" />
+        <div className="w-full flex justify-center py-4">
+          <div className="w-14 h-1.5 bg-[#303538] rounded-full" />
         </div>
 
-        <div className="flex-1 flex flex-col px-4 pb-4 overflow-hidden gap-4">
+        <div className="flex-1 flex flex-col px-5 pb-5 overflow-hidden gap-5">
           
           {/* SEARCH INPUT */}
           <div className="relative shrink-0">
-            <Keyboard className="absolute left-3 top-1/2 -translate-y-1/2 text-white/60" size={18} />
+            <Keyboard className="absolute left-4 top-1/2 -translate-y-1/2 text-white/50" size={18} />
             <input
               type="text"
-              placeholder="Buscar por DNI, Nombre o QR..."
+              placeholder="Buscar por DNI, nombre o código"
               value={manualCode}
               onChange={(e) => handleSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-3 bg-white/5 border-white/5 text-white/90 border border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-primary text-base"
+              className="w-full pl-12 pr-4 py-3.5 bg-[#25292B] text-[#F4F6F5] border border-[#303538] rounded-xl focus:outline-none focus:border-[#00E887] text-base placeholder-white/40"
             />
           </div>
 
           {/* LISTS */}
-          <div className="flex-1 overflow-y-auto min-h-0">
+          <div className="flex-1 overflow-y-auto min-h-0 custom-scrollbar pr-1 -mr-1">
             {manualCode.length >= 3 ? (
-              <div className="flex flex-col gap-2">
-                <div className="text-xs font-bold text-white/60 uppercase tracking-wider mb-1 px-1 flex justify-between">
+              <div className="flex flex-col gap-1.5">
+                <div className="text-xs font-bold text-[#929A9D] uppercase tracking-wider mb-2 px-1 flex justify-between">
                   Resultados de búsqueda
-                  {isSearching && <Loader2 size={14} className="animate-spin" />}
+                  {isSearching && <Loader2 size={14} className="animate-spin text-[#00E887]" />}
                 </div>
                 {searchResults.length > 0 ? searchResults.map(reg => (
-                  <div key={reg.id} onClick={() => openParticipantModal(reg)} className="flex items-center justify-between p-3 bg-white/5 border-white/5 text-white/90 rounded-xl border border-white/10 active:scale-[0.98] transition-transform">
+                  <div key={reg.id} onClick={() => openParticipantModal(reg)} className="flex items-center justify-between py-3 border-b border-[#303538] active:bg-[#25292B] transition-colors cursor-pointer">
                     <div className="flex flex-col overflow-hidden">
-                      <span className="font-bold text-white/95 truncate">{reg.full_name}</span>
-                      <span className="text-xs text-white/60 truncate">{maskEmail(reg.email)}</span>
+                      <span className="font-bold text-[#F4F6F5] truncate">{reg.full_name}</span>
+                      <span className="text-xs text-[#929A9D] truncate">{maskEmail(reg.email)}</span>
                     </div>
                     <div className="flex flex-col items-end shrink-0 ml-2">
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${reg.checked_in ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
+                      <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${reg.checked_in ? 'bg-[#00E887]/20 text-[#00E887]' : 'bg-[#25292B] text-[#929A9D]'}`}>
                         {reg.checked_in ? 'ACREDITADO' : 'PENDIENTE'}
                       </span>
                     </div>
                   </div>
                 )) : (
-                  <div className="p-4 text-center text-white/60 text-sm">No se encontraron resultados</div>
+                  <div className="py-8 text-center text-[#929A9D] text-sm">No se encontraron resultados</div>
                 )}
               </div>
             ) : (
-              <div className="flex flex-col gap-2">
-                <div className="text-xs font-bold text-white/60 uppercase tracking-wider mb-1 px-1">
+              <div className="flex flex-col gap-1.5">
+                <div className="text-[11px] font-bold text-[#929A9D] uppercase tracking-wider mb-2 px-1">
                   Últimos escaneos
                 </div>
                 {recentScans.length > 0 ? recentScans.map(scan => (
-                  <div key={scan.id} onClick={() => scan.registration && openParticipantModal(scan.registration)} className="flex items-center justify-between p-3 bg-white/5 border-white/5 text-white/90 rounded-xl border border-white/10 active:scale-[0.98] transition-transform">
+                  <div key={scan.id} onClick={() => scan.registration && openParticipantModal(scan.registration)} className="flex items-center justify-between py-3 border-b border-[#303538] active:bg-[#25292B] transition-colors cursor-pointer">
                     <div className="flex items-center gap-3 overflow-hidden">
-                       <div className={`w-2 h-10 rounded-full shrink-0 ${RESULT_META[scan.status]?.color || 'bg-gray-500'}`} />
+                       <div className={`w-1.5 h-8 rounded-full shrink-0 ${RESULT_META[scan.status]?.color || 'bg-gray-500'}`} />
                        <div className="flex flex-col overflow-hidden">
-                         <span className="font-bold text-white/95 truncate">{scan.registration?.full_name || 'Desconocido'}</span>
-                         <span className="text-xs text-white/60 truncate">{formatDateTime(scan.scannedAt)}</span>
+                         <span className="font-bold text-[#F4F6F5] truncate">{scan.registration?.full_name || 'Desconocido'}</span>
+                         <span className="text-xs text-[#929A9D] truncate">{formatDateTime(scan.scannedAt)}</span>
                        </div>
                     </div>
-                    <ChevronRight size={18} className="text-white/40 shrink-0" />
+                    <ChevronRight size={18} className="text-[#303538] shrink-0" />
                   </div>
                 )) : (
-                  <div className="flex flex-col items-center justify-center py-8 text-white/60 opacity-50">
-                     <History size={32} className="mb-2" />
-                     <span className="text-sm">No hay escaneos recientes</span>
+                  <div className="flex flex-col items-center justify-center py-10 text-[#929A9D]">
+                     <History size={32} className="mb-3 opacity-50" />
+                     <span className="text-sm font-medium text-[#F4F6F5]">No hay escaneos recientes</span>
+                     <span className="text-xs opacity-70 mt-1">Los escaneos aparecerán aquí.</span>
                   </div>
                 )}
               </div>
@@ -748,29 +749,6 @@ export default function StaffScannerPage() {
           confirmLabel="Sí, deshacer"
         />
       )}
-
-      {/* ERROR MODAL FOR OLD/INVALID SCANS */}
-      <Dialog
-        isOpen={!!overlayState && overlayState.type === 'error'}
-        onClose={() => setOverlayState(null)}
-        className="max-w-xs w-full !p-0 overflow-hidden flex flex-col bg-[#111] border border-red-500/30 rounded-3xl shadow-[0_0_50px_rgba(239,68,68,0.3)]"
-      >
-        {overlayState && overlayState.type === 'error' && (
-          <div className="p-8 flex flex-col items-center text-center">
-            <div className="w-20 h-20 rounded-full bg-red-500/20 flex items-center justify-center mb-6 relative">
-              <div className="absolute inset-0 rounded-full border-4 border-red-500 animate-ping opacity-20"></div>
-              <XCircle size={40} className="text-red-500" />
-            </div>
-            <h3 className="text-2xl font-black text-white mb-2 uppercase tracking-wide">Error</h3>
-            <p className="text-red-300 font-medium text-sm mb-6 leading-relaxed">
-              {overlayState.message}
-            </p>
-            <Button className="w-full bg-red-500 hover:bg-red-600 text-white border-none shadow-lg shadow-red-500/30 min-h-[56px] text-lg mt-4" onClick={() => setOverlayState(null)}>
-              Cerrar
-            </Button>
-          </div>
-        )}
-      </Dialog>
       </div>
     </div>
   );

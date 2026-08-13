@@ -2,6 +2,7 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const StorageFactory = require('../services/storage/StorageFactory');
+const { AppError } = require('./errorHandler');
 
 const uploadsDir = path.join(process.cwd(), 'uploads');
 if (!fs.existsSync(uploadsDir)) {
@@ -50,7 +51,7 @@ const fileFilter = (req, file, cb) => {
   if (mimeOk && extOk) {
     cb(null, true);
   } else {
-    cb(new Error(`Tipo de archivo no permitido. Solo se aceptan: imágenes (JPG, PNG, GIF, WebP) y PDF.`));
+    cb(new AppError('Tipo de archivo no permitido. Solo se aceptan: imágenes (JPG, PNG, GIF, WebP) y PDF.', 400, 'INVALID_FILE_TYPE'), false);
   }
 };
 

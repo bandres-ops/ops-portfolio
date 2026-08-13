@@ -54,9 +54,11 @@ router.get(/(.*)/, async (req, res, next) => {
       
       const contentType = mimeTypes[ext] || 'application/octet-stream';
       res.setHeader('Content-Type', contentType);
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
       
-      // Enforce download for documents
-      if (['pdf', 'doc', 'docx', 'xls', 'xlsx'].includes(ext) || contentType === 'application/octet-stream') {
+      // Enforce download for documents and non-public files
+      if (!isPublicLogoOrCover || ['pdf', 'doc', 'docx', 'xls', 'xlsx'].includes(ext) || contentType === 'application/octet-stream') {
         res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
       }
       

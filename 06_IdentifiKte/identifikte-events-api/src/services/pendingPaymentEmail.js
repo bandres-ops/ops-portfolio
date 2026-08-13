@@ -1,4 +1,5 @@
 const { FRONTEND_URL } = require('../config/env');
+const { redactEmail } = require('../utils/redact');
 const { logger } = require('../config/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { sendMail } = require('./emailTransport');
@@ -107,7 +108,7 @@ const sendPendingPaymentEmail = async ({ registration, event }) => {
   logger.info(
     {
       registrationId: registration?.id,
-      email: emailTo,
+      email: redactEmail(emailTo),
       messageId: info.messageId,
     },
     'Pending payment email sent'

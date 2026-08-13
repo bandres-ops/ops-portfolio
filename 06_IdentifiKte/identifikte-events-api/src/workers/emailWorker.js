@@ -17,6 +17,7 @@ const { sendPasswordChangedEmail } = require('../services/passwordChangedEmail')
 const { sendEventReminderEmail } = require('../services/eventReminderEmail');
 const { scheduleReminders } = require('../services/eventReminderScheduler');
 const { sendTicketTransferEmail } = require('../services/ticketTransferEmail');
+const { redactEmail } = require('../utils/redact');
 
 const DEFAULT_POLL_INTERVAL_MS = 5000;
 const DEFAULT_BATCH_SIZE = 10;
@@ -25,16 +26,6 @@ const DEFAULT_WORKER_ID = `email-worker-${process.pid}`;
 const parseNumber = (value, fallback) => {
   const parsed = Number.parseInt(String(value || ''), 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
-};
-
-const redactEmail = (email) => {
-  if (!email || typeof email !== 'string') return '[REDACTED]';
-  const parts = email.split('@');
-  if (parts.length !== 2) return '[REDACTED]';
-  const name = parts[0];
-  const domain = parts[1];
-  if (name.length <= 2) return `***@${domain}`;
-  return `${name[0]}***${name[name.length - 1]}@${domain}`;
 };
 
 const dispatchEmailJob = async (job) => {
@@ -77,7 +68,7 @@ const processEmailJob = async (job) => {
 
   try {
     // Inject the tenant context so child functions (like sendMail) can resolve the org credentials
-    await tenantStore.run({ organizationId: job.organization_id }, async () => {
+    await tenantStore.run({ organizationId: job.organization_id, idempotencyKey: job.id }, async () => {
       await dispatchEmailJob(job);
     });
     

@@ -1,4 +1,5 @@
 const { FRONTEND_URL } = require('../config/env');
+const { redactEmail } = require('../utils/redact');
 const { logger } = require('../config/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { sendMail } = require('./emailTransport');
@@ -87,7 +88,7 @@ const sendPasswordResetEmail = async ({ user, token }) => {
   logger.info(
     {
       userId: user?.id,
-      email: emailTo,
+      email: redactEmail(emailTo),
       messageId: info.messageId,
       accepted: info.accepted,
       rejected: info.rejected,
@@ -117,7 +118,7 @@ const queuePasswordResetEmail = async (payload, { client, correlationId } = {}) 
     {
       jobId: job.id,
       userId: payload?.user?.id,
-      email: emailTo,
+      email: redactEmail(emailTo),
     },
     'Password reset email queued'
   );

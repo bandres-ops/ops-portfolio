@@ -1,4 +1,5 @@
 const { FRONTEND_URL } = require('../config/env');
+const { redactEmail } = require('../utils/redact');
 const { logger } = require('../config/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { sendMail } = require('./emailTransport');
@@ -105,7 +106,7 @@ const sendAdminWelcomeEmail = async ({ user, temporaryPassword }) => {
   logger.info(
     {
       userId: user?.id,
-      email: emailTo,
+      email: redactEmail(emailTo),
       messageId: info.messageId,
       accepted: info.accepted,
       rejected: info.rejected,
@@ -135,7 +136,7 @@ const queueAdminWelcomeEmail = async (payload, { client, correlationId } = {}) =
     {
       jobId: job.id,
       userId: payload?.user?.id,
-      email: emailTo,
+      email: redactEmail(emailTo),
     },
     'Admin welcome email queued'
   );

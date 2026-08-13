@@ -1,7 +1,7 @@
 const BaseProvider = require('./BaseProvider');
 
 class MailgunProvider extends BaseProvider {
-  async send({ to, subject, text, html, attachments = [] }) {
+  async send({ to, subject, text, html, attachments = [], idempotencyKey }) {
     const { domain, api_key, region = 'us' } = this.config.credentials;
     const baseUrl = region === 'eu' ? 'https://api.eu.mailgun.net/v3' : 'https://api.mailgun.net/v3';
     
@@ -22,21 +22,31 @@ class MailgunProvider extends BaseProvider {
 
     const authHeader = 'Basic ' + Buffer.from(`api:${api_key}`).toString('base64');
 
-    const response = await fetch(`${baseUrl}/${domain}/messages`, {
-      method: 'POST',
-      headers: {
-        'Authorization': authHeader,
-      },
-      body: formData,
-    });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
 
-    const data = await response.json();
+    try {
+      const headers = {
+        'Authorization': authHeader,
+      };
+      
+      const response = await fetch(`${baseUrl}/${domain}/messages`, {
+        method: 'POST',
+        headers,
+        body: formData,
+        signal: controller.signal
+      });
+
+      const data = await response.json();
 
     if (!response.ok) {
       throw new Error(`Mailgun Error: ${data.message || 'Unknown error'}`);
     }
 
-    return data.id;
+      return data.id;
+    } finally {
+      clearTimeout(timeout);
+    }
   }
 }
 

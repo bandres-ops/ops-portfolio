@@ -1,4 +1,5 @@
 const { FRONTEND_URL } = require('../config/env');
+const { redactEmail } = require('../utils/redact');
 const { logger } = require('../config/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { sendMail } = require('./emailTransport');
@@ -83,7 +84,7 @@ const sendPasswordChangedEmail = async ({ user }) => {
   logger.info(
     {
       userId: user?.id,
-      email: emailTo,
+      email: redactEmail(emailTo),
       messageId: info.messageId,
     },
     'Password changed email sent'

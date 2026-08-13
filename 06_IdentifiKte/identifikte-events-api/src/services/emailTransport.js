@@ -4,6 +4,7 @@ const EmailProviderFactory = require('./email/providers/EmailProviderFactory');
 const { getMailerConfig } = require('./email/defaultMailer'); // We need to extract the old default config logic
 const { decrypt } = require('./cryptoService');
 const { AppError } = require('../middleware/errorHandler');
+const { redactEmail } = require('../utils/redact');
 
 const getTenantEmailConfig = async (organizationId) => {
   if (!organizationId) return null;
@@ -59,6 +60,14 @@ const sendMail = async ({ to, subject, text, html, replyTo, fromName, fromEmail,
     throw new AppError('El destinatario del email es requerido', 400, 'EMAIL_RECIPIENT_REQUIRED');
   }
 
+  // STAGING PROTECTION: Prevent accidental emails to real users
+  if (process.env.NODE_ENV === 'staging' && process.env.STAGING_ALLOW_REAL_EMAILS !== 'true') {
+    if (!emailTo.endsWith('@identifikte.com')) {
+      console.log(`[STAGING] Intercepted email to ${emailTo}. Mocking success.`);
+      return `mocked_staging_id_${Date.now()}`;
+    }
+  }
+
   let providerInstance;
   let providerName = 'system_default';
   
@@ -87,13 +96,15 @@ const sendMail = async ({ to, subject, text, html, replyTo, fromName, fromEmail,
       providerName = defaultConfig.provider;
     }
 
+    const idempotencyKey = context?.idempotencyKey;
     const messageId = await providerInstance.send({
       to: emailTo,
       subject,
       text,
       html,
       replyTo,
-      attachments
+      attachments,
+      idempotencyKey
     });
 
     // Log success
@@ -101,7 +112,7 @@ const sendMail = async ({ to, subject, text, html, replyTo, fromName, fromEmail,
       await db.query(
         `INSERT INTO email_logs (organization_id, to_email, subject, provider, status, provider_message_id) 
          VALUES ($1, $2, $3, $4, $5, $6)`,
-        [organizationId, emailTo, subject, providerName, 'sent', messageId]
+        [organizationId, redactEmail(emailTo), subject, providerName, 'sent', messageId]
       );
     }
 
@@ -113,7 +124,7 @@ const sendMail = async ({ to, subject, text, html, replyTo, fromName, fromEmail,
       await db.query(
         `INSERT INTO email_logs (organization_id, to_email, subject, provider, status, error_message) 
          VALUES ($1, $2, $3, $4, $5, $6)`,
-        [organizationId, emailTo, subject, providerName, 'failed', error.message]
+        [organizationId, redactEmail(emailTo), subject, providerName, 'failed', error.message || 'Error']
       );
     }
     throw error;

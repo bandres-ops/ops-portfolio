@@ -1,4 +1,6 @@
-const { FRONTEND_URL } = require('../config/env');
+const { FRONTEND_URL, APP_BASE_URL } = require('../config/env');
+const { redactEmail } = require('../utils/redact');
+const { redactEmail } = require('../utils/redact');
 const { logger } = require('../config/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { sendMail } = require('./emailTransport');
@@ -245,7 +247,7 @@ const sendRegistrationQrEmail = async (payload) => {
   logger.info(
     {
       registrationId: registration?.id,
-      email: emailTo,
+      email: redactEmail(emailTo),
       messageId: info.messageId,
       accepted: info.accepted,
       rejected: info.rejected,
@@ -290,7 +292,7 @@ const queueRegistrationQrEmail = async (payload, { client, correlationId } = {})
     {
       jobId: job.id,
       registrationId,
-      email: emailTo,
+      email: redactEmail(emailTo),
       eventId,
     },
     'QR email queued'

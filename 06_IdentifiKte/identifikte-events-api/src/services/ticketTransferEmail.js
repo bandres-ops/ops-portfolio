@@ -1,4 +1,5 @@
 const { FRONTEND_URL } = require('../config/env');
+const { redactEmail } = require('../utils/redact');
 const { sendMail } = require('./emailTransport');
 const { wrapEmailHtml } = require('./email/emailLayout');
 const { logger } = require('../config/logger');
@@ -74,7 +75,7 @@ const sendTicketTransferEmail = async (payload) => {
     html,
   });
 
-  logger.info({ toEmail, eventName }, 'ticketTransferEmail: email sent');
+  logger.info({ toEmail: redactEmail(toEmail), eventName }, 'ticketTransferEmail: email sent');
 };
 
 module.exports = { sendTicketTransferEmail };

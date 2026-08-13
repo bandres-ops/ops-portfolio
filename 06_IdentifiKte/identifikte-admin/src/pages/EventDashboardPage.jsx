@@ -597,10 +597,10 @@ export default function EventDashboardPage() {
                                   }
                                 >
                                   {user?.role === 'owner' && (
-                                    <DropdownItem icon={Mail} onClick={() => setEditEmailTarget(reg)}>Editar Correo</DropdownItem>
+                                    <DropdownItem icon={<Mail size={16} />} onClick={() => setEditEmailTarget(reg)}>Editar Correo</DropdownItem>
                                   )}
                                   {reg.payment_status !== 'failed' && (
-                                    <DropdownItem icon={XCircle} onClick={() => setRejectTarget(reg)}>
+                                    <DropdownItem icon={<XCircle size={16} />} onClick={() => setRejectTarget(reg)}>
                                       <span className="text-semantic-error">Rechazar</span>
                                     </DropdownItem>
                                   )}

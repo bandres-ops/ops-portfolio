@@ -6,13 +6,22 @@ import { useToast } from '../../context/ToastContext';
 import api from '../../services/api';
 import { useOrgBillingData } from '../../hooks/useOrgBillingData';
 import { CreditCard, CheckCircle, Package, Link , Receipt} from 'lucide-react';
-import PageErrorBanner from '../../components/PageErrorBanner';
+import React, { useState, useEffect, useRef } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
+
+import { Button } from '../../components/ui/Button';
+import { useToast } from '../../context/ToastContext';
+import api from '../../services/api';
+import { useOrgBillingData } from '../../hooks/useOrgBillingData';
+import { CreditCard, CheckCircle, Package, Link , Receipt} from 'lucide-react';
+import PageErrorBanner from '../../components/PageErrorBanner';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 
 export default function OrgBillingPage() {
   const toast = useToast();
   const [loading, setLoading] = useState(true);
+  const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState(null);
   
   const [subscription, setSubscription] = useState(null);
@@ -69,60 +78,65 @@ export default function OrgBillingPage() {
 
     const handleChangePlan = async (planId) => {
     try {
-      setLoading(true);
+      setActionLoading(true);
       const res = await api.post('/api/organization/billing/subscription/change-plan', { newPlanId: planId });
       
       const checkoutUrl = res.data?.data?.checkoutUrl;
       if (checkoutUrl) {
         toast.info('Redirigiendo a la pasarela de pago...', { duration: 3000 });
+        setTimeout(() => setActionLoading(false), 1500); // Prevent bfcache stuck state
         window.location.href = checkoutUrl;
       } else {
         toast.success('Plan cambiado exitosamente');
-        loadData();
+        await loadData();
+        setActionLoading(false);
       }
     } catch (err) {
       console.error(err);
       toast.error(err.response?.data?.error?.message || 'Error al cambiar de plan');
-      setLoading(false);
+      setActionLoading(false);
     }
   };
 
   const handleCancelPlan = async () => {
     if (!window.confirm('¿Seguro que deseas cancelar tu suscripción? Se cobrará hasta fin de mes.')) return;
     try {
-      setLoading(true);
+      setActionLoading(true);
       await api.post('/api/organization/billing/subscription/cancel');
       toast.success('Suscripción cancelada');
       await loadData();
+      setActionLoading(false);
     } catch (err) {
       toast.error('No se pudo cancelar la suscripción');
-      setLoading(false);
+      setActionLoading(false);
     }
   };
 
   const handleConnectMp = async () => {
     try {
-      setLoading(true);
+      setActionLoading(true);
       const res = await api.get('/api/organization/billing/mercadopago/auth-url');
       if (res.data.data.url) {
         window.location.href = res.data.data.url;
       }
+      setTimeout(() => setActionLoading(false), 1500);
     } catch (err) {
       toast.error('Error al iniciar la conexión con Mercado Pago');
-      setLoading(false);
+      setActionLoading(false);
     }
   };
 
   const handleDisconnectMp = async () => {
     if (!window.confirm('¿Seguro que deseas desconectar tu cuenta de Mercado Pago? No podrás vender entradas pagas hasta volver a conectarla.')) return;
     try {
-      setLoading(true);
+      setActionLoading(true);
       await api.delete('/api/organization/billing/mercadopago/disconnect');
       toast.success('Mercado Pago desconectado');
       await loadData();
+      setActionLoading(false);
     } catch (err) {
       toast.error('Error al desconectar Mercado Pago');
-      setLoading(false);
+      setActionLoading(false);
     }
   };
 
@@ -156,7 +170,7 @@ export default function OrgBillingPage() {
             <div className="flex flex-col gap-2 md:items-end shrink-0">
               <button 
                 onClick={handleCancelPlan} 
-                disabled={subscription.status === 'cancelled'}
+                disabled={subscription.status === 'cancelled' || actionLoading}
                 className="text-xs font-semibold text-semantic-error hover:text-semantic-error/80 transition-colors px-3 py-2 border border-semantic-error/20 rounded-lg bg-semantic-error/5 hover:bg-semantic-error/10 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {subscription.status === 'cancelled' ? 'Plan Cancelado' : 'Cancelar Suscripción'}
@@ -207,8 +221,8 @@ export default function OrgBillingPage() {
 
               <div className="mt-auto pt-6">
                 {subscription?.plan_id !== plan.id && (
-                  <Button variant="primary" className="w-full" onClick={() => handleChangePlan(plan.id)}>
-                    Seleccionar Plan
+                  <Button variant="primary" className="w-full" onClick={() => handleChangePlan(plan.id)} disabled={actionLoading}>
+                    {actionLoading ? 'Procesando...' : 'Seleccionar Plan'}
                   </Button>
                 )}
               </div>
@@ -266,11 +280,11 @@ export default function OrgBillingPage() {
           </div>
           <div className="shrink-0">
             {mpConnected ? (
-              <Button variant="outline" onClick={handleDisconnectMp}>
+              <Button variant="outline" onClick={handleDisconnectMp} disabled={actionLoading}>
                 Desconectar Cuenta
               </Button>
             ) : (
-              <Button variant="primary" onClick={handleConnectMp}>
+              <Button variant="primary" onClick={handleConnectMp} disabled={actionLoading}>
                 Vincular Mercado Pago
               </Button>
             )}

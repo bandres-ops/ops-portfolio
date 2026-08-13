@@ -27,6 +27,16 @@ const parseNumber = (value, fallback) => {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 };
 
+const redactEmail = (email) => {
+  if (!email || typeof email !== 'string') return '[REDACTED]';
+  const parts = email.split('@');
+  if (parts.length !== 2) return '[REDACTED]';
+  const name = parts[0];
+  const domain = parts[1];
+  if (name.length <= 2) return `***@${domain}`;
+  return `${name[0]}***${name[name.length - 1]}@${domain}`;
+};
+
 const dispatchEmailJob = async (job) => {
   const payload = job.payload || {};
 
@@ -78,7 +88,7 @@ const processEmailJob = async (job) => {
         jobId: job.id,
         jobType: job.job_type,
         attempts: job.attempts,
-        recipientEmail: job.recipient_email,
+        recipientEmail: redactEmail(job.recipient_email),
       },
       'Email job sent'
     );
@@ -92,10 +102,10 @@ const processEmailJob = async (job) => {
         jobId: job.id,
         jobType: job.job_type,
         attempts: job.attempts,
-        recipientEmail: job.recipient_email,
+        recipientEmail: redactEmail(job.recipient_email),
         nextRunAt: updatedJob.available_at,
         terminalFailure: job.attempts >= job.max_attempts,
-        err: error,
+        err: { message: error.message || String(error), code: error.code },
       },
       'Email job failed'
     );

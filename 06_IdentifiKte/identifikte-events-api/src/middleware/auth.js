@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const db = require('../config/database');
 const { JWT_SECRET } = require('../config/env');
 const { Sentry } = require('../config/sentry');
+const { logger } = require('../config/logger');
 const { runWithTenantContext } = require('./tenantContext');
 
 const PERMISSIONS = {
@@ -216,10 +217,13 @@ const requireAuth = async (req, res, next) => {
       next();
     });
   } catch (err) {
-    return res.status(err.statusCode || 401).json({
-      success: false,
-      error: { code: err.code || 'INVALID_TOKEN', message: err.message || 'Token invalido o expirado' },
-    });
+    if (err.statusCode === 401) {
+      return res.status(401).json({
+        success: false,
+        error: { code: err.code || 'INVALID_TOKEN', message: err.message || 'Token invalido o expirado' },
+      });
+    }
+    return next(err);
   }
 };
 
@@ -340,11 +344,10 @@ const requireEventAccess = async (req, res, next) => {
       req.eventAccess = access;
       return next();
     }
-    const logger = require('../config/logger').logger;
     logger.warn({ userId: req.user?.id, eventId, reason: access.reason }, 'requireEventAccess DENIED');
   } catch (err) {
     logger.error({ err }, 'requireEventAccess ERROR');
-    return res.status(500).json({ success: false, error: { code: 'SERVER_ERROR', message: 'Error interno' } });
+    return next(err);
   }
 
   return res.status(403).json({

@@ -9,7 +9,7 @@ const errorHandler = (err, req, res, next) => {
   // SECURITY FIX: Prevent leaking internal database errors (Information Disclosure) in production.
   // Only expose the actual message if it's an intentional AppError or we are not in production.
   const isProduction = process.env.NODE_ENV === 'production';
-  const message = (err.statusCode || !isProduction) 
+  const message = (err instanceof AppError || !isProduction) 
     ? (err.message || 'Error interno del servidor')
     : 'Error interno del servidor';
     
@@ -44,8 +44,13 @@ const errorHandler = (err, req, res, next) => {
     error: { code, message },
   };
 
-  if (details !== undefined) {
+  if (details !== undefined && (!isProduction || err instanceof AppError)) {
     payload.error.details = details;
+  }
+
+  // Prevents "Cannot set headers after they are sent to the client"
+  if (res.headersSent) {
+    return next(err);
   }
 
   res.status(statusCode).json(payload);

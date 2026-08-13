@@ -20,7 +20,7 @@ const redactUrl = (url) => {
 
 const requestLogger = pinoHttp({
   logger,
-  genReqId: (req) => req.headers['x-request-id'] || crypto.randomUUID(),
+  genReqId: () => crypto.randomUUID(),
   customLogLevel: (_req, res, err) => {
     if (err || res.statusCode >= 500) {
       return 'error';
@@ -33,7 +33,7 @@ const requestLogger = pinoHttp({
     return 'info';
   },
   customProps: (req) => {
-    const correlationId = req.headers['x-correlation-id'] || req.id;
+    const correlationId = crypto.randomUUID();
     req.correlationId = correlationId;
     return {
       correlation_id: correlationId,
@@ -48,8 +48,8 @@ const requestLogger = pinoHttp({
       return sanitized;
     }
   },
-  customSuccessMessage: (req) => `${req.method} ${redactUrl(req.url)}`,
-  customErrorMessage: (req) => `${req.method} ${redactUrl(req.url)} failed`,
+  customSuccessMessage: (req) => `${req.method} ${req.path || (req.url ? req.url.split('?')[0] : '')}`,
+  customErrorMessage: (req) => `${req.method} ${req.path || (req.url ? req.url.split('?')[0] : '')} failed`,
 });
 
 module.exports = { requestLogger };

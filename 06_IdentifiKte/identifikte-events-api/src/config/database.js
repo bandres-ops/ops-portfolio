@@ -57,6 +57,13 @@ pool.connect = function (callback) {
 };
 
 module.exports = {
-  query: (text, params) => pool.query(text, params),
+  query: async (text, params) => {
+    const client = await pool.connect();
+    try {
+      return await client.query(text, params);
+    } finally {
+      client.release();
+    }
+  },
   pool,
 };

@@ -4,7 +4,7 @@ async function testLogin() {
   try {
     const response = await axios.post('https://api.identifikte.app/api/auth/login', {
       email: 'administracion@lalujaneta.com',
-      password: 'lalujaneta2026'
+      password: 'Password123!'
     });
     console.log('Success:', response.data);
   } catch (error) {

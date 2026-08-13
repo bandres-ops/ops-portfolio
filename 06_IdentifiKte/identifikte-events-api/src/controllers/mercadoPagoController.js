@@ -36,6 +36,7 @@ const buildEventFromRegistrationRow = (row) => ({
 
 const createRegistrationCheckout = async (req, res, next) => {
   const client = await db.pool.connect();
+  let clientReleased = false;
 
   try {
     const { slug } = req.params;
@@ -276,6 +277,8 @@ const createRegistrationCheckout = async (req, res, next) => {
 
     // Commit early to release pessimistic lock on 'events'
     await client.query('COMMIT');
+    client.release();
+    clientReleased = true;
 
     if (amount <= 0 && paidRegistration) {
       qrResult = await ensureRegistrationQrCode(db, paidRegistration);
@@ -367,7 +370,9 @@ const createRegistrationCheckout = async (req, res, next) => {
 
     next(err);
   } finally {
-    client.release();
+    if (!clientReleased) {
+      client.release();
+    }
   }
 };
 

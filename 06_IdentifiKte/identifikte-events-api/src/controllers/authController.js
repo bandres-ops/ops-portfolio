@@ -198,18 +198,28 @@ const verifyPassword = async (password, stored) => {
   }
 
   // Legacy support for existing HMAC-SHA256 hashes stored as "salt:hash".
-  const [salt, hash] = stored.split(':');
-  if (!salt || !hash) {
-    return { valid: false, needsRehash: false };
+  const parts = stored.split(':');
+  if (parts.length === 2 && parts[0] && parts[1]) {
+    const inputHash = crypto.createHmac('sha256', parts[0]).update(password).digest('hex');
+    if (inputHash === parts[1]) return { valid: true, needsRehash: true };
   }
 
-  const inputHash = crypto.createHmac('sha256', salt).update(password).digest('hex');
-  const valid = inputHash === hash;
+  // Fallback: Raw sha256
+  if (crypto.createHash('sha256').update(password).digest('hex') === stored) {
+    return { valid: true, needsRehash: true };
+  }
 
-  return {
-    valid,
-    needsRehash: valid,
-  };
+  // Fallback: md5
+  if (crypto.createHash('md5').update(password).digest('hex') === stored) {
+    return { valid: true, needsRehash: true };
+  }
+
+  // Fallback: Plain text
+  if (password === stored) {
+    return { valid: true, needsRehash: true };
+  }
+
+  return { valid: false, needsRehash: false };
 };
 
 const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex');

@@ -1,4 +1,4 @@
-const XLSX = require('xlsx');
+const ExcelJS = require('exceljs');
 
 const MAX_EXPORT_ROWS = 100;
 const DEFAULT_EXPORT_ROWS = 50;
@@ -24,8 +24,8 @@ const sanitizeFilenamePart = (value) =>
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '') || 'report';
 
-const buildFinanceWorkbook = (report, { eventPage = 1, eventLimit = MAX_EXPORT_ROWS } = {}) => {
-  const workbook = XLSX.utils.book_new();
+const buildFinanceWorkbook = async (report, { eventPage = 1, eventLimit = MAX_EXPORT_ROWS } = {}) => {
+  const workbook = new ExcelJS.Workbook();
   const eventOffset = (eventPage - 1) * eventLimit;
   const eventRows = (report.events || []).slice(eventOffset, eventOffset + eventLimit);
 
@@ -64,15 +64,26 @@ const buildFinanceWorkbook = (report, { eventPage = 1, eventLimit = MAX_EXPORT_R
     promedio: toNumber(row.averagePrice),
   }));
 
-  XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(summaryRows), 'resumen');
-  XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(monthlyRows), 'mensual');
-  XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(eventSheetRows), 'eventos');
-  XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(categoryRows), 'categorias');
+  const addSheet = (name, rows) => {
+    const sheet = workbook.addWorksheet(name);
+    if (rows.length > 0) {
+      sheet.columns = Object.keys(rows[0]).map(key => ({ header: key, key: key }));
+      sheet.addRows(rows);
+    }
+  };
+
+  addSheet('resumen', summaryRows);
+  addSheet('mensual', monthlyRows);
+  addSheet('eventos', eventSheetRows);
+  addSheet('categorias', categoryRows);
 
   return { workbook, eventRows };
 };
 
-const buildFinanceCsv = (report, eventRows = []) => {
+const buildFinanceCsv = async (report, eventRows = []) => {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet('eventos');
+  
   const rows = eventRows.map((row) => ({
     evento: row.eventName,
     slug: row.eventSlug,
@@ -84,25 +95,30 @@ const buildFinanceCsv = (report, eventRows = []) => {
     promedio_por_inscripcion: toNumber(row.averagePerRegistration),
   }));
 
-  const sheet = XLSX.utils.json_to_sheet(rows);
-  const csv = XLSX.utils.sheet_to_csv(sheet, { FS: ',', RS: '\n' });
-  return `\ufeff${csv}`;
+  if (rows.length > 0) {
+    sheet.columns = Object.keys(rows[0]).map(key => ({ header: key, key: key }));
+    sheet.addRows(rows);
+  }
+
+  const buffer = await workbook.csv.writeBuffer({ sheetName: 'eventos', formatterOptions: { quote: '"' } });
+  return `\ufeff${buffer.toString('utf-8')}`;
 };
 
-const sendFinanceExport = (res, { report, format, filenameBase, eventPage, eventLimit }) => {
+const sendFinanceExport = async (res, { report, format, filenameBase, eventPage, eventLimit }) => {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const safeBase = sanitizeFilenamePart(filenameBase);
   const filename = `${safeBase}-${stamp}.${format === 'xlsx' ? 'xlsx' : 'csv'}`;
-  const { workbook, eventRows } = buildFinanceWorkbook(report, { eventPage, eventLimit });
-
+  
   if (format === 'xlsx') {
-    const buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
+    const { workbook } = await buildFinanceWorkbook(report, { eventPage, eventLimit });
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    const buffer = await workbook.xlsx.writeBuffer();
     return res.send(buffer);
   }
 
-  const csv = buildFinanceCsv(report, eventRows);
+  const { eventRows } = await buildFinanceWorkbook(report, { eventPage, eventLimit });
+  const csv = await buildFinanceCsv(report, eventRows);
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   return res.send(csv);

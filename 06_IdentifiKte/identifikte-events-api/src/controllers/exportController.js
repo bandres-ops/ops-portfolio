@@ -1,4 +1,4 @@
-const XLSX = require('xlsx');
+const ExcelJS = require('exceljs');
 const db = require('../config/database');
 
 const MAX_EXPORT_ROWS = 50000;
@@ -34,29 +34,35 @@ const sendDownloadStream = async (res, { fetchChunk, totalLimit, sheetName, file
   const filename = `${safeBase}-${stamp}.${format === 'xlsx' ? 'xlsx' : 'csv'}`;
 
   if (format === 'xlsx') {
-    const workbook = XLSX.utils.book_new();
-    let sheet;
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    
+    const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({ stream: res, useStyles: false, useSharedStrings: false });
+    const sheet = workbook.addWorksheet(sheetName.slice(0, 31));
     let fetched = 0;
+    let headersSet = false;
 
     while (fetched < totalLimit) {
       const limit = Math.min(CHUNK_SIZE, totalLimit - fetched);
       const rows = await fetchChunk(limit, fetched);
       if (!rows || rows.length === 0) break;
 
-      if (!sheet) {
-        sheet = XLSX.utils.json_to_sheet(rows);
-        XLSX.utils.book_append_sheet(workbook, sheet, sheetName.slice(0, 31));
-      } else {
-        XLSX.utils.sheet_add_json(sheet, rows, { skipHeader: true, origin: -1 });
+      if (!headersSet) {
+        sheet.columns = Object.keys(rows[0]).map(key => ({ header: key, key: key }));
+        headersSet = true;
       }
+      
+      for (const row of rows) {
+        sheet.addRow(row).commit();
+      }
+
       fetched += rows.length;
       if (rows.length < limit) break;
     }
 
-    const buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-    return res.send(buffer);
+    sheet.commit();
+    await workbook.commit();
+    return res.end();
   }
 
   // CSV Streaming

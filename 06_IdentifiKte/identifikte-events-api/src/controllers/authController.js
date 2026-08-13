@@ -258,7 +258,6 @@ const login = async (req, res, next) => {
         accessToken: tokens.accessToken,
         tokens: {
           accessToken: tokens.accessToken,
-          refreshToken: tokens.refreshToken,
         },
       },
     });
@@ -447,7 +446,6 @@ const refresh = async (req, res, next) => {
         refreshExpiresIn: tokens.refreshExpiresIn,
         tokens: {
           accessToken: tokens.accessToken,
-          refreshToken: tokens.refreshToken,
         },
       },
     });

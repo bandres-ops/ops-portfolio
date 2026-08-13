@@ -2,6 +2,8 @@ const express = require('express');
 const router = express.Router();
 const StorageFactory = require('../services/storage/StorageFactory');
 const { AppError } = require('../middleware/errorHandler');
+const { verifyAccessToken } = require('../middleware/auth');
+const { verifyAttendeeAccessToken } = require('../middleware/authAttendee');
 
 router.get(/(.*)/, async (req, res, next) => {
   try {
@@ -9,6 +11,28 @@ router.get(/(.*)/, async (req, res, next) => {
     
     if (!filename || filename.includes('..')) {
       throw new AppError('Archivo inválido', 400);
+    }
+
+    const isPublicLogoOrCover = filename.startsWith('logo-') || filename.startsWith('cover-') || filename.startsWith('public-');
+
+    if (!isPublicLogoOrCover) {
+      const authHeader = req.headers.authorization || (req.query.token ? `Bearer ${req.query.token}` : null);
+      if (!authHeader) {
+        return next(new AppError('No autorizado para acceder a este archivo', 401));
+      }
+      
+      const token = authHeader.split(' ')[1];
+      try {
+        // Try admin token
+        await verifyAccessToken(token);
+      } catch (adminErr) {
+        try {
+          // Try attendee token
+          await verifyAttendeeAccessToken(token);
+        } catch (attendeeErr) {
+          return next(new AppError('Token inválido o expirado', 401));
+        }
+      }
     }
 
     const storageProvider = StorageFactory.getInstance();
@@ -30,6 +54,11 @@ router.get(/(.*)/, async (req, res, next) => {
       
       const contentType = mimeTypes[ext] || 'application/octet-stream';
       res.setHeader('Content-Type', contentType);
+      
+      // Enforce download for documents
+      if (['pdf', 'doc', 'docx', 'xls', 'xlsx'].includes(ext) || contentType === 'application/octet-stream') {
+        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      }
       
       // For S3 getObject, the stream is actually an SDK stream which can be piped
       // For local, it's an fs ReadStream

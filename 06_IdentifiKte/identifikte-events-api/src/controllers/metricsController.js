@@ -2,7 +2,6 @@ const db = require('../config/database');
 const { getMetricsJSON } = require('../observability/metrics');
 const { tenantStore } = require('../middleware/tenantContext');
 const { AppError } = require('../middleware/errorHandler');
-const xlsx = require('xlsx');
 
 const getSuperAdminDashboard = async (req, res, next) => {
   try {
@@ -137,21 +136,26 @@ const exportData = async (req, res, next) => {
     }
 
     // Create workbook
-    const worksheet = xlsx.utils.json_to_sheet(data);
-    const workbook = xlsx.utils.book_new();
-    xlsx.utils.book_append_sheet(workbook, worksheet, 'Export');
+    const ExcelJS = require('exceljs');
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet('Export');
+    
+    if (data.length > 0) {
+      worksheet.columns = Object.keys(data[0]).map(key => ({ header: key, key: key }));
+      worksheet.addRows(data);
+    }
 
     if (format === 'xlsx') {
-      const buf = xlsx.write(workbook, { type: 'buffer', bookType: 'xlsx' });
       res.setHeader('Content-Disposition', `attachment; filename="${entity}-export.xlsx"`);
       res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      const buf = await workbook.xlsx.writeBuffer();
       return res.send(buf);
     } else {
       // CSV
-      const csv = xlsx.write(workbook, { type: 'string', bookType: 'csv' });
       res.setHeader('Content-Disposition', `attachment; filename="${entity}-export.csv"`);
       res.setHeader('Content-Type', 'text/csv');
-      return res.send(csv);
+      const csv = await workbook.csv.writeBuffer();
+      return res.send(`\ufeff${csv.toString('utf-8')}`);
     }
   } catch (error) {
     next(error);

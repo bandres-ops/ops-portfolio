@@ -41,6 +41,7 @@ const {
   toggleAdminStatusValidation,
   createOrganizationValidation,
   createOwnerValidation,
+  updateSystemSettingsValidation,
 } = require('../validation/requestSchemas');
 
 const onlySuperadmin = requireRole('superadmin');
@@ -68,8 +69,8 @@ router.delete('/organizations/:id', onlySuperadmin, auditAction({ action: 'delet
 router.post('/organizations/:id/owner', onlySuperadmin, validateRequest(createOwnerValidation), auditAction({ action: 'create_owner', entity: 'admin', getEntityId: (req) => req.params.id }), createOwner);
 
 // Metrics Dashboard
-router.get('/metrics/dashboard', cache('15 minutes'), getSuperAdminDashboard);
-router.get('/metrics/export', exportData);
+router.get('/metrics/dashboard', onlySuperadmin, cache('15 minutes'), getSuperAdminDashboard);
+router.get('/metrics/export', onlySuperadmin, exportData);
 
 // SaaS endpoints
 router.get('/saas/plans', onlySuperadmin, getPlans);
@@ -84,7 +85,7 @@ router.patch('/events/:eventId', requireRole('superadmin', 'admin', 'owner'), va
 router.delete('/events/:eventId', requireRole('superadmin', 'admin', 'owner'), validateRequest(deleteEventValidation), auditAction({ action: 'archive_event', entity: 'event', getEntityId: (req) => req.params.eventId }), deleteEvent);
 
 // Settings routes
-router.get('/settings', systemSettingsController.getSettings);
-router.put('/settings', systemSettingsController.updateSettings);
+router.get('/settings', onlySuperadmin, systemSettingsController.getSettings);
+router.put('/settings', onlySuperadmin, validateRequest(updateSystemSettingsValidation), systemSettingsController.updateSettings);
 
 module.exports = router;

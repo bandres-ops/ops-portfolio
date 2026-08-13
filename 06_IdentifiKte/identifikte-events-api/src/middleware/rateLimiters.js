@@ -88,6 +88,13 @@ const uploadRateLimiter = createLimiter({
   prefix: 'rl:upload:',
 });
 
+const attendeeAuthRateLimiter = createLimiter({
+  windowMs: 60 * 1000,
+  limit: 10,
+  message: 'Too many auth requests. Please try again in a minute.',
+  prefix: 'rl:att_auth:',
+});
+
 // Protects MercadoPago webhook from DoS attacks
 const webhookRateLimiter = createLimiter({
   windowMs: 60 * 1000,
@@ -135,4 +142,5 @@ module.exports = {
   uploadRateLimiter,
   webhookRateLimiter,
   adminApiRateLimiter,
+  attendeeAuthRateLimiter,
 };

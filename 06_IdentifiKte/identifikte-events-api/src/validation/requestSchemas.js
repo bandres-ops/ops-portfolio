@@ -198,6 +198,38 @@ const logoutBodySchema = z
   })
   .strict();
 
+const attendeeLoginBodySchema = z
+  .object({
+    email: z.string().trim().min(1, 'Email requerido').email('Email inválido'),
+    password: z.string().min(1, 'Contraseña requerida'),
+  })
+  .strict();
+
+const attendeeMagicLoginBodySchema = z
+  .object({
+    token: z.string().trim().min(1, 'Token requerido'),
+  })
+  .strict();
+
+const attendeeUpdateProfileBodySchema = z
+  .object({
+    fullName: z.string().trim().min(1, 'Nombre completo requerido'),
+  })
+  .strict();
+
+const attendeeUpdatePasswordBodySchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Contraseña actual requerida'),
+    newPassword: z.string().min(8, 'La nueva contraseña debe tener al menos 8 caracteres'),
+  })
+  .strict();
+
+const attendeeUpdatePreferencesBodySchema = z
+  .object({
+    settings: objectSchema,
+  })
+  .strict();
+
 const passwordResetRequestBodySchema = z
   .object({
     email: z.string().trim().min(1, 'Email requerido').email('Email inválido'),
@@ -210,6 +242,30 @@ const passwordResetConfirmBodySchema = z
     newPassword: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres'),
   })
   .strict();
+
+const updateSystemSettingsBodySchema = z
+  .object({
+    global_email: z.object({
+      from: z.string().trim().email().optional(),
+      credentials: z.object({
+        host: z.string().trim().optional(),
+        port: z.coerce.number().int().optional(),
+        user: z.string().trim().optional(),
+        secure: z.boolean().optional(),
+        pass: z.string().optional()
+      }).optional()
+    }).optional(),
+    global_billing: z.object({
+      currency: z.string().trim().optional(),
+      tax_rate: z.coerce.number().optional(),
+      mercadopago_token: z.string().optional()
+    }).optional(),
+    platform_name: z.string().trim().optional(),
+  })
+  .strict()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'Debe enviar al menos un campo para actualizar',
+  });
 
 const eventListQuerySchema = paginationQuerySchema(20, 100).extend({
   status: z.enum(eventStatusFields).optional(),
@@ -451,6 +507,12 @@ module.exports = {
   logoutValidation: { body: logoutBodySchema },
   requestPasswordResetValidation: { body: passwordResetRequestBodySchema },
   confirmPasswordResetValidation: { body: passwordResetConfirmBodySchema },
+  updateSystemSettingsValidation: { body: updateSystemSettingsBodySchema },
+  attendeeLoginValidation: { body: attendeeLoginBodySchema },
+  attendeeMagicLoginValidation: { body: attendeeMagicLoginBodySchema },
+  attendeeUpdateProfileValidation: { body: attendeeUpdateProfileBodySchema },
+  attendeeUpdatePasswordValidation: { body: attendeeUpdatePasswordBodySchema },
+  attendeeUpdatePreferencesValidation: { body: attendeeUpdatePreferencesBodySchema },
   getAllEventsValidation: { query: eventListQuerySchema },
   getSuperadminAdminsValidation: { query: superadminAdminsQuerySchema },
   createAdminValidation: { body: createAdminBodySchema },

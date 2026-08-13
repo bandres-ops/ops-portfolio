@@ -67,8 +67,9 @@ const updateSettings = async (req, res, next) => {
         }
       }
 
-      // Restore password if masked
-      if (emailVal.credentials && emailVal.credentials.pass === '********') {
+      // Ignore any password submitted via this endpoint for security reasons.
+      // Secrets must be managed via ENV or a separate secure interface.
+      if (emailVal.credentials) {
         emailVal.credentials.pass = currentPass || '';
       }
       
@@ -86,11 +87,8 @@ const updateSettings = async (req, res, next) => {
 
     if (updates.global_billing) {
       let billVal = updates.global_billing;
-      if (billVal.mercadopago_token === '********') {
-        billVal.mercadopago_token = current.global_billing?.mercadopago_token;
-      } else if (billVal.mercadopago_token) {
-        billVal.mercadopago_token = encrypt(billVal.mercadopago_token);
-      }
+      // Ignore any token submitted via this endpoint for security reasons.
+      billVal.mercadopago_token = current.global_billing?.mercadopago_token || '';
       
       await client.query(
         `UPDATE system_settings SET value = $1, updated_at = NOW() WHERE key = 'global_billing'`,

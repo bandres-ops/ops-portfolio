@@ -294,12 +294,13 @@ const cancelTransfer = async (req, res, next) => {
 };
 
 /**
- * GET /api/public/transfers/preview?token=
+ * POST /api/public/transfers/preview
  * Returns public info about a transfer for the accept page.
+ * Body: { token }
  */
 const previewTransfer = async (req, res, next) => {
   try {
-    const { token } = req.query;
+    const { token } = req.body;
 
     if (!token) {
       throw new AppError('Token requerido', 400, 'BAD_REQUEST');

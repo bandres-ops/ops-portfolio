@@ -2,7 +2,7 @@ const bcrypt = require('bcryptjs');
 const db = require('../config/database');
 const AttendeeRepository = require('../repositories/AttendeeRepository');
 const { AppError } = require('../middleware/errorHandler');
-const { refreshCookieOptions } = require('../config/refreshCookieOptions');
+const { attendeeRefreshCookieOptions } = require('../config/refreshCookieOptions');
 const {
   loginSession,
   refreshSession,
@@ -30,14 +30,14 @@ const getRefreshTokenFromRequest = (req) => {
 
 const setRefreshCookie = (res, refreshToken) => {
   res.cookie(REFRESH_COOKIE_NAME, refreshToken, {
-    ...refreshCookieOptions,
+    ...attendeeRefreshCookieOptions,
     expires: new Date(Date.now() + REFRESH_TOKEN_TTL_SECONDS * 1000),
     maxAge: REFRESH_TOKEN_TTL_SECONDS * 1000,
   });
 };
 
 const clearRefreshCookie = (res) => {
-  res.clearCookie(REFRESH_COOKIE_NAME, refreshCookieOptions);
+  res.clearCookie(REFRESH_COOKIE_NAME, attendeeRefreshCookieOptions);
 };
 
 const login = async (req, res, next) => {

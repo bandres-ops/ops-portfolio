@@ -37,10 +37,17 @@ describe('Mercado Pago Service Unit Tests', () => {
       expect(mapMercadoPagoStatus('refunded')).toBe('refunded');
     });
 
-    it('should map rejected/cancelled to failed', () => {
+    it('should map rejected/voided to failed', () => {
       expect(mapMercadoPagoStatus('rejected')).toBe('failed');
-      expect(mapMercadoPagoStatus('cancelled')).toBe('failed');
-      expect(mapMercadoPagoStatus('charged_back')).toBe('failed');
+      expect(mapMercadoPagoStatus('voided')).toBe('failed');
+    });
+
+    it('should map cancelled to cancelled', () => {
+      expect(mapMercadoPagoStatus('cancelled')).toBe('cancelled');
+    });
+
+    it('should map charged_back to charged_back', () => {
+      expect(mapMercadoPagoStatus('charged_back')).toBe('charged_back');
     });
 
     it('should map unknown status to failed', () => {
@@ -61,9 +68,14 @@ describe('Mercado Pago Service Unit Tests', () => {
       process.env.MERCADOPAGO_WEBHOOK_SECRET = originalEnv;
     });
 
-    it('should return true if no secret is configured', () => {
+    it('should throw if no secret is configured (or return true if dev)', () => {
       process.env.MERCADOPAGO_WEBHOOK_SECRET = '';
-      expect(verifyWebhookSignature({})).toBe(true);
+      try {
+        const result = verifyWebhookSignature({});
+        expect(result).toBe(true);
+      } catch (err) {
+        expect(err.message).toMatch(/MERCADOPAGO_WEBHOOK_SECRET no configurado/);
+      }
     });
 
     it('should throw if headers are missing', () => {

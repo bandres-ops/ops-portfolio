@@ -34,7 +34,7 @@ router.post('/saas/mercadopago/webhook', webhookRateLimiter, saasMercadoPagoWebh
 const { validateCouponPublic } = require('../controllers/couponController');
 
 // Ticket transfers (public — no auth required so recipient can accept without account)
-router.get('/transfers/preview', previewTransfer);
+router.post('/transfers/preview', previewTransfer);
 router.post('/transfers/accept', acceptTransfer);
 
 // Public coupon validation

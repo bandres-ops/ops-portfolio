@@ -1,6 +1,7 @@
-const xlsx = require('xlsx');
+const ExcelJS = require('exceljs');
 const db = require('../config/database');
 const { logger } = require('../config/logger');
+const { Readable } = require('stream');
 
 async function importRegistrations(req, res, next) {
   try {
@@ -11,19 +12,43 @@ async function importRegistrations(req, res, next) {
       return res.status(400).json({ error: { message: 'No se subió ningún archivo.' } });
     }
 
-    // Parse the file buffer
-    let workbook;
+    const workbook = new ExcelJS.Workbook();
     try {
-      workbook = xlsx.read(file.buffer, { type: 'buffer' });
+      await workbook.xlsx.load(file.buffer);
     } catch (err) {
-      return res.status(400).json({ error: { message: 'El archivo no tiene un formato válido (.csv, .xlsx).' } });
+      try {
+        const stream = Readable.from(file.buffer);
+        await workbook.csv.read(stream);
+      } catch (err2) {
+        return res.status(400).json({ error: { message: 'El archivo no tiene un formato válido (.csv, .xlsx).' } });
+      }
     }
 
-    const sheetName = workbook.SheetNames[0];
-    const rawData = xlsx.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '' });
+    const worksheet = workbook.worksheets[0];
+    if (!worksheet || worksheet.rowCount <= 1) {
+      return res.status(400).json({ error: { message: 'El archivo está vacío o no tiene encabezados.' } });
+    }
+
+    const rawData = [];
+    // ExcelJS is 1-indexed, and arrays returned by .values also have empty 0th element
+    const headersRow = worksheet.getRow(1).values;
+    const headers = headersRow.slice(1).map(h => typeof h === 'object' ? h?.richText?.[0]?.text : h);
+
+    worksheet.eachRow((row, rowNumber) => {
+      if (rowNumber === 1) return;
+      const rowData = {};
+      const rowValues = row.values.slice(1);
+      headers.forEach((header, index) => {
+        if (header) {
+          const val = rowValues[index];
+          rowData[header] = typeof val === 'object' ? (val?.richText?.[0]?.text || val?.text || val?.result || val) : val;
+        }
+      });
+      rawData.push(rowData);
+    });
 
     if (!rawData || rawData.length === 0) {
-      return res.status(400).json({ error: { message: 'El archivo está vacío.' } });
+      return res.status(400).json({ error: { message: 'El archivo no tiene datos.' } });
     }
 
     // Clean up headers (lowercase, trim)

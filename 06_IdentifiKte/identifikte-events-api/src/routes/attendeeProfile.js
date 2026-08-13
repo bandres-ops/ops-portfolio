@@ -15,15 +15,21 @@ const {
 } = require('../controllers/cashlessController');
 const { initiateTransfer, cancelTransfer } = require('../controllers/ticketTransferController');
 const { requireAttendeeAuth } = require('../middleware/authAttendee');
+const { validateRequest } = require('../middleware/validateRequest');
+const { 
+  attendeeUpdateProfileValidation, 
+  attendeeUpdatePasswordValidation, 
+  attendeeUpdatePreferencesValidation 
+} = require('../validation/requestSchemas');
 
 const router = express.Router();
 
 router.use(requireAttendeeAuth);
 
 router.get('/me', getProfile);
-router.put('/me', updateProfile);
-router.put('/password', updatePassword);
-router.put('/preferences', updatePreferences);
+router.put('/me', validateRequest(attendeeUpdateProfileValidation), updateProfile);
+router.put('/password', validateRequest(attendeeUpdatePasswordValidation), updatePassword);
+router.put('/preferences', validateRequest(attendeeUpdatePreferencesValidation), updatePreferences);
 router.get('/history', getHistory);
 router.get('/export', exportData);
 router.delete('/account', deleteAccount);

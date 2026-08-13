@@ -24,8 +24,12 @@ const getRefreshCookieOptions = () => {
     httpOnly: true,
     secure,
     sameSite,
-    path: '/api/auth',
   };
 };
 
-module.exports = { refreshCookieOptions: getRefreshCookieOptions() };
+const baseOptions = getRefreshCookieOptions();
+
+module.exports = { 
+  refreshCookieOptions: { ...baseOptions, path: '/api/auth' },
+  attendeeRefreshCookieOptions: { ...baseOptions, path: '/api/attendee/auth' }
+};

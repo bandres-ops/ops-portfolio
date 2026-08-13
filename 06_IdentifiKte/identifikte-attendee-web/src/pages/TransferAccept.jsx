@@ -28,7 +28,7 @@ export default function TransferAccept() {
 
   const fetchPreview = async () => {
     try {
-      const { data } = await api.get(`/api/public/transfers/preview?token=${encodeURIComponent(token)}`);
+      const { data } = await api.post(`/api/public/transfers/preview`, { token });
       if (data.data.status !== 'pending') {
         setStep('error');
         setError(

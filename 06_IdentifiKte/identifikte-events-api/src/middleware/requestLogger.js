@@ -2,6 +2,22 @@ const crypto = require('crypto');
 const pinoHttp = require('pino-http');
 const { logger } = require('../config/logger');
 
+const redactUrl = (url) => {
+  if (!url) return url;
+  try {
+    const urlObj = new URL(url, 'http://localhost');
+    const sensitiveKeys = ['token', 'password', 'key', 'secret', 'mercadopago_token'];
+    for (const key of sensitiveKeys) {
+      if (urlObj.searchParams.has(key)) {
+        urlObj.searchParams.set(key, '[REDACTED]');
+      }
+    }
+    return urlObj.pathname + urlObj.search;
+  } catch {
+    return url;
+  }
+};
+
 const requestLogger = pinoHttp({
   logger,
   genReqId: (req) => req.headers['x-request-id'] || crypto.randomUUID(),
@@ -23,8 +39,17 @@ const requestLogger = pinoHttp({
       correlation_id: correlationId,
     };
   },
-  customSuccessMessage: (req) => `${req.method} ${req.url}`,
-  customErrorMessage: (req) => `${req.method} ${req.url} failed`,
+  serializers: {
+    req: (req) => {
+      const sanitized = pinoHttp.stdSerializers.req(req);
+      if (sanitized.url) {
+        sanitized.url = redactUrl(sanitized.url);
+      }
+      return sanitized;
+    }
+  },
+  customSuccessMessage: (req) => `${req.method} ${redactUrl(req.url)}`,
+  customErrorMessage: (req) => `${req.method} ${redactUrl(req.url)} failed`,
 });
 
 module.exports = { requestLogger };

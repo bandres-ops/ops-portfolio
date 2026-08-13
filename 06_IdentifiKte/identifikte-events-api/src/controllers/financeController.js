@@ -419,7 +419,7 @@ const exportOwnerFinanceDashboard = async (req, res, next) => {
 
     const report = await getFinanceReport({ organizationId: req.user.organizationId });
 
-    return sendFinanceExport(res, {
+    return await sendFinanceExport(res, {
       report,
       format,
       filenameBase: 'reporte-financiero',
@@ -437,7 +437,7 @@ const exportSuperadminFinanceDashboard = async (req, res, next) => {
 
     const report = await getFinanceReport({ organizationId: null });
 
-    return sendFinanceExport(res, {
+    return await sendFinanceExport(res, {
       report,
       format,
       filenameBase: 'reporte-financiero-global',

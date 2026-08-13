@@ -1,6 +1,5 @@
 const { FRONTEND_URL, APP_BASE_URL } = require('../config/env');
 const { redactEmail } = require('../utils/redact');
-const { redactEmail } = require('../utils/redact');
 const { logger } = require('../config/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { sendMail } = require('./emailTransport');

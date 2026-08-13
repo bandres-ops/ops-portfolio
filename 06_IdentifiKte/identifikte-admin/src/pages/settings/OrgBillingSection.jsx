@@ -183,22 +183,26 @@ export default function OrgBillingPage() {
               {subscription?.plan_id === plan.id && (
                 <span className="self-start px-2 py-1 bg-brand-green text-brand-black text-[10px] font-bold uppercase tracking-wider rounded mb-3">Plan Actual</span>
               )}
-              <h3 className="text-xl font-bold text-text-primary">{plan.name}</h3>
-              <p className="text-3xl font-bold text-text-primary my-4">${plan.price}<span className="text-sm font-medium text-text-tertiary">/{plan.limits?.billing_interval_months > 1 ? 'trimestre' : 'mes'}</span></p>
+              <h3 className="text-xl font-bold text-text-primary">{plan.name} {plan.name === 'Pro' && <span className="ml-2 text-xs bg-brand-primary/10 text-brand-primary px-2 py-1 rounded uppercase tracking-wide">Recomendado</span>}</h3>
+              <p className="text-3xl font-bold text-text-primary my-4">${plan.price}<span className="text-sm font-medium text-text-tertiary">/{plan.price === '0.00' || plan.price === 0 ? 'siempre' : (plan.limits?.billing_interval_months > 1 ? 'trimestre' : 'mes')}</span></p>
               
               <ul className="text-sm space-y-3 mb-8 flex-1">
                 {plan.limits?.marketplace_fee_percent != null && (
                   <li className="flex gap-2 items-start">
                     <CheckCircle size={16} className="text-brand-green mt-0.5 shrink-0" />
                     <span>
-                      <strong className="text-brand-green">{plan.limits.marketplace_fee_percent}%</strong> de cargo por servicio <br/>
-                      <span className="text-[10px] text-text-tertiary uppercase font-bold tracking-wider">(Trasladable al comprador)</span>
+                      <strong className="text-brand-green">{plan.limits.marketplace_fee_percent}%</strong> de comisión de plataforma <br/>
+                      <span className="text-[10px] text-text-tertiary uppercase font-bold tracking-wider">(Puede trasladarse al comprador)</span>
                     </span>
                   </li>
                 )}
-                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> {((plan.limits?.max_events || plan.limits?.events) < 0 || (plan.limits?.max_events || plan.limits?.events) > 1000) ? 'Eventos Ilimitados' : `${plan.limits?.max_events || plan.limits?.events || 1} Eventos / mes`}</li>
-                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> {((plan.limits?.max_staff || plan.limits?.staff) < 0 || (plan.limits?.max_staff || plan.limits?.staff) > 1000) ? 'Staff Ilimitado' : `Hasta ${plan.limits?.max_staff || plan.limits?.staff || 1} Staffs`}</li>
-                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> {((plan.limits?.max_emails || plan.limits?.emails) < 0 || (plan.limits?.max_emails || plan.limits?.emails) > 100000) ? 'Correos Ilimitados' : `${plan.limits?.max_emails || plan.limits?.emails || 1000} Correos / mes`}</li>
+                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> {plan.limits?.attendees < 0 ? 'Asistentes ilimitados' : `Hasta ${plan.limits?.attendees || 150} asistentes por evento`}</li>
+                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> {plan.name === 'Starter' ? '1 evento activo' : (plan.limits?.events < 0 ? 'Eventos ilimitados' : `Hasta ${plan.limits?.events} eventos por mes`)}</li>
+                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> {plan.limits?.staff < 0 ? 'Staff ilimitado' : `Hasta ${plan.limits?.staff} staff`}</li>
+                {plan.limits?.emails && (
+                  <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> {plan.limits?.emails < 0 ? 'Emails ilimitados' : `${plan.limits?.emails} emails incluidos por mes`}</li>
+                )}
+                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> {plan.name === 'Starter' ? 'Soporte por email' : 'Soporte prioritario'}</li>
               </ul>
 
               <div className="mt-auto pt-6">
@@ -223,17 +227,23 @@ export default function OrgBillingPage() {
               
               <ul className="text-xs flex flex-wrap gap-x-4 gap-y-2">
                 <li className="flex gap-1.5 items-center"><CheckCircle size={14} className="text-brand-green shrink-0" /> <strong className="text-brand-green">Comisiones negociables</strong></li>
-                <li className="flex gap-1.5 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> Eventos & Staff Ilimitados</li>
+                <li className="flex gap-1.5 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> Capacidad y eventos personalizados</li>
                 <li className="flex gap-1.5 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> Marca Blanca</li>
                 <li className="flex gap-1.5 items-center"><CheckCircle size={14} className="text-brand-green shrink-0" /> <strong className="text-brand-green">Comercios Cashless 🏪</strong></li>
               </ul>
             </div>
             
             <div className="shrink-0 w-full md:w-auto text-center md:text-right flex flex-col items-center md:items-end">
-               <p className="text-2xl font-bold text-text-primary mb-1">A Medida</p>
-               <Button variant="primary" className="w-full md:w-auto mt-2" onClick={() => window.open('https://wa.me/5491100000000?text=Hola,%20me%20interesa%20el%20plan%20Enterprise%20de%20IDENTIFIKTE.', '_blank')}>
-                 Hablar con un asesor
-               </Button>
+               {subscription?.plan_id !== plans.find(p => p.name === 'Enterprise').id ? (
+                 <>
+                   <p className="text-2xl font-bold text-text-primary mb-1">A Medida</p>
+                   <Button variant="primary" className="w-full md:w-auto mt-2" onClick={() => window.open('https://wa.me/5491100000000?text=Hola,%20me%20interesa%20el%20plan%20Enterprise%20de%20IDENTIFIKTE.', '_blank')}>
+                     Hablar con ventas
+                   </Button>
+                 </>
+               ) : (
+                 <p className="text-2xl font-bold text-brand-green mb-1">Plan Activo</p>
+               )}
             </div>
           </div>
         )}
@@ -248,7 +258,7 @@ export default function OrgBillingPage() {
           <div>
             <h3 className="text-xl font-bold text-text-primary mb-1">Recibe los pagos de tus eventos</h3>
             <p className="text-sm text-text-secondary mb-2">
-              Vincula tu cuenta de Mercado Pago para procesar ventas de entradas de forma directa. Las ventas irán directamente a tu cuenta, descontando automáticamente el cargo por servicio de la plataforma.
+              Vincula tu cuenta de Mercado Pago para procesar ventas de entradas de forma directa. Las ventas irán directamente a tu cuenta, descontando automáticamente la comisión de la plataforma. <br/><span className="text-xs text-text-tertiary font-bold mt-1 inline-block">* La comisión del procesador de pagos (Mercado Pago) se calcula y cobra por separado según sus términos.</span>
             </p>
             <p className="text-sm">
               Estado: <span className={`font-bold uppercase ${mpConnected ? 'text-semantic-success' : 'text-text-tertiary'}`}>{mpConnected ? 'Conectado' : 'Desconectado'}</span>

@@ -9,8 +9,9 @@ const { tenantStore } = require('./tenantContext');
  * based on their active plan.
  *
  * @param {string} resourceType - The type of resource to check ('events', 'attendees', 'staff', 'storage', 'emails', 'qrs', 'api_calls')
+ * @param {object} options - Optional parameters like eventId
  */
-const checkOrgLimit = async (organizationId, resourceType, client = db) => {
+const checkOrgLimit = async (organizationId, resourceType, options = {}, client = db) => {
   // 1. Get the organization's active plan limits
   const planResult = await client.query(`
     SELECT p.limits
@@ -35,12 +36,23 @@ const checkOrgLimit = async (organizationId, resourceType, client = db) => {
 
   switch (resourceType) {
     case 'events': {
-      const countRes = await client.query(`SELECT COUNT(*) FROM events_base WHERE organization_id = $1`, [organizationId]);
-      currentUsage = parseInt(countRes.rows[0].count, 10);
+      if (limit === 1) {
+        // Starter: 1 active event at a time
+        const countRes = await client.query(`SELECT COUNT(*) FROM events_base WHERE organization_id = $1 AND status != 'archived'`, [organizationId]);
+        currentUsage = parseInt(countRes.rows[0].count, 10);
+      } else {
+        // Pro/Business: N events per month
+        const countRes = await client.query(`SELECT COUNT(*) FROM events_base WHERE organization_id = $1 AND created_at >= date_trunc('month', CURRENT_DATE)`, [organizationId]);
+        currentUsage = parseInt(countRes.rows[0].count, 10);
+      }
       break;
     }
     case 'attendees': {
-      const countRes = await client.query(`SELECT COUNT(*) FROM registrations_base WHERE organization_id = $1`, [organizationId]);
+      if (!options.eventId) {
+        // Fallback if eventId is missing, though we should always pass it
+        return true; 
+      }
+      const countRes = await client.query(`SELECT COUNT(*) FROM registrations_base WHERE organization_id = $1 AND event_id = $2`, [organizationId, options.eventId]);
       currentUsage = parseInt(countRes.rows[0].count, 10);
       break;
     }
@@ -78,12 +90,13 @@ const checkLimits = (resourceType) => {
 
       const { organizationId } = context;
       const orgIdToCheck = req.body?.organization_id || organizationId;
+      const eventId = req.params?.eventId || req.params?.id || req.body?.event_id;
 
       if (!orgIdToCheck) {
         return next();
       }
 
-      await checkOrgLimit(orgIdToCheck, resourceType);
+      await checkOrgLimit(orgIdToCheck, resourceType, { eventId });
 
       next();
     } catch (error) {

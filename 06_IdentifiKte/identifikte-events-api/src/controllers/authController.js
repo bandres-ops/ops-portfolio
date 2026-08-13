@@ -7,6 +7,7 @@ const { AppError } = require('../middleware/errorHandler');
 const { refreshCookieOptions } = require('../config/refreshCookieOptions');
 const { JWT_REFRESH_SECRET } = require('../config/env');
 const { queuePasswordResetEmail } = require('../services/passwordResetEmail');
+const { queuePasswordChangedEmail } = require('../services/passwordChangedEmail');
 const { resolveEventAccess } = require('../middleware/auth');
 const {
   loginSession,
@@ -278,154 +279,157 @@ const login = async (req, res, next) => {
 };
 
 const requestPasswordReset = async (req, res, next) => {
-  runWithTenantContext({ bypassRLS: true }, async () => {
-    const client = await db.pool.connect();
-    try {
-    const email = String(req.body?.email || '').trim().toLowerCase();
-    const requestContext = getRequestContext(req);
+  try {
+    await runWithTenantContext({ bypassRLS: true }, async () => {
+      const client = await db.pool.connect();
+      try {
+        const email = String(req.body?.email || '').trim().toLowerCase();
+        const requestContext = getRequestContext(req);
 
-    if (email) {
-      const user = await fetchActiveUserByEmail(email);
-      if (user) {
-        const token = crypto.randomBytes(32).toString('base64url');
+        if (email) {
+          const user = await fetchActiveUserByEmail(email);
+          if (user) {
+            const token = crypto.randomBytes(32).toString('base64url');
+            const tokenHash = sha256(token);
+            const expiresAt = new Date(Date.now() + PASSWORD_RESET_TOKEN_TTL_MS);
+
+            await client.query('BEGIN');
+            try {
+              await client.query(
+                `DELETE FROM password_reset_tokens
+                 WHERE user_id = $1 AND used_at IS NULL`,
+                [user.id]
+              );
+
+              await client.query(
+                `INSERT INTO password_reset_tokens (
+                  user_id,
+                  token_hash,
+                  expires_at,
+                  requested_ip,
+                  requested_user_agent
+                )
+                VALUES ($1, $2, $3, $4, $5)`,
+                [
+                  user.id,
+                  tokenHash,
+                  expiresAt,
+                  requestContext.ipAddress,
+                  requestContext.userAgent,
+                ]
+              );
+
+              await queuePasswordResetEmail({ user, token }, { client, correlationId: req.correlationId });
+              await client.query('COMMIT');
+            } catch (err) {
+              await client.query('ROLLBACK');
+              throw err;
+            }
+          }
+        }
+
+        res.json({
+          success: true,
+          message:
+            'Si el email existe en nuestro sistema, vas a recibir un enlace para restablecer la contraseña.',
+        });
+      } finally {
+        client.release();
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const confirmPasswordReset = async (req, res, next) => {
+  try {
+    await runWithTenantContext({ bypassRLS: true }, async () => {
+      const client = await db.pool.connect();
+      try {
+        const token = String(req.body?.token || '').trim();
+        const newPassword = req.body?.newPassword;
+
+        if (!token || !newPassword) {
+          throw new AppError('Token y nueva contrasena son requeridos', 400, 'MISSING_FIELDS');
+        }
+
         const tokenHash = sha256(token);
-        const expiresAt = new Date(Date.now() + PASSWORD_RESET_TOKEN_TTL_MS);
+        const requestContext = getRequestContext(req);
 
         await client.query('BEGIN');
         try {
+          const tokenResult = await client.query(
+            `SELECT *
+             FROM password_reset_tokens
+             WHERE token_hash = $1
+             FOR UPDATE`,
+            [tokenHash]
+          );
+
+          const resetToken = tokenResult.rows[0];
+          if (
+            !resetToken ||
+            resetToken.used_at ||
+            new Date(resetToken.expires_at).getTime() <= Date.now()
+          ) {
+            throw new AppError('El enlace de recuperacion es invalido o expiro', 400, 'INVALID_RESET_TOKEN');
+          }
+
+          const userResult = await client.query(
+            `SELECT *
+             FROM users
+             WHERE id = $1 AND status = 'active'
+             FOR UPDATE`,
+            [resetToken.user_id]
+          );
+
+          const user = userResult.rows[0];
+          if (!user) {
+            throw new AppError('El enlace de recuperacion es invalido o expiro', 400, 'INVALID_RESET_TOKEN');
+          }
+
+          const passwordHash = await hashPassword(newPassword);
+
           await client.query(
-            `DELETE FROM password_reset_tokens
+            `UPDATE users
+             SET password_hash = $1,
+                 token_version = token_version + 1,
+                 updated_at = NOW()
+             WHERE id = $2`,
+            [passwordHash, user.id]
+          );
+
+          await revokeAllSessionsForUser(client, user.id, 'password_reset');
+
+          await client.query(
+            `UPDATE password_reset_tokens
+             SET used_at = NOW(),
+                 used_ip = $2,
+                 used_user_agent = $3
              WHERE user_id = $1 AND used_at IS NULL`,
-            [user.id]
+            [user.id, requestContext.ipAddress, requestContext.userAgent]
           );
 
-          await client.query(
-            `INSERT INTO password_reset_tokens (
-              user_id,
-              token_hash,
-              expires_at,
-              requested_ip,
-              requested_user_agent
-            )
-            VALUES ($1, $2, $3, $4, $5)`,
-            [
-              user.id,
-              tokenHash,
-              expiresAt,
-              requestContext.ipAddress,
-              requestContext.userAgent,
-            ]
-          );
+          await queuePasswordChangedEmail({ user }, { client, correlationId: req.correlationId });
 
-          await queuePasswordResetEmail({ user, token }, { client, correlationId: req.correlationId });
           await client.query('COMMIT');
+
+          res.json({
+            success: true,
+            message: 'Contraseña actualizada correctamente. Ya podés iniciar sesión.',
+          });
         } catch (err) {
           await client.query('ROLLBACK');
           throw err;
         }
+      } finally {
+        client.release();
       }
-    }
-
-    res.json({
-      success: true,
-      message:
-        'Si el email existe en nuestro sistema, vas a recibir un enlace para restablecer la contraseña.',
     });
   } catch (err) {
     next(err);
-  } finally {
-    client.release();
   }
-  });
-};
-
-const confirmPasswordReset = async (req, res, next) => {
-  runWithTenantContext({ bypassRLS: true }, async () => {
-    const client = await db.pool.connect();
-    try {
-    const token = String(req.body?.token || '').trim();
-    const newPassword = req.body?.newPassword;
-
-    if (!token || !newPassword) {
-      throw new AppError('Token y nueva contrasena son requeridos', 400, 'MISSING_FIELDS');
-    }
-
-    const tokenHash = sha256(token);
-    const requestContext = getRequestContext(req);
-
-    await client.query('BEGIN');
-    try {
-      const tokenResult = await client.query(
-        `SELECT *
-         FROM password_reset_tokens
-         WHERE token_hash = $1
-         FOR UPDATE`,
-        [tokenHash]
-      );
-
-      const resetToken = tokenResult.rows[0];
-      if (
-        !resetToken ||
-        resetToken.used_at ||
-        new Date(resetToken.expires_at).getTime() <= Date.now()
-      ) {
-        throw new AppError('El enlace de recuperacion es invalido o expiro', 400, 'INVALID_RESET_TOKEN');
-      }
-
-      const userResult = await client.query(
-        `SELECT *
-         FROM users
-         WHERE id = $1 AND status = 'active'
-         FOR UPDATE`,
-        [resetToken.user_id]
-      );
-
-      const user = userResult.rows[0];
-      if (!user) {
-        throw new AppError('El enlace de recuperacion es invalido o expiro', 400, 'INVALID_RESET_TOKEN');
-      }
-
-      const passwordHash = await hashPassword(newPassword);
-
-      await client.query(
-        `UPDATE users
-         SET password_hash = $1,
-             token_version = token_version + 1,
-             updated_at = NOW()
-         WHERE id = $2`,
-        [passwordHash, user.id]
-      );
-
-      // Revoke all active refresh sessions so that any stolen tokens
-      // (e.g., from a compromised device) are immediately invalidated
-      // now that the user has changed their password.
-      await revokeAllSessionsForUser(client, user.id, 'password_reset');
-
-      await client.query(
-        `UPDATE password_reset_tokens
-         SET used_at = NOW(),
-             used_ip = $2,
-             used_user_agent = $3
-         WHERE user_id = $1 AND used_at IS NULL`,
-        [user.id, requestContext.ipAddress, requestContext.userAgent]
-      );
-
-      await client.query('COMMIT');
-
-      res.json({
-        success: true,
-        message: 'Contraseña actualizada correctamente. Ya podés iniciar sesión.',
-      });
-    } catch (err) {
-      await client.query('ROLLBACK');
-      throw err;
-    }
-  } catch (err) {
-    next(err);
-  } finally {
-    client.release();
-  }
-  });
 };
 
 const refresh = async (req, res, next) => {

@@ -5,6 +5,7 @@ const { AppError } = require('../middleware/errorHandler');
 const { sendMail } = require('./emailTransport');
 const { enqueueEmailJob, EMAIL_JOB_TYPES } = require('./emailJobQueue');
 const { wrapEmailHtml } = require('./email/emailLayout');
+const { encrypt, decrypt } = require('./cryptoService');
 
 const escapeHtml = (value) =>
   String(value ?? '')
@@ -72,10 +73,17 @@ const buildPasswordResetHtml = ({ user, token }) => {
   });
 };
 
-const sendPasswordResetEmail = async ({ user, token }) => {
+const sendPasswordResetEmail = async ({ user, encryptedToken }) => {
   const emailTo = String(user?.email || '').trim();
   if (!emailTo) {
     throw new AppError('El usuario no tiene email', 400, 'PASSWORD_RESET_EMAIL_REQUIRED');
+  }
+
+  let token;
+  try {
+    token = decrypt(encryptedToken);
+  } catch (err) {
+    throw new AppError('Error al desencriptar el token de reset', 500, 'TOKEN_DECRYPTION_FAILED');
   }
 
   const info = await sendMail({
@@ -106,11 +114,14 @@ const queuePasswordResetEmail = async (payload, { client, correlationId } = {}) 
     throw new AppError('El usuario no tiene email para encolar la recuperacion', 400, 'PASSWORD_RESET_EMAIL_REQUIRED');
   }
 
+  const encryptedToken = encrypt(payload.token);
+  const securePayload = { ...payload, token: undefined, encryptedToken };
+
   const job = await enqueueEmailJob({
     client,
     jobType: EMAIL_JOB_TYPES.PASSWORD_RESET,
     recipientEmail: emailTo,
-    payload,
+    payload: securePayload,
     correlationId,
   });
 

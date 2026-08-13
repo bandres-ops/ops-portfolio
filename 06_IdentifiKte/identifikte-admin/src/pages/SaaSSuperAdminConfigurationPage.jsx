@@ -84,22 +84,23 @@ export default function SaaSSuperAdminConfigurationPage() {
   }
 
   return (
-    <div className="flex h-screen bg-surface-overlay overflow-hidden">
+    <div className="flex h-screen bg-surface-base relative page-transition-enter overflow-hidden">
+      <div className="absolute top-0 left-0 right-0 h-[240px] bg-brand-petrol pointer-events-none z-0 border-b border-border-default" />
       <Sidebar />
-      <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto">
+      <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
         <div className="max-w-4xl mx-auto">
           {error && <PageErrorBanner title="Error" message={error} />}
 
           <div className="mb-10">
             <h1 className="text-2xl font-bold tracking-tight text-text-primary">Configuración Global</h1>
-            <p className="text-text-secondary mt-1 font-medium">Administra las credenciales maestras y parámetros core de <BrandLogo />.</p>
+            <p className="text-text-secondary mt-1 font-medium">Administra las credenciales maestras y parámetros core de <span className="text-text-primary">IdentifiKTe</span>.</p>
           </div>
 
           <form onSubmit={handleSave} className="space-y-8">
             
             {/* Facturación */}
-            <div className="bg-surface-base border border-border-subtle rounded-xl overflow-hidden">
-              <div className="p-6 border-b border-border-subtle bg-surface-elevated/30 flex items-start gap-4">
+            <div className="bg-surface-overlay shadow-sm border border-border-default rounded-xl overflow-hidden">
+              <div className="p-6 border-b border-border-subtle bg-surface-overlay flex items-start gap-4">
                 <div className="w-10 h-10 rounded-lg bg-brand-primary/10 text-brand-primary flex items-center justify-center shrink-0">
                   <CreditCard size={20} />
                 </div>
@@ -157,8 +158,8 @@ export default function SaaSSuperAdminConfigurationPage() {
             </div>
 
             {/* Email */}
-            <div className="bg-surface-base border border-border-subtle rounded-xl overflow-hidden">
-              <div className="p-6 border-b border-border-subtle bg-surface-elevated/30 flex items-start gap-4">
+            <div className="bg-surface-overlay shadow-sm border border-border-default rounded-xl overflow-hidden">
+              <div className="p-6 border-b border-border-subtle bg-surface-overlay flex items-start gap-4">
                 <div className="w-10 h-10 rounded-lg bg-[#9B5CFF]/10 text-[#9B5CFF] flex items-center justify-center shrink-0">
                   <Mail size={20} />
                 </div>

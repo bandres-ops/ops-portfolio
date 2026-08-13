@@ -252,7 +252,7 @@ export default function SuperadminPlatformDashboardPage() {
         ) : data && (
           <>
             {/* KPI Strip 1 - Ingresos Monetarios */}
-            <div className="flex flex-col lg:flex-row items-center justify-between bg-surface-elevated/30 border border-border-subtle rounded-xl p-4 lg:p-6 mb-6 gap-6 lg:gap-0 lg:divide-x divide-border-subtle">
+            <div className="flex flex-col lg:flex-row items-center justify-between bg-surface-overlay border border-border-default shadow-sm rounded-xl p-4 lg:p-6 mb-6 gap-6 lg:gap-0 lg:divide-x divide-border-subtle">
               <div className="flex-1 px-4 text-center lg:text-left w-full">
                 <p className="text-[12px] font-bold text-text-tertiary uppercase tracking-wider mb-1 flex items-center justify-center lg:justify-start gap-2">
                   <DollarSign size={14} className="text-brand-primary" />
@@ -288,7 +288,7 @@ export default function SuperadminPlatformDashboardPage() {
             </div>
 
             {/* KPI Strip 2 - Volúmenes */}
-            <div className="flex flex-col lg:flex-row items-center justify-between bg-surface-elevated/30 border border-border-subtle rounded-xl p-4 lg:p-6 mb-8 gap-6 lg:gap-0 lg:divide-x divide-border-subtle">
+            <div className="flex flex-col lg:flex-row items-center justify-between bg-surface-overlay border border-border-default shadow-sm rounded-xl p-4 lg:p-6 mb-8 gap-6 lg:gap-0 lg:divide-x divide-border-subtle">
               <div className="flex-1 px-4 text-center lg:text-left w-full">
                 <p className="text-[12px] font-bold text-text-tertiary uppercase tracking-wider mb-1 flex items-center justify-center lg:justify-start gap-2">
                   <Building2 size={14} className="text-[#9B5CFF]" />

@@ -192,7 +192,7 @@ export default function SaaSSuperAdminPage() {
         ) : (
           <>
             {metrics && (
-              <div className="flex flex-col md:flex-row items-center justify-between bg-surface-elevated/30 border border-border-subtle rounded-xl p-4 md:p-6 mb-8 gap-6 md:gap-0 divide-y md:divide-y-0 md:divide-x divide-border-subtle">
+              <div className="flex flex-col md:flex-row items-center justify-between bg-surface-overlay border border-border-default shadow-sm rounded-xl p-4 md:p-6 mb-8 gap-6 md:gap-0 divide-y md:divide-y-0 md:divide-x divide-border-subtle">
                 <div className="flex-1 px-4 text-center md:text-left w-full">
                   <p className="text-[12px] font-bold text-text-tertiary uppercase tracking-wider mb-1 flex items-center justify-center md:justify-start gap-2">
                     <DollarSign size={14} className="text-[#00E887]" />

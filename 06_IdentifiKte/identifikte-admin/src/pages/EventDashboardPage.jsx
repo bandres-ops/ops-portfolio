@@ -53,6 +53,7 @@ export default function EventDashboardPage() {
   const [resendingId, setResendingId] = useState(null);
   const [detailsTarget, setDetailsTarget] = useState(null);
   const [confirmPaymentTarget, setConfirmPaymentTarget] = useState(null);
+  const [exportingKey, setExportingKey] = useState('');
 
   const [rejectTarget, setRejectTarget] = useState(null);
   const [isRejecting, setIsRejecting] = useState(false);

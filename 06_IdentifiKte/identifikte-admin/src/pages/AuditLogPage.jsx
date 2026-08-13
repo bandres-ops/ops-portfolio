@@ -136,9 +136,10 @@ export default function AuditLogPage() {
   const activeFiltersCount = Object.values(filters).filter(Boolean).length;
 
   return (
-    <div className="flex h-screen bg-[#151719] overflow-hidden">
+    <div className="flex h-screen bg-surface-base relative page-transition-enter overflow-hidden">
+      <div className="absolute top-0 left-0 right-0 h-[240px] bg-brand-petrol pointer-events-none z-0 border-b border-border-default" />
       <Sidebar />
-      <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto relative">
+      <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
         
         {/* Header Compacto */}
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 mb-6">

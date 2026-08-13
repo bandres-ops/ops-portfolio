@@ -229,9 +229,10 @@ export default function SuperadminPlatformDashboardPage() {
   }, []);
 
   return (
-    <div className="flex h-screen bg-surface-overlay overflow-hidden">
+    <div className="flex h-screen bg-surface-base relative page-transition-enter overflow-hidden">
+      <div className="absolute top-0 left-0 right-0 h-[240px] bg-brand-petrol pointer-events-none z-0 border-b border-border-default" />
       <Sidebar />
-      <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto">
+      <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
         <div className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-text-primary">Dashboard del SaaS</h1>

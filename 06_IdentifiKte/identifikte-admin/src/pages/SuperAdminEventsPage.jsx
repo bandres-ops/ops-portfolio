@@ -58,9 +58,10 @@ export default function SuperAdminEventsPage() {
   }, [events]);
 
   return (
-    <div className="min-h-screen bg-bg-app flex">
+    <div className="flex h-screen bg-surface-base relative page-transition-enter overflow-hidden">
+      <div className="absolute top-0 left-0 right-0 h-[240px] bg-brand-petrol pointer-events-none z-0 border-b border-border-default" />
       <Sidebar />
-      <main className="flex-1 min-w-0 p-8 ml-64 overflow-y-auto relative">
+      <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
         <div className="max-w-7xl mx-auto space-y-8">
           {error && <PageErrorBanner title="Error" message={error} onRetry={loadEvents} />}
 

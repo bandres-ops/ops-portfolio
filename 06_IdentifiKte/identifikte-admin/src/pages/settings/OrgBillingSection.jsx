@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { Card } from '../../components/ui/Card';
+
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../context/ToastContext';
 import api from '../../services/api';
@@ -135,10 +135,10 @@ export default function OrgBillingPage() {
       <PageErrorBanner message={error} onRetry={loadData} />
       
       {/* Current Plan */}
-      <Card className="p-8">
-        <h2 className="text-lg font-bold text-text-primary mb-6 flex items-center gap-3 border-b border-border-default pb-4">
-          <Package className="text-brand-green" /> Plan Actual
-        </h2>
+      <div className="space-y-4">
+        <h3 className="text-lg font-bold text-text-primary flex items-center gap-2">
+          <Package className="text-brand-green" size={20} /> Plan Actual
+        </h3>
 
         {subscription ? (
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-surface-base p-6 border border-border-default rounded-xl">
@@ -165,13 +165,13 @@ export default function OrgBillingPage() {
             <p className="text-sm text-text-secondary">Selecciona un plan a continuación para potenciar tu organización.</p>
           </div>
         )}
-      </Card>
+      </div>
 
       {/* Available Plans */}
-      <Card className="p-8">
-        <h2 className="text-lg font-bold text-text-primary mb-6 flex items-center gap-3 border-b border-border-default pb-4">
-          <CreditCard className="text-brand-green" /> Planes y Upgrades
-        </h2>
+      <div className="space-y-4">
+        <h3 className="text-lg font-bold text-text-primary flex items-center gap-2">
+          <CreditCard className="text-brand-green" size={20} /> Planes y Upgrades
+        </h3>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
           {plans.filter(p => p.name !== 'Enterprise').map(plan => (
@@ -234,13 +234,13 @@ export default function OrgBillingPage() {
             </div>
           </div>
         )}
-      </Card>
+      </div>
 
       {/* Mercado Pago Connect */}
-      <Card className="p-8">
-        <h2 className="text-lg font-bold text-text-primary mb-6 flex items-center gap-3 border-b border-border-default pb-4">
-          <Link className="text-brand-green" /> Pasarela de Pagos (Mercado Pago)
-        </h2>
+      <div className="space-y-4">
+        <h3 className="text-lg font-bold text-text-primary flex items-center gap-2">
+          <Link className="text-brand-green" size={20} /> Pasarela de Pagos (Mercado Pago)
+        </h3>
         <div className="bg-surface-overlay p-6 border border-border-default rounded-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
             <h3 className="text-xl font-bold text-text-primary mb-1">Recibe los pagos de tus eventos</h3>
@@ -263,13 +263,13 @@ export default function OrgBillingPage() {
             )}
           </div>
         </div>
-      </Card>
+      </div>
 
       {/* Billing History */}
-      <Card className="p-8">
-        <h2 className="text-lg font-bold text-text-primary mb-6 flex items-center gap-3 border-b border-border-default pb-4">
-          <Receipt className="text-brand-green" /> Historial de Facturación
-        </h2>
+      <div className="space-y-4">
+        <h3 className="text-lg font-bold text-text-primary flex items-center gap-2">
+          <Receipt className="text-brand-green" size={20} /> Historial de Facturación
+        </h3>
 
         {invoices.length === 0 ? (
           <p className="text-sm text-text-tertiary">No hay facturas aún.</p>
@@ -318,10 +318,7 @@ export default function OrgBillingPage() {
             </table>
           </div>
         )}
-      </Card>
+      </div>
     </div>
   );
 }
-
-
-

@@ -1,10 +1,9 @@
 import { useState, useEffect } from 'react';
-import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../context/ToastContext';
 import api from '../../services/api';
 import { getErrorMessage } from '../../utils/errorHandler';
-import { Mail, Globe, CheckCircle, Save, AlertTriangle, Lock } from 'lucide-react';
+import { Mail, Globe, CheckCircle, Save, Lock } from 'lucide-react';
 import PageErrorBanner from '../../components/PageErrorBanner';
 import { Link } from 'react-router-dom';
 import { Skeleton } from '../../components/ui/Skeleton';
@@ -122,12 +121,12 @@ export default function OrgDomainPage() {
       )}
       
       {/* Custom Domain Section */}
-      <Card className={`p-8 ${isLocked ? 'opacity-30 pointer-events-none' : ''}`}>
-        <h2 className="text-lg font-black uppercase mb-6 flex items-center gap-2 border-b border-border-subtle pb-4">
-          <Globe className="text-brand-primary" /> Dominio Personalizado
-        </h2>
+      <div className={`space-y-4 ${isLocked ? 'opacity-30 pointer-events-none' : ''}`}>
+        <h3 className="text-lg font-bold text-text-primary flex items-center gap-2">
+          <Globe className="text-brand-green" size={20} /> Dominio Personalizado
+        </h3>
         
-        <div className="bg-surface-base border border-border-default p-6 rounded-xl space-y-4">
+        <div className="bg-surface-overlay border border-border-default p-6 rounded-xl space-y-4">
           <p className="text-sm text-text-secondary">
             Usa tu propio dominio (ej. <strong>eventos.tuempresa.com</strong>) para que tus asistentes naveguen por la plataforma sin ver la marca de <BrandLogo />.
           </p>
@@ -146,19 +145,32 @@ export default function OrgDomainPage() {
             </div>
           </div>
 
-          <div className="mt-4 p-4 bg-surface-overlay rounded-lg border border-border-subtle text-xs text-text-tertiary">
-            <strong>Instrucciones DNS:</strong> Crea un registro <code>CNAME</code> en tu proveedor de dominio que apunte a <code>hosting.identifikte.com</code>.
+          <div className="mt-4 p-4 bg-surface-base rounded-lg border border-border-default flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
+            <div>
+              <p className="text-sm font-bold text-text-primary mb-1">Instrucciones DNS</p>
+              <p className="text-xs text-text-secondary">Creá un registro CNAME en tu proveedor de dominio:</p>
+            </div>
+            <div className="bg-surface-input border border-border-strong px-4 py-2 rounded flex items-center gap-3 w-full sm:w-auto">
+              <code className="text-sm font-mono text-brand-green">hosting.identifikte.com</code>
+              <button 
+                className="text-text-tertiary hover:text-text-primary" 
+                onClick={() => { navigator.clipboard.writeText('hosting.identifikte.com'); toast.success('Copiado'); }}
+                title="Copiar"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+              </button>
+            </div>
           </div>
         </div>
-      </Card>
+      </div>
 
       {/* Email Sender Settings Section */}
-      <Card className={`p-8 ${isLocked ? 'opacity-30 pointer-events-none' : ''}`}>
-        <h2 className="text-lg font-black uppercase mb-6 flex items-center gap-2 border-b border-border-subtle pb-4">
-          <Mail className="text-brand-primary" /> Correos Salientes (Remitente)
-        </h2>
+      <div className={`space-y-4 ${isLocked ? 'opacity-30 pointer-events-none' : ''}`}>
+        <h3 className="text-lg font-bold text-text-primary flex items-center gap-2">
+          <Mail className="text-brand-green" size={20} /> Correos Salientes (Remitente)
+        </h3>
 
-        <div className="space-y-6">
+        <div className="space-y-6 bg-surface-overlay border border-border-default p-6 rounded-xl">
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-text-secondary uppercase mb-2">Nombre Remitente</label>
@@ -239,13 +251,13 @@ export default function OrgDomainPage() {
             )}
 
             {emailSettings.provider === 'resend' && (
-              <div className="bg-surface-overlay p-4 rounded-xl border border-border-default">
+              <div className="bg-surface-base p-4 rounded-xl border border-border-default mt-4">
                 <label className="block text-xs text-text-secondary mb-1">Resend API Key</label>
                 {!showApiKeyInput && emailSettings.credentials?.has_api_key ? (
                   <div className="flex items-center gap-2">
-                    <div className="flex-1 bg-surface-white border border-border-default rounded-lg px-3 py-2 text-sm text-text-secondary flex items-center gap-2">
-                      <CheckCircle size={14} className="text-status-success" />
-                      <span>API Key configurada (••••••••••••••••)</span>
+                    <div className="flex-1 bg-surface-input border border-border-strong rounded-lg px-3 py-2 text-sm text-text-secondary flex items-center gap-2">
+                      <CheckCircle size={14} className="text-semantic-success" />
+                      <span className="font-mono text-text-primary">re_••••••••••••</span>
                     </div>
                     <Button variant="outline" onClick={() => setShowApiKeyInput(true)}>
                       Cambiar API Key
@@ -268,7 +280,7 @@ export default function OrgDomainPage() {
             </Button>
           </div>
         </div>
-      </Card>
+      </div>
     </div>
   );
 }

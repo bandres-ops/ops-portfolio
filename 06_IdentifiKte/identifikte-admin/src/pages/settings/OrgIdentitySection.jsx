@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Card } from '../../components/ui/Card';
+
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../context/ToastContext';
 import api from '../../services/api';
@@ -90,10 +90,10 @@ export default function OrgIdentityPage() {
     <div className="space-y-6">
       <PageErrorBanner message={error} onRetry={loadBranding} />
       
-      <Card className="p-8">
-        <h2 className="text-lg font-bold text-text-primary mb-6 flex items-center gap-3 border-b border-border-default pb-4">
-          <Palette className="text-brand-green" /> Marca del Workspace
-        </h2>
+      <div className="space-y-4">
+        <h3 className="text-lg font-bold text-text-primary flex items-center gap-2">
+          <Palette className="text-brand-green" size={20} /> Marca del Workspace
+        </h3>
 
         <div className="space-y-8">
           <div>
@@ -150,13 +150,32 @@ export default function OrgIdentityPage() {
           </div>
         </div>
 
+        {/* Brand Preview */}
+        <div className="mt-8 p-6 rounded-xl border border-border-default flex flex-col md:flex-row items-center justify-between gap-6 bg-surface-overlay overflow-hidden relative">
+          <div className="absolute left-0 top-0 bottom-0 w-2" style={{ backgroundColor: branding.brand_color || '#00E887' }} />
+          <div className="pl-4 flex items-center gap-4">
+            {branding.logo_url && (
+              <img src={branding.logo_url} alt="Logo Preview" className="h-10 w-auto rounded object-contain bg-surface-base p-1 border border-border-subtle" />
+            )}
+            <div>
+              <p className="text-lg font-bold text-text-primary mb-0.5">Vista previa de la marca</p>
+              <p className="text-sm text-text-secondary">Los componentes principales usarán este color.</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3 w-full md:w-auto">
+            <button className="flex-1 md:flex-none px-6 py-2 rounded-lg font-bold text-white transition-opacity hover:opacity-90 shadow-sm" style={{ backgroundColor: branding.brand_color || '#00E887' }}>
+              Acción Principal
+            </button>
+          </div>
+        </div>
+
         <div className="mt-8 pt-6 border-t border-border-default flex justify-end">
           <Button variant="primary" onClick={handleSave} disabled={saving} className="gap-2">
             <Save size={16} />
             {saving ? 'Guardando...' : 'Guardar Cambios'}
           </Button>
         </div>
-      </Card>
+      </div>
     </div>
   );
 }

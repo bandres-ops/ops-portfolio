@@ -28,9 +28,6 @@ const CashlessVendorsPage = lazy(() => import('./pages/CashlessVendorsPage'));
 const EventAuditLogsPage = lazy(() => import('./pages/EventAuditLogsPage'));
 
 const SaaSSettingsLayout = lazy(() => import('./components/layout/SaaSSettingsLayout'));
-const OrgBillingPage = lazy(() => import('./pages/settings/OrgBillingPage'));
-const OrgIdentityPage = lazy(() => import('./pages/settings/OrgIdentityPage'));
-const OrgDomainPage = lazy(() => import('./pages/settings/OrgDomainPage'));
 const MercadoPagoCallbackPage = lazy(() => import('./pages/settings/MercadoPagoCallbackPage'));
 
 function LoadingScreen() {
@@ -154,10 +151,10 @@ function AppRoutes() {
           )}
         >
           <Route index element={<Navigate to="/settings/billing" replace />} />
-          <Route path="billing" element={<OrgBillingPage />} />
           <Route path="billing/mp-callback" element={<MercadoPagoCallbackPage />} />
-          <Route path="identity" element={<OrgIdentityPage />} />
-          <Route path="domain" element={<OrgDomainPage />} />
+          <Route path="billing" element={null} />
+          <Route path="identity" element={null} />
+          <Route path="domain" element={null} />
         </Route>
         <Route
           path="/superadmin/users"

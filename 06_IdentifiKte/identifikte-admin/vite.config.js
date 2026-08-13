@@ -14,6 +14,9 @@ export default defineConfig({
     setupFiles: ['./vitest.setup.js'],
     globals: true,
   },
+  esbuild: {
+    drop: ['console', 'debugger'],
+  },
   build: {
     rollupOptions: {
       output: {

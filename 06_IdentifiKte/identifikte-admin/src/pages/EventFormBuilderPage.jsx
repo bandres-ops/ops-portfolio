@@ -78,6 +78,7 @@ export default function EventFormBuilderPage() {
   const [previewSectionIndex, setPreviewSectionIndex] = useState(0);
   const [showPaymentConfig, setShowPaymentConfig] = useState(false);
   const [showCouponsConfig, setShowCouponsConfig] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
   
   const fileInputRef = useRef(null);
 
@@ -107,10 +108,22 @@ export default function EventFormBuilderPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventId]);
 
+  useEffect(() => {
+    const handleBeforeUnload = (e) => {
+      if (isDirty) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isDirty]);
+
   const handleSaveSchema = async () => {
     setSaving(true);
     try {
       await api.put(`/api/events/${eventId}/form-schema`, { registrationFormSchema: schema });
+      setIsDirty(false);
       toast.success('Formulario guardado. Los cambios se publicaron con éxito.');
     } catch (err) {
       toast.error('Error: ' + (err.response?.data?.error?.message || 'No se pudo guardar el esquema.'));
@@ -147,6 +160,7 @@ export default function EventFormBuilderPage() {
         const json = JSON.parse(e.target.result);
         const normalized = normalizeSectionedSchema(json);
         setSchema(normalized);
+        setIsDirty(true);
         setPreviewSectionIndex(0);
         toast.success('Plantilla importada con éxito. Recuerda Publicar para guardar los cambios.');
       } catch (err) {
@@ -168,6 +182,7 @@ export default function EventFormBuilderPage() {
     if (!over) return;
     if (active.id !== over.id) {
       setSchema((prev) => {
+        setIsDirty(true);
         const next = structuredClone(prev);
         const section = next.sections[sectionIndex];
         const oldIndex = section.fields.findIndex((f) => f.id === active.id);
@@ -180,6 +195,7 @@ export default function EventFormBuilderPage() {
 
   const addSection = () => {
     setSchema((prev) => {
+      setIsDirty(true);
       const next = structuredClone(prev);
       next.sections.push(createSectionTemplate(next.sections.length));
       return next;
@@ -189,6 +205,7 @@ export default function EventFormBuilderPage() {
   const removeSection = (sectionIndex) => {
     if (schema.sections.length <= 1) return;
     setSchema((prev) => {
+      setIsDirty(true);
       const next = structuredClone(prev);
       const fieldsToKeep = next.sections[sectionIndex].fields.filter(f => !DISPLAY_FIELD_TYPES.includes(f.type));
       if (sectionIndex > 0) {
@@ -206,6 +223,7 @@ export default function EventFormBuilderPage() {
 
   const updateSection = (sectionIndex, patch) => {
     setSchema((prev) => {
+      setIsDirty(true);
       const next = structuredClone(prev);
       next.sections[sectionIndex] = { ...next.sections[sectionIndex], ...patch };
       return next;
@@ -226,6 +244,7 @@ export default function EventFormBuilderPage() {
 
   const handleDeleteField = (sectionIndex, fieldIndex) => {
     setSchema((prev) => {
+      setIsDirty(true);
       const next = structuredClone(prev);
       next.sections[sectionIndex].fields.splice(fieldIndex, 1);
       return next;
@@ -234,6 +253,7 @@ export default function EventFormBuilderPage() {
 
   const onSaveField = (updatedField) => {
     setSchema((prev) => {
+      setIsDirty(true);
       const next = structuredClone(prev);
       if (editorFieldIndex === null) {
         next.sections[editorSectionIndex].fields.push(updatedField);

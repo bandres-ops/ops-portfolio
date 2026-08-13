@@ -26,12 +26,18 @@ let fixtures;
 let databaseReady = false;
 
 beforeAll(() => {
+  // SAFETY CHECK: Prevent running tests against the production database!
+  if (!process.env.DATABASE_URL || !process.env.DATABASE_URL.includes('test')) {
+    console.error("FATAL: Cannot run integration tests against a non-test database to prevent data loss!");
+    process.exit(1);
+  }
+
   try {
     prepareDatabase();
     databaseReady = true;
   } catch (error) {
     throw new Error(
-      `No se pudo preparar la base de datos de tests. Verifica TEST_DATABASE_URL y que Postgres este disponible. ${error.message}`,
+      `No se pudo preparar la base de datos de tests. Verifica DATABASE_URL y que Postgres este disponible. ${error.message}`,
       { cause: error }
     );
   }

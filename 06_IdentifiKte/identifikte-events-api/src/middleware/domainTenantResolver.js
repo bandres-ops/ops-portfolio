@@ -12,7 +12,9 @@ const domainCache = new LRUCache({
 
 const domainTenantResolver = async (req, res, next) => {
   try {
-    const host = req.headers['x-forwarded-host'] || req.hostname;
+    // SECURITY FIX: Rely on Express's req.hostname which safely handles X-Forwarded-Host 
+    // only when 'trust proxy' is configured correctly, preventing Host spoofing.
+    const host = req.hostname;
 
     if (!host) {
       return next();

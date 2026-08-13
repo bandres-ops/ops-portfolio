@@ -129,13 +129,19 @@ const uploadPublicFile = async (req, res, next) => {
 const getRegistrationStatus = async (req, res, next) => {
   try {
     const { id } = req.params;
+    const { email } = req.query;
+
+    if (!email) {
+      throw new AppError('El correo electrónico es requerido para consultar el estado', 400, 'BAD_REQUEST');
+    }
+
     const result = await db.query(
-      "SELECT payment_status, additional_data->>'mp_status' as mp_status FROM registrations WHERE id = $1 LIMIT 1",
-      [id]
+      "SELECT payment_status, additional_data->>'mp_status' as mp_status FROM registrations WHERE id = $1 AND email = $2 LIMIT 1",
+      [id, String(email).trim().toLowerCase()]
     );
 
     if (result.rows.length === 0) {
-      throw new AppError('Inscripción no encontrada', 404, 'NOT_FOUND');
+      throw new AppError('Inscripción no encontrada o correo incorrecto', 404, 'NOT_FOUND');
     }
 
     res.json({

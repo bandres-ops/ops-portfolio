@@ -1,4 +1,5 @@
 const db = require('../config/database');
+const { tenantStore } = require('../middleware/tenantContext');
 
 /**
  * Handles database transactions centrally to prevent connection leaks
@@ -16,6 +17,8 @@ class TransactionManager {
     const client = await db.pool.connect();
     try {
       await client.query('BEGIN');
+      const context = tenantStore.getStore();
+      await db.applyContext(client, context);
       const result = await callback(client);
       await client.query('COMMIT');
       return result;

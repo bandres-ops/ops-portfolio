@@ -11,59 +11,44 @@ pool.on('error', (err) => {
   process.exit(1);
 });
 
-// Intercept pool.connect to apply RLS session variables
-const originalConnect = pool.connect.bind(pool);
-pool.connect = function (callback) {
-  const promise = originalConnect().then(async (client) => {
-    const context = tenantStore.getStore();
-    
-    try {
-      if (context) {
-        if (context.isSuperadmin || context.bypassRLS) {
-          await client.query(`SELECT set_config('app.is_superadmin', '1', false)`);
-        } else if (context.organizationId) {
-          await client.query(`SELECT set_config('app.current_org_id', $1, false)`, [String(context.organizationId)]);
-          await client.query(`SELECT set_config('app.is_superadmin', '0', false)`);
-        }
-      }
-    } catch (err) {
-      client.release();
-      throw err;
-    }
-    
-    // Intercept client.release to clear session variables
-    const originalRelease = client.release.bind(client);
-    client.release = function (err) {
-      // Reset variables to avoid connection leaks
-      client.query(`SELECT set_config('app.current_org_id', '', false); SELECT set_config('app.is_superadmin', '', false);`).catch(e => {
-        if (e.message !== 'Connection terminated') {
-          logger.error({ err: e }, 'Failed to reset session variables on client release');
-        }
-      });
-      return originalRelease(err);
-    };
-    
-    return client;
-  });
-
-  if (callback) {
-    promise.then(
-      (client) => callback(null, client, client.release.bind(client)),
-      (err) => callback(err)
-    );
-  } else {
-    return promise;
+// Helper to apply RLS variables inside a transaction
+// Note: MUST be called inside a BEGIN ... COMMIT block with 'true' (local to transaction)
+// to support PgBouncer transaction-mode pools (like Neon).
+const applyContext = async (client, context) => {
+  if (!context) return;
+  if (context.isSuperadmin || context.bypassRLS) {
+    await client.query(`SELECT set_config('app.is_superadmin', '1', true)`);
+  } else if (context.organizationId) {
+    await client.query(`SELECT set_config('app.current_org_id', $1, true)`, [String(context.organizationId)]);
+    await client.query(`SELECT set_config('app.is_superadmin', '0', true)`);
   }
 };
 
 module.exports = {
   query: async (text, params) => {
-    const client = await pool.connect();
-    try {
-      return await client.query(text, params);
-    } finally {
-      client.release();
+    const context = tenantStore.getStore();
+    
+    // If we have a tenant context, we MUST wrap the query in a transaction
+    // to ensure set_config applies correctly in PgBouncer transaction mode.
+    if (context && (context.isSuperadmin || context.bypassRLS || context.organizationId)) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await applyContext(client, context);
+        const res = await client.query(text, params);
+        await client.query('COMMIT');
+        return res;
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
     }
+    
+    // If no context, just run the query normally
+    return pool.query(text, params);
   },
   pool,
+  applyContext,
 };

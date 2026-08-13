@@ -1,0 +1,16 @@
+version: '3.8'
+
+services:
+  test_db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: testuser
+      POSTGRES_PASSWORD: testpassword
+      POSTGRES_DB: identifikte_test
+    ports:
+      - "5433:5432"
+
+  test_redis:
+    image: redis:7-alpine
+    ports:
+      - "6380:6379"

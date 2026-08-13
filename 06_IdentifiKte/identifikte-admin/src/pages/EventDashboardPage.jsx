@@ -5,7 +5,7 @@ import api from '../services/api';
 import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
-import { AlertCircle, CheckCircle, Clock, Download, RefreshCw, Search, Users, Upload, FileText, FileSpreadsheet, ChevronLeft, ChevronRight, SlidersHorizontal, Eye, QrCode } from 'lucide-react';
+import { AlertCircle, CheckCircle, Clock, Download, RefreshCw, Search, Users, Upload, FileText, FileSpreadsheet, ChevronLeft, ChevronRight, SlidersHorizontal, Eye, QrCode, MoreVertical, XCircle, Mail } from 'lucide-react';
 import ConfirmDialog from '../components/staff/ConfirmDialog';
 import { hasPermission } from '../utils/access';
 import { Button } from '../components/ui/Button';
@@ -53,7 +53,14 @@ export default function EventDashboardPage() {
   const [resendingId, setResendingId] = useState(null);
   const [detailsTarget, setDetailsTarget] = useState(null);
   const [confirmPaymentTarget, setConfirmPaymentTarget] = useState(null);
-  const [exportingKey, setExportingKey] = useState('');
+
+  const [rejectTarget, setRejectTarget] = useState(null);
+  const [isRejecting, setIsRejecting] = useState(false);
+  const [rejectNotes, setRejectNotes] = useState('');
+
+  const [editEmailTarget, setEditEmailTarget] = useState(null);
+  const [newEmail, setNewEmail] = useState('');
+  const [isEditingEmail, setIsEditingEmail] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
   
@@ -215,10 +222,47 @@ export default function EventDashboardPage() {
       setResendTarget(null);
       await fetchData({ silent: true });
     } catch (err) {
-      console.error(err);
-      toast.error(getErrorMessage(err, 'No se pudo reenviar el QR.'));
+      toast.error(err.response?.data?.error?.message || 'Error al reenviar código QR');
     } finally {
       setResendingId(null);
+      setResendTarget(null);
+    }
+  };
+
+  const handleReject = async (e) => {
+    e.preventDefault();
+    if (!rejectTarget) return;
+    try {
+      setIsRejecting(true);
+      await api.patch(`/api/events/${eventId}/registrations/${rejectTarget.id}/reject`, { notes: rejectNotes });
+      toast.success('Inscripción rechazada exitosamente');
+      setRejectTarget(null);
+      setRejectNotes('');
+      fetchData();
+    } catch (err) {
+      toast.error(err.response?.data?.error?.message || 'Error al rechazar la inscripción');
+    } finally {
+      setIsRejecting(false);
+    }
+  };
+
+  const handleEditEmail = async (e) => {
+    e.preventDefault();
+    if (!editEmailTarget || !newEmail || !newEmail.includes('@')) {
+      toast.error('Ingresá un correo válido');
+      return;
+    }
+    try {
+      setIsEditingEmail(true);
+      await api.patch(`/api/events/${eventId}/registrations/${editEmailTarget.id}/email`, { email: newEmail });
+      toast.success('Correo actualizado exitosamente');
+      setEditEmailTarget(null);
+      setNewEmail('');
+      fetchData();
+    } catch (err) {
+      toast.error(err.response?.data?.error?.message || 'Error al actualizar el correo');
+    } finally {
+      setIsEditingEmail(false);
     }
   };
 
@@ -544,6 +588,22 @@ export default function EventDashboardPage() {
                                     <span className="hidden lg:inline text-[13px] font-semibold">QR</span>
                                   </Button>
                                 )}
+                                <DropdownMenu
+                                  trigger={
+                                    <Button variant="secondary" size="compact" className="h-9 w-9 p-0 rounded-[8px] bg-[#25292B] hover:bg-[#303538] border-[#303538] text-[#929A9D] flex items-center justify-center">
+                                      <MoreVertical size={16} />
+                                    </Button>
+                                  }
+                                >
+                                  {user?.role === 'owner' && (
+                                    <DropdownItem icon={Mail} onClick={() => setEditEmailTarget(reg)}>Editar Correo</DropdownItem>
+                                  )}
+                                  {reg.payment_status !== 'failed' && (
+                                    <DropdownItem icon={XCircle} onClick={() => setRejectTarget(reg)}>
+                                      <span className="text-semantic-error">Rechazar</span>
+                                    </DropdownItem>
+                                  )}
+                                </DropdownMenu>
                               </div>
                             </td>
                           )}
@@ -633,6 +693,58 @@ export default function EventDashboardPage() {
             onClose={() => setResendTarget(null)}
           />
         )}
+
+        <Dialog
+          isOpen={!!rejectTarget}
+          onClose={() => { setRejectTarget(null); setRejectNotes(''); }}
+          title="Rechazar Inscripción"
+        >
+          <form onSubmit={handleReject} className="space-y-4">
+            <p className="text-sm text-text-secondary">
+              ¿Estás seguro que querés rechazar la inscripción de <span className="font-semibold text-text-primary">{rejectTarget?.full_name}</span>?
+              Esta acción marcará la inscripción como fallida.
+            </p>
+            <div className="space-y-2">
+              <label className="text-xs font-medium text-text-secondary uppercase tracking-wider">Motivo (Opcional)</label>
+              <textarea
+                value={rejectNotes}
+                onChange={(e) => setRejectNotes(e.target.value)}
+                placeholder="Ej: Pago no recibido, spam..."
+                className="w-full h-24 bg-surface-input border border-border-input rounded-xl px-4 py-3 text-sm text-text-primary focus:outline-none focus:border-brand-green focus:ring-1 focus:ring-brand-green/30 resize-none"
+              />
+            </div>
+            <div className="flex justify-end gap-3 pt-2">
+              <Button type="button" variant="ghost" onClick={() => { setRejectTarget(null); setRejectNotes(''); }}>Cancelar</Button>
+              <Button type="submit" variant="primary" className="bg-semantic-error hover:bg-semantic-error/90 text-white border-none" isLoading={isRejecting}>Rechazar Inscripción</Button>
+            </div>
+          </form>
+        </Dialog>
+
+        <Dialog
+          isOpen={!!editEmailTarget}
+          onClose={() => { setEditEmailTarget(null); setNewEmail(''); }}
+          title="Editar Correo del Participante"
+        >
+          <form onSubmit={handleEditEmail} className="space-y-4">
+            <div className="p-3 bg-semantic-info/10 text-semantic-info rounded-lg text-sm border border-semantic-info/20 mb-4">
+              <strong>Atención:</strong> Si esta inscripción ya estaba pagada, se enviará el código QR automáticamente al nuevo correo ingresado.
+            </div>
+            <div className="space-y-2">
+              <label className="text-xs font-medium text-text-secondary uppercase tracking-wider">Nuevo Correo</label>
+              <Input
+                type="email"
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
+                placeholder={editEmailTarget?.email}
+                required
+              />
+            </div>
+            <div className="flex justify-end gap-3 pt-2">
+              <Button type="button" variant="ghost" onClick={() => { setEditEmailTarget(null); setNewEmail(''); }}>Cancelar</Button>
+              <Button type="submit" variant="primary" isLoading={isEditingEmail}>Guardar</Button>
+            </div>
+          </form>
+        </Dialog>
         
         <PaymentConfirmationModal
           isOpen={!!confirmPaymentTarget}

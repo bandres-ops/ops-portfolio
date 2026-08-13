@@ -18,6 +18,8 @@ const {
   uploadEventLogo,
   auditMedicalReveal,
   getEventAuditLogs,
+  rejectRegistration,
+  updateRegistrationEmail,
 } = require('../controllers/adminController');
 const {
   getVendorProfile,
@@ -111,7 +113,25 @@ router.post('/:eventId/cashless/vendors', requirePermission(PERMISSIONS.EVENT_FO
 router.delete('/:eventId/cashless/vendors/:vendorId', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), deleteVendor);
 router.get('/:eventId/scanner/cashless/profile', requireStaffAccess, getVendorProfile);
 router.post('/:eventId/scanner/cashless/charge', requireStaffAccess, chargeWallet);
-router.delete('/:eventId/registrations/:regId', requirePermission(PERMISSIONS.REGISTRATIONS_CANCEL), validateRequest(cancelRegistrationValidation), cancelRegistration);
+
+router.patch(
+  '/:eventId/registrations/:id/cancel',
+  requirePermission(PERMISSIONS.REGISTRATIONS_CANCEL),
+  validateRequest(cancelRegistrationValidation),
+  cancelRegistration
+);
+
+router.patch(
+  '/:eventId/registrations/:id/reject',
+  requirePermission(PERMISSIONS.REGISTRATIONS_UPDATE),
+  rejectRegistration
+);
+
+router.patch(
+  '/:eventId/registrations/:id/email',
+  updateRegistrationEmail
+);
+
 router.delete('/:eventId/registrations/:regId/delete', requirePermission(PERMISSIONS.REGISTRATIONS_CANCEL), validateRequest(cancelRegistrationValidation), deleteRegistration);
 router.get('/:eventId/form-schema', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), validateRequest(getEventFormSchemaValidation), getEventRegistrationFormSchema);
 router.put('/:eventId/form-schema', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), validateRequest(updateEventFormSchemaValidation), updateEventRegistrationFormSchema);

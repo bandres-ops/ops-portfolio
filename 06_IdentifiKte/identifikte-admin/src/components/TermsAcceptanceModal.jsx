@@ -45,9 +45,9 @@ export function TermsAcceptanceModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-      <div className="bg-[#151719] border border-border-strong rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl relative">
-        <div className="p-8 space-y-6">
+    <div className="fixed inset-0 z-40 flex flex-col items-center justify-center bg-black/80 backdrop-blur-sm px-4 pb-4 pt-20">
+      <div className="bg-[#151719] border border-border-strong rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl relative max-h-full flex flex-col">
+        <div className="p-8 space-y-6 overflow-y-auto custom-scrollbar">
           <div className="flex flex-col items-center text-center space-y-4">
             <div className="w-16 h-16 bg-[#00E887]/10 rounded-full flex items-center justify-center">
               <Shield className="text-[#00E887]" size={32} />

@@ -16,8 +16,8 @@ export default function LegalModal({ isOpen, onClose, defaultTab = 'terms', onAc
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/80 backdrop-blur-sm p-2 sm:p-4">
-      <div className="bg-[#151719] border border-border-strong rounded-2xl w-full max-w-4xl h-[95vh] sm:h-[90vh] flex flex-col shadow-2xl relative overflow-hidden">
+    <div className="fixed inset-0 z-[99999] flex flex-col items-center justify-center bg-black/80 backdrop-blur-sm px-2 pb-2 pt-16 sm:px-4 sm:pb-4 sm:pt-20">
+      <div className="bg-[#151719] border border-border-strong rounded-2xl w-full max-w-4xl h-full max-h-[calc(100vh-5rem)] sm:max-h-[calc(100vh-6rem)] flex flex-col shadow-2xl relative overflow-hidden">
         
         {/* Header con Pestañas y Botón Cerrar */}
         <div className="flex items-center justify-between border-b border-border-strong px-3 sm:px-4 pt-3 sm:pt-4 bg-[#151719] shrink-0">

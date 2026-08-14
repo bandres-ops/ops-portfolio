@@ -439,12 +439,9 @@ export default function StaffScannerPage() {
         
         {/* HEADER */}
         <div className="absolute top-0 left-0 right-0 z-50 flex items-center justify-between px-4 py-4 pointer-events-auto bg-gradient-to-b from-black/70 to-transparent">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 flex items-center justify-center">
-              <img src={logo} alt="IDENTIFIKTE logo" className="w-full h-full object-contain" />
+            <div className="flex items-center bg-black/40 backdrop-blur-md py-2 px-4 rounded-full border border-white/10">
+              <img src="/identifikte-logo-blanco.svg" alt="IDENTIFIKTE logo" className="h-4 w-auto object-contain" />
             </div>
-            <BrandLogo className="text-sm drop-shadow-md text-white" />
-          </div>
 
           <div className="flex items-center gap-3">
             <button 

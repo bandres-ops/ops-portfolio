@@ -222,11 +222,12 @@ export const Sidebar = ({ eventId, className = '' }) => {
         </button>
 
         {/* ── Brand ── */}
-        <div className={`flex items-center gap-3 p-5 pb-4 ${isCollapsed ? 'justify-center px-3' : ''}`}>
-          <img src={logo} alt="IdentifiKTe" className="w-10 h-10 shrink-0 drop-shadow-md" />
-          {!isCollapsed && (
-            <BrandLogo className="text-xl" />
-          )}
+        <div className={`flex items-center p-5 pb-4 ${isCollapsed ? 'justify-center px-3' : 'gap-3'}`}>
+          <img 
+            src={isCollapsed ? "/identifikte-isotipo.svg" : "/identifikte-logo-blanco.svg"} 
+            alt="IdentifiKTe" 
+            className={isCollapsed ? "w-10 h-10 shrink-0 drop-shadow-md" : "h-6 w-auto shrink-0 drop-shadow-md"} 
+          />
         </div>
 
         {/* ── Workspace / User ── */}

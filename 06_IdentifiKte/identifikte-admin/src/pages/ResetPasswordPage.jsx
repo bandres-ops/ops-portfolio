@@ -88,7 +88,7 @@ export default function ResetPasswordPage() {
           <img 
             src="/identifikte-logo-blanco.svg" 
             alt="IdentifiKTe Logo" 
-            className="w-[380px] lg:w-[480px] xl:w-[560px] h-auto object-contain -mb-12 md:-mb-16 origin-left relative z-0 pointer-events-none"
+            className="w-[220px] md:w-[280px] h-auto object-contain origin-left relative z-0 pointer-events-none mb-6"
             style={{ filter: 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.24))' }}
           />
           <h2 className="relative z-10 text-[30px] xl:text-[34px] font-[700] tracking-tight text-[#F4F6F5] leading-snug mb-4 max-w-[430px]">
@@ -112,7 +112,7 @@ export default function ResetPasswordPage() {
             <img 
               src="/identifikte-logo-blanco.svg" 
               alt="IdentifiKTe Logo" 
-              className="w-[260px] sm:w-[340px] h-auto object-contain -mb-8 relative z-0 pointer-events-none"
+              className="w-[200px] sm:w-[240px] h-auto object-contain relative z-0 pointer-events-none"
               style={{ filter: 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.24))' }}
             />
           </div>

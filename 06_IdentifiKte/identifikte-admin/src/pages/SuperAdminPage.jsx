@@ -80,6 +80,14 @@ export default function SuperAdminPage() {
 
   useEffect(() => {
     void loadData();
+    
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('action') === 'create-event') {
+      setIsCreateOpen(true);
+      // Clean up URL without reloading
+      const newUrl = window.location.pathname;
+      window.history.replaceState({}, document.title, newUrl);
+    }
   }, [loadData]);
 
   const formatMoney = (n, currency = 'ARS') => {

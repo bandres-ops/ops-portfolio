@@ -335,8 +335,9 @@ export default function EventDashboardPage() {
       <main className="flex-1 min-w-0 p-5 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
         
         {/* ── Header ── */}
-        <PageHeader
-          title="Inscripciones"
+        <div data-tour="step-7">
+          <PageHeader
+            title="Inscripciones"
           subtitle="Gestión de asistentes del evento"
           actions={
             <div className="flex items-center gap-3">
@@ -387,6 +388,7 @@ export default function EventDashboardPage() {
             </div>
           }
         />
+        </div>
 
         {/* ── Metrics ── */}
         {stats && (

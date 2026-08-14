@@ -5,6 +5,7 @@ import { useToast } from '../context/ToastContext';
 import { Loader2, Eye, EyeOff } from 'lucide-react';
 import { SEO } from '../components/ui/SEO';
 import { BrandLogo } from '../components/ui/BrandLogo';
+import LegalModal from '../components/legal/LegalModal';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -14,6 +15,7 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [legalModal, setLegalModal] = useState({ isOpen: false, tab: 'terms' });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -198,15 +200,21 @@ export default function LoginPage() {
         {/* Footer global anclado al bottom del lado derecho */}
         <div className="absolute bottom-6 w-full px-6 text-center lg:text-right lg:right-12 lg:px-0 space-y-2">
           <div className="flex items-center justify-center lg:justify-end gap-4 text-[12px] font-medium text-[#929A9D]">
-            <a href="/legal/terms" target="_blank" rel="noopener noreferrer" className="hover:text-[#00E887] transition-colors">Términos y Condiciones</a>
+            <button onClick={() => setLegalModal({ isOpen: true, tab: 'terms' })} className="hover:text-[#00E887] transition-colors">Términos y Condiciones</button>
             <span>•</span>
-            <a href="/legal/privacy" target="_blank" rel="noopener noreferrer" className="hover:text-[#00E887] transition-colors">Política de Privacidad</a>
+            <button onClick={() => setLegalModal({ isOpen: true, tab: 'privacy' })} className="hover:text-[#00E887] transition-colors">Política de Privacidad</button>
           </div>
           <p className="text-[12px] font-medium text-[#687176]">
             © {new Date().getFullYear()} IdentifiKte. Todos los derechos reservados.
           </p>
         </div>
       </div>
+
+      <LegalModal 
+        isOpen={legalModal.isOpen} 
+        onClose={() => setLegalModal({ ...legalModal, isOpen: false })} 
+        defaultTab={legalModal.tab}
+      />
     </div>
   );
 }

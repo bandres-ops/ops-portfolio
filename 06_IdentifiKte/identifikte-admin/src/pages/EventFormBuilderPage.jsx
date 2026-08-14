@@ -383,7 +383,7 @@ export default function EventFormBuilderPage() {
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_400px] xl:grid-cols-[1fr_450px] gap-8 items-start mb-12">
           
           {/* LEFT: Builder */}
-          <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-6" data-tour="step-5">
             {schema.sections.map((section, sIndex) => (
               <div key={section.id} className="bg-surface-elevated border border-border-default rounded-xl overflow-hidden flex flex-col shadow-sm">
                 

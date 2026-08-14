@@ -87,7 +87,7 @@ export default function OrgIdentityPage() {
   if (loading) return <div className="p-8 space-y-6"><Skeleton className="h-8 w-48" /><div className="space-y-4"><Skeleton className="h-32 w-full" /><Skeleton className="h-12 w-full" /></div></div>;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-tour="step-1">
       <PageErrorBanner message={error} onRetry={loadBranding} />
       
       <div className="space-y-4">

@@ -61,8 +61,105 @@ export default function OnboardingOverlay() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [isCelebrating, setIsCelebrating] = useState(false);
+  
+  const [targetRect, setTargetRect] = useState(null);
+  const [popoverStyle, setPopoverStyle] = useState({});
 
   const currentStepData = useMemo(() => STEPS.find(s => s.step === currentStep), [currentStep]);
+
+  useEffect(() => {
+    if (!isActive) return;
+    
+    const updatePosition = () => {
+      const el = document.querySelector(`[data-tour="step-${currentStep}"]`);
+      if (el) {
+        const rect = el.getBoundingClientRect();
+        // Solo actualizar si las medidas son válidas y están visibles
+        if (rect.width > 0 && rect.height > 0) {
+          setTargetRect({
+            top: rect.top,
+            left: rect.left,
+            width: rect.width,
+            height: rect.height,
+            bottom: rect.bottom,
+            right: rect.right
+          });
+          return;
+        }
+      }
+      setTargetRect(null);
+    };
+
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    
+    const observer = new MutationObserver(updatePosition);
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true });
+
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+      observer.disconnect();
+    };
+  }, [isActive, currentStep]);
+
+  useEffect(() => {
+    if (!targetRect) {
+      setPopoverStyle({
+        top: '50%',
+        left: '50%',
+        transform: 'translate(-50%, -50%)',
+        position: 'fixed'
+      });
+      return;
+    }
+
+    const PADDING = 16;
+    const POPOVER_WIDTH = 380;
+    const POPOVER_HEIGHT = 260; // aprox
+
+    const spaceBelow = window.innerHeight - targetRect.bottom;
+    const spaceRight = window.innerWidth - targetRect.right;
+    const spaceLeft = targetRect.left;
+
+    let style = { position: 'fixed', transform: 'none' };
+
+    if (window.innerWidth < 768) {
+       style = { bottom: '16px', left: '16px', right: '16px', position: 'fixed' };
+    } else if (spaceRight > POPOVER_WIDTH + PADDING) {
+      // Posición preferida: A la derecha
+      style.top = Math.max(PADDING, targetRect.top);
+      // Evitar que se caiga de la pantalla por abajo
+      if (style.top + POPOVER_HEIGHT > window.innerHeight - PADDING) {
+        style.top = window.innerHeight - POPOVER_HEIGHT - PADDING;
+      }
+      style.left = targetRect.right + PADDING;
+    } else if (spaceLeft > POPOVER_WIDTH + PADDING) {
+      // A la izquierda
+      style.top = Math.max(PADDING, targetRect.top);
+      if (style.top + POPOVER_HEIGHT > window.innerHeight - PADDING) {
+        style.top = window.innerHeight - POPOVER_HEIGHT - PADDING;
+      }
+      style.left = targetRect.left - POPOVER_WIDTH - PADDING;
+    } else if (spaceBelow > POPOVER_HEIGHT + PADDING) {
+      // Abajo
+      style.top = targetRect.bottom + PADDING;
+      let left = targetRect.left + (targetRect.width / 2) - (POPOVER_WIDTH / 2);
+      if (left < PADDING) left = PADDING;
+      if (left + POPOVER_WIDTH > window.innerWidth - PADDING) {
+        left = window.innerWidth - POPOVER_WIDTH - PADDING;
+      }
+      style.left = left;
+    } else {
+      // Fallback a centrado si no hay espacio real en ningún lado (ej: elemento gigante)
+      style.top = '50%';
+      style.left = '50%';
+      style.transform = 'translate(-50%, -50%)';
+    }
+    
+    setPopoverStyle(style);
+  }, [targetRect]);
 
   if (!isActive || !currentStepData) return null;
 
@@ -81,83 +178,120 @@ export default function OnboardingOverlay() {
 
     if (currentStepData.route) {
       const path = currentStepData.route(user);
-      if (path) navigate(path);
+      if (path && window.location.pathname !== path && window.location.pathname + window.location.search !== path) {
+        navigate(path);
+      } else {
+        // En la misma página
+        navigate(path);
+      }
     }
   };
 
   return (
-    <div className="fixed bottom-4 right-4 md:bottom-8 md:right-8 z-[100] animate-in slide-in-from-bottom-4 fade-in duration-300">
-      <div className="bg-white dark:bg-[#151719] rounded-2xl shadow-2xl border border-gray-100 dark:border-white/10 w-[calc(100vw-2rem)] md:w-96 overflow-hidden relative">
-        
-        {isCelebrating && (
-          <div className="absolute inset-0 bg-[#151719] z-10 flex flex-col items-center justify-center animate-in fade-in zoom-in duration-300">
-            <PartyPopper className="w-16 h-16 text-[#00E887] mb-4 animate-bounce" />
-            <h3 className="text-xl font-bold text-white mb-2">¡Felicitaciones!</h3>
-            <p className="text-[#929A9D] text-center px-4">Has completado la configuración inicial. ¡Éxitos con tu evento!</p>
-          </div>
-        )}
-
-        {/* Progress bar */}
-        <div className="h-1.5 w-full bg-gray-100 dark:bg-white/10">
+    <>
+      {/* Target Highlight Overlay */}
+      <div 
+        className="fixed inset-0 z-[100] pointer-events-none transition-all duration-300"
+        style={{
+          background: targetRect ? 'transparent' : 'rgba(0,0,0,0.6)',
+        }}
+      >
+        {targetRect && (
           <div 
-            className="h-full bg-blue-600 dark:bg-[#00E887] transition-all duration-300" 
-            style={{ width: `${progress}%` }}
+            className="absolute rounded-xl pointer-events-none transition-all duration-300"
+            style={{
+              top: targetRect.top - 8,
+              left: targetRect.left - 8,
+              width: targetRect.width + 16,
+              height: targetRect.height + 16,
+              boxShadow: '0 0 0 9999px rgba(0,0,0,0.7), 0 0 0 2px #00E887',
+              zIndex: 100,
+            }}
           />
-        </div>
+        )}
+      </div>
 
-        <div className="p-5">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-bold text-blue-600 dark:text-[#00E887] uppercase tracking-wider">
-              Paso {currentStep} de {STEPS.length}
-            </span>
-            <div className="flex items-center gap-1">
-              <button 
-                onClick={pauseOnboarding}
-                className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-white transition-colors"
-                title="Pausar guía (puedes retomarla luego)"
+      {/* Popover Panel */}
+      <div 
+        className="z-[101] animate-in fade-in zoom-in-95 duration-300 w-[calc(100vw-2rem)] md:w-[380px]"
+        style={{ ...popoverStyle, transition: 'top 0.3s, left 0.3s, transform 0.3s' }}
+      >
+        <div className="bg-[#151719] rounded-2xl shadow-2xl border border-white/10 overflow-hidden relative flex flex-col">
+          
+          {isCelebrating && (
+            <div className="absolute inset-0 bg-[#151719] z-10 flex flex-col items-center justify-center animate-in fade-in zoom-in duration-300">
+              <PartyPopper className="w-16 h-16 text-[#00E887] mb-4 animate-bounce" />
+              <h3 className="text-xl font-bold text-[#F4F6F5] mb-2">¡Felicitaciones!</h3>
+              <p className="text-[#929A9D] text-center px-4">Has completado la configuración inicial. ¡Éxitos con tu evento!</p>
+            </div>
+          )}
+
+          {/* Progress bar */}
+          <div className="h-1.5 w-full bg-white/5">
+            <div 
+              className="h-full bg-[#00E887] transition-all duration-300" 
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+
+          <div className="p-5">
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <div className="w-2 h-2 rounded-full bg-[#00E887] animate-pulse"></div>
+                <span className="text-xs font-bold text-[#00E887] uppercase tracking-wider">
+                  CONFIGURACIÓN GUIADA • {currentStep}/{STEPS.length}
+                </span>
+              </div>
+              <div className="flex items-center gap-1">
+                <button 
+                  onClick={pauseOnboarding}
+                  className="p-1.5 text-[#929A9D] hover:text-[#F4F6F5] hover:bg-white/10 rounded-lg transition-colors"
+                  title="Pausar y ocultar guía (puedes retomarla luego)"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <h3 className="text-lg font-bold text-[#F4F6F5] mb-2 flex items-center gap-2 tracking-tight">
+              {currentStepData.title}
+              {isCompleted && <CheckCircle className="w-5 h-5 text-[#00E887]" />}
+            </h3>
+            
+            <p className="text-sm text-[#929A9D] mb-5 leading-relaxed">
+              {currentStepData.description}
+            </p>
+
+            <div className="flex flex-col gap-3 mb-4">
+              <button
+                onClick={handleAction}
+                className="w-full py-2.5 px-4 bg-[#00E887] hover:bg-[#00c572] text-[#0B0D0E] rounded-xl text-sm font-bold transition-colors shadow-sm"
               >
-                <X className="w-5 h-5" />
+                {currentStepData.actionText}
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between pt-4 border-t border-white/10">
+              <button
+                onClick={prevStep}
+                disabled={currentStep === 1}
+                className="flex items-center gap-1 text-sm font-semibold text-[#929A9D] hover:text-[#F4F6F5] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                Anterior
+              </button>
+              
+              <button
+                onClick={nextStep}
+                className="flex items-center gap-1 text-sm font-semibold text-[#F4F6F5] hover:text-[#00E887] transition-colors"
+              >
+                {currentStep === STEPS.length ? 'Finalizar' : 'Siguiente Paso'}
+                {currentStep < STEPS.length && <ChevronRight className="w-4 h-4" />}
               </button>
             </div>
           </div>
-
-          <h3 className="text-lg font-bold text-gray-900 dark:text-[#F4F6F5] mb-2 flex items-center gap-2">
-            {currentStepData.title}
-            {isCompleted && <CheckCircle className="w-5 h-5 text-[#00E887]" />}
-          </h3>
-          <p className="text-sm text-gray-600 dark:text-[#929A9D] mb-5">
-            {currentStepData.description}
-          </p>
-
-          <div className="flex items-center gap-3 mb-4">
-            <button
-              onClick={handleAction}
-              className="flex-1 py-2.5 px-4 bg-blue-600 hover:bg-blue-700 dark:bg-[#00E887] dark:hover:bg-[#00c572] dark:text-[#0B0D0E] text-white rounded-lg text-sm font-bold transition-colors"
-            >
-              {currentStepData.actionText}
-            </button>
-          </div>
-
-          <div className="flex items-center justify-between pt-4 border-t border-gray-100 dark:border-white/10">
-            <button
-              onClick={prevStep}
-              disabled={currentStep === 1}
-              className="flex items-center gap-1 text-sm font-medium text-gray-500 hover:text-gray-700 dark:text-[#929A9D] dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              <ChevronLeft className="w-4 h-4" />
-              Anterior
-            </button>
-            
-            <button
-              onClick={nextStep}
-              className="flex items-center gap-1 text-sm font-medium text-gray-900 dark:text-white hover:text-blue-600 dark:hover:text-[#00E887] transition-colors"
-            >
-              {currentStep === STEPS.length ? 'Finalizar' : 'Siguiente'}
-              {currentStep < STEPS.length && <ChevronRight className="w-4 h-4" />}
-            </button>
-          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }

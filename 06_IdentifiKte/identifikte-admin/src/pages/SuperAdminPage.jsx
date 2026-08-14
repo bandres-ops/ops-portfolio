@@ -111,7 +111,7 @@ export default function SuperAdminPage() {
           title="Dashboard"
           subtitle="Resumen global de todos los eventos"
           actions={
-            <Button variant="primary" leftIcon={<Plus size={16} />} onClick={() => setIsCreateOpen(true)}>
+            <Button variant="primary" leftIcon={<Plus size={16} />} onClick={() => setIsCreateOpen(true)} data-tour="step-4">
               Crear evento
             </Button>
           }
@@ -155,7 +155,7 @@ export default function SuperAdminPage() {
               title="Sin eventos"
               message="Aún no se ha creado ningún evento. Creá uno con el botón de arriba."
               action={
-                <Button variant="primary" leftIcon={<Plus size={16} />} onClick={() => setIsCreateOpen(true)}>
+                <Button variant="primary" leftIcon={<Plus size={16} />} onClick={() => setIsCreateOpen(true)} data-tour="step-4">
                   Crear evento
                 </Button>
               }

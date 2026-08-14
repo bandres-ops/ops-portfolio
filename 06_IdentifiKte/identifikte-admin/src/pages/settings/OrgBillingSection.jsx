@@ -188,7 +188,7 @@ export default function OrgBillingPage() {
       </div>
 
       {/* Available Plans */}
-      <div className="space-y-4">
+      <div className="space-y-4" data-tour="step-2">
         <h3 className="text-lg font-bold text-text-primary flex items-center gap-2">
           <CreditCard className="text-brand-green" size={20} /> Planes y Upgrades
         </h3>
@@ -266,7 +266,7 @@ export default function OrgBillingPage() {
       </div>
 
       {/* Mercado Pago Connect */}
-      <div id="mercadopago" className="space-y-4 pt-4">
+      <div id="mercadopago" className="space-y-4 pt-4" data-tour="step-3">
         <h3 className="text-lg font-bold text-text-primary flex items-center gap-2">
           <Link className="text-brand-green" size={20} /> Pasarela de Pagos (Mercado Pago)
         </h3>

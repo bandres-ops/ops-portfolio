@@ -132,6 +132,7 @@ export default function StaffManagementPage() {
                   variant="primary"
                   leftIcon={<Plus size={16} />}
                   onClick={() => setIsAddOpen(true)}
+                  data-tour="step-6"
                 >
                   Agregar Staff
                 </Button>

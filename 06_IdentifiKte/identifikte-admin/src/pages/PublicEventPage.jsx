@@ -37,6 +37,7 @@ import { Button } from '../components/ui/Button';
 import { SEO } from '../components/ui/SEO';
 import { BrandLogo } from '../components/ui/BrandLogo';
 import logo from '../assets/logo.svg';
+import LegalModal from '../components/legal/LegalModal';
 
 const formatMoney = (value, currency = 'ARS') => {
   const locales = { ARS: 'es-AR', MXN: 'es-MX', COP: 'es-CO', CLP: 'es-CL', USD: 'en-US', EUR: 'es-ES' };
@@ -147,6 +148,9 @@ export default function PublicEventPage() {
   const [pollingCount, setPollingCount] = useState(0);
   const [registrationId, setRegistrationId] = useState(null);
   const [rawMpStatus, setRawMpStatus] = useState(null);
+  
+  const [countdown, setCountdown] = useState(null);
+  const [legalModal, setLegalModal] = useState({ isOpen: false, tab: 'terms' });
   
   const [couponCode, setCouponCode] = useState('');
   const [validatingCoupon, setValidatingCoupon] = useState(false);
@@ -538,11 +542,12 @@ export default function PublicEventPage() {
     );
   }
 
+  const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
   const getFullLogoUrl = (url) => {
     if (!url) return '';
     if (url.startsWith('/')) {
-      const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-      return `${baseUrl}${url}`;
+      return `${API_URL}${url}`;
     }
     return url;
   };
@@ -989,12 +994,18 @@ export default function PublicEventPage() {
       
       <footer className="py-8 text-center text-xs font-bold tracking-widest text-text-tertiary relative z-10 opacity-70">
         <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 mb-4 text-[10px] uppercase">
-          <a href="/legal/terms" target="_blank" rel="noopener noreferrer" className="hover:text-text-secondary transition-colors">Términos y Condiciones</a>
+          <button onClick={() => setLegalModal({ isOpen: true, tab: 'terms' })} className="hover:text-text-secondary transition-colors">Términos y Condiciones</button>
           <span className="hidden sm:inline">•</span>
-          <a href="/legal/privacy" target="_blank" rel="noopener noreferrer" className="hover:text-text-secondary transition-colors">Política de Privacidad</a>
+          <button onClick={() => setLegalModal({ isOpen: true, tab: 'privacy' })} className="hover:text-text-secondary transition-colors">Política de Privacidad</button>
         </div>
         <p className="uppercase">Potenciado por <strong className="text-text-secondary tracking-wider"><BrandLogo /></strong></p>
       </footer>
+      
+      <LegalModal 
+        isOpen={legalModal.isOpen} 
+        onClose={() => setLegalModal({ ...legalModal, isOpen: false })} 
+        defaultTab={legalModal.tab}
+      />
     </div>
   );
 }

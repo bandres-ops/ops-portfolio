@@ -5,6 +5,7 @@ import { useToast } from '../context/ToastContext';
 import api from '../services/api';
 import { Shield, FileText, Check } from 'lucide-react';
 import { Button } from './ui/Button';
+import LegalModal from './legal/LegalModal';
 
 export function TermsAcceptanceModal() {
   const { user } = useAuth();
@@ -14,6 +15,7 @@ export function TermsAcceptanceModal() {
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [legalModal, setLegalModal] = useState({ isOpen: false, tab: 'terms' });
 
   // If user doesn't exist, already accepted, or is currently viewing the legal pages, don't block
   if (!user || user.termsAccepted || location.pathname.startsWith('/legal/')) return null;
@@ -71,9 +73,13 @@ export function TermsAcceptanceModal() {
               </div>
               <div className="flex-1">
                 <p className="text-sm text-[#F4F6F5] font-medium">Acepto los Términos y Condiciones</p>
-                <a href="/legal/terms" target="_blank" rel="noopener noreferrer" className="text-xs text-[#00E887] hover:underline flex items-center gap-1 mt-1">
-                  <FileText size={12} /> Leer Términos y Condiciones (abre en nueva pestaña)
-                </a>
+                <button 
+                  type="button"
+                  onClick={(e) => { e.preventDefault(); setLegalModal({ isOpen: true, tab: 'terms' }); }}
+                  className="text-xs text-[#00E887] hover:underline flex items-center gap-1 mt-1"
+                >
+                  <FileText size={12} /> Leer Términos y Condiciones
+                </button>
               </div>
             </label>
 
@@ -93,9 +99,13 @@ export function TermsAcceptanceModal() {
               </div>
               <div className="flex-1">
                 <p className="text-sm text-[#F4F6F5] font-medium">Acepto la Política de Privacidad</p>
-                <a href="/legal/privacy" target="_blank" rel="noopener noreferrer" className="text-xs text-[#00E887] hover:underline flex items-center gap-1 mt-1">
-                  <FileText size={12} /> Leer Política de Privacidad (abre en nueva pestaña)
-                </a>
+                <button 
+                  type="button"
+                  onClick={(e) => { e.preventDefault(); setLegalModal({ isOpen: true, tab: 'privacy' }); }}
+                  className="text-xs text-[#00E887] hover:underline flex items-center gap-1 mt-1"
+                >
+                  <FileText size={12} /> Leer Política de Privacidad
+                </button>
               </div>
             </label>
           </div>
@@ -112,6 +122,17 @@ export function TermsAcceptanceModal() {
           </div>
         </div>
       </div>
+
+      <LegalModal 
+        isOpen={legalModal.isOpen} 
+        onClose={() => setLegalModal({ ...legalModal, isOpen: false })} 
+        defaultTab={legalModal.tab}
+        showAcceptButton={true}
+        onAccept={() => {
+          if (legalModal.tab === 'terms') setAcceptedTerms(true);
+          if (legalModal.tab === 'privacy') setAcceptedPrivacy(true);
+        }}
+      />
     </div>
   );
 }

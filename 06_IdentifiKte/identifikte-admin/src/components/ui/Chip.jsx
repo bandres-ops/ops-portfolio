@@ -6,8 +6,8 @@ export const Chip = forwardRef(
       'inline-flex items-center justify-center rounded-full border px-3 py-1 text-sm font-medium transition-all duration-fast ease-standard outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none gap-2';
 
     const stateClasses = active
-      ? 'bg-brand-primary text-text-inverse border-transparent'
-      : 'bg-surface-elevated text-text-primary border-border-default hover:bg-surface-overlay';
+      ? 'bg-brand-primary text-text-on-brand border-transparent'
+      : 'bg-surface-elevated text-text-primary border-border hover:bg-surface-overlay';
 
     return (
       <button ref={ref} className={`${baseClasses} ${stateClasses} ${className}`} {...props}>

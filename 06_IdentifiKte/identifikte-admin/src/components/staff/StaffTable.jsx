@@ -26,7 +26,7 @@ export default function StaffTable({
 
   if (staffList.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-64 text-text-tertiary text-center">
+      <div className="flex flex-col items-center justify-center h-64 text-text-muted text-center">
         <EmptyState icon={Users} title="Sin staff" message="No hay miembros de staff asignados a este evento." />
       </div>
     );
@@ -38,7 +38,7 @@ export default function StaffTable({
       className="p-0 overflow-auto min-h-[400px] max-h-[calc(100vh-250px)]"
     >
       <table className="w-full text-sm text-left text-text-secondary">
-        <thead className="text-xs text-text-tertiary uppercase bg-surface-elevated/90 backdrop-blur-md border-b border-border-default sticky top-0 z-10">
+        <thead className="text-xs text-text-muted uppercase bg-surface-elevated/90 backdrop-blur-md border-b border-border sticky top-0 z-10">
           <tr>
             <th className="px-6 py-4 font-medium">Miembro</th>
             <th className="px-6 py-4 font-medium">Rol</th>
@@ -47,7 +47,7 @@ export default function StaffTable({
             {showActions && <th className="px-6 py-4 font-medium text-right">Acciones</th>}
           </tr>
         </thead>
-        <tbody className="divide-y divide-border-subtle bg-surface-base">
+        <tbody className="divide-y divide-border-subtle bg-background">
           {rowVirtualizer.getVirtualItems().length > 0 && (
             <tr style={{ height: `${rowVirtualizer.getVirtualItems()[0].start}px` }} />
           )}
@@ -125,7 +125,7 @@ const StaffRow = memo(function StaffRow({ staff, onEdit, onDeactivate, onReactiv
       <td className="px-6 py-4 hidden md:table-cell">
         <div className="flex flex-wrap gap-1 max-w-[300px]">
           {activePermissions.length === 0 ? (
-            <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-surface-overlay text-text-tertiary border border-border-default">
+            <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-surface text-text-muted border border-border">
               Sin permisos
             </span>
           ) : isAllAccess ? (
@@ -134,7 +134,7 @@ const StaffRow = memo(function StaffRow({ staff, onEdit, onDeactivate, onReactiv
             </span>
           ) : (
             activePermissions.map((perm) => (
-              <span key={perm} className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-surface-base text-text-secondary border border-border-light whitespace-nowrap">
+              <span key={perm} className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-background text-text-secondary border border-border-light whitespace-nowrap">
                 {perm}
               </span>
             ))
@@ -163,7 +163,7 @@ const StaffRow = memo(function StaffRow({ staff, onEdit, onDeactivate, onReactiv
                   id={`btn-deactivate-staff-${staff.id}`}
                   variant="ghost"
                   size="compact"
-                  className="text-semantic-error hover:bg-semantic-error/10"
+                  className="text-danger hover:bg-semantic-error/10"
                   title="Desactivar acceso"
                   onClick={() => onDeactivate(staff)}
                 >
@@ -176,7 +176,7 @@ const StaffRow = memo(function StaffRow({ staff, onEdit, onDeactivate, onReactiv
                   id={`btn-reactivate-staff-${staff.id}`}
                   variant="ghost"
                   size="compact"
-                  className="text-semantic-success hover:bg-semantic-success/10"
+                  className="text-success hover:bg-semantic-success/10"
                   title="Reactivar acceso"
                   onClick={() => onReactivate(staff)}
                 >

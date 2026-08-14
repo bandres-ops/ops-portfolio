@@ -14,7 +14,7 @@ export const SidebarItem = ({ active, icon: Icon, label, statusDot, ...props }) 
     <button
       className={cn(
         "flex w-full items-center gap-3 px-6 py-2 transition-colors duration-fast ease-standard focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus focus-visible:ring-inset",
-        active ? "bg-surface-overlay text-brand-primary font-medium" : "text-text-secondary hover:bg-surface-overlay/50 hover:text-text-primary"
+        active ? "bg-surface text-brand-primary font-medium" : "text-text-secondary hover:bg-surface-overlay/50 hover:text-text-primary"
       )}
       aria-current={active ? "page" : undefined}
       {...props}
@@ -34,7 +34,7 @@ export const SidebarItem = ({ active, icon: Icon, label, statusDot, ...props }) 
 
 export const SidebarGroup = ({ label, children }) => (
   <div className="flex flex-col mb-4">
-    <h3 className="px-6 text-12 font-semibold text-text-tertiary mb-2 uppercase tracking-wide">
+    <h3 className="px-6 text-12 font-semibold text-text-muted mb-2 uppercase tracking-wide">
       {label}
     </h3>
     {children}

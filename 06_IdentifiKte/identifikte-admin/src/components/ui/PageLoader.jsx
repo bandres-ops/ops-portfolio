@@ -3,7 +3,7 @@ const logo = '/identifikte-isotipo.svg';
 
 export const PageLoader = ({ text = "Cargando..." }) => {
   return (
-    <div className="flex flex-col items-center justify-center min-h-[400px] h-full w-full p-8 bg-surface-base">
+    <div className="flex flex-col items-center justify-center min-h-[400px] h-full w-full p-8 bg-background">
       <div className="relative flex items-center justify-center w-20 h-20 mb-6">
         {/* Anillo exterior animado */}
         <div className="absolute inset-0 rounded-full border-t-2 border-brand-green animate-spin opacity-80" style={{ animationDuration: '1.5s' }}></div>

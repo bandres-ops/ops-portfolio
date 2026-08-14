@@ -83,7 +83,7 @@ function AdminModal({ mode, admin, onClose, onSaved }) {
       description={isEdit ? 'Modificá los datos del administrador.' : 'Completá los datos para crear un nuevo administrador.'}
     >
       {submitError && (
-        <div className="flex items-center gap-2 p-3 mb-4 text-sm text-semantic-error bg-semantic-error/10 rounded-md border border-semantic-error/20">
+        <div className="flex items-center gap-2 p-3 mb-4 text-sm text-danger bg-semantic-error/10 rounded-md border border-semantic-error/20">
           <AlertCircle size={16} />
           <span>{submitError}</span>
         </div>
@@ -100,7 +100,7 @@ function AdminModal({ mode, admin, onClose, onSaved }) {
             disabled={loading}
             error={!!errors.fullName}
           />
-          {errors.fullName && <span className="text-xs text-semantic-error">{errors.fullName}</span>}
+          {errors.fullName && <span className="text-xs text-danger">{errors.fullName}</span>}
         </div>
 
         <div className="space-y-1.5">
@@ -114,7 +114,7 @@ function AdminModal({ mode, admin, onClose, onSaved }) {
             disabled={loading}
             error={!!errors.email}
           />
-          {errors.email && <span className="text-xs text-semantic-error">{errors.email}</span>}
+          {errors.email && <span className="text-xs text-danger">{errors.email}</span>}
         </div>
 
         <div className="space-y-1.5">
@@ -131,7 +131,7 @@ function AdminModal({ mode, admin, onClose, onSaved }) {
             autoComplete="new-password"
             error={!!errors.password}
           />
-          {errors.password && <span className="text-xs text-semantic-error">{errors.password}</span>}
+          {errors.password && <span className="text-xs text-danger">{errors.password}</span>}
         </div>
 
         <div className="pt-6 flex justify-end gap-3">
@@ -188,20 +188,20 @@ const AdminRow = memo(function AdminRow({ admin, setModal }) {
       <td className="px-6 py-4">
         <span className={`px-2 py-0.5 text-[11px] font-bold rounded-md border ${
           admin.status === 'active' 
-            ? 'bg-semantic-success/10 text-semantic-success border-semantic-success/20' 
-            : 'bg-surface-elevated text-text-tertiary border-border-default'
+            ? 'bg-semantic-success/10 text-success border-semantic-success/20' 
+            : 'bg-surface-elevated text-text-muted border-border'
         }`}>
           {admin.status === 'active' ? 'Activo' : 'Inactivo'}
         </span>
       </td>
-      <td className="px-6 py-4 text-[13px] text-text-tertiary hidden md:table-cell">
+      <td className="px-6 py-4 text-[13px] text-text-muted hidden md:table-cell">
         {new Date(admin.createdAt).toLocaleDateString('es-AR')}
       </td>
       <td className="px-6 py-4 text-right">
         <div className="flex justify-end gap-1 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
           <button
             id={`btn-edit-admin-${admin.id}`}
-            className="p-1.5 text-text-tertiary hover:text-text-primary hover:bg-surface-overlay rounded transition-colors"
+            className="p-1.5 text-text-muted hover:text-text-primary hover:bg-surface-overlay rounded transition-colors"
             title="Editar"
             onClick={() => setModal({ type: 'edit', admin })}
           >
@@ -211,8 +211,8 @@ const AdminRow = memo(function AdminRow({ admin, setModal }) {
             id={`btn-toggle-admin-${admin.id}`}
             className={`p-1.5 rounded transition-colors ${
               admin.status === 'active' 
-                ? 'text-text-tertiary hover:text-semantic-warning hover:bg-semantic-warning/10' 
-                : 'text-text-tertiary hover:text-semantic-success hover:bg-semantic-success/10'
+                ? 'text-text-muted hover:text-semantic-warning hover:bg-semantic-warning/10' 
+                : 'text-text-muted hover:text-semantic-success hover:bg-semantic-success/10'
             }`}
             title={admin.status === 'active' ? 'Desactivar' : 'Activar'}
             onClick={() => setModal({ type: 'toggle', admin })}
@@ -286,8 +286,8 @@ export default function AdminsPage() {
   };
 
   return (
-    <div className="flex h-screen bg-surface-base relative page-transition-enter overflow-hidden">
-      <div className="absolute top-0 left-0 right-0 h-[240px] bg-brand-petrol pointer-events-none z-0 border-b border-border-default" />
+    <div className="flex h-screen bg-background relative page-transition-enter overflow-hidden">
+      <div className="absolute top-0 left-0 right-0 h-[240px] bg-header pointer-events-none z-0 border-b border-border" />
       <Sidebar />
       <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
@@ -310,14 +310,14 @@ export default function AdminsPage() {
         {/* Filtros */}
         <div className="mb-6 flex flex-col md:flex-row gap-4">
           <div className="w-full md:w-96 relative">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-text-tertiary">
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-text-muted">
               <Search size={16} />
             </div>
             <input
               ref={searchRef}
               id="search-admins"
               type="text"
-              className="w-full h-11 pl-10 pr-4 bg-surface-base border border-border-subtle rounded-xl text-sm focus:outline-none focus:border-brand-primary/50 focus:ring-1 focus:ring-brand-primary/50 transition-all placeholder:text-text-tertiary text-text-primary"
+              className="w-full h-11 pl-10 pr-4 bg-background border border-border-subtle rounded-xl text-sm focus:outline-none focus:border-brand-primary/50 focus:ring-1 focus:ring-brand-primary/50 transition-all placeholder:text-text-tertiary text-text-primary"
               placeholder="Buscar por nombre o email..."
               value={search}
               onChange={handleSearchChange}
@@ -326,7 +326,7 @@ export default function AdminsPage() {
           <div className="w-full md:w-48">
             <select
               id="filter-admin-status"
-              className="w-full h-11 px-4 bg-surface-base border border-border-subtle rounded-xl text-sm focus:outline-none focus:border-brand-primary/50 focus:ring-1 focus:ring-brand-primary/50 transition-all text-text-primary"
+              className="w-full h-11 px-4 bg-background border border-border-subtle rounded-xl text-sm focus:outline-none focus:border-brand-primary/50 focus:ring-1 focus:ring-brand-primary/50 transition-all text-text-primary"
               value={statusFilter}
               onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
             >
@@ -339,16 +339,16 @@ export default function AdminsPage() {
 
         {/* Tabla */}
         <div className="flex flex-col">
-          <div className="overflow-x-auto min-h-[400px] bg-surface-base border border-border-subtle rounded-xl">
+          <div className="overflow-x-auto min-h-[400px] bg-background border border-border-subtle rounded-xl">
             {loading ? (
-              <div className="flex flex-col items-center justify-center h-64 text-text-tertiary">
+              <div className="flex flex-col items-center justify-center h-64 text-text-muted">
                 <Loader className="w-8 h-8 mb-4" />
                 <p className="text-sm font-medium">Cargando administradores...</p>
               </div>
             ) : admins.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-[400px] text-text-secondary text-center px-4 border-2 border-dashed border-border-subtle m-4 rounded-xl">
                 <div className="w-12 h-12 rounded-full bg-surface-elevated flex items-center justify-center mb-4">
-                  <Users className="w-6 h-6 text-text-tertiary" />
+                  <Users className="w-6 h-6 text-text-muted" />
                 </div>
                 <h3 className="text-lg font-bold text-text-primary mb-1">
                   {search || statusFilter ? 'No se encontraron resultados' : 'Sin administradores'}
@@ -366,7 +366,7 @@ export default function AdminsPage() {
               </div>
             ) : (
               <table className="w-full text-left text-sm">
-                <thead className="bg-surface-elevated/50 text-[11px] font-bold uppercase tracking-wider text-text-tertiary sticky top-0 z-10">
+                <thead className="bg-surface-elevated/50 text-[11px] font-bold uppercase tracking-wider text-text-muted sticky top-0 z-10">
                   <tr>
                     <th className="px-6 py-4 whitespace-nowrap">Nombre</th>
                     <th className="px-6 py-4 whitespace-nowrap">Email</th>

@@ -39,7 +39,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex bg-[#151719] font-sans selection:bg-[#00E887]/30 text-[#F4F6F5]">
+    <div className="min-h-screen flex bg-background font-sans selection:bg-[#00E887]/30 text-text-primary">
       <SEO 
         title="Iniciar Sesión | IDENTIFIKTE" 
         description="Ingresá a tu espacio de trabajo de IDENTIFIKTE" 
@@ -47,11 +47,11 @@ export default function LoginPage() {
       />
 
       {/* Panel Izquierdo (Branding - Oculto en Mobile) */}
-      <div className="hidden lg:flex lg:w-5/12 xl:w-1/2 flex-col justify-between bg-[#102A25] border-r border-[#303538] relative overflow-hidden px-16 xl:px-24 py-12 z-0">
+      <div className="hidden lg:flex lg:w-5/12 xl:w-1/2 flex-col justify-between bg-header border-r border-border relative overflow-hidden px-16 xl:px-24 py-12 z-0">
         
         {/* Fondo abstracto (Patrón de nodos/conexiones sutil) */}
         {/* Fondo Decorativo Sutil (Datos/Eventos) */}
-        <div className="absolute inset-0 z-[-1] pointer-events-none overflow-hidden bg-[#102A25]">
+        <div className="absolute inset-0 z-[-1] pointer-events-none overflow-hidden bg-header">
           {/* Trama abstracta de red/nodos */}
           <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" className="absolute inset-0 opacity-[0.04]">
             <defs>
@@ -87,10 +87,10 @@ export default function LoginPage() {
             className="w-[220px] md:w-[280px] h-auto object-contain origin-left relative z-0 pointer-events-none mb-6"
             style={{ filter: 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.24))' }}
           />
-          <h2 className="relative z-10 text-[30px] xl:text-[34px] font-[700] tracking-tight text-[#F4F6F5] leading-snug mb-4 max-w-[430px]">
+          <h2 className="relative z-10 text-[30px] xl:text-[34px] font-[700] tracking-tight text-text-primary leading-snug mb-4 max-w-[430px]">
             Gestioná tus eventos y operaciones desde un solo lugar.
           </h2>
-          <p className="text-[15px] xl:text-[16px] text-[#929A9D] max-w-[430px] leading-relaxed">
+          <p className="text-[15px] xl:text-[16px] text-text-secondary max-w-[430px] leading-relaxed">
             Una plataforma integral para controlar accesos, asistentes, métricas y finanzas.
           </p>
         </div>
@@ -98,7 +98,7 @@ export default function LoginPage() {
       </div>
 
       {/* Panel Derecho (Formulario) */}
-      <div className="flex-1 flex flex-col items-center p-6 sm:p-12 lg:p-16 relative bg-[#151719]">
+      <div className="flex-1 flex flex-col items-center p-6 sm:p-12 lg:p-16 relative bg-background">
         
         <div className="w-full max-w-[440px] flex flex-col my-auto page-transition-enter px-2 sm:px-0">
           
@@ -113,10 +113,10 @@ export default function LoginPage() {
           </div>
 
           <div className="mb-10 text-center lg:text-left">
-            <h1 className="text-3xl font-bold text-[#F4F6F5] tracking-tight mb-2">
+            <h1 className="text-3xl font-bold text-text-primary tracking-tight mb-2">
               Iniciar sesión
             </h1>
-            <p className="text-[15px] font-medium text-[#929A9D]">
+            <p className="text-[15px] font-medium text-text-secondary">
               Ingresá a tu espacio de trabajo
             </p>
           </div>
@@ -132,7 +132,7 @@ export default function LoginPage() {
                 placeholder="tu@correo.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full h-12 bg-[#25292B] border border-[#303538] hover:border-[#3A4043] rounded-[10px] px-4 text-[15px] text-[#F4F6F5] placeholder:text-[#7F898D] focus:outline-none focus:border-[#00E887] focus:ring-1 focus:ring-[#00E887]/50 transition-all shadow-sm"
+                className="w-full h-12 bg-input-background border border-border hover:border-[#3A4043] rounded-[10px] px-4 text-[15px] text-text-primary placeholder:text-[#7F898D] focus:outline-none focus:border-[#00E887] focus:ring-1 focus:ring-[#00E887]/50 transition-all shadow-sm"
                 required
                 autoComplete="email"
               />
@@ -149,7 +149,7 @@ export default function LoginPage() {
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full h-12 bg-[#25292B] border border-[#303538] hover:border-[#3A4043] rounded-[10px] px-4 pr-12 text-[15px] text-[#F4F6F5] placeholder:text-[#7F898D] focus:outline-none focus:border-[#00E887] focus:ring-1 focus:ring-[#00E887]/50 transition-all shadow-sm"
+                  className="w-full h-12 bg-input-background border border-border hover:border-[#3A4043] rounded-[10px] px-4 pr-12 text-[15px] text-text-primary placeholder:text-[#7F898D] focus:outline-none focus:border-[#00E887] focus:ring-1 focus:ring-[#00E887]/50 transition-all shadow-sm"
                   required
                   autoComplete="current-password"
                 />
@@ -165,7 +165,7 @@ export default function LoginPage() {
             </div>
 
             {error && (
-              <div className="p-3 text-[14px] text-semantic-error bg-semantic-error/10 border border-semantic-error/20 rounded-[8px] mt-2 font-medium">
+              <div className="p-3 text-[14px] text-danger bg-semantic-error/10 border border-semantic-error/20 rounded-[8px] mt-2 font-medium">
                 {error}
               </div>
             )}
@@ -183,14 +183,14 @@ export default function LoginPage() {
           <div className="mt-8 flex justify-center">
             <Link 
               to="/forgot-password" 
-              className="text-[14px] font-medium text-[#929A9D] hover:text-[#00E887] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#00E887] rounded px-2 py-1"
+              className="text-[14px] font-medium text-text-secondary hover:text-[#00E887] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#00E887] rounded px-2 py-1"
             >
               ¿Olvidaste tu contraseña?
             </Link>
           </div>
           
           <div className="mt-10 lg:hidden text-center">
-            <p className="text-[12px] text-[#687176] font-medium">
+            <p className="text-[12px] text-text-muted font-medium">
               Gestioná tus eventos y operaciones desde un solo lugar.
             </p>
           </div>
@@ -199,12 +199,12 @@ export default function LoginPage() {
 
         {/* Footer global anclado al bottom del lado derecho */}
         <div className="absolute bottom-6 w-full px-6 text-center lg:text-right lg:right-12 lg:px-0 space-y-2">
-          <div className="flex items-center justify-center lg:justify-end gap-4 text-[12px] font-medium text-[#929A9D]">
+          <div className="flex items-center justify-center lg:justify-end gap-4 text-[12px] font-medium text-text-secondary">
             <button onClick={() => setLegalModal({ isOpen: true, tab: 'terms' })} className="hover:text-[#00E887] transition-colors">Términos y Condiciones</button>
             <span>•</span>
             <button onClick={() => setLegalModal({ isOpen: true, tab: 'privacy' })} className="hover:text-[#00E887] transition-colors">Política de Privacidad</button>
           </div>
-          <p className="text-[12px] font-medium text-[#687176]">
+          <p className="text-[12px] font-medium text-text-muted">
             © {new Date().getFullYear()} IdentifiKte. Todos los derechos reservados.
           </p>
         </div>

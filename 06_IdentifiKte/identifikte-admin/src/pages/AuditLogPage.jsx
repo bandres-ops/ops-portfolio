@@ -136,23 +136,23 @@ export default function AuditLogPage() {
   const activeFiltersCount = Object.values(filters).filter(Boolean).length;
 
   return (
-    <div className="flex h-screen bg-surface-base relative page-transition-enter overflow-hidden">
-      <div className="absolute top-0 left-0 right-0 h-[240px] bg-brand-petrol pointer-events-none z-0 border-b border-border-default" />
+    <div className="flex h-screen bg-background relative page-transition-enter overflow-hidden">
+      <div className="absolute top-0 left-0 right-0 h-[240px] bg-header pointer-events-none z-0 border-b border-border" />
       <Sidebar />
       <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
         
         {/* Header Compacto */}
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 mb-6">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-[#F4F6F5]">Auditoría Global</h1>
-            <p className="text-[#929A9D] mt-1 font-medium text-sm">
+            <h1 className="text-2xl font-bold tracking-tight text-text-primary">Auditoría Global</h1>
+            <p className="text-text-secondary mt-1 font-medium text-sm">
               Trazabilidad de acciones administrativas y operativas de la plataforma.
             </p>
           </div>
           <button
             onClick={() => setRefreshKey(v => v + 1)}
             disabled={loading}
-            className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-[#25292B] border border-[#303538] text-[#F4F6F5] font-medium text-sm hover:bg-[#303538] transition-colors focus:outline-none focus:ring-2 focus:ring-[#00E887]/50 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-input-background border border-border text-text-primary font-medium text-sm hover:bg-[#303538] transition-colors focus:outline-none focus:ring-2 focus:ring-[#00E887]/50 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
             Actualizar
@@ -160,20 +160,20 @@ export default function AuditLogPage() {
         </div>
 
         {/* Resumen de actividad compacto */}
-        <div className="bg-[#1D2022] border border-[#303538] rounded-xl p-4 mb-6 flex flex-col md:flex-row items-center justify-between gap-4">
+        <div className="bg-surface border border-border rounded-xl p-4 mb-6 flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-[#00E887]/10 text-[#00E887] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-lg bg-[#00E887]/10 text-brand-primary flex items-center justify-center shrink-0">
               <ShieldAlert size={20} />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-[#F4F6F5]">Registro de actividad</h2>
-              <p className="text-xs text-[#929A9D] font-medium">Consulta centralizada de todas las acciones de Superadmin.</p>
+              <h2 className="text-sm font-bold text-text-primary">Registro de actividad</h2>
+              <p className="text-xs text-text-secondary font-medium">Consulta centralizada de todas las acciones de Superadmin.</p>
             </div>
           </div>
           <div className="flex items-center gap-4 text-right">
              <div>
-                <span className="block text-xl font-black text-[#F4F6F5]">{pagination.total.toLocaleString('es-AR')}</span>
-                <span className="block text-[10px] font-bold text-[#929A9D] uppercase tracking-wider">Eventos auditados</span>
+                <span className="block text-xl font-black text-text-primary">{pagination.total.toLocaleString('es-AR')}</span>
+                <span className="block text-[10px] font-bold text-text-secondary uppercase tracking-wider">Eventos auditados</span>
              </div>
           </div>
         </div>
@@ -181,12 +181,12 @@ export default function AuditLogPage() {
         {/* Barra de Controles */}
         <div className="flex flex-col md:flex-row items-center gap-4 mb-4">
           <div className="relative w-full md:w-96">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#929A9D]">
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-text-secondary">
               <Search size={16} />
             </div>
             <input
               type="text"
-              className="w-full h-10 pl-10 pr-4 bg-[#25292B] border border-[#303538] rounded-lg text-sm focus:outline-none focus:border-[#00E887]/50 focus:ring-1 focus:ring-[#00E887]/50 transition-all placeholder:text-[#929A9D] text-[#F4F6F5]"
+              className="w-full h-10 pl-10 pr-4 bg-input-background border border-border rounded-lg text-sm focus:outline-none focus:border-[#00E887]/50 focus:ring-1 focus:ring-[#00E887]/50 transition-all placeholder:text-[#929A9D] text-text-primary"
               placeholder="Buscar por usuario o acción..."
               value={filters.search}
               onChange={handleFilterChange('search')}
@@ -197,8 +197,8 @@ export default function AuditLogPage() {
             onClick={() => setIsFiltersOpen(!isFiltersOpen)}
             className={`inline-flex items-center gap-2 h-10 px-4 rounded-lg border text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[#00E887]/50 ${
               isFiltersOpen || activeFiltersCount > 0 
-                ? 'bg-[#00E887]/10 border-[#00E887]/30 text-[#00E887]' 
-                : 'bg-[#25292B] border-[#303538] text-[#F4F6F5] hover:bg-[#303538]'
+                ? 'bg-[#00E887]/10 border-[#00E887]/30 text-brand-primary' 
+                : 'bg-input-background border-border text-text-primary hover:bg-[#303538]'
             }`}
           >
             <Filter size={16} />
@@ -210,33 +210,33 @@ export default function AuditLogPage() {
         {activeFiltersCount > 0 && (
           <div className="flex flex-wrap gap-2 mb-6">
             {filters.action && (
-              <Chip onRemove={() => handleClearFilter('action')} className="bg-[#25292B] text-[#F4F6F5] border-[#303538]">
-                <span className="text-[#929A9D] mr-1">Acción:</span> {ACTION_LABELS[filters.action]}
+              <Chip onRemove={() => handleClearFilter('action')} className="bg-input-background text-text-primary border-border">
+                <span className="text-text-secondary mr-1">Acción:</span> {ACTION_LABELS[filters.action]}
               </Chip>
             )}
             {filters.entity && (
-              <Chip onRemove={() => handleClearFilter('entity')} className="bg-[#25292B] text-[#F4F6F5] border-[#303538]">
-                <span className="text-[#929A9D] mr-1">Entidad:</span> {ENTITY_LABELS[filters.entity]}
+              <Chip onRemove={() => handleClearFilter('entity')} className="bg-input-background text-text-primary border-border">
+                <span className="text-text-secondary mr-1">Entidad:</span> {ENTITY_LABELS[filters.entity]}
               </Chip>
             )}
             {filters.eventId && (
-              <Chip onRemove={() => handleClearFilter('eventId')} className="bg-[#25292B] text-[#F4F6F5] border-[#303538]">
-                <span className="text-[#929A9D] mr-1">Evento ID:</span> {filters.eventId}
+              <Chip onRemove={() => handleClearFilter('eventId')} className="bg-input-background text-text-primary border-border">
+                <span className="text-text-secondary mr-1">Evento ID:</span> {filters.eventId}
               </Chip>
             )}
             {filters.fromDate && (
-              <Chip onRemove={() => handleClearFilter('fromDate')} className="bg-[#25292B] text-[#F4F6F5] border-[#303538]">
-                <span className="text-[#929A9D] mr-1">Desde:</span> {new Date(filters.fromDate).toLocaleDateString('es-AR')}
+              <Chip onRemove={() => handleClearFilter('fromDate')} className="bg-input-background text-text-primary border-border">
+                <span className="text-text-secondary mr-1">Desde:</span> {new Date(filters.fromDate).toLocaleDateString('es-AR')}
               </Chip>
             )}
             {filters.toDate && (
-              <Chip onRemove={() => handleClearFilter('toDate')} className="bg-[#25292B] text-[#F4F6F5] border-[#303538]">
-                <span className="text-[#929A9D] mr-1">Hasta:</span> {new Date(filters.toDate).toLocaleDateString('es-AR')}
+              <Chip onRemove={() => handleClearFilter('toDate')} className="bg-input-background text-text-primary border-border">
+                <span className="text-text-secondary mr-1">Hasta:</span> {new Date(filters.toDate).toLocaleDateString('es-AR')}
               </Chip>
             )}
             <button 
               onClick={resetFilters}
-              className="text-xs font-bold text-[#E55353] hover:text-white px-2 transition-colors focus:outline-none"
+              className="text-xs font-bold text-danger hover:text-white px-2 transition-colors focus:outline-none"
             >
               Limpiar todos
             </button>
@@ -247,23 +247,23 @@ export default function AuditLogPage() {
 
         {/* Tabla Principal */}
         <div className="flex flex-col mt-4">
-          <div className="overflow-x-auto min-h-[400px] bg-[#1D2022] rounded-xl border border-[#303538]">
+          <div className="overflow-x-auto min-h-[400px] bg-surface rounded-xl border border-border">
             {loading ? (
-              <div className="flex flex-col items-center justify-center h-64 text-[#929A9D]">
+              <div className="flex flex-col items-center justify-center h-64 text-text-secondary">
                 <Loader className="w-8 h-8 mb-4" />
                 <p className="text-sm font-medium">Cargando auditoría...</p>
               </div>
             ) : logs.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-[400px] text-[#929A9D] text-center px-4 border-2 border-dashed border-[#303538] m-4 rounded-xl">
-                <div className="w-12 h-12 rounded-full bg-[#25292B] flex items-center justify-center mb-4">
-                  <Search className="w-6 h-6 text-[#929A9D]" />
+              <div className="flex flex-col items-center justify-center h-[400px] text-text-secondary text-center px-4 border-2 border-dashed border-border m-4 rounded-xl">
+                <div className="w-12 h-12 rounded-full bg-input-background flex items-center justify-center mb-4">
+                  <Search className="w-6 h-6 text-text-secondary" />
                 </div>
-                <h3 className="text-lg font-bold text-[#F4F6F5] mb-1">No se encontraron registros</h3>
+                <h3 className="text-lg font-bold text-text-primary mb-1">No se encontraron registros</h3>
                 <p className="text-sm">Probá cambiar los filtros o limpiar la búsqueda.</p>
               </div>
             ) : (
               <table className="w-full text-left text-sm min-w-[1000px]">
-                <thead className="bg-[#25292B]/50 text-[11px] font-bold uppercase tracking-wider text-[#929A9D] sticky top-0 z-0">
+                <thead className="bg-[#25292B]/50 text-[11px] font-bold uppercase tracking-wider text-text-secondary sticky top-0 z-0">
                   <tr>
                     <th className="px-5 py-4 whitespace-nowrap">Fecha</th>
                     <th className="px-5 py-4 whitespace-nowrap">Usuario</th>
@@ -284,15 +284,15 @@ export default function AuditLogPage() {
                       tabIndex={0}
                       onKeyDown={(e) => { if(e.key === 'Enter') setSelectedLog(log); }}
                     >
-                      <td className="px-5 py-4 text-[13px] text-[#929A9D] font-mono">{formatDateTime(log.timestamp)}</td>
+                      <td className="px-5 py-4 text-[13px] text-text-secondary font-mono">{formatDateTime(log.timestamp)}</td>
                       <td className="px-5 py-4">
                         <div className="flex flex-col gap-0.5">
-                          <span className="font-semibold text-[#F4F6F5]">{log.user_name || 'Usuario eliminado'}</span>
-                          <span className="text-[11px] text-[#929A9D] break-words font-mono">{log.user_email || log.user_id}</span>
+                          <span className="font-semibold text-text-primary">{log.user_name || 'Usuario eliminado'}</span>
+                          <span className="text-[11px] text-text-secondary break-words font-mono">{log.user_email || log.user_id}</span>
                         </div>
                       </td>
                       <td className="px-5 py-4">
-                        <span className="inline-flex px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#303538] text-[#F4F6F5] border border-[#303538] uppercase">
+                        <span className="inline-flex px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#303538] text-text-primary border border-border uppercase">
                           {log.role || '—'}
                         </span>
                       </td>
@@ -301,11 +301,11 @@ export default function AuditLogPage() {
                           {ACTION_LABELS[log.action] || log.action}
                         </Badge>
                       </td>
-                      <td className="px-5 py-4 text-[13px] font-medium text-[#F4F6F5]">{ENTITY_LABELS[log.entity] || log.entity}</td>
-                      <td className="px-5 py-4 text-[13px] font-semibold text-[#F4F6F5]">{log.event_name || '—'}</td>
+                      <td className="px-5 py-4 text-[13px] font-medium text-text-primary">{ENTITY_LABELS[log.entity] || log.entity}</td>
+                      <td className="px-5 py-4 text-[13px] font-semibold text-text-primary">{log.event_name || '—'}</td>
                       <td className="px-5 py-4 text-right">
                          <div className="flex justify-end opacity-0 group-hover:opacity-100 transition-opacity">
-                            <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded text-[11px] font-bold text-[#929A9D] bg-[#303538]">
+                            <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded text-[11px] font-bold text-text-secondary bg-[#303538]">
                                <Eye size={12} /> Ver detalle
                             </span>
                          </div>
@@ -320,7 +320,7 @@ export default function AuditLogPage() {
         
         {/* Pagination */}
         {!loading && logs.length > 0 && pagination.pages > 1 && (
-          <div className="mt-6 flex items-center justify-between text-sm text-[#929A9D]">
+          <div className="mt-6 flex items-center justify-between text-sm text-text-secondary">
             <span>
               Mostrando {logs.length} de {pagination.total.toLocaleString('es-AR')} registros
             </span>
@@ -328,15 +328,15 @@ export default function AuditLogPage() {
               <button
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={loading || page <= 1}
-                className="h-8 px-3 rounded bg-[#25292B] border border-[#303538] text-[#F4F6F5] text-xs font-medium hover:bg-[#303538] disabled:opacity-50 transition-colors"
+                className="h-8 px-3 rounded bg-input-background border border-border text-text-primary text-xs font-medium hover:bg-[#303538] disabled:opacity-50 transition-colors"
               >
                 Anterior
               </button>
-              <span className="font-medium text-[#F4F6F5]">{page} / {pagination.pages}</span>
+              <span className="font-medium text-text-primary">{page} / {pagination.pages}</span>
               <button
                 onClick={() => setPage((p) => p + 1)}
                 disabled={loading || page >= pagination.pages}
-                className="h-8 px-3 rounded bg-[#25292B] border border-[#303538] text-[#F4F6F5] text-xs font-medium hover:bg-[#303538] disabled:opacity-50 transition-colors"
+                className="h-8 px-3 rounded bg-input-background border border-border text-text-primary text-xs font-medium hover:bg-[#303538] disabled:opacity-50 transition-colors"
               >
                 Siguiente
               </button>
@@ -349,22 +349,22 @@ export default function AuditLogPage() {
       {isFiltersOpen && (
         <div className="absolute inset-0 z-50 flex justify-end bg-black/50 transition-opacity duration-300">
            <div 
-             className="w-full max-w-sm bg-[#1D2022] border-l border-[#303538] h-full shadow-2xl flex flex-col slide-in-from-right-full"
+             className="w-full max-w-sm bg-surface border-l border-border h-full shadow-2xl flex flex-col slide-in-from-right-full"
              role="dialog"
              aria-modal="true"
              aria-labelledby="filters-title"
            >
-              <div className="flex items-center justify-between p-6 border-b border-[#303538]">
-                 <h2 id="filters-title" className="text-lg font-bold text-[#F4F6F5]">Filtrar auditoría</h2>
-                 <button onClick={() => setIsFiltersOpen(false)} className="p-2 text-[#929A9D] hover:text-[#F4F6F5] rounded-lg hover:bg-[#303538] transition-colors focus:outline-none">
+              <div className="flex items-center justify-between p-6 border-b border-border">
+                 <h2 id="filters-title" className="text-lg font-bold text-text-primary">Filtrar auditoría</h2>
+                 <button onClick={() => setIsFiltersOpen(false)} className="p-2 text-text-secondary hover:text-[#F4F6F5] rounded-lg hover:bg-[#303538] transition-colors focus:outline-none">
                     <X size={20} />
                  </button>
               </div>
               <div className="p-6 flex-1 overflow-y-auto flex flex-col gap-5">
                  <div className="space-y-1.5">
-                   <label className="text-xs font-bold text-[#929A9D] uppercase tracking-wider">Acción</label>
+                   <label className="text-xs font-bold text-text-secondary uppercase tracking-wider">Acción</label>
                    <select
-                     className="w-full h-11 px-4 bg-[#25292B] border border-[#303538] rounded-xl text-sm focus:outline-none focus:border-[#00E887]/50 focus:ring-1 focus:ring-[#00E887]/50 transition-all text-[#F4F6F5]"
+                     className="w-full h-11 px-4 bg-input-background border border-border rounded-xl text-sm focus:outline-none focus:border-[#00E887]/50 focus:ring-1 focus:ring-[#00E887]/50 transition-all text-text-primary"
                      value={filters.action}
                      onChange={handleFilterChange('action')}
                    >
@@ -376,9 +376,9 @@ export default function AuditLogPage() {
                  </div>
                  
                  <div className="space-y-1.5">
-                   <label className="text-xs font-bold text-[#929A9D] uppercase tracking-wider">Entidad</label>
+                   <label className="text-xs font-bold text-text-secondary uppercase tracking-wider">Entidad</label>
                    <select
-                     className="w-full h-11 px-4 bg-[#25292B] border border-[#303538] rounded-xl text-sm focus:outline-none focus:border-[#00E887]/50 focus:ring-1 focus:ring-[#00E887]/50 transition-all text-[#F4F6F5]"
+                     className="w-full h-11 px-4 bg-input-background border border-border rounded-xl text-sm focus:outline-none focus:border-[#00E887]/50 focus:ring-1 focus:ring-[#00E887]/50 transition-all text-text-primary"
                      value={filters.entity}
                      onChange={handleFilterChange('entity')}
                    >
@@ -390,10 +390,10 @@ export default function AuditLogPage() {
                  </div>
 
                  <div className="space-y-1.5">
-                   <label className="text-xs font-bold text-[#929A9D] uppercase tracking-wider">Evento ID</label>
+                   <label className="text-xs font-bold text-text-secondary uppercase tracking-wider">Evento ID</label>
                    <input
                      type="text"
-                     className="w-full h-11 px-4 bg-[#25292B] border border-[#303538] rounded-xl text-sm focus:outline-none focus:border-[#00E887]/50 focus:ring-1 focus:ring-[#00E887]/50 transition-all placeholder:text-[#929A9D] text-[#F4F6F5]"
+                     className="w-full h-11 px-4 bg-input-background border border-border rounded-xl text-sm focus:outline-none focus:border-[#00E887]/50 focus:ring-1 focus:ring-[#00E887]/50 transition-all placeholder:text-[#929A9D] text-text-primary"
                      placeholder="UUID del evento..."
                      value={filters.eventId}
                      onChange={handleFilterChange('eventId')}
@@ -401,35 +401,35 @@ export default function AuditLogPage() {
                  </div>
 
                  <div className="space-y-1.5">
-                   <label className="text-xs font-bold text-[#929A9D] uppercase tracking-wider">Desde</label>
+                   <label className="text-xs font-bold text-text-secondary uppercase tracking-wider">Desde</label>
                    <input
                      type="date"
-                     className="w-full h-11 px-4 bg-[#25292B] border border-[#303538] rounded-xl text-sm focus:outline-none focus:border-[#00E887]/50 focus:ring-1 focus:ring-[#00E887]/50 transition-all text-[#F4F6F5]"
+                     className="w-full h-11 px-4 bg-input-background border border-border rounded-xl text-sm focus:outline-none focus:border-[#00E887]/50 focus:ring-1 focus:ring-[#00E887]/50 transition-all text-text-primary"
                      value={filters.fromDate}
                      onChange={handleFilterChange('fromDate')}
                    />
                  </div>
 
                  <div className="space-y-1.5">
-                   <label className="text-xs font-bold text-[#929A9D] uppercase tracking-wider">Hasta</label>
+                   <label className="text-xs font-bold text-text-secondary uppercase tracking-wider">Hasta</label>
                    <input
                      type="date"
-                     className="w-full h-11 px-4 bg-[#25292B] border border-[#303538] rounded-xl text-sm focus:outline-none focus:border-[#00E887]/50 focus:ring-1 focus:ring-[#00E887]/50 transition-all text-[#F4F6F5]"
+                     className="w-full h-11 px-4 bg-input-background border border-border rounded-xl text-sm focus:outline-none focus:border-[#00E887]/50 focus:ring-1 focus:ring-[#00E887]/50 transition-all text-text-primary"
                      value={filters.toDate}
                      onChange={handleFilterChange('toDate')}
                    />
                  </div>
               </div>
-              <div className="p-6 border-t border-[#303538] bg-[#1D2022] flex gap-3">
+              <div className="p-6 border-t border-border bg-surface flex gap-3">
                  <button 
                    onClick={() => { resetFilters(); setIsFiltersOpen(false); }}
-                   className="flex-1 h-11 rounded-lg border border-[#303538] bg-[#25292B] text-[#F4F6F5] font-bold text-sm hover:bg-[#303538] transition-colors focus:outline-none"
+                   className="flex-1 h-11 rounded-lg border border-border bg-input-background text-text-primary font-bold text-sm hover:bg-[#303538] transition-colors focus:outline-none"
                  >
                     Limpiar
                  </button>
                  <button 
                    onClick={() => setIsFiltersOpen(false)}
-                   className="flex-1 h-11 rounded-lg bg-[#00E887] text-[#0B0D0E] font-bold text-sm hover:bg-[#00E887]/90 transition-colors focus:outline-none"
+                   className="flex-1 h-11 rounded-lg bg-[#00E887] text-text-on-brand font-bold text-sm hover:bg-[#00E887]/90 transition-colors focus:outline-none"
                  >
                     Aplicar filtros
                  </button>
@@ -442,37 +442,37 @@ export default function AuditLogPage() {
       {selectedLog && (
          <div className="absolute inset-0 z-50 flex justify-end bg-black/50 transition-opacity duration-300">
            <div 
-             className="w-full max-w-2xl bg-[#1D2022] border-l border-[#303538] h-full shadow-2xl flex flex-col slide-in-from-right-full"
+             className="w-full max-w-2xl bg-surface border-l border-border h-full shadow-2xl flex flex-col slide-in-from-right-full"
              role="dialog"
              aria-modal="true"
              aria-labelledby="detail-title"
            >
-              <div className="flex items-center justify-between p-6 border-b border-[#303538]">
+              <div className="flex items-center justify-between p-6 border-b border-border">
                  <div>
-                    <h2 id="detail-title" className="text-xl font-bold text-[#F4F6F5]">Detalle de actividad</h2>
-                    <p className="text-xs text-[#929A9D] mt-1 font-mono">{formatDateTime(selectedLog.timestamp)}</p>
+                    <h2 id="detail-title" className="text-xl font-bold text-text-primary">Detalle de actividad</h2>
+                    <p className="text-xs text-text-secondary mt-1 font-mono">{formatDateTime(selectedLog.timestamp)}</p>
                  </div>
-                 <button onClick={() => setSelectedLog(null)} className="p-2 text-[#929A9D] hover:text-[#F4F6F5] rounded-lg hover:bg-[#303538] transition-colors focus:outline-none">
+                 <button onClick={() => setSelectedLog(null)} className="p-2 text-text-secondary hover:text-[#F4F6F5] rounded-lg hover:bg-[#303538] transition-colors focus:outline-none">
                     <X size={20} />
                  </button>
               </div>
               
               <div className="p-6 flex-1 overflow-y-auto space-y-8">
                  {/* Metadata */}
-                 <div className="grid grid-cols-2 gap-6 bg-[#25292B] p-5 rounded-xl border border-[#303538]">
+                 <div className="grid grid-cols-2 gap-6 bg-input-background p-5 rounded-xl border border-border">
                     <div>
-                       <label className="block text-[10px] font-bold text-[#929A9D] uppercase tracking-wider mb-1">Acción</label>
+                       <label className="block text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1">Acción</label>
                        <Badge variant={getBadgeVariant(selectedLog.action)}>
                          {ACTION_LABELS[selectedLog.action] || selectedLog.action}
                        </Badge>
                     </div>
                     <div>
-                       <label className="block text-[10px] font-bold text-[#929A9D] uppercase tracking-wider mb-1">Entidad</label>
-                       <span className="text-sm font-semibold text-[#F4F6F5]">{ENTITY_LABELS[selectedLog.entity] || selectedLog.entity}</span>
+                       <label className="block text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1">Entidad</label>
+                       <span className="text-sm font-semibold text-text-primary">{ENTITY_LABELS[selectedLog.entity] || selectedLog.entity}</span>
                     </div>
                     <div className="col-span-2">
-                       <label className="block text-[10px] font-bold text-[#929A9D] uppercase tracking-wider mb-1">Entity ID</label>
-                       <code className="text-xs text-[#00E887] font-mono break-all bg-[#1D2022] px-2 py-1 rounded border border-[#303538] select-all">
+                       <label className="block text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1">Entity ID</label>
+                       <code className="text-xs text-brand-primary font-mono break-all bg-surface px-2 py-1 rounded border border-border select-all">
                          {selectedLog.entity_id || '—'}
                        </code>
                     </div>
@@ -480,34 +480,34 @@ export default function AuditLogPage() {
 
                  {/* User */}
                  <div>
-                    <h3 className="text-sm font-bold text-[#F4F6F5] mb-3 flex items-center gap-2 border-b border-[#303538] pb-2">Información del Usuario</h3>
+                    <h3 className="text-sm font-bold text-text-primary mb-3 flex items-center gap-2 border-b border-border pb-2">Información del Usuario</h3>
                     <div className="grid grid-cols-2 gap-6">
                        <div>
-                          <label className="block text-[10px] font-bold text-[#929A9D] uppercase tracking-wider mb-1">Nombre</label>
-                          <span className="text-sm text-[#F4F6F5] font-medium">{selectedLog.user_name || 'Usuario eliminado'}</span>
+                          <label className="block text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1">Nombre</label>
+                          <span className="text-sm text-text-primary font-medium">{selectedLog.user_name || 'Usuario eliminado'}</span>
                        </div>
                        <div>
-                          <label className="block text-[10px] font-bold text-[#929A9D] uppercase tracking-wider mb-1">Rol</label>
-                          <span className="text-sm text-[#F4F6F5] font-medium uppercase">{selectedLog.role || '—'}</span>
+                          <label className="block text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1">Rol</label>
+                          <span className="text-sm text-text-primary font-medium uppercase">{selectedLog.role || '—'}</span>
                        </div>
                        <div className="col-span-2">
-                          <label className="block text-[10px] font-bold text-[#929A9D] uppercase tracking-wider mb-1">User ID / Email</label>
-                          <code className="text-xs text-[#929A9D] font-mono break-all">{selectedLog.user_email || selectedLog.user_id}</code>
+                          <label className="block text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1">User ID / Email</label>
+                          <code className="text-xs text-text-secondary font-mono break-all">{selectedLog.user_email || selectedLog.user_id}</code>
                        </div>
                     </div>
                  </div>
 
                  {/* Network / Technical */}
                  <div>
-                    <h3 className="text-sm font-bold text-[#F4F6F5] mb-3 flex items-center gap-2 border-b border-[#303538] pb-2">Datos Técnicos</h3>
+                    <h3 className="text-sm font-bold text-text-primary mb-3 flex items-center gap-2 border-b border-border pb-2">Datos Técnicos</h3>
                     <div className="grid grid-cols-1 gap-4">
                        <div>
-                          <label className="block text-[10px] font-bold text-[#929A9D] uppercase tracking-wider mb-1">IP Address</label>
-                          <span className="text-sm text-[#F4F6F5] font-mono">{selectedLog.ip || '—'}</span>
+                          <label className="block text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1">IP Address</label>
+                          <span className="text-sm text-text-primary font-mono">{selectedLog.ip || '—'}</span>
                        </div>
                        <div>
-                          <label className="block text-[10px] font-bold text-[#929A9D] uppercase tracking-wider mb-1">User Agent</label>
-                          <p className="text-xs text-[#929A9D] break-words bg-[#25292B] p-3 rounded-lg border border-[#303538]">
+                          <label className="block text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1">User Agent</label>
+                          <p className="text-xs text-text-secondary break-words bg-input-background p-3 rounded-lg border border-border">
                             {selectedLog.user_agent || '—'}
                           </p>
                        </div>
@@ -517,8 +517,8 @@ export default function AuditLogPage() {
                  {/* Extra Details */}
                  {selectedLog.details && Object.keys(selectedLog.details).length > 0 && (
                    <div>
-                      <h3 className="text-sm font-bold text-[#F4F6F5] mb-3 flex items-center gap-2 border-b border-[#303538] pb-2">Payload / Detalles completos</h3>
-                      <pre className="bg-[#151719] p-4 rounded-xl border border-[#303538] text-[11px] font-mono text-[#00E887] overflow-x-auto whitespace-pre-wrap break-words">
+                      <h3 className="text-sm font-bold text-text-primary mb-3 flex items-center gap-2 border-b border-border pb-2">Payload / Detalles completos</h3>
+                      <pre className="bg-background p-4 rounded-xl border border-border text-[11px] font-mono text-brand-primary overflow-x-auto whitespace-pre-wrap break-words">
                          {JSON.stringify(selectedLog.details, null, 2)}
                       </pre>
                    </div>

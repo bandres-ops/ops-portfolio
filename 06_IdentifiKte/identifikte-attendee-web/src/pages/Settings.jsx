@@ -6,11 +6,11 @@ export default function Settings() {
   const navigate = useNavigate();
 
   return (
-    <div className="min-h-screen bg-surface-base p-6">
+    <div className="min-h-screen bg-background p-6">
       <header className="flex items-center gap-4 mb-8">
         <button 
           onClick={() => navigate(-1)} 
-          className="p-3 bg-surface-overlay hover:bg-surface-sunken text-text-primary rounded-full transition-colors"
+          className="p-3 bg-surface hover:bg-surface-sunken text-text-primary rounded-full transition-colors"
         >
           <ArrowLeft size={24} />
         </button>

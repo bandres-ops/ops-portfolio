@@ -50,7 +50,7 @@ function MetricBars({ items, labelKey, valueKey, noteKey, noteFormatter, colorCl
 
   if (items.length === 0) {
     return (
-      <div className="flex items-center justify-center h-48 border border-dashed border-border-default rounded-xl bg-surface-base text-text-secondary text-sm">
+      <div className="flex items-center justify-center h-48 border border-dashed border-border rounded-xl bg-background text-text-secondary text-sm">
         {emptyLabel}
       </div>
     );
@@ -67,12 +67,12 @@ function MetricBars({ items, labelKey, valueKey, noteKey, noteFormatter, colorCl
             <div className="flex flex-col min-w-0">
               <span className="text-sm font-semibold text-text-primary truncate" title={item[labelKey]}>{item[labelKey]}</span>
               {noteKey && (
-                <span className="text-[11px] font-medium text-text-tertiary uppercase tracking-wider truncate mt-0.5">
+                <span className="text-[11px] font-medium text-text-muted uppercase tracking-wider truncate mt-0.5">
                   {noteFormatter ? noteFormatter(item[noteKey], item) : item[noteKey]}
                 </span>
               )}
             </div>
-            <div className="h-1.5 bg-surface-input rounded-full overflow-hidden w-full hidden md:block">
+            <div className="h-1.5 bg-input-background rounded-full overflow-hidden w-full hidden md:block">
               <div className={`h-full rounded-full transition-all duration-500 ease-out ${colorClass}`} style={{ width: `${width}%` }} />
             </div>
             <div className="text-[15px] font-bold text-text-primary whitespace-nowrap md:text-right">
@@ -90,10 +90,10 @@ function MonthlyBars({ items, currency = 'ARS', title = 'Evolución mensual', su
 
   if (!items || items.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-[300px] bg-surface-base text-text-secondary text-sm rounded-xl">
-        <TrendingUp size={32} className="mb-3 text-text-tertiary" />
+      <div className="flex flex-col items-center justify-center h-[300px] bg-background text-text-secondary text-sm rounded-xl">
+        <TrendingUp size={32} className="mb-3 text-text-muted" />
         <p className="font-semibold text-text-primary">Todavía no hay datos suficientes</p>
-        <p className="text-xs text-text-tertiary mt-1">Los ingresos aparecerán cuando existan movimientos.</p>
+        <p className="text-xs text-text-muted mt-1">Los ingresos aparecerán cuando existan movimientos.</p>
       </div>
     );
   }
@@ -121,10 +121,10 @@ function MonthlyBars({ items, currency = 'ARS', title = 'Evolución mensual', su
 
   if (allZero && data.length > 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-[300px] bg-surface-base text-text-secondary text-sm rounded-xl">
-        <TrendingUp size={32} className="mb-3 text-text-tertiary" />
+      <div className="flex flex-col items-center justify-center h-[300px] bg-background text-text-secondary text-sm rounded-xl">
+        <TrendingUp size={32} className="mb-3 text-text-muted" />
         <p className="font-semibold text-text-primary">Sin ingresos registrados</p>
-        <p className="text-xs text-text-tertiary mt-1">Aún no hay movimientos en este período.</p>
+        <p className="text-xs text-text-muted mt-1">Aún no hay movimientos en este período.</p>
       </div>
     );
   }
@@ -136,12 +136,12 @@ function MonthlyBars({ items, currency = 'ARS', title = 'Evolución mensual', su
       const total = cobrado + pendiente;
 
       return (
-        <div className="bg-[#25292B] p-4 border border-[#3A4043] rounded-xl shadow-2xl min-w-[200px]">
-          <p className="font-bold text-text-primary mb-3 capitalize text-[13px] border-b border-border-default pb-2">{label}</p>
+        <div className="bg-input-background p-4 border border-[#3A4043] rounded-xl shadow-2xl min-w-[200px]">
+          <p className="font-bold text-text-primary mb-3 capitalize text-[13px] border-b border-border pb-2">{label}</p>
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-2">
-                <div className="w-2.5 h-2.5 rounded-sm bg-brand-green" />
+                <div className="w-2.5 h-2.5 rounded-sm bg-brand-primary" />
                 <span className="text-xs font-medium text-text-secondary">Cobrado</span>
               </div>
               <span className="text-[13px] font-bold text-white">{formatMoney(cobrado, currency)}</span>
@@ -169,7 +169,7 @@ function MonthlyBars({ items, currency = 'ARS', title = 'Evolución mensual', su
   const renderLegend = () => (
     <div className="flex items-center justify-end gap-5 text-[11px] font-semibold text-text-secondary mb-2 md:mb-0">
       <div className="flex items-center gap-2">
-        <div className="w-2.5 h-2.5 rounded-sm bg-brand-green" />
+        <div className="w-2.5 h-2.5 rounded-sm bg-brand-primary" />
         <span>Cobrado</span>
       </div>
       <div className="flex items-center gap-2">
@@ -188,13 +188,13 @@ function MonthlyBars({ items, currency = 'ARS', title = 'Evolución mensual', su
           <p className="text-xs text-text-secondary mt-1">{subtitle}</p>
         </div>
         <div className="flex flex-col md:items-end gap-2 shrink-0">
-          <div className="flex bg-surface-base border border-border-default rounded-lg p-0.5 self-start md:self-auto">
+          <div className="flex bg-background border border-border rounded-lg p-0.5 self-start md:self-auto">
             {[6, 12, 'all'].map(p => (
               <button
                 key={p}
                 onClick={() => setPeriod(p)}
                 className={`px-3 py-1 text-[11px] font-bold rounded-md transition-colors ${
-                  period === p ? 'bg-surface-elevated text-white shadow-sm' : 'text-text-tertiary hover:text-text-secondary'
+                  period === p ? 'bg-surface-elevated text-white shadow-sm' : 'text-text-muted hover:text-text-secondary'
                 }`}
               >
                 {p === 'all' ? 'Histórico' : `${p} meses`}
@@ -356,9 +356,9 @@ export default function FinancialDashboardPage() {
   };
 
   return (
-    <div className="flex h-screen bg-surface-base page-transition-enter relative overflow-hidden">
+    <div className="flex h-screen bg-background page-transition-enter relative overflow-hidden">
       {/* Brand petrol top banner */}
-      <div className="absolute top-0 left-0 right-0 h-[240px] bg-brand-petrol pointer-events-none z-0 border-b border-border-default" />
+      <div className="absolute top-0 left-0 right-0 h-[240px] bg-header pointer-events-none z-0 border-b border-border" />
       
       <Sidebar eventId={eventId} className="z-10" />
       <main className="flex-1 min-w-0 p-5 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
@@ -374,7 +374,7 @@ export default function FinancialDashboardPage() {
           className="mb-8"
           actions={
             !isEventView && (
-              <div className="flex items-center gap-3 bg-surface-overlay/50 p-1.5 rounded-xl border border-border-default backdrop-blur-sm">
+              <div className="flex items-center gap-3 bg-surface-overlay/50 p-1.5 rounded-xl border border-border backdrop-blur-sm">
                 <Button 
                   variant="ghost" 
                   size="compact" 
@@ -393,7 +393,7 @@ export default function FinancialDashboardPage() {
                   onClick={() => handleExport('xlsx')} 
                   disabled={Boolean(exporting)}
                 >
-                  <FileSpreadsheet size={16} className="text-[#00E887]" /> 
+                  <FileSpreadsheet size={16} className="text-brand-primary" /> 
                   <span className="font-semibold text-xs tracking-wide">EXCEL</span>
                 </Button>
               </div>
@@ -464,7 +464,7 @@ export default function FinancialDashboardPage() {
             {/* ── Main Layout ── */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
               {/* Chart (takes 2 or 3 columns depending on categories) */}
-              <div className={`${(!isEventView || categoryCards.length === 0) ? 'lg:col-span-3' : 'lg:col-span-2'} bg-surface-overlay border border-border-default rounded-xl p-6`}>
+              <div className={`${(!isEventView || categoryCards.length === 0) ? 'lg:col-span-3' : 'lg:col-span-2'} bg-surface border border-border rounded-xl p-6`}>
                 <MonthlyBars 
                   items={monthlyCards} 
                   currency={report?.summary?.currency} 
@@ -475,7 +475,7 @@ export default function FinancialDashboardPage() {
 
               {/* Categories Breakdown */}
               {isEventView && categoryCards.length > 0 && (
-                <div className="bg-surface-overlay border border-border-default rounded-xl p-6 flex flex-col">
+                <div className="bg-surface border border-border rounded-xl p-6 flex flex-col">
                   <div className="mb-6">
                     <h2 className="text-base font-semibold text-text-primary">Ingresos por categoría</h2>
                     <p className="text-xs text-text-secondary mt-1">Comparativa de facturación por tipo de entrada.</p>
@@ -487,7 +487,7 @@ export default function FinancialDashboardPage() {
                       valueKey="income"
                       noteKey="averagePrice"
                       noteFormatter={(value) => `Promedio ${formatMoney(value, report?.summary?.currency, 2)}`}
-                      colorClass="bg-brand-green"
+                      colorClass="bg-brand-primary"
                       currency={report?.summary?.currency}
                     />
                   </div>
@@ -497,16 +497,16 @@ export default function FinancialDashboardPage() {
 
             {/* ── Addons Table ── */}
             {isEventView && report.addons?.details?.length > 0 && (
-              <div className="bg-surface-overlay border border-border-default rounded-xl overflow-hidden mb-8 flex flex-col">
+              <div className="bg-surface border border-border rounded-xl overflow-hidden mb-8 flex flex-col">
                 <div className="p-5 border-b border-border-subtle bg-surface-elevated">
                   <h2 className="text-base font-semibold text-text-primary flex items-center gap-2">
-                    <PlusCircle size={18} className="text-text-tertiary" />
+                    <PlusCircle size={18} className="text-text-muted" />
                     Estado de Adicionales
                   </h2>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm text-left">
-                    <thead className="bg-surface-base border-b border-border-default">
+                    <thead className="bg-background border-b border-border">
                       <tr>
                         <th className="px-5 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider">Opción Extra</th>
                         <th className="px-5 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider">Disponibilidad</th>
@@ -523,7 +523,7 @@ export default function FinancialDashboardPage() {
                           <tr key={i} className="hover:bg-surface-hover transition-colors">
                             <td className="px-5 py-4">
                               <div className="font-semibold text-text-primary mb-1">{addon.name}</div>
-                              <span className="text-[11px] font-medium text-text-tertiary">
+                              <span className="text-[11px] font-medium text-text-muted">
                                 {formatMoney(addon.price, report?.summary?.currency)} c/u
                               </span>
                             </td>
@@ -532,11 +532,11 @@ export default function FinancialDashboardPage() {
                                 <div className="w-full max-w-[200px]">
                                   <div className="flex justify-between text-xs mb-1.5">
                                     <span className="font-semibold text-text-primary">{addon.consumed} vendidos</span>
-                                    <span className="text-text-tertiary">de {addon.limit}</span>
+                                    <span className="text-text-muted">de {addon.limit}</span>
                                   </div>
-                                  <div className="w-full bg-surface-input rounded-full h-1.5 overflow-hidden">
+                                  <div className="w-full bg-input-background rounded-full h-1.5 overflow-hidden">
                                     <div 
-                                      className={`h-full rounded-full ${percentage >= 100 ? 'bg-semantic-error' : percentage >= 80 ? 'bg-semantic-warning' : 'bg-brand-primary'}`} 
+                                      className={`h-full rounded-full ${percentage >= 100 ? 'bg-danger' : percentage >= 80 ? 'bg-warning' : 'bg-brand-primary'}`} 
                                       style={{ width: `${percentage}%` }}
                                     ></div>
                                   </div>
@@ -548,7 +548,7 @@ export default function FinancialDashboardPage() {
                                 </div>
                               )}
                             </td>
-                            <td className="px-5 py-4 font-bold text-semantic-success">
+                            <td className="px-5 py-4 font-bold text-success">
                               {formatMoney(addon.income, report?.summary?.currency)}
                             </td>
                             <td className="px-5 py-4 text-text-secondary hidden sm:table-cell font-medium">

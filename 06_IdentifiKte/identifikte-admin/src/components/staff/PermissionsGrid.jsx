@@ -26,10 +26,10 @@ export default function PermissionsGrid({ permissions, onChange, disabled = fals
 
       {groups.map((group) => (
         <div key={group} className="space-y-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-text-tertiary px-1">
+          <span className="text-xs font-bold uppercase tracking-wider text-text-muted px-1">
             {group}
           </span>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 p-3 bg-surface-base border border-border-subtle rounded-lg">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 p-3 bg-background border border-border-subtle rounded-lg">
             {availableMetadata.filter((p) => p.group === group).map((perm) => (
               <label
                 key={perm.key}
@@ -39,7 +39,7 @@ export default function PermissionsGrid({ permissions, onChange, disabled = fals
               >
                 <input
                   type="checkbox"
-                  className="mt-1 w-4 h-4 text-brand-primary border-border-default rounded focus:ring-brand-primary focus:ring-offset-surface-base"
+                  className="mt-1 w-4 h-4 text-brand-primary border-border rounded focus:ring-brand-primary focus:ring-offset-surface-base"
                   checked={Boolean(permissions[perm.key])}
                   onChange={() => onChange(perm.key)}
                   disabled={disabled}

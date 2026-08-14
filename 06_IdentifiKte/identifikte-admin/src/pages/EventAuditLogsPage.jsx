@@ -158,9 +158,9 @@ export default function EventAuditLogsPage() {
   }, [eventId, queryParams, refreshKey, toast]);
 
   return (
-    <div className="flex h-screen bg-surface-base relative page-transition-enter overflow-hidden">
+    <div className="flex h-screen bg-background relative page-transition-enter overflow-hidden">
       {/* Brand petrol top banner */}
-      <div className="absolute top-0 left-0 right-0 h-[240px] bg-brand-petrol pointer-events-none z-0 border-b border-border-default" />
+      <div className="absolute top-0 left-0 right-0 h-[240px] bg-header pointer-events-none z-0 border-b border-border" />
       <Sidebar eventId={eventId} />
       <main className="flex-1 min-w-0 p-5 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
 
@@ -171,7 +171,7 @@ export default function EventAuditLogsPage() {
           actions={
             <Button 
               variant="outline" 
-              className="border-border-default bg-surface-base hover:bg-surface-hover text-text-primary transition-all shadow-sm rounded-lg"
+              className="border-border bg-background hover:bg-surface-hover text-text-primary transition-all shadow-sm rounded-lg"
               onClick={() => setRefreshKey((v) => v + 1)} 
               disabled={loading}
             >
@@ -184,7 +184,7 @@ export default function EventAuditLogsPage() {
         {error && <PageErrorBanner message={error} className="mb-8" />}
 
         {/* Toolbar & Filters */}
-        <div className="bg-surface-overlay border border-border-default rounded-xl overflow-hidden mb-8">
+        <div className="bg-surface border border-border rounded-xl overflow-hidden mb-8">
           <div className="p-4 border-b border-border-subtle flex flex-col md:flex-row md:items-center gap-4 justify-between bg-surface-elevated">
             <div className="w-full md:w-80">
               <Input
@@ -209,21 +209,21 @@ export default function EventAuditLogsPage() {
 
           {/* Active Filters Bar */}
           {hasActiveFilters && (
-            <div className="px-5 py-3 border-b border-border-subtle bg-surface-base flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium text-text-tertiary uppercase tracking-wider mr-2">Filtros:</span>
+            <div className="px-5 py-3 border-b border-border-subtle bg-background flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium text-text-muted uppercase tracking-wider mr-2">Filtros:</span>
               {filters.search && <FilterChip label="Búsqueda" value={filters.search} onRemove={() => setFilters(f => ({...f, search: ''}))} />}
               {filters.action && <FilterChip label="Acción" value={ACTION_LABELS[filters.action] || filters.action} onRemove={() => setFilters(f => ({...f, action: ''}))} />}
               {filters.role && <FilterChip label="Rol" value={filters.role} onRemove={() => setFilters(f => ({...f, role: ''}))} />}
               {filters.fromDate && <FilterChip label="Desde" value={filters.fromDate} onRemove={() => setFilters(f => ({...f, fromDate: ''}))} />}
               {filters.toDate && <FilterChip label="Hasta" value={filters.toDate} onRemove={() => setFilters(f => ({...f, toDate: ''}))} />}
-              <button className="text-xs text-brand-green hover:text-brand-green/80 font-medium ml-2" onClick={resetFilters}>
+              <button className="text-xs text-brand-primary hover:text-brand-green/80 font-medium ml-2" onClick={resetFilters}>
                 Limpiar todos
               </button>
             </div>
           )}
 
           {/* Table */}
-          <div className="bg-surface-base min-h-[400px]">
+          <div className="bg-background min-h-[400px]">
             {loading ? (
               <div className="p-6">
                 <TableSkeleton rows={8} columns={5} />
@@ -238,14 +238,14 @@ export default function EventAuditLogsPage() {
             ) : (
               <div className="overflow-x-auto w-full custom-scrollbar" style={{ maxHeight: 'calc(100vh - 350px)' }}>
                 <table className="w-full text-sm text-left border-collapse">
-                  <thead className="sticky top-0 bg-surface-overlay shadow-sm z-10">
+                  <thead className="sticky top-0 bg-surface shadow-sm z-10">
                     <tr>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap">Fecha</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap">Usuario</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap">Acción</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap hidden md:table-cell">Entidad</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap hidden lg:table-cell">Detalles Rápidos</th>
-                      <th className="px-5 py-3 border-b border-border-default"></th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap">Fecha</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap">Usuario</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap">Acción</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden md:table-cell">Entidad</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden lg:table-cell">Detalles Rápidos</th>
+                      <th className="px-5 py-3 border-b border-border"></th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border-subtle">
@@ -263,7 +263,7 @@ export default function EventAuditLogsPage() {
                           <div className="flex items-center gap-2">
                             <span className="text-xs text-text-secondary">{log.user_email || log.user_id}</span>
                             {log.role && (
-                              <span className="text-[10px] uppercase font-bold text-text-tertiary bg-surface-input px-1.5 py-0.5 rounded">{log.role}</span>
+                              <span className="text-[10px] uppercase font-bold text-text-muted bg-input-background px-1.5 py-0.5 rounded">{log.role}</span>
                             )}
                           </div>
                         </td>
@@ -275,10 +275,10 @@ export default function EventAuditLogsPage() {
                         <td className="px-5 py-4 font-medium text-text-secondary hidden md:table-cell">
                           {ENTITY_LABELS[log.entity] || log.entity}
                         </td>
-                        <td className="px-5 py-4 text-xs text-text-tertiary hidden lg:table-cell max-w-[200px] truncate">
+                        <td className="px-5 py-4 text-xs text-text-muted hidden lg:table-cell max-w-[200px] truncate">
                           {detailsSummary(log.details)}
                         </td>
-                        <td className="px-5 py-4 text-right text-text-tertiary group-hover:text-text-primary transition-colors">
+                        <td className="px-5 py-4 text-right text-text-muted group-hover:text-text-primary transition-colors">
                           <ChevronRight size={18} />
                         </td>
                       </tr>
@@ -291,7 +291,7 @@ export default function EventAuditLogsPage() {
 
           {/* Pagination */}
           {!loading && logs.length > 0 && (
-            <div className="flex items-center justify-between px-5 py-3 border-t border-border-default bg-surface-elevated">
+            <div className="flex items-center justify-between px-5 py-3 border-t border-border bg-surface-elevated">
               <span className="text-xs text-text-secondary">
                 Mostrando <span className="font-semibold text-text-primary">{logs.length}</span> de <span className="font-semibold text-text-primary">{pagination.total?.toLocaleString('es-AR')}</span> registros
               </span>
@@ -324,7 +324,7 @@ export default function EventAuditLogsPage() {
               <select
                 value={filters.action}
                 onChange={(e) => { setFilters((f) => ({ ...f, action: e.target.value })); setPage(1); }}
-                className="w-full bg-surface-input border border-border-input rounded-[10px] px-3.5 py-2.5 text-sm text-text-primary focus:outline-none focus:border-brand-green focus:ring-1 focus:ring-brand-green/30"
+                className="w-full bg-input-background border border-border rounded-[10px] px-3.5 py-2.5 text-sm text-text-primary focus:outline-none focus:border-brand-green focus:ring-1 focus:ring-brand-green/30"
               >
                 {ACTION_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
@@ -335,7 +335,7 @@ export default function EventAuditLogsPage() {
               <select
                 value={filters.role}
                 onChange={(e) => { setFilters((f) => ({ ...f, role: e.target.value })); setPage(1); }}
-                className="w-full bg-surface-input border border-border-input rounded-[10px] px-3.5 py-2.5 text-sm text-text-primary focus:outline-none focus:border-brand-green focus:ring-1 focus:ring-brand-green/30"
+                className="w-full bg-input-background border border-border rounded-[10px] px-3.5 py-2.5 text-sm text-text-primary focus:outline-none focus:border-brand-green focus:ring-1 focus:ring-brand-green/30"
               >
                 {ROLE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
@@ -362,7 +362,7 @@ export default function EventAuditLogsPage() {
           {selectedLog && (
             <div className="space-y-6">
               <div>
-                <h4 className="text-xs font-bold text-text-tertiary uppercase tracking-wider mb-2">Información General</h4>
+                <h4 className="text-xs font-bold text-text-muted uppercase tracking-wider mb-2">Información General</h4>
                 <div className="bg-surface-elevated rounded-xl p-4 border border-border-subtle space-y-3">
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-text-secondary">Fecha</span>
@@ -384,7 +384,7 @@ export default function EventAuditLogsPage() {
               </div>
 
               <div>
-                <h4 className="text-xs font-bold text-text-tertiary uppercase tracking-wider mb-2">Usuario e IP</h4>
+                <h4 className="text-xs font-bold text-text-muted uppercase tracking-wider mb-2">Usuario e IP</h4>
                 <div className="bg-surface-elevated rounded-xl p-4 border border-border-subtle space-y-3">
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-text-secondary">Nombre</span>
@@ -396,7 +396,7 @@ export default function EventAuditLogsPage() {
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-text-secondary">Rol</span>
-                    <span className="text-xs font-bold uppercase tracking-wider text-text-tertiary">{selectedLog.role || '—'}</span>
+                    <span className="text-xs font-bold uppercase tracking-wider text-text-muted">{selectedLog.role || '—'}</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-text-secondary">IP</span>
@@ -407,8 +407,8 @@ export default function EventAuditLogsPage() {
 
               {selectedLog.details && Object.keys(selectedLog.details).length > 0 && (
                 <div>
-                  <h4 className="text-xs font-bold text-text-tertiary uppercase tracking-wider mb-2">Detalles (JSON)</h4>
-                  <div className="bg-surface-input rounded-xl p-4 border border-border-default overflow-x-auto">
+                  <h4 className="text-xs font-bold text-text-muted uppercase tracking-wider mb-2">Detalles (JSON)</h4>
+                  <div className="bg-input-background rounded-xl p-4 border border-border overflow-x-auto">
                     <pre className="text-xs font-mono text-text-secondary whitespace-pre-wrap break-all">
                       {JSON.stringify(selectedLog.details, null, 2)}
                     </pre>

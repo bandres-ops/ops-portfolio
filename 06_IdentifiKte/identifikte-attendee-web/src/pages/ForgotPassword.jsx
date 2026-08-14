@@ -38,7 +38,7 @@ export default function ForgotPassword() {
   };
 
   return (
-    <div className="min-h-screen p-6 flex flex-col justify-center bg-surface-base">
+    <div className="min-h-screen p-6 flex flex-col justify-center bg-background">
       <SEO 
         title="Recuperar Acceso" 
         description="Solicita un enlace mágico para ingresar a tu cuenta" 

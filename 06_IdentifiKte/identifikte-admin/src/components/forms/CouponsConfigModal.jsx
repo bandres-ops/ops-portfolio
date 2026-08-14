@@ -98,7 +98,7 @@ export default function CouponsConfigModal({ eventId, onClose }) {
           </div>
           <button 
             type="button" 
-            className="p-2 -mr-2 -mt-2 text-text-tertiary hover:text-text-primary rounded-lg hover:bg-surface-overlay transition-colors"
+            className="p-2 -mr-2 -mt-2 text-text-muted hover:text-text-primary rounded-lg hover:bg-surface-overlay transition-colors"
             onClick={onClose}
           >
             <X size={20} />
@@ -107,7 +107,7 @@ export default function CouponsConfigModal({ eventId, onClose }) {
         
         <div className="flex flex-col gap-6 flex-1">
           {/* Form to add new coupon */}
-          <form onSubmit={handleCreate} className="bg-surface-base p-5 rounded-xl border border-border-default flex flex-col gap-4">
+          <form onSubmit={handleCreate} className="bg-background p-5 rounded-xl border border-border flex flex-col gap-4">
             <h4 className="font-bold text-text-primary flex items-center gap-2">
               <Plus size={18} /> Crear Nuevo Cupón
             </h4>
@@ -116,11 +116,11 @@ export default function CouponsConfigModal({ eventId, onClose }) {
               <div className="flex flex-col gap-1">
                 <label className="text-xs font-bold text-text-secondary uppercase">Código</label>
                 <div className="relative">
-                  <Tag size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary" />
+                  <Tag size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
                   <input
                     type="text"
                     required
-                    className="w-full pl-9 pr-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary uppercase"
+                    className="w-full pl-9 pr-3 py-2 rounded-lg border border-border bg-surface-white text-text-primary focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary uppercase"
                     placeholder="Ej: PREVENTA1"
                     value={newCoupon.code}
                     onChange={(e) => setNewCoupon({ ...newCoupon, code: e.target.value.toUpperCase() })}
@@ -131,7 +131,7 @@ export default function CouponsConfigModal({ eventId, onClose }) {
               <div className="flex flex-col gap-1">
                 <label className="text-xs font-bold text-text-secondary uppercase">Tipo de Descuento</label>
                 <select
-                  className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary"
+                  className="w-full px-3 py-2 rounded-lg border border-border bg-surface-white text-text-primary focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary"
                   value={newCoupon.discount_type}
                   onChange={(e) => setNewCoupon({ ...newCoupon, discount_type: e.target.value })}
                 >
@@ -144,16 +144,16 @@ export default function CouponsConfigModal({ eventId, onClose }) {
                 <label className="text-xs font-bold text-text-secondary uppercase">Valor</label>
                 <div className="relative">
                   {newCoupon.discount_type === 'percentage' ? (
-                    <Percent size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary" />
+                    <Percent size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
                   ) : (
-                    <DollarSign size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary" />
+                    <DollarSign size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
                   )}
                   <input
                     type="number"
                     required
                     min="0"
                     step="0.01"
-                    className="w-full pl-9 pr-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary"
+                    className="w-full pl-9 pr-3 py-2 rounded-lg border border-border bg-surface-white text-text-primary focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary"
                     placeholder="Ej: 20"
                     value={newCoupon.discount_value}
                     onChange={(e) => setNewCoupon({ ...newCoupon, discount_value: e.target.value })}
@@ -166,7 +166,7 @@ export default function CouponsConfigModal({ eventId, onClose }) {
                 <input
                   type="number"
                   min="1"
-                  className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary"
+                  className="w-full px-3 py-2 rounded-lg border border-border bg-surface-white text-text-primary focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary"
                   placeholder="Ilimitado"
                   value={newCoupon.usage_limit}
                   onChange={(e) => setNewCoupon({ ...newCoupon, usage_limit: e.target.value })}
@@ -179,7 +179,7 @@ export default function CouponsConfigModal({ eventId, onClose }) {
                 </label>
                 <input
                   type="datetime-local"
-                  className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary"
+                  className="w-full px-3 py-2 rounded-lg border border-border bg-surface-white text-text-primary focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary"
                   value={newCoupon.valid_from}
                   onChange={(e) => setNewCoupon({ ...newCoupon, valid_from: e.target.value })}
                 />
@@ -191,7 +191,7 @@ export default function CouponsConfigModal({ eventId, onClose }) {
                 </label>
                 <input
                   type="datetime-local"
-                  className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary"
+                  className="w-full px-3 py-2 rounded-lg border border-border bg-surface-white text-text-primary focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary"
                   value={newCoupon.valid_until}
                   onChange={(e) => setNewCoupon({ ...newCoupon, valid_until: e.target.value })}
                 />
@@ -211,14 +211,14 @@ export default function CouponsConfigModal({ eventId, onClose }) {
             {loading ? (
               <div className="p-4"><TableSkeleton rows={3} columns={5} /></div>
             ) : coupons.length === 0 ? (
-              <div className="p-8 text-center text-text-tertiary bg-surface-base rounded-xl border border-dashed border-border-default">
+              <div className="p-8 text-center text-text-muted bg-background rounded-xl border border-dashed border-border">
                 No hay cupones creados aún.
               </div>
             ) : (
-              <div className="overflow-x-auto rounded-xl border border-border-default">
+              <div className="overflow-x-auto rounded-xl border border-border">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-surface-base border-b border-border-default">
+                    <tr className="bg-background border-b border-border">
                       <th className="p-3 text-xs font-bold uppercase tracking-wider text-text-secondary">Código</th>
                       <th className="p-3 text-xs font-bold uppercase tracking-wider text-text-secondary">Descuento</th>
                       <th className="p-3 text-xs font-bold uppercase tracking-wider text-text-secondary">Usos</th>
@@ -244,7 +244,7 @@ export default function CouponsConfigModal({ eventId, onClose }) {
                           <button
                             type="button"
                             onClick={() => handleDelete(coupon.id)}
-                            className="p-2 text-semantic-error hover:bg-semantic-error/10 rounded-lg transition-colors"
+                            className="p-2 text-danger hover:bg-semantic-error/10 rounded-lg transition-colors"
                             title="Eliminar"
                           >
                             <Trash2 size={16} />
@@ -258,7 +258,7 @@ export default function CouponsConfigModal({ eventId, onClose }) {
             )}
           </div>
           
-          <div className="flex justify-end pt-4 border-t border-border-default mt-auto">
+          <div className="flex justify-end pt-4 border-t border-border mt-auto">
             <Button variant="secondary" onClick={onClose}>Cerrar</Button>
           </div>
         </div>

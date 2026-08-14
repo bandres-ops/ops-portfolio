@@ -1,3 +1,4 @@
+import { theme } from '../../utils/theme';
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, ActivityIndicator, Dimensions, ScrollView, RefreshControl } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
@@ -44,7 +45,7 @@ export default function WalletScreen() {
   if (loading && !refreshing) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#22c55e" />
+        <ActivityIndicator size="large" color={theme.colors.brand.primary} />
       </View>
     );
   }
@@ -53,7 +54,7 @@ export default function WalletScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.emptyState}>
-          <Wallet size={48} color="#CBD5E1" />
+          <Wallet size={48} color={theme.colors.border.primary} />
           <Text style={styles.emptyTitle}>Selecciona un evento</Text>
           <Text style={styles.emptySubtitle}>Ve a la pestaña Eventos y selecciona uno para ver tu billetera digital.</Text>
         </View>
@@ -86,7 +87,7 @@ export default function WalletScreen() {
             <QRCode
               value={qrValue}
               size={width * 0.65}
-              color="#0F172A"
+              color={theme.colors.text.primary}
               backgroundColor="white"
             />
           </View>
@@ -100,7 +101,7 @@ export default function WalletScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: theme.colors.background.primary,
   },
   scrollContent: {
     paddingBottom: 40,
@@ -117,19 +118,19 @@ const styles = StyleSheet.create({
   greeting: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#0F172A',
+    color: theme.colors.text.primary,
   },
   subtitle: {
     fontSize: 16,
-    color: '#64748B',
+    color: theme.colors.text.muted,
     marginTop: 4,
   },
   balanceCard: {
     marginHorizontal: 24,
-    backgroundColor: '#000000',
+    backgroundColor: theme.colors.text.onBrand,
     borderRadius: 20,
     padding: 24,
-    shadowColor: '#000000',
+    shadowColor: theme.colors.text.onBrand,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.2,
     shadowRadius: 12,
@@ -142,18 +143,18 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   balanceAmount: {
-    color: '#FFFFFF',
+    color: theme.colors.text.primary,
     fontSize: 36,
     fontWeight: 'bold',
   },
   qrContainer: {
     margin: 24,
     marginTop: 32,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.colors.surface.primary,
     borderRadius: 24,
     padding: 32,
     alignItems: 'center',
-    shadowColor: '#000',
+    shadowColor: theme.colors.text.onBrand,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.05,
     shadowRadius: 12,
@@ -162,14 +163,14 @@ const styles = StyleSheet.create({
   qrInstruction: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#0F172A',
+    color: theme.colors.text.primary,
     marginBottom: 24,
   },
   qrWrapper: {
     padding: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.colors.surface.primary,
     borderRadius: 16,
-    shadowColor: '#000',
+    shadowColor: theme.colors.text.onBrand,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
@@ -178,7 +179,7 @@ const styles = StyleSheet.create({
   qrCodeText: {
     marginTop: 24,
     fontSize: 14,
-    color: '#64748B',
+    color: theme.colors.text.muted,
     textAlign: 'center',
   },
   emptyState: {
@@ -190,13 +191,13 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#475569',
+    color: theme.colors.text.muted,
     marginTop: 16,
     marginBottom: 8,
   },
   emptySubtitle: {
     fontSize: 14,
-    color: '#64748B',
+    color: theme.colors.text.muted,
     textAlign: 'center',
     lineHeight: 20,
   },

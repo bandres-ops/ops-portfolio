@@ -32,7 +32,7 @@ export default function SaaSSettingsLayout() {
   // Handle special routes like mp-callback that just need the Outlet
   if (location.pathname.includes('/mp-callback')) {
     return (
-      <div className="flex h-screen bg-surface-base overflow-hidden relative flex-col">
+      <div className="flex h-screen bg-background overflow-hidden relative flex-col">
         <Sidebar />
         <main className="flex-1 flex flex-col overflow-hidden relative z-10 p-8 custom-scrollbar">
           <Outlet />
@@ -84,18 +84,18 @@ export default function SaaSSettingsLayout() {
   };
 
   return (
-    <div className="flex h-screen bg-surface-base overflow-hidden relative flex-col md:flex-row">
+    <div className="flex h-screen bg-background overflow-hidden relative flex-col md:flex-row">
       <Sidebar />
       <main className="flex-1 flex flex-col h-screen overflow-hidden relative z-10">
         
         {/* Header */}
-        <header className="px-5 md:px-8 py-8 shrink-0 bg-brand-petrol border-b border-border-default">
+        <header className="px-5 md:px-8 py-8 shrink-0 bg-header border-b border-border">
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-full bg-surface-white/10 text-[#F4F6F5] flex items-center justify-center">
+            <div className="w-12 h-12 rounded-full bg-surface-white/10 text-text-primary flex items-center justify-center">
               <Settings size={24} />
             </div>
             <div>
-              <h1 className="text-2xl md:text-[28px] font-bold text-[#F4F6F5] tracking-tight">Configuración del Workspace</h1>
+              <h1 className="text-2xl md:text-[28px] font-bold text-text-primary tracking-tight">Configuración del Workspace</h1>
               <p className="text-sm text-[#F4F6F5]/80 mt-1 hidden md:block">Administrá la identidad, suscripción y comunicaciones de tu organización.</p>
             </div>
           </div>
@@ -113,7 +113,7 @@ export default function SaaSSettingsLayout() {
                     onClick={() => scrollToSection(section.id)}
                     className={`flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap ${
                       activeSection === section.id 
-                        ? 'bg-brand-petrol text-[#00E887]' 
+                        ? 'bg-header text-brand-primary' 
                         : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
                     }`}
                   >
@@ -129,8 +129,8 @@ export default function SaaSSettingsLayout() {
               
               <section id="summary" ref={sectionRefs.summary} className="space-y-4 scroll-mt-8">
                 <h2 className="text-[22px] font-bold text-text-primary">Resumen del workspace</h2>
-                <div className="bg-surface-overlay border border-border-default rounded-xl p-6 flex flex-col sm:flex-row gap-6 items-center sm:items-start">
-                  <div className="w-16 h-16 rounded-lg bg-surface-input flex items-center justify-center shrink-0 border border-border-subtle overflow-hidden text-2xl font-black text-text-tertiary">
+                <div className="bg-surface border border-border rounded-xl p-6 flex flex-col sm:flex-row gap-6 items-center sm:items-start">
+                  <div className="w-16 h-16 rounded-lg bg-input-background flex items-center justify-center shrink-0 border border-border-subtle overflow-hidden text-2xl font-black text-text-muted">
                      {user?.name?.charAt(0) || 'W'}
                   </div>
                   <div className="flex-1 text-center sm:text-left">

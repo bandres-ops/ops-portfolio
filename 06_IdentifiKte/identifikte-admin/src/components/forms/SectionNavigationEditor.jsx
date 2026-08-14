@@ -25,7 +25,7 @@ export default function SectionNavigationEditor({ navigation, sections, currentS
   };
 
   return (
-    <div className="flex flex-col gap-4 p-4 mt-4 bg-surface-white border border-dashed border-border-default rounded-xl">
+    <div className="flex flex-col gap-4 p-4 mt-4 bg-surface-white border border-dashed border-border rounded-xl">
       <div className="flex flex-col gap-1 mb-2">
         <span className="text-sm font-bold text-text-primary">Lógica de navegación</span>
         <span className="text-xs text-text-secondary">
@@ -36,10 +36,10 @@ export default function SectionNavigationEditor({ navigation, sections, currentS
       {nav.rules.length > 0 && (
         <div className="flex flex-col gap-2 pb-4 mb-2 border-b border-border-light">
           {nav.rules.map((rule, index) => (
-            <div key={index} className="flex flex-wrap items-center gap-2 p-2 bg-surface-base border border-border-light rounded-lg">
+            <div key={index} className="flex flex-wrap items-center gap-2 p-2 bg-background border border-border-light rounded-lg">
               <span className="text-xs font-semibold text-text-primary">Si</span>
               <select
-                className="h-8 px-2 bg-surface-white border border-border-default rounded-md text-xs text-text-primary focus:outline-none focus:border-brand-primary max-w-[150px] cursor-pointer"
+                className="h-8 px-2 bg-surface-white border border-border rounded-md text-xs text-text-primary focus:outline-none focus:border-brand-primary max-w-[150px] cursor-pointer"
                 value={rule.if?.field || ''}
                 onChange={(e) => updateRule(index, { if: { ...rule.if, field: e.target.value } })}
               >
@@ -50,7 +50,7 @@ export default function SectionNavigationEditor({ navigation, sections, currentS
               </select>
               <span className="text-xs font-semibold text-text-primary">= </span>
               <input
-                className="h-8 px-2 w-24 bg-surface-white border border-border-default rounded-md text-xs text-text-primary focus:outline-none focus:border-brand-primary"
+                className="h-8 px-2 w-24 bg-surface-white border border-border rounded-md text-xs text-text-primary focus:outline-none focus:border-brand-primary"
                 type="text"
                 placeholder="valor"
                 value={rule.if?.equals || ''}
@@ -58,7 +58,7 @@ export default function SectionNavigationEditor({ navigation, sections, currentS
               />
               <span className="text-xs font-semibold text-text-primary">→ ir a</span>
               <select
-                className="h-8 px-2 bg-surface-white border border-border-default rounded-md text-xs text-text-primary focus:outline-none focus:border-brand-primary max-w-[150px] cursor-pointer"
+                className="h-8 px-2 bg-surface-white border border-border rounded-md text-xs text-text-primary focus:outline-none focus:border-brand-primary max-w-[150px] cursor-pointer"
                 value={rule.goTo || ''}
                 onChange={(e) => updateRule(index, { goTo: e.target.value })}
               >
@@ -70,7 +70,7 @@ export default function SectionNavigationEditor({ navigation, sections, currentS
               </select>
               <button
                 type="button"
-                className="flex items-center justify-center w-8 h-8 ml-auto text-semantic-error rounded-md hover:bg-semantic-error/10 transition-colors"
+                className="flex items-center justify-center w-8 h-8 ml-auto text-danger rounded-md hover:bg-semantic-error/10 transition-colors"
                 onClick={() => removeRule(index)}
                 title="Eliminar regla"
               >
@@ -84,7 +84,7 @@ export default function SectionNavigationEditor({ navigation, sections, currentS
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-xs font-semibold text-text-primary">Por defecto (sino cumple ninguna regla):</span>
         <select
-          className="h-8 px-2 bg-surface-white border border-border-default rounded-md text-xs text-text-primary focus:outline-none focus:border-brand-primary max-w-[200px] cursor-pointer"
+          className="h-8 px-2 bg-surface-white border border-border rounded-md text-xs text-text-primary focus:outline-none focus:border-brand-primary max-w-[200px] cursor-pointer"
           value={nav.default === 'submit' ? '__submit__' : nav.default}
           onChange={(e) => {
             const val = e.target.value;

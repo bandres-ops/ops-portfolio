@@ -47,7 +47,7 @@ export function MediaPreview({ url, alt, className = '' }) {
 
   if (mediaType === 'loading') {
     return (
-      <div className={`flex items-center justify-center bg-surface-base rounded-lg border border-border-subtle p-4 ${className}`}>
+      <div className={`flex items-center justify-center bg-background rounded-lg border border-border-subtle p-4 ${className}`}>
         <Loader className="w-5 h-5 animate-spin text-brand-primary" />
       </div>
     );

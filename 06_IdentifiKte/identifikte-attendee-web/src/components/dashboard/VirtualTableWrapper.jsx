@@ -11,7 +11,7 @@ export const VirtualTableWrapper = ({
 }) => {
   return (
     <div 
-      className={cn("col-span-full w-full border border-border-subtle rounded-8 bg-surface-base overflow-hidden", className)}
+      className={cn("col-span-full w-full border border-border-subtle rounded-8 bg-background overflow-hidden", className)}
     >
       {/* The scrollable virtual container */}
       <div 

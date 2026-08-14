@@ -14,7 +14,7 @@ export const Table = React.forwardRef(({ className, variant = "standard", ...pro
 Table.displayName = "Table";
 
 export const TableHeader = React.forwardRef(({ className, ...props }, ref) => (
-  <thead ref={ref} className={cn("[&_tr]:border-b border-border-default bg-surface-overlay", className)} {...props} />
+  <thead ref={ref} className={cn("[&_tr]:border-b border-border bg-surface", className)} {...props} />
 ));
 TableHeader.displayName = "TableHeader";
 

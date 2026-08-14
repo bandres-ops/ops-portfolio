@@ -1,3 +1,4 @@
+import { theme } from '../../utils/theme';
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, ActivityIndicator, FlatList, RefreshControl } from 'react-native';
 import { useEventContext } from '../../context/EventContext';
@@ -39,7 +40,7 @@ export default function HistoryScreen() {
   if (loading && !refreshing) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#22c55e" />
+        <ActivityIndicator size="large" color={theme.colors.brand.primary} />
       </View>
     );
   }
@@ -48,7 +49,7 @@ export default function HistoryScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.emptyState}>
-          <History size={48} color="#CBD5E1" />
+          <History size={48} color={theme.colors.border.primary} />
           <Text style={styles.emptyTitle}>Selecciona un evento</Text>
           <Text style={styles.emptySubtitle}>Ve a la pestaña Eventos y selecciona uno para ver tu historial de transacciones.</Text>
         </View>
@@ -74,7 +75,7 @@ export default function HistoryScreen() {
             {isTopup ? 'Recarga de Saldo' : 'Consumo (Comercio)'}
           </Text>
           <View style={styles.dateRow}>
-            <Clock size={12} color="#64748B" />
+            <Clock size={12} color={theme.colors.text.muted} />
             <Text style={styles.transactionDate}>
               {new Date(item.created_at).toLocaleString('es-AR')}
             </Text>
@@ -100,7 +101,7 @@ export default function HistoryScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         ListEmptyComponent={
           <View style={styles.emptyState}>
-            <History size={48} color="#CBD5E1" />
+            <History size={48} color={theme.colors.border.primary} />
             <Text style={styles.emptyTitle}>Sin movimientos</Text>
             <Text style={styles.emptySubtitle}>Aún no has realizado recargas ni consumos en este evento.</Text>
           </View>
@@ -113,7 +114,7 @@ export default function HistoryScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: theme.colors.background.primary,
   },
   center: {
     flex: 1,
@@ -127,11 +128,11 @@ const styles = StyleSheet.create({
   transactionCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.colors.surface.primary,
     padding: 16,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: theme.colors.border.subtle,
   },
   iconContainer: {
     width: 48,
@@ -142,7 +143,7 @@ const styles = StyleSheet.create({
     marginRight: 16,
   },
   iconTopup: {
-    backgroundColor: '#DCFCE7',
+    backgroundColor: theme.colors.brand.soft,
   },
   iconSpend: {
     backgroundColor: '#FEE2E2',
@@ -153,7 +154,7 @@ const styles = StyleSheet.create({
   transactionTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#0F172A',
+    color: theme.colors.text.primary,
     marginBottom: 4,
   },
   dateRow: {
@@ -163,7 +164,7 @@ const styles = StyleSheet.create({
   },
   transactionDate: {
     fontSize: 12,
-    color: '#64748B',
+    color: theme.colors.text.muted,
   },
   amountContainer: {
     alignItems: 'flex-end',
@@ -176,11 +177,11 @@ const styles = StyleSheet.create({
     color: '#16A34A',
   },
   amountNegative: {
-    color: '#0F172A',
+    color: theme.colors.text.primary,
   },
   statusText: {
     fontSize: 12,
-    color: '#64748B',
+    color: theme.colors.text.muted,
     marginTop: 4,
   },
   emptyState: {
@@ -193,13 +194,13 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#475569',
+    color: theme.colors.text.muted,
     marginTop: 16,
     marginBottom: 8,
   },
   emptySubtitle: {
     fontSize: 14,
-    color: '#64748B',
+    color: theme.colors.text.muted,
     textAlign: 'center',
     lineHeight: 20,
   },

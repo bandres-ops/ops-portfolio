@@ -1,3 +1,4 @@
+import { theme } from '../../utils/theme';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, TextInput, TouchableOpacity, ActivityIndicator, Alert, Linking, ScrollView } from 'react-native';
 import { useEventContext } from '../../context/EventContext';
@@ -54,7 +55,7 @@ export default function TopupScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.emptyState}>
-          <Wallet size={48} color="#CBD5E1" />
+          <Wallet size={48} color={theme.colors.border.primary} />
           <Text style={styles.emptyTitle}>Selecciona un evento</Text>
           <Text style={styles.emptySubtitle}>Ve a la pestaña Eventos y selecciona uno para recargar tu billetera digital.</Text>
         </View>
@@ -98,7 +99,7 @@ export default function TopupScreen() {
           </View>
 
           <View style={styles.infoBox}>
-            <CreditCard size={20} color="#22c55e" />
+            <CreditCard size={20} color={theme.colors.brand.primary} />
             <Text style={styles.infoText}>
               Serás redirigido a Mercado Pago para completar la transacción de forma 100% segura.
             </Text>
@@ -113,7 +114,7 @@ export default function TopupScreen() {
           disabled={loading || !amount}
         >
           {loading ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color={theme.colors.text.primary} />
           ) : (
             <Text style={styles.buttonText}>Recargar ${amount ? parseFloat(amount).toLocaleString('es-AR') : '0'}</Text>
           )}
@@ -126,7 +127,7 @@ export default function TopupScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: theme.colors.background.primary,
   },
   scrollContent: {
     padding: 24,
@@ -137,19 +138,19 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: '#0F172A',
+    color: theme.colors.text.primary,
     marginBottom: 8,
   },
   subtitle: {
     fontSize: 16,
-    color: '#64748B',
+    color: theme.colors.text.muted,
     lineHeight: 24,
   },
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.colors.surface.primary,
     borderRadius: 20,
     padding: 24,
-    shadowColor: '#000',
+    shadowColor: theme.colors.text.onBrand,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.05,
     shadowRadius: 12,
@@ -158,14 +159,14 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#334155',
+    color: theme.colors.text.secondary,
     marginBottom: 16,
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 2,
-    borderColor: '#E2E8F0',
+    borderColor: theme.colors.border.subtle,
     borderRadius: 16,
     paddingHorizontal: 20,
     height: 72,
@@ -174,14 +175,14 @@ const styles = StyleSheet.create({
   currencySymbol: {
     fontSize: 32,
     fontWeight: 'bold',
-    color: '#0F172A',
+    color: theme.colors.text.primary,
     marginRight: 8,
   },
   input: {
     flex: 1,
     fontSize: 36,
     fontWeight: 'bold',
-    color: '#0F172A',
+    color: theme.colors.text.primary,
   },
   presetContainer: {
     flexDirection: 'row',
@@ -190,7 +191,7 @@ const styles = StyleSheet.create({
   },
   presetButton: {
     flex: 1,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: theme.colors.surface.elevated,
     paddingVertical: 12,
     borderRadius: 12,
     marginHorizontal: 4,
@@ -199,11 +200,11 @@ const styles = StyleSheet.create({
   presetText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#475569',
+    color: theme.colors.text.muted,
   },
   infoBox: {
     flexDirection: 'row',
-    backgroundColor: '#DCFCE7', // Tailwind green-100
+    backgroundColor: theme.colors.brand.soft, // Tailwind green-100
     padding: 16,
     borderRadius: 12,
     alignItems: 'center',
@@ -212,27 +213,27 @@ const styles = StyleSheet.create({
   infoText: {
     flex: 1,
     fontSize: 13,
-    color: '#166534', // Tailwind green-800
+    color: theme.colors.brand.active, // Tailwind green-800
     lineHeight: 20,
   },
   footer: {
     padding: 24,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.colors.surface.primary,
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
+    borderTopColor: theme.colors.border.subtle,
   },
   button: {
-    backgroundColor: '#000000',
+    backgroundColor: theme.colors.text.onBrand,
     height: 56,
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
   buttonDisabled: {
-    backgroundColor: '#94A3B8',
+    backgroundColor: theme.colors.text.muted,
   },
   buttonText: {
-    color: '#FFFFFF',
+    color: theme.colors.text.primary,
     fontSize: 18,
     fontWeight: 'bold',
   },
@@ -245,13 +246,13 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#475569',
+    color: theme.colors.text.muted,
     marginTop: 16,
     marginBottom: 8,
   },
   emptySubtitle: {
     fontSize: 14,
-    color: '#64748B',
+    color: theme.colors.text.muted,
     textAlign: 'center',
     lineHeight: 20,
   },

@@ -101,7 +101,7 @@ export default function OrgDomainPage() {
 
       {isLocked && (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-surface-overlay/60 backdrop-blur-sm rounded-xl">
-          <div className="bg-surface-base border border-border-default shadow-xl rounded-2xl p-8 max-w-md text-center space-y-4">
+          <div className="bg-background border border-border shadow-xl rounded-2xl p-8 max-w-md text-center space-y-4">
             <div className="w-16 h-16 bg-brand-primary/10 rounded-full flex items-center justify-center mx-auto mb-2">
               <Lock className="w-8 h-8 text-brand-primary" />
             </div>
@@ -123,10 +123,10 @@ export default function OrgDomainPage() {
       {/* Custom Domain Section */}
       <div className={`space-y-4 ${isLocked ? 'opacity-30 pointer-events-none' : ''}`}>
         <h3 className="text-lg font-bold text-text-primary flex items-center gap-2">
-          <Globe className="text-brand-green" size={20} /> Dominio Personalizado
+          <Globe className="text-brand-primary" size={20} /> Dominio Personalizado
         </h3>
         
-        <div className="bg-surface-overlay border border-border-default p-6 rounded-xl space-y-4">
+        <div className="bg-surface border border-border p-6 rounded-xl space-y-4">
           <p className="text-sm text-text-secondary">
             Usa tu propio dominio (ej. <strong>eventos.tuempresa.com</strong>) para que tus asistentes naveguen por la plataforma sin ver la marca de <BrandLogo />.
           </p>
@@ -136,7 +136,7 @@ export default function OrgDomainPage() {
             <div className="flex gap-2">
               <input 
                 type="text" 
-                className="flex-1 bg-surface-white border border-border-default rounded-lg px-3 py-2 text-sm"
+                className="flex-1 bg-surface-white border border-border rounded-lg px-3 py-2 text-sm"
                 placeholder="eventos.midominio.com"
                 value={domain}
                 onChange={e => setDomain(e.target.value)}
@@ -145,15 +145,15 @@ export default function OrgDomainPage() {
             </div>
           </div>
 
-          <div className="mt-4 p-4 bg-surface-base rounded-lg border border-border-default flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
+          <div className="mt-4 p-4 bg-background rounded-lg border border-border flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
             <div>
               <p className="text-sm font-bold text-text-primary mb-1">Instrucciones DNS</p>
               <p className="text-xs text-text-secondary">Creá un registro CNAME en tu proveedor de dominio:</p>
             </div>
-            <div className="bg-surface-input border border-border-strong px-4 py-2 rounded flex items-center gap-3 w-full sm:w-auto">
-              <code className="text-sm font-mono text-brand-green">hosting.identifikte.com</code>
+            <div className="bg-input-background border border-border px-4 py-2 rounded flex items-center gap-3 w-full sm:w-auto">
+              <code className="text-sm font-mono text-brand-primary">hosting.identifikte.com</code>
               <button 
-                className="text-text-tertiary hover:text-text-primary" 
+                className="text-text-muted hover:text-text-primary" 
                 onClick={() => { navigator.clipboard.writeText('hosting.identifikte.com'); toast.success('Copiado'); }}
                 title="Copiar"
               >
@@ -167,16 +167,16 @@ export default function OrgDomainPage() {
       {/* Email Sender Settings Section */}
       <div className={`space-y-4 ${isLocked ? 'opacity-30 pointer-events-none' : ''}`}>
         <h3 className="text-lg font-bold text-text-primary flex items-center gap-2">
-          <Mail className="text-brand-green" size={20} /> Correos Salientes (Remitente)
+          <Mail className="text-brand-primary" size={20} /> Correos Salientes (Remitente)
         </h3>
 
-        <div className="space-y-6 bg-surface-overlay border border-border-default p-6 rounded-xl">
+        <div className="space-y-6 bg-surface border border-border p-6 rounded-xl">
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-text-secondary uppercase mb-2">Nombre Remitente</label>
               <input 
                 type="text" 
-                className="w-full bg-surface-base border border-border-default rounded-lg px-3 py-2 text-sm"
+                className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm"
                 placeholder="IDENTIFIKTE Tickets"
                 value={emailSettings.from_name}
                 onChange={e => setEmailSettings({...emailSettings, from_name: e.target.value})}
@@ -186,7 +186,7 @@ export default function OrgDomainPage() {
               <label className="block text-xs font-bold text-text-secondary uppercase mb-2">Email Remitente</label>
               <input 
                 type="email" 
-                className="w-full bg-surface-base border border-border-default rounded-lg px-3 py-2 text-sm"
+                className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm"
                 placeholder="no-reply@midominio.com"
                 value={emailSettings.from_email}
                 onChange={e => setEmailSettings({...emailSettings, from_email: e.target.value})}
@@ -197,7 +197,7 @@ export default function OrgDomainPage() {
           <div className="pt-4 border-t border-border-subtle">
             <label className="block text-xs font-bold text-text-secondary uppercase mb-3">Proveedor de Correo (SMTP / Resend)</label>
             <select 
-              className="w-full mb-4 bg-surface-base border border-border-default rounded-lg px-3 py-2 text-sm"
+              className="w-full mb-4 bg-background border border-border rounded-lg px-3 py-2 text-sm"
               value={emailSettings.provider}
               onChange={e => setEmailSettings({...emailSettings, provider: e.target.value})}
             >
@@ -206,24 +206,24 @@ export default function OrgDomainPage() {
             </select>
 
             {emailSettings.provider === 'smtp' && (
-              <div className="grid grid-cols-2 gap-4 bg-surface-overlay p-4 rounded-xl border border-border-default">
+              <div className="grid grid-cols-2 gap-4 bg-surface p-4 rounded-xl border border-border">
                 <div className="col-span-2 md:col-span-1">
                   <label className="block text-xs text-text-secondary mb-1">Servidor SMTP (Host)</label>
-                  <input type="text" className="w-full p-2 rounded border border-border-default text-sm"
+                  <input type="text" className="w-full p-2 rounded border border-border text-sm"
                     value={emailSettings.credentials?.host || ''}
                     onChange={e => setEmailSettings({...emailSettings, credentials: {...(emailSettings.credentials || {}), host: e.target.value}})}
                   />
                 </div>
                 <div>
                   <label className="block text-xs text-text-secondary mb-1">Puerto</label>
-                  <input type="number" className="w-full p-2 rounded border border-border-default text-sm"
+                  <input type="number" className="w-full p-2 rounded border border-border text-sm"
                     value={emailSettings.credentials?.port || ''}
                     onChange={e => setEmailSettings({...emailSettings, credentials: {...(emailSettings.credentials || {}), port: e.target.value}})}
                   />
                 </div>
                 <div>
                   <label className="block text-xs text-text-secondary mb-1">Usuario</label>
-                  <input type="text" className="w-full p-2 rounded border border-border-default text-sm"
+                  <input type="text" className="w-full p-2 rounded border border-border text-sm"
                     value={emailSettings.credentials?.user || ''}
                     onChange={e => setEmailSettings({...emailSettings, credentials: {...(emailSettings.credentials || {}), user: e.target.value}})}
                   />
@@ -232,7 +232,7 @@ export default function OrgDomainPage() {
                   <label className="block text-xs text-text-secondary mb-1">Contraseña</label>
                   {!showPassInput && emailSettings.credentials?.has_pass ? (
                     <div className="flex items-center gap-2">
-                      <div className="flex-1 bg-surface-white border border-border-default rounded-lg px-3 py-2 text-sm text-text-secondary flex items-center gap-2">
+                      <div className="flex-1 bg-surface-white border border-border rounded-lg px-3 py-2 text-sm text-text-secondary flex items-center gap-2">
                         <CheckCircle size={14} className="text-status-success" />
                         <span>Configurada (••••••••)</span>
                       </div>
@@ -241,7 +241,7 @@ export default function OrgDomainPage() {
                       </Button>
                     </div>
                   ) : (
-                    <input type="password" placeholder="••••••••" className="w-full p-2 rounded border border-border-default text-sm"
+                    <input type="password" placeholder="••••••••" className="w-full p-2 rounded border border-border text-sm"
                       value={emailSettings.credentials?.pass || ''}
                       onChange={e => setEmailSettings({...emailSettings, credentials: {...(emailSettings.credentials || {}), pass: e.target.value}})}
                     />
@@ -251,12 +251,12 @@ export default function OrgDomainPage() {
             )}
 
             {emailSettings.provider === 'resend' && (
-              <div className="bg-surface-base p-4 rounded-xl border border-border-default mt-4">
+              <div className="bg-background p-4 rounded-xl border border-border mt-4">
                 <label className="block text-xs text-text-secondary mb-1">Resend API Key</label>
                 {!showApiKeyInput && emailSettings.credentials?.has_api_key ? (
                   <div className="flex items-center gap-2">
-                    <div className="flex-1 bg-surface-input border border-border-strong rounded-lg px-3 py-2 text-sm text-text-secondary flex items-center gap-2">
-                      <CheckCircle size={14} className="text-semantic-success" />
+                    <div className="flex-1 bg-input-background border border-border rounded-lg px-3 py-2 text-sm text-text-secondary flex items-center gap-2">
+                      <CheckCircle size={14} className="text-success" />
                       <span className="font-mono text-text-primary">re_••••••••••••</span>
                     </div>
                     <Button variant="outline" onClick={() => setShowApiKeyInput(true)}>
@@ -264,7 +264,7 @@ export default function OrgDomainPage() {
                     </Button>
                   </div>
                 ) : (
-                  <input type="password" placeholder="re_..." className="w-full p-2 rounded border border-border-default text-sm"
+                  <input type="password" placeholder="re_..." className="w-full p-2 rounded border border-border text-sm"
                     value={emailSettings.credentials?.api_key || ''}
                     onChange={e => setEmailSettings({...emailSettings, credentials: {...(emailSettings.credentials || {}), api_key: e.target.value}})}
                   />

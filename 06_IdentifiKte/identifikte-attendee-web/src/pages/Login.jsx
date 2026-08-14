@@ -31,7 +31,7 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen p-6 flex flex-col justify-center bg-surface-base">
+    <div className="min-h-screen p-6 flex flex-col justify-center bg-background">
       <SEO 
         title="Iniciar Sesión" 
         description="Ingresa para ver tus entradas" 
@@ -68,7 +68,7 @@ export default function Login() {
           </div>
           
           {error && (
-            <div className="p-3 mt-2 bg-semantic-error/10 border border-semantic-error/20 text-semantic-error rounded-xl text-sm font-medium">
+            <div className="p-3 mt-2 bg-semantic-error/10 border border-semantic-error/20 text-danger rounded-xl text-sm font-medium">
               {error}
             </div>
           )}

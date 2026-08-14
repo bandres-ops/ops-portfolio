@@ -40,7 +40,7 @@ export const Tooltip = ({ children, content, side = "top", delay = 200, classNam
         <div 
           role="tooltip"
           className={cn(
-            "absolute z-tooltip px-2 py-1 bg-surface-elevated text-text-primary text-12 font-medium rounded-4 shadow-2 border border-border-default whitespace-nowrap duration-fast ease-entrance pointer-events-none",
+            "absolute z-tooltip px-2 py-1 bg-surface-elevated text-text-primary text-12 font-medium rounded-4 shadow-2 border border-border whitespace-nowrap duration-fast ease-entrance pointer-events-none",
             positionClasses[side],
             className
           )}

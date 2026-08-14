@@ -102,7 +102,7 @@ export default function RegistrationField({
   };
 
   const inputBgClass = darkContext ? 'bg-[#0a0a0a]' : 'bg-surface-white';
-  const inputBorderClass = darkContext ? 'border-[#222]' : 'border-border-default';
+  const inputBorderClass = darkContext ? 'border-[#222]' : 'border-border';
   const inputTextClass = darkContext ? 'text-white' : 'text-text-primary';
 
   const ariaDescribedBy = [
@@ -146,13 +146,13 @@ export default function RegistrationField({
             <img src={url} alt={fileName} className="w-full h-full object-cover" />
           </div>
         ) : (
-          <div className="w-10 h-10 flex items-center justify-center bg-surface-overlay text-text-secondary rounded-md shrink-0">
+          <div className="w-10 h-10 flex items-center justify-center bg-surface text-text-secondary rounded-md shrink-0">
             <FileText size={24} />
           </div>
         )}
         <span className="flex-1 text-sm font-medium text-text-primary truncate" title={fileName}>{fileName}</span>
         {!readOnly && !disabled && (
-          <button type="button" className="flex items-center justify-center w-7 h-7 rounded-full bg-semantic-error/10 text-semantic-error hover:bg-semantic-error/20 transition-colors shrink-0" onClick={clearFile} title="Quitar archivo">
+          <button type="button" className="flex items-center justify-center w-7 h-7 rounded-full bg-semantic-error/10 text-danger hover:bg-semantic-error/20 transition-colors shrink-0" onClick={clearFile} title="Quitar archivo">
             <X size={14} />
           </button>
         )}
@@ -165,9 +165,9 @@ export default function RegistrationField({
       <div className="flex items-center gap-2">
         <label id={`label-${field.id}`} className="text-sm font-semibold text-text-primary" htmlFor={`field-${field.id}`}>
           {field.label}
-          {field.required ? <span className="text-semantic-error ml-1" aria-hidden="true">*</span> : null}
+          {field.required ? <span className="text-danger ml-1" aria-hidden="true">*</span> : null}
         </label>
-        {showSystemBadge && field.system ? <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase text-text-secondary bg-surface-overlay">Sistema</span> : null}
+        {showSystemBadge && field.system ? <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase text-text-secondary bg-surface">Sistema</span> : null}
       </div>
 
       {field.helpText ? <p id={`help-${field.id}`} className="text-xs text-text-secondary -mt-1 mb-1">{field.helpText}</p> : null}
@@ -215,7 +215,7 @@ export default function RegistrationField({
             const consumed = consumedOptions[field.key]?.[option.value] || 0;
             const isAgotado = option.limit != null && consumed >= option.limit;
             return (
-              <label key={option.id || option.value} className={`flex items-center gap-2 cursor-pointer text-sm ${isAgotado ? 'text-text-tertiary opacity-50' : 'text-text-primary'}`}>
+              <label key={option.id || option.value} className={`flex items-center gap-2 cursor-pointer text-sm ${isAgotado ? 'text-text-muted opacity-50' : 'text-text-primary'}`}>
                 <input
                   type="radio"
                   name={field.key}
@@ -231,7 +231,7 @@ export default function RegistrationField({
           })}
         </div>
       ) : field.type === 'checkbox' ? (
-        <label className={`flex items-start gap-2 cursor-pointer text-sm -mt-1 ${field.limit != null && (consumedOptions[field.key]?.count || 0) >= field.limit ? 'text-text-tertiary opacity-50' : 'text-text-primary'}`}>
+        <label className={`flex items-start gap-2 cursor-pointer text-sm -mt-1 ${field.limit != null && (consumedOptions[field.key]?.count || 0) >= field.limit ? 'text-text-muted opacity-50' : 'text-text-primary'}`}>
           <input
             id={`field-${field.id}`}
             type="checkbox"
@@ -251,7 +251,7 @@ export default function RegistrationField({
             getFilePreview()
           ) : (
             <div
-              className={`relative flex flex-col items-center justify-center p-6 border-2 border-dashed border-border-default rounded-xl bg-surface-overlay transition-colors ${!disabled ? 'hover:border-brand-primary hover:bg-brand-primary/5' : 'opacity-70'}`}
+              className={`relative flex flex-col items-center justify-center p-6 border-2 border-dashed border-border rounded-xl bg-surface transition-colors ${!disabled ? 'hover:border-brand-primary hover:bg-brand-primary/5' : 'opacity-70'}`}
               onDragOver={(e) => e.preventDefault()}
               onDrop={handleFileDrop}
             >
@@ -264,7 +264,7 @@ export default function RegistrationField({
                 disabled={disabled || readOnly}
               />
               <label htmlFor={`field-${field.id}`} className="flex flex-col items-center gap-2 pointer-events-none text-center">
-                <UploadCloud size={24} className="text-text-tertiary" />
+                <UploadCloud size={24} className="text-text-muted" />
                 <span className="text-sm font-semibold text-text-primary">Haz clic para subir o arrastra un archivo</span>
                 <small className="text-xs text-text-secondary">{field.accept === 'image/*,.pdf' ? 'Imágenes y PDF' : field.accept}</small>
               </label>
@@ -285,15 +285,15 @@ export default function RegistrationField({
             />
             <button
               type="button"
-              className="absolute inset-y-0 right-0 flex items-center pr-3 text-text-tertiary hover:text-text-secondary focus:outline-none focus:ring-2 focus:ring-[#22c55e] rounded-r-lg"
+              className="absolute inset-y-0 right-0 flex items-center pr-3 text-text-muted hover:text-text-secondary focus:outline-none focus:ring-2 focus:ring-[#22c55e] rounded-r-lg"
               onClick={() => setShowPassword(!showPassword)}
               aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
             >
               {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
           </div>
-          <div className={`p-5 rounded-xl border mt-2 ${darkContext ? 'bg-[#0a0a0a] border-[#222]' : 'bg-surface-overlay border-border-default'}`}>
-            <h4 className="text-[10px] font-black tracking-widest text-text-tertiary uppercase mb-4">REQUISITOS DE SEGURIDAD</h4>
+          <div className={`p-5 rounded-xl border mt-2 ${darkContext ? 'bg-[#0a0a0a] border-[#222]' : 'bg-surface border-border'}`}>
+            <h4 className="text-[10px] font-black tracking-widest text-text-muted uppercase mb-4">REQUISITOS DE SEGURIDAD</h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-3 gap-x-4">
               {[
                 { label: '9+ CARACTERES', valid: (value ?? '').length >= 9 },
@@ -303,10 +303,10 @@ export default function RegistrationField({
                 { label: 'SÍMBOLO (#)', valid: /[^A-Za-z0-9]/.test(value ?? '') },
               ].map((req, i) => (
                 <div key={i} className="flex items-center gap-2">
-                  <div className={`flex items-center justify-center w-4 h-4 rounded-full ${req.valid ? (darkContext ? 'bg-[#22c55e]/20 text-[#22c55e]' : 'bg-semantic-success/20 text-semantic-success') : 'bg-surface-elevated text-text-tertiary'}`}>
+                  <div className={`flex items-center justify-center w-4 h-4 rounded-full ${req.valid ? (darkContext ? 'bg-[#22c55e]/20 text-[#22c55e]' : 'bg-semantic-success/20 text-success') : 'bg-surface-elevated text-text-muted'}`}>
                     {req.valid ? <Check size={10} strokeWidth={4} /> : <X size={10} strokeWidth={4} />}
                   </div>
-                  <span className={`text-xs font-bold ${req.valid ? (darkContext ? 'text-[#22c55e]' : 'text-text-primary') : 'text-text-tertiary'}`}>
+                  <span className={`text-xs font-bold ${req.valid ? (darkContext ? 'text-[#22c55e]' : 'text-text-primary') : 'text-text-muted'}`}>
                     {req.label}
                   </span>
                 </div>
@@ -329,7 +329,7 @@ export default function RegistrationField({
         />
       )}
 
-      {error && <span id={`err-field-${field.id}`} role="alert" className="text-xs font-medium text-semantic-error mt-1">{error}</span>}
+      {error && <span id={`err-field-${field.id}`} role="alert" className="text-xs font-medium text-danger mt-1">{error}</span>}
     </div>
   );
 }

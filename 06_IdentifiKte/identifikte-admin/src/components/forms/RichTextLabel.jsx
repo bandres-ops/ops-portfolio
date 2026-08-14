@@ -21,7 +21,7 @@ export default function RichTextLabel({ value, onChange, type = 'paragraph', pla
   };
 
   return (
-    <div className="bg-surface-white border border-border-default rounded-xl overflow-hidden [&_.ql-toolbar]:border-none [&_.ql-toolbar]:border-b [&_.ql-toolbar]:border-border-default [&_.ql-container]:border-none [&_.ql-editor]:min-h-[150px] [&_.ql-editor]:text-text-primary [&_.ql-editor]:text-base">
+    <div className="bg-surface-white border border-border rounded-xl overflow-hidden [&_.ql-toolbar]:border-none [&_.ql-toolbar]:border-b [&_.ql-toolbar]:border-border-default [&_.ql-container]:border-none [&_.ql-editor]:min-h-[150px] [&_.ql-editor]:text-text-primary [&_.ql-editor]:text-base">
       <ReactQuill 
         theme="snow"
         value={textValue}

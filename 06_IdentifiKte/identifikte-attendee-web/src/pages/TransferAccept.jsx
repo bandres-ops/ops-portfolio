@@ -76,21 +76,21 @@ export default function TransferAccept() {
 
         {/* Logo / Branding */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center gap-2 bg-surface-base border border-border-default/40 rounded-2xl px-4 py-2">
+          <div className="inline-flex items-center gap-2 bg-background border border-border-default/40 rounded-2xl px-4 py-2">
             <ArrowRightLeft size={18} className="text-brand-primary" />
             <span className="font-black text-sm">Transferencia de Entrada</span>
           </div>
         </div>
 
         {step === 'loading' && (
-          <div className="bg-surface-base rounded-3xl p-8 border border-border-default/40 shadow-lg text-center">
+          <div className="bg-background rounded-3xl p-8 border border-border-default/40 shadow-lg text-center">
             <Loader2 size={40} className="animate-spin text-brand-primary mx-auto mb-4" />
             <p className="text-text-secondary font-medium">Verificando enlace...</p>
           </div>
         )}
 
         {step === 'preview' && info && (
-          <div className="bg-surface-base rounded-3xl p-6 border border-border-default/40 shadow-lg">
+          <div className="bg-background rounded-3xl p-6 border border-border-default/40 shadow-lg">
             <div className="text-center mb-6">
               <div className="w-14 h-14 rounded-full bg-brand-primary/15 flex items-center justify-center mx-auto mb-3">
                 <Ticket size={28} className="text-brand-primary" />
@@ -130,14 +130,14 @@ export default function TransferAccept() {
               <CheckCircle2 size={20} />
               Aceptar Entrada
             </button>
-            <p className="text-xs text-text-tertiary text-center">
+            <p className="text-xs text-text-muted text-center">
               Al aceptar, recibirás el código QR de acceso en tu cuenta de Mis Entradas.
             </p>
           </div>
         )}
 
         {step === 'accepting' && (
-          <div className="bg-surface-base rounded-3xl p-8 border border-border-default/40 shadow-lg text-center">
+          <div className="bg-background rounded-3xl p-8 border border-border-default/40 shadow-lg text-center">
             <Loader2 size={40} className="animate-spin text-brand-primary mx-auto mb-4" />
             <p className="font-bold">Procesando transferencia...</p>
             <p className="text-text-secondary text-sm mt-1">Un momento por favor.</p>
@@ -145,9 +145,9 @@ export default function TransferAccept() {
         )}
 
         {step === 'success' && (
-          <div className="bg-surface-base rounded-3xl p-8 border border-border-default/40 shadow-lg text-center">
+          <div className="bg-background rounded-3xl p-8 border border-border-default/40 shadow-lg text-center">
             <div className="w-16 h-16 rounded-full bg-semantic-success/20 flex items-center justify-center mx-auto mb-4">
-              <CheckCircle2 size={36} className="text-semantic-success" />
+              <CheckCircle2 size={36} className="text-success" />
             </div>
             <h2 className="text-xl font-black mb-2">¡Entrada aceptada!</h2>
             <p className="text-text-secondary text-sm mb-6">
@@ -163,9 +163,9 @@ export default function TransferAccept() {
         )}
 
         {step === 'error' && (
-          <div className="bg-surface-base rounded-3xl p-8 border border-border-default/40 shadow-lg text-center">
+          <div className="bg-background rounded-3xl p-8 border border-border-default/40 shadow-lg text-center">
             <div className="w-16 h-16 rounded-full bg-semantic-error/20 flex items-center justify-center mx-auto mb-4">
-              <XCircle size={36} className="text-semantic-error" />
+              <XCircle size={36} className="text-danger" />
             </div>
             <h2 className="text-xl font-black mb-2">Enlace no válido</h2>
             <p className="text-text-secondary text-sm mb-6">{error}</p>

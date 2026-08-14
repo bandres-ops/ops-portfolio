@@ -50,14 +50,14 @@ function ToastContainer({ toasts, onRemove }) {
     >
       {toasts.map((toast) => {
         let Icon = CheckCircle;
-        let colorClasses = 'bg-surface-elevated border-semantic-success text-semantic-success border-l-semantic-success';
+        let colorClasses = 'bg-surface-elevated border-semantic-success text-success border-l-semantic-success';
         
         if (toast.type === 'error') {
           Icon = AlertCircle;
-          colorClasses = 'bg-surface-elevated border-semantic-error text-semantic-error border-l-semantic-error';
+          colorClasses = 'bg-surface-elevated border-semantic-error text-danger border-l-semantic-error';
         } else if (toast.type === 'warning') {
           Icon = AlertTriangle;
-          colorClasses = 'bg-surface-elevated border-semantic-warning text-semantic-warning border-l-semantic-warning';
+          colorClasses = 'bg-surface-elevated border-semantic-warning text-warning border-l-semantic-warning';
         } else if (toast.type === 'info') {
           Icon = Info;
           colorClasses = 'bg-surface-elevated border-brand-primary text-brand-primary border-l-brand-primary';

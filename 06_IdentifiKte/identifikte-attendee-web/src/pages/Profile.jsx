@@ -163,12 +163,12 @@ export default function Profile() {
           <button key={item.id} onClick={() => setActiveSection(item.id)} className="block group w-full text-left">
             <Card className="flex items-center justify-between p-5 hover:border-brand-primary hover:bg-brand-primary/5 transition-colors">
               <div className="flex items-center gap-4">
-                <div className="p-2 bg-surface-overlay rounded-lg text-text-secondary group-hover:text-brand-primary group-hover:bg-brand-primary/10 transition-colors">
+                <div className="p-2 bg-surface rounded-lg text-text-secondary group-hover:text-brand-primary group-hover:bg-brand-primary/10 transition-colors">
                   <item.icon size={22} />
                 </div>
                 <span className="text-base font-bold text-text-primary">{item.label}</span>
               </div>
-              <ChevronRight size={20} className="text-text-tertiary group-hover:text-brand-primary transition-colors" />
+              <ChevronRight size={20} className="text-text-muted group-hover:text-brand-primary transition-colors" />
             </Card>
           </button>
         ))}
@@ -176,7 +176,7 @@ export default function Profile() {
 
       <button
         onClick={() => logout()}
-        className="w-full mt-8 bg-semantic-error/10 text-semantic-error p-5 rounded-2xl flex items-center justify-center gap-2 text-base font-bold hover:bg-semantic-error/20 transition-colors"
+        className="w-full mt-8 bg-semantic-error/10 text-danger p-5 rounded-2xl flex items-center justify-center gap-2 text-base font-bold hover:bg-semantic-error/20 transition-colors"
       >
         <LogOut size={20} /> Cerrar Sesion
       </button>
@@ -228,7 +228,7 @@ export default function Profile() {
                 {sessions.map(s => (
                   <Card key={s.id} className="p-4 flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <Smartphone size={20} className={s.isCurrent ? "text-brand-primary" : "text-text-tertiary"} />
+                      <Smartphone size={20} className={s.isCurrent ? "text-brand-primary" : "text-text-muted"} />
                       <div>
                         <p className="text-sm font-bold text-text-primary">{s.last_ip}</p>
                         <p className="text-xs text-text-secondary line-clamp-1">{s.last_user_agent}</p>
@@ -236,7 +236,7 @@ export default function Profile() {
                       </div>
                     </div>
                     {!s.isCurrent && (
-                      <button onClick={() => handleRevokeSession(s.family_id)} className="p-2 text-semantic-error hover:bg-semantic-error/10 rounded-lg">
+                      <button onClick={() => handleRevokeSession(s.family_id)} className="p-2 text-danger hover:bg-semantic-error/10 rounded-lg">
                         <LogOut size={16} />
                       </button>
                     )}
@@ -258,13 +258,13 @@ export default function Profile() {
           {renderHeader('Mis Eventos')}
 
           <div className="mb-4 relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary" size={20} />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" size={20} />
             <input
               type="text"
               placeholder="Buscar evento..."
               value={historySearch}
               onChange={(e) => setHistorySearch(e.target.value)}
-              className="w-full bg-surface-elevated border border-border-default rounded-xl pl-10 pr-4 py-2.5 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-brand-primary"
+              className="w-full bg-surface-elevated border border-border rounded-xl pl-10 pr-4 py-2.5 text-sm text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-brand-primary"
             />
           </div>
 
@@ -312,18 +312,18 @@ export default function Profile() {
                       isCancelled ? 'opacity-60 grayscale' : isPast ? 'opacity-80' : ''
                     }`}>
                       {isUpcoming && <div className="absolute top-0 left-0 w-1 h-full bg-brand-primary" />}
-                      {isPending && <div className="absolute top-0 left-0 w-1 h-full bg-semantic-warning" />}
+                      {isPending && <div className="absolute top-0 left-0 w-1 h-full bg-warning" />}
                       <div className="flex justify-between items-start mb-2">
                         <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md ${
                           isUpcoming ? 'bg-brand-primary/20 text-brand-primary' :
                           isPending ? 'bg-semantic-warning/20 text-semantic-warning-dark' :
                           isUsed ? 'bg-brand-secondary/20 text-brand-secondary' :
-                          isCancelled ? 'bg-semantic-error/20 text-semantic-error' :
+                          isCancelled ? 'bg-semantic-error/20 text-danger' :
                           'bg-text-tertiary/20 text-text-secondary'
                         }`}>
                           {isUpcoming ? 'Activo' : isPending ? 'Pago Pendiente' : isUsed ? 'Usado' : isCancelled ? 'Cancelado/Rechazado' : 'Finalizado'}
                         </span>
-                        <span className="text-xs text-text-tertiary font-mono">{new Date(item.created_at).toLocaleDateString()}</span>
+                        <span className="text-xs text-text-muted font-mono">{new Date(item.created_at).toLocaleDateString()}</span>
                       </div>
                       <h4 className="font-bold text-lg leading-tight mb-1 text-text-primary">{item.event_name}</h4>
                       <p className="text-sm text-text-secondary line-clamp-1">{item.location || 'Ubicacion'}</p>
@@ -344,7 +344,7 @@ export default function Profile() {
 
       {selectedReceipt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="w-full max-w-sm bg-surface-base text-text-primary rounded-[2rem] p-6 shadow-2xl relative overflow-hidden animate-in zoom-in-95 duration-200 border border-border-default">
+          <div className="w-full max-w-sm bg-background text-text-primary rounded-[2rem] p-6 shadow-2xl relative overflow-hidden animate-in zoom-in-95 duration-200 border border-border">
             <button
               onClick={() => setSelectedReceipt(null)}
               className="absolute top-4 right-4 p-2 text-text-secondary hover:text-text-primary bg-surface-elevated rounded-full transition-colors z-20 outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
@@ -360,15 +360,15 @@ export default function Profile() {
             </div>
 
             <div className="bg-surface-elevated rounded-2xl p-4 space-y-3 mb-6">
-              <div className="flex justify-between items-center border-b border-border-default pb-3">
+              <div className="flex justify-between items-center border-b border-border pb-3">
                 <span className="text-sm text-text-secondary">Fecha de Compra</span>
                 <span className="text-sm font-bold">{new Date(selectedReceipt.created_at).toLocaleDateString()}</span>
               </div>
-              <div className="flex justify-between items-center border-b border-border-default pb-3">
+              <div className="flex justify-between items-center border-b border-border pb-3">
                 <span className="text-sm text-text-secondary">Estado Pago</span>
                 <span className="text-sm font-bold uppercase">{selectedReceipt.payment_status}</span>
               </div>
-              <div className="flex justify-between items-center border-b border-border-default pb-3">
+              <div className="flex justify-between items-center border-b border-border pb-3">
                 <span className="text-sm text-text-secondary">Tipo de Ticket</span>
                 <span className="text-sm font-bold">{selectedReceipt.ticket_type}</span>
               </div>
@@ -405,7 +405,7 @@ export default function Profile() {
             </Card>
 
             <Card className="p-5 border-semantic-error/30 bg-semantic-error/5">
-              <h3 className="font-bold text-semantic-error mb-2">Zona de Peligro</h3>
+              <h3 className="font-bold text-danger mb-2">Zona de Peligro</h3>
               <p className="text-sm text-text-secondary mb-4">Eliminar tu cuenta es irreversible. Tus compras pasadas seran anonimizadas.</p>
               <Button onClick={handleDeleteAccount} icon={Trash2} variant="danger" className="w-full" isLoading={saving}>Eliminar Cuenta</Button>
             </Card>

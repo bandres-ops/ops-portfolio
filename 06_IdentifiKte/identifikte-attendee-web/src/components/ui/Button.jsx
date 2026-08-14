@@ -22,13 +22,13 @@ export const Button = forwardRef(
       primary:
         'bg-brand-primary text-text-inverse hover:bg-brand-accent active:bg-brand-primary border border-transparent shadow-sm',
       secondary:
-        'bg-surface-elevated text-text-primary hover:bg-surface-overlay active:bg-surface-sunken border border-border-default shadow-sm',
+        'bg-surface-elevated text-text-primary hover:bg-surface-overlay active:bg-surface-sunken border border-border shadow-sm',
       ghost:
         'bg-transparent text-text-primary hover:bg-surface-elevated active:bg-surface-overlay border border-transparent',
       destructive:
-        'bg-semantic-error text-text-inverse hover:opacity-90 active:opacity-100 border border-transparent shadow-sm',
+        'bg-danger text-text-inverse hover:opacity-90 active:opacity-100 border border-transparent shadow-sm',
       danger:
-        'bg-semantic-error text-text-inverse hover:opacity-90 active:opacity-100 border border-transparent shadow-sm',
+        'bg-danger text-text-inverse hover:opacity-90 active:opacity-100 border border-transparent shadow-sm',
     };
 
     const sizeClasses = {

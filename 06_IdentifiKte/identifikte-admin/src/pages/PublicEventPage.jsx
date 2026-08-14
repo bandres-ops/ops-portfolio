@@ -533,8 +533,8 @@ export default function PublicEventPage() {
 
   if (error || !event || !schema) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen gap-4 bg-surface-overlay p-8 text-center">
-        <AlertCircle size={48} className="text-semantic-error" />
+      <div className="flex flex-col items-center justify-center min-h-screen gap-4 bg-surface p-8 text-center">
+        <AlertCircle size={48} className="text-danger" />
         <h1 className="text-3xl font-bold text-text-primary mb-0">Ups, algo salió mal</h1>
         <p className="text-lg text-text-secondary">{error || 'El evento no existe o no está disponible.'}</p>
         <Button onClick={() => navigate('/')}>Volver al inicio</Button>
@@ -609,7 +609,7 @@ export default function PublicEventPage() {
             <div className="flex flex-col items-center mb-8">
               <div className="relative mb-6">
                 <div className="absolute inset-0 rounded-full blur-xl bg-[#22c55e]/20"></div>
-                <img src={getFullLogoUrl(event.organization.branding.logo_url)} alt="Logo de la organización" className="relative w-32 h-32 sm:w-40 sm:h-40 rounded-full object-contain shadow-2xl border border-[#22c55e]/30 bg-[#111] p-2" />
+                <img src={getFullLogoUrl(event.organization.branding.logo_url)} alt="Logo de la organización" className="relative w-32 h-32 sm:w-40 sm:h-40 rounded-full object-contain shadow-2xl border border-[#22c55e]/30 bg-background p-2" />
               </div>
               <h2 className="text-2xl font-black tracking-widest uppercase text-[#22c55e]">{event.organization.name}</h2>
             </div>
@@ -641,7 +641,7 @@ export default function PublicEventPage() {
                     <div className="absolute inset-0 border-[3px] border-brand-primary/30 rounded-full animate-[spin_3s_linear_infinite]"></div>
                     <div className="absolute inset-0 border-[3px] border-brand-primary/10 rounded-full animate-[spin_4s_linear_infinite_reverse] scale-110"></div>
                     
-                    <div className="relative w-24 h-24 bg-surface-overlay rounded-full flex items-center justify-center border-2 border-brand-primary shadow-[0_0_30px_rgba(34,197,94,0.3)] z-10">
+                    <div className="relative w-24 h-24 bg-surface rounded-full flex items-center justify-center border-2 border-brand-primary shadow-[0_0_30px_rgba(34,197,94,0.3)] z-10">
                       <RefreshCw size={40} className="text-brand-primary animate-spin" />
                     </div>
                   </div>
@@ -654,17 +654,17 @@ export default function PublicEventPage() {
                     <p className="text-xl font-medium text-text-secondary animate-pulse transition-opacity duration-300">
                       {loadingTexts[loadingTextIndex]}
                     </p>
-                    <p className="text-base text-text-tertiary">Esto puede tardar unos segundos.</p>
+                    <p className="text-base text-text-muted">Esto puede tardar unos segundos.</p>
                   </div>
                   
                   <div className="flex items-center gap-3 px-6 py-4 rounded-2xl bg-semantic-warning/10 border border-semantic-warning/20 text-semantic-warning-dark font-bold relative z-10">
-                    <ShieldCheck size={24} className="text-semantic-warning" />
+                    <ShieldCheck size={24} className="text-warning" />
                     <span>No cierres esta pantalla.</span>
                   </div>
                   
                   {/* Secure connection indicator at bottom */}
-                  <div className="mt-8 flex items-center gap-2 text-xs font-mono text-text-tertiary uppercase tracking-widest relative z-10">
-                    <span className="w-2 h-2 rounded-full bg-semantic-success animate-pulse"></span>
+                  <div className="mt-8 flex items-center gap-2 text-xs font-mono text-text-muted uppercase tracking-widest relative z-10">
+                    <span className="w-2 h-2 rounded-full bg-success animate-pulse"></span>
                     Conexión segura 256-bit
                   </div>
                 </div>
@@ -677,8 +677,8 @@ export default function PublicEventPage() {
               let config = {
                 title: '¡Inscripción Exitosa!',
                 message: successMessage,
-                icon: <CheckCircle2 size={64} className="text-semantic-success mb-6" />,
-                alertClass: 'bg-semantic-success/10 border-semantic-success/30 text-semantic-success',
+                icon: <CheckCircle2 size={64} className="text-success mb-6" />,
+                alertClass: 'bg-semantic-success/10 border-semantic-success/30 text-success',
                 alertText: 'Te enviamos un correo con los detalles de tu entrada.',
                 showWallet: true
               };
@@ -690,7 +690,7 @@ export default function PublicEventPage() {
                 config = {
                   title: 'Pago Pendiente / En Revisión',
                   message: `Tu pago está pendiente. En cuanto el staff de ${orgName} lo confirme te llegará automáticamente tu QR al correo.`,
-                  icon: <Clock size={64} className="text-semantic-warning mb-6" />,
+                  icon: <Clock size={64} className="text-warning mb-6" />,
                   alertClass: 'bg-semantic-warning/10 border-semantic-warning/30 text-semantic-warning-dark',
                   alertText: `Si tienes alguna duda escríbenos a ${contactEmail}`,
                   showWallet: false
@@ -707,7 +707,7 @@ export default function PublicEventPage() {
               }
 
               return (
-                <div className="flex flex-col items-center text-center py-10 px-4 bg-surface-elevated rounded-3xl border border-border-default shadow-xl animate-in fade-in zoom-in duration-300">
+                <div className="flex flex-col items-center text-center py-10 px-4 bg-surface-elevated rounded-3xl border border-border shadow-xl animate-in fade-in zoom-in duration-300">
                   {config.icon}
                   <h2 className="text-3xl font-bold text-text-primary mb-3">{config.title}</h2>
                   <p className="text-lg text-text-secondary mb-8">{config.message}</p>
@@ -734,8 +734,8 @@ export default function PublicEventPage() {
 
             if (isSoldOut) {
               return (
-                <div className="text-center py-12 px-4 bg-surface-elevated rounded-3xl border border-border-default shadow-xl">
-                  <div className="inline-flex items-center px-4 py-1.5 bg-semantic-error/10 text-semantic-error font-extrabold text-sm uppercase tracking-wide rounded-full mb-6">
+                <div className="text-center py-12 px-4 bg-surface-elevated rounded-3xl border border-border shadow-xl">
+                  <div className="inline-flex items-center px-4 py-1.5 bg-semantic-error/10 text-danger font-extrabold text-sm uppercase tracking-wide rounded-full mb-6">
                     Agotado
                   </div>
                   <h2 className="text-2xl font-bold text-text-primary mb-3">Lo sentimos, las entradas están agotadas</h2>
@@ -776,7 +776,7 @@ export default function PublicEventPage() {
               )}
 
               {formError && (
-                <div className="flex items-start gap-3 p-4 mb-6 bg-semantic-error/10 border border-semantic-error/30 text-semantic-error rounded-xl text-sm font-medium">
+                <div className="flex items-start gap-3 p-4 mb-6 bg-semantic-error/10 border border-semantic-error/30 text-danger rounded-xl text-sm font-medium">
                   <AlertCircle size={18} className="shrink-0 mt-0.5" />
                   <span>{formError}</span>
                 </div>
@@ -798,8 +798,8 @@ export default function PublicEventPage() {
                       if (visibleFields.length === 0) return null;
                       return (
                         <div key={item.key} className="p-6 rounded-xl border border-[#222] bg-[#0a0a0a] flex flex-col gap-6">
-                          <h4 className="text-[11px] font-bold tracking-widest text-text-tertiary uppercase flex items-center gap-1">
-                            {item.title} <span className="text-semantic-error text-lg leading-none">*</span>
+                          <h4 className="text-[11px] font-bold tracking-widest text-text-muted uppercase flex items-center gap-1">
+                            {item.title} <span className="text-danger text-lg leading-none">*</span>
                           </h4>
                           <div className="flex flex-col gap-6">
                             {visibleFields.map(field => (
@@ -829,7 +829,7 @@ export default function PublicEventPage() {
                           <div className="flex flex-col px-5 py-4 bg-[#22c55e]/10">
                             <div className="flex items-center justify-between mb-2">
                               <span className="text-sm font-bold text-text-secondary uppercase tracking-widest">Subtotal</span>
-                              <span className={`text-lg font-black ${appliedCoupon ? 'text-text-tertiary line-through' : 'text-[#22c55e]'}`}>{formatMoney(totalAmount, event?.organization?.currency)}</span>
+                              <span className={`text-lg font-black ${appliedCoupon ? 'text-text-muted line-through' : 'text-[#22c55e]'}`}>{formatMoney(totalAmount, event?.organization?.currency)}</span>
                             </div>
                             
                             {appliedCoupon && (
@@ -880,7 +880,7 @@ export default function PublicEventPage() {
                     <div className="flex flex-col px-5 py-4 bg-[#22c55e]/10">
                       <div className="flex items-center justify-between mb-2">
                         <span className="text-sm font-bold text-text-secondary uppercase tracking-widest">Subtotal</span>
-                        <span className={`text-lg font-black ${appliedCoupon ? 'text-text-tertiary line-through' : 'text-[#22c55e]'}`}>{formatMoney(totalAmount, event?.organization?.currency)}</span>
+                        <span className={`text-lg font-black ${appliedCoupon ? 'text-text-muted line-through' : 'text-[#22c55e]'}`}>{formatMoney(totalAmount, event?.organization?.currency)}</span>
                       </div>
                       
                       {appliedCoupon && (
@@ -917,7 +917,7 @@ export default function PublicEventPage() {
                         value={couponCode}
                         onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
                         placeholder="Ingresa tu código"
-                        className="flex-1 bg-[#111] border border-[#333] rounded-xl px-4 py-3 text-text-primary uppercase placeholder:text-text-tertiary focus:outline-none focus:border-brand-primary"
+                        className="flex-1 bg-background border border-[#333] rounded-xl px-4 py-3 text-text-primary uppercase placeholder:text-text-tertiary focus:outline-none focus:border-brand-primary"
                       />
                       <button
                         type="button"
@@ -928,7 +928,7 @@ export default function PublicEventPage() {
                         {validatingCoupon ? <Loader2 size={18} className="animate-spin" /> : 'Aplicar'}
                       </button>
                     </div>
-                    {couponError && <span className="text-sm text-semantic-error">{couponError}</span>}
+                    {couponError && <span className="text-sm text-danger">{couponError}</span>}
                   </div>
                 )}
                 {isLastStep && appliedCoupon && (
@@ -940,7 +940,7 @@ export default function PublicEventPage() {
                     <button
                       type="button"
                       onClick={handleRemoveCoupon}
-                      className="text-text-tertiary hover:text-semantic-error transition-colors text-sm underline"
+                      className="text-text-muted hover:text-semantic-error transition-colors text-sm underline"
                     >
                       Quitar
                     </button>
@@ -992,7 +992,7 @@ export default function PublicEventPage() {
         </div>
       </main>
       
-      <footer className="py-8 text-center text-xs font-bold tracking-widest text-text-tertiary relative z-10 opacity-70">
+      <footer className="py-8 text-center text-xs font-bold tracking-widest text-text-muted relative z-10 opacity-70">
         <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 mb-4 text-[10px] uppercase">
           <button onClick={() => setLegalModal({ isOpen: true, tab: 'terms' })} className="hover:text-text-secondary transition-colors">Términos y Condiciones</button>
           <span className="hidden sm:inline">•</span>

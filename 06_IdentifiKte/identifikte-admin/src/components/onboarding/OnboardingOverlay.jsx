@@ -271,13 +271,13 @@ export default function OnboardingOverlay() {
         className="z-[101] animate-in fade-in zoom-in-95 duration-300 w-[calc(100vw-2rem)] md:w-[380px]"
         style={{ ...popoverStyle, transition: 'top 0.3s, left 0.3s, transform 0.3s' }}
       >
-        <div className="bg-[#151719] rounded-2xl shadow-2xl border border-white/10 overflow-hidden relative flex flex-col">
+        <div className="bg-background rounded-2xl shadow-2xl border border-white/10 overflow-hidden relative flex flex-col">
           
           {isCelebrating && (
-            <div className="absolute inset-0 bg-[#151719] z-10 flex flex-col items-center justify-center animate-in fade-in zoom-in duration-300">
-              <PartyPopper className="w-16 h-16 text-[#00E887] mb-4 animate-bounce" />
-              <h3 className="text-xl font-bold text-[#F4F6F5] mb-2">¡Felicitaciones!</h3>
-              <p className="text-[#929A9D] text-center px-4">Has completado la configuración inicial. ¡Éxitos con tu evento!</p>
+            <div className="absolute inset-0 bg-background z-10 flex flex-col items-center justify-center animate-in fade-in zoom-in duration-300">
+              <PartyPopper className="w-16 h-16 text-brand-primary mb-4 animate-bounce" />
+              <h3 className="text-xl font-bold text-text-primary mb-2">¡Felicitaciones!</h3>
+              <p className="text-text-secondary text-center px-4">Has completado la configuración inicial. ¡Éxitos con tu evento!</p>
             </div>
           )}
 
@@ -293,14 +293,14 @@ export default function OnboardingOverlay() {
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <div className="w-2 h-2 rounded-full bg-[#00E887] animate-pulse"></div>
-                <span className="text-xs font-bold text-[#00E887] uppercase tracking-wider">
+                <span className="text-xs font-bold text-brand-primary uppercase tracking-wider">
                   CONFIGURACIÓN GUIADA • {currentStep}/{STEPS.length}
                 </span>
               </div>
               <div className="flex items-center gap-1">
                 <button 
                   onClick={pauseOnboarding}
-                  className="p-1.5 text-[#929A9D] hover:text-[#F4F6F5] hover:bg-white/10 rounded-lg transition-colors"
+                  className="p-1.5 text-text-secondary hover:text-[#F4F6F5] hover:bg-white/10 rounded-lg transition-colors"
                   title="Pausar y ocultar guía (puedes retomarla luego)"
                 >
                   <X className="w-4 h-4" />
@@ -308,12 +308,12 @@ export default function OnboardingOverlay() {
               </div>
             </div>
 
-            <h3 className="text-lg font-bold text-[#F4F6F5] mb-2 flex items-center gap-2 tracking-tight">
+            <h3 className="text-lg font-bold text-text-primary mb-2 flex items-center gap-2 tracking-tight">
               {currentStepData.title}
-              {isCompleted && <CheckCircle className="w-5 h-5 text-[#00E887]" />}
+              {isCompleted && <CheckCircle className="w-5 h-5 text-brand-primary" />}
             </h3>
             
-            <p className="text-sm text-[#929A9D] mb-5 leading-relaxed">
+            <p className="text-sm text-text-secondary mb-5 leading-relaxed">
               {typeof currentStepData.description === 'function' ? currentStepData.description(user) : currentStepData.description}
             </p>
 
@@ -323,8 +323,8 @@ export default function OnboardingOverlay() {
                 disabled={actionLoading}
                 className={`w-full py-2.5 px-4 rounded-xl text-sm font-bold transition-colors shadow-sm ${
                   isCompleted && currentStep < STEPS.length 
-                    ? 'bg-transparent border-2 border-[#00E887] text-[#00E887] hover:bg-[#00E887]/10' 
-                    : 'bg-[#00E887] hover:bg-[#00c572] text-[#0B0D0E] disabled:opacity-70'
+                    ? 'bg-transparent border-2 border-brand-primary text-brand-primary hover:bg-[#00E887]/10' 
+                    : 'bg-[#00E887] hover:bg-[#00c572] text-text-on-brand disabled:opacity-70'
                 }`}
               >
                 {actionLoading 
@@ -338,7 +338,7 @@ export default function OnboardingOverlay() {
               <button
                 onClick={handlePrevStep}
                 disabled={currentStep === 1}
-                className="flex items-center gap-1 text-sm font-semibold text-[#929A9D] hover:text-[#F4F6F5] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                className="flex items-center gap-1 text-sm font-semibold text-text-secondary hover:text-[#F4F6F5] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 <ChevronLeft className="w-4 h-4" />
                 Anterior
@@ -346,7 +346,7 @@ export default function OnboardingOverlay() {
               
               <button
                 onClick={handleNextStep}
-                className="flex items-center gap-1 text-sm font-semibold text-[#F4F6F5] hover:text-[#00E887] transition-colors"
+                className="flex items-center gap-1 text-sm font-semibold text-text-primary hover:text-[#00E887] transition-colors"
               >
                 {currentStep === STEPS.length ? 'Finalizar' : 'Saltar paso'}
                 {currentStep < STEPS.length && <ChevronRight className="w-4 h-4" />}

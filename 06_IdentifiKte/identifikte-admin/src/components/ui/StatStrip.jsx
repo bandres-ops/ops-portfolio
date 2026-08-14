@@ -9,19 +9,19 @@ import React from 'react';
  */
 const colorMap = {
   default: 'text-text-primary',
-  success: 'text-semantic-success',
-  warning: 'text-semantic-warning',
-  error: 'text-semantic-error',
-  info: 'text-semantic-info',
+  success: 'text-success',
+  warning: 'text-warning',
+  error: 'text-danger',
+  info: 'text-info',
   metric: 'text-semantic-metric',
 };
 
 const iconBgMap = {
-  default: 'bg-surface-input text-text-secondary',
-  success: 'bg-semantic-success/10 text-semantic-success',
-  warning: 'bg-semantic-warning/10 text-semantic-warning',
-  error: 'bg-semantic-error/10 text-semantic-error',
-  info: 'bg-semantic-info/10 text-semantic-info',
+  default: 'bg-input-background text-text-secondary',
+  success: 'bg-semantic-success/10 text-success',
+  warning: 'bg-semantic-warning/10 text-warning',
+  error: 'bg-semantic-error/10 text-danger',
+  info: 'bg-semantic-info/10 text-info',
   metric: 'bg-semantic-metric/10 text-semantic-metric',
 };
 
@@ -29,7 +29,7 @@ export const StatStrip = ({ items = [], className = '' }) => {
   if (!items.length) return null;
 
   return (
-    <div className={`bg-border-subtle border border-border-default rounded-xl overflow-hidden ${className}`}>
+    <div className={`bg-border-subtle border border-border rounded-xl overflow-hidden ${className}`}>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-none lg:grid-flow-col lg:auto-cols-fr gap-[1px]">
         {items.map((item, idx) => {
           const Icon = item.icon;
@@ -37,7 +37,7 @@ export const StatStrip = ({ items = [], className = '' }) => {
           return (
             <div
               key={idx}
-              className="relative flex items-start gap-3 p-5 bg-surface-overlay"
+              className="relative flex items-start gap-3 p-5 bg-surface"
             >
               {Icon && (
                 <div className={`p-2 rounded-lg shrink-0 ${iconBgMap[color]}`}>
@@ -45,14 +45,14 @@ export const StatStrip = ({ items = [], className = '' }) => {
                 </div>
               )}
               <div className="min-w-0">
-                <div className="text-[11px] font-medium text-text-tertiary uppercase tracking-wider mb-1 truncate">
+                <div className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-1 truncate">
                   {item.label}
                 </div>
                 <div className={`text-2xl font-bold tracking-tight leading-none ${colorMap[color]} truncate`}>
                   {item.value}
                 </div>
                 {item.meta && (
-                  <div className="text-xs text-text-tertiary mt-1.5 truncate">{item.meta}</div>
+                  <div className="text-xs text-text-muted mt-1.5 truncate">{item.meta}</div>
                 )}
               </div>
             </div>

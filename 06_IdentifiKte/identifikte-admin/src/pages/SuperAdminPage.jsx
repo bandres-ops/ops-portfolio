@@ -110,9 +110,9 @@ export default function SuperAdminPage() {
   };
 
   return (
-    <div className="flex h-screen bg-surface-base relative page-transition-enter overflow-hidden">
+    <div className="flex h-screen bg-background relative page-transition-enter overflow-hidden">
       {/* Brand petrol top banner */}
-      <div className="absolute top-0 left-0 right-0 h-[240px] bg-brand-petrol pointer-events-none z-0 border-b border-border-default" />
+      <div className="absolute top-0 left-0 right-0 h-[240px] bg-header pointer-events-none z-0 border-b border-border" />
       <Sidebar />
       <main className="flex-1 min-w-0 p-5 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
 
@@ -185,13 +185,13 @@ export default function SuperAdminPage() {
                 return (
                   <div
                     key={evt.id}
-                    className="group bg-surface-overlay border border-border-default rounded-xl p-5 hover:border-border-strong hover:bg-surface-hover transition-colors duration-150 flex flex-col"
+                    className="group bg-surface border border-border rounded-xl p-5 hover:border-border-strong hover:bg-surface-hover transition-colors duration-150 flex flex-col"
                   >
                     {/* Top: name + badge */}
                     <div className="flex items-start justify-between gap-3 mb-3">
                       <div className="min-w-0 flex-1">
                         <h3 className="text-[15px] font-semibold text-text-primary leading-snug line-clamp-2">{evt.name}</h3>
-                        <div className="flex items-center gap-1.5 mt-1 text-xs text-text-tertiary">
+                        <div className="flex items-center gap-1.5 mt-1 text-xs text-text-muted">
                           <CalendarDays size={12} />
                           <span>{new Date(evt.dates.startDate).toLocaleDateString('es-AR')}</span>
                         </div>
@@ -201,8 +201,8 @@ export default function SuperAdminPage() {
 
                     {/* Org info */}
                     <div className="flex items-center gap-2 text-xs text-text-secondary mb-4">
-                      <div className="w-5 h-5 rounded bg-surface-input flex items-center justify-center shrink-0">
-                        <Users size={10} className="text-text-tertiary" />
+                      <div className="w-5 h-5 rounded bg-input-background flex items-center justify-center shrink-0">
+                        <Users size={10} className="text-text-muted" />
                       </div>
                       <span className="truncate">{evt.admin.name}</span>
                     </div>
@@ -210,20 +210,20 @@ export default function SuperAdminPage() {
                     {/* Metrics row */}
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-x-3 gap-y-4 py-3 border-t border-border-subtle mb-4">
                       <div className="order-1">
-                        <div className="text-[10px] font-medium uppercase tracking-wider text-text-tertiary mb-0.5">Inscriptos</div>
+                        <div className="text-[10px] font-medium uppercase tracking-wider text-text-muted mb-0.5">Inscriptos</div>
                         <div className="text-lg font-bold text-text-primary">{evt.stats.totalRegistrations}</div>
                       </div>
                       <div className="order-3 md:order-2 col-span-2 md:col-span-1">
-                        <div className="text-[10px] font-medium uppercase tracking-wider text-text-tertiary mb-0.5">Ingresos</div>
-                        <div className="text-lg font-bold text-semantic-success">{formatMoney(evt.stats.revenue)}</div>
+                        <div className="text-[10px] font-medium uppercase tracking-wider text-text-muted mb-0.5">Ingresos</div>
+                        <div className="text-lg font-bold text-success">{formatMoney(evt.stats.revenue)}</div>
                       </div>
                       <div className="order-2 md:order-3">
-                        <div className="text-[10px] font-medium uppercase tracking-wider text-text-tertiary mb-0.5">{metricLabel}</div>
+                        <div className="text-[10px] font-medium uppercase tracking-wider text-text-muted mb-0.5">{metricLabel}</div>
                         <div className="flex items-center gap-2">
                           <span className="text-lg font-bold text-text-primary">{metricRate}%</span>
                         </div>
-                        <div className="h-1 bg-surface-input rounded-full overflow-hidden mt-1">
-                          <div className="h-full bg-brand-green rounded-full transition-all duration-500" style={{ width: `${metricRate}%` }} />
+                        <div className="h-1 bg-input-background rounded-full overflow-hidden mt-1">
+                          <div className="h-full bg-brand-primary rounded-full transition-all duration-500" style={{ width: `${metricRate}%` }} />
                         </div>
                       </div>
                     </div>

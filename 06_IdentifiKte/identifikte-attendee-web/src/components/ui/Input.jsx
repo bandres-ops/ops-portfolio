@@ -9,13 +9,13 @@ export const Input = forwardRef(
     const [localError, setLocalError] = useState('');
 
     const baseClasses =
-      'flex h-10 w-full rounded-md border bg-surface-base hover:bg-surface-elevated focus:bg-surface-base px-3 py-2 text-base text-text-primary placeholder:text-text-tertiary transition-colors duration-fast ease-standard outline-none disabled:cursor-not-allowed disabled:opacity-50';
+      'flex h-10 w-full rounded-md border bg-background hover:bg-surface-elevated focus:bg-surface-base px-3 py-2 text-base text-text-primary placeholder:text-text-tertiary transition-colors duration-fast ease-standard outline-none disabled:cursor-not-allowed disabled:opacity-50';
 
     const activeError = error || localError;
 
     const stateClasses = activeError
       ? 'border-semantic-error focus:border-semantic-error focus:ring-2 focus:ring-semantic-error'
-      : 'border-border-default hover:border-border-strong focus:border-brand-primary focus:ring-2 focus:ring-brand-primary';
+      : 'border-border hover:border-border-strong focus:border-brand-primary focus:ring-2 focus:ring-brand-primary';
 
     const iconPadding = leftIcon ? 'pl-10' : '';
 
@@ -24,12 +24,12 @@ export const Input = forwardRef(
         {label && (
           <label htmlFor={inputId} className="text-sm font-semibold text-text-primary">
             {label}
-            {props.required && <span className="text-semantic-error ml-1" aria-hidden="true">*</span>}
+            {props.required && <span className="text-danger ml-1" aria-hidden="true">*</span>}
           </label>
         )}
         <div className="relative w-full">
           {leftIcon && (
-            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary">
+            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted">
               {leftIcon}
             </div>
           )}
@@ -55,11 +55,11 @@ export const Input = forwardRef(
           />
         </div>
         {activeError ? (
-          <p id={"$inputId-error"} role="alert" className="mt-0.5 text-sm text-semantic-error font-medium">
+          <p id={"$inputId-error"} role="alert" className="mt-0.5 text-sm text-danger font-medium">
             {activeError}
           </p>
         ) : helperText ? (
-          <p id={"$inputId-helper"} className="mt-0.5 text-sm text-text-tertiary">
+          <p id={"$inputId-helper"} className="mt-0.5 text-sm text-text-muted">
             {helperText}
           </p>
         ) : null}

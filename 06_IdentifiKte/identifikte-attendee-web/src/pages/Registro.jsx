@@ -12,7 +12,7 @@ export default function Registro() {
   };
 
   return (
-    <div className="min-h-screen p-6 flex flex-col justify-center bg-surface-base">
+    <div className="min-h-screen p-6 flex flex-col justify-center bg-background">
       <div className="w-full max-w-sm mx-auto">
         <h1 className="text-3xl font-bold text-text-primary mb-2">Crear Cuenta</h1>
         <p className="text-text-secondary mb-8">Únete para gestionar tus eventos.</p>

@@ -7,7 +7,7 @@ export const Chip = forwardRef(
 
     const stateClasses = active
       ? 'bg-brand-primary text-text-inverse border-transparent'
-      : 'bg-surface-elevated text-text-primary border-border-default hover:bg-surface-overlay';
+      : 'bg-surface-elevated text-text-primary border-border hover:bg-surface-overlay';
 
     return (
       <button ref={ref} className={`${baseClasses} ${stateClasses} ${className}`} {...props}>

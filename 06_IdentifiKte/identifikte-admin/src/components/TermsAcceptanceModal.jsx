@@ -46,22 +46,22 @@ export function TermsAcceptanceModal() {
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col items-center justify-center bg-black/80 backdrop-blur-sm px-4 pb-4 pt-20">
-      <div className="bg-[#151719] border border-border-strong rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl relative max-h-full flex flex-col">
+      <div className="bg-background border border-border rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl relative max-h-full flex flex-col">
         <div className="p-8 space-y-6 overflow-y-auto custom-scrollbar">
           <div className="flex flex-col items-center text-center space-y-4">
             <div className="w-16 h-16 bg-[#00E887]/10 rounded-full flex items-center justify-center">
-              <Shield className="text-[#00E887]" size={32} />
+              <Shield className="text-brand-primary" size={32} />
             </div>
-            <h2 className="text-2xl font-bold text-[#F4F6F5]">Actualización de Políticas</h2>
-            <p className="text-[#929A9D] text-sm leading-relaxed">
+            <h2 className="text-2xl font-bold text-text-primary">Actualización de Políticas</h2>
+            <p className="text-text-secondary text-sm leading-relaxed">
               Hemos actualizado nuestros Términos y Condiciones y Política de Privacidad para brindarte mayor transparencia y cumplir con la normativa vigente. Necesitamos que los revises y aceptes para continuar usando tu workspace.
             </p>
           </div>
 
-          <div className="bg-surface-overlay border border-border-strong rounded-xl p-6 space-y-4">
+          <div className="bg-surface border border-border rounded-xl p-6 space-y-4">
             <label className="flex items-start gap-4 cursor-pointer group">
               <div className="mt-0.5">
-                <div className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${acceptedTerms ? 'bg-[#00E887] border-[#00E887]' : 'border-[#4b5563] group-hover:border-[#00E887]'}`}>
+                <div className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${acceptedTerms ? 'bg-[#00E887] border-brand-primary' : 'border-[#4b5563] group-hover:border-[#00E887]'}`}>
                   {acceptedTerms && <Check size={14} className="text-[#151719]" />}
                 </div>
                 <input 
@@ -72,11 +72,11 @@ export function TermsAcceptanceModal() {
                 />
               </div>
               <div className="flex-1">
-                <p className="text-sm text-[#F4F6F5] font-medium">Acepto los Términos y Condiciones</p>
+                <p className="text-sm text-text-primary font-medium">Acepto los Términos y Condiciones</p>
                 <button 
                   type="button"
                   onClick={(e) => { e.preventDefault(); setLegalModal({ isOpen: true, tab: 'terms' }); }}
-                  className="text-xs text-[#00E887] hover:underline flex items-center gap-1 mt-1"
+                  className="text-xs text-brand-primary hover:underline flex items-center gap-1 mt-1"
                 >
                   <FileText size={12} /> Leer Términos y Condiciones
                 </button>
@@ -87,7 +87,7 @@ export function TermsAcceptanceModal() {
 
             <label className="flex items-start gap-4 cursor-pointer group">
               <div className="mt-0.5">
-                <div className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${acceptedPrivacy ? 'bg-[#00E887] border-[#00E887]' : 'border-[#4b5563] group-hover:border-[#00E887]'}`}>
+                <div className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${acceptedPrivacy ? 'bg-[#00E887] border-brand-primary' : 'border-[#4b5563] group-hover:border-[#00E887]'}`}>
                   {acceptedPrivacy && <Check size={14} className="text-[#151719]" />}
                 </div>
                 <input 
@@ -98,11 +98,11 @@ export function TermsAcceptanceModal() {
                 />
               </div>
               <div className="flex-1">
-                <p className="text-sm text-[#F4F6F5] font-medium">Acepto la Política de Privacidad</p>
+                <p className="text-sm text-text-primary font-medium">Acepto la Política de Privacidad</p>
                 <button 
                   type="button"
                   onClick={(e) => { e.preventDefault(); setLegalModal({ isOpen: true, tab: 'privacy' }); }}
-                  className="text-xs text-[#00E887] hover:underline flex items-center gap-1 mt-1"
+                  className="text-xs text-brand-primary hover:underline flex items-center gap-1 mt-1"
                 >
                   <FileText size={12} /> Leer Política de Privacidad
                 </button>

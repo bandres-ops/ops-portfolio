@@ -381,9 +381,9 @@ export default function OperationalMapPage() {
   };
 
   return (
-    <div className="flex h-screen bg-surface-base relative page-transition-enter overflow-hidden">
+    <div className="flex h-screen bg-background relative page-transition-enter overflow-hidden">
       {/* Brand petrol top banner */}
-      <div className="absolute top-0 left-0 right-0 h-[240px] bg-brand-petrol pointer-events-none z-0 border-b border-border-default" />
+      <div className="absolute top-0 left-0 right-0 h-[240px] bg-header pointer-events-none z-0 border-b border-border" />
       <Sidebar eventId={eventId} />
       <main className="flex-1 min-w-0 p-5 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
         
@@ -393,19 +393,19 @@ export default function OperationalMapPage() {
           subtitle="Seguimiento en tiempo real del staff activo del evento."
           actions={
             <div className="flex flex-wrap items-center gap-2">
-              <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold tracking-wider uppercase border ${connected ? 'bg-semantic-success/10 text-semantic-success border-semantic-success/20' : 'bg-surface-input text-text-tertiary border-border-default'}`}>
+              <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold tracking-wider uppercase border ${connected ? 'bg-semantic-success/10 text-success border-semantic-success/20' : 'bg-input-background text-text-muted border-border'}`}>
                 {connected ? <Wifi size={14} /> : <WifiOff size={14} />}
                 {connected ? 'En vivo' : 'Reconectando'}
               </span>
               <button
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider border transition-colors ${historyEnabled ? 'bg-brand-green/10 text-brand-green border-brand-green/30' : 'bg-surface-overlay text-text-secondary border-border-default hover:text-text-primary'}`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider border transition-colors ${historyEnabled ? 'bg-brand-green/10 text-brand-primary border-brand-green/30' : 'bg-surface text-text-secondary border-border hover:text-text-primary'}`}
                 onClick={() => setHistoryEnabled((value) => !value)}
               >
                 <Route size={14} />
                 Historial
               </button>
               <button
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider border transition-colors ${isEditingCheckpoints ? 'bg-semantic-warning/10 text-semantic-warning border-semantic-warning/30' : 'bg-surface-overlay text-text-secondary border-border-default hover:text-text-primary'}`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider border transition-colors ${isEditingCheckpoints ? 'bg-semantic-warning/10 text-warning border-semantic-warning/30' : 'bg-surface text-text-secondary border-border hover:text-text-primary'}`}
                 onClick={() => setIsEditingCheckpoints(!isEditingCheckpoints)}
               >
                 <Flag size={14} />
@@ -435,18 +435,18 @@ export default function OperationalMapPage() {
         <div className="grid grid-cols-1 xl:grid-cols-[2fr_1fr] gap-6 items-start">
           
           {/* Map Canvas */}
-          <div className="flex flex-col h-full bg-surface-overlay border border-border-default rounded-xl overflow-hidden shadow-sm relative z-0">
+          <div className="flex flex-col h-full bg-surface border border-border rounded-xl overflow-hidden shadow-sm relative z-0">
             {/* Map Action Bar */}
             <div className="absolute top-4 left-4 right-4 z-[400] flex flex-wrap items-start justify-between gap-2 pointer-events-none">
               <div className="pointer-events-auto">
                 <MapSearch onSelectLocation={handleMapSearch} />
               </div>
               <div className="flex flex-col gap-2 pointer-events-auto">
-                <button onClick={toggleFullscreen} className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-base/90 backdrop-blur shadow-sm border border-border-default text-xs font-bold text-text-secondary hover:text-text-primary hover:bg-surface-elevated transition-colors">
+                <button onClick={toggleFullscreen} className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-base/90 backdrop-blur shadow-sm border border-border text-xs font-bold text-text-secondary hover:text-text-primary hover:bg-surface-elevated transition-colors">
                   <Maximize size={14}/> Fullscreen
                 </button>
-                <div className="bg-surface-base/90 backdrop-blur shadow-sm border border-border-default rounded-xl p-2 space-y-1.5 text-[11px] font-bold uppercase tracking-wider text-text-secondary">
-                  <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-full bg-brand-green ring-2 ring-brand-green/20" /> Online</div>
+                <div className="bg-surface-base/90 backdrop-blur shadow-sm border border-border rounded-xl p-2 space-y-1.5 text-[11px] font-bold uppercase tracking-wider text-text-secondary">
+                  <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-full bg-brand-primary ring-2 ring-brand-green/20" /> Online</div>
                   <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-full bg-text-tertiary ring-2 ring-text-tertiary/20" /> Offline</div>
                   {historyEnabled && <div className="flex items-center gap-2"><div className="w-4 h-0 border-t-[3px] border-brand-green rounded-full" /> Trayectoria</div>}
                 </div>
@@ -458,24 +458,24 @@ export default function OperationalMapPage() {
             </div>
             
             {historyEnabled && (
-              <div className="p-3 bg-surface-base border-t border-border-default text-xs font-medium text-text-secondary">
+              <div className="p-3 bg-background border-t border-border text-xs font-medium text-text-secondary">
                 Mostrando trayectoria generada con pings de las últimas <span className="font-bold text-text-primary">{HISTORY_WINDOW_HOURS} horas</span>.
               </div>
             )}
           </div>
 
           {/* Sidebar Tabs */}
-          <div className="flex flex-col h-[650px] bg-surface-overlay border border-border-default rounded-xl overflow-hidden shadow-sm">
+          <div className="flex flex-col h-[650px] bg-surface border border-border rounded-xl overflow-hidden shadow-sm">
             <div className="flex border-b border-border-subtle shrink-0">
               <button 
                 onClick={() => setActiveTab('staff')}
-                className={`flex-1 px-4 py-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'staff' ? 'text-brand-green border-brand-green' : 'text-text-secondary border-transparent hover:bg-surface-hover hover:text-text-primary'}`}
+                className={`flex-1 px-4 py-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'staff' ? 'text-brand-primary border-brand-green' : 'text-text-secondary border-transparent hover:bg-surface-hover hover:text-text-primary'}`}
               >
                 Staff Activo
               </button>
               <button 
                 onClick={() => setActiveTab('checkpoints')}
-                className={`flex-1 px-4 py-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'checkpoints' ? 'text-brand-green border-brand-green' : 'text-text-secondary border-transparent hover:bg-surface-hover hover:text-text-primary'}`}
+                className={`flex-1 px-4 py-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'checkpoints' ? 'text-brand-primary border-brand-green' : 'text-text-secondary border-transparent hover:bg-surface-hover hover:text-text-primary'}`}
               >
                 Checkpoints
               </button>
@@ -497,19 +497,19 @@ export default function OperationalMapPage() {
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }
                       }}
-                      className={`p-4 bg-surface-base border border-border-default rounded-xl transition-colors ${hasCoords ? 'cursor-pointer hover:border-brand-green hover:shadow-sm' : ''}`}
+                      className={`p-4 bg-background border border-border rounded-xl transition-colors ${hasCoords ? 'cursor-pointer hover:border-brand-green hover:shadow-sm' : ''}`}
                     >
                       <div className="flex items-start justify-between gap-3 mb-2">
                         <div className="min-w-0">
                           <div className="font-semibold text-text-primary truncate" title={location.full_name}>{location.full_name}</div>
-                          <div className="text-[11px] font-bold text-text-tertiary uppercase tracking-wider truncate">{location.role || 'staff'}</div>
+                          <div className="text-[11px] font-bold text-text-muted uppercase tracking-wider truncate">{location.role || 'staff'}</div>
                         </div>
                         <Badge variant={location.is_online ? 'success' : 'default'} className="shrink-0">{location.is_online ? 'Online' : 'Offline'}</Badge>
                       </div>
                       <div className="flex flex-col gap-1.5 text-xs text-text-secondary mt-3 pt-3 border-t border-border-subtle">
                         <div className="flex justify-between items-center">
                           <span>Posición:</span>
-                          <span className="font-mono text-[10px] text-text-tertiary bg-surface-input px-1.5 py-0.5 rounded">{formatCoords(location)}</span>
+                          <span className="font-mono text-[10px] text-text-muted bg-input-background px-1.5 py-0.5 rounded">{formatCoords(location)}</span>
                         </div>
                         <div className="flex justify-between items-center">
                           <span>Visto:</span>
@@ -526,14 +526,14 @@ export default function OperationalMapPage() {
                   {activeTab === 'checkpoints' && checkpoints.map((c) => {
                     const staffInside = getStaffInsideCheckpoint(c);
                     return (
-                      <div key={c.id} className="p-4 bg-surface-base border border-border-default rounded-xl relative overflow-hidden group">
+                      <div key={c.id} className="p-4 bg-background border border-border rounded-xl relative overflow-hidden group">
                         <div className="absolute top-0 bottom-0 left-0 w-1 bg-brand-primary" />
                         <div className="flex items-start justify-between gap-3 mb-2">
                           <div className="min-w-0">
                             <div className="font-bold text-text-primary truncate" title={c.name}>{c.name}</div>
                             <div className="text-xs text-text-secondary mt-0.5">Radio: <span className="font-semibold">{c.radius}m</span></div>
                           </div>
-                          <button onClick={() => deleteCheckpoint(c.id)} className="p-1.5 text-text-tertiary hover:text-semantic-error hover:bg-semantic-error/10 rounded-lg transition-colors opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+                          <button onClick={() => deleteCheckpoint(c.id)} className="p-1.5 text-text-muted hover:text-semantic-error hover:bg-semantic-error/10 rounded-lg transition-colors opacity-0 group-hover:opacity-100 focus-within:opacity-100">
                             <Trash2 size={16} />
                           </button>
                         </div>

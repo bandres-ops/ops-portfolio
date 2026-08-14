@@ -58,8 +58,8 @@ export default function SuperAdminEventsPage() {
   }, [events]);
 
   return (
-    <div className="flex h-screen bg-surface-base relative page-transition-enter overflow-hidden">
-      <div className="absolute top-0 left-0 right-0 h-[240px] bg-brand-petrol pointer-events-none z-0 border-b border-border-default" />
+    <div className="flex h-screen bg-background relative page-transition-enter overflow-hidden">
+      <div className="absolute top-0 left-0 right-0 h-[240px] bg-header pointer-events-none z-0 border-b border-border" />
       <Sidebar />
       <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
         <div className="max-w-7xl mx-auto space-y-8">
@@ -74,7 +74,7 @@ export default function SuperAdminEventsPage() {
             <Card className="p-6">
               <div className="flex justify-between items-start">
                 <div>
-                  <p className="text-xs font-bold text-text-tertiary mb-1 uppercase tracking-wider">Total Eventos</p>
+                  <p className="text-xs font-bold text-text-muted mb-1 uppercase tracking-wider">Total Eventos</p>
                   <p className="text-2xl font-black text-text-primary">{events.length}</p>
                 </div>
                 <div className="p-3 bg-brand-primary/10 text-brand-primary rounded-xl"><Calendar className="w-6 h-6" /></div>
@@ -83,23 +83,23 @@ export default function SuperAdminEventsPage() {
             <Card className="p-6">
               <div className="flex justify-between items-start">
                 <div>
-                  <p className="text-xs font-bold text-text-tertiary mb-1 uppercase tracking-wider">Registros Totales</p>
+                  <p className="text-xs font-bold text-text-muted mb-1 uppercase tracking-wider">Registros Totales</p>
                   <p className="text-2xl font-black text-text-primary">
                     {totalRegistrations}
                   </p>
                 </div>
-                <div className="p-3 bg-semantic-info/10 text-semantic-info rounded-xl"><Users className="w-6 h-6" /></div>
+                <div className="p-3 bg-semantic-info/10 text-info rounded-xl"><Users className="w-6 h-6" /></div>
               </div>
             </Card>
             <Card className="p-6">
               <div className="flex justify-between items-start">
                 <div>
-                  <p className="text-xs font-bold text-text-tertiary mb-1 uppercase tracking-wider">Ingresos Globales</p>
+                  <p className="text-xs font-bold text-text-muted mb-1 uppercase tracking-wider">Ingresos Globales</p>
                   <p className="text-2xl font-black text-text-primary">
                     {formatMoney(totalRevenue)}
                   </p>
                 </div>
-                <div className="p-3 bg-semantic-success/10 text-semantic-success rounded-xl"><DollarSign className="w-6 h-6" /></div>
+                <div className="p-3 bg-semantic-success/10 text-success rounded-xl"><DollarSign className="w-6 h-6" /></div>
               </div>
             </Card>
           </div>
@@ -116,7 +116,7 @@ export default function SuperAdminEventsPage() {
               ) : (
                 <div ref={parentRef} className="overflow-auto max-h-[600px]">
                   <table className="w-full text-left text-sm">
-                    <thead className="bg-surface-elevated/90 backdrop-blur-md text-xs uppercase text-text-tertiary sticky top-0 z-10">
+                    <thead className="bg-surface-elevated/90 backdrop-blur-md text-xs uppercase text-text-muted sticky top-0 z-10">
                       <tr>
                         <th className="px-6 py-3">Nombre</th>
                         <th className="px-6 py-3">Organización (Tenant)</th>
@@ -151,9 +151,9 @@ export default function SuperAdminEventsPage() {
                             </td>
                             <td className="px-6 py-4">
                               <span className="font-bold">{String(event?.stats?.totalRegistrations || 0)}</span>
-                              <span className="text-text-tertiary text-xs ml-1">total</span>
+                              <span className="text-text-muted text-xs ml-1">total</span>
                             </td>
-                            <td className="px-6 py-4 text-right font-medium text-semantic-success">
+                            <td className="px-6 py-4 text-right font-medium text-success">
                               {String(formatMoney(event?.stats?.revenue || 0))}
                             </td>
                           </tr>

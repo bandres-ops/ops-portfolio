@@ -72,7 +72,7 @@ export function MapSearch({ onSelectLocation }) {
     <div className="relative z-[50] w-full max-w-xs" ref={containerRef}>
       <div className="relative">
         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-          <Search size={14} className="text-text-tertiary" />
+          <Search size={14} className="text-text-muted" />
         </div>
         <input
           type="text"
@@ -80,12 +80,12 @@ export function MapSearch({ onSelectLocation }) {
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => { if (results.length > 0) setShowDropdown(true); }}
           placeholder="Buscar dirección o ciudad..."
-          className="w-full bg-surface-white border border-border-default rounded-lg py-1.5 pl-8 pr-8 text-xs text-text-primary focus:outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary shadow-sm"
+          className="w-full bg-surface-white border border-border rounded-lg py-1.5 pl-8 pr-8 text-xs text-text-primary focus:outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary shadow-sm"
         />
         {query && (
           <button 
             onClick={clearSearch}
-            className="absolute inset-y-0 right-0 pr-2 flex items-center text-text-tertiary hover:text-text-primary"
+            className="absolute inset-y-0 right-0 pr-2 flex items-center text-text-muted hover:text-text-primary"
           >
             <X size={14} />
           </button>
@@ -93,9 +93,9 @@ export function MapSearch({ onSelectLocation }) {
       </div>
 
       {showDropdown && (
-        <div className="absolute mt-1 w-full bg-surface-base border border-border-default rounded-lg shadow-lg max-h-60 overflow-y-auto">
+        <div className="absolute mt-1 w-full bg-background border border-border rounded-lg shadow-lg max-h-60 overflow-y-auto">
           {isSearching ? (
-            <div className="p-3 text-center text-text-tertiary flex items-center justify-center gap-2">
+            <div className="p-3 text-center text-text-muted flex items-center justify-center gap-2">
               <Loader size={14} className="animate-spin" /> <span className="text-xs">Buscando...</span>
             </div>
           ) : results.length > 0 ? (
@@ -112,7 +112,7 @@ export function MapSearch({ onSelectLocation }) {
               ))}
             </ul>
           ) : debouncedQuery.length >= 3 ? (
-            <div className="p-3 text-center text-text-tertiary text-xs">
+            <div className="p-3 text-center text-text-muted text-xs">
               No se encontraron resultados
             </div>
           ) : null}

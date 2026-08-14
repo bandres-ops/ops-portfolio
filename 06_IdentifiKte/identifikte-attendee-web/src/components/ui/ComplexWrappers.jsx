@@ -4,7 +4,7 @@ import { cn } from '../../utils/cn';
 // Shell container for rendering D3/Recharts without visual layout shifts
 export const ChartWrapper = React.forwardRef(({ className, children, title, ...props }, ref) => {
   return (
-    <div ref={ref} className={cn("flex flex-col w-full h-full bg-surface-base border border-border-subtle rounded-12 p-4", className)} {...props}>
+    <div ref={ref} className={cn("flex flex-col w-full h-full bg-background border border-border-subtle rounded-12 p-4", className)} {...props}>
       {title && <h4 className="text-14 font-medium text-text-secondary mb-4">{title}</h4>}
       <div className="flex-1 w-full relative">
         {/* The actual chart library renders here. We constrain animations from the parent */}
@@ -20,7 +20,7 @@ ChartWrapper.displayName = "ChartWrapper";
 // Shell container for Calendar grid
 export const CalendarWrapper = React.forwardRef(({ className, children, ...props }, ref) => {
   return (
-    <div ref={ref} className={cn("p-4 bg-surface-base border border-border-default rounded-12", className)} {...props}>
+    <div ref={ref} className={cn("p-4 bg-background border border-border rounded-12", className)} {...props}>
       {/* Calendar navigation and grid goes here. Highlight transitions map to motion tokens. */}
       <div className="w-full [&_.selected]:bg-brand-primary [&_.selected]:text-text-primary [&_.selected]:transition-colors [&_.selected]:duration-fast [&_.selected]:ease-standard">
         {children}
@@ -33,7 +33,7 @@ CalendarWrapper.displayName = "CalendarWrapper";
 // Shell container for QR Scanner
 export const QrScannerWrapper = React.forwardRef(({ className, status = "idle", children, ...props }, ref) => {
   return (
-    <div ref={ref} className={cn("relative w-full aspect-square overflow-hidden rounded-16 bg-surface-overlay", className)} {...props}>
+    <div ref={ref} className={cn("relative w-full aspect-square overflow-hidden rounded-16 bg-surface", className)} {...props}>
       {/* Viewport for camera */}
       {children}
       

@@ -261,10 +261,10 @@ export default function Wallet() {
       case 'upcoming': return 'bg-brand-primary/20 text-brand-primary border-brand-primary/30';
       case 'pending': return 'bg-semantic-warning/20 text-semantic-warning-dark border-semantic-warning/30';
       case 'used': return 'bg-brand-secondary/20 text-brand-secondary border-brand-secondary/30';
-      case 'cancelled': return 'bg-semantic-error/20 text-semantic-error border-semantic-error/30';
+      case 'cancelled': return 'bg-semantic-error/20 text-danger border-semantic-error/30';
       case 'refunded': return 'bg-blue-500/20 text-blue-400 border-blue-500/30';
-      case 'past': return 'bg-surface-overlay text-text-secondary border-border-default/30';
-      default: return 'bg-surface-overlay text-text-secondary border-border-default/30';
+      case 'past': return 'bg-surface text-text-secondary border-border-default/30';
+      default: return 'bg-surface text-text-secondary border-border-default/30';
     }
   };
 
@@ -296,7 +296,7 @@ export default function Wallet() {
         // BLOCKER FIX: surface network errors instead of silently showing empty state
         <div className="flex flex-col items-center justify-center py-16 px-6 text-center gap-4">
           <div className="w-14 h-14 rounded-full bg-semantic-error/10 flex items-center justify-center">
-            <X size={28} className="text-semantic-error" />
+            <X size={28} className="text-danger" />
           </div>
           <div>
             <h2 className="font-black text-lg mb-1">No pudimos cargar tus entradas</h2>
@@ -363,7 +363,7 @@ export default function Wallet() {
                 const isCancelled = ticket._status === 'cancelled';
                 
                 return (
-                  <div key={ticket.id} className={`bg-surface-base border border-border-default/40 rounded-3xl p-5 shadow-lg flex flex-col relative overflow-hidden transition-all ${
+                  <div key={ticket.id} className={`bg-background border border-border-default/40 rounded-3xl p-5 shadow-lg flex flex-col relative overflow-hidden transition-all ${
                     isCancelled ? 'opacity-60 grayscale' : isPast ? 'opacity-80' : ''
                   }`}>
                     {isValid && <div className="absolute top-0 left-0 w-1.5 h-full bg-brand-primary"></div>}
@@ -391,7 +391,7 @@ export default function Wallet() {
                           <Calendar size={16} className="text-brand-primary" />
                         </div>
                         <div className="flex flex-col">
-                          <span className="text-xs font-bold text-text-tertiary uppercase tracking-wider">Fecha y Hora</span>
+                          <span className="text-xs font-bold text-text-muted uppercase tracking-wider">Fecha y Hora</span>
                           <span className="text-sm font-medium text-text-primary">{formatDate(ticket.Event?.start_date)} • {formatTime(ticket.Event?.start_date)}</span>
                         </div>
                       </div>
@@ -400,7 +400,7 @@ export default function Wallet() {
                           <MapPin size={16} className="text-brand-primary" />
                         </div>
                         <div className="flex flex-col">
-                          <span className="text-xs font-bold text-text-tertiary uppercase tracking-wider">Ubicación</span>
+                          <span className="text-xs font-bold text-text-muted uppercase tracking-wider">Ubicación</span>
                           <span className="text-sm font-medium text-text-primary line-clamp-1">{formatLocation(ticket.Event?.location)}</span>
                         </div>
                       </div>
@@ -461,7 +461,7 @@ export default function Wallet() {
                           disabled={!!ticket.pending_transfer_id}
                           className={`w-full flex items-center justify-center gap-2 border py-2.5 rounded-xl text-xs font-bold transition-colors ${
                             ticket.pending_transfer_id 
-                            ? 'bg-surface-elevated/50 border-border-default/20 text-text-tertiary cursor-not-allowed' 
+                            ? 'bg-surface-elevated/50 border-border-default/20 text-text-muted cursor-not-allowed' 
                             : 'bg-surface-elevated hover:bg-surface-sunken border-border-default/40 text-text-secondary hover:text-text-primary'
                           }`}
                         >
@@ -501,7 +501,7 @@ export default function Wallet() {
             <div className="absolute top-0 left-0 w-full h-3 bg-brand-primary"></div>
             <div className="absolute top-[55%] -left-4 w-8 h-8 bg-black/80 rounded-full transform -translate-y-1/2"></div>
             <div className="absolute top-[55%] -right-4 w-8 h-8 bg-black/80 rounded-full transform -translate-y-1/2"></div>
-            <div className="absolute top-[55%] left-4 right-4 h-0 border-t-2 border-dashed border-border-default transform -translate-y-1/2 opacity-30"></div>
+            <div className="absolute top-[55%] left-4 right-4 h-0 border-t-2 border-dashed border-border transform -translate-y-1/2 opacity-30"></div>
 
             <div className="mb-6 text-center pt-2">
               <h2 id="modal-title" className="text-xl font-black leading-tight line-clamp-2">{selectedTicket.Event?.name || 'Evento'}</h2>
@@ -532,7 +532,7 @@ export default function Wallet() {
               <button
                 onClick={() => handleDownload(selectedTicket)}
                 disabled={isDownloading}
-                className="w-full mt-4 py-3 bg-[#0a0a0a] hover:bg-black text-white rounded-xl font-bold text-sm transition-colors flex justify-center items-center gap-2 focus-visible:ring-2 focus-visible:ring-brand-primary outline-none"
+                className="w-full mt-4 py-3 bg-sidebar hover:bg-black text-white rounded-xl font-bold text-sm transition-colors flex justify-center items-center gap-2 focus-visible:ring-2 focus-visible:ring-brand-primary outline-none"
                 aria-label="Descargar imagen de la entrada"
               >
                 <Download size={18} /> {isDownloading ? 'Generando PNG...' : 'Descargar Pase (PNG)'}
@@ -549,7 +549,7 @@ export default function Wallet() {
           role="dialog" aria-modal="true" aria-labelledby="transfer-modal-title"
           onClick={(e) => { if (e.target === e.currentTarget) closeTransferModal(); }}
         >
-          <div className="w-full max-w-sm bg-surface-base rounded-3xl p-6 shadow-2xl border border-border-default/30">
+          <div className="w-full max-w-sm bg-background rounded-3xl p-6 shadow-2xl border border-border-default/30">
             <div className="flex justify-between items-center mb-5">
               <div className="flex items-center gap-2">
                 <ArrowRightLeft size={20} className="text-brand-primary" />
@@ -563,7 +563,7 @@ export default function Wallet() {
             {transferSuccess ? (
               <div className="text-center py-6">
                 <div className="w-16 h-16 rounded-full bg-semantic-success/20 flex items-center justify-center mx-auto mb-4">
-                  <CheckCircle2 size={32} className="text-semantic-success" />
+                  <CheckCircle2 size={32} className="text-success" />
                 </div>
                 <h3 className="font-black text-lg mb-2">¡Enlace enviado!</h3>
                 <p className="text-text-secondary text-sm mb-6">Le enviamos un correo a <strong>{transferEmail}</strong> con el enlace para aceptar la entrada. Tiene 48 horas para hacerlo.</p>
@@ -574,7 +574,7 @@ export default function Wallet() {
             ) : (
               <form onSubmit={handleTransfer}>
                 <div className="bg-surface-overlay/50 rounded-2xl p-4 mb-5 border border-border-default/20">
-                  <p className="text-xs font-bold text-text-tertiary uppercase tracking-wider mb-1">Entrada</p>
+                  <p className="text-xs font-bold text-text-muted uppercase tracking-wider mb-1">Entrada</p>
                   <p className="font-bold text-text-primary truncate">{transferTicket.Event?.name}</p>
                   <p className="text-xs text-text-secondary mt-1">{formatDate(transferTicket.Event?.start_date)}</p>
                 </div>
@@ -588,7 +588,7 @@ export default function Wallet() {
                     value={transferEmail}
                     onChange={(e) => setTransferEmail(e.target.value)}
                     placeholder="nombre@ejemplo.com"
-                    className="w-full bg-surface-overlay border border-border-default/40 rounded-xl px-4 py-3 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                    className="w-full bg-surface border border-border-default/40 rounded-xl px-4 py-3 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-primary"
                   />
                 </div>
 

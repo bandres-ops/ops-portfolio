@@ -37,9 +37,9 @@ export const VirtualTable = memo(({
   const totalHeight = data.length * rowHeight;
 
   return (
-    <div className={`border border-border-default rounded-xl bg-surface-base overflow-hidden flex flex-col ${className}`}>
+    <div className={`border border-border rounded-xl bg-background overflow-hidden flex flex-col ${className}`}>
       {/* Header - Fixed */}
-      <div className="flex border-b border-border-default bg-surface-elevated font-medium text-sm text-text-secondary">
+      <div className="flex border-b border-border bg-surface-elevated font-medium text-sm text-text-secondary">
         {columns.map((col, idx) => (
           <div 
             key={col.key || idx} 

@@ -139,7 +139,7 @@ export default function EditEventModal({ open, onClose, onSaved, event }) {
       className="max-w-3xl"
     >
       {submitError && (
-        <div className="flex items-center gap-2 p-3 mb-4 text-sm text-semantic-error bg-semantic-error/10 border border-semantic-error/20 rounded-md">
+        <div className="flex items-center gap-2 p-3 mb-4 text-sm text-danger bg-semantic-error/10 border border-semantic-error/20 rounded-md">
           <AlertCircle size={16} className="shrink-0" />
           <span>{submitError}</span>
         </div>
@@ -156,20 +156,20 @@ export default function EditEventModal({ open, onClose, onSaved, event }) {
               placeholder="Nombre del evento"
               error={!!errors.name}
             />
-            {errors.name && <span className="text-xs text-semantic-error">{errors.name}</span>}
+            {errors.name && <span className="text-xs text-danger">{errors.name}</span>}
           </div>
 
           <div className="md:col-span-2 space-y-1.5">
             <label htmlFor="event-edit-description" className="text-sm font-medium text-text-primary">Descripción</label>
             <textarea
               id="event-edit-description"
-              className={`w-full px-3 py-2 text-sm bg-surface-base border ${errors.description ? 'border-semantic-error focus:ring-semantic-error' : 'border-border-default focus:ring-brand-primary'} rounded-md focus:outline-none focus:ring-2 resize-y min-h-[110px]`}
+              className={`w-full px-3 py-2 text-sm bg-background border ${errors.description ? 'border-semantic-error focus:ring-semantic-error' : 'border-border focus:ring-brand-primary'} rounded-md focus:outline-none focus:ring-2 resize-y min-h-[110px]`}
               value={form.description}
               onChange={handleChange('description')}
               placeholder="Breve descripción del evento"
               rows={4}
             />
-            {errors.description && <span className="text-xs text-semantic-error">{errors.description}</span>}
+            {errors.description && <span className="text-xs text-danger">{errors.description}</span>}
           </div>
 
           <div className="space-y-1.5">
@@ -180,7 +180,7 @@ export default function EditEventModal({ open, onClose, onSaved, event }) {
               onChange={handleChange('startDate')}
               error={!!errors.startDate}
             />
-            {errors.startDate && <span className="text-xs text-semantic-error">{errors.startDate}</span>}
+            {errors.startDate && <span className="text-xs text-danger">{errors.startDate}</span>}
           </div>
 
           <div className="space-y-1.5">
@@ -191,7 +191,7 @@ export default function EditEventModal({ open, onClose, onSaved, event }) {
               onChange={handleChange('endDate')}
               error={!!errors.endDate}
             />
-            {errors.endDate && <span className="text-xs text-semantic-error">{errors.endDate}</span>}
+            {errors.endDate && <span className="text-xs text-danger">{errors.endDate}</span>}
           </div>
 
           <div className="md:col-span-2 space-y-1.5">
@@ -203,7 +203,7 @@ export default function EditEventModal({ open, onClose, onSaved, event }) {
               placeholder="Dirección, ciudad o lugar"
               error={!!errors.location}
             />
-            {errors.location && <span className="text-xs text-semantic-error">{errors.location}</span>}
+            {errors.location && <span className="text-xs text-danger">{errors.location}</span>}
           </div>
 
           <div className="space-y-1.5">
@@ -218,7 +218,7 @@ export default function EditEventModal({ open, onClose, onSaved, event }) {
               placeholder="0"
               error={!!errors.capacity}
             />
-            {errors.capacity && <span className="text-xs text-semantic-error">{errors.capacity}</span>}
+            {errors.capacity && <span className="text-xs text-danger">{errors.capacity}</span>}
           </div>
 
           <div className="space-y-1.5">
@@ -233,14 +233,14 @@ export default function EditEventModal({ open, onClose, onSaved, event }) {
               placeholder="0.00"
               error={!!errors.price}
             />
-            {errors.price && <span className="text-xs text-semantic-error">{errors.price}</span>}
+            {errors.price && <span className="text-xs text-danger">{errors.price}</span>}
           </div>
 
           <div className="md:col-span-2 space-y-1.5">
             <label htmlFor="event-edit-status" className="text-sm font-medium text-text-primary">Estado</label>
             <select
               id="event-edit-status"
-              className="w-full h-10 px-3 py-2 text-sm bg-surface-base border border-border-default rounded-md focus:outline-none focus:ring-2 focus:ring-brand-primary"
+              className="w-full h-10 px-3 py-2 text-sm bg-background border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-brand-primary"
               value={form.status}
               onChange={handleChange('status')}
             >
@@ -250,7 +250,7 @@ export default function EditEventModal({ open, onClose, onSaved, event }) {
                 </option>
               ))}
             </select>
-            {errors.status && <span className="text-xs text-semantic-error">{errors.status}</span>}
+            {errors.status && <span className="text-xs text-danger">{errors.status}</span>}
           </div>
         </div>
 

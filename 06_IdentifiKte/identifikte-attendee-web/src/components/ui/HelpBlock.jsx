@@ -6,7 +6,7 @@ export function HelpBlock({ event }) {
   const email = event?.settings?.email || event?.email || event?.organization_email || 'soporte@identifikte.com';
 
   return (
-    <div className="mt-12 mb-8 bg-surface-overlay border border-border-default/50 rounded-2xl p-6 text-center w-full max-w-sm mx-auto shadow-sm">
+    <div className="mt-12 mb-8 bg-surface border border-border-default/50 rounded-2xl p-6 text-center w-full max-w-sm mx-auto shadow-sm">
       <HelpCircle size={28} className="mx-auto text-brand-primary mb-3 opacity-90" />
       <h3 className="text-base font-bold text-text-primary mb-1">¿Necesitas ayuda?</h3>
       <p className="text-text-secondary text-xs mb-5 px-4">Si tienes dudas sobre el evento o problemas técnicos, contáctanos.</p>
@@ -23,7 +23,7 @@ export function HelpBlock({ event }) {
         ) : (
           <a 
             href={`mailto:${email}`}
-            className="flex items-center justify-center gap-2 bg-surface-base hover:bg-surface-sunken border border-border-strong text-text-primary py-3 rounded-xl font-bold text-sm transition-colors"
+            className="flex items-center justify-center gap-2 bg-background hover:bg-surface-sunken border border-border-strong text-text-primary py-3 rounded-xl font-bold text-sm transition-colors"
           >
             <Mail size={18} /> Enviar correo de soporte
           </a>

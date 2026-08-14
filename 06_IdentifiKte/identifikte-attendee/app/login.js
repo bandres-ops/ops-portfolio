@@ -1,4 +1,9 @@
 import React, { useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, Image } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Lock, Mail, Eye, EyeOff } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { theme } from '../utils/theme';
 import { 
   View, 
   Text, 
@@ -53,25 +58,21 @@ export default function LoginScreen() {
             
             <View style={styles.header}>
               <View style={styles.logoContainer}>
-                 <Lock size={32} color="#22c55e" />
+                <Image source={require('../assets/logo.png')} style={styles.logoImage} resizeMode="contain" />
               </View>
-              <View style={styles.titleContainer}>
-                <Text style={styles.titleText}>IDENTIFI<Text style={styles.titleTextCyan}>KTE</Text></Text>
-              </View>
-              <Text style={styles.subtitle}>USUARIOS</Text>
             </View>
 
             <View style={styles.form}>
               <View style={styles.inputGroup}>
                 <View style={styles.labelContainer}>
-                  <Mail size={12} color="#22c55e" />
+                  <Mail size={12} color={theme.colors.brand.primary} />
                   <Text style={styles.label}>CORREO ELECTRÓNICO</Text>
                 </View>
                 <View style={styles.inputContainer}>
                   <TextInput
                     style={styles.input}
                     placeholder="tu@correo.com"
-                    placeholderTextColor="#3f3f46"
+                    placeholderTextColor={theme.colors.text.muted}
                     value={email}
                     onChangeText={setEmail}
                     keyboardType="email-address"
@@ -82,14 +83,14 @@ export default function LoginScreen() {
 
               <View style={styles.inputGroup}>
                 <View style={styles.labelContainer}>
-                  <Lock size={12} color="#22c55e" />
+                  <Lock size={12} color={theme.colors.brand.primary} />
                   <Text style={styles.label}>CÓDIGO DE ACCESO</Text>
                 </View>
                 <View style={styles.inputContainer}>
                   <TextInput
                     style={[styles.input, styles.inputPassword]}
                     placeholder="••••••••••••"
-                    placeholderTextColor="#3f3f46"
+                    placeholderTextColor={theme.colors.text.muted}
                     value={password}
                     onChangeText={setPassword}
                     secureTextEntry={!showPassword}
@@ -98,7 +99,7 @@ export default function LoginScreen() {
                     style={styles.eyeIcon}
                     onPress={() => setShowPassword(!showPassword)}
                   >
-                    {showPassword ? <EyeOff size={20} color="#71717a" /> : <Eye size={20} color="#71717a" />}
+                    {showPassword ? <EyeOff size={20} color={theme.colors.text.muted} /> : <Eye size={20} color={theme.colors.text.muted} />}
                   </TouchableOpacity>
                 </View>
               </View>
@@ -115,7 +116,7 @@ export default function LoginScreen() {
                 disabled={isSubmitting}
               >
                 {isSubmitting ? (
-                  <ActivityIndicator color="#000000" />
+                  <ActivityIndicator color={theme.colors.text.onBrand} />
                 ) : (
                   <View style={styles.buttonContent}>
                     <Text style={styles.buttonText}>INICIAR SECUENCIA DE ACCESO</Text>
@@ -140,7 +141,7 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#050505',
+    backgroundColor: theme.colors.background.primary,
   },
   glowBackground: {
     position: 'absolute',
@@ -148,7 +149,7 @@ const styles = StyleSheet.create({
     left: '50%',
     width: 600,
     height: 600,
-    backgroundColor: 'rgba(34, 197, 94, 0.05)',
+    backgroundColor: theme.colors.brand.soft,
     borderRadius: 300,
     transform: [{ translateX: -300 }, { translateY: -300 }],
   },
@@ -161,31 +162,20 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 400,
-    backgroundColor: 'rgba(10, 10, 10, 0.8)',
+    backgroundColor: theme.colors.surface.primary,
     borderRadius: 24,
     padding: 32,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
+    borderColor: theme.colors.border.primary,
   },
   header: {
     alignItems: 'center',
     marginBottom: 32,
   },
-  logoContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    borderWidth: 1,
-    borderColor: 'rgba(34, 197, 94, 0.3)',
-    backgroundColor: '#000000',
-    alignItems: 'center',
-    justifyContent: 'center',
+  logoImage: {
+    width: '100%',
+    height: 40,
     marginBottom: 16,
-    shadowColor: '#22c55e',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.15,
-    shadowRadius: 15,
-    elevation: 5,
   },
   titleContainer: {
     flexDirection: 'row',
@@ -221,7 +211,7 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 10,
     fontWeight: 'bold',
-    color: '#22c55e',
+    color: theme.colors.brand.primary,
     letterSpacing: 1,
   },
   inputContainer: {
@@ -229,13 +219,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   input: {
-    backgroundColor: '#050505',
+    backgroundColor: theme.colors.surface.input,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
+    borderColor: theme.colors.border.subtle,
     borderRadius: 12,
     paddingHorizontal: 16,
     height: 48,
-    color: '#FFFFFF',
+    color: theme.colors.text.primary,
     fontSize: 14,
     fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
   },
@@ -250,30 +240,30 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   errorContainer: {
-    backgroundColor: 'rgba(69, 10, 10, 0.3)',
-    borderWidth: 1,
-    borderColor: 'rgba(127, 29, 29, 0.5)',
-    borderRadius: 8,
+    backgroundColor: 'rgba(239, 91, 91, 0.1)',
+    borderRadius: 12,
     padding: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(239, 91, 91, 0.3)',
     marginTop: 8,
   },
   errorText: {
-    color: '#f87171',
+    color: theme.colors.status.danger,
     fontSize: 12,
     textAlign: 'center',
   },
   button: {
-    backgroundColor: '#22c55e',
+    backgroundColor: theme.colors.brand.primary,
     height: 52,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 24,
-    shadowColor: '#22c55e',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
-    elevation: 4,
+    shadowColor: theme.colors.brand.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 8,
   },
   buttonDisabled: {
     opacity: 0.5,
@@ -308,9 +298,8 @@ const styles = StyleSheet.create({
   },
   footerVersion: {
     fontSize: 8,
-    color: '#27272a',
+    color: theme.colors.text.secondary,
     letterSpacing: 2,
     fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
   },
 });
-

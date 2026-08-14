@@ -130,27 +130,27 @@ export function SessionTimeout() {
       <div 
         role="dialog" 
         aria-modal="true"
-        className="relative bg-[#1D2022] border border-[#303538] rounded-[20px] p-7 md:p-9 w-[calc(100%-32px)] max-w-[440px] shadow-2xl font-sans"
+        className="relative bg-surface border border-border rounded-[20px] p-7 md:p-9 w-[calc(100%-32px)] max-w-[440px] shadow-2xl font-sans"
       >
         <div className="w-12 h-12 bg-[#063C2D] rounded-full flex items-center justify-center mx-auto mb-5">
-          <Clock className="text-[#00E887] w-6 h-6" />
+          <Clock className="text-brand-primary w-6 h-6" />
         </div>
         
-        <h2 className="text-[#F4F6F5] font-bold text-xl text-center mb-2">
+        <h2 className="text-text-primary font-bold text-xl text-center mb-2">
           Tu sesión está por expirar
         </h2>
         
-        <p className="text-[#929A9D] text-sm text-center mb-6">
+        <p className="text-text-secondary text-sm text-center mb-6">
           Detectamos que no hubo actividad durante un tiempo.
         </p>
 
         <div className="flex justify-center mb-6">
-          <div className={`font-mono text-5xl font-semibold transition-colors duration-300 ${timeLeft <= 10 ? 'text-[#E55353]' : timeLeft <= 20 ? 'text-[#D99016]' : 'text-[#F4F6F5]'}`}>
+          <div className={`font-mono text-5xl font-semibold transition-colors duration-300 ${timeLeft <= 10 ? 'text-danger' : timeLeft <= 20 ? 'text-warning' : 'text-text-primary'}`}>
             {formatTime(timeLeft)}
           </div>
         </div>
 
-        <p className="text-[#F4F6F5] font-medium text-center mb-8">
+        <p className="text-text-primary font-medium text-center mb-8">
           ¿Querés mantener tu sesión abierta?
         </p>
 
@@ -164,7 +164,7 @@ export function SessionTimeout() {
           <button 
             onClick={handleContinue}
             autoFocus
-            className="flex-1 h-[44px] rounded-[10px] bg-[#00E887] hover:bg-[#00D079] text-[#0B0D0E] transition-colors text-sm font-semibold flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[#1D2022] focus:ring-[#00E887]"
+            className="flex-1 h-[44px] rounded-[10px] bg-[#00E887] hover:bg-[#00D079] text-text-on-brand transition-colors text-sm font-semibold flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[#1D2022] focus:ring-[#00E887]"
           >
             Continuar trabajando
           </button>

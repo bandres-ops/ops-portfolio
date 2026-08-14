@@ -102,9 +102,9 @@ export default function StaffManagementPage() {
   };
 
   return (
-    <div className="flex h-screen bg-surface-base relative page-transition-enter overflow-hidden">
+    <div className="flex h-screen bg-background relative page-transition-enter overflow-hidden">
       {/* Brand petrol top banner */}
-      <div className="absolute top-0 left-0 right-0 h-[240px] bg-brand-petrol pointer-events-none z-0 border-b border-border-default" />
+      <div className="absolute top-0 left-0 right-0 h-[240px] bg-header pointer-events-none z-0 border-b border-border" />
       <Sidebar eventId={eventId} />
 
       <main className="flex-1 min-w-0 p-5 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
@@ -143,7 +143,7 @@ export default function StaffManagementPage() {
 
         <PageErrorBanner message={error} className="mb-8" />
 
-        <div className="bg-surface-overlay border border-border-default rounded-xl overflow-hidden mb-8">
+        <div className="bg-surface border border-border rounded-xl overflow-hidden mb-8">
           
           {/* Toolbar */}
           <div className="p-4 border-b border-border-subtle flex flex-col md:flex-row md:items-center justify-between gap-4 bg-surface-elevated">
@@ -160,7 +160,7 @@ export default function StaffManagementPage() {
           </div>
 
           {/* Table */}
-          <div className="bg-surface-base min-h-[400px]">
+          <div className="bg-background min-h-[400px]">
             {loading ? (
               <PageLoader text="Cargando lista de staff..." />
             ) : (
@@ -177,7 +177,7 @@ export default function StaffManagementPage() {
           
           {/* Pagination/Status */}
           {!loading && (
-            <div className="px-5 py-3 border-t border-border-default bg-surface-elevated">
+            <div className="px-5 py-3 border-t border-border bg-surface-elevated">
               <span className="text-xs text-text-secondary">
                 Mostrando <span className="font-semibold text-text-primary">{filteredStaff.length}</span> miembros de staff
               </span>

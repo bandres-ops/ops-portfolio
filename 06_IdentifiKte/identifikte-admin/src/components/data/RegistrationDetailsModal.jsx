@@ -5,10 +5,10 @@ import { useAuth } from '../../context/AuthContext';
 import { canUseEventSection } from '../../utils/access';
 
 const PAY_STATUS_COLORS = {
-  paid: 'bg-[#00E887]/10 text-[#00E887] border-[#00E887]/30',
-  pending: 'bg-semantic-warning/10 text-semantic-warning border-semantic-warning/30',
-  failed: 'bg-semantic-error/10 text-semantic-error border-semantic-error/30',
-  refunded: 'bg-semantic-error/10 text-semantic-error border-semantic-error/30',
+  paid: 'bg-[#00E887]/10 text-brand-primary border-[#00E887]/30',
+  pending: 'bg-semantic-warning/10 text-warning border-semantic-warning/30',
+  failed: 'bg-semantic-error/10 text-danger border-semantic-error/30',
+  refunded: 'bg-semantic-error/10 text-danger border-semantic-error/30',
 };
 
 const PAY_STATUS_LABELS = {
@@ -178,7 +178,7 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
 
   const createdDate = registration.created_at ? new Date(registration.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'numeric', year: 'numeric' }) : 'N/A';
   const payStatusLabel = PAY_STATUS_LABELS[registration.payment_status] || registration.payment_status || 'DESCONOCIDO';
-  const payStatusColor = PAY_STATUS_COLORS[registration.payment_status] || 'bg-surface-elevated text-text-secondary border-border-default';
+  const payStatusColor = PAY_STATUS_COLORS[registration.payment_status] || 'bg-surface-elevated text-text-secondary border-border';
 
   return (
     <div className="fixed inset-0 z-[100] flex justify-end p-0 sm:p-2">
@@ -194,11 +194,11 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
         role="dialog"
         aria-label={`Detalles de ${registration.full_name}`}
         aria-modal="true"
-        className="relative w-full sm:max-w-[480px] md:max-w-[520px] bg-[#151719] h-[100dvh] sm:h-[calc(100vh-1rem)] sm:rounded-2xl shadow-2xl flex flex-col animate-slide-left border-l-2 border-[#00E887]/30 mt-4 sm:mt-0 overflow-hidden"
+        className="relative w-full sm:max-w-[480px] md:max-w-[520px] bg-background h-[100dvh] sm:h-[calc(100vh-1rem)] sm:rounded-2xl shadow-2xl flex flex-col animate-slide-left border-l-2 border-[#00E887]/30 mt-4 sm:mt-0 overflow-hidden"
       >
         
         {/* Header Fijo */}
-        <div className="flex-shrink-0 pt-6 px-6 bg-[#151719] border-b border-border-subtle/50 sticky top-0 z-10 flex flex-col">
+        <div className="flex-shrink-0 pt-6 px-6 bg-background border-b border-border-subtle/50 sticky top-0 z-10 flex flex-col">
           <div className="flex items-start justify-between gap-4 mb-4">
             <div className="flex items-center gap-4 min-w-0">
               <div className="w-12 h-12 rounded-full border border-brand-primary/30 flex items-center justify-center bg-brand-primary/10 shrink-0">
@@ -209,7 +209,7 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
                   {registration.full_name}
                 </h2>
                 <div className="flex items-center gap-2 mt-1">
-                  <div className="text-xs text-text-tertiary font-mono tracking-widest uppercase">
+                  <div className="text-xs text-text-muted font-mono tracking-widest uppercase">
                     ID: {getSystemId()}
                   </div>
                   <div className={`px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase border ${payStatusColor}`}>
@@ -220,7 +220,7 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
             </div>
             <button 
               onClick={onClose}
-              className="w-10 h-10 rounded-full bg-surface-overlay hover:bg-white/5 flex items-center justify-center text-text-secondary transition-colors shrink-0"
+              className="w-10 h-10 rounded-full bg-surface hover:bg-white/5 flex items-center justify-center text-text-secondary transition-colors shrink-0"
               aria-label="Cerrar panel"
             >
               <X size={20} />
@@ -234,7 +234,7 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
               aria-selected={activeTab === 'perfil'}
               onClick={() => setActiveTab('perfil')}
               className={`flex items-center gap-2 pb-3 px-1 text-xs font-bold tracking-widest uppercase transition-colors relative ${
-                activeTab === 'perfil' ? 'text-brand-primary' : 'text-[#929A9D] hover:text-[#F4F6F5]'
+                activeTab === 'perfil' ? 'text-brand-primary' : 'text-text-secondary hover:text-[#F4F6F5]'
               }`}
             >
               <User size={14} />
@@ -248,7 +248,7 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
               aria-selected={activeTab === 'seguridad'}
               onClick={() => setActiveTab('seguridad')}
               className={`flex items-center gap-2 pb-3 px-1 text-xs font-bold tracking-widest uppercase transition-colors relative ${
-                activeTab === 'seguridad' ? 'text-brand-primary' : 'text-[#929A9D] hover:text-[#F4F6F5]'
+                activeTab === 'seguridad' ? 'text-brand-primary' : 'text-text-secondary hover:text-[#F4F6F5]'
               }`}
             >
               <Shield size={14} />
@@ -261,7 +261,7 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
         </div>
 
         {/* Content con Scroll */}
-        <div className="flex-1 overflow-y-auto custom-scrollbar p-6 bg-[#151719]">
+        <div className="flex-1 overflow-y-auto custom-scrollbar p-6 bg-background">
           
           {activeTab === 'perfil' && (
             <div className="space-y-8">
@@ -271,16 +271,16 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
                   <span className="w-1 h-4 bg-brand-primary rounded-full shadow-[0_0_5px_rgba(0,255,200,0.6)]"></span>
                   Identidad y Registro
                 </h3>
-                <div className="bg-surface-overlay border border-border-default/50 rounded-xl p-4 shadow-sm">
+                <div className="bg-surface border border-border-default/50 rounded-xl p-4 shadow-sm">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="col-span-1 sm:col-span-2">
-                      <div className="text-[10px] text-[#929A9D] font-bold uppercase tracking-wider mb-1">Nombre Completo</div>
-                      <div className="text-[#F4F6F5] text-sm font-medium">{registration.full_name}</div>
+                      <div className="text-[10px] text-text-secondary font-bold uppercase tracking-wider mb-1">Nombre Completo</div>
+                      <div className="text-text-primary text-sm font-medium">{registration.full_name}</div>
                     </div>
                     {categories.IDENTIDAD_Y_REGISTRO.map(item => (
                       <div key={item.key} className={String(item.value).length > 30 ? 'col-span-1 sm:col-span-2' : ''}>
-                        <div className="text-[10px] text-[#929A9D] font-bold uppercase tracking-wider mb-1">{item.label}</div>
-                        <div className="text-[#F4F6F5] text-sm font-medium">
+                        <div className="text-[10px] text-text-secondary font-bold uppercase tracking-wider mb-1">{item.label}</div>
+                        <div className="text-text-primary text-sm font-medium">
                            {(!isHighLevelAdmin && String(item.label).toLowerCase().includes('dni')) 
                               ? maskDNI(renderValue(item.value)) 
                               : renderValue(item.value)}
@@ -288,24 +288,24 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
                       </div>
                     ))}
                     <div className="col-span-1 sm:col-span-2">
-                      <div className="text-[10px] text-[#929A9D] font-bold uppercase tracking-wider mb-1">Email de Contacto</div>
-                      <div className="text-[#F4F6F5] text-sm font-medium">
+                      <div className="text-[10px] text-text-secondary font-bold uppercase tracking-wider mb-1">Email de Contacto</div>
+                      <div className="text-text-primary text-sm font-medium">
                         {isHighLevelAdmin ? registration.email : maskEmail(registration.email)}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] text-[#929A9D] font-bold uppercase tracking-wider mb-1">Fecha de Alta</div>
-                      <div className="text-[#F4F6F5] text-sm font-medium">{createdDate}</div>
+                      <div className="text-[10px] text-text-secondary font-bold uppercase tracking-wider mb-1">Fecha de Alta</div>
+                      <div className="text-text-primary text-sm font-medium">{createdDate}</div>
                     </div>
                     {registration.approved_by_name && (
                       <div className="col-span-1 sm:col-span-2 border-t border-border-default/30 pt-3 mt-1">
-                        <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
+                        <div className="flex items-center gap-1.5 text-text-muted mb-1">
                           <Shield size={12} className="text-brand-primary" />
                           <span className="text-[10px] font-bold uppercase tracking-wider">Aprobación Manual</span>
                         </div>
-                        <div className="text-[#F4F6F5] text-sm font-medium flex items-center justify-between">
+                        <div className="text-text-primary text-sm font-medium flex items-center justify-between">
                           <span>{registration.approved_by_name}</span>
-                          <span className="text-xs text-[#929A9D]">
+                          <span className="text-xs text-text-secondary">
                             {new Date(registration.approved_at).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute:'2-digit' })}
                           </span>
                         </div>
@@ -321,16 +321,16 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
                   <span className="w-1 h-4 bg-brand-secondary rounded-full shadow-[0_0_5px_rgba(0,190,255,0.6)]"></span>
                   Contacto y Ubicación
                 </h3>
-                <div className="bg-surface-overlay border border-border-default/50 rounded-xl p-4 shadow-sm">
+                <div className="bg-surface border border-border-default/50 rounded-xl p-4 shadow-sm">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <div className="text-[10px] text-[#929A9D] font-bold uppercase tracking-wider mb-1">Teléfono / Celular</div>
-                      <div className="text-[#F4F6F5] text-sm font-medium">{registration.phone || 'N/A'}</div>
+                      <div className="text-[10px] text-text-secondary font-bold uppercase tracking-wider mb-1">Teléfono / Celular</div>
+                      <div className="text-text-primary text-sm font-medium">{registration.phone || 'N/A'}</div>
                     </div>
                     {categories.CONTACTO_Y_UBICACION.map(item => (
                       <div key={item.key} className={String(item.value).length > 30 ? 'col-span-1 sm:col-span-2' : ''}>
-                        <div className="text-[10px] text-[#929A9D] font-bold uppercase tracking-wider mb-1">{item.label}</div>
-                        <div className="text-[#F4F6F5] text-sm font-medium">{renderValue(item.value)}</div>
+                        <div className="text-[10px] text-text-secondary font-bold uppercase tracking-wider mb-1">{item.label}</div>
+                        <div className="text-text-primary text-sm font-medium">{renderValue(item.value)}</div>
                       </div>
                     ))}
                   </div>
@@ -344,12 +344,12 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
                     <span className="w-1 h-4 bg-green-500 rounded-full shadow-[0_0_5px_rgba(34,197,94,0.6)]"></span>
                     Logística y Peregrinación
                   </h3>
-                  <div className="bg-surface-overlay border border-border-default/50 rounded-xl p-4 shadow-sm">
+                  <div className="bg-surface border border-border-default/50 rounded-xl p-4 shadow-sm">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       {categories.LOGISTICA_Y_PEREGRINACION.map(item => (
                         <div key={item.key} className={String(item.value).length > 30 || categories.LOGISTICA_Y_PEREGRINACION.length === 1 ? 'col-span-1 sm:col-span-2' : ''}>
-                          <div className="text-[10px] text-[#929A9D] font-bold uppercase tracking-wider mb-1">{item.label}</div>
-                          <div className="text-[#F4F6F5] text-sm font-medium">{renderValue(item.value)}</div>
+                          <div className="text-[10px] text-text-secondary font-bold uppercase tracking-wider mb-1">{item.label}</div>
+                          <div className="text-text-primary text-sm font-medium">{renderValue(item.value)}</div>
                         </div>
                       ))}
                     </div>
@@ -361,10 +361,10 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
               {categories.SALUD_Y_EMERGENCIAS.length > 0 && (
                 <div className="space-y-3">
                   <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-primary">
-                    <span className="w-1 h-4 bg-semantic-error rounded-full shadow-[0_0_5px_rgba(255,85,85,0.6)]"></span>
+                    <span className="w-1 h-4 bg-danger rounded-full shadow-[0_0_5px_rgba(255,85,85,0.6)]"></span>
                     Protocolo de Salud y Emergencias
                   </h3>
-                  <div className="bg-surface-overlay border border-border-default/50 rounded-xl p-4 shadow-sm border-l-2 border-l-semantic-error/50">
+                  <div className="bg-surface border border-border-default/50 rounded-xl p-4 shadow-sm border-l-2 border-l-semantic-error/50">
                     <div className="grid grid-cols-1 gap-4">
                       {categories.SALUD_Y_EMERGENCIAS.map(item => {
                         // Resaltar en rojo solo si el valor no es vacío/no especificado o "ninguna"
@@ -373,8 +373,8 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
                         
                         return (
                           <div key={item.key} className="col-span-1">
-                            <div className="text-[10px] text-[#929A9D] font-bold uppercase tracking-wider mb-1">{item.label}</div>
-                            <div className={`text-sm font-medium ${isCritical ? 'text-semantic-error' : 'text-[#F4F6F5]'}`}>
+                            <div className="text-[10px] text-text-secondary font-bold uppercase tracking-wider mb-1">{item.label}</div>
+                            <div className={`text-sm font-medium ${isCritical ? 'text-danger' : 'text-text-primary'}`}>
                               {renderValue(item.value)}
                             </div>
                           </div>
@@ -392,12 +392,12 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
                     <span className="w-1 h-4 bg-brand-primary rounded-full shadow-[0_0_5px_rgba(0,255,200,0.6)]"></span>
                     Información Complementaria
                   </h3>
-                  <div className="bg-surface-overlay border border-border-default/50 rounded-xl p-4 shadow-sm">
+                  <div className="bg-surface border border-border-default/50 rounded-xl p-4 shadow-sm">
                     <div className="grid grid-cols-1 gap-4">
                       {categories.INFORMACION_COMPLEMENTARIA.map(item => (
                         <div key={item.key}>
-                          <div className="text-[10px] text-[#929A9D] font-bold uppercase tracking-wider mb-1">{item.label}</div>
-                          <div className="text-[#F4F6F5] text-sm font-medium">{renderValue(item.value)}</div>
+                          <div className="text-[10px] text-text-secondary font-bold uppercase tracking-wider mb-1">{item.label}</div>
+                          <div className="text-text-primary text-sm font-medium">{renderValue(item.value)}</div>
                         </div>
                       ))}
                     </div>
@@ -415,10 +415,10 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
                     <span className="w-1 h-4 bg-brand-primary rounded-full shadow-[0_0_5px_rgba(0,255,200,0.6)]"></span>
                     Comprobantes Subidos
                   </h3>
-                  <div className="bg-surface-overlay border border-border-default/50 rounded-xl p-4 shadow-sm">
+                  <div className="bg-surface border border-border-default/50 rounded-xl p-4 shadow-sm">
                     {uploadedFiles.map((file, i) => (
                       <div key={i} className="mb-4 last:mb-0">
-                        <div className="text-[10px] text-[#929A9D] font-bold uppercase tracking-wider mb-2">{file.label}</div>
+                        <div className="text-[10px] text-text-secondary font-bold uppercase tracking-wider mb-2">{file.label}</div>
                         <MediaPreview url={file.url} alt={file.label} className="max-w-sm rounded-lg overflow-hidden border border-border-default/30" />
                       </div>
                     ))}
@@ -426,7 +426,7 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
                 </div>
               )}
 
-              <div className="flex items-center gap-3 p-4 rounded-xl bg-semantic-error/10 border border-semantic-error/20 text-semantic-error">
+              <div className="flex items-center gap-3 p-4 rounded-xl bg-semantic-error/10 border border-semantic-error/20 text-danger">
                 <AlertCircle size={20} className="shrink-0" />
                 <p className="text-sm">En desarrollo: Historial de pagos, reembolsos y cambios de titularidad.</p>
               </div>

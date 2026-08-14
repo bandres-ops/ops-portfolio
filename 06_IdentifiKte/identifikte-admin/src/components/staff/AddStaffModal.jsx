@@ -83,7 +83,7 @@ export default function AddStaffModal({ onClose, onSubmit }) {
       className="max-w-3xl"
     >
       {submitError && !successData && (
-        <div className="flex items-center gap-2 p-3 mb-4 text-sm text-semantic-error bg-semantic-error/10 border border-semantic-error/20 rounded-md">
+        <div className="flex items-center gap-2 p-3 mb-4 text-sm text-danger bg-semantic-error/10 border border-semantic-error/20 rounded-md">
           <AlertCircle size={16} className="shrink-0" />
           <span>{submitError}</span>
         </div>
@@ -91,7 +91,7 @@ export default function AddStaffModal({ onClose, onSubmit }) {
 
       {successData ? (
         <div className="flex flex-col items-center text-center py-6 space-y-4">
-          <div className="w-16 h-16 bg-semantic-success/10 text-semantic-success rounded-full flex items-center justify-center mb-2">
+          <div className="w-16 h-16 bg-semantic-success/10 text-success rounded-full flex items-center justify-center mb-2">
             <CheckCircle2 size={32} />
           </div>
           <h3 className="text-xl font-bold text-text-primary">Staff creado con éxito</h3>
@@ -99,13 +99,13 @@ export default function AddStaffModal({ onClose, onSubmit }) {
             Comparte estas credenciales temporales con el nuevo miembro del staff para que pueda acceder a la aplicación móvil.
           </p>
           
-          <div className="w-full bg-surface-base border border-border-default rounded-xl p-4 mt-4 text-left">
+          <div className="w-full bg-background border border-border rounded-xl p-4 mt-4 text-left">
             <div className="mb-3">
-              <span className="text-xs text-text-tertiary uppercase font-bold tracking-wider">Email</span>
+              <span className="text-xs text-text-muted uppercase font-bold tracking-wider">Email</span>
               <div className="text-sm font-medium text-text-primary mt-1">{successData.email}</div>
             </div>
             <div>
-              <span className="text-xs text-text-tertiary uppercase font-bold tracking-wider">Contraseña Temporal</span>
+              <span className="text-xs text-text-muted uppercase font-bold tracking-wider">Contraseña Temporal</span>
               <div className="flex items-center justify-between mt-1">
                 <code className="text-lg font-mono font-bold text-brand-primary">{successData.password}</code>
                 <Button 
@@ -145,7 +145,7 @@ export default function AddStaffModal({ onClose, onSubmit }) {
               error={!!errors.fullName}
               autoFocus
             />
-            {errors.fullName && <span className="text-xs text-semantic-error">{errors.fullName}</span>}
+            {errors.fullName && <span className="text-xs text-danger">{errors.fullName}</span>}
           </div>
 
           <div className="space-y-1.5">
@@ -162,7 +162,7 @@ export default function AddStaffModal({ onClose, onSubmit }) {
               disabled={loading}
               error={!!errors.email}
             />
-            {errors.email && <span className="text-xs text-semantic-error">{errors.email}</span>}
+            {errors.email && <span className="text-xs text-danger">{errors.email}</span>}
           </div>
         </div>
 
@@ -170,7 +170,7 @@ export default function AddStaffModal({ onClose, onSubmit }) {
           <label htmlFor="add-staff-role" className="text-sm font-medium text-text-primary">Rol del Evento</label>
           <select
             id="add-staff-role"
-            className="w-full h-10 px-3 py-2 text-sm bg-surface-base border border-border-default rounded-md focus:outline-none focus:ring-2 focus:ring-brand-primary"
+            className="w-full h-10 px-3 py-2 text-sm bg-background border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-brand-primary"
             value={role}
             onChange={handleRoleChange}
             disabled={loading}

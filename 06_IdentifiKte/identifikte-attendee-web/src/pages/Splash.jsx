@@ -15,7 +15,7 @@ export default function Splash() {
   }, [navigate]);
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-surface-base">
+    <div className="min-h-screen flex flex-col items-center justify-center bg-background">
       <SEO 
         title="Bienvenido" 
         description="Accede a tus entradas de IdentifiKte" 

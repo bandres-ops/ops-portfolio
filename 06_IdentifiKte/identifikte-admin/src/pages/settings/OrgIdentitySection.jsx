@@ -92,7 +92,7 @@ export default function OrgIdentityPage() {
       
       <div className="space-y-4">
         <h3 className="text-lg font-bold text-text-primary flex items-center gap-2">
-          <Palette className="text-brand-green" size={20} /> Marca del Workspace
+          <Palette className="text-brand-primary" size={20} /> Marca del Workspace
         </h3>
 
         <div className="space-y-8">
@@ -100,33 +100,33 @@ export default function OrgIdentityPage() {
             <label className="block text-xs font-bold text-text-secondary uppercase mb-3">Logotipo Global</label>
             <div className="flex items-center gap-6">
               <div 
-                className="w-24 h-24 rounded-full bg-surface-overlay border-2 border-dashed border-border-strong flex items-center justify-center overflow-hidden"
+                className="w-24 h-24 rounded-full bg-surface border-2 border-dashed border-border flex items-center justify-center overflow-hidden"
                 style={{ borderColor: branding.brand_color }}
               >
                 {branding.logo_url ? (
                   <img src={branding.logo_url} alt="Logo" className="w-full h-full object-cover" />
                 ) : (
-                  <Palette className="text-text-tertiary" />
+                  <Palette className="text-text-muted" />
                 )}
               </div>
               <div className="flex-1 space-y-3">
                 <input 
                   type="text" 
-                  className="w-full bg-surface-input border border-border-strong rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-brand-green transition-all"
+                  className="w-full bg-input-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-brand-green transition-all"
                   placeholder="https://tudominio.com/logo.png"
                   value={branding.logo_url}
                   onChange={e => setBranding({...branding, logo_url: e.target.value})}
                 />
                 <div className="flex items-center gap-4">
-                  <span className="text-xs text-text-tertiary font-bold uppercase">O también puedes:</span>
+                  <span className="text-xs text-text-muted font-bold uppercase">O también puedes:</span>
                   <label className="cursor-pointer">
-                    <span className="flex items-center gap-2 px-3 py-1.5 bg-surface-input border border-border-strong hover:bg-surface-elevated rounded-lg text-sm font-bold transition-colors">
+                    <span className="flex items-center gap-2 px-3 py-1.5 bg-input-background border border-border hover:bg-surface-elevated rounded-lg text-sm font-bold transition-colors">
                       <Upload size={14} /> Subir Imagen
                     </span>
                     <input type="file" className="hidden" accept="image/*" onChange={handleLogoUpload} disabled={saving} />
                   </label>
                 </div>
-                <p className="text-xs text-text-tertiary">Este logotipo se mostrará en todos tus eventos.</p>
+                <p className="text-xs text-text-muted">Este logotipo se mostrará en todos tus eventos.</p>
               </div>
             </div>
           </div>
@@ -142,7 +142,7 @@ export default function OrgIdentityPage() {
               />
               <input 
                 type="text" 
-                className="w-32 bg-surface-input border border-border-strong rounded-lg px-3 py-2 text-sm uppercase font-mono focus:outline-none focus:ring-1 focus:ring-brand-green transition-all"
+                className="w-32 bg-input-background border border-border rounded-lg px-3 py-2 text-sm uppercase font-mono focus:outline-none focus:ring-1 focus:ring-brand-green transition-all"
                 value={branding.brand_color}
                 onChange={e => setBranding({...branding, brand_color: e.target.value})}
               />
@@ -151,11 +151,11 @@ export default function OrgIdentityPage() {
         </div>
 
         {/* Brand Preview */}
-        <div className="mt-8 p-6 rounded-xl border border-border-default flex flex-col md:flex-row items-center justify-between gap-6 bg-surface-overlay overflow-hidden relative">
+        <div className="mt-8 p-6 rounded-xl border border-border flex flex-col md:flex-row items-center justify-between gap-6 bg-surface overflow-hidden relative">
           <div className="absolute left-0 top-0 bottom-0 w-2" style={{ backgroundColor: branding.brand_color || '#00E887' }} />
           <div className="pl-4 flex items-center gap-4">
             {branding.logo_url && (
-              <img src={branding.logo_url} alt="Logo Preview" className="h-10 w-auto rounded object-contain bg-surface-base p-1 border border-border-subtle" />
+              <img src={branding.logo_url} alt="Logo Preview" className="h-10 w-auto rounded object-contain bg-background p-1 border border-border-subtle" />
             )}
             <div>
               <p className="text-lg font-bold text-text-primary mb-0.5">Vista previa de la marca</p>
@@ -169,7 +169,7 @@ export default function OrgIdentityPage() {
           </div>
         </div>
 
-        <div className="mt-8 pt-6 border-t border-border-default flex justify-end">
+        <div className="mt-8 pt-6 border-t border-border flex justify-end">
           <Button variant="primary" onClick={handleSave} disabled={saving} className="gap-2">
             <Save size={16} />
             {saving ? 'Guardando...' : 'Guardar Cambios'}

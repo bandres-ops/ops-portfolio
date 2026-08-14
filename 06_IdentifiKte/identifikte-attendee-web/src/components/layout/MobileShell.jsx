@@ -4,12 +4,12 @@ import { cn } from '../../utils/cn';
 
 export function MobileShell({ children }) {
   return (
-    <div className="flex flex-col min-h-screen pb-[90px] bg-surface-base text-text-primary">
+    <div className="flex flex-col min-h-screen pb-[90px] bg-background text-text-primary">
       <main className="flex-1 p-6">
         {children}
       </main>
       
-      <nav className="fixed bottom-[calc(env(safe-area-inset-bottom)+16px)] left-4 right-4 h-16 bg-surface-base/85 backdrop-blur-xl border border-border-default rounded-full flex justify-around items-center z-layout shadow-lg">
+      <nav className="fixed bottom-[calc(env(safe-area-inset-bottom)+16px)] left-4 right-4 h-16 bg-surface-base/85 backdrop-blur-xl border border-border rounded-full flex justify-around items-center z-layout shadow-lg">
         <NavLink 
           to="/" 
           className={({ isActive }) => cn("flex flex-col items-center justify-center gap-1 text-[11px] transition-colors w-16", isActive ? "text-brand-primary font-medium" : "text-text-secondary hover:text-text-primary")}

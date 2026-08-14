@@ -64,10 +64,10 @@ export const Select = React.forwardRef(({ className, options, value, onChange, p
         }}
         onKeyDown={handleKeyDown}
         className={cn(
-          "flex h-[40px] w-full items-center justify-between rounded-8 border bg-surface-base px-3 py-2 text-16 text-text-primary transition-all duration-fast ease-standard focus-visible:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50",
+          "flex h-[40px] w-full items-center justify-between rounded-8 border bg-background px-3 py-2 text-16 text-text-primary transition-all duration-fast ease-standard focus-visible:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50",
           activeError 
             ? "border-semantic-error focus-visible:ring-semantic-error" 
-            : "border-border-default focus-visible:ring-border-focus focus-visible:border-border-focus",
+            : "border-border focus-visible:ring-border-focus focus-visible:border-border-focus",
           className
         )}
         aria-haspopup="listbox"
@@ -85,7 +85,7 @@ export const Select = React.forwardRef(({ className, options, value, onChange, p
       </button>
 
       {isOpen && (
-        <div className="absolute top-[45px] z-[99] mt-1 max-h-60 w-full overflow-auto rounded-8 border border-border-default bg-surface-elevated shadow-2 animate-in fade-in-0 slide-in-from-top-1 duration-base ease-entrance">
+        <div className="absolute top-[45px] z-[99] mt-1 max-h-60 w-full overflow-auto rounded-8 border border-border bg-surface-elevated shadow-2 animate-in fade-in-0 slide-in-from-top-1 duration-base ease-entrance">
           <ul role="listbox" className="p-1">
             {options.map((option) => (
               <li
@@ -104,7 +104,7 @@ export const Select = React.forwardRef(({ className, options, value, onChange, p
                 }}
                 className={cn(
                   "relative flex w-full cursor-pointer select-none items-center rounded-4 py-2 pl-3 pr-9 text-14 outline-none transition-colors duration-fast ease-standard hover:bg-surface-overlay focus:bg-surface-overlay",
-                  value === option.value ? "bg-surface-overlay text-brand-primary font-medium" : "text-text-primary"
+                  value === option.value ? "bg-surface text-brand-primary font-medium" : "text-text-primary"
                 )}
               >
                 {option.label}
@@ -115,11 +115,11 @@ export const Select = React.forwardRef(({ className, options, value, onChange, p
       )}
       
       {activeError ? (
-        <p id={"$selectId-error"} role="alert" className="mt-0.5 text-sm text-semantic-error font-medium">
+        <p id={"$selectId-error"} role="alert" className="mt-0.5 text-sm text-danger font-medium">
           {activeError}
         </p>
       ) : helperText ? (
-        <p id={"$selectId-helper"} className="mt-0.5 text-sm text-text-tertiary">
+        <p id={"$selectId-helper"} className="mt-0.5 text-sm text-text-muted">
           {helperText}
         </p>
       ) : null}

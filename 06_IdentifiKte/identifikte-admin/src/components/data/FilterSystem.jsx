@@ -31,7 +31,7 @@ export const FilterSystem = memo(({
   };
 
   return (
-    <div className={`flex flex-col md:flex-row items-center gap-4 p-4 bg-surface-elevated border border-border-default rounded-xl ${className}`}>
+    <div className={`flex flex-col md:flex-row items-center gap-4 p-4 bg-surface-elevated border border-border rounded-xl ${className}`}>
       <div className="flex-1 w-full relative">
         <Input 
           type="text" 
@@ -46,7 +46,7 @@ export const FilterSystem = memo(({
         />
         {localQuery && (
           <button 
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-text-tertiary hover:text-text-primary transition-colors focus:outline-none"
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary transition-colors focus:outline-none"
             onClick={handleClear}
             aria-label="Limpiar filtro"
           >

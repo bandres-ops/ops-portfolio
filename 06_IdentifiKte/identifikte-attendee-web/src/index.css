@@ -1,32 +1,37 @@
 @import "tailwindcss";
 
 @theme {
-  --color-brand-green: #00E676;
-  --color-brand-green-start: #00E88A;
-  --color-brand-green-end: #00D978;
-  --color-brand-blue: #00B9F5;
-  --color-brand-blue-secondary: #00B5F8;
-  --color-brand-black: #0A0A0A;
-  --color-brand-black-deep: #000000;
-  
-  --color-surface-base: #FFFFFF;
-  --color-surface-elevated: #F8F9FA;
-  --color-surface-overlay: #F1F3F5;
-  --color-surface-sunken: #E9ECEF;
-  
-  --color-text-primary: #111827;
-  --color-text-secondary: #4B5563;
-  --color-text-tertiary: #6B7280;
-  --color-text-inverse: #FFFFFF;
-  
-  --color-border-default: #E5E7EB;
-  --color-border-subtle: #F3F4F6;
-  --color-border-strong: #D1D5DB;
-  
-  --color-semantic-success: #047857;
-  --color-semantic-warning: #B45309;
-  --color-semantic-error: #DC2626;
-  --color-semantic-info: #1D4ED8;
+  /* ── Brand ── */
+  --color-brand-primary: #12c981;
+  --color-brand-hover: #0e9f68;
+  --color-brand-active: #0b8457;
+  --color-brand-soft: #ddf8ed;
+
+  /* ── Surfaces ── */
+  --color-background: #111714;
+  --color-sidebar: #0b0f0d;
+  --color-header: #102a23;
+  --color-surface: #1b211e;
+  --color-surface-hover: #232b27;
+  --color-surface-elevated: #28302c;
+  --color-input-background: #252b28;
+
+  /* ── Text ── */
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #aab5af;
+  --color-text-muted: #748079;
+  --color-text-on-brand: #07110d;
+
+  /* ── Borders ── */
+  --color-border: #34403a;
+  --color-border-subtle: #28312d;
+
+  /* ── Semantic / Status ── */
+  --color-success: #12c981;
+  --color-info: #5b9cf6;
+  --color-warning: #f0a51b;
+  --color-danger: #ef5b5b;
+  --color-purple: #9b6df2;
 
   --default-transition-duration: 200ms;
   --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
@@ -37,7 +42,7 @@
 /* Base resets */
 @layer base {
   body {
-    background-color: var(--color-surface-base);
+    background-color: var(--color-background);
     color: var(--color-text-primary);
     -webkit-font-smoothing: antialiased;
     font-family: var(--font-sans);
@@ -54,7 +59,7 @@
 
   /* Accessibility global fallback */
   *:focus-visible {
-    outline: 2px solid var(--color-brand-green);
+    outline: 2px solid var(--color-brand-primary);
     outline-offset: 2px;
   }
 
@@ -68,23 +73,6 @@
     --ease-standard: cubic-bezier(0.2, 0.0, 0, 1.0);
     --ease-entrance: cubic-bezier(0.0, 0.0, 0.2, 1.0);
     --ease-exit: cubic-bezier(0.4, 0.0, 1.0, 1.0);
-  }
-
-  /* Dark mode mappings */
-  [data-theme="dark"] {
-    --color-surface-base: #0A0A0A;
-    --color-surface-elevated: #1F2937;
-    --color-surface-overlay: #374151;
-    --color-surface-sunken: #000000;
-    
-    --color-text-primary: #FFFFFF;
-    --color-text-secondary: #D1D5DB;
-    --color-text-tertiary: #6B7280;
-    --color-text-inverse: #111827;
-    
-    --color-border-default: #374151;
-    --color-border-subtle: #1F2937;
-    --color-border-strong: #4B5563;
   }
 }
 

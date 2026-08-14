@@ -59,7 +59,7 @@ export function GlobalEventsTable({ events = [], currency = 'ARS' }) {
 
   if (events.length === 0) {
     return (
-      <div className="bg-surface-overlay border border-border-default rounded-xl overflow-hidden flex flex-col mb-8">
+      <div className="bg-surface border border-border rounded-xl overflow-hidden flex flex-col mb-8">
         <div className="p-5 border-b border-border-subtle bg-surface-elevated">
           <h2 className="text-base font-semibold text-text-primary">Rendimiento por evento</h2>
           <p className="text-xs text-text-secondary mt-1">Compará ingresos, inscripciones y cobranzas de todos tus eventos.</p>
@@ -70,7 +70,7 @@ export function GlobalEventsTable({ events = [], currency = 'ARS' }) {
   }
 
   return (
-    <div className="bg-surface-overlay border border-border-default rounded-xl overflow-hidden flex flex-col mb-8 shadow-sm">
+    <div className="bg-surface border border-border rounded-xl overflow-hidden flex flex-col mb-8 shadow-sm">
       <div className="p-5 border-b border-border-subtle bg-surface-elevated flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-base font-semibold text-text-primary">Rendimiento por evento</h2>
@@ -78,13 +78,13 @@ export function GlobalEventsTable({ events = [], currency = 'ARS' }) {
         </div>
         
         <div className="relative">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary" />
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
           <input 
             type="text" 
             placeholder="Buscar evento..." 
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full sm:w-64 pl-9 pr-4 py-2 bg-surface-base border border-border-default rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand-primary transition-colors"
+            className="w-full sm:w-64 pl-9 pr-4 py-2 bg-background border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand-primary transition-colors"
           />
         </div>
       </div>
@@ -98,7 +98,7 @@ export function GlobalEventsTable({ events = [], currency = 'ARS' }) {
 
       <div className="overflow-x-auto custom-scrollbar" style={{ maxHeight: '500px' }}>
         <table className="w-full text-sm text-left">
-          <thead className="bg-surface-base border-b border-border-default sticky top-0 z-10 shadow-sm">
+          <thead className="bg-background border-b border-border sticky top-0 z-10 shadow-sm">
             <tr>
               <th 
                 className="px-5 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider cursor-pointer hover:bg-surface-hover transition-colors"
@@ -138,7 +138,7 @@ export function GlobalEventsTable({ events = [], currency = 'ARS' }) {
           <tbody className="divide-y divide-border-subtle">
             {filteredAndSortedEvents.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-5 py-8 text-center text-text-tertiary">
+                <td colSpan={6} className="px-5 py-8 text-center text-text-muted">
                   No se encontraron eventos con ese nombre.
                 </td>
               </tr>
@@ -154,14 +154,14 @@ export function GlobalEventsTable({ events = [], currency = 'ARS' }) {
                   >
                     <td className="px-5 py-4">
                       <div className="font-semibold text-text-primary">{event.eventName}</div>
-                      <div className="text-xs text-text-tertiary flex items-center gap-2 mt-0.5">
-                        <span className={`inline-block w-2 h-2 rounded-full ${event.eventStatus === 'published' || event.eventStatus === 'active' ? 'bg-semantic-success' : 'bg-text-tertiary'}`}></span>
+                      <div className="text-xs text-text-muted flex items-center gap-2 mt-0.5">
+                        <span className={`inline-block w-2 h-2 rounded-full ${event.eventStatus === 'published' || event.eventStatus === 'active' ? 'bg-success' : 'bg-text-tertiary'}`}></span>
                         {event.eventStatus === 'published' || event.eventStatus === 'active' ? 'Activo' : 'Borrador / Finalizado'}
                       </div>
                     </td>
                     <td className="px-5 py-4 text-right">
                       <div className="font-medium text-text-primary">{formatCount(event.ticketsSold)}</div>
-                      {totalTickets > 0 && <div className="text-[10px] text-text-tertiary mt-0.5">{paymentRate}% tasa de pago</div>}
+                      {totalTickets > 0 && <div className="text-[10px] text-text-muted mt-0.5">{paymentRate}% tasa de pago</div>}
                     </td>
                     <td className="px-5 py-4 text-right text-text-secondary">
                       {formatCount(event.ticketsPending)}
@@ -170,14 +170,14 @@ export function GlobalEventsTable({ events = [], currency = 'ARS' }) {
                       {formatMoney(event.projectedRevenue || 0, currency)}
                     </td>
                     <td className="px-5 py-4 text-right">
-                      <div className="font-bold text-semantic-success text-[15px]">
+                      <div className="font-bold text-success text-[15px]">
                         {formatMoney(event.income, currency)}
                       </div>
                     </td>
                     <td className="px-5 py-4 text-right">
                       <button
                         onClick={() => navigate(`/event/${event.eventId}/reports`)}
-                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-surface-base border border-border-default text-text-secondary text-xs font-medium hover:text-white hover:bg-surface-elevated hover:border-border-strong transition-all opacity-0 group-hover:opacity-100 focus:opacity-100"
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-background border border-border text-text-secondary text-xs font-medium hover:text-white hover:bg-surface-elevated hover:border-border-strong transition-all opacity-0 group-hover:opacity-100 focus:opacity-100"
                         title="Ir al reporte detallado del evento"
                       >
                         <ExternalLink size={14} />

@@ -5,17 +5,17 @@ export default function PrivacyContent() {
   return (
     <div className="space-y-8 p-4 md:p-8">
       <div className="bg-semantic-warning/10 border border-semantic-warning/30 p-6 rounded-xl">
-        <p className="text-sm text-semantic-warning font-semibold">
+        <p className="text-sm text-warning font-semibold">
           IMPORTANTE: Este documento es un BORRADOR sujeto a revisión legal. No constituye asesoramiento legal definitivo y debe ser validado por un abogado argentino especializado en protección de datos antes de operar comercialmente.
         </p>
       </div>
 
       <div className="flex items-center gap-4 mb-8">
-        <Shield className="text-[#00E887]" size={32} />
-        <h1 className="text-3xl font-black tracking-tight text-[#F4F6F5]">Política de Privacidad</h1>
+        <Shield className="text-brand-primary" size={32} />
+        <h1 className="text-3xl font-black tracking-tight text-text-primary">Política de Privacidad</h1>
       </div>
 
-      <div className="prose prose-invert max-w-none text-[#929A9D] prose-h2:text-[#F4F6F5] prose-strong:text-[#F4F6F5]">
+      <div className="prose prose-invert max-w-none text-text-secondary prose-h2:text-[#F4F6F5] prose-strong:text-[#F4F6F5]">
         <p><strong>Última actualización:</strong> 13 de agosto de 2026</p>
         <p><strong>Versión:</strong> 1.0</p>
         <p><strong>Estado:</strong> Borrador sujeto a revisión legal</p>

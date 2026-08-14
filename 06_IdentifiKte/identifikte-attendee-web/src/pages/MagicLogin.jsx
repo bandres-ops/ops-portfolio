@@ -62,7 +62,7 @@ export default function MagicLogin() {
           <div className="flex flex-col items-center gap-6 animate-in fade-in duration-500">
             <div className="relative">
               <div className="absolute inset-0 bg-brand-primary/20 rounded-full blur-xl animate-pulse"></div>
-              <div className="p-4 bg-surface-overlay rounded-full relative z-10 shadow-xl border border-brand-primary/30">
+              <div className="p-4 bg-surface rounded-full relative z-10 shadow-xl border border-brand-primary/30">
                 <Sparkles size={40} className="text-brand-primary animate-pulse" />
               </div>
             </div>
@@ -75,12 +75,12 @@ export default function MagicLogin() {
         ) : error ? (
           <div className="flex flex-col items-center gap-6 animate-in fade-in zoom-in duration-300">
             <div className="p-4 bg-semantic-error/10 rounded-full">
-              <AlertCircle size={48} className="text-semantic-error" />
+              <AlertCircle size={48} className="text-danger" />
             </div>
             <div>
               <h2 className="text-2xl font-bold text-text-primary mb-2">Ups, algo falló</h2>
               <p className="text-text-secondary">{error}</p>
-              <p className="text-text-tertiary text-sm mt-4">Los enlaces mágicos expiran por tu seguridad.</p>
+              <p className="text-text-muted text-sm mt-4">Los enlaces mágicos expiran por tu seguridad.</p>
             </div>
             <Button onClick={() => navigate('/login')} className="mt-4 w-full h-12 text-base rounded-xl">
               Ir al Login Tradicional

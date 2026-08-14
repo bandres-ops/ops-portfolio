@@ -13,7 +13,7 @@ export const QrIdentityManager = ({
   // Attendee does NOT tap a button to check-in.
 
   return (
-    <div className="flex flex-col items-center justify-center p-8 bg-surface-base rounded-16 border border-border-subtle shadow-2">
+    <div className="flex flex-col items-center justify-center p-8 bg-background rounded-16 border border-border-subtle shadow-2">
       <div className={cn(
         "relative p-4 bg-white rounded-12 transition-opacity duration-base",
         status === "expired" ? "opacity-40" : "opacity-100"

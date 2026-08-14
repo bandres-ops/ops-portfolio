@@ -103,7 +103,7 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
           </div>
           <button 
             type="button" 
-            className="p-2 -mr-2 -mt-2 text-text-tertiary hover:text-text-primary rounded-lg hover:bg-surface-overlay transition-colors" 
+            className="p-2 -mr-2 -mt-2 text-text-muted hover:text-text-primary rounded-lg hover:bg-surface-overlay transition-colors" 
             onClick={onClose}
           >
             <X size={20} />
@@ -111,7 +111,7 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
         </div>
 
         {error && (
-          <div className="mb-6 p-4 bg-semantic-error/10 border border-semantic-error/30 text-semantic-error rounded-xl font-medium text-sm shrink-0">
+          <div className="mb-6 p-4 bg-semantic-error/10 border border-semantic-error/30 text-danger rounded-xl font-medium text-sm shrink-0">
             {error}
           </div>
         )}
@@ -123,7 +123,7 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
                 <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Etiqueta</label>
                 <input
                   type="text"
-                  className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
+                  className="w-full px-3 py-2 rounded-lg border border-border bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
                   value={form.label}
                   onChange={(e) => setForm({ ...form, label: e.target.value })}
                   placeholder="Ej: Nombre de tu mascota"
@@ -135,19 +135,19 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
                 <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Key (Interno)</label>
                 <input
                   type="text"
-                  className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm disabled:bg-surface-overlay disabled:text-text-tertiary disabled:cursor-not-allowed"
+                  className="w-full px-3 py-2 rounded-lg border border-border bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm disabled:bg-surface-overlay disabled:text-text-tertiary disabled:cursor-not-allowed"
                   value={form.key}
                   onChange={(e) => setForm({ ...form, key: e.target.value })}
                   disabled={form.system}
                   placeholder="ej_nombre_mascota"
                 />
-                {form.system && <small className="text-xs text-text-tertiary">La key de los campos del sistema no se puede cambiar.</small>}
+                {form.system && <small className="text-xs text-text-muted">La key de los campos del sistema no se puede cambiar.</small>}
               </div>
 
               <div className="flex flex-col gap-2">
                 <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Tipo</label>
                 <select
-                  className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm disabled:bg-surface-overlay disabled:text-text-tertiary disabled:cursor-not-allowed"
+                  className="w-full px-3 py-2 rounded-lg border border-border bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm disabled:bg-surface-overlay disabled:text-text-tertiary disabled:cursor-not-allowed"
                   value={form.type}
                   onChange={(e) => setForm({ ...form, type: e.target.value })}
                   disabled={form.system}
@@ -172,7 +172,7 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
               </div>
 
               {!isDisplay && (
-                <div className="flex items-center gap-2 self-end px-3 py-2.5 border border-border-default rounded-lg bg-surface-white h-[42px]">
+                <div className="flex items-center gap-2 self-end px-3 py-2.5 border border-border rounded-lg bg-surface-white h-[42px]">
                   <input
                     type="checkbox"
                     id="req-checkbox"
@@ -204,12 +204,12 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
               <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Tipos permitidos (accept)</label>
               <input
                 type="text"
-                className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
+                className="w-full px-3 py-2 rounded-lg border border-border bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
                 value={form.accept || ''}
                 onChange={(e) => setForm({ ...form, accept: e.target.value })}
                 placeholder="Ej: image/*,.pdf"
               />
-              <small className="text-xs text-text-tertiary">Formatos que el navegador dejará seleccionar separados por comas.</small>
+              <small className="text-xs text-text-muted">Formatos que el navegador dejará seleccionar separados por comas.</small>
             </div>
           )}
 
@@ -217,13 +217,13 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
             <div className="flex flex-col gap-2 md:col-span-2">
               <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Opciones (Una por línea)</label>
               <textarea
-                className="w-full min-h-[110px] px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm resize-y"
+                className="w-full min-h-[110px] px-3 py-2 rounded-lg border border-border bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm resize-y"
                 value={form.optionsText}
                 onChange={(e) => setForm({ ...form, optionsText: e.target.value })}
                 placeholder="Buenos Aires&#10;Córdoba&#10;Transporte|15000|100"
               />
-              <small className="text-xs text-text-tertiary">
-                Escribe una opción por línea. Para agregar costo y/o límite de cupos, agrega <code className="bg-surface-overlay px-1 rounded">|precio|cupos</code> al final (ej: <code className="bg-surface-overlay px-1 rounded">Transporte|15000|100</code>).
+              <small className="text-xs text-text-muted">
+                Escribe una opción por línea. Para agregar costo y/o límite de cupos, agrega <code className="bg-surface px-1 rounded">|precio|cupos</code> al final (ej: <code className="bg-surface px-1 rounded">Transporte|15000|100</code>).
               </small>
             </div>
           )}
@@ -234,12 +234,12 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
                 <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Precio (Opcional)</label>
                 <input
                   type="number"
-                  className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
+                  className="w-full px-3 py-2 rounded-lg border border-border bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
                   value={form.price}
                   onChange={(e) => setForm({ ...form, price: e.target.value })}
                   placeholder="Ej: 5000"
                 />
-                <small className="text-xs text-text-tertiary">{form.type === 'number' ? 'Se multiplicará por la cantidad ingresada.' : 'Se sumará al total si se marca.'}</small>
+                <small className="text-xs text-text-muted">{form.type === 'number' ? 'Se multiplicará por la cantidad ingresada.' : 'Se sumará al total si se marca.'}</small>
               </div>
               
               {form.type === 'checkbox' && (
@@ -247,12 +247,12 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
                   <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Cupos máximos (Opcional)</label>
                   <input
                     type="number"
-                    className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
+                    className="w-full px-3 py-2 rounded-lg border border-border bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
                     value={form.limit}
                     onChange={(e) => setForm({ ...form, limit: e.target.value })}
                     placeholder="Ej: 100"
                   />
-                  <small className="text-xs text-text-tertiary">Si se define, la opción se agotará al llegar a este límite.</small>
+                  <small className="text-xs text-text-muted">Si se define, la opción se agotará al llegar a este límite.</small>
                 </div>
               )}
             </>
@@ -264,7 +264,7 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
                 <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Texto de ayuda (Opcional)</label>
                 <input
                   type="text"
-                  className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
+                  className="w-full px-3 py-2 rounded-lg border border-border bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
                   value={form.helpText}
                   onChange={(e) => setForm({ ...form, helpText: e.target.value })}
                   placeholder="Ej: Escribe tu nombre tal cual aparece en tu DNI"
@@ -276,7 +276,7 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
                   <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Placeholder (Opcional)</label>
                   <input
                     type="text"
-                    className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
+                    className="w-full px-3 py-2 rounded-lg border border-border bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
                     value={form.placeholder}
                     onChange={(e) => setForm({ ...form, placeholder: e.target.value })}
                   />
@@ -289,7 +289,7 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
                     <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Mínimo</label>
                     <input
                       type="number"
-                      className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
+                      className="w-full px-3 py-2 rounded-lg border border-border bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
                       value={form.min}
                       onChange={(e) => setForm({ ...form, min: e.target.value })}
                     />
@@ -298,7 +298,7 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
                     <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Máximo</label>
                     <input
                       type="number"
-                      className="w-full px-3 py-2 rounded-lg border border-border-default bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
+                      className="w-full px-3 py-2 rounded-lg border border-border bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
                       value={form.max}
                       onChange={(e) => setForm({ ...form, max: e.target.value })}
                     />
@@ -316,7 +316,7 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
             />
           )}
 
-          <div className="flex flex-col sm:flex-row justify-end gap-3 pt-6 border-t border-border-default">
+          <div className="flex flex-col sm:flex-row justify-end gap-3 pt-6 border-t border-border">
             <Button type="button" variant="secondary" onClick={onClose} className="sm:w-auto w-full justify-center">
               Cancelar
             </Button>

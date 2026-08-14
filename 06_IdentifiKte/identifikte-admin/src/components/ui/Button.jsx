@@ -20,17 +20,17 @@ export const Button = forwardRef(
 
     const variantClasses = {
       primary:
-        'bg-brand-green text-brand-black hover:brightness-110 active:brightness-95',
+        'bg-brand-primary text-brand-black hover:brightness-110 active:brightness-95',
       secondary:
-        'bg-surface-input text-text-primary border-border-default hover:bg-surface-hover hover:border-border-strong',
+        'bg-input-background text-text-primary border-border hover:bg-surface-hover hover:border-border-strong',
       ghost:
         'bg-transparent text-text-secondary hover:text-text-primary hover:bg-surface-hover border-transparent',
       outline:
-        'bg-transparent text-text-primary border-border-default hover:bg-surface-hover hover:border-border-strong',
+        'bg-transparent text-text-primary border-border hover:bg-surface-hover hover:border-border-strong',
       destructive:
-        'bg-semantic-error text-white hover:bg-semantic-error/90',
+        'bg-danger text-white hover:bg-semantic-error/90',
       danger:
-        'bg-semantic-error/10 text-semantic-error border-semantic-error/20 hover:bg-semantic-error/20',
+        'bg-semantic-error/10 text-danger border-semantic-error/20 hover:bg-semantic-error/20',
     };
 
     const sizeClasses = {

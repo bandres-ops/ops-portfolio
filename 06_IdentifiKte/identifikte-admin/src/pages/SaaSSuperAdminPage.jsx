@@ -167,8 +167,8 @@ export default function SaaSSuperAdminPage() {
     new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'USD' }).format(n || 0);
 
   return (
-    <div className="flex h-screen bg-surface-base relative page-transition-enter overflow-hidden">
-      <div className="absolute top-0 left-0 right-0 h-[240px] bg-brand-petrol pointer-events-none z-0 border-b border-border-default" />
+    <div className="flex h-screen bg-background relative page-transition-enter overflow-hidden">
+      <div className="absolute top-0 left-0 right-0 h-[240px] bg-header pointer-events-none z-0 border-b border-border" />
       <Sidebar />
       <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8">
@@ -192,23 +192,23 @@ export default function SaaSSuperAdminPage() {
         ) : (
           <>
             {metrics && (
-              <div className="flex flex-col md:flex-row items-center justify-between bg-surface-overlay border border-border-default shadow-sm rounded-xl p-4 md:p-6 mb-8 gap-6 md:gap-0 divide-y md:divide-y-0 md:divide-x divide-border-subtle">
+              <div className="flex flex-col md:flex-row items-center justify-between bg-surface border border-border shadow-sm rounded-xl p-4 md:p-6 mb-8 gap-6 md:gap-0 divide-y md:divide-y-0 md:divide-x divide-border-subtle">
                 <div className="flex-1 px-4 text-center md:text-left w-full">
-                  <p className="text-[12px] font-bold text-text-tertiary uppercase tracking-wider mb-1 flex items-center justify-center md:justify-start gap-2">
-                    <DollarSign size={14} className="text-[#00E887]" />
+                  <p className="text-[12px] font-bold text-text-muted uppercase tracking-wider mb-1 flex items-center justify-center md:justify-start gap-2">
+                    <DollarSign size={14} className="text-brand-primary" />
                     MRR
                   </p>
                   <p className="text-2xl font-black text-text-primary">{formatMoney(metrics.mrr)}</p>
                 </div>
                 <div className="flex-1 px-4 text-center md:text-left w-full pt-4 md:pt-0">
-                  <p className="text-[12px] font-bold text-text-tertiary uppercase tracking-wider mb-1 flex items-center justify-center md:justify-start gap-2">
-                    <Activity size={14} className="text-[#00E887]" />
+                  <p className="text-[12px] font-bold text-text-muted uppercase tracking-wider mb-1 flex items-center justify-center md:justify-start gap-2">
+                    <Activity size={14} className="text-brand-primary" />
                     Suscripciones activas
                   </p>
                   <p className="text-2xl font-black text-text-primary">{metrics.active_subscriptions}</p>
                 </div>
                 <div className="flex-1 px-4 text-center md:text-left w-full pt-4 md:pt-0">
-                  <p className="text-[12px] font-bold text-text-tertiary uppercase tracking-wider mb-1 flex items-center justify-center md:justify-start gap-2">
+                  <p className="text-[12px] font-bold text-text-muted uppercase tracking-wider mb-1 flex items-center justify-center md:justify-start gap-2">
                     <Users size={14} className="text-[#9B5CFF]" />
                     Organizaciones
                   </p>
@@ -225,10 +225,10 @@ export default function SaaSSuperAdminPage() {
                 </div>
                 <div 
                   ref={parentRef}
-                  className="overflow-auto max-h-[500px] w-full bg-surface-base border border-border-subtle rounded-xl"
+                  className="overflow-auto max-h-[500px] w-full bg-background border border-border-subtle rounded-xl"
                 >
                   <table className="w-full text-left text-sm">
-                    <thead className="bg-surface-elevated/50 text-[11px] font-bold uppercase tracking-wider text-text-tertiary sticky top-0 z-10">
+                    <thead className="bg-surface-elevated/50 text-[11px] font-bold uppercase tracking-wider text-text-muted sticky top-0 z-10">
                       <tr>
                         <th className="px-5 py-3 whitespace-nowrap">Organización</th>
                         <th className="px-5 py-3 whitespace-nowrap">Plan</th>
@@ -253,23 +253,23 @@ export default function SaaSSuperAdminPage() {
                           >
                             <td className="px-5 py-4 font-medium text-text-primary">{org.name}</td>
                             <td className="px-5 py-4">
-                              <span className="px-2 py-0.5 bg-surface-elevated text-text-secondary text-xs font-semibold rounded-md border border-border-default">
+                              <span className="px-2 py-0.5 bg-surface-elevated text-text-secondary text-xs font-semibold rounded-md border border-border">
                                 {plan ? plan.name : 'N/A'}
                               </span>
                             </td>
-                            <td className="px-5 py-4 text-[13px] font-mono text-text-tertiary">{org.custom_domain || 'Por defecto'}</td>
-                            <td className="px-5 py-4 text-[13px] text-text-tertiary">
+                            <td className="px-5 py-4 text-[13px] font-mono text-text-muted">{org.custom_domain || 'Por defecto'}</td>
+                            <td className="px-5 py-4 text-[13px] text-text-muted">
                               {new Date(org.created_at).toLocaleDateString()}
                             </td>
                             <td className="px-5 py-4 text-right">
                               <div className="flex justify-end gap-1 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
-                                <button className="p-1.5 text-text-tertiary hover:text-text-primary hover:bg-surface-overlay rounded transition-colors" title="Editar" onClick={(e) => { e.stopPropagation(); setSelectedOrg(org); setEditOrgData({ name: org.name, active_plan_id: org.active_plan_id || '', currency: org.currency || 'ARS' }); setIsEditOrgOpen(true); }}>
+                                <button className="p-1.5 text-text-muted hover:text-text-primary hover:bg-surface-overlay rounded transition-colors" title="Editar" onClick={(e) => { e.stopPropagation(); setSelectedOrg(org); setEditOrgData({ name: org.name, active_plan_id: org.active_plan_id || '', currency: org.currency || 'ARS' }); setIsEditOrgOpen(true); }}>
                                   <Edit className="w-4 h-4" />
                                 </button>
-                                <button className="p-1.5 text-text-tertiary hover:text-semantic-warning hover:bg-semantic-warning/10 rounded transition-colors" title={org.status === 'suspended' ? 'Activar' : 'Suspender'} onClick={(e) => { e.stopPropagation(); setSelectedOrg(org); setIsSuspendOrgOpen(true); }}>
+                                <button className="p-1.5 text-text-muted hover:text-semantic-warning hover:bg-semantic-warning/10 rounded transition-colors" title={org.status === 'suspended' ? 'Activar' : 'Suspender'} onClick={(e) => { e.stopPropagation(); setSelectedOrg(org); setIsSuspendOrgOpen(true); }}>
                                   <Pause className="w-4 h-4" />
                                 </button>
-                                <button className="p-1.5 text-text-tertiary hover:text-semantic-error hover:bg-semantic-error/10 rounded transition-colors" title="Eliminar" onClick={(e) => { e.stopPropagation(); setSelectedOrg(org); setIsDeleteOrgOpen(true); }}>
+                                <button className="p-1.5 text-text-muted hover:text-semantic-error hover:bg-semantic-error/10 rounded transition-colors" title="Eliminar" onClick={(e) => { e.stopPropagation(); setSelectedOrg(org); setIsDeleteOrgOpen(true); }}>
                                   <Trash className="w-4 h-4" />
                                 </button>
                               </div>
@@ -293,12 +293,12 @@ export default function SaaSSuperAdminPage() {
                 </div>
                 <div className="flex flex-col gap-3">
                   {plans.map(plan => (
-                    <div key={plan.id} className="p-4 border border-border-subtle rounded-xl flex flex-col gap-2 bg-surface-base hover:border-border-default transition-colors">
+                    <div key={plan.id} className="p-4 border border-border-subtle rounded-xl flex flex-col gap-2 bg-background hover:border-border-default transition-colors">
                       <div className="flex justify-between items-start">
                         <span className="font-semibold text-sm text-text-primary">{plan.name}</span>
-                        <span className="font-bold text-[13px] text-[#00E887]">{formatMoney(plan.price)}/mo</span>
+                        <span className="font-bold text-[13px] text-brand-primary">{formatMoney(plan.price)}/mo</span>
                       </div>
-                      <div className="text-[11px] font-medium text-text-tertiary grid grid-cols-2 gap-y-1">
+                      <div className="text-[11px] font-medium text-text-muted grid grid-cols-2 gap-y-1">
                         <div>Eventos: <span className="text-text-secondary">{plan.limits.events === -1 ? '∞' : plan.limits.events}</span></div>
                         <div>Staff: <span className="text-text-secondary">{plan.limits.staff === -1 ? '∞' : plan.limits.staff}</span></div>
                         <div>Emails: <span className="text-text-secondary">{plan.limits.emails === -1 ? '∞' : plan.limits.emails}</span></div>
@@ -407,7 +407,7 @@ export default function SaaSSuperAdminPage() {
             <h3 className="text-sm font-bold text-text-secondary mb-3 uppercase tracking-wider">Asignación de Plan</h3>
             <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Plan Inicial</label>
             <select 
-              className="w-full h-11 bg-surface-base border border-border-subtle rounded-xl px-4 text-sm text-text-primary focus:outline-none focus:border-brand-primary/50 focus:ring-1 focus:ring-brand-primary/50 transition-all"
+              className="w-full h-11 bg-background border border-border-subtle rounded-xl px-4 text-sm text-text-primary focus:outline-none focus:border-brand-primary/50 focus:ring-1 focus:ring-brand-primary/50 transition-all"
               required
               value={newOrg.planId}
               onChange={e => setNewOrg({...newOrg, planId: e.target.value})}
@@ -423,7 +423,7 @@ export default function SaaSSuperAdminPage() {
             <h3 className="text-sm font-bold text-text-secondary mb-3 uppercase tracking-wider">Moneda</h3>
             <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Moneda de la Organización</label>
             <select
-              className="w-full h-11 bg-surface-base border border-border-subtle rounded-xl px-4 text-sm text-text-primary focus:outline-none focus:border-brand-primary/50 focus:ring-1 focus:ring-brand-primary/50 transition-all"
+              className="w-full h-11 bg-background border border-border-subtle rounded-xl px-4 text-sm text-text-primary focus:outline-none focus:border-brand-primary/50 focus:ring-1 focus:ring-brand-primary/50 transition-all"
               required
               value={newOrg.currency}
               onChange={e => setNewOrg({...newOrg, currency: e.target.value})}
@@ -456,7 +456,7 @@ export default function SaaSSuperAdminPage() {
           <div className="pt-2">
             <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Plan Asignado</label>
             <select
-              className="w-full h-11 bg-surface-base border border-border-subtle rounded-xl px-4 text-sm text-text-primary focus:outline-none focus:border-brand-primary/50 focus:ring-1 focus:ring-brand-primary/50 transition-all"
+              className="w-full h-11 bg-background border border-border-subtle rounded-xl px-4 text-sm text-text-primary focus:outline-none focus:border-brand-primary/50 focus:ring-1 focus:ring-brand-primary/50 transition-all"
               value={editOrgData.active_plan_id}
               onChange={e => setEditOrgData({...editOrgData, active_plan_id: e.target.value})}
             >
@@ -471,7 +471,7 @@ export default function SaaSSuperAdminPage() {
             <h3 className="text-sm font-bold text-text-secondary mb-3 uppercase tracking-wider">Moneda</h3>
             <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Moneda de la Organización</label>
             <select
-              className="w-full h-11 bg-surface-base border border-border-subtle rounded-xl px-4 text-sm text-text-primary focus:outline-none focus:border-brand-primary/50 focus:ring-1 focus:ring-brand-primary/50 transition-all"
+              className="w-full h-11 bg-background border border-border-subtle rounded-xl px-4 text-sm text-text-primary focus:outline-none focus:border-brand-primary/50 focus:ring-1 focus:ring-brand-primary/50 transition-all"
               required
               value={editOrgData.currency}
               onChange={e => setEditOrgData({...editOrgData, currency: e.target.value})}
@@ -502,7 +502,7 @@ export default function SaaSSuperAdminPage() {
           </p>
           <div className="flex justify-end gap-3 mt-6">
             <Button type="button" variant="ghost" onClick={() => setIsSuspendOrgOpen(false)}>Cancelar</Button>
-            <Button type="button" variant="primary" className={selectedOrg?.status === 'suspended' ? 'bg-semantic-success text-white' : 'bg-semantic-warning text-white'} disabled={creating} onClick={handleSuspendOrg}>
+            <Button type="button" variant="primary" className={selectedOrg?.status === 'suspended' ? 'bg-success text-white' : 'bg-warning text-white'} disabled={creating} onClick={handleSuspendOrg}>
               {creating ? 'Procesando...' : (selectedOrg?.status === 'suspended' ? 'Sí, Activar' : 'Sí, Suspender')}
             </Button>
           </div>
@@ -512,14 +512,14 @@ export default function SaaSSuperAdminPage() {
       {/* Delete Confirmation Dialog */}
       <Dialog isOpen={isDeleteOrgOpen} onClose={() => setIsDeleteOrgOpen(false)} title="Eliminar Organización">
         <div className="space-y-4">
-          <p className="text-semantic-error font-bold">¡Atención! Esta acción es destructiva.</p>
+          <p className="text-danger font-bold">¡Atención! Esta acción es destructiva.</p>
           <p className="text-text-secondary">
             ¿Estás seguro que deseas eliminar la organización <strong>"{selectedOrg?.name}"</strong>? 
             Se realizará un soft-delete, pero el tenant ya no estará disponible en el sistema.
           </p>
           <div className="flex justify-end gap-3 mt-6">
             <Button type="button" variant="ghost" onClick={() => setIsDeleteOrgOpen(false)}>Cancelar</Button>
-            <Button type="button" variant="primary" className="bg-semantic-error text-white" disabled={creating} onClick={handleDeleteOrg}>
+            <Button type="button" variant="primary" className="bg-danger text-white" disabled={creating} onClick={handleDeleteOrg}>
               {creating ? 'Eliminando...' : 'Sí, Eliminar Definitivamente'}
             </Button>
           </div>

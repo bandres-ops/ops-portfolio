@@ -3,38 +3,36 @@
 
 @theme {
   /* ── Brand ── */
-  --color-brand-green: #00E887;
-  --color-brand-dark-green: #063C2D;
-  --color-brand-petrol: #102A25;
-  --color-brand-black: #0B0D0E;
-  --color-brand-black-deep: #000000;
-  --color-brand-primary: var(--color-brand-green);
+  --color-brand-primary: #12c981;
+  --color-brand-hover: #0e9f68;
+  --color-brand-active: #0b8457;
+  --color-brand-soft: #ddf8ed;
 
   /* ── Surfaces ── */
-  --color-surface-base: #151719;
-  --color-surface-elevated: #191C1E;
-  --color-surface-overlay: #1D2022;
-  --color-surface-input: #25292B;
-  --color-surface-hover: #222628;
+  --color-background: #111714;
+  --color-sidebar: #0b0f0d;
+  --color-header: #102a23;
+  --color-surface: #1b211e;
+  --color-surface-hover: #232b27;
+  --color-surface-elevated: #28302c;
+  --color-input-background: #252b28;
 
   /* ── Text ── */
-  --color-text-primary: #F4F6F5;
-  --color-text-secondary: #929A9D;
-  --color-text-tertiary: #687176;
-  --color-text-inverse: #0B0D0E;
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #aab5af;
+  --color-text-muted: #748079;
+  --color-text-on-brand: #07110d;
 
   /* ── Borders ── */
-  --color-border-default: #303538;
-  --color-border-subtle: #25292B;
-  --color-border-strong: #404548;
-  --color-border-input: #3A4043;
+  --color-border: #34403a;
+  --color-border-subtle: #28312d;
 
-  /* ── Semantic ── */
-  --color-semantic-success: #00E887;
-  --color-semantic-warning: #D99016;
-  --color-semantic-error: #E55353;
-  --color-semantic-info: #4C8DFF;
-  --color-semantic-metric: #9B5CFF;
+  /* ── Semantic / Status ── */
+  --color-success: #12c981;
+  --color-info: #5b9cf6;
+  --color-warning: #f0a51b;
+  --color-danger: #ef5b5b;
+  --color-purple: #9b6df2;
 
   /* ── Motion ── */
   --default-transition-duration: 200ms;
@@ -49,7 +47,7 @@
    ═══════════════════════════════════════════════════════ */
 @layer base {
   body {
-    background-color: var(--color-surface-base);
+    background-color: var(--color-background);
     color: var(--color-text-primary);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;

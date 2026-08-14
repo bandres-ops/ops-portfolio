@@ -144,7 +144,7 @@ export default function OrgBillingPage() {
 
 
 
-  if (loading) return <div className="p-8 text-center text-text-tertiary">Cargando datos de facturación...</div>;
+  if (loading) return <div className="p-8 text-center text-text-muted">Cargando datos de facturación...</div>;
 
   return (
     <div className="space-y-6">
@@ -153,19 +153,19 @@ export default function OrgBillingPage() {
       {/* Current Plan */}
       <div className="space-y-4">
         <h3 className="text-lg font-bold text-text-primary flex items-center gap-2">
-          <Package className="text-brand-green" size={20} /> Plan Actual
+          <Package className="text-brand-primary" size={20} /> Plan Actual
         </h3>
 
         {subscription ? (
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-surface-overlay p-5 border border-border-default rounded-xl">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-surface p-5 border border-border rounded-xl">
             <div>
               <p className="text-sm font-bold text-text-secondary uppercase mb-1">Tu Suscripción</p>
               <h3 className="text-2xl font-black">{subscription.plan_name || 'Suscripción Activa'}</h3>
               <p className="text-sm mt-1">
-                Estado: <span className={`font-bold uppercase ${subscription.status === 'active' ? 'text-semantic-success' : 'text-semantic-warning'}`}>{subscription.status}</span>
+                Estado: <span className={`font-bold uppercase ${subscription.status === 'active' ? 'text-success' : 'text-warning'}`}>{subscription.status}</span>
               </p>
               {subscription.status === 'active' && (
-                <p className="text-xs text-text-tertiary mt-2">Próximo ciclo: {new Date(subscription.current_period_end).toLocaleDateString()}</p>
+                <p className="text-xs text-text-muted mt-2">Próximo ciclo: {new Date(subscription.current_period_end).toLocaleDateString()}</p>
               )}
             </div>
             
@@ -173,14 +173,14 @@ export default function OrgBillingPage() {
               <button 
                 onClick={handleCancelPlan} 
                 disabled={subscription.status === 'cancelled' || actionLoading}
-                className="text-xs font-semibold text-semantic-error hover:text-semantic-error/80 transition-colors px-3 py-2 border border-semantic-error/20 rounded-lg bg-semantic-error/5 hover:bg-semantic-error/10 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="text-xs font-semibold text-danger hover:text-semantic-error/80 transition-colors px-3 py-2 border border-semantic-error/20 rounded-lg bg-semantic-error/5 hover:bg-semantic-error/10 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {subscription.status === 'cancelled' ? 'Plan Cancelado' : 'Cancelar Suscripción'}
               </button>
             </div>
           </div>
         ) : (
-          <div className="bg-surface-overlay p-6 border border-border-default rounded-xl text-center">
+          <div className="bg-surface p-6 border border-border rounded-xl text-center">
             <h3 className="text-lg font-bold mb-2">No tienes una suscripción activa</h3>
             <p className="text-sm text-text-secondary">Selecciona un plan a continuación para potenciar tu organización.</p>
           </div>
@@ -190,35 +190,35 @@ export default function OrgBillingPage() {
       {/* Available Plans */}
       <div className="space-y-4" data-tour="step-2">
         <h3 className="text-lg font-bold text-text-primary flex items-center gap-2">
-          <CreditCard className="text-brand-green" size={20} /> Planes y Upgrades
+          <CreditCard className="text-brand-primary" size={20} /> Planes y Upgrades
         </h3>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6 items-stretch">
           {plans.filter(p => p.name !== 'Enterprise').map(plan => (
-            <div key={plan.id} className={`p-6 border rounded-xl flex flex-col h-full transition-colors duration-150 ${subscription?.plan_id === plan.id ? 'border-brand-green bg-brand-green/5' : 'border-border-strong bg-surface-overlay hover:border-brand-green/50'}`}>
+            <div key={plan.id} className={`p-6 border rounded-xl flex flex-col h-full transition-colors duration-150 ${subscription?.plan_id === plan.id ? 'border-brand-green bg-brand-green/5' : 'border-border bg-surface hover:border-brand-green/50'}`}>
               {subscription?.plan_id === plan.id && (
-                <span className="self-start px-2 py-1 bg-brand-green text-brand-black text-[10px] font-bold uppercase tracking-wider rounded mb-3">Plan Actual</span>
+                <span className="self-start px-2 py-1 bg-brand-primary text-brand-black text-[10px] font-bold uppercase tracking-wider rounded mb-3">Plan Actual</span>
               )}
               <h3 className="text-xl font-bold text-text-primary">{plan.name} {plan.name === 'Pro' && <span className="ml-2 text-xs bg-brand-primary/10 text-brand-primary px-2 py-1 rounded uppercase tracking-wide">Recomendado</span>}</h3>
-              <p className="text-3xl font-bold text-text-primary my-4">${plan.price}<span className="text-sm font-medium text-text-tertiary">/{plan.price === '0.00' || plan.price === 0 ? 'siempre' : (plan.limits?.billing_interval_months > 1 ? 'trimestre' : 'mes')}</span></p>
+              <p className="text-3xl font-bold text-text-primary my-4">${plan.price}<span className="text-sm font-medium text-text-muted">/{plan.price === '0.00' || plan.price === 0 ? 'siempre' : (plan.limits?.billing_interval_months > 1 ? 'trimestre' : 'mes')}</span></p>
               
               <ul className="text-sm space-y-3 mb-8 flex-1">
                 {plan.limits?.marketplace_fee_percent != null && (
                   <li className="flex gap-2 items-start">
-                    <CheckCircle size={16} className="text-brand-green mt-0.5 shrink-0" />
+                    <CheckCircle size={16} className="text-brand-primary mt-0.5 shrink-0" />
                     <span>
-                      <strong className="text-brand-green">{plan.limits.marketplace_fee_percent}%</strong> de comisión de plataforma <br/>
-                      <span className="text-[10px] text-text-tertiary uppercase font-bold tracking-wider">(Puede trasladarse al comprador)</span>
+                      <strong className="text-brand-primary">{plan.limits.marketplace_fee_percent}%</strong> de comisión de plataforma <br/>
+                      <span className="text-[10px] text-text-muted uppercase font-bold tracking-wider">(Puede trasladarse al comprador)</span>
                     </span>
                   </li>
                 )}
-                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> {plan.limits?.attendees < 0 ? 'Asistentes ilimitados' : `Hasta ${plan.limits?.attendees || 150} asistentes por evento`}</li>
-                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> {plan.name === 'Starter' ? '1 evento activo' : (plan.limits?.events < 0 ? 'Eventos ilimitados' : `Hasta ${plan.limits?.events} eventos por mes`)}</li>
-                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> {plan.limits?.staff < 0 ? 'Staff ilimitado' : `Hasta ${plan.limits?.staff} staff`}</li>
+                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-success shrink-0" /> {plan.limits?.attendees < 0 ? 'Asistentes ilimitados' : `Hasta ${plan.limits?.attendees || 150} asistentes por evento`}</li>
+                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-success shrink-0" /> {plan.name === 'Starter' ? '1 evento activo' : (plan.limits?.events < 0 ? 'Eventos ilimitados' : `Hasta ${plan.limits?.events} eventos por mes`)}</li>
+                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-success shrink-0" /> {plan.limits?.staff < 0 ? 'Staff ilimitado' : `Hasta ${plan.limits?.staff} staff`}</li>
                 {plan.limits?.emails && (
-                  <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> {plan.limits?.emails < 0 ? 'Emails ilimitados' : `${plan.limits?.emails} emails incluidos por mes`}</li>
+                  <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-success shrink-0" /> {plan.limits?.emails < 0 ? 'Emails ilimitados' : `${plan.limits?.emails} emails incluidos por mes`}</li>
                 )}
-                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> {plan.name === 'Starter' ? 'Soporte por email' : 'Soporte prioritario'}</li>
+                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-success shrink-0" /> {plan.name === 'Starter' ? 'Soporte por email' : 'Soporte prioritario'}</li>
               </ul>
 
               <div className="mt-auto pt-6">
@@ -236,16 +236,16 @@ export default function OrgBillingPage() {
           <div className={`p-6 border rounded-xl flex flex-col md:flex-row items-center justify-between gap-6 transition-colors duration-150 ${subscription?.plan_id === plans.find(p => p.name === 'Enterprise').id ? 'border-brand-green bg-brand-green/5' : 'border-brand-green/30 bg-gradient-to-r from-surface-overlay to-brand-green/5 hover:border-brand-green/50'}`}>
             <div className="flex-1">
               {subscription?.plan_id === plans.find(p => p.name === 'Enterprise').id && (
-                <span className="inline-block px-2 py-1 bg-brand-green text-brand-black text-[10px] font-bold uppercase tracking-wider rounded mb-2">Plan Actual</span>
+                <span className="inline-block px-2 py-1 bg-brand-primary text-brand-black text-[10px] font-bold uppercase tracking-wider rounded mb-2">Plan Actual</span>
               )}
               <h3 className="text-xl font-bold text-text-primary mb-1">Enterprise</h3>
               <p className="text-sm text-text-secondary mb-3">La solución definitiva para productoras y grandes festivales que requieren máxima personalización y control total.</p>
               
               <ul className="text-xs flex flex-wrap gap-x-4 gap-y-2">
-                <li className="flex gap-1.5 items-center"><CheckCircle size={14} className="text-brand-green shrink-0" /> <strong className="text-brand-green">Comisiones negociables</strong></li>
-                <li className="flex gap-1.5 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> Capacidad y eventos personalizados</li>
-                <li className="flex gap-1.5 items-center"><CheckCircle size={14} className="text-semantic-success shrink-0" /> Marca Blanca</li>
-                <li className="flex gap-1.5 items-center"><CheckCircle size={14} className="text-brand-green shrink-0" /> <strong className="text-brand-green">Comercios Cashless 🏪</strong></li>
+                <li className="flex gap-1.5 items-center"><CheckCircle size={14} className="text-brand-primary shrink-0" /> <strong className="text-brand-primary">Comisiones negociables</strong></li>
+                <li className="flex gap-1.5 items-center"><CheckCircle size={14} className="text-success shrink-0" /> Capacidad y eventos personalizados</li>
+                <li className="flex gap-1.5 items-center"><CheckCircle size={14} className="text-success shrink-0" /> Marca Blanca</li>
+                <li className="flex gap-1.5 items-center"><CheckCircle size={14} className="text-brand-primary shrink-0" /> <strong className="text-brand-primary">Comercios Cashless 🏪</strong></li>
               </ul>
             </div>
             
@@ -258,7 +258,7 @@ export default function OrgBillingPage() {
                    </Button>
                  </>
                ) : (
-                 <p className="text-2xl font-bold text-brand-green mb-1">Plan Activo</p>
+                 <p className="text-2xl font-bold text-brand-primary mb-1">Plan Activo</p>
                )}
             </div>
           </div>
@@ -268,16 +268,16 @@ export default function OrgBillingPage() {
       {/* Mercado Pago Connect */}
       <div id="mercadopago" className="space-y-4 pt-4" data-tour="step-3">
         <h3 className="text-lg font-bold text-text-primary flex items-center gap-2">
-          <Link className="text-brand-green" size={20} /> Pasarela de Pagos (Mercado Pago)
+          <Link className="text-brand-primary" size={20} /> Pasarela de Pagos (Mercado Pago)
         </h3>
-        <div className="bg-surface-overlay p-6 border border-border-default rounded-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div className="bg-surface p-6 border border-border rounded-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
             <h3 className="text-xl font-bold text-text-primary mb-1">Recibe los pagos de tus eventos</h3>
             <p className="text-sm text-text-secondary mb-2">
-              Vincula tu cuenta de Mercado Pago para procesar ventas de entradas de forma directa. Las ventas irán directamente a tu cuenta, descontando automáticamente la comisión de la plataforma. <br/><span className="text-xs text-text-tertiary font-bold mt-1 inline-block">* La comisión del procesador de pagos (Mercado Pago) se calcula y cobra por separado según sus términos.</span>
+              Vincula tu cuenta de Mercado Pago para procesar ventas de entradas de forma directa. Las ventas irán directamente a tu cuenta, descontando automáticamente la comisión de la plataforma. <br/><span className="text-xs text-text-muted font-bold mt-1 inline-block">* La comisión del procesador de pagos (Mercado Pago) se calcula y cobra por separado según sus términos.</span>
             </p>
             <p className="text-sm">
-              Estado: <span className={`font-bold uppercase ${mpConnected ? 'text-semantic-success' : 'text-text-tertiary'}`}>{mpConnected ? 'Conectado' : 'Desconectado'}</span>
+              Estado: <span className={`font-bold uppercase ${mpConnected ? 'text-success' : 'text-text-muted'}`}>{mpConnected ? 'Conectado' : 'Desconectado'}</span>
             </p>
           </div>
           <div className="shrink-0">
@@ -297,18 +297,18 @@ export default function OrgBillingPage() {
       {/* Billing History */}
       <div className="space-y-4">
         <h3 className="text-lg font-bold text-text-primary flex items-center gap-2">
-          <Receipt className="text-brand-green" size={20} /> Historial de Facturación
+          <Receipt className="text-brand-primary" size={20} /> Historial de Facturación
         </h3>
 
         {invoices.length === 0 ? (
-          <p className="text-sm text-text-tertiary">No hay facturas aún.</p>
+          <p className="text-sm text-text-muted">No hay facturas aún.</p>
         ) : (
           <div 
             ref={parentRef}
             className="overflow-auto max-h-[400px]"
           >
             <table className="w-full text-left text-sm">
-              <thead className="bg-surface-base text-xs uppercase text-text-tertiary border-b border-border-default sticky top-0 z-10">
+              <thead className="bg-background text-xs uppercase text-text-muted border-b border-border sticky top-0 z-10">
                 <tr>
                   <th className="px-4 py-3">Fecha</th>
                   <th className="px-4 py-3">Monto</th>
@@ -332,7 +332,7 @@ export default function OrgBillingPage() {
                       <td className="px-4 py-3">{new Date(inv.created_at).toLocaleDateString()}</td>
                       <td className="px-4 py-3 font-bold">${inv.amount}</td>
                       <td className="px-4 py-3">
-                        <span className={`px-2 py-1 rounded text-[10px] font-bold uppercase ${inv.status === 'paid' ? 'bg-semantic-success/20 text-semantic-success' : 'bg-semantic-warning/20 text-semantic-warning'}`}>
+                        <span className={`px-2 py-1 rounded text-[10px] font-bold uppercase ${inv.status === 'paid' ? 'bg-semantic-success/20 text-success' : 'bg-semantic-warning/20 text-warning'}`}>
                           {inv.status}
                         </span>
                       </td>

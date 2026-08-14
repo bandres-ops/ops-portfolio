@@ -28,10 +28,10 @@ export default function SortableFieldCard({ field, index, onEdit, onDelete }) {
     <div 
       ref={setNodeRef} 
       style={style} 
-      className={`flex bg-surface-white border rounded-xl overflow-hidden shadow-sm transition-all duration-base ${isDragging ? 'shadow-lg border-brand-primary scale-[1.01]' : 'border-border-default hover:border-border-dark'}`}
+      className={`flex bg-surface-white border rounded-xl overflow-hidden shadow-sm transition-all duration-base ${isDragging ? 'shadow-lg border-brand-primary scale-[1.01]' : 'border-border hover:border-border-dark'}`}
     >
       <div 
-        className="flex items-center justify-center w-10 bg-surface-base text-text-tertiary cursor-grab active:cursor-grabbing border-r border-border-default hover:bg-surface-overlay hover:text-text-secondary transition-colors" 
+        className="flex items-center justify-center w-10 bg-background text-text-muted cursor-grab active:cursor-grabbing border-r border-border hover:bg-surface-overlay hover:text-text-secondary transition-colors" 
         {...attributes} 
         {...listeners}
       >
@@ -50,21 +50,21 @@ export default function SortableFieldCard({ field, index, onEdit, onDelete }) {
           </div>
           <div className="flex flex-col items-end gap-1.5">
             {field.system && <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-brand-primary/10 text-brand-primary"><Lock size={10} /> Sistema</span>}
-            {!isDisplay && <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-surface-overlay text-text-secondary border border-border-default">{field.required ? 'Requerido' : 'Opcional'}</span>}
+            {!isDisplay && <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-surface text-text-secondary border border-border">{field.required ? 'Requerido' : 'Opcional'}</span>}
           </div>
         </div>
 
         <div className="flex flex-wrap gap-2">
           <button 
             type="button" 
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border-default bg-surface-white text-text-secondary text-xs font-bold hover:bg-surface-overlay hover:text-text-primary transition-colors" 
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border bg-surface-white text-text-secondary text-xs font-bold hover:bg-surface-overlay hover:text-text-primary transition-colors" 
             onClick={() => onEdit(field, index)}
           >
             <Edit3 size={14} /> Editar
           </button>
           <button
             type="button"
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border-default bg-surface-white text-semantic-error text-xs font-bold hover:bg-semantic-error/10 hover:border-semantic-error/30 transition-colors"
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border bg-surface-white text-danger text-xs font-bold hover:bg-semantic-error/10 hover:border-semantic-error/30 transition-colors"
             onClick={() => {
               if (field.system) {
                 if (!window.confirm(`⚠️ ADVERTENCIA: Estás a punto de eliminar el campo de sistema "${field.label}".\n\nSi borras campos esenciales (como el Nombre o Email), el registro de participantes o las notificaciones automáticas podrían dejar de funcionar correctamente.\n\n¿Estás completamente seguro de continuar?`)) {

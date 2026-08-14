@@ -1,3 +1,4 @@
+import { theme } from '../../utils/theme';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, ActivityIndicator, FlatList, TouchableOpacity, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -45,7 +46,7 @@ export default function RacesScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#22c55e" />
+        <ActivityIndicator size="large" color={theme.colors.brand.primary} />
       </View>
     );
   }
@@ -65,13 +66,13 @@ export default function RacesScreen() {
         </View>
         
         <View style={styles.detailsRow}>
-          <Calendar size={16} color="#64748B" />
+          <Calendar size={16} color={theme.colors.text.muted} />
           <Text style={styles.detailsText}>{new Date(item.created_at).toLocaleDateString('es-AR')}</Text>
         </View>
 
         <View style={styles.actionRow}>
           <Text style={styles.actionText}>Abrir Billetera Cashless</Text>
-          <ChevronRight size={18} color="#000000" />
+          <ChevronRight size={18} color={theme.colors.text.onBrand} />
         </View>
       </View>
     </TouchableOpacity>
@@ -92,7 +93,7 @@ export default function RacesScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         ListEmptyComponent={
           <View style={styles.emptyState}>
-            <Trophy size={48} color="#CBD5E1" />
+            <Trophy size={48} color={theme.colors.border.primary} />
             <Text style={styles.emptyTitle}>Aún no tienes eventos</Text>
             <Text style={styles.emptySubtitle}>Inscríbete en tu primer evento para ver tus logros y acceder a tu billetera.</Text>
           </View>
@@ -105,7 +106,7 @@ export default function RacesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: theme.colors.background.primary,
   },
   center: {
     flex: 1,
@@ -114,18 +115,18 @@ const styles = StyleSheet.create({
   },
   header: {
     padding: 24,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.colors.surface.primary,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: theme.colors.border.subtle,
   },
   greeting: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#0F172A',
+    color: theme.colors.text.primary,
   },
   subtitle: {
     fontSize: 16,
-    color: '#64748B',
+    color: theme.colors.text.muted,
     marginTop: 4,
   },
   listContainer: {
@@ -133,10 +134,10 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.colors.surface.primary,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: theme.colors.border.subtle,
     overflow: 'hidden',
   },
   cardContent: {
@@ -151,18 +152,18 @@ const styles = StyleSheet.create({
   eventName: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#0F172A',
+    color: theme.colors.text.primary,
     flex: 1,
     marginRight: 12,
   },
   badge: {
-    backgroundColor: '#DCFCE7',
+    backgroundColor: theme.colors.brand.soft,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
   },
   badgeText: {
-    color: '#166534',
+    color: theme.colors.brand.active,
     fontSize: 12,
     fontWeight: '600',
   },
@@ -173,7 +174,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   detailsText: {
-    color: '#64748B',
+    color: theme.colors.text.muted,
     fontSize: 14,
   },
   actionRow: {
@@ -182,11 +183,11 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     gap: 4,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: theme.colors.surface.elevated,
     paddingTop: 16,
   },
   actionText: {
-    color: '#000000',
+    color: theme.colors.text.onBrand,
     fontSize: 14,
     fontWeight: '600',
   },
@@ -198,13 +199,13 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#475569',
+    color: theme.colors.text.muted,
     marginTop: 16,
     marginBottom: 8,
   },
   emptySubtitle: {
     fontSize: 14,
-    color: '#64748B',
+    color: theme.colors.text.muted,
     textAlign: 'center',
     lineHeight: 20,
   },

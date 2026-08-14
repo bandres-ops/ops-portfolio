@@ -3,7 +3,7 @@ import React from 'react';
 export const EmptyState = ({ icon: Icon, title, message, action, compact = false }) => (
   <div className={`flex flex-col items-center justify-center text-center w-full ${compact ? 'py-8 px-4' : 'py-16 px-8'}`}>
     {Icon && (
-      <div className={`flex items-center justify-center rounded-xl bg-surface-input text-text-tertiary mb-5 ${compact ? 'w-12 h-12' : 'w-16 h-16'}`}>
+      <div className={`flex items-center justify-center rounded-xl bg-input-background text-text-muted mb-5 ${compact ? 'w-12 h-12' : 'w-16 h-16'}`}>
         <Icon size={compact ? 24 : 32} strokeWidth={1.5} />
       </div>
     )}

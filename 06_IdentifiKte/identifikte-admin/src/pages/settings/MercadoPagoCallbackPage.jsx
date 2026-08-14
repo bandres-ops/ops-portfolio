@@ -36,7 +36,7 @@ export default function MercadoPagoCallbackPage() {
   }, [searchParams, navigate, toast]);
 
   return (
-    <div className="flex flex-col items-center justify-center p-12 bg-surface-base border border-border-default rounded-xl">
+    <div className="flex flex-col items-center justify-center p-12 bg-background border border-border rounded-xl">
       <Loader2 className="w-12 h-12 text-brand-primary animate-spin mb-4" />
       <h2 className="text-xl font-black">{status}</h2>
       <p className="text-text-secondary mt-2 text-sm">Por favor espera un momento, serás redirigido en breve.</p>

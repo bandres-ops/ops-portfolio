@@ -1,51 +1,41 @@
 export const colors = {
   brand: {
     primary: "var(--color-brand-primary)",
-    secondary: "var(--color-brand-secondary)",
-    accent: "var(--color-brand-accent)"
+    hover: "var(--color-brand-hover)",
+    active: "var(--color-brand-active)",
+    soft: "var(--color-brand-soft)"
   },
 
-  neutral: {
-    0: "var(--color-neutral-0)",
-    50: "var(--color-neutral-50)",
-    100: "var(--color-neutral-100)",
-    200: "var(--color-neutral-200)",
-    300: "var(--color-neutral-300)",
-    400: "var(--color-neutral-400)",
-    500: "var(--color-neutral-500)",
-    600: "var(--color-neutral-600)",
-    700: "var(--color-neutral-700)",
-    800: "var(--color-neutral-800)",
-    900: "var(--color-neutral-900)",
-    950: "var(--color-neutral-950)"
-  },
-
-  semantic: {
-    success: "var(--color-success)",
-    warning: "var(--color-warning)",
-    error: "var(--color-error)",
-    info: "var(--color-info)"
+  background: {
+    DEFAULT: "var(--color-background)",
+    sidebar: "var(--color-sidebar)",
+    header: "var(--color-header)"
   },
 
   surface: {
-    base: "var(--color-surface-base)",
+    DEFAULT: "var(--color-surface)",
+    hover: "var(--color-surface-hover)",
     elevated: "var(--color-surface-elevated)",
-    overlay: "var(--color-surface-overlay)",
-    sunken: "var(--color-surface-sunken)"
+    input: "var(--color-input-background)"
+  },
+
+  border: {
+    DEFAULT: "var(--color-border)",
+    subtle: "var(--color-border-subtle)"
   },
 
   text: {
     primary: "var(--color-text-primary)",
     secondary: "var(--color-text-secondary)",
-    tertiary: "var(--color-text-tertiary)",
-    disabled: "var(--color-text-disabled)",
-    inverse: "var(--color-text-inverse)"
+    muted: "var(--color-text-muted)",
+    onBrand: "var(--color-text-on-brand)"
   },
 
-  border: {
-    default: "var(--color-border-default)",
-    subtle: "var(--color-border-subtle)",
-    strong: "var(--color-border-strong)",
-    focus: "var(--color-border-focus)"
+  status: {
+    success: "var(--color-success)",
+    info: "var(--color-info)",
+    warning: "var(--color-warning)",
+    danger: "var(--color-danger)",
+    purple: "var(--color-purple)"
   }
 };

@@ -74,7 +74,7 @@ export default function SaaSSuperAdminConfigurationPage() {
 
   if (loading) {
     return (
-      <div className="flex h-screen bg-surface-overlay overflow-hidden">
+      <div className="flex h-screen bg-surface overflow-hidden">
         <Sidebar />
         <main className="flex-1 min-w-0 p-4 md:p-8 flex items-center justify-center">
           <div className="space-y-4 w-full max-w-4xl"><Skeleton className="h-10 w-full" /><Skeleton className="h-64 w-full" /></div>
@@ -84,8 +84,8 @@ export default function SaaSSuperAdminConfigurationPage() {
   }
 
   return (
-    <div className="flex h-screen bg-surface-base relative page-transition-enter overflow-hidden">
-      <div className="absolute top-0 left-0 right-0 h-[240px] bg-brand-petrol pointer-events-none z-0 border-b border-border-default" />
+    <div className="flex h-screen bg-background relative page-transition-enter overflow-hidden">
+      <div className="absolute top-0 left-0 right-0 h-[240px] bg-header pointer-events-none z-0 border-b border-border" />
       <Sidebar />
       <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
         <div className="max-w-4xl mx-auto">
@@ -99,8 +99,8 @@ export default function SaaSSuperAdminConfigurationPage() {
           <form onSubmit={handleSave} className="space-y-8">
             
             {/* Facturación */}
-            <div className="bg-surface-overlay shadow-sm border border-border-default rounded-xl overflow-hidden">
-              <div className="p-6 border-b border-border-subtle bg-surface-overlay flex items-start gap-4">
+            <div className="bg-surface shadow-sm border border-border rounded-xl overflow-hidden">
+              <div className="p-6 border-b border-border-subtle bg-surface flex items-start gap-4">
                 <div className="w-10 h-10 rounded-lg bg-brand-primary/10 text-brand-primary flex items-center justify-center shrink-0">
                   <CreditCard size={20} />
                 </div>
@@ -119,12 +119,12 @@ export default function SaaSSuperAdminConfigurationPage() {
                         id="billing-enabled"
                         checked={form.global_billing.enabled}
                         onChange={(e) => setForm(f => ({ ...f, global_billing: { ...f.global_billing, enabled: e.target.checked } }))}
-                        className="w-4 h-4 rounded text-brand-primary border-border-default bg-surface-elevated focus:ring-brand-primary focus:ring-offset-surface-base"
+                        className="w-4 h-4 rounded text-brand-primary border-border bg-surface-elevated focus:ring-brand-primary focus:ring-offset-surface-base"
                       />
                     </div>
                     <div className="ml-3 text-sm">
                       <label htmlFor="billing-enabled" className="font-medium text-text-primary">Habilitar Facturación Global</label>
-                      <p className="text-text-tertiary">Activa el motor de pagos para toda la plataforma.</p>
+                      <p className="text-text-muted">Activa el motor de pagos para toda la plataforma.</p>
                     </div>
                   </div>
                 </div>
@@ -158,8 +158,8 @@ export default function SaaSSuperAdminConfigurationPage() {
             </div>
 
             {/* Email */}
-            <div className="bg-surface-overlay shadow-sm border border-border-default rounded-xl overflow-hidden">
-              <div className="p-6 border-b border-border-subtle bg-surface-overlay flex items-start gap-4">
+            <div className="bg-surface shadow-sm border border-border rounded-xl overflow-hidden">
+              <div className="p-6 border-b border-border-subtle bg-surface flex items-start gap-4">
                 <div className="w-10 h-10 rounded-lg bg-[#9B5CFF]/10 text-[#9B5CFF] flex items-center justify-center shrink-0">
                   <Mail size={20} />
                 </div>
@@ -178,12 +178,12 @@ export default function SaaSSuperAdminConfigurationPage() {
                         id="email-enabled"
                         checked={form.global_email.enabled}
                         onChange={(e) => setForm(f => ({ ...f, global_email: { ...f.global_email, enabled: e.target.checked } }))}
-                        className="w-4 h-4 rounded text-brand-primary border-border-default bg-surface-elevated focus:ring-brand-primary focus:ring-offset-surface-base"
+                        className="w-4 h-4 rounded text-brand-primary border-border bg-surface-elevated focus:ring-brand-primary focus:ring-offset-surface-base"
                       />
                     </div>
                     <div className="ml-3 text-sm">
                       <label htmlFor="email-enabled" className="font-medium text-text-primary">Habilitar SMTP Global</label>
-                      <p className="text-text-tertiary">Si se desactiva, no se enviarán correos desde el sistema central.</p>
+                      <p className="text-text-muted">Si se desactiva, no se enviarán correos desde el sistema central.</p>
                     </div>
                   </div>
                 </div>

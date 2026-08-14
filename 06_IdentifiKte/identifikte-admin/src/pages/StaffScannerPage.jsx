@@ -428,7 +428,7 @@ export default function StaffScannerPage() {
     <div className="flex h-dvh bg-black overflow-hidden relative">
       
       {/* SIDEBAR */}
-      <div className="shrink-0 bg-surface-base h-full border-r border-white/10">
+      <div className="shrink-0 bg-background h-full border-r border-white/10">
         <Sidebar eventId={eventId} />
       </div>
       
@@ -516,15 +516,15 @@ export default function StaffScannerPage() {
       {/* VALIDATION OVERLAY */}
       {overlayState && (
         <div className="absolute inset-0 z-50 flex items-center justify-center p-4 animate-in fade-in zoom-in duration-200 backdrop-blur-sm bg-black/60">
-          <div className={`w-full max-w-sm rounded-3xl p-8 flex flex-col items-center text-center shadow-2xl ${overlayState.type === 'success' ? 'bg-[#063C2D] border border-[#00E887]' : overlayState.type === 'warning' ? 'bg-[#1D2022] border border-[#D99016]' : 'bg-[#1D2022] border border-[#E55353]'}`}>
+          <div className={`w-full max-w-sm rounded-3xl p-8 flex flex-col items-center text-center shadow-2xl ${overlayState.type === 'success' ? 'bg-[#063C2D] border border-brand-primary' : overlayState.type === 'warning' ? 'bg-surface border border-[#D99016]' : 'bg-surface border border-[#E55353]'}`}>
             {overlayState.type === 'success' ? (
-              <CheckCircle2 size={80} className="mb-4 text-[#00E887] drop-shadow-lg" />
+              <CheckCircle2 size={80} className="mb-4 text-brand-primary drop-shadow-lg" />
             ) : overlayState.type === 'warning' ? (
-              <ShieldAlert size={80} className="mb-4 text-[#D99016] drop-shadow-lg" />
+              <ShieldAlert size={80} className="mb-4 text-warning drop-shadow-lg" />
             ) : (
-              <XCircle size={80} className="mb-4 text-[#E55353] drop-shadow-lg" />
+              <XCircle size={80} className="mb-4 text-danger drop-shadow-lg" />
             )}
-            <h2 className={`text-2xl font-black px-4 mb-2 uppercase tracking-wider ${overlayState.type === 'success' ? 'text-[#00E887]' : overlayState.type === 'warning' ? 'text-[#D99016]' : 'text-[#E55353]'}`}>{overlayState.message}</h2>
+            <h2 className={`text-2xl font-black px-4 mb-2 uppercase tracking-wider ${overlayState.type === 'success' ? 'text-brand-primary' : overlayState.type === 'warning' ? 'text-warning' : 'text-danger'}`}>{overlayState.message}</h2>
             {overlayState.participantName && <p className="text-xl font-bold text-white opacity-90 px-4 mb-4">{overlayState.participantName}</p>}
             
             {overlayState.type !== 'success' && (
@@ -537,7 +537,7 @@ export default function StaffScannerPage() {
       )}
 
       {/* PREMIUM BOTTOM SHEET */}
-      <div className="absolute bottom-0 left-0 right-0 z-30 bg-[#151719] border-t border-[#303538] rounded-t-[24px] shadow-[0_-10px_40px_rgba(0,0,0,0.8)] flex flex-col max-h-[60dvh] min-h-[40dvh]">
+      <div className="absolute bottom-0 left-0 right-0 z-30 bg-background border-t border-border rounded-t-[24px] shadow-[0_-10px_40px_rgba(0,0,0,0.8)] flex flex-col max-h-[60dvh] min-h-[40dvh]">
         {/* Drag handle */}
         <div className="w-full flex justify-center py-4">
           <div className="w-14 h-1.5 bg-[#303538] rounded-full" />
@@ -553,7 +553,7 @@ export default function StaffScannerPage() {
               placeholder="Buscar por DNI, nombre o código"
               value={manualCode}
               onChange={(e) => handleSearch(e.target.value)}
-              className="w-full pl-12 pr-4 py-3.5 bg-[#25292B] text-[#F4F6F5] border border-[#303538] rounded-xl focus:outline-none focus:border-[#00E887] text-base placeholder-white/40"
+              className="w-full pl-12 pr-4 py-3.5 bg-input-background text-text-primary border border-border rounded-xl focus:outline-none focus:border-[#00E887] text-base placeholder-white/40"
             />
           </div>
 
@@ -561,46 +561,46 @@ export default function StaffScannerPage() {
           <div className="flex-1 overflow-y-auto min-h-0 custom-scrollbar pr-1 -mr-1">
             {manualCode.length >= 3 ? (
               <div className="flex flex-col gap-1.5">
-                <div className="text-xs font-bold text-[#929A9D] uppercase tracking-wider mb-2 px-1 flex justify-between">
+                <div className="text-xs font-bold text-text-secondary uppercase tracking-wider mb-2 px-1 flex justify-between">
                   Resultados de búsqueda
-                  {isSearching && <Loader2 size={14} className="animate-spin text-[#00E887]" />}
+                  {isSearching && <Loader2 size={14} className="animate-spin text-brand-primary" />}
                 </div>
                 {searchResults.length > 0 ? searchResults.map(reg => (
-                  <div key={reg.id} onClick={() => openParticipantModal(reg)} className="flex items-center justify-between py-3 border-b border-[#303538] active:bg-[#25292B] transition-colors cursor-pointer">
+                  <div key={reg.id} onClick={() => openParticipantModal(reg)} className="flex items-center justify-between py-3 border-b border-border active:bg-[#25292B] transition-colors cursor-pointer">
                     <div className="flex flex-col overflow-hidden">
-                      <span className="font-bold text-[#F4F6F5] truncate">{reg.full_name}</span>
-                      <span className="text-xs text-[#929A9D] truncate">{maskEmail(reg.email)}</span>
+                      <span className="font-bold text-text-primary truncate">{reg.full_name}</span>
+                      <span className="text-xs text-text-secondary truncate">{maskEmail(reg.email)}</span>
                     </div>
                     <div className="flex flex-col items-end shrink-0 ml-2">
-                      <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${reg.checked_in ? 'bg-[#00E887]/20 text-[#00E887]' : 'bg-[#25292B] text-[#929A9D]'}`}>
+                      <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${reg.checked_in ? 'bg-[#00E887]/20 text-brand-primary' : 'bg-input-background text-text-secondary'}`}>
                         {reg.checked_in ? 'ACREDITADO' : 'PENDIENTE'}
                       </span>
                     </div>
                   </div>
                 )) : (
-                  <div className="py-8 text-center text-[#929A9D] text-sm">No se encontraron resultados</div>
+                  <div className="py-8 text-center text-text-secondary text-sm">No se encontraron resultados</div>
                 )}
               </div>
             ) : (
               <div className="flex flex-col gap-1.5">
-                <div className="text-[11px] font-bold text-[#929A9D] uppercase tracking-wider mb-2 px-1">
+                <div className="text-[11px] font-bold text-text-secondary uppercase tracking-wider mb-2 px-1">
                   Últimos escaneos
                 </div>
                 {recentScans.length > 0 ? recentScans.map(scan => (
-                  <div key={scan.id} onClick={() => scan.registration && openParticipantModal(scan.registration)} className="flex items-center justify-between py-3 border-b border-[#303538] active:bg-[#25292B] transition-colors cursor-pointer">
+                  <div key={scan.id} onClick={() => scan.registration && openParticipantModal(scan.registration)} className="flex items-center justify-between py-3 border-b border-border active:bg-[#25292B] transition-colors cursor-pointer">
                     <div className="flex items-center gap-3 overflow-hidden">
                        <div className={`w-1.5 h-8 rounded-full shrink-0 ${RESULT_META[scan.status]?.color || 'bg-gray-500'}`} />
                        <div className="flex flex-col overflow-hidden">
-                         <span className="font-bold text-[#F4F6F5] truncate">{scan.registration?.full_name || 'Desconocido'}</span>
-                         <span className="text-xs text-[#929A9D] truncate">{formatDateTime(scan.scannedAt)}</span>
+                         <span className="font-bold text-text-primary truncate">{scan.registration?.full_name || 'Desconocido'}</span>
+                         <span className="text-xs text-text-secondary truncate">{formatDateTime(scan.scannedAt)}</span>
                        </div>
                     </div>
                     <ChevronRight size={18} className="text-[#303538] shrink-0" />
                   </div>
                 )) : (
-                  <div className="flex flex-col items-center justify-center py-10 text-[#929A9D]">
+                  <div className="flex flex-col items-center justify-center py-10 text-text-secondary">
                      <History size={32} className="mb-3 opacity-50" />
-                     <span className="text-sm font-medium text-[#F4F6F5]">No hay escaneos recientes</span>
+                     <span className="text-sm font-medium text-text-primary">No hay escaneos recientes</span>
                      <span className="text-xs opacity-70 mt-1">Los escaneos aparecerán aquí.</span>
                   </div>
                 )}
@@ -617,7 +617,7 @@ export default function StaffScannerPage() {
         className="max-w-md w-full !p-0 overflow-hidden flex flex-col max-h-[90dvh] !bg-[#111] border border-white/10 rounded-2xl shadow-2xl shadow-black/80"
       >
         {selectedParticipant && (
-          <div className="flex flex-col h-full relative bg-[#111] w-full">
+          <div className="flex flex-col h-full relative bg-background w-full">
             {/* Premium Ticket Header */}
             <div className={`p-6 relative overflow-hidden ${selectedParticipant.checked_in ? 'bg-gradient-to-br from-green-600 to-green-900' : 'bg-gradient-to-br from-brand-primary to-blue-900'}`}>
                <div className="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-white via-transparent to-transparent" />
@@ -648,13 +648,13 @@ export default function StaffScannerPage() {
             </div>
             
             {/* Ticket Dashed Separator */}
-            <div className="relative h-4 bg-[#111]">
+            <div className="relative h-4 bg-background">
                <div className="absolute top-1/2 left-0 right-0 h-[2px] -translate-y-1/2 border-t-2 border-dashed border-white/20"></div>
                <div className="absolute top-1/2 left-0 w-4 h-4 bg-black/80 rounded-full -translate-x-1/2 -translate-y-1/2"></div>
                <div className="absolute top-1/2 right-0 w-4 h-4 bg-black/80 rounded-full translate-x-1/2 -translate-y-1/2"></div>
             </div>
             
-            <div className="flex-1 overflow-y-auto p-6 bg-[#111] flex flex-col gap-6">
+            <div className="flex-1 overflow-y-auto p-6 bg-background flex flex-col gap-6">
                <div className="flex flex-col gap-3">
                  <div className="flex items-center justify-between p-4 bg-white/5 text-white rounded-xl border border-white/10 shadow-inner">
                     <div className="flex flex-col">

@@ -35,7 +35,7 @@ export default function Payments() {
       <section className="mb-8">
         <h3 className="text-xl font-bold text-text-primary mb-4">Métodos de Pago</h3>
         <Card className="flex items-center gap-4 p-5">
-          <div className="bg-surface-overlay p-3 rounded-xl text-brand-primary">
+          <div className="bg-surface p-3 rounded-xl text-brand-primary">
             <CreditCard size={24} />
           </div>
           <div>
@@ -63,7 +63,7 @@ export default function Payments() {
             payments.map((p, i) => (
               <Card key={i} className="flex items-center justify-between p-4">
                 <div className="flex items-center gap-4">
-                  <div className="p-2 bg-surface-overlay rounded-lg text-text-secondary">
+                  <div className="p-2 bg-surface rounded-lg text-text-secondary">
                     <Receipt size={20} />
                   </div>
                   <div>

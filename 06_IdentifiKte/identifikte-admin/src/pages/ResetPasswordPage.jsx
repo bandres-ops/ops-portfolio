@@ -45,7 +45,7 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen flex bg-surface-base font-sans selection:bg-brand-primary/30 text-text-primary">
+    <div className="min-h-screen flex bg-background font-sans selection:bg-brand-primary/30 text-text-primary">
       <SEO 
         title="Restablecer Contraseña | IDENTIFIKTE" 
         description="Establece tu nueva contraseña de IDENTIFIKTE" 
@@ -55,7 +55,7 @@ export default function ResetPasswordPage() {
       {/* Panel Izquierdo (Branding - Oculto en Mobile) */}
       <div className="hidden lg:flex lg:w-5/12 xl:w-1/2 flex-col justify-between relative overflow-hidden p-10 xl:p-16 z-0">
         {/* Fondo Decorativo Sutil (Datos/Eventos) */}
-        <div className="absolute inset-0 z-[-1] pointer-events-none overflow-hidden bg-[#102A25]">
+        <div className="absolute inset-0 z-[-1] pointer-events-none overflow-hidden bg-header">
           {/* Trama abstracta de red/nodos */}
           <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" className="absolute inset-0 opacity-[0.04]">
             <defs>
@@ -91,15 +91,15 @@ export default function ResetPasswordPage() {
             className="w-[220px] md:w-[280px] h-auto object-contain origin-left relative z-0 pointer-events-none mb-6"
             style={{ filter: 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.24))' }}
           />
-          <h2 className="relative z-10 text-[30px] xl:text-[34px] font-[700] tracking-tight text-[#F4F6F5] leading-snug mb-4 max-w-[430px]">
+          <h2 className="relative z-10 text-[30px] xl:text-[34px] font-[700] tracking-tight text-text-primary leading-snug mb-4 max-w-[430px]">
             Gestioná tus eventos y operaciones desde un solo lugar.
           </h2>
-          <p className="text-[15px] xl:text-[16px] text-[#929A9D] max-w-[430px] leading-relaxed">
+          <p className="text-[15px] xl:text-[16px] text-text-secondary max-w-[430px] leading-relaxed">
             Una plataforma integral para controlar accesos, asistentes, métricas y finanzas.
           </p>
         </div>
 
-        <div className="relative z-10 text-sm font-medium text-text-tertiary">
+        <div className="relative z-10 text-sm font-medium text-text-muted">
           © {new Date().getFullYear()} IdentifiKte. Todos los derechos reservados.
         </div>
       </div>
@@ -128,7 +128,7 @@ export default function ResetPasswordPage() {
 
           {success ? (
             <div className="flex flex-col items-center text-center mt-2 space-y-4">
-              <div className="w-16 h-16 bg-semantic-success/10 text-semantic-success rounded-full flex items-center justify-center mb-2">
+              <div className="w-16 h-16 bg-semantic-success/10 text-success rounded-full flex items-center justify-center mb-2">
                 <CheckCircle2 size={32} />
               </div>
               <h3 className="text-lg font-bold text-text-primary">Contraseña actualizada</h3>
@@ -145,7 +145,7 @@ export default function ResetPasswordPage() {
           ) : (
             <form onSubmit={handleSubmit} className="space-y-5">
               {!token ? (
-                <div className="p-3 text-[13px] text-semantic-error bg-semantic-error/10 border border-semantic-error/20 rounded-lg font-medium">
+                <div className="p-3 text-[13px] text-danger bg-semantic-error/10 border border-semantic-error/20 rounded-lg font-medium">
                   El enlace de recuperación no es válido o está incompleto. Pedí uno nuevo.
                 </div>
               ) : (
@@ -161,7 +161,7 @@ export default function ResetPasswordPage() {
                         placeholder="Al menos 8 caracteres"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        className="w-full h-12 bg-surface-input border border-border-input rounded-[10px] px-4 pr-12 text-[15px] text-text-primary placeholder:text-text-tertiary focus:outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary transition-colors"
+                        className="w-full h-12 bg-input-background border border-border rounded-[10px] px-4 pr-12 text-[15px] text-text-primary placeholder:text-text-tertiary focus:outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary transition-colors"
                         required
                         minLength={8}
                         autoFocus
@@ -169,7 +169,7 @@ export default function ResetPasswordPage() {
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        className="absolute inset-y-0 right-0 flex items-center pr-4 text-text-tertiary hover:text-text-primary transition-colors focus:outline-none"
+                        className="absolute inset-y-0 right-0 flex items-center pr-4 text-text-muted hover:text-text-primary transition-colors focus:outline-none"
                       >
                         {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                       </button>
@@ -187,14 +187,14 @@ export default function ResetPasswordPage() {
                         placeholder="Repetí la contraseña"
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
-                        className="w-full h-12 bg-surface-input border border-border-input rounded-[10px] px-4 pr-12 text-[15px] text-text-primary placeholder:text-text-tertiary focus:outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary transition-colors"
+                        className="w-full h-12 bg-input-background border border-border rounded-[10px] px-4 pr-12 text-[15px] text-text-primary placeholder:text-text-tertiary focus:outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary transition-colors"
                         required
                         minLength={8}
                       />
                       <button
                         type="button"
                         onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                        className="absolute inset-y-0 right-0 flex items-center pr-4 text-text-tertiary hover:text-text-primary transition-colors focus:outline-none"
+                        className="absolute inset-y-0 right-0 flex items-center pr-4 text-text-muted hover:text-text-primary transition-colors focus:outline-none"
                       >
                         {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                       </button>
@@ -204,7 +204,7 @@ export default function ResetPasswordPage() {
               )}
 
               {error && (
-                <div className="p-3 text-[13px] text-semantic-error bg-semantic-error/10 border border-semantic-error/20 rounded-lg mt-2 font-medium">
+                <div className="p-3 text-[13px] text-danger bg-semantic-error/10 border border-semantic-error/20 rounded-lg mt-2 font-medium">
                   {error}
                 </div>
               )}
@@ -230,7 +230,7 @@ export default function ResetPasswordPage() {
           )}
 
           <div className="mt-12 lg:hidden text-center">
-            <p className="text-[12px] text-text-tertiary font-medium">
+            <p className="text-[12px] text-text-muted font-medium">
               <BrandLogo /> · Gestión inteligente de eventos
             </p>
           </div>

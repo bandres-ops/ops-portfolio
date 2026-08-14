@@ -31,7 +31,7 @@ export default function EventDetail() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-surface-base p-6 pb-24">
+      <div className="min-h-screen bg-background p-6 pb-24">
         <Skeleton className="h-[300px] w-full mb-6 rounded-3xl" />
         <Skeleton className="h-10 w-4/5 mb-4 rounded-xl" />
         <Skeleton className="h-5 w-3/5 mb-8 rounded-lg" />
@@ -45,10 +45,10 @@ export default function EventDetail() {
 
   if (!event) {
     return (
-      <div className="min-h-screen bg-surface-base p-6 flex flex-col">
+      <div className="min-h-screen bg-background p-6 flex flex-col">
         <button 
           onClick={() => navigate(-1)} 
-          className="self-start p-3 bg-surface-overlay hover:bg-surface-sunken text-text-primary rounded-full transition-colors mb-6"
+          className="self-start p-3 bg-surface hover:bg-surface-sunken text-text-primary rounded-full transition-colors mb-6"
         >
           <ArrowLeft size={24} />
         </button>
@@ -60,7 +60,7 @@ export default function EventDetail() {
   }
 
   return (
-    <div className="min-h-screen bg-surface-base pb-[90px]">
+    <div className="min-h-screen bg-background pb-[90px]">
       <div 
         className="relative h-[300px] bg-cover bg-center" 
         style={{ backgroundImage: `linear-gradient(to bottom, rgba(0,0,0,0.3), var(--color-surface-base)), url(${event.settings?.coverImage || 'https://images.unsplash.com/photo-1540039155732-68ee23e15b51?auto=format&fit=crop&q=80&w=800'})` }}
@@ -76,7 +76,7 @@ export default function EventDetail() {
 
       <div className="p-6 -mt-10 relative z-10">
           <div className="animate-in fade-in duration-300">
-            <span className="inline-block bg-semantic-success/20 text-semantic-success px-3 py-1 rounded-full text-xs font-bold tracking-wider uppercase mb-2">
+            <span className="inline-block bg-semantic-success/20 text-success px-3 py-1 rounded-full text-xs font-bold tracking-wider uppercase mb-2">
               ACTIVO
             </span>
             <h1 className="text-3xl font-bold text-text-primary mb-4">{event.name}</h1>

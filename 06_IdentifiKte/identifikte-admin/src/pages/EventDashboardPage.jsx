@@ -328,9 +328,9 @@ export default function EventDashboardPage() {
   const activeAddonLabel = addonFilterOptions.find(o => o.filterKey === filterAddon)?.label;
 
   return (
-    <div className="flex h-screen bg-surface-base relative page-transition-enter overflow-hidden">
+    <div className="flex h-screen bg-background relative page-transition-enter overflow-hidden">
       {/* Brand petrol top banner */}
-      <div className="absolute top-0 left-0 right-0 h-[240px] bg-brand-petrol pointer-events-none z-0 border-b border-border-default" />
+      <div className="absolute top-0 left-0 right-0 h-[240px] bg-header pointer-events-none z-0 border-b border-border" />
       <Sidebar eventId={eventId} />
       <main className="flex-1 min-w-0 p-5 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
         
@@ -352,8 +352,8 @@ export default function EventDashboardPage() {
                   />
                   <Button
                     variant="secondary"
-                    className="h-11 px-4 gap-2 bg-[#25292B] border-[#303538] text-[#F4F6F5] hover:bg-[#303538] transition-all rounded-lg font-medium border"
-                    leftIcon={<Upload size={18} className="text-[#929A9D]" />}
+                    className="h-11 px-4 gap-2 bg-input-background border-border text-text-primary hover:bg-[#303538] transition-all rounded-lg font-medium border"
+                    leftIcon={<Upload size={18} className="text-text-secondary" />}
                     onClick={() => fileInputRef.current?.click()}
                     isLoading={isUploading}
                     disabled={isUploading || Boolean(exportingKey)}
@@ -376,11 +376,11 @@ export default function EventDashboardPage() {
                     </Button>
                   }
                 >
-                  <div className="px-3 py-2 text-xs font-bold text-text-tertiary uppercase tracking-wider">Inscripciones</div>
+                  <div className="px-3 py-2 text-xs font-bold text-text-muted uppercase tracking-wider">Inscripciones</div>
                   <DropdownItem icon={<FileText size={16} />} onClick={() => handleExport('registrations', 'csv')}>Exportar CSV</DropdownItem>
                   <DropdownItem icon={<FileSpreadsheet size={16} />} onClick={() => handleExport('registrations', 'xlsx')}>Exportar XLSX</DropdownItem>
                   <div className="h-px bg-border-subtle my-1"></div>
-                  <div className="px-3 py-2 text-xs font-bold text-text-tertiary uppercase tracking-wider">Pagos Completados</div>
+                  <div className="px-3 py-2 text-xs font-bold text-text-muted uppercase tracking-wider">Pagos Completados</div>
                   <DropdownItem icon={<FileText size={16} />} onClick={() => handleExport('payments', 'csv', { status: 'paid' })}>Exportar CSV</DropdownItem>
                   <DropdownItem icon={<FileSpreadsheet size={16} />} onClick={() => handleExport('payments', 'xlsx', { status: 'paid' })}>Exportar XLSX</DropdownItem>
                 </DropdownMenu>
@@ -408,17 +408,17 @@ export default function EventDashboardPage() {
         )}
 
         {/* ── Toolbar & Filters ── */}
-        <div className="bg-surface-overlay border border-border-default rounded-xl overflow-hidden mb-8">
+        <div className="bg-surface border border-border rounded-xl overflow-hidden mb-8">
           <div className="p-4 border-b border-border-subtle flex flex-col md:flex-row md:items-center gap-4 justify-between bg-surface-elevated">
             
             {/* Status Tabs (Desktop) */}
-            <div className="hidden md:flex bg-surface-input p-1 rounded-lg border border-border-default overflow-x-auto">
+            <div className="hidden md:flex bg-input-background p-1 rounded-lg border border-border overflow-x-auto">
               {[['', 'Todos'], ...(stats && Number(stats.event_price) > 0 ? [['paid', 'Pagados'], ['pending', 'Pendientes'], ['failed', 'Fallidos'], ['manual_approved', 'Aprobados manuales']] : [])].map(([val, lbl]) => (
                 <button
                   key={val}
                   className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors duration-150 ${
                     filterStatus === val 
-                      ? 'bg-surface-overlay text-text-primary shadow-sm border border-border-strong' 
+                      ? 'bg-surface text-text-primary shadow-sm border border-border' 
                       : 'text-text-secondary hover:text-text-primary hover:bg-surface-overlay/50 border border-transparent'
                   }`}
                   onClick={() => setFilterStatus(val)}
@@ -435,14 +435,14 @@ export default function EventDashboardPage() {
                   placeholder="Buscar por nombre o email..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  leftIcon={<Search size={18} className="text-[#929A9D]" />}
-                  className="bg-[#151719] border-[#303538] focus:border-[#00E887] text-[#F4F6F5] h-11"
+                  leftIcon={<Search size={18} className="text-text-secondary" />}
+                  className="bg-background border-border focus:border-[#00E887] text-text-primary h-11"
                 />
               </div>
               <Button 
                 variant="secondary" 
-                className={`shrink-0 h-11 px-4 gap-2 transition-all rounded-[10px] font-medium border ${isFilterDrawerOpen ? 'bg-[#303538] border-[#303538] text-white shadow-inner' : 'bg-[#25292B] border-[#303538] text-[#F4F6F5] hover:bg-[#303538]'}`}
-                leftIcon={<SlidersHorizontal size={18} className={isFilterDrawerOpen ? "text-[#00E887]" : "text-[#929A9D]"} />}
+                className={`shrink-0 h-11 px-4 gap-2 transition-all rounded-[10px] font-medium border ${isFilterDrawerOpen ? 'bg-[#303538] border-border text-white shadow-inner' : 'bg-input-background border-border text-text-primary hover:bg-[#303538]'}`}
+                leftIcon={<SlidersHorizontal size={18} className={isFilterDrawerOpen ? "text-brand-primary" : "text-text-secondary"} />}
                 onClick={() => setIsFilterDrawerOpen(true)}
               >
                 Filtros {((filterStatus ? 1 : 0) + (filterAddon ? 1 : 0)) > 0 ? `(${((filterStatus ? 1 : 0) + (filterAddon ? 1 : 0))})` : ''}
@@ -452,8 +452,8 @@ export default function EventDashboardPage() {
 
           {/* Active Filters Bar (if any) */}
           {(filterStatus || filterAddon) && (
-            <div className="px-5 py-3 border-b border-border-subtle bg-surface-base flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium text-text-tertiary uppercase tracking-wider mr-2">Filtros activos:</span>
+            <div className="px-5 py-3 border-b border-border-subtle bg-background flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium text-text-muted uppercase tracking-wider mr-2">Filtros activos:</span>
               {filterStatus && (
                 <FilterChip label="Estado" value={getStatusLabel(filterStatus)} onRemove={() => setFilterStatus('')} />
               )}
@@ -461,7 +461,7 @@ export default function EventDashboardPage() {
                 <FilterChip label="Adicional" value={activeAddonLabel} onRemove={() => setFilterAddon('')} />
               )}
               <button 
-                className="text-xs text-brand-green hover:text-brand-green/80 font-medium ml-2"
+                className="text-xs text-brand-primary hover:text-brand-green/80 font-medium ml-2"
                 onClick={() => { setFilterStatus(''); setFilterAddon(''); }}
               >
                 Limpiar todos
@@ -470,13 +470,13 @@ export default function EventDashboardPage() {
           )}
 
           {/* ── Table ── */}
-          <div className="p-0 overflow-x-auto bg-surface-base" style={{ minHeight: '400px' }}>
+          <div className="p-0 overflow-x-auto bg-background" style={{ minHeight: '400px' }}>
             {loading && filteredRegistrations.length === 0 ? (
               <div className="p-6">
                 <TableSkeleton rows={6} columns={hasTicketType ? 8 : 7} />
               </div>
             ) : loadError ? (
-              <div className="flex flex-col items-center justify-center h-64 text-semantic-error">
+              <div className="flex flex-col items-center justify-center h-64 text-danger">
                 <AlertCircle size={32} className="mb-4 text-semantic-error/70" />
                 <p className="mb-4 font-medium text-text-primary">{loadError}</p>
                 <Button variant="secondary" onClick={() => void fetchData()} leftIcon={<RefreshCw size={15} />}>
@@ -497,15 +497,15 @@ export default function EventDashboardPage() {
                 style={{ height: 'calc(100vh - 350px)' }}
               >
                 <table className="w-full text-sm text-left border-collapse table-fixed">
-                  <thead className="sticky top-0 bg-surface-overlay z-10 shadow-sm">
+                  <thead className="sticky top-0 bg-surface z-10 shadow-sm">
                     <tr>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap w-[40%] md:w-[20%]">Nombre</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap hidden md:table-cell w-[20%]">Contacto</th>
-                      {hasTicketType && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap hidden lg:table-cell w-[12%]">Tipo</th>}
-                      {stats && Number(stats.event_price) > 0 && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap hidden md:table-cell w-[10%]">Estado</th>}
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap text-center hidden md:table-cell w-[8%]">Check-in</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap hidden xl:table-cell w-[10%]">Fecha</th>
-                      {showActions && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap text-right w-[60%] md:w-[20%] md:min-w-[200px]">Acciones</th>}
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap w-[40%] md:w-[20%]">Nombre</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden md:table-cell w-[20%]">Contacto</th>
+                      {hasTicketType && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden lg:table-cell w-[12%]">Tipo</th>}
+                      {stats && Number(stats.event_price) > 0 && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden md:table-cell w-[10%]">Estado</th>}
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap text-center hidden md:table-cell w-[8%]">Check-in</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden xl:table-cell w-[10%]">Fecha</th>
+                      {showActions && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap text-right w-[60%] md:w-[20%] md:min-w-[200px]">Acciones</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -535,7 +535,7 @@ export default function EventDashboardPage() {
                           </td>
                           <td className="px-5 py-4 hidden md:table-cell">
                             <div className="text-sm text-text-primary">{reg.email}</div>
-                            {reg.phone && <div className="text-xs text-text-tertiary mt-0.5">{reg.phone}</div>}
+                            {reg.phone && <div className="text-xs text-text-muted mt-0.5">{reg.phone}</div>}
                           </td>
                           {hasTicketType && (
                             <td className="px-5 py-4 hidden lg:table-cell">
@@ -549,8 +549,8 @@ export default function EventDashboardPage() {
                           )}
                           <td className="px-5 py-4 text-center hidden md:table-cell">
                             {reg.checked_in
-                              ? <div className="inline-flex bg-semantic-success/10 text-semantic-success p-1 rounded-full"><CheckCircle size={16} /></div>
-                              : <span className="text-text-tertiary text-xs font-medium">-</span>}
+                              ? <div className="inline-flex bg-semantic-success/10 text-success p-1 rounded-full"><CheckCircle size={16} /></div>
+                              : <span className="text-text-muted text-xs font-medium">-</span>}
                           </td>
                           <td className="px-5 py-4 text-text-secondary hidden xl:table-cell">
                             {new Date(reg.created_at).toLocaleDateString('es-AR')}
@@ -561,10 +561,10 @@ export default function EventDashboardPage() {
                                 <Button
                                   variant="secondary"
                                   size="compact"
-                                  className="gap-2 bg-[#25292B] hover:bg-[#303538] border-[#303538] text-[#F4F6F5] shadow-sm transition-all rounded-[8px] h-9 px-3.5"
+                                  className="gap-2 bg-input-background hover:bg-[#303538] border-border text-text-primary shadow-sm transition-all rounded-[8px] h-9 px-3.5"
                                   onClick={() => setDetailsTarget(reg)}
                                 >
-                                  <Eye size={15} className="text-[#929A9D]" />
+                                  <Eye size={15} className="text-text-secondary" />
                                   <span className="hidden lg:inline text-[13px] font-semibold">Detalles</span>
                                 </Button>
                                 {reg.payment_status !== 'paid' && (
@@ -583,7 +583,7 @@ export default function EventDashboardPage() {
                                   <Button
                                     variant="outline"
                                     size="compact"
-                                    className="gap-2 bg-[#25292B] hover:bg-[#00E887]/10 border-[#303538] hover:border-[#00E887]/40 text-[#F4F6F5] hover:text-[#00E887] transition-all shadow-sm rounded-[8px] h-9 px-3.5"
+                                    className="gap-2 bg-input-background hover:bg-[#00E887]/10 border-border hover:border-[#00E887]/40 text-text-primary hover:text-[#00E887] transition-all shadow-sm rounded-[8px] h-9 px-3.5"
                                     onClick={() => handleRequestResendQr(reg)}
                                     isLoading={resendingId === reg.id}
                                   >
@@ -593,7 +593,7 @@ export default function EventDashboardPage() {
                                 )}
                                 <DropdownMenu
                                   trigger={
-                                    <Button variant="secondary" size="compact" className="h-9 w-9 p-0 rounded-[8px] bg-[#25292B] hover:bg-[#303538] border-[#303538] text-[#929A9D] flex items-center justify-center">
+                                    <Button variant="secondary" size="compact" className="h-9 w-9 p-0 rounded-[8px] bg-input-background hover:bg-[#303538] border-border text-text-secondary flex items-center justify-center">
                                       <MoreVertical size={16} />
                                     </Button>
                                   }
@@ -603,7 +603,7 @@ export default function EventDashboardPage() {
                                   )}
                                   {reg.payment_status !== 'failed' && (
                                     <DropdownItem icon={<XCircle size={16} />} onClick={() => setRejectTarget(reg)}>
-                                      <span className="text-semantic-error">Rechazar</span>
+                                      <span className="text-danger">Rechazar</span>
                                     </DropdownItem>
                                   )}
                                 </DropdownMenu>
@@ -624,7 +624,7 @@ export default function EventDashboardPage() {
           
           {/* Pagination */}
           {paginationInfo.pages > 1 && (
-            <div className="flex items-center justify-between px-5 py-3 border-t border-border-default bg-surface-elevated">
+            <div className="flex items-center justify-between px-5 py-3 border-t border-border bg-surface-elevated">
               <div className="text-xs text-text-secondary">
                 Mostrando <span className="font-semibold text-text-primary">{registrations.length}</span> de <span className="font-semibold text-text-primary">{paginationInfo.total}</span>
               </div>
@@ -657,7 +657,7 @@ export default function EventDashboardPage() {
               <select
                 value={filterStatus}
                 onChange={(e) => setFilterStatus(e.target.value)}
-                className="w-full bg-surface-input border border-border-input rounded-[10px] px-3.5 py-2.5 text-sm text-text-primary focus:outline-none focus:border-brand-green focus:ring-1 focus:ring-brand-green/30"
+                className="w-full bg-input-background border border-border rounded-[10px] px-3.5 py-2.5 text-sm text-text-primary focus:outline-none focus:border-brand-green focus:ring-1 focus:ring-brand-green/30"
               >
                 <option value="">Todos los estados</option>
                 <option value="paid">Pagados</option>
@@ -674,7 +674,7 @@ export default function EventDashboardPage() {
               <select
                 value={filterAddon}
                 onChange={(e) => setFilterAddon(e.target.value)}
-                className="w-full bg-surface-input border border-border-input rounded-[10px] px-3.5 py-2.5 text-sm text-text-primary focus:outline-none focus:border-brand-green focus:ring-1 focus:ring-brand-green/30"
+                className="w-full bg-input-background border border-border rounded-[10px] px-3.5 py-2.5 text-sm text-text-primary focus:outline-none focus:border-brand-green focus:ring-1 focus:ring-brand-green/30"
               >
                 <option value="">Todos los adicionales</option>
                 {addonFilterOptions.map(opt => (
@@ -713,12 +713,12 @@ export default function EventDashboardPage() {
                 value={rejectNotes}
                 onChange={(e) => setRejectNotes(e.target.value)}
                 placeholder="Ej: Pago no recibido, spam..."
-                className="w-full h-24 bg-surface-input border border-border-input rounded-xl px-4 py-3 text-sm text-text-primary focus:outline-none focus:border-brand-green focus:ring-1 focus:ring-brand-green/30 resize-none"
+                className="w-full h-24 bg-input-background border border-border rounded-xl px-4 py-3 text-sm text-text-primary focus:outline-none focus:border-brand-green focus:ring-1 focus:ring-brand-green/30 resize-none"
               />
             </div>
             <div className="flex justify-end gap-3 pt-2">
               <Button type="button" variant="ghost" onClick={() => { setRejectTarget(null); setRejectNotes(''); }}>Cancelar</Button>
-              <Button type="submit" variant="primary" className="bg-semantic-error hover:bg-semantic-error/90 text-white border-none" isLoading={isRejecting}>Rechazar Inscripción</Button>
+              <Button type="submit" variant="primary" className="bg-danger hover:bg-semantic-error/90 text-white border-none" isLoading={isRejecting}>Rechazar Inscripción</Button>
             </div>
           </form>
         </Dialog>
@@ -729,7 +729,7 @@ export default function EventDashboardPage() {
           title="Editar Correo del Participante"
         >
           <form onSubmit={handleEditEmail} className="space-y-4">
-            <div className="p-3 bg-semantic-info/10 text-semantic-info rounded-lg text-sm border border-semantic-info/20 mb-4">
+            <div className="p-3 bg-semantic-info/10 text-info rounded-lg text-sm border border-semantic-info/20 mb-4">
               <strong>Atención:</strong> Si esta inscripción ya estaba pagada, se enviará el código QR automáticamente al nuevo correo ingresado.
             </div>
             <div className="space-y-2">

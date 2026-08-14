@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 260 300" role="img" aria-labelledby="title desc">
+  <title id="title">Isotipo de Identifikte</title>
+  <desc id="desc">Una persona y una letra i enmarcadas por una puerta de acceso.</desc>
+  <g fill="#12C981">
+    <circle cx="130" cy="67" r="27"/>
+    <rect x="108" y="105" width="44" height="126" rx="22"/>
+    <path d="M28 81c0-9 10-14 18-9l52 31v125l-52 31c-8 5-18-1-18-10V81Z"/>
+    <path d="M232 81c0-9-10-14-18-9l-52 31v125l52 31c8 5 18-1 18-10V81Z"/>
+  </g>
+</svg>

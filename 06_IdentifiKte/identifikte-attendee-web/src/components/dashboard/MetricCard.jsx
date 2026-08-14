@@ -3,13 +3,13 @@ import { cn } from '../../utils/cn';
 import { cva } from 'class-variance-authority';
 
 const metricVariants = cva(
-  "flex flex-col col-span-4 md:col-span-2 lg:col-span-3 gap-1 p-4 rounded-8 border bg-surface-base shadow-1 transition-colors duration-fast",
+  "flex flex-col col-span-4 md:col-span-2 lg:col-span-3 gap-1 p-4 rounded-8 border bg-background shadow-1 transition-colors duration-fast",
   {
     variants: {
       variant: {
         default: "border-border-subtle text-text-primary",
         critical: "border-state-error/30 bg-state-error/5 text-state-error",
-        neutral: "border-border-default bg-surface-overlay text-text-secondary",
+        neutral: "border-border bg-surface text-text-secondary",
       }
     },
     defaultVariants: {
@@ -36,7 +36,7 @@ export const MetricCard = memo(({ title, value, delta, variant, sparkline: Spark
   return (
     <div className={cn(metricVariants({ variant, className }))}>
       <div className="flex items-center justify-between">
-        <span className="text-12 font-medium text-text-tertiary truncate">{title}</span>
+        <span className="text-12 font-medium text-text-muted truncate">{title}</span>
         {delta !== undefined && (
           <span className={cn("text-12 font-medium flex items-center gap-1", 
             delta > 0 ? "text-state-success" : delta < 0 ? "text-state-error" : "text-text-secondary"

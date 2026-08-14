@@ -5,7 +5,7 @@ export const DashboardLayout = ({ sidebar, children, className }) => {
   return (
     <div className="flex h-screen w-full bg-surface-sunken overflow-hidden text-text-primary">
       {/* Sidebar fixed structural container */}
-      <aside className="w-[280px] shrink-0 border-r border-border-subtle bg-surface-base h-full flex flex-col z-content">
+      <aside className="w-[280px] shrink-0 border-r border-border-subtle bg-background h-full flex flex-col z-content">
         {sidebar}
       </aside>
 

@@ -2,8 +2,8 @@ import { forwardRef } from 'react';
 
 export const Card = forwardRef(
   ({ className = '', elevated = false, hover = false, flush = false, ...props }, ref) => {
-    const baseClasses = 'rounded-xl border bg-surface-overlay text-text-primary overflow-hidden';
-    const borderClasses = 'border-border-default';
+    const baseClasses = 'rounded-xl border bg-surface text-text-primary overflow-hidden';
+    const borderClasses = 'border-border';
     const hoverClasses = hover ? 'hover:bg-surface-hover hover:border-border-strong transition-colors duration-150 cursor-pointer' : '';
     const paddingClasses = flush ? '' : '';
 

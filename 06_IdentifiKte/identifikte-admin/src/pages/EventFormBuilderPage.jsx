@@ -270,9 +270,9 @@ export default function EventFormBuilderPage() {
 
   if (loading) {
     return (
-      <div className="flex h-screen bg-surface-base relative">
+      <div className="flex h-screen bg-background relative">
       {/* Brand petrol top banner */}
-      <div className="absolute top-0 left-0 right-0 h-[240px] bg-brand-petrol pointer-events-none z-0 border-b border-border-default" />
+      <div className="absolute top-0 left-0 right-0 h-[240px] bg-header pointer-events-none z-0 border-b border-border" />
         <Sidebar eventId={eventId} />
         <main className="flex-1 min-w-0 p-4 md:p-8 flex items-center justify-center">
           <PageLoader text="Cargando constructor..." />
@@ -283,10 +283,10 @@ export default function EventFormBuilderPage() {
 
   if (error && !schema) {
     return (
-      <div className="flex h-screen bg-surface-base">
+      <div className="flex h-screen bg-background">
         <Sidebar eventId={eventId} />
         <main className="flex-1 min-w-0 p-4 md:p-8 flex items-center justify-center">
-          <div className="flex items-center gap-3 px-6 py-4 bg-semantic-error/10 text-semantic-error border border-semantic-error/30 rounded-xl font-medium">
+          <div className="flex items-center gap-3 px-6 py-4 bg-semantic-error/10 text-danger border border-semantic-error/30 rounded-xl font-medium">
             <AlertCircle size={20} /> {error}
           </div>
         </main>
@@ -297,18 +297,18 @@ export default function EventFormBuilderPage() {
   const activeSection = schema.sections[previewSectionIndex] || schema.sections[0];
 
   return (
-    <div className="flex h-screen bg-surface-base page-transition-enter relative overflow-hidden">
+    <div className="flex h-screen bg-background page-transition-enter relative overflow-hidden">
       
       {/* Checkout Config Modal */}
       {showPaymentConfig && (
         <div className="fixed inset-0 z-[60] bg-surface-overlay/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl bg-surface-elevated rounded-2xl p-6 sm:p-8 shadow-2xl flex flex-col border border-border-default">
+          <div className="w-full max-w-2xl bg-surface-elevated rounded-2xl p-6 sm:p-8 shadow-2xl flex flex-col border border-border">
             <div className="flex items-start justify-between gap-4 mb-6">
               <div>
                 <span className="block text-xs font-bold uppercase tracking-widest text-brand-primary mb-1">Pago</span>
                 <h3 className="text-xl font-bold text-text-primary">Configuración de Pagos</h3>
               </div>
-              <button onClick={() => setShowPaymentConfig(false)} className="text-text-tertiary hover:text-text-primary p-2">
+              <button onClick={() => setShowPaymentConfig(false)} className="text-text-muted hover:text-text-primary p-2">
                 <X size={20} />
               </button>
             </div>
@@ -317,15 +317,15 @@ export default function EventFormBuilderPage() {
               <div className="flex flex-col gap-2">
                 <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Instrucciones de depósito (CBU, Alias, Banco)</label>
                 <textarea
-                  className="w-full min-h-[120px] p-3 rounded-xl border border-border-input bg-surface-input text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary resize-y text-sm"
+                  className="w-full min-h-[120px] p-3 rounded-xl border border-border bg-input-background text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary resize-y text-sm"
                   value={schema.paymentInfo || ''}
                   onChange={(e) => setSchema({ ...schema, paymentInfo: e.target.value })}
                   placeholder="Ej: Transferir a CBU 123... Alias: mi.evento"
                 />
-                <small className="text-[11px] text-text-tertiary">Estas instrucciones aparecerán automáticamente al final del formulario si el total a pagar es mayor a $0.</small>
+                <small className="text-[11px] text-text-muted">Estas instrucciones aparecerán automáticamente al final del formulario si el total a pagar es mayor a $0.</small>
               </div>
               
-              <div className="flex justify-end pt-4 border-t border-border-default">
+              <div className="flex justify-end pt-4 border-t border-border">
                 <Button variant="secondary" onClick={() => setShowPaymentConfig(false)}>Cerrar</Button>
               </div>
             </div>
@@ -385,10 +385,10 @@ export default function EventFormBuilderPage() {
           {/* LEFT: Builder */}
           <div className="flex flex-col gap-6" data-tour="step-5">
             {schema.sections.map((section, sIndex) => (
-              <div key={section.id} className="bg-surface-elevated border border-border-default rounded-xl overflow-hidden flex flex-col shadow-sm">
+              <div key={section.id} className="bg-surface-elevated border border-border rounded-xl overflow-hidden flex flex-col shadow-sm">
                 
                 {/* Section Header */}
-                <div className="flex items-start justify-between bg-surface-overlay border-b border-border-default p-4 sm:p-5 relative overflow-hidden group">
+                <div className="flex items-start justify-between bg-surface border-b border-border p-4 sm:p-5 relative overflow-hidden group">
                   <div className="absolute top-0 left-0 bottom-0 w-1.5 bg-brand-primary" />
                   <div className="flex-1 flex flex-col pl-3">
                     <input
@@ -398,7 +398,7 @@ export default function EventFormBuilderPage() {
                       onChange={(e) => updateSection(sIndex, { title: e.target.value })}
                       placeholder="Título de la sección"
                     />
-                    <div className="bg-surface-input border border-border-input rounded-lg overflow-hidden focus-within:ring-1 focus-within:ring-brand-primary focus-within:border-brand-primary transition-all">
+                    <div className="bg-input-background border border-border rounded-lg overflow-hidden focus-within:ring-1 focus-within:ring-brand-primary focus-within:border-brand-primary transition-all">
                       <ReactQuill
                         theme="snow"
                         value={section.description || ''}
@@ -419,7 +419,7 @@ export default function EventFormBuilderPage() {
                   {schema.sections.length > 1 && (
                     <button
                       type="button"
-                      className="p-2 ml-4 text-text-tertiary hover:text-semantic-error hover:bg-semantic-error/10 rounded-lg transition-colors opacity-0 group-hover:opacity-100 focus-within:opacity-100"
+                      className="p-2 ml-4 text-text-muted hover:text-semantic-error hover:bg-semantic-error/10 rounded-lg transition-colors opacity-0 group-hover:opacity-100 focus-within:opacity-100"
                       onClick={() => {
                         if (window.confirm('¿Estás seguro de eliminar esta sección por completo?')) removeSection(sIndex);
                       }}
@@ -431,7 +431,7 @@ export default function EventFormBuilderPage() {
                 </div>
 
                 {/* Field List */}
-                <div className="flex flex-col p-4 sm:p-5 bg-surface-base">
+                <div className="flex flex-col p-4 sm:p-5 bg-background">
                   <DndContext
                     sensors={sensors}
                     collisionDetection={closestCenter}
@@ -454,7 +454,7 @@ export default function EventFormBuilderPage() {
 
                   <button 
                     type="button" 
-                    className="flex items-center justify-center gap-2 p-3 mt-4 w-full border border-dashed border-border-default rounded-lg text-sm text-text-secondary font-medium hover:border-brand-primary hover:text-brand-primary hover:bg-brand-primary/5 transition-colors"
+                    className="flex items-center justify-center gap-2 p-3 mt-4 w-full border border-dashed border-border rounded-lg text-sm text-text-secondary font-medium hover:border-brand-primary hover:text-brand-primary hover:bg-brand-primary/5 transition-colors"
                     onClick={() => handleAddField(sIndex)}
                   >
                     <Plus size={16} /> Añadir campo
@@ -462,7 +462,7 @@ export default function EventFormBuilderPage() {
                 </div>
 
                 {/* Section Navigation */}
-                <div className="px-5 pb-5 bg-surface-base">
+                <div className="px-5 pb-5 bg-background">
                   <SectionNavigationEditor
                     navigation={section.navigation}
                     sections={schema.sections}
@@ -476,7 +476,7 @@ export default function EventFormBuilderPage() {
 
             <button 
               type="button" 
-              className="flex items-center justify-center gap-2 p-4 w-full bg-surface-elevated border border-dashed border-border-default rounded-xl text-sm text-text-primary font-semibold hover:border-brand-primary hover:text-brand-primary hover:bg-brand-primary/5 transition-colors shadow-sm"
+              className="flex items-center justify-center gap-2 p-4 w-full bg-surface-elevated border border-dashed border-border rounded-xl text-sm text-text-primary font-semibold hover:border-brand-primary hover:text-brand-primary hover:bg-brand-primary/5 transition-colors shadow-sm"
               onClick={addSection}
             >
               <Plus size={18} /> Añadir nueva sección
@@ -485,16 +485,16 @@ export default function EventFormBuilderPage() {
 
           {/* RIGHT: Real-time Preview */}
           <div className="lg:sticky lg:top-8 flex flex-col pb-12">
-            <div className="bg-surface-elevated border border-border-default rounded-xl overflow-hidden flex flex-col shadow-sm max-h-[calc(100vh-8rem)]">
+            <div className="bg-surface-elevated border border-border rounded-xl overflow-hidden flex flex-col shadow-sm max-h-[calc(100vh-8rem)]">
               
-              <div className="flex items-center justify-between p-4 bg-surface-overlay border-b border-border-subtle shrink-0">
+              <div className="flex items-center justify-between p-4 bg-surface border-b border-border-subtle shrink-0">
                 <h3 className="font-semibold text-text-primary text-sm m-0">Vista previa pública</h3>
                 <span className="inline-flex items-center px-2 py-0.5 bg-brand-primary/10 text-brand-primary text-[10px] font-bold uppercase tracking-wider rounded">
                   Sección {previewSectionIndex + 1} de {schema.sections.length}
                 </span>
               </div>
               
-              <div className="p-6 overflow-y-auto flex-1 bg-surface-base custom-scrollbar">
+              <div className="p-6 overflow-y-auto flex-1 bg-background custom-scrollbar">
                 {previewSectionIndex === 0 && (
                   <div className="flex flex-col items-center mb-8">
                     {coverUrl && (

@@ -73,7 +73,7 @@ export default function EditStaffModal({ staff, onClose, onSubmit, onResetPasswo
       className="max-w-3xl"
     >
       {submitError && (
-        <div className="flex items-center gap-2 p-3 mb-4 text-sm text-semantic-error bg-semantic-error/10 border border-semantic-error/20 rounded-md">
+        <div className="flex items-center gap-2 p-3 mb-4 text-sm text-danger bg-semantic-error/10 border border-semantic-error/20 rounded-md">
           <AlertCircle size={16} className="shrink-0" />
           <span>{submitError}</span>
         </div>
@@ -87,7 +87,7 @@ export default function EditStaffModal({ staff, onClose, onSubmit, onResetPasswo
             No volverá a mostrarse.
           </p>
           <div className="flex items-center gap-2 mt-1">
-            <code className="px-3 py-1.5 bg-surface-base border border-border-default rounded text-brand-primary font-mono text-base select-all">
+            <code className="px-3 py-1.5 bg-background border border-border rounded text-brand-primary font-mono text-base select-all">
               {newPassword}
             </code>
           </div>
@@ -138,7 +138,7 @@ export default function EditStaffModal({ staff, onClose, onSubmit, onResetPasswo
             <label htmlFor="edit-staff-role" className="text-sm font-medium text-text-primary">Rol del Evento</label>
             <select
               id="edit-staff-role"
-              className="w-full h-10 px-3 py-2 text-sm bg-surface-base border border-border-default rounded-md focus:outline-none focus:ring-2 focus:ring-brand-primary"
+              className="w-full h-10 px-3 py-2 text-sm bg-background border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-brand-primary"
               value={role}
               onChange={handleRoleChange}
               disabled={loading}
@@ -153,7 +153,7 @@ export default function EditStaffModal({ staff, onClose, onSubmit, onResetPasswo
             <label htmlFor="edit-staff-status" className="text-sm font-medium text-text-primary">Estado del Acceso</label>
             <select
               id="edit-staff-status"
-              className="w-full h-10 px-3 py-2 text-sm bg-surface-base border border-border-default rounded-md focus:outline-none focus:ring-2 focus:ring-brand-primary"
+              className="w-full h-10 px-3 py-2 text-sm bg-background border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-brand-primary"
               value={status}
               onChange={(e) => setStatus(e.target.value)}
               disabled={loading}

@@ -2,10 +2,10 @@ import { forwardRef } from 'react';
 
 export const Card = forwardRef(
   ({ className = '', elevated = false, ...props }, ref) => {
-    const baseClasses = 'rounded-xl border bg-surface-base text-text-primary overflow-hidden';
+    const baseClasses = 'rounded-xl border bg-background text-text-primary overflow-hidden';
     const elevationClasses = elevated
       ? 'shadow-md border-border-subtle bg-surface-elevated'
-      : 'shadow-sm border-border-default';
+      : 'shadow-sm border-border';
 
     return (
       <div ref={ref} className={`${baseClasses} ${elevationClasses} ${className}`} {...props} />

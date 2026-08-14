@@ -87,9 +87,9 @@ export default function CashlessVendorsPage() {
   };
 
   return (
-    <div className="flex h-screen bg-surface-base relative page-transition-enter overflow-hidden">
+    <div className="flex h-screen bg-background relative page-transition-enter overflow-hidden">
       {/* Brand petrol top banner */}
-      <div className="absolute top-0 left-0 right-0 h-[240px] bg-brand-petrol pointer-events-none z-0 border-b border-border-default" />
+      <div className="absolute top-0 left-0 right-0 h-[240px] bg-header pointer-events-none z-0 border-b border-border" />
       <Sidebar eventId={eventId} />
       <main className="flex-1 min-w-0 p-5 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
         
@@ -107,7 +107,7 @@ export default function CashlessVendorsPage() {
         <PageErrorBanner error={error} className="mb-8" />
 
         {/* Toolbar & Table */}
-        <div className="bg-surface-overlay border border-border-default rounded-xl overflow-hidden mb-8">
+        <div className="bg-surface border border-border rounded-xl overflow-hidden mb-8">
           
           <div className="p-4 border-b border-border-subtle bg-surface-elevated">
             <div className="w-full md:w-80">
@@ -121,7 +121,7 @@ export default function CashlessVendorsPage() {
             </div>
           </div>
 
-          <div className="bg-surface-base min-h-[400px]">
+          <div className="bg-background min-h-[400px]">
             {loading ? (
               <div className="p-6">
                 <TableSkeleton rows={5} columns={4} />
@@ -135,12 +135,12 @@ export default function CashlessVendorsPage() {
             ) : (
               <div className="overflow-x-auto w-full custom-scrollbar" style={{ maxHeight: 'calc(100vh - 350px)' }}>
                 <table className="w-full text-sm text-left border-collapse">
-                  <thead className="sticky top-0 bg-surface-overlay shadow-sm z-10">
+                  <thead className="sticky top-0 bg-surface shadow-sm z-10">
                     <tr>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap">Comercio</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap hidden sm:table-cell">Usuario (Email)</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap text-right">Ventas Totales</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border-default whitespace-nowrap text-right">Acciones</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap">Comercio</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden sm:table-cell">Usuario (Email)</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap text-right">Ventas Totales</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap text-right">Acciones</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border-subtle">
@@ -153,17 +153,17 @@ export default function CashlessVendorsPage() {
                             </div>
                             <div>
                               <div className="font-semibold text-text-primary mb-0.5">{vendor.name}</div>
-                              <div className="text-xs text-text-tertiary sm:hidden font-mono">{vendor.email}</div>
+                              <div className="text-xs text-text-muted sm:hidden font-mono">{vendor.email}</div>
                             </div>
                           </div>
                         </td>
                         <td className="px-5 py-4 hidden sm:table-cell">
-                          <div className="text-xs text-text-secondary font-mono bg-surface-input px-2 py-1 rounded-md inline-block">
+                          <div className="text-xs text-text-secondary font-mono bg-input-background px-2 py-1 rounded-md inline-block">
                             {vendor.email}
                           </div>
                         </td>
                         <td className="px-5 py-4 text-right">
-                          <span className="font-bold text-semantic-success text-base">
+                          <span className="font-bold text-success text-base">
                             ${Number(vendor.total_sales_amount || 0).toLocaleString('es-AR')}
                           </span>
                         </td>
@@ -173,7 +173,7 @@ export default function CashlessVendorsPage() {
                               variant="ghost" 
                               size="compact" 
                               onClick={() => setDeleteTarget(vendor)}
-                              className="text-semantic-error hover:bg-semantic-error/10 hover:border-semantic-error/20"
+                              className="text-danger hover:bg-semantic-error/10 hover:border-semantic-error/20"
                             >
                               Eliminar
                             </Button>
@@ -188,7 +188,7 @@ export default function CashlessVendorsPage() {
           </div>
           
           {!loading && filteredVendors.length > 0 && (
-            <div className="px-5 py-3 border-t border-border-default bg-surface-elevated">
+            <div className="px-5 py-3 border-t border-border bg-surface-elevated">
               <span className="text-xs text-text-secondary">
                 Mostrando <span className="font-semibold text-text-primary">{filteredVendors.length}</span> comercios
               </span>
@@ -217,7 +217,7 @@ export default function CashlessVendorsPage() {
               placeholder="carlitos@gmail.com"
               required
             />
-            <p className="text-[11px] text-text-tertiary">Con este email iniciarán sesión en la App Scanner.</p>
+            <p className="text-[11px] text-text-muted">Con este email iniciarán sesión en la App Scanner.</p>
           </div>
           <div className="space-y-2">
             <label className="text-xs font-semibold text-text-secondary uppercase tracking-wider">Contraseña temporal</label>

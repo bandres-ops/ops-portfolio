@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useRef } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import DOMPurify from 'dompurify';
@@ -65,7 +65,8 @@ import { Tag as TagIcon } from 'lucide-react';
 export default function EventFormBuilderPage() {
   const { eventId } = useParams();
   const toast = useToast();
-  const { isActive, markStepComplete } = useOnboarding();
+  const navigate = useNavigate();
+  const { isActive, currentStep, markStepComplete, nextStep } = useOnboarding() || {};
   const [schema, setSchema] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);

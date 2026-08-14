@@ -42,7 +42,7 @@ export default function ForgotPasswordPage() {
       {/* Panel Izquierdo (Branding - Oculto en Mobile) */}
       <div className="hidden lg:flex lg:w-5/12 xl:w-1/2 flex-col justify-between relative overflow-hidden p-10 xl:p-16 z-0">
         {/* Fondo Decorativo Sutil (Datos/Eventos) */}
-        <div className="absolute inset-0 z-[-1] pointer-events-none overflow-hidden bg-header">
+        <div className="absolute inset-0 z-[-1] pointer-events-none overflow-hidden bg-header-background">
           {/* Trama abstracta de red/nodos */}
           <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" className="absolute inset-0 opacity-[0.04]">
             <defs>

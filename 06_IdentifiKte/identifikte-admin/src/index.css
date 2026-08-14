@@ -2,16 +2,17 @@
 @import "tailwindcss";
 
 @theme {
-  /* ── Brand ── */
+    /* ── Brand ── */
   --color-brand-primary: #12c981;
   --color-brand-hover: #0e9f68;
   --color-brand-active: #0b8457;
-  --color-brand-soft: #ddf8ed;
+  --color-brand-dark: #102a23;
 
   /* ── Surfaces ── */
   --color-background: #111714;
   --color-sidebar: #0b0f0d;
-  --color-header: #102a23;
+  --color-header-background: #111714;
+  --color-header-subtle: #151d19;
   --color-surface: #1b211e;
   --color-surface-hover: #232b27;
   --color-surface-elevated: #28302c;

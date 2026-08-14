@@ -144,7 +144,7 @@ export default function OrganizerGuidePage() {
           <p>Podrás consultar el rendimiento del evento y exportar la información de los asistentes cuando la función esté disponible en tu plan.</p>
           <p className="mt-4">Utiliza los datos únicamente para la organización del evento y de acuerdo con la Política de Privacidad.</p>
 
-          <div className="bg-header p-6 rounded-xl mt-8">
+          <div className="bg-header-background p-6 rounded-xl mt-8">
             <h3 className="text-brand-primary font-bold text-lg">Checklist antes de publicar</h3>
             <ul className="list-none pl-0 mt-4 space-y-2 text-text-primary">
               <li><input type="checkbox" className="mr-2" readOnly /> Configuraste la identidad visual.</li>

@@ -89,7 +89,7 @@ export default function SaaSSettingsLayout() {
       <main className="flex-1 flex flex-col h-screen overflow-hidden relative z-10">
         
         {/* Header */}
-        <header className="px-5 md:px-8 py-8 shrink-0 bg-header border-b border-border">
+        <header className="px-5 md:px-8 py-8 shrink-0 bg-header-background border-b border-border">
           <div className="flex items-center gap-4">
             <div className="w-12 h-12 rounded-full bg-surface-white/10 text-text-primary flex items-center justify-center">
               <Settings size={24} />
@@ -113,7 +113,7 @@ export default function SaaSSettingsLayout() {
                     onClick={() => scrollToSection(section.id)}
                     className={`flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap ${
                       activeSection === section.id 
-                        ? 'bg-header text-brand-primary' 
+                        ? 'bg-header-background text-brand-primary' 
                         : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'
                     }`}
                   >

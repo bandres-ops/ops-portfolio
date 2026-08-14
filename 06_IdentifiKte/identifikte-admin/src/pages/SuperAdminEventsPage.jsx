@@ -59,7 +59,7 @@ export default function SuperAdminEventsPage() {
 
   return (
     <div className="flex h-screen bg-background relative page-transition-enter overflow-hidden">
-      <div className="absolute top-0 left-0 right-0 h-[240px] bg-header pointer-events-none z-0 border-b border-border" />
+      <div className="absolute top-0 left-0 right-0 h-[240px] bg-header-background pointer-events-none z-0 border-b border-border" />
       <Sidebar />
       <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
         <div className="max-w-7xl mx-auto space-y-8">

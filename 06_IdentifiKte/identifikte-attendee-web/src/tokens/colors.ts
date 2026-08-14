@@ -3,13 +3,16 @@ export const colors = {
     primary: "var(--color-brand-primary)",
     hover: "var(--color-brand-hover)",
     active: "var(--color-brand-active)",
-    soft: "var(--color-brand-soft)"
+    dark: "var(--color-brand-dark)",
   },
-
   background: {
-    DEFAULT: "var(--color-background)",
-    sidebar: "var(--color-sidebar)",
-    header: "var(--color-header)"
+    primary: "var(--color-background)",
+    secondary: "var(--color-background)",
+  },
+  sidebar: "var(--color-sidebar)",
+  header: {
+    background: "var(--color-header-background)",
+    subtle: "var(--color-header-subtle)",
   },
 
   surface: {

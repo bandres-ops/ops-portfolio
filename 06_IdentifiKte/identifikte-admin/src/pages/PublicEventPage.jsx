@@ -596,7 +596,7 @@ export default function PublicEventPage() {
           eventData={event}
         />
       )}
-      <header className="absolute top-0 w-full z-50 bg-brand-primary shadow-md">
+      <header className="absolute top-0 w-full z-50 bg-header-background border-b border-border-subtle">
         <div className="max-w-4xl mx-auto px-6 py-4 flex items-center justify-center gap-2">
           <img src={logo} alt="IDENTIFIKTE logo" className="w-6 h-6 brightness-0 invert" />
           <BrandLogo className="brightness-0 invert" />

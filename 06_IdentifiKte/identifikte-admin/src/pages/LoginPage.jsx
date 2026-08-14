@@ -47,11 +47,11 @@ export default function LoginPage() {
       />
 
       {/* Panel Izquierdo (Branding - Oculto en Mobile) */}
-      <div className="hidden lg:flex lg:w-5/12 xl:w-1/2 flex-col justify-between bg-header border-r border-border relative overflow-hidden px-16 xl:px-24 py-12 z-0">
+      <div className="hidden lg:flex lg:w-5/12 xl:w-1/2 flex-col justify-between bg-header-background border-r border-border relative overflow-hidden px-16 xl:px-24 py-12 z-0">
         
         {/* Fondo abstracto (Patrón de nodos/conexiones sutil) */}
         {/* Fondo Decorativo Sutil (Datos/Eventos) */}
-        <div className="absolute inset-0 z-[-1] pointer-events-none overflow-hidden bg-header">
+        <div className="absolute inset-0 z-[-1] pointer-events-none overflow-hidden bg-header-background">
           {/* Trama abstracta de red/nodos */}
           <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" className="absolute inset-0 opacity-[0.04]">
             <defs>

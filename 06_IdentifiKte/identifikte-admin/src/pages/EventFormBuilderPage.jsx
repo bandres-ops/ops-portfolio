@@ -272,7 +272,7 @@ export default function EventFormBuilderPage() {
     return (
       <div className="flex h-screen bg-background relative">
       {/* Brand petrol top banner */}
-      <div className="absolute top-0 left-0 right-0 h-[240px] bg-header pointer-events-none z-0 border-b border-border" />
+      <div className="absolute top-0 left-0 right-0 h-[240px] bg-header-background pointer-events-none z-0 border-b border-border" />
         <Sidebar eventId={eventId} />
         <main className="flex-1 min-w-0 p-4 md:p-8 flex items-center justify-center">
           <PageLoader text="Cargando constructor..." />
@@ -495,7 +495,7 @@ export default function EventFormBuilderPage() {
               </div>
               
               {/* Encabezado Verde Simulado */}
-              <div className="bg-brand-primary p-3 flex justify-center items-center gap-2 shadow-sm shrink-0">
+              <div className="bg-header-subtle p-3 flex justify-center border-b border-border-subtle items-center gap-2 shadow-sm shrink-0">
                 <img src="/identifikte-isotipo.svg" alt="Logo" className="w-4 h-4 brightness-0 invert" />
                 <span className="text-white font-black text-xs tracking-widest">IDENTIFIKTE</span>
               </div>

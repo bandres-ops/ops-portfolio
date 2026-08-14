@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../context/AuthContext';
+import { useOnboarding } from '../../context/OnboardingContext';
 import { Dialog } from '../../components/ui/Dialog';
 import { Input } from '../../components/ui/Input';
 import { DateTimeInput } from '../../components/ui/DateTimeInput';
@@ -39,6 +40,7 @@ const formatAdminLabel = (admin) => {
 
 export default function CreateEventModal({ open, onClose, onCreated }) {
   const { user, reloadUser } = useAuth();
+  const { isActive, currentStep, markStepComplete, nextStep } = useOnboarding() || {};
   const isAdmin = user?.accessScope === 'admin';
   const toast = useToast();
   const navigate = useNavigate();
@@ -205,7 +207,14 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
       
       if (createdEvent?.id) {
         if (reloadUser) await reloadUser();
-        navigate(`/event/${createdEvent.id}`);
+        
+        if (isActive && currentStep === 4 && markStepComplete && nextStep) {
+          await markStepComplete(4);
+          await nextStep();
+          navigate(`/event/${createdEvent.id}/forms`);
+        } else {
+          navigate(`/event/${createdEvent.id}`);
+        }
       }
     } catch (err) {
       const msg = err.response?.data?.error?.message || 'No se pudo crear el evento. Revisa los datos e intenta de nuevo.';

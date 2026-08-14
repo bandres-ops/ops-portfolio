@@ -216,6 +216,16 @@ export default function OnboardingOverlay() {
       }
     }
 
+    if (currentStep === 5 && window.location.pathname.includes('/forms')) {
+      window.dispatchEvent(new CustomEvent('save-form-schema'));
+      return;
+    }
+
+    if (currentStep === 6 && window.location.pathname.includes('/staff')) {
+      window.dispatchEvent(new CustomEvent('open-add-staff'));
+      return;
+    }
+
     if (currentStepData.route) {
       const path = currentStepData.route(user);
       if (path && window.location.pathname !== path && window.location.pathname + window.location.search !== path) {

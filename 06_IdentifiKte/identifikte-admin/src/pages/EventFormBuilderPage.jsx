@@ -127,8 +127,10 @@ export default function EventFormBuilderPage() {
       await api.put(`/api/events/${eventId}/form-schema`, { registrationFormSchema: schema });
       setIsDirty(false);
       toast.success('Formulario guardado. Los cambios se publicaron con éxito.');
-      if (isActive) {
-        markStepComplete(5);
+      if (isActive && currentStep === 5 && markStepComplete && nextStep) {
+        await markStepComplete(5);
+        await nextStep();
+        navigate(`/event/${eventId}/staff`);
       }
     } catch (err) {
       toast.error('Error: ' + (err.response?.data?.error?.message || 'No se pudo guardar el esquema.'));
@@ -136,6 +138,12 @@ export default function EventFormBuilderPage() {
       setSaving(false);
     }
   };
+
+  useEffect(() => {
+    const handleSaveEvent = () => handleSaveSchema();
+    window.addEventListener('save-form-schema', handleSaveEvent);
+    return () => window.removeEventListener('save-form-schema', handleSaveEvent);
+  }, [schema, eventId, isActive, currentStep, markStepComplete, nextStep, navigate]);
 
   const copyPublicLink = () => {
     if (!slug) return;

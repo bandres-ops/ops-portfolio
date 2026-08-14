@@ -10,6 +10,7 @@ import { useToast } from '../context/ToastContext';
 import { hasPermission } from '../utils/access';
 
 import { useStaff } from '../components/staff/useStaff';
+import { useOnboarding } from '../context/OnboardingContext';
 import StaffTable from '../components/staff/StaffTable';
 import AddStaffModal from '../components/staff/AddStaffModal';
 import EditStaffModal from '../components/staff/EditStaffModal';
@@ -25,6 +26,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 export default function StaffManagementPage() {
   const { eventId } = useParams();
   const { user } = useAuth();
+  const { isActive, currentStep, markStepComplete, nextStep } = useOnboarding() || {};
   const toast = useToast();
   
   const canReadStaff = hasPermission(user?.permissions, 'staff.read');
@@ -50,6 +52,21 @@ export default function StaffManagementPage() {
   const [deactivateTarget, setDeactivateTarget] = useState(null);
   const [deactivating, setDeactivating] = useState(false);
   const [exporting, setExporting] = useState(false);
+
+  useEffect(() => {
+    const handleOpenAddStaff = () => setIsAddOpen(true);
+    window.addEventListener('open-add-staff', handleOpenAddStaff);
+    return () => window.removeEventListener('open-add-staff', handleOpenAddStaff);
+  }, []);
+
+  const handleAddSubmit = async (data) => {
+    const res = await createStaff(data);
+    if (isActive && currentStep === 6 && markStepComplete && nextStep) {
+      await markStepComplete(6);
+      await nextStep();
+    }
+    return res;
+  };
 
   const filteredStaff = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -190,7 +207,7 @@ export default function StaffManagementPage() {
       {isAddOpen && (
         <AddStaffModal
           onClose={() => setIsAddOpen(false)}
-          onSubmit={createStaff}
+          onSubmit={handleAddSubmit}
         />
       )}
 

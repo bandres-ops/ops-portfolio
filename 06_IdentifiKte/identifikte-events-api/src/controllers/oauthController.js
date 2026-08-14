@@ -20,7 +20,10 @@ const getMpAuthUrl = async (req, res, next) => {
     const redirectUri = `${FRONTEND_URL}/settings/billing/mp-callback`;
 
     if (!clientId || clientId === 'TEST') {
-      // Mock flow if no real client ID is set
+      if (process.env.NODE_ENV === 'production') {
+        throw new AppError('La integración con Mercado Pago aún no ha sido configurada en el servidor (faltan credenciales).', 400);
+      }
+      // Mock flow if no real client ID is set and not in production
       return res.json({
         success: true,
         data: {
@@ -58,6 +61,9 @@ const mpCallback = async (req, res, next) => {
     let tokenData;
 
     if (!clientId || clientId === 'TEST' || code.startsWith('MOCK_CODE_')) {
+      if (process.env.NODE_ENV === 'production') {
+        throw new AppError('La integración con Mercado Pago aún no ha sido configurada en el servidor.', 400);
+      }
       // Mock token generation
       tokenData = {
         access_token: `mock_access_token_${organizationId}`,

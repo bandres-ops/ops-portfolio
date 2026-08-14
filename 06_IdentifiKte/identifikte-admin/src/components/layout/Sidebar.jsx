@@ -4,6 +4,7 @@ import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useOnboarding } from '../../context/OnboardingContext';
 import { BrandLogo } from '../ui/BrandLogo';
+import { GuideModal } from '../ui/GuideModal';
 import logo from '../../assets/logo.svg';
 import {
   LayoutDashboard,
@@ -123,6 +124,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
   const [imgError, setImgError] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isGuideOpen, setIsGuideOpen] = useState(false);
   const location = useLocation();
 
   useEffect(() => {
@@ -298,18 +300,14 @@ export const Sidebar = ({ eventId, className = '' }) => {
 
         {/* ── Help ── */}
         <div className={`p-2 mt-auto border-t border-white/[0.06] ${isCollapsed ? 'flex justify-center' : ''}`}>
-          <NavLink
-            to={user?.accessScope === 'staff' ? '/help/staff-guide' : '/help/organizer-guide'}
+          <button
+            onClick={() => setIsGuideOpen(true)}
             title={isCollapsed ? "Guía de uso" : undefined}
-            className={({ isActive }) =>
-              `flex items-center gap-3 rounded-lg text-[13px] font-medium transition-colors duration-150 ${
-                isActive ? 'bg-[#063C2D]/40 text-white' : 'text-text-tertiary hover:text-white hover:bg-white/[0.04]'
-              } ${isCollapsed ? 'p-2.5' : 'w-full px-3 py-2'}`
-            }
+            className={`flex items-center gap-3 rounded-lg text-[13px] font-medium transition-colors duration-150 text-text-tertiary hover:text-white hover:bg-white/[0.04] ${isCollapsed ? 'p-2.5' : 'w-full px-3 py-2'}`}
           >
             <BookOpen size={16} />
             {!isCollapsed && <span>Guía de uso</span>}
-          </NavLink>
+          </button>
         </div>
 
         {/* ── Logout ── */}
@@ -324,6 +322,8 @@ export const Sidebar = ({ eventId, className = '' }) => {
           </button>
         </div>
       </aside>
+
+      <GuideModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} scope={user?.accessScope} />
     </>
   );
 };

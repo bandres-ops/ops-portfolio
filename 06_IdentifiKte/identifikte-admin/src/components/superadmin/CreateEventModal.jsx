@@ -217,13 +217,14 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
 
   const totalPages = adminPagination.pages || 0;
   const hasAdmins = adminOptions.length > 0;
+  const isGlobalAdmin = user?.accessScope === 'superadmin' || user?.accessScope === 'admin';
 
   return (
     <Dialog 
       isOpen={true} 
       onClose={() => !loading && onClose()} 
       title="Crear Evento"
-      description="Completa los datos para publicar un nuevo evento desde SuperAdmin."
+      description={isGlobalAdmin ? "Completa los datos para publicar un nuevo evento desde SuperAdmin." : "Completa la información básica para configurar tu nuevo evento."}
       className="max-w-3xl"
     >
       {submitError && (

@@ -36,16 +36,20 @@ const STEPS = [
   {
     step: 5,
     title: 'Configurar Formulario',
-    description: 'Agrega campos personalizados para solicitar solo la información necesaria a los asistentes.',
-    route: (user) => user?.eventId ? `/event/${user.eventId}/forms` : '/dashboard',
-    actionText: 'Configurar formulario'
+    description: (user) => user?.eventId 
+      ? 'Agrega campos personalizados para solicitar solo la información necesaria a los asistentes.' 
+      : '⚠️ Debes crear un evento primero para poder configurar su formulario de registro.',
+    route: (user) => user?.eventId ? `/event/${user.eventId}/forms` : '/dashboard?action=create-event',
+    actionText: (user) => user?.eventId ? 'Configurar formulario' : 'Crear un evento'
   },
   {
     step: 6,
     title: 'Agregar Staff',
-    description: 'Invita a tu equipo (Staff) para ayudarte con el control de accesos y la gestión operativa.',
-    route: (user) => user?.eventId ? `/event/${user.eventId}/staff` : '/dashboard',
-    actionText: 'Invitar Staff'
+    description: (user) => user?.eventId 
+      ? 'Invita a tu equipo (Staff) para ayudarte con el control de accesos y la gestión operativa.' 
+      : '⚠️ Debes crear un evento primero para poder asignarle staff.',
+    route: (user) => user?.eventId ? `/event/${user.eventId}/staff` : '/dashboard?action=create-event',
+    actionText: (user) => user?.eventId ? 'Invitar Staff' : 'Crear un evento'
   },
   {
     step: 7,
@@ -161,12 +165,12 @@ export default function OnboardingOverlay() {
     setPopoverStyle(style);
   }, [targetRect]);
 
+  const [actionLoading, setActionLoading] = useState(false);
+
   if (!isActive || !currentStepData || !user?.termsAccepted) return null;
 
   const progress = (currentStep / STEPS.length) * 100;
   const isCompleted = completedSteps.includes(currentStep);
-
-  const [actionLoading, setActionLoading] = useState(false);
 
   const handleAction = async () => {
     if (currentStep === 7) {
@@ -310,7 +314,7 @@ export default function OnboardingOverlay() {
             </h3>
             
             <p className="text-sm text-[#929A9D] mb-5 leading-relaxed">
-              {currentStepData.description}
+              {typeof currentStepData.description === 'function' ? currentStepData.description(user) : currentStepData.description}
             </p>
 
             <div className="flex flex-col gap-3 mb-4">
@@ -325,7 +329,7 @@ export default function OnboardingOverlay() {
               >
                 {actionLoading 
                   ? 'Cargando...' 
-                  : (isCompleted && currentStep < STEPS.length ? '¡Listo! Ir al siguiente paso' : currentStepData.actionText)
+                  : (isCompleted && currentStep < STEPS.length ? '¡Listo! Ir al siguiente paso' : (typeof currentStepData.actionText === 'function' ? currentStepData.actionText(user) : currentStepData.actionText))
                 }
               </button>
             </div>

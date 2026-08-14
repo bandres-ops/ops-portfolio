@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
 import { Calendar, CalendarDays, Users, DollarSign, TrendingUp, Plus, Search } from 'lucide-react';
@@ -26,6 +26,7 @@ const STATUS_BADGE = {
 export default function SuperAdminPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const toast = useToast();
   const [events, setEvents] = useState([]);
   const [stats, setStats] = useState(null);
@@ -43,6 +44,15 @@ export default function SuperAdminPage() {
   const [pageError, setPageError] = useState('');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState(null);
+
+  useEffect(() => {
+    if (searchParams.get('action') === 'create-event') {
+      setIsCreateOpen(true);
+      // Clean up the URL so it doesn't stay open if they refresh later
+      searchParams.delete('action');
+      setSearchParams(searchParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const loadData = useCallback(async () => {
     setPageError('');

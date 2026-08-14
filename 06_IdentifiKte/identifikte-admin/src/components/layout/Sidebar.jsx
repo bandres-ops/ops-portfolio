@@ -97,12 +97,10 @@ const eventNavTemplate = [
 ];
 
 function OnboardingResumeButton({ isCollapsed }) {
-  const { isActive, initialized, showWelcome, resumeOnboarding, currentStep, completedSteps } = useOnboarding();
+  const { isActive, initialized, showWelcome, resumeOnboarding, dismissed } = useOnboarding();
+  const { user } = useAuth();
   
-  if (!initialized || isActive || showWelcome) return null;
-  
-  // Optional: Hide if entirely completed (e.g. step 8 is in completedSteps)
-  if (completedSteps && completedSteps.includes(8)) return null;
+  if (!initialized || isActive || showWelcome || dismissed || user?.onboardingState?.completedAt) return null;
 
   return (
     <div className={`p-2 mt-auto border-t border-white/[0.06] ${isCollapsed ? 'flex justify-center' : ''}`}>

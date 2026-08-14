@@ -122,7 +122,7 @@ export const Dialog = ({ isOpen, onClose, title, description, children, classNam
   }
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-modal-overlay flex items-center justify-center p-4">
       <div 
         className="absolute inset-0 bg-black/50 backdrop-blur-sm transition-opacity duration-base ease-standard"
         onClick={onClose}
@@ -135,7 +135,7 @@ export const Dialog = ({ isOpen, onClose, title, description, children, classNam
         aria-modal="true"
         aria-labelledby={title ? "dialog-title" : undefined}
         tabIndex={-1}
-        className={`relative z-10 w-full ${sizeClasses[size] || sizeClasses.default} bg-background rounded-xl border border-border shadow-2xl p-6 overflow-y-auto max-h-[90vh] outline-none ${className}`}
+        className={`relative z-modal w-full ${sizeClasses[size] || sizeClasses.default} bg-background rounded-xl border border-border shadow-2xl p-6 overflow-y-auto max-h-[90vh] outline-none ${className}`}
       >
         {title && (
           <h2 id="dialog-title" className="text-lg font-semibold mb-4 text-text-primary tracking-tight">

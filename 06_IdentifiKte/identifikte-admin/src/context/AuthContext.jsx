@@ -12,8 +12,6 @@ export function AuthProvider({ children }) {
     let cancelled = false;
 
     const hydrateSession = async () => {
-      // accessToken is already in-memory (authTokenStore). No need to read from localStorage.
-      // We hydrate user state exclusively from the httpOnly-cookie refresh endpoint.
       try {
         const session = await refreshAuthSession({ allowLegacy: false });
         if (cancelled) return;
@@ -42,6 +40,22 @@ export function AuthProvider({ children }) {
     return () => {
       cancelled = true;
     };
+  }, []);
+
+  const reloadUser = useCallback(async () => {
+    try {
+      const session = await refreshAuthSession({ allowLegacy: false });
+      if (session.user) {
+        setUser(session.user);
+      }
+      if (session.accessToken) {
+        setAccessToken(session.accessToken);
+      }
+      return session.user;
+    } catch (err) {
+      console.error('Failed to reload user', err);
+      return null;
+    }
   }, []);
 
   const login = useCallback(async (email, password) => {
@@ -101,8 +115,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const contextValue = useMemo(
-    () => ({ user, login, logout, loading }),
-    [user, loading, login, logout]
+    () => ({ user, login, logout, loading, reloadUser }),
+    [user, loading, login, logout, reloadUser]
   );
 
   return (

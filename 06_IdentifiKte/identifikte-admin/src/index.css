@@ -231,3 +231,12 @@
 .ql-render h1 { font-size: 2em; }
 .ql-render h2 { font-size: 1.5em; }
 .ql-render h3 { font-size: 1.17em; }
+
+@layer utilities {
+  .z-dropdown { z-index: 30; }
+  .z-onboarding-overlay { z-index: 40; }
+  .z-modal-overlay { z-index: 50; }
+  .z-modal { z-index: 60; }
+  .z-onboarding-tooltip-modal { z-index: 70; }
+  .z-toast { z-index: 80; }
+}

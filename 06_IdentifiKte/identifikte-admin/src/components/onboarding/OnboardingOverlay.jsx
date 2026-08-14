@@ -68,6 +68,7 @@ export default function OnboardingOverlay() {
   
   const [targetRect, setTargetRect] = useState(null);
   const [popoverStyle, setPopoverStyle] = useState({});
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   const currentStepData = useMemo(() => STEPS.find(s => s.step === currentStep), [currentStep]);
 
@@ -75,6 +76,8 @@ export default function OnboardingOverlay() {
     if (!isActive) return;
     
     const updatePosition = () => {
+      // Check for modal
+      setIsModalOpen(!!document.querySelector('[role="dialog"]'));
       const el = document.querySelector(`[data-tour="step-${currentStep}"]`);
       if (el) {
         const rect = el.getBoundingClientRect();
@@ -168,6 +171,7 @@ export default function OnboardingOverlay() {
   const [actionLoading, setActionLoading] = useState(false);
 
   if (!isActive || !currentStepData || !user?.termsAccepted) return null;
+  if (isModalOpen) return null; // Suspend onboarding visually if a modal is active
 
   const progress = (currentStep / STEPS.length) * 100;
   const isCompleted = completedSteps.includes(currentStep);
@@ -246,7 +250,7 @@ export default function OnboardingOverlay() {
     <>
       {/* Target Highlight Overlay */}
       <div 
-        className="fixed inset-0 z-[100] pointer-events-none transition-all duration-300"
+        className="fixed inset-0 z-onboarding-overlay pointer-events-none transition-all duration-300"
         style={{
           background: targetRect ? 'transparent' : 'rgba(0,0,0,0.3)',
         }}
@@ -259,8 +263,7 @@ export default function OnboardingOverlay() {
               left: targetRect.left - 8,
               width: targetRect.width + 16,
               height: targetRect.height + 16,
-              boxShadow: '0 0 0 9999px rgba(0,0,0,0.4), 0 0 0 2px var(--color-brand-primary)',
-              zIndex: 100,
+              boxShadow: '0 0 0 9999px rgba(0,0,0,0.4)',
             }}
           />
         )}
@@ -268,7 +271,7 @@ export default function OnboardingOverlay() {
 
       {/* Popover Panel */}
       <div 
-        className="z-[101] animate-in fade-in zoom-in-95 duration-300 w-[calc(100vw-2rem)] md:w-[380px]"
+        className="z-onboarding-tooltip-modal animate-in fade-in zoom-in-95 duration-300 w-[calc(100vw-2rem)] md:w-[380px]"
         style={{ ...popoverStyle, transition: 'top 0.3s, left 0.3s, transform 0.3s' }}
       >
         <div className="bg-background rounded-2xl shadow-2xl border border-white/10 overflow-hidden relative flex flex-col">

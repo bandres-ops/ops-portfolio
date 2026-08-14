@@ -69,6 +69,15 @@ export default function OrgBillingPage() {
     void loadData();
   }, []);
 
+  useEffect(() => {
+    if (!loading && window.location.hash === '#mercadopago') {
+      setTimeout(() => {
+        const el = document.getElementById('mercadopago');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 100);
+    }
+  }, [loading]);
+
     const handleChangePlan = async (planId) => {
     try {
       setActionLoading(true);
@@ -257,7 +266,7 @@ export default function OrgBillingPage() {
       </div>
 
       {/* Mercado Pago Connect */}
-      <div className="space-y-4">
+      <div id="mercadopago" className="space-y-4 pt-4">
         <h3 className="text-lg font-bold text-text-primary flex items-center gap-2">
           <Link className="text-brand-green" size={20} /> Pasarela de Pagos (Mercado Pago)
         </h3>

@@ -23,7 +23,7 @@ const STEPS = [
     step: 3,
     title: 'Conectar Mercado Pago',
     description: 'Conecta Mercado Pago para recibir los pagos de tus inscripciones de forma directa.',
-    route: () => '/settings/billing',
+    route: () => '/settings/billing#mercadopago',
     actionText: 'Conectar'
   },
   {

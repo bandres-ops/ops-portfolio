@@ -5,10 +5,10 @@ import { useAuth } from '../../context/AuthContext';
 import { canUseEventSection } from '../../utils/access';
 
 const PAY_STATUS_COLORS = {
-  paid: 'text-brand-primary',
-  pending: 'text-warning',
-  failed: 'text-error',
-  refunded: 'text-error',
+  paid: 'bg-[#00E887]/10 text-[#00E887] border-[#00E887]/30',
+  pending: 'bg-semantic-warning/10 text-semantic-warning border-semantic-warning/30',
+  failed: 'bg-semantic-error/10 text-semantic-error border-semantic-error/30',
+  refunded: 'bg-semantic-error/10 text-semantic-error border-semantic-error/30',
 };
 
 const PAY_STATUS_LABELS = {
@@ -72,18 +72,33 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
     };
   }, [isOpen]);
 
-  const fieldLabels = useMemo(() => {
+  const fieldConfigs = useMemo(() => {
     if (!event?.registration_form_schema?.sections) return {};
-    const labels = {};
+    const configs = {};
     event.registration_form_schema.sections.forEach(section => {
       section.fields.forEach(f => {
-        labels[f.key] = f.label || f.key;
+        configs[f.key] = f;
       });
     });
-    return labels;
+    return configs;
   }, [event]);
 
   if (!isOpen || !registration) return null;
+
+  const getMappedValue = (key, rawValue) => {
+    const f = fieldConfigs[key];
+    if (f && f.options && Array.isArray(f.options)) {
+      if (Array.isArray(rawValue)) {
+        return rawValue.map(val => {
+          const opt = f.options.find(o => o.value === val);
+          return opt ? opt.label : val;
+        }).join(', ');
+      }
+      const opt = f.options.find(o => o.value === rawValue);
+      if (opt) return opt.label;
+    }
+    return rawValue;
+  };
 
   // Process additional data
   const additionalData = registration.additional_data || {};
@@ -105,30 +120,33 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
         
         const label = f.label || f.key;
         const category = getCategoryForLabel(label);
-        const value = additionalData[f.key];
+        const rawValue = additionalData[f.key];
+        const value = (rawValue === undefined || rawValue === null || rawValue === '') ? 'No especificado' : getMappedValue(f.key, rawValue);
         
-        categories[category].push({ key: f.key, label, value: (value === undefined || value === null || value === '') ? 'No especificado' : value });
+        categories[category].push({ key: f.key, label, value });
         processedKeys.add(f.key);
       });
     });
   }
 
   const uploadedFiles = [];
-  Object.entries(additionalData).forEach(([key, value]) => {
+  Object.entries(additionalData).forEach(([key, rawValue]) => {
     if (key === 'total_amount') return; // Hide calculated total amount
     if (!processedKeys.has(key) && !standardKeys.has(key)) {
-      const label = fieldLabels[key] || key.replace(/_/g, ' ');
+      const f = fieldConfigs[key] || {};
+      const label = f.label || key.replace(/_/g, ' ');
       const category = getCategoryForLabel(label);
+      const value = (rawValue === undefined || rawValue === null || rawValue === '') ? 'No especificado' : getMappedValue(key, rawValue);
       categories[category].push({ key, label, value });
     }
     
     // Check if it's a file for the Seguridad tab
-    if (typeof value === 'string' && (value.startsWith('http://') || value.startsWith('https://') || value.startsWith('/uploads'))) {
-      const label = fieldLabels[key] || key.replace(/_/g, ' ');
-      uploadedFiles.push({ label, url: value });
-    } else if (typeof value === 'object' && value !== null && value.url) {
-      const label = fieldLabels[key] || key.replace(/_/g, ' ');
-      uploadedFiles.push({ label, url: value.url });
+    if (typeof rawValue === 'string' && (rawValue.startsWith('http://') || rawValue.startsWith('https://') || rawValue.startsWith('/uploads'))) {
+      const label = fieldConfigs[key]?.label || key.replace(/_/g, ' ');
+      uploadedFiles.push({ label, url: rawValue });
+    } else if (typeof rawValue === 'object' && rawValue !== null && rawValue.url) {
+      const label = fieldConfigs[key]?.label || key.replace(/_/g, ' ');
+      uploadedFiles.push({ label, url: rawValue.url });
     }
   });
 
@@ -143,6 +161,9 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
       if (val.url) {
          return <MediaPreview url={val.url} className="mt-2" />;
       }
+      if (Array.isArray(val)) {
+         return val.join(', ');
+      }
       return JSON.stringify(val);
     }
     return String(val);
@@ -156,183 +177,160 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
   };
 
   const createdDate = registration.created_at ? new Date(registration.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'numeric', year: 'numeric' }) : 'N/A';
-  
+  const payStatusLabel = PAY_STATUS_LABELS[registration.payment_status] || registration.payment_status || 'DESCONOCIDO';
+  const payStatusColor = PAY_STATUS_COLORS[registration.payment_status] || 'bg-surface-elevated text-text-secondary border-border-default';
+
   return (
-    <div className="fixed inset-0 z-[100] flex justify-end">
+    <div className="fixed inset-0 z-[100] flex justify-end p-0 sm:p-2">
       {/* Backdrop */}
       <div 
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
+        className="absolute inset-0 bg-black/60 transition-opacity"
         onClick={onClose}
+        aria-hidden="true"
       />
 
       {/* Drawer */}
-      <div className="relative w-full max-w-lg lg:max-w-xl xl:max-w-2xl bg-surface-base h-full shadow-2xl flex flex-col animate-slide-left border-l border-border-default/30">
+      <div 
+        role="dialog"
+        aria-label={`Detalles de ${registration.full_name}`}
+        aria-modal="true"
+        className="relative w-full sm:max-w-[480px] md:max-w-[520px] bg-[#151719] h-[100dvh] sm:h-[calc(100vh-1rem)] sm:rounded-2xl shadow-2xl flex flex-col animate-slide-left border-l-2 border-[#00E887]/30 mt-4 sm:mt-0 overflow-hidden"
+      >
         
-        {/* Header */}
-        <div className="flex-shrink-0 p-6 flex items-start justify-between border-b border-border-subtle/50">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-full border border-brand-primary/30 flex items-center justify-center bg-brand-primary/10">
-              <User className="text-brand-primary" size={24} />
-            </div>
-            <div>
-              <h2 className="text-xl font-bold text-text-primary uppercase tracking-wide">
-                {registration.full_name}
-              </h2>
-              <div className="text-xs text-text-tertiary font-mono tracking-widest mt-1 uppercase">
-                GESTIÓN DE ENTRADA #{getSystemId()}
+        {/* Header Fijo */}
+        <div className="flex-shrink-0 pt-6 px-6 bg-[#151719] border-b border-border-subtle/50 sticky top-0 z-10 flex flex-col">
+          <div className="flex items-start justify-between gap-4 mb-4">
+            <div className="flex items-center gap-4 min-w-0">
+              <div className="w-12 h-12 rounded-full border border-brand-primary/30 flex items-center justify-center bg-brand-primary/10 shrink-0">
+                <User className="text-brand-primary" size={24} />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-xl font-bold text-text-primary uppercase tracking-wide truncate">
+                  {registration.full_name}
+                </h2>
+                <div className="flex items-center gap-2 mt-1">
+                  <div className="text-xs text-text-tertiary font-mono tracking-widest uppercase">
+                    ID: {getSystemId()}
+                  </div>
+                  <div className={`px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase border ${payStatusColor}`}>
+                    {payStatusLabel}
+                  </div>
+                </div>
               </div>
             </div>
+            <button 
+              onClick={onClose}
+              className="w-10 h-10 rounded-full bg-surface-overlay hover:bg-white/5 flex items-center justify-center text-text-secondary transition-colors shrink-0"
+              aria-label="Cerrar panel"
+            >
+              <X size={20} />
+            </button>
           </div>
-          <button 
-            onClick={onClose}
-            className="w-10 h-10 rounded-full bg-surface-overlay hover:bg-surface-elevated flex items-center justify-center text-text-secondary transition-colors"
-          >
-            <X size={20} />
-          </button>
+
+          {/* Tabs */}
+          <div className="flex gap-6 mt-2">
+            <button
+              role="tab"
+              aria-selected={activeTab === 'perfil'}
+              onClick={() => setActiveTab('perfil')}
+              className={`flex items-center gap-2 pb-3 px-1 text-xs font-bold tracking-widest uppercase transition-colors relative ${
+                activeTab === 'perfil' ? 'text-brand-primary' : 'text-[#929A9D] hover:text-[#F4F6F5]'
+              }`}
+            >
+              <User size={14} />
+              Perfil
+              {activeTab === 'perfil' && (
+                <span className="absolute bottom-0 left-0 w-full h-[2px] bg-brand-primary shadow-[0_0_8px_rgba(0,255,200,0.6)]" />
+              )}
+            </button>
+            <button
+              role="tab"
+              aria-selected={activeTab === 'seguridad'}
+              onClick={() => setActiveTab('seguridad')}
+              className={`flex items-center gap-2 pb-3 px-1 text-xs font-bold tracking-widest uppercase transition-colors relative ${
+                activeTab === 'seguridad' ? 'text-brand-primary' : 'text-[#929A9D] hover:text-[#F4F6F5]'
+              }`}
+            >
+              <Shield size={14} />
+              Seguridad / Pagos
+              {activeTab === 'seguridad' && (
+                <span className="absolute bottom-0 left-0 w-full h-[2px] bg-brand-primary shadow-[0_0_8px_rgba(0,255,200,0.6)]" />
+              )}
+            </button>
+          </div>
         </div>
 
-        {/* Tabs */}
-        <div className="flex px-6 border-b border-border-subtle/50">
-          <button
-            onClick={() => setActiveTab('perfil')}
-            className={`flex items-center gap-2 py-4 px-2 text-xs font-bold tracking-widest uppercase transition-colors relative ${
-              activeTab === 'perfil' ? 'text-brand-primary' : 'text-text-tertiary hover:text-text-secondary'
-            }`}
-          >
-            <User size={14} />
-            Perfil
-            {activeTab === 'perfil' && (
-              <span className="absolute bottom-0 left-0 w-full h-[2px] bg-brand-primary shadow-[0_0_8px_rgba(0,255,200,0.6)]" />
-            )}
-          </button>
-          <button
-            onClick={() => setActiveTab('seguridad')}
-            className={`ml-6 flex items-center gap-2 py-4 px-2 text-xs font-bold tracking-widest uppercase transition-colors relative ${
-              activeTab === 'seguridad' ? 'text-brand-primary' : 'text-text-tertiary hover:text-text-secondary'
-            }`}
-          >
-            <Shield size={14} />
-            Seguridad / Pagos
-            {activeTab === 'seguridad' && (
-              <span className="absolute bottom-0 left-0 w-full h-[2px] bg-brand-primary shadow-[0_0_8px_rgba(0,255,200,0.6)]" />
-            )}
-          </button>
-        </div>
-
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-8">
+        {/* Content con Scroll */}
+        <div className="flex-1 overflow-y-auto custom-scrollbar p-6 bg-[#151719]">
           
           {activeTab === 'perfil' && (
-            <>
+            <div className="space-y-8">
               {/* Identidad y Registro */}
-              <div className="space-y-4">
+              <div className="space-y-3">
                 <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-primary">
                   <span className="w-1 h-4 bg-brand-primary rounded-full shadow-[0_0_5px_rgba(0,255,200,0.6)]"></span>
                   Identidad y Registro
                 </h3>
-                <div className="bg-surface-overlay border border-border-default rounded-2xl p-5">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-6 gap-x-4">
-                    <div>
-                      <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
-                        <User size={12} />
-                        <span className="text-[10px] font-bold uppercase tracking-wider">Nombre Completo</span>
-                      </div>
-                      <div className="text-text-primary text-sm font-medium">{registration.full_name}</div>
+                <div className="bg-surface-overlay border border-border-default/50 rounded-xl p-4 shadow-sm">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="col-span-1 sm:col-span-2">
+                      <div className="text-[10px] text-[#929A9D] font-bold uppercase tracking-wider mb-1">Nombre Completo</div>
+                      <div className="text-[#F4F6F5] text-sm font-medium">{registration.full_name}</div>
                     </div>
                     {categories.IDENTIDAD_Y_REGISTRO.map(item => (
-                      <div key={item.key}>
-                        <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
-                          <Activity size={12} />
-                          <span className="text-[10px] font-bold uppercase tracking-wider">{item.label}</span>
-                        </div>
-                        <div className="text-text-primary text-sm font-medium">
+                      <div key={item.key} className={String(item.value).length > 30 ? 'col-span-1 sm:col-span-2' : ''}>
+                        <div className="text-[10px] text-[#929A9D] font-bold uppercase tracking-wider mb-1">{item.label}</div>
+                        <div className="text-[#F4F6F5] text-sm font-medium">
                            {(!isHighLevelAdmin && String(item.label).toLowerCase().includes('dni')) 
                               ? maskDNI(renderValue(item.value)) 
                               : renderValue(item.value)}
                         </div>
                       </div>
                     ))}
-                    <div>
-                      <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
-                        <ExternalLink size={12} />
-                        <span className="text-[10px] font-bold uppercase tracking-wider">Email de Contacto</span>
-                      </div>
-                      <div className="text-text-primary text-sm font-medium">
+                    <div className="col-span-1 sm:col-span-2">
+                      <div className="text-[10px] text-[#929A9D] font-bold uppercase tracking-wider mb-1">Email de Contacto</div>
+                      <div className="text-[#F4F6F5] text-sm font-medium">
                         {isHighLevelAdmin ? registration.email : maskEmail(registration.email)}
                       </div>
                     </div>
                     <div>
-                      <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
-                        <Calendar size={12} />
-                        <span className="text-[10px] font-bold uppercase tracking-wider">Fecha de Alta</span>
-                      </div>
-                      <div className="text-text-primary text-sm font-medium">{createdDate}</div>
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
-                        <Activity size={12} />
-                        <span className="text-[10px] font-bold uppercase tracking-wider">Estado de Pase</span>
-                      </div>
-                      <div className={`text-sm font-bold uppercase tracking-wider ${PAY_STATUS_COLORS[registration.payment_status] || 'text-text-primary'}`}>
-                        {PAY_STATUS_LABELS[registration.payment_status] || registration.payment_status}
-                      </div>
+                      <div className="text-[10px] text-[#929A9D] font-bold uppercase tracking-wider mb-1">Fecha de Alta</div>
+                      <div className="text-[#F4F6F5] text-sm font-medium">{createdDate}</div>
                     </div>
                     {registration.approved_by_name && (
-                      <>
-                        <div>
-                          <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
-                            <Shield size={12} />
-                            <span className="text-[10px] font-bold uppercase tracking-wider">Aprobado por</span>
-                          </div>
-                          <div className="text-text-primary text-sm font-medium">
-                            {registration.approved_by_name}
-                            {registration.approved_by_email ? ` (${registration.approved_by_email})` : ` (${registration.approved_by})`}
-                          </div>
+                      <div className="col-span-1 sm:col-span-2 border-t border-border-default/30 pt-3 mt-1">
+                        <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
+                          <Shield size={12} className="text-brand-primary" />
+                          <span className="text-[10px] font-bold uppercase tracking-wider">Aprobación Manual</span>
                         </div>
-                        <div>
-                          <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
-                            <Clock size={12} />
-                            <span className="text-[10px] font-bold uppercase tracking-wider">Fecha Aprobación</span>
-                          </div>
-                          <div className="text-text-primary text-sm font-medium">
+                        <div className="text-[#F4F6F5] text-sm font-medium flex items-center justify-between">
+                          <span>{registration.approved_by_name}</span>
+                          <span className="text-xs text-[#929A9D]">
                             {new Date(registration.approved_at).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute:'2-digit' })}
-                          </div>
+                          </span>
                         </div>
-                      </>
-                    )}
-                    <div>
-                      <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
-                        <Activity size={12} />
-                        <span className="text-[10px] font-bold uppercase tracking-wider">ID Sistema</span>
                       </div>
-                      <div className="text-text-primary text-sm font-medium font-mono">{getSystemId()}</div>
-                    </div>
+                    )}
                   </div>
                 </div>
               </div>
 
               {/* Contacto y Ubicacion */}
-              <div className="space-y-4">
+              <div className="space-y-3">
                 <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-primary">
                   <span className="w-1 h-4 bg-brand-secondary rounded-full shadow-[0_0_5px_rgba(0,190,255,0.6)]"></span>
                   Contacto y Ubicación
                 </h3>
-                <div className="bg-surface-overlay border border-border-default rounded-2xl p-5">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-6 gap-x-4">
+                <div className="bg-surface-overlay border border-border-default/50 rounded-xl p-4 shadow-sm">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
-                        <MapPin size={12} />
-                        <span className="text-[10px] font-bold uppercase tracking-wider">Teléfono / Celular</span>
-                      </div>
-                      <div className="text-text-primary text-sm font-medium">{registration.phone || 'N/A'}</div>
+                      <div className="text-[10px] text-[#929A9D] font-bold uppercase tracking-wider mb-1">Teléfono / Celular</div>
+                      <div className="text-[#F4F6F5] text-sm font-medium">{registration.phone || 'N/A'}</div>
                     </div>
                     {categories.CONTACTO_Y_UBICACION.map(item => (
-                      <div key={item.key}>
-                        <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
-                          <MapPin size={12} />
-                          <span className="text-[10px] font-bold uppercase tracking-wider">{item.label}</span>
-                        </div>
-                        <div className="text-text-primary text-sm font-medium">{renderValue(item.value)}</div>
+                      <div key={item.key} className={String(item.value).length > 30 ? 'col-span-1 sm:col-span-2' : ''}>
+                        <div className="text-[10px] text-[#929A9D] font-bold uppercase tracking-wider mb-1">{item.label}</div>
+                        <div className="text-[#F4F6F5] text-sm font-medium">{renderValue(item.value)}</div>
                       </div>
                     ))}
                   </div>
@@ -341,19 +339,17 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
 
               {/* Logística y Peregrinación */}
               {categories.LOGISTICA_Y_PEREGRINACION.length > 0 && (
-                <div className="space-y-4">
+                <div className="space-y-3">
                   <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-primary">
                     <span className="w-1 h-4 bg-green-500 rounded-full shadow-[0_0_5px_rgba(34,197,94,0.6)]"></span>
                     Logística y Peregrinación
                   </h3>
-                  <div className="bg-surface-overlay border border-border-default rounded-2xl p-5">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-6 gap-x-4">
+                  <div className="bg-surface-overlay border border-border-default/50 rounded-xl p-4 shadow-sm">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       {categories.LOGISTICA_Y_PEREGRINACION.map(item => (
-                        <div key={item.key} className={categories.LOGISTICA_Y_PEREGRINACION.length === 1 ? 'col-span-1 sm:col-span-2 flex justify-between items-center' : ''}>
-                          <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
-                            <span className="text-[10px] font-bold uppercase tracking-wider">{item.label}</span>
-                          </div>
-                          <div className="text-text-primary text-sm font-medium">{renderValue(item.value)}</div>
+                        <div key={item.key} className={String(item.value).length > 30 || categories.LOGISTICA_Y_PEREGRINACION.length === 1 ? 'col-span-1 sm:col-span-2' : ''}>
+                          <div className="text-[10px] text-[#929A9D] font-bold uppercase tracking-wider mb-1">{item.label}</div>
+                          <div className="text-[#F4F6F5] text-sm font-medium">{renderValue(item.value)}</div>
                         </div>
                       ))}
                     </div>
@@ -363,21 +359,27 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
 
               {/* Protocolo de Salud y Emergencias */}
               {categories.SALUD_Y_EMERGENCIAS.length > 0 && (
-                <div className="space-y-4">
+                <div className="space-y-3">
                   <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-primary">
-                    <span className="w-1 h-4 bg-error rounded-full shadow-[0_0_5px_rgba(255,85,85,0.6)]"></span>
+                    <span className="w-1 h-4 bg-semantic-error rounded-full shadow-[0_0_5px_rgba(255,85,85,0.6)]"></span>
                     Protocolo de Salud y Emergencias
                   </h3>
-                  <div className="bg-surface-overlay border border-border-default rounded-2xl p-5">
-                    <div className="grid grid-cols-1 gap-y-6">
-                      {categories.SALUD_Y_EMERGENCIAS.map(item => (
-                        <div key={item.key} className="flex justify-between items-center">
-                          <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
-                            <span className="text-[10px] font-bold uppercase tracking-wider">{item.label}</span>
+                  <div className="bg-surface-overlay border border-border-default/50 rounded-xl p-4 shadow-sm border-l-2 border-l-semantic-error/50">
+                    <div className="grid grid-cols-1 gap-4">
+                      {categories.SALUD_Y_EMERGENCIAS.map(item => {
+                        // Resaltar en rojo solo si el valor no es vacío/no especificado o "ninguna"
+                        const valLower = String(item.value).toLowerCase();
+                        const isCritical = valLower !== 'no especificado' && valLower !== 'ninguna' && valLower !== 'no' && valLower !== 'ninguno';
+                        
+                        return (
+                          <div key={item.key} className="col-span-1">
+                            <div className="text-[10px] text-[#929A9D] font-bold uppercase tracking-wider mb-1">{item.label}</div>
+                            <div className={`text-sm font-medium ${isCritical ? 'text-semantic-error' : 'text-[#F4F6F5]'}`}>
+                              {renderValue(item.value)}
+                            </div>
                           </div>
-                          <div className="text-text-primary text-sm font-medium text-right">{renderValue(item.value)}</div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
@@ -385,26 +387,24 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
 
               {/* Información Complementaria */}
               {categories.INFORMACION_COMPLEMENTARIA.length > 0 && (
-                <div className="space-y-4">
+                <div className="space-y-3">
                   <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-primary">
                     <span className="w-1 h-4 bg-brand-primary rounded-full shadow-[0_0_5px_rgba(0,255,200,0.6)]"></span>
                     Información Complementaria
                   </h3>
-                  <div className="bg-surface-overlay border border-border-default rounded-2xl p-5">
-                    <div className="grid grid-cols-1 gap-y-6">
+                  <div className="bg-surface-overlay border border-border-default/50 rounded-xl p-4 shadow-sm">
+                    <div className="grid grid-cols-1 gap-4">
                       {categories.INFORMACION_COMPLEMENTARIA.map(item => (
-                        <div key={item.key} className="flex justify-between items-center">
-                          <div className="flex items-center gap-1.5 text-text-tertiary mb-1">
-                            <span className="text-[10px] font-bold uppercase tracking-wider">{item.label}</span>
-                          </div>
-                          <div className="text-text-primary text-sm font-medium text-right">{renderValue(item.value)}</div>
+                        <div key={item.key}>
+                          <div className="text-[10px] text-[#929A9D] font-bold uppercase tracking-wider mb-1">{item.label}</div>
+                          <div className="text-[#F4F6F5] text-sm font-medium">{renderValue(item.value)}</div>
                         </div>
                       ))}
                     </div>
                   </div>
                 </div>
               )}
-            </>
+            </div>
           )}
 
           {activeTab === 'seguridad' && (
@@ -415,18 +415,18 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
                     <span className="w-1 h-4 bg-brand-primary rounded-full shadow-[0_0_5px_rgba(0,255,200,0.6)]"></span>
                     Comprobantes Subidos
                   </h3>
-                  <div className="bg-surface-overlay border border-border-default rounded-2xl p-5">
+                  <div className="bg-surface-overlay border border-border-default/50 rounded-xl p-4 shadow-sm">
                     {uploadedFiles.map((file, i) => (
                       <div key={i} className="mb-4 last:mb-0">
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-text-tertiary mb-2">{file.label}</div>
-                        <MediaPreview url={file.url} alt={file.label} className="max-w-sm" />
+                        <div className="text-[10px] text-[#929A9D] font-bold uppercase tracking-wider mb-2">{file.label}</div>
+                        <MediaPreview url={file.url} alt={file.label} className="max-w-sm rounded-lg overflow-hidden border border-border-default/30" />
                       </div>
                     ))}
                   </div>
                 </div>
               )}
 
-              <div className="flex items-center gap-3 p-4 rounded-xl bg-error/10 border border-error/20 text-error">
+              <div className="flex items-center gap-3 p-4 rounded-xl bg-semantic-error/10 border border-semantic-error/20 text-semantic-error">
                 <AlertCircle size={20} className="shrink-0" />
                 <p className="text-sm">En desarrollo: Historial de pagos, reembolsos y cambios de titularidad.</p>
               </div>

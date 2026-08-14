@@ -7,7 +7,7 @@ import { Shield, FileText, Check } from 'lucide-react';
 import { Button } from './ui/Button';
 
 export function TermsAcceptanceModal() {
-  const { user, checkSession } = useAuth();
+  const { user } = useAuth();
   const toast = useToast();
   const location = useLocation();
   
@@ -31,7 +31,9 @@ export function TermsAcceptanceModal() {
         privacyVersion: '1.0'
       });
       toast.success('Documentos legales aceptados exitosamente');
-      await checkSession(); // Reload session so termsAccepted becomes true and modal closes
+      setTimeout(() => {
+        window.location.reload();
+      }, 1000);
     } catch (err) {
       console.error(err);
       toast.error('Ocurrió un error al guardar tu aceptación. Por favor, intenta de nuevo.');

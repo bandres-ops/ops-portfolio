@@ -57,6 +57,15 @@ const buildSessionUser = async (user) => {
       orgPlanName: user.org_plan_name || null,
       permissions: { '*': true },
       termsAccepted: !!user.terms_accepted_version,
+      onboardingState: {
+        startedAt: user.onboarding_started_at,
+        completedAt: user.onboarding_completed_at,
+        currentStep: user.onboarding_current_step,
+        completedSteps: user.onboarding_completed_steps || [],
+        dismissed: user.onboarding_dismissed,
+        dontShowAgain: user.onboarding_dont_show_again,
+        lastSeenVersion: user.onboarding_last_seen_version,
+      },
     };
   }
 
@@ -130,7 +139,10 @@ const fetchSessionUserByEmail = async (email) => {
        LIMIT 1) AS admin_event_id,
       o.branding as org_branding,
       o.name as org_name,
-      p.name as org_plan_name
+      p.name as org_plan_name,
+      u.onboarding_started_at, u.onboarding_completed_at, u.onboarding_current_step,
+      u.onboarding_completed_steps, u.onboarding_dismissed, u.onboarding_dont_show_again,
+      u.onboarding_last_seen_version
      FROM users u
      LEFT JOIN organizations o ON u.organization_id = o.id
      LEFT JOIN subscriptions sub ON sub.organization_id = o.id AND sub.status = 'active'
@@ -158,7 +170,10 @@ const fetchSessionUserById = async (id) => {
        LIMIT 1) AS admin_event_id,
       o.branding as org_branding,
       o.name as org_name,
-      p.name as org_plan_name
+      p.name as org_plan_name,
+      u.onboarding_started_at, u.onboarding_completed_at, u.onboarding_current_step,
+      u.onboarding_completed_steps, u.onboarding_dismissed, u.onboarding_dont_show_again,
+      u.onboarding_last_seen_version
      FROM users u
      LEFT JOIN organizations o ON u.organization_id = o.id
      LEFT JOIN subscriptions sub ON sub.organization_id = o.id AND sub.status = 'active'
@@ -531,6 +546,86 @@ const acceptTerms = async (req, res, next) => {
   }
 };
 
+const updateOnboardingState = async (req, res, next) => {
+  try {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError('No autenticado', 401);
+    }
+    const {
+      currentStep,
+      completedSteps,
+      dismissed,
+      dontShowAgain,
+      lastSeenVersion,
+      markAsStarted,
+      markAsCompleted
+    } = req.body;
+
+    const updates = [];
+    const values = [];
+    let paramIndex = 1;
+
+    if (currentStep !== undefined) {
+      updates.push(`onboarding_current_step = $${paramIndex++}`);
+      values.push(currentStep);
+    }
+    if (completedSteps !== undefined) {
+      updates.push(`onboarding_completed_steps = $${paramIndex++}::jsonb`);
+      values.push(JSON.stringify(completedSteps));
+    }
+    if (dismissed !== undefined) {
+      updates.push(`onboarding_dismissed = $${paramIndex++}`);
+      values.push(dismissed);
+    }
+    if (dontShowAgain !== undefined) {
+      updates.push(`onboarding_dont_show_again = $${paramIndex++}`);
+      values.push(dontShowAgain);
+    }
+    if (lastSeenVersion !== undefined) {
+      updates.push(`onboarding_last_seen_version = $${paramIndex++}`);
+      values.push(lastSeenVersion);
+    }
+    if (markAsStarted) {
+      updates.push(`onboarding_started_at = COALESCE(onboarding_started_at, NOW())`);
+    }
+    if (markAsCompleted) {
+      updates.push(`onboarding_completed_at = NOW()`);
+    }
+
+    if (updates.length > 0) {
+      await db.query(
+        `UPDATE users SET ${updates.join(', ')} WHERE id = $${paramIndex}`,
+        [...values, userId]
+      );
+    }
+
+    const result = await db.query(
+      `SELECT onboarding_started_at, onboarding_completed_at, onboarding_current_step,
+              onboarding_completed_steps, onboarding_dismissed, onboarding_dont_show_again,
+              onboarding_last_seen_version
+       FROM users WHERE id = $1`,
+      [userId]
+    );
+
+    const user = result.rows[0];
+    res.json({
+      success: true,
+      data: {
+        startedAt: user.onboarding_started_at,
+        completedAt: user.onboarding_completed_at,
+        currentStep: user.onboarding_current_step,
+        completedSteps: user.onboarding_completed_steps || [],
+        dismissed: user.onboarding_dismissed,
+        dontShowAgain: user.onboarding_dont_show_again,
+        lastSeenVersion: user.onboarding_last_seen_version,
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   login,
   refresh,
@@ -540,6 +635,7 @@ module.exports = {
   createUser,
   hashPassword,
   acceptTerms,
+  updateOnboardingState,
 };
 
 

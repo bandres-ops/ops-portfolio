@@ -309,16 +309,23 @@ function AppRoutes() {
 }
 
 import { HelmetProvider } from 'react-helmet-async';
+import { OnboardingProvider } from './context/OnboardingContext';
+import OnboardingWelcomeModal from './components/onboarding/OnboardingWelcomeModal';
+import OnboardingOverlay from './components/onboarding/OnboardingOverlay';
 
 export default function App() {
   return (
     <HelmetProvider>
       <BrowserRouter>
         <AuthProvider>
-          <ToastProvider>
-            <SessionTimeout timeout={19 * 60 * 1000} />
-            <AppRoutes />
-          </ToastProvider>
+          <OnboardingProvider>
+            <ToastProvider>
+              <SessionTimeout timeout={19 * 60 * 1000} />
+              <AppRoutes />
+              <OnboardingWelcomeModal />
+              <OnboardingOverlay />
+            </ToastProvider>
+          </OnboardingProvider>
         </AuthProvider>
       </BrowserRouter>
     </HelmetProvider>

@@ -2,6 +2,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { useMemo, useState, useEffect } from 'react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { useOnboarding } from '../../context/OnboardingContext';
 import { BrandLogo } from '../ui/BrandLogo';
 import logo from '../../assets/logo.svg';
 import {
@@ -20,6 +21,7 @@ import {
   ChevronLeft,
   Map,
   BookOpen,
+  Rocket,
 } from 'lucide-react';
 import {
   canAccessScanner,
@@ -92,6 +94,28 @@ const eventNavTemplate = [
     show: (user) => user?.accessScope === 'admin' || user?.accessScope === 'superadmin' || user?.accessScope === 'owner',
   },
 ];
+
+function OnboardingResumeButton({ isCollapsed }) {
+  const { isActive, initialized, showWelcome, resumeOnboarding, currentStep, completedSteps } = useOnboarding();
+  
+  if (!initialized || isActive || showWelcome) return null;
+  
+  // Optional: Hide if entirely completed (e.g. step 8 is in completedSteps)
+  if (completedSteps && completedSteps.includes(8)) return null;
+
+  return (
+    <div className={`p-2 mt-auto border-t border-white/[0.06] ${isCollapsed ? 'flex justify-center' : ''}`}>
+      <button 
+        onClick={resumeOnboarding}
+        title={isCollapsed ? "Continuar configuración" : undefined}
+        className={`flex items-center gap-3 rounded-lg text-[13px] font-medium bg-[#00E887]/10 text-[#00E887] hover:bg-[#00E887]/20 transition-colors duration-150 ${isCollapsed ? 'p-2.5' : 'w-full px-3 py-2'}`}
+      >
+        <Rocket size={16} />
+        {!isCollapsed && <span>Continuar config.</span>}
+      </button>
+    </div>
+  );
+}
 
 export const Sidebar = ({ eventId, className = '' }) => {
   const { user, logout } = useAuth();
@@ -266,6 +290,11 @@ export const Sidebar = ({ eventId, className = '' }) => {
             ))}
           </div>
         </nav>
+
+        {/* ── Onboarding Resume ── */}
+        {user && (user.accessScope === 'admin' || user.accessScope === 'owner') && (
+          <OnboardingResumeButton isCollapsed={isCollapsed} />
+        )}
 
         {/* ── Help ── */}
         <div className={`p-2 mt-auto border-t border-white/[0.06] ${isCollapsed ? 'flex justify-center' : ''}`}>

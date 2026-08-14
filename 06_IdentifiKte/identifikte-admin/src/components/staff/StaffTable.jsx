@@ -1,194 +1,310 @@
-import React, { useMemo, memo, useRef } from 'react';
-import { Edit2, UserCheck, UserX , Users} from 'lucide-react';
+import React, { useMemo, memo, useState } from 'react';
+import { Shield, MoreHorizontal, Edit2, Eye, ShieldOff, ShieldCheck, Mail, Users, Search } from 'lucide-react';
 import { PERMISSION_METADATA, ROLE_LABELS, STATUS_LABELS } from './staffConstants';
-import { useVirtualizer } from '@tanstack/react-virtual';
-import { Badge } from '../../components/ui/Badge';
-import { Button } from '../../components/ui/Button';
+import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../ui/EmptyState';
+import { DropdownMenu, DropdownItem } from '../../components/ui/DropdownMenu';
+import StaffDetailDrawer from './StaffDetailDrawer';
 
 export default function StaffTable({
   staffList,
+  loading,
+  hasActiveFilters,
+  onClearFilters,
+  onAddStaff,
   onEdit,
   onDeactivate,
   onReactivate,
   canUpdateStaff = false,
   canDeleteStaff = false,
 }) {
-  const showActions = Boolean(onEdit || onDeactivate || onReactivate);
-  const parentRef = React.useRef(null);
+  const [selectedStaff, setSelectedStaff] = useState(null);
 
-  const rowVirtualizer = useVirtualizer({
-    count: staffList.length,
-    getScrollElement: () => parentRef.current,
-    estimateSize: () => 80,
-    overscan: 5,
-  });
+  if (loading) {
+    return (
+      <div className="animate-pulse flex flex-col gap-4 p-4">
+        {[1, 2, 3, 4, 5].map(i => (
+          <div key={i} className="h-16 bg-surface-elevated rounded-lg"></div>
+        ))}
+      </div>
+    );
+  }
 
   if (staffList.length === 0) {
+    if (hasActiveFilters) {
+      return (
+        <div className="flex flex-col items-center justify-center py-16 text-center">
+          <div className="w-16 h-16 bg-surface-elevated rounded-full flex items-center justify-center text-text-muted mb-4">
+            <Search size={32} />
+          </div>
+          <h3 className="text-lg font-bold text-text-primary mb-2">No encontramos resultados</h3>
+          <p className="text-sm text-text-secondary mb-6 max-w-sm">
+            No hay miembros del staff que coincidan con los filtros aplicados.
+          </p>
+          <Button variant="secondary" onClick={onClearFilters}>Limpiar Filtros</Button>
+        </div>
+      );
+    }
+    
     return (
-      <div className="flex flex-col items-center justify-center h-64 text-text-muted text-center">
-        <EmptyState icon={Users} title="Sin staff" message="No hay miembros de staff asignados a este evento." />
+      <div className="flex flex-col items-center justify-center py-16 text-center">
+        <EmptyState 
+          icon={Users} 
+          title="El equipo está vacío" 
+          message="Invita a otras personas para que te ayuden a gestionar el evento, escanear entradas o revisar las estadísticas." 
+        />
+        {onAddStaff && (
+          <Button variant="primary" onClick={onAddStaff} className="mt-6">
+            Agregar Staff
+          </Button>
+        )}
       </div>
     );
   }
 
   return (
-    <div 
-      ref={parentRef}
-      className="p-0 overflow-auto min-h-[400px] max-h-[calc(100vh-250px)]"
-    >
-      <table className="w-full text-sm text-left text-text-secondary">
-        <thead className="text-xs text-text-muted uppercase bg-surface-elevated/90 backdrop-blur-md border-b border-border sticky top-0 z-10">
-          <tr>
-            <th className="px-6 py-4 font-medium">Miembro</th>
-            <th className="px-6 py-4 font-medium">Rol</th>
-            <th className="px-6 py-4 font-medium">Estado</th>
-            <th className="px-6 py-4 font-medium hidden md:table-cell">Permisos</th>
-            {showActions && <th className="px-6 py-4 font-medium text-right">Acciones</th>}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border-subtle bg-background">
-          {rowVirtualizer.getVirtualItems().length > 0 && (
-            <tr style={{ height: `${rowVirtualizer.getVirtualItems()[0].start}px` }} />
-          )}
-          {rowVirtualizer.getVirtualItems().map((virtualRow) => {
-            const staff = staffList[virtualRow.index];
-            return (
-              <StaffRow
+    <>
+      <div className="overflow-x-auto min-h-[400px]">
+        {/* Desktop Table */}
+        <table className="w-full text-sm text-left hidden md:table">
+          <thead className="text-xs text-text-muted uppercase tracking-wider bg-surface-elevated border-b border-border">
+            <tr>
+              <th className="px-6 py-4 font-semibold">Miembro</th>
+              <th className="px-6 py-4 font-semibold">Rol</th>
+              <th className="px-6 py-4 font-semibold">Estado</th>
+              <th className="px-6 py-4 font-semibold">Acceso</th>
+              <th className="px-6 py-4 font-semibold text-right w-24">Acciones</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border-subtle bg-background">
+            {staffList.map((staff) => (
+              <StaffRowDesktop
                 key={staff.id}
-                virtualRef={rowVirtualizer.measureElement}
-                data-index={virtualRow.index}
                 staff={staff}
+                onOpenDetails={() => setSelectedStaff(staff)}
                 onEdit={onEdit}
                 onDeactivate={onDeactivate}
                 onReactivate={onReactivate}
-                showActions={showActions}
                 canUpdateStaff={canUpdateStaff}
                 canDeleteStaff={canDeleteStaff}
               />
-            );
-          })}
-          {rowVirtualizer.getVirtualItems().length > 0 && (
-            <tr style={{ height: `${rowVirtualizer.getTotalSize() - rowVirtualizer.getVirtualItems()[rowVirtualizer.getVirtualItems().length - 1].end}px` }} />
-          )}
-        </tbody>
-      </table>
-    </div>
+            ))}
+          </tbody>
+        </table>
+
+        {/* Mobile Cards */}
+        <div className="md:hidden flex flex-col divide-y divide-border bg-background">
+          {staffList.map((staff) => (
+            <StaffRowMobile
+              key={staff.id}
+              staff={staff}
+              onOpenDetails={() => setSelectedStaff(staff)}
+              onEdit={onEdit}
+              onDeactivate={onDeactivate}
+              onReactivate={onReactivate}
+              canUpdateStaff={canUpdateStaff}
+              canDeleteStaff={canDeleteStaff}
+            />
+          ))}
+        </div>
+      </div>
+
+      <StaffDetailDrawer staff={selectedStaff} onClose={() => setSelectedStaff(null)} />
+    </>
   );
 }
 
-const StaffRow = memo(function StaffRow({ staff, onEdit, onDeactivate, onReactivate, showActions, canUpdateStaff, canDeleteStaff, virtualRef, ...virtualProps }) {
+const StaffRowDesktop = memo(function StaffRowDesktop({ 
+  staff, onOpenDetails, onEdit, onDeactivate, onReactivate, canUpdateStaff, canDeleteStaff 
+}) {
   const roleData = ROLE_LABELS[staff.role] || { label: staff.role };
-  const isCoordinator = staff.role === 'coordinator';
-  const isLead = staff.role === 'lead';
-  
   const statusData = STATUS_LABELS[staff.status] || { label: staff.status };
   const isActive = staff.status === 'active';
+  const isPending = staff.status === 'pending';
 
   const activePermissions = useMemo(() => {
     return Object.entries(staff.permissions || {})
-      .filter(([, v]) => v === true)
-      .map(([key]) => {
-        const meta = PERMISSION_METADATA.find((p) => p.key === key);
-        return meta ? meta.label : key;
-      });
+      .filter(([, v]) => v)
+      .map(([key]) => PERMISSION_METADATA.find(p => p.key === key) || { label: key });
   }, [staff.permissions]);
 
-  const isAllAccess = activePermissions.length === PERMISSION_METADATA.length;
-
   return (
-    <tr ref={virtualRef} {...virtualProps} className="hover:bg-surface-overlay transition-colors duration-instant group">
+    <tr className="hover:bg-surface-overlay transition-colors group">
+      {/* Miembro */}
       <td className="px-6 py-4">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-brand-primary to-brand-accent text-white flex items-center justify-center font-bold text-sm shrink-0">
-            {staff.full_name?.[0]?.toUpperCase() || '?'}
+          <div className="w-10 h-10 rounded-full bg-surface-elevated border border-border flex items-center justify-center text-text-muted font-bold uppercase shrink-0">
+            {staff.full_name ? staff.full_name.charAt(0) : '?'}
           </div>
           <div>
-            <div className="font-medium text-text-primary">{staff.full_name}</div>
-            <div className="font-mono text-xs text-text-secondary">{staff.email}</div>
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-text-primary text-base">{staff.full_name}</span>
+            </div>
+            <span className="text-xs text-text-secondary block mt-0.5">{staff.email}</span>
           </div>
         </div>
       </td>
 
+      {/* Rol */}
       <td className="px-6 py-4">
-        <Badge variant={isCoordinator ? 'warning' : isLead ? 'primary' : 'success'}>
+        <span className="inline-flex px-2.5 py-1 rounded-md text-xs font-semibold bg-surface border border-border text-text-primary shadow-sm">
           {roleData.label}
-        </Badge>
+        </span>
       </td>
 
+      {/* Estado */}
       <td className="px-6 py-4">
-        <Badge variant={isActive ? 'success' : 'default'}>
+        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border ${
+          isActive ? 'bg-semantic-success/10 text-success border-success/20' :
+          isPending ? 'bg-warning/10 text-warning border-warning/20' :
+          'bg-danger/10 text-danger border-danger/20'
+        }`}>
           {statusData.label}
-        </Badge>
+        </span>
       </td>
 
-      <td className="px-6 py-4 hidden md:table-cell">
-        <div className="flex flex-wrap gap-1 max-w-[300px]">
-          {activePermissions.length === 0 ? (
-            <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-surface text-text-muted border border-border">
-              Sin permisos
-            </span>
-          ) : isAllAccess ? (
-            <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300">
-              Acceso Total
-            </span>
-          ) : (
-            activePermissions.map((perm) => (
-              <span key={perm} className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-background text-text-secondary border border-border-light whitespace-nowrap">
-                {perm}
-              </span>
-            ))
-          )}
+      {/* Acceso */}
+      <td className="px-6 py-4">
+        <div className="flex flex-col gap-1 cursor-pointer" onClick={onOpenDetails}>
+          <span className="text-xs font-bold text-text-primary">{activePermissions.length} permisos</span>
+          <div className="text-xs text-text-secondary truncate max-w-[200px]">
+            {activePermissions.slice(0, 2).map(p => p.label).join(', ')}
+            {activePermissions.length > 2 && <span className="text-brand-primary font-medium ml-1">+{activePermissions.length - 2} más</span>}
+          </div>
         </div>
       </td>
 
-      {showActions && (
-        <td className="px-6 py-4 text-right">
-          <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-fast">
-            {canUpdateStaff && onEdit && (
-              <Button
-                id={`btn-edit-staff-${staff.id}`}
-                variant="ghost"
-                size="compact"
-                title="Editar rol y permisos"
-                onClick={() => onEdit(staff)}
-              >
-                <Edit2 size={15} />
-              </Button>
-            )}
-
-            {isActive ? (
-              canDeleteStaff && onDeactivate ? (
-                <Button
-                  id={`btn-deactivate-staff-${staff.id}`}
-                  variant="ghost"
-                  size="compact"
-                  className="text-danger hover:bg-semantic-error/10"
-                  title="Desactivar acceso"
-                  onClick={() => onDeactivate(staff)}
-                >
-                  <UserX size={15} />
-                </Button>
-              ) : null
-            ) : (
-              canUpdateStaff && onReactivate ? (
-                <Button
-                  id={`btn-reactivate-staff-${staff.id}`}
-                  variant="ghost"
-                  size="compact"
-                  className="text-success hover:bg-semantic-success/10"
-                  title="Reactivar acceso"
-                  onClick={() => onReactivate(staff)}
-                >
-                  <UserCheck size={15} />
-                </Button>
-              ) : null
-            )}
-          </div>
-        </td>
-      )}
+      {/* Acciones */}
+      <td className="px-6 py-4 text-right">
+        <ActionMenu 
+          staff={staff}
+          onOpenDetails={onOpenDetails}
+          onEdit={onEdit}
+          onDeactivate={onDeactivate}
+          onReactivate={onReactivate}
+          canUpdateStaff={canUpdateStaff}
+          canDeleteStaff={canDeleteStaff}
+          isActive={isActive}
+        />
+      </td>
     </tr>
   );
 });
 
+const StaffRowMobile = memo(function StaffRowMobile({
+  staff, onOpenDetails, onEdit, onDeactivate, onReactivate, canUpdateStaff, canDeleteStaff
+}) {
+  const roleData = ROLE_LABELS[staff.role] || { label: staff.role };
+  const statusData = STATUS_LABELS[staff.status] || { label: staff.status };
+  const isActive = staff.status === 'active';
+  const isPending = staff.status === 'pending';
 
+  const activePermissionsCount = Object.values(staff.permissions || {}).filter(Boolean).length;
+
+  return (
+    <div className="p-4 flex flex-col gap-3">
+      <div className="flex justify-between items-start">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-surface-elevated border border-border flex items-center justify-center text-text-muted font-bold uppercase shrink-0">
+            {staff.full_name ? staff.full_name.charAt(0) : '?'}
+          </div>
+          <div>
+            <span className="font-semibold text-text-primary text-base block">{staff.full_name}</span>
+            <span className="text-xs text-text-secondary block">{staff.email}</span>
+          </div>
+        </div>
+        <ActionMenu 
+          staff={staff}
+          onOpenDetails={onOpenDetails}
+          onEdit={onEdit}
+          onDeactivate={onDeactivate}
+          onReactivate={onReactivate}
+          canUpdateStaff={canUpdateStaff}
+          canDeleteStaff={canDeleteStaff}
+          isActive={isActive}
+        />
+      </div>
+      
+      <div className="flex items-center gap-2 mt-2">
+        <span className="inline-flex px-2 py-0.5 rounded text-[11px] font-semibold bg-surface border border-border text-text-primary">
+          {roleData.label}
+        </span>
+        <span className={`inline-flex px-2 py-0.5 rounded text-[11px] font-semibold border ${
+          isActive ? 'bg-semantic-success/10 text-success border-success/20' :
+          isPending ? 'bg-warning/10 text-warning border-warning/20' :
+          'bg-danger/10 text-danger border-danger/20'
+        }`}>
+          {statusData.label}
+        </span>
+        <button 
+          onClick={onOpenDetails}
+          className="ml-auto text-[11px] font-semibold text-brand-primary hover:underline flex items-center gap-1"
+        >
+          <Shield size={12} />
+          {activePermissionsCount} permisos
+        </button>
+      </div>
+    </div>
+  );
+});
+
+function ActionMenu({ staff, onOpenDetails, onEdit, onDeactivate, onReactivate, canUpdateStaff, canDeleteStaff, isActive }) {
+  const showActions = canUpdateStaff || canDeleteStaff;
+  
+  if (!showActions) {
+    return (
+      <Button variant="ghost" size="sm" onClick={onOpenDetails}>Ver detalles</Button>
+    );
+  }
+
+  return (
+    <DropdownMenu
+      trigger={
+        <Button variant="ghost" size="sm" className="px-2">
+          <MoreHorizontal size={18} className="text-text-muted group-hover:text-text-primary" />
+        </Button>
+      }
+      align="end"
+    >
+      <DropdownItem icon={<Eye size={14} />} onClick={onOpenDetails}>
+        Ver detalles
+      </DropdownItem>
+      
+      {canUpdateStaff && onEdit && (
+        <DropdownItem icon={<Edit2 size={14} />} onClick={() => onEdit(staff)}>
+          Editar staff
+        </DropdownItem>
+      )}
+      
+      {canUpdateStaff && staff.status === 'pending' && (
+        <DropdownItem icon={<Mail size={14} />} onClick={() => {/* Future: Re-send invite */}}>
+          Reenviar invitación
+        </DropdownItem>
+      )}
+
+      {canDeleteStaff && isActive && onDeactivate && (
+        <div className="pt-1 mt-1 border-t border-border">
+          <DropdownItem 
+            icon={<ShieldOff size={14} />} 
+            onClick={() => onDeactivate(staff)}
+            className="text-danger hover:bg-danger/10 focus:bg-danger/10"
+          >
+            Desactivar acceso
+          </DropdownItem>
+        </div>
+      )}
+
+      {canUpdateStaff && !isActive && staff.status !== 'pending' && onReactivate && (
+        <div className="pt-1 mt-1 border-t border-border">
+          <DropdownItem 
+            icon={<ShieldCheck size={14} />} 
+            onClick={() => onReactivate(staff)}
+            className="text-success hover:bg-success/10 focus:bg-success/10"
+          >
+            Reactivar acceso
+          </DropdownItem>
+        </div>
+      )}
+    </DropdownMenu>
+  );
+}

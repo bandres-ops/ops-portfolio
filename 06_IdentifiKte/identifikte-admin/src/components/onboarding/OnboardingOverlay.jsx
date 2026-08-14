@@ -176,14 +176,43 @@ export default function OnboardingOverlay() {
       return;
     }
 
+    if (isCompleted && currentStep < STEPS.length) {
+      const nextStepData = STEPS.find(s => s.step === currentStep + 1);
+      nextStep();
+      if (nextStepData && nextStepData.route) {
+        const path = nextStepData.route(user);
+        if (path) navigate(path);
+      }
+      return;
+    }
+
     if (currentStepData.route) {
       const path = currentStepData.route(user);
       if (path && window.location.pathname !== path && window.location.pathname + window.location.search !== path) {
         navigate(path);
-      } else {
-        // En la misma página
-        navigate(path);
       }
+    }
+  };
+
+  const handleNextStep = () => {
+    if (currentStep === STEPS.length) {
+      handleAction();
+      return;
+    }
+    const nextStepData = STEPS.find(s => s.step === currentStep + 1);
+    nextStep();
+    if (nextStepData && nextStepData.route) {
+      const path = nextStepData.route(user);
+      if (path) navigate(path);
+    }
+  };
+
+  const handlePrevStep = () => {
+    const prevStepData = STEPS.find(s => s.step === currentStep - 1);
+    prevStep();
+    if (prevStepData && prevStepData.route) {
+      const path = prevStepData.route(user);
+      if (path) navigate(path);
     }
   };
 
@@ -265,15 +294,19 @@ export default function OnboardingOverlay() {
             <div className="flex flex-col gap-3 mb-4">
               <button
                 onClick={handleAction}
-                className="w-full py-2.5 px-4 bg-[#00E887] hover:bg-[#00c572] text-[#0B0D0E] rounded-xl text-sm font-bold transition-colors shadow-sm"
+                className={`w-full py-2.5 px-4 rounded-xl text-sm font-bold transition-colors shadow-sm ${
+                  isCompleted && currentStep < STEPS.length 
+                    ? 'bg-transparent border-2 border-[#00E887] text-[#00E887] hover:bg-[#00E887]/10' 
+                    : 'bg-[#00E887] hover:bg-[#00c572] text-[#0B0D0E]'
+                }`}
               >
-                {currentStepData.actionText}
+                {isCompleted && currentStep < STEPS.length ? '¡Listo! Ir al siguiente paso' : currentStepData.actionText}
               </button>
             </div>
 
             <div className="flex items-center justify-between pt-4 border-t border-white/10">
               <button
-                onClick={prevStep}
+                onClick={handlePrevStep}
                 disabled={currentStep === 1}
                 className="flex items-center gap-1 text-sm font-semibold text-[#929A9D] hover:text-[#F4F6F5] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
@@ -282,10 +315,10 @@ export default function OnboardingOverlay() {
               </button>
               
               <button
-                onClick={nextStep}
+                onClick={handleNextStep}
                 className="flex items-center gap-1 text-sm font-semibold text-[#F4F6F5] hover:text-[#00E887] transition-colors"
               >
-                {currentStep === STEPS.length ? 'Finalizar' : 'Siguiente Paso'}
+                {currentStep === STEPS.length ? 'Finalizar' : 'Saltar paso'}
                 {currentStep < STEPS.length && <ChevronRight className="w-4 h-4" />}
               </button>
             </div>

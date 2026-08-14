@@ -123,7 +123,7 @@ export default function ForgotPasswordPage() {
                 Si el email ingresado existe en el sistema, recibirás un enlace temporal para crear una nueva contraseña.
               </p>
               <Link to="/login" className="w-full mt-6">
-                <button className="w-full h-12 bg-brand-primary text-brand-black font-semibold text-[15px] rounded-[10px] hover:bg-[#1ee690] active:scale-[0.98] transition-all flex items-center justify-center">
+                <button className="w-full h-12 bg-brand-primary text-on-brand font-semibold text-[15px] rounded-[10px] hover:bg-[#1ee690] active:scale-[0.98] transition-all flex items-center justify-center">
                   Volver al inicio de sesión
                 </button>
               </Link>
@@ -155,7 +155,7 @@ export default function ForgotPasswordPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full h-12 mt-2 bg-brand-primary text-brand-black font-semibold text-[15px] rounded-[10px] hover:bg-[#1ee690] active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100"
+                className="w-full h-12 mt-2 bg-brand-primary text-on-brand font-semibold text-[15px] rounded-[10px] hover:bg-[#1ee690] active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100"
               >
                 {loading ? <Loader2 size={18} className="animate-spin" /> : null}
                 Enviar enlace

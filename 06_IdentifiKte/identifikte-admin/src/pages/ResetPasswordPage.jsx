@@ -137,7 +137,7 @@ export default function ResetPasswordPage() {
               </p>
               <button 
                 onClick={() => navigate('/login')}
-                className="w-full h-12 mt-6 bg-brand-primary text-brand-black font-semibold text-[15px] rounded-[10px] hover:bg-[#1ee690] active:scale-[0.98] transition-all flex items-center justify-center"
+                className="w-full h-12 mt-6 bg-brand-primary text-on-brand font-semibold text-[15px] rounded-[10px] hover:bg-[#1ee690] active:scale-[0.98] transition-all flex items-center justify-center"
               >
                 Ir al inicio de sesión
               </button>
@@ -212,7 +212,7 @@ export default function ResetPasswordPage() {
               <button
                 type="submit"
                 disabled={loading || !token}
-                className="w-full h-12 mt-2 bg-brand-primary text-brand-black font-semibold text-[15px] rounded-[10px] hover:bg-[#1ee690] active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100"
+                className="w-full h-12 mt-2 bg-brand-primary text-on-brand font-semibold text-[15px] rounded-[10px] hover:bg-[#1ee690] active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100"
               >
                 {loading ? <Loader2 size={18} className="animate-spin" /> : null}
                 Actualizar contraseña

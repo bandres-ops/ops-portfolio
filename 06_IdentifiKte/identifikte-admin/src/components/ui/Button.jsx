@@ -20,7 +20,7 @@ export const Button = forwardRef(
 
     const variantClasses = {
       primary:
-        'bg-brand-primary text-brand-black hover:brightness-110 active:brightness-95',
+        'bg-brand-primary text-on-brand hover:brightness-110 active:brightness-95',
       secondary:
         'bg-input-background text-text-primary border-border hover:bg-surface-hover hover:border-border-strong',
       ghost:

@@ -197,7 +197,7 @@ export default function OrgBillingPage() {
           {plans.filter(p => p.name !== 'Enterprise').map(plan => (
             <div key={plan.id} className={`p-6 border rounded-xl flex flex-col h-full transition-colors duration-150 ${subscription?.plan_id === plan.id ? 'border-brand-green bg-brand-green/5' : 'border-border bg-surface hover:border-brand-green/50'}`}>
               {subscription?.plan_id === plan.id && (
-                <span className="self-start px-2 py-1 bg-brand-primary text-brand-black text-[10px] font-bold uppercase tracking-wider rounded mb-3">Plan Actual</span>
+                <span className="self-start px-2 py-1 bg-brand-primary text-on-brand text-[10px] font-bold uppercase tracking-wider rounded mb-3">Plan Actual</span>
               )}
               <h3 className="text-xl font-bold text-text-primary">{plan.name} {plan.name === 'Pro' && <span className="ml-2 text-xs bg-brand-primary/10 text-brand-primary px-2 py-1 rounded uppercase tracking-wide">Recomendado</span>}</h3>
               <p className="text-3xl font-bold text-text-primary my-4">${plan.price}<span className="text-sm font-medium text-text-muted">/{plan.price === '0.00' || plan.price === 0 ? 'siempre' : (plan.limits?.billing_interval_months > 1 ? 'trimestre' : 'mes')}</span></p>
@@ -236,7 +236,7 @@ export default function OrgBillingPage() {
           <div className={`p-6 border rounded-xl flex flex-col md:flex-row items-center justify-between gap-6 transition-colors duration-150 ${subscription?.plan_id === plans.find(p => p.name === 'Enterprise').id ? 'border-brand-green bg-brand-green/5' : 'border-brand-green/30 bg-gradient-to-r from-surface-overlay to-brand-green/5 hover:border-brand-green/50'}`}>
             <div className="flex-1">
               {subscription?.plan_id === plans.find(p => p.name === 'Enterprise').id && (
-                <span className="inline-block px-2 py-1 bg-brand-primary text-brand-black text-[10px] font-bold uppercase tracking-wider rounded mb-2">Plan Actual</span>
+                <span className="inline-block px-2 py-1 bg-brand-primary text-on-brand text-[10px] font-bold uppercase tracking-wider rounded mb-2">Plan Actual</span>
               )}
               <h3 className="text-xl font-bold text-text-primary mb-1">Enterprise</h3>
               <p className="text-sm text-text-secondary mb-3">La solución definitiva para productoras y grandes festivales que requieren máxima personalización y control total.</p>

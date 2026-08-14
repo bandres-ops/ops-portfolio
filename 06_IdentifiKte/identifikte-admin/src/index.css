@@ -2,31 +2,31 @@
 @import "tailwindcss";
 
 @theme {
-    /* ── Brand ── */
-  --color-brand-primary: #12c981;
-  --color-brand-hover: #0e9f68;
-  --color-brand-active: #0b8457;
-  --color-brand-dark: #102a23;
+      /* ── Brand ── */
+  --color-brand-primary: #22b982;
+  --color-brand-hover: #1b9a6d;
+  --color-brand-active: #157a57;
+  --color-brand-soft: #ddf5ea;
 
   /* ── Surfaces ── */
-  --color-background: #111714;
-  --color-sidebar: #0b0f0d;
-  --color-header-background: #111714;
+  --color-background: #121416;
+  --color-sidebar: #0b0d0e;
+  --color-header-background: #121416;
   --color-header-subtle: #151d19;
-  --color-surface: #1b211e;
-  --color-surface-hover: #232b27;
-  --color-surface-elevated: #28302c;
-  --color-input-background: #252b28;
+  --color-surface: #1a1e1f;
+  --color-surface-hover: #222729;
+  --color-surface-elevated: #282e30;
+  --color-input-background: #24292b;
 
   /* ── Text ── */
-  --color-text-primary: #ffffff;
-  --color-text-secondary: #aab5af;
-  --color-text-muted: #748079;
+  --color-text-primary: #f5f7f6;
+  --color-text-secondary: #a7afac;
+  --color-text-muted: #747d79;
   --color-text-on-brand: #07110d;
 
   /* ── Borders ── */
-  --color-border: #34403a;
-  --color-border-subtle: #28312d;
+  --color-border: #30383a;
+  --color-border-subtle: #252b2d;
 
   /* ── Semantic / Status ── */
   --color-success: #12c981;

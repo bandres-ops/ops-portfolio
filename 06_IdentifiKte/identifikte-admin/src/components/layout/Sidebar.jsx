@@ -250,7 +250,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
         {/* ── Collapse toggle (Desktop only) ── */}
         <button 
           onClick={() => setIsCollapsed(!isCollapsed)}
-          className="hidden md:flex absolute top-1/2 -translate-y-1/2 -right-3 z-10 w-6 h-6 bg-surface hover:bg-[#25292B] border border-border text-text-secondary hover:text-[#F4F6F5] focus:border-[#00E887] focus:outline-none items-center justify-center rounded-md transition-all duration-200 before:absolute before:-inset-3 shadow-sm hover:shadow-md"
+          className="hidden md:flex absolute top-1/2 -translate-y-1/2 -right-3 z-10 w-6 h-6 bg-surface hover:bg-surface-hover border border-border text-text-secondary hover:text-text-primary focus:border-brand-primary focus:outline-none items-center justify-center rounded-md transition-all duration-200 before:absolute before:-inset-3 shadow-sm"
           title={isCollapsed ? "Expandir menú" : "Contraer menú"}
           aria-label={isCollapsed ? "Expandir menú" : "Contraer menú"}
         >
@@ -269,7 +269,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
                 className={({ isActive }) =>
                   `group flex items-center gap-3 rounded-lg text-[13px] font-medium transition-all duration-150 outline-none relative ${
                     isActive 
-                      ? 'bg-[#063C2D]/40 text-white' 
+                      ? 'bg-brand-primary/10 text-white' 
                       : 'text-text-secondary hover:text-white hover:bg-white/[0.04]'
                   } ${isCollapsed ? 'justify-center p-2.5' : 'py-2 px-3'}`
                 }
@@ -278,12 +278,12 @@ export const Sidebar = ({ eventId, className = '' }) => {
                   <>
                     {/* Active indicator bar */}
                     {isActive && !isCollapsed && (
-                      <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 bg-[#00E887] rounded-r-full shadow-[0_0_8px_rgba(0,232,135,0.4)]" />
+                      <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 bg-brand-primary rounded-r-full" />
                     )}
                     <Icon className={`w-[18px] h-[18px] shrink-0 ${isActive ? 'text-brand-primary' : 'text-text-muted group-hover:text-text-secondary'}`} aria-hidden="true" />
                     {!isCollapsed && <span>{label}</span>}
                     {isActive && isCollapsed && (
-                      <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 bg-[#00E887] rounded-full shadow-[0_0_8px_rgba(0,232,135,0.4)]" />
+                      <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 bg-brand-primary rounded-full" />
                     )}
                   </>
                 )}

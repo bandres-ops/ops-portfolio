@@ -164,7 +164,11 @@ const createRegistrationCheckout = async (req, res, next) => {
       WHERE o.id = $1
     `, [event.organization_id]);
     
-    const tenantToken = orgQuery.rows[0]?.mp_access_token;
+    const eventOverrideToken = event.settings?.payment_methods?.mercado_pago?.enabled === true 
+      ? event.settings?.payment_methods?.mercado_pago?.access_token 
+      : null;
+      
+    const tenantToken = eventOverrideToken || orgQuery.rows[0]?.mp_access_token;
     const feePercent = Number(orgQuery.rows[0]?.fee_percent || 8);
 
     const manualPaymentsEnabled = event.settings?.payment_methods?.manual?.enabled === true || event.settings?.allow_offline_payments === true;

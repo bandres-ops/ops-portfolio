@@ -6,14 +6,7 @@ import { useToast } from '../../context/ToastContext';
 import api from '../../services/api';
 import { useOrgBillingData } from '../../hooks/useOrgBillingData';
 import { CreditCard, CheckCircle, Package, Link , Receipt} from 'lucide-react';
-import React, { useState, useEffect, useRef } from 'react';
-import { useVirtualizer } from '@tanstack/react-virtual';
 
-import { Button } from '../../components/ui/Button';
-import { useToast } from '../../context/ToastContext';
-import api from '../../services/api';
-import { useOrgBillingData } from '../../hooks/useOrgBillingData';
-import { CreditCard, CheckCircle, Package, Link , Receipt} from 'lucide-react';
 import PageErrorBanner from '../../components/PageErrorBanner';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { EmptyState } from '../../components/ui/EmptyState';

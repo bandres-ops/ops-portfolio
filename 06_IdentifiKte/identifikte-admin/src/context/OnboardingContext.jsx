@@ -33,10 +33,12 @@ export function OnboardingProvider({ children }) {
     const isDismissed = obState.dismissed || obState.dontShowAgain;
     const hasStarted = !!obState.startedAt;
     
+    const canShowOnboarding = user.termsAccepted === true;
+    
     setState(prev => ({
       ...prev,
-      isActive: hasStarted && !isDismissed && (!obState.completedAt),
-      showWelcome: !hasStarted && !isDismissed,
+      isActive: canShowOnboarding && hasStarted && !isDismissed && (!obState.completedAt),
+      showWelcome: canShowOnboarding && !hasStarted && !isDismissed,
       currentStep: obState.currentStep || 1,
       completedSteps: obState.completedSteps || [],
       dismissed: isDismissed,

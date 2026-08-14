@@ -12,8 +12,7 @@ import { hasPermission } from '../utils/access';
 import { useStaff } from '../components/staff/useStaff';
 import { useOnboarding } from '../context/OnboardingContext';
 import StaffTable from '../components/staff/StaffTable';
-import AddStaffModal from '../components/staff/AddStaffModal';
-import EditStaffModal from '../components/staff/EditStaffModal';
+import StaffModal from '../components/staff/StaffModal';
 import ConfirmDialog from '../components/staff/ConfirmDialog';
 import PageErrorBanner from '../components/PageErrorBanner';
 
@@ -203,22 +202,20 @@ export default function StaffManagementPage() {
         </div>
       </main>
 
-      {/* Modales */}
-      {isAddOpen && (
-        <AddStaffModal
-          onClose={() => setIsAddOpen(false)}
-          onSubmit={handleAddSubmit}
-        />
-      )}
+      <StaffModal
+        isOpen={isAddOpen}
+        onClose={() => setIsAddOpen(false)}
+        onSubmit={handleAddSubmit}
+        isEdit={false}
+      />
 
-      {editTarget && (
-        <EditStaffModal
-          staff={editTarget}
-          onClose={() => setEditTarget(null)}
-          onSubmit={updateStaff}
-          onResetPassword={resetStaffPassword}
-        />
-      )}
+      <StaffModal
+        isOpen={!!editTarget}
+        onClose={() => setEditTarget(null)}
+        onSubmit={updateStaff}
+        initialData={editTarget}
+        isEdit={true}
+      />
 
       {deactivateTarget && (
         <ConfirmDialog

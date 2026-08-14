@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
-import { Settings, CreditCard, Palette, Mail, Activity } from 'lucide-react';
+import { Settings, CreditCard, Palette, Mail, Activity, Users } from 'lucide-react';
 import OrgBillingSection from '../../pages/settings/OrgBillingSection';
 import OrgIdentitySection from '../../pages/settings/OrgIdentitySection';
 import OrgDomainSection from '../../pages/settings/OrgDomainSection';

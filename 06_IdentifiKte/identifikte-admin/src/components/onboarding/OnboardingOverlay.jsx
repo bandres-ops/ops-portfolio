@@ -166,7 +166,9 @@ export default function OnboardingOverlay() {
   const progress = (currentStep / STEPS.length) * 100;
   const isCompleted = completedSteps.includes(currentStep);
 
-  const handleAction = () => {
+  const [actionLoading, setActionLoading] = useState(false);
+
+  const handleAction = async () => {
     if (currentStep === 7) {
       setIsCelebrating(true);
       setTimeout(() => {
@@ -184,6 +186,26 @@ export default function OnboardingOverlay() {
         if (path) navigate(path);
       }
       return;
+    }
+
+    if (currentStep === 3) {
+      try {
+        setActionLoading(true);
+        // Using dynamic import of api inside the component or relying on global/context api.
+        // Wait, we need to import api at the top. Let's assume it's imported or we can just fetch.
+        // Actually, I must ensure `api` is imported. Let's check imports.
+        // We will just navigate to the route if api is not available, but let's try to add api import.
+        const api = (await import('../../services/api')).default;
+        const res = await api.get('/api/organization/billing/mercadopago/auth-url');
+        if (res.data?.authUrl) {
+          window.location.href = res.data.authUrl;
+          return;
+        }
+      } catch (err) {
+        console.error('Failed to get MP URL directly', err);
+      } finally {
+        setActionLoading(false);
+      }
     }
 
     if (currentStepData.route) {
@@ -294,13 +316,17 @@ export default function OnboardingOverlay() {
             <div className="flex flex-col gap-3 mb-4">
               <button
                 onClick={handleAction}
+                disabled={actionLoading}
                 className={`w-full py-2.5 px-4 rounded-xl text-sm font-bold transition-colors shadow-sm ${
                   isCompleted && currentStep < STEPS.length 
                     ? 'bg-transparent border-2 border-[#00E887] text-[#00E887] hover:bg-[#00E887]/10' 
-                    : 'bg-[#00E887] hover:bg-[#00c572] text-[#0B0D0E]'
+                    : 'bg-[#00E887] hover:bg-[#00c572] text-[#0B0D0E] disabled:opacity-70'
                 }`}
               >
-                {isCompleted && currentStep < STEPS.length ? '¡Listo! Ir al siguiente paso' : currentStepData.actionText}
+                {actionLoading 
+                  ? 'Cargando...' 
+                  : (isCompleted && currentStep < STEPS.length ? '¡Listo! Ir al siguiente paso' : currentStepData.actionText)
+                }
               </button>
             </div>
 

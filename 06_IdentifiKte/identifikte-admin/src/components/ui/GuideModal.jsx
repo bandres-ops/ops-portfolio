@@ -75,103 +75,87 @@ export function GuideModal({ isOpen, onClose, scope }) {
             ) : (
               // ORGANIZER CONTENT
               <>
-                <p className="text-lg">Bienvenido a Identifikte. En pocos pasos podrás configurar tu organización, publicar un evento, recibir inscripciones y controlar los accesos.</p>
-
-                <h3 className="text-xl font-bold text-[#F4F6F5] mt-8 mb-4">1. Configura tu workspace</h3>
-                <p>Comienza personalizando el espacio de trabajo de tu organización. Ve a: <strong>Configuración global → Identidad visual</strong></p>
-                <ul className="list-disc pl-6 space-y-2">
-                  <li>Subir el logotipo y configurar los colores de tu organización.</li>
-                  <li>Definir el nombre público y personalizar la apariencia.</li>
-                </ul>
-
-                <h3 className="text-xl font-bold text-[#F4F6F5] mt-8 mb-4">2. Elige tu plan</h3>
-                <p>Ve a: <strong>Configuración global → Suscripción y pagos</strong></p>
-                <p>Selecciona el plan que mejor se adapte (Starter, Pro, Business o Enterprise). Puedes comenzar con Starter y cambiar cuando lo necesites.</p>
-
-                <h3 className="text-xl font-bold text-[#F4F6F5] mt-8 mb-4">3. Conecta Mercado Pago</h3>
-                <p>Para vender entradas pagas, vincula tu cuenta de Mercado Pago desde <strong>Suscripción y pagos → Vincular Mercado Pago</strong>.</p>
-                
-                <h2 className="text-2xl font-bold text-[#F4F6F5] mt-8 mb-4">4. Crea tu primer evento</h2>
-                <p>Ve a: <strong>Dashboard → Crear evento</strong></p>
-                <p>Completa la información básica:</p>
-                <ul className="list-disc pl-5 space-y-2 my-4">
-                  <li>Nombre del evento.</li>
-                  <li>Fechas y horarios.</li>
-                  <li>Ubicación o enlace si es virtual.</li>
-                  <li>Capacidad total y precio de la entrada (0 para gratuito).</li>
-                </ul>
-
-                <h2 className="text-2xl font-bold text-[#F4F6F5] mt-8 mb-4">5. Personaliza el formulario de inscripción</h2>
-                <p>Solicita la información que necesitas de tus asistentes.</p>
-                <p>Ve a: <strong>Mis eventos → (Tu evento) → Formulario</strong></p>
-                <ul className="list-disc pl-5 space-y-2 my-4">
-                  <li>Agrega campos estándar (DNI, teléfono, fecha de nacimiento).</li>
-                  <li>Crea campos personalizados según tus necesidades.</li>
-                  <li>Define qué campos son obligatorios.</li>
-                </ul>
-
-                <h2 className="text-2xl font-bold text-[#F4F6F5] mt-8 mb-4">6. Publica y comparte tu evento</h2>
-                <p>Una vez configurado, estás listo para recibir asistentes.</p>
-                <p>Ve a: <strong>Mis eventos → (Tu evento) → Resumen</strong></p>
-                <ul className="list-disc pl-5 space-y-2 my-4">
-                  <li>Asegúrate de que el estado del evento sea "Activo".</li>
-                  <li>Copia el enlace público y compártelo en tus redes sociales.</li>
-                </ul>
-
-                <h2 className="text-2xl font-bold text-[#F4F6F5] mt-8 mb-4">7. Administra las inscripciones</h2>
-                <p>Controla quién se inscribe a tu evento.</p>
-                <p>Ve a: <strong>Mis eventos → (Tu evento) → Inscripciones</strong></p>
-                <ul className="list-disc pl-5 space-y-2 my-4">
-                  <li>Ve la lista de inscritos en tiempo real.</li>
-                  <li>Aprobar o rechazar pagos manuales si no usas Mercado Pago.</li>
-                  <li>Reenviar tickets si alguien no lo recibió.</li>
-                  <li>Descargar la lista de asistentes en Excel o CSV.</li>
-                </ul>
-
-                <h2 className="text-2xl font-bold text-[#F4F6F5] mt-8 mb-4">8. Envía y valida las entradas</h2>
-                <p>Cada asistente recibirá un email automático con su entrada y un código QR único.</p>
-                <p>El día del evento:</p>
-                <ul className="list-disc pl-5 space-y-2 my-4">
-                  <li>Abre Identifikte desde un celular o tablet.</li>
-                  <li>Ve a la pestaña <strong>Auditoría</strong> de tu evento.</li>
-                  <li>Usa la cámara para escanear el QR o busca al asistente por su nombre/DNI.</li>
-                  <li>Marca su ingreso con un clic.</li>
-                </ul>
-
-                <h2 className="text-2xl font-bold text-[#F4F6F5] mt-8 mb-4">9. Agrega tu equipo (Staff)</h2>
-                <p>Si necesitas ayuda para acreditar asistentes, puedes agregar staff a tu evento.</p>
-                <p>Ve a: <strong>Mis eventos → (Tu evento) → Staff</strong></p>
-                <ul className="list-disc pl-5 space-y-2 my-4">
-                  <li>Haz clic en "Invitar Staff".</li>
-                  <li>Ingresa su email.</li>
-                  <li>Recibirán una invitación para acceder solo a ese evento.</li>
-                </ul>
-
-                <h2 className="text-2xl font-bold text-[#F4F6F5] mt-8 mb-4">10. Revisa los reportes</h2>
-                <p>Ve a: <strong>Configuración global → Reportes</strong></p>
-                <ul className="list-disc pl-5 space-y-2 my-4">
-                  <li>Analiza cuántas personas asistieron.</li>
-                  <li>Revisa los ingresos generados.</li>
-                  <li>Descarga reportes completos para tu contabilidad.</li>
-                </ul>
-
-                <div className="bg-[#102A25] p-6 rounded-xl mt-8">
-                  <h4 className="text-[#00E887] font-bold text-lg">Checklist antes de publicar</h4>
-                  <ul className="list-none pl-0 mt-4 space-y-2 text-[#F4F6F5]">
-                    <li><input type="checkbox" className="mr-2" readOnly /> Configuraste la identidad visual y elegiste un plan.</li>
-                    <li><input type="checkbox" className="mr-2" readOnly /> Conectaste Mercado Pago (si aplica).</li>
-                    <li><input type="checkbox" className="mr-2" readOnly /> Revisaste los precios, cupos y fechas de venta.</li>
-                    <li><input type="checkbox" className="mr-2" readOnly /> Subiste imagen de portada y configuraste el formulario.</li>
-                    <li><input type="checkbox" className="mr-2" readOnly /> Agregaste al Staff necesario y probaste el enlace público.</li>
-                  </ul>
+                <div className="mb-8 p-6 bg-brand-green/10 border border-[#00E887]/20 rounded-xl">
+                  <h2 className="text-xl font-bold text-[#00E887] mb-2">¡Hola de nuevo! 👋</h2>
+                  <p className="text-[#F4F6F5] m-0">
+                    Esta es tu guía rápida de referencia. Ya pasaste por la configuración global, así que aquí nos centraremos en cómo lanzar y administrar tus eventos exitosamente. ¡Manos a la obra!
+                  </p>
                 </div>
 
-                <div className="bg-semantic-info/10 border border-semantic-info/30 p-6 rounded-xl mt-8">
-                  <h4 className="text-semantic-info font-bold text-lg">Durante el evento</h4>
-                  <ul className="list-disc pl-6 mt-4 space-y-2 text-[#F4F6F5]">
-                    <li>Lleva celulares cargados y asegúrate de que el Staff tenga acceso.</li>
-                    <li>Abre el evento correcto antes de comenzar.</li>
-                    <li>Si surge un problema, evita duplicar la entrada y consulta al responsable.</li>
+                <div className="space-y-10">
+                  {/* Sección 1 */}
+                  <section>
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className="w-8 h-8 rounded-full bg-[#063C2D] text-[#00E887] flex items-center justify-center font-bold">1</div>
+                      <h3 className="text-xl font-bold text-[#F4F6F5] m-0">Dale vida a tu evento</h3>
+                    </div>
+                    <p>Ve a <strong>Dashboard → Crear evento</strong> y define lo esencial: nombre, ubicación, capacidad total y si tendrá algún costo de inscripción. Al guardarlo, el sistema te llevará directo a su configuración interna.</p>
+                  </section>
+
+                  {/* Sección 2 */}
+                  <section>
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className="w-8 h-8 rounded-full bg-[#063C2D] text-[#00E887] flex items-center justify-center font-bold">2</div>
+                      <h3 className="text-xl font-bold text-[#F4F6F5] m-0">¿Qué datos necesitas? (Formulario)</h3>
+                    </div>
+                    <p>En el menú de tu evento, entra a <strong>Formulario</strong>. Identifikte pedirá lo básico (DNI, Nombre, Email), pero tú puedes agregar preguntas clave: <em>"¿Tienes alguna alergia?", "¿Talla de remera?" o "¿Vienes con qué grupo?"</em>.</p>
+                  </section>
+
+                  {/* Sección 3 */}
+                  <section>
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className="w-8 h-8 rounded-full bg-[#063C2D] text-[#00E887] flex items-center justify-center font-bold">3</div>
+                      <h3 className="text-xl font-bold text-[#F4F6F5] m-0">Activa y comparte</h3>
+                    </div>
+                    <p>Cuando todo se vea bien, ve al <strong>Dashboard del Evento</strong>, cambia el estado a "Activo" y ¡listo! Ya puedes compartir el enlace público en tus redes sociales, grupos de WhatsApp o campañas.</p>
+                  </section>
+
+                  {/* Sección 4 */}
+                  <section>
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className="w-8 h-8 rounded-full bg-[#063C2D] text-[#00E887] flex items-center justify-center font-bold">4</div>
+                      <h3 className="text-xl font-bold text-[#F4F6F5] m-0">Gestiona las inscripciones</h3>
+                    </div>
+                    <p>En <strong>Inscripciones</strong> verás caer a tus asistentes en tiempo real. Si alguien necesita ayuda, desde aquí puedes reenviarle su entrada (que llega con un código QR único al email) o cancelar su registro si es necesario.</p>
+                  </section>
+
+                  {/* Sección 5 */}
+                  <section>
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className="w-8 h-8 rounded-full bg-[#063C2D] text-[#00E887] flex items-center justify-center font-bold">5</div>
+                      <h3 className="text-xl font-bold text-[#F4F6F5] m-0">Arma tu equipo (Staff)</h3>
+                    </div>
+                    <p>No tienes que hacer todo solo. Ve a <strong>Staff</strong> e invita a tus colaboradores. Dales permisos solo de "Scanner" para acreditar en la puerta, o de "Coordinador" para que te ayuden a gestionar el evento completo.</p>
+                  </section>
+
+                  {/* Sección 6 */}
+                  <section>
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className="w-8 h-8 rounded-full bg-[#063C2D] text-[#00E887] flex items-center justify-center font-bold">6</div>
+                      <h3 className="text-xl font-bold text-[#F4F6F5] m-0">El día del evento 🚀</h3>
+                    </div>
+                    <p>Usa cualquier celular o tablet. Tú y tu Staff solo deben entrar a Identifikte, ir a <strong>Auditoría / Scanner</strong> y apuntar a los códigos QR de los asistentes. El ingreso se marca en un instante. ¡La fila no se detiene!</p>
+                  </section>
+                </div>
+
+                <div className="bg-[#102A25] p-6 rounded-xl mt-10 border border-[#00E887]/20 shadow-inner">
+                  <h4 className="text-[#00E887] font-bold text-lg mb-4 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                    Checklist rápido para organizadores
+                  </h4>
+                  <ul className="space-y-3 mb-0">
+                    <li className="flex items-start gap-2">
+                      <input type="checkbox" className="mt-1 shrink-0 accent-[#00E887]" readOnly /> 
+                      <span><strong>Revisar el formulario:</strong> ¿Estoy pidiendo los datos correctos?</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <input type="checkbox" className="mt-1 shrink-0 accent-[#00E887]" readOnly /> 
+                      <span><strong>Verificar accesos:</strong> ¿Todo mi Staff recibió su invitación y puede entrar?</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <input type="checkbox" className="mt-1 shrink-0 accent-[#00E887]" readOnly /> 
+                      <span><strong>Dispositivos cargados:</strong> El día del evento, asegúrate de que haya baterías externas y conexión a internet para escanear rápido.</span>
+                    </li>
                   </ul>
                 </div>
               </>

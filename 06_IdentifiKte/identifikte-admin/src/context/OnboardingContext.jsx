@@ -106,7 +106,7 @@ export function OnboardingProvider({ children }) {
   }, []);
 
   const nextStep = useCallback(async () => {
-    if (state.currentStep < 8) {
+    if (state.currentStep < 7) {
       await goToStep(state.currentStep + 1);
     } else {
       await dismissOnboarding();

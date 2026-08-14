@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, ChevronDown, ChevronUp, Search } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { useAuth } from '../../context/AuthContext';
@@ -40,6 +41,7 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
   const { user } = useAuth();
   const isAdmin = user?.accessScope === 'admin';
   const toast = useToast();
+  const navigate = useNavigate();
   
   const [form, setForm] = useState(initialForm);
   const [errors, setErrors] = useState({});
@@ -200,6 +202,10 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
       onCreated?.();
       toast.success(`Evento "${form.name.trim()}" creado exitosamente.`);
       onClose();
+      
+      if (createdEvent?.id) {
+        navigate(`/event/${createdEvent.id}`);
+      }
     } catch (err) {
       const msg = err.response?.data?.error?.message || 'No se pudo crear el evento. Revisa los datos e intenta de nuevo.';
       setSubmitError(msg);

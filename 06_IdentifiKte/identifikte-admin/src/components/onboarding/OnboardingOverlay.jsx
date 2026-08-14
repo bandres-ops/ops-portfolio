@@ -35,27 +35,20 @@ const STEPS = [
   },
   {
     step: 5,
-    title: 'Configurar Entradas',
-    description: 'Crea tickets, define precios y configura los cupos disponibles.',
-    route: (user) => user?.eventId ? `/event/${user.eventId}/settings` : '/dashboard',
-    actionText: 'Ir al evento'
-  },
-  {
-    step: 6,
     title: 'Configurar Formulario',
     description: 'Agrega campos personalizados para solicitar solo la información necesaria a los asistentes.',
     route: (user) => user?.eventId ? `/event/${user.eventId}/forms` : '/dashboard',
     actionText: 'Configurar formulario'
   },
   {
-    step: 7,
+    step: 6,
     title: 'Agregar Staff',
     description: 'Invita a tu equipo (Staff) para ayudarte con el control de accesos y la gestión operativa.',
     route: (user) => user?.eventId ? `/event/${user.eventId}/staff` : '/dashboard',
     actionText: 'Invitar Staff'
   },
   {
-    step: 8,
+    step: 7,
     title: '¡Todo listo para publicar!',
     description: 'Revisa que todo esté correcto antes de compartir el enlace público de tu evento.',
     route: () => null,
@@ -77,7 +70,7 @@ export default function OnboardingOverlay() {
   const isCompleted = completedSteps.includes(currentStep);
 
   const handleAction = () => {
-    if (currentStep === 8) {
+    if (currentStep === 7) {
       setIsCelebrating(true);
       setTimeout(() => {
         nextStep(); // this will complete and dismiss

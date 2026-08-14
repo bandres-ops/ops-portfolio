@@ -91,29 +91,69 @@ export function GuideModal({ isOpen, onClose, scope }) {
                 <h3 className="text-xl font-bold text-[#F4F6F5] mt-8 mb-4">3. Conecta Mercado Pago</h3>
                 <p>Para vender entradas pagas, vincula tu cuenta de Mercado Pago desde <strong>Suscripción y pagos → Vincular Mercado Pago</strong>.</p>
                 
-                <h3 className="text-xl font-bold text-[#F4F6F5] mt-8 mb-4">4. Crea tu primer evento</h3>
-                <p>Selecciona <strong>Nuevo evento</strong> y completa nombre, fecha, ubicación, descripción e imágenes.</p>
+                <h2 className="text-2xl font-bold text-[#F4F6F5] mt-8 mb-4">4. Crea tu primer evento</h2>
+                <p>Ve a: <strong>Dashboard → Crear evento</strong></p>
+                <p>Completa la información básica:</p>
+                <ul className="list-disc pl-5 space-y-2 my-4">
+                  <li>Nombre del evento.</li>
+                  <li>Fechas y horarios.</li>
+                  <li>Ubicación o enlace si es virtual.</li>
+                  <li>Capacidad total y precio de la entrada (0 para gratuito).</li>
+                </ul>
 
-                <h3 className="text-xl font-bold text-[#F4F6F5] mt-8 mb-4">5. Configura entradas y cupos</h3>
-                <p>Dentro del evento, ve a <strong>Tickets y cupos → Nueva entrada</strong> para crear tipos de entrada (General, VIP, Staff, etc.), fijar precios y cupos.</p>
+                <h2 className="text-2xl font-bold text-[#F4F6F5] mt-8 mb-4">5. Personaliza el formulario de inscripción</h2>
+                <p>Solicita la información que necesitas de tus asistentes.</p>
+                <p>Ve a: <strong>Mis eventos → (Tu evento) → Formulario</strong></p>
+                <ul className="list-disc pl-5 space-y-2 my-4">
+                  <li>Agrega campos estándar (DNI, teléfono, fecha de nacimiento).</li>
+                  <li>Crea campos personalizados según tus necesidades.</li>
+                  <li>Define qué campos son obligatorios.</li>
+                </ul>
 
-                <h3 className="text-xl font-bold text-[#F4F6F5] mt-8 mb-4">6. Personaliza el formulario de inscripción</h3>
-                <p>Agrega campos extra como Talle de camiseta o Restricciones alimentarias, solicitando solo la información necesaria.</p>
+                <h2 className="text-2xl font-bold text-[#F4F6F5] mt-8 mb-4">6. Publica y comparte tu evento</h2>
+                <p>Una vez configurado, estás listo para recibir asistentes.</p>
+                <p>Ve a: <strong>Mis eventos → (Tu evento) → Resumen</strong></p>
+                <ul className="list-disc pl-5 space-y-2 my-4">
+                  <li>Asegúrate de que el estado del evento sea "Activo".</li>
+                  <li>Copia el enlace público y compártelo en tus redes sociales.</li>
+                </ul>
 
-                <h3 className="text-xl font-bold text-[#F4F6F5] mt-8 mb-4">7. Publica y comparte tu evento</h3>
-                <p>Haz clic en <strong>Publicar evento</strong> y comparte el enlace público. Ábrelo como visitante primero para verificar que todo se vea bien.</p>
+                <h2 className="text-2xl font-bold text-[#F4F6F5] mt-8 mb-4">7. Administra las inscripciones</h2>
+                <p>Controla quién se inscribe a tu evento.</p>
+                <p>Ve a: <strong>Mis eventos → (Tu evento) → Inscripciones</strong></p>
+                <ul className="list-disc pl-5 space-y-2 my-4">
+                  <li>Ve la lista de inscritos en tiempo real.</li>
+                  <li>Aprobar o rechazar pagos manuales si no usas Mercado Pago.</li>
+                  <li>Reenviar tickets si alguien no lo recibió.</li>
+                  <li>Descargar la lista de asistentes en Excel o CSV.</li>
+                </ul>
 
-                <h3 className="text-xl font-bold text-[#F4F6F5] mt-8 mb-4">8. Administra tus inscripciones</h3>
-                <p>Controla pagos pendientes, aprobados y cupos disponibles desde el dashboard del evento. También puedes crear inscripciones manuales en la sección Asistentes.</p>
+                <h2 className="text-2xl font-bold text-[#F4F6F5] mt-8 mb-4">8. Envía y valida las entradas</h2>
+                <p>Cada asistente recibirá un email automático con su entrada y un código QR único.</p>
+                <p>El día del evento:</p>
+                <ul className="list-disc pl-5 space-y-2 my-4">
+                  <li>Abre Identifikte desde un celular o tablet.</li>
+                  <li>Ve a la pestaña <strong>Auditoría</strong> de tu evento.</li>
+                  <li>Usa la cámara para escanear el QR o busca al asistente por su nombre/DNI.</li>
+                  <li>Marca su ingreso con un clic.</li>
+                </ul>
 
-                <h3 className="text-xl font-bold text-[#F4F6F5] mt-8 mb-4">9. Envía y valida entradas</h3>
-                <p>Las entradas se enviarán automáticamente con su código QR. Tu Staff controlará los accesos escaneando el QR con sus celulares.</p>
+                <h2 className="text-2xl font-bold text-[#F4F6F5] mt-8 mb-4">9. Agrega tu equipo (Staff)</h2>
+                <p>Si necesitas ayuda para acreditar asistentes, puedes agregar staff a tu evento.</p>
+                <p>Ve a: <strong>Mis eventos → (Tu evento) → Staff</strong></p>
+                <ul className="list-disc pl-5 space-y-2 my-4">
+                  <li>Haz clic en "Invitar Staff".</li>
+                  <li>Ingresa su email.</li>
+                  <li>Recibirán una invitación para acceder solo a ese evento.</li>
+                </ul>
 
-                <h3 className="text-xl font-bold text-[#F4F6F5] mt-8 mb-4">10. Agrega Staff</h3>
-                <p>Ve a <strong>Staff del evento → Agregar Staff</strong>. Invita a tu equipo asignando permisos para que te ayuden en los accesos y gestión del evento.</p>
-
-                <h3 className="text-xl font-bold text-[#F4F6F5] mt-8 mb-4">11. Revisa reportes y exporta</h3>
-                <p>Desde la sección <strong>Reportes</strong> podrás consultar el rendimiento financiero y exportar listas de asistentes.</p>
+                <h2 className="text-2xl font-bold text-[#F4F6F5] mt-8 mb-4">10. Revisa los reportes</h2>
+                <p>Ve a: <strong>Configuración global → Reportes</strong></p>
+                <ul className="list-disc pl-5 space-y-2 my-4">
+                  <li>Analiza cuántas personas asistieron.</li>
+                  <li>Revisa los ingresos generados.</li>
+                  <li>Descarga reportes completos para tu contabilidad.</li>
+                </ul>
 
                 <div className="bg-[#102A25] p-6 rounded-xl mt-8">
                   <h4 className="text-[#00E887] font-bold text-lg">Checklist antes de publicar</h4>

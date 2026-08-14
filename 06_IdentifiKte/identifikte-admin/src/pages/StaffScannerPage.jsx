@@ -15,7 +15,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 
-import logo from '../assets/logo.svg';
+const logo = '/identifikte-isotipo-transparente.png';
 import { useAuth } from '../context/AuthContext';
 import { Sidebar } from '../components/layout/Sidebar';
 import { useStaffLocation } from '../hooks/useStaffLocation';

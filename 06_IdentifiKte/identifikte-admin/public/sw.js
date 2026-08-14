@@ -2,7 +2,7 @@ const CACHE_NAME = 'identifikte-cache-v1';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
-  '/favicon.svg',
+  '/identifikte-favicon.svg',
   '/manifest.json'
 ];
 

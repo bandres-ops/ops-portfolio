@@ -36,7 +36,7 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { SEO } from '../components/ui/SEO';
 import { BrandLogo } from '../components/ui/BrandLogo';
-import logo from '../assets/logo.svg';
+const logo = '/identifikte-isotipo.svg';
 import LegalModal from '../components/legal/LegalModal';
 
 const formatMoney = (value, currency = 'ARS') => {

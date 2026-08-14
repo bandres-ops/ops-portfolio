@@ -5,7 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useOnboarding } from '../../context/OnboardingContext';
 import { BrandLogo } from '../ui/BrandLogo';
 import { GuideModal } from '../ui/GuideModal';
-import logo from '../../assets/logo.svg';
+const logo = '/identifikte-isotipo.svg';
 import {
   LayoutDashboard,
   Users,

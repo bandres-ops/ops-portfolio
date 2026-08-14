@@ -86,7 +86,7 @@ export default function ResetPasswordPage() {
         {/* Contenido principal del panel (Logo + Mensaje) */}
         <div className="relative z-10 flex flex-col justify-start pt-[15%] 2xl:pt-[20%] h-full">
           <img 
-            src="/logo-identifikte.png" 
+            src="/identifikte-logo-blanco.svg" 
             alt="IdentifiKTe Logo" 
             className="w-[380px] lg:w-[480px] xl:w-[560px] h-auto object-contain -mb-12 md:-mb-16 origin-left relative z-0 pointer-events-none"
             style={{ filter: 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.24))' }}
@@ -110,7 +110,7 @@ export default function ResetPasswordPage() {
           
           <div className="lg:hidden flex justify-center mb-10">
             <img 
-              src="/logo-identifikte.png" 
+              src="/identifikte-logo-blanco.svg" 
               alt="IdentifiKTe Logo" 
               className="w-[260px] sm:w-[340px] h-auto object-contain -mb-8 relative z-0 pointer-events-none"
               style={{ filter: 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.24))' }}

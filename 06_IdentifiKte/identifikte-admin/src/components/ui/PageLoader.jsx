@@ -1,5 +1,5 @@
 import React from 'react';
-import logo from '../../assets/logo.svg';
+const logo = '/identifikte-isotipo.svg';
 
 export const PageLoader = ({ text = "Cargando..." }) => {
   return (

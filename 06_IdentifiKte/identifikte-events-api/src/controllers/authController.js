@@ -39,6 +39,7 @@ const buildSessionUser = async (user) => {
       organizationId: null,
       organization: null,
       permissions: { '*': true },
+      termsAccepted: !!user.terms_accepted_version,
     };
   }
 
@@ -55,6 +56,7 @@ const buildSessionUser = async (user) => {
       organization: user.org_name ? { name: user.org_name, branding: user.org_branding } : null,
       orgPlanName: user.org_plan_name || null,
       permissions: { '*': true },
+      termsAccepted: !!user.terms_accepted_version,
     };
   }
 
@@ -75,6 +77,7 @@ const buildSessionUser = async (user) => {
     organization: user.org_name ? { name: user.org_name, branding: user.org_branding } : null,
     staffRole: access.staffRole || null,
     permissions: access.permissions || {},
+    termsAccepted: !!user.terms_accepted_version,
   };
 };
 
@@ -501,6 +504,33 @@ const createUser = async ({ email, password, fullName, role }) => {
   return result.rows[0];
 };
 
+const acceptTerms = async (req, res, next) => {
+  try {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError('No autenticado', 401);
+    }
+    const { termsVersion, privacyVersion } = req.body;
+    if (!termsVersion || !privacyVersion) {
+      throw new AppError('Versiones requeridas', 400);
+    }
+    const ip = req.headers['x-forwarded-for'] || req.connection.remoteAddress;
+    
+    await db.query(
+      `UPDATE users 
+       SET terms_accepted_version = $1, terms_accepted_at = NOW(), 
+           privacy_accepted_version = $2, privacy_accepted_at = NOW(),
+           terms_accepted_ip = $3
+       WHERE id = $4`,
+      [termsVersion, privacyVersion, ip, userId]
+    );
+
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   login,
   refresh,
@@ -509,6 +539,7 @@ module.exports = {
   confirmPasswordReset,
   createUser,
   hashPassword,
+  acceptTerms,
 };
 
 

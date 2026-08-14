@@ -196,7 +196,12 @@ export default function LoginPage() {
         </div>
 
         {/* Footer global anclado al bottom del lado derecho */}
-        <div className="absolute bottom-6 sm:bottom-10 w-full px-6 text-center lg:text-right lg:right-12 lg:px-0">
+        <div className="absolute bottom-6 w-full px-6 text-center lg:text-right lg:right-12 lg:px-0 space-y-2">
+          <div className="flex items-center justify-center lg:justify-end gap-4 text-[12px] font-medium text-[#929A9D]">
+            <a href="/legal/terms" target="_blank" rel="noopener noreferrer" className="hover:text-[#00E887] transition-colors">Términos y Condiciones</a>
+            <span>•</span>
+            <a href="/legal/privacy" target="_blank" rel="noopener noreferrer" className="hover:text-[#00E887] transition-colors">Política de Privacidad</a>
+          </div>
           <p className="text-[12px] font-medium text-[#687176]">
             © {new Date().getFullYear()} IdentifiKte. Todos los derechos reservados.
           </p>

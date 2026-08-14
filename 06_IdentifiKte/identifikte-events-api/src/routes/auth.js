@@ -6,8 +6,10 @@ const {
   logout,
   requestPasswordReset,
   confirmPasswordReset,
+  acceptTerms,
 } = require('../controllers/authController');
 const { auditAction } = require('../middleware/audit');
+const { requireAuth } = require('../middleware/auth');
 const { validateRequest } = require('../middleware/validateRequest');
 const {
   loginRateLimiter,
@@ -37,5 +39,6 @@ router.post(
 );
 router.post('/refresh', validateRequest(refreshValidation), refresh);
 router.post('/logout', validateRequest(logoutValidation), auditAction({ action: 'logout', entity: 'auth' }), logout);
+router.post('/accept-terms', requireAuth, auditAction({ action: 'accept_terms', entity: 'auth' }), acceptTerms);
 
 module.exports = router;

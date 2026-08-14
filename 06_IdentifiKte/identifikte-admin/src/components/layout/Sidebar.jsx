@@ -19,6 +19,7 @@ import {
   Store,
   ChevronLeft,
   Map,
+  BookOpen,
 } from 'lucide-react';
 import {
   canAccessScanner,
@@ -265,6 +266,22 @@ export const Sidebar = ({ eventId, className = '' }) => {
             ))}
           </div>
         </nav>
+
+        {/* ── Help ── */}
+        <div className={`p-2 mt-auto border-t border-white/[0.06] ${isCollapsed ? 'flex justify-center' : ''}`}>
+          <NavLink
+            to={user?.accessScope === 'staff' ? '/help/staff-guide' : '/help/organizer-guide'}
+            title={isCollapsed ? "Guía de uso" : undefined}
+            className={({ isActive }) =>
+              `flex items-center gap-3 rounded-lg text-[13px] font-medium transition-colors duration-150 ${
+                isActive ? 'bg-[#063C2D]/40 text-white' : 'text-text-tertiary hover:text-white hover:bg-white/[0.04]'
+              } ${isCollapsed ? 'p-2.5' : 'w-full px-3 py-2'}`
+            }
+          >
+            <BookOpen size={16} />
+            {!isCollapsed && <span>Guía de uso</span>}
+          </NavLink>
+        </div>
 
         {/* ── Logout ── */}
         <div className={`p-3 mt-auto border-t border-white/[0.06] ${isCollapsed ? 'flex justify-center' : ''}`}>

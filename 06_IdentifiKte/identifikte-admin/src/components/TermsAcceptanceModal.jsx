@@ -1,0 +1,113 @@
+import React, { useState } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import api from '../services/api';
+import { Shield, FileText, Check } from 'lucide-react';
+import { Button } from './ui/Button';
+
+export function TermsAcceptanceModal() {
+  const { user, checkSession } = useAuth();
+  const toast = useToast();
+  
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  // If user doesn't exist or already accepted terms, don't show the modal
+  if (!user || user.termsAccepted) return null;
+
+  const handleAccept = async () => {
+    if (!acceptedTerms || !acceptedPrivacy) {
+      toast.error('Debes aceptar los Términos y la Política de Privacidad para continuar.');
+      return;
+    }
+
+    try {
+      setSaving(true);
+      await api.post('/api/auth/accept-terms', {
+        termsVersion: '1.0',
+        privacyVersion: '1.0'
+      });
+      toast.success('Documentos legales aceptados exitosamente');
+      await checkSession(); // Reload session so termsAccepted becomes true and modal closes
+    } catch (err) {
+      console.error(err);
+      toast.error('Ocurrió un error al guardar tu aceptación. Por favor, intenta de nuevo.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+      <div className="bg-[#151719] border border-border-strong rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl relative">
+        <div className="p-8 space-y-6">
+          <div className="flex flex-col items-center text-center space-y-4">
+            <div className="w-16 h-16 bg-[#00E887]/10 rounded-full flex items-center justify-center">
+              <Shield className="text-[#00E887]" size={32} />
+            </div>
+            <h2 className="text-2xl font-bold text-[#F4F6F5]">Actualización de Políticas</h2>
+            <p className="text-[#929A9D] text-sm leading-relaxed">
+              Hemos actualizado nuestros Términos y Condiciones y Política de Privacidad para brindarte mayor transparencia y cumplir con la normativa vigente. Necesitamos que los revises y aceptes para continuar usando tu workspace.
+            </p>
+          </div>
+
+          <div className="bg-surface-overlay border border-border-strong rounded-xl p-6 space-y-4">
+            <label className="flex items-start gap-4 cursor-pointer group">
+              <div className="mt-0.5">
+                <div className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${acceptedTerms ? 'bg-[#00E887] border-[#00E887]' : 'border-[#4b5563] group-hover:border-[#00E887]'}`}>
+                  {acceptedTerms && <Check size={14} className="text-[#151719]" />}
+                </div>
+                <input 
+                  type="checkbox" 
+                  className="hidden" 
+                  checked={acceptedTerms} 
+                  onChange={(e) => setAcceptedTerms(e.target.checked)} 
+                />
+              </div>
+              <div className="flex-1">
+                <p className="text-sm text-[#F4F6F5] font-medium">Acepto los Términos y Condiciones</p>
+                <a href="/legal/terms" target="_blank" rel="noopener noreferrer" className="text-xs text-[#00E887] hover:underline flex items-center gap-1 mt-1">
+                  <FileText size={12} /> Leer Términos y Condiciones (abre en nueva pestaña)
+                </a>
+              </div>
+            </label>
+
+            <div className="h-px bg-border-strong/50 w-full" />
+
+            <label className="flex items-start gap-4 cursor-pointer group">
+              <div className="mt-0.5">
+                <div className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${acceptedPrivacy ? 'bg-[#00E887] border-[#00E887]' : 'border-[#4b5563] group-hover:border-[#00E887]'}`}>
+                  {acceptedPrivacy && <Check size={14} className="text-[#151719]" />}
+                </div>
+                <input 
+                  type="checkbox" 
+                  className="hidden" 
+                  checked={acceptedPrivacy} 
+                  onChange={(e) => setAcceptedPrivacy(e.target.checked)} 
+                />
+              </div>
+              <div className="flex-1">
+                <p className="text-sm text-[#F4F6F5] font-medium">Acepto la Política de Privacidad</p>
+                <a href="/legal/privacy" target="_blank" rel="noopener noreferrer" className="text-xs text-[#00E887] hover:underline flex items-center gap-1 mt-1">
+                  <FileText size={12} /> Leer Política de Privacidad (abre en nueva pestaña)
+                </a>
+              </div>
+            </label>
+          </div>
+
+          <div className="pt-2">
+            <Button 
+              variant="primary" 
+              className="w-full py-3" 
+              onClick={handleAccept}
+              disabled={!acceptedTerms || !acceptedPrivacy || saving}
+            >
+              {saving ? 'Guardando...' : 'Aceptar y Continuar'}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -981,13 +981,19 @@ export default function PublicEventPage() {
                 </div>
               </form>
             </div>
+
             );
           })()}
         </div>
       </main>
       
-      <footer className="py-8 text-center text-xs font-bold uppercase tracking-widest text-text-tertiary relative z-10 opacity-70">
-        <p>Potenciado por <strong className="text-text-secondary tracking-wider"><BrandLogo /></strong></p>
+      <footer className="py-8 text-center text-xs font-bold tracking-widest text-text-tertiary relative z-10 opacity-70">
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 mb-4 text-[10px] uppercase">
+          <a href="/legal/terms" target="_blank" rel="noopener noreferrer" className="hover:text-text-secondary transition-colors">Términos y Condiciones</a>
+          <span className="hidden sm:inline">•</span>
+          <a href="/legal/privacy" target="_blank" rel="noopener noreferrer" className="hover:text-text-secondary transition-colors">Política de Privacidad</a>
+        </div>
+        <p className="uppercase">Potenciado por <strong className="text-text-secondary tracking-wider"><BrandLogo /></strong></p>
       </footer>
     </div>
   );

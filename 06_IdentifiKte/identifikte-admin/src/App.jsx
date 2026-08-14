@@ -30,6 +30,14 @@ const EventAuditLogsPage = lazy(() => import('./pages/EventAuditLogsPage'));
 const SaaSSettingsLayout = lazy(() => import('./components/layout/SaaSSettingsLayout'));
 const MercadoPagoCallbackPage = lazy(() => import('./pages/settings/MercadoPagoCallbackPage'));
 
+// Legal and Help Pages
+const PrivacyPolicyPage = lazy(() => import('./pages/legal/PrivacyPolicyPage'));
+const TermsAndConditionsPage = lazy(() => import('./pages/legal/TermsAndConditionsPage'));
+const OrganizerContractTemplate = lazy(() => import('./pages/legal/OrganizerContractTemplate'));
+const OrganizerGuidePage = lazy(() => import('./pages/help/OrganizerGuidePage'));
+const StaffGuidePage = lazy(() => import('./pages/help/StaffGuidePage'));
+import { TermsAcceptanceModal } from './components/TermsAcceptanceModal';
+
 function LoadingScreen() {
   return <PageLoader text="Verificando sesión..." />;
 }
@@ -126,6 +134,7 @@ function AppRoutes() {
 
   return (
     <Suspense fallback={<LoadingScreen />}>
+      <TermsAcceptanceModal />
       <Routes>
         <Route path="/public/event/:slug" element={<PublicEventPage />} />
 
@@ -133,6 +142,10 @@ function AppRoutes() {
 
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
+
+        {/* Public Legal Routes */}
+        <Route path="/legal/privacy" element={<PrivacyPolicyPage />} />
+        <Route path="/legal/terms" element={<TermsAndConditionsPage />} />
 
         <Route
           path="/dashboard"
@@ -278,6 +291,11 @@ function AppRoutes() {
             </ProtectedRoute>
           )}
         />
+
+        {/* Protected Help/Legal Routes */}
+        <Route path="/help/organizer-guide" element={<ProtectedRoute scope={['admin', 'superadmin', 'owner']}><OrganizerGuidePage /></ProtectedRoute>} />
+        <Route path="/help/staff-guide" element={<ProtectedRoute><StaffGuidePage /></ProtectedRoute>} />
+        <Route path="/legal/contract-template" element={<ProtectedRoute scope={['superadmin']}><OrganizerContractTemplate /></ProtectedRoute>} />
 
         <Route
           path="/"

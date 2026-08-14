@@ -29,15 +29,15 @@ export default function ConditionalLogicEditor({ logic, formFields, onChange }) 
   );
 
   return (
-    <div className="builder-logic-editor mt-4 p-4 bg-background rounded-md border border-border">
+    <div className="builder-logic-editor mt-4 p-4 bg-background rounded-md border border-border overflow-hidden">
       <h4 className="m-0 mb-2 text-sm font-medium text-text-primary">Lógica Condicional</h4>
       <p className="m-0 mb-4 text-xs text-text-secondary">
         Mostrar este campo solo si se cumple la siguiente condición:
       </p>
-      <div className="flex gap-2 items-center">
-        <span className="text-sm text-text-primary">Si</span>
+      <div className="flex flex-col sm:flex-row gap-2 sm:items-center w-full">
+        <span className="text-sm text-text-primary whitespace-nowrap">Si</span>
         <select
-          className="flex-1 px-3 py-2 text-sm bg-surface border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-brand-primary text-text-primary"
+          className="flex-1 min-w-0 px-3 py-2 text-sm bg-surface border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-brand-primary text-text-primary"
           value={showIf.field}
           onChange={handleFieldChange}
         >
@@ -48,9 +48,9 @@ export default function ConditionalLogicEditor({ logic, formFields, onChange }) 
             </option>
           ))}
         </select>
-        <span className="text-sm text-text-primary">es igual a</span>
+        <span className="text-sm text-text-primary whitespace-nowrap">es igual a</span>
         <input
-          className="flex-1 px-3 py-2 text-sm bg-surface border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-brand-primary text-text-primary disabled:opacity-50"
+          className="flex-1 min-w-0 px-3 py-2 text-sm bg-surface border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-brand-primary text-text-primary disabled:opacity-50"
           type="text"
           value={showIf.equals}
           onChange={handleEqualsChange}

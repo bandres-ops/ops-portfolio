@@ -201,13 +201,16 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
       if (createdEvent?.id && form.status !== 'active') {
         await api.patch(`/api/superadmin/events/${createdEvent.id}`, { status: form.status });
       }
+      
+      if (createdEvent?.id && reloadUser) {
+        await reloadUser();
+      }
+
       onCreated?.();
       toast.success(`Evento "${form.name.trim()}" creado exitosamente.`);
       onClose();
       
       if (createdEvent?.id) {
-        if (reloadUser) await reloadUser();
-        
         if (isActive && currentStep === 4 && markStepComplete && nextStep) {
           await markStepComplete(4);
           await nextStep();

@@ -140,7 +140,6 @@ export default function OrgIdentityPage() {
             {saving ? 'Guardando...' : 'Guardar Cambios'}
           </Button>
         </div>
-      </div>
     </div>
   );
 }

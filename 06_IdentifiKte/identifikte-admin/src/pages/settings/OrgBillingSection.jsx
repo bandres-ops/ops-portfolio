@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-
+import { useLocation } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../context/ToastContext';
 import api from '../../services/api';
@@ -13,6 +13,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 
 export default function OrgBillingPage() {
   const toast = useToast();
+  const location = useLocation();
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -70,13 +71,13 @@ export default function OrgBillingPage() {
   }, []);
 
   useEffect(() => {
-    if (!loading && window.location.hash === '#mercadopago') {
+    if (!loading && location.hash === '#mercadopago') {
       setTimeout(() => {
         const el = document.getElementById('mercadopago');
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 100);
     }
-  }, [loading]);
+  }, [loading, location.hash]);
 
     const handleChangePlan = async (planId) => {
     try {

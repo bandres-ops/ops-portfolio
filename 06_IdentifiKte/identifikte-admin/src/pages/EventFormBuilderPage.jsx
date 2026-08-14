@@ -44,6 +44,7 @@ import { Button } from '../components/ui/Button';
 import { DropdownMenu, DropdownItem } from '../components/ui/DropdownMenu';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageLoader } from '../components/ui/PageLoader';
+import { useOnboarding } from '../context/OnboardingContext';
 
 import {
   normalizeSectionedSchema,
@@ -64,6 +65,7 @@ import { Tag as TagIcon } from 'lucide-react';
 export default function EventFormBuilderPage() {
   const { eventId } = useParams();
   const toast = useToast();
+  const { isActive, markStepComplete } = useOnboarding();
   const [schema, setSchema] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -125,6 +127,9 @@ export default function EventFormBuilderPage() {
       await api.put(`/api/events/${eventId}/form-schema`, { registrationFormSchema: schema });
       setIsDirty(false);
       toast.success('Formulario guardado. Los cambios se publicaron con éxito.');
+      if (isActive) {
+        markStepComplete(5);
+      }
     } catch (err) {
       toast.error('Error: ' + (err.response?.data?.error?.message || 'No se pudo guardar el esquema.'));
     } finally {

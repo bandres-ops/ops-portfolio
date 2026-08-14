@@ -38,7 +38,7 @@ const formatAdminLabel = (admin) => {
 };
 
 export default function CreateEventModal({ open, onClose, onCreated }) {
-  const { user } = useAuth();
+  const { user, loadUser } = useAuth();
   const isAdmin = user?.accessScope === 'admin';
   const toast = useToast();
   const navigate = useNavigate();
@@ -204,6 +204,7 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
       onClose();
       
       if (createdEvent?.id) {
+        if (loadUser) await loadUser();
         navigate(`/event/${createdEvent.id}`);
       }
     } catch (err) {

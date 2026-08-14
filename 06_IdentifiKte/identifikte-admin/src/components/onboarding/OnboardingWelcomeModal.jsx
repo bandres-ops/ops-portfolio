@@ -1,9 +1,10 @@
 import React from 'react';
 import { useOnboarding } from '../../context/OnboardingContext';
-import { BrandLogo } from '../ui/BrandLogo';
+import { useNavigate } from 'react-router-dom';
 
 export default function OnboardingWelcomeModal() {
   const { showWelcome, startOnboarding, dismissWelcome } = useOnboarding();
+  const navigate = useNavigate();
 
   if (!showWelcome) return null;
 
@@ -12,7 +13,7 @@ export default function OnboardingWelcomeModal() {
       <div className="bg-background border border-white/10 rounded-2xl shadow-2xl max-w-md w-full overflow-hidden animate-in zoom-in-95 duration-300">
         <div className="p-8 text-center">
           <div className="flex justify-center mb-6">
-            <BrandLogo className="text-3xl" />
+            <img src="/identifikte-isotipo.svg" alt="Identifikte Logo" className="w-16 h-16 object-contain" />
           </div>
           <h2 className="text-2xl font-black text-text-primary tracking-tight mb-2">
             ¡Bienvenido a Identifikte!
@@ -23,7 +24,10 @@ export default function OnboardingWelcomeModal() {
           
           <div className="space-y-3">
             <button
-              onClick={() => startOnboarding()}
+              onClick={() => {
+                startOnboarding();
+                navigate('/settings/identity');
+              }}
               className="w-full py-3 px-4 bg-[#00E887] hover:bg-[#00c572] text-text-on-brand rounded-lg font-bold transition-colors"
             >
               Comenzar guía

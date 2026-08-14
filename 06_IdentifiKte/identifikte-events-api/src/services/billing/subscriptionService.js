@@ -93,20 +93,22 @@ const changePlan = async (organizationId, newPlanId) => {
         [organizationId, currentSub.id, currentSub.plan_id, newPlanId, changeType, proratedAmount]
       );
 
-      // Update the active subscription
-      await client.query(
-        `UPDATE subscriptions SET plan_id = $1, updated_at = NOW() WHERE id = $2`,
-        [newPlanId, currentSub.id]
-      );
+      // Update the active subscription only if it's free
+      if (proratedAmount === 0) {
+        await client.query(
+          `UPDATE subscriptions SET plan_id = $1, updated_at = NOW() WHERE id = $2`,
+          [newPlanId, currentSub.id]
+        );
+      }
     } else {
       // Create new subscription if none exists
       const newSubResult = await client.query(
         `
           INSERT INTO subscriptions (organization_id, plan_id, status, current_period_start, current_period_end)
-          VALUES ($1, $2, 'active', NOW(), NOW() + ($3 || ' ' || $4)::interval)
+          VALUES ($1, $2, $5, NOW(), NOW() + ($3 || ' ' || $4)::interval)
           RETURNING *
         `,
-        [organizationId, newPlanId, newPlan.interval_count || 1, newPlan.interval_type || 'months']
+        [organizationId, newPlanId, newPlan.interval_count || 1, newPlan.interval_type || 'months', proratedAmount > 0 ? 'pending_payment' : 'active']
       );
 
       await client.query(
@@ -120,8 +122,10 @@ const changePlan = async (organizationId, newPlanId) => {
       );
     }
 
-    // Always keep organization cache in sync
-    await client.query(`UPDATE organizations SET active_plan_id = $1 WHERE id = $2`, [newPlanId, organizationId]);
+    // Always keep organization cache in sync if it's a free change
+    if (proratedAmount === 0) {
+      await client.query(`UPDATE organizations SET active_plan_id = $1 WHERE id = $2`, [newPlanId, organizationId]);
+    }
 
     // Emit invoice if the prorated amount is positive
     let generatedInvoice = null;

@@ -27,21 +27,62 @@ const saasMercadoPagoWebhook = async (req, res, next) => {
       }
 
       const mpSub = await mpRes.json();
-      const orgId = mpSub.external_reference; // We passed org ID here
+      const subId = mpSub.external_reference; // We passed subscription ID here
       const status = mpSub.status; // 'authorized', 'cancelled', etc.
 
-      if (!orgId) return res.sendStatus(200);
+      if (!subId) return res.sendStatus(200);
+
+      // Find the subscription to get the orgId
+      const subResult = await db.query(`SELECT organization_id, plan_id FROM subscriptions WHERE id = $1`, [subId]);
+      if (subResult.rows.length === 0) return res.sendStatus(200);
+      
+      const orgId = subResult.rows[0].organization_id;
+      const planId = subResult.rows[0].plan_id;
 
       // Update DB
       if (status === 'authorized') {
-        await db.query(`UPDATE subscriptions SET status = 'active', updated_at = NOW() WHERE organization_id = $1`, [orgId]);
+        await db.query(`UPDATE subscriptions SET status = 'active', updated_at = NOW() WHERE id = $1`, [subId]);
+        await db.query(`UPDATE organizations SET active_plan_id = $1 WHERE id = $2`, [planId, orgId]);
         // Also we would create an invoice record here for the successful payment
         await db.query(`
           INSERT INTO invoices (organization_id, amount, status, paid_at) 
           VALUES ($1, $2, 'paid', NOW())
         `, [orgId, mpSub.auto_recurring.transaction_amount]);
       } else if (status === 'cancelled' || status === 'paused') {
-        await db.query(`UPDATE subscriptions SET status = $1, updated_at = NOW() WHERE organization_id = $2`, [status, orgId]);
+        await db.query(`UPDATE subscriptions SET status = $1, updated_at = NOW() WHERE id = $2`, [status, subId]);
+      }
+    } else if (type === 'payment' || action === 'payment.created') {
+      const paymentId = data.id;
+      const accessToken = MercadoPagoSaaSAdapter.getAccessToken();
+      const mpRes = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
+        headers: { Authorization: `Bearer ${accessToken}` }
+      });
+
+      if (mpRes.ok) {
+        const mpPayment = await mpRes.json();
+        if (mpPayment.status === 'approved' && mpPayment.external_reference) {
+          const invoiceId = mpPayment.external_reference;
+          // Find invoice
+          const invRes = await db.query(`SELECT * FROM invoices WHERE id = $1`, [invoiceId]);
+          if (invRes.rows.length > 0) {
+            const invoice = invRes.rows[0];
+            await db.query(`UPDATE invoices SET status = 'paid', paid_at = NOW() WHERE id = $1`, [invoiceId]);
+            
+            // Now find the pending subscription history for this organization
+            const histRes = await db.query(`
+              SELECT * FROM subscription_history 
+              WHERE organization_id = $1 AND change_type = 'upgrade'
+              ORDER BY created_at DESC LIMIT 1
+            `, [invoice.organization_id]);
+            
+            if (histRes.rows.length > 0) {
+              const hist = histRes.rows[0];
+              // Update plan
+              await db.query(`UPDATE subscriptions SET plan_id = $1, status = 'active' WHERE id = $2`, [hist.new_plan_id, hist.subscription_id]);
+              await db.query(`UPDATE organizations SET active_plan_id = $1 WHERE id = $2`, [hist.new_plan_id, invoice.organization_id]);
+            }
+          }
+        }
       }
     }
 

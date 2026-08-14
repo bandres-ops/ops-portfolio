@@ -248,7 +248,7 @@ export default function OnboardingOverlay() {
       <div 
         className="fixed inset-0 z-[100] pointer-events-none transition-all duration-300"
         style={{
-          background: targetRect ? 'transparent' : 'rgba(0,0,0,0.6)',
+          background: targetRect ? 'transparent' : 'rgba(0,0,0,0.3)',
         }}
       >
         {targetRect && (
@@ -259,7 +259,7 @@ export default function OnboardingOverlay() {
               left: targetRect.left - 8,
               width: targetRect.width + 16,
               height: targetRect.height + 16,
-              boxShadow: '0 0 0 9999px rgba(0,0,0,0.7), 0 0 0 2px #00E887',
+              boxShadow: '0 0 0 9999px rgba(0,0,0,0.4), 0 0 0 2px var(--color-brand-primary)',
               zIndex: 100,
             }}
           />
@@ -284,7 +284,7 @@ export default function OnboardingOverlay() {
           {/* Progress bar */}
           <div className="h-1.5 w-full bg-white/5">
             <div 
-              className="h-full bg-[#00E887] transition-all duration-300" 
+              className="h-full bg-brand-primary transition-all duration-300" 
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -292,7 +292,7 @@ export default function OnboardingOverlay() {
           <div className="p-5">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
-                <div className="w-2 h-2 rounded-full bg-[#00E887] animate-pulse"></div>
+                <div className="w-2 h-2 rounded-full bg-brand-primary animate-pulse"></div>
                 <span className="text-xs font-bold text-brand-primary uppercase tracking-wider">
                   CONFIGURACIÓN GUIADA • {currentStep}/{STEPS.length}
                 </span>
@@ -323,8 +323,8 @@ export default function OnboardingOverlay() {
                 disabled={actionLoading}
                 className={`w-full py-2.5 px-4 rounded-xl text-sm font-bold transition-colors shadow-sm ${
                   isCompleted && currentStep < STEPS.length 
-                    ? 'bg-transparent border-2 border-brand-primary text-brand-primary hover:bg-[#00E887]/10' 
-                    : 'bg-[#00E887] hover:bg-[#00c572] text-text-on-brand disabled:opacity-70'
+                    ? 'bg-transparent border-2 border-brand-primary text-brand-primary hover:bg-brand-primary/10' 
+                    : 'bg-brand-primary hover:bg-brand-hover text-text-on-brand disabled:opacity-70'
                 }`}
               >
                 {actionLoading 
@@ -346,7 +346,7 @@ export default function OnboardingOverlay() {
               
               <button
                 onClick={handleNextStep}
-                className="flex items-center gap-1 text-sm font-semibold text-text-primary hover:text-[#00E887] transition-colors"
+                className="flex items-center gap-1 text-sm font-semibold text-text-primary hover:text-brand-primary transition-colors"
               >
                 {currentStep === STEPS.length ? 'Finalizar' : 'Saltar paso'}
                 {currentStep < STEPS.length && <ChevronRight className="w-4 h-4" />}

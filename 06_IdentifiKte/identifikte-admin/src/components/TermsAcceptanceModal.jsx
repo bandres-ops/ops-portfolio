@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import api from '../services/api';
@@ -8,13 +9,14 @@ import { Button } from './ui/Button';
 export function TermsAcceptanceModal() {
   const { user, checkSession } = useAuth();
   const toast = useToast();
+  const location = useLocation();
   
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // If user doesn't exist or already accepted terms, don't show the modal
-  if (!user || user.termsAccepted) return null;
+  // If user doesn't exist, already accepted, or is currently viewing the legal pages, don't block
+  if (!user || user.termsAccepted || location.pathname.startsWith('/legal/')) return null;
 
   const handleAccept = async () => {
     if (!acceptedTerms || !acceptedPrivacy) {

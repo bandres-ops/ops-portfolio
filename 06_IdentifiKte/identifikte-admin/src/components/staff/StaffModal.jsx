@@ -154,10 +154,26 @@ export default function StaffModal({ isOpen, onClose, onSubmit, initialData = nu
     <Dialog 
       isOpen={isOpen} 
       onClose={() => !loading && onClose()} 
-      title={isEdit ? "Editar miembro del staff" : "Agregar miembro del staff"}
-      description={isEdit ? `Modificá el acceso de ${fullName}.` : "Invita a una persona y define qué podrá hacer dentro de este evento."}
-      className="w-full max-w-[960px] md:h-[88vh] md:max-h-[800px] flex flex-col"
+      size="full"
+      className="md:h-[88vh] md:max-h-[800px] flex flex-col p-0 overflow-hidden"
     >
+      <div className="flex items-start justify-between p-6 border-b border-border bg-background shrink-0">
+        <div>
+          <h2 className="text-xl font-bold text-text-primary">
+            {isEdit ? "Editar miembro del staff" : "Agregar miembro del staff"}
+          </h2>
+          <p className="text-sm text-text-secondary mt-1">
+            {isEdit ? `Modificá el acceso de ${fullName}.` : "Invita a una persona y define qué podrá hacer dentro de este evento."}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => !loading && onClose()}
+          className="p-1.5 text-text-muted hover:text-text-primary hover:bg-surface-hover rounded-lg transition-colors"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
       {successData ? (
         <div className="flex flex-col items-center justify-center flex-1 py-12 px-6">
           <div className="w-20 h-20 bg-semantic-success/10 text-success rounded-full flex items-center justify-center mb-4">
@@ -205,11 +221,11 @@ export default function StaffModal({ isOpen, onClose, onSubmit, initialData = nu
             </div>
           )}
 
-          <div className="flex-1 overflow-y-auto px-6 pb-6">
+          <div className="flex-1 overflow-y-auto p-6">
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
               
               {/* LEFT COLUMN: Data, Roles, Permissions */}
-              <div className="lg:col-span-2 space-y-10 pt-2">
+              <div className="lg:col-span-2 space-y-10">
                 
                 {/* A. DATOS DEL MIEMBRO */}
                 <section>

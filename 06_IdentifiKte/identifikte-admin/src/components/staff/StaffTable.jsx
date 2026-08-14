@@ -264,7 +264,7 @@ function ActionMenu({ staff, onOpenDetails, onEdit, onDeactivate, onReactivate, 
           <MoreHorizontal size={18} className="text-text-muted group-hover:text-text-primary" />
         </Button>
       }
-      align="end"
+      align="right"
     >
       <DropdownItem icon={<Eye size={14} />} onClick={onOpenDetails}>
         Ver detalles

@@ -166,7 +166,7 @@ export default function StaffManagementPage() {
                       Exportar
                     </Button>
                   }
-                  align="end"
+                  align="right"
                 >
                   <DropdownItem icon={<FileText size={14} />} onClick={() => handleExport('csv')}>Exportar a CSV</DropdownItem>
                   <DropdownItem icon={<FileSpreadsheet size={14} />} onClick={() => handleExport('xlsx')}>Exportar a XLSX</DropdownItem>

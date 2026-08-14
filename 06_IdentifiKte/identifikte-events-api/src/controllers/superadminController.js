@@ -674,11 +674,18 @@ const getOrganizations = async (req, res, next) => {
 // POST /api/superadmin/organizations
 const createOrganization = async (req, res, next) => {
   try {
-    const { name, planId, currency = 'ARS' } = req.body;
+    const { name, planId, currency = 'ARS', ownerFullName, ownerEmail, ownerPassword } = req.body;
+
+    const normalizedEmail = ownerEmail.toLowerCase();
+    const existing = await db.query(`SELECT id FROM users WHERE email = $1`, [normalizedEmail]);
+    if (existing.rows.length > 0) {
+      throw new AppError('Ya existe un usuario con ese email', 409, 'EMAIL_ALREADY_EXISTS');
+    }
 
     // Start a transaction since we are inserting into multiple tables
     const client = await db.pool.connect();
     let newOrg;
+    let newOwner;
 
     try {
       await client.query('BEGIN');
@@ -700,6 +707,15 @@ const createOrganization = async (req, res, next) => {
         );
       }
 
+      const passwordHash = await bcrypt.hash(ownerPassword, BCRYPT_ROUNDS);
+      const ownerResult = await client.query(
+        `INSERT INTO users (full_name, email, password_hash, role, status, organization_id)
+         VALUES ($1, $2, $3, 'owner', 'active', $4)
+         RETURNING id, full_name, email, role, status, organization_id, created_at`,
+        [ownerFullName, normalizedEmail, passwordHash, newOrg.id]
+      );
+      newOwner = ownerResult.rows[0];
+
       await client.query('COMMIT');
     } catch (err) {
       await client.query('ROLLBACK');
@@ -715,6 +731,7 @@ const createOrganization = async (req, res, next) => {
       success: true,
       data: {
         organization: newOrg,
+        owner: newOwner,
       },
     });
   } catch (err) {

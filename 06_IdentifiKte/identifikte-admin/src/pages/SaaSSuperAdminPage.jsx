@@ -90,19 +90,13 @@ export default function SaaSSuperAdminPage() {
     e.preventDefault();
     try {
       setCreating(true);
-      // 1. Create Organization (and assign plan simultaneously)
       const orgRes = await api.post('/api/superadmin/organizations', {
         name: newOrg.name,
         planId: newOrg.planId,
-        currency: newOrg.currency
-      });
-      const orgId = orgRes.data.data.organization.id;
-
-      // 2. Create Owner
-      await api.post(`/api/superadmin/organizations/${orgId}/owner`, {
-        fullName: newOrg.ownerName,
-        email: newOrg.ownerEmail,
-        password: newOrg.ownerPassword
+        currency: newOrg.currency,
+        ownerFullName: newOrg.ownerName,
+        ownerEmail: newOrg.ownerEmail,
+        ownerPassword: newOrg.ownerPassword
       });
 
       toast.success('Organización creada exitosamente');

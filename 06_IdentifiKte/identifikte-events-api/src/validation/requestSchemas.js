@@ -296,6 +296,9 @@ const createOrganizationBodySchema = z
     name: z.string().trim().min(2, 'El nombre debe tener al menos 2 caracteres').max(255, 'El nombre es demasiado largo'),
     planId: z.string().uuid('ID de plan inválido'),
     currency: z.string().min(3).max(3).optional(),
+    ownerFullName: z.string().trim().min(2, 'El nombre del dueño debe tener al menos 2 caracteres').max(120, 'El nombre es demasiado largo'),
+    ownerEmail: z.string().trim().min(1, 'Email del dueño requerido').email('Email del dueño inválido'),
+    ownerPassword: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres').max(128, 'La contraseña es demasiado larga'),
   })
   .strict();
 

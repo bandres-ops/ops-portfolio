@@ -494,6 +494,12 @@ export default function EventFormBuilderPage() {
                 </span>
               </div>
               
+              {/* Encabezado Verde Simulado */}
+              <div className="bg-brand-primary p-3 flex justify-center items-center gap-2 shadow-sm shrink-0">
+                <img src="/identifikte-isotipo.svg" alt="Logo" className="w-4 h-4 brightness-0 invert" />
+                <span className="text-white font-black text-xs tracking-widest">IDENTIFIKTE</span>
+              </div>
+              
               <div className="p-6 overflow-y-auto flex-1 bg-background custom-scrollbar">
                 {previewSectionIndex === 0 && (
                   <div className="flex flex-col items-center mb-8">

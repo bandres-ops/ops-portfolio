@@ -596,14 +596,14 @@ export default function PublicEventPage() {
           eventData={event}
         />
       )}
-      <header className="absolute top-0 w-full z-50">
+      <header className="absolute top-0 w-full z-50 bg-brand-primary shadow-md">
         <div className="max-w-4xl mx-auto px-6 py-4 flex items-center justify-center gap-2">
-          <img src={logo} alt="IDENTIFIKTE logo" className="w-6 h-6 opacity-80" />
-          <BrandLogo className="opacity-80" />
+          <img src={logo} alt="IDENTIFIKTE logo" className="w-6 h-6 brightness-0 invert" />
+          <BrandLogo className="brightness-0 invert" />
         </div>
       </header>
 
-      <main className="max-w-4xl mx-auto px-4 py-16 sm:py-24 relative z-10">
+      <main className="max-w-4xl mx-auto px-4 py-16 sm:py-24 relative z-10 mt-8">
         <div className="flex flex-col items-center mb-12 text-center">
           {event?.organization?.branding?.logo_url && (
             <div className="flex flex-col items-center mb-8">

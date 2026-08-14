@@ -161,7 +161,7 @@ export default function OnboardingOverlay() {
     setPopoverStyle(style);
   }, [targetRect]);
 
-  if (!isActive || !currentStepData) return null;
+  if (!isActive || !currentStepData || !user?.termsAccepted) return null;
 
   const progress = (currentStep / STEPS.length) * 100;
   const isCompleted = completedSteps.includes(currentStep);

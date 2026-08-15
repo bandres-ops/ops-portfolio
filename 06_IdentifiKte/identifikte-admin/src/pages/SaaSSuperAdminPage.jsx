@@ -194,6 +194,29 @@ export default function SaaSSuperAdminPage() {
     return result.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   }, [organizations, search, planFilter, statusFilter]);
 
+  const sortedPlans = useMemo(() => {
+    const planOrder = {
+      starter: 1,
+      pro: 2,
+      business: 3,
+      enterprise: 4,
+    };
+
+    return [...plans].sort((a, b) => {
+      const nameA = a.name.toLowerCase();
+      const nameB = b.name.toLowerCase();
+      
+      let orderA = 99;
+      let orderB = 99;
+
+      for (const [key, val] of Object.entries(planOrder)) {
+        if (nameA.includes(key)) orderA = val;
+        if (nameB.includes(key)) orderB = val;
+      }
+      return orderA - orderB;
+    });
+  }, [plans]);
+
   const hasActiveFilters = search || planFilter !== 'all' || statusFilter !== 'all';
 
   return (
@@ -451,18 +474,40 @@ export default function SaaSSuperAdminPage() {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                  {plans.map(plan => {
+                  {sortedPlans.map(plan => {
                     const isFree = plan.price === 0 || plan.price === '0';
+                    const isEnterprise = plan.name.toLowerCase().includes('enterprise');
+                    
                     return (
-                      <div key={plan.id} className="bg-surface border border-border rounded-xl p-5 flex flex-col hover:border-border-default transition-all shadow-sm">
+                      <div 
+                        key={plan.id} 
+                        className={`rounded-xl p-5 flex flex-col transition-all shadow-sm ${
+                          isEnterprise 
+                            ? 'bg-[#202827] border-2 border-brand-primary relative' 
+                            : 'bg-surface border border-border hover:border-border-default'
+                        }`}
+                      >
                         <div className="flex justify-between items-start mb-4">
-                          <h3 className="font-bold text-base text-text-primary">{plan.name}</h3>
-                          <span className="inline-flex px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider bg-surface-elevated text-text-secondary border border-border">
+                          <div>
+                            <h3 className={`font-bold ${isEnterprise ? 'text-lg text-brand-primary' : 'text-base text-text-primary'}`}>
+                              {plan.name}
+                            </h3>
+                            {isEnterprise && (
+                              <span className="text-xs text-brand-primary/80 font-medium block mt-1">
+                                Para grandes organizaciones
+                              </span>
+                            )}
+                          </div>
+                          <span className={`inline-flex px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider border ${
+                            isEnterprise 
+                              ? 'bg-brand-primary/10 text-brand-primary border-brand-primary/20'
+                              : 'bg-surface-elevated text-text-secondary border-border'
+                          }`}>
                             Activo
                           </span>
                         </div>
                         
-                        <div className="mb-6">
+                        <div className="mb-6 mt-auto">
                           <div className="flex items-end gap-1">
                             <span className="text-2xl font-black text-brand-primary">
                               {isFree ? 'Gratis' : formatMoney(plan.price)}
@@ -471,19 +516,19 @@ export default function SaaSSuperAdminPage() {
                           </div>
                         </div>
 
-                        <div className="space-y-3 flex-1">
+                        <div className="space-y-3 pt-4 border-t border-border-subtle">
                           <div className="flex items-center gap-2 text-sm text-text-secondary">
-                            <Calendar size={14} className="text-text-muted" />
+                            <Calendar size={14} className={isEnterprise ? 'text-brand-primary' : 'text-text-muted'} />
                             <span className="flex-1">Eventos:</span>
                             <strong className="text-text-primary">{formatLimit(plan.limits?.events)}</strong>
                           </div>
                           <div className="flex items-center gap-2 text-sm text-text-secondary">
-                            <Users size={14} className="text-text-muted" />
+                            <Users size={14} className={isEnterprise ? 'text-brand-primary' : 'text-text-muted'} />
                             <span className="flex-1">Staff por evento:</span>
                             <strong className="text-text-primary">{formatLimit(plan.limits?.staff)}</strong>
                           </div>
                           <div className="flex items-center gap-2 text-sm text-text-secondary">
-                            <Mail size={14} className="text-text-muted" />
+                            <Mail size={14} className={isEnterprise ? 'text-brand-primary' : 'text-text-muted'} />
                             <span className="flex-1">Emails por mes:</span>
                             <strong className="text-text-primary">{formatLimit(plan.limits?.emails)}</strong>
                           </div>

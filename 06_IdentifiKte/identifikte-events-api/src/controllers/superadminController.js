@@ -252,7 +252,7 @@ const updateEvent = async (req, res, next) => {
     const { eventId } = req.params;
     const { name, description, dates, location, settings, status } = req.body;
 
-    let query = `SELECT id FROM events WHERE id = $1`;
+    let query = `SELECT * FROM events WHERE id = $1`;
     let queryParams = [eventId];
     if (['admin', 'owner'].includes(req.user.role)) {
       query += ` AND organization_id = $2`;
@@ -261,6 +261,7 @@ const updateEvent = async (req, res, next) => {
 
     const existing = await db.query(query, queryParams);
     if (existing.rows.length === 0) throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
+    const existingEvent = existing.rows[0];
 
     const result = await db.query(
       `UPDATE events SET
@@ -280,9 +281,20 @@ const updateEvent = async (req, res, next) => {
        status, eventId]
     );
 
+    const { calculateDiff } = require('../utils/auditUtils');
+    const diffConfig = [
+      { field: 'name', label: 'Nombre' },
+      { field: 'description', label: 'Descripción' },
+      { field: 'start_date', label: 'Fecha de inicio' },
+      { field: 'end_date', label: 'Fecha de finalización' },
+      { field: 'location', label: 'Ubicación', transform: (val) => val?.name || val },
+      { field: 'status', label: 'Estado' },
+      { field: 'settings', label: 'Configuración', ignoreIfEmpty: true }
+    ];
+
     req.auditEntityId = result.rows[0].id;
     req.auditDetails = {
-      changed_fields: Object.keys(req.body || {}),
+      changed_fields: calculateDiff(existingEvent, result.rows[0], diffConfig),
     };
 
     res.json({ success: true, data: { event: result.rows[0] } });
@@ -832,6 +844,17 @@ const updateOrganization = async (req, res, next) => {
       `UPDATE organizations SET ${updates.join(', ')} WHERE id = $${idx} RETURNING *`,
       values
     );
+
+    const { calculateDiff } = require('../utils/auditUtils');
+    const diffConfig = [
+      { field: 'name', label: 'Nombre' },
+      { field: 'active_plan_id', label: 'Plan Activo' },
+      { field: 'currency', label: 'Moneda' }
+    ];
+
+    req.auditDetails = {
+      changed_fields: calculateDiff(org.rows[0], result.rows[0], diffConfig),
+    };
 
     res.json({ success: true, data: result.rows[0] });
   } catch (error) {

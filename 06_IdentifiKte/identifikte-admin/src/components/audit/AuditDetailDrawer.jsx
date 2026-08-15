@@ -107,20 +107,20 @@ export function AuditDetailDrawer({ log, onClose }) {
               Cambios Realizados
             </h3>
             
-            {hasChanges ? (
+            {hasChanges && typeof changedFields[0] === 'object' ? (
               <div className="bg-background border border-border rounded-xl overflow-hidden divide-y divide-border-subtle">
                 {changedFields.map((change, idx) => (
                   <div key={idx} className="p-3">
-                    <div className="text-xs font-bold text-text-primary mb-2 font-mono bg-surface-elevated px-2 py-1 inline-block rounded">
-                      {change.field}
+                    <div className="text-xs font-bold text-text-primary mb-2 bg-surface-elevated px-2 py-1 inline-block rounded">
+                      {change.label || change.field}
                     </div>
                     <div className="grid grid-cols-[1fr_auto_1fr] gap-3 items-center text-sm">
                       <div className="bg-danger/5 border border-danger/10 text-text-secondary p-2 rounded truncate break-all">
-                        {change.old !== undefined && change.old !== null ? String(change.old) : 'vacío'}
+                        {change.before !== undefined ? String(change.before) : 'Sin valor'}
                       </div>
                       <div className="text-text-muted">→</div>
                       <div className="bg-success/5 border border-success/10 text-text-primary font-medium p-2 rounded truncate break-all">
-                        {change.new !== undefined && change.new !== null ? String(change.new) : 'vacío'}
+                        {change.after !== undefined ? String(change.after) : 'Sin valor'}
                       </div>
                     </div>
                   </div>
@@ -129,7 +129,7 @@ export function AuditDetailDrawer({ log, onClose }) {
             ) : (
               <div className="bg-surface-elevated/50 border border-border rounded-xl p-4 flex items-center gap-3 text-text-secondary text-sm">
                 <Info size={16} className="text-text-muted" />
-                <span>No se registraron cambios específicos en los campos o la acción no los requiere.</span>
+                <span>No se registraron cambios detallados para esta acción.</span>
               </div>
             )}
           </div>

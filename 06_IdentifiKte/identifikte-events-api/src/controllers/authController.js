@@ -562,6 +562,15 @@ const updateOnboardingState = async (req, res, next) => {
       markAsCompleted
     } = req.body;
 
+    const existingRes = await db.query(
+      `SELECT onboarding_started_at, onboarding_completed_at, onboarding_current_step,
+              onboarding_completed_steps, onboarding_dismissed, onboarding_dont_show_again,
+              onboarding_last_seen_version
+       FROM users WHERE id = $1`,
+      [userId]
+    );
+    const oldState = existingRes.rows[0];
+
     const updates = [];
     const values = [];
     let paramIndex = 1;
@@ -609,6 +618,19 @@ const updateOnboardingState = async (req, res, next) => {
     );
 
     const user = result.rows[0];
+
+    const { calculateDiff } = require('../utils/auditUtils');
+    const diffConfig = [
+      { field: 'onboarding_current_step', label: 'Paso Actual' },
+      { field: 'onboarding_completed_steps', label: 'Pasos Completados' },
+      { field: 'onboarding_dismissed', label: 'Descartado', transform: (v) => v ? 'Sí' : 'No' },
+      { field: 'onboarding_dont_show_again', label: 'No volver a mostrar', transform: (v) => v ? 'Sí' : 'No' }
+    ];
+
+    req.auditDetails = {
+      changed_fields: calculateDiff(oldState, user, diffConfig),
+    };
+
     res.json({
       success: true,
       data: {

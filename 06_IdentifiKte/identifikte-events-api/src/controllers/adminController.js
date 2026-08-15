@@ -645,6 +645,10 @@ const updateEventSettings = async (req, res, next) => {
       }
     }
 
+    const existing = await db.query(`SELECT * FROM events WHERE id = $1`, [eventId]);
+    if (existing.rows.length === 0) throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
+    const existingEvent = existing.rows[0];
+
     const { rows } = await db.query(
       `
       UPDATE events
@@ -658,6 +662,15 @@ const updateEventSettings = async (req, res, next) => {
     if (rows.length === 0) {
       throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
     }
+
+    const { calculateDiff } = require('../utils/auditUtils');
+    const diffConfig = [
+      { field: 'settings', label: 'Configuración', ignoreIfEmpty: true }
+    ];
+
+    req.auditDetails = {
+      changed_fields: calculateDiff(existingEvent, rows[0], diffConfig),
+    };
 
     res.json({
       success: true,

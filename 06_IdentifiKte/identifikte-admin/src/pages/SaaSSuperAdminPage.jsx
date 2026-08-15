@@ -244,7 +244,7 @@ export default function SaaSSuperAdminPage() {
         {loading && organizations.length === 0 ? (
           <PageLoader text="Cargando métricas y organizaciones..." />
         ) : (
-          <div className="space-y-8 max-w-[1400px] w-full">
+          <div className="space-y-8 max-w-[1600px] w-full mx-auto 2xl:mx-0">
             
             {/* KPI Metrics */}
             {metrics && (
@@ -352,7 +352,7 @@ export default function SaaSSuperAdminPage() {
                     <Button variant="secondary" onClick={() => { setSearch(''); setPlanFilter('all'); setStatusFilter('all'); }}>Limpiar Filtros</Button>
                   </div>
                 ) : (
-                  <div className="overflow-x-auto min-h-[300px] max-h-[600px] custom-scrollbar">
+                  <div className="overflow-x-auto max-h-[600px] custom-scrollbar">
                     <table className="w-full text-sm text-left">
                       <thead className="text-xs text-text-muted uppercase tracking-wider bg-surface-elevated border-b border-border sticky top-0 z-10">
                         <tr>

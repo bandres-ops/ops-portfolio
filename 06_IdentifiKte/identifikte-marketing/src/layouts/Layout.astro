@@ -1,0 +1,55 @@
+---
+import '../styles/global.css';
+
+interface Props {
+	title: string;
+}
+
+const { title } = Astro.props;
+---
+
+<!doctype html>
+<html lang="es" class="scroll-smooth">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="description" content="Software de gestión de accesos, staff y eventos." />
+		<meta name="viewport" content="width=device-width" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<meta name="generator" content={Astro.generator} />
+		<title>{title} | Identifikte</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+	</head>
+	<body class="bg-background text-text font-sans antialiased min-h-screen flex flex-col selection:bg-brand selection:text-white">
+		<slot />
+		
+		<script>
+			// Intersection Observer para revelar elementos al hacer scroll
+			const setupObserver = () => {
+				const observer = new IntersectionObserver((entries) => {
+					entries.forEach(entry => {
+						if (entry.isIntersecting) {
+							entry.target.classList.add('active');
+							// Opcional: Desobservar después de animar
+							// observer.unobserve(entry.target);
+						}
+					});
+				}, {
+					threshold: 0.1,
+					rootMargin: '0px 0px -50px 0px'
+				});
+
+				document.querySelectorAll('.reveal').forEach((el) => {
+					observer.observe(el);
+				});
+			};
+
+			// Ejecutar al montar
+			setupObserver();
+			
+			// Para Astro View Transitions
+			document.addEventListener('astro:page-load', setupObserver);
+		</script>
+	</body>
+</html>

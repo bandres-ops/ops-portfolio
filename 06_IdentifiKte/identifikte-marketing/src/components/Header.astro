@@ -1,0 +1,89 @@
+---
+import Button from './Button.astro';
+
+const navItems = [
+  { label: 'Plataforma', href: '#plataforma' },
+  { label: 'Cómo funciona', href: '#como-funciona' },
+  { label: 'Para quién es', href: '#para-quien-es' },
+  { label: 'Preguntas frecuentes', href: '#faq' },
+];
+---
+
+<header class="fixed top-0 w-full bg-background/80 backdrop-blur-xl border-b border-surface-elevated/50 z-50 transition-all duration-300" id="main-header">
+  <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+    <!-- Logo -->
+    <a href="/" class="flex items-center gap-2 flex-shrink-0 transition-transform hover:opacity-80">
+      <img src="/identifikte-logo-blanco.svg" alt="Identifikte" class="h-6 w-auto" />
+    </a>
+    
+    <!-- Desktop Nav -->
+    <nav class="hidden lg:flex items-center gap-8 text-sm font-medium text-text-muted">
+      {navItems.map(item => (
+        <a href={item.href} class="hover:text-white transition-colors relative group">
+          {item.label}
+          <span class="absolute -bottom-1 left-0 w-0 h-0.5 bg-brand transition-all duration-300 group-hover:w-full"></span>
+        </a>
+      ))}
+    </nav>
+
+    <!-- Desktop Actions -->
+    <div class="hidden lg:flex items-center gap-4">
+      <a href="https://app.identifikte.app/login" class="text-sm font-medium text-text-muted hover:text-white transition-colors">
+        Iniciar Sesión
+      </a>
+      <Button href="#demo" className="px-5 py-2 text-sm">Solicitar demo</Button>
+    </div>
+
+    <!-- Mobile Menu Toggle -->
+    <button id="mobile-menu-btn" class="lg:hidden text-white p-2">
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- Mobile Nav (Hidden by default) -->
+  <div id="mobile-menu" class="hidden lg:hidden bg-surface-elevated border-b border-surface-elevated absolute w-full left-0 top-16 shadow-xl">
+    <nav class="flex flex-col p-6 gap-4">
+      {navItems.map(item => (
+        <a href={item.href} class="text-white font-medium hover:text-brand transition-colors mobile-link">
+          {item.label}
+        </a>
+      ))}
+      <hr class="border-border-subtle my-2" />
+      <a href="https://app.identifikte.app/login" class="text-white font-medium hover:text-brand transition-colors mobile-link">
+        Iniciar Sesión
+      </a>
+      <Button href="#demo" className="w-full mt-2 mobile-link">Solicitar demo</Button>
+    </nav>
+  </div>
+</header>
+
+<script>
+  // Mobile menu logic
+  const btn = document.getElementById('mobile-menu-btn');
+  const menu = document.getElementById('mobile-menu');
+  const links = document.querySelectorAll('.mobile-link');
+
+  if (btn && menu) {
+    btn.addEventListener('click', () => {
+      menu.classList.toggle('hidden');
+    });
+
+    links.forEach(link => {
+      link.addEventListener('click', () => {
+        menu.classList.add('hidden');
+      });
+    });
+  }
+
+  // Sticky header shrink effect
+  const header = document.getElementById('main-header');
+  window.addEventListener('scroll', () => {
+    if (window.scrollY > 20) {
+      header?.classList.add('shadow-lg');
+    } else {
+      header?.classList.remove('shadow-lg');
+    }
+  });
+</script>

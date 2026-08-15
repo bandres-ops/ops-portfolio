@@ -1,0 +1,190 @@
+import { useState } from 'react';
+import { X, Copy, Check, ChevronDown, ChevronUp, Clock, Info } from 'lucide-react';
+import { Badge } from '../ui/Badge';
+import { getActionLabel, getEntityLabel, getBadgeVariant } from './auditConstants';
+import { useToast } from '../../context/ToastContext';
+
+const formatDateTime = (value) => {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('es-AR', {
+    dateStyle: 'medium',
+    timeStyle: 'medium',
+  }).format(date);
+};
+
+export function AuditDetailDrawer({ log, onClose }) {
+  const toast = useToast();
+  const [copiedId, setCopiedId] = useState(false);
+  const [copiedJson, setCopiedJson] = useState(false);
+  const [showTechnical, setShowTechnical] = useState(false);
+  const [showPayload, setShowPayload] = useState(false);
+
+  if (!log) return null;
+
+  const handleCopy = (text, type) => {
+    navigator.clipboard.writeText(text);
+    if (type === 'id') {
+      setCopiedId(true);
+      setTimeout(() => setCopiedId(false), 2000);
+    } else {
+      setCopiedJson(true);
+      setTimeout(() => setCopiedJson(false), 2000);
+      toast.success('JSON copiado al portapapeles');
+    }
+  };
+
+  const changedFields = log.details?.changed_fields || [];
+  const hasChanges = Array.isArray(changedFields) && changedFields.length > 0;
+
+  return (
+    <div className="absolute inset-0 z-50 flex justify-end bg-black/50 transition-opacity duration-300">
+      <div 
+        className="w-full max-w-[520px] bg-surface border-l border-border h-full shadow-2xl flex flex-col slide-in-from-right-full"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="detail-title"
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between p-6 border-b border-border bg-surface-elevated/30">
+          <div className="flex items-center gap-3">
+            <div className={`w-2 h-10 rounded-full ${log.status === 'error' ? 'bg-danger' : log.status === 'warning' ? 'bg-warning' : 'bg-success'}`} />
+            <div>
+              <h2 id="detail-title" className="text-lg font-bold text-text-primary flex items-center gap-2">
+                {getActionLabel(log.action)}
+                <Badge variant={getBadgeVariant(log.action)} className="ml-2 scale-90 origin-left">
+                  {log.status === 'error' ? 'Fallido' : 'Exitoso'}
+                </Badge>
+              </h2>
+              <div className="flex items-center gap-1.5 text-xs text-text-secondary mt-1">
+                <Clock size={12} />
+                {formatDateTime(log.timestamp)}
+              </div>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-2 text-text-secondary hover:text-text-primary rounded-lg hover:bg-surface-overlay transition-colors focus:outline-none">
+            <X size={20} />
+          </button>
+        </div>
+        
+        <div className="p-6 flex-1 overflow-y-auto space-y-6 custom-scrollbar">
+          
+          {/* Main Summary */}
+          <div className="bg-background rounded-xl border border-border p-5 space-y-4 shadow-sm">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-[11px] font-bold text-text-muted uppercase tracking-wider mb-1">Usuario</label>
+                <div className="text-sm font-medium text-text-primary">{log.user_name || log.user_email || 'Sistema'}</div>
+                {log.role && <div className="text-[11px] text-text-secondary mt-0.5 uppercase">{log.role}</div>}
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-text-muted uppercase tracking-wider mb-1">Entidad Afectada</label>
+                <div className="text-sm font-medium text-text-primary">{getEntityLabel(log.entity)}</div>
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-border-subtle">
+              <label className="block text-[11px] font-bold text-text-muted uppercase tracking-wider mb-1.5">ID del Registro</label>
+              <div className="flex items-center justify-between bg-surface px-3 py-2 rounded-lg border border-border-subtle group">
+                <code className="text-xs text-text-secondary font-mono truncate mr-3">
+                  {log.entity_id || log.id || '—'}
+                </code>
+                <button 
+                  onClick={() => handleCopy(log.entity_id || log.id, 'id')}
+                  className="text-text-muted hover:text-brand-primary transition-colors p-1"
+                  title="Copiar ID"
+                >
+                  {copiedId ? <Check size={14} className="text-success" /> : <Copy size={14} />}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Changes */}
+          <div>
+            <h3 className="text-sm font-bold text-text-primary mb-3 flex items-center gap-2">
+              Cambios Realizados
+            </h3>
+            
+            {hasChanges ? (
+              <div className="bg-background border border-border rounded-xl overflow-hidden divide-y divide-border-subtle">
+                {changedFields.map((change, idx) => (
+                  <div key={idx} className="p-3">
+                    <div className="text-xs font-bold text-text-primary mb-2 font-mono bg-surface-elevated px-2 py-1 inline-block rounded">
+                      {change.field}
+                    </div>
+                    <div className="grid grid-cols-[1fr_auto_1fr] gap-3 items-center text-sm">
+                      <div className="bg-danger/5 border border-danger/10 text-text-secondary p-2 rounded truncate break-all">
+                        {change.old !== undefined && change.old !== null ? String(change.old) : 'vacío'}
+                      </div>
+                      <div className="text-text-muted">→</div>
+                      <div className="bg-success/5 border border-success/10 text-text-primary font-medium p-2 rounded truncate break-all">
+                        {change.new !== undefined && change.new !== null ? String(change.new) : 'vacío'}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="bg-surface-elevated/50 border border-border rounded-xl p-4 flex items-center gap-3 text-text-secondary text-sm">
+                <Info size={16} className="text-text-muted" />
+                <span>No se registraron cambios específicos en los campos o la acción no los requiere.</span>
+              </div>
+            )}
+          </div>
+
+          {/* Technical Info Accordion */}
+          <div className="border border-border rounded-xl overflow-hidden bg-background">
+            <button 
+              className="w-full p-4 flex items-center justify-between bg-surface-elevated/30 hover:bg-surface-overlay transition-colors text-sm font-bold text-text-primary"
+              onClick={() => setShowTechnical(!showTechnical)}
+            >
+              <span>Información Técnica</span>
+              {showTechnical ? <ChevronUp size={16} className="text-text-muted" /> : <ChevronDown size={16} className="text-text-muted" />}
+            </button>
+            {showTechnical && (
+              <div className="p-4 pt-2 grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-border-subtle">
+                <div>
+                  <label className="block text-[11px] font-bold text-text-muted uppercase tracking-wider mb-1">Dirección IP</label>
+                  <code className="text-xs text-text-secondary font-mono">{log.ip || '—'}</code>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-text-muted uppercase tracking-wider mb-1">Navegador / Dispositivo</label>
+                  <p className="text-xs text-text-secondary line-clamp-2" title={log.user_agent}>{log.user_agent || '—'}</p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Payload Accordion */}
+          <div className="border border-border rounded-xl overflow-hidden bg-background">
+            <button 
+              className="w-full p-4 flex items-center justify-between bg-surface-elevated/30 hover:bg-surface-overlay transition-colors text-sm font-bold text-text-primary"
+              onClick={() => setShowPayload(!showPayload)}
+            >
+              <span>Payload Original (JSON)</span>
+              {showPayload ? <ChevronUp size={16} className="text-text-muted" /> : <ChevronDown size={16} className="text-text-muted" />}
+            </button>
+            {showPayload && (
+              <div className="relative border-t border-border-subtle">
+                <div className="absolute top-2 right-2">
+                  <button 
+                    onClick={() => handleCopy(JSON.stringify(log.details || {}, null, 2), 'json')}
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 bg-surface border border-border rounded-lg text-xs font-medium text-text-primary hover:bg-surface-elevated transition-colors"
+                  >
+                    {copiedJson ? <Check size={14} className="text-success" /> : <Copy size={14} />}
+                    {copiedJson ? 'Copiado' : 'Copiar'}
+                  </button>
+                </div>
+                <pre className="p-4 max-h-[300px] overflow-y-auto bg-[#0F1115] text-[#A7AFAC] text-[11px] font-mono whitespace-pre-wrap break-words custom-scrollbar">
+                  {JSON.stringify(log.details || {}, null, 2)}
+                </pre>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

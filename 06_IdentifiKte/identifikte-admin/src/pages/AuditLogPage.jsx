@@ -7,26 +7,8 @@ import PageErrorBanner from '../components/PageErrorBanner';
 import { Badge } from '../components/ui/Badge';
 import { Loader } from '../components/ui/Loader';
 import { Chip } from '../components/ui/Chip';
-
-const ACTION_LABELS = {
-  login: 'Login',
-  logout: 'Logout',
-  create_event: 'Crear evento',
-  edit_event: 'Editar evento',
-  archive_event: 'Archivar evento',
-  create_staff: 'Crear staff',
-  edit_staff: 'Editar staff',
-  deactivate_staff: 'Desactivar staff',
-  mark_paid: 'Marcar pago',
-  checkin_qr: 'Check-in QR',
-};
-
-const ENTITY_LABELS = {
-  auth: 'Autenticación',
-  event: 'Evento',
-  staff: 'Staff',
-  registration: 'Inscripción',
-};
+import { AuditDetailDrawer } from '../components/audit/AuditDetailDrawer';
+import { ACTION_LABELS, ENTITY_LABELS, getActionLabel, getEntityLabel, getBadgeVariant, getActionIcon, detailsSummary } from '../components/audit/auditConstants';
 
 const ACTION_OPTIONS = ['', ...Object.keys(ACTION_LABELS)];
 const ENTITY_OPTIONS = ['', ...Object.keys(ENTITY_LABELS)];
@@ -43,13 +25,6 @@ const formatDateTime = (value) => {
 
 const toDateStart = (value) => (value ? `${value}T00:00:00.000Z` : '');
 const toDateEnd = (value) => (value ? `${value}T23:59:59.999Z` : '');
-
-const getBadgeVariant = (action) => {
-  if (['login', 'create_event', 'create_staff'].includes(action)) return 'success';
-  if (['logout', 'archive_event', 'deactivate_staff'].includes(action)) return 'warning';
-  if (['mark_paid', 'checkin_qr'].includes(action)) return 'primary';
-  return 'default';
-};
 
 export default function AuditLogPage() {
   const toast = useToast();
@@ -270,6 +245,7 @@ export default function AuditLogPage() {
                     <th className="px-5 py-4 whitespace-nowrap">Rol</th>
                     <th className="px-5 py-4 whitespace-nowrap">Acción</th>
                     <th className="px-5 py-4 whitespace-nowrap">Entidad</th>
+                    <th className="px-5 py-4 whitespace-nowrap hidden lg:table-cell">Detalles Rápidos</th>
                     <th className="px-5 py-4 whitespace-nowrap">Evento</th>
                     <th className="px-5 py-4 whitespace-nowrap text-right"></th>
                   </tr>
@@ -297,11 +273,18 @@ export default function AuditLogPage() {
                         </span>
                       </td>
                       <td className="px-5 py-4">
-                        <Badge variant={getBadgeVariant(log.action)}>
-                          {ACTION_LABELS[log.action] || log.action}
+                        <Badge variant={getBadgeVariant(log.action)} className="flex items-center gap-1.5 w-max">
+                          {(() => {
+                            const Icon = getActionIcon(log.action);
+                            return <Icon size={12} />;
+                          })()}
+                          {getActionLabel(log.action)}
                         </Badge>
                       </td>
-                      <td className="px-5 py-4 text-[13px] font-medium text-text-primary">{ENTITY_LABELS[log.entity] || log.entity}</td>
+                      <td className="px-5 py-4 text-[13px] font-medium text-text-primary">{getEntityLabel(log.entity)}</td>
+                      <td className="px-5 py-4 text-xs text-text-muted hidden lg:table-cell max-w-[200px] truncate">
+                        {detailsSummary(log.details)}
+                      </td>
                       <td className="px-5 py-4 text-[13px] font-semibold text-text-primary">{log.event_name || '—'}</td>
                       <td className="px-5 py-4 text-right">
                          <div className="flex justify-end opacity-0 group-hover:opacity-100 transition-opacity">
@@ -439,94 +422,7 @@ export default function AuditLogPage() {
       )}
 
       {/* Drawer de Detalle (Slide Over Lateral) */}
-      {selectedLog && (
-         <div className="absolute inset-0 z-50 flex justify-end bg-black/50 transition-opacity duration-300">
-           <div 
-             className="w-full max-w-2xl bg-surface border-l border-border h-full shadow-2xl flex flex-col slide-in-from-right-full"
-             role="dialog"
-             aria-modal="true"
-             aria-labelledby="detail-title"
-           >
-              <div className="flex items-center justify-between p-6 border-b border-border">
-                 <div>
-                    <h2 id="detail-title" className="text-xl font-bold text-text-primary">Detalle de actividad</h2>
-                    <p className="text-xs text-text-secondary mt-1 font-mono">{formatDateTime(selectedLog.timestamp)}</p>
-                 </div>
-                 <button onClick={() => setSelectedLog(null)} className="p-2 text-text-secondary hover:text-[#F4F6F5] rounded-lg hover:bg-[#303538] transition-colors focus:outline-none">
-                    <X size={20} />
-                 </button>
-              </div>
-              
-              <div className="p-6 flex-1 overflow-y-auto space-y-8">
-                 {/* Metadata */}
-                 <div className="grid grid-cols-2 gap-6 bg-input-background p-5 rounded-xl border border-border">
-                    <div>
-                       <label className="block text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1">Acción</label>
-                       <Badge variant={getBadgeVariant(selectedLog.action)}>
-                         {ACTION_LABELS[selectedLog.action] || selectedLog.action}
-                       </Badge>
-                    </div>
-                    <div>
-                       <label className="block text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1">Entidad</label>
-                       <span className="text-sm font-semibold text-text-primary">{ENTITY_LABELS[selectedLog.entity] || selectedLog.entity}</span>
-                    </div>
-                    <div className="col-span-2">
-                       <label className="block text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1">Entity ID</label>
-                       <code className="text-xs text-brand-primary font-mono break-all bg-surface px-2 py-1 rounded border border-border select-all">
-                         {selectedLog.entity_id || '—'}
-                       </code>
-                    </div>
-                 </div>
-
-                 {/* User */}
-                 <div>
-                    <h3 className="text-sm font-bold text-text-primary mb-3 flex items-center gap-2 border-b border-border pb-2">Información del Usuario</h3>
-                    <div className="grid grid-cols-2 gap-6">
-                       <div>
-                          <label className="block text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1">Nombre</label>
-                          <span className="text-sm text-text-primary font-medium">{selectedLog.user_name || 'Usuario eliminado'}</span>
-                       </div>
-                       <div>
-                          <label className="block text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1">Rol</label>
-                          <span className="text-sm text-text-primary font-medium uppercase">{selectedLog.role || '—'}</span>
-                       </div>
-                       <div className="col-span-2">
-                          <label className="block text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1">User ID / Email</label>
-                          <code className="text-xs text-text-secondary font-mono break-all">{selectedLog.user_email || selectedLog.user_id}</code>
-                       </div>
-                    </div>
-                 </div>
-
-                 {/* Network / Technical */}
-                 <div>
-                    <h3 className="text-sm font-bold text-text-primary mb-3 flex items-center gap-2 border-b border-border pb-2">Datos Técnicos</h3>
-                    <div className="grid grid-cols-1 gap-4">
-                       <div>
-                          <label className="block text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1">IP Address</label>
-                          <span className="text-sm text-text-primary font-mono">{selectedLog.ip || '—'}</span>
-                       </div>
-                       <div>
-                          <label className="block text-[10px] font-bold text-text-secondary uppercase tracking-wider mb-1">User Agent</label>
-                          <p className="text-xs text-text-secondary break-words bg-input-background p-3 rounded-lg border border-border">
-                            {selectedLog.user_agent || '—'}
-                          </p>
-                       </div>
-                    </div>
-                 </div>
-
-                 {/* Extra Details */}
-                 {selectedLog.details && Object.keys(selectedLog.details).length > 0 && (
-                   <div>
-                      <h3 className="text-sm font-bold text-text-primary mb-3 flex items-center gap-2 border-b border-border pb-2">Payload / Detalles completos</h3>
-                      <pre className="bg-background p-4 rounded-xl border border-border text-[11px] font-mono text-brand-primary overflow-x-auto whitespace-pre-wrap break-words">
-                         {JSON.stringify(selectedLog.details, null, 2)}
-                      </pre>
-                   </div>
-                 )}
-              </div>
-           </div>
-         </div>
-      )}
+      <AuditDetailDrawer log={selectedLog} onClose={() => setSelectedLog(null)} />
     </div>
   );
 }

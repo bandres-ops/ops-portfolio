@@ -13,28 +13,8 @@ import { FilterDrawer, FilterChip } from '../components/ui/FilterDrawer';
 import { Dialog } from '../components/ui/Dialog';
 import { PageHeader } from '../components/ui/PageHeader';
 import { TableSkeleton } from '../components/ui/Skeleton';
-
-const ACTION_LABELS = {
-  login: 'Login',
-  logout: 'Logout',
-  create_event: 'Crear evento',
-  edit_event: 'Editar evento',
-  archive_event: 'Archivar evento',
-  create_staff: 'Crear staff',
-  edit_staff: 'Editar staff',
-  deactivate_staff: 'Desactivar staff',
-  mark_paid: 'Marcar pago',
-  checkin_qr: 'Check-in QR',
-  reveal_medical_info: 'Ver info médica',
-  reset_staff_password: 'Reset contraseña',
-};
-
-const ENTITY_LABELS = {
-  auth: 'Autenticación',
-  event: 'Evento',
-  staff: 'Staff',
-  registration: 'Inscripción',
-};
+import { AuditDetailDrawer } from '../components/audit/AuditDetailDrawer';
+import { ACTION_LABELS, ENTITY_LABELS, getActionLabel, getEntityLabel, getBadgeVariant, getActionIcon, detailsSummary } from '../components/audit/auditConstants';
 
 const ACTION_OPTIONS = [
   { value: '', label: 'Todas las acciones' },
@@ -64,35 +44,7 @@ const formatDateTime = (value) => {
   }).format(date);
 };
 
-const getBadgeVariant = (action) => {
-  if (['login', 'create_event', 'create_staff', 'mark_paid'].includes(action)) return 'success';
-  if (['logout', 'archive_event', 'deactivate_staff'].includes(action)) return 'warning';
-  if (['checkin_qr'].includes(action)) return 'metric';
-  return 'default';
-};
 
-const detailsSummary = (details) => {
-  if (!details || typeof details !== 'object') return '—';
-  
-  const summaries = [];
-  
-  if (details.next_payment_status) summaries.push(`Nuevo estado: ${details.next_payment_status === 'paid' ? 'Aprobado' : details.next_payment_status}`);
-  if (details.amount) summaries.push(`Monto: $${details.amount}`);
-  if (details.method) summaries.push(`Método: ${details.method}`);
-  if (details.status) summaries.push(`Estado: ${details.status}`);
-  if (details.checkin_method) summaries.push(`Vía: ${details.checkin_method}`);
-  
-  if (summaries.length > 0) return summaries.join(' · ');
-  
-  // Generic fallback if we don't know the exact keys
-  const values = Object.values(details)
-    .filter(val => typeof val === 'string' || typeof val === 'number')
-    .filter(val => String(val).length < 25);
-    
-  if (values.length > 0) return values.slice(0, 2).join(' · ');
-  
-  return 'Ver registro completo';
-};
 
 export default function EventAuditLogsPage() {
   const { eventId } = useParams();
@@ -268,8 +220,12 @@ export default function EventAuditLogsPage() {
                           </div>
                         </td>
                         <td className="px-5 py-4 whitespace-nowrap">
-                          <Badge variant={getBadgeVariant(log.action)}>
-                            {ACTION_LABELS[log.action] || log.action}
+                          <Badge variant={getBadgeVariant(log.action)} className="flex items-center gap-1.5 w-max">
+                            {(() => {
+                              const Icon = getActionIcon(log.action);
+                              return <Icon size={12} />;
+                            })()}
+                            {getActionLabel(log.action)}
                           </Badge>
                         </td>
                         <td className="px-5 py-4 font-medium text-text-secondary hidden md:table-cell">
@@ -353,71 +309,7 @@ export default function EventAuditLogsPage() {
           </div>
         </FilterDrawer>
 
-        <Dialog
-          isOpen={!!selectedLog}
-          onClose={() => setSelectedLog(null)}
-          title="Detalle del Log"
-          size="drawer"
-        >
-          {selectedLog && (
-            <div className="space-y-6">
-              <div>
-                <h4 className="text-xs font-bold text-text-muted uppercase tracking-wider mb-2">Información General</h4>
-                <div className="bg-surface-elevated rounded-xl p-4 border border-border-subtle space-y-3">
-                  <div className="flex justify-between items-center">
-                    <span className="text-sm text-text-secondary">Fecha</span>
-                    <span className="text-sm font-mono text-text-primary">{formatDateTime(selectedLog.timestamp)}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-sm text-text-secondary">Acción</span>
-                    <Badge variant={getBadgeVariant(selectedLog.action)}>{ACTION_LABELS[selectedLog.action] || selectedLog.action}</Badge>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-sm text-text-secondary">Entidad</span>
-                    <span className="text-sm font-medium text-text-primary">{ENTITY_LABELS[selectedLog.entity] || selectedLog.entity}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-sm text-text-secondary">Entity ID</span>
-                    <span className="text-xs font-mono text-text-primary truncate ml-4">{selectedLog.entity_id || '—'}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <h4 className="text-xs font-bold text-text-muted uppercase tracking-wider mb-2">Usuario e IP</h4>
-                <div className="bg-surface-elevated rounded-xl p-4 border border-border-subtle space-y-3">
-                  <div className="flex justify-between items-center">
-                    <span className="text-sm text-text-secondary">Nombre</span>
-                    <span className="text-sm font-medium text-text-primary">{selectedLog.user_name || '—'}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-sm text-text-secondary">Email/ID</span>
-                    <span className="text-sm font-medium text-text-primary">{selectedLog.user_email || selectedLog.user_id}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-sm text-text-secondary">Rol</span>
-                    <span className="text-xs font-bold uppercase tracking-wider text-text-muted">{selectedLog.role || '—'}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-sm text-text-secondary">IP</span>
-                    <span className="text-sm font-mono text-text-primary">{selectedLog.ip_address || '—'}</span>
-                  </div>
-                </div>
-              </div>
-
-              {selectedLog.details && Object.keys(selectedLog.details).length > 0 && (
-                <div>
-                  <h4 className="text-xs font-bold text-text-muted uppercase tracking-wider mb-2">Detalles (JSON)</h4>
-                  <div className="bg-input-background rounded-xl p-4 border border-border overflow-x-auto">
-                    <pre className="text-xs font-mono text-text-secondary whitespace-pre-wrap break-all">
-                      {JSON.stringify(selectedLog.details, null, 2)}
-                    </pre>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-        </Dialog>
+        <AuditDetailDrawer log={selectedLog} onClose={() => setSelectedLog(null)} />
 
       </main>
     </div>

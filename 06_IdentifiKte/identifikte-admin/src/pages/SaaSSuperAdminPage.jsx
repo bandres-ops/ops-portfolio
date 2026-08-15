@@ -1,17 +1,18 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useVirtualizer } from '@tanstack/react-virtual';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Dialog } from '../components/ui/Dialog';
 import { Input } from '../components/ui/Input';
+import { DropdownMenu, DropdownItem } from '../components/ui/DropdownMenu';
+import { EmptyState } from '../components/ui/EmptyState';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import api from '../services/api';
 import { Sidebar } from '../components/layout/Sidebar';
-import { Check, X, Server, DollarSign, Activity, Users, Edit, Pause, Trash } from 'lucide-react';
+import { DollarSign, Activity, Users, Edit, Pause, Trash, Plus, Search, MoreHorizontal, ShieldCheck, Mail, Calendar, Play } from 'lucide-react';
 import PageErrorBanner from '../components/PageErrorBanner';
-import { Skeleton } from '../components/ui/Skeleton';
 import { PageLoader } from '../components/ui/PageLoader';
+import { PageHeader } from '../components/ui/PageHeader';
 
 export default function SaaSSuperAdminPage() {
   const { user } = useAuth();
@@ -20,25 +21,27 @@ export default function SaaSSuperAdminPage() {
   const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  
+  // Dialog states
   const [isCreatePlanOpen, setIsCreatePlanOpen] = useState(false);
   const [isCreateOrgOpen, setIsCreateOrgOpen] = useState(false);
-  const [newPlan, setNewPlan] = useState({ name: '', price: '', events_limit: '' });
-  const [newOrg, setNewOrg] = useState({ name: '', ownerName: '', ownerEmail: '', ownerPassword: '', planId: '', currency: 'ARS' });
   const [isEditOrgOpen, setIsEditOrgOpen] = useState(false);
   const [isDeleteOrgOpen, setIsDeleteOrgOpen] = useState(false);
   const [isSuspendOrgOpen, setIsSuspendOrgOpen] = useState(false);
+  
+  // Form states
+  const [newPlan, setNewPlan] = useState({ name: '', price: '', events_limit: '', staff_limit: '-1', emails_limit: '-1' });
+  const [newOrg, setNewOrg] = useState({ name: '', ownerName: '', ownerEmail: '', ownerPassword: '', planId: '', currency: 'ARS' });
   const [selectedOrg, setSelectedOrg] = useState(null);
   const [editOrgData, setEditOrgData] = useState({ name: '', active_plan_id: '', currency: 'ARS' });
   const [creating, setCreating] = useState(false);
+  
+  // Filter states
+  const [search, setSearch] = useState('');
+  const [planFilter, setPlanFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  
   const toast = useToast();
-  const parentRef = useRef(null);
-
-  const rowVirtualizer = useVirtualizer({
-    count: organizations.length,
-    getScrollElement: () => parentRef.current,
-    estimateSize: () => 64,
-    overscan: 5,
-  });
 
   const loadData = async () => {
     try {
@@ -56,7 +59,7 @@ export default function SaaSSuperAdminPage() {
       setPlans(plansRes.data.data);
     } catch (err) {
       console.error(err);
-      setError('Error al cargar datos del SaaS');
+      setError('Error al cargar datos del SaaS. Verifica tu conexión y tus permisos de superadmin.');
     } finally {
       setLoading(false);
     }
@@ -73,11 +76,15 @@ export default function SaaSSuperAdminPage() {
       await api.post('/api/superadmin/saas/plans', {
         name: newPlan.name,
         price: Number(newPlan.price),
-        limits: { events_limit: Number(newPlan.events_limit) }
+        limits: { 
+          events: Number(newPlan.events_limit),
+          staff: Number(newPlan.staff_limit),
+          emails: Number(newPlan.emails_limit)
+        }
       });
       toast.success('Plan creado exitosamente');
       setIsCreatePlanOpen(false);
-      setNewPlan({ name: '', price: '', events_limit: '' });
+      setNewPlan({ name: '', price: '', events_limit: '', staff_limit: '-1', emails_limit: '-1' });
       loadData();
     } catch (err) {
       toast.error(err.response?.data?.error?.message || err.response?.data?.message || 'Error al crear el plan');
@@ -90,7 +97,7 @@ export default function SaaSSuperAdminPage() {
     e.preventDefault();
     try {
       setCreating(true);
-      const orgRes = await api.post('/api/superadmin/organizations', {
+      await api.post('/api/superadmin/organizations', {
         name: newOrg.name,
         planId: newOrg.planId,
         currency: newOrg.currency,
@@ -101,7 +108,7 @@ export default function SaaSSuperAdminPage() {
 
       toast.success('Organización creada exitosamente');
       setIsCreateOrgOpen(false);
-      setNewOrg({ name: '', ownerName: '', ownerEmail: '', ownerPassword: '', planId: '' });
+      setNewOrg({ name: '', ownerName: '', ownerEmail: '', ownerPassword: '', planId: '', currency: 'ARS' });
       loadData();
     } catch (err) {
       toast.error(err.response?.data?.error?.message || err.response?.data?.message || 'Error al crear la organización');
@@ -158,151 +165,337 @@ export default function SaaSSuperAdminPage() {
   };
 
   const formatMoney = (n) =>
-    new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'USD' }).format(n || 0);
+    new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'USD', minimumFractionDigits: 0 }).format(n || 0);
+
+  const formatLimit = (limit) => {
+    if (limit === undefined || limit === null) return 'N/A';
+    return limit === -1 ? 'Ilimitado' : limit;
+  };
+
+  const filteredOrgs = useMemo(() => {
+    let result = organizations;
+    
+    if (search.trim()) {
+      const term = search.trim().toLowerCase();
+      result = result.filter(o => 
+        o.name.toLowerCase().includes(term) || 
+        (o.custom_domain && o.custom_domain.toLowerCase().includes(term))
+      );
+    }
+    
+    if (planFilter !== 'all') {
+      result = result.filter(o => o.active_plan_id === planFilter);
+    }
+    
+    if (statusFilter !== 'all') {
+      result = result.filter(o => o.status === statusFilter);
+    }
+    
+    return result.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  }, [organizations, search, planFilter, statusFilter]);
+
+  const hasActiveFilters = search || planFilter !== 'all' || statusFilter !== 'all';
 
   return (
     <div className="flex h-screen bg-background relative page-transition-enter overflow-hidden">
       <div className="absolute top-0 left-0 right-0 h-[240px] bg-header-background pointer-events-none z-0 border-b border-border" />
       <Sidebar />
-      <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-text-primary">Panel SaaS</h1>
-            <p className="text-text-secondary mt-1 font-medium">Gestión global de la plataforma</p>
-          </div>
-          <Button 
-            id="huge-create-tenant-btn" 
-            variant="primary" 
-            onClick={() => setIsCreateOrgOpen(true)}
-          >
-            Nueva organización
-          </Button>
-        </div>
+      <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto relative z-10 custom-scrollbar flex flex-col">
+        <PageHeader
+          title="Panel SaaS"
+          subtitle="Gestión global de la plataforma, organizaciones y facturación."
+          actions={
+            <Button 
+              variant="primary" 
+              leftIcon={<Plus size={16} />}
+              onClick={() => setIsCreateOrgOpen(true)}
+              className="px-6 shadow-brand-glow"
+            >
+              Nueva organización
+            </Button>
+          }
+        />
 
         <PageErrorBanner message={error} onRetry={loadData} />
 
-        {loading ? (
-          <PageLoader text="Cargando métricas..." />
+        {loading && organizations.length === 0 ? (
+          <PageLoader text="Cargando métricas y organizaciones..." />
         ) : (
-          <>
+          <div className="space-y-8 max-w-[1400px] w-full">
+            
+            {/* KPI Metrics */}
             {metrics && (
-              <div className="flex flex-col md:flex-row items-center justify-between bg-surface border border-border shadow-sm rounded-xl p-4 md:p-6 mb-8 gap-6 md:gap-0 divide-y md:divide-y-0 md:divide-x divide-border-subtle">
-                <div className="flex-1 px-4 text-center md:text-left w-full">
-                  <p className="text-[12px] font-bold text-text-muted uppercase tracking-wider mb-1 flex items-center justify-center md:justify-start gap-2">
-                    <DollarSign size={14} className="text-brand-primary" />
-                    MRR
-                  </p>
-                  <p className="text-2xl font-black text-text-primary">{formatMoney(metrics.mrr)}</p>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="bg-surface border border-border rounded-xl p-5 flex items-center gap-4 shadow-sm hover:border-border-default transition-colors">
+                  <div className="w-12 h-12 rounded-full bg-semantic-success/10 text-success flex items-center justify-center shrink-0">
+                    <DollarSign size={24} />
+                  </div>
+                  <div>
+                    <p className="text-xs text-text-muted font-bold uppercase tracking-wider">MRR Actual</p>
+                    <p className="text-3xl font-black text-text-primary">{formatMoney(metrics.mrr)}</p>
+                  </div>
                 </div>
-                <div className="flex-1 px-4 text-center md:text-left w-full pt-4 md:pt-0">
-                  <p className="text-[12px] font-bold text-text-muted uppercase tracking-wider mb-1 flex items-center justify-center md:justify-start gap-2">
-                    <Activity size={14} className="text-brand-primary" />
-                    Suscripciones activas
-                  </p>
-                  <p className="text-2xl font-black text-text-primary">{metrics.active_subscriptions}</p>
+                
+                <div className="bg-surface border border-border rounded-xl p-5 flex items-center gap-4 shadow-sm hover:border-border-default transition-colors">
+                  <div className="w-12 h-12 rounded-full bg-brand-primary/10 text-brand-primary flex items-center justify-center shrink-0">
+                    <Activity size={24} />
+                  </div>
+                  <div>
+                    <p className="text-xs text-text-muted font-bold uppercase tracking-wider">Suscripciones Activas</p>
+                    <p className="text-3xl font-black text-text-primary">{metrics.active_subscriptions}</p>
+                  </div>
                 </div>
-                <div className="flex-1 px-4 text-center md:text-left w-full pt-4 md:pt-0">
-                  <p className="text-[12px] font-bold text-text-muted uppercase tracking-wider mb-1 flex items-center justify-center md:justify-start gap-2">
-                    <Users size={14} className="text-[#9B5CFF]" />
-                    Organizaciones
-                  </p>
-                  <p className="text-2xl font-black text-text-primary">{organizations.length}</p>
+
+                <div className="bg-surface border border-border rounded-xl p-5 flex items-center gap-4 shadow-sm hover:border-border-default transition-colors">
+                  <div className="w-12 h-12 rounded-full bg-surface-elevated border border-border text-text-secondary flex items-center justify-center shrink-0">
+                    <Users size={24} />
+                  </div>
+                  <div>
+                    <p className="text-xs text-text-muted font-bold uppercase tracking-wider">Organizaciones</p>
+                    <p className="text-3xl font-black text-text-primary">{organizations.length}</p>
+                  </div>
                 </div>
               </div>
             )}
 
-            <div className="grid grid-cols-1 xl:grid-cols-4 gap-8">
-              {/* Organizaciones List */}
-              <div className="xl:col-span-3">
-                <div className="mb-4">
-                  <h2 className="text-lg font-bold text-text-primary">Organizaciones</h2>
-                </div>
-                <div 
-                  ref={parentRef}
-                  className="overflow-auto max-h-[500px] w-full bg-background border border-border-subtle rounded-xl"
-                >
-                  <table className="w-full text-left text-sm">
-                    <thead className="bg-surface-elevated/50 text-[11px] font-bold uppercase tracking-wider text-text-muted sticky top-0 z-10">
-                      <tr>
-                        <th className="px-5 py-3 whitespace-nowrap">Organización</th>
-                        <th className="px-5 py-3 whitespace-nowrap">Plan</th>
-                        <th className="px-5 py-3 whitespace-nowrap">Dominio</th>
-                        <th className="px-5 py-3 whitespace-nowrap">Creada</th>
-                        <th className="px-5 py-3 whitespace-nowrap text-right">Acciones</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border-subtle">
-                      {rowVirtualizer.getVirtualItems().length > 0 && (
-                        <tr style={{ height: `${rowVirtualizer.getVirtualItems()[0].start}px` }} />
-                      )}
-                      {rowVirtualizer.getVirtualItems().map(virtualRow => {
-                        const org = organizations[virtualRow.index];
-                        const plan = plans.find(p => p.id === org.active_plan_id);
-                        return (
-                          <tr 
-                            key={org.id} 
-                            ref={rowVirtualizer.measureElement}
-                            data-index={virtualRow.index}
-                            className="hover:bg-surface-elevated transition-colors group"
-                          >
-                            <td className="px-5 py-4 font-medium text-text-primary">{org.name}</td>
-                            <td className="px-5 py-4">
-                              <span className="px-2 py-0.5 bg-surface-elevated text-text-secondary text-xs font-semibold rounded-md border border-border">
-                                {plan ? plan.name : 'N/A'}
-                              </span>
-                            </td>
-                            <td className="px-5 py-4 text-[13px] font-mono text-text-muted">{org.custom_domain || 'Por defecto'}</td>
-                            <td className="px-5 py-4 text-[13px] text-text-muted">
-                              {new Date(org.created_at).toLocaleDateString()}
-                            </td>
-                            <td className="px-5 py-4 text-right">
-                              <div className="flex justify-end gap-1 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
-                                <button className="p-1.5 text-text-muted hover:text-text-primary hover:bg-surface-overlay rounded transition-colors" title="Editar" onClick={(e) => { e.stopPropagation(); setSelectedOrg(org); setEditOrgData({ name: org.name, active_plan_id: org.active_plan_id || '', currency: org.currency || 'ARS' }); setIsEditOrgOpen(true); }}>
-                                  <Edit className="w-4 h-4" />
-                                </button>
-                                <button className="p-1.5 text-text-muted hover:text-semantic-warning hover:bg-semantic-warning/10 rounded transition-colors" title={org.status === 'suspended' ? 'Activar' : 'Suspender'} onClick={(e) => { e.stopPropagation(); setSelectedOrg(org); setIsSuspendOrgOpen(true); }}>
-                                  <Pause className="w-4 h-4" />
-                                </button>
-                                <button className="p-1.5 text-text-muted hover:text-semantic-error hover:bg-semantic-error/10 rounded transition-colors" title="Eliminar" onClick={(e) => { e.stopPropagation(); setSelectedOrg(org); setIsDeleteOrgOpen(true); }}>
-                                  <Trash className="w-4 h-4" />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                      {rowVirtualizer.getVirtualItems().length > 0 && (
-                        <tr style={{ height: `${rowVirtualizer.getTotalSize() - rowVirtualizer.getVirtualItems()[rowVirtualizer.getVirtualItems().length - 1].end}px` }} />
-                      )}
-                    </tbody>
-                  </table>
-                </div>
+            {/* Organizations Section */}
+            <section className="flex flex-col">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
+                <h2 className="text-lg font-bold text-text-primary flex items-center gap-2">
+                  <Users size={18} className="text-text-muted" />
+                  Organizaciones
+                </h2>
+                
+                {/* Tools Bar */}
+                {organizations.length > 0 && (
+                  <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
+                    <div className="relative w-full sm:w-64">
+                      <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
+                      <input
+                        type="text"
+                        placeholder="Buscar por nombre..."
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        className="w-full pl-9 pr-4 py-2 bg-surface border border-border rounded-lg text-sm focus:outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary text-text-primary"
+                      />
+                    </div>
+                    
+                    <select 
+                      value={planFilter}
+                      onChange={e => setPlanFilter(e.target.value)}
+                      className="w-full sm:w-auto px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand-primary"
+                    >
+                      <option value="all">Todos los planes</option>
+                      <option value="none">Sin plan activo</option>
+                      {plans.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    </select>
+                    
+                    <select 
+                      value={statusFilter}
+                      onChange={e => setStatusFilter(e.target.value)}
+                      className="w-full sm:w-auto px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand-primary"
+                    >
+                      <option value="all">Todos los estados</option>
+                      <option value="active">Activas</option>
+                      <option value="suspended">Suspendidas</option>
+                    </select>
+                    
+                    {hasActiveFilters && (
+                      <Button variant="ghost" size="sm" onClick={() => { setSearch(''); setPlanFilter('all'); setStatusFilter('all'); }} className="text-text-muted w-full sm:w-auto">
+                        Limpiar
+                      </Button>
+                    )}
+                  </div>
+                )}
               </div>
 
-              {/* Plans */}
-              <div className="xl:col-span-1">
-                <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-lg font-bold text-text-primary">Planes</h2>
-                  <Button size="compact" variant="secondary" onClick={() => setIsCreatePlanOpen(true)}>Nuevo</Button>
-                </div>
-                <div className="flex flex-col gap-3">
-                  {plans.map(plan => (
-                    <div key={plan.id} className="p-4 border border-border-subtle rounded-xl flex flex-col gap-2 bg-background hover:border-border-default transition-colors">
-                      <div className="flex justify-between items-start">
-                        <span className="font-semibold text-sm text-text-primary">{plan.name}</span>
-                        <span className="font-bold text-[13px] text-brand-primary">{formatMoney(plan.price)}/mo</span>
-                      </div>
-                      <div className="text-[11px] font-medium text-text-muted grid grid-cols-2 gap-y-1">
-                        <div>Eventos: <span className="text-text-secondary">{plan.limits.events === -1 ? '∞' : plan.limits.events}</span></div>
-                        <div>Staff: <span className="text-text-secondary">{plan.limits.staff === -1 ? '∞' : plan.limits.staff}</span></div>
-                        <div>Emails: <span className="text-text-secondary">{plan.limits.emails === -1 ? '∞' : plan.limits.emails}</span></div>
-                      </div>
+              {/* Table */}
+              <div className="bg-surface border border-border rounded-xl overflow-hidden flex flex-col">
+                {organizations.length === 0 ? (
+                  <div className="py-16">
+                    <EmptyState 
+                      icon={Users} 
+                      title="No hay organizaciones" 
+                      message="Crea la primera organización para comenzar a utilizar la plataforma."
+                    />
+                  </div>
+                ) : filteredOrgs.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-16 text-center">
+                    <div className="w-16 h-16 bg-surface-elevated rounded-full flex items-center justify-center text-text-muted mb-4">
+                      <Search size={32} />
                     </div>
-                  ))}
-                </div>
+                    <h3 className="text-lg font-bold text-text-primary mb-2">Sin coincidencias</h3>
+                    <p className="text-sm text-text-secondary mb-6">No encontramos organizaciones con esos filtros.</p>
+                    <Button variant="secondary" onClick={() => { setSearch(''); setPlanFilter('all'); setStatusFilter('all'); }}>Limpiar Filtros</Button>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto min-h-[300px] max-h-[600px] custom-scrollbar">
+                    <table className="w-full text-sm text-left">
+                      <thead className="text-xs text-text-muted uppercase tracking-wider bg-surface-elevated border-b border-border sticky top-0 z-10">
+                        <tr>
+                          <th className="px-6 py-4 font-semibold">Organización</th>
+                          <th className="px-6 py-4 font-semibold">Estado</th>
+                          <th className="px-6 py-4 font-semibold">Plan</th>
+                          <th className="px-6 py-4 font-semibold">Límites del Plan</th>
+                          <th className="px-6 py-4 font-semibold">Creación</th>
+                          <th className="px-6 py-4 font-semibold text-right">Acciones</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border-subtle bg-background">
+                        {filteredOrgs.map((org) => {
+                          const plan = plans.find(p => p.id === org.active_plan_id);
+                          const isActive = org.status !== 'suspended';
+                          
+                          return (
+                            <tr key={org.id} className="hover:bg-surface-overlay transition-colors group">
+                              <td className="px-6 py-4">
+                                <div className="flex items-center gap-3">
+                                  <div className="w-10 h-10 rounded-full bg-surface-elevated border border-border flex items-center justify-center text-text-muted font-bold uppercase shrink-0">
+                                    {org.name ? org.name.charAt(0) : '?'}
+                                  </div>
+                                  <div>
+                                    <span className="font-semibold text-text-primary text-base block">{org.name}</span>
+                                    {org.custom_domain && <span className="text-xs text-text-secondary block mt-0.5">{org.custom_domain}</span>}
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-6 py-4">
+                                <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-medium border ${
+                                  isActive ? 'bg-semantic-success/10 text-success border-success/20' : 'bg-danger/10 text-danger border-danger/20'
+                                }`}>
+                                  {isActive ? 'Activo' : 'Suspendido'}
+                                </span>
+                              </td>
+                              <td className="px-6 py-4">
+                                {plan ? (
+                                  <span className="inline-flex px-2.5 py-1 rounded-md text-xs font-semibold bg-surface border border-border text-text-primary shadow-sm">
+                                    {plan.name}
+                                  </span>
+                                ) : (
+                                  <span className="text-xs text-text-muted">Sin plan asignado</span>
+                                )}
+                              </td>
+                              <td className="px-6 py-4">
+                                {plan ? (
+                                  <div className="flex flex-col gap-0.5 text-[11px] text-text-secondary">
+                                    <span>Eventos: <strong className="text-text-primary">{formatLimit(plan.limits?.events)}</strong></span>
+                                    <span>Staff: <strong className="text-text-primary">{formatLimit(plan.limits?.staff)}</strong></span>
+                                    <span>Emails: <strong className="text-text-primary">{formatLimit(plan.limits?.emails)}</strong></span>
+                                  </div>
+                                ) : <span className="text-text-muted">-</span>}
+                              </td>
+                              <td className="px-6 py-4 text-text-secondary">
+                                {new Date(org.created_at).toLocaleDateString('es-AR', { year: 'numeric', month: 'short', day: 'numeric' })}
+                              </td>
+                              <td className="px-6 py-4 text-right">
+                                <DropdownMenu
+                                  trigger={
+                                    <Button variant="ghost" size="sm" className="px-2">
+                                      <MoreHorizontal size={18} className="text-text-muted group-hover:text-text-primary" />
+                                    </Button>
+                                  }
+                                  align="right"
+                                >
+                                  <DropdownItem icon={<Edit size={14} />} onClick={() => { setSelectedOrg(org); setEditOrgData({ name: org.name, active_plan_id: org.active_plan_id || '', currency: org.currency || 'ARS' }); setIsEditOrgOpen(true); }}>
+                                    Editar / Cambiar Plan
+                                  </DropdownItem>
+                                  <div className="pt-1 mt-1 border-t border-border">
+                                    {isActive ? (
+                                      <DropdownItem icon={<Pause size={14} />} onClick={() => { setSelectedOrg(org); setIsSuspendOrgOpen(true); }} className="text-warning hover:bg-warning/10">
+                                        Suspender organización
+                                      </DropdownItem>
+                                    ) : (
+                                      <DropdownItem icon={<Play size={14} />} onClick={() => { setSelectedOrg(org); setIsSuspendOrgOpen(true); }} className="text-success hover:bg-success/10">
+                                        Reactivar organización
+                                      </DropdownItem>
+                                    )}
+                                    <DropdownItem icon={<Trash size={14} />} onClick={() => { setSelectedOrg(org); setIsDeleteOrgOpen(true); }} className="text-danger hover:bg-danger/10">
+                                      Eliminar organización
+                                    </DropdownItem>
+                                  </div>
+                                </DropdownMenu>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                {filteredOrgs.length > 0 && (
+                  <div className="p-4 border-t border-border bg-surface-elevated/50 text-xs text-text-muted text-center">
+                    Mostrando {filteredOrgs.length} organización(es)
+                  </div>
+                )}
               </div>
-            </div>
-          </>
+            </section>
+
+            {/* Plans Section */}
+            <section className="pt-8 border-t border-border">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                <div>
+                  <h2 className="text-lg font-bold text-text-primary flex items-center gap-2">
+                    <ShieldCheck size={18} className="text-brand-primary" />
+                    Catálogo de Planes
+                  </h2>
+                  <p className="text-sm text-text-secondary mt-1">Define los niveles de servicio y límites para los tenants.</p>
+                </div>
+                <Button size="sm" variant="secondary" leftIcon={<Plus size={16} />} onClick={() => setIsCreatePlanOpen(true)}>
+                  Crear Plan
+                </Button>
+              </div>
+
+              {plans.length === 0 ? (
+                <div className="bg-surface border border-border rounded-xl p-8 text-center text-text-muted">
+                  No existen planes creados.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                  {plans.map(plan => {
+                    const isFree = plan.price === 0 || plan.price === '0';
+                    return (
+                      <div key={plan.id} className="bg-surface border border-border rounded-xl p-5 flex flex-col hover:border-border-default transition-all shadow-sm">
+                        <div className="flex justify-between items-start mb-4">
+                          <h3 className="font-bold text-base text-text-primary">{plan.name}</h3>
+                          <span className="inline-flex px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider bg-surface-elevated text-text-secondary border border-border">
+                            Activo
+                          </span>
+                        </div>
+                        
+                        <div className="mb-6">
+                          <div className="flex items-end gap-1">
+                            <span className="text-2xl font-black text-brand-primary">
+                              {isFree ? 'Gratis' : formatMoney(plan.price)}
+                            </span>
+                            {!isFree && <span className="text-sm text-text-muted font-medium mb-1">/mes</span>}
+                          </div>
+                        </div>
+
+                        <div className="space-y-3 flex-1">
+                          <div className="flex items-center gap-2 text-sm text-text-secondary">
+                            <Calendar size={14} className="text-text-muted" />
+                            <span className="flex-1">Eventos:</span>
+                            <strong className="text-text-primary">{formatLimit(plan.limits?.events)}</strong>
+                          </div>
+                          <div className="flex items-center gap-2 text-sm text-text-secondary">
+                            <Users size={14} className="text-text-muted" />
+                            <span className="flex-1">Staff por evento:</span>
+                            <strong className="text-text-primary">{formatLimit(plan.limits?.staff)}</strong>
+                          </div>
+                          <div className="flex items-center gap-2 text-sm text-text-secondary">
+                            <Mail size={14} className="text-text-muted" />
+                            <span className="flex-1">Emails por mes:</span>
+                            <strong className="text-text-primary">{formatLimit(plan.limits?.emails)}</strong>
+                          </div>
+                        </div>
+                        
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          </div>
         )}
       </main>
 
@@ -311,131 +504,80 @@ export default function SaaSSuperAdminPage() {
         <form onSubmit={handleCreatePlan} className="space-y-4">
           <div>
             <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Nombre del Plan</label>
-            <Input 
-              required 
-              placeholder="Ej: Enterprise"
-              value={newPlan.name} 
-              onChange={e => setNewPlan({...newPlan, name: e.target.value})} 
-            />
+            <Input required placeholder="Ej: Enterprise" value={newPlan.name} onChange={e => setNewPlan({...newPlan, name: e.target.value})} disabled={creating} />
           </div>
           <div>
             <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Precio Mensual (USD)</label>
-            <Input 
-              type="number" 
-              required 
-              placeholder="0.00"
-              min="0"
-              step="0.01"
-              value={newPlan.price} 
-              onChange={e => setNewPlan({...newPlan, price: e.target.value})} 
-            />
+            <Input type="number" required placeholder="0.00" min="0" step="0.01" value={newPlan.price} onChange={e => setNewPlan({...newPlan, price: e.target.value})} disabled={creating} />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Eventos (-1 = Ilimitado)</label>
+              <Input type="number" required placeholder="1" min="-1" value={newPlan.events_limit} onChange={e => setNewPlan({...newPlan, events_limit: e.target.value})} disabled={creating} />
+            </div>
+            <div>
+              <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Staff (-1 = Ilimitado)</label>
+              <Input type="number" required placeholder="5" min="-1" value={newPlan.staff_limit} onChange={e => setNewPlan({...newPlan, staff_limit: e.target.value})} disabled={creating} />
+            </div>
           </div>
           <div>
-            <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Límite de Eventos Simultáneos</label>
-            <Input 
-              type="number" 
-              required 
-              placeholder="1"
-              min="1"
-              value={newPlan.events_limit} 
-              onChange={e => setNewPlan({...newPlan, events_limit: e.target.value})} 
-            />
+            <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Emails (-1 = Ilimitado)</label>
+            <Input type="number" required placeholder="5000" min="-1" value={newPlan.emails_limit} onChange={e => setNewPlan({...newPlan, emails_limit: e.target.value})} disabled={creating} />
           </div>
           <div className="flex justify-end gap-3 mt-6">
-            <Button type="button" variant="ghost" onClick={() => setIsCreatePlanOpen(false)}>Cancelar</Button>
-            <Button type="submit" variant="primary" disabled={creating}>
-              {creating ? 'Creando...' : 'Crear Plan'}
-            </Button>
+            <Button type="button" variant="ghost" onClick={() => setIsCreatePlanOpen(false)} disabled={creating}>Cancelar</Button>
+            <Button type="submit" variant="primary" disabled={creating}>{creating ? 'Creando...' : 'Crear Plan'}</Button>
           </div>
         </form>
       </Dialog>
 
       {/* Organization Creation Dialog */}
-      <Dialog isOpen={isCreateOrgOpen} onClose={() => setIsCreateOrgOpen(false)} title="Nueva Organización (Tenant)">
+      <Dialog isOpen={isCreateOrgOpen} onClose={() => setIsCreateOrgOpen(false)} title="Nueva Organización" description="Crea un nuevo tenant y asigna una cuenta de dueño inicial.">
         <form onSubmit={handleCreateOrg} className="space-y-4">
           <div>
             <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Nombre de la Organización</label>
-            <Input 
-              required 
-              placeholder="Ej: Acme Corp"
-              value={newOrg.name} 
-              onChange={e => setNewOrg({...newOrg, name: e.target.value})} 
-            />
+            <Input required placeholder="Ej: Acme Corp" value={newOrg.name} onChange={e => setNewOrg({...newOrg, name: e.target.value})} disabled={creating} />
           </div>
-          <div className="pt-2 border-t border-border-subtle mt-2">
+          <div className="pt-2 border-t border-border mt-4">
             <h3 className="text-sm font-bold text-text-secondary mb-3 uppercase tracking-wider">Cuenta del Dueño</h3>
             <div className="space-y-3">
+              <Input required placeholder="Nombre Completo" value={newOrg.ownerName} onChange={e => setNewOrg({...newOrg, ownerName: e.target.value})} disabled={creating} />
+              <Input type="email" required placeholder="admin@empresa.com" value={newOrg.ownerEmail} onChange={e => setNewOrg({...newOrg, ownerEmail: e.target.value})} disabled={creating} />
+              <Input type="password" required placeholder="Contraseña (Mínimo 8 caracteres)" minLength={8} value={newOrg.ownerPassword} onChange={e => setNewOrg({...newOrg, ownerPassword: e.target.value})} disabled={creating} />
+            </div>
+          </div>
+          <div className="pt-2 border-t border-border mt-4">
+            <h3 className="text-sm font-bold text-text-secondary mb-3 uppercase tracking-wider">Configuración</h3>
+            <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Nombre Completo</label>
-                <Input 
-                  required 
-                  placeholder="Ej: Juan Pérez"
-                  value={newOrg.ownerName} 
-                  onChange={e => setNewOrg({...newOrg, ownerName: e.target.value})} 
-                />
+                <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Plan Inicial</label>
+                <select 
+                  className="w-full h-11 bg-input-background border border-border rounded-xl px-4 text-sm text-text-primary focus:outline-none focus:border-brand-primary"
+                  required value={newOrg.planId} onChange={e => setNewOrg({...newOrg, planId: e.target.value})} disabled={creating}
+                >
+                  <option value="">-- Selecciona un plan --</option>
+                  {plans.map(p => <option key={p.id} value={p.id}>{p.name} ({formatMoney(p.price)}/mes)</option>)}
+                </select>
               </div>
               <div>
-                <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Email (Login)</label>
-                <Input 
-                  type="email" 
-                  required 
-                  placeholder="admin@empresa.com"
-                  value={newOrg.ownerEmail} 
-                  onChange={e => setNewOrg({...newOrg, ownerEmail: e.target.value})} 
-                />
-              </div>
-              <div>
-                <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Contraseña</label>
-                <Input 
-                  type="password" 
-                  required 
-                  placeholder="Mínimo 8 caracteres"
-                  minLength={8}
-                  value={newOrg.ownerPassword} 
-                  onChange={e => setNewOrg({...newOrg, ownerPassword: e.target.value})} 
-                />
+                <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Moneda</label>
+                <select
+                  className="w-full h-11 bg-input-background border border-border rounded-xl px-4 text-sm text-text-primary focus:outline-none focus:border-brand-primary"
+                  required value={newOrg.currency} onChange={e => setNewOrg({...newOrg, currency: e.target.value})} disabled={creating}
+                >
+                  <option value="ARS">ARS - Pesos Argentinos</option>
+                  <option value="MXN">MXN - Pesos Mexicanos</option>
+                  <option value="COP">COP - Pesos Colombianos</option>
+                  <option value="CLP">CLP - Pesos Chilenos</option>
+                  <option value="USD">USD - Dólares</option>
+                  <option value="EUR">EUR - Euros</option>
+                </select>
               </div>
             </div>
           </div>
-          <div className="pt-2 border-t border-border-subtle mt-2">
-            <h3 className="text-sm font-bold text-text-secondary mb-3 uppercase tracking-wider">Asignación de Plan</h3>
-            <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Plan Inicial</label>
-            <select 
-              className="w-full h-11 bg-background border border-border-subtle rounded-xl px-4 text-sm text-text-primary focus:outline-none focus:border-brand-primary/50 focus:ring-1 focus:ring-brand-primary/50 transition-all"
-              required
-              value={newOrg.planId}
-              onChange={e => setNewOrg({...newOrg, planId: e.target.value})}
-            >
-              <option value="">-- Selecciona un plan --</option>
-              {plans.map(p => (
-                <option key={p.id} value={p.id}>{p.name} (${p.price}/mes)</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="pt-2 border-t border-border-subtle mt-2">
-            <h3 className="text-sm font-bold text-text-secondary mb-3 uppercase tracking-wider">Moneda</h3>
-            <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Moneda de la Organización</label>
-            <select
-              className="w-full h-11 bg-background border border-border-subtle rounded-xl px-4 text-sm text-text-primary focus:outline-none focus:border-brand-primary/50 focus:ring-1 focus:ring-brand-primary/50 transition-all"
-              required
-              value={newOrg.currency}
-              onChange={e => setNewOrg({...newOrg, currency: e.target.value})}
-            >
-              <option value="ARS">ARS - Pesos Argentinos</option>
-              <option value="MXN">MXN - Pesos Mexicanos</option>
-              <option value="COP">COP - Pesos Colombianos</option>
-              <option value="CLP">CLP - Pesos Chilenos</option>
-              <option value="USD">USD - Dólares Estadounidenses</option>
-              <option value="EUR">EUR - Euros</option>
-            </select>
-          </div>
-
           <div className="flex justify-end gap-3 mt-6">
-            <Button type="button" variant="ghost" onClick={() => setIsCreateOrgOpen(false)}>Cancelar</Button>
-            <Button type="submit" variant="primary" disabled={creating}>
-              {creating ? 'Creando...' : 'Crear Tenant'}
-            </Button>
+            <Button type="button" variant="ghost" onClick={() => setIsCreateOrgOpen(false)} disabled={creating}>Cancelar</Button>
+            <Button type="submit" variant="primary" disabled={creating}>{creating ? 'Creando...' : 'Crear Organización'}</Button>
           </div>
         </form>
       </Dialog>
@@ -445,59 +587,53 @@ export default function SaaSSuperAdminPage() {
         <form onSubmit={handleEditOrg} className="space-y-4">
           <div>
             <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Nombre de la Organización</label>
-            <Input required value={editOrgData.name} onChange={e => setEditOrgData({...editOrgData, name: e.target.value})} />
+            <Input required value={editOrgData.name} onChange={e => setEditOrgData({...editOrgData, name: e.target.value})} disabled={creating} />
           </div>
-          <div className="pt-2">
-            <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Plan Asignado</label>
-            <select
-              className="w-full h-11 bg-background border border-border-subtle rounded-xl px-4 text-sm text-text-primary focus:outline-none focus:border-brand-primary/50 focus:ring-1 focus:ring-brand-primary/50 transition-all"
-              value={editOrgData.active_plan_id}
-              onChange={e => setEditOrgData({...editOrgData, active_plan_id: e.target.value})}
-            >
-              <option value="">-- Sin plan --</option>
-              {plans.map(p => (
-                <option key={p.id} value={p.id}>{p.name} (${p.price}/mes)</option>
-              ))}
-            </select>
+          <div className="grid grid-cols-2 gap-4 pt-2">
+            <div>
+              <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Plan Asignado</label>
+              <select
+                className="w-full h-11 bg-input-background border border-border rounded-xl px-4 text-sm text-text-primary focus:outline-none focus:border-brand-primary"
+                value={editOrgData.active_plan_id} onChange={e => setEditOrgData({...editOrgData, active_plan_id: e.target.value})} disabled={creating}
+              >
+                <option value="">-- Sin plan --</option>
+                {plans.map(p => <option key={p.id} value={p.id}>{p.name} ({formatMoney(p.price)}/mes)</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Moneda Base</label>
+              <select
+                className="w-full h-11 bg-input-background border border-border rounded-xl px-4 text-sm text-text-primary focus:outline-none focus:border-brand-primary"
+                required value={editOrgData.currency} onChange={e => setEditOrgData({...editOrgData, currency: e.target.value})} disabled={creating}
+              >
+                <option value="ARS">ARS</option>
+                <option value="MXN">MXN</option>
+                <option value="COP">COP</option>
+                <option value="CLP">CLP</option>
+                <option value="USD">USD</option>
+                <option value="EUR">EUR</option>
+              </select>
+            </div>
           </div>
-
-          <div className="pt-2 border-t border-border-subtle mt-2">
-            <h3 className="text-sm font-bold text-text-secondary mb-3 uppercase tracking-wider">Moneda</h3>
-            <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Moneda de la Organización</label>
-            <select
-              className="w-full h-11 bg-background border border-border-subtle rounded-xl px-4 text-sm text-text-primary focus:outline-none focus:border-brand-primary/50 focus:ring-1 focus:ring-brand-primary/50 transition-all"
-              required
-              value={editOrgData.currency}
-              onChange={e => setEditOrgData({...editOrgData, currency: e.target.value})}
-            >
-              <option value="ARS">ARS - Pesos Argentinos</option>
-              <option value="MXN">MXN - Pesos Mexicanos</option>
-              <option value="COP">COP - Pesos Colombianos</option>
-              <option value="CLP">CLP - Pesos Chilenos</option>
-              <option value="USD">USD - Dólares Estadounidenses</option>
-              <option value="EUR">EUR - Euros</option>
-            </select>
-          </div>
-
           <div className="flex justify-end gap-3 mt-6">
-            <Button type="button" variant="ghost" onClick={() => setIsEditOrgOpen(false)}>Cancelar</Button>
+            <Button type="button" variant="ghost" onClick={() => setIsEditOrgOpen(false)} disabled={creating}>Cancelar</Button>
             <Button type="submit" variant="primary" disabled={creating}>{creating ? 'Guardando...' : 'Guardar Cambios'}</Button>
           </div>
         </form>
       </Dialog>
 
       {/* Suspend Confirmation Dialog */}
-      <Dialog isOpen={isSuspendOrgOpen} onClose={() => setIsSuspendOrgOpen(false)} title={selectedOrg?.status === 'suspended' ? 'Activar Organización' : 'Suspender Organización'}>
+      <Dialog isOpen={isSuspendOrgOpen} onClose={() => setIsSuspendOrgOpen(false)} title={selectedOrg?.status === 'suspended' ? 'Reactivar Organización' : 'Suspender Organización'}>
         <div className="space-y-4">
           <p className="text-text-secondary">
             {selectedOrg?.status === 'suspended' 
-              ? `¿Estás seguro que deseas reactivar la organización "${selectedOrg?.name}"? Sus usuarios podrán volver a acceder al sistema.`
+              ? `¿Estás seguro que deseas reactivar la organización "${selectedOrg?.name}"? Los usuarios podrán volver a acceder al sistema y los eventos públicos se reactivarán.`
               : `¿Estás seguro que deseas suspender la organización "${selectedOrg?.name}"? Perderán el acceso al panel y los eventos públicos dejarán de funcionar temporalmente.`}
           </p>
           <div className="flex justify-end gap-3 mt-6">
-            <Button type="button" variant="ghost" onClick={() => setIsSuspendOrgOpen(false)}>Cancelar</Button>
-            <Button type="button" variant="primary" className={selectedOrg?.status === 'suspended' ? 'bg-success text-white' : 'bg-warning text-white'} disabled={creating} onClick={handleSuspendOrg}>
-              {creating ? 'Procesando...' : (selectedOrg?.status === 'suspended' ? 'Sí, Activar' : 'Sí, Suspender')}
+            <Button type="button" variant="ghost" onClick={() => setIsSuspendOrgOpen(false)} disabled={creating}>Cancelar</Button>
+            <Button type="button" variant="primary" className={selectedOrg?.status === 'suspended' ? 'bg-success text-white border-none' : 'bg-warning text-white border-none hover:bg-warning/80'} disabled={creating} onClick={handleSuspendOrg}>
+              {creating ? 'Procesando...' : (selectedOrg?.status === 'suspended' ? 'Sí, Reactivar' : 'Sí, Suspender')}
             </Button>
           </div>
         </div>
@@ -506,14 +642,14 @@ export default function SaaSSuperAdminPage() {
       {/* Delete Confirmation Dialog */}
       <Dialog isOpen={isDeleteOrgOpen} onClose={() => setIsDeleteOrgOpen(false)} title="Eliminar Organización">
         <div className="space-y-4">
-          <p className="text-danger font-bold">¡Atención! Esta acción es destructiva.</p>
-          <p className="text-text-secondary">
-            ¿Estás seguro que deseas eliminar la organización <strong>"{selectedOrg?.name}"</strong>? 
-            Se realizará un soft-delete, pero el tenant ya no estará disponible en el sistema.
-          </p>
+          <div className="p-4 bg-danger/10 border border-danger/20 rounded-xl text-danger text-sm flex gap-3">
+            <Trash size={20} className="shrink-0" />
+            <p><strong>¡Atención! Esta acción es altamente destructiva.</strong><br/>
+            ¿Estás seguro que deseas eliminar la organización "{selectedOrg?.name}"? Se realizará un borrado lógico (soft-delete), pero el tenant ya no estará disponible en el sistema.</p>
+          </div>
           <div className="flex justify-end gap-3 mt-6">
-            <Button type="button" variant="ghost" onClick={() => setIsDeleteOrgOpen(false)}>Cancelar</Button>
-            <Button type="button" variant="primary" className="bg-danger text-white" disabled={creating} onClick={handleDeleteOrg}>
+            <Button type="button" variant="ghost" onClick={() => setIsDeleteOrgOpen(false)} disabled={creating}>Cancelar</Button>
+            <Button type="button" variant="primary" className="bg-danger text-white border-none hover:bg-danger/80" disabled={creating} onClick={handleDeleteOrg}>
               {creating ? 'Eliminando...' : 'Sí, Eliminar Definitivamente'}
             </Button>
           </div>

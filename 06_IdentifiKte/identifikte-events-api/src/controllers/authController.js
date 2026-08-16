@@ -246,7 +246,8 @@ const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex'
 const login = async (req, res, next) => {
   runWithTenantContext({ bypassRLS: true }, async () => {
     try {
-      const { email, password } = req.body;
+      let { email, password } = req.body;
+      if (email) email = email.trim();
 
     if (!email || !password) {
       throw new AppError('Email y contrasena son requeridos', 400, 'MISSING_FIELDS');

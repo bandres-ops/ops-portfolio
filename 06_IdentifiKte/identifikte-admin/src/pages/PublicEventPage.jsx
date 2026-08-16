@@ -567,6 +567,15 @@ export default function PublicEventPage() {
   const displayCapacity = availableSpots !== undefined ? availableSpots : capacity;
   const isSoldOut = capacity !== null && displayCapacity <= 0;
   const isDraft = status === 'draft';
+
+  // Image priority: event logo → event cover → org logo → Identifikte default
+  const resolvedEventImage = getFullLogoUrl(
+    settings?.logo_url || coverUrl || event?.organization?.branding?.logo_url
+  ) || logo;
+  const resolvedImageIsDefault = resolvedEventImage === logo;
+  const resolvedImageLabel = settings?.logo_url || coverUrl
+    ? title
+    : event?.organization?.name || 'Identifikte';
   
   const isLastStep = currentSection ? evaluateSectionNavigation(currentSection.navigation, formData) === 'submit' : false;
   
@@ -600,9 +609,9 @@ export default function PublicEventPage() {
         <SEO 
           title={title}
           description={description}
-          image={coverUrl || getFullLogoUrl(settings?.logo_url)}
+          image={resolvedEventImage}
           url={window.location.href}
-          favicon={getFullLogoUrl(settings?.logo_url)}
+          favicon={resolvedEventImage}
           eventData={event}
         />
       )}
@@ -624,14 +633,18 @@ export default function PublicEventPage() {
         
         {/* EVENT HEADER REFINED */}
         <div className="flex flex-col items-center text-center mb-10">
-          {event?.organization?.branding?.logo_url && (
-            <div className="flex flex-col items-center mb-6">
+          <div className="flex flex-col items-center mb-6">
+            {!resolvedImageIsDefault && !settings?.logo_url && !coverUrl && event?.organization?.name && (
               <span className="text-xs font-bold tracking-widest uppercase text-[#747D79] mb-3">Presentado por</span>
-              <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden border border-[#30383A] bg-[#1A1E1F] flex items-center justify-center p-2 shadow-lg">
-                <img src={getFullLogoUrl(event.organization.branding.logo_url)} alt="Logo de la organización" className="max-w-full max-h-full object-contain" />
-              </div>
+            )}
+            <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden border border-[#30383A] bg-[#1A1E1F] flex items-center justify-center p-2 shadow-lg">
+              <img
+                src={resolvedEventImage}
+                alt={resolvedImageLabel}
+                className={`max-w-full max-h-full object-contain${resolvedImageIsDefault ? ' brightness-0 invert opacity-40' : ''}`}
+              />
             </div>
-          )}
+          </div>
           
           <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-[#F5F7F6] mb-4 leading-tight">
             {title}

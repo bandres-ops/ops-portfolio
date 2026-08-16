@@ -150,6 +150,10 @@ const envSchema = z.object({
     (value) => (typeof value === 'string' && value.trim() ? value.trim() : undefined),
     z.string().min(1).optional()
   ),
+  EMAIL_REPLY_TO: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() ? value.trim() : undefined),
+    z.string().email().optional()
+  ),
   CORS_ALLOWED_ORIGINS: z.string().trim().optional(),
   AUTH_COOKIE_SECURE: z.enum(['true', 'false']).optional(),
   AUTH_COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).optional(),
@@ -299,6 +303,7 @@ module.exports = {
   SMTP_USER: parsedEnv.SMTP_USER || null,
   SMTP_PASS: parsedEnv.SMTP_PASS || null,
   SMTP_FROM: parsedEnv.SMTP_FROM || null,
+  EMAIL_REPLY_TO: parsedEnv.EMAIL_REPLY_TO || 'soporte@identifikte.app',
   MERCADOPAGO_WEBHOOK_URL: parsedEnv.MERCADOPAGO_WEBHOOK_URL.trim(),
   MERCADOPAGO_WEBHOOK_SECRET: parsedEnv.MERCADOPAGO_WEBHOOK_SECRET || null,
   MERCADOPAGO_CLIENT_ID: parsedEnv.MERCADOPAGO_CLIENT_ID || null,

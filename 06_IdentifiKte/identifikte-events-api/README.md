@@ -76,7 +76,8 @@ SMTP_HOST=smtp.example.com
 SMTP_PORT=587
 SMTP_USER=your-smtp-user
 SMTP_PASS=your-smtp-password
-SMTP_FROM="IdentifiKte <no-reply@example.com>"
+SMTP_FROM="IdentifiKte <hola@identifikte.app>"
+EMAIL_REPLY_TO="soporte@identifikte.app"
 ```
 
 Notas operativas:

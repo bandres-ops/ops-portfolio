@@ -94,6 +94,11 @@ const sendMail = async ({ to, subject, text, html, replyTo, fromName, fromEmail,
         from_email: fromEmail || defaultConfig.from_email
       });
       providerName = defaultConfig.provider;
+
+      const { EMAIL_REPLY_TO } = require('../config/env');
+      if (EMAIL_REPLY_TO) {
+        replyTo = EMAIL_REPLY_TO;
+      }
     }
 
     const idempotencyKey = context?.idempotencyKey;

@@ -28,7 +28,7 @@ const getMailerConfig = async () => {
   if (RESEND_API_KEY) {
     return {
       provider: 'resend',
-      from_email: SMTP_FROM || 'IdentifiKte <onboarding@resend.dev>',
+      from_email: SMTP_FROM || 'IdentifiKte <hola@identifikte.app>',
       credentials: {
         api_key: RESEND_API_KEY
       }

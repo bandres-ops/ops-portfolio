@@ -123,6 +123,7 @@ const queuePasswordResetEmail = async (payload, { client, correlationId } = {}) 
     recipientEmail: emailTo,
     payload: securePayload,
     correlationId,
+    organizationId: payload?.user?.organization_id || '00000000-0000-0000-0000-000000000001'
   });
 
   logger.info(

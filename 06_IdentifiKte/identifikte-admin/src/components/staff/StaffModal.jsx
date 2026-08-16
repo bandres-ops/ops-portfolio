@@ -144,14 +144,19 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
   const handleResetPassword = async () => {
     if (!initialData?.id || !onResetPassword) return;
     
-    if (!window.confirm(`¿Estás seguro que deseas restablecer la contraseña de ${initialData.full_name}? Se generará una nueva contraseña temporal.`)) {
+    const customPassword = window.prompt(
+      `Estás por restablecer la contraseña de ${initialData.full_name}.\n\nIngresá una contraseña nueva si querés definirla vos mismo, o dejá este campo en blanco para que el sistema genere una contraseña segura al azar:`
+    );
+
+    // Si el usuario presiona Cancelar, customPassword es null
+    if (customPassword === null) {
       return;
     }
 
     setLoading(true);
     setSubmitError('');
     try {
-      const response = await onResetPassword(initialData.id);
+      const response = await onResetPassword(initialData.id, customPassword.trim() || undefined);
       setSuccessData({
         email: initialData.email,
         password: response?.credentials?.temporaryPassword || response?.data?.credentials?.temporaryPassword,

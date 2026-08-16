@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 
 export const DropdownMenu = ({ 
   trigger, 
@@ -6,40 +7,71 @@ export const DropdownMenu = ({
   align = 'right' 
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const triggerRef = useRef(null);
   const dropdownRef = useRef(null);
+  const [coords, setCoords] = useState({ left: 0, top: 0 });
+
+  const updatePosition = useCallback(() => {
+    if (isOpen && triggerRef.current) {
+      const rect = triggerRef.current.getBoundingClientRect();
+      const dropdownWidth = 224; // w-56 is 224px
+      
+      let left = rect.left + window.scrollX;
+      if (align === 'right') {
+        left = rect.right + window.scrollX - dropdownWidth;
+      }
+      
+      setCoords({
+        left: Math.max(8, left), // Keep it somewhat on screen
+        top: rect.bottom + window.scrollY + 4
+      });
+    }
+  }, [isOpen, align]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target) &&
+          triggerRef.current && !triggerRef.current.contains(event.target)) {
         setIsOpen(false);
       }
     };
+    
     if (isOpen) {
+      updatePosition();
       document.addEventListener('mousedown', handleClickOutside);
+      window.addEventListener('resize', updatePosition);
+      window.addEventListener('scroll', updatePosition, true); // true for capturing scroll events from containers
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
     };
-  }, [isOpen]);
+  }, [isOpen, updatePosition]);
 
   return (
-    <div className="relative inline-block text-left" ref={dropdownRef}>
-      <div onClick={() => setIsOpen(!isOpen)} className="cursor-pointer">
-        {trigger}
+    <>
+      <div className="relative inline-block text-left" ref={triggerRef}>
+        <div onClick={() => setIsOpen(!isOpen)} className="cursor-pointer">
+          {trigger}
+        </div>
       </div>
 
-      {isOpen && (
+      {isOpen && typeof document !== 'undefined' && createPortal(
         <div 
-          className={`absolute z-50 mt-2 w-56 rounded-xl border border-border shadow-premium bg-background focus:outline-none overflow-hidden transition-all duration-fast ease-entrance ${align === 'right' ? 'origin-top-right right-0' : 'origin-top-left left-0'}`}
+          ref={dropdownRef}
+          style={{ left: coords.left, top: coords.top }}
+          className="absolute z-[9999] w-56 rounded-xl border border-border shadow-premium bg-background focus:outline-none overflow-hidden transition-opacity duration-fast ease-entrance"
           role="menu"
           aria-orientation="vertical"
         >
           <div className="py-1" role="none" onClick={() => setIsOpen(false)}>
             {children}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
-    </div>
+    </>
   );
 };
 

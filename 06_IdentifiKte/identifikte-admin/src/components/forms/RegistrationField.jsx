@@ -111,7 +111,7 @@ export default function RegistrationField({
   ].filter(Boolean).join(' ') || undefined;
 
   const sharedProps = {
-    className: `w-full min-h-[40px] px-3 py-2 border rounded-lg ${inputBgClass} ${inputTextClass} text-sm font-sans transition-colors focus:outline-none focus:ring-2 ${error ? 'border-semantic-error focus:ring-semantic-error' : `${inputBorderClass} focus:border-[#22c55e] focus:ring-[#22c55e]`} disabled:bg-surface-overlay disabled:text-text-secondary disabled:cursor-not-allowed`,
+    className: `w-full min-h-[40px] px-3 py-2 border rounded-lg ${inputBgClass} ${inputTextClass} text-sm font-sans transition-colors focus:outline-none focus:ring-2 ${error ? 'border-semantic-error focus:ring-semantic-error' : `${inputBorderClass} focus:border-[#22B982] focus:ring-[#22B982]/20`} disabled:bg-surface-overlay disabled:text-text-secondary disabled:cursor-not-allowed`,
     disabled,
     readOnly,
     'aria-invalid': Boolean(error),
@@ -285,7 +285,7 @@ export default function RegistrationField({
             />
             <button
               type="button"
-              className="absolute inset-y-0 right-0 flex items-center pr-3 text-text-muted hover:text-text-secondary focus:outline-none focus:ring-2 focus:ring-[#22c55e] rounded-r-lg"
+              className="absolute inset-y-0 right-0 flex items-center pr-3 text-text-muted hover:text-text-secondary focus:outline-none focus:ring-2 focus:ring-[#22B982]/20 rounded-r-lg"
               onClick={() => setShowPassword(!showPassword)}
               aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
             >
@@ -303,10 +303,10 @@ export default function RegistrationField({
                 { label: 'SÍMBOLO (#)', valid: /[^A-Za-z0-9]/.test(value ?? '') },
               ].map((req, i) => (
                 <div key={i} className="flex items-center gap-2">
-                  <div className={`flex items-center justify-center w-4 h-4 rounded-full ${req.valid ? (darkContext ? 'bg-[#22c55e]/20 text-[#22c55e]' : 'bg-semantic-success/20 text-success') : 'bg-surface-elevated text-text-muted'}`}>
+                  <div className={`flex items-center justify-center w-4 h-4 rounded-full ${req.valid ? (darkContext ? 'bg-[#22B982]/20 text-[#22B982]' : 'bg-semantic-success/20 text-success') : 'bg-surface-elevated text-text-muted'}`}>
                     {req.valid ? <Check size={10} strokeWidth={4} /> : <X size={10} strokeWidth={4} />}
                   </div>
-                  <span className={`text-xs font-bold ${req.valid ? (darkContext ? 'text-[#22c55e]' : 'text-text-primary') : 'text-text-muted'}`}>
+                  <span className={`text-xs font-bold ${req.valid ? (darkContext ? 'text-[#22B982]' : 'text-text-primary') : 'text-text-muted'}`}>
                     {req.label}
                   </span>
                 </div>

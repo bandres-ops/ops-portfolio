@@ -16,6 +16,9 @@ import {
   Clock,
   ShieldCheck,
   RefreshCw,
+  User,
+  HeartPulse,
+  PhoneCall,
 } from 'lucide-react';
 import api from '../services/api';
 import DOMPurify from 'dompurify';
@@ -489,8 +492,9 @@ export default function PublicEventPage() {
     const emergencyKeys = ['emergency_contact_name', 'emergency_contact_phone'];
     const medicalKeys = ['medical_allergies', 'medical_medication', 'medical_condition'];
     
-    const emergencyGroup = { isGroup: true, title: 'CONTACTO DE EMERGENCIA', key: 'emergency_group', fields: [] };
-    const medicalGroup = { isGroup: true, title: 'INFORMACIÓN MÉDICA', key: 'medical_group', fields: [] };
+    const emergencyGroup = { isGroup: true, title: 'CONTACTO DE EMERGENCIA', icon: PhoneCall, key: 'emergency_group', fields: [] };
+    const medicalGroup = { isGroup: true, title: 'INFORMACIÓN MÉDICA', icon: HeartPulse, key: 'medical_group', fields: [] };
+    const personalGroup = { isGroup: true, title: 'DATOS PERSONALES', icon: User, key: 'personal_group', fields: [] };
     
     currentSection.fields.forEach(field => {
       if (emergencyKeys.includes(field.key)) {
@@ -503,6 +507,7 @@ export default function PublicEventPage() {
     let finalFields = [];
     let emergencyAdded = false;
     let medicalAdded = false;
+    let personalAdded = false;
     
     currentSection.fields.forEach(field => {
       if (emergencyKeys.includes(field.key)) {
@@ -516,7 +521,12 @@ export default function PublicEventPage() {
           medicalAdded = true;
         }
       } else {
-        finalFields.push(field);
+        // Enforce implicit personal group for the rest
+        if (!personalAdded) {
+          finalFields.push(personalGroup);
+          personalAdded = true;
+        }
+        personalGroup.fields.push(field);
       }
     });
     
@@ -585,7 +595,7 @@ export default function PublicEventPage() {
   const showSectionHeader = currentSection?.title && currentSection.title.toLowerCase() !== 'formulario de inscripcion' && !isDefaultSectionTitle;
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-text-primary page-transition-enter" data-theme="dark" ref={topRef}>
+    <div className="min-h-screen bg-[#121416] text-[#F5F7F6] page-transition-enter" data-theme="dark" ref={topRef}>
       {event && (
         <SEO 
           title={title}
@@ -596,76 +606,80 @@ export default function PublicEventPage() {
           eventData={event}
         />
       )}
-      <header className="absolute top-0 w-full z-50 bg-header-background border-b border-border-subtle">
-        <div className="max-w-4xl mx-auto px-6 py-4 flex items-center justify-center gap-2">
-          <img src={logo} alt="IDENTIFIKTE logo" className="w-6 h-6 brightness-0 invert" />
-          <BrandLogo className="brightness-0 invert" />
+      <header className="absolute top-0 w-full z-50 bg-[#121416]/90 backdrop-blur-md border-b border-[#30383A]">
+        <div className="max-w-4xl mx-auto px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <img src={logo} alt="Identifikte" className="w-6 h-6 brightness-0 invert" />
+            <BrandLogo className="brightness-0 invert hidden sm:block" />
+          </div>
+          {event?.organization?.name && (
+            <span className="text-[#A7AFAC] text-xs font-semibold tracking-wider uppercase">
+              {event.organization.name}
+            </span>
+          )}
         </div>
       </header>
 
-      <main className="max-w-4xl mx-auto px-4 py-16 sm:py-24 relative z-10 mt-8">
-        <div className="flex flex-col items-center mb-12 text-center">
+      <main className="max-w-3xl mx-auto px-4 py-20 sm:py-28 relative z-10">
+        
+        {/* EVENT HEADER REFINED */}
+        <div className="flex flex-col items-center text-center mb-10">
           {event?.organization?.branding?.logo_url && (
-            <div className="flex flex-col items-center mb-8">
-              <div className="relative mb-6">
-                <div className="absolute inset-0 rounded-full blur-xl bg-[#22c55e]/20"></div>
-                <img src={getFullLogoUrl(event.organization.branding.logo_url)} alt="Logo de la organización" className="relative w-32 h-32 sm:w-40 sm:h-40 rounded-full object-contain shadow-2xl border border-[#22c55e]/30 bg-background p-2" />
+            <div className="flex flex-col items-center mb-6">
+              <span className="text-xs font-bold tracking-widest uppercase text-[#747D79] mb-3">Presentado por</span>
+              <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden border border-[#30383A] bg-[#1A1E1F] flex items-center justify-center p-2 shadow-lg">
+                <img src={getFullLogoUrl(event.organization.branding.logo_url)} alt="Logo de la organización" className="max-w-full max-h-full object-contain" />
               </div>
-              <h2 className="text-2xl font-black tracking-widest uppercase text-[#22c55e]">{event.organization.name}</h2>
             </div>
           )}
           
-          <h1 className="text-3xl sm:text-5xl font-black tracking-tight uppercase text-[#22c55e] mb-6">{title}</h1>
+          <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-[#F5F7F6] mb-4 leading-tight">
+            {title}
+          </h1>
           
-          <div className="flex flex-col gap-3 text-text-secondary items-center justify-center text-sm sm:text-base font-medium mb-10">
-            <div className="flex items-center gap-2">
-              <Users size={18} className="text-[#22c55e]/70" />
-              <span>{capacity === null ? 'Participación libre' : displayCapacity === 0 ? 'Sin lugares disponibles' : `${displayCapacity} lugares disponibles`}</span>
-            </div>
+          {description && (
+            <p className="text-base sm:text-lg text-[#A7AFAC] leading-relaxed max-w-2xl mx-auto mb-6">
+              {description}
+            </p>
+          )}
+
+          <div className="inline-flex items-center gap-2 px-4 py-2 bg-[#1A1E1F] border border-[#30383A] rounded-full text-sm font-semibold text-[#A7AFAC]">
+            <Users size={16} className="text-[#22B982]" />
+            <span>
+              {capacity === null ? 'Participación libre' : displayCapacity === 0 ? 'Sin lugares disponibles' : `${displayCapacity} lugares disponibles`}
+            </span>
           </div>
-          
-          {description && <p className="text-base sm:text-lg text-text-secondary leading-relaxed max-w-2xl mx-auto mb-10">{description}</p>}
         </div>
 
         <div id="registro" className="w-full">
           {(() => {
             if (paymentStatus === 'verifying') {
               return (
-                <div className="flex flex-col items-center text-center py-16 px-6 bg-surface-elevated rounded-[2.5rem] border border-brand-primary/20 shadow-2xl relative overflow-hidden animate-in zoom-in-95 duration-500">
-                  {/* Background Pulse Effect */}
-                  <div className="absolute inset-0 bg-brand-primary/5 animate-pulse rounded-[2.5rem]"></div>
+                <div className="flex flex-col items-center text-center py-16 px-6 bg-[#1A1E1F] rounded-3xl border border-[#30383A] shadow-2xl relative overflow-hidden animate-in zoom-in-95 duration-500">
+                  <div className="absolute inset-0 bg-[#22B982]/5 animate-pulse rounded-3xl"></div>
                   
-                  {/* Icon Container with multiple rings */}
                   <div className="relative mb-8 mt-4">
-                    <div className="absolute inset-0 bg-brand-primary/20 rounded-full blur-2xl animate-pulse"></div>
-                    <div className="absolute inset-0 border-[3px] border-brand-primary/30 rounded-full animate-[spin_3s_linear_infinite]"></div>
-                    <div className="absolute inset-0 border-[3px] border-brand-primary/10 rounded-full animate-[spin_4s_linear_infinite_reverse] scale-110"></div>
-                    
-                    <div className="relative w-24 h-24 bg-surface rounded-full flex items-center justify-center border-2 border-brand-primary shadow-[0_0_30px_rgba(34,197,94,0.3)] z-10">
-                      <RefreshCw size={40} className="text-brand-primary animate-spin" />
+                    <div className="absolute inset-0 bg-[#22B982]/10 rounded-full blur-2xl animate-pulse"></div>
+                    <div className="absolute inset-0 border-[2px] border-[#22B982]/20 rounded-full animate-[spin_3s_linear_infinite]"></div>
+                    <div className="relative w-20 h-20 bg-[#1A1E1F] rounded-full flex items-center justify-center border border-[#22B982] shadow-[0_0_20px_rgba(34,185,130,0.15)] z-10">
+                      <RefreshCw size={32} className="text-[#22B982] animate-spin" />
                     </div>
                   </div>
 
-                  <h2 className="text-3xl sm:text-4xl font-black text-text-primary mb-4 tracking-tight relative z-10">
+                  <h2 className="text-2xl sm:text-3xl font-black text-[#F5F7F6] mb-4 tracking-tight relative z-10">
                     Procesando pago...
                   </h2>
                   
                   <div className="flex flex-col gap-2 mb-8 relative z-10 min-h-[4rem] items-center">
-                    <p className="text-xl font-medium text-text-secondary animate-pulse transition-opacity duration-300">
+                    <p className="text-lg font-semibold text-[#22B982] animate-pulse transition-opacity duration-300">
                       {loadingTexts[loadingTextIndex]}
                     </p>
-                    <p className="text-base text-text-muted">Esto puede tardar unos segundos.</p>
+                    <p className="text-sm text-[#747D79]">Esto puede tardar unos segundos.</p>
                   </div>
                   
-                  <div className="flex items-center gap-3 px-6 py-4 rounded-2xl bg-semantic-warning/10 border border-semantic-warning/20 text-semantic-warning-dark font-bold relative z-10">
-                    <ShieldCheck size={24} className="text-warning" />
+                  <div className="flex items-center gap-3 px-5 py-3 rounded-xl bg-[#F0A51B]/10 border border-[#F0A51B]/20 text-[#F0A51B] font-bold text-sm relative z-10">
+                    <ShieldCheck size={20} />
                     <span>No cierres esta pantalla.</span>
-                  </div>
-                  
-                  {/* Secure connection indicator at bottom */}
-                  <div className="mt-8 flex items-center gap-2 text-xs font-mono text-text-muted uppercase tracking-widest relative z-10">
-                    <span className="w-2 h-2 rounded-full bg-success animate-pulse"></span>
-                    Conexión segura 256-bit
                   </div>
                 </div>
               );
@@ -677,8 +691,8 @@ export default function PublicEventPage() {
               let config = {
                 title: '¡Inscripción Exitosa!',
                 message: successMessage,
-                icon: <CheckCircle2 size={64} className="text-success mb-6" />,
-                alertClass: 'bg-semantic-success/10 border-semantic-success/30 text-success',
+                icon: <CheckCircle2 size={56} className="text-[#22B982] mb-6" />,
+                alertClass: 'bg-[#22B982]/10 border-[#22B982]/20 text-[#22B982]',
                 alertText: 'Te enviamos un correo con los detalles de tu entrada.',
                 showWallet: true
               };
@@ -690,38 +704,38 @@ export default function PublicEventPage() {
                 config = {
                   title: 'Pago Pendiente / En Revisión',
                   message: `Tu pago está pendiente. En cuanto el staff de ${orgName} lo confirme te llegará automáticamente tu QR al correo.`,
-                  icon: <Clock size={64} className="text-warning mb-6" />,
-                  alertClass: 'bg-semantic-warning/10 border-semantic-warning/30 text-semantic-warning-dark',
-                  alertText: `Si tienes alguna duda escríbenos a ${contactEmail}`,
+                  icon: <Clock size={56} className="text-[#F0A51B] mb-6" />,
+                  alertClass: 'bg-[#F0A51B]/10 border-[#F0A51B]/20 text-[#F0A51B]',
+                  alertText: `Si tienes dudas escríbenos a ${contactEmail}`,
                   showWallet: false
                 };
               } else if (s === 'in_process' || s === 'authorized') {
                 config = {
                   title: 'Pago en Proceso',
                   message: 'Estamos procesando tu pago. Puede demorar unos minutos.',
-                  icon: <Loader2 size={64} className="animate-spin text-brand-primary mb-6" />,
-                  alertClass: 'bg-brand-primary/10 border-brand-primary/30 text-brand-primary',
+                  icon: <Loader2 size={56} className="animate-spin text-[#22B982] mb-6" />,
+                  alertClass: 'bg-[#22B982]/5 border-[#22B982]/20 text-[#22B982]',
                   alertText: 'Te enviaremos tu entrada por correo una vez finalizado.',
                   showWallet: false
                 };
               }
 
               return (
-                <div className="flex flex-col items-center text-center py-10 px-4 bg-surface-elevated rounded-3xl border border-border shadow-xl animate-in fade-in zoom-in duration-300">
+                <div className="flex flex-col items-center text-center py-12 px-6 bg-[#1A1E1F] rounded-3xl border border-[#30383A] shadow-xl animate-in fade-in zoom-in duration-300">
                   {config.icon}
-                  <h2 className="text-3xl font-bold text-text-primary mb-3">{config.title}</h2>
-                  <p className="text-lg text-text-secondary mb-8">{config.message}</p>
+                  <h2 className="text-2xl font-bold text-[#F5F7F6] mb-3">{config.title}</h2>
+                  <p className="text-base text-[#A7AFAC] mb-8 max-w-md">{config.message}</p>
                   
-                  <div className={`flex items-center gap-3 px-6 py-4 rounded-xl font-semibold border ${config.alertClass}`}>
-                    <Ticket size={24} />
+                  <div className={`flex items-center gap-3 px-6 py-4 rounded-xl font-semibold border text-sm ${config.alertClass}`}>
+                    <Ticket size={20} />
                     <span>{config.alertText}</span>
                   </div>
 
                   {config.showWallet && requiresPassword && (
-                    <div className="mt-8">
+                    <div className="mt-8 w-full max-w-sm">
                       <a 
                         href={import.meta.env.VITE_ATTENDEE_APP_URL || 'http://localhost:5173'}
-                        className="inline-flex items-center gap-2 bg-brand-primary text-[#0a0a0a] px-8 py-3.5 rounded-2xl font-black text-lg hover:bg-brand-secondary transition-colors"
+                        className="flex items-center justify-center gap-2 bg-[#22B982] text-[#07110D] px-8 py-4 rounded-2xl font-black text-lg hover:bg-[#1B9A6D] transition-colors shadow-lg shadow-[#22B982]/10"
                       >
                         Abrir Mis Entradas
                         <ArrowRight size={20} />
@@ -734,24 +748,23 @@ export default function PublicEventPage() {
 
             if (isSoldOut) {
               return (
-                <div className="text-center py-12 px-4 bg-surface-elevated rounded-3xl border border-border shadow-xl">
-                  <div className="inline-flex items-center px-4 py-1.5 bg-semantic-error/10 text-danger font-extrabold text-sm uppercase tracking-wide rounded-full mb-6">
+                <div className="text-center py-12 px-4 bg-[#1A1E1F] rounded-3xl border border-[#30383A] shadow-xl">
+                  <div className="inline-flex items-center px-4 py-1.5 bg-[#EF5B5B]/10 text-[#EF5B5B] font-extrabold text-sm uppercase tracking-wide rounded-full mb-6">
                     Agotado
                   </div>
-                  <h2 className="text-2xl font-bold text-text-primary mb-3">Lo sentimos, las entradas están agotadas</h2>
-                  <p className="text-lg text-text-secondary">No quedan lugares disponibles para este evento en este momento.</p>
+                  <h2 className="text-2xl font-bold text-[#F5F7F6] mb-3">Lo sentimos, las entradas están agotadas</h2>
+                  <p className="text-lg text-[#A7AFAC]">No quedan lugares disponibles para este evento en este momento.</p>
                 </div>
               );
             }
 
             return (
-            <div className="bg-[#050505] rounded-3xl p-6 sm:p-10 border border-[#222] shadow-xl">
+            <div className="w-full">
               {(showSchemaHeader || (schema.description && !schema.description?.includes('Datos requeridos'))) && (
-                <div className="mb-8 pb-6 border-b border-[#222]">
-                  {showSchemaHeader && <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-text-primary text-center mb-4">{schema.title}</h2>}
+                <div className="mb-8 pb-6 border-b border-[#30383A]">
+                  {showSchemaHeader && <h2 className="text-2xl font-bold tracking-tight text-[#F5F7F6] text-center mb-4">{schema.title}</h2>}
                   {schema.description && !schema.description?.includes('Datos requeridos') && (
-                    <div className="prose prose-invert prose-sm md:prose-base mx-auto text-text-secondary ql-render [&_*]:!bg-transparent [&_ul]:list-disc [&_ul]:list-inside [&_ol]:list-decimal [&_ol]:list-inside"
-                      // P0 SECURITY FIX: sanitize Quill HTML before render to prevent XSS, and replace nbsp to prevent word cuts
+                    <div className="prose prose-invert prose-sm md:prose-base mx-auto text-[#A7AFAC] ql-render [&_*]:!bg-transparent [&_ul]:list-disc [&_ul]:list-inside [&_ol]:list-decimal [&_ol]:list-inside"
                       dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize((schema.description || '').replace(/&nbsp;|\u00A0/g, ' ')) }}
                     />
                   )}
@@ -759,49 +772,50 @@ export default function PublicEventPage() {
               )}
 
               {isDraft && (
-                <div className="flex items-start gap-3 p-4 mb-6 bg-semantic-warning/10 border border-semantic-warning/30 text-semantic-warning-dark rounded-xl text-sm font-medium">
+                <div className="flex items-start gap-3 p-4 mb-6 bg-[#F0A51B]/10 border border-[#F0A51B]/20 text-[#F0A51B] rounded-xl text-sm font-medium">
                   <AlertCircle size={18} className="shrink-0 mt-0.5" />
                   <span>Este evento se encuentra en modo borrador. Las inscripciones están deshabilitadas. Para publicarlo, cambia su estado a "Activo" en la configuración.</span>
                 </div>
               )}
 
-
-
               {schema.sections.length > 1 && (
                 <div className="flex justify-center mb-6">
-                  <div className="inline-flex items-center bg-brand-primary/10 text-brand-primary font-bold text-sm px-4 py-1.5 rounded-full uppercase tracking-wider">
-                    Paso {sectionHistory.length + 1}
+                  <div className="inline-flex items-center bg-[#1A1E1F] border border-[#30383A] text-[#22B982] font-bold text-xs px-4 py-1.5 rounded-full uppercase tracking-wider">
+                    Paso {sectionHistory.length + 1} de {schema.sections.length}
                   </div>
                 </div>
               )}
 
               {formError && (
-                <div className="flex items-start gap-3 p-4 mb-6 bg-semantic-error/10 border border-semantic-error/30 text-danger rounded-xl text-sm font-medium">
+                <div className="flex items-start gap-3 p-4 mb-6 bg-[#EF5B5B]/10 border border-[#EF5B5B]/20 text-[#EF5B5B] rounded-xl text-sm font-medium">
                   <AlertCircle size={18} className="shrink-0 mt-0.5" />
                   <span>{formError}</span>
                 </div>
               )}
 
               <form onSubmit={handleNext}>
-                {showSectionHeader && currentSection.title && <h3 className="text-xl font-bold text-text-primary text-center mb-4">{currentSection.title}</h3>}
+                {showSectionHeader && currentSection.title && <h3 className="text-xl font-bold text-[#F5F7F6] text-center mb-4">{currentSection.title}</h3>}
                 {currentSection.description && (
-                  <div className="prose prose-invert prose-sm md:prose-base mx-auto mb-8 text-text-secondary ql-render [&_*]:!bg-transparent [&_ul]:list-disc [&_ul]:list-inside [&_ol]:list-decimal [&_ol]:list-inside"
-                    // P0 SECURITY FIX: sanitize Quill HTML before render to prevent XSS, and replace nbsp to prevent word cuts
+                  <div className="prose prose-invert prose-sm md:prose-base mx-auto mb-8 text-[#A7AFAC] ql-render [&_*]:!bg-transparent [&_ul]:list-disc [&_ul]:list-inside [&_ol]:list-decimal [&_ol]:list-inside"
                     dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize((currentSection.description || '').replace(/&nbsp;|\u00A0/g, ' ')) }}
                   />
                 )}
 
-                <div className="flex flex-col gap-8 mb-8">
+                <div className="flex flex-col gap-6 mb-8">
                   {groupedFields.map((item) => {
                     if (item.isGroup) {
                       const visibleFields = item.fields.filter(f => evaluateFieldLogic(f.logic, formData));
                       if (visibleFields.length === 0) return null;
+                      
+                      const IconComponent = item.icon || User;
+                      
                       return (
-                        <div key={item.key} className="p-6 rounded-xl border border-[#222] bg-[#0a0a0a] flex flex-col gap-6">
-                          <h4 className="text-[11px] font-bold tracking-widest text-text-muted uppercase flex items-center gap-1">
-                            {item.title} <span className="text-danger text-lg leading-none">*</span>
+                        <div key={item.key} className="p-6 sm:p-8 rounded-2xl border border-[#30383A] bg-[#1A1E1F] shadow-sm flex flex-col gap-6 transition-all hover:border-[#30383A]/80">
+                          <h4 className="text-xs font-black tracking-widest text-[#F5F7F6] uppercase flex items-center gap-2 border-b border-[#30383A] pb-4">
+                            <IconComponent size={16} className="text-[#22B982]" />
+                            {item.title}
                           </h4>
-                          <div className="flex flex-col gap-6">
+                          <div className="flex flex-col gap-5">
                             {visibleFields.map(field => (
                               <RegistrationField
                                 key={field.id}
@@ -825,156 +839,153 @@ export default function PublicEventPage() {
                     if (item.type === 'payment_total') {
                       if (totalAmount <= 0) return null;
                       return (
-                        <div key={item.id} className="bg-[#0a0a0a] border border-[#22c55e]/30 rounded-xl overflow-hidden shadow-[0_0_15px_rgba(34,197,94,0.1)]">
-                          <div className="flex flex-col px-5 py-4 bg-[#22c55e]/10">
-                            <div className="flex items-center justify-between mb-2">
-                              <span className="text-sm font-bold text-text-secondary uppercase tracking-widest">Subtotal</span>
-                              <span className={`text-lg font-black ${appliedCoupon ? 'text-text-muted line-through' : 'text-[#22c55e]'}`}>{formatMoney(totalAmount, event?.organization?.currency)}</span>
+                        <div key={item.id} className="bg-[#1A1E1F] border border-[#22B982]/30 rounded-2xl overflow-hidden shadow-lg">
+                          <div className="flex flex-col px-6 py-5 bg-[#22B982]/5">
+                            <div className="flex items-center justify-between mb-3">
+                              <span className="text-xs font-bold text-[#A7AFAC] uppercase tracking-widest">Subtotal</span>
+                              <span className={`text-lg font-black ${appliedCoupon ? 'text-[#747D79] line-through' : 'text-[#F5F7F6]'}`}>{formatMoney(totalAmount, event?.organization?.currency)}</span>
                             </div>
                             
                             {appliedCoupon && (
-                              <div className="flex items-center justify-between mb-2 text-brand-primary">
-                                <span className="text-sm font-bold uppercase tracking-widest">Descuento ({appliedCoupon.code})</span>
+                              <div className="flex items-center justify-between mb-3 text-[#22B982]">
+                                <span className="text-xs font-bold uppercase tracking-widest">Descuento ({appliedCoupon.code})</span>
                                 <span className="text-lg font-black">- {formatMoney(totalAmount - finalAmount, event?.organization?.currency)}</span>
                               </div>
                             )}
 
-                            <div className="flex items-center justify-between mt-2 pt-2 border-t border-[#22c55e]/20">
-                              <span className="text-base font-bold text-text-primary uppercase tracking-widest">Total a pagar</span>
-                              <span className="text-2xl font-black text-[#22c55e]">{formatMoney(finalAmount, event?.organization?.currency)}</span>
+                            <div className="flex items-center justify-between mt-3 pt-4 border-t border-[#30383A]">
+                              <span className="text-sm font-bold text-[#F5F7F6] uppercase tracking-widest">Total a pagar</span>
+                              <span className="text-3xl font-black text-[#22B982]">{formatMoney(finalAmount, event?.organization?.currency)}</span>
                             </div>
                           </div>
                           {isLastStep && paymentInstructions && (
-                            <div className="p-5 border-t border-[#22c55e]/20">
-                              <h4 className="flex items-center gap-2 mb-3 text-text-primary font-bold text-sm uppercase tracking-wide">
-                                <BadgeDollarSign size={18} className="text-[#22c55e]" />
+                            <div className="p-6 border-t border-[#30383A] bg-[#1A1E1F]">
+                              <h4 className="flex items-center gap-2 mb-3 text-[#F5F7F6] font-bold text-xs uppercase tracking-widest">
+                                <BadgeDollarSign size={16} className="text-[#22B982]" />
                                 Instrucciones de Pago
                               </h4>
-                              <p className="whitespace-pre-wrap text-text-secondary text-sm leading-relaxed">{paymentInstructions}</p>
+                              <p className="whitespace-pre-wrap text-[#A7AFAC] text-sm leading-relaxed">{paymentInstructions}</p>
                             </div>
                           )}
                         </div>
                       );
                     }
 
+                    // Fallback for fields not assigned to any group
                     return (
-                      <RegistrationField
-                        key={item.id}
-                        field={item}
-                        value={formData[item.key]}
-                        error={fieldErrors[item.key]}
-                        onChange={handleFieldChange}
-                        disabled={submitting}
-                        darkContext={true}
-                        consumedOptions={consumedOptions}
-                      />
+                      <div className="p-6 rounded-2xl border border-[#30383A] bg-[#1A1E1F]" key={item.id}>
+                        <RegistrationField
+                          field={item}
+                          value={formData[item.key]}
+                          error={fieldErrors[item.key]}
+                          onChange={handleFieldChange}
+                          disabled={submitting}
+                          darkContext={true}
+                          consumedOptions={consumedOptions}
+                        />
+                      </div>
                     );
                   })}
                 </div>
 
-
-
-                {/* Total y pago reubicado al final del formulario si no se insertó dinámicamente */}
                 {!hasPaymentTotalField && totalAmount > 0 && (
-                  <div className="mb-8 bg-[#0a0a0a] border border-[#22c55e]/30 rounded-xl overflow-hidden shadow-[0_0_15px_rgba(34,197,94,0.1)]">
-                    <div className="flex flex-col px-5 py-4 bg-[#22c55e]/10">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-sm font-bold text-text-secondary uppercase tracking-widest">Subtotal</span>
-                        <span className={`text-lg font-black ${appliedCoupon ? 'text-text-muted line-through' : 'text-[#22c55e]'}`}>{formatMoney(totalAmount, event?.organization?.currency)}</span>
+                  <div className="mb-8 bg-[#1A1E1F] border border-[#22B982]/30 rounded-2xl overflow-hidden shadow-lg">
+                    <div className="flex flex-col px-6 py-5 bg-[#22B982]/5">
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="text-xs font-bold text-[#A7AFAC] uppercase tracking-widest">Subtotal</span>
+                        <span className={`text-lg font-black ${appliedCoupon ? 'text-[#747D79] line-through' : 'text-[#F5F7F6]'}`}>{formatMoney(totalAmount, event?.organization?.currency)}</span>
                       </div>
                       
                       {appliedCoupon && (
-                        <div className="flex items-center justify-between mb-2 text-brand-primary">
-                          <span className="text-sm font-bold uppercase tracking-widest">Descuento ({appliedCoupon.code})</span>
+                        <div className="flex items-center justify-between mb-3 text-[#22B982]">
+                          <span className="text-xs font-bold uppercase tracking-widest">Descuento ({appliedCoupon.code})</span>
                           <span className="text-lg font-black">- {formatMoney(totalAmount - finalAmount, event?.organization?.currency)}</span>
                         </div>
                       )}
 
-                      <div className="flex items-center justify-between mt-2 pt-2 border-t border-[#22c55e]/20">
-                        <span className="text-base font-bold text-text-primary uppercase tracking-widest">Total a pagar</span>
-                        <span className="text-2xl font-black text-[#22c55e]">{formatMoney(finalAmount, event?.organization?.currency)}</span>
+                      <div className="flex items-center justify-between mt-3 pt-4 border-t border-[#30383A]">
+                        <span className="text-sm font-bold text-[#F5F7F6] uppercase tracking-widest">Total a pagar</span>
+                        <span className="text-3xl font-black text-[#22B982]">{formatMoney(finalAmount, event?.organization?.currency)}</span>
                       </div>
                     </div>
                     {isLastStep && paymentInstructions && (
-                      <div className="p-5 border-t border-[#22c55e]/20">
-                        <h4 className="flex items-center gap-2 mb-3 text-text-primary font-bold text-sm uppercase tracking-wide">
-                          <BadgeDollarSign size={18} className="text-[#22c55e]" />
+                      <div className="p-6 border-t border-[#30383A] bg-[#1A1E1F]">
+                        <h4 className="flex items-center gap-2 mb-3 text-[#F5F7F6] font-bold text-xs uppercase tracking-widest">
+                          <BadgeDollarSign size={16} className="text-[#22B982]" />
                           Instrucciones de Pago
                         </h4>
-                        <p className="whitespace-pre-wrap text-text-secondary text-sm leading-relaxed">{paymentInstructions}</p>
+                        <p className="whitespace-pre-wrap text-[#A7AFAC] text-sm leading-relaxed">{paymentInstructions}</p>
                       </div>
                     )}
                   </div>
                 )}
 
-                {/* Coupon Input Area */}
                 {isLastStep && totalAmount > 0 && !appliedCoupon && (
-                  <div className="mb-8 flex flex-col gap-2">
-                    <label className="text-sm font-bold text-text-secondary uppercase tracking-wider">¿Tienes un código de descuento?</label>
-                    <div className="flex gap-2">
+                  <div className="mb-8 p-6 rounded-2xl border border-[#30383A] bg-[#1A1E1F] flex flex-col gap-3">
+                    <label className="text-xs font-bold text-[#F5F7F6] uppercase tracking-widest">¿Tienes un código de descuento?</label>
+                    <div className="flex flex-col sm:flex-row gap-3">
                       <input
                         type="text"
                         value={couponCode}
                         onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
                         placeholder="Ingresa tu código"
-                        className="flex-1 bg-background border border-[#333] rounded-xl px-4 py-3 text-text-primary uppercase placeholder:text-text-tertiary focus:outline-none focus:border-brand-primary"
+                        className="flex-1 bg-[#121416] border border-[#30383A] rounded-xl px-4 py-3.5 text-[#F5F7F6] uppercase placeholder:text-[#747D79] focus:outline-none focus:border-[#22B982]"
                       />
                       <button
                         type="button"
                         onClick={handleApplyCoupon}
                         disabled={validatingCoupon || !couponCode}
-                        className="px-6 py-3 bg-[#222] hover:bg-[#333] text-text-primary font-bold rounded-xl transition-colors disabled:opacity-50"
+                        className="px-8 py-3.5 bg-[#30383A] hover:bg-[#30383A]/80 text-[#F5F7F6] font-bold rounded-xl transition-colors disabled:opacity-50 text-sm uppercase tracking-widest"
                       >
-                        {validatingCoupon ? <Loader2 size={18} className="animate-spin" /> : 'Aplicar'}
+                        {validatingCoupon ? <Loader2 size={16} className="animate-spin" /> : 'Aplicar'}
                       </button>
                     </div>
-                    {couponError && <span className="text-sm text-danger">{couponError}</span>}
+                    {couponError && <span className="text-xs font-semibold text-[#EF5B5B] mt-1">{couponError}</span>}
                   </div>
                 )}
                 {isLastStep && appliedCoupon && (
-                  <div className="mb-8 flex items-center justify-between p-4 bg-brand-primary/10 border border-brand-primary/30 rounded-xl">
+                  <div className="mb-8 flex items-center justify-between p-5 bg-[#22B982]/10 border border-[#22B982]/20 rounded-2xl">
                     <div className="flex flex-col">
-                      <span className="text-brand-primary font-bold uppercase tracking-wider">Cupón aplicado: {appliedCoupon.code}</span>
-                      <span className="text-sm text-text-secondary">Descuento aplicado al total</span>
+                      <span className="text-[#22B982] font-bold uppercase tracking-widest text-sm mb-1">Cupón aplicado: {appliedCoupon.code}</span>
+                      <span className="text-xs text-[#A7AFAC]">Descuento aplicado al total de tu compra</span>
                     </div>
                     <button
                       type="button"
                       onClick={handleRemoveCoupon}
-                      className="text-text-muted hover:text-semantic-error transition-colors text-sm underline"
+                      className="text-[#A7AFAC] hover:text-[#EF5B5B] transition-colors text-xs font-semibold underline uppercase tracking-widest"
                     >
                       Quitar
                     </button>
                   </div>
                 )}
 
-                <div className="flex flex-col-reverse sm:flex-row items-center justify-center gap-4 pt-8 border-t border-[#222]">
-                  {sectionHistory.length > 0 && (
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-8">
+                  {sectionHistory.length > 0 ? (
                     <button
                       type="button"
                       onClick={handleBack}
                       disabled={submitting}
-                      className="w-full sm:w-auto min-w-[140px] flex items-center justify-center px-6 py-3.5 bg-transparent hover:bg-[#111] text-text-secondary font-bold uppercase text-sm rounded-xl transition-all disabled:opacity-50 border border-[#222]"
+                      className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-4 bg-transparent hover:bg-[#1A1E1F] text-[#A7AFAC] hover:text-[#F5F7F6] font-bold uppercase tracking-widest text-xs rounded-xl transition-all disabled:opacity-50 border border-[#30383A]"
                     >
-                      <ArrowLeft size={18} className="mr-2" />
+                      <ArrowLeft size={16} />
                       Atrás
                     </button>
-                  )}
+                  ) : <div className="hidden sm:block"></div>}
                   
                   <button
                     type="submit"
                     disabled={submitting || isDraft}
-                    className="w-full sm:w-auto min-w-[200px] flex items-center justify-center gap-2 px-8 py-3.5 bg-[#22c55e] hover:bg-[#16a34a] text-[#0a0a0a] font-black uppercase tracking-widest text-sm rounded-xl border border-[#0a0a0a] shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full sm:w-auto flex items-center justify-center gap-3 px-10 py-4 bg-[#22B982] hover:bg-[#1B9A6D] text-[#07110D] font-black uppercase tracking-widest text-sm rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_4px_14px_rgba(34,185,130,0.2)]"
                   >
                     {submitting ? (
                       <>
                         <Loader2 size={18} className="animate-spin" />
-                        Procesando...
+                        Procesando
                       </>
                     ) : isLastStep ? (
                       <>
-                        {schema.submitLabel || 'Completar registro'}
-                        {finalAmount > 0 && ` (${formatMoney(finalAmount, event?.organization?.currency)})`}
-                        <CheckCircle2 size={18} />
+                        {schema.submitLabel || 'Enviar inscripción'}
+                        <ArrowRight size={18} />
                       </>
                     ) : (
                       <>
@@ -986,19 +997,26 @@ export default function PublicEventPage() {
                 </div>
               </form>
             </div>
-
             );
           })()}
         </div>
       </main>
       
-      <footer className="py-8 text-center text-xs font-bold tracking-widest text-text-muted relative z-10 opacity-70">
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 mb-4 text-[10px] uppercase">
-          <button onClick={() => setLegalModal({ isOpen: true, tab: 'terms' })} className="hover:text-text-secondary transition-colors">Términos y Condiciones</button>
-          <span className="hidden sm:inline">•</span>
-          <button onClick={() => setLegalModal({ isOpen: true, tab: 'privacy' })} className="hover:text-text-secondary transition-colors">Política de Privacidad</button>
+      <footer className="py-12 mt-10 border-t border-[#30383A] bg-[#121416]">
+        <div className="max-w-4xl mx-auto px-6 flex flex-col items-center gap-6">
+          <div className="flex items-center gap-3 opacity-60">
+            <img src={logo} alt="Identifikte" className="w-5 h-5 brightness-0 invert" />
+            <BrandLogo className="brightness-0 invert h-4" />
+          </div>
+          <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6 text-xs font-semibold tracking-widest text-[#A7AFAC] uppercase">
+            <button type="button" onClick={() => setLegalModal({ isOpen: true, tab: 'terms' })} className="hover:text-[#F5F7F6] transition-colors">Términos y Condiciones</button>
+            <span className="hidden sm:inline text-[#30383A]">•</span>
+            <button type="button" onClick={() => setLegalModal({ isOpen: true, tab: 'privacy' })} className="hover:text-[#F5F7F6] transition-colors">Política de Privacidad</button>
+          </div>
+          <p className="text-[10px] text-[#747D79] uppercase tracking-widest mt-4">
+            Plataforma oficial de eventos protegida
+          </p>
         </div>
-        <p className="uppercase">Potenciado por <strong className="text-text-secondary tracking-wider">Identifikte</strong></p>
       </footer>
       
       <LegalModal 

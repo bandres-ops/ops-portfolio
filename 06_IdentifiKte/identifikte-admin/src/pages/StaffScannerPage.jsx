@@ -814,7 +814,7 @@ export default function StaffScannerPage() {
                  </Button>
               </div>
             </div>
-          )})}
+          )})()}
         </Dialog>
 
         {undoConfirmOpen && (

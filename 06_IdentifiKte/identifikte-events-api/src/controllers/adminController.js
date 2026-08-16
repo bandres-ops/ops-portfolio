@@ -304,9 +304,20 @@ const scanRegistration = async (req, res, next) => {
       throw new AppError('Formato de QR no válido o obsoleto. Se requiere código seguro (v1).', 400, 'INVALID_QR_FORMAT');
     }
 
-    const eventResult = await db.pool.query('SELECT settings FROM events WHERE id = $1', [eventId]);
-    const event = eventResult.rows[0];
-    const secret = event?.settings?.qr_secret;
+    const eventResult = await db.pool.query(`
+      SELECT 
+        e.id, 
+        e.name, 
+        e.settings, 
+        o.id as org_id, 
+        o.name as org_name, 
+        o.branding as org_branding
+      FROM events e
+      LEFT JOIN organizations o ON e.organization_id = o.id
+      WHERE e.id = $1
+    `, [eventId]);
+    const eventRow = eventResult.rows[0];
+    const secret = eventRow?.settings?.qr_secret;
     
     if (!secret) {
       throw new AppError('Este evento no tiene QRs válidos generados (falta qr_secret).', 400, 'MISSING_QR_SECRET');
@@ -374,6 +385,19 @@ const scanRegistration = async (req, res, next) => {
             checked_in_at: registration.checked_in_at,
             additional_data: registration.additional_data,
           },
+          event: {
+            id: eventRow.id,
+            name: eventRow.name,
+            branding: {
+              logoUrl: eventRow.settings?.logo_url,
+              imageUrl: eventRow.settings?.coverUrl
+            }
+          },
+          organization: {
+            id: eventRow.org_id,
+            name: eventRow.org_name,
+            logoUrl: eventRow.org_branding?.logo_url
+          }
         },
       });
     }
@@ -424,6 +448,19 @@ const scanRegistration = async (req, res, next) => {
             checked_in_at: registration.checked_in_at,
             additional_data: registration.additional_data,
           },
+          event: {
+            id: eventRow.id,
+            name: eventRow.name,
+            branding: {
+              logoUrl: eventRow.settings?.logo_url,
+              imageUrl: eventRow.settings?.coverUrl
+            }
+          },
+          organization: {
+            id: eventRow.org_id,
+            name: eventRow.org_name,
+            logoUrl: eventRow.org_branding?.logo_url
+          }
         },
       });
     }

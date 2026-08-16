@@ -692,32 +692,48 @@ export default function StaffScannerPage() {
           onClose={() => setIsModalOpen(false)}
           className="max-w-md w-full !p-0 overflow-hidden flex flex-col max-h-[90dvh] !bg-[#1A1E1F] border border-[#30383A] rounded-3xl shadow-2xl"
         >
-          {selectedParticipant && (
+          {selectedParticipant && (() => {
+            const getFullLogoUrl = (url) => {
+              if (!url) return '';
+              if (url.startsWith('/')) return `${import.meta.env.VITE_API_URL || 'http://localhost:3000'}${url}`;
+              return url;
+            };
+
+            const modalLogo = getFullLogoUrl(
+               eventData?.settings?.logo_url || 
+               eventData?.settings?.coverUrl || 
+               eventData?.organization?.branding?.logo_url
+            ) || logo;
+            const isDefaultModalLogo = modalLogo === logo;
+            
+            const modalOrgName = eventData?.organization?.name || formSchema?.organizationName || 'Organización';
+            const modalEventName = eventData?.name || 'Evento';
+
+            return (
             <div className="flex flex-col h-full relative bg-[#1A1E1F] w-full">
               <div className={`p-6 relative overflow-hidden ${selectedParticipant.checked_in ? 'bg-[#22B982]/10 border-b border-[#22B982]/20' : 'bg-[#121416] border-b border-[#30383A]'}`}>
-                 <div className="relative z-10 flex justify-between items-start mb-4">
-                   <div className="flex items-center gap-3">
-                     <div className="w-10 h-10 rounded-full shadow-md flex items-center justify-center overflow-hidden border border-[#30383A] bg-[#1A1E1F]">
-                       <img 
-                          src={formSchema?.organizationBranding?.logo_url || eventData?.organization?.branding?.logo_url || user?.organization?.branding?.logo_url || logo} 
-                          alt="Logo" 
-                          onError={(e) => {
-                            e.target.onerror = null;
-                            e.target.src = logo;
-                            e.target.className = 'max-w-full max-h-full object-contain filter brightness-0 invert opacity-50';
-                          }}
-                          className={`max-w-full max-h-full object-contain ${!(formSchema?.organizationBranding?.logo_url || eventData?.organization?.branding?.logo_url || user?.organization?.branding?.logo_url) ? 'filter brightness-0 invert opacity-50' : ''}`} 
-                       />
-                     </div>
-                     <span className="text-[#F5F7F6] text-xs font-bold uppercase tracking-widest">{formSchema?.organizationName || eventData?.organization?.name || user?.organization?.name || 'Evento'}</span>
+                 
+                 <div className="flex flex-col items-center text-center relative z-10 mb-6 mt-2">
+                   <div className="w-16 h-16 rounded-2xl shadow-md flex items-center justify-center overflow-hidden border border-[#30383A] bg-[#1A1E1F] mb-4">
+                     <img 
+                        src={modalLogo} 
+                        alt="Logo del evento" 
+                        onError={(e) => {
+                          e.target.onerror = null;
+                          e.target.src = logo;
+                          e.target.className = 'max-w-full max-h-full object-contain filter brightness-0 invert opacity-50';
+                        }}
+                        className={`max-w-full max-h-full object-contain ${isDefaultModalLogo ? 'filter brightness-0 invert opacity-50' : ''}`} 
+                     />
                    </div>
-                   <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase border ${selectedParticipant.payment_status === 'paid' ? 'bg-[#22B982]/10 text-[#22B982] border-[#22B982]/20' : 'bg-[#F0A51B]/10 text-[#F0A51B] border-[#F0A51B]/20'}`}>
-                      {selectedParticipant.payment_status === 'paid' ? 'PAGADO' : 'PENDIENTE'}
-                   </span>
+                   <span className="text-[#A7AFAC] text-[10px] font-bold uppercase tracking-widest mb-1">{modalOrgName}</span>
+                   <h2 className="text-xl font-black text-[#F5F7F6] leading-tight">{modalEventName}</h2>
                  </div>
-                 <div className="relative z-10 mt-2">
-                   <h2 className="text-2xl font-black text-[#F5F7F6] mb-1">{selectedParticipant.full_name}</h2>
-                   <p className="text-[#A7AFAC] text-sm">{maskEmail(selectedParticipant.email)}</p>
+
+                 <div className="relative z-10 bg-[#1A1E1F] rounded-2xl p-4 border border-[#30383A] flex flex-col items-center">
+                   <span className="text-sm font-semibold text-[#A7AFAC] uppercase tracking-widest mb-1">Asistente</span>
+                   <h3 className="text-lg font-bold text-[#F5F7F6] text-center">{selectedParticipant.full_name}</h3>
+                   <p className="text-[#A7AFAC] text-sm text-center">{maskEmail(selectedParticipant.email)}</p>
                  </div>
               </div>
               
@@ -783,7 +799,7 @@ export default function StaffScannerPage() {
                  )}
               </div>
               
-              <div className="p-5 bg-[#121416] border-t border-[#30383A] flex gap-3 relative z-20">
+               <div className="p-5 bg-[#121416] border-t border-[#30383A] flex gap-3 relative z-20">
                  {!selectedParticipant.checked_in ? (
                     <Button className="flex-1 min-h-[50px] text-base" variant="primary" onClick={() => submitCode(selectedParticipant.qrCodeValue || selectedParticipant.qr_code, 'manual').then(() => setIsModalOpen(false))}>
                        Validar Ingreso
@@ -798,7 +814,7 @@ export default function StaffScannerPage() {
                  </Button>
               </div>
             </div>
-          )}
+          )})}
         </Dialog>
 
         {undoConfirmOpen && (

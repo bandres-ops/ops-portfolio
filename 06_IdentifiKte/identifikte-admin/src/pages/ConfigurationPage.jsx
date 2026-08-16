@@ -229,7 +229,9 @@ export default function ConfigurationPage() {
                     <mod.icon size={22} />
                   </div>
                   {mod.status === 'pro' && (
-                    <span className="text-[10px] font-bold bg-brand-primary/10 text-brand-primary px-2 py-0.5 rounded uppercase tracking-wider">Pro</span>
+                    <span className={`flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider ${isLocked ? 'bg-surface-elevated border border-border text-text-muted' : 'bg-brand-primary/10 text-brand-primary'}`}>
+                      {isLocked && <Lock size={10} />} PRO
+                    </span>
                   )}
                 </div>
                 

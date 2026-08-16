@@ -95,12 +95,12 @@ export default function OrgIdentityPage() {
           <Palette className="text-brand-primary" size={20} /> Marca del Workspace
         </h3>
 
-        <div className="space-y-8">
+        <div className="bg-surface border border-border p-6 rounded-xl space-y-6">
           <div>
             <label className="block text-xs font-bold text-text-secondary uppercase mb-3">Logotipo Global</label>
-            <div className="flex items-center gap-6">
+            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
               <div 
-                className="w-24 h-24 rounded-full bg-surface border-2 border-dashed border-border flex items-center justify-center overflow-hidden"
+                className="w-24 h-24 rounded-full bg-background border-2 border-dashed border-border flex items-center justify-center overflow-hidden shrink-0"
                 style={{ borderColor: branding.brand_color }}
               >
                 {branding.logo_url ? (
@@ -109,10 +109,10 @@ export default function OrgIdentityPage() {
                   <Palette className="text-text-muted" />
                 )}
               </div>
-              <div className="flex-1 space-y-3">
+              <div className="flex-1 space-y-3 w-full">
                 <input 
                   type="text" 
-                  className="w-full bg-input-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-brand-green transition-all"
+                  className="w-full bg-input-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-brand-primary transition-all"
                   placeholder="https://tudominio.com/logo.png"
                   value={branding.logo_url}
                   onChange={e => setBranding({...branding, logo_url: e.target.value})}
@@ -131,15 +131,14 @@ export default function OrgIdentityPage() {
             </div>
           </div>
 
+          <div className="pt-6 border-t border-border flex justify-end">
+            <Button variant="primary" onClick={handleSave} disabled={saving} className="gap-2">
+              <Save size={16} />
+              {saving ? 'Guardando...' : 'Guardar Cambios'}
+            </Button>
           </div>
         </div>
-
-        <div className="mt-8 pt-6 border-t border-border flex justify-end">
-          <Button variant="primary" onClick={handleSave} disabled={saving} className="gap-2">
-            <Save size={16} />
-            {saving ? 'Guardando...' : 'Guardar Cambios'}
-          </Button>
-        </div>
+      </div>
     </div>
   );
 }

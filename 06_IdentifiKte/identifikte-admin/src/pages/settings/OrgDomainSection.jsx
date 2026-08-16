@@ -46,7 +46,7 @@ export default function OrgDomainPage() {
       }
       
       const planName = subRes.data.data?.plan_name || 'Starter';
-      if (planName === 'Starter') {
+      if (planName.toLowerCase() !== 'enterprise') {
         setIsLocked(true);
       }
     } catch (err) {
@@ -107,7 +107,7 @@ export default function OrgDomainPage() {
             </div>
             <h3 className="text-xl font-black tracking-tight text-text-primary">Función Exclusiva</h3>
             <p className="text-text-secondary">
-              Conecta tu propio dominio y configura tus credenciales SMTP actualizando al <strong>Plan Pro</strong> o superior.
+              Conecta tu propio dominio y configura tus credenciales SMTP actualizando al <strong>Plan Enterprise</strong>.
             </p>
             <div className="pt-4">
               <Link to="/settings/billing">
@@ -128,7 +128,7 @@ export default function OrgDomainPage() {
         
         <div className="bg-surface border border-border p-6 rounded-xl space-y-4">
           <p className="text-sm text-text-secondary">
-            Usa tu propio dominio (ej. <strong>eventos.tuempresa.com</strong>) para que tus asistentes naveguen por la plataforma sin ver la marca de <BrandLogo />.
+            Usa tu propio dominio (ej. <strong>eventos.tuempresa.com</strong>) para que tus asistentes naveguen por la plataforma sin ver la marca de IdentifiKte.
           </p>
           
           <div>
@@ -273,7 +273,7 @@ export default function OrgDomainPage() {
             )}
           </div>
 
-          <div className="flex justify-end">
+          <div className="pt-4 border-t border-border flex justify-end">
             <Button variant="primary" onClick={handleSaveEmail} disabled={saving} className="gap-2">
               <Save size={16} />
               Guardar Correos

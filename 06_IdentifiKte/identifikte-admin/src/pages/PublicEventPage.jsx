@@ -618,8 +618,8 @@ export default function PublicEventPage() {
       <header className="absolute top-0 w-full z-50 bg-[#121416]/90 backdrop-blur-md border-b border-[#30383A]">
         <div className="max-w-4xl mx-auto px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <img src={logo} alt="Identifikte" className="w-6 h-6 brightness-0 invert" />
-            <BrandLogo className="brightness-0 invert hidden sm:block" />
+            <img src="/identifikte-logo-blanco.svg" alt="Identifikte" className="h-5 hidden sm:block" />
+            <img src={logo} alt="Identifikte" className="w-6 h-6 brightness-0 invert sm:hidden" />
           </div>
           {event?.organization?.name && (
             <span className="text-[#A7AFAC] text-xs font-semibold tracking-wider uppercase">
@@ -1017,17 +1017,16 @@ export default function PublicEventPage() {
       
       <footer className="py-12 mt-10 border-t border-[#30383A] bg-[#121416]">
         <div className="max-w-4xl mx-auto px-6 flex flex-col items-center gap-6">
-          <div className="flex items-center gap-3 opacity-60">
-            <img src={logo} alt="Identifikte" className="w-5 h-5 brightness-0 invert" />
-            <BrandLogo className="brightness-0 invert h-4" />
+          <div className="flex items-center gap-3">
+            <img src="/identifikte-logo-blanco.svg" alt="Identifikte" className="h-5 opacity-50" />
           </div>
           <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6 text-xs font-semibold tracking-widest text-[#A7AFAC] uppercase">
             <button type="button" onClick={() => setLegalModal({ isOpen: true, tab: 'terms' })} className="hover:text-[#F5F7F6] transition-colors">Términos y Condiciones</button>
             <span className="hidden sm:inline text-[#30383A]">•</span>
             <button type="button" onClick={() => setLegalModal({ isOpen: true, tab: 'privacy' })} className="hover:text-[#F5F7F6] transition-colors">Política de Privacidad</button>
           </div>
-          <p className="text-[10px] text-[#747D79] uppercase tracking-widest mt-4">
-            Plataforma oficial de eventos protegida
+          <p className="text-[10px] text-[#747D79] uppercase tracking-widest">
+            Potenciado por Identifikte
           </p>
         </div>
       </footer>

@@ -110,89 +110,77 @@ const buildRegistrationQrEmailHtml = (payload) => {
   const schema = event?.registration_form_schema ? normalizeRegistrationFormSchema(event.registration_form_schema) : null;
   const hasPassword = schema ? schema.fields.some(f => f.type === 'password' || f.key === 'password') : false;
 
-  // Organization Settings (from event.settings or registration.event_settings)
   const orgSettings = event?.settings || registration?.event_settings || {};
-  const orgLogoUrl = escapeHtml(orgSettings.logo_url || '');
   const orgContactEmail = escapeHtml(orgSettings.email_sender || orgSettings.contact_email || 'hola@identifikte.app');
-  
-  const logoHtml = orgLogoUrl 
-    ? `<div style="text-align: center; margin-bottom: 20px;"><img src="${orgLogoUrl}" alt="Logo de la Organización" style="max-height: 80px; max-width: 200px; border-radius: 12px; object-fit: contain; background: #ffffff; padding: 4px;" /></div>`
-    : `<div style="font-size:12px; letter-spacing:0.12em; text-transform:uppercase; color:#9ca3af; text-align: center; margin-bottom: 16px;">IdentifiKte Events</div>`;
+  const orgName = escapeHtml(event?.organization_name || 'IdentifiKte');
+  const orgLogo = event?.organization_logo || null;
 
   const content = `
-            <tr>
-              <td style="background:linear-gradient(135deg,#0f766e 0%,#115e59 100%); border-radius:24px 24px 0 0; padding:28px 32px; color:#fff;">
-                ${logoHtml}
-                <div class="hero" style="font-size:32px; line-height:1.2; font-weight:700; margin-top:8px; text-align: center;">¡Preparate para ${eventName}!</div>
-                <div style="margin-top:16px; font-size:16px; line-height:1.5; color:#d1d5db; text-align: center;">Hola ${fullName}, tu pago ya fue confirmado y estás oficialmente inscripto/a en <strong style="color:#fff;">${eventName}</strong>.</div>
-              </td>
-            </tr>
-            <tr>
-              <td class="content" style="background:#ffffff; padding:32px; border-radius:0 0 24px 24px; box-shadow:0 20px 40px rgba(15,23,42,0.12);">
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
-                  <tr>
-                    <td style="padding-bottom:24px;">
-                      <div style="font-size:15px; line-height:1.7; color:#374151;">
-                        ¡Qué bueno que seas parte de La Lujaneta! Guardá este email ya que el código QR que ves abajo es tu pase de acceso oficial para el evento. En el transcurso de las próximas horas, nuestro equipo te agregará al grupo de WhatsApp para pasarte toda la info.
-                      </div>
-                      ${orgSettings.custom_email_message ? `
-                      <div style="margin-top:20px; padding:20px; background:#f8fafc; border-left:4px solid #0f766e; border-radius:8px; font-size:15px; line-height:1.6; color:#1f2937; white-space: pre-wrap;">
-                        ${escapeHtml(orgSettings.custom_email_message)}
-                      </div>
-                      ` : ''}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td style="padding-bottom:20px;">
-                      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border:1px solid #e5e7eb; border-radius:20px; background:#f9fafb;">
-                        <tr>
-                          <td style="padding:20px 20px 8px 20px;">
-                            <div style="font-size:12px; text-transform:uppercase; letter-spacing:0.08em; color:#6b7280;">Evento</div>
-                            <div style="font-size:20px; font-weight:700; color:#111827; margin-top:4px;">${eventName}</div>
-                          </td>
-                        </tr>
-                        <tr>
-                          <td style="padding:0 20px 20px 20px;">
-                            <div style="font-size:14px; line-height:1.7; color:#374151;">
-                              <div><strong>Fecha:</strong> ${eventDates}</div>
-                              <div><strong>Ubicacion:</strong> ${eventLocation}</div>
-                            </div>
-                          </td>
-                        </tr>
-                      </table>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td align="center" class="qr-box" style="padding:8px 0 20px 0;">
-                      <div style="display:inline-block; padding:16px; background:#ffffff; border:1px solid #e5e7eb; border-radius:24px;">
-                        <img src="cid:${QR_EMAIL_CID}" alt="QR de acceso" width="280" height="280" style="display:block; width:280px; height:280px; border-radius:18px;" />
-                      </div>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td style="padding-top:6px;">
-                      ${hasPassword ? `
-                      <div style="margin:16px 0 24px 0; text-align:center;">
-                        ${magicToken 
-                          ? '<a href="' + frontendUrl + '/magic-login?token=' + magicToken + '" style="display:inline-block; background:#111827; color:#fff; text-decoration:none; padding:12px 20px; border-radius:10px; font-weight:600; font-size:14px;">Abrir Billetera Mágicamente</a>' 
-                          : frontendUrl ? '<a href="' + frontendUrl + '/wallet" style="display:inline-block; background:#111827; color:#fff; text-decoration:none; padding:12px 20px; border-radius:10px; font-weight:600; font-size:14px;">Ver en la Billetera</a>' : ''}
-                      </div>
-                      <div style="font-size:14px; line-height:1.6; color:#4b5563; text-align:center;">
-                        <strong>Nota:</strong> No es estrictamente necesario que uses la aplicación, pero te resultará mucho más cómodo para guardar tu QR y gestionar tu acreditación.
-                        <br/><br/>
-                        ${frontendUrl ? `Si preferís usar la web, podés entrar acá: <a href="${frontendUrl}" style="color:#0f766e; text-decoration:none; font-weight:bold;">${frontendUrl}</a>` : ''}
-                      </div>
-                      ` : ''}
-                      <div style="margin-top: 24px; padding-top: 24px; border-top: 1px solid #e5e7eb; font-size:14px; line-height:1.6; color:#4b5563; text-align:center;">
-                        Si tienes alguna duda comunícate a <strong>${orgContactEmail}</strong> y nuestro equipo te las resolverá.
-                      </div>
-                </table>
-              </td>
-            </tr>`;
+    <!-- Organizer Logo / Badge -->
+    <div style="text-align:center; margin-bottom:24px;">
+      ${
+        orgLogo 
+        ? `<img src="${orgLogo}" alt="${orgName}" style="max-height:60px; max-width:150px; object-fit:contain; border-radius:8px;" />` 
+        : `<div style="display:inline-block; padding:6px 12px; background-color:#fafafa; border:1px solid #e5e5e5; border-radius:16px; font-size:12px; font-weight:600; color:#525252; text-transform:uppercase; letter-spacing:1px;">
+             ${orgName}
+           </div>`
+      }
+    </div>
+
+    <!-- Title & Intro -->
+    <h2 style="margin:0 0 16px 0; font-size:24px; font-weight:700; color:#171717; letter-spacing:-0.5px; text-align:center;">
+      ¡${eventName} está confirmado! 🎉
+    </h2>
+    <p style="margin:0 0 32px 0; font-size:16px; line-height:24px; color:#404040; text-align:center;">
+      Hola, ${fullName}. Tenemos guardado tu lugar. Acá tenés tu entrada oficial para ingresar al evento.
+    </p>
+
+      <div style="padding:20px; background-color:#f9fafb; border-bottom:1px solid #e5e7eb;">
+        <p style="margin:0 0 4px 0; font-size:12px; text-transform:uppercase; letter-spacing:0.05em; font-weight:600; color:#6b7280;">Evento</p>
+        <p style="margin:0; font-size:18px; font-weight:700; color:#111827;">${eventName}</p>
+      </div>
+      <div style="padding:20px;">
+        <p style="margin:0 0 12px 0; font-size:14px; line-height:20px; color:#374151;">
+          <strong style="color:#111827;">Fecha:</strong> ${eventDates}
+        </p>
+        <p style="margin:0; font-size:14px; line-height:20px; color:#374151;">
+          <strong style="color:#111827;">Ubicación:</strong> ${eventLocation}
+        </p>
+      </div>
+    </div>
+
+    <!-- QR Code Box -->
+    <div style="margin:0 0 32px 0; text-align:center;">
+      <div style="display:inline-block; padding:16px; background-color:#ffffff; border:1px solid #e5e7eb; border-radius:16px; box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);">
+        <img src="cid:${QR_EMAIL_CID}" alt="Código QR de acceso para ${fullName}" width="280" height="280" style="display:block; width:280px; height:280px; border-radius:12px;" />
+      </div>
+      <p style="margin:16px 0 0 0; font-size:13px; color:#6b7280;">
+        Presentá este código QR en la entrada del evento.
+      </p>
+    </div>
+
+    <!-- Actions / Wallet -->
+    ${hasPassword ? `
+    <div style="margin:0 0 32px 0; text-align:center;">
+      ${magicToken 
+        ? `<a href="${frontendUrl}/magic-login?token=${magicToken}" class="btn" style="display:inline-block; background-color:#8b5cf6; color:#ffffff; font-size:15px; font-weight:600; text-decoration:none; padding:12px 24px; border-radius:8px;">Abrir Billetera Mágicamente</a>` 
+        : frontendUrl ? `<a href="${frontendUrl}/wallet" class="btn" style="display:inline-block; background-color:#8b5cf6; color:#ffffff; font-size:15px; font-weight:600; text-decoration:none; padding:12px 24px; border-radius:8px;">Ver en la Billetera</a>` : ''}
+    </div>
+    <div style="margin:0 0 32px 0; font-size:14px; line-height:22px; color:#525252; text-align:center; padding:16px; background-color:#fafafa; border-radius:8px;">
+      <strong>Nota:</strong> No es estrictamente necesario que uses la aplicación, pero te resultará mucho más cómodo para guardar tu QR y gestionar tu acreditación.
+      ${frontendUrl ? `<br/><br/>Si preferís usar la web, podés entrar acá: <a href="${frontendUrl}" style="color:#3b82f6; text-decoration:underline;">${frontendUrl}</a>` : ''}
+    </div>
+    ` : ''}
+
+    <!-- Help / Contact -->
+    <div style="margin:0; padding-top:24px; border-top:1px solid #e5e5e5; font-size:14px; line-height:20px; color:#737373; text-align:center;">
+      ¿Tenés problemas con tu entrada? Comunícate a <strong>${orgContactEmail}</strong> y nuestro equipo te ayudará.
+    </div>
+  `;
 
   return wrapEmailHtml({
-    title: 'Tu QR esta listo',
-    preheader: `Confirmamos tu pago para \${eventName}. Abre este correo para ver tu código QR de acceso.`,
+    title: 'Tu entrada está lista',
+    preheader: `Confirmamos tu pago para ${eventName}. Abre este correo para ver tu código QR de acceso.`,
     content
   });
 };

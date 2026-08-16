@@ -96,8 +96,8 @@ const sendMail = async ({ to, subject, text, html, replyTo, fromName, fromEmail,
       providerName = defaultConfig.provider;
 
       const { EMAIL_REPLY_TO } = require('../config/env');
-      if (EMAIL_REPLY_TO) {
-        replyTo = EMAIL_REPLY_TO;
+      if (!replyTo) {
+        replyTo = EMAIL_REPLY_TO || 'soporte@identifikte.app';
       }
     }
 

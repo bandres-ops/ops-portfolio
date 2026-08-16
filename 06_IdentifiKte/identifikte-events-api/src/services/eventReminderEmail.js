@@ -54,50 +54,61 @@ const sendEventReminderEmail = async (payload) => {
     let subjectTimeText = reminderType === '24h' ? 'mañana' : 'en 2 horas';
 
     const innerHtml = `
-      <h2 style="font-family: Arial, sans-serif; font-size: 24px; font-weight: 800; margin: 0 0 16px; color: #111827;">¡Tu evento ${timeText}!</h2>
-      <p style="font-family: Arial, sans-serif; font-size: 16px; line-height: 1.5; margin: 0 0 24px; color: #4b5563;">
-        Hola, te recordamos que tu evento <strong>${escapeHtml(eventName)}</strong> está muy cerca. Prepara todo para disfrutarlo al máximo.
+      <!-- Email Title -->
+      <h2 style="margin:0 0 24px 0; font-size:24px; font-weight:700; color:#171717; letter-spacing:-0.5px;">
+        ¡Tu evento ${timeText}!
+      </h2>
+      
+      <!-- Email Body -->
+      <p style="margin:0 0 32px 0; font-size:16px; line-height:24px; color:#404040;">
+        Hola, te recordamos que tu evento <strong>${escapeHtml(eventName)}</strong> está muy cerca. Preparate para disfrutarlo al máximo.
       </p>
 
-      <div style="background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 12px; padding: 20px; margin-bottom: 24px;">
-        <h3 style="font-family: Arial, sans-serif; font-size: 16px; font-weight: 700; margin: 0 0 12px; color: #111827;">Detalles del Evento</h3>
-        
-        <div style="margin-bottom: 8px;">
-          <strong style="color: #374151; font-size: 14px;">📅 Fecha:</strong>
-          <span style="color: #4b5563; font-size: 14px; margin-left: 4px;">${formattedDate}</span>
-        </div>
-        
-        <div>
-          <strong style="color: #374151; font-size: 14px;">📍 Ubicación:</strong>
-          <span style="color: #4b5563; font-size: 14px; margin-left: 4px;">${formattedLocation}</span>
-        </div>
-      </div>
-
-      <p style="font-family: Arial, sans-serif; font-size: 16px; line-height: 1.5; margin: 0 0 24px; color: #4b5563; text-align: center;">
-        Recuerda llevar tu entrada digital (Código QR) en tu celular para ingresar.
-      </p>
-
-      <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-bottom: 24px;">
+      <!-- Event Details Box -->
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#fafafa; border:1px solid #e5e5e5; border-radius:12px; margin-bottom:32px;">
         <tr>
-          <td align="center">
-            <a href="${walletLink}" style="display: inline-block; background-color: #22c55e; color: #ffffff; font-family: Arial, sans-serif; font-size: 16px; font-weight: 700; text-decoration: none; padding: 14px 28px; border-radius: 8px;">
-              Ver mi entrada
-            </a>
+          <td style="padding:16px 20px;">
+            <h3 style="margin:0 0 12px 0; font-size:14px; color:#171717; text-transform:uppercase; letter-spacing:0.05em; font-weight:700;">Detalles del Evento</h3>
+            
+            <p style="margin:0 0 8px 0; font-size:14px; line-height:20px; color:#404040;">
+              <strong>📅 Fecha:</strong> ${formattedDate}
+            </p>
+            <p style="margin:0; font-size:14px; line-height:20px; color:#404040;">
+              <strong>📍 Ubicación:</strong> ${formattedLocation}
+            </p>
           </td>
         </tr>
       </table>
+
+      <!-- CTA Button -->
+      <div style="margin:0 0 32px 0; text-align:center;">
+        <p style="margin:0 0 16px 0; font-size:15px; color:#525252;">
+          Recordá llevar tu entrada digital (Código QR) en tu celular para ingresar.
+        </p>
+        <a href="${walletLink}" class="btn" style="display:inline-block; background-color:#8b5cf6; color:#ffffff; font-size:16px; font-weight:600; text-decoration:none; padding:12px 24px; border-radius:8px;">
+          Ver mi entrada
+        </a>
+      </div>
     `;
 
     const finalHtml = wrapEmailHtml({
-      content: innerHtml,
-      previewText: `Recordatorio: ${eventName} ${timeText}`,
+      title: `¡Tu evento ${timeText}!`,
+      preheader: `Recordatorio: ${eventName} ${timeText}`,
+      content: innerHtml
     });
 
     const info = await sendMail({
       to: recipientEmail,
       subject: `Recordatorio: ${eventName} es ${subjectTimeText}`,
       html: finalHtml,
-      text: `Recordatorio: ${eventName} es ${subjectTimeText}.\\n\\nFecha: ${formattedDate}\\nUbicación: ${formattedLocation}\\n\\nIngresa a tu cuenta para ver tu entrada: ${walletLink}`,
+      text: [
+        `Recordatorio: ${eventName} es ${subjectTimeText}.`,
+        '',
+        `Fecha: ${formattedDate}`,
+        `Ubicación: ${formattedLocation}`,
+        '',
+        `Ingresá a tu cuenta para ver tu entrada: ${walletLink}`
+      ].join('\n')
     });
 
     requestLogger.info({ messageId: info.messageId, email: recipientEmail, reminderType }, 'Event reminder email sent successfully');

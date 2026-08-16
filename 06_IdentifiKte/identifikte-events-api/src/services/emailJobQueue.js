@@ -60,7 +60,7 @@ const enqueueEmailJob = async ({
   correlationId,
   availableAt = new Date(),
   maxAttempts = DEFAULT_MAX_ATTEMPTS,
-  organizationId,
+  organizationId = '00000000-0000-0000-0000-000000000001',
 }) => {
   const executor = getQueryExecutor(client);
   const email = String(recipientEmail || '').trim().toLowerCase();

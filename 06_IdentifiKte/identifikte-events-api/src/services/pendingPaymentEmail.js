@@ -57,45 +57,45 @@ const buildPendingPaymentHtml = ({ registration, event }) => {
 
   const content = `
     <!-- Email Title -->
-    <h2 style="margin:0 0 24px 0; font-size:24px; font-weight:700; color:#171717; letter-spacing:-0.5px;">
+    <h2 style="margin:0 0 24px 0; font-size:24px; font-weight:700; color:#F5F7F6; letter-spacing:-0.5px;">
       Pago Pendiente
     </h2>
     
     <!-- Email Body -->
-    <p style="margin:0 0 16px 0; font-size:16px; line-height:24px; color:#404040;">
+    <p style="margin:0 0 16px 0; font-size:16px; line-height:24px; color:#A7AFAC;">
       Hola, ${fullName}.
     </p>
-    <p style="margin:0 0 16px 0; font-size:16px; line-height:24px; color:#404040;">
+    <p style="margin:0 0 16px 0; font-size:16px; line-height:24px; color:#A7AFAC;">
       Tenemos guardado tu lugar para <strong>${eventName}</strong> y estamos esperando la acreditación de tu pago.
     </p>
     
     <!-- Alert Box -->
-    <div style="margin:0 0 32px 0; padding:16px; background-color:#fffbeb; border-radius:8px; border:1px solid #fde68a;">
-      <p style="margin:0; font-size:14px; font-weight:500; color:#b45309; line-height:20px;">
+    <div style="margin:0 0 32px 0; padding:16px; background-color:#121416; border-radius:8px; border:1px solid #f0a51b;">
+      <p style="margin:0; font-size:14px; font-weight:500; color:#f0a51b; line-height:20px;">
         Si abonaste en efectivo (Rapipago, PagoFácil) o transferencia, tené en cuenta que la acreditación puede demorar hasta 48 horas hábiles.
       </p>
     </div>
     
     <!-- Event Details Box -->
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#fafafa; border:1px solid #e5e5e5; border-radius:12px; margin-bottom:32px;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#121416; border:1px solid #30383A; border-radius:12px; margin-bottom:32px;">
       <tr>
         <td style="padding:16px 20px;">
-          <p style="margin:0 0 4px 0; font-size:12px; color:#737373; text-transform:uppercase; letter-spacing:0.05em; font-weight:600;">Evento</p>
-          <p style="margin:0 0 4px 0; font-size:16px; font-weight:600; color:#171717;">${eventName}</p>
-          <p style="margin:0; font-size:14px; color:#525252;">${eventLocation}</p>
+          <p style="margin:0 0 4px 0; font-size:12px; color:#747D79; text-transform:uppercase; letter-spacing:0.05em; font-weight:600;">Evento</p>
+          <p style="margin:0 0 4px 0; font-size:16px; font-weight:600; color:#F5F7F6;">${eventName}</p>
+          <p style="margin:0; font-size:14px; color:#A7AFAC;">${eventLocation}</p>
         </td>
       </tr>
     </table>
     
     <!-- CTA Button -->
     <div style="margin:0 0 32px 0;">
-      <a href="${walletUrl}" class="btn" style="display:inline-block; background-color:#8b5cf6; color:#ffffff; font-size:16px; font-weight:600; text-decoration:none; padding:12px 24px; border-radius:8px;">
+      <a href="${walletUrl}" class="btn" style="display:inline-block; background-color:#22B982; color:#07110D; font-size:16px; font-weight:600; text-decoration:none; padding:12px 24px; border-radius:8px;">
         Seguir estado del pago
       </a>
     </div>
     
     <!-- Secondary Info -->
-    <p style="margin:0; font-size:14px; line-height:20px; color:#737373;">
+    <p style="margin:0; font-size:14px; line-height:20px; color:#747D79;">
       En cuanto el pago figure como <strong>Aprobado</strong>, te enviaremos automáticamente un nuevo correo con tu código QR de acceso.
     </p>
   `;

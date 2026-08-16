@@ -49,47 +49,47 @@ const buildAdminWelcomeHtml = ({ user, temporaryPassword }) => {
 
   const content = `
     <!-- Email Title -->
-    <h2 style="margin:0 0 24px 0; font-size:24px; font-weight:700; color:#171717; letter-spacing:-0.5px;">
+    <h2 style="margin:0 0 24px 0; font-size:24px; font-weight:700; color:#F5F7F6; letter-spacing:-0.5px;">
       ¡Te damos la bienvenida a IdentifiKte!
     </h2>
     
     <!-- Email Body -->
-    <p style="margin:0 0 16px 0; font-size:16px; line-height:24px; color:#404040;">
+    <p style="margin:0 0 16px 0; font-size:16px; line-height:24px; color:#A7AFAC;">
       Hola, ${fullName}.
     </p>
-    <p style="margin:0 0 32px 0; font-size:16px; line-height:24px; color:#404040;">
+    <p style="margin:0 0 32px 0; font-size:16px; line-height:24px; color:#A7AFAC;">
       Tu cuenta de administrador ha sido creada exitosamente. A continuación, te compartimos tus credenciales de acceso para que puedas ingresar al panel de control.
     </p>
     
     <!-- Credentials Box -->
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#fafafa; border:1px solid #e5e5e5; border-radius:12px; margin-bottom:32px;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#121416; border:1px solid #30383A; border-radius:12px; margin-bottom:32px;">
       <tr>
         <td style="padding:24px;">
-          <p style="margin:0 0 4px 0; font-size:13px; color:#525252; text-transform:uppercase; letter-spacing:0.05em; font-weight:600;">Usuario / Email</p>
-          <p style="margin:0 0 16px 0; font-size:16px; font-weight:600; color:#171717;">${userEmail}</p>
+          <p style="margin:0 0 4px 0; font-size:13px; color:#747D79; text-transform:uppercase; letter-spacing:0.05em; font-weight:600;">Usuario / Email</p>
+          <p style="margin:0 0 16px 0; font-size:16px; font-weight:600; color:#F5F7F6;">${userEmail}</p>
           
-          <p style="margin:0 0 4px 0; font-size:13px; color:#525252; text-transform:uppercase; letter-spacing:0.05em; font-weight:600;">Contraseña Temporal</p>
-          <p style="margin:0; font-size:18px; font-family:monospace; font-weight:700; color:#171717; letter-spacing:0.05em;">${temporaryPasswordSafe}</p>
+          <p style="margin:0 0 4px 0; font-size:13px; color:#747D79; text-transform:uppercase; letter-spacing:0.05em; font-weight:600;">Contraseña Temporal</p>
+          <p style="margin:0; font-size:18px; font-family:monospace; font-weight:700; color:#F5F7F6; letter-spacing:0.05em;">${temporaryPasswordSafe}</p>
         </td>
       </tr>
     </table>
     
     <!-- Alert Box -->
-    <div style="margin:0 0 32px 0; padding:16px; background-color:#fffbeb; border-radius:8px; border:1px solid #fde68a;">
-      <p style="margin:0; font-size:14px; font-weight:500; color:#b45309; line-height:20px;">
+    <div style="margin:0 0 32px 0; padding:16px; background-color:#121416; border-radius:8px; border:1px solid #f0a51b;">
+      <p style="margin:0; font-size:14px; font-weight:500; color:#f0a51b; line-height:20px;">
         Por razones de seguridad, te pedimos que cambies esta contraseña temporal la primera vez que inicies sesión.
       </p>
     </div>
     
     <!-- CTA Button -->
     <div style="margin:0 0 32px 0;">
-      <a href="${loginUrl}" class="btn" style="display:inline-block; background-color:#8b5cf6; color:#ffffff; font-size:16px; font-weight:600; text-decoration:none; padding:12px 24px; border-radius:8px;">
+      <a href="${loginUrl}" class="btn" style="display:inline-block; background-color:#22B982; color:#07110D; font-size:16px; font-weight:600; text-decoration:none; padding:12px 24px; border-radius:8px;">
         Ingresar al Panel
       </a>
     </div>
     
     <!-- Secondary Info -->
-    <p style="margin:0; font-size:14px; line-height:20px; color:#737373;">
+    <p style="margin:0; font-size:14px; line-height:20px; color:#747D79;">
       Si tenés algún problema para ingresar o no solicitaste esta cuenta, por favor respondé a este correo para que podamos ayudarte.
     </p>
   `;

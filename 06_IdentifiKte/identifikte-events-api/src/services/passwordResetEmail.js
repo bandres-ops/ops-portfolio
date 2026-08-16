@@ -46,43 +46,43 @@ const buildPasswordResetHtml = ({ user, token }) => {
 
   const content = `
     <!-- Email Title -->
-    <h2 style="margin:0 0 24px 0; font-size:24px; font-weight:700; color:#171717; letter-spacing:-0.5px;">
+    <h2 style="margin:0 0 24px 0; font-size:24px; font-weight:700; color:#F5F7F6; letter-spacing:-0.5px;">
       Restablecé tu contraseña
     </h2>
     
     <!-- Email Body -->
-    <p style="margin:0 0 16px 0; font-size:16px; line-height:24px; color:#404040;">
+    <p style="margin:0 0 16px 0; font-size:16px; line-height:24px; color:#A7AFAC;">
       Hola, ${fullName}.
     </p>
-    <p style="margin:0 0 32px 0; font-size:16px; line-height:24px; color:#404040;">
-      Recibimos una solicitud para crear una nueva contraseña para tu cuenta de IdentifiKte.
+    <p style="margin:0 0 32px 0; font-size:16px; line-height:24px; color:#A7AFAC;">
+      Recibimos una solicitud para crear una nueva contraseña para tu cuenta de Identifikte.
     </p>
     
     <!-- CTA Button -->
     <div style="margin:0 0 32px 0;">
-      <a href="${resetLink}" class="btn" style="display:inline-block; background-color:#8b5cf6; color:#ffffff; font-size:16px; font-weight:600; text-decoration:none; padding:12px 24px; border-radius:8px;">
+      <a href="${resetLink}" class="btn" style="display:inline-block; background-color:#22B982; color:#07110D; font-size:16px; font-weight:600; text-decoration:none; padding:12px 24px; border-radius:8px;">
         Crear nueva contraseña
       </a>
     </div>
     
     <!-- Alternative Link -->
-    <div style="margin:0 0 32px 0; padding:16px; background-color:#fafafa; border-radius:8px; border:1px solid #e5e5e5;">
-      <p style="margin:0 0 8px 0; font-size:13px; font-weight:600; color:#525252;">
+    <div style="margin:0 0 32px 0; padding:16px; background-color:#121416; border-radius:8px; border:1px solid #30383A;">
+      <p style="margin:0 0 8px 0; font-size:13px; font-weight:600; color:#A7AFAC;">
         O copiá y pegá este enlace en tu navegador:
       </p>
-      <p style="margin:0; font-size:13px; color:#3b82f6; word-break:break-all;">
-        <a href="${resetLink}" style="color:#3b82f6; text-decoration:underline;">${resetLink}</a>
+      <p style="margin:0; font-size:13px; color:#22B982; word-break:break-all;">
+        <a href="${resetLink}" style="color:#22B982; text-decoration:underline;">${resetLink}</a>
       </p>
     </div>
     
     <!-- Secondary Info -->
-    <p style="margin:0 0 16px 0; font-size:14px; line-height:20px; color:#737373;">
-      Este enlace vence en 30 minutos y solo puede usarse una vez.
+    <p style="margin:0 0 16px 0; font-size:14px; line-height:20px; color:#747D79;">
+      El enlace vence en 30 minutos y solo puede utilizarse una vez.
     </p>
     
     <!-- Security Info -->
-    <p style="margin:0; font-size:14px; line-height:20px; color:#737373;">
-      <strong>Seguridad:</strong> Si no solicitaste este cambio, podés ignorar este correo. Tu contraseña actual no se modificará.
+    <p style="margin:0; font-size:14px; line-height:20px; color:#747D79;">
+      Si no solicitaste este cambio, podés ignorar este correo. Tu contraseña actual no se modificará.
     </p>
   `;
 

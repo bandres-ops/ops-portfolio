@@ -121,40 +121,42 @@ const buildRegistrationQrEmailHtml = (payload) => {
       ${
         orgLogo 
         ? `<img src="${orgLogo}" alt="${orgName}" style="max-height:60px; max-width:150px; object-fit:contain; border-radius:8px;" />` 
-        : `<div style="display:inline-block; padding:6px 12px; background-color:#fafafa; border:1px solid #e5e5e5; border-radius:16px; font-size:12px; font-weight:600; color:#525252; text-transform:uppercase; letter-spacing:1px;">
+        : `<div style="display:inline-block; padding:6px 12px; background-color:#121416; border:1px solid #30383A; border-radius:16px; font-size:12px; font-weight:600; color:#A7AFAC; text-transform:uppercase; letter-spacing:1px;">
              ${orgName}
            </div>`
       }
     </div>
 
     <!-- Title & Intro -->
-    <h2 style="margin:0 0 16px 0; font-size:24px; font-weight:700; color:#171717; letter-spacing:-0.5px; text-align:center;">
+    <h2 style="margin:0 0 16px 0; font-size:24px; font-weight:700; color:#F5F7F6; letter-spacing:-0.5px; text-align:center;">
       ¡${eventName} está confirmado! 🎉
     </h2>
-    <p style="margin:0 0 32px 0; font-size:16px; line-height:24px; color:#404040; text-align:center;">
+    <p style="margin:0 0 32px 0; font-size:16px; line-height:24px; color:#A7AFAC; text-align:center;">
       Hola, ${fullName}. Tenemos guardado tu lugar. Acá tenés tu entrada oficial para ingresar al evento.
     </p>
 
-      <div style="padding:20px; background-color:#f9fafb; border-bottom:1px solid #e5e7eb;">
-        <p style="margin:0 0 4px 0; font-size:12px; text-transform:uppercase; letter-spacing:0.05em; font-weight:600; color:#6b7280;">Evento</p>
-        <p style="margin:0; font-size:18px; font-weight:700; color:#111827;">${eventName}</p>
+    <!-- Event Info Box -->
+    <div style="margin:0 0 32px 0; border:1px solid #30383A; border-radius:12px; background-color:#1A1E1F; overflow:hidden;">
+      <div style="padding:20px; background-color:#121416; border-bottom:1px solid #30383A;">
+        <p style="margin:0 0 4px 0; font-size:12px; text-transform:uppercase; letter-spacing:0.05em; font-weight:600; color:#747D79;">Evento</p>
+        <p style="margin:0; font-size:18px; font-weight:700; color:#F5F7F6;">${eventName}</p>
       </div>
       <div style="padding:20px;">
-        <p style="margin:0 0 12px 0; font-size:14px; line-height:20px; color:#374151;">
-          <strong style="color:#111827;">Fecha:</strong> ${eventDates}
+        <p style="margin:0 0 12px 0; font-size:14px; line-height:20px; color:#A7AFAC;">
+          <strong style="color:#F5F7F6;">Fecha:</strong> ${eventDates}
         </p>
-        <p style="margin:0; font-size:14px; line-height:20px; color:#374151;">
-          <strong style="color:#111827;">Ubicación:</strong> ${eventLocation}
+        <p style="margin:0; font-size:14px; line-height:20px; color:#A7AFAC;">
+          <strong style="color:#F5F7F6;">Ubicación:</strong> ${eventLocation}
         </p>
       </div>
     </div>
 
     <!-- QR Code Box -->
     <div style="margin:0 0 32px 0; text-align:center;">
-      <div style="display:inline-block; padding:16px; background-color:#ffffff; border:1px solid #e5e7eb; border-radius:16px; box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);">
+      <div style="display:inline-block; padding:16px; background-color:#ffffff; border:1px solid #30383A; border-radius:16px; box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);">
         <img src="cid:${QR_EMAIL_CID}" alt="Código QR de acceso para ${fullName}" width="280" height="280" style="display:block; width:280px; height:280px; border-radius:12px;" />
       </div>
-      <p style="margin:16px 0 0 0; font-size:13px; color:#6b7280;">
+      <p style="margin:16px 0 0 0; font-size:13px; color:#747D79;">
         Presentá este código QR en la entrada del evento.
       </p>
     </div>
@@ -163,17 +165,17 @@ const buildRegistrationQrEmailHtml = (payload) => {
     ${hasPassword ? `
     <div style="margin:0 0 32px 0; text-align:center;">
       ${magicToken 
-        ? `<a href="${frontendUrl}/magic-login?token=${magicToken}" class="btn" style="display:inline-block; background-color:#8b5cf6; color:#ffffff; font-size:15px; font-weight:600; text-decoration:none; padding:12px 24px; border-radius:8px;">Abrir Billetera Mágicamente</a>` 
-        : frontendUrl ? `<a href="${frontendUrl}/wallet" class="btn" style="display:inline-block; background-color:#8b5cf6; color:#ffffff; font-size:15px; font-weight:600; text-decoration:none; padding:12px 24px; border-radius:8px;">Ver en la Billetera</a>` : ''}
+        ? `<a href="${frontendUrl}/magic-login?token=${magicToken}" class="btn" style="display:inline-block; background-color:#22B982; color:#07110D; font-size:15px; font-weight:600; text-decoration:none; padding:12px 24px; border-radius:8px;">Abrir Billetera Mágicamente</a>` 
+        : frontendUrl ? `<a href="${frontendUrl}/wallet" class="btn" style="display:inline-block; background-color:#22B982; color:#07110D; font-size:15px; font-weight:600; text-decoration:none; padding:12px 24px; border-radius:8px;">Ver en la Billetera</a>` : ''}
     </div>
-    <div style="margin:0 0 32px 0; font-size:14px; line-height:22px; color:#525252; text-align:center; padding:16px; background-color:#fafafa; border-radius:8px;">
+    <div style="margin:0 0 32px 0; font-size:14px; line-height:22px; color:#A7AFAC; text-align:center; padding:16px; background-color:#121416; border-radius:8px;">
       <strong>Nota:</strong> No es estrictamente necesario que uses la aplicación, pero te resultará mucho más cómodo para guardar tu QR y gestionar tu acreditación.
-      ${frontendUrl ? `<br/><br/>Si preferís usar la web, podés entrar acá: <a href="${frontendUrl}" style="color:#3b82f6; text-decoration:underline;">${frontendUrl}</a>` : ''}
+      ${frontendUrl ? `<br/><br/>Si preferís usar la web, podés entrar acá: <a href="${frontendUrl}" style="color:#22B982; text-decoration:underline;">${frontendUrl}</a>` : ''}
     </div>
     ` : ''}
 
     <!-- Help / Contact -->
-    <div style="margin:0; padding-top:24px; border-top:1px solid #e5e5e5; font-size:14px; line-height:20px; color:#737373; text-align:center;">
+    <div style="margin:0; padding-top:24px; border-top:1px solid #30383A; font-size:14px; line-height:20px; color:#747D79; text-align:center;">
       ¿Tenés problemas con tu entrada? Comunícate a <strong>${orgContactEmail}</strong> y nuestro equipo te ayudará.
     </div>
   `;

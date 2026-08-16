@@ -55,26 +55,26 @@ const sendEventReminderEmail = async (payload) => {
 
     const innerHtml = `
       <!-- Email Title -->
-      <h2 style="margin:0 0 24px 0; font-size:24px; font-weight:700; color:#171717; letter-spacing:-0.5px;">
+      <h2 style="margin:0 0 24px 0; font-size:24px; font-weight:700; color:#F5F7F6; letter-spacing:-0.5px;">
         ¡Tu evento ${timeText}!
       </h2>
       
       <!-- Email Body -->
-      <p style="margin:0 0 32px 0; font-size:16px; line-height:24px; color:#404040;">
+      <p style="margin:0 0 32px 0; font-size:16px; line-height:24px; color:#A7AFAC;">
         Hola, te recordamos que tu evento <strong>${escapeHtml(eventName)}</strong> está muy cerca. Preparate para disfrutarlo al máximo.
       </p>
 
       <!-- Event Details Box -->
-      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#fafafa; border:1px solid #e5e5e5; border-radius:12px; margin-bottom:32px;">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#121416; border:1px solid #30383A; border-radius:12px; margin-bottom:32px;">
         <tr>
           <td style="padding:16px 20px;">
-            <h3 style="margin:0 0 12px 0; font-size:14px; color:#171717; text-transform:uppercase; letter-spacing:0.05em; font-weight:700;">Detalles del Evento</h3>
+            <h3 style="margin:0 0 12px 0; font-size:14px; color:#F5F7F6; text-transform:uppercase; letter-spacing:0.05em; font-weight:700;">Detalles del Evento</h3>
             
-            <p style="margin:0 0 8px 0; font-size:14px; line-height:20px; color:#404040;">
-              <strong>📅 Fecha:</strong> ${formattedDate}
+            <p style="margin:0 0 8px 0; font-size:14px; line-height:20px; color:#A7AFAC;">
+              <strong style="color:#F5F7F6;">📅 Fecha:</strong> ${formattedDate}
             </p>
-            <p style="margin:0; font-size:14px; line-height:20px; color:#404040;">
-              <strong>📍 Ubicación:</strong> ${formattedLocation}
+            <p style="margin:0; font-size:14px; line-height:20px; color:#A7AFAC;">
+              <strong style="color:#F5F7F6;">📍 Ubicación:</strong> ${formattedLocation}
             </p>
           </td>
         </tr>
@@ -82,10 +82,10 @@ const sendEventReminderEmail = async (payload) => {
 
       <!-- CTA Button -->
       <div style="margin:0 0 32px 0; text-align:center;">
-        <p style="margin:0 0 16px 0; font-size:15px; color:#525252;">
+        <p style="margin:0 0 16px 0; font-size:15px; color:#747D79;">
           Recordá llevar tu entrada digital (Código QR) en tu celular para ingresar.
         </p>
-        <a href="${walletLink}" class="btn" style="display:inline-block; background-color:#8b5cf6; color:#ffffff; font-size:16px; font-weight:600; text-decoration:none; padding:12px 24px; border-radius:8px;">
+        <a href="${walletLink}" class="btn" style="display:inline-block; background-color:#22B982; color:#07110D; font-size:16px; font-weight:600; text-decoration:none; padding:12px 24px; border-radius:8px;">
           Ver mi entrada
         </a>
       </div>

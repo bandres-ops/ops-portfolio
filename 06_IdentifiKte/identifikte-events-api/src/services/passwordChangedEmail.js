@@ -40,39 +40,39 @@ const buildPasswordChangedHtml = ({ user }) => {
 
   const content = `
     <!-- Email Title -->
-    <h2 style="margin:0 0 24px 0; font-size:24px; font-weight:700; color:#171717; letter-spacing:-0.5px;">
+    <h2 style="margin:0 0 24px 0; font-size:24px; font-weight:700; color:#F5F7F6; letter-spacing:-0.5px;">
       Contraseña actualizada
     </h2>
     
     <!-- Email Body -->
-    <p style="margin:0 0 16px 0; font-size:16px; line-height:24px; color:#404040;">
+    <p style="margin:0 0 16px 0; font-size:16px; line-height:24px; color:#A7AFAC;">
       Hola, ${fullName}.
     </p>
-    <p style="margin:0 0 16px 0; font-size:16px; line-height:24px; color:#404040;">
+    <p style="margin:0 0 16px 0; font-size:16px; line-height:24px; color:#A7AFAC;">
       Te informamos que la contraseña de tu cuenta en IdentifiKte ha sido modificada con éxito.
     </p>
-    <p style="margin:0 0 32px 0; font-size:16px; line-height:24px; color:#404040;">
+    <p style="margin:0 0 32px 0; font-size:16px; line-height:24px; color:#A7AFAC;">
       Por tu seguridad, hemos cerrado todas tus otras sesiones activas en otros dispositivos.
     </p>
     
     <!-- Success Alert -->
-    <div style="margin:0 0 32px 0; padding:16px; background-color:#ecfdf5; border-radius:8px; border:1px solid #10b981;">
-      <p style="margin:0; font-size:14px; font-weight:500; color:#065f46; line-height:20px;">
+    <div style="margin:0 0 32px 0; padding:16px; background-color:#121416; border-radius:8px; border:1px solid #22B982;">
+      <p style="margin:0; font-size:14px; font-weight:500; color:#22B982; line-height:20px;">
         Si realizaste este cambio, no necesitas hacer nada más.
       </p>
     </div>
     
     <!-- Security Info -->
-    <p style="margin:0 0 8px 0; font-size:14px; font-weight:600; color:#525252;">
+    <p style="margin:0 0 8px 0; font-size:14px; font-weight:600; color:#A7AFAC;">
       ¿No fuiste vos?
     </p>
-    <p style="margin:0 0 24px 0; font-size:14px; line-height:20px; color:#737373;">
+    <p style="margin:0 0 24px 0; font-size:14px; line-height:20px; color:#747D79;">
       Si no autorizaste este cambio, por favor ingresa a la plataforma y restablece tu contraseña inmediatamente.
     </p>
     
     <!-- CTA Button -->
     <div style="margin:0;">
-      <a href="${loginUrl}" class="btn" style="display:inline-block; background-color:#171717; color:#ffffff; font-size:15px; font-weight:600; text-decoration:none; padding:10px 20px; border-radius:8px;">
+      <a href="${loginUrl}" class="btn" style="display:inline-block; background-color:#22B982; color:#07110D; font-size:15px; font-weight:600; text-decoration:none; padding:10px 20px; border-radius:8px;">
         Ir a IdentifiKte
       </a>
     </div>

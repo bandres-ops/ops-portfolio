@@ -998,7 +998,7 @@ export default function PublicEventPage() {
           <span className="hidden sm:inline">•</span>
           <button onClick={() => setLegalModal({ isOpen: true, tab: 'privacy' })} className="hover:text-text-secondary transition-colors">Política de Privacidad</button>
         </div>
-        <p className="uppercase">Potenciado por <strong className="text-text-secondary tracking-wider"><BrandLogo /></strong></p>
+        <p className="uppercase">Potenciado por <strong className="text-text-secondary tracking-wider">Identifikte</strong></p>
       </footer>
       
       <LegalModal 

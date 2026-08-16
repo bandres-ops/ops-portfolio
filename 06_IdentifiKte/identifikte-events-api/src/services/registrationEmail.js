@@ -174,10 +174,6 @@ const buildRegistrationQrEmailHtml = (payload) => {
     </div>
     ` : ''}
 
-    <!-- Help / Contact -->
-    <div style="margin:0; padding-top:24px; border-top:1px solid #30383A; font-size:14px; line-height:20px; color:#747D79; text-align:center;">
-      ¿Tenés problemas con tu entrada? Comunícate a <strong>${orgContactEmail}</strong> y nuestro equipo te ayudará.
-    </div>
   `;
 
   return wrapEmailHtml({

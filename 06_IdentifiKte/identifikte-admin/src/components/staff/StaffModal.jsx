@@ -43,7 +43,7 @@ const ROLE_DESCRIPTIONS = {
   }
 };
 
-export default function StaffModal({ isOpen, onClose, onSubmit, initialData = null, isEdit = false }) {
+export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword, initialData = null, isEdit = false }) {
   const toast = useToast();
   const { user } = useAuth();
   
@@ -141,6 +141,32 @@ export default function StaffModal({ isOpen, onClose, onSubmit, initialData = nu
     }
   };
 
+  const handleResetPassword = async () => {
+    if (!initialData?.id || !onResetPassword) return;
+    
+    if (!window.confirm(`¿Estás seguro que deseas restablecer la contraseña de ${initialData.full_name}? Se generará una nueva contraseña temporal.`)) {
+      return;
+    }
+
+    setLoading(true);
+    setSubmitError('');
+    try {
+      const response = await onResetPassword(initialData.id);
+      setSuccessData({
+        email: initialData.email,
+        password: response?.credentials?.temporaryPassword || response?.data?.credentials?.temporaryPassword,
+        isReset: true
+      });
+      toast.success('Contraseña restablecida correctamente.');
+    } catch (err) {
+      const msg = err.response?.data?.error?.message || 'Error al restablecer la contraseña.';
+      setSubmitError(msg);
+      toast.error(msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Calculations for Access Summary
   const defaultPerms = DEFAULT_ROLE_PERMISSIONS[role] || {};
   const activeCount = Object.values(permissions).filter(Boolean).length;
@@ -179,9 +205,11 @@ export default function StaffModal({ isOpen, onClose, onSubmit, initialData = nu
           <div className="w-20 h-20 bg-semantic-success/10 text-success rounded-full flex items-center justify-center mb-4">
             <CheckCircle2 size={40} />
           </div>
-          <h3 className="text-2xl font-bold text-text-primary mb-2">Staff creado con éxito</h3>
+          <h3 className="text-2xl font-bold text-text-primary mb-2">
+            {successData.isReset ? 'Contraseña restablecida' : 'Staff creado con éxito'}
+          </h3>
           <p className="text-sm text-text-secondary max-w-md text-center mb-8">
-            Comparte estas credenciales temporales con el nuevo miembro del staff para que pueda acceder a la aplicación móvil.
+            Comparte estas credenciales temporales con el miembro del staff para que pueda acceder a la aplicación.
           </p>
           
           <div className="w-full max-w-md bg-surface-elevated border border-border rounded-xl p-6 mb-8 shadow-sm">
@@ -268,7 +296,23 @@ export default function StaffModal({ isOpen, onClose, onSubmit, initialData = nu
                       {errors.email ? (
                         <span className="text-xs text-danger">{errors.email}</span>
                       ) : (
-                        isEdit && <span className="text-xs text-text-muted">El correo no se puede modificar.</span>
+                        isEdit && (
+                          <div className="flex flex-col gap-2">
+                            <span className="text-xs text-text-muted">El correo no se puede modificar.</span>
+                            <div className="pt-2 border-t border-border mt-1">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={handleResetPassword}
+                                disabled={loading}
+                                className="w-full mt-1 border-warning/30 text-warning hover:bg-warning/10"
+                              >
+                                Restablecer contraseña
+                              </Button>
+                            </div>
+                          </div>
+                        )
                       )}
                     </div>
                   </div>

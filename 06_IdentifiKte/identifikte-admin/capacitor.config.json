@@ -4,10 +4,10 @@
   "webDir": "dist",
   "bundledWebRuntime": false,
   "server": {
-    "url": "https://identifikte.app",
+    "url": "https://admin.identifikte.app",
     "cleartext": true,
     "allowNavigation": [
-      "identifikte.app",
+      "admin.identifikte.app",
       "*.identifikte.app"
     ]
   }

@@ -652,7 +652,7 @@ const faqs = [
       <div class="bg-background px-8 lg:px-16 pt-24 pb-16 border-b border-white/5 reveal">
         <div class="max-w-[1400px] mx-auto">
           <div class="text-brand text-xs font-bold uppercase tracking-[0.2em] mb-6 border-l-2 border-brand pl-4">Escena 06 — Mapa operativo</div>
-          <h2 class="text-[clamp(3rem,7vw,7rem)] font-black leading-[0.92] uppercase text-white">
+          <h2 class="text-[clamp(2.5rem,7vw,7rem)] font-black leading-[0.92] uppercase text-white">
             CADA RUTA.<br/>
             <span class="text-white/20">CADA CHECKPOINT.</span>
           </h2>
@@ -660,9 +660,9 @@ const faqs = [
       </div>
 
       <!-- Mapa fullwidth con panel lateral -->
-      <div class="flex min-h-[680px] reveal">
+      <div class="flex flex-col lg:flex-row min-h-[680px] reveal">
         <!-- Panel lateral -->
-        <div class="w-80 shrink-0 bg-[#0a0c0e] border-r border-white/5 p-6 hidden lg:flex flex-col">
+        <div class="w-full lg:w-80 shrink-0 bg-[#0a0c0e] border-b lg:border-b-0 lg:border-r border-white/5 p-6 flex flex-col order-2 lg:order-1">
           <div class="flex items-center justify-between mb-6">
             <h3 class="text-white font-black text-sm uppercase tracking-wider">Ruta Principal</h3>
             <div class="flex items-center gap-2 text-[10px] font-bold text-brand bg-brand/10 border border-brand/20 px-2 py-1 rounded-full uppercase tracking-wider">
@@ -729,7 +729,7 @@ const faqs = [
         </div>
 
         <!-- Mapa cartográfico -->
-        <div class="flex-1 relative" style="background-image: url('/dark-map-bg.jpg'); background-size: cover; background-position: center;">
+        <div class="flex-1 w-full min-h-[400px] lg:min-h-0 relative order-1 lg:order-2" style="background-image: url('/dark-map-bg.jpg'); background-size: cover; background-position: center;">
           <div class="absolute inset-0 bg-black/55"></div>
 
           <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 1000 680" preserveAspectRatio="none">

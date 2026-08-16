@@ -325,15 +325,17 @@ const requestPasswordReset = async (req, res, next) => {
                   token_hash,
                   expires_at,
                   requested_ip,
-                  requested_user_agent
+                  requested_user_agent,
+                  organization_id
                 )
-                VALUES ($1, $2, $3, $4, $5)`,
+                VALUES ($1, $2, $3, $4, $5, $6)`,
                 [
                   user.id,
                   tokenHash,
                   expiresAt,
                   requestContext.ipAddress,
                   requestContext.userAgent,
+                  user.organization_id || '00000000-0000-0000-0000-000000000001'
                 ]
               );
 

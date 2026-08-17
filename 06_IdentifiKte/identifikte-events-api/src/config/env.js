@@ -255,8 +255,14 @@ const corsOptions = {
       return callback(null, true);
     }
 
-    return callback(new Error(`CORS origin not allowed: ${origin}`));
+    // Log the rejection for debugging instead of throwing a generic Error
+    // that the errorHandler converts into a confusing 500.
+    console.warn(
+      `[CORS] Rejected origin: ${origin} | Allowed: ${Array.from(allowedOrigins).join(', ')}`
+    );
+    return callback(null, false);
   },
+
   methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
   credentials: true,
   exposedHeaders: ['Content-Disposition'],

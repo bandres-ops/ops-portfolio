@@ -9,12 +9,6 @@ import Footer from '../components/Footer.astro';
   <main class="flex-1 overflow-x-hidden pt-32 pb-24 bg-background min-h-screen">
     <div class="max-w-4xl mx-auto px-6 lg:px-12">
       
-      <div class="bg-yellow-500/10 border border-yellow-500/30 p-6 rounded-xl mb-12">
-        <p class="text-sm text-yellow-500 font-semibold">
-          IMPORTANTE: Este documento es un BORRADOR sujeto a revisión legal. No constituye asesoramiento legal definitivo y debe ser validado por un abogado especializado en protección de datos antes de operar comercialmente.
-        </p>
-      </div>
-
       <div class="flex items-center gap-4 mb-12">
         <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#22b982" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"></path>
@@ -23,12 +17,14 @@ import Footer from '../components/Footer.astro';
       </div>
 
       <div class="prose prose-invert max-w-none text-white/60 prose-h2:text-white prose-strong:text-white prose-a:text-brand hover:prose-a:text-brand/80">
-        <p><strong>Última actualización:</strong> 13 de agosto de 2026</p>
-        <p><strong>Versión:</strong> 1.0</p>
-        <p><strong>Estado:</strong> Borrador sujeto a revisión legal</p>
+        <p><strong>Última actualización:</strong> 17 de agosto de 2026</p>
+        <p><strong>Versión:</strong> 2.0</p>
+        <p><strong>Ámbito de aplicación:</strong> Argentina y América Latina.</p>
 
-        <h2 class="text-2xl font-bold mt-12 mb-6">1. Responsable del tratamiento</h2>
-        <p>Esta Política de Privacidad explica cómo Identifikte recopila, utiliza, conserva y protege datos personales a través de su plataforma, sitio web, aplicaciones y servicios relacionados.</p>
+        <p>En <strong>IdentifiKte</strong> (en adelante, "la Plataforma", "nosotros"), nos tomamos muy en serio la privacidad de sus datos personales. Esta Política describe cómo recopilamos, utilizamos, conservamos, compartimos y protegemos la información personal en estricto cumplimiento con la <strong>Ley N° 25.326 de Protección de los Datos Personales (Argentina)</strong> y legislaciones análogas de la región.</p>
+
+        <h2 class="text-2xl font-bold mt-12 mb-6">1. Responsable del Tratamiento</h2>
+        <p>Esta Política de Privacidad explica cómo Identifikte trata datos personales a través de su plataforma, sitio web, aplicaciones y servicios.</p>
         <p>El responsable del servicio es:</p>
         <ul class="list-disc pl-6 space-y-2 mt-4 mb-6">
           <li><strong>Razón social:</strong> [COMPLETAR POR IDENTIFIKTE]</li>
@@ -36,167 +32,68 @@ import Footer from '../components/Footer.astro';
           <li><strong>Domicilio legal:</strong> [COMPLETAR POR IDENTIFIKTE]</li>
           <li><strong>Correo electrónico de privacidad:</strong> [COMPLETAR POR IDENTIFIKTE]</li>
         </ul>
-        <p>En adelante, dicha parte será denominada “Identifikte”.</p>
-        <p>Esta política se interpreta de acuerdo con la normativa aplicable en la jurisdicción correspondiente.</p>
+        <p>Para los datos de los <strong>Organizadores</strong>, IdentifiKte actúa como Responsable del Tratamiento.</p>
+        <p>Para los datos de los <strong>Asistentes y Staff</strong>, el Organizador del evento actúa como el Responsable del Tratamiento e IdentifiKte actúa únicamente como Encargado del Tratamiento (proveedor tecnológico) procesando los datos por cuenta y orden del Organizador.</p>
 
-        <h2 class="text-2xl font-bold mt-12 mb-6">2. A quién se aplica</h2>
-        <p>Esta Política de Privacidad se aplica a:</p>
-        <ul class="list-disc pl-6 space-y-2 mt-4 mb-6">
-          <li>Organizadores de eventos.</li>
-          <li>Titulares de workspaces.</li>
-          <li>Personas integrantes del Staff.</li>
-          <li>Asistentes y compradores.</li>
-          <li>Visitantes del sitio web.</li>
-          <li>Personas que contactan a Identifikte.</li>
-          <li>Usuarios de la plataforma y sus aplicaciones.</li>
-        </ul>
-        <p>Cuando un Organizador utiliza Identifikte para recopilar información de sus asistentes, el Organizador determina principalmente qué datos solicita y para qué los utiliza. En esos casos, el Organizador actúa como responsable de dichos datos e Identifikte los trata para prestar el servicio contratado.</p>
-        <p>Respecto de los datos de sus propios usuarios, cuentas, facturación, soporte, seguridad y funcionamiento técnico, Identifikte actúa como responsable del tratamiento.</p>
-
-        <h2 class="text-2xl font-bold mt-12 mb-6">3. Datos que recopilamos</h2>
+        <h2 class="text-2xl font-bold mt-12 mb-6">2. Datos que recopilamos</h2>
         
-        <h3 class="text-xl font-semibold mt-8 mb-4">3.1. Datos de Organizadores</h3>
-        <p>Podemos recopilar:</p>
-        <ul class="list-disc pl-6 space-y-2 mt-4 mb-6">
-          <li>Nombre y apellido.</li>
-          <li>Nombre de la organización.</li>
-          <li>Correo electrónico.</li>
-          <li>Número de teléfono.</li>
-          <li>Datos de facturación.</li>
-          <li>Información comercial necesaria para contratar el servicio.</li>
-          <li>Datos del workspace.</li>
-          <li>Credenciales de acceso.</li>
-          <li>Preferencias y configuraciones.</li>
-          <li>Historial de pagos y suscripciones.</li>
-          <li>Comunicaciones mantenidas con Identifikte.</li>
-        </ul>
-        <p>Las contraseñas no se almacenan en texto legible, sino mediante mecanismos de encriptación seguros.</p>
+        <h3 class="text-xl font-semibold mt-8 mb-4">2.1. Datos de Organizadores</h3>
+        <p>Recopilamos: Nombre, correo electrónico, datos de facturación, información comercial del evento, credenciales de acceso, dirección IP y logs de actividad.</p>
 
-        <h3 class="text-xl font-semibold mt-8 mb-4">3.2. Datos del Staff</h3>
-        <p>Podemos recopilar:</p>
-        <ul class="list-disc pl-6 space-y-2 mt-4 mb-6">
-          <li>Nombre.</li>
-          <li>Correo electrónico.</li>
-          <li>Rol o permisos dentro del workspace.</li>
-          <li>Registros de inicio de sesión.</li>
-          <li>Registros de actividad.</li>
-          <li>Registros técnicos de validación o escaneo de entradas.</li>
-          <li>Identificador del dispositivo utilizado, cuando resulte necesario para la seguridad.</li>
-        </ul>
+        <h3 class="text-xl font-semibold mt-8 mb-4">2.2. Datos de Asistentes y Compradores</h3>
+        <p>El Organizador puede solicitar (y nosotros procesar por su cuenta): Nombre, DNI/Pasaporte, correo electrónico, teléfono, tipo de entrada comprada, respuestas a formularios de inscripción personalizados, datos de pago (procesados por la pasarela) y registros de acceso físico al evento (escaneo QR).</p>
+        <p><strong>Principio de minimización:</strong> El Organizador se compromete a solicitar únicamente datos adecuados, pertinentes y no excesivos para la finalidad de su evento.</p>
 
-        <h3 class="text-xl font-semibold mt-8 mb-4">3.3. Datos de compradores y asistentes</h3>
-        <p>Según la configuración del evento, el Organizador puede solicitar:</p>
-        <ul class="list-disc pl-6 space-y-2 mt-4 mb-6">
-          <li>Nombre y apellido.</li>
-          <li>Correo electrónico.</li>
-          <li>Número de teléfono.</li>
-          <li>DNI u otro documento identificatorio.</li>
-          <li>Datos de contacto.</li>
-          <li>Información necesaria para la inscripción.</li>
-          <li>Categoría, equipo, grupo o tipo de entrada.</li>
-          <li>Datos de pago procesados por la pasarela correspondiente.</li>
-          <li>Código QR, entrada o comprobante.</li>
-          <li>Registro de ingreso al evento.</li>
-          <li>Respuestas a formularios creados por el Organizador.</li>
-        </ul>
-        <p>El Organizador debe solicitar únicamente datos adecuados, pertinentes y necesarios para la finalidad del evento.</p>
+        <h3 class="text-xl font-semibold mt-8 mb-4">2.3. Datos del Staff</h3>
+        <p>Recopilamos: Nombre, correo electrónico, rol en el evento, registros de sesión y actividad técnica de escaneo.</p>
 
-        <h3 class="text-xl font-semibold mt-8 mb-4">3.4. Datos técnicos</h3>
-        <p>Podemos recopilar automáticamente:</p>
+        <h2 class="text-2xl font-bold mt-12 mb-6">3. Finalidades del tratamiento (Por qué los recopilamos)</h2>
+        <p>Los datos se utilizan exclusivamente para:</p>
+        <ol class="list-decimal pl-6 space-y-2 mt-4 mb-6">
+          <li>Proveer el servicio de software para la gestión de cuentas, workspaces y eventos.</li>
+          <li>Procesar o coordinar la venta de entradas a través de proveedores de pago externos (ej. Mercado Pago).</li>
+          <li>Generar y enviar comunicaciones transaccionales (entradas QR, códigos, recuperación de contraseñas).</li>
+          <li>Garantizar el control de acceso y seguridad física del evento mediante validación de entradas.</li>
+          <li>Diagnosticar errores técnicos y prevenir el fraude o abuso de la plataforma.</li>
+        </ol>
+
+        <h2 class="text-2xl font-bold mt-12 mb-6">4. Conservación y Eliminación</h2>
+        <p>Conservaremos los datos personales únicamente durante el tiempo que sea razonablemente necesario para cumplir con las finalidades detalladas en esta Política, y conforme lo exija la normativa aplicable.</p>
         <ul class="list-disc pl-6 space-y-2 mt-4 mb-6">
-          <li>Dirección IP.</li>
-          <li>Tipo y versión del navegador.</li>
-          <li>Sistema operativo.</li>
-          <li>Tipo de dispositivo.</li>
-          <li>Identificadores técnicos.</li>
-          <li>Fecha y hora de acceso.</li>
-          <li>Páginas o funciones utilizadas.</li>
-          <li>Registros de errores.</li>
-          <li>Logs de seguridad y actividad.</li>
+          <li>Los <strong>datos de cuenta</strong> se conservarán mientras la organización mantenga su suscripción activa.</li>
+          <li><strong>Archivos PDF y Comprobantes:</strong> Los comprobantes, entradas (códigos QR) y PDFs generados se almacenan temporalmente para permitir su distribución, descarga y validación durante la vigencia del evento. Para garantizar el principio de minimización de datos, estos archivos y registros operativos de asistentes podrán ser eliminados de nuestros servidores treinta (30) días después de finalizado el evento, o antes si el Organizador así lo solicita mediante las herramientas de la plataforma.</li>
+          <li>Los logs técnicos y de seguridad se conservarán temporalmente para investigar fraudes e incidentes.</li>
         </ul>
 
-        <h3 class="text-xl font-semibold mt-8 mb-4">3.5. Cookies y tecnologías similares</h3>
-        <p>Identifikte podrá utilizar cookies o tecnologías similares para:</p>
+        <h2 class="text-2xl font-bold mt-12 mb-6">5. Compartición de Datos y Proveedores</h2>
+        <p>No vendemos, alquilamos ni comercializamos datos personales. Los datos pueden ser compartidos de forma estrictamente necesaria y segura con:</p>
         <ul class="list-disc pl-6 space-y-2 mt-4 mb-6">
-          <li>Mantener la sesión iniciada.</li>
-          <li>Recordar preferencias.</li>
-          <li>Proteger la plataforma.</li>
-          <li>Medir el uso del servicio.</li>
-          <li>Detectar errores y abusos.</li>
+          <li><strong>Procesadores de pago:</strong> (Ej. Mercado Pago) Para el procesamiento seguro de transacciones.</li>
+          <li><strong>Proveedores Cloud:</strong> (Ej. AWS, Render, Neon/PostgreSQL, Cloudflare) Para el alojamiento de bases de datos, distribución de red y seguridad.</li>
+          <li><strong>Proveedores de Email:</strong> (Ej. Resend) Para el envío de correos transaccionales.</li>
+          <li><strong>Autoridades competentes:</strong> Exclusivamente cuando exista una orden judicial o requerimiento legal válido.</li>
         </ul>
+        <p>Los datos pueden alojarse en servidores ubicados internacionalmente. Identifikte adopta medidas contractuales y técnicas (como cifrado en tránsito HTTPS/SSL, hash de contraseñas Bcrypt y Row-Level Security) para protegerlos.</p>
 
-        <h2 class="text-2xl font-bold mt-12 mb-6">4. Finalidades del tratamiento</h2>
-        <p>Utilizamos los datos personales para:</p>
+        <h2 class="text-2xl font-bold mt-12 mb-6">6. Derechos de las Personas Titulares</h2>
+        <p>Según la normativa vigente (Ley 25.326, Art. 14, 15 y 16), el titular de los datos tiene derecho a solicitar el <strong>acceso, rectificación, actualización y supresión</strong> de sus datos personales de forma gratuita en intervalos no inferiores a seis meses.</p>
         <ul class="list-disc pl-6 space-y-2 mt-4 mb-6">
-          <li>Crear y administrar cuentas y workspaces.</li>
-          <li>Gestionar eventos e inscripciones.</li>
-          <li>Procesar o coordinar pagos mediante proveedores externos.</li>
-          <li>Generar entradas, códigos QR y comprobantes PDF.</li>
-          <li>Enviar comunicaciones transaccionales.</li>
-          <li>Validar accesos y registrar ingresos.</li>
-          <li>Permitir al Organizador administrar su evento.</li>
-          <li>Gestionar usuarios y Staff.</li>
-          <li>Brindar atención y soporte.</li>
-          <li>Administrar suscripciones y facturación.</li>
-          <li>Prevenir fraude, abuso y accesos no autorizados.</li>
-          <li>Mantener la seguridad de la plataforma.</li>
-          <li>Realizar respaldos y recuperación operativa.</li>
-          <li>Diagnosticar errores y mejorar el servicio.</li>
-          <li>Cumplir obligaciones legales, regulatorias o requerimientos de autoridades competentes.</li>
+          <li><strong>Si usted es un Asistente:</strong> Deberá dirigir preferentemente su solicitud de eliminación o acceso al Organizador del evento, quien es el titular legal de esa base de datos. IdentifiKte colaborará tecnológicamente con el Organizador para efectuar la eliminación solicitada.</li>
+          <li><strong>Si usted es un Organizador:</strong> Puede ejercer sus derechos enviando un correo a <code>[EMAIL DE PRIVACIDAD A COMPLETAR]</code>.</li>
         </ul>
+        
+        <div class="bg-white/5 border border-white/10 p-6 rounded-xl mt-8 mb-8">
+          <h3 class="text-lg font-bold mb-2">Aviso Legal AAIP (Argentina)</h3>
+          <p class="text-sm italic">La AGENCIA DE ACCESO A LA INFORMACIÓN PÚBLICA, en su carácter de Órgano de Control de la Ley N° 25.326, tiene la atribución de atender las denuncias y reclamos que interpongan quienes resulten afectados en sus derechos por incumplimiento de las normas vigentes en materia de protección de datos personales.</p>
+        </div>
 
-        <h2 class="text-2xl font-bold mt-12 mb-6">5. Base y legitimidad del tratamiento</h2>
-        <p>El tratamiento podrá basarse, según el caso, en:</p>
-        <ul class="list-disc pl-6 space-y-2 mt-4 mb-6">
-          <li>El consentimiento de la persona titular.</li>
-          <li>La ejecución de un contrato o servicio solicitado.</li>
-          <li>El cumplimiento de obligaciones legales.</li>
-          <li>La protección de la seguridad de la plataforma.</li>
-          <li>El interés legítimo, cuando corresponda y no prevalezcan los derechos de la persona titular.</li>
-        </ul>
-
-        <h2 class="text-2xl font-bold mt-12 mb-6">6. Pagos</h2>
-        <p>Identifikte puede integrarse con proveedores externos de pago, como Mercado Pago u otros procesadores internacionales.</p>
-        <p>Identifikte no almacena datos completos de tarjetas de crédito o débito cuando el procesamiento se realiza directamente en la infraestructura de la pasarela.</p>
-        <p>El proveedor de pagos podrá recopilar y tratar información conforme a sus propios términos y políticas de privacidad.</p>
-
-        <h2 class="text-2xl font-bold mt-12 mb-6">7. Proveedores y terceros</h2>
-        <p>Podemos compartir los datos estrictamente necesarios con proveedores que prestan servicios tecnológicos u operativos, incluyendo:</p>
-        <ul class="list-disc pl-6 space-y-2 mt-4 mb-6">
-          <li><strong>Procesadores de pago:</strong> (ej. Mercado Pago, Stripe).</li>
-          <li><strong>Cloudflare:</strong> distribución, seguridad y protección de la infraestructura.</li>
-          <li><strong>Proveedores Cloud:</strong> (ej. AWS, Neon/PostgreSQL) alojamiento y bases de datos.</li>
-          <li><strong>Proveedores de Email:</strong> (ej. Resend, SendGrid) envío de emails transaccionales.</li>
-        </ul>
-
-        <h2 class="text-2xl font-bold mt-12 mb-6">8. Transferencias y alojamiento</h2>
-        <p>Los datos pueden alojarse o procesarse en servidores ubicados internacionalmente, dependiendo de los proveedores tecnológicos contratados.</p>
-        <p>Cuando existan transferencias internacionales, Identifikte adoptará las medidas contractuales, técnicas y organizativas exigibles por la normativa aplicable.</p>
-
-        <h2 class="text-2xl font-bold mt-12 mb-6">9. Conservación y eliminación</h2>
-        <p>Conservaremos los datos durante el tiempo necesario para cumplir las finalidades informadas, prestar el servicio, mantener la seguridad, resolver reclamos y cumplir obligaciones legales.</p>
-        <ul class="list-disc pl-6 space-y-2 mt-4 mb-6">
-          <li>Los datos de cuenta se conservarán mientras la cuenta permanezca activa.</li>
-          <li>Los logs técnicos y de seguridad se conservarán durante el tiempo razonablemente necesario para prevenir fraudes e investigar incidentes.</li>
-        </ul>
-
-        <h2 class="text-2xl font-bold mt-12 mb-6">10. Seguridad</h2>
-        <p>Identifikte implementa medidas técnicas y organizativas razonables, incluyendo cifrado HTTPS, protección de contraseñas, controles de acceso y respaldos regulares.</p>
-        <p>Ningún sistema conectado a Internet puede garantizar seguridad absoluta. El Organizador y su Staff también deben proteger sus credenciales y evitar compartir accesos.</p>
-
-        <h2 class="text-2xl font-bold mt-12 mb-6">11. Derechos de las personas titulares</h2>
-        <p>Las personas titulares tienen derecho a solicitar acceso, rectificación, actualización o supresión de sus datos.</p>
-        <p>Para ejercer estos derechos, deberá enviarse una solicitud a:</p>
-        <p><strong>Correo electrónico:</strong> [EMAIL DE PRIVACIDAD A COMPLETAR]</p>
-        <p>Los asistentes deberán dirigir preferentemente sus solicitudes al Organizador cuando los datos hayan sido recopilados para la gestión específica de un evento. Identifikte colaborará con el Organizador cuando corresponda.</p>
-
-        <h2 class="text-2xl font-bold mt-12 mb-6">12. Contacto</h2>
-        <p>Para consultas sobre privacidad, solicitudes de derechos o reclamos relacionados con datos personales:</p>
+        <h2 class="text-2xl font-bold mt-12 mb-6">7. Contacto</h2>
+        <p>Para consultas sobre privacidad, derechos de acceso o corrección:</p>
         <ul class="list-disc pl-6 space-y-2 mt-4 mb-6">
           <li><strong>Email:</strong> [EMAIL DE PRIVACIDAD A COMPLETAR]</li>
-          <li><strong>Domicilio:</strong> [DOMICILIO LEGAL A COMPLETAR]</li>
-          <li><strong>Razón social:</strong> [RAZÓN SOCIAL A COMPLETAR]</li>
+          <li><strong>Domicilio legal:</strong> [DOMICILIO A COMPLETAR]</li>
         </ul>
+        <p>Nos reservamos el derecho de modificar esta política. Cualquier cambio sustancial será notificado vía correo electrónico a los Organizadores.</p>
 
       </div>
     </div>

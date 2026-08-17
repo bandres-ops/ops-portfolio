@@ -9,12 +9,6 @@ import Footer from '../components/Footer.astro';
   <main class="flex-1 overflow-x-hidden pt-32 pb-24 bg-background min-h-screen">
     <div class="max-w-4xl mx-auto px-6 lg:px-12">
       
-      <div class="bg-yellow-500/10 border border-yellow-500/30 p-6 rounded-xl mb-12">
-        <p class="text-sm text-yellow-500 font-semibold">
-          IMPORTANTE: Este documento es un BORRADOR sujeto a revisión legal. No constituye asesoramiento legal definitivo y debe ser validado por un abogado antes de operar comercialmente.
-        </p>
-      </div>
-
       <div class="flex items-center gap-4 mb-12">
         <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#22b982" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
@@ -27,12 +21,12 @@ import Footer from '../components/Footer.astro';
       </div>
 
       <div class="prose prose-invert max-w-none text-white/60 prose-h2:text-white prose-strong:text-white prose-a:text-brand hover:prose-a:text-brand/80">
-        <p><strong>Última actualización:</strong> 13 de agosto de 2026</p>
-        <p><strong>Versión:</strong> 1.0</p>
-        <p><strong>Estado:</strong> Borrador sujeto a revisión legal</p>
+        <p><strong>Última actualización:</strong> 17 de agosto de 2026</p>
+        <p><strong>Versión:</strong> 2.0</p>
 
-        <h2 class="text-2xl font-bold mt-12 mb-6">1. Identificación del proveedor</h2>
-        <p>Estos Términos y Condiciones regulan el acceso y uso de la plataforma Identifikte, incluyendo su sitio web, aplicaciones, herramientas de gestión, servicios de inscripción, generación de entradas, códigos QR, validación de accesos, reportes y funcionalidades relacionadas.</p>
+        <p>Estos Términos y Condiciones ("T&C") regulan el acceso y uso general de la plataforma tecnológica <strong>IdentifiKte</strong> (incluyendo su sitio web, aplicaciones, herramientas de gestión de software as a service - SaaS, y servicios relacionados) por parte de cualquier usuario (Organizadores, Staff y Asistentes).</p>
+
+        <h2 class="text-2xl font-bold mt-12 mb-6">1. Identificación del Proveedor</h2>
         <p>El servicio es prestado por:</p>
         <ul class="list-disc pl-6 space-y-2 mt-4 mb-6">
           <li><strong>Razón social:</strong> [COMPLETAR POR IDENTIFIKTE]</li>
@@ -40,65 +34,58 @@ import Footer from '../components/Footer.astro';
           <li><strong>Domicilio legal:</strong> [COMPLETAR POR IDENTIFIKTE]</li>
           <li><strong>Correo electrónico:</strong> [COMPLETAR POR IDENTIFIKTE]</li>
         </ul>
-        <p>En adelante, dicha parte será denominada “Identifikte”.</p>
 
-        <h2 class="text-2xl font-bold mt-12 mb-6">2. Aceptación de los términos</h2>
-        <p>Al crear una cuenta, registrarse, crear un workspace, contratar un plan o utilizar Identifikte, el usuario declara haber leído y aceptado estos Términos y Condiciones, junto con la Política de Privacidad y cualquier condición particular aplicable al servicio contratado.</p>
-        <p>Si el usuario actúa en representación de una organización, declara contar con facultades suficientes para obligarla.</p>
+        <h2 class="text-2xl font-bold mt-12 mb-6">2. Aceptación y Cuentas</h2>
+        <p>Al crear una cuenta, registrarse, crear un workspace o utilizar Identifikte de cualquier forma, usted declara haber leído y aceptado estos T&C y nuestra Política de Privacidad.</p>
+        <p>El usuario es responsable de mantener la confidencialidad de sus credenciales de acceso y de todas las actividades que ocurran bajo su cuenta. IdentifiKte no se responsabiliza por accesos no autorizados resultantes de la negligencia del usuario.</p>
 
-        <h2 class="text-2xl font-bold mt-12 mb-6">3. Definiciones</h2>
+        <h2 class="text-2xl font-bold mt-12 mb-6">3. Naturaleza del Servicio y Responsabilidades</h2>
+        <p>IdentifiKte actúa EXCLUSIVAMENTE como proveedor de infraestructura tecnológica para la gestión de ventas de entradas, control de accesos y staff. <strong>No somos organizadores de eventos, productores, promotores ni vendedores directos de tickets.</strong></p>
+        <p>El <strong>Organizador</strong> es el único y exclusivo responsable de:</p>
         <ul class="list-disc pl-6 space-y-2 mt-4 mb-6">
-          <li><strong>Plataforma:</strong> el software, sitio web, aplicaciones, servicios y herramientas de Identifikte.</li>
-          <li><strong>Organizador:</strong> la persona humana o jurídica que crea, administra o publica un evento.</li>
-          <li><strong>Workspace:</strong> el espacio de trabajo asociado a una organización.</li>
-          <li><strong>Staff:</strong> las personas autorizadas por el Organizador para colaborar.</li>
-          <li><strong>Asistente:</strong> la persona que se registra o compra una entrada.</li>
-          <li><strong>Pasarela de pagos:</strong> el proveedor externo que procesa los pagos.</li>
+          <li>La legalidad, existencia, seguridad y realización del evento.</li>
+          <li>La relación comercial y contractual con los Asistentes.</li>
+          <li>La emisión de comprobantes, facturas o documentación fiscal que corresponda.</li>
+          <li>El cumplimiento de obligaciones fiscales, impositivas y laborales propias.</li>
+          <li>La gestión de cancelaciones y reembolsos de entradas.</li>
         </ul>
 
-        <h2 class="text-2xl font-bold mt-12 mb-6">4. Responsabilidades del Organizador</h2>
-        <p>El Organizador es el único responsable de:</p>
+        <h2 class="text-2xl font-bold mt-12 mb-6">4. Usos Prohibidos y Suspensión de Cuentas</h2>
+        <p>Queda estrictamente prohibido utilizar IdentifiKte para:</p>
         <ul class="list-disc pl-6 space-y-2 mt-4 mb-6">
-          <li>La legalidad, existencia y características del evento.</li>
-          <li>La relación comercial con los asistentes.</li>
-          <li>La emisión de comprobantes o documentación que corresponda.</li>
-          <li>La gestión de cancelaciones y reembolsos.</li>
-          <li>El cumplimiento de obligaciones fiscales, impositivas, laborales y regulatorias.</li>
-          <li>La licitud de los datos personales que cargue o solicite.</li>
+          <li>Vender entradas para eventos ilegales, fraudulentos, engañosos o que promuevan la violencia, el odio o vulneren derechos de terceros.</li>
+          <li>Realizar ataques de denegación de servicio, intentos de inyección de código, suplantación de identidad (phishing) o uso malicioso de la API.</li>
+          <li>El envío de SPAM o correos no solicitados que violen las políticas de nuestros proveedores.</li>
         </ul>
-        <p>Identifikte presta una herramienta tecnológica y no actúa como organizador, productor, promotor ni garante de la realización del evento.</p>
+        <div class="bg-white/5 border border-white/10 p-6 rounded-xl mt-8 mb-8">
+          <p><strong>Suspensión:</strong> IdentifiKte se reserva el derecho de suspender, limitar o dar de baja unilateralmente, de forma temporal o permanente y sin previo aviso, cualquier cuenta (de Organizador, Staff o Asistente) que viole estos Términos y Condiciones, sin que ello genere derecho a reclamo o indemnización alguna.</p>
+        </div>
 
-        <h2 class="text-2xl font-bold mt-12 mb-6">5. Pagos, comisiones y facturación</h2>
-        <p>Identifikte podrá cobrar una comisión de plataforma por cada inscripción o venta procesada. El porcentaje aplicable será el informado para el plan seleccionado o el acordado por escrito.</p>
-        <p>La comisión de Identifikte es independiente de las comisiones de la pasarela de pagos (ej. Mercado Pago), impuestos o cargos bancarios.</p>
-
-        <h2 class="text-2xl font-bold mt-12 mb-6">6. Cancelaciones y reembolsos</h2>
-        <p>El Organizador deberá informar claramente a los asistentes las condiciones de cancelación, modificación y reembolso de su evento. El Organizador es responsable de gestionar la devolución de fondos.</p>
-        <p>Identifikte no garantiza la devolución de fondos si estos fueron procesados y acreditados por una pasarela externa.</p>
-
-        <h2 class="text-2xl font-bold mt-12 mb-6">7. Usos prohibidos</h2>
-        <p>Está prohibido utilizar Identifikte para:</p>
+        <h2 class="text-2xl font-bold mt-12 mb-6">5. Pagos y Cancelaciones</h2>
         <ul class="list-disc pl-6 space-y-2 mt-4 mb-6">
-          <li>Eventos ilegales o que infrinjan derechos de terceros.</li>
-          <li>Fraudes, estafas o actividades engañosas.</li>
-          <li>Suplantación de identidad o phishing.</li>
-          <li>Acceso no autorizado a cuentas o ingeniería inversa.</li>
+          <li><strong>Comisiones:</strong> Identifikte podrá cobrar una comisión por el uso de la plataforma, que será la acordada en el plan seleccionado. Dicha comisión es independiente de los cargos de la pasarela de pagos (ej. Mercado Pago).</li>
+          <li><strong>Cancelación del servicio (SaaS):</strong> El Organizador puede cancelar su suscripción a IdentifiKte en cualquier momento desde su panel de control.</li>
+          <li><strong>Cancelación de Eventos:</strong> El Organizador debe informar claramente a los Asistentes sus propias políticas de reembolso. IdentifiKte no garantiza la devolución de fondos pagados a través de pasarelas de pago externas.</li>
         </ul>
 
-        <h2 class="text-2xl font-bold mt-12 mb-6">8. Propiedad intelectual</h2>
-        <p>La marca Identifikte, sus logotipos, diseños, textos, código y algoritmos pertenecen a Identifikte.</p>
-        <p>El Organizador conserva la propiedad sobre la información de su organización, los datos de sus eventos y los datos de sus asistentes, otorgando a Identifikte una licencia limitada para procesar dichos contenidos con el fin de prestar el servicio.</p>
+        <h2 class="text-2xl font-bold mt-12 mb-6">6. Disponibilidad del Servicio (Uptime)</h2>
+        <p>IdentifiKte realiza sus mejores esfuerzos para mantener la plataforma disponible de forma continua. Sin embargo, no garantiza un 100% de disponibilidad (uptime) ininterrumpida. El servicio puede sufrir interrupciones por mantenimiento programado, actualizaciones, fallas en proveedores de infraestructura en la nube (ej. AWS, Cloudflare) o cortes de red ajenos a nuestro control.</p>
 
-        <h2 class="text-2xl font-bold mt-12 mb-6">9. Limitación de responsabilidad</h2>
-        <p>Identifikte no será responsable por la realización del evento, la conducta del Organizador o asistentes, fallas de proveedores externos, ni lucro cesante derivado de la suspensión del servicio.</p>
+        <h2 class="text-2xl font-bold mt-12 mb-6">7. Propiedad Intelectual</h2>
+        <p>El código fuente, diseño, logotipos, algoritmos, bases de datos e interfaz de IdentifiKte son propiedad exclusiva de IdentifiKte. Se prohíbe terminantemente su ingeniería inversa, copia, alteración o distribución no autorizada.</p>
+        <p>El Organizador conserva en todo momento la titularidad sobre la información, bases de datos de sus Asistentes y contenido de sus propios eventos.</p>
 
-        <h2 class="text-2xl font-bold mt-12 mb-6">10. Jurisdicción y Contacto</h2>
-        <p>Estos términos se regirán por las leyes de <strong>[JURISDICCIÓN A COMPLETAR]</strong>.</p>
-        <p>Para consultas legales, el usuario podrá contactar a Identifikte mediante:</p>
+        <h2 class="text-2xl font-bold mt-12 mb-6">8. Limitación de Responsabilidad</h2>
+        <p>Salvo en casos de dolo comprobado por nuestra parte, IdentifiKte no asume responsabilidad alguna ni deberá indemnizar por:</p>
         <ul class="list-disc pl-6 space-y-2 mt-4 mb-6">
-          <li><strong>Email:</strong> [EMAIL A COMPLETAR POR IDENTIFIKTE]</li>
-          <li><strong>Domicilio:</strong> [DOMICILIO A COMPLETAR POR IDENTIFIKTE]</li>
+          <li>La cancelación, modificación o reprogramación de los eventos creados por los Organizadores.</li>
+          <li>Daños directos, indirectos, lucro cesante o pérdida de datos derivados del uso o imposibilidad de uso de la plataforma.</li>
+          <li>Fallos en pasarelas de pago de terceros.</li>
         </ul>
+
+        <h2 class="text-2xl font-bold mt-12 mb-6">9. Jurisdicción</h2>
+        <p>Para cualquier controversia legal derivada del uso de la plataforma, las partes se someten a la jurisdicción de los Tribunales Ordinarios de <strong>[JURISDICCIÓN A COMPLETAR, Ej. la Ciudad Autónoma de Buenos Aires]</strong>, Argentina, renunciando a cualquier otro fuero.</p>
+
       </div>
     </div>
   </main>

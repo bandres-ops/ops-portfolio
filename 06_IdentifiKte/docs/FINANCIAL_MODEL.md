@@ -14,11 +14,16 @@ Para realizar proyecciones realistas, asumiremos el siguiente "Cliente Promedio"
 * **Emails enviados:** 1,500 correos/mes (Tickets QR, Invitaciones de Staff, Reseteo de passwords).
 * **Almacenamiento (S3/R2):** 2 GB/mes (Logos de eventos, flyers, comprobantes).
 
-### 1.1 Modelo de Ingresos Propuesto (Pricing)
-Para SaaS B2B en Latinoamérica, un modelo de suscripción fija + comisión transaccional (Fee) resulta ser el más rentable:
-* **Plan Pro (Suscripción):** $49 USD / mes (Incluye 500 tickets, marca blanca, dominios custom).
-* **Service Fee (Por ticket adicional):** $0.15 USD por entrada vendida por sobre el límite.
-* *Nota:* Las comisiones transaccionales de **MercadoPago** (ej. 6%) son absorbidas por el cliente (Organizador) o trasladadas al Asistente final, **no son un costo para IdentifiKte**.
+### 1.1 Modelo de Ingresos Propuesto (Pricing Híbrido)
+Para SaaS B2B en Latinoamérica, un modelo híbrido de suscripción fija + comisión transaccional (Fee) resulta ser el más escalable y rentable:
+
+* **Plan Starter:** $0 USD / mes + 8% por ticket vendido (1 evento, 2 staff).
+* **Plan Pro:** $19 USD / mes + 5% por ticket vendido (3 eventos, 7 staff).
+* **Plan Business:** $49 USD / mes + 3% por ticket vendido (10 eventos, 15 staff).
+* **Plan Enterprise:** A medida (Volumen alto, comisiones preferenciales).
+
+*Nota 1:* Las comisiones transaccionales de **MercadoPago** son absorbidas por el cliente (Organizador) o trasladadas al Asistente final, **no están incluidas en la comisión de IdentifiKte**.
+*Nota 2:* Los eventos gratuitos no generan ninguna comisión para IdentifiKte, sirviendo como herramienta de adquisición de usuarios (PLG).
 
 ---
 

@@ -223,10 +223,10 @@ const getSuperadminPlatformDashboard = async (req, res, next) => {
     const commissionResult = await db.query(`
       SELECT
         COALESCE(SUM(
-          r.ticket_price * COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 8) / 100
+          r.ticket_price * COALESCE(r.identifikte_fee_percent, COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 8)) / 100
         ) FILTER (WHERE r.payment_status = 'paid'), 0) AS commissions_collected,
         COALESCE(SUM(
-          r.ticket_price * COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 8) / 100
+          r.ticket_price * COALESCE(r.identifikte_fee_percent, COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 8)) / 100
         ) FILTER (WHERE r.payment_status = 'pending'), 0) AS commissions_pending,
         COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'paid'), 0) AS total_volume_paid,
         COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'pending'), 0) AS total_volume_pending,
@@ -273,10 +273,10 @@ const getSuperadminPlatformDashboard = async (req, res, next) => {
         SELECT
           date_trunc('month', COALESCE(r.paid_at, r.created_at)) AS month_start,
           COALESCE(SUM(
-            r.ticket_price * COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 8) / 100
+            r.ticket_price * COALESCE(r.identifikte_fee_percent, COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 8)) / 100
           ) FILTER (WHERE r.payment_status = 'paid'), 0) AS commissions,
           COALESCE(SUM(
-            r.ticket_price * COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 8) / 100
+            r.ticket_price * COALESCE(r.identifikte_fee_percent, COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 8)) / 100
           ) FILTER (WHERE r.payment_status = 'pending'), 0) AS commissions_pending,
           COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'paid'), 0) AS volume
         FROM registrations r
@@ -306,7 +306,7 @@ const getSuperadminPlatformDashboard = async (req, res, next) => {
         COUNT(DISTINCT e.id) AS event_count,
         COALESCE(SUM(r.ticket_price) FILTER (WHERE r.payment_status = 'paid'), 0) AS total_volume,
         COALESCE(SUM(
-          r.ticket_price * COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 8) / 100
+          r.ticket_price * COALESCE(r.identifikte_fee_percent, COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 8)) / 100
         ) FILTER (WHERE r.payment_status = 'paid'), 0) AS platform_revenue
       FROM organizations o
       LEFT JOIN plans p ON o.active_plan_id = p.id

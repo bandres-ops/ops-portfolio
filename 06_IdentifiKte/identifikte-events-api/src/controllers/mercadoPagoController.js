@@ -157,12 +157,18 @@ const createRegistrationCheckout = async (req, res, next) => {
     const orgQuery = await client.query(`
       SELECT 
         bd.mp_access_token, 
-        p.limits->>'marketplace_fee_percent' AS fee_percent
+        p.limits->>'marketplace_fee_percent' AS fee_percent,
+        p.limits->>'allows_free_events' AS allows_free_events
       FROM organizations o
       LEFT JOIN billing_details bd ON o.id = bd.organization_id
       LEFT JOIN plans p ON o.active_plan_id = p.id
       WHERE o.id = $1
     `, [event.organization_id]);
+    
+    const allowsFreeEvents = orgQuery.rows[0]?.allows_free_events === 'true';
+    if (amount === 0 && !allowsFreeEvents) {
+      throw new AppError('El organizador de este evento no tiene habilitada la emisión de entradas gratuitas o con descuento del 100%.', 403, 'PLAN_LIMIT_EXCEEDED');
+    }
     
     const eventOverrideToken = event.settings?.payment_methods?.mercado_pago?.enabled === true 
       ? event.settings?.payment_methods?.mercado_pago?.access_token 
@@ -226,9 +232,10 @@ const createRegistrationCheckout = async (req, res, next) => {
           ticket_price,
           additional_data,
           payment_status,
-          organization_id
+          organization_id,
+          identifikte_fee_percent
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, 'pending', $8)
+        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, 'pending', $8, $9)
         ON CONFLICT (event_id, email) WHERE deleted_at IS NULL DO UPDATE
         SET full_name = EXCLUDED.full_name,
             phone = EXCLUDED.phone,
@@ -237,6 +244,7 @@ const createRegistrationCheckout = async (req, res, next) => {
             additional_data = EXCLUDED.additional_data,
             payment_status = 'pending',
             organization_id = EXCLUDED.organization_id,
+            identifikte_fee_percent = EXCLUDED.identifikte_fee_percent,
             updated_at = NOW()
         WHERE registrations.payment_status IN ('pending', 'failed')
         RETURNING *
@@ -249,7 +257,8 @@ const createRegistrationCheckout = async (req, res, next) => {
         coreValues.ticket_type,
         amount,
         JSON.stringify(additionalData),
-        event.organization_id
+        event.organization_id,
+        feePercent
       ]
     );
 

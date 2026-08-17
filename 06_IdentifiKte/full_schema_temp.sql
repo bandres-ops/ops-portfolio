@@ -1,4 +1,4 @@
-﻿CREATE EXTENSION IF NOT EXISTS pgcrypto;
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 CREATE TABLE IF NOT EXISTS users (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -609,10 +609,10 @@ CREATE TABLE IF NOT EXISTS plans (
 
 -- Seed basic plans
 INSERT INTO plans (name, limits, price) VALUES
-('Starter', '{"events": 1, "attendees": 100, "staff": 3, "storage_mb": 50, "emails": 500, "qrs": 100, "api_calls": 1000, "marketplace_fee_percent": 8}', 0.00),
-('Pro', '{"events": 3, "attendees": 500, "staff": 10, "storage_mb": 500, "emails": 5000, "qrs": 500, "api_calls": 10000, "marketplace_fee_percent": 5}', 49.00),
-('Business', '{"events": 10, "attendees": 2000, "staff": 30, "storage_mb": 2000, "emails": 20000, "qrs": 2000, "api_calls": 50000, "marketplace_fee_percent": 2}', 149.00),
-('Enterprise', '{"events": -1, "attendees": -1, "staff": -1, "storage_mb": -1, "emails": -1, "qrs": -1, "api_calls": -1, "marketplace_fee_percent": 2}', 499.00)
+('Starter', '{"events": 1, "attendees": 100, "staff": 3, "storage_mb": 50, "emails": 500, "qrs": 100, "api_calls": 1000, "marketplace_fee_percent": 8, "allows_free_events": false}', 0.00),
+('Pro', '{"events": 3, "attendees": 500, "staff": 10, "storage_mb": 500, "emails": 5000, "qrs": 500, "api_calls": 10000, "marketplace_fee_percent": 5, "allows_free_events": true}', 49.00),
+('Business', '{"events": 10, "attendees": 2000, "staff": 30, "storage_mb": 2000, "emails": 20000, "qrs": 2000, "api_calls": 50000, "marketplace_fee_percent": 3, "allows_free_events": true}', 149.00),
+('Enterprise', '{"events": -1, "attendees": -1, "staff": -1, "storage_mb": -1, "emails": -1, "qrs": -1, "api_calls": -1, "marketplace_fee_percent": 0, "allows_free_events": true}', 499.00)
 ON CONFLICT (name) DO NOTHING;
 
 -- Add active_plan_id to organizations

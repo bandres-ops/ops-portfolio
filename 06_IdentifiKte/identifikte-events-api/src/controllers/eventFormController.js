@@ -43,6 +43,28 @@ const updateEventRegistrationFormSchema = async (req, res, next) => {
     const { registrationFormSchema } = req.body;
 
     const normalizedSchema = normalizeRegistrationFormSchema(registrationFormSchema);
+
+    // Fetch current event to check organization plan limits
+    const eventQuery = await db.query(
+      `SELECT e.registration_form_schema, p.limits->>'allows_free_events' AS allows_free_events
+       FROM events e
+       JOIN organizations o ON e.organization_id = o.id
+       JOIN plans p ON o.active_plan_id = p.id
+       WHERE e.id = $1`,
+      [eventId]
+    );
+
+    if (eventQuery.rows.length === 0) {
+      throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
+    }
+
+    const allowsFreeEvents = eventQuery.rows[0].allows_free_events === 'true';
+    const hasFileField = normalizedSchema.some(field => field.type === 'file');
+
+    if (!allowsFreeEvents && hasFileField) {
+      throw new AppError('Tu plan actual no permite campos de subida de archivos. Actualiza tu plan para usar esta función.', 403, 'PLAN_LIMIT_EXCEEDED');
+    }
+
     const result = await db.query(
       `UPDATE events
        SET registration_form_schema = $1::jsonb,

@@ -106,7 +106,21 @@ const uploadPublicFile = async (req, res, next) => {
     const { slug } = req.params;
     
     // Check if event exists and is active
-    await loadPublicEventBySlug(slug);
+    const event = await loadPublicEventBySlug(slug);
+
+    // Verify if org allows free events (proxy for Starter plan that doesn't allow file uploads)
+    const orgQuery = await db.query(
+      `SELECT p.limits->>'allows_free_events' AS allows_free_events
+       FROM organizations o
+       JOIN plans p ON o.active_plan_id = p.id
+       WHERE o.id = $1`,
+      [event.organization_id]
+    );
+    const allowsFreeEvents = orgQuery.rows[0]?.allows_free_events === 'true';
+
+    if (!allowsFreeEvents) {
+      throw new AppError('El plan de esta organización no permite adjuntar archivos. Por favor contacta al organizador.', 403, 'PLAN_LIMIT_EXCEEDED');
+    }
 
     if (!req.file) {
       throw new AppError('No se ha subido ningún archivo', 400, 'BAD_REQUEST');

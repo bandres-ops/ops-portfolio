@@ -209,6 +209,21 @@ const createEvent = async (req, res, next) => {
       status = status || 'active';
     }
 
+    // Comprobar si el plan permite eventos gratuitos
+    const orgQuery = await db.query(
+      `SELECT p.limits->>'allows_free_events' AS allows_free_events
+       FROM organizations o
+       JOIN plans p ON o.active_plan_id = p.id
+       WHERE o.id = $1`,
+      [req.user.organizationId]
+    );
+    const allowsFreeEvents = orgQuery.rows[0]?.allows_free_events === 'true';
+
+    const price = Number(settings?.price || 0);
+    if (!allowsFreeEvents && status === 'active' && price === 0) {
+      throw new AppError('Tu plan actual no permite publicar eventos gratuitos. Por favor, asigna un precio mayor a $0 o actualiza tu plan.', 403, 'PLAN_LIMIT_EXCEEDED');
+    }
+
     // Verificar que el admin existe
     const adminCheck = await db.query(`SELECT id FROM users WHERE id = $1 AND role IN ('admin', 'owner')`, [adminId]);
     if (adminCheck.rows.length === 0) {
@@ -262,6 +277,24 @@ const updateEvent = async (req, res, next) => {
     const existing = await db.query(query, queryParams);
     if (existing.rows.length === 0) throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
     const existingEvent = existing.rows[0];
+
+    // Check plan limits for free events
+    const orgQuery = await db.query(
+      `SELECT p.limits->>'allows_free_events' AS allows_free_events
+       FROM organizations o
+       JOIN plans p ON o.active_plan_id = p.id
+       WHERE o.id = $1`,
+      [existingEvent.organization_id]
+    );
+    const allowsFreeEvents = orgQuery.rows[0]?.allows_free_events === 'true';
+
+    const newStatus = status !== undefined ? status : existingEvent.status;
+    const newSettings = settings !== undefined ? settings : existingEvent.settings;
+    const price = Number(newSettings?.price || 0);
+
+    if (!allowsFreeEvents && newStatus === 'active' && price === 0) {
+      throw new AppError('Tu plan actual no permite publicar eventos gratuitos. Por favor, asigna un precio mayor a $0 o actualiza tu plan.', 403, 'PLAN_LIMIT_EXCEEDED');
+    }
 
     const result = await db.query(
       `UPDATE events SET

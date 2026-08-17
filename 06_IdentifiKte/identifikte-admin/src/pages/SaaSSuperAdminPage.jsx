@@ -9,7 +9,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import api from '../services/api';
 import { Sidebar } from '../components/layout/Sidebar';
-import { DollarSign, Activity, Users, Edit, Pause, Trash, Plus, Search, MoreHorizontal, ShieldCheck, Mail, Calendar, Play } from 'lucide-react';
+import { DollarSign, Activity, Users, Edit, Pause, Trash, Plus, Search, MoreHorizontal, ShieldCheck, Mail, Calendar, Play, Percent } from 'lucide-react';
 import PageErrorBanner from '../components/PageErrorBanner';
 import { PageLoader } from '../components/ui/PageLoader';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -30,7 +30,7 @@ export default function SaaSSuperAdminPage() {
   const [isSuspendOrgOpen, setIsSuspendOrgOpen] = useState(false);
   
   // Form states
-  const [newPlan, setNewPlan] = useState({ name: '', price: '', events_limit: '', staff_limit: '-1', emails_limit: '-1' });
+  const [newPlan, setNewPlan] = useState({ name: '', price: '', events_limit: '', staff_limit: '-1', emails_limit: '-1', marketplace_fee_percent: '8', allows_free_events: false });
   const [newOrg, setNewOrg] = useState({ name: '', ownerName: '', ownerEmail: '', ownerPassword: '', planId: '', currency: 'ARS' });
   const [selectedOrg, setSelectedOrg] = useState(null);
   const [editOrgData, setEditOrgData] = useState({ name: '', active_plan_id: '', currency: 'ARS' });
@@ -79,12 +79,14 @@ export default function SaaSSuperAdminPage() {
         limits: { 
           events: Number(newPlan.events_limit),
           staff: Number(newPlan.staff_limit),
-          emails: Number(newPlan.emails_limit)
+          emails: Number(newPlan.emails_limit),
+          marketplace_fee_percent: Number(newPlan.marketplace_fee_percent),
+          allows_free_events: Boolean(newPlan.allows_free_events)
         }
       });
       toast.success('Plan creado exitosamente');
       setIsCreatePlanOpen(false);
-      setNewPlan({ name: '', price: '', events_limit: '', staff_limit: '-1', emails_limit: '-1' });
+      setNewPlan({ name: '', price: '', events_limit: '', staff_limit: '-1', emails_limit: '-1', marketplace_fee_percent: '8', allows_free_events: false });
       loadData();
     } catch (err) {
       toast.error(err.response?.data?.error?.message || err.response?.data?.message || 'Error al crear el plan');
@@ -510,9 +512,9 @@ export default function SaaSSuperAdminPage() {
                         <div className="mb-6 mt-auto">
                           <div className="flex items-end gap-1">
                             <span className="text-2xl font-black text-brand-primary">
-                              {isFree ? 'Gratis' : formatMoney(plan.price)}
+                              {isEnterprise ? 'A medida' : isFree ? 'Gratis' : formatMoney(plan.price)}
                             </span>
-                            {!isFree && <span className="text-sm text-text-muted font-medium mb-1">/mes</span>}
+                            {!isFree && !isEnterprise && <span className="text-sm text-text-muted font-medium mb-1">/mes</span>}
                           </div>
                         </div>
 
@@ -520,17 +522,27 @@ export default function SaaSSuperAdminPage() {
                           <div className="flex items-center gap-2 text-sm text-text-secondary">
                             <Calendar size={14} className={isEnterprise ? 'text-brand-primary' : 'text-text-muted'} />
                             <span className="flex-1">Eventos:</span>
-                            <strong className="text-text-primary">{formatLimit(plan.limits?.events)}</strong>
+                            <strong className="text-text-primary">{isEnterprise ? 'A medida' : formatLimit(plan.limits?.events)}</strong>
                           </div>
                           <div className="flex items-center gap-2 text-sm text-text-secondary">
                             <Users size={14} className={isEnterprise ? 'text-brand-primary' : 'text-text-muted'} />
                             <span className="flex-1">Staff por evento:</span>
-                            <strong className="text-text-primary">{formatLimit(plan.limits?.staff)}</strong>
+                            <strong className="text-text-primary">{isEnterprise ? 'A medida' : formatLimit(plan.limits?.staff)}</strong>
                           </div>
                           <div className="flex items-center gap-2 text-sm text-text-secondary">
                             <Mail size={14} className={isEnterprise ? 'text-brand-primary' : 'text-text-muted'} />
                             <span className="flex-1">Emails por mes:</span>
-                            <strong className="text-text-primary">{formatLimit(plan.limits?.emails)}</strong>
+                            <strong className="text-text-primary">{isEnterprise ? 'A medida' : formatLimit(plan.limits?.emails)}</strong>
+                          </div>
+                          <div className="flex items-center gap-2 text-sm text-text-secondary">
+                            <Percent size={14} className={isEnterprise ? 'text-brand-primary' : 'text-text-muted'} />
+                            <span className="flex-1">Comisión:</span>
+                            <strong className="text-text-primary">{isEnterprise ? 'A medida' : `${plan.limits?.marketplace_fee_percent ?? 8}%`}</strong>
+                          </div>
+                          <div className="flex items-center gap-2 text-sm text-text-secondary">
+                            <Activity size={14} className={isEnterprise ? 'text-brand-primary' : 'text-text-muted'} />
+                            <span className="flex-1">Eventos gratuitos:</span>
+                            <strong className="text-text-primary">{isEnterprise ? 'A medida' : (plan.limits?.allows_free_events ? 'Sí' : 'No')}</strong>
                           </div>
                         </div>
                         
@@ -565,9 +577,28 @@ export default function SaaSSuperAdminPage() {
               <Input type="number" required placeholder="5" min="-1" value={newPlan.staff_limit} onChange={e => setNewPlan({...newPlan, staff_limit: e.target.value})} disabled={creating} />
             </div>
           </div>
-          <div>
-            <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Emails (-1 = Ilimitado)</label>
-            <Input type="number" required placeholder="5000" min="-1" value={newPlan.emails_limit} onChange={e => setNewPlan({...newPlan, emails_limit: e.target.value})} disabled={creating} />
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Emails (-1 = Ilimitado)</label>
+              <Input type="number" required placeholder="5000" min="-1" value={newPlan.emails_limit} onChange={e => setNewPlan({...newPlan, emails_limit: e.target.value})} disabled={creating} />
+            </div>
+            <div>
+              <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Comisión (%)</label>
+              <Input type="number" required placeholder="8" min="0" max="100" step="0.01" value={newPlan.marketplace_fee_percent} onChange={e => setNewPlan({...newPlan, marketplace_fee_percent: e.target.value})} disabled={creating} />
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <input 
+              type="checkbox" 
+              id="allowsFreeEvents"
+              checked={newPlan.allows_free_events}
+              onChange={e => setNewPlan({...newPlan, allows_free_events: e.target.checked})}
+              disabled={creating}
+              className="w-4 h-4 rounded border-border text-brand-primary focus:ring-brand-primary"
+            />
+            <label htmlFor="allowsFreeEvents" className="text-sm font-bold text-text-secondary">
+              Permitir eventos gratuitos (entradas con costo $0)
+            </label>
           </div>
           <div className="flex justify-end gap-3 mt-6">
             <Button type="button" variant="ghost" onClick={() => setIsCreatePlanOpen(false)} disabled={creating}>Cancelar</Button>

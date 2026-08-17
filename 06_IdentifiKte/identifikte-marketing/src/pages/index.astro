@@ -938,23 +938,24 @@ const faqs = [
             Inversión
           </div>
           <h2 class="text-[clamp(2.5rem,5vw,5rem)] font-black leading-[0.92] uppercase text-white mb-6">
-            PRECIOS<br/>
-            <span class="text-white/30">SIMPLES.</span>
+            SIN COSTOS<br/>
+            <span class="text-white/30">INICIALES.</span>
           </h2>
           <p class="text-white/50 text-lg lg:text-xl max-w-2xl mx-auto leading-relaxed">
-            Sin costos fijos mensuales. Crecemos con vos: el sistema es gratuito para eventos sin costo, y para eventos pagos cobramos una comisión por venta.
+            <strong class="text-white">No tenés que comprar un plan para usar Identifikte.</strong> Cero costo de mantenimiento mensual. Nuestras ganancias vienen exclusivamente de una comisión sobre lo que vos vendas. Elegí el plan con las funciones que necesites y pagá un % por cada entrada.
           </p>
         </div>
 
         <div class="grid md:grid-cols-3 gap-6 lg:gap-8 max-w-6xl mx-auto">
           
-          <!-- Plan Gratis -->
+          <!-- Plan Starter -->
           <div class="bg-[#0d0f11] border border-white/10 rounded-2xl p-8 lg:p-10 flex flex-col hover:border-white/20 transition-colors">
-            <h3 class="text-white font-bold text-xl mb-2">Eventos Gratuitos</h3>
-            <p class="text-white/40 text-sm mb-8 h-10">Para eventos donde el acceso no tiene costo para el asistente.</p>
+            <h3 class="text-white font-bold text-xl mb-2">Plan Inicial</h3>
+            <p class="text-white/40 text-sm mb-8 h-10">Las herramientas esenciales para arrancar tu evento.</p>
             <div class="mb-8">
-              <span class="text-5xl font-black text-white">$0</span>
-              <span class="text-white/40 ml-2">/ ticket</span>
+              <span class="text-5xl font-black text-white">X%</span>
+              <span class="text-white/40 ml-2">/ ticket vendido</span>
+              <p class="text-white/20 text-xs font-bold uppercase tracking-widest mt-3 border border-white/10 px-2 py-1 w-fit rounded">Eventos gratis = $0</p>
             </div>
             <ul class="space-y-4 mb-10 flex-1">
               <li class="flex items-start gap-3">
@@ -967,47 +968,47 @@ const faqs = [
               </li>
               <li class="flex items-start gap-3">
                 <span class="text-brand mt-0.5">✓</span>
-                <span class="text-white/70 text-sm">Hasta 10 miembros de staff</span>
+                <span class="text-white/70 text-sm">Cobro por Mercado Pago</span>
               </li>
               <li class="flex items-start gap-3">
                 <span class="text-brand mt-0.5">✓</span>
                 <span class="text-white/70 text-sm">Soporte por email</span>
               </li>
             </ul>
-            <a href={TALLY_FORM_URL} class="block text-center bg-white/5 text-white border border-white/10 font-bold py-4 text-sm uppercase tracking-wider rounded-lg hover:bg-white/10 transition-colors">Empezar gratis</a>
+            <a href={TALLY_FORM_URL} class="block text-center bg-white/5 text-white border border-white/10 font-bold py-4 text-sm uppercase tracking-wider rounded-lg hover:bg-white/10 transition-colors">Elegir Inicial</a>
           </div>
 
-          <!-- Plan Eventos Pagos -->
+          <!-- Plan Pro -->
           <div class="bg-surface border-2 border-brand relative rounded-2xl p-8 lg:p-10 flex flex-col shadow-[0_0_40px_rgba(34,185,130,0.1)]">
             <div class="absolute -top-4 left-1/2 -translate-x-1/2 bg-brand text-black font-black text-xs uppercase tracking-widest px-4 py-1.5 rounded-full">
               Más elegido
             </div>
-            <h3 class="text-brand font-bold text-xl mb-2">Eventos Pagos</h3>
-            <p class="text-white/50 text-sm mb-8 h-10">Nos llevamos una comisión solo si vos generás ventas.</p>
+            <h3 class="text-brand font-bold text-xl mb-2">Plan Pro</h3>
+            <p class="text-white/50 text-sm mb-8 h-10">Control operativo total para eventos de mayor volumen.</p>
             <div class="mb-8">
-              <span class="text-5xl font-black text-white">5%</span>
-              <span class="text-white/40 ml-2">+ $50 / venta</span>
-              <p class="text-brand/70 text-xs font-bold uppercase tracking-widest mt-3 border border-brand/20 bg-brand/5 px-2 py-1 w-fit rounded">Descontado automáticamente</p>
+              <span class="text-5xl font-black text-white">Y%</span>
+              <span class="text-white/40 ml-2">/ ticket vendido</span>
+              <p class="text-brand/70 text-xs font-bold uppercase tracking-widest mt-3 border border-brand/20 bg-brand/5 px-2 py-1 w-fit rounded">Eventos gratis = $0</p>
             </div>
             <ul class="space-y-4 mb-10 flex-1">
               <li class="flex items-start gap-3">
                 <span class="text-brand mt-0.5">✓</span>
-                <span class="text-white/90 font-bold text-sm">Todo lo del plan gratuito</span>
+                <span class="text-white/90 font-bold text-sm">Todo lo del Plan Inicial</span>
               </li>
               <li class="flex items-start gap-3">
                 <span class="text-brand mt-0.5">✓</span>
-                <span class="text-white/70 text-sm">Integración con Mercado Pago</span>
+                <span class="text-white/70 text-sm">Formularios de inscripción</span>
               </li>
               <li class="flex items-start gap-3">
                 <span class="text-brand mt-0.5">✓</span>
-                <span class="text-white/70 text-sm">El dinero va directo a tu cuenta</span>
+                <span class="text-white/70 text-sm">Control avanzado de Staff</span>
               </li>
               <li class="flex items-start gap-3">
                 <span class="text-brand mt-0.5">✓</span>
                 <span class="text-white/70 text-sm">Soporte prioritario por WhatsApp</span>
               </li>
             </ul>
-            <a href={TALLY_FORM_URL} class="block text-center bg-brand text-black font-black py-4 text-sm uppercase tracking-wider rounded-lg hover:bg-brand/90 transition-colors shadow-[0_0_20px_rgba(34,185,130,0.3)]">Vender entradas</a>
+            <a href={TALLY_FORM_URL} class="block text-center bg-brand text-black font-black py-4 text-sm uppercase tracking-wider rounded-lg hover:bg-brand/90 transition-colors shadow-[0_0_20px_rgba(34,185,130,0.3)]">Elegir Pro</a>
           </div>
 
           <!-- Plan Gran Escala -->

@@ -1,11 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 300 300" role="img" aria-labelledby="title desc">
-  <title id="title">Favicon de Identifikte</title>
-  <desc id="desc">Símbolo blanco de identidad y acceso sobre fondo verde.</desc>
-  <rect width="300" height="300" rx="60" fill="#12C981"/>
-  <g fill="#FFFFFF">
-    <circle cx="150" cy="73" r="25"/>
-    <rect x="130" y="108" width="40" height="116" rx="20"/>
-    <path d="M48 86c0-8 9-13 16-9l54 32v112l-54 32c-7 4-16-1-16-9V86Z"/>
-    <path d="M252 86c0-8-9-13-16-9l-54 32v112l54 32c7 4 16-1 16-9V86Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 260 300" role="img" aria-labelledby="title desc">
+  <title id="title">Isotipo de Identifikte</title>
+  <desc id="desc">Una persona y una letra i enmarcadas por una puerta de acceso.</desc>
+  <g fill="#12C981">
+    <circle cx="130" cy="67" r="27"/>
+    <rect x="108" y="105" width="44" height="126" rx="22"/>
+    <path d="M28 81c0-9 10-14 18-9l52 31v125l-52 31c-8 5-18-1-18-10V81Z"/>
+    <path d="M232 81c0-9-10-14-18-9l-52 31v125l52 31c8 5 18-1 18-10V81Z"/>
   </g>
 </svg>

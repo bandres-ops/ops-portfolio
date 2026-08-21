@@ -814,45 +814,15 @@ export default function PublicEventPage() {
                   />
                 )}
 
-                <div className="flex flex-col gap-6 mb-8">
-                  {groupedFields.map((item) => {
-                    if (item.isGroup) {
-                      const visibleFields = item.fields.filter(f => evaluateFieldLogic(f.logic, formData));
-                      if (visibleFields.length === 0) return null;
-                      
-                      const IconComponent = item.icon || User;
-                      
-                      return (
-                        <div key={item.key} className="p-6 sm:p-8 rounded-2xl border border-[#30383A] bg-[#1A1E1F] shadow-sm flex flex-col gap-6 transition-all hover:border-[#30383A]/80">
-                          <h4 className="text-xs font-black tracking-widest text-[#F5F7F6] uppercase flex items-center gap-2 border-b border-[#30383A] pb-4">
-                            <IconComponent size={16} className="text-[#22B982]" />
-                            {item.title}
-                          </h4>
-                          <div className="flex flex-col gap-5">
-                            {visibleFields.map(field => (
-                              <RegistrationField
-                                key={field.id}
-                                field={field}
-                                value={formData[field.key]}
-                                error={fieldErrors[field.key]}
-                                onChange={handleFieldChange}
-                                disabled={submitting}
-                                darkContext={true}
-                                consumedOptions={consumedOptions}
-                              />
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    }
-
+                <div className="p-6 sm:p-8 rounded-2xl border border-[#30383A] bg-[#1A1E1F] shadow-sm flex flex-col gap-6 mb-8">
+                  {currentSection.fields.map((item) => {
                     const isVisible = evaluateFieldLogic(item.logic, formData);
                     if (!isVisible) return null;
 
                     if (item.type === 'payment_total') {
                       if (totalAmount <= 0) return null;
                       return (
-                        <div key={item.id} className="bg-[#1A1E1F] border border-[#22B982]/30 rounded-2xl overflow-hidden shadow-lg">
+                        <div key={item.id} className="bg-[#121416] border border-[#22B982]/30 rounded-xl overflow-hidden shadow-sm my-4">
                           <div className="flex flex-col px-6 py-5 bg-[#22B982]/5">
                             <div className="flex items-center justify-between mb-3">
                               <span className="text-xs font-bold text-[#A7AFAC] uppercase tracking-widest">Subtotal</span>
@@ -872,7 +842,7 @@ export default function PublicEventPage() {
                             </div>
                           </div>
                           {isLastStep && paymentInstructions && (
-                            <div className="p-6 border-t border-[#30383A] bg-[#1A1E1F]">
+                            <div className="p-6 border-t border-[#30383A] bg-[#121416]">
                               <h4 className="flex items-center gap-2 mb-3 text-[#F5F7F6] font-bold text-xs uppercase tracking-widest">
                                 <BadgeDollarSign size={16} className="text-[#22B982]" />
                                 Instrucciones de Pago
@@ -884,19 +854,17 @@ export default function PublicEventPage() {
                       );
                     }
 
-                    // Fallback for fields not assigned to any group
                     return (
-                      <div className="p-6 rounded-2xl border border-[#30383A] bg-[#1A1E1F]" key={item.id}>
-                        <RegistrationField
-                          field={item}
-                          value={formData[item.key]}
-                          error={fieldErrors[item.key]}
-                          onChange={handleFieldChange}
-                          disabled={submitting}
-                          darkContext={true}
-                          consumedOptions={consumedOptions}
-                        />
-                      </div>
+                      <RegistrationField
+                        key={item.id}
+                        field={item}
+                        value={formData[item.key]}
+                        error={fieldErrors[item.key]}
+                        onChange={handleFieldChange}
+                        disabled={submitting}
+                        darkContext={true}
+                        consumedOptions={consumedOptions}
+                      />
                     );
                   })}
                 </div>

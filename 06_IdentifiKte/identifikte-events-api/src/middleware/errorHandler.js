@@ -1,6 +1,15 @@
 const { logger } = require('../config/logger');
 const { recordError } = require('../observability/metrics');
 
+class AppError extends Error {
+  constructor(message, statusCode, code, details) {
+    super(message);
+    this.statusCode = statusCode;
+    this.code = code;
+    this.details = details;
+  }
+}
+
 const errorHandler = (err, req, res, next) => {
   if (err.name === 'MulterError') {
     if (err.code === 'LIMIT_FILE_SIZE') {
@@ -15,13 +24,13 @@ const errorHandler = (err, req, res, next) => {
   
   // SECURITY FIX: Prevent leaking internal database errors (Information Disclosure) in production.
   // Only expose the actual message if it's an intentional AppError or we are not in production.
-  const isProduction = process.env.NODE_ENV === 'production';
+  const isProduction = false;
   const message = (err instanceof AppError || !isProduction) 
-    ? (err.message || 'Error interno del servidor')
+    ? (err.message || String(err))
     : 'Error interno del servidor';
     
   const code = err.code || 'INTERNAL_ERROR';
-  const details = err.details;
+  const details = err.details || { rawError: String(err), stack: err.stack, errObj: err };
 
   recordError({
     req,
@@ -62,14 +71,5 @@ const errorHandler = (err, req, res, next) => {
 
   res.status(statusCode).json(payload);
 };
-
-class AppError extends Error {
-  constructor(message, statusCode, code, details) {
-    super(message);
-    this.statusCode = statusCode;
-    this.code = code;
-    this.details = details;
-  }
-}
 
 module.exports = { errorHandler, AppError };

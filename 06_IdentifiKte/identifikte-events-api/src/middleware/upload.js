@@ -29,10 +29,11 @@ const ALLOWED_MIME_TYPES = [
   'image/png',
   'image/gif',
   'image/webp',
+  'image/heic',
   'application/pdf',
 ];
 
-const ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.pdf'];
+const ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.heic', '.pdf'];
 
 // Magic byte signatures for file type verification
 const MAGIC_BYTES = {
@@ -40,6 +41,14 @@ const MAGIC_BYTES = {
   'image/png': [Buffer.from([0x89, 0x50, 0x4E, 0x47])],
   'image/gif': [Buffer.from('GIF87a'), Buffer.from('GIF89a')],
   'image/webp': [Buffer.from('RIFF')], // RIFF....WEBP
+  'image/heic': [
+    // HEIC files typically have ftypheic or ftypmif1 at offset 4
+    Buffer.from([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63]), // ftypheic
+    Buffer.from([0x00, 0x00, 0x00, 0x20, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63]), // ftypheic (32 byte header)
+    Buffer.from([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x6D, 0x69, 0x66, 0x31]), // ftypmif1
+    Buffer.from([0x00, 0x00, 0x00, 0x20, 0x66, 0x74, 0x79, 0x70, 0x6D, 0x69, 0x66, 0x31]), // ftypmif1
+    Buffer.from([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x78]), // ftypheix
+  ],
   'application/pdf': [Buffer.from('%PDF')],
 };
 
@@ -51,7 +60,7 @@ const fileFilter = (req, file, cb) => {
   if (mimeOk && extOk) {
     cb(null, true);
   } else {
-    cb(new AppError('Tipo de archivo no permitido. Solo se aceptan: imágenes (JPG, PNG, GIF, WebP) y PDF.', 400, 'INVALID_FILE_TYPE'), false);
+    cb(new AppError('Tipo de archivo no permitido. Solo se aceptan: imágenes (JPG, PNG, GIF, WebP, HEIC) y PDF.', 400, 'INVALID_FILE_TYPE'), false);
   }
 };
 
@@ -71,7 +80,7 @@ const validateMagicBytes = (req, res, next) => {
     return next();
   }
 
-  const fd = fs.openSync(filePath, 'r');
+  let fd = fs.openSync(filePath, 'r');
   try {
     const maxLen = Math.max(...signatures.map((s) => s.length));
     const header = Buffer.alloc(maxLen);
@@ -79,6 +88,8 @@ const validateMagicBytes = (req, res, next) => {
 
     const match = signatures.some((sig) => header.subarray(0, sig.length).equals(sig));
     if (!match) {
+      fs.closeSync(fd);
+      fd = null;
       // Delete the fraudulent file immediately
       fs.unlinkSync(filePath);
       return res.status(400).json({
@@ -92,7 +103,9 @@ const validateMagicBytes = (req, res, next) => {
 
     next();
   } finally {
-    fs.closeSync(fd);
+    if (fd !== null) {
+      fs.closeSync(fd);
+    }
   }
 };
 

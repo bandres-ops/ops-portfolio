@@ -12,6 +12,7 @@ const mapPublicEvent = (event) => {
 
   return {
     id: event.id,
+    organization_id: event.organization_id,
     name: event.name,
     slug: event.slug,
     description: event.description,

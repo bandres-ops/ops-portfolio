@@ -98,7 +98,7 @@ export default function LoginPage() {
       </div>
 
       {/* Panel Derecho (Formulario) */}
-      <div className="flex-1 flex flex-col items-center p-6 sm:p-12 lg:p-16 relative bg-background">
+      <div className="flex-1 flex flex-col items-center p-6 pb-28 sm:p-12 sm:pb-28 lg:p-16 lg:pb-28 relative bg-background overflow-y-auto overflow-x-hidden">
         
         <div className="w-full max-w-[440px] flex flex-col my-auto page-transition-enter px-2 sm:px-0">
           

@@ -204,7 +204,7 @@ export const normalizeSectionedSchema = (input) => {
         title: String(sec.title || `Sección ${si + 1}`).trim(),
         description: String(sec.description || '').trim(),
         fields: Array.isArray(sec.fields)
-          ? sec.fields.map((f, fi) => normalizeFieldObject(f, fi)).filter(Boolean)
+          ? sec.fields.map((f, fi) => normalizeFieldObject(f, fi)).filter(Boolean).sort((a, b) => (a.order || 0) - (b.order || 0))
           : [],
         navigation: normalizeNavigation(sec.navigation),
       }));
@@ -229,7 +229,7 @@ export const normalizeSectionedSchema = (input) => {
 
   // v1 flat: wrap in a single section
   const flatFields = Array.isArray(input.fields)
-    ? input.fields.map((f, fi) => normalizeFieldObject(f, fi)).filter(Boolean)
+    ? input.fields.map((f, fi) => normalizeFieldObject(f, fi)).filter(Boolean).sort((a, b) => (a.order || 0) - (b.order || 0))
     : structuredClone(DEFAULT_SECTION.fields);
 
   const allExistingKeys = new Set(flatFields.map(f => f.key));

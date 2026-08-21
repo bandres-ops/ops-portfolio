@@ -155,7 +155,9 @@ const normalizeSectionedSchema = (input) => {
         id: String(sec.id || crypto.randomUUID()),
         title: String(sec.title || `Sección ${si + 1}`).trim(),
         description: String(sec.description || '').trim(),
-        fields: Array.isArray(sec.fields) ? sec.fields.map((f, fi) => normalizeFieldObject(f, fi)).filter(Boolean) : [],
+        fields: Array.isArray(sec.fields)
+          ? sec.fields.map((f, fi) => normalizeFieldObject(f, fi)).filter(Boolean).sort((a, b) => (a.order || 0) - (b.order || 0))
+          : [],
         navigation: normalizeNavigation(sec.navigation),
       }));
 
@@ -178,7 +180,7 @@ const normalizeSectionedSchema = (input) => {
   }
 
   const flatFields = Array.isArray(input.fields)
-    ? input.fields.map((f, fi) => normalizeFieldObject(f, fi)).filter(Boolean)
+    ? input.fields.map((f, fi) => normalizeFieldObject(f, fi)).filter(Boolean).sort((a, b) => (a.order || 0) - (b.order || 0))
     : JSON.parse(JSON.stringify(DEFAULT_SECTION.fields));
 
   const allExistingKeys = new Set(flatFields.map(f => f.key));

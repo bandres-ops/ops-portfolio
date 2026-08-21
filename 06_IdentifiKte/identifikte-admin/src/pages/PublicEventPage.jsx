@@ -360,6 +360,10 @@ export default function PublicEventPage() {
             });
             payload.additional_data[key] = uploadRes.data.data.url;
           } catch (uploadErr) {
+            const backendMsg = uploadErr.response?.data?.message;
+            if (backendMsg) {
+              throw new Error(backendMsg);
+            }
             throw new Error(`Error al subir el archivo para ${key}`);
           }
         }

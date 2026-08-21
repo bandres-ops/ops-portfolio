@@ -36,6 +36,7 @@ const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
     `
       SELECT
         e.id,
+        e.organization_id,
         e.name,
         e.slug,
         e.description,

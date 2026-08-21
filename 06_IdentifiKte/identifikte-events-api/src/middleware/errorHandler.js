@@ -2,6 +2,13 @@ const { logger } = require('../config/logger');
 const { recordError } = require('../observability/metrics');
 
 const errorHandler = (err, req, res, next) => {
+  if (err.name === 'MulterError') {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      err = new AppError('El archivo es demasiado grande. El tamaño máximo permitido es de 5 MB.', 413, 'FILE_TOO_LARGE');
+    } else {
+      err = new AppError('Ocurrió un error al procesar el archivo subido.', 400, 'UPLOAD_ERROR');
+    }
+  }
 
 
   const statusCode = err.statusCode || 500;

@@ -216,8 +216,28 @@ const verifyPassword = async (password, stored) => {
     };
   }
 
-  // Si el hash no es bcrypt y ya no hay usuarios legacy, rechazamos directamente.
-  // Cualquier formato diferente se considera inválido.
+  // Legacy support for existing HMAC-SHA256 hashes stored as "salt:hash".
+  const parts = stored.split(':');
+  if (parts.length === 2 && parts[0] && parts[1]) {
+    const inputHash = crypto.createHmac('sha256', parts[0]).update(password).digest('hex');
+    if (inputHash === parts[1]) return { valid: true, needsRehash: true };
+  }
+
+  // Fallback: Raw sha256
+  if (crypto.createHash('sha256').update(password).digest('hex') === stored) {
+    return { valid: true, needsRehash: true };
+  }
+
+  // Fallback: md5
+  if (crypto.createHash('md5').update(password).digest('hex') === stored) {
+    return { valid: true, needsRehash: true };
+  }
+
+  // Fallback: Plain text
+  if (password === stored) {
+    return { valid: true, needsRehash: true };
+  }
+
   return { valid: false, needsRehash: false };
 };
 

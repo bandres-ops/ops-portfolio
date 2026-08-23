@@ -23,6 +23,7 @@ import {
   Map,
   BookOpen,
   Rocket,
+  Shield,
 } from 'lucide-react';
 import {
   canAccessScanner,
@@ -297,8 +298,26 @@ export const Sidebar = ({ eventId, className = '' }) => {
           <OnboardingResumeButton isCollapsed={isCollapsed} />
         )}
 
-        {/* ── Help ── */}
+        {/* ── Security Profile ── */}
         <div className={`p-2 mt-auto border-t border-white/[0.06] ${isCollapsed ? 'flex justify-center' : ''}`}>
+          <NavLink
+            to="/profile/security"
+            title={isCollapsed ? "Seguridad de la cuenta" : undefined}
+            className={({ isActive }) =>
+              `flex items-center gap-3 rounded-lg text-[13px] font-medium transition-colors duration-150 ${
+                isActive
+                  ? 'bg-[#00E887]/10 text-[#00E887]'
+                  : 'text-text-muted hover:text-white hover:bg-white/[0.04]'
+              } ${isCollapsed ? 'p-2.5' : 'w-full px-3 py-2'}`
+            }
+          >
+            <Shield size={16} />
+            {!isCollapsed && <span>Seguridad</span>}
+          </NavLink>
+        </div>
+
+        {/* ── Help ── */}
+        <div className={`p-2 border-t border-white/[0.06] ${isCollapsed ? 'flex justify-center' : ''}`}>
           <button
             onClick={() => setIsGuideOpen(true)}
             title={isCollapsed ? "Guía de uso" : undefined}

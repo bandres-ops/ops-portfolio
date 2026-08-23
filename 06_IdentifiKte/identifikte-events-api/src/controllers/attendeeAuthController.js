@@ -2,6 +2,7 @@ const bcrypt = require('bcryptjs');
 const db = require('../config/database');
 const AttendeeRepository = require('../repositories/AttendeeRepository');
 const { AppError } = require('../middleware/errorHandler');
+const { logger } = require('../config/logger');
 const { attendeeRefreshCookieOptions } = require('../config/refreshCookieOptions');
 const {
   loginSession,
@@ -234,7 +235,53 @@ const revokeAllSessions = async (req, res, next) => {
   }
 };
 
+const requestMagicLink = async (req, res, next) => {
+  try {
+    const { email } = req.body;
+    
+    // Always return success to prevent user enumeration
+    res.json({ success: true, message: 'Si el correo existe, recibirás un enlace mágico' });
+
+    // Background processing
+    (async () => {
+      const client = await db.pool.connect();
+      try {
+        const result = await client.query(
+          'SELECT id, email, full_name FROM attendees WHERE email = $1 LIMIT 1',
+          [email.toLowerCase().trim()]
+        );
+        const attendee = result.rows[0];
+
+        if (attendee) {
+          const crypto = require('crypto');
+          const token = crypto.randomBytes(32).toString('hex');
+          const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+          const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+
+          await client.query('BEGIN');
+          await client.query(
+            `INSERT INTO magic_link_tokens (token_hash, attendee_id, expires_at)
+             VALUES ($1, $2, $3)`,
+            [tokenHash, attendee.id, expiresAt]
+          );
+          await client.query('COMMIT');
+
+          const { sendMagicLinkEmail } = require('../services/magicLinkEmail');
+          await sendMagicLinkEmail(attendee, token, { queueJob: true, client, correlationId: req.correlationId });
+        }
+      } catch (err) {
+        logger.error({ err, email }, 'Error background processing magic link request');
+      } finally {
+        client.release();
+      }
+    })();
+  } catch (err) {
+    next(err);
+  }
+};
+
 const magicLogin = async (req, res, next) => {
+  const client = await db.pool.connect();
   try {
     const { token } = req.body;
     
@@ -242,62 +289,57 @@ const magicLogin = async (req, res, next) => {
       throw new AppError('Magic token requerido', 400, 'MISSING_MAGIC_TOKEN');
     }
 
-    const jwt = require('jsonwebtoken');
-    const { MAGIC_LINK_SECRET } = require('../config/env');
-    
-    let decoded;
-    try {
-      decoded = jwt.verify(token, MAGIC_LINK_SECRET, { algorithms: ['HS256'] });
-    } catch {
-      throw new AppError('Magic link inválido o expirado', 401, 'INVALID_MAGIC_LINK');
-    }
-    
-    if (!decoded.email || decoded.type !== 'magic_link' || !decoded.jti) {
-      throw new AppError('Magic link inválido', 401, 'INVALID_MAGIC_LINK_PAYLOAD');
-    }
+    const crypto = require('crypto');
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
 
-    const client = await db.pool.connect();
     try {
       await client.query('BEGIN');
 
-      // Check if token was already used
-      const tokenCheck = await client.query(
-        `SELECT jti FROM magic_link_tokens WHERE jti = $1 FOR UPDATE`,
-        [decoded.jti]
-      );
+      // Select for update to prevent race conditions (double spend)
+      const tokenResult = await client.query(
+      `SELECT token_hash, attendee_id, expires_at 
+       FROM magic_link_tokens 
+       WHERE token_hash = $1 
+       FOR UPDATE`,
+      [tokenHash]
+    );
 
-      if (tokenCheck.rows.length > 0) {
-        throw new AppError('Este magic link ya fue utilizado', 401, 'MAGIC_LINK_ALREADY_USED');
-      }
+    const tokenRow = tokenResult.rows[0];
 
-      // Mark as used
-      const expiresAt = new Date(decoded.exp * 1000);
-      await client.query(
-        `INSERT INTO magic_link_tokens (jti, expires_at) VALUES ($1, $2)`,
-        [decoded.jti, expiresAt]
-      );
+    // Generic error to avoid distinguishability
+    if (!tokenRow) {
+      throw new AppError('El enlace mágico es inválido o ya fue utilizado', 401, 'INVALID_MAGIC_LINK');
+    }
 
-      const result = await client.query(
-        `SELECT * FROM attendees WHERE email = $1 LIMIT 1`,
-        [decoded.email.toLowerCase().trim()]
-      );
-      const attendee = result.rows[0];
+    if (new Date() > new Date(tokenRow.expires_at)) {
+      await client.query(`DELETE FROM magic_link_tokens WHERE token_hash = $1`, [tokenHash]);
+      throw new AppError('El enlace mágico ha expirado', 401, 'INVALID_MAGIC_LINK');
+    }
 
-      if (!attendee) {
-        throw new AppError('Cuenta de asistente no encontrada', 404, 'ATTENDEE_NOT_FOUND');
-      }
+    // Delete token to enforce single-use
+    await client.query(`DELETE FROM magic_link_tokens WHERE token_hash = $1`, [tokenHash]);
 
-      const tokens = await loginSession(attendee, req);
-      setRefreshCookie(res, tokens.refreshToken);
+    const result = await client.query(
+      `SELECT * FROM attendees WHERE id = $1 LIMIT 1`,
+      [tokenRow.attendee_id]
+    );
+    const attendee = result.rows[0];
 
-      await client.query('COMMIT');
-      
-      const isMobile = req.headers['x-client-type'] === 'mobile';
-      
-      res.json({
-        success: true,
-        data: {
-          user: {
+    if (!attendee) {
+      throw new AppError('Cuenta de asistente no encontrada', 401, 'INVALID_MAGIC_LINK');
+    }
+
+    const tokens = await loginSession(attendee, req);
+    setRefreshCookie(res, tokens.refreshToken);
+
+    await client.query('COMMIT');
+    
+    const isMobile = req.headers['x-client-type'] === 'mobile';
+    
+    res.json({
+      success: true,
+      data: {
+        user: {
             id: attendee.id,
             email: attendee.email,
             fullName: attendee.full_name,
@@ -328,7 +370,8 @@ module.exports = {
   getSessions,
   revokeSession,
   revokeAllSessions,
-  magicLogin
+  magicLogin,
+  requestMagicLink
 };
 
 

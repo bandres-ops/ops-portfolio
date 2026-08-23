@@ -8,7 +8,7 @@ import { BrandLogo } from '../components/ui/BrandLogo';
 import LegalModal from '../components/legal/LegalModal';
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, verifyMfa } = useAuth();
   const toast = useToast();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -16,23 +16,67 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [legalModal, setLegalModal] = useState({ isOpen: false, tab: 'terms' });
+  
+  // MFA states
+  const [mfaChallengeToken, setMfaChallengeToken] = useState(null);
+  const [mfaCode, setMfaCode] = useState('');
+  const [isRecoveryMode, setIsRecoveryMode] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
-      const user = await login(email, password);
+      if (mfaChallengeToken) {
+        // MFA verification
+        const user = await verifyMfa(mfaChallengeToken, mfaCode, isRecoveryMode);
+        if (user.role === 'staff') {
+          toast.info('Ingresaste como Staff. Redirigiendo al escáner...');
+        } else {
+          toast.success('Sesión iniciada correctamente.');
+        }
+        return;
+      }
+
+      // Initial login
+      const result = await login(email, password);
       
+      if (result.mfaRequired) {
+        setMfaChallengeToken(result.challengeToken);
+        toast.info('Ingresa tu código de autenticación.');
+        return;
+      }
+
+      const user = result;
       if (user.role === 'staff') {
         toast.info('Ingresaste como Staff. Redirigiendo al escáner...');
       } else {
         toast.success('Sesión iniciada correctamente.');
       }
     } catch (err) {
+      const errorCode = err.response?.data?.error?.code;
       const msg = err.response?.data?.error?.message || 'Correo o contraseña incorrectos. Por favor, verificá tus datos.';
-      setError(msg);
+      
+      if (errorCode === 'EMAIL_NOT_VERIFIED') {
+        setError({ message: msg, canResend: true });
+      } else {
+        setError({ message: msg, canResend: false });
+      }
       toast.error(msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    try {
+      setLoading(true);
+      const api = (await import('../services/api')).default;
+      await api.post('/api/auth/email/resend', { email });
+      toast.success('Se ha reenviado el enlace de verificación.');
+      setError({ message: 'Revisa tu bandeja de entrada para verificar tu correo.', canResend: false });
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Error al reenviar el correo.');
     } finally {
       setLoading(false);
     }
@@ -122,51 +166,100 @@ export default function LoginPage() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-6">
-            <div className="space-y-2">
-              <label htmlFor="email" className="block text-[13px] font-semibold text-[#C5CCCE]">
-                Correo electrónico
-              </label>
-              <input
-                id="email"
-                type="email"
-                placeholder="tu@correo.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full h-12 bg-input-background border border-border hover:border-[#3A4043] rounded-[10px] px-4 text-[15px] text-text-primary placeholder:text-[#7F898D] focus:outline-none focus:border-[#00E887] focus:ring-1 focus:ring-[#00E887]/50 transition-all shadow-sm"
-                required
-                autoComplete="email"
-              />
-            </div>
+            {!mfaChallengeToken ? (
+              <>
+                <div className="space-y-2">
+                  <label htmlFor="email" className="block text-[13px] font-semibold text-[#C5CCCE]">
+                    Correo electrónico
+                  </label>
+                  <input
+                    id="email"
+                    type="email"
+                    placeholder="tu@correo.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full h-12 bg-input-background border border-border hover:border-[#3A4043] rounded-[10px] px-4 text-[15px] text-text-primary placeholder:text-[#7F898D] focus:outline-none focus:border-[#00E887] focus:ring-1 focus:ring-[#00E887]/50 transition-all shadow-sm"
+                    required
+                    autoComplete="email"
+                  />
+                </div>
 
-            <div className="space-y-2">
-              <label htmlFor="password" className="block text-[13px] font-semibold text-[#C5CCCE]">
-                Contraseña
-              </label>
-              <div className="relative">
-                <input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full h-12 bg-input-background border border-border hover:border-[#3A4043] rounded-[10px] px-4 pr-12 text-[15px] text-text-primary placeholder:text-[#7F898D] focus:outline-none focus:border-[#00E887] focus:ring-1 focus:ring-[#00E887]/50 transition-all shadow-sm"
-                  required
-                  autoComplete="current-password"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 flex items-center pr-4 text-[#7F898D] hover:text-[#F4F6F5] transition-colors focus:outline-none focus-visible:text-[#00E887]"
-                  aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
-                >
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
+                <div className="space-y-2">
+                  <label htmlFor="password" className="block text-[13px] font-semibold text-[#C5CCCE]">
+                    Contraseña
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      placeholder="••••••••"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full h-12 bg-input-background border border-border hover:border-[#3A4043] rounded-[10px] px-4 pr-12 text-[15px] text-text-primary placeholder:text-[#7F898D] focus:outline-none focus:border-[#00E887] focus:ring-1 focus:ring-[#00E887]/50 transition-all shadow-sm"
+                      required
+                      autoComplete="current-password"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute inset-y-0 right-0 flex items-center pr-4 text-[#7F898D] hover:text-[#F4F6F5] transition-colors focus:outline-none focus-visible:text-[#00E887]"
+                      aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                    >
+                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="space-y-4">
+                <div className="p-4 bg-surface/50 border border-border rounded-xl">
+                  <p className="text-sm text-text-secondary mb-4 text-center">
+                    {isRecoveryMode 
+                      ? "Ingresa un código de recuperación válido."
+                      : "Abre tu aplicación de autenticación e ingresa el código de 6 dígitos."}
+                  </p>
+                  <div className="space-y-2">
+                    <label htmlFor="mfaCode" className="block text-[13px] font-semibold text-[#C5CCCE] text-center">
+                      {isRecoveryMode ? "Código de Recuperación" : "Código de Autenticación"}
+                    </label>
+                    <input
+                      id="mfaCode"
+                      type="text"
+                      placeholder={isRecoveryMode ? "Ej. a1b2c3d4" : "000000"}
+                      value={mfaCode}
+                      onChange={(e) => setMfaCode(e.target.value)}
+                      className="w-full h-12 bg-input-background border border-border hover:border-[#3A4043] rounded-[10px] px-4 text-center text-xl tracking-[0.2em] font-mono text-text-primary focus:outline-none focus:border-[#00E887] focus:ring-1 focus:ring-[#00E887]/50 transition-all shadow-sm"
+                      required
+                      autoComplete="off"
+                    />
+                  </div>
+                </div>
+                
+                <div className="flex justify-center mt-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsRecoveryMode(!isRecoveryMode)}
+                    className="text-[13px] font-medium text-text-secondary hover:text-[#00E887] transition-colors"
+                  >
+                    {isRecoveryMode ? "Usar código de autenticación normal" : "¿No tienes acceso a tu app? Usar código de recuperación"}
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
             {error && (
-              <div className="p-3 text-[14px] text-danger bg-semantic-error/10 border border-semantic-error/20 rounded-[8px] mt-2 font-medium">
-                {error}
+              <div className="p-3 text-[14px] text-danger bg-semantic-error/10 border border-semantic-error/20 rounded-[8px] mt-2 font-medium flex flex-col gap-2">
+                <span>{typeof error === 'string' ? error : error.message}</span>
+                {typeof error === 'object' && error.canResend && (
+                  <button
+                    type="button"
+                    onClick={handleResendVerification}
+                    disabled={loading}
+                    className="text-[13px] font-bold text-[#00E887] hover:text-[#1ee690] self-start"
+                  >
+                    Reenviar correo de verificación
+                  </button>
+                )}
               </div>
             )}
 
@@ -176,7 +269,7 @@ export default function LoginPage() {
               className="w-full h-12 mt-4 bg-[#00E887] text-[#151719] font-bold text-[15px] rounded-[10px] hover:bg-[#1ee690] hover:shadow-[0_0_15px_rgba(0,232,135,0.2)] active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100 disabled:hover:shadow-none"
             >
               {loading ? <Loader2 size={18} className="animate-spin text-[#151719]" /> : null}
-              Iniciar sesión
+              {mfaChallengeToken ? 'Verificar' : 'Iniciar sesión'}
             </button>
           </form>
 

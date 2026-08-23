@@ -129,6 +129,8 @@ router.patch(
 
 router.patch(
   '/:eventId/registrations/:id/email',
+  requirePermission(PERMISSIONS.REGISTRATIONS_UPDATE),
+  auditAction({ action: 'update_registration_email', entity: 'registration', getEntityId: (req) => req.params.id }),
   updateRegistrationEmail
 );
 

@@ -850,11 +850,8 @@ const rejectRegistration = async (req, res, next) => {
 const updateRegistrationEmail = async (req, res, next) => {
   const client = await db.pool.connect();
   try {
-    if (req.user.role !== 'owner') {
-      throw new AppError('Solo el dueño de la organización puede editar correos.', 403, 'FORBIDDEN');
-    }
-
-    const { eventId, regId } = req.params;
+    const { eventId, id } = req.params;
+    const regId = req.params.regId || id;
     const { email } = req.body;
 
     if (!email || !email.includes('@')) {
@@ -908,8 +905,7 @@ const updateRegistrationEmail = async (req, res, next) => {
         { client, correlationId: req.correlationId }
       );
     }
-    
-    await auditAction(req, 'update_registration_email', 'registrations', updatedRegistration.id, { old_email: oldEmail, new_email: email });
+    req.auditDetails = { old_email: oldEmail, new_email: email };
 
     await client.query('COMMIT');
     res.json({ success: true, data: updatedRegistration });

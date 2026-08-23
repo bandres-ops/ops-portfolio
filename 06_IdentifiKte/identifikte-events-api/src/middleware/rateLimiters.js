@@ -44,6 +44,22 @@ const createLimiter = ({ windowMs, limit, message, keyGenerator, prefix = 'rl:' 
   return rateLimit(options);
 };
 
+const createIdentityLimiter = ({ windowMs, limit, message, prefix = 'rl:id:', identityExtractor }) => {
+  return createLimiter({
+    windowMs,
+    limit,
+    message,
+    prefix,
+    keyGenerator: (req, res) => {
+      let identity = identityExtractor(req);
+      if (identity) {
+        return `identity:${String(identity).trim().toLowerCase()}`;
+      }
+      return rateLimit.ipKeyGenerator(req, res);
+    }
+  });
+};
+
 const apiRateLimiter = createLimiter({
   windowMs: 60 * 1000,
   limit: 100,
@@ -58,6 +74,14 @@ const loginRateLimiter = createLimiter({
   prefix: 'rl:login:',
 });
 
+const loginIdentityRateLimiter = createIdentityLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  message: 'Demasiados intentos para esta cuenta. Por favor, intentá de nuevo en unos minutos.',
+  prefix: 'rl:login:id:',
+  identityExtractor: (req) => req.body?.email
+});
+
 const passwordResetRequestRateLimiter = createLimiter({
   windowMs: 15 * 60 * 1000,
   limit: 3,
@@ -65,11 +89,27 @@ const passwordResetRequestRateLimiter = createLimiter({
   prefix: 'rl:pw_req:',
 });
 
+const passwordResetReqIdentityRateLimiter = createIdentityLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 3,
+  message: 'Se han solicitado demasiados restablecimientos para esta cuenta. Por favor, intentá más tarde.',
+  prefix: 'rl:pw_req:id:',
+  identityExtractor: (req) => req.body?.email
+});
+
 const passwordResetConfirmRateLimiter = createLimiter({
   windowMs: 15 * 60 * 1000,
   limit: 10,
   message: 'Too many password reset attempts. Please try again later.',
   prefix: 'rl:pw_conf:',
+});
+
+const passwordResetConfIdentityRateLimiter = createIdentityLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  message: 'Demasiados intentos con este token. Por favor, solicitá un nuevo enlace.',
+  prefix: 'rl:pw_conf:id:',
+  identityExtractor: (req) => req.body?.token
 });
 
 // Protects MercadoPago checkout creation against logical abuse (spam registrations).
@@ -93,6 +133,14 @@ const attendeeAuthRateLimiter = createLimiter({
   limit: 10,
   message: 'Too many auth requests. Please try again in a minute.',
   prefix: 'rl:att_auth:',
+});
+
+const attendeeAuthIdentityRateLimiter = createIdentityLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  message: 'Demasiados intentos para esta cuenta. Por favor, intentá de nuevo en unos minutos.',
+  prefix: 'rl:att_auth:id:',
+  identityExtractor: (req) => req.body?.email || req.body?.token
 });
 
 // Protects MercadoPago webhook from DoS attacks
@@ -136,11 +184,15 @@ const adminApiRateLimiter = (() => {
 module.exports = {
   apiRateLimiter,
   loginRateLimiter,
+  loginIdentityRateLimiter,
   passwordResetRequestRateLimiter,
+  passwordResetReqIdentityRateLimiter,
   passwordResetConfirmRateLimiter,
+  passwordResetConfIdentityRateLimiter,
   checkoutRateLimiter,
   uploadRateLimiter,
   webhookRateLimiter,
   adminApiRateLimiter,
   attendeeAuthRateLimiter,
+  attendeeAuthIdentityRateLimiter,
 };

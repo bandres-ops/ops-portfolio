@@ -14,33 +14,48 @@ const escapeHtml = (value) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
-const buildLoginUrl = (token) => {
+const buildLoginUrl = (token, verificationToken) => {
   const baseUrl = String(ADMIN_FRONTEND_URL || '').replace(/\/$/, '');
+  if (verificationToken) return `${baseUrl}/verify-email?token=${verificationToken}`;
   return `${baseUrl}/reset-password?token=${token}`;
 };
 
-const buildAdminWelcomeText = ({ user, token }) => {
+const buildAdminWelcomeText = ({ user, token, temporaryPassword, verificationToken }) => {
   const fullName = String(user?.full_name || 'Administrador').trim();
-  const resetUrl = buildLoginUrl(token);
+  const resetUrl = buildLoginUrl(token, verificationToken);
 
-  return [
+  const lines = [
     `Hola, ${fullName}.`,
     '',
     'Tu cuenta en IdentifiKte fue creada exitosamente.',
     '',
-    'Para activar tu cuenta y configurar tu contraseña de acceso, por favor hacé clic en el siguiente enlace:',
-    resetUrl,
-    '',
-    'Por seguridad, este enlace es de un solo uso y expirará pronto.',
-    '',
-    '¿Necesitás ayuda? Respondé este correo o escribinos a soporte@identifikte.app'
-  ].join('\n');
+  ];
+
+  if (verificationToken) {
+    lines.push('Para verificar tu correo electrónico, por favor hacé clic en el siguiente enlace:');
+    lines.push(resetUrl);
+    lines.push('');
+    if (temporaryPassword) {
+      lines.push(`Tu contraseña temporal es: ${temporaryPassword}`);
+      lines.push('Por favor, cambiala luego de iniciar sesión.');
+      lines.push('');
+    }
+  } else {
+    lines.push('Para activar tu cuenta y configurar tu contraseña de acceso, por favor hacé clic en el siguiente enlace:');
+    lines.push(resetUrl);
+    lines.push('');
+    lines.push('Por seguridad, este enlace es de un solo uso y expirará pronto.');
+    lines.push('');
+  }
+
+  lines.push('¿Necesitás ayuda? Respondé este correo o escribinos a soporte@identifikte.app');
+  return lines.join('\n');
 };
 
-const buildAdminWelcomeHtml = ({ user, token }) => {
+const buildAdminWelcomeHtml = ({ user, token, temporaryPassword, verificationToken }) => {
   const fullName = escapeHtml(user?.full_name || 'Administrador');
   const userEmail = escapeHtml(user?.email || '');
-  const resetUrl = escapeHtml(buildLoginUrl(token));
+  const resetUrl = escapeHtml(buildLoginUrl(token, verificationToken));
 
   const content = `
     <!-- Email Title -->
@@ -53,7 +68,11 @@ const buildAdminWelcomeHtml = ({ user, token }) => {
       Hola, ${fullName}.
     </p>
     <p style="margin:0 0 32px 0; font-size:16px; line-height:24px; color:#A7AFAC;">
-      Tu cuenta ha sido creada exitosamente. Para activarla, necesitamos que configures tu contraseña de acceso.
+      Tu cuenta ha sido creada exitosamente. ${
+        verificationToken 
+          ? 'Para continuar, necesitamos que verifiques tu correo electrónico.' 
+          : 'Para activarla, necesitamos que configures tu contraseña de acceso.'
+      }
     </p>
     
     <!-- Credentials Box -->
@@ -62,6 +81,10 @@ const buildAdminWelcomeHtml = ({ user, token }) => {
         <td style="padding:24px;">
           <p style="margin:0 0 4px 0; font-size:13px; color:#747D79; text-transform:uppercase; letter-spacing:0.05em; font-weight:600;">Usuario / Email</p>
           <p style="margin:0; font-size:16px; font-weight:600; color:#F5F7F6;">${userEmail}</p>
+          ${temporaryPassword ? `
+          <p style="margin:16px 0 4px 0; font-size:13px; color:#747D79; text-transform:uppercase; letter-spacing:0.05em; font-weight:600;">Contraseña Temporal</p>
+          <p style="margin:0; font-size:16px; font-weight:600; color:#F5F7F6;">${escapeHtml(temporaryPassword)}</p>
+          ` : ''}
         </td>
       </tr>
     </table>
@@ -74,7 +97,7 @@ const buildAdminWelcomeHtml = ({ user, token }) => {
             <tr>
               <td style="background-color:#22B982; border-radius:8px;">
                 <a href="${resetUrl}" style="display:inline-block; background-color:#22B982; color:#07110D; font-size:16px; font-weight:600; text-decoration:none; padding:12px 24px; border-radius:8px; mso-padding-alt:0; text-align:center;">
-                  Configurar Contraseña
+                  ${verificationToken ? 'Verificar Correo' : 'Configurar Contraseña'}
                 </a>
               </td>
             </tr>
@@ -91,12 +114,12 @@ const buildAdminWelcomeHtml = ({ user, token }) => {
 
   return wrapEmailHtml({
     title: 'Tu cuenta en IdentifiKte',
-    preheader: 'Tu cuenta fue creada exitosamente. Configurá tu contraseña para ingresar.',
+    preheader: verificationToken ? 'Tu cuenta fue creada exitosamente. Verificá tu correo para ingresar.' : 'Tu cuenta fue creada exitosamente. Configurá tu contraseña para ingresar.',
     content
   });
 };
 
-const sendAdminWelcomeEmail = async ({ user, token }) => {
+const sendAdminWelcomeEmail = async ({ user, token, temporaryPassword, verificationToken }) => {
   const emailTo = String(user?.email || '').trim();
   if (!emailTo) {
     throw new AppError('El usuario no tiene email', 400, 'ADMIN_WELCOME_EMAIL_REQUIRED');
@@ -105,8 +128,8 @@ const sendAdminWelcomeEmail = async ({ user, token }) => {
   const info = await sendMail({
     to: emailTo,
     subject: 'Tu cuenta en IdentifiKte',
-    text: buildAdminWelcomeText({ user, token }),
-    html: buildAdminWelcomeHtml({ user, token }),
+    text: buildAdminWelcomeText({ user, token, temporaryPassword, verificationToken }),
+    html: buildAdminWelcomeHtml({ user, token, temporaryPassword, verificationToken }),
   });
 
   logger.info(

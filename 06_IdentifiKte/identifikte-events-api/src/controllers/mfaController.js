@@ -1,0 +1,153 @@
+const { authenticator } = require('otplib');
+const crypto = require('crypto');
+const jwt = require('jsonwebtoken');
+const db = require('../config/database');
+const { AppError } = require('../middleware/errorHandler');
+const { encryptData } = require('../utils/crypto');
+const { JWT_SECRET } = require('../config/env');
+
+const setupMfa = async (req, res, next) => {
+  try {
+    const userId = req.auditActor.id;
+    
+    // Check if user already has MFA enabled
+    const userResult = await db.query(`SELECT email, mfa_enabled FROM users WHERE id = $1`, [userId]);
+    const user = userResult.rows[0];
+    
+    if (!user) throw new AppError('Usuario no encontrado', 404, 'NOT_FOUND');
+    if (user.mfa_enabled) throw new AppError('MFA ya está habilitado', 400, 'MFA_ALREADY_ENABLED');
+
+    const secret = authenticator.generateSecret();
+    const otpauthUrl = authenticator.keyuri(user.email, 'Identifikte', secret);
+
+    const setupToken = jwt.sign({ tempSecret: secret, userId }, JWT_SECRET, { expiresIn: '15m' });
+
+    res.json({
+      success: true,
+      data: {
+        setupToken,
+        secret, // We send the secret so the frontend can display it or generate the QR
+        otpauthUrl
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const enableMfa = async (req, res, next) => {
+  try {
+    const userId = req.auditActor.id;
+    const { setupToken, code } = req.body;
+
+    if (!setupToken || !code) {
+      throw new AppError('Faltan parámetros', 400, 'MISSING_FIELDS');
+    }
+
+    let payload;
+    try {
+      payload = jwt.verify(setupToken, JWT_SECRET);
+    } catch (err) {
+      throw new AppError('Token de setup inválido o expirado', 400, 'INVALID_TOKEN');
+    }
+
+    if (payload.userId !== userId || !payload.tempSecret) {
+      throw new AppError('Token de setup inválido', 400, 'INVALID_TOKEN');
+    }
+
+    authenticator.options = { window: 1 };
+    const isValid = authenticator.check(code, payload.tempSecret);
+    if (!isValid) {
+      throw new AppError('Código incorrecto', 400, 'INVALID_MFA_CODE');
+    }
+
+    // Encrypt the secret
+    const encryptedSecret = encryptData(payload.tempSecret);
+
+    // Generate 10 recovery codes
+    const plainCodes = Array.from({ length: 10 }, () => crypto.randomBytes(4).toString('hex'));
+    const hashedCodes = plainCodes.map(c => crypto.createHash('sha256').update(c).digest('hex'));
+
+    await db.query('BEGIN');
+    try {
+      await db.query(
+        `UPDATE users SET mfa_enabled = TRUE, mfa_secret = $1 WHERE id = $2`,
+        [encryptedSecret, userId]
+      );
+
+      // Insert recovery codes
+      for (const hash of hashedCodes) {
+        await db.query(
+          `INSERT INTO user_mfa_recovery_codes (user_id, code_hash) VALUES ($1, $2)`,
+          [userId, hash]
+        );
+      }
+
+      await db.query('COMMIT');
+
+      res.json({
+        success: true,
+        data: {
+          recoveryCodes: plainCodes // Send only once
+        }
+      });
+    } catch (dbErr) {
+      await db.query('ROLLBACK');
+      throw dbErr;
+    }
+  } catch (err) {
+    next(err);
+  }
+};
+
+const disableMfa = async (req, res, next) => {
+  try {
+    const userId = req.auditActor.id;
+    const { password, code } = req.body;
+
+    if (!password || !code) {
+      throw new AppError('Contraseña y código son requeridos', 400, 'MISSING_FIELDS');
+    }
+
+    const { verifyPassword } = require('./authController');
+    const { decryptData } = require('../utils/crypto');
+
+    const userResult = await db.query(`SELECT password_hash, mfa_enabled, mfa_secret FROM users WHERE id = $1`, [userId]);
+    const user = userResult.rows[0];
+
+    if (!user || !user.mfa_enabled) {
+      throw new AppError('MFA no está habilitado', 400, 'MFA_NOT_ENABLED');
+    }
+
+    const passwordCheck = await verifyPassword(password, user.password_hash);
+    if (!passwordCheck.valid) {
+      throw new AppError('Contraseña incorrecta', 401, 'INVALID_CREDENTIALS');
+    }
+
+    const secret = decryptData(user.mfa_secret);
+    authenticator.options = { window: 1 };
+    if (!authenticator.check(code, secret)) {
+      throw new AppError('Código incorrecto', 401, 'INVALID_MFA_CODE');
+    }
+
+    await db.query('BEGIN');
+    try {
+      await db.query(`UPDATE users SET mfa_enabled = FALSE, mfa_secret = NULL WHERE id = $1`, [userId]);
+      await db.query(`DELETE FROM user_mfa_recovery_codes WHERE user_id = $1`, [userId]);
+      await db.query('COMMIT');
+
+      res.json({ success: true });
+    } catch (dbErr) {
+      await db.query('ROLLBACK');
+      throw dbErr;
+    }
+  } catch (err) {
+    next(err);
+  }
+};
+
+module.exports = {
+  setupMfa,
+  enableMfa,
+  disableMfa
+};

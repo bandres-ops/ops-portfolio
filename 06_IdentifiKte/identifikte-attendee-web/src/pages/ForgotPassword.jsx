@@ -20,18 +20,18 @@ export default function ForgotPassword() {
     setLoading(true);
     
     try {
-      // Intentamos solicitar un magic link (o reset link) al backend.
-      // NOTA: Si el backend aún no implementa esta ruta, fallará con 404, 
-      // lo cual es manejado por el catch.
-      await api.post('/api/attendee/auth/request-magic-link', { email });
-      setSuccess(true);
+      const response = await api.post('/api/attendee/auth/request-magic-link', { email });
+      if (response.data?.success) {
+        setSuccess(true);
+      } else {
+        setError(response.data?.error?.message || 'Error al solicitar el enlace');
+      }
     } catch (err) {
-      // Incluso si falla por no existir la ruta, podemos mostrar éxito por seguridad,
-      // o mostrar el error si es explícito.
-      // Para la beta, asumiremos que si hay error de red/404, mostramos el success igual
-      // para evitar enumeración de usuarios o porque la ruta aún se está implementando.
-      console.error(err);
-      setSuccess(true); 
+      if (err.response?.data?.error?.message) {
+        setError(err.response.data.error.message);
+      } else {
+        setError('Error de conexión o el servicio no está disponible temporalmente.');
+      }
     } finally {
       setLoading(false);
     }

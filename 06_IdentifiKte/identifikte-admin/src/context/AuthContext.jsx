@@ -60,9 +60,30 @@ export function AuthProvider({ children }) {
 
   const login = useCallback(async (email, password) => {
     const { data } = await api.post('/api/auth/login', { email, password });
+    
+    if (data.data.mfaRequired) {
+      return data.data; // { mfaRequired, challengeToken }
+    }
+    
     const nextUser = data.data.user;
     // Access token stored in-memory only (authTokenStore).
     // Refresh token is managed exclusively by the backend via HttpOnly cookie.
+    const accessToken = data.data.accessToken || data.data.tokens?.accessToken;
+
+    if (accessToken) {
+      setAccessToken(accessToken);
+    }
+
+    setUser(nextUser);
+    return nextUser;
+  }, []);
+
+  const verifyMfa = useCallback(async (challengeToken, code, isRecovery = false) => {
+    const endpoint = isRecovery ? '/api/auth/mfa/verify-recovery' : '/api/auth/mfa/verify-login';
+    const payload = isRecovery ? { challengeToken, recoveryCode: code } : { challengeToken, code };
+    
+    const { data } = await api.post(endpoint, payload);
+    const nextUser = data.data.user;
     const accessToken = data.data.accessToken || data.data.tokens?.accessToken;
 
     if (accessToken) {
@@ -115,8 +136,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const contextValue = useMemo(
-    () => ({ user, login, logout, loading, reloadUser }),
-    [user, loading, login, logout, reloadUser]
+    () => ({ user, login, verifyMfa, logout, loading, reloadUser }),
+    [user, loading, login, verifyMfa, logout, reloadUser]
   );
 
   return (

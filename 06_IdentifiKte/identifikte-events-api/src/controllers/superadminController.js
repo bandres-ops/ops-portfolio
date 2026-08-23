@@ -498,6 +498,8 @@ const createAdmin = async (req, res, next) => {
   try {
     const { fullName, email, password } = req.body;
     const normalizedEmail = email.toLowerCase();
+    const verificationToken = crypto.randomBytes(32).toString('base64url');
+    const tokenHash = crypto.createHash('sha256').update(verificationToken).digest('hex');
 
     const existing = await db.query(
       `SELECT id FROM users WHERE email = $1`,
@@ -510,10 +512,10 @@ const createAdmin = async (req, res, next) => {
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
     const result = await db.query(
-      `INSERT INTO users (full_name, email, password_hash, role, status, organization_id)
-       VALUES ($1, $2, $3, 'admin', 'active', $4)
+      `INSERT INTO users (full_name, email, password_hash, role, status, organization_id, email_verification_token_hash, email_verification_expires_at)
+       VALUES ($1, $2, $3, 'admin', 'active', $4, $5, NOW() + INTERVAL '24 hours')
        RETURNING id, full_name, email, role, status, created_at`,
-      [fullName.trim(), normalizedEmail, passwordHash, req.user.organizationId]
+      [fullName.trim(), normalizedEmail, passwordHash, req.user.organizationId, tokenHash]
     );
 
     const newAdmin = result.rows[0];
@@ -526,6 +528,7 @@ const createAdmin = async (req, res, next) => {
       {
         user: newAdmin,
         temporaryPassword: password,
+        verificationToken,
       },
       { correlationId: req.correlationId }
     ).catch((err) => {
@@ -719,9 +722,10 @@ const getOrganizations = async (req, res, next) => {
 // POST /api/superadmin/organizations
 const createOrganization = async (req, res, next) => {
   try {
-    const { name, planId, currency = 'ARS', ownerFullName, ownerEmail, ownerPassword } = req.body;
-
+    const { name, planId, ownerFullName, ownerEmail, ownerPassword, currency = 'ARS' } = req.body;
     const normalizedEmail = ownerEmail.toLowerCase();
+    const verificationToken = crypto.randomBytes(32).toString('base64url');
+    const tokenHash = crypto.createHash('sha256').update(verificationToken).digest('hex');
     const existing = await db.query(`SELECT id FROM users WHERE email = $1`, [normalizedEmail]);
     if (existing.rows.length > 0) {
       throw new AppError('Ya existe un usuario con ese email', 409, 'EMAIL_ALREADY_EXISTS');
@@ -754,10 +758,10 @@ const createOrganization = async (req, res, next) => {
 
       const passwordHash = await bcrypt.hash(ownerPassword, BCRYPT_ROUNDS);
       const ownerResult = await client.query(
-        `INSERT INTO users (full_name, email, password_hash, role, status, organization_id)
-         VALUES ($1, $2, $3, 'owner', 'active', $4)
+        `INSERT INTO users (full_name, email, password_hash, role, status, organization_id, email_verification_token_hash, email_verification_expires_at)
+         VALUES ($1, $2, $3, 'owner', 'active', $4, $5, NOW() + INTERVAL '24 hours')
          RETURNING id, full_name, email, role, status, organization_id, created_at`,
-        [ownerFullName, normalizedEmail, passwordHash, newOrg.id]
+        [ownerFullName, normalizedEmail, passwordHash, newOrg.id, tokenHash]
       );
       newOwner = ownerResult.rows[0];
 
@@ -790,6 +794,8 @@ const createOwner = async (req, res, next) => {
     const { id: organizationId } = req.params;
     const { fullName, email, password } = req.body;
     const normalizedEmail = email.toLowerCase();
+    const verificationToken = crypto.randomBytes(32).toString('base64url');
+    const tokenHash = crypto.createHash('sha256').update(verificationToken).digest('hex');
 
     const orgCheck = await db.query(`SELECT id FROM organizations WHERE id = $1`, [organizationId]);
     if (orgCheck.rows.length === 0) {
@@ -807,10 +813,10 @@ const createOwner = async (req, res, next) => {
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
     const result = await db.query(
-      `INSERT INTO users (full_name, email, password_hash, role, status, organization_id)
-       VALUES ($1, $2, $3, 'owner', 'active', $4)
+      `INSERT INTO users (full_name, email, password_hash, role, status, organization_id, email_verification_token_hash, email_verification_expires_at)
+       VALUES ($1, $2, $3, 'owner', 'active', $4, $5, NOW() + INTERVAL '24 hours')
        RETURNING id, full_name, email, role, status, organization_id, created_at`,
-      [fullName.trim(), normalizedEmail, passwordHash, organizationId]
+      [fullName.trim(), normalizedEmail, passwordHash, organizationId, tokenHash]
     );
 
     const newOwner = result.rows[0];
@@ -822,6 +828,7 @@ const createOwner = async (req, res, next) => {
       {
         user: newOwner,
         temporaryPassword: password,
+        verificationToken,
       },
       { correlationId: req.correlationId }
     ).catch((err) => {

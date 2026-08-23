@@ -8,14 +8,20 @@ const {
   confirmPasswordReset,
   acceptTerms,
   updateOnboardingState,
+  verifyEmail,
+  resendVerification,
+  updateProfileEmail,
 } = require('../controllers/authController');
 const { auditAction } = require('../middleware/audit');
 const { requireAuth } = require('../middleware/auth');
 const { validateRequest } = require('../middleware/validateRequest');
 const {
   loginRateLimiter,
+  loginIdentityRateLimiter,
   passwordResetRequestRateLimiter,
+  passwordResetReqIdentityRateLimiter,
   passwordResetConfirmRateLimiter,
+  passwordResetConfIdentityRateLimiter,
 } = require('../middleware/rateLimiters');
 const {
   loginValidation,
@@ -25,16 +31,44 @@ const {
   confirmPasswordResetValidation,
 } = require('../validation/requestSchemas');
 
-router.post('/login', loginRateLimiter, validateRequest(loginValidation), auditAction({ action: 'login', entity: 'auth' }), login);
+const {
+  verifyMfaLogin,
+  verifyMfaRecovery
+} = require('../controllers/authController');
+
+const {
+  setupMfa,
+  enableMfa,
+  disableMfa
+} = require('../controllers/mfaController');
+
+// MFA verification endpoints during login (protected by rate limiters)
+router.post('/mfa/verify-login', loginRateLimiter, loginIdentityRateLimiter, verifyMfaLogin);
+router.post('/mfa/verify-recovery', loginRateLimiter, loginIdentityRateLimiter, verifyMfaRecovery);
+
+// Authenticated user MFA endpoints
+router.post('/mfa/setup', requireAuth, setupMfa);
+router.post('/mfa/enable', requireAuth, enableMfa);
+router.post('/mfa/disable', requireAuth, disableMfa);
+
+// Email Verification
+router.post('/email/verify', loginRateLimiter, verifyEmail);
+router.post('/email/resend', passwordResetRequestRateLimiter, passwordResetReqIdentityRateLimiter, resendVerification);
+router.patch('/profile/email', requireAuth, updateProfileEmail);
+
+
+router.post('/login', loginRateLimiter, loginIdentityRateLimiter, validateRequest(loginValidation), auditAction({ action: 'login', entity: 'auth' }), login);
 router.post(
   '/password-reset/request',
   passwordResetRequestRateLimiter,
+  passwordResetReqIdentityRateLimiter,
   validateRequest(requestPasswordResetValidation),
   requestPasswordReset
 );
 router.post(
   '/password-reset/confirm',
   passwordResetConfirmRateLimiter,
+  passwordResetConfIdentityRateLimiter,
   validateRequest(confirmPasswordResetValidation),
   confirmPasswordReset
 );

@@ -8,6 +8,7 @@ const EMAIL_JOB_TYPES = {
   PASSWORD_CHANGED: 'password_changed',
   EVENT_REMINDER: 'event_reminder',
   TICKET_TRANSFER: 'ticket_transfer',
+  MAGIC_LINK: 'magic_link',
 };
 
 

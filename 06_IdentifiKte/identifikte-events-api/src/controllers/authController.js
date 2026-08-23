@@ -17,6 +17,9 @@ const {
   REFRESH_TOKEN_TTL_SECONDS,
 } = require('../services/refreshSessionStore');
 const { runWithTenantContext } = require('../middleware/tenantContext');
+const { authenticator } = require('otplib');
+const { decryptData } = require('../utils/crypto');
+const { JWT_SECRET } = require('../config/env');
 
 const BCRYPT_ROUNDS = 12;
 const REFRESH_COOKIE_NAME = 'identifikte_refresh_token';
@@ -264,6 +267,23 @@ const login = async (req, res, next) => {
       throw new AppError('Email o contrasena incorrecta', 401, 'INVALID_CREDENTIALS');
     }
 
+    if (!user.email_verified_at) {
+      throw new AppError('Debes verificar tu correo para iniciar sesión', 403, 'EMAIL_NOT_VERIFIED');
+    }
+
+    // Si tiene MFA habilitado, devolvemos un token de desafío (Challenge) y NO la sesión
+    if (user.mfa_enabled) {
+      const challengeToken = jwt.sign(
+        { userId: user.id, mfaChallenge: true },
+        JWT_SECRET,
+        { expiresIn: '5m' }
+      );
+      return res.json({
+        success: true,
+        data: { mfaRequired: true, challengeToken }
+      });
+    }
+
     // Rehash legacy passwords on successful login.
     if (passwordCheck.needsRehash) {
       const passwordHash = await hashPassword(password);
@@ -294,6 +314,124 @@ const login = async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+  });
+};
+
+const verifyMfaLogin = async (req, res, next) => {
+  runWithTenantContext({ bypassRLS: true }, async () => {
+    try {
+      const { challengeToken, code } = req.body;
+      if (!challengeToken || !code) {
+        throw new AppError('Faltan parámetros requeridos', 400, 'MISSING_FIELDS');
+      }
+
+      let payload;
+      try {
+        payload = jwt.verify(challengeToken, JWT_SECRET);
+      } catch (err) {
+        throw new AppError('Token de desafío inválido o expirado', 401, 'INVALID_TOKEN');
+      }
+
+      if (!payload.mfaChallenge || !payload.userId) {
+        throw new AppError('Token de desafío inválido', 401, 'INVALID_TOKEN');
+      }
+
+      const user = await fetchSessionUserById(payload.userId);
+      if (!user || !user.mfa_enabled || !user.mfa_secret) {
+        throw new AppError('MFA no está habilitado para este usuario', 400, 'MFA_NOT_ENABLED');
+      }
+
+      const secret = decryptData(user.mfa_secret);
+      
+      // Allow a slightly larger time window (window: 1 means current, previous and next 30s)
+      authenticator.options = { window: 1 };
+      const isValid = authenticator.check(code, secret);
+      
+      if (!isValid) {
+        throw new AppError('Código incorrecto', 401, 'INVALID_MFA_CODE');
+      }
+
+      // Update last login
+      await db.query(`UPDATE users SET last_login = NOW() WHERE id = $1`, [user.id]);
+
+      req.auditActor = { id: user.id, role: user.role };
+
+      const tokens = await loginSession(user, req);
+      setRefreshCookie(res, tokens.refreshToken);
+
+      res.json({
+        success: true,
+        data: {
+          user: await buildSessionUser(user),
+          accessToken: tokens.accessToken,
+          tokens: { accessToken: tokens.accessToken },
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+};
+
+const verifyMfaRecovery = async (req, res, next) => {
+  runWithTenantContext({ bypassRLS: true }, async () => {
+    try {
+      const { challengeToken, recoveryCode } = req.body;
+      if (!challengeToken || !recoveryCode) {
+        throw new AppError('Faltan parámetros requeridos', 400, 'MISSING_FIELDS');
+      }
+
+      let payload;
+      try {
+        payload = jwt.verify(challengeToken, JWT_SECRET);
+      } catch (err) {
+        throw new AppError('Token de desafío inválido o expirado', 401, 'INVALID_TOKEN');
+      }
+
+      if (!payload.mfaChallenge || !payload.userId) {
+        throw new AppError('Token de desafío inválido', 401, 'INVALID_TOKEN');
+      }
+
+      const user = await fetchSessionUserById(payload.userId);
+      if (!user || !user.mfa_enabled) {
+        throw new AppError('MFA no está habilitado para este usuario', 400, 'MFA_NOT_ENABLED');
+      }
+
+      // Check recovery codes
+      const hashedCode = crypto.createHash('sha256').update(recoveryCode.trim()).digest('hex');
+      const result = await db.query(
+        `SELECT id FROM user_mfa_recovery_codes WHERE user_id = $1 AND code_hash = $2 AND used = FALSE LIMIT 1`,
+        [user.id, hashedCode]
+      );
+
+      if (result.rows.length === 0) {
+        throw new AppError('Código de recuperación inválido o ya utilizado', 401, 'INVALID_RECOVERY_CODE');
+      }
+
+      const codeId = result.rows[0].id;
+      
+      // Mark as used
+      await db.query(`UPDATE user_mfa_recovery_codes SET used = TRUE WHERE id = $1`, [codeId]);
+
+      // Update last login
+      await db.query(`UPDATE users SET last_login = NOW() WHERE id = $1`, [user.id]);
+
+      req.auditActor = { id: user.id, role: user.role };
+
+      const tokens = await loginSession(user, req);
+      setRefreshCookie(res, tokens.refreshToken);
+
+      res.json({
+        success: true,
+        data: {
+          user: await buildSessionUser(user),
+          accessToken: tokens.accessToken,
+          tokens: { accessToken: tokens.accessToken },
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
   });
 };
 
@@ -651,10 +789,154 @@ const updateOnboardingState = async (req, res, next) => {
   }
 };
 
+// --- EMAIL VERIFICATION ---
+const verifyEmail = async (req, res, next) => {
+  try {
+    const { token } = req.body;
+    if (!token) throw new AppError('Token inválido', 400, 'INVALID_TOKEN');
+
+    const tokenHash = sha256(token);
+
+    const result = await db.query(
+      `SELECT id, pending_email FROM users WHERE email_verification_token_hash = $1 AND email_verification_expires_at > NOW() AND status = 'active'`,
+      [tokenHash]
+    );
+
+    if (result.rows.length === 0) {
+      throw new AppError('El enlace es inválido o ha expirado', 400, 'INVALID_TOKEN');
+    }
+
+    const user = result.rows[0];
+    let newEmail = null;
+
+    const client = await db.pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      if (user.pending_email) {
+        // Verificar que el pending_email no esté en uso
+        const conflict = await client.query(`SELECT id FROM users WHERE email = $1 AND id != $2`, [user.pending_email, user.id]);
+        if (conflict.rows.length > 0) {
+          throw new AppError('El nuevo correo ya está en uso', 409, 'EMAIL_IN_USE');
+        }
+        newEmail = user.pending_email;
+        await client.query(
+          `UPDATE users SET email = $1, pending_email = NULL, email_verified_at = NOW(), email_verification_token_hash = NULL, email_verification_expires_at = NULL WHERE id = $2`,
+          [newEmail, user.id]
+        );
+      } else {
+        await client.query(
+          `UPDATE users SET email_verified_at = NOW(), email_verification_token_hash = NULL, email_verification_expires_at = NULL WHERE id = $1`,
+          [user.id]
+        );
+      }
+
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+
+    res.json({ success: true, message: 'Correo verificado exitosamente' });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const sendVerificationEmail = async (user, token) => {
+  const { queueEmailJob } = require('../services/emailJobQueue');
+  const baseUrl = String(require('../config/env').ADMIN_FRONTEND_URL || '').replace(/\/$/, '');
+  const verifyUrl = `${baseUrl}/verify-email?token=${token}`;
+
+  await queueEmailJob({
+    type: 'verification',
+    to: user.pending_email || user.email,
+    data: {
+      fullName: user.full_name,
+      verifyUrl
+    },
+    organizationId: user.organization_id
+  });
+};
+
+const resendVerification = async (req, res, next) => {
+  try {
+    let { email } = req.body;
+    if (!email) throw new AppError('Email requerido', 400);
+    email = email.trim().toLowerCase();
+
+    const userRes = await db.query(
+      `SELECT id, email, pending_email, full_name, organization_id, email_verified_at FROM users WHERE (email = $1 OR pending_email = $1) AND status = 'active'`,
+      [email]
+    );
+
+    // Si el usuario existe y su correo no está verificado (o el email solicitado es un pending_email)
+    if (userRes.rows.length > 0) {
+      const user = userRes.rows[0];
+      const isPendingEmailTarget = user.pending_email === email;
+
+      if (!user.email_verified_at || isPendingEmailTarget) {
+        const token = crypto.randomBytes(32).toString('base64url');
+        const tokenHash = sha256(token);
+        
+        await db.query(
+          `UPDATE users SET email_verification_token_hash = $1, email_verification_expires_at = NOW() + INTERVAL '24 hours' WHERE id = $2`,
+          [tokenHash, user.id]
+        );
+
+        // Disparar correo
+        await sendVerificationEmail(user, token).catch(console.error);
+      }
+    }
+
+    // Respuesta genérica siempre
+    res.json({ success: true, message: 'Si el correo existe y requiere verificación, se ha enviado un enlace.' });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const updateProfileEmail = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    let { email } = req.body;
+    if (!email) throw new AppError('Email requerido', 400);
+    email = email.trim().toLowerCase();
+
+    const conflict = await db.query(`SELECT id FROM users WHERE email = $1 AND id != $2`, [email, userId]);
+    if (conflict.rows.length > 0) {
+      throw new AppError('El correo ya está en uso', 409, 'EMAIL_IN_USE');
+    }
+
+    const token = crypto.randomBytes(32).toString('base64url');
+    const tokenHash = sha256(token);
+
+    const updated = await db.query(
+      `UPDATE users SET pending_email = $1, email_verification_token_hash = $2, email_verification_expires_at = NOW() + INTERVAL '24 hours' WHERE id = $3 RETURNING id, full_name, pending_email, email, organization_id`,
+      [email, tokenHash, userId]
+    );
+
+    if (updated.rows.length === 0) throw new AppError('Usuario no encontrado', 404);
+
+    await sendVerificationEmail(updated.rows[0], token).catch(console.error);
+
+    res.json({ success: true, message: 'Se ha enviado un enlace de verificación a tu nuevo correo' });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   login,
+  verifyMfaLogin,
+  verifyMfaRecovery,
   refresh,
   logout,
+  verifyEmail,
+  resendVerification,
+  updateProfileEmail,
   requestPasswordReset,
   confirmPasswordReset,
   createUser,

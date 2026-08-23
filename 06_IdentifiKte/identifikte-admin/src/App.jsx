@@ -9,6 +9,7 @@ import { PageLoader } from './components/ui/PageLoader';
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
+const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage'));
 const SuperAdminPage = lazy(() => import('./pages/SuperAdminPage'));
 const AuditLogPage = lazy(() => import('./pages/AuditLogPage'));
 const AdminsPage = lazy(() => import('./pages/AdminsPage'));
@@ -28,7 +29,9 @@ const CashlessVendorsPage = lazy(() => import('./pages/CashlessVendorsPage'));
 const EventAuditLogsPage = lazy(() => import('./pages/EventAuditLogsPage'));
 
 const SaaSSettingsLayout = lazy(() => import('./components/layout/SaaSSettingsLayout'));
+const OrgBillingSection = lazy(() => import('./pages/settings/OrgBillingSection'));
 const MercadoPagoCallbackPage = lazy(() => import('./pages/settings/MercadoPagoCallbackPage'));
+const SecurityProfilePage = lazy(() => import('./pages/settings/SecurityProfilePage'));
 
 // Legal and Help Pages
 const PrivacyPolicyPage = lazy(() => import('./pages/legal/PrivacyPolicyPage'));
@@ -142,6 +145,17 @@ function AppRoutes() {
 
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
+        <Route path="/verify-email" element={<VerifyEmailPage />} />
+
+        <Route
+          path="/profile/security"
+          element={(
+            <ProtectedRoute scope={['superadmin', 'admin', 'saas_owner', 'owner', 'staff']}>
+              <SecurityProfilePage />
+            </ProtectedRoute>
+          )}
+        />
+
 
         {/* Public Legal Routes */}
         <Route path="/legal/privacy" element={<PrivacyPolicyPage />} />

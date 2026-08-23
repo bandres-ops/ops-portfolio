@@ -6,17 +6,19 @@ const {
   getSessions,
   revokeSession,
   revokeAllSessions,
-  magicLogin
+  magicLogin,
+  requestMagicLink
 } = require('../controllers/attendeeAuthController');
 const { validateRequest } = require('../middleware/validateRequest');
-const { attendeeLoginValidation, attendeeMagicLoginValidation } = require('../validation/requestSchemas');
+const { attendeeLoginValidation, attendeeMagicLoginValidation, requestMagicLinkBodySchema } = require('../validation/requestSchemas');
 const { requireAttendeeAuth } = require('../middleware/authAttendee');
-const { attendeeAuthRateLimiter } = require('../middleware/rateLimiters');
+const { attendeeAuthRateLimiter, attendeeAuthIdentityRateLimiter } = require('../middleware/rateLimiters');
 
 const router = express.Router();
 
-router.post('/login', attendeeAuthRateLimiter, validateRequest(attendeeLoginValidation), login);
-router.post('/magic-login', attendeeAuthRateLimiter, validateRequest(attendeeMagicLoginValidation), magicLogin);
+router.post('/login', attendeeAuthRateLimiter, attendeeAuthIdentityRateLimiter, validateRequest(attendeeLoginValidation), login);
+router.post('/request-magic-link', attendeeAuthRateLimiter, attendeeAuthIdentityRateLimiter, validateRequest(requestMagicLinkBodySchema), requestMagicLink);
+router.post('/magic-login', attendeeAuthRateLimiter, attendeeAuthIdentityRateLimiter, validateRequest(attendeeMagicLoginValidation), magicLogin);
 router.post('/refresh', attendeeAuthRateLimiter, refresh);
 router.post('/logout', attendeeAuthRateLimiter, logout);
 

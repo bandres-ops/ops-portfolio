@@ -176,6 +176,8 @@ const auditActionFields = [
   'create_admin',
   'edit_admin',
   'toggle_admin_status',
+  'update_registration_email',
+  'reject_registration',
 ];
 const auditEntityFields = ['auth', 'event', 'staff', 'registration', 'admin'];
 
@@ -504,6 +506,20 @@ const financeExportQuerySchema = exportQueryBaseSchema.extend({
     .default(100),
 });
 
+const requestMagicLinkBodySchema = z
+  .object({
+    email: z.string().trim().min(1, 'Email requerido').email('Email inválido'),
+  })
+  .strict();
+
+const attendeeMagicLoginValidation = {
+  body: z
+    .object({
+      token: z.string().trim().min(1, 'Token requerido'),
+    })
+    .strict(),
+};
+
 module.exports = {
   loginValidation: { body: loginBodySchema },
   refreshValidation: { body: refreshBodySchema },
@@ -512,7 +528,8 @@ module.exports = {
   confirmPasswordResetValidation: { body: passwordResetConfirmBodySchema },
   updateSystemSettingsValidation: { body: updateSystemSettingsBodySchema },
   attendeeLoginValidation: { body: attendeeLoginBodySchema },
-  attendeeMagicLoginValidation: { body: attendeeMagicLoginBodySchema },
+  requestMagicLinkBodySchema: { body: requestMagicLinkBodySchema },
+  attendeeMagicLoginValidation: attendeeMagicLoginValidation,
   attendeeUpdateProfileValidation: { body: attendeeUpdateProfileBodySchema },
   attendeeUpdatePasswordValidation: { body: attendeeUpdatePasswordBodySchema },
   attendeeUpdatePreferencesValidation: { body: attendeeUpdatePreferencesBodySchema },

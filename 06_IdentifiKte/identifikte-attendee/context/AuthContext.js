@@ -1,5 +1,5 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getAccessToken, getRefreshToken, saveTokens, clearTokens } from '../utils/secureStorage';
 import api from '../utils/api';
 
 const AuthContext = createContext();
@@ -14,14 +14,14 @@ export const AuthProvider = ({ children }) => {
 
   const loadUser = async () => {
     try {
-      const token = await AsyncStorage.getItem('token');
+      const token = await getAccessToken();
       if (token) {
         const response = await api.get('/api/attendee/profile/me');
         setUser(response.data.data.attendee);
       }
     } catch (error) {
       console.error('Error loading user:', error);
-      await AsyncStorage.removeItem('token');
+      await clearTokens();
     } finally {
       setLoading(false);
     }
@@ -29,14 +29,28 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     const response = await api.post('/api/attendee/auth/login', { email, password });
-    const { accessToken, user: userData } = response.data.data;
-    await AsyncStorage.setItem('token', accessToken);
+    const { accessToken, refreshToken } = response.data.data.tokens;
+    const userData = response.data.data.user;
+    
+    await saveTokens(accessToken, refreshToken);
     setUser(userData);
   };
 
   const logout = async () => {
-    await AsyncStorage.removeItem('token');
-    setUser(null);
+    try {
+      const refreshToken = await getRefreshToken();
+      await api.post('/api/attendee/auth/logout', {}, {
+        headers: {
+          'x-client-type': 'mobile',
+          ...(refreshToken && { 'x-refresh-token': refreshToken })
+        }
+      });
+    } catch (e) {
+      console.error('Error during server logout:', e);
+    } finally {
+      await clearTokens();
+      setUser(null);
+    }
   };
 
   return (

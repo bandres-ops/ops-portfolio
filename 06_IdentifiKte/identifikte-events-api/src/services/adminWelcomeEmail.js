@@ -14,38 +14,33 @@ const escapeHtml = (value) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
-const buildLoginUrl = () => {
+const buildLoginUrl = (token) => {
   const baseUrl = String(FRONTEND_URL || '').replace(/\/$/, '');
-  return `${baseUrl}/login`;
+  return `${baseUrl}/reset-password?token=${token}`;
 };
 
-const buildAdminWelcomeText = ({ user, temporaryPassword }) => {
+const buildAdminWelcomeText = ({ user, token }) => {
   const fullName = String(user?.full_name || 'Administrador').trim();
-  const loginUrl = buildLoginUrl();
+  const resetUrl = buildLoginUrl(token);
 
   return [
     `Hola, ${fullName}.`,
     '',
-    'Tu cuenta de administrador en IdentifiKte fue creada exitosamente.',
+    'Tu cuenta en IdentifiKte fue creada exitosamente.',
     '',
-    'Tus credenciales de acceso son:',
-    `  Email:      ${user.email}`,
-    `  Contraseña: ${temporaryPassword}`,
+    'Para activar tu cuenta y configurar tu contraseña de acceso, por favor hacé clic en el siguiente enlace:',
+    resetUrl,
     '',
-    'Ingresá al panel desde:',
-    loginUrl,
-    '',
-    'Por seguridad, te recomendamos cambiar la contraseña después de tu primer inicio de sesión.',
+    'Por seguridad, este enlace es de un solo uso y expirará pronto.',
     '',
     '¿Necesitás ayuda? Respondé este correo o escribinos a soporte@identifikte.app'
   ].join('\n');
 };
 
-const buildAdminWelcomeHtml = ({ user, temporaryPassword }) => {
+const buildAdminWelcomeHtml = ({ user, token }) => {
   const fullName = escapeHtml(user?.full_name || 'Administrador');
   const userEmail = escapeHtml(user?.email || '');
-  const temporaryPasswordSafe = escapeHtml(temporaryPassword || '');
-  const loginUrl = escapeHtml(buildLoginUrl());
+  const resetUrl = escapeHtml(buildLoginUrl(token));
 
   const content = `
     <!-- Email Title -->
@@ -58,7 +53,7 @@ const buildAdminWelcomeHtml = ({ user, temporaryPassword }) => {
       Hola, ${fullName}.
     </p>
     <p style="margin:0 0 32px 0; font-size:16px; line-height:24px; color:#A7AFAC;">
-      Tu cuenta de administrador ha sido creada exitosamente. A continuación, te compartimos tus credenciales de acceso para que puedas ingresar al panel de control.
+      Tu cuenta ha sido creada exitosamente. Para activarla, necesitamos que configures tu contraseña de acceso.
     </p>
     
     <!-- Credentials Box -->
@@ -66,25 +61,15 @@ const buildAdminWelcomeHtml = ({ user, temporaryPassword }) => {
       <tr>
         <td style="padding:24px;">
           <p style="margin:0 0 4px 0; font-size:13px; color:#747D79; text-transform:uppercase; letter-spacing:0.05em; font-weight:600;">Usuario / Email</p>
-          <p style="margin:0 0 16px 0; font-size:16px; font-weight:600; color:#F5F7F6;">${userEmail}</p>
-          
-          <p style="margin:0 0 4px 0; font-size:13px; color:#747D79; text-transform:uppercase; letter-spacing:0.05em; font-weight:600;">Contraseña Temporal</p>
-          <p style="margin:0; font-size:18px; font-family:monospace; font-weight:700; color:#F5F7F6; letter-spacing:0.05em;">${temporaryPasswordSafe}</p>
+          <p style="margin:0; font-size:16px; font-weight:600; color:#F5F7F6;">${userEmail}</p>
         </td>
       </tr>
     </table>
     
-    <!-- Alert Box -->
-    <div style="margin:0 0 32px 0; padding:16px; background-color:#121416; border-radius:8px; border:1px solid #f0a51b;">
-      <p style="margin:0; font-size:14px; font-weight:500; color:#f0a51b; line-height:20px;">
-        Por razones de seguridad, te pedimos que cambies esta contraseña temporal la primera vez que inicies sesión.
-      </p>
-    </div>
-    
     <!-- CTA Button -->
     <div style="margin:0 0 32px 0;">
-      <a href="${loginUrl}" class="btn" style="display:inline-block; background-color:#22B982; color:#07110D; font-size:16px; font-weight:600; text-decoration:none; padding:12px 24px; border-radius:8px;">
-        Ingresar al Panel
+      <a href="${resetUrl}" class="btn" style="display:inline-block; background-color:#22B982; color:#07110D; font-size:16px; font-weight:600; text-decoration:none; padding:12px 24px; border-radius:8px;">
+        Configurar Contraseña
       </a>
     </div>
     
@@ -96,12 +81,12 @@ const buildAdminWelcomeHtml = ({ user, temporaryPassword }) => {
 
   return wrapEmailHtml({
     title: 'Tu cuenta en IdentifiKte',
-    preheader: 'Tu cuenta de administrador fue creada exitosamente. Adentro están tus credenciales de acceso.',
+    preheader: 'Tu cuenta fue creada exitosamente. Configurá tu contraseña para ingresar.',
     content
   });
 };
 
-const sendAdminWelcomeEmail = async ({ user, temporaryPassword }) => {
+const sendAdminWelcomeEmail = async ({ user, token }) => {
   const emailTo = String(user?.email || '').trim();
   if (!emailTo) {
     throw new AppError('El usuario no tiene email', 400, 'ADMIN_WELCOME_EMAIL_REQUIRED');
@@ -109,9 +94,9 @@ const sendAdminWelcomeEmail = async ({ user, temporaryPassword }) => {
 
   const info = await sendMail({
     to: emailTo,
-    subject: 'Tu cuenta de administrador en IdentifiKte',
-    text: buildAdminWelcomeText({ user, temporaryPassword }),
-    html: buildAdminWelcomeHtml({ user, temporaryPassword }),
+    subject: 'Tu cuenta en IdentifiKte',
+    text: buildAdminWelcomeText({ user, token }),
+    html: buildAdminWelcomeHtml({ user, token }),
   });
 
   logger.info(

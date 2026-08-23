@@ -17,14 +17,19 @@ const REFRESH_COOKIE_NAME = 'identifikte_attendee_refresh_token';
 
 
 const getRefreshTokenFromRequest = (req) => {
+  const isMobile = req.headers['x-client-type'] === 'mobile';
+  if (isMobile && req.headers['x-refresh-token']) {
+    return req.headers['x-refresh-token'];
+  }
+
   const cookies = (req.headers?.cookie || '').split(';').reduce((acc, part) => {
     const [rawName, ...rawValueParts] = part.trim().split('=');
     if (!rawName) return acc;
     acc[rawName] = decodeURIComponent(rawValueParts.join('='));
     return acc;
   }, {});
-  // Refresh token must come exclusively from the HttpOnly cookie.
-  // Accepting it from req.body would defeat the cookie's XSS protection.
+  // Refresh token must come exclusively from the HttpOnly cookie for web.
+  // For mobile, it can come from the x-refresh-token header.
   return cookies[REFRESH_COOKIE_NAME] || null;
 };
 
@@ -66,6 +71,8 @@ const login = async (req, res, next) => {
     const tokens = await loginSession(attendee, req);
     setRefreshCookie(res, tokens.refreshToken);
 
+    const isMobile = req.headers['x-client-type'] === 'mobile';
+
     res.json({
       success: true,
       data: {
@@ -78,6 +85,7 @@ const login = async (req, res, next) => {
         accessToken: tokens.accessToken,
         tokens: {
           accessToken: tokens.accessToken,
+          ...(isMobile && { refreshToken: tokens.refreshToken })
         },
       },
     });
@@ -115,6 +123,8 @@ const refresh = async (req, res, next) => {
     const tokens = await refreshSession({ attendee, refreshToken, decoded, req });
     setRefreshCookie(res, tokens.refreshToken);
 
+    const isMobile = req.headers['x-client-type'] === 'mobile';
+
     res.json({
       success: true,
       data: {
@@ -127,6 +137,7 @@ const refresh = async (req, res, next) => {
         accessToken: tokens.accessToken,
         tokens: {
           accessToken: tokens.accessToken,
+          ...(isMobile && { refreshToken: tokens.refreshToken })
         },
       },
     });
@@ -281,6 +292,8 @@ const magicLogin = async (req, res, next) => {
 
       await client.query('COMMIT');
       
+      const isMobile = req.headers['x-client-type'] === 'mobile';
+      
       res.json({
         success: true,
         data: {
@@ -293,6 +306,7 @@ const magicLogin = async (req, res, next) => {
           accessToken: tokens.accessToken,
           tokens: {
             accessToken: tokens.accessToken,
+            ...(isMobile && { refreshToken: tokens.refreshToken })
           },
         },
       });

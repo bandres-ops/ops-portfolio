@@ -34,7 +34,6 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
-  const [successData, setSuccessData] = useState(null);
   
   const [searchTerm, setSearchTerm] = useState('');
   const [expandedGroups, setExpandedGroups] = useState({});
@@ -47,7 +46,6 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
       setRole(initialData.role || 'checker');
       setPermissions(initialData.permissions || DEFAULT_ROLE_PERMISSIONS[initialData.role || 'checker'] || {});
       setStatus(initialData.status || 'active');
-      setSuccessData(null);
       setErrors({});
       setSubmitError('');
       setResetModalOpen(false);
@@ -57,7 +55,6 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
       setRole('checker');
       setPermissions(DEFAULT_ROLE_PERMISSIONS['checker']);
       setStatus('active');
-      setSuccessData(null);
       setErrors({});
       setSubmitError('');
       setResetModalOpen(false);
@@ -114,14 +111,7 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
       
       toast.success(isEdit ? `Cambios en "${fullName.trim()}" guardados.` : `Staff "${fullName.trim()}" agregado correctamente.`);
       
-      if (!isEdit && response?.data?.credentials?.temporaryPassword) {
-        setSuccessData({
-          email: response.data.credentials.email,
-          password: response.data.credentials.temporaryPassword
-        });
-      } else {
-        onClose();
-      }
+      onClose();
     } catch (err) {
       const msg = err.response?.data?.error?.message || (isEdit ? 'No se pudo actualizar el staff.' : 'No se pudo agregar al staff. Revisá los datos.');
       setSubmitError(msg);
@@ -137,14 +127,9 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
     setLoading(true);
     setSubmitError('');
     try {
-      const response = await onResetPassword(initialData.id, customPassword.trim() || undefined);
-      setSuccessData({
-        email: initialData.email,
-        password: response?.credentials?.temporaryPassword || response?.data?.credentials?.temporaryPassword,
-        isReset: true
-      });
+      await onResetPassword(initialData.id, customPassword.trim() || undefined);
       setResetModalOpen(false);
-      toast.success('Contraseña restablecida correctamente.');
+      toast.success('Se ha enviado un correo con el enlace para configurar la contraseña.');
     } catch (err) {
       const msg = err.response?.data?.error?.message || 'Error al restablecer la contraseña.';
       setSubmitError(msg);
@@ -189,46 +174,6 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
           </button>
         </div>
         
-        {successData ? (
-          <div className="flex flex-col items-center justify-center flex-1 py-12 px-6 overflow-y-auto">
-            <div className="w-20 h-20 bg-semantic-success/10 text-success rounded-full flex items-center justify-center mb-4">
-              <CheckCircle2 size={40} />
-            </div>
-            <h3 className="text-2xl font-bold text-text-primary mb-2">
-              {successData.isReset ? 'Contraseña restablecida' : 'Staff creado con éxito'}
-            </h3>
-            <p className="text-sm text-text-secondary max-w-md text-center mb-8">
-              Comparte estas credenciales con el miembro del staff para que pueda acceder a la aplicación.
-            </p>
-            
-            <div className="w-full max-w-md bg-surface-elevated border border-border rounded-xl p-6 mb-8 shadow-sm">
-              <div className="mb-4">
-                <span className="text-xs text-text-muted uppercase font-bold tracking-wider">Email</span>
-                <div className="text-base font-medium text-text-primary mt-1">{successData.email}</div>
-              </div>
-              <div>
-                <span className="text-xs text-text-muted uppercase font-bold tracking-wider">Contraseña Temporal</span>
-                <div className="flex items-center justify-between mt-1">
-                  <code className="text-xl font-mono font-bold text-brand-primary">{successData.password}</code>
-                  <Button 
-                    variant="secondary" 
-                    size="sm" 
-                    onClick={() => {
-                      navigator.clipboard.writeText(`Email: ${successData.email}\nContraseña: ${successData.password}`);
-                      toast.success('Credenciales copiadas al portapapeles');
-                    }}
-                  >
-                    <Copy size={16} className="mr-2" /> Copiar
-                  </Button>
-                </div>
-              </div>
-            </div>
-
-            <Button variant="primary" className="w-full max-w-md" onClick={onClose}>
-              Entendido, cerrar
-            </Button>
-          </div>
-        ) : (
           <form onSubmit={handleSubmit} noValidate className="flex flex-col flex-1 h-full overflow-hidden">
             
             {submitError && (
@@ -506,7 +451,6 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
               </Button>
             </div>
           </form>
-        )}
       </Dialog>
       
       <ResetPasswordModal

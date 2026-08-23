@@ -1,5 +1,6 @@
 const { logger } = require('../config/logger');
 const { recordError } = require('../observability/metrics');
+const env = require('../config/env');
 
 class AppError extends Error {
   constructor(message, statusCode, code, details) {
@@ -19,24 +20,30 @@ const errorHandler = (err, req, res, next) => {
     }
   }
 
-
   const statusCode = err.statusCode || 500;
   
   // SECURITY FIX: Prevent leaking internal database errors (Information Disclosure) in production.
   // Only expose the actual message if it's an intentional AppError or we are not in production.
-  const isProduction = false;
-  const message = (err instanceof AppError || !isProduction) 
+  const isAppError = err instanceof AppError;
+  const isProd = env.isProduction;
+  const message = (isAppError || !isProd) 
     ? (err.message || String(err))
     : 'Error interno del servidor';
     
   const code = err.code || 'INTERNAL_ERROR';
-  const details = err.details || { rawError: String(err), stack: err.stack, errObj: err };
+  
+  // Only auto-generate debug details if we are NOT in production.
+  // If it's an AppError with explicit details, keep them, but never inject stack in production.
+  let details = err.details;
+  if (!isProd && details === undefined) {
+    details = { rawError: String(err), stack: err.stack, errObj: err };
+  }
 
   recordError({
     req,
     statusCode,
     code,
-    type: err.statusCode ? 'app_error' : 'unhandled_error',
+    type: isAppError ? 'app_error' : 'unhandled_error',
   });
 
   if (res?.locals) {
@@ -60,7 +67,7 @@ const errorHandler = (err, req, res, next) => {
     error: { code, message },
   };
 
-  if (details !== undefined && (!isProduction || err instanceof AppError)) {
+  if (details !== undefined) {
     payload.error.details = details;
   }
 

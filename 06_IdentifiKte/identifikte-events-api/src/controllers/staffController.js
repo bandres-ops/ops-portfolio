@@ -33,6 +33,30 @@ const getStaff = async (req, res, next) => {
   }
 };
 
+// Genera un token de invitación válido por 7 días
+const INVITE_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex');
+
+const generateInviteTokenForUser = async (client, userId, orgId, requestContext) => {
+  const token = crypto.randomBytes(32).toString('base64url');
+  const tokenHash = sha256(token);
+  const expiresAt = new Date(Date.now() + INVITE_TOKEN_TTL_MS);
+
+  await client.query(
+    `DELETE FROM password_reset_tokens WHERE user_id = $1 AND used_at IS NULL`,
+    [userId]
+  );
+
+  await client.query(
+    `INSERT INTO password_reset_tokens (
+      user_id, token_hash, expires_at, requested_ip, requested_user_agent, organization_id
+    ) VALUES ($1, $2, $3, $4, $5, $6)`,
+    [userId, tokenHash, expiresAt, requestContext.ipAddress, requestContext.userAgent, orgId]
+  );
+
+  return token;
+};
+
 // POST /api/events/:eventId/staff
 const addStaff = async (req, res, next) => {
   try {
@@ -40,28 +64,53 @@ const addStaff = async (req, res, next) => {
     const { email, fullName, role = 'checker', permissions = {} } = req.body;
 
     const { organizationId } = tenantStore.getStore();
+    const requestContext = {
+      ipAddress: req.ip || req.headers?.['x-forwarded-for']?.split(',')[0]?.trim() || null,
+      userAgent: req.headers?.['user-agent'] || null,
+    };
 
-    // Crear usuario si no existe, o reutilizar existente
-    let user = (await db.query(`SELECT id FROM users WHERE email = $1`, [email.toLowerCase()])).rows[0];
+    const client = await db.pool.connect();
+    let staffResult;
+    try {
+      await client.query('BEGIN');
 
-    const tempPassword = crypto.randomBytes(6).toString('hex') + 'Kk1!';
-    if (!user) {
-      user = (await db.query(
-        `INSERT INTO users (email, password_hash, full_name, role, organization_id)
-         VALUES ($1, $2, $3, 'staff', $4) RETURNING id`,
-        [email.toLowerCase(), await hashPassword(tempPassword), fullName, organizationId]
-      )).rows[0];
+      // Crear usuario si no existe, o reutilizar existente
+      let user = (await client.query(`SELECT id, email, full_name FROM users WHERE email = $1`, [email.toLowerCase()])).rows[0];
+
+      let isNewUser = false;
+      if (!user) {
+        isNewUser = true;
+        // Asignamos una contraseña "basura" segura para que la cuenta no sea accesible hasta que acepte la invitación
+        const dummyPassword = crypto.randomBytes(64).toString('hex');
+        user = (await client.query(
+          `INSERT INTO users (email, password_hash, full_name, role, organization_id)
+           VALUES ($1, $2, $3, 'staff', $4) RETURNING id, email, full_name`,
+          [email.toLowerCase(), await hashPassword(dummyPassword), fullName, organizationId]
+        )).rows[0];
+      }
+
+      // Verificar duplicado en el evento
+      const dup = await client.query(`SELECT id FROM staff WHERE event_id = $1 AND user_id = $2`, [eventId, user.id]);
+      if (dup.rows.length > 0) throw new AppError('Este usuario ya es staff de este evento', 409, 'DUPLICATE_STAFF');
+
+      staffResult = await client.query(
+        `INSERT INTO staff (event_id, user_id, email, full_name, role, permissions, organization_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+        [eventId, user.id, email.toLowerCase(), fullName, role, JSON.stringify(permissions), organizationId]
+      );
+
+      const token = await generateInviteTokenForUser(client, user.id, organizationId, requestContext);
+      
+      const { queueAdminWelcomeEmail } = require('../services/adminWelcomeEmail');
+      await queueAdminWelcomeEmail({ user, token }, { client, correlationId: req.correlationId });
+
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
     }
-
-    // Verificar duplicado en el evento
-    const dup = await db.query(`SELECT id FROM staff WHERE event_id = $1 AND user_id = $2`, [eventId, user.id]);
-    if (dup.rows.length > 0) throw new AppError('Este usuario ya es staff de este evento', 409, 'DUPLICATE_STAFF');
-
-    const staffResult = await db.query(
-      `INSERT INTO staff (event_id, user_id, email, full_name, role, permissions, organization_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-      [eventId, user.id, email.toLowerCase(), fullName, role, JSON.stringify(permissions), organizationId]
-    );
 
     req.auditEntityId = staffResult.rows[0].id;
 
@@ -71,8 +120,7 @@ const addStaff = async (req, res, next) => {
         staff: staffResult.rows[0],
         credentials: {
           email: email.toLowerCase(),
-          temporaryPassword: tempPassword,
-          message: 'Credenciales generadas (envío por email pendiente de integración)',
+          message: 'Se ha enviado un correo con el enlace para configurar la contraseña',
         },
       },
     });
@@ -126,7 +174,6 @@ const removeStaff = async (req, res, next) => {
 const resetStaffPassword = async (req, res, next) => {
   try {
     const { eventId, staffId } = req.params;
-    const { newPassword } = req.body || {};
 
     const staffResult = await db.query(
       `SELECT user_id, email FROM staff WHERE id = $1 AND event_id = $2`,
@@ -135,11 +182,30 @@ const resetStaffPassword = async (req, res, next) => {
 
     if (staffResult.rows.length === 0) throw new AppError('Staff no encontrado', 404, 'NOT_FOUND');
     const { user_id, email } = staffResult.rows[0];
+    const { organizationId } = tenantStore.getStore();
 
-    const finalPassword = newPassword || (crypto.randomBytes(6).toString('hex') + 'Kk1!');
-    const passwordHash = await hashPassword(finalPassword);
+    const requestContext = {
+      ipAddress: req.ip || req.headers?.['x-forwarded-for']?.split(',')[0]?.trim() || null,
+      userAgent: req.headers?.['user-agent'] || null,
+    };
 
-    await db.query(`UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2`, [passwordHash, user_id]);
+    const client = await db.pool.connect();
+    try {
+      await client.query('BEGIN');
+      
+      const user = (await client.query('SELECT id, email, full_name FROM users WHERE id = $1', [user_id])).rows[0];
+      const token = await generateInviteTokenForUser(client, user.id, organizationId, requestContext);
+      
+      const { queueAdminWelcomeEmail } = require('../services/adminWelcomeEmail');
+      await queueAdminWelcomeEmail({ user, token }, { client, correlationId: req.correlationId });
+
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
 
     req.auditEntityId = staffId;
     res.json({
@@ -147,8 +213,7 @@ const resetStaffPassword = async (req, res, next) => {
       data: {
         credentials: {
           email,
-          temporaryPassword: finalPassword,
-          message: newPassword ? 'Contraseña actualizada exitosamente' : 'Contraseña regenerada exitosamente',
+          message: 'Se ha enviado un correo con el enlace para configurar la contraseña',
         },
       },
     });

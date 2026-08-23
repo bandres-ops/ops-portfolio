@@ -66,12 +66,22 @@ const buildAdminWelcomeHtml = ({ user, token }) => {
       </tr>
     </table>
     
-    <!-- CTA Button -->
-    <div style="margin:0 0 32px 0;">
-      <a href="${resetUrl}" class="btn" style="display:inline-block; background-color:#22B982; color:#07110D; font-size:16px; font-weight:600; text-decoration:none; padding:12px 24px; border-radius:8px;">
-        Configurar Contraseña
-      </a>
-    </div>
+    <!-- CTA Button (table-based for email client compatibility) -->
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 32px 0;">
+      <tr>
+        <td align="left">
+          <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+            <tr>
+              <td style="background-color:#22B982; border-radius:8px;">
+                <a href="${resetUrl}" style="display:inline-block; background-color:#22B982; color:#07110D; font-size:16px; font-weight:600; text-decoration:none; padding:12px 24px; border-radius:8px; mso-padding-alt:0; text-align:center;">
+                  Configurar Contraseña
+                </a>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
     
     <!-- Secondary Info -->
     <p style="margin:0; font-size:14px; line-height:20px; color:#747D79;">

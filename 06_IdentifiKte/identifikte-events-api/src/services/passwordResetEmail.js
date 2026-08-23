@@ -58,12 +58,22 @@ const buildPasswordResetHtml = ({ user, token }) => {
       Recibimos una solicitud para crear una nueva contraseña para tu cuenta de Identifikte.
     </p>
     
-    <!-- CTA Button -->
-    <div style="margin:0 0 32px 0;">
-      <a href="${resetLink}" class="btn" style="display:inline-block; background-color:#22B982; color:#07110D; font-size:16px; font-weight:600; text-decoration:none; padding:12px 24px; border-radius:8px;">
-        Crear nueva contraseña
-      </a>
-    </div>
+    <!-- CTA Button (table-based for email client compatibility) -->
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 32px 0;">
+      <tr>
+        <td align="left">
+          <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+            <tr>
+              <td style="background-color:#22B982; border-radius:8px;">
+                <a href="${resetLink}" style="display:inline-block; background-color:#22B982; color:#07110D; font-size:16px; font-weight:600; text-decoration:none; padding:12px 24px; border-radius:8px; mso-padding-alt:0; text-align:center;">
+                  Crear nueva contraseña
+                </a>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
     
     <!-- Alternative Link -->
     <div style="margin:0 0 32px 0; padding:16px; background-color:#121416; border-radius:8px; border:1px solid #30383A;">

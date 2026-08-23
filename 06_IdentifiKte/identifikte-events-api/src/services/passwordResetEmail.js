@@ -1,4 +1,4 @@
-const { FRONTEND_URL } = require('../config/env');
+const { ADMIN_FRONTEND_URL } = require('../config/env');
 const { redactEmail } = require('../utils/redact');
 const { logger } = require('../config/logger');
 const { AppError } = require('../middleware/errorHandler');
@@ -16,7 +16,7 @@ const escapeHtml = (value) =>
     .replace(/'/g, '&#39;');
 
 const buildResetLink = (token) => {
-  const baseUrl = String(FRONTEND_URL || '').replace(/\/$/, '');
+  const baseUrl = String(ADMIN_FRONTEND_URL || '').replace(/\/$/, '');
   return `${baseUrl}/reset-password/${encodeURIComponent(token)}`;
 };
 

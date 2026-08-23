@@ -116,6 +116,7 @@ const envSchema = z.object({
   JWT_SECRET: requiredText('JWT_SECRET'),
   JWT_REFRESH_SECRET: requiredText('JWT_REFRESH_SECRET'),
   FRONTEND_URL: requiredText('FRONTEND_URL'),
+  ADMIN_FRONTEND_URL: z.string().trim().optional(),
   MERCADOPAGO_ACCESS_TOKEN: requiredText('MERCADOPAGO_ACCESS_TOKEN'),
   MERCADOPAGO_WEBHOOK_URL: requiredAbsoluteUrl('MERCADOPAGO_WEBHOOK_URL'),
   // P0 SECURITY FIX: required in production/staging — optional only for development/test
@@ -227,6 +228,10 @@ const FRONTEND_URL = assertSafeOrigin(
   normalizeOrigin(parsedEnv.FRONTEND_URL, { label: 'FRONTEND_URL' }),
   { label: 'FRONTEND_URL' }
 );
+
+const ADMIN_FRONTEND_URL = parsedEnv.ADMIN_FRONTEND_URL
+  ? assertSafeOrigin(normalizeOrigin(parsedEnv.ADMIN_FRONTEND_URL, { label: 'ADMIN_FRONTEND_URL' }), { label: 'ADMIN_FRONTEND_URL' })
+  : FRONTEND_URL;
 
 const extraAllowedOrigins = parseOriginList(parsedEnv.CORS_ALLOWED_ORIGINS, {
   label: 'CORS_ALLOWED_ORIGINS',

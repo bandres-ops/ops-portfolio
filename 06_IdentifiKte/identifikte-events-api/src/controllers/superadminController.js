@@ -523,8 +523,7 @@ const createAdmin = async (req, res, next) => {
 
     // Encolar email de bienvenida (no bloquea la respuesta)
     queueAdminWelcomeEmail(
-        user: newAdmin,
-        token,
+      { user: newAdmin, token },
       { correlationId: req.correlationId }
     ).catch((err) => {
       logger.error({ err, userId: newAdmin.id }, 'Error encolando admin welcome email');

@@ -29,9 +29,7 @@ export function AuthProvider({ children }) {
           setUser(null);
         }
       } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+        setLoading(false);
       }
     };
 

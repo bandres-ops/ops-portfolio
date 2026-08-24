@@ -43,9 +43,15 @@ const performRefresh = async () => {
 
 export const refreshAuthSession = async (_options = {}) => {
   if (!refreshPromise) {
-    refreshPromise = performRefresh().finally(() => {
-      refreshPromise = null;
-    });
+    refreshPromise = performRefresh()
+      .then((session) => {
+        refreshPromise = null;
+        return session;
+      })
+      .catch((err) => {
+        refreshPromise = null;
+        throw err;
+      });
   }
 
   return refreshPromise;

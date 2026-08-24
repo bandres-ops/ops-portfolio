@@ -136,7 +136,7 @@ function AppRoutes() {
   }
 
   return (
-    <Suspense fallback={<LoadingScreen />}>
+    <Suspense fallback={<PageLoader text="Cargando vista..." />}>
       <TermsAcceptanceModal />
       <Routes>
         <Route path="/public/event/:slug" element={<PublicEventPage />} />

@@ -22,6 +22,7 @@ const initialForm = {
   capacity: '',
   price: '',
   status: 'draft',
+  registration_mode: 'custom',
   adminId: '',
 };
 
@@ -139,6 +140,7 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
     if (!values.capacity.trim()) errs.capacity = 'La capacidad es obligatoria.';
     if (!values.price.trim()) errs.price = 'El precio es obligatorio.';
     if (!values.status) errs.status = 'El estado es obligatorio.';
+    if (!values.registration_mode) errs.registration_mode = 'El modo de registro es obligatorio.';
     if (!isAdmin && !values.adminId) errs.adminId = 'Debes seleccionar un administrador.';
 
     const capacity = Number(values.capacity);
@@ -194,6 +196,7 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
         },
         location: { address: form.location.trim() },
         settings: { capacity: Number(form.capacity), price: Number(form.price) },
+        registration_mode: form.registration_mode,
         ...(isAdmin ? {} : { adminId: form.adminId || null }),
       };
       const { data } = await api.post('/api/superadmin/events', payload);
@@ -308,6 +311,36 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
             {errors.location && <span className="text-xs text-danger">{errors.location}</span>}
           </div>
 
+          <div className="md:col-span-2 space-y-1.5">
+            <label className="text-sm font-medium text-text-primary">¿Qué información necesitás de tus asistentes?</label>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <label className={`relative flex cursor-pointer rounded-lg border bg-surface-primary p-4 shadow-sm focus:outline-none ${form.registration_mode === 'quick' ? 'border-brand-primary ring-1 ring-brand-primary' : 'border-border'}`}>
+                <input type="radio" name="registration_mode" value="quick" className="sr-only" checked={form.registration_mode === 'quick'} onChange={handleChange('registration_mode')} />
+                <span className="flex flex-col">
+                  <span className="block text-sm font-medium text-text-primary">Compra rápida</span>
+                  <span className="mt-1 flex items-center text-xs text-text-secondary">Ideal para entradas simples. Datos mínimos.</span>
+                </span>
+              </label>
+              
+              <label className={`relative flex cursor-pointer rounded-lg border bg-surface-primary p-4 shadow-sm focus:outline-none ${form.registration_mode === 'basic' ? 'border-brand-primary ring-1 ring-brand-primary' : 'border-border'}`}>
+                <input type="radio" name="registration_mode" value="basic" className="sr-only" checked={form.registration_mode === 'basic'} onChange={handleChange('registration_mode')} />
+                <span className="flex flex-col">
+                  <span className="block text-sm font-medium text-text-primary">Registro básico</span>
+                  <span className="mt-1 flex items-center text-xs text-text-secondary">Solicita información estándar del asistente.</span>
+                </span>
+              </label>
+              
+              <label className={`relative flex cursor-pointer rounded-lg border bg-surface-primary p-4 shadow-sm focus:outline-none ${form.registration_mode === 'custom' ? 'border-brand-primary ring-1 ring-brand-primary' : 'border-border'}`}>
+                <input type="radio" name="registration_mode" value="custom" className="sr-only" checked={form.registration_mode === 'custom'} onChange={handleChange('registration_mode')} />
+                <span className="flex flex-col">
+                  <span className="block text-sm font-medium text-text-primary">Formulario</span>
+                  <span className="mt-1 flex items-center text-xs text-text-secondary">Constructor completo personalizable.</span>
+                </span>
+              </label>
+            </div>
+            {errors.registration_mode && <span className="text-xs text-danger">{errors.registration_mode}</span>}
+          </div>
+
           <div className="space-y-1.5">
             <label htmlFor="event-capacity" className="text-sm font-medium text-text-primary">Capacidad</label>
             <Input
@@ -335,6 +368,7 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
               placeholder="0.00"
               error={!!errors.price}
             />
+            <p className="text-xs text-text-muted mt-1">El asistente pagará el Cargo por Servicio de IdentifiKTe sobre este monto base.</p>
             {errors.price && <span className="text-xs text-danger">{errors.price}</span>}
           </div>
 

@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { FRONTEND_URL } = require('../config/appConfig');
 const { queueAdminWelcomeEmail } = require('../services/adminWelcomeEmail');
+const { resolveOrganizationBillingContext, resolveEventBillingContext } = require('../services/billing/planResolutionService');
 
 const BCRYPT_ROUNDS = 12;
 
@@ -127,14 +128,14 @@ const getAllEvents = async (req, res, next) => {
 
     const result = await db.query(
       `WITH paginated_events AS (
-         SELECT e.id, e.name, e.slug, e.status, e.start_date, e.end_date, e.location, e.settings, e.registration_form_schema, e.created_at, e.admin_id
+         SELECT e.id, e.name, e.slug, e.status, e.start_date, e.end_date, e.location, e.settings, e.registration_form_schema, e.registration_mode, e.created_at, e.admin_id
          FROM events e
          ${where}
          ORDER BY e.created_at DESC
          LIMIT $${idx++} OFFSET $${idx++}
        )
        SELECT
-        pe.id, pe.name, pe.slug, pe.status, pe.start_date, pe.end_date, pe.location, pe.settings, pe.registration_form_schema, pe.created_at,
+        pe.id, pe.name, pe.slug, pe.status, pe.start_date, pe.end_date, pe.location, pe.settings, pe.registration_form_schema, pe.registration_mode, pe.created_at,
         u.id AS admin_id, u.full_name AS admin_name, u.email AS admin_email,
         o.id AS organization_id, o.name AS organization_name, o.currency AS organization_currency,
         COALESCE(r.total_registrations, 0)::int AS total_registrations,
@@ -172,6 +173,7 @@ const getAllEvents = async (req, res, next) => {
           location: e.location,
           settings: e.settings,
           registrationFormSchema: e.registration_form_schema,
+          registrationMode: e.registration_mode || 'custom',
           admin: { id: e.admin_id, name: e.admin_name, email: e.admin_email },
           organization: { id: e.organization_id, name: e.organization_name, currency: e.organization_currency || 'ARS' },
           stats: {
@@ -200,7 +202,7 @@ const getAllEvents = async (req, res, next) => {
 // POST /api/superadmin/events
 const createEvent = async (req, res, next) => {
   try {
-    let { name, description, dates, location, settings, adminId, status } = req.body;
+    let { name, description, dates, location, settings, adminId, status, registration_mode } = req.body;
 
     if (['admin', 'owner'].includes(req.user.role)) {
       adminId = req.user.id;
@@ -210,14 +212,8 @@ const createEvent = async (req, res, next) => {
     }
 
     // Comprobar si el plan permite eventos gratuitos
-    const orgQuery = await db.query(
-      `SELECT p.limits->>'allows_free_events' AS allows_free_events
-       FROM organizations o
-       JOIN plans p ON o.active_plan_id = p.id
-       WHERE o.id = $1`,
-      [req.user.organizationId]
-    );
-    const allowsFreeEvents = orgQuery.rows[0]?.allows_free_events === 'true';
+    const billingContext = await resolveOrganizationBillingContext(req.user.organizationId);
+    const allowsFreeEvents = billingContext.allowsFreeEvents;
 
     const price = Number(settings?.price || 0);
     if (!allowsFreeEvents && status === 'active' && price === 0) {
@@ -233,11 +229,11 @@ const createEvent = async (req, res, next) => {
     const slug = generateSlug(name);
 
     const result = await db.query(
-      `INSERT INTO events (superadmin_id, admin_id, name, description, slug, start_date, end_date, location, settings, status, organization_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+      `INSERT INTO events (superadmin_id, admin_id, name, description, slug, start_date, end_date, location, settings, status, organization_id, registration_mode)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
        RETURNING *`,
       [req.user.id, adminId, name, description, slug, dates.startDate, dates.endDate,
-       JSON.stringify(location || {}), JSON.stringify(settings || {}), status, req.user.organizationId]
+       JSON.stringify(location || {}), JSON.stringify(settings || {}), status, req.user.organizationId, registration_mode || 'custom']
     );
 
     req.auditEntityId = result.rows[0].id;
@@ -265,7 +261,7 @@ const createEvent = async (req, res, next) => {
 const updateEvent = async (req, res, next) => {
   try {
     const { eventId } = req.params;
-    const { name, description, dates, location, settings, status } = req.body;
+    const { name, description, dates, location, settings, status, registration_mode } = req.body;
 
     let query = `SELECT * FROM events WHERE id = $1`;
     let queryParams = [eventId];
@@ -279,14 +275,8 @@ const updateEvent = async (req, res, next) => {
     const existingEvent = existing.rows[0];
 
     // Check plan limits for free events
-    const orgQuery = await db.query(
-      `SELECT p.limits->>'allows_free_events' AS allows_free_events
-       FROM organizations o
-       JOIN plans p ON o.active_plan_id = p.id
-       WHERE o.id = $1`,
-      [existingEvent.organization_id]
-    );
-    const allowsFreeEvents = orgQuery.rows[0]?.allows_free_events === 'true';
+    const billingContext = await resolveEventBillingContext(existingEvent.id);
+    const allowsFreeEvents = billingContext.allowsFreeEvents;
 
     const newStatus = status !== undefined ? status : existingEvent.status;
     const newSettings = settings !== undefined ? settings : existingEvent.settings;
@@ -305,13 +295,14 @@ const updateEvent = async (req, res, next) => {
         location = COALESCE($5::jsonb, location),
         settings = COALESCE($6::jsonb, settings),
         status = COALESCE($7, status),
+        registration_mode = COALESCE($8, registration_mode),
         updated_at = NOW()
-       WHERE id = $8
+       WHERE id = $9
        RETURNING *`,
       [name, description, dates?.startDate, dates?.endDate,
        location ? JSON.stringify(location) : null,
        settings ? JSON.stringify(settings) : null,
-       status, eventId]
+       status, registration_mode, existingEvent.id]
     );
 
     const { calculateDiff } = require('../utils/auditUtils');

@@ -5,7 +5,7 @@ const { AppError } = require('../middleware/errorHandler');
 const INPUT_FIELD_TYPES = ['text', 'textarea', 'select', 'checkbox', 'radio', 'date', 'number', 'file', 'password'];
 const DISPLAY_FIELD_TYPES = ['heading', 'paragraph'];
 const REGISTRATION_FIELD_TYPES = [...INPUT_FIELD_TYPES, ...DISPLAY_FIELD_TYPES];
-const RESERVED_REGISTRATION_KEYS = ['full_name', 'email', 'phone', 'ticket_type', 'password'];
+const RESERVED_REGISTRATION_KEYS = ['full_name', 'email', 'phone', 'document_number', 'ticket_type', 'password'];
 
 const DEFAULT_SECTION = {
   id: 'section_default',
@@ -31,6 +31,11 @@ const DEFAULT_SECTION = {
       id: 'ticket_type', key: 'ticket_type', label: 'Tipo de entrada', type: 'text',
       required: true, placeholder: 'General', helpText: '', order: 3,
       system: false, locked: false, options: [], min: null, max: null, step: null, defaultValue: '', logic: null, richText: null,
+    },
+    {
+      id: 'document_number', key: 'document_number', label: 'Documento / DNI', type: 'text',
+      required: true, placeholder: 'Tu número de documento', helpText: '', order: 4,
+      system: true, locked: false, options: [], min: null, max: null, step: null, defaultValue: '', logic: null, richText: null,
     },
     {
       id: 'emergency_contact_name', key: 'emergency_contact_name', label: 'Nombre de contacto de emergencia', type: 'text',
@@ -59,7 +64,7 @@ const DEFAULT_SECTION = {
     },
     {
       id: 'password', key: 'password', label: 'Contraseña para la app', type: 'password',
-      required: true, placeholder: 'Contraseña', helpText: 'Mínimo 9 caracteres, incluyendo Mayúsculas, Números y Símbolos.', order: 9,
+      required: true, placeholder: 'Contraseña', helpText: 'Mínimo 9 caracteres, incluyendo Mayúsculas, Números y Símbolos.', order: 10,
       system: false, locked: false, options: [], min: null, max: null, step: null, defaultValue: '', logic: null, richText: null,
     },
   ],
@@ -112,7 +117,7 @@ const normalizeFieldObject = (field, index) => {
   const validType = INPUT_FIELD_TYPES.includes(type) ? type : 'text';
   const key = normalizeFieldKey(field.key) || `field_${index}`;
 
-  const isStrictCore = ['full_name', 'email', 'phone', 'emergency_contact_name', 'emergency_contact_phone', 'medical_allergies', 'medical_medication', 'medical_condition'].includes(key);
+  const isStrictCore = ['full_name', 'email', 'phone', 'document_number', 'emergency_contact_name', 'emergency_contact_phone', 'medical_allergies', 'medical_medication', 'medical_condition'].includes(key);
   const isSystem = isStrictCore ? true : (RESERVED_REGISTRATION_KEYS.includes(key) ? false : Boolean(field.system));
 
   return {
@@ -405,6 +410,37 @@ const calculateRegistrationTotal = (schemaInput, body) => {
   return total;
 };
 
+const projectSchemaByMode = (schema, mode) => {
+  if (!mode || mode === 'custom') {
+    return schema;
+  }
+
+  const normalized = normalizeRegistrationFormSchema(schema);
+  
+  let allowedKeys = [];
+  if (mode === 'quick') {
+    allowedKeys = ['full_name', 'email', 'document_number'];
+  } else if (mode === 'basic') {
+    allowedKeys = ['full_name', 'email', 'document_number', 'phone'];
+  }
+
+  // Create a minimal schema matching the allowed keys
+  const newFields = DEFAULT_SECTION.fields
+    .filter(f => allowedKeys.includes(f.key))
+    .map(f => ({ ...f, required: true })); // Force them to be required in these modes
+  
+  return {
+    ...normalized,
+    sections: [
+      {
+        ...DEFAULT_SECTION,
+        fields: newFields,
+      }
+    ],
+    fields: newFields
+  };
+};
+
 module.exports = {
   REGISTRATION_FIELD_TYPES,
   INPUT_FIELD_TYPES,
@@ -418,4 +454,5 @@ module.exports = {
   evaluateSectionNavigation,
   calculateRegistrationTotal,
   buildRegistrationFormValidationSchema,
+  projectSchemaByMode,
 };

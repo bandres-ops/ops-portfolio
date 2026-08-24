@@ -1,12 +1,13 @@
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
-const { normalizeRegistrationFormSchema, validateRegistrationSubmission } = require('../services/registrationFormSchema');
+const { normalizeRegistrationFormSchema, validateRegistrationSubmission, projectSchemaByMode } = require('../services/registrationFormSchema');
 const { ensureRegistrationQrCode } = require('../services/registrationQrCode');
 const { queueRegistrationQrEmail } = require('../services/registrationEmail');
 const { queuePendingPaymentEmail } = require('../services/pendingPaymentEmail');
 const { ensureGuestAccount, loadEventForCheckout, getConsumedOptions } = require('../services/registrationCore');
 const { checkOrgLimit } = require('../middleware/checkLimits');
 const mercadoPagoService = require('../services/mercadoPagoService');
+const { resolveEventBillingContext } = require('../services/billing/planResolutionService');
 const { logger } = require('../config/logger');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
@@ -52,7 +53,7 @@ const createRegistrationCheckout = async (req, res, next) => {
     const capacity = Number(event.capacity || 0);
     const occupiedSpots = Number(event.occupied_spots || 0);
 
-    let normalizedSchema = normalizeRegistrationFormSchema(event.registration_form_schema);
+    let normalizedSchema = projectSchemaByMode(event.registration_form_schema, event.registration_mode);
     
     const email = (req.body.email || '').toLowerCase().trim();
     const existingAttendeeResult = await client.query(
@@ -152,22 +153,22 @@ const createRegistrationCheckout = async (req, res, next) => {
 
     // Save total_amount to additional_data
     additionalData.total_amount = dynamicTotal;
-    const amount = mercadoPagoService.normalizeAmount(mercadoPagoService.normalizeAmount(event.price || 0) + dynamicTotal);
+    // New Financial Model: The ticket price + addons (after discount) is the base_amount
+    const baseAmount = mercadoPagoService.normalizeAmount(mercadoPagoService.normalizeAmount(event.price || 0) + dynamicTotal);
 
     const orgQuery = await client.query(`
       SELECT 
-        bd.mp_access_token, 
-        p.limits->>'marketplace_fee_percent' AS fee_percent,
-        p.limits->>'allows_free_events' AS allows_free_events
+        bd.mp_access_token,
+        o.currency
       FROM organizations o
       LEFT JOIN billing_details bd ON o.id = bd.organization_id
-      LEFT JOIN plans p ON o.active_plan_id = p.id
       WHERE o.id = $1
     `, [event.organization_id]);
     
-    const allowsFreeEvents = orgQuery.rows[0]?.allows_free_events === 'true';
-    if (amount === 0 && !allowsFreeEvents) {
-      throw new AppError('El organizador de este evento no tiene habilitada la emisión de entradas gratuitas o con descuento del 100%.', 403, 'PLAN_LIMIT_EXCEEDED');
+    const billingContext = await resolveEventBillingContext(event.id);
+    const allowsFreeEvents = billingContext.allowsFreeEvents;
+    if (baseAmount === 0 && !allowsFreeEvents) {
+      throw new AppError('El plan de esta organización no permite crear inscripciones gratuitas. Por favor contacta al organizador.', 403, 'PLAN_LIMIT_EXCEEDED');
     }
     
     const eventOverrideToken = event.settings?.payment_methods?.mercado_pago?.enabled === true 
@@ -175,18 +176,21 @@ const createRegistrationCheckout = async (req, res, next) => {
       : null;
       
     const tenantToken = eventOverrideToken || orgQuery.rows[0]?.mp_access_token;
-    const feePercent = Number(orgQuery.rows[0]?.fee_percent || 8);
+    const feePercent = billingContext.feePercent;
+    const orgCurrency = orgQuery.rows[0]?.currency || 'ARS';
+
+    // Calculate Platform Fee ON TOP of Base Amount
+    const platformFeeAmount = baseAmount > 0 ? mercadoPagoService.normalizeAmount((baseAmount * feePercent) / 100) : 0;
+    const buyerTotal = mercadoPagoService.normalizeAmount(baseAmount + platformFeeAmount);
 
     const manualPaymentsEnabled = event.settings?.payment_methods?.manual?.enabled === true || event.settings?.allow_offline_payments === true;
 
-    if (amount > 0 && !tenantToken && !manualPaymentsEnabled) {
+    if (buyerTotal > 0 && !tenantToken && !manualPaymentsEnabled) {
       throw new AppError('El organizador de este evento aun no configuro los metodos de pago', 400, 'MP_NOT_CONFIGURED');
     }
 
-    let marketplaceFeeAmount = 0;
-    if (amount > 0) {
-      marketplaceFeeAmount = (amount * feePercent) / 100;
-    }
+    // Determine Provider
+    const paymentProvider = buyerTotal > 0 && !tenantToken && manualPaymentsEnabled ? 'manual' : 'mercadopago';
 
     // Idempotency and Capacity adjustment
     const existingResult = await client.query(
@@ -223,7 +227,7 @@ const createRegistrationCheckout = async (req, res, next) => {
 
     const registrationResult = await client.query(
       `
-        INSERT INTO registrations (
+        INSERT INTO registrations_base (
           event_id,
           full_name,
           email,
@@ -233,9 +237,14 @@ const createRegistrationCheckout = async (req, res, next) => {
           additional_data,
           payment_status,
           organization_id,
-          identifikte_fee_percent
+          identifikte_fee_percent,
+          currency,
+          base_amount,
+          identifikte_fee_amount,
+          buyer_total,
+          payment_provider
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, 'pending', $8, $9)
+        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, 'pending', $8, $9, $10, $11, $12, $13, $14)
         ON CONFLICT (event_id, email) WHERE deleted_at IS NULL DO UPDATE
         SET full_name = EXCLUDED.full_name,
             phone = EXCLUDED.phone,
@@ -245,8 +254,13 @@ const createRegistrationCheckout = async (req, res, next) => {
             payment_status = 'pending',
             organization_id = EXCLUDED.organization_id,
             identifikte_fee_percent = EXCLUDED.identifikte_fee_percent,
+            currency = EXCLUDED.currency,
+            base_amount = EXCLUDED.base_amount,
+            identifikte_fee_amount = EXCLUDED.identifikte_fee_amount,
+            buyer_total = EXCLUDED.buyer_total,
+            payment_provider = EXCLUDED.payment_provider,
             updated_at = NOW()
-        WHERE registrations.payment_status IN ('pending', 'failed')
+        WHERE registrations_base.payment_status IN ('pending', 'failed')
         RETURNING *
       `,
       [
@@ -255,10 +269,15 @@ const createRegistrationCheckout = async (req, res, next) => {
         coreValues.email.toLowerCase(),
         coreValues.phone,
         coreValues.ticket_type,
-        amount,
+        buyerTotal, // We keep ticket_price as the buyerTotal for backwards compatibility in old UI components
         JSON.stringify(additionalData),
         event.organization_id,
-        feePercent
+        feePercent,
+        orgCurrency,
+        baseAmount,
+        platformFeeAmount,
+        buyerTotal,
+        paymentProvider
       ]
     );
 
@@ -272,7 +291,7 @@ const createRegistrationCheckout = async (req, res, next) => {
     let qrResult = null;
     let paidRegistration = null;
 
-    if (amount <= 0) {
+    if (buyerTotal <= 0) {
       const paidRegistrationResult = await client.query(
         `
           UPDATE registrations
@@ -293,7 +312,7 @@ const createRegistrationCheckout = async (req, res, next) => {
     client.release();
     clientReleased = true;
 
-    if (amount <= 0 && paidRegistration) {
+    if (buyerTotal <= 0 && paidRegistration) {
       qrResult = await ensureRegistrationQrCode(db, paidRegistration);
 
       if (qrResult) {
@@ -318,7 +337,7 @@ const createRegistrationCheckout = async (req, res, next) => {
     }
 
     // Make external HTTP call outside the transaction
-    if (amount > 0 && !tenantToken && manualPaymentsEnabled) {
+    if (paymentProvider === 'manual') {
       // Offline payment mode: skip Mercado Pago, return pending registration
       return res.json({
         success: true,
@@ -329,14 +348,15 @@ const createRegistrationCheckout = async (req, res, next) => {
           qr_code: null
         }
       });
-    } else if (amount > 0) {
+    } else if (buyerTotal > 0 && paymentProvider === 'mercadopago') {
       try {
         checkout = await mercadoPagoService.createCheckoutPreference({
           event,
           registration,
-          amount,
+          amount: buyerTotal,
+          currencyId: orgCurrency,
           tenantToken,
-          marketplaceFeeAmount
+          marketplaceFeeAmount: platformFeeAmount
         });
       } catch (err) {
         logger.error({ err, registrationId: registration.id }, 'Error creating MP checkout preference');
@@ -356,9 +376,13 @@ const createRegistrationCheckout = async (req, res, next) => {
           ticket_type: registration.ticket_type,
           amount: registration.ticket_price,
           ticket_price: registration.ticket_price,
+          base_amount: registration.base_amount,
+          identifikte_fee_amount: registration.identifikte_fee_amount,
+          buyer_total: registration.buyer_total,
+          currency: registration.currency,
           additional_data: registration.additional_data,
-          payment_status: amount > 0 ? 'pending' : 'paid',
-          paid_at: amount > 0 ? null : new Date().toISOString(),
+          payment_status: buyerTotal > 0 ? 'pending' : 'paid',
+          paid_at: buyerTotal > 0 ? null : new Date().toISOString(),
           qr_code: qrResult?.qrCode || null,
           qr_image_url: qrResult?.qrImageUrl || null,
           created_at: registration.created_at,
@@ -552,10 +576,9 @@ const mercadoPagoWebhook = async (req, res, next) => {
       return res.status(200).json({ success: true, ignored: true, reason: 'already_paid' });
     }
 
-    const expectedAmount = mercadoPagoService.normalizeAmount(registration.ticket_price ?? registration.settings?.price ?? 0);
+    const expectedAmount = mercadoPagoService.normalizeAmount(registration.buyer_total ?? registration.ticket_price ?? registration.settings?.price ?? 0);
     const paidAmount = mercadoPagoService.normalizeAmount(payment.transaction_amount ?? payment.total_amount ?? 0);
-    const { MERCADOPAGO_CURRENCY_ID } = require('../config/appConfig');
-    const expectedCurrency = MERCADOPAGO_CURRENCY_ID || 'ARS';
+    const expectedCurrency = registration.currency || 'ARS';
 
     // 4. Validacion de Monto y Moneda
     if (paidAmount !== expectedAmount) {
@@ -568,6 +591,17 @@ const mercadoPagoWebhook = async (req, res, next) => {
     if (payment.currency_id && payment.currency_id.toUpperCase() !== expectedCurrency.toUpperCase()) {
       throw new AppError('La moneda de pago no coincide', 409, 'CURRENCY_MISMATCH');
     }
+
+    // Capturar fees de MP si vienen (processor_fee)
+    let processorFee = null;
+    if (payment.fee_details && Array.isArray(payment.fee_details)) {
+      payment.fee_details.forEach(fee => {
+        if (fee.type === 'mercadopago_fee') {
+          processorFee = (processorFee || 0) + Number(fee.amount);
+        }
+      });
+    }
+    const moneyReleaseDate = payment.money_release_date ? new Date(payment.money_release_date).toISOString() : null;
 
     // 5. Máquina de Estados Profesional (Strict FSM)
     let resolvedStatus = currentStatus;
@@ -594,15 +628,21 @@ const mercadoPagoWebhook = async (req, res, next) => {
     }
 
     const paidAt = resolvedStatus === 'paid' ? registration.paid_at || new Date() : registration.paid_at;
-
+    const providerPaymentId = String(payment.id || paymentId);
+    
     const updatedRegistrationResult = await client.query(
       `
-        UPDATE registrations
+        UPDATE registrations_base
         SET payment_id = $1,
+            provider_payment_id = $1,
             payment_status = $2,
             paid_at = $3,
+            payment_approved_at = $3,
             ticket_price = COALESCE(ticket_price, $4),
+            buyer_total = COALESCE(buyer_total, $4),
             additional_data = jsonb_set(COALESCE(additional_data, '{}'::jsonb), '{mp_status}', to_jsonb($6::text)),
+            processor_fee = COALESCE(processor_fee, $7),
+            money_release_date = COALESCE(money_release_date, $8),
             updated_at = NOW(),
             qr_code = CASE WHEN $2 IN ('refunded', 'cancelled', 'charged_back') THEN NULL ELSE qr_code END,
             qr_image_url = CASE WHEN $2 IN ('refunded', 'cancelled', 'charged_back') THEN NULL ELSE qr_image_url END
@@ -610,12 +650,14 @@ const mercadoPagoWebhook = async (req, res, next) => {
         RETURNING *
       `,
       [
-        String(payment.id || paymentId),
+        providerPaymentId,
         resolvedStatus,
         paidAt ? new Date(paidAt).toISOString() : null,
         expectedAmount,
         registration.id,
-        String(payment.status || '')
+        payment.status || '',
+        processorFee,
+        moneyReleaseDate
       ]
     );
 

@@ -74,6 +74,7 @@ export default function EventFormBuilderPage() {
   const [slug, setSlug] = useState('');
   const [eventName, setEventName] = useState('');
   const [coverUrl, setCoverUrl] = useState('');
+  const [registrationMode, setRegistrationMode] = useState('custom');
   
   const [editorField, setEditorField] = useState(null);
   const [editorSectionIndex, setEditorSectionIndex] = useState(null);
@@ -94,6 +95,7 @@ export default function EventFormBuilderPage() {
       setSlug(data?.data?.slug || '');
       setEventName(data?.data?.name || '');
       setCoverUrl(data?.data?.coverUrl || '');
+      setRegistrationMode(data?.data?.registrationMode || 'custom');
       if (payload) {
         setSchema(normalizeSectionedSchema(payload));
       } else {
@@ -354,6 +356,24 @@ export default function EventFormBuilderPage() {
       <Sidebar eventId={eventId} />
       <main className="flex-1 min-w-0 p-5 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
         
+        {registrationMode !== 'custom' ? (
+          <div className="flex flex-col items-center justify-center h-full text-center px-4">
+            <div className="max-w-md mx-auto">
+              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-brand-primary/10 flex items-center justify-center">
+                <Lock size={28} className="text-brand-primary" />
+              </div>
+              <h2 className="text-lg font-semibold text-text-primary mb-2">Constructor de formularios deshabilitado</h2>
+              <p className="text-sm text-text-secondary mb-6">
+                Este evento está configurado en modo <strong className="text-text-primary">{registrationMode === 'quick' ? 'Compra rápida' : 'Registro básico'}</strong>.
+                En este modo, el formulario de inscripción se genera automáticamente con los campos necesarios.
+              </p>
+              <p className="text-xs text-text-muted">
+                Para personalizar el formulario, cambiá el modo del evento a <strong>"Formulario personalizado"</strong> desde la configuración del evento.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <>
         {/* Header */}
         <PageHeader
           badge="Constructor de Formularios"
@@ -575,6 +595,8 @@ export default function EventFormBuilderPage() {
             </div>
           </div>
         </div>
+        </>
+        )}
       </main>
 
       {editorField && (

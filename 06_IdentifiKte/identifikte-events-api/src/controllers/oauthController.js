@@ -150,12 +150,58 @@ const getMpStatus = async (req, res, next) => {
     const { organizationId } = tenantStore.getStore();
 
     const result = await db.query(`
-      SELECT mp_access_token FROM billing_details WHERE organization_id = $1
+      SELECT mp_access_token, mp_refresh_token, mp_expires_at 
+      FROM billing_details 
+      WHERE organization_id = $1
     `, [organizationId]);
 
-    const isConnected = !!result.rows[0]?.mp_access_token;
+    const row = result.rows[0];
+    const isConnected = !!row?.mp_access_token;
+    let reconnectRequired = false;
+    
+    if (isConnected && row.mp_expires_at) {
+      const now = new Date();
+      const expiresAt = new Date(row.mp_expires_at);
+      // If it expires in less than 30 days, we try to refresh it.
+      const daysUntilExpiration = (expiresAt - now) / (1000 * 60 * 60 * 24);
+      
+      if (daysUntilExpiration < 30 && row.mp_refresh_token && MERCADOPAGO_CLIENT_ID && MERCADOPAGO_CLIENT_ID !== 'TEST') {
+         try {
+           const refreshResponse = await fetch(`${MP_API_BASE_URL}/oauth/token`, {
+             method: 'POST',
+             headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
+             body: new URLSearchParams({
+               client_secret: MERCADOPAGO_CLIENT_SECRET,
+               client_id: MERCADOPAGO_CLIENT_ID,
+               grant_type: 'refresh_token',
+               refresh_token: row.mp_refresh_token
+             })
+           });
+           
+           if (refreshResponse.ok) {
+             const tokenData = await refreshResponse.json();
+             const newExpiresAt = new Date();
+             newExpiresAt.setSeconds(newExpiresAt.getSeconds() + (tokenData.expires_in || 15552000));
+             
+             await db.query(`
+               UPDATE billing_details 
+               SET mp_access_token = $1, mp_refresh_token = $2, mp_expires_at = $3, updated_at = NOW()
+               WHERE organization_id = $4
+             `, [tokenData.access_token, tokenData.refresh_token, newExpiresAt, organizationId]);
+             
+             reconnectRequired = false;
+           } else {
+             reconnectRequired = true;
+           }
+         } catch (e) {
+           reconnectRequired = true;
+         }
+      } else if (expiresAt < now) {
+         reconnectRequired = true;
+      }
+    }
 
-    res.json({ success: true, data: { isConnected } });
+    res.json({ success: true, data: { isConnected, reconnectRequired } });
   } catch (err) {
     next(err);
   }

@@ -6,7 +6,7 @@ const { AppError } = require('../middleware/errorHandler');
  */
 const getPlans = async (req, res, next) => {
   try {
-    const result = await db.query('SELECT * FROM plans ORDER BY price ASC');
+    const result = await db.query('SELECT * FROM plans ORDER BY COALESCE(monthly_price, 0) ASC, price ASC');
     res.json({ data: result.rows });
   } catch (error) {
     next(error);

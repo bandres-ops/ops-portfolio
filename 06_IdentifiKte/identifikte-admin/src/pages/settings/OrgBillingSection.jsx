@@ -195,13 +195,32 @@ export default function OrgBillingPage() {
         </h3>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6 items-stretch">
-          {plans.filter(p => p.name !== 'Enterprise').map(plan => (
+          {plans.filter(p => p.plan_code !== 'enterprise' && p.is_legacy !== true).map(plan => (
             <div key={plan.id} className={`p-6 border rounded-xl flex flex-col h-full transition-colors duration-150 ${subscription?.plan_id === plan.id ? 'border-brand-green bg-brand-green/5' : 'border-border bg-surface hover:border-brand-green/50'}`}>
               {subscription?.plan_id === plan.id && (
                 <span className="self-start px-2 py-1 bg-brand-primary text-on-brand text-[10px] font-bold uppercase tracking-wider rounded mb-3">Plan Actual</span>
               )}
-              <h3 className="text-xl font-bold text-text-primary">{plan.name} {plan.name === 'Pro' && <span className="ml-2 text-xs bg-brand-primary/10 text-brand-primary px-2 py-1 rounded uppercase tracking-wide">Recomendado</span>}</h3>
-              <p className="text-3xl font-bold text-text-primary my-4">${plan.price}<span className="text-sm font-medium text-text-muted">/{plan.price === '0.00' || plan.price === 0 ? 'siempre' : (plan.limits?.billing_interval_months > 1 ? 'trimestre' : 'mes')}</span></p>
+              <h3 className="text-xl font-bold text-text-primary">{plan.name} {plan.plan_code === 'pro' && <span className="ml-2 text-xs bg-brand-primary/10 text-brand-primary px-2 py-1 rounded uppercase tracking-wide">Recomendado</span>}</h3>
+              
+              <div className="my-4">
+                {plan.plan_code === 'standard' ? (
+                  <>
+                    <p className="text-3xl font-bold text-text-primary">$0<span className="text-sm font-medium text-text-muted">/siempre</span></p>
+                    <p className="text-xs text-text-muted mt-1">Empezá sin costos fijos. Pagás cuando vendés.</p>
+                  </>
+                ) : (
+                  <>
+                    {plan.monthly_price != null ? (
+                      <p className="text-3xl font-bold text-text-primary">${plan.monthly_price}<span className="text-sm font-medium text-text-muted">/mes</span></p>
+                    ) : (
+                      <p className="text-2xl font-bold text-text-primary">Consultar precio</p>
+                    )}
+                    {plan.event_price != null && (
+                      <p className="text-xs text-text-secondary mt-1">O pagá ${plan.event_price} por un único evento</p>
+                    )}
+                  </>
+                )}
+              </div>
               
               <ul className="text-sm space-y-3 mb-8 flex-1">
                 {plan.limits?.marketplace_fee_percent != null && (
@@ -213,19 +232,26 @@ export default function OrgBillingPage() {
                     </span>
                   </li>
                 )}
-                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-success shrink-0" /> {plan.limits?.attendees < 0 ? 'Asistentes ilimitados' : `Hasta ${plan.limits?.attendees || 150} asistentes por evento`}</li>
-                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-success shrink-0" /> {plan.name === 'Starter' ? '1 evento activo' : (plan.limits?.events < 0 ? 'Eventos ilimitados' : `Hasta ${plan.limits?.events} eventos por mes`)}</li>
-                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-success shrink-0" /> {plan.limits?.staff < 0 ? 'Staff ilimitado' : `Hasta ${plan.limits?.staff} staff`}</li>
-                {plan.limits?.emails && (
-                  <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-success shrink-0" /> {plan.limits?.emails < 0 ? 'Emails ilimitados' : `${plan.limits?.emails} emails incluidos por mes`}</li>
+                {plan.plan_code === 'pro' && (
+                  <li className="flex gap-2 items-start">
+                    <CheckCircle size={16} className="text-success mt-0.5 shrink-0" />
+                    <span>Permite crear eventos gratuitos o al 100% de descuento.</span>
+                  </li>
                 )}
-                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-success shrink-0" /> {plan.name === 'Starter' ? 'Soporte por email' : 'Soporte prioritario'}</li>
+                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-success shrink-0" /> {plan.limits?.attendees < 0 ? 'Asistentes ilimitados' : `Hasta ${plan.limits?.attendees || 150} asistentes por evento`}</li>
+                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-success shrink-0" /> {plan.plan_code === 'standard' ? '1 evento activo' : (plan.limits?.events < 0 ? 'Eventos ilimitados' : `Hasta ${plan.limits?.events} eventos`)}</li>
+                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-success shrink-0" /> {plan.limits?.staff < 0 ? 'Staff ilimitado' : `Hasta ${plan.limits?.staff} staff`}</li>
               </ul>
 
-              <div className="mt-auto pt-6">
-                {subscription?.plan_id !== plan.id && (
+              <div className="mt-auto pt-6 flex flex-col gap-2">
+                {subscription?.plan_id !== plan.id && plan.plan_code !== 'standard' && (
                   <Button variant="primary" className="w-full" onClick={() => handleChangePlan(plan.id)} disabled={actionLoading}>
-                    {actionLoading ? 'Procesando...' : 'Seleccionar Plan'}
+                    {actionLoading ? 'Procesando...' : 'Suscribirse (Mensual)'}
+                  </Button>
+                )}
+                {plan.plan_code === 'pro' && plan.event_price != null && (
+                  <Button variant="outline" className="w-full" onClick={() => alert('Pronto podrás comprar Pro para un evento individual.')} disabled={actionLoading}>
+                    Comprar Pro para 1 evento
                   </Button>
                 )}
               </div>
@@ -233,20 +259,19 @@ export default function OrgBillingPage() {
           ))}
         </div>
 
-        {plans.find(p => p.name === 'Enterprise') && (
-          <div className={`p-6 border rounded-xl flex flex-col md:flex-row items-center justify-between gap-6 transition-colors duration-150 ${subscription?.plan_id === plans.find(p => p.name === 'Enterprise').id ? 'border-brand-green bg-brand-green/5' : 'border-brand-green/30 bg-gradient-to-r from-surface-overlay to-brand-green/5 hover:border-brand-green/50'}`}>
+        {plans.find(p => p.plan_code === 'enterprise') && (
+          <div className={`p-6 border rounded-xl flex flex-col md:flex-row items-center justify-between gap-6 transition-colors duration-150 ${subscription?.plan_id === plans.find(p => p.plan_code === 'enterprise').id ? 'border-brand-green bg-brand-green/5' : 'border-brand-green/30 bg-gradient-to-r from-surface-overlay to-brand-green/5 hover:border-brand-green/50'}`}>
             <div className="flex-1">
-              {subscription?.plan_id === plans.find(p => p.name === 'Enterprise').id && (
+              {subscription?.plan_id === plans.find(p => p.plan_code === 'enterprise').id && (
                 <span className="inline-block px-2 py-1 bg-brand-primary text-on-brand text-[10px] font-bold uppercase tracking-wider rounded mb-2">Plan Actual</span>
               )}
               <h3 className="text-xl font-bold text-text-primary mb-1">Enterprise</h3>
-              <p className="text-sm text-text-secondary mb-3">La solución definitiva para productoras y grandes festivales que requieren máxima personalización y control total.</p>
+              <p className="text-sm text-text-secondary mb-3">Solución a medida para productoras y grandes festivales que requieren máxima personalización.</p>
               
               <ul className="text-xs flex flex-wrap gap-x-4 gap-y-2">
                 <li className="flex gap-1.5 items-center"><CheckCircle size={14} className="text-brand-primary shrink-0" /> <strong className="text-brand-primary">Comisiones negociables</strong></li>
                 <li className="flex gap-1.5 items-center"><CheckCircle size={14} className="text-success shrink-0" /> Capacidad y eventos personalizados</li>
                 <li className="flex gap-1.5 items-center"><CheckCircle size={14} className="text-success shrink-0" /> Marca Blanca</li>
-                <li className="flex gap-1.5 items-center"><CheckCircle size={14} className="text-brand-primary shrink-0" /> <strong className="text-brand-primary">Comercios Cashless 🏪</strong></li>
               </ul>
             </div>
             

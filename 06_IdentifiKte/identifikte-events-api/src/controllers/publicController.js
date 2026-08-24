@@ -1,7 +1,8 @@
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
-const { normalizeRegistrationFormSchema } = require('../services/registrationFormSchema');
+const { normalizeRegistrationFormSchema, projectSchemaByMode } = require('../services/registrationFormSchema');
 const { getConsumedOptions } = require('../services/registrationCore');
+const { resolveEventBillingContext } = require('../services/billing/planResolutionService');
 
 const mapPublicEvent = (event) => {
   const capacity = Number(event.capacity || 0);
@@ -20,12 +21,13 @@ const mapPublicEvent = (event) => {
     endDate: event.end_date,
     location: event.location,
     settings: safeSettings,
-    registrationFormSchema: normalizeRegistrationFormSchema(event.registration_form_schema),
+    registrationFormSchema: projectSchemaByMode(event.registration_form_schema, event.registration_mode),
     status: event.status,
     capacity,
     price: Number(event.price || 0),
     occupiedSpots,
     availableSpots: Math.max(capacity - occupiedSpots, 0),
+    feePercent: Number(event.fee_percent || 8),
   };
 };
 
@@ -46,6 +48,7 @@ const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
         e.location,
         e.settings,
         e.registration_form_schema,
+        e.registration_mode,
         e.status,
         COALESCE(NULLIF(e.settings->>'capacity', '')::int, 0) AS capacity,
         COALESCE(NULLIF(e.settings->>'price', '')::numeric, 0) AS price,
@@ -53,9 +56,11 @@ const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
         o.name as org_name,
         o.branding as org_branding,
         o.email_settings as org_email_settings,
-        o.currency as org_currency
+        o.currency as org_currency,
+        COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 8) AS fee_percent
       FROM events e
       LEFT JOIN organizations o ON e.organization_id = o.id
+      LEFT JOIN plans p ON o.active_plan_id = p.id
       WHERE e.slug = $1
         AND e.status IN (${statusPlaceholders})
       LIMIT 1
@@ -67,6 +72,10 @@ const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
     throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
   }
   const row = result.rows[0];
+
+  const billingContext = await resolveEventBillingContext(row.id);
+  row.fee_percent = billingContext.feePercent;
+
   const mappedEvent = mapPublicEvent(row);
   mappedEvent.organization = {
     name: row.org_name,
@@ -110,15 +119,9 @@ const uploadPublicFile = async (req, res, next) => {
     // Check if event exists and is active
     const event = await loadPublicEventBySlug(slug);
 
-    // Verify if org allows free events (proxy for Starter plan that doesn't allow file uploads)
-    const orgQuery = await db.query(
-      `SELECT p.limits->>'allows_free_events' AS allows_free_events
-       FROM organizations o
-       JOIN plans p ON o.active_plan_id = p.id
-       WHERE o.id = $1`,
-      [event.organization_id]
-    );
-    const allowsFreeEvents = orgQuery.rows[0]?.allows_free_events === 'true';
+    // Verify if org allows free events (proxy for Standard plan that doesn't allow file uploads)
+    const billingContext = await resolveEventBillingContext(event.id);
+    const allowsFreeEvents = billingContext.allowsFreeEvents;
 
     if (!allowsFreeEvents) {
       throw new AppError('El plan de esta organización no permite adjuntar archivos. Por favor contacta al organizador.', 403, 'PLAN_LIMIT_EXCEEDED');

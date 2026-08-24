@@ -587,15 +587,21 @@ export default function PublicEventPage() {
   const calculatedAdditions = calculateTotal(schema, formData);
   const totalAmount = basePrice + calculatedAdditions;
   
-  let finalAmount = totalAmount;
+  let baseAmount = totalAmount;
+  let discountAmount = 0;
   if (appliedCoupon && totalAmount > 0) {
     if (appliedCoupon.discount_type === 'percentage') {
-      finalAmount = totalAmount - (totalAmount * (appliedCoupon.discount_value / 100));
+      discountAmount = (totalAmount * (appliedCoupon.discount_value / 100));
     } else {
-      finalAmount = totalAmount - appliedCoupon.discount_value;
+      discountAmount = appliedCoupon.discount_value;
     }
-    if (finalAmount < 0) finalAmount = 0;
+    baseAmount = totalAmount - discountAmount;
+    if (baseAmount < 0) baseAmount = 0;
   }
+  
+  const feePercent = event.feePercent || 8;
+  const platformFee = baseAmount > 0 ? (baseAmount * feePercent) / 100 : 0;
+  const buyerTotal = baseAmount + platformFee;
 
   const manualPayment = event?.settings?.payment_methods?.manual;
   const showManualPayment = manualPayment?.enabled;
@@ -829,20 +835,27 @@ export default function PublicEventPage() {
                         <div key={item.id} className="bg-[#121416] border border-[#22B982]/30 rounded-xl overflow-hidden shadow-sm my-4">
                           <div className="flex flex-col px-6 py-5 bg-[#22B982]/5">
                             <div className="flex items-center justify-between mb-3">
-                              <span className="text-xs font-bold text-[#A7AFAC] uppercase tracking-widest">Subtotal</span>
+                              <span className="text-xs font-bold text-[#A7AFAC] uppercase tracking-widest">Subtotal Entradas</span>
                               <span className={`text-lg font-black ${appliedCoupon ? 'text-[#747D79] line-through' : 'text-[#F5F7F6]'}`}>{formatMoney(totalAmount, event?.organization?.currency)}</span>
                             </div>
                             
                             {appliedCoupon && (
                               <div className="flex items-center justify-between mb-3 text-[#22B982]">
                                 <span className="text-xs font-bold uppercase tracking-widest">Descuento ({appliedCoupon.code})</span>
-                                <span className="text-lg font-black">- {formatMoney(totalAmount - finalAmount, event?.organization?.currency)}</span>
+                                <span className="text-lg font-black">- {formatMoney(discountAmount, event?.organization?.currency)}</span>
+                              </div>
+                            )}
+
+                            {platformFee > 0 && (
+                              <div className="flex items-center justify-between mb-3 pt-2">
+                                <span className="text-xs font-bold text-[#A7AFAC] uppercase tracking-widest">Cargo Servicio IdentifiKTe</span>
+                                <span className="text-lg font-black text-[#F5F7F6]">+ {formatMoney(platformFee, event?.organization?.currency)}</span>
                               </div>
                             )}
 
                             <div className="flex items-center justify-between mt-3 pt-4 border-t border-[#30383A]">
                               <span className="text-sm font-bold text-[#F5F7F6] uppercase tracking-widest">Total a pagar</span>
-                              <span className="text-3xl font-black text-[#22B982]">{formatMoney(finalAmount, event?.organization?.currency)}</span>
+                              <span className="text-3xl font-black text-[#22B982]">{formatMoney(buyerTotal, event?.organization?.currency)}</span>
                             </div>
                           </div>
                           {isLastStep && paymentInstructions && (
@@ -877,20 +890,27 @@ export default function PublicEventPage() {
                   <div className="mb-8 bg-[#1A1E1F] border border-[#22B982]/30 rounded-2xl overflow-hidden shadow-lg">
                     <div className="flex flex-col px-6 py-5 bg-[#22B982]/5">
                       <div className="flex items-center justify-between mb-3">
-                        <span className="text-xs font-bold text-[#A7AFAC] uppercase tracking-widest">Subtotal</span>
+                        <span className="text-xs font-bold text-[#A7AFAC] uppercase tracking-widest">Subtotal Entradas</span>
                         <span className={`text-lg font-black ${appliedCoupon ? 'text-[#747D79] line-through' : 'text-[#F5F7F6]'}`}>{formatMoney(totalAmount, event?.organization?.currency)}</span>
                       </div>
                       
                       {appliedCoupon && (
                         <div className="flex items-center justify-between mb-3 text-[#22B982]">
                           <span className="text-xs font-bold uppercase tracking-widest">Descuento ({appliedCoupon.code})</span>
-                          <span className="text-lg font-black">- {formatMoney(totalAmount - finalAmount, event?.organization?.currency)}</span>
+                          <span className="text-lg font-black">- {formatMoney(discountAmount, event?.organization?.currency)}</span>
+                        </div>
+                      )}
+
+                      {platformFee > 0 && (
+                        <div className="flex items-center justify-between mb-3 pt-2">
+                          <span className="text-xs font-bold text-[#A7AFAC] uppercase tracking-widest">Cargo Servicio IdentifiKTe</span>
+                          <span className="text-lg font-black text-[#F5F7F6]">+ {formatMoney(platformFee, event?.organization?.currency)}</span>
                         </div>
                       )}
 
                       <div className="flex items-center justify-between mt-3 pt-4 border-t border-[#30383A]">
                         <span className="text-sm font-bold text-[#F5F7F6] uppercase tracking-widest">Total a pagar</span>
-                        <span className="text-3xl font-black text-[#22B982]">{formatMoney(finalAmount, event?.organization?.currency)}</span>
+                        <span className="text-3xl font-black text-[#22B982]">{formatMoney(buyerTotal, event?.organization?.currency)}</span>
                       </div>
                     </div>
                     {isLastStep && paymentInstructions && (

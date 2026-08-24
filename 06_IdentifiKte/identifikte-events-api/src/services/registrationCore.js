@@ -27,6 +27,7 @@ const loadEventForCheckout = async (client, slug) => {
         e.location,
         e.settings,
         e.registration_form_schema,
+        e.registration_mode,
         e.status,
         e.organization_id,
         COALESCE(NULLIF(e.settings->>'capacity', '')::int, 0) AS capacity,

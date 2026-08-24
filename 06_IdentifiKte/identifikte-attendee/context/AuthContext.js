@@ -1,6 +1,6 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
-import { getAccessToken, getRefreshToken, saveTokens, clearTokens } from '../utils/secureStorage';
-import api from '../utils/api';
+import { getRefreshToken, saveTokens, clearTokens, clearLegacyTokens } from '../utils/secureStorage';
+import api, { setMemoryAccessToken, clearMemoryAccessToken, setOnSessionExpired } from '../utils/api';
 
 const AuthContext = createContext();
 
@@ -9,19 +9,31 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    setOnSessionExpired(() => {
+      setUser(null);
+    });
     loadUser();
   }, []);
 
   const loadUser = async () => {
     try {
-      const token = await getAccessToken();
-      if (token) {
+      await clearLegacyTokens();
+      
+      const refreshToken = await getRefreshToken();
+      if (refreshToken) {
+        // Hacemos una llamada que requiere autenticación. Si el access token en memoria
+        // es nulo (que lo es al inicio), axios mandará sin token -> 401 -> el interceptor
+        // hará refresh automático -> reintenta -> success.
         const response = await api.get('/api/attendee/profile/me');
         setUser(response.data.data.attendee);
+      } else {
+        setUser(null);
       }
     } catch (error) {
       console.error('Error loading user:', error);
       await clearTokens();
+      clearMemoryAccessToken();
+      setUser(null);
     } finally {
       setLoading(false);
     }
@@ -33,6 +45,7 @@ export const AuthProvider = ({ children }) => {
     const userData = response.data.data.user;
     
     await saveTokens(accessToken, refreshToken);
+    setMemoryAccessToken(accessToken);
     setUser(userData);
   };
 
@@ -49,6 +62,7 @@ export const AuthProvider = ({ children }) => {
       console.error('Error during server logout:', e);
     } finally {
       await clearTokens();
+      clearMemoryAccessToken();
       setUser(null);
     }
   };

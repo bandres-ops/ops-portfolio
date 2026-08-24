@@ -498,8 +498,9 @@ const createAdmin = async (req, res, next) => {
   try {
     const { fullName, email, password } = req.body;
     const normalizedEmail = email.toLowerCase();
-    const verificationToken = crypto.randomBytes(32).toString('base64url');
-    const tokenHash = crypto.createHash('sha256').update(verificationToken).digest('hex');
+    const token = crypto.randomBytes(32).toString('base64url');
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
     const existing = await db.query(
       `SELECT id FROM users WHERE email = $1`,
@@ -512,10 +513,16 @@ const createAdmin = async (req, res, next) => {
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
     const result = await db.query(
-      `INSERT INTO users (full_name, email, password_hash, role, status, organization_id, email_verification_token_hash, email_verification_expires_at)
-       VALUES ($1, $2, $3, 'admin', 'active', $4, $5, NOW() + INTERVAL '24 hours')
+      `INSERT INTO users (full_name, email, password_hash, role, status, organization_id)
+       VALUES ($1, $2, $3, 'admin', 'active', $4)
        RETURNING id, full_name, email, role, status, created_at`,
-      [fullName.trim(), normalizedEmail, passwordHash, req.user.organizationId, tokenHash]
+      [fullName.trim(), normalizedEmail, passwordHash, req.user.organizationId]
+    );
+    
+    await db.query(
+      `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at, organization_id)
+       VALUES ($1, $2, $3, $4)`,
+      [result.rows[0].id, tokenHash, expiresAt, req.user.organizationId]
     );
 
     const newAdmin = result.rows[0];
@@ -525,11 +532,8 @@ const createAdmin = async (req, res, next) => {
 
     // Encolar email de bienvenida (no bloquea la respuesta)
     queueAdminWelcomeEmail(
-      {
         user: newAdmin,
-        temporaryPassword: password,
-        verificationToken,
-      },
+        token,
       { correlationId: req.correlationId }
     ).catch((err) => {
       logger.error({ err, userId: newAdmin.id }, 'Error encolando admin welcome email');
@@ -794,8 +798,9 @@ const createOwner = async (req, res, next) => {
     const { id: organizationId } = req.params;
     const { fullName, email, password } = req.body;
     const normalizedEmail = email.toLowerCase();
-    const verificationToken = crypto.randomBytes(32).toString('base64url');
-    const tokenHash = crypto.createHash('sha256').update(verificationToken).digest('hex');
+    const token = crypto.randomBytes(32).toString('base64url');
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
     const orgCheck = await db.query(`SELECT id FROM organizations WHERE id = $1`, [organizationId]);
     if (orgCheck.rows.length === 0) {
@@ -813,10 +818,16 @@ const createOwner = async (req, res, next) => {
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
     const result = await db.query(
-      `INSERT INTO users (full_name, email, password_hash, role, status, organization_id, email_verification_token_hash, email_verification_expires_at)
-       VALUES ($1, $2, $3, 'owner', 'active', $4, $5, NOW() + INTERVAL '24 hours')
+      `INSERT INTO users (full_name, email, password_hash, role, status, organization_id)
+       VALUES ($1, $2, $3, 'owner', 'active', $4)
        RETURNING id, full_name, email, role, status, organization_id, created_at`,
-      [fullName.trim(), normalizedEmail, passwordHash, organizationId, tokenHash]
+      [fullName.trim(), normalizedEmail, passwordHash, organizationId]
+    );
+
+    await db.query(
+      `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at, organization_id)
+       VALUES ($1, $2, $3, $4)`,
+      [result.rows[0].id, tokenHash, expiresAt, organizationId]
     );
 
     const newOwner = result.rows[0];
@@ -827,8 +838,7 @@ const createOwner = async (req, res, next) => {
     queueAdminWelcomeEmail(
       {
         user: newOwner,
-        temporaryPassword: password,
-        verificationToken,
+        token,
       },
       { correlationId: req.correlationId }
     ).catch((err) => {

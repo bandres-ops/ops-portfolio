@@ -106,7 +106,7 @@ const refresh = async (req, res, next) => {
     const { JWT_REFRESH_SECRET } = require('../config/env');
     let decoded;
     try {
-      decoded = jwt.verify(refreshToken, JWT_REFRESH_SECRET, { algorithms: ['HS256'] });
+      decoded = jwt.verify(refreshToken, JWT_REFRESH_SECRET, { algorithms: ['HS256'], issuer: 'identifikte-api', audience: 'identifikte-attendee' });
     } catch {
       throw new AppError('Refresh token invalido o expirado', 401, 'INVALID_REFRESH_TOKEN');
     }

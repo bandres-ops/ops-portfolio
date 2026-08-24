@@ -1,5 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const isWeb = Platform.OS === 'web';
 
@@ -44,12 +45,7 @@ const deleteItemAsync = async (key) => {
 };
 
 export const saveTokens = async (accessToken, refreshToken) => {
-  if (accessToken) await setItemAsync('accessToken', accessToken);
   if (refreshToken) await setItemAsync('refreshToken', refreshToken);
-};
-
-export const getAccessToken = async () => {
-  return await getItemAsync('accessToken');
 };
 
 export const getRefreshToken = async () => {
@@ -57,6 +53,14 @@ export const getRefreshToken = async () => {
 };
 
 export const clearTokens = async () => {
-  await deleteItemAsync('accessToken');
   await deleteItemAsync('refreshToken');
+};
+
+export const clearLegacyTokens = async () => {
+  try {
+    const keys = ['token', 'accessToken', 'refreshToken', 'user'];
+    await AsyncStorage.multiRemove(keys);
+  } catch (e) {
+    console.error('Error clearing legacy tokens from AsyncStorage', e);
+  }
 };

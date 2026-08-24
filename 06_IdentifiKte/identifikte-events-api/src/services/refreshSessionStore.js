@@ -42,6 +42,8 @@ const signTokenPair = (user, session) => {
   const accessToken = jwt.sign(claims, JWT_SECRET, {
     expiresIn: ACCESS_TOKEN_TTL_SECONDS,
     algorithm: 'HS256',
+    issuer: 'identifikte-api',
+    audience: 'identifikte-admin',
   });
 
   const refreshToken = jwt.sign(
@@ -54,6 +56,8 @@ const signTokenPair = (user, session) => {
       expiresIn: REFRESH_TOKEN_TTL_SECONDS,
       jwtid: session.sessionId,
       algorithm: 'HS256',
+      issuer: 'identifikte-api',
+      audience: 'identifikte-admin',
     }
   );
 
@@ -319,7 +323,7 @@ const logoutSession = async ({ accessToken, refreshToken, req }) =>
       if (refreshToken) {
         let decodedRefresh;
         try {
-          decodedRefresh = jwt.verify(refreshToken, JWT_REFRESH_SECRET, { algorithms: ['HS256'] });
+          decodedRefresh = jwt.verify(refreshToken, JWT_REFRESH_SECRET, { algorithms: ['HS256'], issuer: 'identifikte-api', audience: 'identifikte-admin' });
         } catch {
           decodedRefresh = null;
         }
@@ -337,7 +341,7 @@ const logoutSession = async ({ accessToken, refreshToken, req }) =>
 
       if (accessToken) {
         try {
-          const decodedAccess = jwt.verify(accessToken, JWT_SECRET, { algorithms: ['HS256'] });
+          const decodedAccess = jwt.verify(accessToken, JWT_SECRET, { algorithms: ['HS256'], issuer: 'identifikte-api', audience: 'identifikte-admin' });
           if (targetUserId && decodedAccess.id && targetUserId !== decodedAccess.id) {
             throw new AppError('Token inválido o expirado', 401, 'INVALID_TOKEN');
           }

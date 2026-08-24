@@ -1,0 +1,10 @@
+name: CI
+on:
+  push:
+    branches:
+      - main
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Auto-Deploy is handled by Render."

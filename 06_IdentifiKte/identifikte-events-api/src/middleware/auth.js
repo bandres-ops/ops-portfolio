@@ -146,7 +146,7 @@ const verifyAccessToken = async (token) => {
 
   let decoded;
   try {
-    decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+    decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'], issuer: 'identifikte-api', audience: 'identifikte-admin' });
   } catch {
     throw createAuthError('INVALID_TOKEN', 'Token invalido o expirado');
   }

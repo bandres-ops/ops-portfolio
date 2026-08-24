@@ -276,7 +276,7 @@ const login = async (req, res, next) => {
       const challengeToken = jwt.sign(
         { userId: user.id, mfaChallenge: true },
         JWT_SECRET,
-        { expiresIn: '5m' }
+        { expiresIn: '5m', issuer: 'identifikte-api', audience: 'identifikte-admin' }
       );
       return res.json({
         success: true,
@@ -327,7 +327,7 @@ const verifyMfaLogin = async (req, res, next) => {
 
       let payload;
       try {
-        payload = jwt.verify(challengeToken, JWT_SECRET);
+        payload = jwt.verify(challengeToken, JWT_SECRET, { issuer: 'identifikte-api', audience: 'identifikte-admin' });
       } catch (err) {
         throw new AppError('Token de desafío inválido o expirado', 401, 'INVALID_TOKEN');
       }
@@ -383,7 +383,7 @@ const verifyMfaRecovery = async (req, res, next) => {
 
       let payload;
       try {
-        payload = jwt.verify(challengeToken, JWT_SECRET);
+        payload = jwt.verify(challengeToken, JWT_SECRET, { issuer: 'identifikte-api', audience: 'identifikte-admin' });
       } catch (err) {
         throw new AppError('Token de desafío inválido o expirado', 401, 'INVALID_TOKEN');
       }
@@ -554,7 +554,9 @@ const confirmPasswordReset = async (req, res, next) => {
             `UPDATE users
              SET password_hash = $1,
                  token_version = token_version + 1,
-                 updated_at = NOW()
+                 updated_at = NOW(),
+                 email_verified_at = COALESCE(email_verified_at, NOW()),
+                 email_verification_token_hash = NULL
              WHERE id = $2`,
             [passwordHash, user.id]
           );
@@ -599,7 +601,7 @@ const refresh = async (req, res, next) => {
 
     let decoded;
     try {
-      decoded = jwt.verify(refreshToken, JWT_REFRESH_SECRET, { algorithms: ['HS256'] });
+      decoded = jwt.verify(refreshToken, JWT_REFRESH_SECRET, { algorithms: ['HS256'], issuer: 'identifikte-api', audience: 'identifikte-admin' });
     } catch {
       throw new AppError('Refresh token invalido o expirado', 401, 'INVALID_REFRESH_TOKEN');
     }

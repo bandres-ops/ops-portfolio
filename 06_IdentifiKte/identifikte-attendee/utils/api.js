@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { getAccessToken, getRefreshToken, saveTokens, clearTokens } from './secureStorage';
+import { getRefreshToken, saveTokens, clearTokens } from './secureStorage';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000'; // Default to local for testing if missing
 
@@ -13,6 +13,26 @@ const api = axios.create({
 
 let isRefreshing = false;
 let failedQueue = [];
+let memoryAccessToken = null;
+let onSessionExpiredCallback = null;
+
+export const setMemoryAccessToken = (token) => {
+  memoryAccessToken = token;
+  if (token) {
+    api.defaults.headers.common.Authorization = `Bearer ${token}`;
+  } else {
+    delete api.defaults.headers.common.Authorization;
+  }
+};
+
+export const clearMemoryAccessToken = () => {
+  memoryAccessToken = null;
+  delete api.defaults.headers.common.Authorization;
+};
+
+export const setOnSessionExpired = (callback) => {
+  onSessionExpiredCallback = callback;
+};
 
 const processQueue = (error, token = null) => {
   failedQueue.forEach((prom) => {
@@ -26,10 +46,9 @@ const processQueue = (error, token = null) => {
 };
 
 api.interceptors.request.use(
-  async (config) => {
-    const token = await getAccessToken();
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
+  (config) => {
+    if (memoryAccessToken) {
+      config.headers.Authorization = `Bearer ${memoryAccessToken}`;
     }
     return config;
   },
@@ -78,7 +97,7 @@ api.interceptors.response.use(
 
         await saveTokens(newAccessToken, newRefreshToken);
 
-        api.defaults.headers.common.Authorization = `Bearer ${newAccessToken}`;
+        setMemoryAccessToken(newAccessToken);
         originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
         
         processQueue(null, newAccessToken);
@@ -86,7 +105,10 @@ api.interceptors.response.use(
       } catch (refreshError) {
         processQueue(refreshError, null);
         await clearTokens();
-        // Option to trigger a forced logout event here if needed
+        clearMemoryAccessToken();
+        if (onSessionExpiredCallback) {
+          onSessionExpiredCallback();
+        }
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;

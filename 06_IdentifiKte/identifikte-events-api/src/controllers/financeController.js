@@ -51,6 +51,7 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
     income: toNumber(row.income),
     pendingCollection: toNumber(row.pending_collection),
     ticketsSold: Number.parseInt(row.tickets_sold, 10) || 0,
+    ticketsPaid: Number.parseInt(row.tickets_paid, 10) || 0,
     providerTicketsSold: Number.parseInt(row.provider_tickets_sold, 10) || 0,
     manualTicketsSold: Number.parseInt(row.manual_tickets_sold, 10) || 0,
     complimentaryTickets: Number.parseInt(row.complimentary_tickets, 10) || 0,
@@ -169,7 +170,8 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
     summary: {
       totalIncome: toNumber(summary.total_income),
       pendingCollection: toNumber(summary.pending_collection),
-      ticketsSold: Number.parseInt(summary.tickets_sold, 10) || 0,
+    ticketsSold: Number.parseInt(summary.tickets_sold, 10) || 0,
+      ticketsPaid: Number.parseInt(summary.tickets_paid, 10) || 0,
       providerTicketsSold: Number.parseInt(summary.provider_tickets_sold, 10) || 0,
       manualTicketsSold: Number.parseInt(summary.manual_tickets_sold, 10) || 0,
       complimentaryTickets: Number.parseInt(summary.complimentary_tickets, 10) || 0,

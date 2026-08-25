@@ -12,6 +12,7 @@ const {
   grossTicketValue,
   buyerTotal,
   identifiKteRevenue,
+  registrationSource,
 } = require('../services/metricsDefinitions');
 const {
   recordManualPaymentApproval,
@@ -667,6 +668,13 @@ const getEventStats = async (req, res, next) => {
         COALESCE(SUM(${buyerTotal()}) FILTER (WHERE ${paidRegistration()}), 0) AS buyer_total,
         COALESCE(SUM(${identifiKteRevenue()}) FILTER (WHERE ${paidRegistration()}), 0) AS identifikte_revenue,
         COUNT(*) FILTER (WHERE ${paidRegistration()} AND checked_in = false) AS absent,
+        (SELECT COALESCE(jsonb_object_agg(source, source_count), '{}'::jsonb)
+           FROM (
+             SELECT ${registrationSource('source_reg')} AS source, COUNT(*)::int AS source_count
+             FROM registrations source_reg
+             WHERE source_reg.event_id = $1 AND ${paidRegistration('source_reg')}
+             GROUP BY 1
+           ) paid_sources) AS paid_by_source,
         (SELECT COALESCE(NULLIF(settings->>'capacity', '')::integer, 0) FROM events WHERE id = $1) AS capacity,
         (SELECT COUNT(*) FROM scans WHERE event_id = $1) AS scanner_activity,
         (SELECT COALESCE(SUM(times_used), 0) FROM event_coupons WHERE event_id = $1) AS coupons_used,

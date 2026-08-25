@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import L from 'leaflet';
 import 'leaflet.markercluster';
 import 'leaflet.markercluster/dist/MarkerCluster.css';
@@ -37,7 +37,6 @@ import {
 
 export default function OperationalMapPage() {
   const { eventId } = useParams();
-  const navigate = useNavigate();
   const toast = useToast();
   
   const mapRef = useRef(null);
@@ -58,7 +57,8 @@ export default function OperationalMapPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
-  const [featureLocked, setFeatureLocked] = useState(false);
+  // Entitlement gating is handled before this operational page mounts.
+  const featureLocked = false;
   const [connected, setConnected] = useState(false);
   const [historyEnabled, setHistoryEnabled] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
@@ -79,7 +79,6 @@ export default function OperationalMapPage() {
     setError('');
 
     try {
-      setFeatureLocked(false);
       const requests = [
         api.get(`/api/events/${eventId}/locations`),
         api.get(`/api/events/${eventId}/settings/checkpoints`)
@@ -109,9 +108,7 @@ export default function OperationalMapPage() {
       }
     } catch (err) {
       console.error(err);
-      const featureUnavailable = err.response?.data?.error?.code === 'PLAN_FEATURE_UNAVAILABLE';
       const message = err.response?.data?.error?.message || 'No se pudieron cargar las ubicaciones o checkpoints.';
-      setFeatureLocked(featureUnavailable);
       setError(message);
       toast.error(message);
     } finally {

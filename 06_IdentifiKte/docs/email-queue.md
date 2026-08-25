@@ -40,12 +40,12 @@ El worker aplica backoff exponencial por intento:
 
 El maximo de intentos por defecto es 5.
 
-## Worker separado
+## Worker embebido en la API
 
 Arranque:
 
 ```bash
-npm run email:worker
+npm run start
 ```
 
 El worker usa el mismo `DATABASE_URL` y la misma configuracion SMTP que la API. Puede ejecutarse como proceso independiente, contenedor separado o servicio del sistema.
@@ -56,6 +56,7 @@ Variables opcionales del worker:
 - `EMAIL_WORKER_POLL_INTERVAL_MS`: intervalo de espera cuando no hay jobs listos
 - `EMAIL_WORKER_BATCH_SIZE`: cantidad maxima de trabajos por ciclo
 - `EMAIL_WORKER_VISIBILITY_TIMEOUT_MS`: ventana para recuperar trabajos trabados en `processing`
+- `RUN_EMAIL_WORKER`: `true` por defecto; usar `false` para desactivarlo en local/test.
 
 ## Operacion
 

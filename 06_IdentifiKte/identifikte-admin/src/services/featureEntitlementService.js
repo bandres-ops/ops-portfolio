@@ -1,0 +1,34 @@
+import api from './api';
+
+export const FEATURE_CODES = Object.freeze({
+  LIVE_MAP: 'LIVE_MAP',
+  GPS_TRACKING: 'GPS_TRACKING',
+  ADVANCED_ANALYTICS: 'ADVANCED_ANALYTICS',
+  ADVANCED_EXPORTS: 'ADVANCED_EXPORTS',
+  ADVANCED_BRANDING: 'ADVANCED_BRANDING',
+  CUSTOM_INTEGRATIONS: 'CUSTOM_INTEGRATIONS',
+  AUTOMATIONS: 'AUTOMATIONS',
+  WHITE_LABEL: 'WHITE_LABEL',
+});
+
+const FEATURE_LIMIT_KEYS = {
+  LIVE_MAP: ['allows_live_map'],
+  GPS_TRACKING: ['allows_gps_tracking', 'allows_live_map'],
+  ADVANCED_ANALYTICS: ['allows_advanced_analytics'],
+  ADVANCED_EXPORTS: ['allows_advanced_exports'],
+  ADVANCED_BRANDING: ['allows_advanced_branding'],
+  CUSTOM_INTEGRATIONS: ['allows_custom_integrations'],
+  AUTOMATIONS: ['allows_automations'],
+  WHITE_LABEL: ['allows_white_label'],
+};
+
+export const hasFeatureFromLimits = (limits, feature) => {
+  const keys = FEATURE_LIMIT_KEYS[feature] || [feature];
+  const configuredKey = keys.find((key) => typeof limits?.[key] === 'boolean');
+  return configuredKey ? limits[configuredKey] === true : false;
+};
+
+export const getEventFeatureEntitlements = async (eventId) => {
+  const response = await api.get(`/api/events/${eventId}/feature-entitlements`);
+  return response.data.data?.limits || {};
+};

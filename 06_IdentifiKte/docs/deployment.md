@@ -53,9 +53,9 @@ La API expone:
 
 El endpoint configurado en Render debe confirmarse en su dashboard.
 
-## Servicios y workers en Render
+## Servicios y worker de email en Render
 
-La API y el worker de email deben ejecutarse como servicios Render separados.
+El worker de email se ejecuta dentro del mismo proceso del Web Service.
 No configurar `npm run start & npm run email:worker` en el Web Service: si la
 migración falla, ese comando deja vivo al worker mientras la API ya terminó y
 Render queda sin puerto HTTP detectable.
@@ -67,14 +67,16 @@ Web Service
   Build Command: npm install
   Start Command: npm run start
 
-Background Worker
-  Build Command: npm install
-  Start Command: npm run email:worker
 ```
 
 El repositorio contiene además comandos para `finance:worker` y retención.
 No existe `render.yaml`, por lo que la separación efectiva de servicios y sus
 variables debe confirmarse/configurarse en el dashboard de Render.
+
+El worker embebido arranca desde `src/index.js` despues de que `db:migrate`
+termine correctamente y el HTTP server escuche. Configurar
+`RUN_EMAIL_WORKER=true` en Render; `RUN_EMAIL_WORKER=false` lo desactiva en
+local. En tests se desactiva automaticamente.
 
 ## CI y backups
 

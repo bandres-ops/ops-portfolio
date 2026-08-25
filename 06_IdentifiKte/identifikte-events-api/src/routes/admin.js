@@ -47,6 +47,7 @@ const {
 } = require('../controllers/eventFormController');
 const { getStaff, addStaff, updateStaff, removeStaff, resetStaffPassword } = require('../controllers/staffController');
 const { postLocation, getLocations } = require('../controllers/locationController');
+const { getEventEntitlements } = require('../controllers/eventEntitlementController');
 const { validateRequest } = require('../middleware/validateRequest');
 const {
   getRegistrationsValidation,
@@ -76,6 +77,7 @@ const { createEmergencyControl, getEmergencyControlState, revokeEmergencyControl
 router.use('/:eventId', requireAuth, requireEventAccess);
 
 router.get('/:eventId/emergency-control', getEmergencyControlState);
+router.get('/:eventId/feature-entitlements', getEventEntitlements);
 router.post('/:eventId/emergency-control', requireRole('owner', 'admin', 'superadmin'), (req, _res, next) => { req.body.scope = 'event'; req.body.eventId = req.params.eventId; next(); }, validateRequest(emergencyControlValidation), auditAction({ action: 'activate_emergency_control', entity: 'emergency_control' }), createEmergencyControl);
 router.post('/:eventId/emergency-control/:controlId/revoke', requireRole('owner', 'admin', 'superadmin'), (req, _res, next) => { req.emergencyScope = 'event'; next(); }, validateRequest(emergencyRevokeValidation), auditAction({ action: 'revoke_emergency_control', entity: 'emergency_control' }), revokeEmergencyControl);
 

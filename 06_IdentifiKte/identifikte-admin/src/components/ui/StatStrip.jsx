@@ -37,6 +37,7 @@ export const StatStrip = ({ items = [], className = '' }) => {
           return (
             <div
               key={idx}
+              title={item.title}
               className="relative flex items-start gap-3 p-5 bg-surface"
             >
               {Icon && (
@@ -45,14 +46,14 @@ export const StatStrip = ({ items = [], className = '' }) => {
                 </div>
               )}
               <div className="min-w-0">
-                <div className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-1 truncate">
+                <div className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-1 whitespace-normal leading-4">
                   {item.label}
                 </div>
-                <div className={`text-2xl font-bold tracking-tight leading-none ${colorMap[color]} truncate`}>
+                <div className={`text-2xl font-bold tracking-tight leading-none ${colorMap[color]} break-words`}>
                   {item.value}
                 </div>
                 {item.meta && (
-                  <div className="text-xs text-text-muted mt-1.5 truncate">{item.meta}</div>
+                  <div className="text-xs text-text-muted mt-1.5 whitespace-normal leading-4">{item.meta}</div>
                 )}
               </div>
             </div>

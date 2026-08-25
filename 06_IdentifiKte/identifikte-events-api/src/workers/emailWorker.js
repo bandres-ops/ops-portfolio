@@ -23,6 +23,8 @@ const DEFAULT_POLL_INTERVAL_MS = 5000;
 const DEFAULT_BATCH_SIZE = 10;
 const DEFAULT_WORKER_ID = `email-worker-${process.pid}`;
 
+let activeWorker = null;
+
 const parseNumber = (value, fallback) => {
   const parsed = Number.parseInt(String(value || ''), 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
@@ -131,13 +133,40 @@ const startEmailWorker = async ({
     DEFAULT_VISIBILITY_TIMEOUT_MS
   ),
   workerId = process.env.EMAIL_WORKER_ID || DEFAULT_WORKER_ID,
+  registerSignalHandlers = true,
+  pollOnceFn = pollOnce,
+  scheduleRemindersFn = scheduleReminders,
 } = {}) => {
+  if (activeWorker) return activeWorker.handle;
+
   let stopping = false;
   let lastScheduleRun = 0;
   const SCHEDULER_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
+  let wakeTimer = null;
+  let wakeResolver = null;
+  let loopPromise = Promise.resolve();
+
+  const waitForNextPoll = () => new Promise((resolve) => {
+    wakeResolver = resolve;
+    wakeTimer = setTimeout(() => {
+      wakeTimer = null;
+      wakeResolver = null;
+      resolve();
+    }, pollIntervalMs);
+  });
 
   const stop = async () => {
     stopping = true;
+    if (wakeTimer) {
+      clearTimeout(wakeTimer);
+      wakeTimer = null;
+    }
+    if (wakeResolver) {
+      const resolve = wakeResolver;
+      wakeResolver = null;
+      resolve();
+    }
+    await loopPromise;
   };
 
   const loop = async () => {
@@ -148,21 +177,21 @@ const startEmailWorker = async ({
           lastScheduleRun = now;
           await runWithGlobalContext(
             { actor: { type: 'worker', name: 'email-worker' }, reason: 'schedule-reminders' },
-            () => scheduleReminders()
+            () => scheduleRemindersFn()
           ).catch(err => logger.error({ err }, 'Scheduler error'));
         }
 
         const processedCount = await runWithGlobalContext(
           { actor: { type: 'worker', name: 'email-worker' }, reason: 'process-email-queue' },
-          () => pollOnce({ workerId, batchSize, visibilityTimeoutMs })
+          () => pollOnceFn({ workerId, batchSize, visibilityTimeoutMs })
         );
 
         if (processedCount === 0) {
-          await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+          await waitForNextPoll();
         }
       } catch (error) {
         logger.error({ err: error, workerId }, 'Email worker poll failed');
-        await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+        await waitForNextPoll();
       }
     }
   };
@@ -172,22 +201,38 @@ const startEmailWorker = async ({
     await stop();
   };
 
-  process.on('SIGINT', () => {
-    void shutdown('SIGINT');
-  });
+  const signalHandlers = registerSignalHandlers ? {
+    SIGINT: () => { void shutdown('SIGINT'); },
+    SIGTERM: () => { void shutdown('SIGTERM'); },
+  } : null;
 
-  process.on('SIGTERM', () => {
-    void shutdown('SIGTERM');
-  });
+  if (signalHandlers) {
+    process.once('SIGINT', signalHandlers.SIGINT);
+    process.once('SIGTERM', signalHandlers.SIGTERM);
+  }
 
   logger.info({ workerId, pollIntervalMs, batchSize }, 'Email worker started');
-  await loop();
+  const handle = {
+    workerId,
+    stop,
+    done: null,
+  };
+  activeWorker = { handle };
+  loopPromise = loop().finally(() => {
+    if (signalHandlers) {
+      process.removeListener('SIGINT', signalHandlers.SIGINT);
+      process.removeListener('SIGTERM', signalHandlers.SIGTERM);
+    }
+    if (activeWorker?.handle === handle) activeWorker = null;
+  });
+  handle.done = loopPromise;
 
-  return { stop };
+  return handle;
 };
 
 if (require.main === module) {
   startEmailWorker()
+    .then((worker) => worker.done)
     .catch((error) => {
       logger.error({ err: error }, 'Email worker crashed');
       process.exitCode = 1;

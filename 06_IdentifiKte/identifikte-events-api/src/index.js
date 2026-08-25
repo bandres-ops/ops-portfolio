@@ -14,10 +14,18 @@ const { createAdapter } = require('@socket.io/redis-adapter');
 const { redisClient, USE_REDIS } = require('./config/redis');
 const { Sentry } = require('./config/sentry');
 const { authorizeSocketLocationUpdate } = require('./services/socketLocationAuthorization');
+const { startEmailWorker } = require('./workers/emailWorker');
 
 const SOCKET_LOCATION_WINDOW_MS = 10 * 1000;
 const SOCKET_LOCATION_MAX_UPDATES = 30;
 const socketLocationRate = new Map();
+let emailWorkerHandle = null;
+let shuttingDown = false;
+
+const shouldRunEmbeddedEmailWorker = () => {
+  if (process.env.NODE_ENV === 'test') return false;
+  return ['true', '1', 'yes'].includes(String(process.env.RUN_EMAIL_WORKER ?? 'true').toLowerCase());
+};
 
 const allowSocketLocationUpdate = (socketId) => {
   const now = Date.now();
@@ -57,17 +65,28 @@ const getDistance = (lat1, lon1, lat2, lon2) => {
 };
 
 const shutdown = (signal, error = null) => {
+  if (shuttingDown) return;
+  shuttingDown = true;
+
   if (error) {
     logger.error({ err: error, signal }, 'Process shutdown triggered by fatal error');
   } else {
     logger.warn({ signal }, 'Process shutdown requested');
   }
 
-  server.close(() => {
-    db.pool.end().finally(() => {
-      process.exit(error ? 1 : 0);
+  void (async () => {
+    try {
+      await emailWorkerHandle?.stop();
+    } catch (workerError) {
+      logger.error({ err: workerError }, 'Embedded email worker shutdown failed');
+    }
+
+    server.close(() => {
+      db.pool.end().finally(() => {
+        process.exit(error ? 1 : 0);
+      });
     });
-  });
+  })();
 };
 
 process.on('uncaughtException', (error) => {
@@ -293,7 +312,25 @@ io.on('connection', (socket) => {
 if (require.main === module) {
   server.listen(PORT, () => {
     logger.info({ port: PORT }, 'IdentifiKte EVENTS API running');
+
+    if (!shouldRunEmbeddedEmailWorker()) {
+      logger.info({ runEmailWorker: false }, 'Embedded email worker disabled');
+      return;
+    }
+
+    // npm run start executes db:migrate first. Starting here guarantees that
+    // migrations succeeded and the HTTP server is already listening.
+    void startEmailWorker({ registerSignalHandlers: false })
+      .then((worker) => {
+        emailWorkerHandle = worker;
+        worker.done.catch((error) => {
+          logger.error({ err: error, workerId: worker.workerId }, 'Embedded email worker stopped unexpectedly');
+        });
+      })
+      .catch((error) => {
+        logger.error({ err: error }, 'Embedded email worker failed to start');
+      });
   });
 }
 
-module.exports = { app, server, io };
+module.exports = { app, server, io, shouldRunEmbeddedEmailWorker };

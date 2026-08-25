@@ -83,7 +83,9 @@ EMAIL_REPLY_TO="soporte@identifikte.app"
 Notas operativas:
 
 - La cola se persiste en la tabla `email_jobs`.
-- El worker se levanta con `npm run email:worker`.
+- El worker se inicia embebido después de `db:migrate` y de que el HTTP server
+  escuche cuando se ejecuta `npm run start`. `RUN_EMAIL_WORKER=false` lo
+  desactiva; `npm run email:worker` queda disponible como entrypoint standalone.
 - El QR se adjunta como imagen PNG y tambien se incrusta en la plantilla HTML responsive.
 - El reenvio manual sigue disponible en `POST /api/events/:eventId/registrations/:regId/resend-qr`, pero ahora queda encolado.
 - La recuperacion de contrasena usa `POST /api/auth/password-reset/request` y `POST /api/auth/password-reset/confirm`.

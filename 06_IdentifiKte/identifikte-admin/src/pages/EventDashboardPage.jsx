@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useRef, useMemo } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
 import { downloadResponseFile } from '../services/download';
@@ -16,8 +16,10 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { TableSkeleton } from '../components/ui/Skeleton';
 import { DropdownMenu, DropdownItem } from '../components/ui/DropdownMenu';
 import { useDebounce } from '../hooks/useDebounce';
+import { useFeatureEntitlement } from '../hooks/useFeatureEntitlement';
 import RegistrationDetailsModal from '../components/data/RegistrationDetailsModal';
 import PaymentConfirmationModal from '../components/data/PaymentConfirmationModal';
+import ManualRegistrationModal from '../components/registrations/ManualRegistrationModal';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { StatStrip } from '../components/ui/StatStrip';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -33,7 +35,17 @@ const PAY_STATUS = {
   paid:    { label: 'Pagado',   variant: 'success' },
   pending: { label: 'Pendiente', variant: 'warning' },
   failed:  { label: 'Fallido',   variant: 'error' },
-  refunded:{ label: 'Reembolso', variant: 'error' },
+  refunded:{ label: 'Reembolsado', variant: 'error' },
+  charged_back: { label: 'Contracargo', variant: 'error' },
+  chargeback: { label: 'Contracargo', variant: 'error' },
+  cancelled: { label: 'Cancelado', variant: 'error' },
+};
+
+const REGISTRATION_SOURCES = {
+  provider: 'Mercado Pago',
+  mercadopago: 'Mercado Pago',
+  manual: 'Manual',
+  complimentary: 'Cortesía',
 };
 
 const getErrorMessage = (err, fallback) =>
@@ -41,6 +53,7 @@ const getErrorMessage = (err, fallback) =>
 
 export default function EventDashboardPage() {
   const { eventId } = useParams();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const toast = useToast();
   const [registrations, setRegistrations] = useState([]);
@@ -70,6 +83,7 @@ export default function EventDashboardPage() {
   const [isEditingEmail, setIsEditingEmail] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
+  const [isManualRegistrationOpen, setIsManualRegistrationOpen] = useState(false);
   
   const fileInputRef = useRef(null);
   const parentRef = useRef(null);
@@ -78,6 +92,8 @@ export default function EventDashboardPage() {
   const canReadRegistrations = hasPermission(user?.permissions, 'registrations.read');
   const canReadStats = hasPermission(user?.permissions, 'event.stats.read');
   const canManageForm = hasPermission(user?.permissions, 'event.form.manage');
+  const canCreateManualRegistration = hasPermission(user?.permissions, 'registrations.manual_create');
+  const { status: exportsEntitlementStatus, allowed: canAdvancedExports } = useFeatureEntitlement(eventId, 'ADVANCED_EXPORTS');
   const showActions = canUpdateRegistrations;
   
   const hasTicketType = useMemo(() => {
@@ -343,6 +359,15 @@ export default function EventDashboardPage() {
           subtitle="Gestión de asistentes del evento"
           actions={
             <div className="flex items-center gap-3">
+              {canCreateManualRegistration && (
+                <Button
+                  variant="primary"
+                  className="h-11 px-4 gap-2 bg-[#00E887] text-[#063C2D] hover:bg-[#00E887]/90 border-none transition-all rounded-lg font-semibold shadow-none"
+                  onClick={() => setIsManualRegistrationOpen(true)}
+                >
+                  <Users size={18} /> <span className="hidden sm:inline">Registrar asistente</span><span className="sm:hidden">Registrar</span>
+                </Button>
+              )}
               {canUpdateRegistrations && (
                 <>
                   <input
@@ -380,11 +405,11 @@ export default function EventDashboardPage() {
                 >
                   <div className="px-3 py-2 text-xs font-bold text-text-muted uppercase tracking-wider">Inscripciones</div>
                   <DropdownItem icon={<FileText size={16} />} onClick={() => handleExport('registrations', 'csv')}>Exportar CSV</DropdownItem>
-                  <DropdownItem icon={<FileSpreadsheet size={16} />} onClick={() => handleExport('registrations', 'xlsx')}>Exportar XLSX</DropdownItem>
+                  <DropdownItem icon={<FileSpreadsheet size={16} />} onClick={() => exportsEntitlementStatus === 'ready' && !canAdvancedExports ? navigate('/settings/billing') : handleExport('registrations', 'xlsx')}>Exportar XLSX {exportsEntitlementStatus === 'ready' && !canAdvancedExports ? '· PRO' : ''}</DropdownItem>
                   <div className="h-px bg-border-subtle my-1"></div>
                   <div className="px-3 py-2 text-xs font-bold text-text-muted uppercase tracking-wider">Pagos Completados</div>
                   <DropdownItem icon={<FileText size={16} />} onClick={() => handleExport('payments', 'csv', { status: 'paid' })}>Exportar CSV</DropdownItem>
-                  <DropdownItem icon={<FileSpreadsheet size={16} />} onClick={() => handleExport('payments', 'xlsx', { status: 'paid' })}>Exportar XLSX</DropdownItem>
+                  <DropdownItem icon={<FileSpreadsheet size={16} />} onClick={() => exportsEntitlementStatus === 'ready' && !canAdvancedExports ? navigate('/settings/billing') : handleExport('payments', 'xlsx', { status: 'paid' })}>Exportar XLSX {exportsEntitlementStatus === 'ready' && !canAdvancedExports ? '· PRO' : ''}</DropdownItem>
                 </DropdownMenu>
               )}
             </div>
@@ -394,21 +419,43 @@ export default function EventDashboardPage() {
 
         {/* ── Metrics ── */}
         {stats && (
-          <StatStrip
-            className="mb-8"
-            items={[
-              { label: 'Vendidas', value: stats.sold ?? stats.paid ?? stats.total, icon: Users, color: 'default' },
-              ...(Number(stats.event_price) > 0 ? [
-                { label: 'Pagados', value: stats.paid, icon: CheckCircle, color: 'success' },
-                { label: 'Pendientes', value: stats.pending, icon: Clock, color: 'warning' },
-                { label: 'Fallidos', value: stats.failed, icon: AlertCircle, color: 'error' },
-                { label: 'Tasa de pago', value: `${payRate}%`, color: 'success' },
-              ] : []),
-              { label: 'Presentes', value: stats.checked_in, icon: CheckCircle, color: 'info' },
-              { label: 'Pendientes de ingreso', value: stats.pending_checkin ?? Math.max(Number(stats.paid || 0) - Number(stats.checked_in || 0), 0), icon: Clock, color: 'warning' },
-              ...(Number(stats.capacity) > 0 ? [{ label: 'Capacidad', value: `${stats.paid ?? stats.sold ?? 0}/${stats.capacity}`, icon: Users, color: 'default' }] : []),
-            ]}
-          />
+          <div className="mb-8 space-y-4">
+            <StatStrip
+              items={[
+                { label: 'Entradas emitidas', value: stats.paid ?? 0, meta: 'Ventas, manuales y cortesías válidas', icon: Users, color: 'default' },
+                { label: 'Pagadas con importe', value: stats.sold ?? 0, meta: 'Ventas monetarias', icon: CheckCircle, color: 'success' },
+                { label: 'Presentes', value: stats.checked_in ?? 0, meta: 'Check-in confirmado', icon: CheckCircle, color: 'info' },
+                { label: 'Pendientes de ingreso', value: stats.pending_checkin ?? Math.max(Number(stats.paid || 0) - Number(stats.checked_in || 0), 0), meta: 'Emitidas que aún no ingresaron', icon: Clock, color: 'warning' },
+                ...(Number(stats.capacity) > 0 ? [{ label: 'Capacidad', value: `${stats.paid ?? 0}/${stats.capacity}`, meta: 'Entradas emitidas / cupo', icon: Users, color: 'default' }] : []),
+              ]}
+            />
+
+            <div className="rounded-xl border border-border bg-background px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-text-secondary">Estado de cobros</h2>
+                <span className="text-xs text-text-muted" title="Entradas pagadas sobre el total de registros del evento">Tasa de pago: {payRate}%</span>
+              </div>
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div><div className="text-xs text-text-muted">Pendientes de pago</div><div className="mt-1 text-lg font-bold text-warning">{stats.pending ?? 0}</div></div>
+                <div><div className="text-xs text-text-muted">Fallidas</div><div className="mt-1 text-lg font-bold text-danger">{stats.failed ?? 0}</div></div>
+                <div><div className="text-xs text-text-muted">Reembolsadas / canceladas</div><div className="mt-1 text-lg font-bold text-text-secondary">{Number(stats.refunded || 0) + Number(stats.cancelled || 0)}</div></div>
+              </div>
+            </div>
+
+            {stats.paid_by_source && Object.keys(stats.paid_by_source).length > 0 && (
+              <details className="rounded-xl border border-border bg-surface px-4 py-3">
+                <summary className="cursor-pointer text-xs font-bold uppercase tracking-wider text-text-secondary">Origen de entradas emitidas</summary>
+                <div className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+                  {Object.entries(stats.paid_by_source).map(([source, count]) => (
+                    <div key={source} className="rounded-lg border border-border-subtle bg-background px-3 py-2">
+                      <div className="text-xs text-text-muted">{{ provider: 'Proveedor de pago', manual: 'Manual', complimentary: 'Cortesía' }[source] || 'Otro'}</div>
+                      <div className="mt-1 font-bold text-text-primary">{count}</div>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
+          </div>
         )}
 
         {/* ── Toolbar & Filters ── */}
@@ -507,6 +554,7 @@ export default function EventDashboardPage() {
                       <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden md:table-cell w-[20%]">Contacto</th>
                       {hasTicketType && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden lg:table-cell w-[12%]">Tipo</th>}
                       {stats && Number(stats.event_price) > 0 && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden md:table-cell w-[10%]">Estado</th>}
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden lg:table-cell w-[12%]">Origen</th>
                       <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap text-center hidden md:table-cell w-[8%]">Check-in</th>
                       <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden xl:table-cell w-[10%]">Fecha</th>
                       {showActions && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap text-right w-[60%] md:w-[20%] md:min-w-[200px]">Acciones</th>}
@@ -519,6 +567,7 @@ export default function EventDashboardPage() {
                     {rowVirtualizer.getVirtualItems().map((virtualRow) => {
                       const reg = filteredRegistrations[virtualRow.index];
                       const badge = PAY_STATUS[reg.payment_status] || PAY_STATUS.pending;
+                      const source = REGISTRATION_SOURCES[reg.registration_source || reg.payment_provider] || reg.payment_method || 'Otro';
                       return (
                         <tr
                           key={virtualRow.index}
@@ -533,6 +582,7 @@ export default function EventDashboardPage() {
                               <div className="text-xs font-mono text-text-secondary">{reg.email}</div>
                               <div className="flex items-center gap-2">
                                 {stats && Number(stats.event_price) > 0 && <Badge variant={badge.variant}>{badge.label}</Badge>}
+                                <Badge variant="neutral">{source}</Badge>
                                 {reg.checked_in && <Badge variant="success">Check-in</Badge>}
                               </div>
                             </div>
@@ -551,6 +601,9 @@ export default function EventDashboardPage() {
                               <Badge variant={badge.variant}>{badge.label}</Badge>
                             </td>
                           )}
+                          <td className="px-5 py-4 hidden lg:table-cell">
+                            <Badge variant="neutral">{source}</Badge>
+                          </td>
                           <td className="px-5 py-4 text-center hidden md:table-cell">
                             {reg.checked_in
                               ? <div className="inline-flex bg-semantic-success/10 text-success p-1 rounded-full"><CheckCircle size={16} /></div>
@@ -772,6 +825,13 @@ export default function EventDashboardPage() {
           event={event}
           isOpen={!!detailsTarget}
           onClose={() => setDetailsTarget(null)}
+        />
+
+        <ManualRegistrationModal
+          eventId={eventId}
+          isOpen={isManualRegistrationOpen}
+          onClose={() => setIsManualRegistrationOpen(false)}
+          onCreated={() => { void fetchData({ silent: true }); }}
         />
       </main>
     </div>

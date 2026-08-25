@@ -17,9 +17,10 @@ const SaaSSuperAdminPage = lazy(() => import('./pages/SaaSSuperAdminPage'));
 const SaaSSuperAdminConfigurationPage = lazy(() => import('./pages/SaaSSuperAdminConfigurationPage'));
 const EventDashboardPage = lazy(() => import('./pages/EventDashboardPage'));
 const FinancialDashboardPage = lazy(() => import('./pages/FinancialDashboardPage'));
+const AdvancedAnalyticsPage = lazy(() => import('./pages/AdvancedAnalyticsPage'));
 const EventFormBuilderPage = lazy(() => import('./pages/EventFormBuilderPage'));
 const StaffManagementPage = lazy(() => import('./pages/StaffManagementPage'));
-const OperationalMapPage = lazy(() => import('./pages/OperationalMapPage'));
+const LiveMapRoute = lazy(() => import('./components/entitlements/LiveMapRoute'));
 const StaffScannerPage = lazy(() => import('./pages/StaffScannerPage'));
 const PublicEventPage = lazy(() => import('./pages/PublicEventPage'));
 const ConfigurationPage = lazy(() => import('./pages/ConfigurationPage'));
@@ -250,6 +251,10 @@ function AppRoutes() {
           )}
         />
         <Route
+          path="/event/:eventId/advanced-analytics"
+          element={<ProtectedRoute permissions={['event.stats.read']}><AdvancedAnalyticsPage /></ProtectedRoute>}
+        />
+        <Route
           path="/event/:eventId/scanner"
           element={(
             <ProtectedRoute requireStaffSession permissions={['registrations.read']}>
@@ -293,7 +298,7 @@ function AppRoutes() {
           path="/event/:eventId/map"
           element={(
             <ProtectedRoute permissions={['location.read']}>
-              <OperationalMapPage />
+              <LiveMapRoute />
             </ProtectedRoute>
           )}
         />

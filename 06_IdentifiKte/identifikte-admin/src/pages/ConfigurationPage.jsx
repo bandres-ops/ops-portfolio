@@ -11,6 +11,7 @@ import { PageLoader } from '../components/ui/PageLoader';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Input } from '../components/ui/Input';
 import { CreditCard, Mail, Palette, AlertTriangle, Key, Activity, Upload, X, Lock } from 'lucide-react';
+import EmergencyControlsSection from '../components/settings/EmergencyControlsSection';
 
 const MODULES = [
   {
@@ -247,6 +248,7 @@ export default function ConfigurationPage() {
               </div>
             ))}
           </div>
+          <EmergencyControlsSection eventId={eventId} />
         </div>
 
         {/* Modals overlay */}

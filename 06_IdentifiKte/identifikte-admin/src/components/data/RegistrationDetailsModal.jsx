@@ -9,6 +9,9 @@ const PAY_STATUS_COLORS = {
   pending: 'bg-semantic-warning/10 text-warning border-semantic-warning/30',
   failed: 'bg-semantic-error/10 text-danger border-semantic-error/30',
   refunded: 'bg-semantic-error/10 text-danger border-semantic-error/30',
+  charged_back: 'bg-semantic-error/10 text-danger border-semantic-error/30',
+  chargeback: 'bg-semantic-error/10 text-danger border-semantic-error/30',
+  cancelled: 'bg-semantic-error/10 text-danger border-semantic-error/30',
 };
 
 const PAY_STATUS_LABELS = {
@@ -16,6 +19,9 @@ const PAY_STATUS_LABELS = {
   pending: 'PENDIENTE',
   failed: 'FALLIDO',
   refunded: 'REEMBOLSADO',
+  charged_back: 'CONTRACARGO',
+  chargeback: 'CONTRACARGO',
+  cancelled: 'CANCELADO',
 };
 
 // Heuristic function to categorize additional data keys
@@ -179,6 +185,9 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
   const createdDate = registration.created_at ? new Date(registration.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'numeric', year: 'numeric' }) : 'N/A';
   const payStatusLabel = PAY_STATUS_LABELS[registration.payment_status] || registration.payment_status || 'DESCONOCIDO';
   const payStatusColor = PAY_STATUS_COLORS[registration.payment_status] || 'bg-surface-elevated text-text-secondary border-border';
+  const sourceLabels = { provider: 'Mercado Pago', mercadopago: 'Mercado Pago', manual: 'Manual', complimentary: 'Cortesía' };
+  const sourceLabel = sourceLabels[registration.registration_source || registration.payment_provider] || registration.payment_method || 'Otro';
+  const qrInvalid = ['refunded', 'cancelled', 'charged_back', 'chargeback'].includes(registration.payment_status);
 
   return (
     <div className="fixed inset-0 z-[100] flex justify-end p-0 sm:p-2">
@@ -217,6 +226,12 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
                   </div>
                 </div>
               </div>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-text-secondary">
+              <span className="font-semibold uppercase tracking-wider">Origen</span>
+              <span className="rounded-md bg-input-background px-2 py-1">{sourceLabel}</span>
+              {qrInvalid && <span className="rounded-md bg-semantic-error/10 px-2 py-1 font-semibold text-danger">QR invalidado</span>}
             </div>
             <button 
               onClick={onClose}

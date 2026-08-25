@@ -301,6 +301,8 @@ export default function FinancialDashboardPage() {
   const topEvent = report?.topEvent || null;
   const categoryCards = useMemo(() => (report?.ticketCategories || []).slice(0, 8), [report]);
   const monthlyCards = report?.monthly || [];
+  const activeEventCount = useMemo(() => (report?.events || []).filter((event) => ['active', 'published'].includes(event.eventStatus)).length, [report]);
+  const finishedEventCount = useMemo(() => (report?.events || []).filter((event) => event.eventStatus === 'finished').length, [report]);
 
   const handleExport = async (format) => {
     if (isEventView) return;
@@ -408,7 +410,34 @@ export default function FinancialDashboardPage() {
         ) : report ? (
           <>
             {/* ── Stat Strips ── */}
-            <div className="flex flex-col gap-4 mb-8">
+            <div className="mb-8 space-y-6">
+              <section aria-labelledby="real-metrics-title">
+                <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <h2 id="real-metrics-title" className="text-xs font-bold uppercase tracking-[0.18em] text-text-secondary">REAL</h2>
+                    <p className="mt-1 text-xs text-text-muted">Movimientos confirmados en entradas pagadas.</p>
+                  </div>
+                  {!isEventView && <span className="text-xs text-text-muted">{activeEventCount} activos · {finishedEventCount} finalizados</span>}
+                </div>
+                <StatStrip items={[
+                  { label: 'Recaudación confirmada', value: formatMoney(report.summary.totalIncome, report.summary.currency), meta: 'Valor base de entradas pagadas', icon: DollarSign, color: 'success', title: 'Valor base después de descuentos/add-ons y antes de la comisión de IdentifiKTe.' },
+                  { label: 'Entradas pagadas', value: formatCount(report.summary.ticketsPaid ?? report.summary.ticketsSold), meta: 'Incluye ventas, manuales y cortesías', icon: Ticket, color: 'success' },
+                  { label: 'Ticket promedio cobrado', value: formatMoney(report.summary.averagePerRegistration, report.summary.currency, 2), meta: 'Total cobrado al comprador por entrada', icon: ReceiptText, color: 'default' },
+                ]} />
+              </section>
+              <section aria-labelledby="projection-metrics-title">
+                <div className="mb-3">
+                  <h2 id="projection-metrics-title" className="text-xs font-bold uppercase tracking-[0.18em] text-text-secondary">PROYECCIÓN</h2>
+                  <p className="mt-1 text-xs text-text-muted">Estimaciones basadas en capacidad, precio configurado y adicionales.</p>
+                </div>
+                <StatStrip items={[
+                  { label: 'Proyección a capacidad', value: formatMoney(report.summary.projectedRevenue || 0, report.summary.currency), meta: 'Capacidad × precio base', icon: TrendingUp, color: 'metric' },
+                  { label: 'Pendientes de cobro', value: formatMoney(report.summary.pendingCollection, report.summary.currency), meta: `${formatCount(report.summary.ticketsPending)} entradas en espera`, icon: Wallet, color: 'warning' },
+                  { label: 'Adicionales proyectados', value: formatMoney(report.addons?.projected || 0, report.summary.currency), meta: `Cobrados: ${formatMoney(report.addons?.income || 0, report.summary.currency)}`, icon: PlusCircle, color: 'info' },
+                ]} />
+              </section>
+            </div>
+            <div className="hidden">
               <StatStrip
                 items={[
                   { 

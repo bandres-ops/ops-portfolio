@@ -110,7 +110,7 @@ export function GlobalEventsTable({ events = [], currency = 'ARS' }) {
                 className="px-5 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider text-right cursor-pointer hover:bg-surface-hover transition-colors"
                 onClick={() => handleSort('ticketsSold')}
               >
-                <div className="flex items-center justify-end gap-1">Inscripciones <ArrowUpDown size={12} /></div>
+                <div className="flex items-center justify-end gap-1">Entradas pagadas <ArrowUpDown size={12} /></div>
               </th>
               <th 
                 className="px-5 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider text-right cursor-pointer hover:bg-surface-hover transition-colors"
@@ -160,8 +160,8 @@ export function GlobalEventsTable({ events = [], currency = 'ARS' }) {
                       </div>
                     </td>
                     <td className="px-5 py-4 text-right">
-                      <div className="font-medium text-text-primary">{formatCount(event.ticketsSold)}</div>
-                      {totalTickets > 0 && <div className="text-[10px] text-text-muted mt-0.5">{paymentRate}% tasa de pago</div>}
+                      <div className="font-medium text-text-primary">{formatCount(event.ticketsPaid ?? event.ticketsSold)}</div>
+                      {totalTickets > 0 && <div className="text-[10px] text-text-muted mt-0.5">{paymentRate}% cobro monetario</div>}
                     </td>
                     <td className="px-5 py-4 text-right text-text-secondary">
                       {formatCount(event.ticketsPending)}

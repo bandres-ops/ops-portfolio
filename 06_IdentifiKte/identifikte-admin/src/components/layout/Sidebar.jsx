@@ -66,6 +66,13 @@ const eventNavTemplate = [
     show: (user) => canUseEventSection(user, 'event.stats.read'),
   },
   {
+    to: (eventId) => `/event/${eventId}/advanced-analytics`,
+    label: 'Analytics avanzados',
+    icon: BarChart3,
+    premium: true,
+    show: (user) => canUseEventSection(user, 'event.stats.read'),
+  },
+  {
     to: (eventId) => `/event/${eventId}/staff`,
     label: 'Staff',
     icon: Zap,
@@ -87,6 +94,7 @@ const eventNavTemplate = [
     to: (eventId) => `/event/${eventId}/map`,
     label: 'Mapa en vivo',
     icon: Map,
+    premium: true,
     show: (user) => canUseEventSection(user, 'location.read'),
   },
   {
@@ -147,6 +155,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
           to: item.to(eventId),
           label: item.label,
           icon: item.icon,
+          premium: item.premium,
         }));
       
       if (user?.accessScope === 'superadmin' || user?.accessScope === 'admin') {
@@ -179,6 +188,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
           to: item.to(nextEventId),
           label: item.label,
           icon: item.icon,
+          premium: item.premium,
         }));
     }
     
@@ -261,7 +271,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
         {/* ── Navigation ── */}
         <nav className={`flex-1 overflow-y-auto py-1 ${isCollapsed ? 'px-2' : 'px-3'}`}>
           <div className="space-y-0.5">
-            {nav.map(({ to, label, icon: Icon }) => (
+            {nav.map(({ to, label, icon: Icon, premium }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -282,7 +292,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
                       <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 bg-brand-primary rounded-r-full" />
                     )}
                     <Icon className={`w-[18px] h-[18px] shrink-0 ${isActive ? 'text-brand-primary' : 'text-text-muted group-hover:text-text-secondary'}`} aria-hidden="true" />
-                    {!isCollapsed && <span>{label}</span>}
+                    {!isCollapsed && <span className="flex min-w-0 items-center gap-2"><span className="truncate">{label}</span>{premium && <span className="rounded border border-brand-primary/30 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-brand-primary">PRO</span>}</span>}
                     {isActive && isCollapsed && (
                       <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 bg-brand-primary rounded-full" />
                     )}

@@ -1,7 +1,9 @@
 CREATE TABLE IF NOT EXISTS financial_ledger_entries (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id UUID REFERENCES organizations(id) ON DELETE SET NULL,
-  event_id UUID REFERENCES events(id) ON DELETE SET NULL,
+  -- `events` is a soft-delete view; foreign keys must target the physical
+  -- table and must retain links to historical (soft-deleted) events.
+  event_id UUID REFERENCES events_base(id) ON DELETE SET NULL,
   registration_id UUID REFERENCES registrations_base(id) ON DELETE SET NULL,
   order_id UUID,
   provider VARCHAR(50) NOT NULL,
@@ -46,15 +48,29 @@ CREATE INDEX IF NOT EXISTS idx_financial_ledger_provider_payment
 
 ALTER TABLE financial_ledger_entries ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY financial_ledger_tenant_isolation ON financial_ledger_entries
-  USING (
-    current_setting('app.is_superadmin', TRUE) = '1'
-    OR organization_id = NULLIF(current_setting('app.current_org_id', TRUE), '')::uuid
-  )
-  WITH CHECK (
-    current_setting('app.is_superadmin', TRUE) = '1'
-    OR organization_id = NULLIF(current_setting('app.current_org_id', TRUE), '')::uuid
-  );
+-- The migration runner wraps this file in a transaction. These guards also
+-- make a retry safe if an operator previously created only these objects.
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_policies
+    WHERE schemaname = current_schema()
+      AND tablename = 'financial_ledger_entries'
+      AND policyname = 'financial_ledger_tenant_isolation'
+  ) THEN
+    CREATE POLICY financial_ledger_tenant_isolation ON financial_ledger_entries
+      USING (
+        current_setting('app.is_superadmin', TRUE) = '1'
+        OR organization_id = NULLIF(current_setting('app.current_org_id', TRUE), '')::uuid
+      )
+      WITH CHECK (
+        current_setting('app.is_superadmin', TRUE) = '1'
+        OR organization_id = NULLIF(current_setting('app.current_org_id', TRUE), '')::uuid
+      );
+  END IF;
+END
+$$;
 
 CREATE OR REPLACE FUNCTION prevent_financial_ledger_mutation()
 RETURNS TRIGGER
@@ -65,6 +81,18 @@ BEGIN
 END;
 $$;
 
-CREATE TRIGGER financial_ledger_append_only
-  BEFORE UPDATE OR DELETE ON financial_ledger_entries
-  FOR EACH ROW EXECUTE FUNCTION prevent_financial_ledger_mutation();
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_trigger
+    WHERE tgrelid = 'financial_ledger_entries'::regclass
+      AND tgname = 'financial_ledger_append_only'
+      AND NOT tgisinternal
+  ) THEN
+    CREATE TRIGGER financial_ledger_append_only
+      BEFORE UPDATE OR DELETE ON financial_ledger_entries
+      FOR EACH ROW EXECUTE FUNCTION prevent_financial_ledger_mutation();
+  END IF;
+END
+$$;

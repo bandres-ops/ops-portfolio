@@ -53,12 +53,28 @@ La API expone:
 
 El endpoint configurado en Render debe confirmarse en su dashboard.
 
-## Workers y cron
+## Servicios y workers en Render
 
-El repositorio contiene comandos para `email:worker`, `finance:worker` y
-retención. No existe configuración versionada que permita confirmar si corren
-como servicios/cron separados en Render o dentro de otro proceso. Esa decisión
-debe verificarse en el dashboard de Render antes de operar o duplicar jobs.
+La API y el worker de email deben ejecutarse como servicios Render separados.
+No configurar `npm run start & npm run email:worker` en el Web Service: si la
+migración falla, ese comando deja vivo al worker mientras la API ya terminó y
+Render queda sin puerto HTTP detectable.
+
+Configuración recomendada en el dashboard:
+
+```text
+Web Service
+  Build Command: npm install
+  Start Command: npm run start
+
+Background Worker
+  Build Command: npm install
+  Start Command: npm run email:worker
+```
+
+El repositorio contiene además comandos para `finance:worker` y retención.
+No existe `render.yaml`, por lo que la separación efectiva de servicios y sus
+variables debe confirmarse/configurarse en el dashboard de Render.
 
 ## CI y backups
 

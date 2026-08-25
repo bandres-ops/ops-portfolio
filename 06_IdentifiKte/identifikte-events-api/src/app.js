@@ -26,6 +26,7 @@ const uploadAccessRoutes = require('./routes/uploadAccess');
 const attendeeAuthRoutes = require('./routes/attendeeAuth');
 const attendeeProfileRoutes = require('./routes/attendeeProfile');
 const { domainTenantResolver } = require('./middleware/domainTenantResolver');
+const { tenantMiddleware } = require('./middleware/tenantContext');
 
 const app = express();
 
@@ -94,7 +95,7 @@ app.use(validateOrigin);
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use('/uploads', uploadsRoutes);
-app.use('/api/uploads', requireAuth, uploadAccessRoutes);
+app.use('/api/uploads', requireAuth, tenantMiddleware, uploadAccessRoutes);
 app.use('/saas-panel', express.static(path.join(__dirname, '..', 'public', 'saas-panel')));
 app.use(systemRoutes);
 
@@ -104,12 +105,12 @@ app.use('/api/attendee/auth', attendeeAuthRoutes);
 app.use('/api/attendee/profile', attendeeProfileRoutes);
 // Use user_id-keyed rate limiter for authenticated routes to prevent
 // blocking staff sharing event venue Wi-Fi (shared IP problem)
-app.use('/api/superadmin', requireAuth, adminApiRateLimiter, superadminRoutes);
-app.use('/api/events', requireAuth, adminApiRateLimiter, adminRoutes);
+app.use('/api/superadmin', requireAuth, tenantMiddleware, adminApiRateLimiter, superadminRoutes);
+app.use('/api/events', requireAuth, tenantMiddleware, adminApiRateLimiter, adminRoutes);
 app.use('/api/public', domainTenantResolver, publicRoutes);
-app.use('/api/owner', requireAuth, adminApiRateLimiter, ownerRoutes);
-app.use('/api/organization', requireAuth, adminApiRateLimiter, organizationRoutes);
-app.use('/api/organization/billing', requireAuth, adminApiRateLimiter, billingRoutes);
+app.use('/api/owner', requireAuth, tenantMiddleware, adminApiRateLimiter, ownerRoutes);
+app.use('/api/organization', requireAuth, tenantMiddleware, adminApiRateLimiter, organizationRoutes);
+app.use('/api/organization/billing', requireAuth, tenantMiddleware, adminApiRateLimiter, billingRoutes);
 
 if (sentryEnabled) {
   Sentry.setupExpressErrorHandler(app);

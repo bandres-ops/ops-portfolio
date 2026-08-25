@@ -15,8 +15,7 @@ const { emergencyControlValidation, emergencyRevokeValidation } = require('../va
 
 // All organization settings routes require admin or superadmin role
 router.use(requireAuth);
-const { tenantMiddleware } = require('../middleware/tenantContext');
-router.use(tenantMiddleware);
+// tenantContext is now applied globally via app.js
 router.use(requireRole('admin', 'superadmin', 'owner', 'saas_owner'));
 
 router.get('/emergency-controls', getEmergencyControlState);

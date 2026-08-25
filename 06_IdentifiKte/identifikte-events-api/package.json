@@ -4,7 +4,7 @@
   "description": "API for IdentifiKte EVENTS",
   "main": "src/index.js",
   "scripts": {
-    "start": "node src/index.js",
+    "start": "npm run db:migrate && node src/index.js",
     "dev": "nodemon src/index.js",
     "lint": "echo \"Skipping lint for emergency deploy\"",
     "test": "vitest run",

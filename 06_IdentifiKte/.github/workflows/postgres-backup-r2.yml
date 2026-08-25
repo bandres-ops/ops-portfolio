@@ -1,43 +1,54 @@
-name: Multi-Cloud PostgreSQL Backup (Neon -> R2)
+name: PostgreSQL Backup (Neon -> private R2)
 
 on:
   schedule:
-    - cron: '0 2 * * *' # Run every day at 2:00 AM UTC
-  workflow_dispatch: # Allow manual trigger
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   backup:
-    name: Backup and Upload to Cloudflare R2
+    name: Backup and upload to Cloudflare R2
     runs-on: ubuntu-latest
-    
     steps:
+      - uses: actions/checkout@v4
       - name: Install PostgreSQL client
         run: |
+          set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y postgresql-client-16
-
-      - name: Generate Backup Name
-        id: vars
+      - name: Generate backup name
         run: |
-          TIMESTAMP=$(date +'%Y-%m-%d_%H-%M-%S')
-          echo "FILENAME=identifikte-backup-${TIMESTAMP}.dump" >> $GITHUB_ENV
-          echo "TIMESTAMP=${TIMESTAMP}" >> $GITHUB_ENV
-
+          set -euo pipefail
+          timestamp=$(date -u +'%Y-%m-%dT%H-%M-%SZ')
+          echo "FILENAME=identifikte-backup-${timestamp}.dump" >> "$GITHUB_ENV"
       - name: Execute pg_dump
         env:
           DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
         run: |
-          echo "Starting backup of Neon Database..."
-          # Dump the database in custom format (-Fc), avoiding privilege warnings (-O -x)
-          pg_dump -d "$DATABASE_URL" -O -x -Fc -f "$FILENAME"
-          echo "Backup completed: $FILENAME"
-          ls -lh "$FILENAME"
-
+          set -euo pipefail
+          test -n "$DATABASE_URL"
+          echo 'Starting backup of Neon database...'
+          pg_dump --dbname="$DATABASE_URL" --no-owner --no-privileges --format=custom --file="$FILENAME"
+          test -s "$FILENAME"
+          case "$FILENAME" in
+            identifikte-backup-????-??-??T??-??-??Z.dump) ;;
+            *) echo 'Invalid backup filename/timestamp' >&2; exit 1 ;;
+          esac
+          stat --format='Backup size: %s bytes' "$FILENAME"
+      - name: Validate dump and create checksum
+        working-directory: 06_IdentifiKte/identifikte-events-api
+        run: |
+          set -euo pipefail
+          sha256sum "$GITHUB_WORKSPACE/$FILENAME" > "$GITHUB_WORKSPACE/$FILENAME.sha256"
+          node scripts/postgres-backup-verify.js "$GITHUB_WORKSPACE/$FILENAME" "$GITHUB_WORKSPACE/$FILENAME.sha256"
       - name: Install AWS CLI
         run: |
+          set -euo pipefail
           sudo apt-get install -y awscli
-
-      - name: Upload to Cloudflare R2
+      - name: Upload backup and checksum to private R2
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -45,6 +56,15 @@ jobs:
           R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
           BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
         run: |
-          echo "Uploading to Cloudflare R2..."
-          aws s3 cp "$FILENAME" "s3://$BUCKET_NAME/$FILENAME" --endpoint-url "$R2_ENDPOINT"
-          echo "Upload complete!"
+          set -euo pipefail
+          test -n "$AWS_ACCESS_KEY_ID"
+          test -n "$AWS_SECRET_ACCESS_KEY"
+          test -n "$BUCKET_NAME"
+          aws s3 cp "$FILENAME" "s3://$BUCKET_NAME/$FILENAME" --endpoint-url "$R2_ENDPOINT" --only-show-errors
+          aws s3 cp "$FILENAME.sha256" "s3://$BUCKET_NAME/$FILENAME.sha256" --endpoint-url "$R2_ENDPOINT" --only-show-errors
+          aws s3api head-object --bucket "$BUCKET_NAME" --key "$FILENAME" --endpoint-url "$R2_ENDPOINT" >/dev/null
+          aws s3api head-object --bucket "$BUCKET_NAME" --key "$FILENAME.sha256" --endpoint-url "$R2_ENDPOINT" >/dev/null
+          local_size=$(stat --format='%s' "$FILENAME")
+          remote_size=$(aws s3api head-object --bucket "$BUCKET_NAME" --key "$FILENAME" --endpoint-url "$R2_ENDPOINT" --query ContentLength --output text)
+          test "$remote_size" = "$local_size"
+          echo 'Backup and checksum uploaded and verified in private R2.'

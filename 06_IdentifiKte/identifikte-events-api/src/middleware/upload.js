@@ -129,9 +129,12 @@ const uploadToCloud = async (req, res, next) => {
     // Upload to cloud (or copy locally for local adapter)
     const storedKey = await storageProvider.upload(req.file, key);
 
-    // Attach the resolved public URL and key to req.file for downstream controllers
+    // Route every uploaded object through the API. Storage-provider public URLs
+    // would bypass the authorization and tenant checks in /uploads.
     req.file.storageKey = storedKey;
-    req.file.publicUrl  = storageProvider.getPublicUrl(storedKey);
+    req.file.storageProvider = (process.env.STORAGE_PROVIDER || 'local').toLowerCase();
+    const apiBaseUrl = (process.env.PUBLIC_API_URL || '').replace(/\/$/, '');
+    req.file.publicUrl = `${apiBaseUrl}/uploads/${storedKey}`;
 
     // Remove the multer temp file after the upload succeeds, unless it's LocalStorage which uses the same path
     if (storageProvider.constructor.name !== 'StorageLocalAdapter' && fs.existsSync(req.file.path)) {

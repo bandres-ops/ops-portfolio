@@ -8,12 +8,20 @@ const { ensureGuestAccount, loadEventForCheckout, getConsumedOptions } = require
 const { checkOrgLimit } = require('../middleware/checkLimits');
 const mercadoPagoService = require('../services/mercadoPagoService');
 const { resolveEventBillingContext } = require('../services/billing/planResolutionService');
+const { hasFeature } = require('../services/billing/featureEntitlementService');
+const { assertPublicRegistrationAllowed } = require('../services/emergencyControlService');
 const { logger } = require('../config/logger');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { JWT_SECRET } = require('../config/env');
 const crypto = require('crypto');
 const { generateMagicLinkToken } = require('../services/cryptoService');
+const { claimWebhookReceipt, finishWebhookReceipt } = require('../services/providerWebhookReceiptService');
+const {
+  recordCheckoutCreated,
+  recordProviderPaymentEvent,
+  reconcileProviderSnapshot,
+} = require('../services/financialLedgerService');
 
 const resolveWebhookPaymentId = (req) =>
   req.body?.data?.id ||
@@ -46,6 +54,11 @@ const createRegistrationCheckout = async (req, res, next) => {
     await client.query('BEGIN');
 
     const event = await loadEventForCheckout(client, slug);
+    // Public checkout starts without an organization context. Once the event
+    // is resolved, every subsequent read/write must run under that tenant's
+    // RLS context inside the same transaction.
+    await db.applyContext(client, { organizationId: event.organization_id, scope: 'tenant' });
+    await assertPublicRegistrationAllowed(client, { organizationId: event.organization_id, eventId: event.id });
     
     // Check attendees limit at the organization level
     await checkOrgLimit(event.organization_id, 'attendees', { eventId: event.id }, client);
@@ -166,9 +179,9 @@ const createRegistrationCheckout = async (req, res, next) => {
     `, [event.organization_id]);
     
     const billingContext = await resolveEventBillingContext(event.id);
-    const allowsFreeEvents = billingContext.allowsFreeEvents;
+    const allowsFreeEvents = await hasFeature(event.organization_id, event.id, 'FREE_EVENTS');
     if (baseAmount === 0 && !allowsFreeEvents) {
-      throw new AppError('El plan de esta organización no permite crear inscripciones gratuitas. Por favor contacta al organizador.', 403, 'PLAN_LIMIT_EXCEEDED');
+      throw new AppError('Los eventos o entradas gratuitas requieren Pro o Enterprise.', 403, 'FEATURE_NOT_AVAILABLE');
     }
     
     const eventOverrideToken = event.settings?.payment_methods?.mercado_pago?.enabled === true 
@@ -336,6 +349,13 @@ const createRegistrationCheckout = async (req, res, next) => {
       }
     }
 
+    await recordCheckoutCreated({
+      registration,
+      event,
+      provider: paymentProvider,
+      client,
+    });
+
     // Make external HTTP call outside the transaction
     if (paymentProvider === 'manual') {
       // Offline payment mode: skip Mercado Pago, return pending registration
@@ -422,12 +442,34 @@ const mercadoPagoWebhook = async (req, res, next) => {
   }
 
   const client = await db.pool.connect();
+  let webhookReceiptId = null;
+  let finishReceipt = async () => {};
 
   try {
     const paymentId = resolveWebhookPaymentId(req);
     if (!paymentId) {
       return res.status(200).json({ success: true, ignored: true });
     }
+
+    const claim = await claimWebhookReceipt({
+      provider: 'mercadopago',
+      providerEventId: req.body?.id || req.body?.data?.id || paymentId,
+      providerPaymentId: paymentId,
+      requestId: req.headers['x-request-id'],
+      eventType: req.body?.type || req.body?.action || req.body?.data?.type || 'payment',
+      body: req.body,
+    });
+    if (claim.duplicate) {
+      return res.status(200).json({ success: true, ignored: true, reason: 'duplicate_webhook' });
+    }
+    webhookReceiptId = claim.receipt.id;
+    finishReceipt = async (status, error, transactionClient = null) => {
+      try {
+        await finishWebhookReceipt(webhookReceiptId, status, error, { client: transactionClient });
+      } catch (receiptError) {
+        logger.warn({ err: receiptError, webhookReceiptId }, 'Unable to finalize Mercado Pago webhook receipt');
+      }
+    };
 
     const mpUserId = req.body?.user_id;
     let tenantToken = null;
@@ -459,6 +501,7 @@ const mercadoPagoWebhook = async (req, res, next) => {
         
         if (initialTxResult.rows.length === 0) {
           await client.query('ROLLBACK');
+          await finishReceipt('ignored');
           return res.status(200).json({ success: true, ignored: true, reason: 'wallet_tx_not_found' });
         }
         
@@ -526,6 +569,7 @@ const mercadoPagoWebhook = async (req, res, next) => {
            );
         }
 
+        await finishReceipt('processed', null, client);
         await client.query('COMMIT');
         return res.status(200).json({ success: true });
       } catch (txErr) {
@@ -562,6 +606,10 @@ const mercadoPagoWebhook = async (req, res, next) => {
 
     const registration = registrationResult.rows[0];
 
+    // The provider snapshot remains authoritative. Establish the owning
+    // tenant before writing the internal audit ledger.
+    await db.applyContext(client, { organizationId: registration.organization_id, scope: 'tenant' });
+
     // 2. Autenticidad (Metadata validation against our DB)
     if (payment.metadata?.event_id && payment.metadata.event_id !== registration.event_id) {
       throw new AppError('El pago pertenece a otro evento', 409, 'EVENT_MISMATCH');
@@ -573,34 +621,32 @@ const mercadoPagoWebhook = async (req, res, next) => {
     // 3. Idempotencia: Si ya estaba pagado y el nuevo status es 'paid', abortar temprano (no error, solo 200 OK silencioso)
     if (currentStatus === 'paid' && nextStatus === 'paid') {
       await client.query('ROLLBACK');
+      await finishReceipt('ignored');
       return res.status(200).json({ success: true, ignored: true, reason: 'already_paid' });
     }
 
-    const expectedAmount = mercadoPagoService.normalizeAmount(registration.buyer_total ?? registration.ticket_price ?? registration.settings?.price ?? 0);
-    const paidAmount = mercadoPagoService.normalizeAmount(payment.transaction_amount ?? payment.total_amount ?? 0);
-    const expectedCurrency = registration.currency || 'ARS';
+    const reconciliation = reconcileProviderSnapshot({ registration, payment });
+    const expectedAmount = reconciliation.expectedAmount;
+    const paidAmount = reconciliation.providerAmount;
 
     // 4. Validacion de Monto y Moneda
-    if (paidAmount !== expectedAmount) {
+    if (!reconciliation.matched && reconciliation.mismatches.includes('amount')) {
       throw new AppError('El monto pagado no coincide con la inscripcion', 409, 'AMOUNT_MISMATCH', {
         expectedAmount,
         paidAmount,
       });
     }
 
-    if (payment.currency_id && payment.currency_id.toUpperCase() !== expectedCurrency.toUpperCase()) {
+    if (reconciliation.mismatches.includes('currency')) {
       throw new AppError('La moneda de pago no coincide', 409, 'CURRENCY_MISMATCH');
     }
 
-    // Capturar fees de MP si vienen (processor_fee)
-    let processorFee = null;
-    if (payment.fee_details && Array.isArray(payment.fee_details)) {
-      payment.fee_details.forEach(fee => {
-        if (fee.type === 'mercadopago_fee') {
-          processorFee = (processorFee || 0) + Number(fee.amount);
-        }
-      });
+    if (reconciliation.mismatches.includes('event_id')) {
+      throw new AppError('El pago pertenece a otro evento', 409, 'EVENT_MISMATCH');
     }
+
+    // Capturar fees de MP si vienen (processor_fee)
+    const processorFee = reconciliation.processorFee;
     const moneyReleaseDate = payment.money_release_date ? new Date(payment.money_release_date).toISOString() : null;
 
     // 5. Máquina de Estados Profesional (Strict FSM)
@@ -612,6 +658,7 @@ const mercadoPagoWebhook = async (req, res, next) => {
       // ignoramos webhooks tardíos de 'paid' o 'pending' para evitar revivir el ticket.
       // (Nota: Permitimos transición entre estados terminales, ej. cancelled -> refunded).
       await client.query('ROLLBACK');
+      await finishReceipt('ignored');
       return res.status(200).json({ success: true, ignored: true, reason: 'terminal_state_immutable' });
     }
 
@@ -685,6 +732,18 @@ const mercadoPagoWebhook = async (req, res, next) => {
         );
       }
 
+      await recordProviderPaymentEvent({
+        registration: updatedRegistrationResult.rows[0],
+        event: buildEventFromRegistrationRow(registration),
+        payment,
+        providerEventId: req.body?.id || req.body?.data?.id || paymentId,
+        providerPaymentId,
+        resolvedStatus,
+        processorFee,
+        client,
+      });
+
+      await finishReceipt('processed', null, client);
       await client.query('COMMIT');
 
       res.status(200).json({
@@ -700,6 +759,18 @@ const mercadoPagoWebhook = async (req, res, next) => {
       return;
     }
 
+    await recordProviderPaymentEvent({
+      registration: updatedRegistrationResult.rows[0],
+      event: buildEventFromRegistrationRow(registration),
+      payment,
+      providerEventId: req.body?.id || req.body?.data?.id || paymentId,
+      providerPaymentId,
+      resolvedStatus,
+      processorFee,
+      client,
+    });
+
+    await finishReceipt('processed', null, client);
     await client.query('COMMIT');
 
     res.status(200).json({
@@ -717,6 +788,8 @@ const mercadoPagoWebhook = async (req, res, next) => {
     } catch {
       // Ignore rollback errors.
     }
+
+    await finishReceipt('failed', err);
 
     if (err?.message && err.message.includes('SOLD_OUT_TRIGGER')) {
       return res.status(409).json({ success: false, error: 'No hay cupos disponibles. El evento está lleno.', code: 'SOLD_OUT' });

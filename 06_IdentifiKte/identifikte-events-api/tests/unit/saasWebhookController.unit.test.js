@@ -1,0 +1,149 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import crypto from 'node:crypto';
+
+process.env.MERCADOPAGO_WEBHOOK_SECRET = 'test-saas-webhook-secret';
+
+const db = require('../../src/config/database');
+const { saasWebhook } = require('../../src/controllers/saasWebhookController');
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const signedRequest = (body, requestId = 'saas-request-1') => {
+  const timestamp = Math.floor(Date.now() / 1000);
+  const manifest = `id:${body.data.id};request-id:${requestId};ts:${timestamp};`;
+  const signature = crypto
+    .createHmac('sha256', process.env.MERCADOPAGO_WEBHOOK_SECRET)
+    .update(manifest)
+    .digest('hex');
+
+  return {
+    body,
+    query: {},
+    headers: {
+      'x-request-id': requestId,
+      'x-signature': `ts=${timestamp},v1=${signature}`,
+    },
+  };
+};
+
+const response = () => ({
+  statusCode: 200,
+  status(code) {
+    this.statusCode = code;
+    return this;
+  },
+  json(body) {
+    this.body = body;
+    return this;
+  },
+});
+
+const payment = {
+  id: 'payment-saas-1',
+  status: 'approved',
+  transaction_amount: 1200,
+  external_reference: 'subscription-1',
+};
+
+const makeClient = ({ duplicate = false, paymentError = null } = {}) => {
+  const receipt = { id: 'receipt-saas-1', processing_status: 'processing' };
+  const queries = [];
+  const client = {
+    queries,
+    query: vi.fn(async (sql) => {
+      queries.push(String(sql));
+      if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') return { rows: [] };
+      if (String(sql).includes('INSERT INTO provider_webhook_receipts')) {
+        return duplicate ? { rows: [] } : { rows: [receipt] };
+      }
+      if (String(sql).includes('FROM provider_webhook_receipts')) {
+        return { rows: [{ ...receipt, processing_status: 'processed' }] };
+      }
+      if (String(sql).includes('SELECT id FROM payments')) return { rows: [] };
+      if (String(sql).includes('FROM subscriptions')) return { rows: [{ id: 'subscription-1', organization_id: 'org-saas-1' }] };
+      if (String(sql).includes('INSERT INTO invoices')) return { rows: [{ id: 'invoice-saas-1' }] };
+      if (String(sql).includes('INSERT INTO payments')) return { rows: [] };
+      return { rows: [] };
+    }),
+    release: vi.fn(),
+  };
+
+  if (paymentError) {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(paymentError));
+  } else {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => payment,
+    }));
+  }
+
+  return client;
+};
+
+describe('SaaS Mercado Pago webhook', () => {
+  it('claims, processes, finalizes the receipt and returns 2xx atomically', async () => {
+    const client = makeClient();
+    vi.spyOn(db.pool, 'connect').mockResolvedValue(client);
+    const res = response();
+    const next = vi.fn();
+
+    await saasWebhook(signedRequest({ id: 'notification-saas-1', type: 'payment', data: { id: payment.id } }), res, next);
+
+    expect(next).not.toHaveBeenCalled();
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual({ success: true });
+    expect(client.queries.some((sql) => sql.includes('UPDATE provider_webhook_receipts'))).toBe(true);
+    expect(client.queries.indexOf('COMMIT')).toBeGreaterThan(client.queries.findIndex((sql) => sql.includes('UPDATE provider_webhook_receipts')));
+  });
+
+  it('returns 2xx for a duplicate without fetching or applying effects again', async () => {
+    const client = makeClient({ duplicate: true });
+    vi.spyOn(db.pool, 'connect').mockResolvedValue(client);
+    const fetchMock = globalThis.fetch;
+    const res = response();
+    const next = vi.fn();
+
+    await saasWebhook(signedRequest({ id: 'notification-saas-1', type: 'payment', data: { id: payment.id } }), res, next);
+
+    expect(next).not.toHaveBeenCalled();
+    expect(res.statusCode).toBe(200);
+    expect(res.body.reason).toBe('duplicate_webhook');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(client.queries).toContain('ROLLBACK');
+    expect(client.queries).not.toContain('COMMIT');
+  });
+
+  it('marks processing failure and does not return false success', async () => {
+    const client = makeClient({ paymentError: new Error('temporary provider failure') });
+    const finishClient = { query: vi.fn().mockResolvedValue({ rows: [] }) };
+    vi.spyOn(db.pool, 'connect').mockResolvedValue(client);
+    vi.spyOn(db, 'withPublicTransaction').mockImplementation(async (callback) => callback(finishClient));
+    const res = response();
+    const next = vi.fn();
+
+    await saasWebhook(signedRequest({ id: 'notification-saas-2', type: 'payment', data: { id: payment.id } }), res, next);
+
+    expect(next).toHaveBeenCalledWith(expect.any(Error));
+    expect(res.body).toBeUndefined();
+    expect(client.queries).toContain('ROLLBACK');
+    expect(finishClient.query).toHaveBeenCalledWith(
+      expect.stringContaining('processing_status = $2'),
+      ['receipt-saas-1', 'failed', 'temporary provider failure']
+    );
+  });
+
+  it('rejects an invalid signature before opening a database transaction', async () => {
+    const connect = vi.spyOn(db.pool, 'connect');
+    const req = signedRequest({ id: 'notification-saas-3', type: 'payment', data: { id: payment.id } });
+    req.headers['x-signature'] = 'ts=1,v1=invalid';
+    const res = response();
+
+    await saasWebhook(req, res, vi.fn());
+
+    expect(res.statusCode).toBe(403);
+    expect(connect).not.toHaveBeenCalled();
+  });
+});

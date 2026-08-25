@@ -4,7 +4,6 @@ import 'react-quill-new/dist/quill.snow.css';
 import {
   ArrowRight,
   ArrowLeft,
-  BadgeDollarSign,
   CalendarDays,
   CheckCircle2,
   Loader2,
@@ -21,6 +20,7 @@ import {
   PhoneCall,
 } from 'lucide-react';
 import api from '../services/api';
+import { API_BASE_URL } from '../services/apiBaseUrl';
 import DOMPurify from 'dompurify';
 import RegistrationField from '../components/forms/RegistrationField';
 import {
@@ -41,15 +41,8 @@ import { SEO } from '../components/ui/SEO';
 import { BrandLogo } from '../components/ui/BrandLogo';
 const logo = '/identifikte-isotipo.svg';
 import LegalModal from '../components/legal/LegalModal';
-
-const formatMoney = (value, currency = 'ARS') => {
-  const locales = { ARS: 'es-AR', MXN: 'es-MX', COP: 'es-CO', CLP: 'es-CL', USD: 'en-US', EUR: 'es-ES' };
-  return new Intl.NumberFormat(locales[currency] || 'es-AR', {
-    style: 'currency',
-    currency: currency,
-    maximumFractionDigits: 0
-  }).format(Number(value || 0));
-};
+import { PaymentSummary } from '../components/registration/PaymentSummary';
+import { formatMoney } from '../utils/publicEventPresentation';
 
 const dateFormatter = new Intl.DateTimeFormat('es-AR', {
   weekday: 'long',
@@ -556,7 +549,7 @@ export default function PublicEventPage() {
     );
   }
 
-  const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+  const API_URL = API_BASE_URL;
 
   const getFullLogoUrl = (url) => {
     if (!url) return '';
@@ -832,42 +825,18 @@ export default function PublicEventPage() {
                     if (item.type === 'payment_total') {
                       if (totalAmount <= 0) return null;
                       return (
-                        <div key={item.id} className="bg-[#121416] border border-[#22B982]/30 rounded-xl overflow-hidden shadow-sm my-4">
-                          <div className="flex flex-col px-6 py-5 bg-[#22B982]/5">
-                            <div className="flex items-center justify-between mb-3">
-                              <span className="text-xs font-bold text-[#A7AFAC] uppercase tracking-widest">Subtotal Entradas</span>
-                              <span className={`text-lg font-black ${appliedCoupon ? 'text-[#747D79] line-through' : 'text-[#F5F7F6]'}`}>{formatMoney(totalAmount, event?.organization?.currency)}</span>
-                            </div>
-                            
-                            {appliedCoupon && (
-                              <div className="flex items-center justify-between mb-3 text-[#22B982]">
-                                <span className="text-xs font-bold uppercase tracking-widest">Descuento ({appliedCoupon.code})</span>
-                                <span className="text-lg font-black">- {formatMoney(discountAmount, event?.organization?.currency)}</span>
-                              </div>
-                            )}
-
-                            {platformFee > 0 && (
-                              <div className="flex items-center justify-between mb-3 pt-2">
-                                <span className="text-xs font-bold text-[#A7AFAC] uppercase tracking-widest">Cargo Servicio IdentifiKTe</span>
-                                <span className="text-lg font-black text-[#F5F7F6]">+ {formatMoney(platformFee, event?.organization?.currency)}</span>
-                              </div>
-                            )}
-
-                            <div className="flex items-center justify-between mt-3 pt-4 border-t border-[#30383A]">
-                              <span className="text-sm font-bold text-[#F5F7F6] uppercase tracking-widest">Total a pagar</span>
-                              <span className="text-3xl font-black text-[#22B982]">{formatMoney(buyerTotal, event?.organization?.currency)}</span>
-                            </div>
-                          </div>
-                          {isLastStep && paymentInstructions && (
-                            <div className="p-6 border-t border-[#30383A] bg-[#121416]">
-                              <h4 className="flex items-center gap-2 mb-3 text-[#F5F7F6] font-bold text-xs uppercase tracking-widest">
-                                <BadgeDollarSign size={16} className="text-[#22B982]" />
-                                Instrucciones de Pago
-                              </h4>
-                              <p className="whitespace-pre-wrap text-[#A7AFAC] text-sm leading-relaxed">{paymentInstructions}</p>
-                            </div>
-                          )}
-                        </div>
+                        <PaymentSummary
+                          key={item.id}
+                          totalAmount={totalAmount}
+                          appliedCoupon={appliedCoupon}
+                          discountAmount={discountAmount}
+                          platformFee={platformFee}
+                          buyerTotal={buyerTotal}
+                          currency={event?.organization?.currency}
+                          paymentInstructions={paymentInstructions}
+                          isLastStep={isLastStep}
+                          embedded
+                        />
                       );
                     }
 
@@ -887,42 +856,16 @@ export default function PublicEventPage() {
                 </div>
 
                 {!hasPaymentTotalField && totalAmount > 0 && (
-                  <div className="mb-8 bg-[#1A1E1F] border border-[#22B982]/30 rounded-2xl overflow-hidden shadow-lg">
-                    <div className="flex flex-col px-6 py-5 bg-[#22B982]/5">
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="text-xs font-bold text-[#A7AFAC] uppercase tracking-widest">Subtotal Entradas</span>
-                        <span className={`text-lg font-black ${appliedCoupon ? 'text-[#747D79] line-through' : 'text-[#F5F7F6]'}`}>{formatMoney(totalAmount, event?.organization?.currency)}</span>
-                      </div>
-                      
-                      {appliedCoupon && (
-                        <div className="flex items-center justify-between mb-3 text-[#22B982]">
-                          <span className="text-xs font-bold uppercase tracking-widest">Descuento ({appliedCoupon.code})</span>
-                          <span className="text-lg font-black">- {formatMoney(discountAmount, event?.organization?.currency)}</span>
-                        </div>
-                      )}
-
-                      {platformFee > 0 && (
-                        <div className="flex items-center justify-between mb-3 pt-2">
-                          <span className="text-xs font-bold text-[#A7AFAC] uppercase tracking-widest">Cargo Servicio IdentifiKTe</span>
-                          <span className="text-lg font-black text-[#F5F7F6]">+ {formatMoney(platformFee, event?.organization?.currency)}</span>
-                        </div>
-                      )}
-
-                      <div className="flex items-center justify-between mt-3 pt-4 border-t border-[#30383A]">
-                        <span className="text-sm font-bold text-[#F5F7F6] uppercase tracking-widest">Total a pagar</span>
-                        <span className="text-3xl font-black text-[#22B982]">{formatMoney(buyerTotal, event?.organization?.currency)}</span>
-                      </div>
-                    </div>
-                    {isLastStep && paymentInstructions && (
-                      <div className="p-6 border-t border-[#30383A] bg-[#1A1E1F]">
-                        <h4 className="flex items-center gap-2 mb-3 text-[#F5F7F6] font-bold text-xs uppercase tracking-widest">
-                          <BadgeDollarSign size={16} className="text-[#22B982]" />
-                          Instrucciones de Pago
-                        </h4>
-                        <p className="whitespace-pre-wrap text-[#A7AFAC] text-sm leading-relaxed">{paymentInstructions}</p>
-                      </div>
-                    )}
-                  </div>
+                  <PaymentSummary
+                    totalAmount={totalAmount}
+                    appliedCoupon={appliedCoupon}
+                    discountAmount={discountAmount}
+                    platformFee={platformFee}
+                    buyerTotal={buyerTotal}
+                    currency={event?.organization?.currency}
+                    paymentInstructions={paymentInstructions}
+                    isLastStep={isLastStep}
+                  />
                 )}
 
                 {isLastStep && totalAmount > 0 && !appliedCoupon && (

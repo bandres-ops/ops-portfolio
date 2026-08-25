@@ -1,9 +1,11 @@
 const db = require('../config/database');
 const { queueEventReminderEmail } = require('./eventReminderEmail');
 const { logger } = require('../config/logger');
+const { runWithGlobalContext } = require('../middleware/tenantContext');
 
 const scheduleReminders = async () => {
   try {
+    return await runWithGlobalContext({ actor: { type: 'worker', name: 'event-reminders' }, reason: 'enqueue-event-reminders' }, async () => {
     const processRemindersBulk = async (intervalStart, intervalEnd, reminderType) => {
       const result = await db.query(`
         INSERT INTO email_jobs (
@@ -55,6 +57,7 @@ const scheduleReminders = async () => {
     
     // 2 Hour query
     await processRemindersBulk('1.5 hours', '2.5 hours', '2h');
+    });
 
   } catch (error) {
     logger.error({ err: error }, 'Error running event reminder scheduler');

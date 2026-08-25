@@ -2,7 +2,7 @@ const db = require('../config/database');
 const OrganizationRepository = require('../repositories/OrganizationRepository');
 const { AppError } = require('../middleware/errorHandler');
 const { tenantStore } = require('../middleware/tenantContext');
-const { encrypt } = require('../services/cryptoService');
+const { encrypt, decrypt } = require('../services/cryptoService');
 const dns = require('node:dns/promises');
 
 

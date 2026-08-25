@@ -1,45 +1,332 @@
-name: CI
+name: IdentifiKTe CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: identifikte-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PROJECT_DIR: 06_IdentifiKte
+  API_DIR: 06_IdentifiKte/identifikte-events-api
+  ADMIN_DIR: 06_IdentifiKte/identifikte-admin
+  ATTENDEE_WEB_DIR: 06_IdentifiKte/identifikte-attendee-web
 
 jobs:
-  build-and-test:
+  backend-quality:
+    name: Backend syntax, lint and unit tests
     runs-on: ubuntu-latest
-
+    defaults:
+      run:
+        working-directory: 06_IdentifiKte/identifikte-events-api
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-    - name: Use Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: '20.x'
-        cache: 'npm'
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20.x
+          cache: npm
+          cache-dependency-path: 06_IdentifiKte/identifikte-events-api/package-lock.json
 
-    - name: Install root dependencies
-      run: npm ci || npm install
+      - name: Install backend dependencies reproducibly
+        run: npm ci
 
-    - name: Install Frontend dependencies
-      working-directory: ./identifikte-admin
-      run: npm ci || npm install
+      - name: Check backend JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(git -C "$GITHUB_WORKSPACE" ls-files '06_IdentifiKte/identifikte-events-api/src/**/*.js' '06_IdentifiKte/identifikte-events-api/scripts/**/*.js' '06_IdentifiKte/identifikte-events-api/scripts/**/*.cjs')
+          ((${#files[@]} > 0))
+          printf '%s\n' "${files[@]}" | xargs -r -n 1 node --check
 
-    - name: Install Backend dependencies
-      working-directory: ./identifikte-events-api
-      run: npm ci || npm install
+      - name: Backend lint
+        run: npx --no-install eslint src scripts
 
-    - name: Run Linter (Frontend)
-      working-directory: ./identifikte-admin
-      run: npm run lint
-      continue-on-error: true # Warning only for now
+      - name: Backend build
+        run: npm run build
 
-    - name: Run Vitest (Frontend)
-      working-directory: ./identifikte-admin
-      run: npm run test -- --run
-      continue-on-error: true # Warning only for now
+      - name: Backend unit tests
+        run: npm run test:unit
 
-    - name: Build Frontend
-      working-directory: ./identifikte-admin
-      run: npm run build
+  backend-migrations:
+    name: Backend migrations and schema validation
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: testuser
+          POSTGRES_PASSWORD: testpassword
+          POSTGRES_DB: identifikte_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U testuser -d identifikte_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    defaults:
+      run:
+        working-directory: 06_IdentifiKte/identifikte-events-api
+    env:
+      NODE_ENV: test
+      PORT: 3000
+      DATABASE_URL: postgresql://testuser:testpassword@127.0.0.1:5432/identifikte_test
+      JWT_SECRET: ci-jwt-secret
+      JWT_REFRESH_SECRET: ci-refresh-secret
+      FRONTEND_URL: http://localhost:5173
+      MERCADOPAGO_ACCESS_TOKEN: ci-test-token
+      MERCADOPAGO_WEBHOOK_URL: http://localhost:3000/api/public/payments/mercadopago/webhook
+      MERCADOPAGO_WEBHOOK_SECRET: ci-webhook-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.x
+          cache: npm
+          cache-dependency-path: 06_IdentifiKte/identifikte-events-api/package-lock.json
+      - name: Install backend dependencies reproducibly
+        run: npm ci
+      - name: Apply all migrations
+        run: npm run db:migrate
+      - name: Validate migration state
+        shell: bash
+        run: |
+          set -euo pipefail
+          status="$(npm run db:migrate:status)"
+          printf '%s\n' "$status"
+          if grep -Eq '(^|[[:space:]])(pending|checksum-mismatch)([[:space:]]|$)' <<< "$status"; then
+            echo 'Migration validation failed: pending or checksum-mismatch migration detected.' >&2
+            exit 1
+          fi
+
+  backend-integration:
+    name: Backend integration and security tests
+    runs-on: ubuntu-latest
+    needs: [backend-migrations]
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: identifikte_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d identifikte_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    defaults:
+      run:
+        working-directory: 06_IdentifiKte/identifikte-events-api
+    env:
+      NODE_ENV: test
+      PORT: 3000
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/identifikte_test
+      TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/identifikte_test
+      REDIS_URL: redis://127.0.0.1:6379
+      JWT_SECRET: ci-jwt-secret
+      JWT_REFRESH_SECRET: ci-refresh-secret
+      FRONTEND_URL: http://localhost:5173
+      PUBLIC_API_URL: http://localhost:3000
+      MERCADOPAGO_ACCESS_TOKEN: ci-test-token
+      MERCADOPAGO_WEBHOOK_URL: http://localhost:3000/api/public/payments/mercadopago/webhook
+      MERCADOPAGO_WEBHOOK_SECRET: ci-webhook-secret
+      AUTH_COOKIE_SECURE: 'false'
+      AUTH_COOKIE_SAMESITE: lax
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.x
+          cache: npm
+          cache-dependency-path: 06_IdentifiKte/identifikte-events-api/package-lock.json
+      - name: Install backend dependencies reproducibly
+        run: npm ci
+      - name: Apply migrations for integration database
+        run: npm run db:migrate
+      - name: Run integration tests
+        run: npm run test:integration
+      - name: Run security-focused tests
+        run: >-
+          npx vitest run
+          tests/unit/auth.unit.test.js
+          tests/unit/mercadoPago.unit.test.js
+          tests/unit/verifyPassword.unit.test.js
+          tests/unit/socketLocationAuthorization.unit.test.js
+          tests/integration/tenant-isolation.test.js
+          tests/integration/mercadoPagoWebhook.integration.test.js
+
+  admin-web:
+    name: Admin lint and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 06_IdentifiKte/identifikte-admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.x
+          cache: npm
+          cache-dependency-path: 06_IdentifiKte/identifikte-admin/package-lock.json
+      - name: Install admin dependencies reproducibly
+        run: npm ci
+      - name: Admin lint
+        run: npx eslint src
+      - name: Admin build
+        run: npm run build
+      - name: Admin tests when present
+        shell: bash
+        run: |
+          set -euo pipefail
+          if find src -type f \( -name '*.test.*' -o -name '*.spec.*' \) -print -quit | grep -q .; then
+            npx vitest run
+          else
+            echo 'No admin test files are currently present; build and lint remain mandatory.'
+          fi
+
+  attendee-web:
+    name: Attendee web lint and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 06_IdentifiKte/identifikte-attendee-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.x
+          cache: npm
+          cache-dependency-path: 06_IdentifiKte/identifikte-attendee-web/package-lock.json
+      - name: Install attendee web dependencies reproducibly
+        run: npm ci
+      - name: Attendee web lint
+        run: npm run lint
+      - name: Attendee web build
+        run: npm run build
+      - name: Attendee web tests when present
+        shell: bash
+        run: |
+          set -euo pipefail
+          if find src -type f \( -name '*.test.*' -o -name '*.spec.*' \) -print -quit | grep -q .; then
+            npx vitest run
+          else
+            echo 'No attendee web test files are currently present; build and lint remain mandatory.'
+          fi
+
+  mobile-sanity:
+    name: Staff mobile and attendee mobile sanity checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.x
+          cache: npm
+          cache-dependency-path: |
+            06_IdentifiKte/identifikte-admin/package-lock.json
+            06_IdentifiKte/identifikte-attendee/package-lock.json
+      - name: Install admin dependencies for staff mobile tooling
+        working-directory: 06_IdentifiKte/identifikte-admin
+        run: npm ci
+      - name: Install staff mobile dependencies reproducibly
+        working-directory: 06_IdentifiKte/identifikte-admin/staff-mobile
+        run: npm ci
+      - name: Build staff mobile web bundle
+        working-directory: 06_IdentifiKte/identifikte-admin/staff-mobile
+        run: npm run build
+      - name: Install attendee mobile dependencies reproducibly
+        working-directory: 06_IdentifiKte/identifikte-attendee
+        run: npm ci
+      - name: Validate attendee Expo configuration
+        working-directory: 06_IdentifiKte/identifikte-attendee
+        run: npx expo config --type public
+
+  e2e-critical:
+    name: Critical E2E flows
+    runs-on: ubuntu-latest
+    needs: [backend-integration, admin-web, attendee-web, mobile-sanity]
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: testuser
+          POSTGRES_PASSWORD: testpassword
+          POSTGRES_DB: identifikte_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U testuser -d identifikte_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      NODE_ENV: test
+      TEST_DATABASE_URL: postgresql://testuser:testpassword@127.0.0.1:5432/identifikte_test
+      E2E_API_URL: http://127.0.0.1:3000
+      E2E_ADMIN_URL: http://127.0.0.1:5175
+      TEST_FRONTEND_URL: http://127.0.0.1:5175
+      JWT_SECRET: ci-e2e-jwt-secret
+      JWT_REFRESH_SECRET: ci-e2e-refresh-secret
+      MERCADOPAGO_ACCESS_TOKEN: ci-e2e-mock-token
+      MERCADOPAGO_WEBHOOK_URL: http://127.0.0.1:3000/api/public/payments/mercadopago/webhook
+      MERCADOPAGO_WEBHOOK_SECRET: ci-e2e-webhook-secret
+      AUTH_COOKIE_SECURE: 'false'
+      AUTH_COOKIE_SAMESITE: lax
+      USE_REDIS: 'false'
+      LOG_LEVEL: silent
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20.x
+          cache: npm
+          cache-dependency-path: |
+            06_IdentifiKte/identifikte-events-api/package-lock.json
+            06_IdentifiKte/identifikte-admin/package-lock.json
+            06_IdentifiKte/e2e-audit/package-lock.json
+      - name: Install backend dependencies reproducibly
+        working-directory: 06_IdentifiKte/identifikte-events-api
+        run: npm ci
+      - name: Install admin dependencies reproducibly
+        working-directory: 06_IdentifiKte/identifikte-admin
+        run: npm ci
+      - name: Install E2E dependencies reproducibly
+        working-directory: 06_IdentifiKte/e2e-audit
+        run: npm ci
+      - name: Install Chromium for Playwright
+        working-directory: 06_IdentifiKte/e2e-audit
+        run: npm run test:install
+      - name: Run critical E2E suite
+        working-directory: 06_IdentifiKte/e2e-audit
+        run: npm run test:critical
+      - name: Upload E2E diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: identifikte-e2e-diagnostics
+          path: |
+            06_IdentifiKte/e2e-audit/playwright-report
+            06_IdentifiKte/e2e-audit/test-results
+          if-no-files-found: ignore

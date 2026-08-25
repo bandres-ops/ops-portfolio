@@ -7,6 +7,8 @@ const bcrypt = require('bcryptjs');
 const { FRONTEND_URL } = require('../config/appConfig');
 const { queueAdminWelcomeEmail } = require('../services/adminWelcomeEmail');
 const { resolveOrganizationBillingContext, resolveEventBillingContext } = require('../services/billing/planResolutionService');
+const { hasFeature } = require('../services/billing/featureEntitlementService');
+const { paidRegistration, grossTicketValue } = require('../services/metricsDefinitions');
 
 const BCRYPT_ROUNDS = 12;
 
@@ -128,7 +130,7 @@ const getAllEvents = async (req, res, next) => {
 
     const result = await db.query(
       `WITH paginated_events AS (
-         SELECT e.id, e.name, e.slug, e.status, e.start_date, e.end_date, e.location, e.settings, e.registration_form_schema, e.registration_mode, e.created_at, e.admin_id
+         SELECT e.id, e.name, e.slug, e.status, e.start_date, e.end_date, e.location, e.settings, e.registration_form_schema, e.registration_mode, e.created_at, e.admin_id, e.organization_id
          FROM events e
          ${where}
          ORDER BY e.created_at DESC
@@ -144,14 +146,14 @@ const getAllEvents = async (req, res, next) => {
         COALESCE(r.revenue, 0) AS revenue
        FROM paginated_events pe
        JOIN users u ON pe.admin_id = u.id
-       LEFT JOIN organizations o ON u.organization_id = o.id
+       LEFT JOIN organizations o ON pe.organization_id = o.id
        LEFT JOIN (
          SELECT event_id,
            COUNT(id) AS total_registrations,
-           COUNT(id) FILTER (WHERE payment_status = 'paid') AS total_paid,
+           COUNT(id) FILTER (WHERE ${paidRegistration()}) AS total_paid,
            COUNT(id) FILTER (WHERE checked_in = true) AS total_checkin,
-           SUM(ticket_price) FILTER (WHERE payment_status = 'paid') AS revenue
-         FROM registrations
+           SUM(${grossTicketValue()}) FILTER (WHERE ${paidRegistration()}) AS revenue
+         FROM registrations r
          WHERE event_id IN (SELECT id FROM paginated_events)
          GROUP BY event_id
        ) r ON r.event_id = pe.id
@@ -212,12 +214,11 @@ const createEvent = async (req, res, next) => {
     }
 
     // Comprobar si el plan permite eventos gratuitos
-    const billingContext = await resolveOrganizationBillingContext(req.user.organizationId);
-    const allowsFreeEvents = billingContext.allowsFreeEvents;
+    const allowsFreeEvents = await hasFeature(req.user.organizationId, null, 'FREE_EVENTS');
 
     const price = Number(settings?.price || 0);
     if (!allowsFreeEvents && status === 'active' && price === 0) {
-      throw new AppError('Tu plan actual no permite publicar eventos gratuitos. Por favor, asigna un precio mayor a $0 o actualiza tu plan.', 403, 'PLAN_LIMIT_EXCEEDED');
+      throw new AppError('Los eventos gratuitos requieren Pro o Enterprise. Configura un precio mayor a $0 o actualiza tu plan.', 403, 'FEATURE_NOT_AVAILABLE');
     }
 
     // Verificar que el admin existe
@@ -283,7 +284,7 @@ const updateEvent = async (req, res, next) => {
     const price = Number(newSettings?.price || 0);
 
     if (!allowsFreeEvents && newStatus === 'active' && price === 0) {
-      throw new AppError('Tu plan actual no permite publicar eventos gratuitos. Por favor, asigna un precio mayor a $0 o actualiza tu plan.', 403, 'PLAN_LIMIT_EXCEEDED');
+      throw new AppError('Los eventos gratuitos requieren Pro o Enterprise. Configura un precio mayor a $0 o actualiza tu plan.', 403, 'FEATURE_NOT_AVAILABLE');
     }
 
     const result = await db.query(
@@ -473,9 +474,9 @@ const getStats = async (req, res, next) => {
       SELECT
         (SELECT COUNT(*) FROM events ${adminFilter}) AS active_events,
         (SELECT COUNT(*) FROM registrations ${adminEventFilter}) AS total_registrations,
-        (SELECT COALESCE(SUM(ticket_price), 0) FROM registrations WHERE payment_status = 'paid' ${isAdminOrOwner ? 'AND event_id IN (SELECT id FROM events WHERE organization_id = $1)' : ''}) AS monthly_revenue,
-        (SELECT COUNT(*) FROM registrations WHERE payment_status = 'paid' ${isAdminOrOwner ? 'AND event_id IN (SELECT id FROM events WHERE organization_id = $1)' : ''}) * 100.0 /
-          NULLIF((SELECT COUNT(*) FROM registrations ${adminEventFilter}), 0) AS payment_rate
+        (SELECT COALESCE(SUM(${grossTicketValue()}), 0) FROM registrations r WHERE ${paidRegistration()} ${isAdminOrOwner ? 'AND event_id IN (SELECT id FROM events WHERE organization_id = $1)' : ''}) AS monthly_revenue,
+        (SELECT COUNT(*) FROM registrations r WHERE ${paidRegistration()} ${isAdminOrOwner ? 'AND event_id IN (SELECT id FROM events WHERE organization_id = $1)' : ''}) * 100.0 /
+          NULLIF((SELECT COUNT(*) FROM registrations r ${adminEventFilter}), 0) AS payment_rate
     `, params);
 
     res.json({ success: true, data: result.rows[0] });
@@ -849,7 +850,7 @@ const createOwner = async (req, res, next) => {
 const updateOrganization = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { name, active_plan_id, currency } = req.body;
+    const { name, active_plan_id, currency, plan_overrides } = req.body;
 
     const org = await db.query('SELECT * FROM organizations WHERE id = $1 AND deleted_at IS NULL', [id]);
     if (org.rows.length === 0) {
@@ -872,6 +873,13 @@ const updateOrganization = async (req, res, next) => {
       updates.push(`currency = $${idx++}`);
       values.push(currency);
     }
+    if (plan_overrides !== undefined) {
+      if (!plan_overrides || typeof plan_overrides !== 'object' || Array.isArray(plan_overrides)) {
+        throw new AppError('plan_overrides debe ser un objeto JSON', 400, 'VALIDATION_ERROR');
+      }
+      updates.push(`plan_overrides = $${idx++}::jsonb`);
+      values.push(JSON.stringify(plan_overrides));
+    }
 
     if (updates.length === 0) {
       return res.json({ success: true, data: org.rows[0] });
@@ -889,7 +897,8 @@ const updateOrganization = async (req, res, next) => {
     const diffConfig = [
       { field: 'name', label: 'Nombre' },
       { field: 'active_plan_id', label: 'Plan Activo' },
-      { field: 'currency', label: 'Moneda' }
+      { field: 'currency', label: 'Moneda' },
+      { field: 'plan_overrides', label: 'Overrides comerciales' }
     ];
 
     req.auditDetails = {

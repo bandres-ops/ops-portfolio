@@ -1,5 +1,6 @@
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
+const { paidRegistration, grossTicketValue } = require('../services/metricsDefinitions');
 
 // GET /api/owner/metrics
 const getMetrics = async (req, res, next) => {
@@ -44,10 +45,11 @@ const getFinance = async (req, res, next) => {
   try {
     const result = await db.query(`
       SELECT
-        COALESCE(SUM(ticket_price), 0) AS total_income,
-        COUNT(*) AS total_payments
-      FROM registrations
-      WHERE payment_status = 'paid'
+        COALESCE(SUM(${grossTicketValue()}), 0) AS total_income,
+        COUNT(*) FILTER (WHERE ${paidRegistration()}) AS total_payments,
+        COUNT(*) FILTER (WHERE ${paidRegistration()}) AS total_paid_registrations
+      FROM registrations r
+      WHERE ${paidRegistration()}
     `);
 
     // Recent payments

@@ -1,0 +1,78 @@
+/**
+ * Canonical business meanings for registration and financial metrics.
+ *
+ * The current schema has no Order or Ticket table: one registration represents
+ * one event participation/ticket record. These helpers keep that limitation
+ * explicit instead of manufacturing a new entity in reporting code.
+ */
+const PAID_STATUS = 'paid';
+
+const METRIC_DEFINITIONS = Object.freeze({
+  registration: 'Una fila de registrations representa la inscripción/participación de una persona en un evento y, en el modelo actual, también su ticket.',
+  ticket: 'El ticket actual es la unidad vendible representada por una registration; no existe una entidad Ticket independiente.',
+  sold: 'Una registration con payment_status=paid y buyer_total (o ticket_price histórico) mayor que cero.',
+  paid: 'Una registration cuyo estado financiero es exactamente paid; puede incluir una cortesía de importe cero.',
+  attendee: 'La persona asociada a una registration; el modelo actual no tiene una tabla Attendee independiente.',
+  checkIn: 'Una registration con checked_in=true, respaldada por el registro de scanner cuando corresponde.',
+  buyerTotal: 'El total cobrado al comprador, incluyendo la comisión de IdentifiKTe cuando está disponible.',
+  grossTicketValue: 'El valor base de la entrada después de descuentos/add-ons y antes de la comisión de IdentifiKTe.',
+  identifiKteRevenue: 'La comisión de plataforma registrada o derivada de buyer_total menos base_amount; nunca incluye una processor fee no informada por el proveedor.',
+});
+
+const paidRegistration = (alias = 'r') => `${alias}.payment_status = '${PAID_STATUS}'`;
+const registrationSource = (alias = 'r') => `COALESCE(${alias}.registration_source, CASE WHEN ${alias}.payment_provider = 'manual' AND COALESCE(${alias}.buyer_total, ${alias}.ticket_price, 0) = 0 THEN 'complimentary' WHEN ${alias}.payment_provider = 'manual' THEN 'manual' ELSE 'provider' END)`;
+
+// A sold ticket is a paid registration with a positive buyer charge. A free
+// registration can be paid in the workflow but is not a sold ticket.
+const soldTicket = (alias = 'r') => `${paidRegistration(alias)} AND COALESCE(${alias}.buyer_total, ${alias}.ticket_price, 0) > 0`;
+const providerSale = (alias = 'r') => `${soldTicket(alias)} AND ${registrationSource(alias)} = 'provider'`;
+const manualSale = (alias = 'r') => `${soldTicket(alias)} AND ${registrationSource(alias)} = 'manual'`;
+const complimentaryRegistration = (alias = 'r') => `${paidRegistration(alias)} AND ${registrationSource(alias)} = 'complimentary'`;
+
+const grossTicketValue = (alias = 'r') => `COALESCE(${alias}.base_amount, ${alias}.ticket_price, 0)`;
+const buyerTotal = (alias = 'r') => `COALESCE(${alias}.buyer_total, ${alias}.ticket_price, 0)`;
+const identifiKteRevenue = (alias = 'r') => `COALESCE(
+  ${alias}.identifikte_fee_amount,
+  CASE WHEN ${alias}.base_amount IS NOT NULL
+    THEN ${buyerTotal(alias)} - ${alias}.base_amount
+    ELSE NULL
+  END,
+  ${buyerTotal(alias)} * COALESCE(${alias}.identifikte_fee_percent, 8) / 100,
+  0
+)`;
+
+const calculateRegistrationMetrics = (registration = {}) => {
+  const paid = registration.payment_status === PAID_STATUS;
+  const buyer = Number(registration.buyer_total ?? registration.ticket_price ?? 0);
+  const base = Number(registration.base_amount ?? registration.ticket_price ?? 0);
+  const fee = Number(
+    registration.identifikte_fee_amount
+      ?? (registration.buyer_total != null && registration.base_amount != null
+        ? buyer - base
+        : buyer * Number(registration.identifikte_fee_percent ?? 8) / 100)
+  );
+
+  return {
+    paidRegistration: paid,
+    soldTicket: paid && buyer > 0,
+    checkIn: registration.checked_in === true,
+    grossTicketValue: paid ? base : 0,
+    buyerTotal: paid ? buyer : 0,
+    identifiKteRevenue: paid ? fee : 0,
+  };
+};
+
+module.exports = {
+  PAID_STATUS,
+  METRIC_DEFINITIONS,
+  paidRegistration,
+  registrationSource,
+  soldTicket,
+  providerSale,
+  manualSale,
+  complimentaryRegistration,
+  grossTicketValue,
+  buyerTotal,
+  identifiKteRevenue,
+  calculateRegistrationMetrics,
+};

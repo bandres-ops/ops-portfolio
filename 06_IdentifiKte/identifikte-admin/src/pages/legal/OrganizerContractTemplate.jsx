@@ -32,7 +32,7 @@ export default function OrganizerContractTemplate() {
 
           <h2 className="text-xl font-bold text-text-primary mt-8 mb-4">2. Plan y Condiciones Comerciales</h2>
           <ul className="list-disc pl-6 space-y-2">
-            <li><strong>Plan Seleccionado:</strong> [STARTER / PRO / BUSINESS / ENTERPRISE]</li>
+            <li><strong>Plan Seleccionado:</strong> [STANDARD / PRO / ENTERPRISE]</li>
             <li><strong>Límite de Asistentes:</strong> [CANTIDAD] por evento.</li>
             <li><strong>Límite de Eventos:</strong> [CANTIDAD] por mes/año.</li>
             <li><strong>Límite de Staff:</strong> [CANTIDAD].</li>

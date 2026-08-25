@@ -1,0 +1,2 @@
+-- Intentionally non-destructive: historical ledger rows and reconciliation
+-- fields must not be removed by a routine rollback.

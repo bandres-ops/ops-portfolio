@@ -106,3 +106,38 @@ export const buildCheckpointPopupHtml = (checkpoint) => {
     </div>
   `;
 };
+
+export const buildViewLocations = (locations, now) => locations
+  .map((location) => {
+    const lastSeen = location.last_seen_at || location.timestamp || null;
+    const isOnline = lastSeen ? now - new Date(lastSeen).getTime() <= ONLINE_WINDOW_MS : false;
+    return { ...location, is_online: isOnline };
+  })
+  .sort((a, b) => {
+    if (a.is_online !== b.is_online) return a.is_online ? -1 : 1;
+    return (a.full_name || '').localeCompare(b.full_name || '', 'es');
+  });
+
+export const getLatestLocationTimestamp = (locations) => locations.reduce((latest, location) => {
+  const candidate = location.last_seen_at || location.timestamp;
+  if (!candidate) return latest;
+  if (!latest) return candidate;
+  return new Date(candidate).getTime() > new Date(latest).getTime() ? candidate : latest;
+}, null);
+
+export const getStaffInsideCheckpoint = (locations, checkpoint) => {
+  const earthRadiusMeters = 6371e3;
+  const degreesToRadians = Math.PI / 180;
+
+  return locations.filter((location) => {
+    if (!location.latitude || !location.longitude) return false;
+    const latitudeDelta = (location.latitude - checkpoint.lat) * degreesToRadians;
+    const longitudeDelta = (location.longitude - checkpoint.lng) * degreesToRadians;
+    const haversine = Math.sin(latitudeDelta / 2) ** 2
+      + Math.cos(checkpoint.lat * degreesToRadians)
+      * Math.cos(location.latitude * degreesToRadians)
+      * Math.sin(longitudeDelta / 2) ** 2;
+    const angularDistance = 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
+    return earthRadiusMeters * angularDistance <= (checkpoint.radius || 50);
+  });
+};

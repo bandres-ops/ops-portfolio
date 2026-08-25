@@ -3,12 +3,13 @@ const db = require('../config/database');
 const { JWT_SECRET } = require('../config/env');
 const { Sentry } = require('../config/sentry');
 const { logger } = require('../config/logger');
-const { runWithTenantContext } = require('./tenantContext');
+const { runWithGlobalContext } = require('./tenantContext');
 
 const PERMISSIONS = {
   REGISTRATIONS_READ: 'registrations.read',
   REGISTRATIONS_UPDATE: 'registrations.update',
   REGISTRATIONS_MARK_PAID: 'registrations.mark_paid',
+  REGISTRATIONS_MANUAL_CREATE: 'registrations.manual_create',
   REGISTRATIONS_CANCEL: 'registrations.cancel',
   EVENT_STATS_READ: 'event.stats.read',
   STAFF_READ: 'staff.read',
@@ -72,6 +73,7 @@ const EVENT_PERMISSION_KEYS = [
   PERMISSIONS.REGISTRATIONS_READ,
   PERMISSIONS.REGISTRATIONS_UPDATE,
   PERMISSIONS.REGISTRATIONS_MARK_PAID,
+  PERMISSIONS.REGISTRATIONS_MANUAL_CREATE,
   PERMISSIONS.REGISTRATIONS_CANCEL,
   PERMISSIONS.EVENT_STATS_READ,
   PERMISSIONS.STAFF_READ,
@@ -152,7 +154,7 @@ const verifyAccessToken = async (token) => {
   }
 
   let user;
-  await runWithTenantContext({ bypassRLS: true }, async () => {
+  await runWithGlobalContext({ actor: { type: 'system_auth' }, reason: 'resolve-admin-access-token' }, async () => {
     const userResult = await db.query(
       `SELECT id, email, role, status, token_version, organization_id FROM users WHERE id = $1 LIMIT 1`,
       [decoded.id]
@@ -170,7 +172,7 @@ const verifyAccessToken = async (token) => {
 
   if (decoded.sid) {
     let session;
-    await runWithTenantContext({ bypassRLS: true }, async () => {
+    await runWithGlobalContext({ actor: { type: 'system_auth' }, reason: 'resolve-refresh-session' }, async () => {
       const sessionResult = await db.query(
         `SELECT user_id, revoked_at, expires_at FROM auth_refresh_sessions WHERE jti = $1 LIMIT 1`,
         [decoded.sid]
@@ -204,14 +206,24 @@ const requireAuth = async (req, res, next) => {
   try {
     req.user = await verifyAccessToken(token);
     if (Sentry && typeof Sentry.setUser === 'function') {
-      Sentry.setUser({ id: req.user.id, email: req.user.email, role: req.user.role });
+      Sentry.setUser({ id: req.user.id, role: req.user.role });
     }
 
-    const context = {
-      organizationId: req.user.organizationId || null,
-      isSuperadmin: req.user.role === 'superadmin' || req.user.role === 'saas_owner',
-      bypassRLS: req.user.role === 'saas_owner',
-    };
+    const isGlobalUser = req.user.role === 'superadmin' || req.user.role === 'saas_owner';
+    const context = isGlobalUser
+      ? {
+        scope: 'global',
+        isSuperadmin: true,
+        globalAuthorization: true,
+        actor: { role: req.user.role, id: req.user.id },
+        reason: 'authenticated-superadmin-request',
+      }
+      : {
+        scope: 'tenant',
+        organizationId: req.user.organizationId || null,
+        isSuperadmin: false,
+        globalAuthorization: false,
+      };
 
     return require('./tenantContext').tenantStore.run(context, () => {
       next();

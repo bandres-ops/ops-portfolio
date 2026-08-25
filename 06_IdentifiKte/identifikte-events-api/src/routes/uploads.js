@@ -3,77 +3,47 @@ const router = express.Router();
 const StorageFactory = require('../services/storage/StorageFactory');
 const { AppError } = require('../middleware/errorHandler');
 const { verifyAccessToken } = require('../middleware/auth');
-const { verifyAttendeeAccessToken } = require('../middleware/authAttendee');
+const { normalizeUploadKey, isPublicBrandingUpload, verifySignedUploadToken, canAccessUpload } = require('../services/uploadAccessService');
 
 router.get(/(.*)/, async (req, res, next) => {
   try {
-    const filename = req.params[0].replace(/^\//, ''); // Remove leading slash if any
-    
-    if (!filename || filename.includes('..')) {
-      throw new AppError('Archivo inválido', 400);
-    }
-
-    const isPublicLogoOrCover = filename.startsWith('logo-') || filename.startsWith('cover-') || filename.startsWith('public-');
+    const filename = normalizeUploadKey(req.params[0]);
+    if (!filename) throw new AppError('Archivo invalido', 400, 'INVALID_UPLOAD_KEY');
+    // Public access is granted only when DB metadata/legacy branding
+    // references classify this object as PUBLIC_ASSET. A filename prefix is
+    // never an authorization decision.
+    const isPublicLogoOrCover = await isPublicBrandingUpload(filename);
 
     if (!isPublicLogoOrCover) {
-      const authHeader = req.headers.authorization || (req.query.token ? `Bearer ${req.query.token}` : null);
-      if (!authHeader) {
-        return next(new AppError('No autorizado para acceder a este archivo', 401));
-      }
-      
-      const token = authHeader.split(' ')[1];
-      try {
-        // Try admin token
-        await verifyAccessToken(token);
-      } catch (adminErr) {
-        try {
-          // Try attendee token
-          await verifyAttendeeAccessToken(token);
-        } catch (attendeeErr) {
-          return next(new AppError('Token inválido o expirado', 401));
-        }
+      if (req.query.token) return next(new AppError('La autenticacion por query string no esta permitida', 401, 'QUERY_TOKEN_NOT_ALLOWED'));
+      const signedAccess = verifySignedUploadToken(req.query.signature, { key: filename });
+      if (signedAccess.valid) {
+        const allowed = await canAccessUpload(filename, { role: 'signed-upload', organizationId: signedAccess.organizationId });
+        if (!allowed) return next(new AppError('No autorizado para acceder a este archivo', 403, 'UPLOAD_FORBIDDEN'));
+      } else {
+        const authHeader = req.headers.authorization;
+        if (!authHeader || !/^Bearer\s+[^\s]+$/i.test(authHeader)) return next(new AppError('No autorizado para acceder a este archivo', 401, 'AUTH_REQUIRED'));
+        let user;
+        try { user = await verifyAccessToken(authHeader.split(/\s+/)[1]); } catch { return next(new AppError('Token invalido o expirado', 401, 'INVALID_TOKEN')); }
+        if (!await canAccessUpload(filename, user)) return next(new AppError('No autorizado para acceder a este archivo', 403, 'UPLOAD_FORBIDDEN'));
       }
     }
 
     const storageProvider = StorageFactory.getInstance();
-    const filePath = filename; // We will pass the full path without the /uploads prefix. Wait, StorageLocalAdapter getStream expects the key relative to uploads for S3 but for local it joins with baseDir.
-
-    try {
-      const stream = await storageProvider.getStream(filePath);
-      
-      // Determine content type based on extension
-      const ext = filename.split('.').pop().toLowerCase();
-      const mimeTypes = {
-        'png': 'image/png',
-        'jpg': 'image/jpeg',
-        'jpeg': 'image/jpeg',
-        'gif': 'image/gif',
-        'webp': 'image/webp',
-        'pdf': 'application/pdf',
-      };
-      
-      const contentType = mimeTypes[ext] || 'application/octet-stream';
-      res.setHeader('Content-Type', contentType);
-      res.setHeader('Cache-Control', 'private, no-store');
-      res.setHeader('X-Content-Type-Options', 'nosniff');
-      
-      // Enforce download for documents and non-public files
-      if (!isPublicLogoOrCover || ['pdf', 'doc', 'docx', 'xls', 'xlsx'].includes(ext) || contentType === 'application/octet-stream') {
-        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-      }
-      
-      // For S3 getObject, the stream is actually an SDK stream which can be piped
-      // For local, it's an fs ReadStream
-      stream.pipe(res);
-    } catch (err) {
-      if (err.name === 'NoSuchKey' || err.message === 'File not found') {
-        throw new AppError('Archivo no encontrado', 404);
-      }
-      throw err;
+    const stream = await storageProvider.getStream(filename);
+    const ext = filename.split('.').pop().toLowerCase();
+    const mimeTypes = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', pdf: 'application/pdf' };
+    const contentType = mimeTypes[ext] || 'application/octet-stream';
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (!isPublicLogoOrCover || ['pdf', 'doc', 'docx', 'xls', 'xlsx'].includes(ext) || contentType === 'application/octet-stream') {
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     }
-
+    stream.pipe(res);
   } catch (error) {
-    next(error);
+    if (error.name === 'NoSuchKey' || error.message === 'File not found') return next(new AppError('Archivo no encontrado', 404));
+    return next(error);
   }
 });
 

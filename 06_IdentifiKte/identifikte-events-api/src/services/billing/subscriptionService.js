@@ -58,7 +58,13 @@ const changePlan = async (organizationId, newPlanId) => {
     const currentSub = currentSubResult.rows[0];
 
     // 2. Get the new plan
-    const newPlanResult = await client.query(`SELECT * FROM plans WHERE id = $1`, [newPlanId]);
+    const newPlanResult = await client.query(
+      `SELECT * FROM plans
+       WHERE id = $1
+         AND COALESCE(is_legacy, FALSE) = FALSE
+         AND plan_code IN ('standard', 'pro', 'enterprise')`,
+      [newPlanId]
+    );
     if (newPlanResult.rows.length === 0) {
       throw new AppError('Plan no encontrado', 404);
     }

@@ -81,14 +81,16 @@ export const canUseEventSection = (user, permission) => {
   return Boolean(user?.permissions && hasPermission(user.permissions, permission));
 };
 
-// Cashless is Enterprise-only. Owners always see it; staff need the cashless.access permission.
+// Cashless/operational tools are Pro and Enterprise. The API remains the source
+// of truth and rejects Standard requests even if a direct URL is used.
 export const canUseCashless = (user, event = null) => {
   if (!user) return false;
   // Superadmin can always see everything
   if (user.accessScope === 'superadmin') return true;
-  // For owners/admins: only if their org has Enterprise plan
+  // For owners/admins: Pro and Enterprise can see the operational section.
   if (user.accessScope === 'admin' || user.role === 'owner') {
-    return user.orgPlanName?.toLowerCase() === 'enterprise';
+    const plan = user.orgPlanName?.toLowerCase();
+    return ['pro', 'enterprise'].includes(plan);
   }
   // Staff: need explicit cashless.access permission AND the org must be Enterprise
   return (

@@ -1,9 +1,19 @@
 const db = require('../config/database');
 const MercadoPagoSaaSAdapter = require('../services/billing/mercadoPagoSaaSAdapter');
 const { logger } = require('../config/logger');
+const { runWithGlobalContext } = require('../middleware/tenantContext');
+const { verifyWebhookSignature } = require('../services/mercadoPagoService');
 
 const saasMercadoPagoWebhook = async (req, res, next) => {
   try {
+    // A global tenant operation is only reachable after provider verification.
+    verifyWebhookSignature(req);
+    // Signed provider callbacks are an explicit internal global operation;
+    // they are not associated with the caller's organization.
+    return await runWithGlobalContext({
+      actor: { type: 'internal_webhook', provider: 'mercadopago', name: 'saas-billing' },
+      reason: 'process-signed-saas-billing-webhook',
+    }, async () => {
     // In a real scenario, we'd verify the MP signature here, just like in paymentController.js
     // For now, we'll process the data assuming it's valid if it comes in the expected format.
 
@@ -88,6 +98,7 @@ const saasMercadoPagoWebhook = async (req, res, next) => {
 
     // MercadoPago webhooks expect a 200 OK fast
     res.status(200).send('OK');
+    });
   } catch (error) {
     logger.error({ err: error }, 'Error en Webhook SaaS de MercadoPago');
     // Still return 200 to prevent MP from retrying continuously on an unrecoverable logic error, 

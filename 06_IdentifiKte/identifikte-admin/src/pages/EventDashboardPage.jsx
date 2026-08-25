@@ -22,6 +22,12 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { StatStrip } from '../components/ui/StatStrip';
 import { PageHeader } from '../components/ui/PageHeader';
 import { FilterDrawer, FilterChip } from '../components/ui/FilterDrawer';
+import {
+  filterRegistrationsByAddon,
+  getAddonFilterOptions,
+  getPaymentRate,
+  getStatusLabel,
+} from '../utils/eventDashboardFilters';
 
 const PAY_STATUS = {
   paid:    { label: 'Pagado',   variant: 'success' },
@@ -80,6 +86,8 @@ export default function EventDashboardPage() {
 
   // Extract filterable addon fields (select/radio with options, checkbox with price/limit)
   const addonFilterOptions = useMemo(() => {
+    return getAddonFilterOptions(event?.registration_form_schema);
+    /*
     if (!event?.registration_form_schema) return [];
     const schema = event.registration_form_schema;
     let fields = [];
@@ -110,10 +118,13 @@ export default function EventDashboardPage() {
       }
     }
     return opts;
+    */
   }, [event?.registration_form_schema]);
 
   // Filter registrations by selected addon option
   const filteredRegistrations = useMemo(() => {
+    return filterRegistrationsByAddon(registrations, filterAddon);
+    /*
     if (!filterAddon) return registrations;
     const sepIdx = filterAddon.indexOf('::');
     if (sepIdx === -1) return registrations;
@@ -127,6 +138,7 @@ export default function EventDashboardPage() {
       }
       return String(ad[key] || '') === value;
     });
+    */
   }, [registrations, filterAddon]);
 
   const rowVirtualizer = useVirtualizer({
@@ -313,17 +325,7 @@ export default function EventDashboardPage() {
     }
   };
 
-  const payRate = stats
-    ? Math.round((parseInt(stats.paid) / Math.max(parseInt(stats.total), 1)) * 100)
-    : 0;
-
-  const getStatusLabel = (val) => {
-    if (val === 'paid') return 'Pagados';
-    if (val === 'pending') return 'Pendientes';
-    if (val === 'failed') return 'Fallidos';
-    if (val === 'manual_approved') return 'Aprobados manuales';
-    return 'Todos';
-  };
+  const payRate = getPaymentRate(stats);
 
   const activeAddonLabel = addonFilterOptions.find(o => o.filterKey === filterAddon)?.label;
 
@@ -395,7 +397,7 @@ export default function EventDashboardPage() {
           <StatStrip
             className="mb-8"
             items={[
-              { label: 'Total', value: stats.total, icon: Users, color: 'default' },
+              { label: 'Vendidas', value: stats.sold ?? stats.paid ?? stats.total, icon: Users, color: 'default' },
               ...(Number(stats.event_price) > 0 ? [
                 { label: 'Pagados', value: stats.paid, icon: CheckCircle, color: 'success' },
                 { label: 'Pendientes', value: stats.pending, icon: Clock, color: 'warning' },
@@ -403,6 +405,8 @@ export default function EventDashboardPage() {
                 { label: 'Tasa de pago', value: `${payRate}%`, color: 'success' },
               ] : []),
               { label: 'Presentes', value: stats.checked_in, icon: CheckCircle, color: 'info' },
+              { label: 'Pendientes de ingreso', value: stats.pending_checkin ?? Math.max(Number(stats.paid || 0) - Number(stats.checked_in || 0), 0), icon: Clock, color: 'warning' },
+              ...(Number(stats.capacity) > 0 ? [{ label: 'Capacidad', value: `${stats.paid ?? stats.sold ?? 0}/${stats.capacity}`, icon: Users, color: 'default' }] : []),
             ]}
           />
         )}

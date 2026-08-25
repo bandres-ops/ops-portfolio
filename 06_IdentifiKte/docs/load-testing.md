@@ -1,43 +1,38 @@
-# Load Testing con k6 🚀
+# Pruebas de carga de IdentifiKTe
 
-El proyecto incorpora una suite completa de pruebas de rendimiento escrita para **k6** de Grafana.
-Se divide en diferentes *flujos críticos de negocio* y permite someter el sistema a distintos *escenarios de carga*.
+Los escenarios están en `performance/load-test.js` y usan k6 local. Todos
+rechazan URLs con apariencia de producción por defecto.
 
-## Estructura
+## Escenarios
 
-- `performance/config.js`: Define métricas de aceptación (p95 < 500ms, fallos < 1%) y los 5 perfiles de carga (smoke, load, stress, spike, soak).
-- `performance/utils.js`: Helpers comunes (HTTP Headers, lógica de login repetitiva).
-- `performance/flows/`: 
-  - `auth.js`: Rotación de JWT, Login.
-  - `admin.js`: Paginación y reportes de dashboard pesados.
-  - `attendee.js`: Flujo más importante de Venta Pública (Altísima concurrencia).
-  - `staff.js`: Disparo simultáneo de múltiples escaneos QR físicos.
+`public-page`, `registration`, `checkout`, `scanner`, `dashboard`, `gps` y
+`websocket`. El checkout usa la rama existente de pago manual como frontera
+controlada: prueba la lógica interna de checkout sin llamar a Mercado Pago.
 
-## Ejecución Local
+Perfiles progresivos: `smoke`, `small`, `medium` y `large`. Los VUs son
+concurrencia, no cantidad de asistentes. La capacidad para 1.000/10.000
+asistentes requiere además cargar un fixture con ese volumen y medir las
+operaciones de evento correspondientes.
 
-1. Asegúrate de tener k6 instalado:
-   - Mac: `brew install k6`
-   - Linux: `sudo apt-get install k6`
-   - Windows: `winget install k6`
+Ejemplo seguro contra un entorno local:
 
-2. Asegúrate de tener la API corriendo localmente (`npm run dev` o vía Docker).
+```powershell
+$env:API_URL='http://127.0.0.1:5000'
+k6 run --env SCENARIO=public-page --env PROFILE=small performance/load-test.js
+k6 run --env SCENARIO=registration --env PROFILE=small performance/load-test.js
+k6 run --env SCENARIO=checkout --env PROFILE=small performance/load-test.js
+k6 run --env SCENARIO=scanner --env PROFILE=medium --env ACCESS_TOKEN='TEST_TOKEN' --env EVENT_ID='TEST_EVENT' --env VALID_QR='TEST_QR' performance/load-test.js
+k6 run --env SCENARIO=dashboard --env PROFILE=small --env ACCESS_TOKEN='TEST_TOKEN' performance/load-test.js
+k6 run --env SCENARIO=gps --env PROFILE=medium --env ACCESS_TOKEN='TEST_TOKEN' --env EVENT_ID='TEST_EVENT' performance/load-test.js
+k6 run --env SCENARIO=websocket --env PROFILE=large --env ACCESS_TOKEN='TEST_TOKEN' --env EVENT_ID='TEST_EVENT' performance/load-test.js
+```
 
-3. Ejecuta un Smoke Test (1 virtual user, para validar que el script no esté roto):
-   ```bash
-   k6 run performance/flows/attendee.js -e SCENARIO=smoke
-   ```
+Durante la prueba, ejecutar `node performance/collect-load-metrics.js` en
+paralelo. El API ya expone CPU, RSS y contadores HTTP en `/metrics`; el
+collector agrega conexiones/transacciones de PostgreSQL, actividad de queries
+y estadísticas de Redis cuando se proporcionan `LOAD_TEST_DATABASE_URL` y
+`LOAD_TEST_REDIS_URL` del entorno de test. Nunca usar credenciales productivas.
 
-4. Para simular un Spike (pico de ventas masivas que estresará PostgreSQL y el Node Event Loop):
-   ```bash
-   k6 run performance/flows/attendee.js -e SCENARIO=spike
-   ```
-
-> [!CAUTION]
-> **NUNCA apuntes un Spike, Stress o Soak Test a Producción.** Esto degradará el servicio para clientes reales o disparará alarmas de AWS/Cloudflare considerándolo un ataque DDoS.
-
-## Interpretación de Resultados
-
-Cuando k6 termina, imprimirá un reporte. Presta atención a estas métricas:
-- `http_req_duration`: Verás la media, el p95 y p99. Queremos `p95 < 500ms`.
-- `http_req_failed`: Si esto supera 1%, hubo un cuello de botella grave (ej. el pool de base de datos colapsó y devolvió errores 500 o Redis aplicó Rate Limiting).
-- `http_reqs`: Cantidad total de peticiones logradas, que se traduce en *Throughput*.
+Cada ejecución k6 entrega p50/p95/p99 de `http_req_duration` y de las métricas
+de operación, error rate y throughput. No se deben interpretar resultados de
+capacidad si el API, DB, Redis o fixtures no están realmente disponibles.

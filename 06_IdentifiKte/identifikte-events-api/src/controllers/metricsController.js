@@ -2,6 +2,7 @@ const db = require('../config/database');
 const { getMetricsJSON } = require('../observability/metrics');
 const { tenantStore } = require('../middleware/tenantContext');
 const { AppError } = require('../middleware/errorHandler');
+const { paidRegistration, grossTicketValue } = require('../services/metricsDefinitions');
 
 const getSuperAdminDashboard = async (req, res, next) => {
   try {
@@ -9,7 +10,7 @@ const getSuperAdminDashboard = async (req, res, next) => {
     const [users, events, revenue, emails, orgs] = await Promise.all([
       db.query('SELECT COUNT(*) as total FROM users'),
       db.query('SELECT COUNT(*) as total FROM events'),
-      db.query("SELECT COALESCE(SUM(ticket_price), 0) as total FROM registrations WHERE payment_status = 'paid'"),
+      db.query(`SELECT COALESCE(SUM(${grossTicketValue()}), 0) as total FROM registrations r WHERE ${paidRegistration()}`),
       db.query('SELECT COUNT(*) as total FROM email_logs'),
       db.query("SELECT COUNT(*) as total FROM organizations WHERE deleted_at IS NULL AND name != 'Default Organization'"),
     ]);
@@ -54,7 +55,7 @@ const getOrganizationDashboard = async (req, res, next) => {
         WHERE organization_id = $1
       `, [organizationId]),
       db.query('SELECT COUNT(*) as total FROM events WHERE organization_id = $1', [organizationId]),
-      db.query("SELECT COALESCE(SUM(ticket_price), 0) as total FROM registrations WHERE payment_status = 'paid' AND event_id IN (SELECT id FROM events WHERE organization_id = $1)", [organizationId]),
+      db.query(`SELECT COALESCE(SUM(${grossTicketValue()}), 0) as total FROM registrations r WHERE ${paidRegistration()} AND event_id IN (SELECT id FROM events WHERE organization_id = $1)`, [organizationId]),
       db.query('SELECT COUNT(*) as total FROM email_logs WHERE organization_id = $1', [organizationId]),
     ]);
 

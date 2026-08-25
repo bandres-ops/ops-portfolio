@@ -1,0 +1,2 @@
+-- Intentionally a no-op. Removing entitlement keys could erase explicit
+-- Enterprise overrides; the resolver remains backward-compatible instead.

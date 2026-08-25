@@ -6,7 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import './setup.js';
 import { createRequire } from 'node:module';
 import app from '../../src/app.js';
-import db from '../../src/config/database.js';
+import db from './testDatabase.js';
 import helpers from './helpers.js';
 
 const require = createRequire(import.meta.url);
@@ -185,7 +185,7 @@ describe('Boot hardening', () => {
       PORT: process.env.PORT || '3000',
       DATABASE_URL:
         process.env.TEST_DATABASE_URL ||
-        'postgresql://postgres:postgres@127.0.0.1:5432/identifikte_test',
+        'postgresql://testuser:testpassword@127.0.0.1:5433/identifikte_test',
       JWT_SECRET: process.env.TEST_JWT_SECRET || 'test-jwt-secret',
       JWT_REFRESH_SECRET: process.env.TEST_JWT_REFRESH_SECRET || 'test-refresh-secret',
       FRONTEND_URL: process.env.TEST_FRONTEND_URL || 'http://localhost:5173',

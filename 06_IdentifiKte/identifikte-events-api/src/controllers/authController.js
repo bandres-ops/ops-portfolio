@@ -16,7 +16,7 @@ const {
   revokeAllSessionsForUser,
   REFRESH_TOKEN_TTL_SECONDS,
 } = require('../services/refreshSessionStore');
-const { runWithTenantContext } = require('../middleware/tenantContext');
+const { runWithGlobalContext } = require('../middleware/tenantContext');
 const { authenticator } = require('otplib');
 const { decryptData } = require('../utils/crypto');
 const { JWT_SECRET } = require('../config/env');
@@ -26,7 +26,17 @@ const REFRESH_COOKIE_NAME = 'identifikte_refresh_token';
 const PASSWORD_RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
 
 
-const isBcryptHash = (stored) => typeof stored === 'string' && stored.startsWith('$2');
+const BCRYPT_HASH_RE = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
+const isBcryptHash = (stored) => typeof stored === 'string' && BCRYPT_HASH_RE.test(stored);
+
+const classifyLegacyPasswordHash = (stored) => {
+  if (typeof stored !== 'string' || !stored) return 'missing';
+  if (/^[a-f0-9]{32}$/i.test(stored)) return 'md5';
+  if (/^[a-f0-9]{64}$/i.test(stored)) return 'sha256';
+  if (/^[^:]+:[a-f0-9]{64}$/i.test(stored)) return 'hmac-sha256';
+  if (stored.startsWith('$2')) return 'invalid-bcrypt';
+  return 'plaintext-or-unknown';
+};
 const getScopedEventId = (user) => user.staff_event_id || user.admin_event_id || null;
 
 const buildSessionUser = async (user) => {
@@ -142,7 +152,7 @@ const fetchSessionUserByEmail = async (email) => {
        LIMIT 1) AS admin_event_id,
       o.branding as org_branding,
       o.name as org_name,
-      p.name as org_plan_name,
+      COALESCE(p.name, active_plan.name) as org_plan_name,
       u.onboarding_started_at, u.onboarding_completed_at, u.onboarding_current_step,
       u.onboarding_completed_steps, u.onboarding_dismissed, u.onboarding_dont_show_again,
       u.onboarding_last_seen_version
@@ -150,6 +160,7 @@ const fetchSessionUserByEmail = async (email) => {
      LEFT JOIN organizations o ON u.organization_id = o.id
      LEFT JOIN subscriptions sub ON sub.organization_id = o.id AND sub.status = 'active'
      LEFT JOIN plans p ON p.id = sub.plan_id
+     LEFT JOIN plans active_plan ON active_plan.id = o.active_plan_id
      WHERE u.email = $1 AND u.status = 'active'
      LIMIT 1`,
     [email.toLowerCase()]
@@ -173,7 +184,7 @@ const fetchSessionUserById = async (id) => {
        LIMIT 1) AS admin_event_id,
       o.branding as org_branding,
       o.name as org_name,
-      p.name as org_plan_name,
+      COALESCE(p.name, active_plan.name) as org_plan_name,
       u.onboarding_started_at, u.onboarding_completed_at, u.onboarding_current_step,
       u.onboarding_completed_steps, u.onboarding_dismissed, u.onboarding_dont_show_again,
       u.onboarding_last_seen_version
@@ -181,6 +192,7 @@ const fetchSessionUserById = async (id) => {
      LEFT JOIN organizations o ON u.organization_id = o.id
      LEFT JOIN subscriptions sub ON sub.organization_id = o.id AND sub.status = 'active'
      LEFT JOIN plans p ON p.id = sub.plan_id
+     LEFT JOIN plans active_plan ON active_plan.id = o.active_plan_id
      WHERE u.id = $1 AND u.status = 'active'
      LIMIT 1`,
     [id]
@@ -209,45 +221,33 @@ const hashPassword = async (password) => {
 
 const verifyPassword = async (password, stored) => {
   if (!stored) {
-    return { valid: false, needsRehash: false };
+    return { valid: false, needsRehash: false, needsPasswordReset: true, hashType: 'missing' };
   }
 
   if (isBcryptHash(stored)) {
     return {
       valid: await bcrypt.compare(password, stored),
       needsRehash: false,
+      needsPasswordReset: false,
+      hashType: 'bcrypt',
     };
   }
 
-  // Legacy support for existing HMAC-SHA256 hashes stored as "salt:hash".
-  const parts = stored.split(':');
-  if (parts.length === 2 && parts[0] && parts[1]) {
-    const inputHash = crypto.createHmac('sha256', parts[0]).update(password).digest('hex');
-    if (inputHash === parts[1]) return { valid: true, needsRehash: true };
-  }
-
-  // Fallback: Raw sha256
-  if (crypto.createHash('sha256').update(password).digest('hex') === stored) {
-    return { valid: true, needsRehash: true };
-  }
-
-  // Fallback: md5
-  if (crypto.createHash('md5').update(password).digest('hex') === stored) {
-    return { valid: true, needsRehash: true };
-  }
-
-  // Fallback: Plain text
-  if (password === stored) {
-    return { valid: true, needsRehash: true };
-  }
-
-  return { valid: false, needsRehash: false };
+  // Legacy hashes are deliberately never verified or upgraded in-place.
+  // Without the original password in plaintext, migration cannot be done
+  // safely. The account must use the password-reset flow instead.
+  return {
+    valid: false,
+    needsRehash: false,
+    needsPasswordReset: true,
+    hashType: classifyLegacyPasswordHash(stored),
+  };
 };
 
 const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex');
 
 const login = async (req, res, next) => {
-  runWithTenantContext({ bypassRLS: true }, async () => {
+  runWithGlobalContext({ actor: { type: 'system_auth' }, reason: 'password-login-lookup' }, async () => {
     try {
       let { email, password } = req.body;
       if (email) email = email.trim();
@@ -263,6 +263,13 @@ const login = async (req, res, next) => {
     }
 
     const passwordCheck = await verifyPassword(password, user.password_hash);
+    if (passwordCheck.needsPasswordReset) {
+      throw new AppError(
+        'Por seguridad, necesitás restablecer tu contraseña antes de iniciar sesión.',
+        403,
+        'PASSWORD_RESET_REQUIRED'
+      );
+    }
     if (!passwordCheck.valid) {
       throw new AppError('Email o contrasena incorrecta', 401, 'INVALID_CREDENTIALS');
     }
@@ -282,12 +289,6 @@ const login = async (req, res, next) => {
         success: true,
         data: { mfaRequired: true, challengeToken }
       });
-    }
-
-    // Rehash legacy passwords on successful login.
-    if (passwordCheck.needsRehash) {
-      const passwordHash = await hashPassword(password);
-      await db.query(`UPDATE users SET password_hash = $1 WHERE id = $2`, [passwordHash, user.id]);
     }
 
     // Update last login
@@ -318,7 +319,7 @@ const login = async (req, res, next) => {
 };
 
 const verifyMfaLogin = async (req, res, next) => {
-  runWithTenantContext({ bypassRLS: true }, async () => {
+  runWithGlobalContext({ actor: { type: 'system_auth' }, reason: 'password-reset-request' }, async () => {
     try {
       const { challengeToken, code } = req.body;
       if (!challengeToken || !code) {
@@ -374,7 +375,7 @@ const verifyMfaLogin = async (req, res, next) => {
 };
 
 const verifyMfaRecovery = async (req, res, next) => {
-  runWithTenantContext({ bypassRLS: true }, async () => {
+  runWithGlobalContext({ actor: { type: 'system_auth' }, reason: 'password-reset-token-lookup' }, async () => {
     try {
       const { challengeToken, recoveryCode } = req.body;
       if (!challengeToken || !recoveryCode) {
@@ -437,7 +438,7 @@ const verifyMfaRecovery = async (req, res, next) => {
 
 const requestPasswordReset = async (req, res, next) => {
   try {
-    await runWithTenantContext({ bypassRLS: true }, async () => {
+    await runWithGlobalContext({ actor: { type: 'system_auth' }, reason: 'password-reset-transaction' }, async () => {
       const client = await db.pool.connect();
       try {
         const email = String(req.body?.email || '').trim().toLowerCase();
@@ -503,7 +504,7 @@ const requestPasswordReset = async (req, res, next) => {
 
 const confirmPasswordReset = async (req, res, next) => {
   try {
-    await runWithTenantContext({ bypassRLS: true }, async () => {
+    await runWithGlobalContext({ actor: { type: 'system_auth' }, reason: 'password-change-transaction' }, async () => {
       const client = await db.pool.connect();
       try {
         const token = String(req.body?.token || '').trim();
@@ -594,7 +595,7 @@ const confirmPasswordReset = async (req, res, next) => {
 };
 
 const refresh = async (req, res, next) => {
-  runWithTenantContext({ bypassRLS: true }, async () => {
+  runWithGlobalContext({ actor: { type: 'system_auth' }, reason: 'refresh-session-lookup' }, async () => {
     try {
       const refreshToken = getRefreshTokenFromRequest(req);
     if (!refreshToken) throw new AppError('Refresh token requerido', 400, 'MISSING_TOKEN');
@@ -942,6 +943,7 @@ module.exports = {
   requestPasswordReset,
   confirmPasswordReset,
   createUser,
+  BCRYPT_ROUNDS,
   hashPassword,
   acceptTerms,
   updateOnboardingState,

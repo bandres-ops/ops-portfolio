@@ -1,12 +1,20 @@
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
 
+const CUSTOMER_PLAN_CODES = Object.freeze(['standard', 'pro', 'enterprise']);
+
 /**
  * Obtener todos los planes del SaaS
  */
 const getPlans = async (req, res, next) => {
   try {
-    const result = await db.query('SELECT * FROM plans ORDER BY COALESCE(monthly_price, 0) ASC, price ASC');
+    // Legacy plans remain queryable by internal tooling, but are not offered to new customers.
+    const result = await db.query(`
+      SELECT * FROM plans
+      WHERE COALESCE(is_legacy, FALSE) = FALSE
+        AND plan_code IN ('standard', 'pro', 'enterprise')
+      ORDER BY COALESCE(monthly_price, 0) ASC, price ASC
+    `);
     res.json({ data: result.rows });
   } catch (error) {
     next(error);
@@ -22,6 +30,10 @@ const createPlan = async (req, res, next) => {
     
     if (!name || !limits || price === undefined) {
       throw new AppError('Datos incompletos para crear el plan', 400);
+    }
+    const normalizedName = String(name).trim().toLowerCase();
+    if (!CUSTOMER_PLAN_CODES.includes(normalizedName)) {
+      throw new AppError('Solo pueden crearse los planes Standard, Pro o Enterprise. Starter y Business son legacy.', 400, 'PLAN_NOT_AVAILABLE_FOR_NEW_CUSTOMERS');
     }
 
     const result = await db.query(

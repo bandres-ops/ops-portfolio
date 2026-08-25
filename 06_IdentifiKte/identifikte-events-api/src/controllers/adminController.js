@@ -6,6 +6,26 @@ const { registrationSortFields } = require('../validation/requestSchemas');
 const { ensureRegistrationQrCode } = require('../services/registrationQrCode');
 const { queueRegistrationQrEmail } = require('../services/registrationEmail');
 const { verifyQrPayload } = require('../services/qrCrypto');
+const {
+  paidRegistration,
+  soldTicket,
+  grossTicketValue,
+  buyerTotal,
+  identifiKteRevenue,
+} = require('../services/metricsDefinitions');
+const {
+  recordManualPaymentApproval,
+  recordCancellation,
+} = require('../services/financialLedgerService');
+const { createManualRegistration } = require('../services/manualRegistrationService');
+const { assertManualOperationsAllowed } = require('../services/emergencyControlService');
+const { getEventAdvancedAnalytics } = require('../services/advancedAnalyticsService');
+const {
+  getCheckpoints: getEventCheckpointsData,
+  updateCheckpoints: updateEventCheckpointsData,
+  getSettings: getEventSettingsData,
+  updateSettings: updateEventSettingsData,
+} = require('../services/eventSettingsService');
 
 const registrationSortColumns = registrationSortFields.reduce((acc, field) => {
   acc[field] = field;
@@ -34,6 +54,38 @@ const buildEventFromRegistrationRow = (row) => ({
   location: row.event_location,
   settings: row.event_settings,
 });
+
+// POST /api/events/:eventId/registrations/manual
+const createManualRegistrationController = async (req, res, next) => {
+  const client = await db.pool.connect();
+  try {
+    const organizationId = req.user?.organizationId || req.eventAccess?.organizationId;
+    const result = await createManualRegistration({
+      client,
+      eventId: req.params.eventId,
+      organizationId,
+      actorId: req.user.id,
+      input: req.body,
+      event: req.event,
+    });
+    req.auditEntityId = result.registration.id;
+    req.auditDetails = {
+      source: result.registration.registration_source,
+      payment_method: result.registration.payment_method,
+      reason: result.registration.manual_reason,
+      amount: result.registration.buyer_total,
+      classification: req.body.classification,
+    };
+    return res.status(201).json({ success: true, data: { ...result, source: result.registration.registration_source } });
+  } catch (error) {
+    if (error?.message?.includes('SOLD_OUT_TRIGGER')) {
+      return next(new AppError('No hay cupos disponibles. El evento está lleno.', 409, 'SOLD_OUT'));
+    }
+    return next(error);
+  } finally {
+    client.release();
+  }
+};
 
 // GET /api/events/:eventId/registrations
 const getRegistrations = async (req, res, next) => {
@@ -139,7 +191,10 @@ const markPaid = async (req, res, next) => {
     const result = await client.query(
       `UPDATE registrations
        SET payment_status = 'paid', paid_at = NOW(), notes = COALESCE($1, notes), updated_at = NOW(),
-           approved_by = $4, approved_at = NOW()
+           approved_by = $4, approved_at = NOW(), registration_source = COALESCE(registration_source, 'manual'),
+           payment_method = COALESCE(payment_method, 'other'), manual_reason = COALESCE(manual_reason, 'OTRO'),
+           manual_created_by = COALESCE(manual_created_by, $4), manual_created_at = COALESCE(manual_created_at, NOW()),
+           payment_provider = 'manual'
        WHERE id = $2 AND event_id = $3
        RETURNING *`,
       [notes, regId, eventId, req.user.id]
@@ -171,6 +226,18 @@ const markPaid = async (req, res, next) => {
       );
       qrEmailQueued = true;
     }
+
+    await assertManualOperationsAllowed(client, {
+      organizationId: currentRegistration.organization_id,
+      eventId,
+    });
+
+    await recordManualPaymentApproval({
+      registration: paidRegistration,
+      event: req.event || buildEventFromRegistrationRow(currentRegistration),
+      actorId: req.user?.id,
+      client,
+    });
 
     await client.query('COMMIT');
 
@@ -348,24 +415,29 @@ const scanRegistration = async (req, res, next) => {
       RETURNING id, full_name, email, ticket_type, ticket_price, payment_status, checked_in, checked_in_at, additional_data
     `;
 
-    const updateResult = await db.pool.query(
-      updateQuery,
-      [eventId, targetRegistrationId]
-    );
+    const registration = await db.withTransaction(async (client) => {
+      const updateResult = await client.query(
+        updateQuery,
+        [eventId, targetRegistrationId]
+      );
 
-    if (updateResult.rows.length > 0) {
-      const registration = updateResult.rows[0];
+      if (updateResult.rows.length === 0) return null;
 
-      // Insertar el scan log (optimista, no requiere transacción si falla el insert no invalida la entrada)
-      await db.pool.query(
+      const updatedRegistration = updateResult.rows[0];
+
+      // El check-in y su scan log se confirman juntos; si falla el log, la transacción revierte ambos.
+      await client.query(
         `
           INSERT INTO scans (event_id, staff_id, registration_id, scanned_at)
           VALUES ($1, $2, $3, NOW())
         `,
-        [eventId, staffId, registration.id]
-      ).catch(err => {
-        logger.error({ err, registrationId: registration.id }, 'Error insertando scan log, pero checkin fue exitoso');
-      });
+        [eventId, staffId, updatedRegistration.id]
+      );
+
+      return updatedRegistration;
+    });
+
+    if (registration) {
 
       return res.json({
         success: true,
@@ -410,9 +482,9 @@ const scanRegistration = async (req, res, next) => {
         [eventId, targetRegistrationId]
       );
 
-    const registration = checkResult.rows[0];
+    const existingRegistration = checkResult.rows[0];
 
-    if (!registration) {
+    if (!existingRegistration) {
       return res.json({
         success: true,
         data: {
@@ -423,11 +495,11 @@ const scanRegistration = async (req, res, next) => {
       });
     }
 
-    if (registration.payment_status !== 'paid') {
+    if (existingRegistration.payment_status !== 'paid') {
       let statusMessage = 'La inscripcion aun no esta paga';
-      if (registration.payment_status === 'charged_back') {
+      if (existingRegistration.payment_status === 'charged_back') {
         statusMessage = 'El ticket fue anulado por un contracargo fraudulento (chargeback)';
-      } else if (['refunded', 'cancelled'].includes(registration.payment_status)) {
+      } else if (['refunded', 'cancelled'].includes(existingRegistration.payment_status)) {
         statusMessage = 'El ticket fue cancelado o reembolsado';
       }
 
@@ -438,15 +510,15 @@ const scanRegistration = async (req, res, next) => {
           message: statusMessage,
           code: normalizedCode,
           registration: {
-            id: registration.id,
-            full_name: registration.full_name,
-            email: registration.email,
-            ticket_type: registration.ticket_type,
-            ticket_price: registration.ticket_price,
-            payment_status: registration.payment_status,
-            checked_in: registration.checked_in,
-            checked_in_at: registration.checked_in_at,
-            additional_data: registration.additional_data,
+            id: existingRegistration.id,
+            full_name: existingRegistration.full_name,
+            email: existingRegistration.email,
+            ticket_type: existingRegistration.ticket_type,
+            ticket_price: existingRegistration.ticket_price,
+            payment_status: existingRegistration.payment_status,
+            checked_in: existingRegistration.checked_in,
+            checked_in_at: existingRegistration.checked_in_at,
+            additional_data: existingRegistration.additional_data,
           },
           event: {
             id: eventRow.id,
@@ -465,7 +537,7 @@ const scanRegistration = async (req, res, next) => {
       });
     }
 
-    if (registration.checked_in) {
+    if (existingRegistration.checked_in) {
       return res.json({
         success: true,
         data: {
@@ -473,15 +545,15 @@ const scanRegistration = async (req, res, next) => {
           message: 'El QR ya fue utilizado',
           code: normalizedCode,
           registration: {
-            id: registration.id,
-            full_name: registration.full_name,
-            email: registration.email,
-            ticket_type: registration.ticket_type,
-            ticket_price: registration.ticket_price,
-            payment_status: registration.payment_status,
+            id: existingRegistration.id,
+            full_name: existingRegistration.full_name,
+            email: existingRegistration.email,
+            ticket_type: existingRegistration.ticket_type,
+            ticket_price: existingRegistration.ticket_price,
+            payment_status: existingRegistration.payment_status,
             checked_in: true,
-            checked_in_at: registration.checked_in_at,
-            additional_data: registration.additional_data,
+            checked_in_at: existingRegistration.checked_in_at,
+            additional_data: existingRegistration.additional_data,
           },
         },
       });
@@ -513,7 +585,11 @@ const cancelRegistration = async (req, res, next) => {
     
     // Lock ticket for update
     const ticketResult = await client.query(
-      `SELECT id, checked_in, payment_status FROM registrations WHERE id = $1 AND event_id = $2 FOR UPDATE`,
+      `SELECT r.*, e.organization_id AS event_organization_id
+       FROM registrations r
+       INNER JOIN events e ON e.id = r.event_id
+       WHERE r.id = $1 AND r.event_id = $2
+       FOR UPDATE`,
       [regId, eventId]
     );
     
@@ -536,6 +612,12 @@ const cancelRegistration = async (req, res, next) => {
       `UPDATE registrations SET payment_status = 'refunded', updated_at = NOW() WHERE id = $1`,
       [regId]
     );
+
+    await recordCancellation({
+      registration: ticket,
+      event: { id: eventId, organization_id: ticket.event_organization_id },
+      client,
+    });
     
     await client.query('COMMIT');
     res.json({ success: true, message: 'Inscripcion cancelada' });
@@ -571,16 +653,44 @@ const getEventStats = async (req, res, next) => {
     const result = await db.query(
       `SELECT
         COUNT(*) AS total,
-        COUNT(*) FILTER (WHERE payment_status = 'paid') AS paid,
+        COUNT(*) FILTER (WHERE ${paidRegistration()}) AS paid,
+        COUNT(*) FILTER (WHERE ${soldTicket()}) AS sold,
         COUNT(*) FILTER (WHERE payment_status = 'pending') AS pending,
         COUNT(*) FILTER (WHERE payment_status = 'failed') AS failed,
+        COUNT(*) FILTER (WHERE payment_status = 'refunded') AS refunded,
+        COUNT(*) FILTER (WHERE payment_status IN ('cancelled', 'canceled')) AS cancelled,
+        COUNT(*) FILTER (WHERE payment_status IN ('chargeback', 'charged_back')) AS chargeback,
         COUNT(*) FILTER (WHERE checked_in = true) AS checked_in,
-        COALESCE(SUM(ticket_price) FILTER (WHERE payment_status = 'paid'), 0) AS revenue,
+        COUNT(*) FILTER (WHERE payment_status = 'paid' AND checked_in = false) AS pending_checkin,
+        COALESCE(SUM(${grossTicketValue()}) FILTER (WHERE ${paidRegistration()}), 0) AS revenue,
+        COALESCE(SUM(${grossTicketValue()}) FILTER (WHERE ${paidRegistration()}), 0) AS gross_ticket_value,
+        COALESCE(SUM(${buyerTotal()}) FILTER (WHERE ${paidRegistration()}), 0) AS buyer_total,
+        COALESCE(SUM(${identifiKteRevenue()}) FILTER (WHERE ${paidRegistration()}), 0) AS identifikte_revenue,
+        COUNT(*) FILTER (WHERE ${paidRegistration()} AND checked_in = false) AS absent,
+        (SELECT COALESCE(NULLIF(settings->>'capacity', '')::integer, 0) FROM events WHERE id = $1) AS capacity,
+        (SELECT COUNT(*) FROM scans WHERE event_id = $1) AS scanner_activity,
+        (SELECT COALESCE(SUM(times_used), 0) FROM event_coupons WHERE event_id = $1) AS coupons_used,
+        (SELECT COALESCE(jsonb_object_agg(ticket_type, sold_count), '{}'::jsonb)
+           FROM (
+             SELECT ticket_type, COUNT(*) AS sold_count
+             FROM registrations r
+             WHERE event_id = $1 AND ${soldTicket()}
+             GROUP BY ticket_type
+           ) sales_by_type) AS sales_by_ticket_type,
         (SELECT (settings->>'price')::numeric FROM events WHERE id = $1) AS event_price
-       FROM registrations WHERE event_id = $1`,
+       FROM registrations r WHERE event_id = $1`,
       [eventId]
     );
     res.json({ success: true, data: result.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getAdvancedEventAnalytics = async (req, res, next) => {
+  try {
+    const data = await getEventAdvancedAnalytics(req.params.eventId);
+    res.json({ success: true, data });
   } catch (err) {
     next(err);
   }
@@ -590,17 +700,8 @@ const getEventStats = async (req, res, next) => {
 const getEventCheckpoints = async (req, res, next) => {
   try {
     const { eventId } = req.params;
-    const result = await db.query(
-      `SELECT COALESCE(settings->'checkpoints', '[]'::jsonb) AS checkpoints
-       FROM events WHERE id = $1`,
-      [eventId]
-    );
-
-    if (result.rows.length === 0) {
-      throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
-    }
-
-    res.json({ success: true, data: { checkpoints: result.rows[0].checkpoints } });
+    const event = await getEventCheckpointsData(db, eventId);
+    res.json({ success: true, data: { checkpoints: event.checkpoints } });
   } catch (err) {
     next(err);
   }
@@ -610,36 +711,8 @@ const getEventCheckpoints = async (req, res, next) => {
 const updateEventCheckpoints = async (req, res, next) => {
   try {
     const { eventId } = req.params;
-    const { checkpoints } = req.body;
-
-    if (!Array.isArray(checkpoints)) {
-      throw new AppError('Checkpoints debe ser un array', 400, 'VALIDATION_ERROR');
-    }
-
-    // Valido estructura minima
-    const validCheckpoints = checkpoints.map(c => ({
-      id: c.id,
-      name: c.name || 'Sin nombre',
-      description: c.description || '',
-      lat: Number(c.lat) || 0,
-      lng: Number(c.lng) || 0,
-      radius: Number(c.radius) || 50
-    }));
-
-    const result = await db.query(
-      `UPDATE events
-       SET settings = jsonb_set(COALESCE(settings, '{}'::jsonb), '{checkpoints}', $1::jsonb),
-           updated_at = NOW()
-       WHERE id = $2
-       RETURNING settings->'checkpoints' AS checkpoints`,
-      [JSON.stringify(validCheckpoints), eventId]
-    );
-
-    if (result.rows.length === 0) {
-      throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
-    }
-
-    res.json({ success: true, data: { checkpoints: result.rows[0].checkpoints } });
+    const event = await updateEventCheckpointsData(db, eventId, req.body.checkpoints);
+    res.json({ success: true, data: { checkpoints: event.checkpoints } });
   } catch (err) {
     next(err);
   }
@@ -648,19 +721,11 @@ const updateEventCheckpoints = async (req, res, next) => {
 const getEventSettings = async (req, res, next) => {
   try {
     const { eventId } = req.params;
-    const result = await db.query(
-      `SELECT name, COALESCE(settings, '{}'::jsonb) AS settings FROM events WHERE id = $1`,
-      [eventId]
-    );
-
-    if (result.rows.length === 0) {
-      throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
-    }
-
+    const event = await getEventSettingsData(db, eventId);
     res.json({
       success: true,
       data: {
-        event: result.rows[0]
+        event,
       }
     });
   } catch (err) {
@@ -671,34 +736,11 @@ const getEventSettings = async (req, res, next) => {
 const updateEventSettings = async (req, res, next) => {
   try {
     const { eventId } = req.params;
-    const settingsUpdate = req.body.settings || {};
-
-    const ALLOWED_KEYS = ['capacity', 'qr_secret', 'email_sender', 'coverUrl', 'payment_methods', 'allow_offline_payments', 'logo_url', 'whatsapp_enabled'];
-    const sanitizedSettings = {};
-    
-    for (const key of ALLOWED_KEYS) {
-      if (settingsUpdate[key] !== undefined) {
-        sanitizedSettings[key] = settingsUpdate[key];
-      }
-    }
-
-    const existing = await db.query(`SELECT * FROM events WHERE id = $1`, [eventId]);
-    if (existing.rows.length === 0) throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
-    const existingEvent = existing.rows[0];
-
-    const { rows } = await db.query(
-      `
-      UPDATE events
-      SET settings = COALESCE(settings, '{}'::jsonb) || $1::jsonb, updated_at = NOW()
-      WHERE id = $2
-      RETURNING *
-      `,
-      [JSON.stringify(sanitizedSettings), eventId]
+    const { existingEvent, event } = await updateEventSettingsData(
+      db,
+      eventId,
+      req.body.settings || {}
     );
-
-    if (rows.length === 0) {
-      throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
-    }
 
     const { calculateDiff } = require('../utils/auditUtils');
     const diffConfig = [
@@ -706,12 +748,12 @@ const updateEventSettings = async (req, res, next) => {
     ];
 
     req.auditDetails = {
-      changed_fields: calculateDiff(existingEvent, rows[0], diffConfig),
+      changed_fields: calculateDiff(existingEvent, event, diffConfig),
     };
 
     res.json({
       success: true,
-      data: rows[0],
+      data: event,
     });
   } catch (err) {
     next(err);
@@ -724,7 +766,18 @@ const uploadEventLogo = async (req, res, next) => {
       throw new AppError('No se proporcionó ningún archivo', 400, 'BAD_REQUEST');
     }
 
-    // publicUrl is set by the uploadToCloud middleware using the adapter's getPublicUrl()
+    const { createStoredFile, CLASSIFICATIONS } = require('../services/storedFileService');
+    await createStoredFile({
+      organizationId: req.user.organizationId,
+      eventId: req.params.eventId,
+      storageProvider: req.file.storageProvider || (process.env.STORAGE_PROVIDER || 'local').toLowerCase(),
+      objectKey: req.file.storageKey,
+      classification: CLASSIFICATIONS.PUBLIC_ASSET,
+      mimeType: req.file.mimetype,
+      sizeBytes: req.file.size,
+      createdBy: req.user.id,
+    });
+
     const fileUrl = req.file.publicUrl || `/uploads/${req.file.filename}`;
     
     res.json({
@@ -838,7 +891,8 @@ const rejectRegistration = async (req, res, next) => {
       throw new AppError('Inscripcion no encontrada', 404, 'NOT_FOUND');
     }
 
-    await auditAction(req, 'reject_registration', 'registrations', result.rows[0].id, { notes });
+    req.auditEntityId = result.rows[0].id;
+    req.auditDetails = { status: 'rejected' };
 
     res.json({ success: true, data: result.rows[0] });
   } catch (err) {
@@ -920,6 +974,7 @@ const updateRegistrationEmail = async (req, res, next) => {
 };
 
 module.exports = {
+  createManualRegistrationController,
   rejectRegistration,
   updateRegistrationEmail,
   getRegistrations,
@@ -929,6 +984,7 @@ module.exports = {
   cancelRegistration,
   deleteRegistration,
   getEventStats,
+  getAdvancedEventAnalytics,
   getEventCheckpoints,
   updateEventCheckpoints,
   getEventSettings,

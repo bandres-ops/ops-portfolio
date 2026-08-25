@@ -1,4 +1,5 @@
 const BaseRepository = require('./BaseRepository');
+const { paidRegistration, soldTicket } = require('../services/metricsDefinitions');
 
 class RegistrationRepository extends BaseRepository {
   async findRegistrationsWithFilters(eventId, filters = {}, pagination = {}, isStaffScope = false) {
@@ -66,20 +67,24 @@ class RegistrationRepository extends BaseRepository {
         e.status AS event_status,
         COALESCE(r.total, 0)::int AS total,
         COALESCE(r.paid, 0)::int AS paid,
+        COALESCE(r.sold, 0)::int AS sold,
         COALESCE(r.pending, 0)::int AS pending,
         COALESCE(r.failed, 0)::int AS failed,
         COALESCE(r.manual_approved, 0)::int AS manual_approved,
-        COALESCE(r.checked_in, 0)::int AS checked_in
+        COALESCE(r.checked_in, 0)::int AS checked_in,
+        COALESCE(r.pending_checkin, 0)::int AS pending_checkin
        FROM events e
        LEFT JOIN (
          SELECT event_id,
            COUNT(id) AS total,
-           COUNT(id) FILTER (WHERE payment_status = 'paid') AS paid,
+           COUNT(id) FILTER (WHERE ${paidRegistration()}) AS paid,
+           COUNT(id) FILTER (WHERE ${soldTicket()}) AS sold,
            COUNT(id) FILTER (WHERE payment_status = 'pending') AS pending,
            COUNT(id) FILTER (WHERE payment_status = 'failed') AS failed,
            COUNT(id) FILTER (WHERE approved_by IS NOT NULL) AS manual_approved,
-           COUNT(id) FILTER (WHERE checked_in = true) AS checked_in
-         FROM registrations
+           COUNT(id) FILTER (WHERE checked_in = true) AS checked_in,
+           COUNT(id) FILTER (WHERE ${paidRegistration()} AND checked_in = false) AS pending_checkin
+         FROM registrations r
          WHERE event_id = $1
          GROUP BY event_id
        ) r ON r.event_id = e.id

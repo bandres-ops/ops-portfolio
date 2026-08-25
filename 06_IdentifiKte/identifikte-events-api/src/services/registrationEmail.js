@@ -271,6 +271,7 @@ const queueRegistrationQrEmail = async (payload, { client, correlationId } = {})
     payload,
     correlationId,
     organizationId,
+    idempotencyKey: registrationId ? `registration-qr:${registrationId}` : null,
   });
 
   logger.info(

@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import api from '../services/api';
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor, CapacitorHttp, registerPlugin } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import { Geolocation } from '@capacitor/geolocation';
+import { LocalNotifications } from '@capacitor/local-notifications';
+import { getAccessToken } from '../services/authTokenStore';
+import { API_BASE_URL } from '../services/apiBaseUrl';
+import { enqueueLocation, removeLocation } from '../utils/locationQueue';
 
 // Importar el plugin nativo de segundo plano
 const BackgroundGeolocation = registerPlugin('BackgroundGeolocation');
@@ -17,12 +21,36 @@ export function useStaffLocation(eventId, isStaff) {
   const [locationStatus, setLocationStatus] = useState('off');
   const [locationError, setLocationError] = useState('');
 
+  const postLocation = useCallback(async (ping) => {
+    if (!Capacitor.isNativePlatform()) {
+      return api.post(`/api/events/${eventId}/location`, ping);
+    }
+
+    const token = getAccessToken();
+    const response = await CapacitorHttp.post({
+      url: `${API_BASE_URL}/api/events/${eventId}/location`,
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      data: ping,
+      responseType: 'json',
+    });
+
+    if (response.status < 200 || response.status >= 300) {
+      const error = new Error(`Location request failed with ${response.status}`);
+      error.status = response.status;
+      throw error;
+    }
+    return response;
+  }, [eventId]);
+
   const savePingOffline = useCallback(async (ping) => {
     try {
       const { value } = await Preferences.get({ key: 'offline_pings' });
       const pings = value ? JSON.parse(value) : [];
-      pings.push(ping);
-      await Preferences.set({ key: 'offline_pings', value: JSON.stringify(pings) });
+      await Preferences.set({ key: 'offline_pings', value: JSON.stringify(enqueueLocation(pings, ping)) });
     } catch (e) {
       console.error('Mochila offline falló:', e);
     }
@@ -32,16 +60,22 @@ export function useStaffLocation(eventId, isStaff) {
     try {
       const { value } = await Preferences.get({ key: 'offline_pings' });
       if (!value) return;
-      const pings = JSON.parse(value);
+      let pings = JSON.parse(value);
       if (pings.length === 0) return;
-      for (const ping of pings) {
-        await api.post(`/api/events/${eventId}/location`, ping);
+      for (const ping of [...pings]) {
+        try {
+          await postLocation(ping);
+          pings = removeLocation(pings, ping);
+          await Preferences.set({ key: 'offline_pings', value: JSON.stringify(pings) });
+        } catch {
+          break;
+        }
       }
-      await Preferences.remove({ key: 'offline_pings' });
+      if (pings.length === 0) await Preferences.remove({ key: 'offline_pings' });
     } catch (e) {
       console.error('Fallo al sincronizar mochila offline:', e);
     }
-  }, [eventId]);
+  }, [postLocation]);
 
   const sendPing = useCallback(async (latitude, longitude, accuracy) => {
     const now = Date.now();
@@ -57,12 +91,16 @@ export function useStaffLocation(eventId, isStaff) {
     try {
       lastPingTimeRef.current = now;
       await syncOfflinePings();
-      await api.post(`/api/events/${eventId}/location`, payload);
+      await postLocation(payload);
+      setLocationStatus('success');
+      setLocationError('');
     } catch (err) {
       console.error('Red caída. Guardando en mochila offline.', err);
+      setLocationStatus('offline');
+      setLocationError('Sin conexion: ubicacion guardada para reintento.');
       await savePingOffline(payload);
     }
-  }, [eventId, syncOfflinePings, savePingOffline]);
+  }, [postLocation, syncOfflinePings, savePingOffline]);
 
   const startGPS = useCallback(async () => {
     if (!isStaff || !eventId) return;
@@ -89,7 +127,6 @@ export function useStaffLocation(eventId, isStaff) {
       }
       watchIdRef.current = navigator.geolocation.watchPosition(
         (position) => {
-          setLocationStatus('success');
           setLocationError('');
           sendPing(position.coords.latitude, position.coords.longitude, position.coords.accuracy);
         },
@@ -110,6 +147,18 @@ export function useStaffLocation(eventId, isStaff) {
           setLocationStatus('error');
           setLocationError('Permiso denegado');
           return;
+        }
+
+        if (Capacitor.getPlatform() === 'android') {
+          const notificationPermission = await LocalNotifications.checkPermissions();
+          if (notificationPermission.display !== 'granted') {
+            const requested = await LocalNotifications.requestPermissions();
+            if (requested.display !== 'granted') {
+              setLocationStatus('error');
+              setLocationError('Necesitamos permitir la notificacion persistente para compartir ubicacion en segundo plano.');
+              return;
+            }
+          }
         }
 
         // Iniciar el watcher de segundo plano con Foreground Service activo
@@ -134,7 +183,6 @@ export function useStaffLocation(eventId, isStaff) {
               return;
             }
             if (location) {
-              setLocationStatus('success');
               setLocationError('');
               sendPing(location.latitude, location.longitude, location.accuracy);
             }
@@ -151,6 +199,16 @@ export function useStaffLocation(eventId, isStaff) {
       startWebGPS();
     }
   }, [isStaff, eventId, sendPing]);
+
+  useEffect(() => {
+    const syncWhenOnline = () => { syncOfflinePings(); };
+    window.addEventListener('online', syncWhenOnline);
+    document.addEventListener('visibilitychange', syncWhenOnline);
+    return () => {
+      window.removeEventListener('online', syncWhenOnline);
+      document.removeEventListener('visibilitychange', syncWhenOnline);
+    };
+  }, [syncOfflinePings]);
 
   // Cleanup al desmontar
   useEffect(() => {

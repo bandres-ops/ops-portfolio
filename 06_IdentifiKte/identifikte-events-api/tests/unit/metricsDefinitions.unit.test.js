@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { calculateRegistrationMetrics, providerSale, manualSale, complimentaryRegistration, METRIC_DEFINITIONS } = require('../../src/services/metricsDefinitions.js');
+
+describe('canonical registration metric semantics', () => {
+  it('exposes separate SQL predicates for provider, manual and complimentary sources', () => {
+    expect(providerSale()).toContain("registration_source");
+    expect(manualSale()).toContain("= 'manual'");
+    expect(complimentaryRegistration()).toContain("= 'complimentary'");
+  });
+  it('distinguishes a paid sold ticket from its financial amounts', () => {
+    expect(calculateRegistrationMetrics({
+      payment_status: 'paid',
+      base_amount: 100,
+      buyer_total: 108,
+      identifikte_fee_amount: 8,
+      checked_in: false,
+    })).toEqual({
+      paidRegistration: true,
+      soldTicket: true,
+      checkIn: false,
+      grossTicketValue: 100,
+      buyerTotal: 108,
+      identifiKteRevenue: 8,
+    });
+  });
+
+  it('does not count a zero-value paid registration as a sold ticket', () => {
+    const metrics = calculateRegistrationMetrics({
+      payment_status: 'paid',
+      base_amount: 0,
+      buyer_total: 0,
+      checked_in: true,
+    });
+
+    expect(metrics.paidRegistration).toBe(true);
+    expect(metrics.soldTicket).toBe(false);
+    expect(metrics.checkIn).toBe(true);
+    expect(metrics.grossTicketValue).toBe(0);
+  });
+
+  it('does not recognize pending or refunded registrations as paid sales', () => {
+    for (const payment_status of ['pending', 'refunded']) {
+      expect(calculateRegistrationMetrics({
+        payment_status,
+        base_amount: 100,
+        buyer_total: 108,
+      })).toMatchObject({
+        paidRegistration: false,
+        soldTicket: false,
+        grossTicketValue: 0,
+        buyerTotal: 0,
+        identifiKteRevenue: 0,
+      });
+    }
+  });
+
+  it('uses the historical ticket_price fallback without inventing an Order entity', () => {
+    expect(calculateRegistrationMetrics({
+      payment_status: 'paid',
+      ticket_price: 150,
+    })).toMatchObject({
+      paidRegistration: true,
+      soldTicket: true,
+      grossTicketValue: 150,
+      buyerTotal: 150,
+    });
+  });
+
+  it('documents the current registration-as-ticket and attendee model', () => {
+    expect(METRIC_DEFINITIONS.registration).toContain('registrations');
+    expect(METRIC_DEFINITIONS.ticket).toContain('no existe');
+    expect(METRIC_DEFINITIONS.attendee).toContain('registration');
+  });
+
+  it('keeps paid, sold, gross value, buyer total and platform revenue distinct', () => {
+    const metrics = calculateRegistrationMetrics({ payment_status: 'paid', base_amount: 100, buyer_total: 108, identifikte_fee_amount: 8 });
+    expect(metrics).toMatchObject({ paidRegistration: true, soldTicket: true, grossTicketValue: 100, buyerTotal: 108, identifiKteRevenue: 8 });
+  });
+
+  it('does not treat cancelled, chargeback or refunded records as paid analytics', () => {
+    for (const payment_status of ['cancelled', 'charged_back', 'chargeback', 'refunded']) {
+      expect(calculateRegistrationMetrics({ payment_status, ticket_price: 100 })).toMatchObject({ paidRegistration: false, soldTicket: false, buyerTotal: 0, identifiKteRevenue: 0 });
+    }
+  });
+});

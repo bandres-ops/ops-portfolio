@@ -13,6 +13,23 @@ const { runWithTenantContext } = require('./middleware/tenantContext');
 const { createAdapter } = require('@socket.io/redis-adapter');
 const { redisClient, USE_REDIS } = require('./config/redis');
 const { Sentry } = require('./config/sentry');
+const { authorizeSocketLocationUpdate } = require('./services/socketLocationAuthorization');
+
+const SOCKET_LOCATION_WINDOW_MS = 10 * 1000;
+const SOCKET_LOCATION_MAX_UPDATES = 30;
+const socketLocationRate = new Map();
+
+const allowSocketLocationUpdate = (socketId) => {
+  const now = Date.now();
+  const recent = (socketLocationRate.get(socketId) || []).filter((time) => now - time < SOCKET_LOCATION_WINDOW_MS);
+  if (recent.length >= SOCKET_LOCATION_MAX_UPDATES) {
+    socketLocationRate.set(socketId, recent);
+    return false;
+  }
+  recent.push(now);
+  socketLocationRate.set(socketId, recent);
+  return true;
+};
 
 // Schema for validating location update payloads from staff sockets.
 const locationPayloadSchema = z.object({
@@ -104,9 +121,20 @@ io.on('connection', (socket) => {
   const { user } = socket.data;
 
   const context = {
-    organizationId: user.organizationId || null,
-    isSuperadmin: user.role === 'superadmin',
-    bypassRLS: false,
+    ...(user.role === 'superadmin' || user.role === 'saas_owner'
+      ? {
+        scope: 'global',
+        isSuperadmin: true,
+        globalAuthorization: true,
+        actor: { role: user.role, id: user.id },
+        reason: 'authenticated-superadmin-socket',
+      }
+      : {
+        scope: 'tenant',
+        organizationId: user.organizationId || null,
+        isSuperadmin: false,
+        globalAuthorization: false,
+      }),
   };
 
   runWithTenantContext(context, () => {
@@ -156,29 +184,32 @@ io.on('connection', (socket) => {
       }
 
       const { latitude, longitude, accuracy, timestamp: rawTimestamp, eventId: payloadEventId } = parsed.data;
-      const eventId = socket.data.eventId || payloadEventId;
+      const eventId = socket.data.eventId;
 
-      if (!eventId) {
-        if (typeof ack === 'function') ack({ success: false, error: 'EVENT_REQUIRED' });
+      if (!allowSocketLocationUpdate(socket.id)) {
+        if (typeof ack === 'function') ack({ success: false, error: 'RATE_LIMIT_EXCEEDED' });
         return;
       }
 
-      const access =
-        socket.data.eventAccess?.eventId === eventId
-          ? socket.data.eventAccess
-          : await resolveEventAccess(socket.data.user, eventId);
+      const authorization = await authorizeSocketLocationUpdate({
+        user: socket.data.user,
+        socketEventId: eventId,
+        payloadEventId,
+      });
 
-      if (!access.allowed || access.scope !== 'staff') {
-        if (typeof ack === 'function') ack({ success: false, error: 'FORBIDDEN' });
+      if (!authorization.allowed) {
+        if (typeof ack === 'function') ack({ success: false, error: authorization.error });
         return;
       }
+
+      const { staffId } = authorization;
 
       const timestamp = rawTimestamp ? new Date(rawTimestamp) : new Date();
 
       await db.query(
         `INSERT INTO staff_locations (staff_id, event_id, latitude, longitude, accuracy, timestamp)
          VALUES ($1, $2, $3, $4, $5, $6)`,
-        [access.staffId, eventId, latitude, longitude, accuracy, timestamp.toISOString()]
+        [staffId, eventId, latitude, longitude, accuracy, timestamp.toISOString()]
       );
 
       await db.query(
@@ -186,12 +217,12 @@ io.on('connection', (socket) => {
          SET last_active = $1,
              updated_at = NOW()
          WHERE id = $2`,
-        [timestamp.toISOString(), access.staffId]
+        [timestamp.toISOString(), staffId]
       );
 
       const payload = {
         eventId,
-        staffId: access.staffId,
+        staffId,
         latitude,
         longitude,
         accuracy,
@@ -209,7 +240,7 @@ io.on('connection', (socket) => {
           // 1. Bulk fetch all current geofence states for this staff+event to prevent O(N) queries
           const stateRes = await db.query(
             `SELECT checkpoint_id, is_inside FROM staff_geofence_status WHERE staff_id = $1 AND event_id = $2`,
-            [access.staffId, eventId]
+            [staffId, eventId]
           );
           
           const stateMap = stateRes.rows.reduce((acc, row) => {
@@ -229,12 +260,12 @@ io.on('connection', (socket) => {
                 `INSERT INTO staff_geofence_status (staff_id, event_id, checkpoint_id, is_inside, updated_at)
                  VALUES ($1, $2, $3, $4, NOW())
                  ON CONFLICT (staff_id, event_id, checkpoint_id) DO UPDATE SET is_inside = $4, updated_at = NOW()`,
-                [access.staffId, eventId, checkpoint.id, isInsideNow]
+                [staffId, eventId, checkpoint.id, isInsideNow]
               );
 
               io.to(`event:${eventId}`).emit('geofence:alert', {
                 type: isInsideNow ? 'enter' : 'exit',
-                staffId: access.staffId,
+                staffId,
                 checkpointId: checkpoint.id,
                 checkpointName: checkpoint.name,
                 timestamp: timestamp.toISOString()
@@ -252,6 +283,10 @@ io.on('connection', (socket) => {
       if (typeof ack === 'function') ack({ success: false, error: 'SERVER_ERROR' });
     }
     });
+  });
+
+  socket.on('disconnect', () => {
+    socketLocationRate.delete(socket.id);
   });
 });
 

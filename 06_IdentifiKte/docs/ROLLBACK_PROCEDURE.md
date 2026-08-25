@@ -5,6 +5,8 @@
 
 Este documento establece el procedimiento estándar para ejecutar un Rollback de emergencia de forma segura, garantizando la consistencia entre el código de la API (Docker) y el esquema de la Base de Datos (PostgreSQL).
 
+> HISTÓRICO: este procedimiento está basado en VPS/SSH/Compose retirados. No ejecutar sus comandos contra producción. El rollback actual debe hacerse mediante Render y las políticas de recuperación de Neon/R2; consultar `docs/deployment.md` y `docs/backups-and-restore.md`.
+
 ---
 
 ## 🏗️ 1. Estrategia de Versionado (Requisitos Previos)

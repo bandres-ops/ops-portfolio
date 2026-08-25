@@ -7,8 +7,7 @@ process.env.NODE_ENV = 'test';
 process.env.PORT = process.env.PORT || '3000';
 process.env.DATABASE_URL =
   process.env.TEST_DATABASE_URL ||
-  'postgresql://postgres:postgres@127.0.0.1:5432/identifikte_test';
-console.log("TEST SETUP - DATABASE_URL:", process.env.DATABASE_URL);
+  'postgresql://testuser:testpassword@127.0.0.1:5433/identifikte_test';
 process.env.JWT_SECRET = process.env.TEST_JWT_SECRET || 'test-jwt-secret';
 
 process.env.JWT_REFRESH_SECRET = process.env.TEST_JWT_REFRESH_SECRET || 'test-refresh-secret';
@@ -44,6 +43,8 @@ vi.spyOn(mercadoPagoService, 'mapMercadoPagoStatus').mockImplementation((status)
     case 'pending': return 'pending';
     case 'in_process': return 'pending';
     case 'refunded': return 'refunded';
+    case 'charged_back': return 'charged_back';
+    case 'cancelled': return 'cancelled';
     default: return 'failed';
   }
 });

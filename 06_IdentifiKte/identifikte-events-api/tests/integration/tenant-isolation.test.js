@@ -3,6 +3,8 @@ import request from 'supertest';
 import { app, server } from '../../src/index';
 import db from '../../src/config/database';
 import { signTokenPair } from '../../src/services/refreshSessionStore';
+import { runWithTenantContext } from '../../src/middleware/tenantContext';
+import { resolveEventAccess } from '../../src/middleware/auth';
 import crypto from 'crypto';
 
 describe('Audit: Tenant Isolation (RLS)', () => {
@@ -90,30 +92,62 @@ describe('Audit: Tenant Isolation (RLS)', () => {
         },
       });
 
-    // Wait, the regular events API might require specific routes. Assuming POST /api/events exists for admins.
-    // If it doesn't, this test validates that RLS prevents data leak on GET.
-    // Let's test the database RLS directly to ensure isolation.
+    expect(resEvent.status).toBe(201);
+    eventA = resEvent.body.data?.event || resEvent.body.event;
+    expect(eventA?.id).toBeTruthy();
   });
 
-  it('4. Owner B cannot see Org A events via DB or API', async () => {
+  it('4. Owner B cannot see Org A events via tenant-scoped DB access or API', async () => {
     const sessionB = { sessionId: crypto.randomUUID(), familyId: crypto.randomUUID() };
     const tokensB = signTokenPair({ ...ownerB, organization_id: orgB.id }, sessionB);
     const tokenB = tokensB.accessToken;
 
-    // Simulate database query with Owner B context
-    const client = await db.pool.connect();
-    let eventsVisibleToB = [];
-    try {
-      await client.query(`SET SESSION app.current_org_id = '${orgB.id}'`);
-      await client.query(`SET SESSION app.is_superadmin = '0'`);
-      const res = await client.query(`SELECT * FROM events_base`);
-      eventsVisibleToB = res.rows;
-    } finally {
-      client.release();
-    }
+    const eventsVisibleToB = await runWithTenantContext({ organizationId: orgB.id }, async () => {
+      const result = await db.query(`SELECT * FROM events_base WHERE id = $1`, [eventA.id]);
+      return result.rows;
+    });
 
-    // Since Event A belongs to Org A, it should NOT be visible to Org B.
-    const eventAFound = eventsVisibleToB.find(e => e.name === 'Event of Org A');
-    expect(eventAFound).toBeUndefined();
+    expect(eventsVisibleToB).toHaveLength(0);
+
+    const apiResult = await request(app)
+      .get(`/api/events/${eventA.id}/registrations`)
+      .set('Authorization', `Bearer ${tokenB}`);
+    expect(apiResult.status).toBe(403);
+  });
+
+  it('5. Org B cannot edit a valid event ID belonging to Org A', async () => {
+    const sessionB = { sessionId: crypto.randomUUID(), familyId: crypto.randomUUID() };
+    const tokenB = signTokenPair({ ...ownerB, organization_id: orgB.id }, sessionB).accessToken;
+
+    const result = await runWithTenantContext({ organizationId: orgB.id }, () => db.query(
+      `UPDATE events_base SET name = name WHERE id = $1 RETURNING id`,
+      [eventA.id]
+    ));
+    expect(result.rowCount).toBe(0);
+
+    const apiResult = await request(app)
+      .patch(`/api/superadmin/events/${eventA.id}`)
+      .set('Authorization', `Bearer ${tokenB}`)
+      .send({ name: 'must-not-change' });
+    expect([403, 404]).toContain(apiResult.status);
+  });
+
+  it('6. A valid event ID from another organization is forbidden/not found for staff access', async () => {
+    const access = await runWithTenantContext({ organizationId: orgB.id }, () => resolveEventAccess({
+      id: crypto.randomUUID(),
+      role: 'staff',
+      organizationId: orgB.id,
+    }, eventA.id));
+    expect(access.allowed).toBe(false);
+    expect(access.reason).toBe('EVENT_FORBIDDEN');
+  });
+
+  it('7. Superadmin crosses tenants only through the explicit global path', async () => {
+    const result = await db.withGlobalTransaction({
+      actor: { role: 'superadmin' },
+      reason: 'tenant isolation integration test',
+    }, (client) => client.query(`SELECT id FROM events_base WHERE id = $1`, [eventA.id]));
+
+    expect(result.rows).toHaveLength(1);
   });
 });

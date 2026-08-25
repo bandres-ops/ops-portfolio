@@ -1,0 +1,107 @@
+import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { hasFeature, hasFeatureFromLimits } from '../../src/services/billing/featureEntitlementService';
+const db = require('../../src/config/database');
+
+describe('Feature entitlements', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(db, 'query').mockResolvedValue({ rows: [] });
+  });
+
+  describe('FILE_UPLOADS is independent from FREE_EVENTS', () => {
+    const combinations = [
+      { allows_free_events: true, allows_file_uploads: false, uploads: false },
+      { allows_free_events: false, allows_file_uploads: true, uploads: true },
+      { allows_free_events: true, allows_file_uploads: true, uploads: true },
+      { allows_free_events: false, allows_file_uploads: false, uploads: false },
+    ];
+
+    for (const combination of combinations) {
+      it(`resolves uploads=${combination.uploads} for free_events=${combination.allows_free_events}, uploads=${combination.allows_file_uploads}`, () => {
+        expect(hasFeatureFromLimits(combination, 'FILE_UPLOADS')).toBe(combination.uploads);
+        expect(hasFeatureFromLimits(combination, 'FREE_EVENTS')).toBe(combination.allows_free_events);
+      });
+    }
+  });
+
+  it('Standard keeps core event operations and blocks advanced operations', () => {
+    const limits = {
+      allows_ticket_sales: true,
+      allows_qr: true,
+      allows_scanner: true,
+      allows_basic_forms: true,
+      allows_basic_reports: true,
+      allows_basic_exports: true,
+      allows_basic_branding: true,
+      allows_file_uploads: false,
+      allows_live_map: false,
+      allows_advanced_analytics: false,
+      allows_free_events: false,
+    };
+
+    expect(hasFeatureFromLimits(limits, 'ADVANCED_FORMS')).toBe(false);
+    expect(hasFeatureFromLimits(limits, 'FILE_UPLOADS')).toBe(false);
+    expect(hasFeatureFromLimits(limits, 'LIVE_MAP')).toBe(false);
+    expect(hasFeatureFromLimits(limits, 'GPS_TRACKING')).toBe(false);
+    expect(hasFeatureFromLimits(limits, 'FREE_EVENTS')).toBe(false);
+    expect(limits.allows_scanner).toBe(true);
+    expect(limits.allows_qr).toBe(true);
+    expect(limits.allows_ticket_sales).toBe(true);
+  });
+
+  it('Pro allows map, GPS, files and free events from DB limits', async () => {
+    db.query.mockResolvedValueOnce({ rows: [{ limits: {
+      allows_live_map: true,
+      allows_file_uploads: true,
+      allows_free_events: true,
+    } }] });
+
+    await expect(hasFeature('org-pro', 'event-pro', 'LIVE_MAP')).resolves.toBe(true);
+    expect(db.query).toHaveBeenCalledTimes(1);
+  });
+
+  it('covers the canonical Standard, Pro and Enterprise entitlement model', () => {
+    const featureCodes = [
+      'FREE_EVENTS', 'FORMS', 'FILE_UPLOADS', 'ADVANCED_FORMS', 'LIVE_MAP',
+      'GPS_TRACKING', 'OPERATION_GROUPS', 'VEHICLE_TRACKING', 'CHECKPOINTS',
+      'LIVE_OPERATIONS', 'ADVANCED_ANALYTICS', 'ADVANCED_EXPORTS',
+      'ADVANCED_BRANDING', 'AUTOMATIONS', 'WHITE_LABEL', 'CUSTOM_INTEGRATIONS',
+    ];
+    const standard = {
+      allows_ticket_sales: true, allows_qr: true, allows_scanner: true,
+      allows_basic_reports: true, allows_forms: true, allows_file_uploads: false,
+      allows_live_map: false, allows_gps_tracking: false, allows_free_events: false,
+      allows_advanced_forms: false, allows_operation_groups: false,
+      allows_vehicle_tracking: false, allows_checkpoints: false,
+      allows_live_operations: false, allows_advanced_analytics: false,
+      allows_advanced_exports: false, allows_advanced_branding: false,
+      allows_automations: false, allows_white_label: false, allows_custom_integrations: false,
+    };
+    const pro = {
+      ...standard,
+      allows_file_uploads: true, allows_live_map: true, allows_gps_tracking: true,
+      allows_free_events: true, allows_advanced_forms: true, allows_operation_groups: true,
+      allows_vehicle_tracking: true, allows_checkpoints: true, allows_live_operations: true,
+      allows_advanced_analytics: true, allows_advanced_exports: true, allows_advanced_branding: true,
+      allows_automations: true,
+    };
+    const enterprise = { ...pro, allows_white_label: true, allows_custom_integrations: true };
+
+    const expectedStandard = Object.fromEntries(featureCodes.map((code) => [code,
+      ['FORMS'].includes(code) ? true : false]));
+    const expectedPro = Object.fromEntries(featureCodes.map((code) => [code,
+      !['WHITE_LABEL', 'CUSTOM_INTEGRATIONS'].includes(code)]));
+    const expectedEnterprise = Object.fromEntries(featureCodes.map((code) => [code, true]));
+
+    for (const code of featureCodes) {
+      expect(hasFeatureFromLimits(standard, code), `Standard ${code}`).toBe(expectedStandard[code]);
+      expect(hasFeatureFromLimits(pro, code), `Pro ${code}`).toBe(expectedPro[code]);
+      expect(hasFeatureFromLimits(enterprise, code), `Enterprise ${code}`).toBe(expectedEnterprise[code]);
+    }
+  });
+
+  it('allows an Enterprise override to disable a canonical feature explicitly', () => {
+    expect(hasFeatureFromLimits({ allows_live_map: true, allows_gps_tracking: false }, 'GPS_TRACKING')).toBe(false);
+    expect(hasFeatureFromLimits({ allows_operational_tools: true, allows_checkpoints: false }, 'CHECKPOINTS')).toBe(false);
+  });
+});

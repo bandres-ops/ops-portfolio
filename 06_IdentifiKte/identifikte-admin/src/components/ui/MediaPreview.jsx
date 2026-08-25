@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { ExternalLink, FileText, Loader, X, AlertCircle } from 'lucide-react';
+import api from '../../services/api';
 
 export function MediaPreview({ url, alt, className = '' }) {
   const [mediaType, setMediaType] = useState('loading'); // 'loading', 'image', 'document', 'error'
   const [isOpen, setIsOpen] = useState(false);
+  const [resolvedUrl, setResolvedUrl] = useState(null);
 
   useEffect(() => {
     if (!url) {
@@ -14,6 +16,24 @@ export function MediaPreview({ url, alt, className = '' }) {
     let isMounted = true;
 
     const determineType = async () => {
+      setMediaType('loading');
+      let resourceUrl = url;
+      try {
+        const parsed = new URL(url, window.location.origin);
+        if (parsed.pathname.startsWith('/uploads/')) {
+          const key = parsed.pathname.slice('/uploads/'.length);
+          const response = await api.get('/api/uploads/access', { params: { key } });
+          resourceUrl = response.data.data.url;
+        }
+        if (isMounted) setResolvedUrl(resourceUrl);
+      } catch {
+        if (isMounted) {
+          setResolvedUrl(null);
+          setMediaType('error');
+        }
+        return;
+      }
+
       // Optimistic Image Rendering to support CORS issues or 404 JSON responses natively
       const img = new Image();
       img.onload = () => {
@@ -22,7 +42,7 @@ export function MediaPreview({ url, alt, className = '' }) {
       img.onerror = () => {
         // If it fails to load as an image, it could be a document (PDF) or a 404 error page.
         // Let's do a quick HEAD request to see if it's a 404.
-        fetch(url, { method: 'HEAD' })
+        fetch(resourceUrl, { method: 'HEAD' })
           .then(res => {
             if (!isMounted) return;
             if (res.status === 404 || res.status === 500) {
@@ -35,7 +55,7 @@ export function MediaPreview({ url, alt, className = '' }) {
             if (isMounted) setMediaType('document'); // fallback
           });
       };
-      img.src = url;
+      img.src = resourceUrl;
     };
 
     determineType();
@@ -69,7 +89,7 @@ export function MediaPreview({ url, alt, className = '' }) {
           onClick={() => setIsOpen(true)}
           className={`block rounded-lg border border-border-subtle overflow-hidden hover:opacity-90 transition-opacity cursor-pointer ${className}`}
         >
-          <img src={url} alt={alt || 'Media'} className="w-full h-auto object-contain max-h-48" />
+          <img src={resolvedUrl} alt={alt || 'Media'} className="w-full h-auto object-contain max-h-48" />
         </div>
 
         {isOpen && (
@@ -82,14 +102,14 @@ export function MediaPreview({ url, alt, className = '' }) {
             </button>
             <div className="relative max-w-full max-h-full flex items-center justify-center">
               <img 
-                src={url} 
+                src={resolvedUrl}
                 alt={alt || 'Media'} 
                 className="max-w-full max-h-[90vh] object-contain rounded-lg shadow-2xl" 
                 onClick={(e) => e.stopPropagation()}
               />
             </div>
             <a 
-              href={url} 
+              href={resolvedUrl}
               target="_blank" 
               rel="noopener noreferrer"
               className="mt-6 flex items-center gap-2 text-white/80 hover:text-white bg-white/10 px-4 py-2 rounded-full backdrop-blur-md transition-colors"
@@ -103,7 +123,7 @@ export function MediaPreview({ url, alt, className = '' }) {
   }
 
   return (
-    <a href={url} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-surface-elevated border border-border-subtle text-brand-primary hover:bg-surface-hover transition-colors font-medium text-sm ${className}`}>
+    <a href={resolvedUrl} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-surface-elevated border border-border-subtle text-brand-primary hover:bg-surface-hover transition-colors font-medium text-sm ${className}`}>
       <FileText size={16} />
       Ver Documento
     </a>

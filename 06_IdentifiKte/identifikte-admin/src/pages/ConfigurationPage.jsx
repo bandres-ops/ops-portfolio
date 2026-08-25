@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
+import { API_BASE_URL } from '../services/apiBaseUrl';
 import { validateFile } from '../utils/fileValidation';
 import { getErrorMessage } from '../utils/errorHandler';
 import { useToast } from '../context/ToastContext';
@@ -93,8 +94,8 @@ export default function ConfigurationPage() {
       const ev = res.data.data.event;
       setEvent(ev);
       
-      const planName = subRes.data.data?.plan_name || 'Starter';
-      if (planName === 'Starter') {
+      const planName = subRes.data.data?.plan_name || 'Standard';
+      if (planName === 'Standard') {
         setIsLocked(true);
       }
 
@@ -176,7 +177,7 @@ export default function ConfigurationPage() {
   const getFullLogoUrl = (url) => {
     if (!url) return '';
     if (url.startsWith('/')) {
-      const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+      const baseUrl = API_BASE_URL;
       return `${baseUrl}${url}`;
     }
     return url;

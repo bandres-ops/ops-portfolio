@@ -1,0 +1,90 @@
+name: IdentifiKTe E2E
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: identifikte-e2e-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  critical-flows:
+    name: Critical E2E flows
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: testuser
+          POSTGRES_PASSWORD: testpassword
+          POSTGRES_DB: identifikte_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U testuser -d identifikte_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      NODE_ENV: test
+      PORT: 3000
+      DATABASE_URL: postgresql://testuser:testpassword@127.0.0.1:5432/identifikte_test
+      TEST_DATABASE_URL: postgresql://testuser:testpassword@127.0.0.1:5432/identifikte_test
+      JWT_SECRET: e2e-ci-jwt-secret
+      JWT_REFRESH_SECRET: e2e-ci-refresh-secret
+      FRONTEND_URL: http://127.0.0.1:5175
+      PUBLIC_API_URL: http://127.0.0.1:3000
+      E2E_API_URL: http://127.0.0.1:3000
+      E2E_ADMIN_URL: http://127.0.0.1:5175
+      MERCADOPAGO_ACCESS_TOKEN: e2e-ci-mock-token
+      MERCADOPAGO_WEBHOOK_URL: http://127.0.0.1:3000/api/public/payments/mercadopago/webhook
+      MERCADOPAGO_WEBHOOK_SECRET: e2e-ci-webhook-secret
+      AUTH_COOKIE_SECURE: 'false'
+      AUTH_COOKIE_SAMESITE: lax
+      USE_REDIS: 'false'
+      LOG_LEVEL: silent
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20.x
+          cache: npm
+          cache-dependency-path: |
+            06_IdentifiKte/identifikte-events-api/package-lock.json
+            06_IdentifiKte/identifikte-admin/package-lock.json
+            06_IdentifiKte/e2e-audit/package-lock.json
+
+      - name: Install backend dependencies reproducibly
+        working-directory: 06_IdentifiKte/identifikte-events-api
+        run: npm ci
+
+      - name: Install admin dependencies reproducibly
+        working-directory: 06_IdentifiKte/identifikte-admin
+        run: npm ci
+
+      - name: Install E2E dependencies reproducibly
+        working-directory: 06_IdentifiKte/e2e-audit
+        run: npm ci
+
+      - name: Install Playwright browser
+        working-directory: 06_IdentifiKte/e2e-audit
+        run: npm run test:install
+
+      - name: Run critical E2E suite
+        working-directory: 06_IdentifiKte/e2e-audit
+        run: npm test
+
+      - name: Upload E2E diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: identifikte-e2e-diagnostics
+          path: |
+            06_IdentifiKte/e2e-audit/playwright-report
+            06_IdentifiKte/e2e-audit/test-results
+          if-no-files-found: ignore

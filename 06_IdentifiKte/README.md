@@ -58,7 +58,7 @@ La documentación completa se encuentra en el directorio [`docs/`](docs/). Por f
 
 ### 2. Levantar Infraestructura Base
 ```bash
-docker-compose -f docker-compose.prod.yml up -d postgres redis
+docker compose up -d
 ```
 *(Puedes usar tu propio PostgreSQL/Redis si prefieres)*
 

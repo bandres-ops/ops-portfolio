@@ -1,93 +1,73 @@
-# Guía de Despliegue (Deployment) 🚀
+# Guía de despliegue
 
-El entorno de producción de IdentifiKte se despliega eficientemente a través de contenedores Docker utilizando orquestación con `docker-compose`.
+## Producción
 
-## 🏗️ Topología del Despliegue
+La aplicación productiva se despliega mediante Render. La configuración exacta
+de servicios, comandos, variables, health check y escalado vive en el dashboard
+de Render y no está versionada en este repositorio (`render.yaml` no existe).
 
-El archivo `docker-compose.prod.yml` orquesta los siguientes servicios:
-- **`postgres`**: Instancia de PostgreSQL (Versión 16) con almacenamiento persistente para los datos críticos del negocio.
-- **`redis`**: Instancia de Redis (Versión 7 Alpine) con persistencia (AOF) para el cacheo, Rate Limiting y el adaptador Pub/Sub de WebSockets.
-- **`api`**: El contenedor de Node.js (`identifikte-events-api`) que ejecuta el backend.
-- **`admin`, `attendee`, `staff-mobile`**: (Opcional si se sirven por SSR/Nginx) Servidores estáticos o contenedores Nginx sirviendo el `dist` de React de cada front-end.
+La topología externa esperada es:
 
-## 🛠️ Requisitos del Servidor
+```text
+Cloudflare -> Render -> Neon PostgreSQL
+                    -> Upstash Redis
+                    -> Resend
+                    -> Cloudflare R2
+                    -> Mercado Pago
+```
 
-- Sistema Operativo: Ubuntu 22.04 LTS o Debian 12 (Recomendado).
-- RAM: 4GB mínimo (Recomendado 8GB para picos de tráfico en eventos).
-- CPU: 2 vCores mínimo.
-- Docker: v24.0.0+ y Docker Compose v2+.
+No ejecutar comandos Docker Compose ni SSH de VPS para producción. El antiguo
+workflow VPS fue retirado porque dependía de `docker-compose.prod.yml`, archivo
+que no existe y no forma parte del deployment actual. La evidencia y los
+límites de lo que puede confirmarse desde el repositorio están en
+[`INFRASTRUCTURE_REAL.md`](./INFRASTRUCTURE_REAL.md).
 
-## 🚀 Pasos de Despliegue
+## Desarrollo local
 
-### 1. Preparar el Servidor y Repositorio
-Ingresa a tu servidor de producción (vía SSH) y clona el repositorio:
+`docker-compose.yml` y `docker-compose.override.yml` sirven para desarrollo
+local. Proporcionan la API, el frontend admin y un Redis local. PostgreSQL debe
+ser una instancia local o de test separada; nunca Neon productivo.
 
 ```bash
-git clone https://github.com/tu-organizacion/identifikte.git
-cd identifikte
+docker compose up -d
 ```
 
-### 2. Configurar Variables de Entorno
-Copia los ejemplos de `.env` a su versión real de producción:
-```bash
-cp identifikte-events-api/.env.example identifikte-events-api/.env
-```
-⚠️ **Crítico:** Consulta la [Guía de Variables de Entorno](environment-variables.md) para configurar correctamente `DATABASE_URL`, `JWT_SECRET`, credenciales de MercadoPago, y la URL de Sentry.
+También pueden ejecutarse los servicios directamente con Node/npm según las
+instrucciones del README.
 
-### 3. Construir e Iniciar Contenedores
-Lanza el clúster en modo "detached":
+## Variables y secretos
 
-```bash
-docker-compose -f docker-compose.prod.yml up -d --build
-```
+Configurar secretos en Render, no en el repositorio. Las variables principales
+son `DATABASE_URL` (Neon), `REDIS_URL` (Upstash), `RESEND_API_KEY`, las
+variables `STORAGE_*` para R2, JWT y Mercado Pago. Consultar
+`docs/environment-variables.md` y los `.env.example`; esos archivos no deben
+contener valores productivos.
 
-Esto descargará las imágenes base (PostgreSQL, Redis, Node), instalará dependencias, ejecutará el proceso de compilación y levantará los servicios detrás de la red de Docker.
+## Health checks
 
-### 4. Validar el Despliegue
-Verifica que todos los contenedores estén en estado `Up`:
+La API expone:
 
-```bash
-docker-compose -f docker-compose.prod.yml ps
-```
+- `GET /health/live`: liveness del proceso.
+- `GET /health/ready`: readiness y dependencias configuradas.
+- `GET /health`: estado general.
 
-### 5. Configurar el Primer SuperAdmin (Bootstrap)
-Al ser un despliegue fresco, no existen administradores. Debes entrar al contenedor de la API y ejecutar el script de inicialización:
+El endpoint configurado en Render debe confirmarse en su dashboard.
 
-```bash
-docker exec -it identifikte-api sh
-npm run create-superadmin
-exit
-```
-Esto te pedirá interactivamente el Email y Contraseña del root.
+## Workers y cron
 
-## 🌐 Reverse Proxy & SSL (HTTPS)
+El repositorio contiene comandos para `email:worker`, `finance:worker` y
+retención. No existe configuración versionada que permita confirmar si corren
+como servicios/cron separados en Render o dentro de otro proceso. Esa decisión
+debe verificarse en el dashboard de Render antes de operar o duplicar jobs.
 
-La API y los frontends están expuestos en puertos crudos (ej. 3000, 5173, etc.). Para producción, es **estrictamente obligatorio** colocar un proxy inverso (como Nginx, Caddy o Traefik) con certificados SSL generados por Let's Encrypt.
+## CI y backups
 
-### Ejemplo de Bloque Nginx (Para la API):
-```nginx
-server {
-    listen 443 ssl;
-    server_name api.identifikte.com;
+GitHub Actions ejecuta CI y workflows de backup/restore independientes. CI no
+es el mecanismo de deploy. El backup `pg_dump` a R2 no depende del workflow de
+deployment y el restore de prueba nunca debe apuntar a producción.
 
-    ssl_certificate /etc/letsencrypt/live/api.identifikte.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/api.identifikte.com/privkey.pem;
+## Configuración no determinable desde el repositorio
 
-    location / {
-        proxy_pass http://localhost:3000;
-        proxy_http_version 1.1;
-        
-        # Necesario para WebSockets (Staff-Mobile y Geofencing)
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "Upgrade";
-        
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    }
-}
-```
-
-## 🔄 Integración Continua (CI/CD)
-En IdentifiKte priorizamos la seguridad. Por defecto, el GitHub Action validará Lint, Unit Tests, E2E y Migraciones construyendo el contenedor Docker de manera efímera.
-Si deseas configurar despliegue continuo (Continuous Deployment), deberás extender el archivo `.github/workflows/ci.yml` añadiendo un Job final que ejecute SSH hacia el droplet de producción, haga un `git pull` y un `docker-compose up -d --build`.
+No se puede confirmar aquí si Render tiene workers o cron separados, el número
+de instancias, reglas de Cloudflare, lifecycle de R2, retención de Neon ni los
+secrets remotos activos. Verificar esos puntos en sus respectivos dashboards.

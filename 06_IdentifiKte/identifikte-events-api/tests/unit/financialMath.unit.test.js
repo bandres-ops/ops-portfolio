@@ -1,4 +1,4 @@
-const { describe, it, expect } = require('vitest');
+import { describe, it, expect } from 'vitest';
 const { normalizeAmount } = require('../../src/services/mercadoPagoService');
 
 describe('Financial Math Tests (Identifikte Redesign)', () => {

@@ -205,7 +205,7 @@ export default function OrgBillingPage() {
               <div className="my-4">
                 {plan.plan_code === 'standard' ? (
                   <>
-                    <p className="text-3xl font-bold text-text-primary">$0<span className="text-sm font-medium text-text-muted">/siempre</span></p>
+                    <p className="text-3xl font-bold text-text-primary">${plan.monthly_price ?? 0}<span className="text-sm font-medium text-text-muted">/siempre</span></p>
                     <p className="text-xs text-text-muted mt-1">Empezá sin costos fijos. Pagás cuando vendés.</p>
                   </>
                 ) : (
@@ -238,9 +238,13 @@ export default function OrgBillingPage() {
                     <span>Permite crear eventos gratuitos o al 100% de descuento.</span>
                   </li>
                 )}
-                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-success shrink-0" /> {plan.limits?.attendees < 0 ? 'Asistentes ilimitados' : `Hasta ${plan.limits?.attendees || 150} asistentes por evento`}</li>
-                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-success shrink-0" /> {plan.plan_code === 'standard' ? '1 evento activo' : (plan.limits?.events < 0 ? 'Eventos ilimitados' : `Hasta ${plan.limits?.events} eventos`)}</li>
-                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-success shrink-0" /> {plan.limits?.staff < 0 ? 'Staff ilimitado' : `Hasta ${plan.limits?.staff} staff`}</li>
+                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-success shrink-0" /> {plan.limits?.max_attendees_per_event < 0 ? 'Capacidad personalizada por evento' : `Hasta ${plan.limits?.max_attendees_per_event ?? plan.limits?.attendees} asistentes por evento`}</li>
+                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-success shrink-0" /> {plan.limits?.events < 0 ? (plan.plan_code === 'standard' ? 'Eventos pagos ilimitados' : plan.plan_code === 'pro' ? 'Eventos ilimitados' : 'Eventos personalizados') : `Hasta ${plan.limits?.events} eventos activos`}</li>
+                <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-success shrink-0" /> {plan.limits?.staff < 0 ? 'Staff personalizado' : `Hasta ${plan.limits?.staff} usuarios de staff`}</li>
+                {plan.plan_code === 'pro' && plan.limits?.allows_advanced_forms && <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-success shrink-0" /> Formularios avanzados, archivos, mapa/GPS y herramientas operativas</li>}
+                {plan.plan_code === 'pro' && plan.limits?.allows_advanced_analytics && <li className="flex gap-2 items-center"><CheckCircle size={14} className="text-success shrink-0" /> Analíticas y exportaciones avanzadas</li>}
+                {plan.plan_code === 'standard' && <li className="flex gap-2 items-center text-text-secondary"><CheckCircle size={14} className="text-success shrink-0" /> Formularios, cupones, QR + scanner y métricas completas del evento</li>}
+                {plan.plan_code === 'standard' && <li className="flex gap-2 items-center text-text-secondary"><span className="text-[10px] font-bold uppercase tracking-wide border border-brand-primary/30 text-brand-primary rounded px-1.5 py-0.5 shrink-0">Pro</span> Mapa/GPS, operación en vivo, archivos y analytics avanzados</li>}
               </ul>
 
               <div className="mt-auto pt-6 flex flex-col gap-2">
@@ -271,7 +275,9 @@ export default function OrgBillingPage() {
               <ul className="text-xs flex flex-wrap gap-x-4 gap-y-2">
                 <li className="flex gap-1.5 items-center"><CheckCircle size={14} className="text-brand-primary shrink-0" /> <strong className="text-brand-primary">Comisiones negociables</strong></li>
                 <li className="flex gap-1.5 items-center"><CheckCircle size={14} className="text-success shrink-0" /> Capacidad y eventos personalizados</li>
-                <li className="flex gap-1.5 items-center"><CheckCircle size={14} className="text-success shrink-0" /> Marca Blanca</li>
+                <li className="flex gap-1.5 items-center"><CheckCircle size={14} className="text-success shrink-0" /> Staff, integraciones y límites personalizados</li>
+                <li className="flex gap-1.5 items-center"><CheckCircle size={14} className="text-success shrink-0" /> Marca blanca y soporte/condiciones a medida</li>
+                <li className="flex gap-1.5 items-center"><CheckCircle size={14} className="text-success shrink-0" /> SLA futuro disponible por acuerdo</li>
               </ul>
             </div>
             

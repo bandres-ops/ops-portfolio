@@ -239,7 +239,7 @@ const fetchAccessTokenSession = async (client, sessionId) => {
 };
 
 const loginSession = async (user, req) =>
-  withClient(async (client) => {
+  db.withGlobalTransaction({ actor: { type: 'system_auth' }, reason: 'create-admin-refresh-session' }, async (client) => {
     const requestContext = getRequestContext(req);
     const session = {
       sessionId: crypto.randomUUID(),

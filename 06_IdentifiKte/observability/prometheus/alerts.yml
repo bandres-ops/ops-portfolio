@@ -1,0 +1,73 @@
+groups:
+  - name: identifikte-api-availability
+    interval: 30s
+    rules:
+      - alert: IdentifiKteApiHigh5xxRate
+        expr: |
+          (sum(rate(identifikte_http_errors_total{status_class="5xx"}[5m]))
+          / clamp_min(sum(rate(identifikte_http_requests_total[5m])), 1)) > 0.05
+          and sum(rate(identifikte_http_requests_total[5m])) > 0.2
+        for: 10m
+        labels: { severity: page, service: identifikte-events-api }
+        annotations:
+          summary: IdentifiKTe API has an abnormal 5xx rate
+          description: More than 5% of sustained API traffic is returning 5xx responses.
+      - alert: IdentifiKteApiHighP95Latency
+        expr: histogram_quantile(0.95, sum(rate(identifikte_http_request_duration_seconds_bucket[5m])) by (le)) > 2
+        for: 10m
+        labels: { severity: ticket, service: identifikte-events-api }
+        annotations:
+          summary: IdentifiKTe API p95 latency is high
+          description: API p95 latency has remained above 2 seconds for 10 minutes.
+      - alert: IdentifiKteReadinessDown
+        expr: identifikte_health_check_status{check="ready"} == 0
+        for: 2m
+        labels: { severity: page, service: identifikte-events-api }
+        annotations:
+          summary: IdentifiKTe readiness is down
+          description: Database or Redis readiness has failed for at least two minutes.
+      - alert: IdentifiKteDatabaseUnavailable
+        expr: identifikte_health_check_status{check="database"} == 0
+        for: 2m
+        labels: { severity: page, service: identifikte-events-api }
+        annotations:
+          summary: IdentifiKTe database check is down
+          description: The API cannot validate PostgreSQL readiness.
+      - alert: IdentifiKteRedisUnavailable
+        expr: identifikte_health_check_status{check="redis"} == 0
+        for: 2m
+        labels: { severity: page, service: identifikte-events-api }
+        annotations:
+          summary: IdentifiKTe Redis check is down
+          description: The API cannot validate Redis readiness.
+      - alert: IdentifiKteApiRestarted
+        expr: identifikte_service_uptime_seconds < 120
+        for: 2m
+        labels: { severity: ticket, service: identifikte-events-api }
+        annotations:
+          summary: IdentifiKTe API process restarted
+          description: The scraped API process has an uptime below two minutes.
+  - name: identifikte-api-business-errors
+    interval: 30s
+    rules:
+      - alert: IdentifiKteCheckoutFailures
+        expr: sum(rate(identifikte_http_errors_total{status_class="5xx",route=~".*(checkout|payment|registration).*"}[5m])) > 0.05
+        for: 10m
+        labels: { severity: page, service: identifikte-events-api }
+        annotations:
+          summary: Checkout or payment failures are elevated
+          description: Checkout/payment/registration endpoints are returning sustained 5xx responses.
+      - alert: IdentifiKteMercadoPagoWebhookFailures
+        expr: sum(rate(identifikte_http_errors_total{status_class="5xx",route=~".*webhook.*"}[5m])) > 0.02
+        for: 5m
+        labels: { severity: page, service: identifikte-events-api }
+        annotations:
+          summary: Mercado Pago webhook failures are elevated
+          description: Webhook endpoints are returning sustained 5xx responses; inspect receipt status and retries.
+      - alert: IdentifiKteApplicationErrors
+        expr: sum(rate(identifikte_application_errors_total{type="unhandled_error"}[5m])) > 0.02
+        for: 5m
+        labels: { severity: ticket, service: identifikte-events-api }
+        annotations:
+          summary: Unhandled application errors detected
+          description: Review Pino logs in Render using correlation_id and Sentry events.

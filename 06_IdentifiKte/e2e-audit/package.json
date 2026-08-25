@@ -4,7 +4,11 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "playwright test",
+    "test:critical": "playwright test tests/critical-flows.spec.js",
+    "test:install": "playwright install --with-deps chromium",
+    "test:db:up": "npm --prefix ../identifikte-events-api run test:db:up",
+    "test:db:down": "npm --prefix ../identifikte-events-api run test:db:down"
   },
   "keywords": [],
   "author": "",

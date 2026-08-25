@@ -2,17 +2,27 @@ const crypto = require('crypto');
 const pinoHttp = require('pino-http');
 const { logger } = require('../config/logger');
 
+const SAFE_CORRELATION_ID = /^[A-Za-z0-9._:-]{1,128}$/;
+const SIGNED_URL_KEYS = new Set([
+  'token', 'password', 'key', 'secret', 'signature', 'sig', 'jwt', 'auth',
+  'expires', 'x-amz-algorithm', 'x-amz-credential', 'x-amz-date',
+  'x-amz-expires', 'x-amz-signedheaders', 'x-amz-signature', 'x-amz-security-token',
+  'x-goog-algorithm', 'x-goog-credential', 'x-goog-date', 'x-goog-expires',
+  'x-goog-signedheaders', 'x-goog-signature', 'mercadopago_token',
+]);
+
 const redactUrl = (url) => {
   if (!url) return url;
   try {
     const urlObj = new URL(url, 'http://localhost');
-    const sensitiveKeys = ['token', 'password', 'key', 'secret', 'mercadopago_token'];
-    for (const key of sensitiveKeys) {
-      if (urlObj.searchParams.has(key)) {
-        urlObj.searchParams.set(key, '[REDACTED]');
+    let containsSecret = false;
+    for (const key of urlObj.searchParams.keys()) {
+      if (SIGNED_URL_KEYS.has(key.toLowerCase()) || key.toLowerCase().startsWith('x-amz-') || key.toLowerCase().startsWith('x-goog-')) {
+        containsSecret = true;
+        break;
       }
     }
-    return urlObj.pathname + urlObj.search;
+    return containsSecret ? `${urlObj.pathname}?query=[REDACTED]` : urlObj.pathname + urlObj.search;
   } catch {
     return url;
   }
@@ -20,7 +30,14 @@ const redactUrl = (url) => {
 
 const requestLogger = pinoHttp({
   logger,
-  genReqId: () => crypto.randomUUID(),
+  genReqId: (req) => {
+    const incoming = req.headers['x-correlation-id'] || req.headers['x-request-id'];
+    const correlationId = typeof incoming === 'string' && SAFE_CORRELATION_ID.test(incoming)
+      ? incoming
+      : crypto.randomUUID();
+    req.correlationId = correlationId;
+    return correlationId;
+  },
   customLogLevel: (_req, res, err) => {
     if (err || res.statusCode >= 500) {
       return 'error';
@@ -33,7 +50,7 @@ const requestLogger = pinoHttp({
     return 'info';
   },
   customProps: (req) => {
-    const correlationId = crypto.randomUUID();
+    const correlationId = req.correlationId || req.id || crypto.randomUUID();
     req.correlationId = correlationId;
     return {
       correlation_id: correlationId,
@@ -52,4 +69,4 @@ const requestLogger = pinoHttp({
   customErrorMessage: (req) => `${req.method} ${req.path || (req.url ? req.url.split('?')[0] : '')} failed`,
 });
 
-module.exports = { requestLogger };
+module.exports = { requestLogger, redactUrl };

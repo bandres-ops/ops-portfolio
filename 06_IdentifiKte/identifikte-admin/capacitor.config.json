@@ -3,9 +3,12 @@
   "appName": "IdentifiKte",
   "webDir": "dist",
   "bundledWebRuntime": false,
+  "android": {
+    "useLegacyBridge": true
+  },
   "server": {
     "url": "https://admin.identifikte.app",
-    "cleartext": true,
+    "cleartext": false,
     "allowNavigation": [
       "admin.identifikte.app",
       "*.identifikte.app"

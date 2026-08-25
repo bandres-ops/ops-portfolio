@@ -1,6 +1,7 @@
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
 const { tenantStore } = require('../middleware/tenantContext');
+const { hasFeature } = require('../services/billing/featureEntitlementService');
 
 const getBranding = async (req, res, next) => {
   try {
@@ -44,6 +45,9 @@ const updateBranding = async (req, res, next) => {
       values.push(slug);
     }
     if (domain !== undefined) {
+      if (!(await hasFeature(organizationId, null, 'ADVANCED_BRANDING'))) {
+        throw new AppError('Los dominios personalizados requieren Pro o Enterprise.', 403, 'PLAN_FEATURE_UNAVAILABLE');
+      }
       updates.push(`domain = $${paramIndex++}`);
       values.push(domain);
     }

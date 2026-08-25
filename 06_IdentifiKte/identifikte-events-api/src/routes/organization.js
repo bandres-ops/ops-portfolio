@@ -7,12 +7,21 @@ const { getBranding, updateBranding } = require('../controllers/organizationCont
 const { getOrganizationDashboard, getOrganizationLogs, exportData } = require('../controllers/metricsController');
 const cache = apicache.middleware;
 const { getSettings, updateSettings, verifyDomain, getLogs } = require('../controllers/organizationEmailController');
+const { checkPlanFeature } = require('../middleware/checkLimits');
+const { CLASSIFICATIONS, createStoredFile } = require('../services/storedFileService');
+const { createEmergencyControl, getEmergencyControlState, revokeEmergencyControl } = require('../controllers/emergencyControlController');
+const { validateRequest } = require('../middleware/validateRequest');
+const { emergencyControlValidation, emergencyRevokeValidation } = require('../validation/requestSchemas');
 
 // All organization settings routes require admin or superadmin role
 router.use(requireAuth);
 const { tenantMiddleware } = require('../middleware/tenantContext');
 router.use(tenantMiddleware);
 router.use(requireRole('admin', 'superadmin', 'owner', 'saas_owner'));
+
+router.get('/emergency-controls', getEmergencyControlState);
+router.post('/emergency-controls', (req, _res, next) => { req.body.scope = 'organization'; next(); }, validateRequest(emergencyControlValidation), auditAction({ action: 'activate_emergency_control', entity: 'emergency_control' }), createEmergencyControl);
+router.post('/emergency-controls/:controlId/revoke', (req, _res, next) => { req.emergencyScope = 'organization'; next(); }, validateRequest(emergencyRevokeValidation), auditAction({ action: 'revoke_emergency_control', entity: 'emergency_control' }), revokeEmergencyControl);
 
 const { uploadMiddleware, validateMagicBytes, uploadToCloud } = require('../middleware/upload');
 
@@ -32,6 +41,15 @@ router.post('/branding/upload-logo', uploadMiddleware.single('file'), validateMa
       'UPDATE organizations SET branding = $1, updated_at = NOW() WHERE id = $2',
       [branding, organizationId]
     );
+    await createStoredFile({
+      organizationId,
+      storageProvider: req.file.storageProvider || (process.env.STORAGE_PROVIDER || 'local').toLowerCase(),
+      objectKey: req.file.storageKey,
+      classification: CLASSIFICATIONS.PUBLIC_ASSET,
+      mimeType: req.file.mimetype,
+      sizeBytes: req.file.size,
+      createdBy: req.user.id,
+    });
     res.json({ success: true, data: { logo_url: logoUrl } });
   } catch (err) {
     next(err);
@@ -46,7 +64,7 @@ router.get('/email/logs', getLogs);
 // Metrics Dashboard & Export
 router.get('/metrics/dashboard', cache('15 minutes'), getOrganizationDashboard);
 router.get('/metrics/logs', cache('1 minutes'), getOrganizationLogs);
-router.get('/metrics/export', exportData);
+router.get('/metrics/export', checkPlanFeature('ADVANCED_EXPORTS', { when: (req) => req.query.format === 'xlsx' }), exportData);
 
 const oauthController = require('../controllers/oauthController');
 router.get('/billing/mercadopago/auth-url', oauthController.getMpAuthUrl);

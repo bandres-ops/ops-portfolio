@@ -24,6 +24,12 @@ El middleware de subida (`src/middleware/upload.js`) se comunica exclusivamente 
 
 La selección del proveedor se realiza mediante la variable de entorno `STORAGE_PROVIDER`.
 
+Los archivos privados se autorizan primero en la API mediante tenant/RBAC. Con
+R2/S3 se entrega una presigned GET URL corta (configurable con
+`PRIVATE_FILE_URL_TTL_SECONDS`, acotada a 30–900 segundos); con storage local se
+usa la firma interna de la API. Las URLs firmadas no se almacenan en la base de
+datos ni se registran completas.
+
 ### 2.1. `StorageLocalAdapter` (`STORAGE_PROVIDER=local`)
 
 * **Uso:** Desarrollo local, despliegues de un solo nodo (no recomendado para alta disponibilidad o multi-réplicas).

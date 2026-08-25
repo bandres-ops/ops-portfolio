@@ -1,8 +1,14 @@
 import request from 'supertest';
 import app from '../../src/app.js';
-import db from '../../src/config/database.js';
+import db from './testDatabase.js';
 import crypto from 'crypto';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import helpers from './helpers.js';
+import { createRequire } from 'node:module';
+
+const { prepareDatabase } = helpers;
+const require = createRequire(import.meta.url);
+const { generateQrPayload } = require('../../src/services/qrCrypto.js');
 
 describe('Scanner Concurrency and Double-Scan Prevention (Financial Grade)', () => {
   let eventId;
@@ -10,8 +16,10 @@ describe('Scanner Concurrency and Double-Scan Prevention (Financial Grade)', () 
   let staffId = 'b2c3d4e5-f678-9012-3456-789abcdef012';
   let staffToken;
   let eventSlug;
+  const qrSecret = 'scan-concurrency-test-secret';
 
   beforeAll(async () => {
+    prepareDatabase();
     // Insert mock admin & staff users
     await db.pool.query(
       `INSERT INTO users (id, full_name, email, password_hash, role, status)
@@ -50,7 +58,7 @@ describe('Scanner Concurrency and Double-Scan Prevention (Financial Grade)', () 
         adminId,
         'Scan Concurrency Event',
         eventSlug,
-        JSON.stringify({ capacity: 100 }), 
+        JSON.stringify({ capacity: 100, qr_secret: qrSecret }),
         JSON.stringify({
           fields: [
             { id: 'full_name', key: 'full_name', type: 'text', required: true },
@@ -86,18 +94,18 @@ describe('Scanner Concurrency and Double-Scan Prevention (Financial Grade)', () 
 
   it('should prevent double check-in when multiple scanners scan the exact same QR concurrently', async () => {
     // 1. Create a paid registration directly in the database
-    const qrCode = `test-qr-${crypto.randomUUID()}`;
     const regResult = await db.pool.query(
       `
         INSERT INTO registrations (
           event_id, full_name, email, qr_code, payment_status, ticket_type
         )
-        VALUES ($1, 'John Doe', 'john.scan@test.com', $2, 'paid', 'General')
+        VALUES ($1, 'John Doe', 'john.scan@test.com', NULL, 'paid', 'General')
         RETURNING id
       `,
-      [eventId, qrCode]
+      [eventId]
     );
     const regId = regResult.rows[0].id;
+    const qrCode = generateQrPayload(eventId, regId, qrSecret);
 
     // 2. Simulate 10 simultaneous scan requests for the SAME QR CODE
     const requests = Array.from({ length: 10 }).map(() => {
@@ -114,8 +122,6 @@ describe('Scanner Concurrency and Double-Scan Prevention (Financial Grade)', () 
     // 3. Analyze the results
     const successful = responses.filter(r => r.body?.data?.status === 'valid');
     const alreadyUsed = responses.filter(r => r.body?.data?.status === 'already_used');
-
-    console.log("FIRST RESPONSE BODY:", responses[0].body);
 
     // Exactly ONE should succeed
     expect(successful.length).toBe(1);

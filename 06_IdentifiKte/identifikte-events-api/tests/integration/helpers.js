@@ -2,13 +2,18 @@ const fs = require('fs/promises');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const bcrypt = require('bcryptjs');
-const db = require('../../src/config/database');
+const db = require('./testDatabase');
 
 const projectRoot = path.resolve(__dirname, '../..');
 const uploadsDir = path.join(projectRoot, 'uploads', 'qr-codes');
 
 const truncateSql = `
   TRUNCATE TABLE
+    emergency_controls,
+    export_jobs,
+    financial_ledger_entries,
+    provider_webhook_receipts,
+    stored_files,
     email_jobs,
     audit_logs,
     scans,

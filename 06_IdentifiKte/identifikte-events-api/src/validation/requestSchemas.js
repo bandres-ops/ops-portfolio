@@ -178,6 +178,8 @@ const auditActionFields = [
   'toggle_admin_status',
   'update_registration_email',
   'reject_registration',
+  'activate_emergency_control',
+  'revoke_emergency_control',
 ];
 const auditEntityFields = ['auth', 'event', 'staff', 'registration', 'admin'];
 
@@ -397,6 +399,44 @@ const markPaidBodySchema = z
   })
   .strict();
 
+const emergencyControlBodySchema = z.object({
+  scope: z.enum(['global', 'organization', 'event']).optional(),
+  organizationId: z.string().uuid().optional().nullable(),
+  eventId: z.string().uuid().optional().nullable(),
+  pauseCheckouts: z.boolean().optional().default(false),
+  pauseSales: z.boolean().optional().default(false),
+  pauseRegistrations: z.boolean().optional().default(false),
+  pauseManualOperations: z.boolean().optional().default(false),
+  reason: z.string().trim().min(5).max(1000),
+  confirm: z.literal(true),
+}).strict();
+
+const emergencyRevokeBodySchema = z.object({
+  reason: z.string().trim().min(5).max(1000),
+  confirm: z.literal(true),
+}).strict();
+
+const manualRegistrationBodySchema = z.object({
+  fullName: z.string().trim().min(1).max(255),
+  email: z.string().trim().email().max(255),
+  phone: z.string().trim().max(50).optional().nullable(),
+  ticketType: z.string().trim().max(100).optional().nullable(),
+  classification: z.enum(['PAID_MANUAL', 'COMPLIMENTARY']),
+  paymentMethod: z.enum(['cash', 'bank_transfer', 'complimentary', 'press', 'invitation', 'other']),
+  reason: z.enum(['CORTESIA', 'PRENSA', 'INVITACION', 'OTRO']),
+  amount: z.coerce.number().finite().min(0).default(0),
+  additionalData: objectSchema.optional().default({}),
+  notes: z.string().trim().max(1000).optional().nullable(),
+}).strict().superRefine((value, ctx) => {
+  const complimentaryMethod = ['complimentary', 'press', 'invitation'].includes(value.paymentMethod);
+  if (value.classification === 'COMPLIMENTARY' && (!complimentaryMethod || value.amount !== 0)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['amount'], message: 'Las cortesías deben tener método y monto gratuitos' });
+  }
+  if (value.classification === 'PAID_MANUAL' && (!['cash', 'bank_transfer', 'other'].includes(value.paymentMethod) || value.amount <= 0)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['amount'], message: 'El pago manual requiere método válido y monto mayor a cero' });
+  }
+});
+
 const scannerBodySchema = z
   .object({
     code: z.string().trim().min(1, 'Codigo QR requerido').max(255, 'Codigo QR demasiado largo'),
@@ -566,6 +606,12 @@ module.exports = {
     params: registrationActionParamsSchema,
     body: markPaidBodySchema,
   },
+  createManualRegistrationValidation: {
+    params: eventIdParamsSchema,
+    body: manualRegistrationBodySchema,
+  },
+  emergencyControlValidation: { body: emergencyControlBodySchema },
+  emergencyRevokeValidation: { body: emergencyRevokeBodySchema },
   scanRegistrationValidation: {
     params: eventIdParamsSchema,
     body: scannerBodySchema,

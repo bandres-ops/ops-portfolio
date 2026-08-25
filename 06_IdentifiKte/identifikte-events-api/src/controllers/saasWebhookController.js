@@ -4,6 +4,7 @@ const { verifyWebhookSignature } = require('../services/mercadoPagoService');
 const { logger } = require('../config/logger');
 const { MERCADOPAGO_ACCESS_TOKEN } = require('../config/appConfig');
 const { mapMercadoPagoStatus } = require('../services/mercadoPagoService');
+const { claimWebhookReceipt, finishWebhookReceipt } = require('../services/providerWebhookReceiptService');
 
 const MP_API_BASE_URL = 'https://api.mercadopago.com';
 
@@ -119,10 +120,9 @@ const saasWebhook = async (req, res, next) => {
     return res.status(err.statusCode || 403).json({ success: false, error: err.message });
   }
 
-  const client = await db.pool.connect();
+  let client = null;
+  let webhookReceiptId = null;
   try {
-    await client.query('BEGIN');
-
     const topic = req.body.type || req.query.topic;
     const dataId = req.body?.data?.id || req.query.id;
 
@@ -130,20 +130,54 @@ const saasWebhook = async (req, res, next) => {
       return res.status(200).json({ success: true, ignored: true });
     }
 
+    const requestId = req.headers['x-request-id'] || `saas:${topic || 'unknown'}:${dataId}`;
+    client = await db.pool.connect();
+    await client.query('BEGIN');
+
+    const claim = await claimWebhookReceipt({
+      provider: 'mercadopago',
+      domain: 'saas_billing',
+      providerEventId: req.body?.id || dataId,
+      providerPaymentId: topic === 'payment' ? dataId : null,
+      requestId,
+      eventType: topic || 'unknown',
+      body: req.body,
+    }, { client });
+
+    if (claim.duplicate) {
+      await client.query('ROLLBACK');
+      return res.status(200).json({ success: true, ignored: true, reason: 'duplicate_webhook' });
+    }
+    webhookReceiptId = claim.receipt.id;
+
     if (topic === 'payment') {
       await handlePayment(client, dataId);
     } else if (topic === 'subscription_preapproval') {
       await handlePreapproval(client, dataId);
     }
 
+    await finishWebhookReceipt(webhookReceiptId, topic === 'payment' || topic === 'subscription_preapproval' ? 'processed' : 'ignored', null, { client });
     await client.query('COMMIT');
     res.status(200).json({ success: true });
   } catch (err) {
-    await client.query('ROLLBACK');
+    if (client) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        logger.warn({ err: rollbackError }, 'Error revirtiendo webhook SaaS');
+      }
+    }
+    if (webhookReceiptId) {
+      try {
+        await finishWebhookReceipt(webhookReceiptId, 'failed', err);
+      } catch (receiptError) {
+        logger.warn({ err: receiptError, webhookReceiptId }, 'Error finalizando receipt fallido de SaaS');
+      }
+    }
     logger.error({ err }, 'Error procesando webhook de SaaS');
     next(err);
   } finally {
-    client.release();
+    client?.release();
   }
 };
 

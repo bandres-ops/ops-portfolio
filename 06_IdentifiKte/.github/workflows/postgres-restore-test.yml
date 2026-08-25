@@ -1,0 +1,68 @@
+name: PostgreSQL Restore Test (private R2 -> temporary DB)
+
+on:
+  workflow_dispatch:
+    inputs:
+      backup_key:
+        description: 'R2 object key for the .dump; empty uses the newest backup'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  restore-test:
+    name: Restore backup into temporary PostgreSQL
+    runs-on: ubuntu-latest
+    env:
+      R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+      RESTORE_DATABASE_URL: ${{ secrets.RESTORE_TEST_DATABASE_URL }}
+      RESTORE_TARGET_ENV: test
+      RESTORE_CONFIRMATION: RESTORE_TO_TEMPORARY_DB
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client and AWS CLI
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-16 awscli
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20.x
+      - name: Download selected or latest private R2 backup
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          REQUESTED_BACKUP_KEY: ${{ inputs.backup_key }}
+        run: |
+          set -euo pipefail
+          test -n "$BUCKET_NAME"
+          test -n "$RESTORE_DATABASE_URL"
+          requested="$REQUESTED_BACKUP_KEY"
+          if [ -n "$requested" ]; then
+            key="$requested"
+          else
+            key=$(aws s3api list-objects-v2 \
+              --bucket "$BUCKET_NAME" \
+              --endpoint-url "$R2_ENDPOINT" \
+              --query "Contents[?ends_with(Key, '.dump')] | sort_by(@, &LastModified)[-1].Key" \
+              --output text)
+          fi
+          test -n "$key" -a "$key" != "None"
+          case "$key" in
+            *.dump) ;;
+            *) echo 'Refusing restore: backup key must end in .dump'; exit 1 ;;
+          esac
+          aws s3 cp "s3://$BUCKET_NAME/$key" ./restore.dump --endpoint-url "$R2_ENDPOINT" --only-show-errors
+          aws s3 cp "s3://$BUCKET_NAME/$key.sha256" ./restore.dump.sha256 --endpoint-url "$R2_ENDPOINT" --only-show-errors
+          test -s ./restore.dump
+          echo "Downloaded backup object: $(basename "$key")"
+      - name: Verify checksum and dump readability
+        working-directory: 06_IdentifiKte/identifikte-events-api
+        run: node scripts/postgres-backup-verify.js "$GITHUB_WORKSPACE/restore.dump" "$GITHUB_WORKSPACE/restore.dump.sha256"
+      - name: Restore and validate schema in temporary database
+        working-directory: 06_IdentifiKte/identifikte-events-api
+        run: node scripts/postgres-restore-test.js --backup "$GITHUB_WORKSPACE/restore.dump" --checksum "$GITHUB_WORKSPACE/restore.dump.sha256"

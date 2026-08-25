@@ -15,7 +15,7 @@ const STEPS = [
   {
     step: 2,
     title: 'Seleccionar Plan',
-    description: 'Elige el plan ideal (Starter, Pro, Business o Enterprise) según tus necesidades.',
+    description: 'Elige el plan ideal (Standard, Pro o Enterprise) según tus necesidades.',
     route: () => '/settings/billing',
     actionText: 'Elegir plan'
   },

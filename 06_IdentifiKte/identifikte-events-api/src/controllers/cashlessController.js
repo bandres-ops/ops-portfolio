@@ -1,6 +1,7 @@
 const { AppError } = require('../middleware/errorHandler');
 const db = require('../config/database');
 const { hashPassword } = require('./authController');
+const { resolveEventBillingContext } = require('../services/billing/planResolutionService');
 
 // --- ATTENDEE WALLET --- //
 
@@ -82,11 +83,10 @@ const topupWallet = async (req, res, next) => {
 
     // Get event to build MP preference
     const { rows: eventRows } = await client.query(
-      `SELECT e.*, o.id as organization_id, p.limits->>'marketplace_fee_percent' as fee_percent, bd.mp_access_token 
+      `SELECT e.*, o.id as organization_id, bd.mp_access_token
        FROM events_base e 
        JOIN organizations o ON e.organization_id = o.id
        LEFT JOIN billing_details bd ON o.id = bd.organization_id
-       LEFT JOIN plans p ON o.active_plan_id = p.id
        WHERE e.id = $1 AND e.deleted_at IS NULL`,
       [eventId]
     );
@@ -97,7 +97,8 @@ const topupWallet = async (req, res, next) => {
 
     const event = eventRows[0];
     const tenantToken = event.mp_access_token;
-    const feePercent = Number(event.fee_percent || 8);
+    const billingContext = await resolveEventBillingContext(eventId);
+    const feePercent = Number(billingContext.feePercent ?? 0);
 
     if (!tenantToken) {
       throw new AppError('El organizador de este evento aún no configuró los métodos de pago', 400, 'MP_NOT_CONFIGURED');

@@ -196,7 +196,7 @@ const fetchAccessTokenSession = async (client, sessionId) => {
 };
 
 const loginSession = async (attendee, req) =>
-  withClient(async (client) => {
+  db.withPublicTransaction(async (client) => {
     const requestContext = getRequestContext(req);
     const session = {
       sessionId: crypto.randomUUID(),

@@ -8,7 +8,9 @@
     "dev:staff": "cd identifikte-admin/staff-mobile && npm run dev",
     "dev:attendee": "cd identifikte-attendee && npm run dev",
     "dev:email": "cd identifikte-events-api && npm run email:worker",
-    "create-superadmin": "cd identifikte-events-api && npm run create-superadmin"
+    "create-superadmin": "cd identifikte-events-api && npm run create-superadmin",
+    "load:check": "k6 inspect performance/load-test.js",
+    "load:run": "k6 run performance/load-test.js"
   },
   "devDependencies": {
     "concurrently": "^9.2.3"

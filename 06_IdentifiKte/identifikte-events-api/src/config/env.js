@@ -175,6 +175,36 @@ const envSchema = z.object({
     z.number().int().min(1).optional()
   ),
   MFA_ENCRYPTION_KEY: z.string().trim().min(32).optional(),
+  RETENTION_ENABLED: z.enum(['true', 'false']).default('false'),
+  RETENTION_DRY_RUN: z.enum(['true', 'false']).default('true'),
+  RETENTION_BATCH_SIZE: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() ? Number(value) : 100),
+    z.number().int().min(1).max(1000)
+  ),
+  RETENTION_GPS_DAYS: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() ? Number(value) : 7),
+    z.number().int().min(1)
+  ),
+  RETENTION_SCANS_DAYS: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() ? Number(value) : 90),
+    z.number().int().min(1)
+  ),
+  RETENTION_PRIVATE_FILES_DAYS: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() ? Number(value) : 90),
+    z.number().int().min(1)
+  ),
+  RETENTION_REGISTRATION_PII_DAYS: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() ? Number(value) : 180),
+    z.number().int().min(1)
+  ),
+  RETENTION_EXPORTS_HOURS: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() ? Number(value) : 24),
+    z.number().int().min(1)
+  ),
+  RETENTION_AUDIT_DAYS: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() ? Number(value) : 730),
+    z.number().int().min(1)
+  ),
 });
 
 const parsedEnvResult = envSchema.safeParse(process.env);
@@ -336,6 +366,15 @@ module.exports = {
   STORAGE_SECRET_KEY: parsedEnv.STORAGE_SECRET_KEY || null,
   TRUST_PROXY_HOPS: parsedEnv.TRUST_PROXY_HOPS || 1, // Default to 1 for standard single proxy
   MFA_ENCRYPTION_KEY: parsedEnv.MFA_ENCRYPTION_KEY || null,
+  RETENTION_ENABLED: parsedEnv.RETENTION_ENABLED === 'true',
+  RETENTION_DRY_RUN: parsedEnv.RETENTION_DRY_RUN === 'true',
+  RETENTION_BATCH_SIZE: parsedEnv.RETENTION_BATCH_SIZE,
+  RETENTION_GPS_DAYS: parsedEnv.RETENTION_GPS_DAYS,
+  RETENTION_SCANS_DAYS: parsedEnv.RETENTION_SCANS_DAYS,
+  RETENTION_PRIVATE_FILES_DAYS: parsedEnv.RETENTION_PRIVATE_FILES_DAYS,
+  RETENTION_REGISTRATION_PII_DAYS: parsedEnv.RETENTION_REGISTRATION_PII_DAYS,
+  RETENTION_EXPORTS_HOURS: parsedEnv.RETENTION_EXPORTS_HOURS,
+  RETENTION_AUDIT_DAYS: parsedEnv.RETENTION_AUDIT_DAYS,
   ALLOWED_ORIGINS: Array.from(allowedOrigins),
   corsOptions,
   refreshCookieOptions,

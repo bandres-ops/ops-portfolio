@@ -2,6 +2,13 @@
 **/*.dump
 node_modules/
 uploads/
+**/coverage/
+**/playwright-report/
+**/test-results/
+**/.vite/
+**/dist/
+**/build/
+**/*.log
 .env
 .env.*
 !.env.example

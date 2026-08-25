@@ -13,6 +13,13 @@ import { DollarSign, Activity, Users, Edit, Pause, Trash, Plus, Search, MoreHori
 import PageErrorBanner from '../components/PageErrorBanner';
 import { PageLoader } from '../components/ui/PageLoader';
 import { PageHeader } from '../components/ui/PageHeader';
+import {
+  filterOrganizations,
+  formatLimit,
+  formatMoney,
+  planMonthlyLabel,
+  sortPlans,
+} from '../utils/saasSuperAdminSelectors';
 
 export default function SaaSSuperAdminPage() {
   const { user } = useAuth();
@@ -166,57 +173,12 @@ export default function SaaSSuperAdminPage() {
     }
   };
 
-  const formatMoney = (n) =>
-    new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'USD', minimumFractionDigits: 0 }).format(n || 0);
-
-  const formatLimit = (limit) => {
-    if (limit === undefined || limit === null) return 'N/A';
-    return limit === -1 ? 'Ilimitado' : limit;
-  };
-
   const filteredOrgs = useMemo(() => {
-    let result = organizations;
-    
-    if (search.trim()) {
-      const term = search.trim().toLowerCase();
-      result = result.filter(o => 
-        o.name.toLowerCase().includes(term) || 
-        (o.custom_domain && o.custom_domain.toLowerCase().includes(term))
-      );
-    }
-    
-    if (planFilter !== 'all') {
-      result = result.filter(o => o.active_plan_id === planFilter);
-    }
-    
-    if (statusFilter !== 'all') {
-      result = result.filter(o => o.status === statusFilter);
-    }
-    
-    return result.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    return filterOrganizations(organizations, search, planFilter, statusFilter);
   }, [organizations, search, planFilter, statusFilter]);
 
   const sortedPlans = useMemo(() => {
-    const planOrder = {
-      starter: 1,
-      pro: 2,
-      business: 3,
-      enterprise: 4,
-    };
-
-    return [...plans].sort((a, b) => {
-      const nameA = a.name.toLowerCase();
-      const nameB = b.name.toLowerCase();
-      
-      let orderA = 99;
-      let orderB = 99;
-
-      for (const [key, val] of Object.entries(planOrder)) {
-        if (nameA.includes(key)) orderA = val;
-        if (nameB.includes(key)) orderB = val;
-      }
-      return orderA - orderB;
-    });
+    return sortPlans(plans);
   }, [plans]);
 
   const hasActiveFilters = search || planFilter !== 'all' || statusFilter !== 'all';
@@ -477,8 +439,8 @@ export default function SaaSSuperAdminPage() {
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                   {sortedPlans.map(plan => {
-                    const isFree = plan.price === 0 || plan.price === '0';
-                    const isEnterprise = plan.name.toLowerCase().includes('enterprise');
+                    const isFree = plan.plan_code === 'standard';
+                    const isEnterprise = plan.plan_code === 'enterprise' || plan.billing_mode === 'custom';
                     
                     return (
                       <div 
@@ -512,9 +474,9 @@ export default function SaaSSuperAdminPage() {
                         <div className="mb-6 mt-auto">
                           <div className="flex items-end gap-1">
                             <span className="text-2xl font-black text-brand-primary">
-                              {isEnterprise ? 'A medida' : isFree ? 'Gratis' : formatMoney(plan.price)}
+                              {planMonthlyLabel(plan)}
                             </span>
-                            {!isFree && !isEnterprise && <span className="text-sm text-text-muted font-medium mb-1">/mes</span>}
+                            {!isFree && !isEnterprise && plan.monthly_price !== null && plan.monthly_price !== undefined && <span className="text-sm text-text-muted font-medium mb-1">/mes</span>}
                           </div>
                         </div>
 
@@ -632,7 +594,7 @@ export default function SaaSSuperAdminPage() {
                   required value={newOrg.planId} onChange={e => setNewOrg({...newOrg, planId: e.target.value})} disabled={creating}
                 >
                   <option value="">-- Selecciona un plan --</option>
-                  {plans.map(p => <option key={p.id} value={p.id}>{p.name} ({formatMoney(p.price)}/mes)</option>)}
+                  {plans.map(p => <option key={p.id} value={p.id}>{p.name} ({planMonthlyLabel(p)})</option>)}
                 </select>
               </div>
               <div>
@@ -673,7 +635,7 @@ export default function SaaSSuperAdminPage() {
                 value={editOrgData.active_plan_id} onChange={e => setEditOrgData({...editOrgData, active_plan_id: e.target.value})} disabled={creating}
               >
                 <option value="">-- Sin plan --</option>
-                {plans.map(p => <option key={p.id} value={p.id}>{p.name} ({formatMoney(p.price)}/mes)</option>)}
+                {plans.map(p => <option key={p.id} value={p.id}>{p.name} ({planMonthlyLabel(p)})</option>)}
               </select>
             </div>
             <div>

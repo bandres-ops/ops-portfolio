@@ -1,44 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const env = require('../../src/config/env');
-
-vi.mock('../../src/config/database', () => {
-  return {
-    default: {
-      query: vi.fn(),
-      pool: { query: vi.fn() },
-    },
-    query: vi.fn(),
-    pool: { query: vi.fn() },
-  };
-});
-
-vi.mock('../../src/services/email/providers/EmailProviderFactory', () => {
-  return {
-    default: {
-      create: vi.fn(() => ({
-        send: vi.fn().mockResolvedValue('msg_123'),
-      })),
-    },
-    create: vi.fn(() => ({
-      send: vi.fn().mockResolvedValue('msg_123'),
-    })),
-  };
-});
-
-vi.mock('../../src/middleware/tenantContext', () => {
-  return {
-    tenantStore: {
-      getStore: vi.fn(() => ({ organizationId: null })),
-    },
-  };
-});
+const db = require('../../src/config/database');
+const EmailProviderFactory = require('../../src/services/email/providers/EmailProviderFactory');
 
 // Import dynamically to ensure mocks are applied
 let defaultMailer;
 let emailTransport;
-let db;
-let EmailProviderFactory;
+let providerSend;
 
 describe('Email Configuration', () => {
   beforeEach(async () => {
@@ -48,8 +17,9 @@ describe('Email Configuration', () => {
       json: () => Promise.resolve({ id: 'msg_123' })
     });
     env.SMTP_FROM = undefined; // Force it to be undefined to trigger fallback
-    db = require('../../src/config/database');
-    EmailProviderFactory = require('../../src/services/email/providers/EmailProviderFactory');
+    vi.spyOn(db, 'query').mockResolvedValue({ rows: [] });
+    providerSend = vi.fn().mockResolvedValue('msg_123');
+    vi.spyOn(EmailProviderFactory, 'create').mockReturnValue({ send: providerSend });
     defaultMailer = require('../../src/services/email/defaultMailer');
     emailTransport = require('../../src/services/emailTransport');
   });
@@ -71,19 +41,15 @@ describe('Email Configuration', () => {
     env.RESEND_API_KEY = 'fake_key'; // mock resend available
     env.EMAIL_REPLY_TO = 'soporte@identifikte.app';
 
-    // spy on fetch
-    const fetchSpy = vi.spyOn(global, 'fetch');
-
     await emailTransport.sendMail({
       to: 'test@example.com',
       subject: 'Test',
       text: 'Test',
     });
 
-    expect(fetchSpy).toHaveBeenCalled();
-    const fetchArgs = fetchSpy.mock.calls[0];
-    const fetchBody = JSON.parse(fetchArgs[1].body);
-    
-    expect(fetchBody.reply_to).toBe('soporte@identifikte.app');
+    expect(providerSend).toHaveBeenCalledWith(expect.objectContaining({
+      to: 'test@example.com',
+      replyTo: 'soporte@identifikte.app',
+    }));
   });
 });

@@ -1,0 +1,173 @@
+const { test, expect, request } = require('@playwright/test');
+const crypto = require('node:crypto');
+const { bootstrap, addStaffToEvent, cleanup } = require('../support/e2eData');
+
+let fixture;
+let api;
+let organizerToken;
+let staffToken;
+let standardToken;
+let event;
+let registration;
+
+const auth = (token) => ({ Authorization: `Bearer ${token}` });
+
+test.describe.serial('IdentifiKTe critical E2E flows', () => {
+  test.beforeAll(async () => {
+    fixture = await bootstrap();
+    api = await request.newContext({ baseURL: fixture.apiBaseURL });
+
+    const login = async (email) => {
+      const response = await api.post('/api/auth/login', { data: { email, password: fixture.password } });
+      expect(response.ok()).toBeTruthy();
+      return (await response.json()).data.accessToken;
+    };
+
+    organizerToken = await login(fixture.admin.email);
+    staffToken = await login(fixture.staff.email);
+    standardToken = await login(fixture.standardAdmin.email);
+  });
+
+  test.afterAll(async () => {
+    await api?.dispose();
+    await cleanup(fixture);
+  });
+
+  test('login de organizador, crea/configura y publica un evento', async ({ page }) => {
+    await page.goto('/login');
+    await page.getByLabel('Correo electrónico').fill(fixture.admin.email);
+    await page.getByLabel('Contraseña').fill(fixture.password);
+    await page.getByRole('button', { name: /iniciar sesión/i }).click();
+    await expect(page).not.toHaveURL(/\/login$/);
+
+    const createResponse = await api.post('/api/superadmin/events', {
+      headers: auth(organizerToken),
+      data: {
+        name: fixture.eventName,
+        description: 'Evento E2E pago',
+        dates: {
+          startDate: new Date(Date.now() + 86400000).toISOString(),
+          endDate: new Date(Date.now() + 172800000).toISOString(),
+        },
+        location: { city: 'Buenos Aires' },
+        settings: { capacity: 50, price: 1500, payment_methods: { mercado_pago: { enabled: true, access_token: 'e2e-mock-token' } } },
+        status: 'draft',
+        registration_mode: 'custom',
+      },
+    });
+    expect(createResponse.status()).toBe(201);
+    event = (await createResponse.json()).data.event;
+    fixture.publicSlug = event.slug;
+
+    const publishResponse = await api.patch(`/api/superadmin/events/${event.id}`, {
+      headers: auth(organizerToken),
+      data: { status: 'active' },
+    });
+    expect(publishResponse.status()).toBe(200);
+    await addStaffToEvent({ eventId: event.id, userId: fixture.staff.id, organizationId: fixture.organizationA });
+  });
+
+  test('abre página pública y crea registration contra el checkout mock', async ({ page }) => {
+    await page.route('http://localhost/mock-checkout', async (route) => {
+      await route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Mock Mercado Pago</title><h1>Provider mock</h1>' });
+    });
+    await page.goto(`/public/event/${fixture.publicSlug}`);
+    await expect(page.getByText(fixture.eventName)).toBeVisible();
+
+    await page.locator('input[name="full_name"]').fill('E2E Attendee');
+    await page.locator('input[name="email"]').fill(`attendee-${Date.now()}@example.test`);
+    await page.locator('input[name="phone"]').fill('+54 11 5555 5555');
+
+    const responsePromise = page.waitForResponse((response) =>
+      response.url().includes(`/api/public/events/${fixture.publicSlug}/registrations`) && response.request().method() === 'POST'
+    );
+    await page.getByRole('button', { name: /registrar|continuar|inscrib/i }).click();
+    const response = await responsePromise;
+    expect(response.status()).toBe(201);
+    const body = await response.json();
+    registration = body.data.registration;
+    expect(body.data.checkout?.checkoutUrl || body.data.checkout_url).toBe('http://localhost/mock-checkout');
+    await expect(page).toHaveTitle(/Mock Mercado Pago/);
+  });
+
+  test('aprueba pago con webhook controlado, genera QR y permite check-in', async () => {
+    const paymentId = `e2e-payment-${registration.id}`;
+    const requestId = `e2e-request-${registration.id}`;
+    const ts = Math.floor(Date.now() / 1000);
+    const manifest = `id:${paymentId};request-id:${requestId};ts:${ts};`;
+    const signature = crypto.createHmac('sha256', 'e2e-webhook-secret-1234').update(manifest).digest('hex');
+    const webhook = await api.post('/api/public/payments/mercadopago/webhook', {
+      headers: { 'x-request-id': requestId, 'x-signature': `ts=${ts},v1=${signature}` },
+      data: { type: 'payment', action: 'payment.updated', data: { id: paymentId }, external_reference: registration.id },
+    });
+    expect([200, 202]).toContain(webhook.status());
+
+    const statusResponse = await api.get(`/api/public/registrations/${registration.id}/status`);
+    expect(statusResponse.ok()).toBeTruthy();
+    expect((await statusResponse.json()).data.payment_status).toBe('paid');
+
+    const db = require('../../identifikte-events-api/tests/integration/testDatabase');
+    const qrResult = await db.query('SELECT qr_code FROM registrations WHERE id = $1', [registration.id]);
+    registration.qr_code = qrResult.rows[0].qr_code;
+    expect(registration.qr_code).toMatch(/^idk:v1:/);
+
+    const scan = await api.post(`/api/events/${event.id}/scanner/scan`, {
+      headers: auth(staffToken),
+      data: { code: registration.qr_code },
+    });
+    expect(scan.status()).toBe(200);
+    expect((await scan.json()).data.status).toBe('valid');
+  });
+
+  test('permite registro manual autorizado y conserva su origen', async () => {
+    const response = await api.post(`/api/events/${event.id}/registrations/manual`, {
+      headers: auth(organizerToken),
+      data: {
+        full_name: 'E2E Invited Guest',
+        email: `manual-${Date.now()}@example.test`,
+        phone: '+54 11 5555 5556',
+        ticket_type: 'Invitación',
+        reason: 'INVITACION',
+        payment_method: 'invitation',
+        amount: 0,
+      },
+    });
+    expect(response.status()).toBe(201);
+    const body = await response.json();
+    expect(body.data.registration.registration_source).toBe('complimentary');
+    expect(body.data.registration.qr_code).toMatch(/^idk:v1:/);
+  });
+
+  test('Standard rechaza evento gratuito por entitlement server-side', async () => {
+    const createResponse = await api.post('/api/superadmin/events', {
+      headers: auth(standardToken),
+      data: {
+        name: `Standard Free ${Date.now()}`,
+        dates: { startDate: new Date(Date.now() + 86400000).toISOString(), endDate: new Date(Date.now() + 172800000).toISOString() },
+        location: { city: 'Buenos Aires' },
+        settings: { capacity: 20, price: 0 },
+        status: 'draft',
+        registration_mode: 'custom',
+      },
+    });
+    expect(createResponse.status()).toBe(201);
+    const standardEvent = (await createResponse.json()).data.event;
+    const publishResponse = await api.patch(`/api/superadmin/events/${standardEvent.id}`, {
+      headers: auth(standardToken),
+      data: { status: 'active' },
+    });
+    expect([403, 409]).toContain(publishResponse.status());
+    expect((await publishResponse.json()).error.code).toBe('FEATURE_NOT_AVAILABLE');
+  });
+
+  test('bloquea acceso cross-tenant a evento y scanner', async () => {
+    const eventResponse = await api.get(`/api/events/${fixture.eventB}/stats`, { headers: auth(organizerToken) });
+    expect([403, 404]).toContain(eventResponse.status());
+
+    const scanResponse = await api.post(`/api/events/${fixture.eventB}/scanner/scan`, {
+      headers: auth(staffToken),
+      data: { code: registration.qr_code },
+    });
+    expect([403, 404]).toContain(scanResponse.status());
+  });
+});

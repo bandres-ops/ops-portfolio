@@ -1,14 +1,15 @@
 const db = require('../config/database');
 const { redisClient } = require('../config/redis');
 const { snapshotRuntime, setHealthCheck } = require('./metrics');
+const { runWithTenantContext } = require('../middleware/tenantContext');
 
 const checkDatabase = async () => {
   const startedAt = Date.now();
   try {
-    await db.query('SELECT 1 AS ok');
+    await runWithTenantContext({ scope: 'public' }, () => db.query('SELECT 1 AS ok'));
     return { name: 'database', status: 'up', latencyMs: Date.now() - startedAt };
   } catch (error) {
-    return { name: 'database', status: 'down', latencyMs: Date.now() - startedAt, error: error.message };
+    return { name: 'database', status: 'down', latencyMs: Date.now() - startedAt, error: 'unavailable' };
   }
 };
 
@@ -26,7 +27,7 @@ const checkRedis = async () => {
     }
     throw new Error('Redis not ready');
   } catch (error) {
-    return { name: 'redis', status: 'down', latencyMs: Date.now() - startedAt, error: error.message };
+    return { name: 'redis', status: 'down', latencyMs: Date.now() - startedAt, error: 'unavailable' };
   }
 };
 
@@ -36,6 +37,8 @@ const buildHealthPayload = async () => {
   
   const [database, redis] = await Promise.all([checkDatabase(), checkRedis()]);
   const ready = database.status === 'up' && redis.status === 'up';
+  setHealthCheck('database', database.status === 'up');
+  setHealthCheck('redis', redis.status === 'up');
   setHealthCheck('ready', ready);
 
   return {

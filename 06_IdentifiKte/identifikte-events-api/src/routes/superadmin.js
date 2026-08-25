@@ -45,8 +45,13 @@ const {
 } = require('../validation/requestSchemas');
 
 const onlySuperadmin = requireRole('superadmin');
+const { createEmergencyControl, getEmergencyControlState, revokeEmergencyControl } = require('../controllers/emergencyControlController');
 
 router.use(requireAuth);
+
+router.get('/emergency-controls', onlySuperadmin, getEmergencyControlState);
+router.post('/emergency-controls', onlySuperadmin, validateRequest(require('../validation/requestSchemas').emergencyControlValidation), auditAction({ action: 'activate_emergency_control', entity: 'emergency_control' }), createEmergencyControl);
+router.post('/emergency-controls/:controlId/revoke', onlySuperadmin, validateRequest(require('../validation/requestSchemas').emergencyRevokeValidation), auditAction({ action: 'revoke_emergency_control', entity: 'emergency_control' }), revokeEmergencyControl);
 
 router.get('/stats', requireRole('superadmin', 'admin', 'owner'), getStats);
 router.get('/finance-dashboard', onlySuperadmin, getSuperadminFinanceDashboard);

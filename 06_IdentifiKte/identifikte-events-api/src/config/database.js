@@ -1,54 +1,123 @@
 const { Pool } = require('pg');
 const { logger } = require('./logger');
-const { tenantStore } = require('../middleware/tenantContext');
+const { tenantStore, runWithGlobalContext } = require('../middleware/tenantContext');
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-});
+const rawPool = new Pool({ connectionString: process.env.DATABASE_URL });
 
-pool.on('error', (err) => {
+rawPool.on('error', (err) => {
   logger.error({ err }, 'Unexpected error on idle client');
   process.exit(1);
 });
 
-// Helper to apply RLS variables inside a transaction
-// Note: MUST be called inside a BEGIN ... COMMIT block with 'true' (local to transaction)
-// to support PgBouncer transaction-mode pools (like Neon).
-const applyContext = async (client, context) => {
-  if (!context) return;
-  if (context.isSuperadmin || context.bypassRLS) {
-    await client.query(`SELECT set_config('app.is_superadmin', '1', true)`);
-  } else if (context.organizationId) {
-    await client.query(`SELECT set_config('app.current_org_id', $1, true)`, [String(context.organizationId)]);
-    await client.query(`SELECT set_config('app.is_superadmin', '0', true)`);
+const createDatabaseError = (code, message) => {
+  const error = new Error(message);
+  error.code = code;
+  error.statusCode = 500;
+  return error;
+};
+
+// RLS settings are transaction-local so pooled connections cannot leak a
+// previous organization into the next request.
+const applyContext = async (client, context = {}) => {
+  const isGlobal = context.globalAuthorization === true
+    && context.scope === 'global'
+    && context.isSuperadmin === true;
+  const organizationId = context.organizationId ? String(context.organizationId) : '';
+
+  if (!isGlobal && !organizationId && context.scope !== 'public') {
+    throw createDatabaseError('TENANT_CONTEXT_REQUIRED', 'Tenant context is required for this database transaction');
+  }
+
+  await client.query(`SELECT set_config('app.current_org_id', $1, true)`, [isGlobal ? '' : organizationId]);
+  await client.query(`SELECT set_config('app.is_superadmin', $1, true)`, [isGlobal ? '1' : '0']);
+  await client.query(`SELECT set_config('app.public_domain', $1, true)`, [context.publicDomain || '']);
+};
+
+const wrapClient = (client) => {
+  let contextApplied = false;
+  const originalQuery = client.query.bind(client);
+
+  client.query = async (...args) => {
+    const text = typeof args[0] === 'string' ? args[0] : args[0]?.text;
+    if (!contextApplied) {
+      if (!/^\s*BEGIN\b/i.test(text || '')) {
+        throw createDatabaseError(
+          'TENANT_TRANSACTION_REQUIRED',
+          'A connected database client must begin a transaction before executing queries'
+        );
+      }
+      const result = await originalQuery(...args);
+      await applyContext(client, tenantStore.getStore());
+      contextApplied = true;
+      return result;
+    }
+    return originalQuery(...args);
+  };
+
+  return client;
+};
+
+const connect = async () => wrapClient(await rawPool.connect());
+
+const withTransaction = async (callback) => {
+  if (!tenantStore.getStore()) {
+    throw createDatabaseError('TENANT_CONTEXT_REQUIRED', 'Database transaction requires an explicit tenant, public, or global context');
+  }
+  const client = await connect();
+  try {
+    await client.query('BEGIN');
+    const result = await callback(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
   }
 };
 
+const query = async (text, params) => {
+  if (!tenantStore.getStore()) {
+    throw createDatabaseError('TENANT_CONTEXT_REQUIRED', 'Database query requires an explicit tenant, public, or global context');
+  }
+  return withTransaction((client) => client.query(text, params));
+};
+
+const withTenantTransaction = async (organizationId, callback) => {
+  if (!organizationId) throw createDatabaseError('TENANT_CONTEXT_REQUIRED', 'organizationId is required');
+  return tenantStore.run({ organizationId: String(organizationId), scope: 'tenant' }, () => withTransaction(callback));
+};
+
+const withTenantQuery = (organizationId, text, params) => (
+  withTenantTransaction(organizationId, (client) => client.query(text, params))
+);
+
+const withGlobalTransaction = async ({ actor, reason } = {}, callback) => {
+  return runWithGlobalContext({ actor, reason }, () => withTransaction(callback));
+};
+
+const withGlobalQuery = ({ actor, reason } = {}, text, params) => (
+  withGlobalTransaction({ actor, reason }, (client) => client.query(text, params))
+);
+
+const withPublicTransaction = (callback) => tenantStore.run({ scope: 'public' }, () => withTransaction(callback));
+
+const contextAwarePool = {
+  connect,
+  query,
+  end: (...args) => rawPool.end(...args),
+  on: (...args) => rawPool.on(...args),
+};
+
 module.exports = {
-  query: async (text, params) => {
-    const context = tenantStore.getStore();
-    
-    // If we have a tenant context, we MUST wrap the query in a transaction
-    // to ensure set_config applies correctly in PgBouncer transaction mode.
-    if (context && (context.isSuperadmin || context.bypassRLS || context.organizationId)) {
-      const client = await pool.connect();
-      try {
-        await client.query('BEGIN');
-        await applyContext(client, context);
-        const res = await client.query(text, params);
-        await client.query('COMMIT');
-        return res;
-      } catch (err) {
-        await client.query('ROLLBACK');
-        throw err;
-      } finally {
-        client.release();
-      }
-    }
-    
-    // If no context, just run the query normally
-    return pool.query(text, params);
-  },
-  pool,
+  query,
+  pool: contextAwarePool,
   applyContext,
+  withTransaction,
+  withTenantTransaction,
+  withTenantQuery,
+  withGlobalTransaction,
+  withGlobalQuery,
+  withPublicTransaction,
 };

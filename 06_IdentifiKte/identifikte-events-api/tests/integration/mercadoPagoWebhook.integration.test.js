@@ -4,7 +4,7 @@ import crypto from 'crypto';
 import './setup.js';
 import { createRequire } from 'node:module';
 import app from '../../src/app.js';
-import db from '../../src/config/database.js';
+import db from './testDatabase.js';
 import helpers from './helpers.js';
 
 const require = createRequire(import.meta.url);
@@ -44,8 +44,7 @@ afterAll(async () => {
 });
 
 describe('Mercado Pago Webhook Security', () => {
-  const generateSignatureHeaders = (dataId, ts = Math.floor(Date.now() / 1000)) => {
-    const requestId = 'req-123';
+  const generateSignatureHeaders = (dataId, ts = Math.floor(Date.now() / 1000), requestId = 'req-123') => {
     const manifest = `id:${dataId};request-id:${requestId};ts:${ts};`;
     const hmac = crypto.createHmac('sha256', WEBHOOK_SECRET).update(manifest).digest('hex');
     
@@ -133,6 +132,129 @@ describe('Mercado Pago Webhook Security', () => {
     expect(response.body.error.code).toBe('CURRENCY_MISMATCH');
   });
 
+  it.each([
+    ['refunded', 'refunded'],
+    ['charged_back', 'charged_back'],
+    ['cancelled', 'cancelled'],
+  ])('reacts to a total %s webhook by invalidating the ticket QR', async (providerStatus, expectedStatus) => {
+    await db.query(
+      `UPDATE registrations
+       SET payment_status = 'paid',
+           payment_id = $2,
+           provider_payment_id = $2,
+           buyer_total = 1500,
+           currency = 'ARS',
+           qr_code = 'idk:v1:existing-qr',
+           qr_image_url = '/uploads/existing-qr.png'
+       WHERE id = $1`,
+      [fixtures.pendingRegistration.id, `payment-${providerStatus}`]
+    );
+
+    mercadoPagoService.fetchPayment.mockResolvedValueOnce({
+      id: `payment-${providerStatus}`,
+      status: providerStatus,
+      external_reference: fixtures.pendingRegistration.id,
+      transaction_amount: 1500,
+      currency_id: 'ARS',
+      metadata: { event_id: fixtures.pendingRegistration.event_id },
+    });
+
+    const response = await request(app)
+      .post('/api/public/payments/mercadopago/webhook')
+      .set(generateSignatureHeaders(`payment-${providerStatus}`, undefined, `request-${providerStatus}`))
+      .send({ data: { id: `payment-${providerStatus}` }, type: 'payment' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.paymentStatus).toBe(expectedStatus);
+
+    const registration = await db.query(
+      `SELECT payment_status, checked_in, qr_code, qr_image_url
+       FROM registrations WHERE id = $1`,
+      [fixtures.pendingRegistration.id]
+    );
+    expect(registration.rows[0]).toMatchObject({
+      payment_status: expectedStatus,
+      checked_in: false,
+      qr_code: null,
+      qr_image_url: null,
+    });
+
+    mercadoPagoService.fetchPayment.mockResolvedValueOnce({
+      id: `late-${providerStatus}`,
+      status: 'approved',
+      external_reference: fixtures.pendingRegistration.id,
+      transaction_amount: 1500,
+      currency_id: 'ARS',
+      metadata: { event_id: fixtures.pendingRegistration.event_id },
+    });
+
+    const lateResponse = await request(app)
+      .post('/api/public/payments/mercadopago/webhook')
+      .set(generateSignatureHeaders(`late-${providerStatus}`, undefined, `late-request-${providerStatus}`))
+      .send({ data: { id: `late-${providerStatus}` }, type: 'payment' });
+
+    expect(lateResponse.status).toBe(200);
+    expect(lateResponse.body.reason).toBe('terminal_state_immutable');
+    const unchanged = await db.query('SELECT payment_status, qr_code FROM registrations WHERE id = $1', [fixtures.pendingRegistration.id]);
+    expect(unchanged.rows[0]).toEqual({ payment_status: expectedStatus, qr_code: null });
+  });
+
+  it('rejects a partial refund snapshot instead of treating it as a total refund', async () => {
+    await db.query(
+      `UPDATE registrations
+       SET payment_status = 'paid', buyer_total = 1500, currency = 'ARS', qr_code = 'idk:v1:existing-qr'
+       WHERE id = $1`,
+      [fixtures.pendingRegistration.id]
+    );
+
+    mercadoPagoService.fetchPayment.mockResolvedValueOnce({
+      id: 'payment-partial-refund',
+      status: 'refunded',
+      external_reference: fixtures.pendingRegistration.id,
+      transaction_amount: 500,
+      currency_id: 'ARS',
+      metadata: { event_id: fixtures.pendingRegistration.event_id },
+    });
+
+    const response = await request(app)
+      .post('/api/public/payments/mercadopago/webhook')
+      .set(generateSignatureHeaders('payment-partial-refund', undefined, 'request-partial-refund'))
+      .send({ data: { id: 'payment-partial-refund' }, type: 'payment' });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('AMOUNT_MISMATCH');
+    const registration = await db.query('SELECT payment_status, qr_code FROM registrations WHERE id = $1', [fixtures.pendingRegistration.id]);
+    expect(registration.rows[0]).toEqual({ payment_status: 'paid', qr_code: 'idk:v1:existing-qr' });
+  });
+
+  it('processes a refund even when the ticket was already used, preserving check-in history', async () => {
+    await db.query(
+      `UPDATE registrations
+       SET payment_status = 'paid', checked_in = true, checked_in_at = NOW(), buyer_total = 1500,
+           currency = 'ARS', qr_code = 'idk:v1:used-qr', qr_image_url = '/uploads/used-qr.png'
+       WHERE id = $1`,
+      [fixtures.pendingRegistration.id]
+    );
+
+    mercadoPagoService.fetchPayment.mockResolvedValueOnce({
+      id: 'payment-used-refund',
+      status: 'refunded',
+      external_reference: fixtures.pendingRegistration.id,
+      transaction_amount: 1500,
+      currency_id: 'ARS',
+      metadata: { event_id: fixtures.pendingRegistration.event_id },
+    });
+
+    const response = await request(app)
+      .post('/api/public/payments/mercadopago/webhook')
+      .set(generateSignatureHeaders('payment-used-refund', undefined, 'request-used-refund'))
+      .send({ data: { id: 'payment-used-refund' }, type: 'payment' });
+
+    expect(response.status).toBe(200);
+    const registration = await db.query('SELECT payment_status, checked_in, qr_code FROM registrations WHERE id = $1', [fixtures.pendingRegistration.id]);
+    expect(registration.rows[0]).toEqual({ payment_status: 'refunded', checked_in: true, qr_code: null });
+  });
+
   it('returns 200 early (idempotency) if already paid', async () => {
     // Mark as paid first
     await db.query(`UPDATE registrations SET payment_status = 'paid' WHERE id = $1`, [fixtures.pendingRegistration.id]);
@@ -156,5 +278,63 @@ describe('Mercado Pago Webhook Security', () => {
     expect(response.status).toBe(200);
     expect(response.body.ignored).toBe(true);
     expect(response.body.reason).toBe('already_paid');
+  });
+
+  it('persists webhook receipts and ignores an identical delivery', async () => {
+    mercadoPagoService.fetchPayment.mockResolvedValue({
+      id: 'payment-duplicate',
+      status: 'approved',
+      external_reference: fixtures.pendingRegistration.id,
+      transaction_amount: 1500,
+      currency_id: 'ARS',
+      metadata: { event_id: fixtures.pendingRegistration.event_id },
+    });
+
+    const headers = generateSignatureHeaders('payment-duplicate');
+    const first = await request(app)
+      .post('/api/public/payments/mercadopago/webhook')
+      .set(headers)
+      .send({ data: { id: 'payment-duplicate' }, type: 'payment' });
+    const second = await request(app)
+      .post('/api/public/payments/mercadopago/webhook')
+      .set(headers)
+      .send({ data: { id: 'payment-duplicate' }, type: 'payment' });
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(second.body.reason).toBe('duplicate_webhook');
+    expect(mercadoPagoService.fetchPayment).toHaveBeenCalledTimes(1);
+
+    const receipt = await db.query(
+      `SELECT processing_status, attempts FROM provider_webhook_receipts
+       WHERE provider = 'mercadopago' AND provider_event_id = $1`,
+      ['payment-duplicate']
+    );
+    expect(receipt.rows).toHaveLength(1);
+    expect(receipt.rows[0].processing_status).toBe('processed');
+  });
+
+  it('allows only one concurrent delivery to execute payment effects', async () => {
+    mercadoPagoService.fetchPayment.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return {
+        id: 'payment-concurrent',
+        status: 'approved',
+        external_reference: fixtures.pendingRegistration.id,
+        transaction_amount: 1500,
+        currency_id: 'ARS',
+        metadata: { event_id: fixtures.pendingRegistration.event_id },
+      };
+    });
+
+    const headers = generateSignatureHeaders('payment-concurrent');
+    const responses = await Promise.all([
+      request(app).post('/api/public/payments/mercadopago/webhook').set(headers).send({ data: { id: 'payment-concurrent' }, type: 'payment' }),
+      request(app).post('/api/public/payments/mercadopago/webhook').set(headers).send({ data: { id: 'payment-concurrent' }, type: 'payment' }),
+    ]);
+
+    expect(responses.every((response) => response.status === 200)).toBe(true);
+    expect(responses.filter((response) => response.body.reason === 'duplicate_webhook')).toHaveLength(1);
+    expect(mercadoPagoService.fetchPayment).toHaveBeenCalledTimes(1);
   });
 });

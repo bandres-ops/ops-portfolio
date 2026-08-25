@@ -45,7 +45,7 @@ export default function OrgDomainPage() {
         setShowPassInput(!emailRes.data.data.credentials?.has_pass);
       }
       
-      const planName = subRes.data.data?.plan_name || 'Starter';
+      const planName = subRes.data.data?.plan_name || 'Standard';
       if (planName.toLowerCase() !== 'enterprise') {
         setIsLocked(true);
       }

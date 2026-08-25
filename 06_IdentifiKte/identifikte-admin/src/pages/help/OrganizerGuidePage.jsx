@@ -31,12 +31,11 @@ export default function OrganizerGuidePage() {
           <p>Ve a: <strong>Configuración global → Suscripción y pagos</strong></p>
           <p>Selecciona el plan que mejor se adapte a tu organización:</p>
           <ul className="list-disc pl-6 space-y-2">
-            <li><strong>Starter:</strong> hasta 150 asistentes por evento y 2 staff.</li>
-            <li><strong>Pro:</strong> hasta 600 asistentes por evento y 7 staff.</li>
-            <li><strong>Business:</strong> hasta 1.500 asistentes por evento y 15 staff.</li>
+            <li><strong>Standard:</strong> 8% por entrada y hasta 1.000 asistentes por evento.</li>
+            <li><strong>Pro:</strong> suscripción, 5% por entrada y hasta 10.000 asistentes por evento.</li>
             <li><strong>Enterprise:</strong> capacidad y condiciones personalizadas.</li>
           </ul>
-          <p className="mt-4">Puedes comenzar con Starter y cambiar de plan cuando lo necesites.</p>
+          <p className="mt-4">Puedes comenzar con Standard y cambiar de plan cuando lo necesites.</p>
 
           <h2 className="text-2xl font-bold text-text-primary mt-8 mb-4">3. Conecta Mercado Pago</h2>
           <p>Para vender entradas pagas, vincula tu cuenta de Mercado Pago.</p>

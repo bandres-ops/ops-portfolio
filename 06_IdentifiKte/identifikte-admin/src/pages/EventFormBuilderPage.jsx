@@ -39,6 +39,7 @@ import { Sidebar } from '../components/layout/Sidebar';
 import RegistrationField from '../components/forms/RegistrationField';
 import SectionNavigationEditor from '../components/forms/SectionNavigationEditor';
 import api from '../services/api';
+import { API_BASE_URL } from '../services/apiBaseUrl';
 import { useToast } from '../context/ToastContext';
 import { Button } from '../components/ui/Button';
 import { DropdownMenu, DropdownItem } from '../components/ui/DropdownMenu';
@@ -539,7 +540,7 @@ export default function EventFormBuilderPage() {
                   <div className="flex flex-col items-center mb-8">
                     {coverUrl && (
                       <div className="w-24 h-24 mb-4 rounded-full border-4 border-surface-overlay shadow-sm overflow-hidden">
-                        <img src={coverUrl.startsWith('/') ? `${import.meta.env.VITE_API_URL || 'http://localhost:3000'}${coverUrl}` : coverUrl} alt={eventName} className="w-full h-full object-cover" />
+                        <img src={coverUrl.startsWith('/') ? `${API_BASE_URL}${coverUrl}` : coverUrl} alt={eventName} className="w-full h-full object-cover" />
                       </div>
                     )}
                     {eventName && <h2 className="text-xl font-black text-text-primary uppercase text-center tracking-tight">{eventName}</h2>}

@@ -1,5 +1,7 @@
 # Runbook de Recuperación ante Desastres (Disaster Recovery)
 
+> HISTÓRICO: este runbook describe la infraestructura VPS/Compose retirada. No usarlo para producción actual. La arquitectura vigente es Cloudflare → Render → Neon PostgreSQL, Upstash Redis, Resend, Cloudflare R2 y Mercado Pago. Consultar `docs/deployment.md` y `docs/backups-and-restore.md`.
+
 **Nivel:** Senior SRE
 **Severidad:** Nivel 1 (Pérdida Total o Parcial Crítica)
 **Objetivo:** Restauración completa del servicio IdentifiKte SaaS en el menor tiempo posible (RTO) con la menor pérdida de datos posible (RPO).

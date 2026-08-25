@@ -1,8 +1,11 @@
 import request from 'supertest';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import app from '../../src/app.js';
-import db from '../../src/config/database.js';
+import db from './testDatabase.js';
 import crypto from 'crypto';
+import helpers from './helpers.js';
+
+const { prepareDatabase } = helpers;
 
 describe('Checkout Concurrency and Idempotency (Financial Grade)', () => {
   let eventId;
@@ -10,6 +13,7 @@ describe('Checkout Concurrency and Idempotency (Financial Grade)', () => {
   const adminId = 'a1b2c3d4-e5f6-7890-1234-56789abcdef0';
 
   beforeAll(async () => {
+    prepareDatabase();
     // Insert mock admin user
     await db.pool.query(
       `INSERT INTO users (id, full_name, email, password_hash, role, status)

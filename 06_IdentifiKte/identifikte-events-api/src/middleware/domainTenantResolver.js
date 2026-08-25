@@ -16,9 +16,7 @@ const domainTenantResolver = async (req, res, next) => {
     // only when 'trust proxy' is configured correctly, preventing Host spoofing.
     const host = req.hostname;
 
-    if (!host) {
-      return next();
-    }
+    if (!host) return tenantStore.run({ scope: 'public' }, () => next());
 
     let organizationId = null;
 
@@ -28,10 +26,10 @@ const domainTenantResolver = async (req, res, next) => {
       organizationId = cached.organizationId;
     } else {
       // Look up in DB
-      const result = await db.query(
+      const result = await tenantStore.run({ scope: 'public', publicDomain: host }, () => db.query(
         `SELECT id FROM organizations WHERE custom_domain = $1 OR slug = $1 LIMIT 1`,
         [host]
-      );
+      ));
 
       if (result.rows.length > 0) {
         organizationId = result.rows[0].id;
@@ -47,9 +45,10 @@ const domainTenantResolver = async (req, res, next) => {
     if (organizationId) {
       // If we found a matching tenant, we run the request within that tenant's context
       const context = {
+        scope: 'tenant',
         organizationId,
         isSuperadmin: false,
-        bypassRLS: false,
+        globalAuthorization: false,
       };
 
       return tenantStore.run(context, () => {
@@ -58,10 +57,10 @@ const domainTenantResolver = async (req, res, next) => {
     }
 
     // No matching tenant found for this host, proceed normally
-    next();
+    tenantStore.run({ scope: 'public' }, () => next());
   } catch (err) {
     // Failsafe: if DB is down or something, just proceed without tenant
-    next();
+    tenantStore.run({ scope: 'public' }, () => next());
   }
 };
 

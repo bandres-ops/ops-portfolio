@@ -1,16 +1,18 @@
 const express = require('express');
 const router = express.Router({ mergeParams: true });
-const { requireAuth, requireEventAccess, requirePermission, requireStaffAccess, PERMISSIONS } = require('../middleware/auth');
+const { requireAuth, requireEventAccess, requirePermission, requireStaffAccess, requireRole, PERMISSIONS } = require('../middleware/auth');
 const { auditAction } = require('../middleware/audit');
-const { checkLimits } = require('../middleware/checkLimits');
+const { checkLimits, checkPlanFeature } = require('../middleware/checkLimits');
 const {
   getRegistrations,
+  createManualRegistrationController,
   markPaid,
   resendRegistrationQr,
   scanRegistration,
   cancelRegistration,
   deleteRegistration,
   getEventStats,
+  getAdvancedEventAnalytics,
   getEventCheckpoints,
   updateEventCheckpoints,
   getEventSettings,
@@ -55,6 +57,7 @@ const {
   exportStaffValidation,
   exportCheckinsValidation,
   markPaidValidation,
+  createManualRegistrationValidation,
   scanRegistrationValidation,
   cancelRegistrationValidation,
   resendRegistrationQrValidation,
@@ -67,12 +70,20 @@ const {
   postLocationValidation,
   getLocationsValidation,
 } = require('../validation/requestSchemas');
+const { emergencyControlValidation, emergencyRevokeValidation } = require('../validation/requestSchemas');
+const { createEmergencyControl, getEmergencyControlState, revokeEmergencyControl } = require('../controllers/emergencyControlController');
 
 router.use('/:eventId', requireAuth, requireEventAccess);
 
+router.get('/:eventId/emergency-control', getEmergencyControlState);
+router.post('/:eventId/emergency-control', requireRole('owner', 'admin', 'superadmin'), (req, _res, next) => { req.body.scope = 'event'; req.body.eventId = req.params.eventId; next(); }, validateRequest(emergencyControlValidation), auditAction({ action: 'activate_emergency_control', entity: 'emergency_control' }), createEmergencyControl);
+router.post('/:eventId/emergency-control/:controlId/revoke', requireRole('owner', 'admin', 'superadmin'), (req, _res, next) => { req.emergencyScope = 'event'; next(); }, validateRequest(emergencyRevokeValidation), auditAction({ action: 'revoke_emergency_control', entity: 'emergency_control' }), revokeEmergencyControl);
+
 // Inscripciones
 router.get('/:eventId/registrations', requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(getRegistrationsValidation), getRegistrations);
+router.post('/:eventId/registrations/manual', requirePermission(PERMISSIONS.REGISTRATIONS_MANUAL_CREATE), validateRequest(createManualRegistrationValidation), auditAction({ action: 'create_manual_registration', entity: 'registration' }), createManualRegistrationController);
 router.get('/:eventId/stats', requirePermission(PERMISSIONS.EVENT_STATS_READ), validateRequest(getEventStatsValidation), getEventStats);
+router.get('/:eventId/advanced-analytics', requirePermission(PERMISSIONS.EVENT_STATS_READ), checkPlanFeature('ADVANCED_ANALYTICS'), validateRequest(getEventStatsValidation), getAdvancedEventAnalytics);
 router.get(
   '/:eventId/finance-dashboard',
   requirePermission(PERMISSIONS.EVENT_STATS_READ),
@@ -87,6 +98,7 @@ router.get(
 router.get(
   '/:eventId/exports/registrations',
   requirePermission(PERMISSIONS.REGISTRATIONS_READ),
+  checkPlanFeature('ADVANCED_EXPORTS', { when: (req) => req.query.format === 'xlsx' }),
   validateRequest(exportRegistrationsValidation),
   exportRegistrations
 );
@@ -99,6 +111,7 @@ router.post(
 router.get(
   '/:eventId/exports/payments',
   requirePermission(PERMISSIONS.REGISTRATIONS_READ),
+  checkPlanFeature('ADVANCED_EXPORTS', { when: (req) => req.query.format === 'xlsx' }),
   validateRequest(exportPaymentsValidation),
   exportPayments
 );
@@ -108,11 +121,11 @@ router.post('/:eventId/scanner/:regId/audit-medical', requireStaffAccess, auditA
 router.post('/:eventId/scanner/scan', requireStaffAccess, requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(scanRegistrationValidation), auditAction({ action: 'checkin_qr', entity: 'registration' }), scanRegistration);
 
 // Cashless (Admin & Scanner)
-router.get('/:eventId/cashless/vendors', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), getVendors);
-router.post('/:eventId/cashless/vendors', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), createVendor);
-router.delete('/:eventId/cashless/vendors/:vendorId', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), deleteVendor);
-router.get('/:eventId/scanner/cashless/profile', requireStaffAccess, getVendorProfile);
-router.post('/:eventId/scanner/cashless/charge', requireStaffAccess, chargeWallet);
+router.get('/:eventId/cashless/vendors', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), checkPlanFeature('OPERATION_GROUPS'), getVendors);
+router.post('/:eventId/cashless/vendors', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), checkPlanFeature('OPERATION_GROUPS'), createVendor);
+router.delete('/:eventId/cashless/vendors/:vendorId', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), checkPlanFeature('OPERATION_GROUPS'), deleteVendor);
+router.get('/:eventId/scanner/cashless/profile', requireStaffAccess, checkPlanFeature('OPERATION_GROUPS'), getVendorProfile);
+router.post('/:eventId/scanner/cashless/charge', requireStaffAccess, checkPlanFeature('OPERATION_GROUPS'), chargeWallet);
 
 router.patch(
   '/:eventId/registrations/:id/cancel',
@@ -124,6 +137,12 @@ router.patch(
 router.patch(
   '/:eventId/registrations/:id/reject',
   requirePermission(PERMISSIONS.REGISTRATIONS_UPDATE),
+  auditAction({
+    action: 'reject_registration',
+    entity: 'registration',
+    getEntityId: (req) => req.params.id,
+    getEventId: (req) => req.params.eventId,
+  }),
   rejectRegistration
 );
 
@@ -139,8 +158,8 @@ router.get('/:eventId/form-schema', requirePermission(PERMISSIONS.EVENT_FORM_MAN
 router.put('/:eventId/form-schema', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), validateRequest(updateEventFormSchemaValidation), updateEventRegistrationFormSchema);
 router.get('/:eventId/audit-logs', requirePermission(PERMISSIONS.STAFF_READ), getEventAuditLogs);
 
-router.get('/:eventId/settings/checkpoints', requirePermission(PERMISSIONS.LOCATION_READ), getEventCheckpoints);
-router.patch('/:eventId/settings/checkpoints', requirePermission(PERMISSIONS.LOCATION_UPDATE), updateEventCheckpoints);
+router.get('/:eventId/settings/checkpoints', requirePermission(PERMISSIONS.LOCATION_READ), checkPlanFeature('CHECKPOINTS'), getEventCheckpoints);
+router.patch('/:eventId/settings/checkpoints', requirePermission(PERMISSIONS.LOCATION_UPDATE), checkPlanFeature('CHECKPOINTS'), updateEventCheckpoints);
 
 router.get('/:eventId/settings', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), getEventSettings);
 router.patch('/:eventId/settings', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), updateEventSettings);
@@ -164,12 +183,14 @@ router.post(
   '/:eventId/location',
   requireStaffAccess,
   requirePermission(PERMISSIONS.LOCATION_UPDATE),
+  checkPlanFeature('GPS_TRACKING'),
   validateRequest(postLocationValidation),
   postLocation
 );
 router.get(
   '/:eventId/locations',
   requirePermission(PERMISSIONS.LOCATION_READ),
+  checkPlanFeature('LIVE_MAP'),
   validateRequest(getLocationsValidation),
   getLocations
 );

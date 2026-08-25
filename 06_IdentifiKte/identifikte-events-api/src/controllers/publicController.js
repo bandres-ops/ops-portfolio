@@ -3,6 +3,9 @@ const { AppError } = require('../middleware/errorHandler');
 const { normalizeRegistrationFormSchema, projectSchemaByMode } = require('../services/registrationFormSchema');
 const { getConsumedOptions } = require('../services/registrationCore');
 const { resolveEventBillingContext } = require('../services/billing/planResolutionService');
+const { hasFeature } = require('../services/billing/featureEntitlementService');
+const { CLASSIFICATIONS, createStoredFile } = require('../services/storedFileService');
+const { runWithTenantContext } = require('../middleware/tenantContext');
 
 const mapPublicEvent = (event) => {
   const capacity = Number(event.capacity || 0);
@@ -119,11 +122,10 @@ const uploadPublicFile = async (req, res, next) => {
     // Check if event exists and is active
     const event = await loadPublicEventBySlug(slug);
 
-    // Verify if org allows free events (proxy for Standard plan that doesn't allow file uploads)
-    const billingContext = await resolveEventBillingContext(event.id);
-    const allowsFreeEvents = billingContext.allowsFreeEvents;
+    // Public uploads use FILE_UPLOADS independently from FREE_EVENTS.
+    const allowsFileUploads = await hasFeature(event.organization_id, event.id, 'FILE_UPLOADS');
 
-    if (!allowsFreeEvents) {
+    if (!allowsFileUploads) {
       throw new AppError('El plan de esta organización no permite adjuntar archivos. Por favor contacta al organizador.', 403, 'PLAN_LIMIT_EXCEEDED');
     }
 
@@ -131,13 +133,24 @@ const uploadPublicFile = async (req, res, next) => {
       throw new AppError('No se ha subido ningún archivo', 400, 'BAD_REQUEST');
     }
 
-    // publicUrl is set by the uploadToCloud middleware using the adapter's getPublicUrl()
+    const fileMetadata = await runWithTenantContext({ organizationId: event.organization_id }, () => createStoredFile({
+      organizationId: event.organization_id,
+      eventId: event.id,
+      storageProvider: req.file.storageProvider || (process.env.STORAGE_PROVIDER || 'local').toLowerCase(),
+      objectKey: req.file.storageKey,
+      classification: CLASSIFICATIONS.SENSITIVE_PRIVATE,
+      mimeType: req.file.mimetype,
+      sizeBytes: req.file.size,
+    }));
+
+    // The returned URL is an API path, never a provider public URL.
     const fileUrl = req.file.publicUrl || `/uploads/${req.file.filename}`;
 
     res.json({
       success: true,
       data: {
         url: fileUrl,
+        fileId: fileMetadata.id,
       },
     });
   } catch (err) {

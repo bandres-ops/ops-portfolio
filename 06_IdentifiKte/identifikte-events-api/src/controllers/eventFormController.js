@@ -3,6 +3,7 @@ const { AppError } = require('../middleware/errorHandler');
 const {
   normalizeRegistrationFormSchema,
 } = require('../services/registrationFormSchema');
+const { hasFeatureFromLimits } = require('../services/billing/featureEntitlementService');
 
 const getEventRegistrationFormSchema = async (req, res, next) => {
   try {
@@ -49,10 +50,18 @@ const updateEventRegistrationFormSchema = async (req, res, next) => {
 
     // Fetch current event to check organization plan limits and registration mode
     const eventQuery = await db.query(
-      `SELECT e.registration_form_schema, e.registration_mode, p.limits->>'allows_free_events' AS allows_free_events
+      `SELECT e.registration_form_schema, e.registration_mode,
+              COALESCE(event_plan.limits, sub_plan.limits, base_plan.limits)
+                || COALESCE(o.plan_overrides, '{}'::jsonb) AS limits
        FROM events e
        JOIN organizations o ON e.organization_id = o.id
-       JOIN plans p ON o.active_plan_id = p.id
+       JOIN plans base_plan ON o.active_plan_id = base_plan.id
+       LEFT JOIN subscriptions sub ON sub.organization_id = o.id AND sub.status = 'active'
+       LEFT JOIN plans sub_plan ON sub.plan_id = sub_plan.id
+       LEFT JOIN event_entitlements entitlement ON entitlement.event_id = e.id
+         AND entitlement.organization_id = e.organization_id
+         AND entitlement.status = 'active'
+       LEFT JOIN plans event_plan ON entitlement.plan_code = event_plan.plan_code
        WHERE e.id = $1`,
       [eventId]
     );
@@ -70,10 +79,15 @@ const updateEventRegistrationFormSchema = async (req, res, next) => {
       );
     }
 
-    const allowsFreeEvents = eventQuery.rows[0].allows_free_events === 'true';
+    const limits = eventQuery.rows[0].limits || {};
     const hasFileField = normalizedSchema.some(field => field.type === 'file');
+    const hasAdvancedFormFeatures = normalizedSchema.sections?.length > 1
+      || normalizedSchema.fields.some(field => field.logic || field.richText);
 
-    if (!allowsFreeEvents && hasFileField) {
+    if (!hasFeatureFromLimits(limits, 'ADVANCED_FORMS') && hasAdvancedFormFeatures) {
+      throw new AppError('Los formularios avanzados no están incluidos en tu plan actual.', 403, 'PLAN_FEATURE_UNAVAILABLE');
+    }
+    if (!hasFeatureFromLimits(limits, 'FILE_UPLOADS') && hasFileField) {
       throw new AppError('Tu plan actual no permite campos de subida de archivos. Actualiza tu plan para usar esta función.', 403, 'PLAN_LIMIT_EXCEEDED');
     }
 

@@ -18,6 +18,7 @@ async function resolveEventBillingContext(eventId) {
     SELECT 
       e.id as event_id,
       o.id as org_id,
+      o.plan_overrides as org_plan_overrides,
       base_plan.plan_code as base_plan_code,
       base_plan.billing_mode as base_billing_mode,
       base_plan.allows_free_events as base_allows_free_events,
@@ -31,11 +32,15 @@ async function resolveEventBillingContext(eventId) {
       ent_plan.allows_free_events as ent_allows_free_events,
       ent_plan.limits as ent_limits
     FROM events_base e
-    JOIN organizations o ON e.admin_id = o.owner_id
+    -- Billing belongs to the event's tenant. admin_id is the historical
+    -- person/creator reference and must not determine the organization's plan.
+    JOIN organizations o ON e.organization_id = o.id
     JOIN plans base_plan ON o.active_plan_id = base_plan.id
     LEFT JOIN subscriptions sub ON sub.organization_id = o.id AND sub.status = 'active'
     LEFT JOIN plans sub_plan ON sub.plan_id = sub_plan.id
-    LEFT JOIN event_entitlements ent ON ent.event_id = e.id AND ent.status = 'active'
+    LEFT JOIN event_entitlements ent ON ent.event_id = e.id
+      AND ent.organization_id = e.organization_id
+      AND ent.status = 'active'
     LEFT JOIN plans ent_plan ON ent.plan_code = ent_plan.plan_code
     WHERE e.id = $1
     ORDER BY ent.created_at DESC -- en caso de multiples, tomamos el más reciente
@@ -71,7 +76,10 @@ async function resolveEventBillingContext(eventId) {
   }
 
   // Fallbacks de seguridad
-  const feePercent = parseFloat(effectiveLimits.marketplace_fee_percent || '8');
+  effectiveLimits = { ...effectiveLimits, ...(row.org_plan_overrides || {}) };
+  effectiveAllowsFreeEvents = effectiveLimits.allows_free_events ?? effectiveAllowsFreeEvents;
+  const feeValue = effectiveLimits.marketplace_fee_percent;
+  const feePercent = feeValue === null || feeValue === undefined ? null : parseFloat(feeValue);
 
   return {
     planCode: effectivePlanCode,
@@ -91,6 +99,7 @@ async function resolveEventBillingContext(eventId) {
 async function resolveOrganizationBillingContext(organizationId) {
   const query = `
     SELECT 
+      o.plan_overrides as org_plan_overrides,
       base_plan.plan_code as base_plan_code,
       base_plan.billing_mode as base_billing_mode,
       base_plan.allows_free_events as base_allows_free_events,
@@ -125,7 +134,10 @@ async function resolveOrganizationBillingContext(organizationId) {
     effectiveLimits = row.sub_limits || {};
   }
 
-  const feePercent = parseFloat(effectiveLimits.marketplace_fee_percent || '8');
+  effectiveLimits = { ...effectiveLimits, ...(row.org_plan_overrides || {}) };
+  effectiveAllowsFreeEvents = effectiveLimits.allows_free_events ?? effectiveAllowsFreeEvents;
+  const feeValue = effectiveLimits.marketplace_fee_percent;
+  const feePercent = feeValue === null || feeValue === undefined ? null : parseFloat(feeValue);
 
   return {
     planCode: effectivePlanCode,

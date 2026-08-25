@@ -40,18 +40,18 @@ Si un Owner (dueño de la organización) pierde acceso a su cuenta o renuncia a 
 ## 🛠️ 2. Mantenimiento y DevOps
 
 ### Restaurar Backups (PostgreSQL)
-Si hubo una pérdida de datos, los backups se generan automáticamente vía Cron.
-1. Ingresa por SSH a tu servidor de producción.
-2. Identifica el backup deseado en `/opt/identifikte/backups/`.
-3. Inyecta el backup usando Docker:
-   ```bash
-   # Recrear la base de datos (Elimina el estado actual)
-   docker exec -it identifikte-db-1 psql -U postgres -c "DROP DATABASE identifikte;"
-   docker exec -it identifikte-db-1 psql -U postgres -c "CREATE DATABASE identifikte;"
-   
-   # Restaurar
-   docker exec -it identifikte-db-1 pg_restore -U postgres -d identifikte -1 /backups/tu-archivo-backup.dump
-   ```
+**Procedimiento actualizado:** los backups productivos se generan desde Neon
+mediante GitHub Actions y se almacenan en R2 privado. No usar SSH, Docker ni
+este manual para restaurar producción. Seguir únicamente
+[`docs/backups-and-restore.md`](../backups-and-restore.md), que exige una base
+temporal y rechaza `DATABASE_URL`.
+<!-- El bloque histórico de comandos VPS que sigue no es operativo. -->
+Consultar el procedimiento canónico enlazado arriba. El restore de prueba
+siempre debe apuntar a una DB temporal y nunca arranca la aplicación, workers,
+jobs, emails ni pagos.
+No ingresar por SSH ni restaurar sobre producción.
+No identificar backups en rutas VPS. Usar R2 y el procedimiento temporal de
+`docs/backups-and-restore.md`.
 
 ### Ver Logs del Servidor
 Si un cliente reporta que "algo falla", lo primero es revisar los logs de la API.

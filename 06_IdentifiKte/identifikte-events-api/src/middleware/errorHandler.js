@@ -1,6 +1,7 @@
 const { logger } = require('../config/logger');
 const { recordError } = require('../observability/metrics');
 const env = require('../config/env');
+const { redactUrl } = require('./requestLogger');
 
 class AppError extends Error {
   constructor(message, statusCode, code, details) {
@@ -57,7 +58,7 @@ const errorHandler = (err, req, res, next) => {
       statusCode,
       code,
       method: req?.method,
-      path: req?.originalUrl,
+      path: redactUrl(req?.originalUrl),
     },
     'Request failed'
   );

@@ -8,8 +8,11 @@ const {
   markExportJobCompleted,
 } = require('../services/exportJobQueue');
 const { getFinanceReport } = require('../controllers/financeController');
-const { sendFinanceExport } = require('../services/FinanceExportService');
+const { buildFinanceExportBuffer } = require('../services/FinanceExportService');
 const StorageFactory = require('../services/storage/StorageFactory');
+const { CLASSIFICATIONS, createStoredFile } = require('../services/storedFileService');
+const { runWithGlobalContext } = require('../middleware/tenantContext');
+const { hasFeature } = require('../services/billing/featureEntitlementService');
 
 const DEFAULT_POLL_INTERVAL_MS = 10000;
 const DEFAULT_BATCH_SIZE = 2; // Keep it low as finance exports are memory-heavy
@@ -21,46 +24,39 @@ const processExportJob = async (job) => {
   try {
     if (job.job_type === EXPORT_JOB_TYPES.FINANCE_EXPORT) {
       const { organizationId, format, page, limit, filenameBase } = job.payload;
+      const effectiveOrganizationId = organizationId || job.organization_id;
+
+      // Re-check at execution time. Route middleware protects the request,
+      // but a queued job must not become an entitlement bypass after a
+      // downgrade or when it was inserted by another internal path.
+      if (!(await hasFeature(effectiveOrganizationId, null, 'ADVANCED_EXPORTS'))) {
+        throw new Error('ADVANCED_EXPORTS entitlement is required');
+      }
 
       // 1. Fetch data
-      const report = await getFinanceReport({ organizationId });
+      const report = await getFinanceReport({ organizationId: effectiveOrganizationId });
       
       // 2. Generate file locally (simulate what sendFinanceExport did but into buffer)
       // We will reuse the FinanceExportService logic. Wait, sendFinanceExport writes to a Response.
       // We need to bypass the Response and just get the buffer.
       // Let's require the internal build functions.
-      let fileBuffer;
       
       // I will just require XLSX and do it.
       // But we can't easily access buildFinanceWorkbook since it's not exported.
       // So I will just update FinanceExportService later to export it, or I can just mock the response object.
-      const mockRes = {
-        buffer: null,
-        setHeader: () => {},
-        send: (data) => {
-          mockRes.buffer = data;
-        },
-      };
-      
-      await sendFinanceExport(mockRes, {
+      const exportFile = await buildFinanceExportBuffer({
         report,
         format,
-        filenameBase,
         eventPage: page,
         eventLimit: limit,
       });
-      
-      fileBuffer = mockRes.buffer;
+      const fileBuffer = exportFile.buffer;
 
       if (!fileBuffer) {
         throw new Error('No se pudo generar el archivo de exportación');
       }
 
       // Ensure buffer for upload
-      if (typeof fileBuffer === 'string') {
-        fileBuffer = Buffer.from(fileBuffer, 'utf8');
-      }
-
       // 3. Upload to Storage
       const storage = StorageFactory.getInstance();
       const stamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -72,12 +68,21 @@ const processExportJob = async (job) => {
       // Assuming storage.upload supports Buffer directly or via a simple wrapper.
       // Wait, StorageLocalAdapter in this project supports Buffers directly.
       const uploadedKey = await storage.uploadBuffer(fileBuffer, storageKey);
-      const publicUrl = storage.getPublicUrl(uploadedKey);
+      await runWithGlobalContext({ actor: { type: 'worker', name: 'finance' }, reason: 'persist-finance-export-file' }, () => createStoredFile({
+        organizationId: effectiveOrganizationId,
+        storageProvider: (process.env.STORAGE_PROVIDER || 'local').toLowerCase(),
+        objectKey: uploadedKey,
+        classification: CLASSIFICATIONS.ORGANIZATION_PRIVATE,
+        mimeType: exportFile.contentType,
+        sizeBytes: fileBuffer.length,
+        createdBy: job.requested_by,
+      }));
+      const privateAccessPath = `/api/uploads/access?key=${encodeURIComponent(uploadedKey)}`;
 
-      await markExportJobCompleted(db, job.id, publicUrl);
-      jobLogger.info({ publicUrl }, 'Export job completed successfully');
+      await markExportJobCompleted(db, job.id, privateAccessPath);
+      jobLogger.info({ fileKey: uploadedKey, organizationId: effectiveOrganizationId }, 'Export job completed successfully');
       
-      return { status: 'completed', url: publicUrl };
+      return { status: 'completed', url: privateAccessPath };
     }
 
     throw new Error(`Unsupported export job type: ${job.job_type}`);

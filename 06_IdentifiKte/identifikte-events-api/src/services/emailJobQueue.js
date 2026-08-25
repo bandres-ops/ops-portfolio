@@ -62,6 +62,7 @@ const enqueueEmailJob = async ({
   availableAt = new Date(),
   maxAttempts = DEFAULT_MAX_ATTEMPTS,
   organizationId = '00000000-0000-0000-0000-000000000001',
+  idempotencyKey = null,
 }) => {
   const executor = getQueryExecutor(client);
   const email = String(recipientEmail || '').trim().toLowerCase();
@@ -89,12 +90,15 @@ const enqueueEmailJob = async ({
         attempts,
         max_attempts,
         available_at,
-        organization_id
+        organization_id,
+        idempotency_key
       )
-      VALUES ($1, $2, $3::jsonb, $4, 0, $5, $6, $7)
+      VALUES ($1, $2, $3::jsonb, $4, 0, $5, $6, $7, $8)
+      ON CONFLICT (organization_id, idempotency_key) WHERE idempotency_key IS NOT NULL
+      DO UPDATE SET updated_at = NOW()
       RETURNING *
     `,
-    [jobType, email, JSON.stringify(finalPayload), EMAIL_JOB_STATUSES.PENDING, maxAttempts, availableAt, organizationId]
+    [jobType, email, JSON.stringify(finalPayload), EMAIL_JOB_STATUSES.PENDING, maxAttempts, availableAt, organizationId, idempotencyKey]
   );
 
   return result.rows[0];
@@ -210,6 +214,12 @@ const markEmailJobFailed = async (
   return result.rows[0];
 };
 
+const getEmailQueueMetrics = async (client = null) => {
+  const executor = getQueryExecutor(client);
+  const result = await executor.query('SELECT status, COUNT(*)::int AS count FROM email_jobs GROUP BY status');
+  return result.rows.reduce((metrics, row) => ({ ...metrics, [row.status]: row.count }), {});
+};
+
 module.exports = {
   EMAIL_JOB_TYPES,
   EMAIL_JOB_STATUSES,
@@ -223,4 +233,5 @@ module.exports = {
   markEmailJobSent,
   markEmailJobFailed,
   stringifyError,
+  getEmailQueueMetrics,
 };

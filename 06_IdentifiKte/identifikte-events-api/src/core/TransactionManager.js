@@ -1,5 +1,4 @@
 const db = require('../config/database');
-const { tenantStore } = require('../middleware/tenantContext');
 
 /**
  * Handles database transactions centrally to prevent connection leaks
@@ -14,24 +13,23 @@ class TransactionManager {
    * @returns {Promise<any>} Result of the callback
    */
   static async withTransaction(callback) {
-    const client = await db.pool.connect();
-    try {
-      await client.query('BEGIN');
-      const context = tenantStore.getStore();
-      await db.applyContext(client, context);
-      const result = await callback(client);
-      await client.query('COMMIT');
-      return result;
-    } catch (err) {
-      try {
-        await client.query('ROLLBACK');
-      } catch (rollbackErr) {
-        // Ignore rollback errors to not mask the original error
-      }
-      throw err;
-    } finally {
-      client.release();
-    }
+    return db.withTransaction(callback);
+  }
+
+  static withTenantTransaction(organizationId, callback) {
+    return db.withTenantTransaction(organizationId, callback);
+  }
+
+  static withTenantQuery(organizationId, text, params) {
+    return db.withTenantQuery(organizationId, text, params);
+  }
+
+  static withGlobalTransaction(options, callback) {
+    return db.withGlobalTransaction(options, callback);
+  }
+
+  static withGlobalQuery(options, text, params) {
+    return db.withGlobalQuery(options, text, params);
   }
 }
 

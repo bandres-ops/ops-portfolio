@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import L from 'leaflet';
 import 'leaflet.markercluster';
 import 'leaflet.markercluster/dist/MarkerCluster.css';
@@ -21,7 +21,6 @@ import { StatStrip } from '../components/ui/StatStrip';
 
 import 'leaflet/dist/leaflet.css';
 import {
-  ONLINE_WINDOW_MS,
   HISTORY_WINDOW_HOURS,
   DEFAULT_CENTER,
   normalizeLocation,
@@ -31,10 +30,14 @@ import {
   groupHistoryByStaff,
   buildPopupHtml,
   buildCheckpointPopupHtml,
+  buildViewLocations,
+  getLatestLocationTimestamp,
+  getStaffInsideCheckpoint as getStaffInsideCheckpointData,
 } from '../utils/mapUtils';
 
 export default function OperationalMapPage() {
   const { eventId } = useParams();
+  const navigate = useNavigate();
   const toast = useToast();
   
   const mapRef = useRef(null);
@@ -55,6 +58,7 @@ export default function OperationalMapPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [featureLocked, setFeatureLocked] = useState(false);
   const [connected, setConnected] = useState(false);
   const [historyEnabled, setHistoryEnabled] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
@@ -75,6 +79,7 @@ export default function OperationalMapPage() {
     setError('');
 
     try {
+      setFeatureLocked(false);
       const requests = [
         api.get(`/api/events/${eventId}/locations`),
         api.get(`/api/events/${eventId}/settings/checkpoints`)
@@ -104,7 +109,9 @@ export default function OperationalMapPage() {
       }
     } catch (err) {
       console.error(err);
+      const featureUnavailable = err.response?.data?.error?.code === 'PLAN_FEATURE_UNAVAILABLE';
       const message = err.response?.data?.error?.message || 'No se pudieron cargar las ubicaciones o checkpoints.';
+      setFeatureLocked(featureUnavailable);
       setError(message);
       toast.error(message);
     } finally {
@@ -214,16 +221,7 @@ export default function OperationalMapPage() {
   };
 
   const viewLocations = useMemo(() => {
-    return locations
-      .map((location) => {
-        const lastSeen = location.last_seen_at || location.timestamp || null;
-        const isOnline = lastSeen ? nowTick - new Date(lastSeen).getTime() <= ONLINE_WINDOW_MS : false;
-        return { ...location, is_online: isOnline };
-      })
-      .sort((a, b) => {
-        if (a.is_online !== b.is_online) return a.is_online ? -1 : 1;
-        return (a.full_name || '').localeCompare(b.full_name || '', 'es');
-      });
+    return buildViewLocations(locations, nowTick);
   }, [locations, nowTick]);
 
   const routeGroups = useMemo(() => {
@@ -233,12 +231,7 @@ export default function OperationalMapPage() {
 
   const activeCount = viewLocations.length;
   const onlineCount = viewLocations.filter((location) => location.is_online).length;
-  const lastUpdate = viewLocations.reduce((latest, location) => {
-    const candidate = location.last_seen_at || location.timestamp;
-    if (!candidate) return latest;
-    if (!latest) return candidate;
-    return new Date(candidate).getTime() > new Date(latest).getTime() ? candidate : latest;
-  }, null);
+  const lastUpdate = getLatestLocationTimestamp(viewLocations);
 
   useEffect(() => {
     if (!mapRef.current || mapInstanceRef.current) return;
@@ -368,16 +361,7 @@ export default function OperationalMapPage() {
   }, [historyEnabled, routeGroups, viewLocations, checkpoints]);
 
   const getStaffInsideCheckpoint = (checkpoint) => {
-    const R = 6371e3; // meters
-    const rad = Math.PI / 180;
-    return viewLocations.filter(loc => {
-      if (!loc.latitude || !loc.longitude) return false;
-      const dLat = (loc.latitude - checkpoint.lat) * rad;
-      const dLon = (loc.longitude - checkpoint.lng) * rad;
-      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(checkpoint.lat * rad) * Math.cos(loc.latitude * rad) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-      return (R * c) <= (checkpoint.radius || 50);
-    });
+    return getStaffInsideCheckpointData(viewLocations, checkpoint);
   };
 
   return (
@@ -419,6 +403,12 @@ export default function OperationalMapPage() {
         />
 
         <PageErrorBanner message={error} onRetry={() => fetchLocations(true, historyEnabled)} className="mb-6" />
+        {featureLocked && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-primary/30 bg-brand-primary/5 px-4 py-3 text-sm">
+            <span>El mapa en vivo y el GPS están disponibles con Pro.</span>
+            <Button variant="outline" onClick={() => navigate('/settings/billing')}>Ver Pro</Button>
+          </div>
+        )}
 
         {/* Stats */}
         <StatStrip

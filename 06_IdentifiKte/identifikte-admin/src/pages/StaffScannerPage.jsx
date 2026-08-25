@@ -24,6 +24,7 @@ import { Sidebar } from '../components/layout/Sidebar';
 import { useStaffLocation } from '../hooks/useStaffLocation';
 import { BrowserQRCodeReader } from '@zxing/library';
 import api from '../services/api';
+import { API_BASE_URL } from '../services/apiBaseUrl';
 import { useToast } from '../context/ToastContext';
 import { Button } from '../components/ui/Button';
 import { Dialog } from '../components/ui/Dialog';
@@ -480,7 +481,10 @@ export default function StaffScannerPage() {
               locationStatus === 'error' ? 'bg-[#EF5B5B]/20 text-[#EF5B5B] border-[#EF5B5B]/30' : 
               locationStatus === 'loading' ? 'bg-[#F0A51B]/20 text-[#F0A51B] border-[#F0A51B]/30' :
               'bg-[#1A1E1F]/80 text-[#F5F7F6]/60 border-[#30383A]'
-            }`}>
+            }`}
+              aria-label={`Estado GPS: ${locationStatus === 'success' ? 'activo' : locationStatus === 'offline' ? 'sin conexion' : locationStatus}`}
+              title={`GPS: ${locationStatus === 'success' ? 'activo' : locationStatus === 'offline' ? 'sin conexion, guardando para reintento' : locationStatus}`}
+            >
               <MapPin size={18} className={locationStatus === 'loading' ? 'animate-pulse' : ''} />
             </button>
             
@@ -695,7 +699,7 @@ export default function StaffScannerPage() {
           {selectedParticipant && (() => {
             const getFullLogoUrl = (url) => {
               if (!url) return '';
-              if (url.startsWith('/')) return `${import.meta.env.VITE_API_URL || 'http://localhost:3000'}${url}`;
+              if (url.startsWith('/')) return `${API_BASE_URL}${url}`;
               return url;
             };
 

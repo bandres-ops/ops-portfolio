@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildViewLocations,
+  getLatestLocationTimestamp,
+  getStaffInsideCheckpoint,
+} from '../mapUtils';
+
+describe('mapUtils operational projections', () => {
+  it('projects online staff first and sorts ties by name', () => {
+    const now = Date.parse('2026-08-25T12:00:00Z');
+    const locations = buildViewLocations([
+      { staff_id: 'offline', full_name: 'Zoe', last_seen_at: '2026-08-25T11:55:00Z' },
+      { staff_id: 'online-b', full_name: 'Bruno', last_seen_at: '2026-08-25T11:59:30Z' },
+      { staff_id: 'online-a', full_name: 'Ana', last_seen_at: '2026-08-25T11:59:00Z' },
+    ], now);
+
+    expect(locations.map(({ staff_id }) => staff_id)).toEqual(['online-a', 'online-b', 'offline']);
+    expect(locations[0].is_online).toBe(true);
+    expect(locations[2].is_online).toBe(false);
+  });
+
+  it('returns the most recent timestamp using the page contract', () => {
+    expect(getLatestLocationTimestamp([
+      { last_seen_at: '2026-08-25T11:59:00Z' },
+      { timestamp: '2026-08-25T12:00:00Z' },
+    ])).toBe('2026-08-25T12:00:00Z');
+  });
+
+  it('keeps only staff inside the checkpoint radius', () => {
+    const checkpoint = { lat: -34.6037, lng: -58.3816, radius: 100 };
+    const inside = { staff_id: 'inside', latitude: -34.6037, longitude: -58.3816 };
+    const outside = { staff_id: 'outside', latitude: -34.6049, longitude: -58.3816 };
+
+    expect(getStaffInsideCheckpoint([inside, outside], checkpoint).map(({ staff_id }) => staff_id)).toEqual(['inside']);
+  });
+});

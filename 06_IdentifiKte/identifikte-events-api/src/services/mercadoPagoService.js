@@ -9,7 +9,7 @@ const {
 } = require('../config/appConfig');
 const crypto = require('crypto');
 
-const MP_API_BASE_URL = 'https://api.mercadopago.com';
+const MP_API_BASE_URL = process.env.MERCADOPAGO_API_BASE_URL || 'https://api.mercadopago.com';
 const DEFAULT_CURRENCY = MERCADOPAGO_CURRENCY_ID || 'ARS';
 const MP_API_TIMEOUT_MS = Number(process.env.MERCADOPAGO_API_TIMEOUT_MS) || 10000;
 

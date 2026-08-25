@@ -65,6 +65,16 @@ class BaseStorageAdapter {
   }
 
   /**
+   * Return a short-lived private download URL when the provider supports it.
+   * Providers without native signing return null and the API uses its local
+   * authorization-signature fallback.
+   */
+  // eslint-disable-next-line no-unused-vars
+  async getSignedUrl(key, { expiresIn } = {}) {
+    return null;
+  }
+
+  /**
    * Permanently delete an object from the storage backend.
    *
    * @param {string} key

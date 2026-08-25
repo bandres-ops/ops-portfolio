@@ -73,7 +73,7 @@ const requireAttendeeAuth = async (req, res, next) => {
   try {
     req.user = await verifyAttendeeAccessToken(token);
     if (Sentry && typeof Sentry.setUser === 'function') {
-      Sentry.setUser({ id: req.user.id, email: req.user.email, role: 'attendee' });
+      Sentry.setUser({ id: req.user.id, role: 'attendee' });
     }
     next();
   } catch (err) {

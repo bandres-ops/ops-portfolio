@@ -8,6 +8,7 @@ const {
   DeleteObjectCommand,
   HeadBucketCommand,
 } = require('@aws-sdk/client-s3');
+const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const BaseStorageAdapter = require('./BaseStorageAdapter');
 
 /**
@@ -131,6 +132,15 @@ class StorageS3Adapter extends BaseStorageAdapter {
       return `${this.publicUrl}/${key}`;
     }
     return `https://${this.bucket}.s3.${this.region}.amazonaws.com/${key}`;
+  }
+
+  async getSignedUrl(key, { expiresIn = 300 } = {}) {
+    const safeExpiresIn = Math.min(900, Math.max(30, Number(expiresIn) || 300));
+    return getSignedUrl(
+      this.client,
+      new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+      { expiresIn: safeExpiresIn }
+    );
   }
 
   /**

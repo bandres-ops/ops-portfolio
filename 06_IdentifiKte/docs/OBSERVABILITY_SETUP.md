@@ -2,6 +2,8 @@
 
 Este documento detalla la configuración del stack de observabilidad añadido al entorno de producción, habilitando el monitoreo completo de la infraestructura y contenedores.
 
+> HISTÓRICO: este archivo describe observabilidad sobre VPS/Compose retirada. No implica que Prometheus/Grafana estén desplegados en producción actual. Consultar `docs/production-observability.md` para la referencia vigente.
+
 ## Arquitectura del Stack
 
 El stack de monitoreo está compuesto por los siguientes contenedores añadidos en `docker-compose.prod.yml`:

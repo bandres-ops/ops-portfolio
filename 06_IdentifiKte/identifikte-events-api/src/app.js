@@ -1,3 +1,5 @@
+const { initSentry, Sentry } = require('./config/sentry');
+const sentryEnabled = initSentry();
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
@@ -10,7 +12,6 @@ const { requireAuth } = require('./middleware/auth');
 const { validateOrigin } = require('./middleware/csrf');
 const helmet = require('helmet');
 const compression = require('compression');
-const { initSentry, Sentry } = require('./config/sentry');
 
 const authRoutes = require('./routes/auth');
 const superadminRoutes = require('./routes/superadmin');
@@ -21,6 +22,7 @@ const ownerRoutes = require('./routes/owner');
 const organizationRoutes = require('./routes/organization');
 const billingRoutes = require('./routes/billing');
 const uploadsRoutes = require('./routes/uploads');
+const uploadAccessRoutes = require('./routes/uploadAccess');
 const attendeeAuthRoutes = require('./routes/attendeeAuth');
 const attendeeProfileRoutes = require('./routes/attendeeProfile');
 const { domainTenantResolver } = require('./middleware/domainTenantResolver');
@@ -43,11 +45,6 @@ app.set('io', noopIo);
 app.set('trust proxy', TRUST_PROXY_HOPS);
 app.disable('x-powered-by');
 
-const sentryEnabled = initSentry(app);
-if (sentryEnabled) {
-  app.use(Sentry.Handlers.requestHandler());
-  app.use(Sentry.Handlers.tracingHandler());
-}
 
 app.use(helmet({
   crossOriginResourcePolicy: { policy: "cross-origin" },
@@ -74,7 +71,8 @@ app.use(helmet({
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
 }));
 app.use((req, res, next) => {
-  res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=(), payment=()');
+  // GPS is entitlement-gated by the feature service; do not disable it globally.
+  res.setHeader('Permissions-Policy', 'geolocation=(self), microphone=(), camera=(), payment=()');
   next();
 });
 app.use(compression());
@@ -96,6 +94,7 @@ app.use(validateOrigin);
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use('/uploads', uploadsRoutes);
+app.use('/api/uploads', requireAuth, uploadAccessRoutes);
 app.use('/saas-panel', express.static(path.join(__dirname, '..', 'public', 'saas-panel')));
 app.use(systemRoutes);
 
@@ -113,7 +112,7 @@ app.use('/api/organization', requireAuth, adminApiRateLimiter, organizationRoute
 app.use('/api/organization/billing', requireAuth, adminApiRateLimiter, billingRoutes);
 
 if (sentryEnabled) {
-  app.use(Sentry.Handlers.errorHandler());
+  Sentry.setupExpressErrorHandler(app);
 }
 
 app.use(errorHandler);

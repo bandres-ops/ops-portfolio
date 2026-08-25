@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import './setup.js';
 import { createRequire } from 'node:module';
 import app from '../../src/app.js';
-import db from '../../src/config/database.js';
+import db from './testDatabase.js';
 import helpers from './helpers.js';
 
 const require = createRequire(import.meta.url);

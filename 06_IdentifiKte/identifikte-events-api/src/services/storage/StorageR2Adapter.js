@@ -8,6 +8,7 @@ const {
   DeleteObjectCommand,
   HeadBucketCommand,
 } = require('@aws-sdk/client-s3');
+const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const BaseStorageAdapter = require('./BaseStorageAdapter');
 
 /**
@@ -147,6 +148,19 @@ class StorageR2Adapter extends BaseStorageAdapter {
     }
     // Fallback: internal endpoint + path (not publicly accessible without auth)
     return `${this.endpoint}/${this.bucket}/${key}`;
+  }
+
+  /**
+   * Generates a short-lived R2 presigned GET URL. The bucket remains private;
+   * authorization is performed by IdentifiKTe before this method is called.
+   */
+  async getSignedUrl(key, { expiresIn = 300 } = {}) {
+    const safeExpiresIn = Math.min(900, Math.max(30, Number(expiresIn) || 300));
+    return getSignedUrl(
+      this.client,
+      new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+      { expiresIn: safeExpiresIn }
+    );
   }
 
   /**

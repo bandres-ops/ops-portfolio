@@ -170,7 +170,7 @@ npm run db:backup:prune
 npm run db:restore -- backups/identifikte-production-2026-06-20T02-00-00Z.dump
 ```
 
-La restauracion completa, la automatizacion diaria y el plan de disaster recovery estan documentados en [docs/disaster-recovery.md](../docs/disaster-recovery.md).
+La automatizacion diaria y el restore seguro en una base temporal estan documentados en [docs/backups-and-restore.md](../docs/backups-and-restore.md).
 
 ## Panel SuperAdmin SaaS
 

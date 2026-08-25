@@ -1,9 +1,34 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 // https://vite.dev/config/
-export default defineConfig({
+const assertProductionApiUrl = (mode) => {
+  if (mode !== 'production') return;
+
+  const configuredApiUrl = String(loadEnv(mode, process.cwd(), '').VITE_API_URL || '').trim();
+  if (!configuredApiUrl) return;
+
+  let parsed;
+  try {
+    parsed = new URL(configuredApiUrl);
+  } catch {
+    throw new Error('VITE_API_URL debe ser una URL absoluta válida');
+  }
+
+  if (parsed.protocol !== 'https:') {
+    throw new Error('La API de producción debe utilizar HTTPS');
+  }
+
+  if (parsed.username || parsed.password) {
+    throw new Error('VITE_API_URL no puede contener credenciales');
+  }
+};
+
+export default defineConfig(({ mode }) => {
+  assertProductionApiUrl(mode);
+
+  return {
   plugins: [
     tailwindcss(),
     react()
@@ -46,4 +71,5 @@ export default defineConfig({
       }
     }
   }
+  };
 })

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from 'vitest';
 const supertest = require('supertest');
 const app = require('../../src/app');
-const db = require('../../src/config/database');
+const db = require('./testDatabase');
 const { redisClient } = require('../../src/config/redis');
 const emailTransport = require('../../src/services/emailTransport');
 const mercadoPagoService = require('../../src/services/mercadoPagoService');

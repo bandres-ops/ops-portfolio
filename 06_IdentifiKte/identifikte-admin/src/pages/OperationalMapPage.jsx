@@ -61,6 +61,9 @@ export default function OperationalMapPage() {
   const [routePoints, setRoutePoints] = useState([]);
   const [checkpoints, setCheckpoints] = useState([]);
   const [editor, setEditor] = useState(null);
+  const [locationSelectionMode, setLocationSelectionMode] = useState(false);
+  const [pendingLocation, setPendingLocation] = useState(null);
+  const [selectionDraft, setSelectionDraft] = useState(null);
   const [activeTab, setActiveTab] = useState(searchParams.get('tab') === 'checkpoints' ? 'checkpoints' : 'staff');
 
   const [loading, setLoading] = useState(true);
@@ -78,6 +81,35 @@ export default function OperationalMapPage() {
   const selectTab = (tab) => {
     setActiveTab(tab);
     setSearchParams(tab === 'checkpoints' ? { tab: 'checkpoints' } : {});
+  };
+
+  const startNewCheckpoint = () => {
+    setEditor(null);
+    setSelectionDraft(null);
+    setPendingLocation(null);
+    setLocationSelectionMode(true);
+    selectTab('checkpoints');
+  };
+
+  const cancelLocationSelection = () => {
+    setLocationSelectionMode(false);
+    setPendingLocation(null);
+    if (selectionDraft) setEditor(selectionDraft);
+    setSelectionDraft(null);
+  };
+
+  const changeCheckpointLocation = () => {
+    if (!editor) return;
+    setSelectionDraft(editor);
+    setPendingLocation({ lat: Number(editor.lat), lng: Number(editor.lng), radius: Number(editor.radius) || 50 });
+    setEditor(null);
+    setLocationSelectionMode(true);
+  };
+
+  const focusCheckpoint = (checkpoint) => {
+    if (!mapInstanceRef.current || checkpoint?.lat == null || checkpoint?.lng == null) return;
+    mapInstanceRef.current.flyTo([checkpoint.lat, checkpoint.lng], 17, { animate: true, duration: 1.2 });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleMapSearch = useCallback((lat, lon) => {
@@ -227,7 +259,10 @@ export default function OperationalMapPage() {
     const next = editor.id
       ? checkpoints.map((checkpoint) => checkpoint.id === editor.id ? normalized : checkpoint)
       : [...checkpoints, { ...normalized, id: crypto.randomUUID() }];
-    if (await saveCheckpoints(next)) setEditor(null);
+    if (await saveCheckpoints(next)) {
+      setEditor(null);
+      setPendingLocation(null);
+    }
   };
 
   const toggleFullscreen = () => {
@@ -291,6 +326,29 @@ export default function OperationalMapPage() {
 
   useEffect(() => {
     const map = mapInstanceRef.current;
+    if (!map || !locationSelectionMode) return undefined;
+
+    const handleMapClick = (event) => {
+      const nextLocation = {
+        lat: Number(event.latlng.lat.toFixed(7)),
+        lng: Number(event.latlng.lng.toFixed(7)),
+      };
+      const nextEditor = {
+        ...(selectionDraft || { id: '', name: '', description: '', radius: '50' }),
+        ...nextLocation,
+      };
+      setPendingLocation({ ...nextLocation, radius: Number(nextEditor.radius) || 50 });
+      setSelectionDraft(null);
+      setLocationSelectionMode(false);
+      setEditor(nextEditor);
+    };
+
+    map.on('click', handleMapClick);
+    return () => map.off('click', handleMapClick);
+  }, [locationSelectionMode, selectionDraft]);
+
+  useEffect(() => {
+    const map = mapInstanceRef.current;
     const markerLayer = markerLayerRef.current;
     const routeLayer = routeLayerRef.current;
     const checkpointLayer = checkpointLayerRef.current;
@@ -299,6 +357,27 @@ export default function OperationalMapPage() {
     markerLayer.clearLayers();
     routeLayer.clearLayers();
     checkpointLayer.clearLayers();
+
+    if (pendingLocation && Number.isFinite(pendingLocation.lat) && Number.isFinite(pendingLocation.lng)) {
+      const previewRadius = Number(pendingLocation.radius) || 50;
+      L.circle([pendingLocation.lat, pendingLocation.lng], {
+        color: '#00E887',
+        fillColor: '#00E887',
+        fillOpacity: 0.12,
+        weight: 2,
+        dashArray: '6 5',
+        radius: previewRadius,
+      }).addTo(checkpointLayer);
+
+      L.marker([pendingLocation.lat, pendingLocation.lng], {
+        icon: L.divIcon({
+          className: 'checkpoint-preview-icon',
+          html: '<div style="width:18px;height:18px;border-radius:50% 50% 50% 0;background:#00E887;border:3px solid white;box-shadow:0 3px 8px rgba(0,0,0,.35);transform:rotate(-45deg)"><span style="display:block;width:5px;height:5px;border-radius:50%;background:#12302A;margin:4px auto"></span></div>',
+          iconSize: [18, 18],
+          iconAnchor: [9, 18],
+        }),
+      }).addTo(checkpointLayer).bindTooltip('Ubicación seleccionada', { direction: 'top', offset: [0, -12] });
+    }
 
     checkpoints.forEach(c => {
       L.circle([c.lat, c.lng], {
@@ -375,7 +454,7 @@ export default function OperationalMapPage() {
       else map.fitBounds(bounds.pad(0.18), { animate: true });
       didFitRef.current = true;
     }
-  }, [historyEnabled, routeGroups, viewLocations, checkpoints]);
+  }, [historyEnabled, routeGroups, viewLocations, checkpoints, pendingLocation]);
 
   const getStaffInsideCheckpoint = (checkpoint) => {
     return getStaffInsideCheckpointData(viewLocations, checkpoint);
@@ -405,14 +484,7 @@ export default function OperationalMapPage() {
                 <Route size={14} />
                 Historial
               </button>}
-              {checkpointsAllowed && <button
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider border transition-colors bg-surface text-text-secondary border-border hover:text-text-primary"
-                onClick={() => selectTab('checkpoints')}
-              >
-                <Flag size={14} />
-                Checkpoints
-              </button>}
-              {checkpointsAllowed && canUpdateCheckpoints && activeTab === 'checkpoints' && <Button variant="primary" size="compact" onClick={() => setEditor({ id: '', name: '', description: '', lat: '', lng: '', radius: '50' })}>
+              {checkpointsAllowed && canUpdateCheckpoints && activeTab === 'checkpoints' && <Button variant="primary" size="compact" onClick={startNewCheckpoint}>
                 <Plus size={14} />
                 Nuevo checkpoint
               </Button>}
@@ -465,7 +537,14 @@ export default function OperationalMapPage() {
             </div>
 
             <div className="relative h-[650px] w-full z-0">
-              <div ref={mapRef} className="absolute inset-0 z-0" style={{ cursor: 'grab' }} />
+              {locationSelectionMode && (
+                <div className="absolute top-20 left-1/2 z-[401] flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl border border-brand-green/30 bg-surface-base/95 px-4 py-3 text-sm shadow-lg backdrop-blur">
+                  <MapPin size={18} className="shrink-0 text-brand-primary" />
+                  <span className="text-text-primary">Hacé click en el mapa para ubicar el checkpoint</span>
+                  <Button type="button" variant="ghost" size="compact" onClick={cancelLocationSelection}>Cancelar</Button>
+                </div>
+              )}
+              <div ref={mapRef} className="absolute inset-0 z-0" style={{ cursor: locationSelectionMode ? 'crosshair' : 'grab' }} />
             </div>
             
             {historyEnabled && (
@@ -541,7 +620,7 @@ export default function OperationalMapPage() {
                   {checkpointsAllowed && activeTab === 'checkpoints' && checkpoints.map((c) => {
                     const staffInside = getStaffInsideCheckpoint(c);
                     return (
-                      <div key={c.id} className="p-4 bg-background border border-border rounded-xl relative overflow-hidden group">
+                      <div key={c.id} onClick={() => focusCheckpoint(c)} className="p-4 bg-background border border-border rounded-xl relative overflow-hidden group cursor-pointer hover:border-brand-green hover:shadow-sm">
                         <div className="absolute top-0 bottom-0 left-0 w-1 bg-brand-primary" />
                         <div className="flex items-start justify-between gap-3 mb-2">
                           <div className="min-w-0">
@@ -549,10 +628,10 @@ export default function OperationalMapPage() {
                             <div className="text-xs text-text-secondary mt-0.5">Radio: <span className="font-semibold">{c.radius}m</span></div>
                           </div>
                           {canUpdateCheckpoints && <div className="flex gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
-                            <button aria-label={`Editar ${c.name}`} onClick={() => setEditor({ ...c, lat: String(c.lat), lng: String(c.lng), radius: String(c.radius) })} className="p-1.5 text-text-muted hover:text-text-primary hover:bg-surface-hover rounded-lg transition-colors">
+                            <button aria-label={`Editar ${c.name}`} onClick={(event) => { event.stopPropagation(); setEditor({ ...c, lat: String(c.lat), lng: String(c.lng), radius: String(c.radius) }); }} className="p-1.5 text-text-muted hover:text-text-primary hover:bg-surface-hover rounded-lg transition-colors">
                               <Edit3 size={16} />
                             </button>
-                            <button aria-label={`Eliminar ${c.name}`} onClick={() => deleteCheckpoint(c.id)} className="p-1.5 text-text-muted hover:text-semantic-error hover:bg-semantic-error/10 rounded-lg transition-colors">
+                            <button aria-label={`Eliminar ${c.name}`} onClick={(event) => { event.stopPropagation(); deleteCheckpoint(c.id); }} className="p-1.5 text-text-muted hover:text-semantic-error hover:bg-semantic-error/10 rounded-lg transition-colors">
                               <Trash2 size={16} />
                             </button>
                           </div>}
@@ -570,14 +649,29 @@ export default function OperationalMapPage() {
                   })}
 
                   {checkpointsAllowed && activeTab === 'checkpoints' && checkpoints.length === 0 && (
-                    <EmptyState icon={Flag} title="Sin checkpoints" message="Crea uno dando clic en el botón superior de 'Checkpoints'." compact />
+                    <div className="flex justify-center -mt-2 mb-3">
+                      <Button variant="primary" size="compact" onClick={startNewCheckpoint}><Plus size={14} /> Crear checkpoint</Button>
+                    </div>
+                  )}
+                  {checkpointsAllowed && activeTab === 'checkpoints' && checkpoints.length === 0 && (
+                    <EmptyState icon={Flag} title="Sin checkpoints" message="Usá el botón «Nuevo checkpoint» para crear el primero." compact />
                   )}
                 </div>
               </div>
             )}
           </div>
         </div>
-        <CheckpointEditorDialog checkpoint={editor} saving={savingCheckpoints} onClose={() => setEditor(null)} onChange={setEditor} onSubmit={handleCheckpointSubmit} />
+        <CheckpointEditorDialog
+          checkpoint={editor}
+          saving={savingCheckpoints}
+          onClose={() => { setEditor(null); setPendingLocation(null); }}
+          onChange={(nextEditor) => {
+            setEditor(nextEditor);
+            if (pendingLocation) setPendingLocation((current) => current ? { ...current, radius: Number(nextEditor.radius) || 50 } : current);
+          }}
+          onChangeLocation={changeCheckpointLocation}
+          onSubmit={handleCheckpointSubmit}
+        />
       </main>
     </div>
   );

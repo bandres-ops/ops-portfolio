@@ -34,12 +34,16 @@ const applyContext = async (client, context = {}) => {
 };
 
 const wrapClient = (client) => {
-  let contextApplied = false;
+  if (client.__isWrapped) {
+    client.__contextApplied = false;
+    return client;
+  }
+
   const originalQuery = client.query.bind(client);
 
   client.query = async (...args) => {
     const text = typeof args[0] === 'string' ? args[0] : args[0]?.text;
-    if (!contextApplied) {
+    if (!client.__contextApplied) {
       if (!/^\s*BEGIN\b/i.test(text || '')) {
         throw createDatabaseError(
           'TENANT_TRANSACTION_REQUIRED',
@@ -47,13 +51,16 @@ const wrapClient = (client) => {
         );
       }
       const result = await originalQuery(...args);
-      await applyContext(client, tenantStore.getStore());
-      contextApplied = true;
+      // Use originalQuery inside applyContext to bypass the wrapper check
+      await applyContext({ query: originalQuery }, tenantStore.getStore());
+      client.__contextApplied = true;
       return result;
     }
     return originalQuery(...args);
   };
 
+  client.__isWrapped = true;
+  client.__contextApplied = false;
   return client;
 };
 

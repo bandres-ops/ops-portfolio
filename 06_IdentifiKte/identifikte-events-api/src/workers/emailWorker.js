@@ -1,7 +1,7 @@
 require('dotenv').config();
 const db = require('../config/database');
 const { logger } = require('../config/logger');
-const { tenantStore } = require('../middleware/tenantContext');
+const { tenantStore, runWithGlobalContext } = require('../middleware/tenantContext');
 const {
   EMAIL_JOB_TYPES,
   DEFAULT_VISIBILITY_TIMEOUT_MS,
@@ -146,10 +146,16 @@ const startEmailWorker = async ({
         const now = Date.now();
         if (now - lastScheduleRun >= SCHEDULER_INTERVAL_MS) {
           lastScheduleRun = now;
-          await scheduleReminders().catch(err => logger.error({ err }, 'Scheduler error'));
+          await runWithGlobalContext(
+            { actor: { type: 'worker', name: 'email-worker' }, reason: 'schedule-reminders' },
+            () => scheduleReminders()
+          ).catch(err => logger.error({ err }, 'Scheduler error'));
         }
 
-        const processedCount = await pollOnce({ workerId, batchSize, visibilityTimeoutMs });
+        const processedCount = await runWithGlobalContext(
+          { actor: { type: 'worker', name: 'email-worker' }, reason: 'process-email-queue' },
+          () => pollOnce({ workerId, batchSize, visibilityTimeoutMs })
+        );
 
         if (processedCount === 0) {
           await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));

@@ -83,3 +83,24 @@ continúa siendo una operación manual explícita mediante
 - No alterar manualmente `schema_migrations`.
 - No reaplicar su SQL a ciegas.
 - No crear migrations vacías para rellenar huecos numéricos.
+
+## Rollback canónico y checksum previo
+
+El orden de rollback se deriva del catálogo canónico de migraciones, no de un
+`ORDER BY` textual sobre `schema_migrations.version`. Si las migraciones legacy
+están realmente `APPLIED`, el inverso de:
+
+```text
+0037 → 038 → 039 → 040 → 0041
+```
+
+es:
+
+```text
+0041 → 040 → 039 → 038 → 0037
+```
+
+Antes de ejecutar cualquier `down.sql`, el runner recalcula el checksum del
+`up.sql` aplicado para todas las migrations seleccionadas. Si hay drift, falla
+de forma segura y no ejecuta rollback. Una migration `APPLIED` que ya no existe
+en el catálogo también detiene el rollback; no se ignora silenciosamente.

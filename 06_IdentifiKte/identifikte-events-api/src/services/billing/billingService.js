@@ -6,10 +6,18 @@ const ACTIVE_BILLING_PROVIDER = 'mercadopago';
 const activeAdapter = new MercadoPagoBillingAdapter();
 const CHECKOUT_STATE = Object.freeze({
   RESERVED: 'reserved',
+  RECOVERING: 'recovering',
   PROVIDER_CREATED: 'provider_created',
   RECONCILIATION_REQUIRED: 'reconciliation_required',
   FAILED: 'failed',
 });
+
+const DEFAULT_CHECKOUT_RESERVATION_TTL_MS = 5 * 60 * 1000;
+const configuredCheckoutReservationTtl = Number(process.env.CHECKOUT_RESERVATION_TTL_MS);
+const CHECKOUT_RESERVATION_TTL_MS = Number.isFinite(configuredCheckoutReservationTtl)
+  && configuredCheckoutReservationTtl > 0
+  ? configuredCheckoutReservationTtl
+  : DEFAULT_CHECKOUT_RESERVATION_TTL_MS;
 
 const resolveBillingProvider = (provider) => {
   const requestedProvider = provider ? String(provider).trim().toLowerCase() : ACTIVE_BILLING_PROVIDER;
@@ -62,6 +70,15 @@ const generateInvoice = async ({ organizationId, subscriptionId, amount, descrip
 
 const checkoutAttemptIdFor = (invoiceId) => `saas-checkout:${invoiceId}`;
 const paymentMetadata = (payment) => payment?.metadata || {};
+const checkoutReservationTimestamp = (payment) => {
+  const metadata = paymentMetadata(payment);
+  const candidate = metadata.recovery_started_at || metadata.reserved_at || payment?.updated_at || payment?.created_at;
+  const timestamp = candidate ? new Date(candidate).getTime() : NaN;
+  return Number.isFinite(timestamp) ? timestamp : Date.now();
+};
+const isCheckoutReservationStale = (payment, now = Date.now()) => (
+  now - checkoutReservationTimestamp(payment) >= CHECKOUT_RESERVATION_TTL_MS
+);
 
 const checkoutResponse = (payment, status = 'checkout_created') => ({
   payment,
@@ -121,8 +138,44 @@ const reserveCheckout = async ({ organizationId, invoiceId, provider, adapter = 
           response: checkoutResponse(payment, 'checkout_reconciliation_required'),
         };
       }
-      if ([CHECKOUT_STATE.RESERVED, CHECKOUT_STATE.PROVIDER_CREATED].includes(metadata.checkout_state)) {
-        return { kind: 'in_progress', response: checkoutResponse(payment, 'checkout_pending') };
+      if ([CHECKOUT_STATE.RESERVED, CHECKOUT_STATE.PROVIDER_CREATED, CHECKOUT_STATE.RECOVERING].includes(metadata.checkout_state)) {
+        if (!isCheckoutReservationStale(payment)) {
+          return { kind: 'in_progress', response: checkoutResponse(payment, 'checkout_pending') };
+        }
+
+        const recoveryResult = await client.query(
+          `
+            UPDATE payments
+            SET metadata = (COALESCE(metadata, '{}'::jsonb) - 'error_code' - 'error_message') || $2::jsonb,
+                updated_at = NOW()
+            WHERE id = $1
+              AND organization_id = $3
+              AND metadata->>'checkout_attempt_id' = $4
+              AND metadata->>'checkout_state' IN ('reserved', 'recovering', 'provider_created')
+            RETURNING *
+          `,
+          [
+            payment.id,
+            JSON.stringify({
+              checkout_state: CHECKOUT_STATE.RECOVERING,
+              recovery_started_at: new Date().toISOString(),
+            }),
+            organizationId,
+            attemptId,
+          ]
+        );
+
+        if (recoveryResult.rows.length === 0) {
+          return { kind: 'in_progress', response: checkoutResponse(payment, 'checkout_pending') };
+        }
+
+        return {
+          kind: 'recover',
+          invoice,
+          payment: recoveryResult.rows[0],
+          attemptId,
+          payerEmail: invoice.payer_email || await getOrganizationPayerEmail(invoice.organization_id, client),
+        };
       }
 
       // Only a definitive provider rejection can be retried. Ambiguous
@@ -169,6 +222,7 @@ const reserveCheckout = async ({ organizationId, invoiceId, provider, adapter = 
         {
           checkout_attempt_id: attemptId,
           checkout_state: CHECKOUT_STATE.RESERVED,
+          reserved_at: new Date().toISOString(),
           external_reference: invoice.id,
           invoice_id: invoice.id,
           organization_id: invoice.organization_id,
@@ -258,24 +312,113 @@ const isDefinitiveCheckoutError = (error) => [
   'MP_PREFERENCE_ERROR',
 ].includes(error?.code);
 
+const providerCheckoutContext = (reservation) => ({
+  organization_id: reservation.invoice.organization_id,
+  invoiceId: reservation.invoice.id,
+  checkoutAttemptId: reservation.attemptId,
+  externalReference: reservation.invoice.id,
+  description: reservation.invoice.description,
+  payerEmail: reservation.payerEmail,
+});
+
+const markReconciliationRequired = async ({ organizationId, reservation, error }) => {
+  const payment = await markCheckoutState({
+    organizationId,
+    reservation,
+    state: CHECKOUT_STATE.RECONCILIATION_REQUIRED,
+    error,
+  });
+  return checkoutResponse(payment, 'checkout_reconciliation_required');
+};
+
+const recoverOrCreateCheckout = async ({ organizationId, reservation, adapter }) => {
+  if (typeof adapter.findCheckoutByExternalReference !== 'function') {
+    return markReconciliationRequired({
+      organizationId,
+      reservation,
+      error: Object.assign(new Error('El proveedor no permite reconciliar el checkout por referencia'), {
+        code: 'CHECKOUT_LOOKUP_UNSUPPORTED',
+      }),
+    });
+  }
+
+  let providerCheckout;
+  try {
+    providerCheckout = await adapter.findCheckoutByExternalReference(
+      reservation.invoice.id,
+      reservation.attemptId
+    );
+  } catch (error) {
+    return markReconciliationRequired({ organizationId, reservation, error });
+  }
+
+  if (providerCheckout?.ambiguous) {
+    return markReconciliationRequired({
+      organizationId,
+      reservation,
+      error: Object.assign(new Error('No se pudo determinar el checkout existente en el proveedor'), {
+        code: 'CHECKOUT_LOOKUP_AMBIGUOUS',
+      }),
+    });
+  }
+
+  if (providerCheckout) {
+    try {
+      return await finalizeCheckout({
+        organizationId,
+        reservation,
+        checkoutResult: providerCheckout,
+      });
+    } catch (error) {
+      return markReconciliationRequired({ organizationId, reservation, error });
+    }
+  }
+
+  // A paid payment may have been confirmed by the billing webhook while the
+  // original checkout request was unavailable. Never create another
+  // preference in that state merely because its provider reference is absent.
+  if (['paid', 'success'].includes(reservation.payment.status)) {
+    return markReconciliationRequired({
+      organizationId,
+      reservation,
+      error: Object.assign(new Error('El pago SaaS fue confirmado sin referencia local del checkout'), {
+        code: 'CHECKOUT_PROVIDER_REFERENCE_MISSING',
+      }),
+    });
+  }
+
+  try {
+    const checkoutResult = await adapter.createCheckout(
+      reservation.invoice,
+      providerCheckoutContext(reservation)
+    );
+    return await finalizeCheckout({ organizationId, reservation, checkoutResult });
+  } catch (error) {
+    const state = isDefinitiveCheckoutError(error)
+      ? CHECKOUT_STATE.FAILED
+      : CHECKOUT_STATE.RECONCILIATION_REQUIRED;
+    if (state === CHECKOUT_STATE.RECONCILIATION_REQUIRED) {
+      return markReconciliationRequired({ organizationId, reservation, error });
+    }
+    await markCheckoutState({ organizationId, reservation, state, error });
+    throw error;
+  }
+};
+
 /**
  * SaaS checkout orchestration. Database transactions are deliberately short:
  * reserve -> provider call outside PostgreSQL -> finalize/reconcile.
  */
 const processPayment = async ({ organizationId, invoiceId, provider, adapter = activeAdapter }) => {
   const reservation = await reserveCheckout({ organizationId, invoiceId, provider, adapter });
+  if (reservation.kind === 'recover') {
+    return recoverOrCreateCheckout({ organizationId, reservation, adapter });
+  }
   if (reservation.kind !== 'create') return reservation.response;
 
   let checkoutResult;
   try {
-    checkoutResult = await adapter.createCheckout(reservation.invoice, {
-      organization_id: reservation.invoice.organization_id,
-      invoiceId: reservation.invoice.id,
-      checkoutAttemptId: reservation.attemptId,
-      externalReference: reservation.invoice.id,
-      description: reservation.invoice.description,
-      payerEmail: reservation.payerEmail,
-    });
+    checkoutResult = await adapter.createCheckout(reservation.invoice, providerCheckoutContext(reservation));
   } catch (error) {
     const state = isDefinitiveCheckoutError(error)
       ? CHECKOUT_STATE.FAILED
@@ -329,5 +472,8 @@ module.exports = {
   getInvoices,
   getPayments,
   ACTIVE_BILLING_PROVIDER,
+  CHECKOUT_STATE,
+  CHECKOUT_RESERVATION_TTL_MS,
+  isCheckoutReservationStale,
   resolveBillingProvider,
 };

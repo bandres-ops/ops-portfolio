@@ -1,6 +1,5 @@
 require('dotenv').config();
 
-const crypto = require('crypto');
 const fs = require('fs/promises');
 const path = require('path');
 const db = require('../src/config/database');
@@ -14,6 +13,7 @@ const {
   getMigrationExecutionState,
   buildRollbackPlan,
 } = require('./migrationState');
+const { checksum, assertMigrationChecksum } = require('./migrationChecksum');
 
 // Use the raw pool directly — migrations are system-level operations
 // that must bypass the tenant-aware query wrapper.
@@ -42,8 +42,6 @@ const readMigration = async (version, direction) => {
   return sql.trim();
 };
 
-const checksum = (content) => crypto.createHash('sha256').update(content).digest('hex');
-
 const ensureTrackingTable = async (client) => {
   await client.query(`
     CREATE TABLE IF NOT EXISTS ${TRACKING_TABLE} (
@@ -58,7 +56,7 @@ const ensureTrackingTable = async (client) => {
 const loadAppliedMigrations = async (client) => {
   await ensureTrackingTable(client);
   const result = await client.query(
-    `SELECT version, name, checksum, applied_at FROM ${TRACKING_TABLE} ORDER BY version ASC`
+    `SELECT version, name, checksum, applied_at FROM ${TRACKING_TABLE}`
   );
   return result.rows;
 };
@@ -158,7 +156,18 @@ const recordSupersededMigration = async (client, version, reason) => {
   logger.info({ version, reason }, 'Migration recorded as superseded; SQL was not executed');
 };
 
-const revertMigration = async (client, version) => {
+const verifyAppliedMigrationChecksum = async (row) => {
+  const sql = await readMigration(row.version, 'up');
+  assertMigrationChecksum({
+    version: row.version,
+    storedChecksum: row.checksum,
+    filesystemContent: sql,
+  });
+};
+
+const revertMigration = async (client, row) => {
+  await verifyAppliedMigrationChecksum(row);
+  const version = row.version;
   const sql = await readMigration(version, 'down');
   if (!sql) {
     throw new Error(`Migration ${version} has an empty down.sql file`);
@@ -214,15 +223,19 @@ const runUp = async () => {
 
 const runDown = async (targetCount) => {
   await withClient(async (client) => {
+    const migrations = await migrationDirs();
     const applied = await loadAppliedMigrations(client);
-    const rollbackPlan = buildRollbackPlan(applied, targetCount);
+    const rollbackPlan = buildRollbackPlan(applied, targetCount, migrations);
 
     rollbackPlan.superseded.forEach((row) => {
       logger.info({ version: row.version }, 'Skipping superseded migration during rollback');
     });
 
+    // Validate every selected migration before executing the first down.sql.
+    await Promise.all(rollbackPlan.selected.map((row) => verifyAppliedMigrationChecksum(row)));
+
     for (const row of rollbackPlan.selected) {
-      await revertMigration(client, row.version);
+      await revertMigration(client, row);
     }
 
     logger.info({ count: rollbackPlan.selected.length }, 'Rollback plan completed');

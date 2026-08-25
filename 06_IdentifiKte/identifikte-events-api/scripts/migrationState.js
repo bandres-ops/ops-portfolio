@@ -16,7 +16,7 @@ const isSupersededRecord = (record) => getMigrationExecutionState(record) === 'S
 
 const isRollbackEligible = (record) => getMigrationExecutionState(record) === 'APPLIED';
 
-const buildRollbackPlan = (records, targetCount = '1') => {
+const buildRollbackPlan = (records, targetCount = '1', canonicalCatalog = []) => {
   const states = records.map((record) => ({
     record,
     state: getMigrationExecutionState(record),
@@ -30,9 +30,21 @@ const buildRollbackPlan = (records, targetCount = '1') => {
     );
   }
 
+  const canonicalOrder = new Map(canonicalCatalog.map((version, index) => [version, index]));
+  const missingFromCatalog = states.find(({ record, state }) => (
+    state === 'APPLIED' && !canonicalOrder.has(record.version)
+  ));
+  if (missingFromCatalog) {
+    throw new Error(
+      `Applied migration ${missingFromCatalog.record.version} is missing from the canonical catalog; `
+        + 'rollback stopped safely without executing down.sql.'
+    );
+  }
+
   const rollbackEligible = states
     .filter(({ state }) => state === 'APPLIED')
     .map(({ record }) => record)
+    .sort((left, right) => canonicalOrder.get(left.version) - canonicalOrder.get(right.version))
     .reverse();
   const superseded = states
     .filter(({ state }) => state === 'SUPERSEDED')

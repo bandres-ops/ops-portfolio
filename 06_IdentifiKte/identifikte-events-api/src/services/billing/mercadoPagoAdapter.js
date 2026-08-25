@@ -226,6 +226,52 @@ class MercadoPagoBillingAdapter extends GatewayAdapter {
     };
   }
 
+  async findCheckoutByExternalReference(externalReference, checkoutAttemptId) {
+    const token = await this._getAccessToken();
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), CHECKOUT_REQUEST_TIMEOUT_MS);
+    let response;
+    try {
+      const query = new URLSearchParams({
+        external_reference: String(externalReference),
+        limit: '100',
+      });
+      response = await fetch(`${MP_API_BASE_URL}/checkout/preferences/search?${query.toString()}`, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${token}` },
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    let data = {};
+    try {
+      data = await response.json();
+    } catch (error) {
+      throw new AppError('Respuesta inválida al consultar el checkout en Mercado Pago', 502, 'MP_CHECKOUT_LOOKUP_ERROR');
+    }
+
+    if (!response.ok) {
+      throw new AppError(data.message || 'No se pudo consultar el checkout en Mercado Pago', 502, 'MP_CHECKOUT_LOOKUP_ERROR');
+    }
+
+    const results = Array.isArray(data.results) ? data.results : [];
+    if (results.length === 0) return null;
+
+    const matching = results.filter((preference) => (
+      String(preference?.metadata?.checkout_attempt_id || '') === String(checkoutAttemptId)
+    ));
+    if (matching.length !== 1) return { ambiguous: true };
+
+    const preference = matching[0];
+    if (!preference.id || !preference.init_point) return { ambiguous: true };
+    return {
+      preferenceId: preference.id,
+      checkoutUrl: preference.init_point,
+    };
+  }
+
   async createOneOffCheckout(invoice, description) {
     return this.createCheckout(invoice, { description });
   }

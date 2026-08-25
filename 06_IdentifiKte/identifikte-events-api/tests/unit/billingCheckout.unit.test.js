@@ -29,8 +29,8 @@ const makePayment = (overrides = {}) => ({
   ...overrides,
 });
 
-const setupDatabase = ({ finalizeFailure = false } = {}) => {
-  let payment = null;
+const setupDatabase = ({ finalizeFailure = false, initialPayment = null } = {}) => {
+  let payment = initialPayment;
   let transactionActive = false;
   const transactionSnapshots = [];
 
@@ -150,5 +150,120 @@ describe('SaaS billing checkout orchestration', () => {
 
     expect(state.getPayment().metadata.checkout_state).toBe('reconciliation_required');
     expect(createCheckoutMock).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a recent reservation in progress without attempting recovery', async () => {
+    const state = setupDatabase({
+      initialPayment: makePayment({ updated_at: new Date().toISOString() }),
+    });
+
+    const result = await processPayment({
+      organizationId: invoice.organization_id,
+      invoiceId: invoice.id,
+      adapter: {
+        createCheckout: createCheckoutMock,
+        findCheckoutByExternalReference: vi.fn(),
+      },
+    });
+
+    expect(result.status).toBe('checkout_pending');
+    expect(createCheckoutMock).not.toHaveBeenCalled();
+    expect(state.transaction).toHaveBeenCalledOnce();
+  });
+
+  it('repairs a stale reservation from an existing provider preference', async () => {
+    const staleAt = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const state = setupDatabase({
+      initialPayment: makePayment({
+        updated_at: staleAt,
+        metadata: { ...makePayment().metadata, reserved_at: staleAt },
+      }),
+    });
+    const findCheckout = vi.fn().mockResolvedValue({
+      preferenceId: 'pref-existing',
+      checkoutUrl: 'https://mp.example/existing',
+    });
+
+    const result = await processPayment({
+      organizationId: invoice.organization_id,
+      invoiceId: invoice.id,
+      adapter: { createCheckout: createCheckoutMock, findCheckoutByExternalReference: findCheckout },
+    });
+
+    expect(findCheckout).toHaveBeenCalledWith(invoice.id, `saas-checkout:${invoice.id}`);
+    expect(createCheckoutMock).not.toHaveBeenCalled();
+    expect(result.preferenceId).toBe('pref-existing');
+    expect(state.getPayment().metadata.preference_id).toBe('pref-existing');
+  });
+
+  it('creates once after a stale reservation is proven absent by the provider', async () => {
+    const staleAt = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const state = setupDatabase({
+      initialPayment: makePayment({
+        updated_at: staleAt,
+        metadata: { ...makePayment().metadata, reserved_at: staleAt },
+      }),
+    });
+    const findCheckout = vi.fn().mockImplementation(async () => {
+      expect(state.isTransactionActive()).toBe(false);
+      return null;
+    });
+    createCheckoutMock.mockImplementationOnce(async () => {
+      expect(state.isTransactionActive()).toBe(false);
+      return { preferenceId: 'pref-1', checkoutUrl: 'https://mp.example/checkout/pref-1' };
+    });
+
+    const result = await processPayment({
+      organizationId: invoice.organization_id,
+      invoiceId: invoice.id,
+      adapter: { createCheckout: createCheckoutMock, findCheckoutByExternalReference: findCheckout },
+    });
+
+    expect(findCheckout).toHaveBeenCalledOnce();
+    expect(createCheckoutMock).toHaveBeenCalledOnce();
+    expect(result.preferenceId).toBe('pref-1');
+    expect(state.getPayment().metadata.preference_id).toBe('pref-1');
+  });
+
+  it('does not recreate when stale provider lookup is ambiguous or unavailable', async () => {
+    const staleAt = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const state = setupDatabase({
+      initialPayment: makePayment({
+        updated_at: staleAt,
+        metadata: { ...makePayment().metadata, reserved_at: staleAt },
+      }),
+    });
+    const findCheckout = vi.fn().mockRejectedValue(new Error('provider lookup timeout'));
+
+    const result = await processPayment({
+      organizationId: invoice.organization_id,
+      invoiceId: invoice.id,
+      adapter: { createCheckout: createCheckoutMock, findCheckoutByExternalReference: findCheckout },
+    });
+
+    expect(result.status).toBe('checkout_reconciliation_required');
+    expect(createCheckoutMock).not.toHaveBeenCalled();
+    expect(state.getPayment().metadata.checkout_state).toBe('reconciliation_required');
+  });
+
+  it('does not create a new preference when provider lookup is ambiguous', async () => {
+    const staleAt = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const state = setupDatabase({
+      initialPayment: makePayment({
+        updated_at: staleAt,
+        metadata: { ...makePayment().metadata, reserved_at: staleAt },
+      }),
+    });
+    const findCheckout = vi.fn().mockResolvedValue({ ambiguous: true });
+
+    const result = await processPayment({
+      organizationId: invoice.organization_id,
+      invoiceId: invoice.id,
+      adapter: { createCheckout: createCheckoutMock, findCheckoutByExternalReference: findCheckout },
+    });
+
+    expect(result.status).toBe('checkout_reconciliation_required');
+    expect(createCheckoutMock).not.toHaveBeenCalled();
+    expect(state.getPayment().metadata.checkout_state).toBe('reconciliation_required');
   });
 });

@@ -7,7 +7,7 @@ const bcrypt = require('bcryptjs');
 const { FRONTEND_URL } = require('../config/appConfig');
 const { queueAdminWelcomeEmail } = require('../services/adminWelcomeEmail');
 const { resolveOrganizationBillingContext, resolveEventBillingContext } = require('../services/billing/planResolutionService');
-const { hasFeature } = require('../services/billing/featureEntitlementService');
+const { hasFeature, createFeatureUnavailableError } = require('../services/billing/featureEntitlementService');
 const { paidRegistration, grossTicketValue } = require('../services/metricsDefinitions');
 
 const BCRYPT_ROUNDS = 12;
@@ -218,7 +218,7 @@ const createEvent = async (req, res, next) => {
 
     const price = Number(settings?.price || 0);
     if (!allowsFreeEvents && status === 'active' && price === 0) {
-      throw new AppError('Los eventos gratuitos requieren Pro o Enterprise. Configura un precio mayor a $0 o actualiza tu plan.', 403, 'FEATURE_NOT_AVAILABLE');
+      throw createFeatureUnavailableError('FREE_EVENTS');
     }
 
     // Verificar que el admin existe
@@ -284,7 +284,7 @@ const updateEvent = async (req, res, next) => {
     const price = Number(newSettings?.price || 0);
 
     if (!allowsFreeEvents && newStatus === 'active' && price === 0) {
-      throw new AppError('Los eventos gratuitos requieren Pro o Enterprise. Configura un precio mayor a $0 o actualiza tu plan.', 403, 'FEATURE_NOT_AVAILABLE');
+      throw createFeatureUnavailableError('FREE_EVENTS');
     }
 
     const result = await db.query(

@@ -5,7 +5,11 @@ const fs = require('fs/promises');
 const path = require('path');
 const db = require('../src/config/database');
 const { logger } = require('../src/config/logger');
-const { LEGACY_MIGRATION_NAMES, isMigrationDirectory, sortMigrations } = require('./migrationCatalog');
+const {
+  LEGACY_MIGRATION_NAMES,
+  isMigrationDirectory,
+  buildMigrationCatalog,
+} = require('./migrationCatalog');
 
 // Use the raw pool directly — migrations are system-level operations
 // that must bypass the tenant-aware query wrapper.
@@ -20,10 +24,11 @@ const commandOptions = process.argv.slice(4);
 
 const migrationDirs = async () => {
   const entries = await fs.readdir(MIGRATIONS_DIR, { withFileTypes: true });
-  return entries
+  const discovered = entries
     .filter((entry) => entry.isDirectory() && isMigrationDirectory(entry.name))
-    .map((entry) => entry.name)
-    .sort(sortMigrations);
+    .map((entry) => entry.name);
+
+  return buildMigrationCatalog(discovered);
 };
 
 const filePath = (version, fileName) => path.join(MIGRATIONS_DIR, version, fileName);
@@ -107,6 +112,8 @@ const hasRows = async (client, tableName) => {
 };
 
 const legacyDisposition = async (client, version) => {
+  // Keep database-state decisions here; the catalog only owns discovery,
+  // identity and ordering of the historical three-digit migrations.
   if (version === '038_financial_redesign') {
     // 038 contains an irreversible financial backfill and is superseded by the
     // additive 0057 metadata migration. Never execute it automatically.

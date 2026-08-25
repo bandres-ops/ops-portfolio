@@ -20,6 +20,8 @@ const {
   uploadEventLogo,
   auditMedicalReveal,
   getEventAuditLogs,
+  getRegistrationHistory,
+  getRegistrationTransfersHistory,
   rejectRegistration,
   updateRegistrationEmail,
 } = require('../controllers/adminController');
@@ -84,6 +86,8 @@ router.post('/:eventId/emergency-control/:controlId/revoke', requireRole('owner'
 
 // Inscripciones
 router.get('/:eventId/registrations', requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(getRegistrationsValidation), getRegistrations);
+router.get('/:eventId/registrations/:regId/history', requirePermission(PERMISSIONS.REGISTRATIONS_READ), getRegistrationHistory);
+router.get('/:eventId/registrations/:regId/transfers', requirePermission(PERMISSIONS.REGISTRATIONS_READ), getRegistrationTransfersHistory);
 router.post('/:eventId/registrations/manual', requirePermission(PERMISSIONS.REGISTRATIONS_MANUAL_CREATE), validateRequest(createManualRegistrationValidation), auditAction({ action: 'create_manual_registration', entity: 'registration' }), createManualRegistrationController);
 router.get('/:eventId/stats', requirePermission(PERMISSIONS.EVENT_STATS_READ), validateRequest(getEventStatsValidation), getEventStats);
 router.get('/:eventId/advanced-analytics', requirePermission(PERMISSIONS.EVENT_STATS_READ), checkPlanFeature('ADVANCED_ANALYTICS'), validateRequest(getEventStatsValidation), getAdvancedEventAnalytics);

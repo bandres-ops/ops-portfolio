@@ -47,6 +47,19 @@ export default function CheckpointEditorDialog({ checkpoint, saving, onClose, on
             value={Math.min(1000, Math.max(10, radius))}
             onChange={(event) => onChange({ ...checkpoint, radius: event.target.value })}
           />
+          <div className="mt-3 flex items-center gap-2">
+            <label htmlFor="checkpoint-radius-number" className="text-xs text-text-secondary">Metros</label>
+            <input
+              id="checkpoint-radius-number"
+              aria-label="Área de cobertura en metros"
+              className="h-8 w-24 rounded-lg border border-border bg-input-background px-2 text-sm text-text-primary"
+              type="number"
+              min="1"
+              step="1"
+              value={radius}
+              onChange={(event) => onChange({ ...checkpoint, radius: event.target.value })}
+            />
+          </div>
           <div className="mt-1 flex justify-between text-[11px] text-text-muted">
             <span>10 m</span>
             <span>1000 m</span>

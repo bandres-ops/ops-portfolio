@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildViewLocations,
+  getLocationStatus,
   getLatestLocationTimestamp,
   getStaffInsideCheckpoint,
 } from '../mapUtils';
 
 describe('mapUtils operational projections', () => {
+  it('classifies location freshness consistently for the map UI', () => {
+    const now = Date.parse('2026-08-25T12:00:00.000Z');
+    expect(getLocationStatus({ timestamp: '2026-08-25T11:59:30Z' }, now)).toBe('active');
+    expect(getLocationStatus({ timestamp: '2026-08-25T11:50:00Z' }, now)).toBe('stale');
+    expect(getLocationStatus({ timestamp: '2026-08-25T11:30:00Z' }, now)).toBe('offline');
+    expect(getLocationStatus({}, now)).toBe('offline');
+  });
+
   it('projects online staff first and sorts ties by name', () => {
     const now = Date.parse('2026-08-25T12:00:00Z');
     const locations = buildViewLocations([

@@ -66,7 +66,7 @@ const createEditorField = (form, fallbackId) => {
   return base;
 };
 
-export default function FieldEditorModal({ field, allInputFields, onClose, onSave, fileUploadsAllowed = true, advancedFormsAllowed = true }) {
+export default function FieldEditorModal({ field, allInputFields, onClose, onSave, fileUploadsAllowed = true, advancedFormsAllowed = true, historicalFileField = false }) {
   const [form, setForm] = useState(() => cloneFieldForEditor(field));
   const [error, setError] = useState('');
 
@@ -84,7 +84,7 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (form.type === 'file' && !fileUploadsAllowed) {
+    if (form.type === 'file' && !fileUploadsAllowed && !historicalFileField) {
       setError('Los campos de archivo requieren un plan con esta función.');
       return;
     }
@@ -125,6 +125,12 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
           </div>
         )}
 
+        {historicalFileField && !error && (
+          <div className="mb-6 rounded-xl border border-brand-primary/20 bg-brand-primary/5 p-4 text-sm text-text-secondary">
+            Campo de archivo histÃ³rico: podÃ©s editar el formulario, pero su configuraciÃ³n tÃ©cnica se conserva para proteger respuestas existentes.
+          </div>
+        )}
+
         <form className="flex flex-col gap-6" onSubmit={handleSubmit}>
           {!isDisplay && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -147,7 +153,7 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
                   className="w-full px-3 py-2 rounded-lg border border-border bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm disabled:bg-surface-overlay disabled:text-text-tertiary disabled:cursor-not-allowed"
                   value={form.key}
                   onChange={(e) => setForm({ ...form, key: e.target.value })}
-                  disabled={form.system}
+                  disabled={form.system || historicalFileField}
                   placeholder="ej_nombre_mascota"
                 />
                 {form.system && <small className="text-xs text-text-muted">La key de los campos del sistema no se puede cambiar.</small>}
@@ -219,7 +225,7 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
                 className="w-full px-3 py-2 rounded-lg border border-border bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
                 value={form.accept || ''}
                 onChange={(e) => setForm({ ...form, accept: e.target.value })}
-                disabled={!fileUploadsAllowed}
+                disabled={!fileUploadsAllowed || historicalFileField}
                 placeholder="Ej: image/*,.pdf"
               />
               <small className="text-xs text-text-muted">Formatos que el navegador dejará seleccionar separados por comas.</small>

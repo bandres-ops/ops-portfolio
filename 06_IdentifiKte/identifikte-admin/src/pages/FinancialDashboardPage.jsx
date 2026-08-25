@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
 import { downloadResponseFile } from '../services/download';
@@ -14,6 +14,10 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { StatStrip } from '../components/ui/StatStrip';
 import { GlobalEventsTable } from '../components/ui/GlobalEventsTable';
 import { Button } from '../components/ui/Button';
+import { FeatureGate } from '../components/entitlements/FeatureGate';
+import { FEATURE_CODES } from '../services/featureEntitlementService';
+import { AnalyticsContent } from './AdvancedAnalyticsPage';
+import OrganizationAnalyticsSection from '../components/reports/OrganizationAnalyticsSection';
 import {
   ComposedChart,
   Bar,
@@ -251,11 +255,74 @@ function MonthlyBars({ items, currency = 'ARS', title = 'Evolución mensual', su
   );
 }
 
+const reportTabs = [
+  { id: 'summary', label: 'Resumen' },
+  { id: 'sales', label: 'Ventas' },
+  { id: 'checkin', label: 'Asistencia' },
+  { id: 'operations', label: 'Operación' },
+  { id: 'comparison', label: 'Comparativas' },
+];
+const organizationReportTabs = reportTabs.filter((tab) => tab.id !== 'operations');
+
+function ReportTabs({ tabs = reportTabs, activeTab, onChange }) {
+  return (
+    <nav className="mb-6 flex gap-2 overflow-x-auto border-b border-border pb-1" aria-label="Secciones de reportes">
+      {tabs.map((tab) => (
+        <button
+          key={tab.id}
+          type="button"
+          onClick={() => onChange(tab.id)}
+          className={`shrink-0 rounded-t-lg px-3 py-2 text-sm font-semibold transition-colors ${activeTab === tab.id ? 'border-b-2 border-brand-primary text-brand-primary' : 'text-text-secondary hover:text-text-primary'}`}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+function BasicEventReportSection({ tab, report, stats }) {
+  if (tab === 'sales') {
+    return (
+      <div className="space-y-6">
+        <div className="grid gap-6 lg:grid-cols-2">
+          <section className="rounded-xl border border-border bg-surface p-6"><MonthlyBars items={report.monthly || []} currency={report.summary?.currency} title="Evolución de ventas" subtitle="Ingresos cobrados y pendientes del evento." /></section>
+          <section className="rounded-xl border border-border bg-surface p-6"><h2 className="mb-4 text-base font-semibold text-text-primary">Origen de entradas</h2><div className="grid gap-3 sm:grid-cols-3"><div className="rounded-lg bg-background p-4"><p className="text-xs text-text-muted">Mercado Pago</p><p className="mt-1 text-xl font-bold text-text-primary">{formatCount(report.summary?.providerTicketsSold)}</p></div><div className="rounded-lg bg-background p-4"><p className="text-xs text-text-muted">Manual</p><p className="mt-1 text-xl font-bold text-text-primary">{formatCount(report.summary?.manualTicketsSold)}</p></div><div className="rounded-lg bg-background p-4"><p className="text-xs text-text-muted">Cortesías</p><p className="mt-1 text-xl font-bold text-text-primary">{formatCount(report.summary?.complimentaryTickets)}</p></div></div></section>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <section className="space-y-6">
+      <StatStrip items={[
+        { label: 'Entradas emitidas', value: stats?.paid ?? 0, meta: 'Ventas, manuales y cortesías válidas', icon: Ticket, color: 'default' },
+        { label: 'Presentes', value: stats?.checked_in ?? 0, meta: 'Check-in confirmado', icon: ReceiptText, color: 'info' },
+        { label: 'Pendientes de ingreso', value: stats?.pending_checkin ?? 0, meta: 'Emitidas que aún no ingresaron', icon: Wallet, color: 'warning' },
+      ]} />
+      <section className="rounded-xl border border-border bg-surface p-6"><h2 className="text-base font-semibold text-text-primary">Estado de asistencia</h2><p className="mt-1 text-sm text-text-secondary">La información básica de ingreso permanece disponible para todos los planes.</p></section>
+    </section>
+  );
+}
+
+function BasicOrganizationReportSection({ tab, report }) {
+  if (tab === 'sales') {
+    return <div className="grid gap-6 lg:grid-cols-2"><section className="rounded-xl border border-border bg-surface p-6"><MonthlyBars items={report.monthly || []} currency={report.summary?.currency} title="Evolución consolidada" subtitle="Recaudación confirmada y pendientes por mes." /></section><section className="rounded-xl border border-border bg-surface p-6"><h2 className="mb-4 text-base font-semibold text-text-primary">Origen de entradas</h2><div className="grid gap-3 sm:grid-cols-3"><div className="rounded-lg bg-background p-4"><p className="text-xs text-text-muted">Mercado Pago</p><p className="mt-1 text-xl font-bold text-text-primary">{formatCount(report.summary?.providerTicketsSold)}</p></div><div className="rounded-lg bg-background p-4"><p className="text-xs text-text-muted">Manual</p><p className="mt-1 text-xl font-bold text-text-primary">{formatCount(report.summary?.manualTicketsSold)}</p></div><div className="rounded-lg bg-background p-4"><p className="text-xs text-text-muted">Cortesías</p><p className="mt-1 text-xl font-bold text-text-primary">{formatCount(report.summary?.complimentaryTickets)}</p></div></div></section></div>;
+  }
+
+  return <section className="rounded-xl border border-border bg-surface p-6"><h2 className="mb-1 text-base font-semibold text-text-primary">Asistencia básica</h2><p className="mb-5 text-xs text-text-secondary">Datos agregados disponibles para todos los planes.</p><div className="grid gap-4 sm:grid-cols-3"><div className="rounded-lg bg-background p-4"><p className="text-xs text-text-muted">Presentes</p><p className="mt-1 text-2xl font-bold text-text-primary">{formatCount(report.summary?.checkIns)}</p></div><div className="rounded-lg bg-background p-4"><p className="text-xs text-text-muted">Entradas emitidas</p><p className="mt-1 text-2xl font-bold text-text-primary">{formatCount(report.summary?.ticketsPaid)}</p></div><div className="rounded-lg bg-background p-4"><p className="text-xs text-text-muted">Tasa de asistencia</p><p className="mt-1 text-2xl font-bold text-text-primary">{report.summary?.attendanceRate == null ? '—' : `${Math.round(report.summary.attendanceRate * 100)}%`}</p></div></div></section>;
+}
+
 export default function FinancialDashboardPage() {
   const { eventId } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const isEventView = Boolean(eventId);
+  const requestedReportTab = searchParams.get('tab');
+  const availableReportTabs = isEventView ? reportTabs : organizationReportTabs;
+  const activeReportTab = availableReportTabs.some((tab) => tab.id === requestedReportTab) ? requestedReportTab : 'summary';
   const toast = useToast();
   const [report, setReport] = useState(null);
+  const [eventStats, setEventStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [exporting, setExporting] = useState('');
@@ -280,6 +347,14 @@ export default function FinancialDashboardPage() {
         const response = await api.get(url);
         if (cancelled) return;
         setReport(response.data.data);
+        if (isEventView) {
+          try {
+            const statsResponse = await api.get(`/api/events/${eventId}/stats`);
+            if (!cancelled) setEventStats(statsResponse.data.data);
+          } catch {
+            if (!cancelled) setEventStats(null);
+          }
+        }
       } catch (err) {
         if (cancelled) return;
         const message = err.response?.data?.error?.message || 'No se pudo cargar el dashboard financiero.';
@@ -293,7 +368,7 @@ export default function FinancialDashboardPage() {
     return () => { cancelled = true; };
   }, [eventId, isEventView, refreshKey, toast]);
 
-  const scopeTitle = isEventView ? 'Dashboard financiero del evento' : 'Reporte financiero global de la organización';
+  const scopeTitle = isEventView ? 'Reportes del evento' : 'Reportes de la organización';
   const scopeSubtitle = isEventView
     ? 'Resumen operativo y financiero exclusivo de este evento'
     : 'Lectura consolidada de ingresos, cobranzas y entradas a nivel global';
@@ -403,11 +478,32 @@ export default function FinancialDashboardPage() {
           }
         />
 
+        <ReportTabs
+            tabs={availableReportTabs}
+            activeTab={activeReportTab}
+            onChange={(tab) => setSearchParams(tab === 'summary' ? {} : { tab })}
+          />
+
         <PageErrorBanner message={error} onRetry={() => setRefreshKey((value) => value + 1)} />
 
         {loading ? (
           <PageLoader text="Cargando dashboard financiero..." />
         ) : report ? (
+          activeReportTab !== 'summary' ? (
+            <div className="space-y-6">
+              {!isEventView && (activeReportTab === 'sales' || activeReportTab === 'checkin') && <BasicOrganizationReportSection tab={activeReportTab} report={report} />}
+              {isEventView && (activeReportTab === 'sales' || activeReportTab === 'checkin') && <BasicEventReportSection tab={activeReportTab} report={report} stats={eventStats} />}
+              {isEventView ? <FeatureGate
+                eventId={eventId}
+                feature={FEATURE_CODES.ADVANCED_ANALYTICS}
+                title="Analytics avanzados"
+                description="Compará ventas, asistencia y operación con datos reales de tu evento."
+                inline
+              >
+                <AnalyticsContent eventId={eventId} section={activeReportTab} />
+              </FeatureGate> : <OrganizationAnalyticsSection tab={activeReportTab} report={report} />}
+            </div>
+          ) : (
           <>
             {/* ── Stat Strips ── */}
             <div className="mb-8 space-y-6">
@@ -597,6 +693,7 @@ export default function FinancialDashboardPage() {
               <GlobalEventsTable events={report.events} currency={report?.summary?.currency} />
             )}
           </>
+          )
         ) : (
           <EmptyState icon={TrendingUp} title="No hay datos" message="No se pudo cargar la información." />
         )}

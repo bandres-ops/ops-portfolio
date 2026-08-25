@@ -29,6 +29,8 @@ import { useToast } from '../context/ToastContext';
 import { Button } from '../components/ui/Button';
 import { Dialog } from '../components/ui/Dialog';
 import ConfirmDialog from '../components/staff/ConfirmDialog';
+import { useFeatureEntitlement } from '../hooks/useFeatureEntitlement';
+import { FEATURE_CODES } from '../services/featureEntitlementService';
 
 const RESULT_META = {
   valid: {
@@ -104,6 +106,7 @@ export default function StaffScannerPage() {
   
   // Use geolocation for staff tracking (manual trigger)
   const { locationStatus, locationError, startGPS } = useStaffLocation(eventId, true);
+  const { status: gpsEntitlementStatus, allowed: gpsAllowed } = useFeatureEntitlement(eventId, FEATURE_CODES.GPS_TRACKING);
   
   // Search & History
   const [manualCode, setManualCode] = useState('');
@@ -470,7 +473,7 @@ export default function StaffScannerPage() {
             </div>
 
           <div className="flex items-center gap-2">
-            <button 
+            {gpsEntitlementStatus === 'ready' && gpsAllowed && <button
               onClick={() => {
                 if (locationStatus !== 'success' && locationStatus !== 'loading') {
                   startGPS();
@@ -486,7 +489,7 @@ export default function StaffScannerPage() {
               title={`GPS: ${locationStatus === 'success' ? 'activo' : locationStatus === 'offline' ? 'sin conexion, guardando para reintento' : locationStatus}`}
             >
               <MapPin size={18} className={locationStatus === 'loading' ? 'animate-pulse' : ''} />
-            </button>
+            </button>}
             
             {torchSupported && (
               <button 

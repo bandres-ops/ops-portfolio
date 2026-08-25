@@ -63,10 +63,14 @@ function ScannerTable({ data }) {
   return <div className="space-y-3">{data.map((item) => <div key={item.staff_id} className="flex items-center justify-between rounded-lg bg-background px-4 py-3"><span className="text-sm text-text-secondary">Staff {item.label}</span><span className="font-semibold text-text-primary">{formatNumber(item.checkIns)} check-ins</span></div>)}</div>;
 }
 
-function AnalyticsContent({ eventId }) {
+export function AnalyticsContent({ eventId, section = null }) {
   const [data, setData] = useState(null);
-  const [activeTab, setActiveTab] = useState('summary');
+  const [activeTab, setActiveTab] = useState(section || 'summary');
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (section) setActiveTab(section);
+  }, [section]);
 
   useEffect(() => {
     let cancelled = false;
@@ -99,8 +103,8 @@ function AnalyticsContent({ eventId }) {
   const peakCheckIn = derived.throughput.reduce((peak, item) => (item.checkIns > peak.checkIns ? item : peak), { checkIns: 0 });
 
   return <div className="space-y-6">
-    <PageHeader badge="PRO" title="Analytics avanzados" subtitle="Comparativas, ventas y operación basadas en datos reales de tu evento." />
-    <div className="flex gap-2 overflow-x-auto border-b border-border pb-1">{tabs.map(({ id, label, icon: Icon }) => <button key={id} type="button" onClick={() => setActiveTab(id)} className={`flex shrink-0 items-center gap-2 rounded-t-lg px-3 py-2 text-sm font-semibold transition-colors ${activeTab === id ? 'border-b-2 border-brand-primary text-brand-primary' : 'text-text-secondary hover:text-text-primary'}`}><Icon size={16} /> {label}</button>)}</div>
+    {!section && <PageHeader badge="PRO" title="Analytics avanzados" subtitle="Comparativas, ventas y operación basadas en datos reales de tu evento." />}
+    {!section && <div className="flex gap-2 overflow-x-auto border-b border-border pb-1">{tabs.map(({ id, label, icon: Icon }) => <button key={id} type="button" onClick={() => setActiveTab(id)} className={`flex shrink-0 items-center gap-2 rounded-t-lg px-3 py-2 text-sm font-semibold transition-colors ${activeTab === id ? 'border-b-2 border-brand-primary text-brand-primary' : 'text-text-secondary hover:text-text-primary'}`}><Icon size={16} /> {label}</button>)}</div>}
     {activeTab === 'summary' && <><div className="grid gap-4 sm:grid-cols-3"><div className="rounded-xl border border-border bg-surface p-5"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Ventas registradas</p><p className="mt-3 text-2xl font-bold text-text-primary">{formatNumber(totalSold)}</p><p className="mt-1 text-xs text-text-secondary">Distribución por hora</p></div><div className="rounded-xl border border-border bg-surface p-5"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Ingresos</p><p className="mt-3 text-2xl font-bold text-text-primary">{formatMoney(totalRevenue)}</p><p className="mt-1 text-xs text-text-secondary">Buyer total disponible</p></div><div className="rounded-xl border border-border bg-surface p-5"><p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Check-ins</p><p className="mt-3 text-2xl font-bold text-text-primary">{formatNumber(totalCheckIns)}</p><p className="mt-1 text-xs text-text-secondary">Throughput registrado</p></div></div><div className="grid gap-6 lg:grid-cols-2"><Panel title="Ventas por hora" subtitle="Entradas vendidas según el momento registrado.">{derived.sales.length ? <SalesChart data={derived.sales} /> : <EmptyPanel />}</Panel><Panel title="Ingreso por hora" subtitle="Buyer total asociado a ventas pagadas.">{derived.sales.length ? <RevenueChart data={derived.sales} /> : <EmptyPanel />}</Panel></div></>}
     {activeTab === 'comparison' && <Panel title="Comparativa entre eventos" subtitle="Otros eventos de la misma organización, calculados por el backend."><ComparisonTable data={derived.comparison} /></Panel>}
     {activeTab === 'sales' && <div className="grid gap-6 lg:grid-cols-2"><Panel title="Ventas por hora"><SalesChart data={derived.sales} /></Panel><Panel title="Ingresos por hora"><RevenueChart data={derived.sales} /></Panel></div>}

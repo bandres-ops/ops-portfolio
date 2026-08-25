@@ -30,9 +30,9 @@ organizations, and are excluded from customer-facing plan lists.
 ## Prepared in configuration
 
 The resolver recognizes `VEHICLE_TRACKING`, `LIVE_OPERATIONS`, `AUTOMATIONS`,
-`WHITE_LABEL`, and `CUSTOM_INTEGRATIONS`. Their DB flags are enabled for Pro or
-Enterprise as appropriate, but no API is exposed unless the corresponding product
-capability exists.
+`WHITE_LABEL`, and `CUSTOM_INTEGRATIONS`. These are entitlement-ready reserved
+capabilities; their database flags do not constitute a customer-facing product
+claim and no API is exposed unless the corresponding capability exists.
 
 The canonical resolver also keeps `GPS_TRACKING` independent from `LIVE_MAP` and
 supports separate `OPERATION_GROUPS`, `CHECKPOINTS`, and `LIVE_OPERATIONS` keys.
@@ -42,6 +42,33 @@ legacy fallback resolution remains in place for older plan rows.
 
 ## Not currently implemented
 
-There are no dedicated product endpoints yet for vehicle/bus tracking, group
-workflows, geolocated incidents, automated workflows, white-label delivery, or
-custom integrations. These are entitlement-ready and remain roadmap items.
+There are no dedicated product endpoints yet for vehicle/bus tracking, a separate
+Live Operations product, group workflows, geolocated incidents, automated
+workflows, white-label delivery, or custom integrations. These remain roadmap
+items. The currently active operational experience is the event map/GPS flow,
+using `LIVE_MAP`, `GPS_TRACKING`, and the independent `CHECKPOINTS` entitlement.
+
+`WHITE_LABEL` is reserved for a future Enterprise capability. Current organization
+branding (name, logo, colors), advanced sender/domain settings, and the public
+event fallback are not a complete white-label product: there is no verified custom
+domain lifecycle, host-safe branded shell propagation, or consistent removal of
+IdentifiKTe identity across public pages, emails, attendee views, and staff tools.
+The entitlement remains available to the resolver for forward compatibility, but
+must not be advertised as active or used to grant access to the existing branding
+endpoints.
+
+`AUTOMATIONS` is reserved for future customer-configurable workflows. The
+email, finance, retention, backup, and reconciliation workers are internal
+system automation and do not represent a customer-facing Automations product.
+There is currently no automation rule schema, trigger/action catalog, execution
+history, or administration UI; the entitlement must not be presented as an
+available feature until that complete flow exists.
+
+`CUSTOM_INTEGRATIONS` is also reserved for a future Enterprise capability. The
+Mercado Pago, Resend, Cloudflare, Sentry, Neon, and Upstash integrations found
+in this repository are platform dependencies, not customer-configurable
+integrations. There is currently no organization-scoped integration model,
+outbound webhook subscription, scoped external API key, connector executor,
+secret rotation flow, delivery history, or active administration UI. The
+entitlement must not be advertised as available until those controls and their
+security boundaries exist.

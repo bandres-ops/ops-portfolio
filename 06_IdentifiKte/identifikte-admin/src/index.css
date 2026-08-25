@@ -170,6 +170,47 @@
   }
 }
 
+.checkpoint-marker {
+  background: transparent;
+  border: 0;
+}
+.checkpoint-marker__halo {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--checkpoint-color) 18%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--checkpoint-color) 48%, transparent), 0 4px 14px color-mix(in srgb, var(--checkpoint-color) 42%, transparent);
+}
+.checkpoint-marker__dot {
+  width: 12px;
+  height: 12px;
+  border: 2px solid #07110D;
+  border-radius: 999px;
+  background: var(--checkpoint-color);
+  box-shadow: 0 0 8px var(--checkpoint-color);
+}
+.checkpoint-marker.is-active .checkpoint-marker__halo::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 2px solid var(--checkpoint-color);
+  border-radius: inherit;
+  opacity: 0.55;
+  animation: checkpoint-pulse 2.4s ease-out infinite;
+}
+.checkpoint-marker.is-selected .checkpoint-marker__halo {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 2px #07110D, 0 0 0 4px var(--checkpoint-color), 0 6px 18px color-mix(in srgb, var(--checkpoint-color) 60%, transparent);
+}
+
+@keyframes checkpoint-pulse {
+  0% { transform: scale(0.7); opacity: 0.7; }
+  70%, 100% { transform: scale(1.45); opacity: 0; }
+}
+
 /* ═══════════════════════════════════════════════════════
    QUILL RENDERING (preserved from original)
    ═══════════════════════════════════════════════════════ */

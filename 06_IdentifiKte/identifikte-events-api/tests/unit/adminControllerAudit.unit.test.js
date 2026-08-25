@@ -4,7 +4,25 @@ import { EventEmitter } from 'node:events';
 const db = require('../../src/config/database');
 const { tenantStore } = require('../../src/middleware/tenantContext');
 const { auditAction } = require('../../src/middleware/audit');
-const { rejectRegistration } = require('../../src/controllers/adminController');
+const { rejectRegistration, toRegistrationHistoryEvent } = require('../../src/controllers/adminController');
+
+describe('registration history DTO', () => {
+  it('returns only safe, user-facing fields', () => {
+    expect(toRegistrationHistoryEvent({
+      id: 'audit-1',
+      action: 'mark_paid',
+      timestamp: '2026-01-01T12:00:00.000Z',
+      actor: 'Admin',
+      details: { provider_payment_id: 'secret-provider-id', ip: '127.0.0.1' },
+    })).toEqual({
+      id: 'audit-1',
+      type: 'mark_paid',
+      label: 'Pago aprobado',
+      timestamp: '2026-01-01T12:00:00.000Z',
+      actor: 'Admin',
+    });
+  });
+});
 
 class TestResponse extends EventEmitter {
   statusCode = 200;

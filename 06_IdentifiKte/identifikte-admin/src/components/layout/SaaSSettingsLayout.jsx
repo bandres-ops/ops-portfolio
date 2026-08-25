@@ -175,7 +175,7 @@ export default function SaaSSettingsLayout() {
                 <section id="domain" ref={sectionRefs.domain} className="scroll-mt-8">
                   <div className="mb-6">
                     <h2 className="text-2xl font-bold text-text-primary tracking-tight">Dominios y correos</h2>
-                    <p className="text-sm text-text-secondary mt-1">Configurá remitentes personalizados y dominios de marca blanca.</p>
+                    <p className="text-sm text-text-secondary mt-1">Configurá remitentes personalizados y dominios para tu organización.</p>
                   </div>
                   <OrgDomainSection />
                 </section>

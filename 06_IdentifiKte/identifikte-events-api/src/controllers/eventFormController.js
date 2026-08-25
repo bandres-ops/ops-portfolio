@@ -3,7 +3,34 @@ const { AppError } = require('../middleware/errorHandler');
 const {
   normalizeRegistrationFormSchema,
 } = require('../services/registrationFormSchema');
-const { hasFeatureFromLimits } = require('../services/billing/featureEntitlementService');
+const { hasFeatureFromLimits, createFeatureUnavailableError } = require('../services/billing/featureEntitlementService');
+
+const getSchemaFields = (schema) => (schema?.sections || []).flatMap((section) => section.fields || []);
+
+const getFieldMatch = (field, currentFields) => currentFields.find((current) => (
+  (field.id && current.id === field.id)
+    || (field.key && current.key === field.key)
+));
+
+const getFileFieldDelta = (currentSchema, requestedSchema) => {
+  const currentFields = getSchemaFields(currentSchema);
+  const requestedFields = getSchemaFields(requestedSchema);
+  const currentFileFields = currentFields.filter((field) => field.type === 'file');
+  const newFileFields = requestedFields.filter((field) => {
+    if (field.type !== 'file') return false;
+    const match = getFieldMatch(field, currentFields);
+    return !match || match.type !== 'file';
+  });
+  const removedHistoricalFileFields = currentFileFields.filter((field) => !getFieldMatch(field, requestedFields));
+  const changedHistoricalFileFields = requestedFields.filter((field) => {
+    if (field.type !== 'file') return false;
+    const match = getFieldMatch(field, currentFields);
+    return match?.type === 'file'
+      && (field.key !== match.key || field.accept !== match.accept);
+  });
+
+  return { newFileFields, removedHistoricalFileFields, changedHistoricalFileFields };
+};
 
 const getEventRegistrationFormSchema = async (req, res, next) => {
   try {
@@ -80,15 +107,22 @@ const updateEventRegistrationFormSchema = async (req, res, next) => {
     }
 
     const limits = eventQuery.rows[0].limits || {};
-    const hasFileField = normalizedSchema.some(field => field.type === 'file');
+    const currentSchema = normalizeRegistrationFormSchema(eventQuery.rows[0].registration_form_schema);
+    const fileFieldDelta = getFileFieldDelta(currentSchema, normalizedSchema);
     const hasAdvancedFormFeatures = normalizedSchema.sections?.length > 1
       || normalizedSchema.fields.some(field => field.logic || field.richText);
 
     if (!hasFeatureFromLimits(limits, 'ADVANCED_FORMS') && hasAdvancedFormFeatures) {
-      throw new AppError('Los formularios avanzados no están incluidos en tu plan actual.', 403, 'PLAN_FEATURE_UNAVAILABLE');
+      throw createFeatureUnavailableError('ADVANCED_FORMS');
     }
-    if (!hasFeatureFromLimits(limits, 'FILE_UPLOADS') && hasFileField) {
-      throw new AppError('Tu plan actual no permite campos de subida de archivos. Actualiza tu plan para usar esta función.', 403, 'PLAN_LIMIT_EXCEEDED');
+    if (!hasFeatureFromLimits(limits, 'FILE_UPLOADS') && fileFieldDelta.newFileFields.length > 0) {
+      throw createFeatureUnavailableError('FILE_UPLOADS', 'FILE_UPLOADS_REQUIRED', 'Tu configuración actual no permite agregar nuevos campos de archivo. Los campos históricos se conservan.');
+    }
+    if (!hasFeatureFromLimits(limits, 'FILE_UPLOADS') && fileFieldDelta.removedHistoricalFileFields.length > 0) {
+      throw createFeatureUnavailableError('FILE_UPLOADS', 'HISTORICAL_FILE_FIELD_PRESERVATION_REQUIRED', 'Los campos de archivo históricos se conservan para proteger sus respuestas existentes.');
+    }
+    if (!hasFeatureFromLimits(limits, 'FILE_UPLOADS') && fileFieldDelta.changedHistoricalFileFields.length > 0) {
+      throw createFeatureUnavailableError('FILE_UPLOADS', 'HISTORICAL_FILE_FIELD_IMMUTABLE', 'La configuración técnica de un campo de archivo histórico no puede modificarse con la configuración actual.');
     }
 
     const result = await db.query(
@@ -116,6 +150,7 @@ const updateEventRegistrationFormSchema = async (req, res, next) => {
 };
 
 module.exports = {
+  getFileFieldDelta,
   getEventRegistrationFormSchema,
   updateEventRegistrationFormSchema,
 };

@@ -38,6 +38,7 @@ import {
   buildCheckpointPopupHtml,
   buildViewLocations,
   getLatestLocationTimestamp,
+  LOCATION_STATUS_LABELS,
   getStaffInsideCheckpoint as getStaffInsideCheckpointData,
 } from '../utils/mapUtils';
 
@@ -48,6 +49,7 @@ export default function OperationalMapPage() {
   const { user } = useAuth();
   const { status: checkpointsStatus, allowed: checkpointsAllowed, retry: retryCheckpoints } = useFeatureEntitlement(eventId, FEATURE_CODES.CHECKPOINTS);
   const canUpdateCheckpoints = hasPermission(user?.permissions, 'location.update');
+  const canReadLocations = hasPermission(user?.permissions, 'location.read');
   
   const mapRef = useRef(null);
   const mapInstanceRef = useRef(null);
@@ -60,6 +62,8 @@ export default function OperationalMapPage() {
   const [locations, setLocations] = useState([]);
   const [routePoints, setRoutePoints] = useState([]);
   const [checkpoints, setCheckpoints] = useState([]);
+  const [selectedStaffId, setSelectedStaffId] = useState(null);
+  const [selectedCheckpointId, setSelectedCheckpointId] = useState(null);
   const [editor, setEditor] = useState(null);
   const [locationSelectionMode, setLocationSelectionMode] = useState(false);
   const [pendingLocation, setPendingLocation] = useState(null);
@@ -70,6 +74,8 @@ export default function OperationalMapPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [savingCheckpoints, setSavingCheckpoints] = useState(false);
   const [error, setError] = useState('');
+  const [historyError, setHistoryError] = useState('');
+  const [checkpointError, setCheckpointError] = useState('');
   const [connected, setConnected] = useState(false);
   const [historyEnabled, setHistoryEnabled] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
@@ -107,6 +113,7 @@ export default function OperationalMapPage() {
   };
 
   const focusCheckpoint = (checkpoint) => {
+    setSelectedCheckpointId(checkpoint?.id || null);
     if (!mapInstanceRef.current || checkpoint?.lat == null || checkpoint?.lng == null) return;
     mapInstanceRef.current.flyTo([checkpoint.lat, checkpoint.lng], 17, { animate: true, duration: 1.2 });
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -122,6 +129,8 @@ export default function OperationalMapPage() {
     if (showSpinner) setLoading(true);
     else setRefreshing(true);
     setError('');
+    if (includeHistory) setHistoryError('');
+    setCheckpointError('');
 
     try {
       const requests = [api.get(`/api/events/${eventId}/locations`)];
@@ -133,20 +142,29 @@ export default function OperationalMapPage() {
         requests.push(api.get(`/api/events/${eventId}/locations`, { params: { history: 'true', hours: HISTORY_WINDOW_HOURS } }));
       }
 
-      const results = await Promise.all(requests);
-      const latestRes = results[0];
-      const checkpointsRes = checkpointsIndex === -1 ? null : results[checkpointsIndex];
-      const historyRes = includeHistory ? results[historyIndex] : null;
+      const results = await Promise.allSettled(requests);
+      const latestResult = results[0];
+      if (latestResult.status === 'rejected') throw latestResult.reason;
+      const latestRes = latestResult.value;
+      const checkpointsResult = checkpointsIndex === -1 ? null : results[checkpointsIndex];
+      const historyResult = includeHistory ? results[historyIndex] : null;
       
       const nextLocations = buildLatestLocations(latestRes.data.data.locations || []);
       setLocations(nextLocations);
       
-      const loadedCheckpoints = checkpointsRes?.data?.data?.checkpoints || [];
-      setCheckpoints(loadedCheckpoints);
+      if (checkpointsResult?.status === 'fulfilled') {
+        setCheckpoints(checkpointsResult.value.data?.data?.checkpoints || []);
+      } else if (checkpointsResult?.status === 'rejected') {
+        setCheckpoints([]);
+        setCheckpointError(checkpointsResult.reason?.response?.data?.error?.message || 'No pudimos cargar los checkpoints.');
+      }
 
-      if (includeHistory) {
-        const nextRoutePoints = historyRes ? (historyRes.data.data.locations || []).map(normalizeLocation) : [];
+      if (includeHistory && historyResult?.status === 'fulfilled') {
+        const nextRoutePoints = (historyResult.value.data?.data?.locations || []).map(normalizeLocation);
         setRoutePoints(nextRoutePoints);
+      } else if (includeHistory && historyResult?.status === 'rejected') {
+        setRoutePoints([]);
+        setHistoryError(historyResult.reason?.response?.data?.error?.message || 'No pudimos cargar el historial de recorridos.');
       } else {
         setRoutePoints([]);
       }
@@ -280,12 +298,25 @@ export default function OperationalMapPage() {
 
   const routeGroups = useMemo(() => {
     if (!historyEnabled) return [];
-    return groupHistoryByStaff(routePoints);
-  }, [historyEnabled, routePoints]);
+    const visiblePoints = selectedStaffId
+      ? routePoints.filter((point) => point.staff_id === selectedStaffId)
+      : routePoints;
+    return groupHistoryByStaff(visiblePoints);
+  }, [historyEnabled, routePoints, selectedStaffId]);
 
   const activeCount = viewLocations.length;
   const onlineCount = viewLocations.filter((location) => location.is_online).length;
   const lastUpdate = getLatestLocationTimestamp(viewLocations);
+
+  const focusStaff = (location) => {
+    setSelectedStaffId(location.staff_id);
+    if (location.latitude != null && location.longitude != null && mapInstanceRef.current) {
+      mapInstanceRef.current.flyTo([location.latitude, location.longitude], 17, { animate: true, duration: 1.2 });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const getCheckpointActivity = (checkpoint) => getStaffInsideCheckpointData(viewLocations, checkpoint).length;
 
   useEffect(() => {
     if (!mapRef.current || mapInstanceRef.current) return;
@@ -379,33 +410,47 @@ export default function OperationalMapPage() {
       }).addTo(checkpointLayer).bindTooltip('Ubicación seleccionada', { direction: 'top', offset: [0, -12] });
     }
 
-    checkpoints.forEach(c => {
+    checkpoints.forEach((c) => {
+      const activityCount = getCheckpointActivity(c);
+      const selected = selectedCheckpointId === c.id;
+      const active = activityCount > 0;
+      const color = active ? '#00E887' : '#7C8787';
+
       L.circle([c.lat, c.lng], {
-        color: '#D99016', 
-        fillColor: '#D99016', 
-        fillOpacity: 0.2,
-        weight: 2,
-        radius: c.radius || 50
+        color,
+        fillColor: color,
+        fillOpacity: selected ? 0.24 : 0.12,
+        weight: selected ? 3 : 2,
+        dashArray: selected ? undefined : '5 5',
+        radius: c.radius || 50,
       }).addTo(checkpointLayer).bindPopup(buildCheckpointPopupHtml(c), { closeButton: false });
 
-      L.circleMarker([c.lat, c.lng], {
-        radius: 5,
-        color: '#b45309',
-        fillColor: '#D99016',
-        fillOpacity: 1,
-        weight: 1
-      }).addTo(checkpointLayer);
+      L.marker([c.lat, c.lng], {
+        icon: L.divIcon({
+          className: `checkpoint-marker ${active ? 'is-active' : 'is-idle'} ${selected ? 'is-selected' : ''}`,
+          html: `<div class="checkpoint-marker__halo" style="--checkpoint-color:${color}"><span class="checkpoint-marker__dot"></span></div>`,
+          iconSize: [34, 34],
+          iconAnchor: [17, 17],
+        }),
+      }).addTo(checkpointLayer)
+        .on('click', () => setSelectedCheckpointId(c.id))
+        .bindTooltip(c.name, { direction: 'top', offset: [0, -16] });
     });
 
     const points = viewLocations.filter((location) => location.latitude != null && location.longitude != null);
 
     if (historyEnabled) {
       routeGroups.forEach((group) => {
-        const routeColor = group.latest?.is_online ? '#00E887' : '#929A9D';
+        const routeColor = group.latest?.is_online ? '#00E887' : '#6B8CFF';
         const routePath = group.points.map((point) => [point.latitude, point.longitude]);
 
         if (routePath.length > 1) {
-          L.polyline(routePath, { color: routeColor, weight: 3.5, opacity: 0.85 }).addTo(routeLayer);
+          L.polyline(routePath, { color: '#07110D', weight: 7, opacity: 0.45 }).addTo(routeLayer);
+          L.polyline(routePath, { color: routeColor, weight: 4, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }).addTo(routeLayer);
+        }
+        if (routePath.length > 0) {
+          L.circleMarker(routePath[0], { radius: 5, color: '#07110D', fillColor: '#6B8CFF', fillOpacity: 1, weight: 2 }).addTo(routeLayer).bindTooltip('Inicio', { direction: 'top' });
+          L.circleMarker(routePath[routePath.length - 1], { radius: 7, color: '#07110D', fillColor: routeColor, fillOpacity: 1, weight: 2 }).addTo(routeLayer).bindTooltip('Última ubicación', { direction: 'top' });
         }
         group.points.forEach((point, index) => {
           L.circleMarker([point.latitude, point.longitude], {
@@ -454,7 +499,7 @@ export default function OperationalMapPage() {
       else map.fitBounds(bounds.pad(0.18), { animate: true });
       didFitRef.current = true;
     }
-  }, [historyEnabled, routeGroups, viewLocations, checkpoints, pendingLocation]);
+  }, [historyEnabled, routeGroups, viewLocations, checkpoints, pendingLocation, selectedCheckpointId]);
 
   const getStaffInsideCheckpoint = (checkpoint) => {
     return getStaffInsideCheckpointData(viewLocations, checkpoint);
@@ -477,12 +522,15 @@ export default function OperationalMapPage() {
                 {connected ? <Wifi size={14} /> : <WifiOff size={14} />}
                 {connected ? 'En vivo' : 'Reconectando'}
               </span>
-              {checkpointsAllowed && canUpdateCheckpoints && <button
+              {canReadLocations && <button
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider border transition-colors ${historyEnabled ? 'bg-brand-green/10 text-brand-primary border-brand-green/30' : 'bg-surface text-text-secondary border-border hover:text-text-primary'}`}
-                onClick={() => setHistoryEnabled((value) => !value)}
+                onClick={() => {
+                  setHistoryEnabled((value) => !value);
+                  if (historyEnabled) setSelectedStaffId(null);
+                }}
               >
                 <Route size={14} />
-                Historial
+                {historyEnabled ? 'Historial activo' : 'Ver historial'}
               </button>}
               {checkpointsAllowed && canUpdateCheckpoints && activeTab === 'checkpoints' && <Button variant="primary" size="compact" onClick={startNewCheckpoint}>
                 <Plus size={14} />
@@ -496,6 +544,7 @@ export default function OperationalMapPage() {
         />
 
         <PageErrorBanner message={error} onRetry={() => fetchLocations(true, historyEnabled)} className="mb-6" />
+        {historyEnabled && historyError && <PageErrorBanner message={historyError} onRetry={() => fetchLocations(false, true)} className="mb-6" />}
         {false && (
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-primary/30 bg-brand-primary/5 px-4 py-3 text-sm">
             <span>El mapa en vivo y el GPS están disponibles con Pro.</span>
@@ -524,6 +573,16 @@ export default function OperationalMapPage() {
               <div className="pointer-events-auto">
                 <MapSearch onSelectLocation={handleMapSearch} />
               </div>
+              {historyEnabled && (
+                <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-border bg-surface-base/95 px-3 py-2 text-xs shadow-sm backdrop-blur">
+                  <Route size={14} className="text-brand-primary" />
+                  <label htmlFor="history-staff" className="text-text-secondary">Recorrido</label>
+                  <select id="history-staff" value={selectedStaffId || ''} onChange={(event) => setSelectedStaffId(event.target.value || null)} className="max-w-[150px] rounded-lg border border-border bg-input-background px-2 py-1.5 text-text-primary outline-none">
+                    <option value="">Todo el staff</option>
+                    {viewLocations.map((location) => <option key={location.staff_id} value={location.staff_id}>{location.full_name || 'Staff'}</option>)}
+                  </select>
+                </div>
+              )}
               <div className="flex flex-col gap-2 pointer-events-auto">
                 <button onClick={toggleFullscreen} className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-base/90 backdrop-blur shadow-sm border border-border text-xs font-bold text-text-secondary hover:text-text-primary hover:bg-surface-elevated transition-colors">
                   <Maximize size={14}/> Fullscreen
@@ -579,28 +638,24 @@ export default function OperationalMapPage() {
               <div className="p-4"><UpgradeCard compact title="Checkpoints" description="Definí puntos de control geográficos para supervisar la operación de tu evento." icon={Flag} /></div>
             ) : (
               <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
+                {checkpointError && activeTab === 'checkpoints' && <PageErrorBanner message={checkpointError} onRetry={() => fetchLocations(false, historyEnabled)} className="mb-3" />}
                 <div className="flex flex-col gap-3">
                   {activeTab === 'staff' && viewLocations.map((location) => {
                     const hasCoords = location.latitude != null && location.longitude != null;
                     return (
                     <div 
                       key={location.staff_id} 
-                      onClick={() => {
-                        if (hasCoords && mapInstanceRef.current) {
-                          mapInstanceRef.current.flyTo([location.latitude, location.longitude], 17, { animate: true, duration: 1.5 });
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }
-                      }}
-                      className={`p-4 bg-background border border-border rounded-xl transition-colors ${hasCoords ? 'cursor-pointer hover:border-brand-green hover:shadow-sm' : ''}`}
+                      onClick={() => focusStaff(location)}
+                      className={`p-4 bg-background border rounded-xl transition-colors ${selectedStaffId === location.staff_id ? 'border-brand-green ring-1 ring-brand-green/40' : 'border-border'} ${hasCoords ? 'cursor-pointer hover:border-brand-green hover:shadow-sm' : ''}`}
                     >
                       <div className="flex items-start justify-between gap-3 mb-2">
                         <div className="min-w-0">
                           <div className="font-semibold text-text-primary truncate" title={location.full_name}>{location.full_name}</div>
                           <div className="text-[11px] font-bold text-text-muted uppercase tracking-wider truncate">{location.role || 'staff'}</div>
                         </div>
-                        <Badge variant={location.is_online ? 'success' : 'default'} className="shrink-0">{location.is_online ? 'Online' : 'Offline'}</Badge>
+                        <Badge variant={location.location_status === 'active' ? 'success' : location.location_status === 'stale' ? 'warning' : 'default'} className="shrink-0">{LOCATION_STATUS_LABELS[location.location_status] || 'Offline'}</Badge>
                       </div>
-                      <div className="flex flex-col gap-1.5 text-xs text-text-secondary mt-3 pt-3 border-t border-border-subtle">
+                        <div className="flex flex-col gap-1.5 text-xs text-text-secondary mt-3 pt-3 border-t border-border-subtle">
                         <div className="flex justify-between items-center">
                           <span>Posición:</span>
                           <span className="font-mono text-[10px] text-text-muted bg-input-background px-1.5 py-0.5 rounded">{formatCoords(location)}</span>
@@ -608,6 +663,10 @@ export default function OperationalMapPage() {
                         <div className="flex justify-between items-center">
                           <span>Visto:</span>
                           <span className="font-medium text-text-primary">{formatTime(location.last_seen_at)}</span>
+                        </div>
+                        <div className="mt-3 flex gap-2">
+                          <Button type="button" variant="ghost" size="compact" onClick={(event) => { event.stopPropagation(); focusStaff(location); }}>Ver en mapa</Button>
+                          {canReadLocations && <Button type="button" variant={historyEnabled && selectedStaffId === location.staff_id ? 'primary' : 'secondary'} size="compact" onClick={(event) => { event.stopPropagation(); setSelectedStaffId(location.staff_id); setHistoryEnabled(true); focusStaff(location); }}>Ver historial</Button>}
                         </div>
                       </div>
                     </div>
@@ -617,15 +676,21 @@ export default function OperationalMapPage() {
                     <EmptyState icon={Users} title="Sin staff" message="No hay staff activo con ubicación." compact />
                   )}
 
+                  {activeTab === 'staff' && historyEnabled && !historyError && routePoints.length === 0 && (
+                    <EmptyState icon={Route} title="Sin historial disponible" message="Todavía no hay recorridos registrados en las últimas horas." compact />
+                  )}
+
                   {checkpointsAllowed && activeTab === 'checkpoints' && checkpoints.map((c) => {
                     const staffInside = getStaffInsideCheckpoint(c);
+                    const activityCount = staffInside.length;
                     return (
-                      <div key={c.id} onClick={() => focusCheckpoint(c)} className="p-4 bg-background border border-border rounded-xl relative overflow-hidden group cursor-pointer hover:border-brand-green hover:shadow-sm">
+                      <div key={c.id} onClick={() => focusCheckpoint(c)} className={`p-4 bg-background border rounded-xl relative overflow-hidden group cursor-pointer hover:border-brand-green hover:shadow-sm ${selectedCheckpointId === c.id ? 'border-brand-green ring-1 ring-brand-green/40' : 'border-border'}`}>
                         <div className="absolute top-0 bottom-0 left-0 w-1 bg-brand-primary" />
                         <div className="flex items-start justify-between gap-3 mb-2">
                           <div className="min-w-0">
                             <div className="font-bold text-text-primary truncate" title={c.name}>{c.name}</div>
                             <div className="text-xs text-text-secondary mt-0.5">Radio: <span className="font-semibold">{c.radius}m</span></div>
+                            <div className={`mt-1 text-[11px] font-semibold ${activityCount > 0 ? 'text-brand-primary' : 'text-text-muted'}`}>{activityCount > 0 ? `${activityCount} staff dentro` : 'Sin actividad actual'}</div>
                           </div>
                           {canUpdateCheckpoints && <div className="flex gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
                             <button aria-label={`Editar ${c.name}`} onClick={(event) => { event.stopPropagation(); setEditor({ ...c, lat: String(c.lat), lng: String(c.lng), radius: String(c.radius) }); }} className="p-1.5 text-text-muted hover:text-text-primary hover:bg-surface-hover rounded-lg transition-colors">

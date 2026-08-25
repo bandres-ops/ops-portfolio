@@ -31,7 +31,7 @@ const authorizeSocketLocationUpdate = async ({ user, socketEventId, payloadEvent
   if (!auth.hasPermission(access.permissions, auth.PERMISSIONS.LOCATION_UPDATE)) return deny('FORBIDDEN');
 
   const gpsEnabled = await featureEntitlementService.hasFeature(event.organization_id, socketEventId, 'GPS_TRACKING');
-  if (!gpsEnabled) return deny('PLAN_FEATURE_UNAVAILABLE');
+  if (!gpsEnabled) return { allowed: false, error: 'FEATURE_NOT_AVAILABLE', feature: 'GPS_TRACKING' };
 
   return {
     allowed: true,

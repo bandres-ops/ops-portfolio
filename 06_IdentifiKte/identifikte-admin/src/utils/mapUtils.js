@@ -1,6 +1,23 @@
 export const ONLINE_WINDOW_MS = 2 * 60 * 1000;
+export const STALE_WINDOW_MS = 15 * 60 * 1000;
 export const HISTORY_WINDOW_HOURS = 4;
 export const DEFAULT_CENTER = [-34.6037, -58.3816];
+
+export const getLocationStatus = (location, now = Date.now()) => {
+  const lastSeen = location?.last_seen_at || location?.timestamp || location?.last_active;
+  if (!lastSeen) return 'offline';
+  const age = now - new Date(lastSeen).getTime();
+  if (!Number.isFinite(age) || age < 0) return 'stale';
+  if (age <= ONLINE_WINDOW_MS) return 'active';
+  if (age <= STALE_WINDOW_MS) return 'stale';
+  return 'offline';
+};
+
+export const LOCATION_STATUS_LABELS = Object.freeze({
+  active: 'Activo',
+  stale: 'Sin señal',
+  offline: 'Offline',
+});
 
 export const normalizeLocation = (item) => {
   const latitude = item.latitude == null ? null : Number(item.latitude);
@@ -109,9 +126,13 @@ export const buildCheckpointPopupHtml = (checkpoint) => {
 
 export const buildViewLocations = (locations, now) => locations
   .map((location) => {
-    const lastSeen = location.last_seen_at || location.timestamp || null;
-    const isOnline = lastSeen ? now - new Date(lastSeen).getTime() <= ONLINE_WINDOW_MS : false;
-    return { ...location, is_online: isOnline };
+    const locationStatus = getLocationStatus(location, now);
+    return {
+      ...location,
+      location_status: locationStatus,
+      location_status_label: LOCATION_STATUS_LABELS[locationStatus],
+      is_online: locationStatus === 'active',
+    };
   })
   .sort((a, b) => {
     if (a.is_online !== b.is_online) return a.is_online ? -1 : 1;

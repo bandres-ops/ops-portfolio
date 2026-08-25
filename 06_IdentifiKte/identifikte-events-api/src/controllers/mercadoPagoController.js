@@ -8,7 +8,7 @@ const { ensureGuestAccount, loadEventForCheckout, getConsumedOptions } = require
 const { checkOrgLimit } = require('../middleware/checkLimits');
 const mercadoPagoService = require('../services/mercadoPagoService');
 const { resolveEventBillingContext } = require('../services/billing/planResolutionService');
-const { hasFeature } = require('../services/billing/featureEntitlementService');
+const { hasFeature, createFeatureUnavailableError } = require('../services/billing/featureEntitlementService');
 const { assertPublicRegistrationAllowed } = require('../services/emergencyControlService');
 const { logger } = require('../config/logger');
 const bcrypt = require('bcryptjs');
@@ -22,6 +22,7 @@ const {
   recordProviderPaymentEvent,
   reconcileProviderSnapshot,
 } = require('../services/financialLedgerService');
+const { WEBHOOK_RECEIPT_DOMAINS } = require('../services/paymentContexts');
 
 const resolveWebhookPaymentId = (req) =>
   req.body?.data?.id ||
@@ -181,7 +182,7 @@ const createRegistrationCheckout = async (req, res, next) => {
     const billingContext = await resolveEventBillingContext(event.id);
     const allowsFreeEvents = await hasFeature(event.organization_id, event.id, 'FREE_EVENTS');
     if (baseAmount === 0 && !allowsFreeEvents) {
-      throw new AppError('Los eventos o entradas gratuitas requieren Pro o Enterprise.', 403, 'FEATURE_NOT_AVAILABLE');
+      throw createFeatureUnavailableError('FREE_EVENTS');
     }
     
     const eventOverrideToken = event.settings?.payment_methods?.mercado_pago?.enabled === true 
@@ -453,6 +454,7 @@ const mercadoPagoWebhook = async (req, res, next) => {
 
     const claim = await claimWebhookReceipt({
       provider: 'mercadopago',
+      domain: WEBHOOK_RECEIPT_DOMAINS.ticketing,
       providerEventId: req.body?.id || req.body?.data?.id || paymentId,
       providerPaymentId: paymentId,
       requestId: req.headers['x-request-id'],
@@ -687,7 +689,14 @@ const mercadoPagoWebhook = async (req, res, next) => {
             payment_approved_at = $3,
             ticket_price = COALESCE(ticket_price, $4),
             buyer_total = COALESCE(buyer_total, $4),
-            additional_data = jsonb_set(COALESCE(additional_data, '{}'::jsonb), '{mp_status}', to_jsonb($6::text)),
+            additional_data = jsonb_set(
+              CASE
+                WHEN $2 = 'refunded' AND COALESCE(additional_data, '{}'::jsonb) ? 'refund_request'
+                  THEN jsonb_set(COALESCE(additional_data, '{}'::jsonb), '{refund_request,status}', to_jsonb('completed'::text), true)
+                ELSE COALESCE(additional_data, '{}'::jsonb)
+              END,
+              '{mp_status}', to_jsonb($6::text)
+            ),
             processor_fee = COALESCE(processor_fee, $7),
             money_release_date = COALESCE(money_release_date, $8),
             updated_at = NOW(),

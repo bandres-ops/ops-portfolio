@@ -22,6 +22,14 @@ const {
 const { createManualRegistration } = require('../services/manualRegistrationService');
 const { assertManualOperationsAllowed } = require('../services/emergencyControlService');
 const { getEventAdvancedAnalytics } = require('../services/advancedAnalyticsService');
+const { getRegistrationTransfers } = require('../services/ticketTransferHistoryService');
+const {
+  REFUND_STATUSES,
+  reserveRefund,
+  finalizeRefund,
+  markRefundOutcome,
+  isAmbiguousRefundError,
+} = require('../services/refundService');
 const {
   getCheckpoints: getEventCheckpointsData,
   updateCheckpoints: updateEventCheckpointsData,
@@ -698,106 +706,186 @@ const getEventStats = async (req, res, next) => {
 
 // POST /api/events/:eventId/registrations/:regId/refund
 const refundRegistration = async (req, res, next) => {
-  const client = await db.pool.connect();
   try {
     const { eventId, regId } = req.params;
-    await client.query('BEGIN');
-
-    const ticketResult = await client.query(
-      `SELECT r.*, e.organization_id AS event_organization_id,
-              bd.mp_access_token
-       FROM registrations_base r
-       INNER JOIN events e ON e.id = r.event_id
-       LEFT JOIN billing_details bd ON bd.organization_id = e.organization_id
-       WHERE r.id = $1 AND r.event_id = $2
-       FOR UPDATE`,
-      [regId, eventId]
-    );
-
-    if (ticketResult.rows.length === 0) {
-      throw new AppError('Inscripción no encontrada', 404, 'NOT_FOUND');
-    }
-
-    const ticket = ticketResult.rows[0];
-    if (ticket.payment_status === 'refunded') {
-      await client.query('ROLLBACK');
-      return res.json({ success: true, idempotent: true, status: 'refunded' });
-    }
-    if (ticket.payment_status !== 'paid') {
-      throw new AppError('Solo se puede reembolsar una entrada pagada', 409, 'REFUND_REQUIRES_PAID');
-    }
-    if (ticket.checked_in) {
-      throw new AppError('No se puede reembolsar una entrada que ya fue utilizada', 409, 'TICKET_ALREADY_USED');
-    }
-
-    const providerPaymentId = String(ticket.provider_payment_id || ticket.payment_id || '').trim();
-    if (!providerPaymentId) {
-      throw new AppError('La entrada no tiene un pago de Mercado Pago reembolsable', 409, 'REFUND_PAYMENT_NOT_FOUND');
-    }
-    if (String(ticket.payment_provider || 'mercadopago').toLowerCase() !== 'mercadopago') {
-      throw new AppError('Esta entrada no fue cobrada por Mercado Pago', 409, 'REFUND_PROVIDER_UNSUPPORTED');
-    }
-    if (!ticket.mp_access_token) {
-      throw new AppError('La cuenta de Mercado Pago de la organización no está conectada', 409, 'MP_NOT_CONNECTED');
-    }
-
-    const refund = await mercadoPagoService.createFullRefund({
-      paymentId: providerPaymentId,
-      tenantToken: ticket.mp_access_token,
-      idempotencyKey: `registration:${regId}:full-refund`,
+    const reservation = await reserveRefund({
+      eventId,
+      registrationId: regId,
+      actorId: req.user?.id,
+      reason: req.body.reason,
     });
 
-    const updatedResult = await client.query(
-      `UPDATE registrations_base
-       SET payment_status = 'refunded',
-           qr_code = NULL,
-           qr_image_url = NULL,
-           updated_at = NOW()
-       WHERE id = $1 AND event_id = $2
-       RETURNING *`,
-      [regId, eventId]
-    );
+    if (reservation.refundRequest) {
+      logger.info({
+        event: 'refund_requested',
+        registrationId: regId,
+        organizationId: reservation.ticket.event_organization_id,
+        providerPaymentId: reservation.providerPaymentId || reservation.ticket.provider_payment_id || reservation.ticket.payment_id,
+        refundRequestId: reservation.refundRequest.request_id,
+        status: reservation.status,
+      });
+    }
 
-    const updatedRegistration = {
-      ...updatedResult.rows[0],
-      organization_id: ticket.event_organization_id,
-    };
-    await recordProviderPaymentEvent({
-      registration: updatedRegistration,
-      event: { id: eventId, organization_id: ticket.event_organization_id },
-      payment: {
-        id: providerPaymentId,
-        status: 'refunded',
-        transaction_amount: ticket.buyer_total ?? ticket.ticket_price,
-        currency_id: ticket.currency || 'ARS',
-      },
-      providerEventId: refund.id || `refund:${regId}`,
-      providerPaymentId,
-      resolvedStatus: 'refunded',
-      processorFee: ticket.processor_fee,
-      client,
+    if (reservation.idempotent || reservation.status === 'refunded') {
+      return res.json({ success: true, idempotent: true, status: 'refunded' });
+    }
+    if (reservation.pending) {
+      // A previous request may have reached Mercado Pago and crashed before
+      // local finalization. Query the provider on a later retry, but never
+      // submit another refund while the durable request is active.
+      if (reservation.providerPaymentId && reservation.tenantToken) {
+        try {
+          const providerPayment = await mercadoPagoService.fetchPayment(
+            reservation.providerPaymentId,
+            reservation.tenantToken
+          );
+          if (mercadoPagoService.mapMercadoPagoStatus(providerPayment.status) === 'refunded') {
+            const recovered = await finalizeRefund({
+              eventId,
+              registrationId: regId,
+              organizationId: reservation.ticket.event_organization_id,
+              providerPaymentId: reservation.providerPaymentId,
+              refund: {},
+            });
+            return res.json({
+              success: true,
+              status: recovered.status,
+              idempotent: true,
+              refundId: recovered.refundId || null,
+              registration: recovered.registration,
+            });
+          }
+        } catch (error) {
+          logger.warn({
+            event: 'refund_reconciliation_lookup_failed',
+            registrationId: regId,
+            organizationId: reservation.ticket.event_organization_id,
+            providerPaymentId: reservation.providerPaymentId,
+            refundRequestId: reservation.refundRequest?.request_id || null,
+            errorCode: error.code,
+          });
+        }
+      }
+      return res.status(202).json({
+        success: true,
+        status: reservation.status,
+        refundRequestId: reservation.refundRequest?.request_id || null,
+      });
+    }
+    if (reservation.failed) {
+      return res.status(reservation.failed ? 409 : 202).json({
+        success: false,
+        status: reservation.status,
+        refundRequestId: reservation.refundRequest?.request_id || null,
+      });
+    }
+
+    let refund;
+    try {
+      // Deliberately outside every database transaction. The durable pending
+      // marker and stable provider idempotency key were committed above.
+      logger.info({
+        event: 'refund_provider_call_started',
+        registrationId: regId,
+        organizationId: reservation.ticket.event_organization_id,
+        providerPaymentId: reservation.providerPaymentId,
+        refundRequestId: reservation.refundRequest.request_id,
+      });
+      refund = await mercadoPagoService.createFullRefund({
+        paymentId: reservation.providerPaymentId,
+        tenantToken: reservation.tenantToken,
+        idempotencyKey: reservation.refundRequest.idempotency_key,
+      });
+      logger.info({
+        event: 'refund_provider_confirmed',
+        registrationId: regId,
+        organizationId: reservation.ticket.event_organization_id,
+        providerPaymentId: reservation.providerPaymentId,
+        providerRefundId: refund.id || null,
+        refundRequestId: reservation.refundRequest.request_id,
+      });
+    } catch (error) {
+      const outcome = isAmbiguousRefundError(error)
+        ? REFUND_STATUSES.REQUIRES_RECONCILIATION
+        : REFUND_STATUSES.FAILED;
+      await markRefundOutcome({
+        eventId,
+        registrationId: regId,
+        organizationId: reservation.ticket.event_organization_id,
+        status: outcome,
+        errorCode: error.code,
+      });
+
+      logger.warn({
+        event: outcome === REFUND_STATUSES.REQUIRES_RECONCILIATION
+          ? 'refund_reconciliation_required'
+          : 'refund_failed',
+        registrationId: regId,
+        organizationId: reservation.ticket.event_organization_id,
+        providerPaymentId: reservation.providerPaymentId,
+        refundRequestId: reservation.refundRequest.request_id,
+        errorCode: error.code,
+      });
+
+      if (outcome === REFUND_STATUSES.REQUIRES_RECONCILIATION) {
+        return res.status(202).json({
+          success: true,
+          status: outcome,
+          refundRequestId: reservation.refundRequest.request_id,
+        });
+      }
+      return next(error);
+    }
+
+    let finalized;
+    try {
+      finalized = await finalizeRefund({
+        eventId,
+        registrationId: regId,
+        organizationId: reservation.ticket.event_organization_id,
+        providerPaymentId: reservation.providerPaymentId,
+        refund,
+      });
+    } catch (error) {
+      // The provider already confirmed the operation. Preserve that fact in a
+      // short, separate transaction so a crash/DB error cannot cause a blind
+      // second provider call on the next request.
+      await markRefundOutcome({
+        eventId,
+        registrationId: regId,
+        organizationId: reservation.ticket.event_organization_id,
+        status: REFUND_STATUSES.PROVIDER_CONFIRMED,
+        providerRefundId: refund.id || null,
+      }).catch(() => {});
+      return next(error);
+    }
+
+    logger.info({
+      event: 'refund_completed',
+      registrationId: regId,
+      organizationId: reservation.ticket.event_organization_id,
+      providerPaymentId: reservation.providerPaymentId,
+      providerRefundId: refund.id || null,
+      refundRequestId: reservation.refundRequest.request_id,
     });
 
     req.auditEntityId = regId;
     req.auditDetails = {
-      reason: req.body.reason,
-      provider_payment_id: providerPaymentId,
-      amount: ticket.buyer_total ?? ticket.ticket_price,
+      reason: reservation.refundRequest.reason,
+      provider_payment_id: reservation.providerPaymentId,
+      provider_refund_id: refund.id || null,
+      amount: reservation.ticket.buyer_total ?? reservation.ticket.ticket_price,
       result: 'refunded',
     };
 
-    await client.query('COMMIT');
     return res.json({
       success: true,
-      status: 'refunded',
-      refundId: refund.id || null,
-      registration: updatedRegistration,
+      status: finalized.status,
+      refundId: finalized.refundId || null,
+      registration: finalized.registration,
     });
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
     return next(err);
-  } finally {
-    client.release();
   }
 };
 
@@ -987,6 +1075,107 @@ const getEventAuditLogs = async (req, res, next) => {
   }
 };
 
+const REGISTRATION_HISTORY_ACTION_LABELS = Object.freeze({
+  create_manual_registration: 'Entrada creada manualmente',
+  mark_paid: 'Pago aprobado',
+  checkin_qr: 'Check-in',
+  refund_registration: 'Reembolso solicitado',
+  reject_registration: 'Registro rechazado',
+  update_registration_email: 'Datos de contacto actualizados',
+});
+
+const toRegistrationHistoryEvent = (row) => ({
+  id: row.id,
+  type: row.action,
+  label: REGISTRATION_HISTORY_ACTION_LABELS[row.action],
+  timestamp: row.timestamp,
+  actor: row.actor || null,
+});
+
+// Registration history is intentionally narrower than the event audit log.
+// It exposes only whitelisted, registration-relevant events and no raw details.
+const getRegistrationHistory = async (req, res, next) => {
+  try {
+    const { eventId, regId } = req.params;
+    const registration = await db.query(
+      `SELECT id
+       FROM registrations_base
+       WHERE id = $1 AND event_id = $2
+       LIMIT 1`,
+      [regId, eventId]
+    );
+
+    if (registration.rows.length === 0) {
+      throw new AppError('InscripciÃ³n no encontrada', 404, 'NOT_FOUND');
+    }
+
+    const allowedActions = Object.keys(REGISTRATION_HISTORY_ACTION_LABELS);
+    const [auditOutcome, transferOutcome] = await Promise.allSettled([
+      db.query(
+      `SELECT a.id, a.action, a.timestamp, u.full_name AS actor
+       FROM audit_logs a
+       LEFT JOIN users u ON u.id = a.user_id
+       WHERE a.event_id = $1
+         AND a.entity = 'registration'
+         AND a.entity_id = $2
+         AND a.action = ANY($3::text[])
+       ORDER BY a.timestamp ASC`,
+        [eventId, regId, allowedActions]
+      ),
+      getRegistrationTransfers({ eventId, registrationId: regId }),
+    ]);
+
+    const auditEvents = auditOutcome.status === 'fulfilled'
+      ? auditOutcome.value.rows.map(toRegistrationHistoryEvent)
+      : [];
+    const transferHistory = transferOutcome.status === 'fulfilled' ? transferOutcome.value : [];
+    const transferEvents = transferHistory.map((transfer) => ({
+      id: `transfer-${transfer.id}`,
+      type: `ticket_transfer_${transfer.status}`,
+      label: transfer.label,
+      timestamp: transfer.completed_at || transfer.created_at,
+      details: {
+        from: transfer.from.email,
+        to: transfer.to.email,
+        status: transfer.status,
+      },
+    }));
+
+    res.json({
+      success: true,
+      data: [...auditEvents, ...transferEvents].sort((left, right) => (
+        new Date(left.timestamp) - new Date(right.timestamp)
+      )),
+      warnings: [
+        ...(auditOutcome.status === 'rejected' ? ['AUDIT_HISTORY_UNAVAILABLE'] : []),
+        ...(transferOutcome.status === 'rejected' ? ['TRANSFER_HISTORY_UNAVAILABLE'] : []),
+      ],
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Dedicated transfer history endpoint. It never exposes the signed token or
+// raw audit metadata and is scoped by both event and registration.
+const getRegistrationTransfersHistory = async (req, res, next) => {
+  try {
+    const { eventId, regId } = req.params;
+    const registration = await db.query(
+      `SELECT id FROM registrations_base WHERE id = $1 AND event_id = $2 LIMIT 1`,
+      [regId, eventId]
+    );
+    if (registration.rows.length === 0) {
+      throw new AppError('Inscripción no encontrada', 404, 'NOT_FOUND');
+    }
+
+    const transfers = await getRegistrationTransfers({ eventId, registrationId: regId });
+    res.json({ success: true, data: transfers });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // PATCH /api/events/:eventId/registrations/:regId/reject
 const rejectRegistration = async (req, res, next) => {
   try {
@@ -1107,4 +1296,8 @@ module.exports = {
   uploadEventLogo,
   auditMedicalReveal,
   getEventAuditLogs,
+  getRegistrationHistory,
+  getRegistrationTransfersHistory,
+  REGISTRATION_HISTORY_ACTION_LABELS,
+  toRegistrationHistoryEvent,
 };

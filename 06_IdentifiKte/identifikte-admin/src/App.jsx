@@ -17,7 +17,6 @@ const SaaSSuperAdminPage = lazy(() => import('./pages/SaaSSuperAdminPage'));
 const SaaSSuperAdminConfigurationPage = lazy(() => import('./pages/SaaSSuperAdminConfigurationPage'));
 const EventDashboardPage = lazy(() => import('./pages/EventDashboardPage'));
 const FinancialDashboardPage = lazy(() => import('./pages/FinancialDashboardPage'));
-const AdvancedAnalyticsPage = lazy(() => import('./pages/AdvancedAnalyticsPage'));
 const EventFormBuilderPage = lazy(() => import('./pages/EventFormBuilderPage'));
 const StaffManagementPage = lazy(() => import('./pages/StaffManagementPage'));
 const LiveMapRoute = lazy(() => import('./components/entitlements/LiveMapRoute'));
@@ -28,6 +27,11 @@ const SuperadminPlatformDashboardPage = lazy(() => import('./pages/SuperadminPla
 const SuperAdminEventsPage = lazy(() => import('./pages/SuperAdminEventsPage'));
 const CashlessRoute = lazy(() => import('./components/entitlements/CashlessRoute'));
 const EventAuditLogsPage = lazy(() => import('./pages/EventAuditLogsPage'));
+
+function LegacyAdvancedAnalyticsRedirect() {
+  const { eventId } = useParams();
+  return <Navigate to={`/event/${eventId}/reports?tab=operations`} replace />;
+}
 
 const SaaSSettingsLayout = lazy(() => import('./components/layout/SaaSSettingsLayout'));
 const OrgBillingSection = lazy(() => import('./pages/settings/OrgBillingSection'));
@@ -258,7 +262,7 @@ function AppRoutes() {
         />
         <Route
           path="/event/:eventId/advanced-analytics"
-          element={<ProtectedRoute permissions={['event.stats.read']}><AdvancedAnalyticsPage /></ProtectedRoute>}
+          element={<ProtectedRoute permissions={['event.stats.read']}><LegacyAdvancedAnalyticsRedirect /></ProtectedRoute>}
         />
         <Route
           path="/event/:eventId/scanner"

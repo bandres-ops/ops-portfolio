@@ -79,6 +79,7 @@ export default function EventFormBuilderPage() {
   const [eventName, setEventName] = useState('');
   const [coverUrl, setCoverUrl] = useState('');
   const [registrationMode, setRegistrationMode] = useState('custom');
+  const [persistedFieldIds, setPersistedFieldIds] = useState(() => new Set());
   
   const [editorField, setEditorField] = useState(null);
   const [editorSectionIndex, setEditorSectionIndex] = useState(null);
@@ -103,7 +104,9 @@ export default function EventFormBuilderPage() {
       setCoverUrl(data?.data?.coverUrl || '');
       setRegistrationMode(data?.data?.registrationMode || 'custom');
       if (payload) {
-        setSchema(normalizeSectionedSchema(payload));
+        const normalizedSchema = normalizeSectionedSchema(payload);
+        setSchema(normalizedSchema);
+        setPersistedFieldIds(new Set(normalizedSchema.sections.flatMap((section) => section.fields || []).map((field) => field.id)));
       } else {
         setError('El servidor devolvió un esquema vacío.');
       }
@@ -132,7 +135,7 @@ export default function EventFormBuilderPage() {
 
   const handleSaveSchema = async () => {
     const allSchemaFields = schema?.sections?.flatMap((section) => section.fields || []) || [];
-    const hasFileField = allSchemaFields.some((field) => field.type === 'file');
+    const hasNewFileField = allSchemaFields.some((field) => field.type === 'file' && !persistedFieldIds.has(field.id));
     const hasAdvancedFormFeatures = (schema?.sections?.length || 0) > 1
       || allSchemaFields.some((field) => field.logic || field.richText);
     if (fileUploadsStatus === 'loading' || advancedFormsStatus === 'loading') {
@@ -143,13 +146,19 @@ export default function EventFormBuilderPage() {
       setError('No pudimos verificar los permisos del formulario. Intentá nuevamente.');
       return;
     }
-    if ((hasFileField && !fileUploadsAllowed) || (hasAdvancedFormFeatures && !advancedFormsAllowed)) {
+    if ((hasNewFileField && !fileUploadsAllowed) || (hasAdvancedFormFeatures && !advancedFormsAllowed)) {
       setError('Hay funciones premium en este formulario. Conservamos la configuración existente, pero necesitás mejorar el plan para publicar cambios sobre esas funciones.');
       return;
     }
     setSaving(true);
     try {
-      await api.put(`/api/events/${eventId}/form-schema`, { registrationFormSchema: schema });
+      const response = await api.put(`/api/events/${eventId}/form-schema`, { registrationFormSchema: schema });
+      const savedSchema = response.data?.data?.registrationFormSchema;
+      if (savedSchema) {
+        const normalizedSavedSchema = normalizeSectionedSchema(savedSchema);
+        setSchema(normalizedSavedSchema);
+        setPersistedFieldIds(new Set(normalizedSavedSchema.sections.flatMap((section) => section.fields || []).map((field) => field.id)));
+      }
       setIsDirty(false);
       toast.success('Formulario guardado. Los cambios se publicaron con éxito.');
       if (isActive && currentStep === 5 && markStepComplete && nextStep) {
@@ -197,6 +206,12 @@ export default function EventFormBuilderPage() {
       try {
         const json = JSON.parse(e.target.result);
         const normalized = normalizeSectionedSchema(json);
+        const importedFileFields = normalized.sections.flatMap((section) => section.fields || []).filter((field) => field.type === 'file');
+        const containsNewFileField = importedFileFields.some((field) => !persistedFieldIds.has(field.id));
+        if (fileUploadsStatus === 'ready' && !fileUploadsAllowed && containsNewFileField) {
+          toast.error('Tu plan actual no permite importar nuevos campos de archivo. Los campos históricos se conservan.');
+          return;
+        }
         setSchema(normalized);
         setIsDirty(true);
         setPreviewSectionIndex(0);
@@ -282,6 +297,11 @@ export default function EventFormBuilderPage() {
   };
 
   const handleDeleteField = (sectionIndex, fieldIndex) => {
+    const field = schema?.sections?.[sectionIndex]?.fields?.[fieldIndex];
+    if (field?.type === 'file' && fileUploadsStatus === 'ready' && !fileUploadsAllowed && persistedFieldIds.has(field.id)) {
+      setError('Este campo de archivo histórico se conserva para proteger sus respuestas existentes.');
+      return;
+    }
     setSchema((prev) => {
       setIsDirty(true);
       const next = structuredClone(prev);
@@ -629,6 +649,7 @@ export default function EventFormBuilderPage() {
           field={editorField}
           allInputFields={allInputFields}
           fileUploadsAllowed={fileUploadsStatus !== 'ready' || fileUploadsAllowed}
+          historicalFileField={editorField.type === 'file' && fileUploadsStatus === 'ready' && !fileUploadsAllowed && persistedFieldIds.has(editorField.id)}
           advancedFormsAllowed={advancedFormsStatus !== 'ready' || advancedFormsAllowed}
           onClose={() => setEditorField(null)}
           onSave={onSaveField}

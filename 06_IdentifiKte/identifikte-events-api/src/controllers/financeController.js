@@ -55,7 +55,8 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
     providerTicketsSold: Number.parseInt(row.provider_tickets_sold, 10) || 0,
     manualTicketsSold: Number.parseInt(row.manual_tickets_sold, 10) || 0,
     complimentaryTickets: Number.parseInt(row.complimentary_tickets, 10) || 0,
-    ticketsPending: Number.parseInt(row.tickets_pending, 10) || 0,
+      ticketsPending: Number.parseInt(row.tickets_pending, 10) || 0,
+    checkIns: Number.parseInt(row.check_ins, 10) || 0,
     averagePerRegistration: toNumber(row.average_per_registration),
   }));
 
@@ -176,7 +177,11 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
       manualTicketsSold: Number.parseInt(summary.manual_tickets_sold, 10) || 0,
       complimentaryTickets: Number.parseInt(summary.complimentary_tickets, 10) || 0,
       ticketsPending: Number.parseInt(summary.tickets_pending, 10) || 0,
+      checkIns: Number.parseInt(summary.check_ins, 10) || 0,
       averagePerRegistration: toNumber(summary.average_per_registration),
+      attendanceRate: Number.parseInt(summary.tickets_paid, 10) > 0
+        ? (Number.parseInt(summary.check_ins, 10) || 0) / Number.parseInt(summary.tickets_paid, 10)
+        : null,
       projectedRevenue: totalProjectedRevenue,
     },
     addons: {

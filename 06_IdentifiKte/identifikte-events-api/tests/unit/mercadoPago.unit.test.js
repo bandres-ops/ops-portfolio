@@ -175,5 +175,24 @@ describe('Mercado Pago Service Unit Tests', () => {
       await expect(createFullRefund({ paymentId: 'payment-1', tenantToken: 'tenant-token' }))
         .rejects.toMatchObject({ code: 'REFUND_IDEMPOTENCY_REQUIRED' });
     });
+
+    it('classifies provider 5xx as reconciliation-required instead of a safe retry', async () => {
+      const originalNodeEnv = process.env.NODE_ENV;
+      process.env.NODE_ENV = 'development';
+      const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+        ok: false,
+        status: 500,
+        json: async () => ({ error: 'temporary provider failure' }),
+      });
+
+      await expect(createFullRefund({
+        paymentId: 'payment-1',
+        tenantToken: 'tenant-token',
+        idempotencyKey: 'registration:registration-1:full-refund',
+      })).rejects.toMatchObject({ code: 'MERCADOPAGO_REFUND_RECONCILIATION_REQUIRED' });
+
+      fetchSpy.mockRestore();
+      process.env.NODE_ENV = originalNodeEnv;
+    });
   });
 });

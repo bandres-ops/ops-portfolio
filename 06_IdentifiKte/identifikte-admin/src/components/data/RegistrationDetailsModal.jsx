@@ -66,6 +66,7 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
   const [activeTab, setActiveTab] = useState('perfil');
   const [auditLogs, setAuditLogs] = useState([]);
   const [auditLoading, setAuditLoading] = useState(false);
+  const [auditError, setAuditError] = useState('');
   const [refundLoading, setRefundLoading] = useState(false);
   const [refundError, setRefundError] = useState('');
   const { user } = useAuth();
@@ -107,17 +108,19 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
     let cancelled = false;
     const loadAuditLogs = async () => {
       setAuditLoading(true);
+      setAuditError('');
       try {
-        const response = await api.get(`/api/events/${event.id}/audit-logs`, { params: { limit: 100 } });
+        const response = await api.get(`/api/events/${event.id}/registrations/${registration.id}/history`);
         const logs = response.data?.data || [];
         if (!cancelled) {
-          setAuditLogs(logs.filter((log) => (
-            log.entity === 'registration' && String(log.entity_id) === String(registration.id)
-          )));
+          setAuditLogs(logs);
         }
-      } catch (_error) {
+      } catch (error) {
         // La información base de la registration sigue siendo válida aunque el historial no esté disponible.
-        if (!cancelled) setAuditLogs([]);
+        if (!cancelled) {
+          setAuditLogs([]);
+          setAuditError(error?.response?.data?.error?.message || 'No pudimos cargar el historial de esta entrada.');
+        }
       } finally {
         if (!cancelled) setAuditLoading(false);
       }
@@ -266,7 +269,7 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
 
   const timeline = useMemo(() => {
     const events = [];
-    const hasAuditAction = (action) => auditLogs.some((log) => log.action === action);
+    const hasAuditAction = (action) => auditLogs.some((log) => (log.type || log.action) === action);
 
     if (registration.created_at) {
       events.push({
@@ -293,13 +296,15 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
     }
 
     auditLogs.forEach((log) => {
-      const label = AUDIT_TIMELINE_LABELS[log.action];
+      const action = log.type || log.action;
+      const label = log.label || AUDIT_TIMELINE_LABELS[action];
       if (!label) return;
       events.push({
         id: `audit-${log.id}`,
         label,
         timestamp: log.timestamp,
-        actor: log.user_name,
+        actor: log.actor || log.user_name,
+        details: log.details || null,
       });
     });
 
@@ -589,7 +594,10 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
                 </h3>
                 <div className="bg-surface border border-border-default/50 rounded-xl p-4 shadow-sm">
                   {auditLoading && <p className="text-sm text-text-muted">Cargando actividad…</p>}
-                  {!auditLoading && timeline.length === 0 && (
+                  {!auditLoading && auditError && (
+                    <p role="alert" className="text-sm text-danger">{auditError}</p>
+                  )}
+                  {!auditLoading && !auditError && timeline.length === 0 && (
                     <p className="text-sm text-text-muted">No hay actividad adicional disponible.</p>
                   )}
                   {!auditLoading && timeline.length > 0 && (
@@ -599,6 +607,11 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
                           <CheckCircle size={16} className="mt-0.5 shrink-0 text-brand-primary" />
                           <div className="min-w-0">
                             <p className="text-sm font-medium text-text-primary">{item.label}</p>
+                            {item.details?.from && item.details?.to && (
+                              <p className="text-xs text-text-secondary">
+                                {item.details.from} → {item.details.to}
+                              </p>
+                            )}
                             <p className="text-xs text-text-muted">
                               {formatTimelineDate(item.timestamp)}
                               {item.actor ? ` · ${item.actor}` : ''}

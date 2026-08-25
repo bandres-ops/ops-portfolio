@@ -5,6 +5,7 @@ const { logger } = require('../config/logger');
 const { MERCADOPAGO_ACCESS_TOKEN } = require('../config/appConfig');
 const { mapMercadoPagoStatus } = require('../services/mercadoPagoService');
 const { claimWebhookReceipt, finishWebhookReceipt } = require('../services/providerWebhookReceiptService');
+const { WEBHOOK_RECEIPT_DOMAINS } = require('../services/paymentContexts');
 
 const MP_API_BASE_URL = 'https://api.mercadopago.com';
 
@@ -179,7 +180,7 @@ const saasWebhook = async (req, res, next) => {
 
     const claim = await claimWebhookReceipt({
       provider: 'mercadopago',
-      domain: 'saas_billing',
+      domain: WEBHOOK_RECEIPT_DOMAINS.saas_billing,
       providerEventId: req.body?.id || dataId,
       providerPaymentId: topic === 'payment' ? dataId : null,
       requestId,

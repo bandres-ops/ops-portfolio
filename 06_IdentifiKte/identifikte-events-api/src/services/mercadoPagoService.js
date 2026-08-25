@@ -280,25 +280,36 @@ const createFullRefund = async ({ paymentId, tenantToken, idempotencyKey }) => {
     return { id: `test_refund_${normalizedPaymentId}`, payment_id: normalizedPaymentId, amount: null };
   }
 
-  const response = await fetchWithTimeout(
-    `${MP_API_BASE_URL}/v1/payments/${encodeURIComponent(normalizedPaymentId)}/refunds`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
-        'X-Idempotency-Key': normalizedIdempotencyKey,
-      },
-      body: JSON.stringify({}),
-    }
-  );
+  let response;
+  try {
+    response = await fetchWithTimeout(
+      `${MP_API_BASE_URL}/v1/payments/${encodeURIComponent(normalizedPaymentId)}/refunds`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+          'X-Idempotency-Key': normalizedIdempotencyKey,
+        },
+        body: JSON.stringify({}),
+      }
+    );
+  } catch (error) {
+    if (error?.code === 'MERCADOPAGO_TIMEOUT') throw error;
+    throw new AppError(
+      'No pudimos confirmar el reembolso con Mercado Pago',
+      502,
+      'MERCADOPAGO_REFUND_RECONCILIATION_REQUIRED'
+    );
+  }
 
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
+    const isAmbiguous = response.status === 429 || response.status >= 500;
     throw new AppError(
       data?.message || data?.error || 'Mercado Pago rechazó el reembolso',
       502,
-      'MERCADOPAGO_REFUND_ERROR',
+      isAmbiguous ? 'MERCADOPAGO_REFUND_RECONCILIATION_REQUIRED' : 'MERCADOPAGO_REFUND_ERROR',
       { providerStatus: response.status }
     );
   }

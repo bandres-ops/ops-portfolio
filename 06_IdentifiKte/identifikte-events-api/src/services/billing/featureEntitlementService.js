@@ -25,9 +25,26 @@ const FEATURE_CODES = Object.freeze({
   CUSTOM_INTEGRATIONS: 'CUSTOM_INTEGRATIONS',
 });
 
-// The first key is canonical. Remaining keys are compatibility fallbacks for
-// plans created before the entitlement model was normalized. Explicit custom
-// values always win, so Enterprise overrides remain independent per feature.
+const FEATURE_NOT_AVAILABLE_CODE = 'FEATURE_NOT_AVAILABLE';
+
+const createFeatureUnavailableError = (
+  featureCode,
+  code = FEATURE_NOT_AVAILABLE_CODE,
+  message = 'Esta función no está disponible para esta organización.'
+) => {
+  const error = new AppError(message, 403, code);
+  error.feature = featureCode;
+  return error;
+};
+
+// These are the canonical persisted entitlement keys. Migration 0055 populated
+// the independent operational keys for historical plans, so the old generic
+// `allows_operational_tools` flag must not remain a runtime fallback: doing so
+// would grant unrelated features whenever a specific key is absent.
+//
+// The GPS alias is retained because migration 0055 explicitly normalized the
+// historical `allows_live_map` value into GPS capability. It is deliberately
+// scoped to GPS and is not a generic operational fallback.
 const FEATURE_LIMIT_KEYS = Object.freeze({
   TICKET_SALES: ['allows_ticket_sales'],
   QR: ['allows_qr'],
@@ -42,10 +59,10 @@ const FEATURE_LIMIT_KEYS = Object.freeze({
   ADVANCED_ANALYTICS: ['allows_advanced_analytics'],
   ADVANCED_BRANDING: ['allows_advanced_branding'],
   FREE_EVENTS: ['allows_free_events'],
-  OPERATION_GROUPS: ['allows_operation_groups', 'allows_operational_tools'],
-  VEHICLE_TRACKING: ['allows_vehicle_tracking', 'allows_operational_tools'],
-  CHECKPOINTS: ['allows_checkpoints', 'allows_operational_tools'],
-  LIVE_OPERATIONS: ['allows_live_operations', 'allows_operational_tools'],
+  OPERATION_GROUPS: ['allows_operation_groups'],
+  VEHICLE_TRACKING: ['allows_vehicle_tracking'],
+  CHECKPOINTS: ['allows_checkpoints'],
+  LIVE_OPERATIONS: ['allows_live_operations'],
   ADVANCED_EXPORTS: ['allows_advanced_exports'],
   AUTOMATIONS: ['allows_automations'],
   WHITE_LABEL: ['allows_white_label'],
@@ -117,7 +134,7 @@ const requireFeature = (featureCode, options = {}) => async (req, res, next) => 
       return next();
     }
     if (!organizationId) throw new AppError('Contexto de organización requerido.', 403, 'TENANT_CONTEXT_REQUIRED');
-    throw new AppError(`Esta función requiere el plan Pro o Enterprise: ${featureCode}.`, 403, 'PLAN_FEATURE_UNAVAILABLE');
+    throw createFeatureUnavailableError(featureCode);
   } catch (error) {
     return next(error);
   }
@@ -125,6 +142,8 @@ const requireFeature = (featureCode, options = {}) => async (req, res, next) => 
 
 module.exports = {
   FEATURE_CODES,
+  FEATURE_NOT_AVAILABLE_CODE,
+  createFeatureUnavailableError,
   mergePlanLimits,
   resolveLimits,
   hasFeature,

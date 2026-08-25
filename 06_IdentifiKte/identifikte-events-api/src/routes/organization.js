@@ -10,6 +10,7 @@ const { getSettings, updateSettings, verifyDomain, getLogs } = require('../contr
 const { checkPlanFeature } = require('../middleware/checkLimits');
 const { CLASSIFICATIONS, createStoredFile } = require('../services/storedFileService');
 const { createEmergencyControl, getEmergencyControlState, revokeEmergencyControl } = require('../controllers/emergencyControlController');
+const { getOrganizationAnalytics } = require('../controllers/organizationAnalyticsController');
 const { validateRequest } = require('../middleware/validateRequest');
 const { emergencyControlValidation, emergencyRevokeValidation } = require('../validation/requestSchemas');
 
@@ -19,6 +20,7 @@ router.use(requireAuth);
 router.use(requireRole('admin', 'superadmin', 'owner', 'saas_owner'));
 
 router.get('/feature-entitlements', getFeatureEntitlements);
+router.get('/reports/analytics', checkPlanFeature('ADVANCED_ANALYTICS'), getOrganizationAnalytics);
 
 router.get('/emergency-controls', getEmergencyControlState);
 router.post('/emergency-controls', (req, _res, next) => { req.body.scope = 'organization'; next(); }, validateRequest(emergencyControlValidation), auditAction({ action: 'activate_emergency_control', entity: 'emergency_control' }), createEmergencyControl);

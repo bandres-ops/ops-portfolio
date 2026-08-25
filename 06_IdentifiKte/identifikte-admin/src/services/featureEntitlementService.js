@@ -15,6 +15,23 @@ export const FEATURE_CODES = Object.freeze({
   CHECKPOINTS: 'CHECKPOINTS',
 });
 
+export const FEATURE_LABELS = Object.freeze({
+  LIVE_MAP: 'Mapa en vivo',
+  GPS_TRACKING: 'Seguimiento GPS',
+  CHECKPOINTS: 'Checkpoints',
+  ADVANCED_ANALYTICS: 'Analytics avanzados',
+  ADVANCED_EXPORTS: 'Exportaciones avanzadas',
+  FILE_UPLOADS: 'Archivos en formularios',
+  ADVANCED_FORMS: 'Formularios avanzados',
+  ADVANCED_BRANDING: 'Branding avanzado',
+  WHITE_LABEL: 'White label',
+  CUSTOM_INTEGRATIONS: 'Integraciones personalizadas',
+  AUTOMATIONS: 'Automatizaciones',
+  OPERATION_GROUPS: 'OperaciÃ³n avanzada',
+});
+
+export const getFeatureLabel = (featureCode) => FEATURE_LABELS[featureCode] || 'Esta función';
+
 const FEATURE_LIMIT_KEYS = {
   FILE_UPLOADS: ['allows_file_uploads'],
   ADVANCED_FORMS: ['allows_advanced_forms'],
@@ -26,8 +43,8 @@ const FEATURE_LIMIT_KEYS = {
   CUSTOM_INTEGRATIONS: ['allows_custom_integrations'],
   AUTOMATIONS: ['allows_automations'],
   WHITE_LABEL: ['allows_white_label'],
-  OPERATION_GROUPS: ['allows_operation_groups', 'allows_operational_tools'],
-  CHECKPOINTS: ['allows_checkpoints', 'allows_operational_tools'],
+  OPERATION_GROUPS: ['allows_operation_groups'],
+  CHECKPOINTS: ['allows_checkpoints'],
 };
 
 export const hasFeatureFromLimits = (limits, feature) => {

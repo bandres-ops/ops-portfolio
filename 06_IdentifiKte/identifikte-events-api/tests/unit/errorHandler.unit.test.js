@@ -86,6 +86,23 @@ describe('errorHandler Middleware', () => {
       expect(payload.error.details).toBeUndefined();
     });
 
+    it('returns a machine-readable feature without exposing it in the message', () => {
+      const featureError = new AppError('Esta funciÃ³n no estÃ¡ disponible para esta organizaciÃ³n.', 403, 'FEATURE_NOT_AVAILABLE');
+      featureError.feature = 'LIVE_MAP';
+
+      errorHandler(featureError, req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(403);
+      expect(res.json).toHaveBeenCalledWith({
+        success: false,
+        error: {
+          code: 'FEATURE_NOT_AVAILABLE',
+          feature: 'LIVE_MAP',
+          message: 'Esta funciÃ³n no estÃ¡ disponible para esta organizaciÃ³n.',
+        },
+      });
+    });
+
     it('should include explicit details if provided in AppError', () => {
       const explicitDetails = { field: 'email', reason: 'invalid format' };
       const appError = new AppError('Validation failed', 400, 'VALIDATION_ERROR', explicitDetails);

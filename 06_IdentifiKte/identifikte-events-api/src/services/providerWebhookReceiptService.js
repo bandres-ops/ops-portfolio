@@ -1,5 +1,8 @@
 const crypto = require('crypto');
 const db = require('../config/database');
+const { WEBHOOK_RECEIPT_DOMAINS } = require('./paymentContexts');
+
+const ALLOWED_WEBHOOK_RECEIPT_DOMAINS = new Set(Object.values(WEBHOOK_RECEIPT_DOMAINS));
 
 const STALE_PROCESSING_MS = 10 * 60 * 1000;
 
@@ -14,7 +17,7 @@ const sanitizeError = (error) => String(error?.message || error || 'Webhook proc
 
 const claimWebhookReceipt = async ({
   provider,
-  domain = 'ticket_sales',
+  domain = WEBHOOK_RECEIPT_DOMAINS.ticketing,
   providerEventId,
   providerPaymentId = null,
   requestId,
@@ -22,6 +25,9 @@ const claimWebhookReceipt = async ({
   body,
 }, { client = null } = {}) => {
   if (!provider || !providerEventId || !requestId) throw new Error('Webhook receipt identity is incomplete');
+  if (!ALLOWED_WEBHOOK_RECEIPT_DOMAINS.has(domain)) {
+    throw new Error(`Unsupported webhook receipt domain: ${domain}`);
+  }
   const hash = payloadHash(body);
 
   const claim = async (executor) => {

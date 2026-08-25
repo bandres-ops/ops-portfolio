@@ -1,8 +1,17 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { hasFeature, hasFeatureFromLimits, mergePlanLimits } from '../../src/services/billing/featureEntitlementService';
+import { hasFeature, hasFeatureFromLimits, mergePlanLimits, createFeatureUnavailableError } from '../../src/services/billing/featureEntitlementService';
 const db = require('../../src/config/database');
 
 describe('Feature entitlements', () => {
+  it('creates a structured feature error without exposing the internal code in its message', () => {
+    const error = createFeatureUnavailableError('LIVE_MAP');
+    expect(error.statusCode).toBe(403);
+    expect(error.code).toBe('FEATURE_NOT_AVAILABLE');
+    expect(error.feature).toBe('LIVE_MAP');
+    expect(error.message).not.toContain('LIVE_MAP');
+    expect(error.message).not.toContain('Pro');
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     vi.spyOn(db, 'query').mockResolvedValue({ rows: [] });
@@ -124,5 +133,20 @@ describe('Feature entitlements', () => {
   it('allows an Enterprise override to disable a canonical feature explicitly', () => {
     expect(hasFeatureFromLimits({ allows_live_map: true, allows_gps_tracking: false }, 'GPS_TRACKING')).toBe(false);
     expect(hasFeatureFromLimits({ allows_operational_tools: true, allows_checkpoints: false }, 'CHECKPOINTS')).toBe(false);
+  });
+
+  it('does not use the generic operational flag as a master entitlement', () => {
+    const legacyOnly = { allows_operational_tools: true };
+
+    expect(hasFeatureFromLimits(legacyOnly, 'OPERATION_GROUPS')).toBe(false);
+    expect(hasFeatureFromLimits(legacyOnly, 'VEHICLE_TRACKING')).toBe(false);
+    expect(hasFeatureFromLimits(legacyOnly, 'CHECKPOINTS')).toBe(false);
+    expect(hasFeatureFromLimits(legacyOnly, 'LIVE_OPERATIONS')).toBe(false);
+  });
+
+  it('keeps canonical values authoritative over any legacy value', () => {
+    expect(hasFeatureFromLimits({ allows_checkpoints: true, allows_operational_tools: false }, 'CHECKPOINTS')).toBe(true);
+    expect(hasFeatureFromLimits({ allows_checkpoints: false, allows_operational_tools: true }, 'CHECKPOINTS')).toBe(false);
+    expect(hasFeatureFromLimits({ allows_vehicle_tracking: false, allows_operational_tools: true }, 'VEHICLE_TRACKING')).toBe(false);
   });
 });

@@ -46,6 +46,6 @@ describe('Socket location authorization', () => {
   it('rejects Standard-style sockets when GPS_TRACKING is disabled', async () => {
     featureEntitlementService.hasFeature.mockResolvedValueOnce(false);
     const result = await authorizeSocketLocationUpdate({ user, socketEventId: 'event-a' });
-    expect(result).toEqual({ allowed: false, error: 'PLAN_FEATURE_UNAVAILABLE' });
+    expect(result).toEqual({ allowed: false, error: 'FEATURE_NOT_AVAILABLE', feature: 'GPS_TRACKING' });
   });
 });

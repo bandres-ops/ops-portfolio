@@ -68,6 +68,10 @@ const errorHandler = (err, req, res, next) => {
     error: { code, message },
   };
 
+  if (typeof err.feature === 'string' && err.feature.trim()) {
+    payload.error.feature = err.feature;
+  }
+
   if (details !== undefined) {
     payload.error.details = details;
   }

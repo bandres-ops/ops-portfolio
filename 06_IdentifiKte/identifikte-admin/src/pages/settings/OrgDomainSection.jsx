@@ -121,7 +121,7 @@ export default function OrgDomainPage() {
         
         <div className="bg-surface border border-border p-6 rounded-xl space-y-4">
           <p className="text-sm text-text-secondary">
-            Usa tu propio dominio (ej. <strong>eventos.tuempresa.com</strong>) para que tus asistentes naveguen por la plataforma sin ver la marca de IdentifiKte.
+            Configurá el dominio público de tu organización (ej. <strong>eventos.tuempresa.com</strong>). La experiencia de marca blanca completa todavía no está disponible.
           </p>
           
           <div>

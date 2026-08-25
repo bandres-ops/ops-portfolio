@@ -34,4 +34,11 @@ describe('feature entitlements', () => {
     expect(hasFeatureFromLimits({ CHECKPOINTS: true }, FEATURE_CODES.CHECKPOINTS)).toBe(false);
     expect(hasFeatureFromLimits({ allows_checkpoints: false, allows_operational_tools: true }, FEATURE_CODES.CHECKPOINTS)).toBe(false);
   });
+
+  it('does not grant operational features from the generic legacy flag', () => {
+    const legacyOnly = { allows_operational_tools: true };
+
+    expect(hasFeatureFromLimits(legacyOnly, FEATURE_CODES.OPERATION_GROUPS)).toBe(false);
+    expect(hasFeatureFromLimits(legacyOnly, FEATURE_CODES.CHECKPOINTS)).toBe(false);
+  });
 });

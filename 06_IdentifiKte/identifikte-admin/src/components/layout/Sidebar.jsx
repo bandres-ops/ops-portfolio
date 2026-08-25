@@ -70,13 +70,6 @@ const eventNavTemplate = [
     show: (user) => canUseEventSection(user, 'event.stats.read'),
   },
   {
-    to: (eventId) => `/event/${eventId}/advanced-analytics`,
-    label: 'Analytics avanzados',
-    icon: BarChart3,
-    premium: true,
-    show: (user) => canUseEventSection(user, 'event.stats.read'),
-  },
-  {
     to: (eventId) => `/event/${eventId}/staff`,
     label: 'Staff',
     icon: Zap,

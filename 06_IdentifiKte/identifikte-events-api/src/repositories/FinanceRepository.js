@@ -43,6 +43,7 @@ class FinanceRepository extends BaseRepository {
           COUNT(*) FILTER (WHERE ${manualSale('r')}) AS manual_tickets_sold,
           COUNT(*) FILTER (WHERE ${complimentaryRegistration('r')}) AS complimentary_tickets,
           COUNT(*) FILTER (WHERE r.payment_status = 'pending' AND ${buyerTotal('r')} > 0) AS tickets_pending,
+          COUNT(*) FILTER (WHERE r.checked_in = TRUE) AS check_ins,
           COALESCE(AVG(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')} AND r.ticket_price IS NOT NULL), 0) AS average_per_registration
         FROM registrations r
         INNER JOIN events e ON e.id = r.event_id
@@ -115,6 +116,7 @@ class FinanceRepository extends BaseRepository {
           COUNT(*) FILTER (WHERE ${manualSale('r')}) AS manual_tickets_sold,
           COUNT(*) FILTER (WHERE ${complimentaryRegistration('r')}) AS complimentary_tickets,
           COUNT(*) FILTER (WHERE r.payment_status = 'pending' AND ${buyerTotal('r')} > 0) AS tickets_pending,
+          COUNT(*) FILTER (WHERE r.checked_in = TRUE) AS check_ins,
           COALESCE(AVG(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')} AND r.ticket_price IS NOT NULL), 0) AS average_per_registration
         FROM events e
         LEFT JOIN registrations r ON r.event_id = e.id

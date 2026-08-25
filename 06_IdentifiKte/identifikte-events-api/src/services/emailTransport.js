@@ -2,7 +2,11 @@ const db = require('../config/database');
 const { tenantStore } = require('../middleware/tenantContext');
 const EmailProviderFactory = require('./email/providers/EmailProviderFactory');
 const { getMailerConfig } = require('./email/defaultMailer'); // We need to extract the old default config logic
-const { decrypt } = require('./cryptoService');
+const {
+  decryptStoredCredentials,
+  classifyCredentialStorage,
+  CREDENTIAL_STORAGE_STATUS,
+} = require('./emailCredentialStorage');
 const { AppError } = require('../middleware/errorHandler');
 const { redactEmail } = require('../utils/redact');
 
@@ -24,31 +28,34 @@ const getTenantEmailConfig = async (organizationId) => {
     return null;
   }
 
+  const storageStatus = classifyCredentialStorage(settings.credentials);
+  if (storageStatus === CREDENTIAL_STORAGE_STATUS.LEGACY_PLAINTEXT) {
+    throw new AppError(
+      'Las credenciales de email históricas requieren migración segura',
+      503,
+      'EMAIL_CREDENTIALS_MIGRATION_REQUIRED'
+    );
+  }
+  if (storageStatus !== CREDENTIAL_STORAGE_STATUS.ENCRYPTED) {
+    throw new AppError(
+      'Las credenciales de email almacenadas no son válidas',
+      503,
+      'EMAIL_CREDENTIALS_INVALID'
+    );
+  }
+
   // Verify domain status
   if (settings.domain_verification?.status !== 'verified') {
     return null; // Fallback to default if not verified
   }
 
-  // Decrypt credentials
-  try {
-    const encryptedStr = typeof settings.credentials === 'string' 
-      ? settings.credentials 
-      : settings.credentials?.encrypted;
-
-    if (!encryptedStr) return null;
-
-    const decryptedCredsStr = decrypt(encryptedStr);
-    const credentials = JSON.parse(decryptedCredsStr);
-    return {
-      provider: settings.provider,
-      from_name: settings.from_name,
-      from_email: settings.from_email,
-      credentials
-    };
-  } catch (err) {
-    console.error('Failed to decrypt email credentials for org', organizationId, err);
-    return null;
-  }
+  const credentials = decryptStoredCredentials(settings.credentials);
+  return {
+    provider: settings.provider,
+    from_name: settings.from_name,
+    from_email: settings.from_email,
+    credentials
+  };
 };
 
 const sendMail = async ({ to, subject, text, html, replyTo, fromName, fromEmail, attachments = [] }) => {
@@ -138,4 +145,5 @@ const sendMail = async ({ to, subject, text, html, replyTo, fromName, fromEmail,
 
 module.exports = {
   sendMail,
+  getTenantEmailConfig,
 };

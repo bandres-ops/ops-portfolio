@@ -48,6 +48,18 @@ un error explícito.
 | `039_simplify_plans` | Se aplica solo si faltan sus estructuras; si ya existen `event_entitlements`, `plan_code` y `billing_mode`, se registra como `superseded`. |
 | `040_registration_modes` | Se registra como `superseded` si `events_base.registration_mode` existe; si faltan la columna y hay eventos, falla para revisión manual; en una base vacía puede aplicarse. |
 
+### Rollback y registros `SUPERSEDED`
+
+Un registro `SUPERSEDED` es evidencia histórica de que la migración fue
+considerada deliberadamente no aplicada. Por eso nunca es elegible para
+rollback: `migrate down` y `migrate reset` solo ejecutan `down.sql` de
+migraciones con estado real `APPLIED`. Los registros superseded se conservan y
+no cuentan dentro de `down N`.
+
+Si el estado de un registro no puede determinarse, el runner falla de forma
+segura antes de ejecutar SQL de rollback. No se deben eliminar ni modificar
+manualmente filas de `schema_migrations`.
+
 La decisión depende del estado concreto de la base y no solo de que exista una
 migración posterior.
 
@@ -71,4 +83,3 @@ continúa siendo una operación manual explícita mediante
 - No alterar manualmente `schema_migrations`.
 - No reaplicar su SQL a ciegas.
 - No crear migrations vacías para rellenar huecos numéricos.
-

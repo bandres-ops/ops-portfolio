@@ -280,6 +280,36 @@ describe('Mercado Pago Webhook Security', () => {
     expect(response.body.reason).toBe('already_paid');
   });
 
+  it('resolves the organizer token after BEGIN when the webhook includes user_id', async () => {
+    await db.query(
+      `INSERT INTO billing_details (organization_id, mp_user_id, mp_access_token)
+       SELECT organization_id, $2, $3
+       FROM events_base
+       WHERE id = $1
+       ON CONFLICT (organization_id) DO UPDATE
+       SET mp_user_id = EXCLUDED.mp_user_id,
+           mp_access_token = EXCLUDED.mp_access_token`,
+      [fixtures.paidEvent.id, 'ticketing-user-1', 'ticketing-token-fixture']
+    );
+
+    mercadoPagoService.fetchPayment.mockResolvedValue({
+      id: 'payment-with-user-id',
+      status: 'approved',
+      external_reference: fixtures.pendingRegistration.id,
+      transaction_amount: 1500,
+      currency_id: 'ARS',
+      metadata: { event_id: fixtures.paidEvent.id },
+    });
+
+    const response = await request(app)
+      .post('/api/public/payments/mercadopago/webhook')
+      .set(generateSignatureHeaders('payment-with-user-id'))
+      .send({ data: { id: 'payment-with-user-id' }, user_id: 'ticketing-user-1', type: 'payment' });
+
+    expect(response.status).toBe(200);
+    expect(mercadoPagoService.fetchPayment).toHaveBeenCalledWith('payment-with-user-id', 'ticketing-token-fixture');
+  });
+
   it('persists webhook receipts and ignores an identical delivery', async () => {
     mercadoPagoService.fetchPayment.mockResolvedValue({
       id: 'payment-duplicate',

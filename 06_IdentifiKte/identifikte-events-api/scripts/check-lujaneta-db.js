@@ -1,6 +1,6 @@
 require('dotenv').config();
 const db = require('../src/config/database');
-const { decrypt } = require('../src/services/cryptoService');
+const { sanitizeCredentialMetadata } = require('../src/services/emailCredentialStorage');
 
 const main = async () => {
   try {
@@ -11,21 +11,10 @@ const main = async () => {
     }
     
     const org = res.rows[0];
-    console.log('--- Raw DB Output ---');
-    console.log(JSON.stringify(org.email_settings, null, 2));
-    
-    if (org.email_settings?.credentials?.encrypted) {
-      try {
-        const decrypted = decrypt(org.email_settings.credentials.encrypted);
-        console.log('\n--- Decrypted Credentials ---');
-        console.log(decrypted);
-      } catch (e) {
-        console.log('\n--- Decryption FAILED ---');
-        console.log(e.message);
-      }
-    } else {
-       console.log('\n--- No Encrypted Credentials Found ---');
-    }
+    console.log(JSON.stringify({
+      organizationId: org.id,
+      credentials: sanitizeCredentialMetadata(org.email_settings?.credentials),
+    }, null, 2));
   } catch (error) {
     console.error(error);
   } finally {

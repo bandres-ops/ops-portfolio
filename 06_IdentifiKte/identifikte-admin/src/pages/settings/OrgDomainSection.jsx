@@ -18,6 +18,7 @@ export default function OrgDomainPage() {
   const { status: entitlementStatus, allowed: brandingAllowed, retry: retryEntitlement } = useOrganizationFeatureEntitlement(FEATURE_CODES.ADVANCED_BRANDING);
   
   const [domain, setDomain] = useState('');
+  const [domainVerification, setDomainVerification] = useState({ status: 'DISABLED', challenge: null });
   const [emailSettings, setEmailSettings] = useState({
     provider: 'smtp',
     from_name: '',
@@ -38,6 +39,7 @@ export default function OrgDomainPage() {
       ]);
       
       setDomain(brandingRes.data.data?.custom_domain || '');
+      setDomainVerification(brandingRes.data.data?.custom_domain_verification || { status: 'DISABLED', challenge: null });
       
       if (emailRes.data.data) {
         setEmailSettings(emailRes.data.data);
@@ -68,10 +70,24 @@ export default function OrgDomainPage() {
     
     try {
       setSaving(true);
-      await api.put('/api/organization/branding', { custom_domain: domain });
-      toast.success('Dominio actualizado');
+      const response = await api.put('/api/organization/branding', { custom_domain: domain });
+      setDomainVerification(response.data.data?.custom_domain_verification || { status: domain ? 'PENDING' : 'DISABLED', challenge: null });
+      toast.success(domain ? 'Dominio guardado. Falta verificar el DNS.' : 'Dominio desactivado');
     } catch (err) {
       toast.error(getErrorMessage(err, 'No pudimos guardar el dominio'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleVerifyDomain = async () => {
+    try {
+      setSaving(true);
+      const response = await api.post('/api/organization/domain/verify');
+      setDomainVerification(response.data.data || { status: 'ACTIVE', challenge: null });
+      toast.success('Dominio verificado y activado');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'No pudimos verificar el dominio todavía'));
     } finally {
       setSaving(false);
     }
@@ -144,10 +160,10 @@ export default function OrgDomainPage() {
               <p className="text-xs text-text-secondary">Creá un registro CNAME en tu proveedor de dominio:</p>
             </div>
             <div className="bg-input-background border border-border px-4 py-2 rounded flex items-center gap-3 w-full sm:w-auto">
-              <code className="text-sm font-mono text-brand-primary">hosting.identifikte.com</code>
+              <code className="text-sm font-mono text-brand-primary">{domainVerification.challenge?.recordValue || 'Guardá el dominio y generá el desafío TXT'}</code>
               <button 
                 className="text-text-muted hover:text-text-primary" 
-                onClick={() => { navigator.clipboard.writeText('hosting.identifikte.com'); toast.success('Copiado'); }}
+                onClick={() => { navigator.clipboard.writeText(domainVerification.challenge?.recordValue || ''); toast.success('Copiado'); }}
                 title="Copiar"
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
@@ -155,6 +171,21 @@ export default function OrgDomainPage() {
             </div>
           </div>
         </div>
+      </div>
+
+      <div className="bg-surface border border-border p-4 rounded-xl text-sm text-text-secondary">
+        <div className="flex items-center justify-between gap-3">
+          <span>Estado del dominio: <strong className="text-text-primary">{domainVerification.status}</strong></span>
+          {domainVerification.challenge && domainVerification.status !== 'ACTIVE' && (
+            <Button variant="secondary" onClick={handleVerifyDomain} disabled={saving}>Verificar dominio</Button>
+          )}
+        </div>
+        {domainVerification.challenge && (
+          <div className="mt-3 space-y-1 text-xs">
+            <div>Registro TXT: <code className="font-mono text-brand-primary">{domainVerification.challenge.recordName}</code></div>
+            <div>Valor: <code className="font-mono text-brand-primary break-all">{domainVerification.challenge.recordValue}</code></div>
+          </div>
+        )}
       </div>
 
       {/* Email Sender Settings Section */}

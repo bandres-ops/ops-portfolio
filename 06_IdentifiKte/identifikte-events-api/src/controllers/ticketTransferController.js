@@ -133,6 +133,124 @@ const initiateTransfer = async (req, res, next) => {
  * Public endpoint — validates token and changes ticket ownership.
  * Body: { token }
  */
+const acceptTransferInTransaction = async (client, { token, ticketId, fromEmail, toEmail }) => {
+  const normalizedFromEmail = String(fromEmail).trim().toLowerCase();
+  const normalizedToEmail = String(toEmail).trim().toLowerCase();
+
+  // Lock the transfer itself first. This prevents two concurrent accepts from
+  // both observing the same pending state.
+  const transferResult = await client.query(
+    `SELECT id, ticket_id, from_email, to_email, status
+     FROM ticket_transfers
+     WHERE token = $1
+     FOR UPDATE`,
+    [token]
+  );
+  const transfer = transferResult.rows[0];
+
+  if (!transfer || transfer.status !== 'pending') {
+    throw new AppError(
+      'Esta transferencia ya fue aceptada, cancelada o expiró.',
+      409,
+      'TRANSFER_NOT_PENDING'
+    );
+  }
+
+  // Bind the signed token to the persisted transfer record. The token is not
+  // allowed to select a different ticket or recipient.
+  if (
+    String(transfer.ticket_id) !== String(ticketId)
+    || String(transfer.from_email).trim().toLowerCase() !== normalizedFromEmail
+    || String(transfer.to_email).trim().toLowerCase() !== normalizedToEmail
+  ) {
+    throw new AppError('El token de transferencia no coincide con el registro persistido', 400, 'INVALID_TOKEN');
+  }
+
+  const ticketResult = await client.query(
+    `SELECT id, email, checked_in, payment_status, event_id
+     FROM registrations
+     WHERE id = $1
+     FOR UPDATE`,
+    [ticketId]
+  );
+  const ticket = ticketResult.rows[0];
+
+  if (!ticket) {
+    throw new AppError('La entrada ya no existe', 404, 'TICKET_NOT_FOUND');
+  }
+  if (String(ticket.email).trim().toLowerCase() !== normalizedFromEmail) {
+    throw new AppError('La entrada ya no pertenece al titular original', 409, 'TRANSFER_OWNER_MISMATCH');
+  }
+  if (ticket.checked_in) {
+    throw new AppError('Esta entrada ya fue utilizada y no puede ser transferida', 400, 'TICKET_USED');
+  }
+  if (ticket.payment_status !== 'paid') {
+    throw new AppError('Esta entrada ya no es válida para transferencia', 400, 'TICKET_INVALID');
+  }
+
+  const duplicateCheck = await client.query(
+    `SELECT id
+     FROM registrations
+     WHERE event_id = $1 AND LOWER(email) = $2 AND id <> $3
+     LIMIT 1`,
+    [ticket.event_id, normalizedToEmail, ticket.id]
+  );
+  if (duplicateCheck.rows[0]) {
+    throw new AppError(
+      'El destinatario ya tiene una entrada para este evento.',
+      409,
+      'DUPLICATE_REGISTRATION'
+    );
+  }
+
+  // Keep attendee creation in the same transaction. ON CONFLICT makes
+  // concurrent transfers to the same email safe without a second transaction.
+  const attendeeCheck = await client.query(
+    'SELECT id FROM attendees WHERE LOWER(email) = $1 FOR UPDATE',
+    [normalizedToEmail]
+  );
+  if (attendeeCheck.rows.length === 0) {
+    const salt = await bcrypt.genSalt(10);
+    const randomPassword = await bcrypt.hash(crypto.randomBytes(16).toString('hex'), salt);
+    await client.query(
+      `INSERT INTO attendees (email, full_name, password_hash)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (email) DO NOTHING`,
+      [normalizedToEmail, 'Asistente (Transferencia)', randomPassword]
+    );
+  }
+
+  const updateResult = await client.query(
+    `UPDATE registrations
+     SET email = $1, updated_at = NOW()
+     WHERE id = $2 AND checked_in = false AND payment_status = 'paid'
+     RETURNING id`,
+    [normalizedToEmail, ticketId]
+  );
+
+  if (updateResult.rowCount === 0) {
+    throw new AppError('Transferencia abortada: Esta entrada ya no es transferible.', 409, 'TICKET_NOT_TRANSFERABLE');
+  }
+
+  const finalizedTransfer = await client.query(
+    `UPDATE ticket_transfers
+     SET status = 'accepted', accepted_at = NOW()
+     WHERE id = $1 AND status = 'pending'
+     RETURNING id`,
+    [transfer.id]
+  );
+
+  if (finalizedTransfer.rowCount === 0) {
+    throw new AppError('La transferencia ya no está pendiente', 409, 'TRANSFER_NOT_PENDING');
+  }
+
+  return {
+    ticketId: ticket.id,
+    fromEmail: normalizedFromEmail,
+    toEmail: normalizedToEmail,
+  };
+};
+
 const acceptTransfer = async (req, res, next) => {
   try {
     const { token } = req.body;
@@ -153,93 +271,17 @@ const acceptTransfer = async (req, res, next) => {
       throw new AppError('Token inválido', 400, 'INVALID_TOKEN');
     }
 
-    const { ticket_id, from_email, to_email } = decoded;
+    const { ticket_id: ticketId, from_email: fromEmail, to_email: toEmail } = decoded;
 
-    // Look up the pending transfer record
-    const transferResult = await db.query(
-      `SELECT id FROM ticket_transfers WHERE token = $1 AND status = 'pending' LIMIT 1`,
-      [token]
-    );
-    if (!transferResult.rows[0]) {
-      throw new AppError(
-        'Esta transferencia ya fue aceptada, cancelada o expiró.',
-        409,
-        'TRANSFER_NOT_PENDING'
-      );
-    }
-    const transferId = transferResult.rows[0].id;
-
-    // Execute ownership transfer atomically
-    await db.query('BEGIN');
-    try {
-      // Verify ticket still belongs to original owner and is valid
-      const ticketResult = await db.query(
-        `SELECT id, checked_in, payment_status, event_id FROM registrations WHERE id = $1 FOR UPDATE`,
-        [ticket_id]
-      );
-      const ticket = ticketResult.rows[0];
-
-      if (!ticket) {
-        throw new AppError('La entrada ya no existe', 404, 'TICKET_NOT_FOUND');
-      }
-      if (ticket.checked_in) {
-        throw new AppError('Esta entrada ya fue utilizada y no puede ser transferida', 400, 'TICKET_USED');
-      }
-      if (ticket.payment_status !== 'paid') {
-        throw new AppError('Esta entrada ya no es válida para transferencia', 400, 'TICKET_INVALID');
-      }
-
-      // Check if to_email already has a registration for same event (UNIQUE constraint on event_id + email)
-      const duplicateCheck = await db.query(
-        `SELECT id FROM registrations WHERE event_id = $1 AND email = $2 LIMIT 1`,
-        [ticket.event_id, to_email]
-      );
-      if (duplicateCheck.rows[0]) {
-        throw new AppError(
-          'El destinatario ya tiene una entrada para este evento.',
-          409,
-          'DUPLICATE_REGISTRATION'
-        );
-      }
-
-      // Ensure attendee account exists for recipient
-      const attendeeCheck = await db.query('SELECT id FROM attendees WHERE email = $1', [to_email.toLowerCase().trim()]);
-      if (attendeeCheck.rows.length === 0) {
-        const salt = await bcrypt.genSalt(10);
-        const randomPassword = await bcrypt.hash(crypto.randomBytes(16).toString('hex'), salt);
-        await db.query(
-          'INSERT INTO attendees (email, full_name, password_hash) VALUES ($1, $2, $3)',
-          [to_email.toLowerCase().trim(), 'Asistente (Transferencia)', randomPassword]
-        );
-      }
-
-      // Update ticket email (ownership transfer) atomically ensuring it wasn't used
-      const updateResult = await db.query(
-        `UPDATE registrations
-         SET email = $1, updated_at = NOW()
-         WHERE id = $2 AND checked_in = false
-         RETURNING id`,
-        [to_email, ticket_id]
-      );
-
-      if (updateResult.rowCount === 0) {
-        throw new AppError('Transferencia abortada: Esta entrada acaba de ser utilizada en el evento.', 409, 'TICKET_USED_RACE');
-      }
-
-      // Mark transfer as accepted
-      await db.query(
-        `UPDATE ticket_transfers SET status = 'accepted', accepted_at = NOW() WHERE id = $1`,
-        [transferId]
-      );
-
-      await db.query('COMMIT');
-    } catch (txErr) {
-      await db.query('ROLLBACK');
-      throw txErr;
-    }
+    const acceptedTransfer = await db.withTransaction((client) => acceptTransferInTransaction(client, {
+      token,
+      ticketId,
+      fromEmail,
+      toEmail,
+    }));
 
     logger.info(
-      { ticket_id, from_email, to_email },
+      { ticket_id: acceptedTransfer.ticketId, from_email: acceptedTransfer.fromEmail, to_email: acceptedTransfer.toEmail },
       'Ticket transfer accepted — ownership changed'
     );
 
@@ -357,5 +399,11 @@ const previewTransfer = async (req, res, next) => {
   }
 };
 
-module.exports = { initiateTransfer, acceptTransfer, cancelTransfer, previewTransfer };
+module.exports = {
+  initiateTransfer,
+  acceptTransfer,
+  acceptTransferInTransaction,
+  cancelTransfer,
+  previewTransfer,
+};
 

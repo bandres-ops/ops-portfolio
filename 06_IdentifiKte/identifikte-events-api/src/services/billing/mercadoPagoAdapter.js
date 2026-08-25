@@ -9,6 +9,7 @@ const {
 } = require('../../config/appConfig');
 
 const MP_API_BASE_URL = 'https://api.mercadopago.com';
+const CHECKOUT_REQUEST_TIMEOUT_MS = 15000;
 
 const normalizePayerEmail = (value) => {
   const email = String(value || '').trim().toLowerCase();
@@ -180,10 +181,11 @@ class MercadoPagoBillingAdapter extends GatewayAdapter {
       payer: {
         email: payerEmail,
       },
-      external_reference: invoice.id,
+      external_reference: context.externalReference || invoice.id,
       metadata: {
         invoice_id: invoice.id,
         organization_id: invoice.organization_id,
+        checkout_attempt_id: context.checkoutAttemptId,
         is_saas_billing: true
       },
       notification_url: webhookUrl,
@@ -195,14 +197,22 @@ class MercadoPagoBillingAdapter extends GatewayAdapter {
       auto_return: 'approved',
     };
 
-    const response = await fetch(`${MP_API_BASE_URL}/checkout/preferences`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), CHECKOUT_REQUEST_TIMEOUT_MS);
+    let response;
+    try {
+      response = await fetch(`${MP_API_BASE_URL}/checkout/preferences`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
 
     const data = await response.json();
 

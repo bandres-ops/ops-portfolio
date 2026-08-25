@@ -31,12 +31,14 @@ describe('organization email settings', () => {
       success: true,
       data: {
         credentials: {
+          storage_status: 'ENCRYPTED_V1',
+          configured: true,
+          migration_required: false,
           host: 'smtp.test.invalid',
           port: 587,
           user: 'mailer@test.invalid',
           has_pass: true,
           has_api_key: false,
-          _configured: true,
         },
       },
     });
@@ -55,12 +57,14 @@ describe('organization email settings', () => {
       success: true,
       data: {
         credentials: {
+          storage_status: 'INVALID',
+          configured: false,
+          migration_required: false,
           host: undefined,
           port: undefined,
           user: undefined,
           has_pass: false,
           has_api_key: false,
-          _configured: true,
         },
       },
     });

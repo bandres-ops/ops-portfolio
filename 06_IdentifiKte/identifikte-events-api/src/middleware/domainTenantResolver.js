@@ -4,6 +4,8 @@ const { tenantStore } = require('./tenantContext');
 
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
+const normalizeHost = (value) => String(value || '').trim().toLowerCase().replace(/\.$/, '');
+
 // Use LRUCache to prevent Memory Leak / DoS by bounding the cache size
 const domainCache = new LRUCache({
   max: 5000,
@@ -14,7 +16,7 @@ const domainTenantResolver = async (req, res, next) => {
   try {
     // SECURITY FIX: Rely on Express's req.hostname which safely handles X-Forwarded-Host 
     // only when 'trust proxy' is configured correctly, preventing Host spoofing.
-    const host = req.hostname;
+    const host = normalizeHost(req.hostname);
 
     if (!host) return tenantStore.run({ scope: 'public' }, () => next());
 
@@ -27,7 +29,13 @@ const domainTenantResolver = async (req, res, next) => {
     } else {
       // Look up in DB
       const result = await tenantStore.run({ scope: 'public', publicDomain: host }, () => db.query(
-        `SELECT id FROM organizations WHERE custom_domain = $1 OR slug = $1 LIMIT 1`,
+        `
+          SELECT id
+          FROM organizations
+          WHERE (custom_domain = $1 AND custom_domain_status = 'ACTIVE')
+             OR (slug = $1 AND $1 NOT LIKE '%.%')
+          LIMIT 1
+        `,
         [host]
       ));
 
@@ -65,5 +73,10 @@ const domainTenantResolver = async (req, res, next) => {
 };
 
 module.exports = {
-  domainTenantResolver
+  domainTenantResolver,
+  invalidateDomainCache: (domain) => {
+    const normalized = normalizeHost(domain);
+    if (normalized) domainCache.delete(normalized);
+  },
+  normalizeHost,
 };

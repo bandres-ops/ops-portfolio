@@ -1,6 +1,11 @@
 const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM, RESEND_API_KEY } = require('../../config/env');
 const db = require('../../config/database');
-const { decrypt } = require('../cryptoService');
+const {
+  classifyCredentialStorage,
+  decryptStoredCredentials,
+  CREDENTIAL_STORAGE_STATUS,
+  EmailCredentialStorageError,
+} = require('../emailCredentialStorage');
 
 const getMailerConfig = async () => {
   // Check DB First
@@ -9,10 +14,14 @@ const getMailerConfig = async () => {
     if (res.rows.length > 0) {
       const val = res.rows[0].value;
       if (val.enabled && val.credentials) {
-        let creds = val.credentials;
-        if (creds.encrypted) {
-           creds = JSON.parse(decrypt(creds.encrypted));
+        const storageStatus = classifyCredentialStorage(val.credentials);
+        if (storageStatus === CREDENTIAL_STORAGE_STATUS.LEGACY_PLAINTEXT) {
+          throw new EmailCredentialStorageError(
+            'Global email credentials require secure migration',
+            'EMAIL_CREDENTIALS_MIGRATION_REQUIRED'
+          );
         }
+        const creds = decryptStoredCredentials(val.credentials);
         return {
           provider: val.provider || 'smtp',
           from_email: val.from_email,
@@ -21,6 +30,10 @@ const getMailerConfig = async () => {
       }
     }
   } catch (err) {
+    if (err?.code === 'EMAIL_CREDENTIALS_MIGRATION_REQUIRED'
+      || err?.code === 'EMAIL_CREDENTIALS_INVALID') {
+      throw err;
+    }
     console.error('Failed to read global_email from DB, falling back to ENV', err);
   }
 

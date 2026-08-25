@@ -17,6 +17,7 @@ const { JWT_SECRET } = require('../config/env');
 const crypto = require('crypto');
 const { generateMagicLinkToken } = require('../services/cryptoService');
 const { claimWebhookReceipt, finishWebhookReceipt } = require('../services/providerWebhookReceiptService');
+const { runWithGlobalContext } = require('../middleware/tenantContext');
 const {
   recordCheckoutCreated,
   recordProviderPaymentEvent,
@@ -442,62 +443,94 @@ const mercadoPagoWebhook = async (req, res, next) => {
     return res.status(err.statusCode || 403).json({ success: false, error: err.message, code: err.code });
   }
 
-  const client = await db.pool.connect();
-  let webhookReceiptId = null;
-  let finishReceipt = async () => {};
+  return runWithGlobalContext(
+    { actor: { type: 'internal_webhook', name: 'mercadopago-ticketing-webhook' }, reason: 'ticketing-provider-webhook' },
+    async () => {
+    let client = null;
+    let webhookReceiptId = null;
+    let finishReceipt = async () => {};
+    let tokenOrganizationId = null;
 
-  try {
-    const paymentId = resolveWebhookPaymentId(req);
-    if (!paymentId) {
-      return res.status(200).json({ success: true, ignored: true });
-    }
-
-    const claim = await claimWebhookReceipt({
-      provider: 'mercadopago',
-      domain: WEBHOOK_RECEIPT_DOMAINS.ticketing,
-      providerEventId: req.body?.id || req.body?.data?.id || paymentId,
-      providerPaymentId: paymentId,
-      requestId: req.headers['x-request-id'],
-      eventType: req.body?.type || req.body?.action || req.body?.data?.type || 'payment',
-      body: req.body,
-    });
-    if (claim.duplicate) {
-      return res.status(200).json({ success: true, ignored: true, reason: 'duplicate_webhook' });
-    }
-    webhookReceiptId = claim.receipt.id;
-    finishReceipt = async (status, error, transactionClient = null) => {
-      try {
-        await finishWebhookReceipt(webhookReceiptId, status, error, { client: transactionClient });
-      } catch (receiptError) {
-        logger.warn({ err: receiptError, webhookReceiptId }, 'Unable to finalize Mercado Pago webhook receipt');
+    try {
+      const paymentId = resolveWebhookPaymentId(req);
+      if (!paymentId) {
+        return res.status(200).json({ success: true, ignored: true });
       }
-    };
 
-    const mpUserId = req.body?.user_id;
-    let tenantToken = null;
+      // Phase A: claim the durable receipt and resolve the organizer token in
+      // one short authorized webhook transaction. No contextual query may
+      // run before BEGIN; the database wrapper applies global RLS context
+      // only for this trusted provider lookup/receipt phase.
+      client = await db.pool.connect();
+      await client.query('BEGIN');
 
-    if (mpUserId) {
-      const tokenRes = await client.query('SELECT mp_access_token FROM billing_details WHERE mp_user_id = $1', [String(mpUserId)]);
-      if (tokenRes.rows.length > 0) {
-        tenantToken = tokenRes.rows[0].mp_access_token;
+      const claim = await claimWebhookReceipt({
+        provider: 'mercadopago',
+        domain: WEBHOOK_RECEIPT_DOMAINS.ticketing,
+        providerEventId: req.body?.id || req.body?.data?.id || paymentId,
+        providerPaymentId: paymentId,
+        requestId: req.headers['x-request-id'],
+        eventType: req.body?.type || req.body?.action || req.body?.data?.type || 'payment',
+        body: req.body,
+      }, { client });
+      if (claim.duplicate) {
+        await client.query('COMMIT');
+        client.release();
+        client = null;
+        return res.status(200).json({ success: true, ignored: true, reason: 'duplicate_webhook' });
       }
-    }
+      webhookReceiptId = claim.receipt.id;
+      finishReceipt = async (status, error, transactionClient = null) => {
+        try {
+          await finishWebhookReceipt(webhookReceiptId, status, error, { client: transactionClient });
+        } catch (receiptError) {
+          logger.warn({ err: receiptError, webhookReceiptId }, 'Unable to finalize Mercado Pago webhook receipt');
+        }
+      };
 
-    const payment = await mercadoPagoService.fetchPayment(paymentId, tenantToken);
-    const referenceId = mercadoPagoService.getPaymentReferenceId(payment);
+      const mpUserId = req.body?.user_id;
+      let tenantToken = null;
 
-    if (!referenceId) {
-      throw new AppError('Mercado Pago no envio una referencia valida', 400, 'MERCADOPAGO_REFERENCE_REQUIRED');
-    }
+      if (mpUserId) {
+        const tokenRes = await client.query(
+          'SELECT organization_id, mp_access_token FROM billing_details WHERE mp_user_id = $1',
+          [String(mpUserId)]
+        );
+        if (tokenRes.rows.length > 0) {
+          tokenOrganizationId = tokenRes.rows[0].organization_id;
+          tenantToken = tokenRes.rows[0].mp_access_token;
+        }
+      }
 
-    if (referenceId.startsWith('WALLET_')) {
+      await client.query('COMMIT');
+      client.release();
+      client = null;
+
+      // Provider lookup deliberately happens after Phase A commits. A slow
+      // Mercado Pago response must not hold a PostgreSQL transaction open.
+      const payment = await mercadoPagoService.fetchPayment(paymentId, tenantToken);
+      const referenceId = mercadoPagoService.getPaymentReferenceId(payment);
+
+      if (!referenceId) {
+        throw new AppError('Mercado Pago no envio una referencia valida', 400, 'MERCADOPAGO_REFERENCE_REQUIRED');
+      }
+
+      // Phase B: apply the provider result and finalize the same durable
+      // receipt in one short transaction.
+      client = await db.pool.connect();
+      await client.query('BEGIN');
+
+      if (referenceId.startsWith('WALLET_')) {
       const walletTxId = referenceId.replace('WALLET_', '');
       
-      await client.query('BEGIN');
       try {
         // Step 1: Read the transaction WITHOUT locking to know which wallet to lock first (anti-deadlock)
         const initialTxResult = await client.query(
-          `SELECT wallet_id FROM wallet_transactions WHERE id = $1`,
+          `SELECT wt.wallet_id, e.organization_id
+           FROM wallet_transactions wt
+           INNER JOIN wallets w ON w.id = wt.wallet_id
+           INNER JOIN events_base e ON e.id = w.event_id
+           WHERE wt.id = $1`,
           [walletTxId]
         );
         
@@ -508,6 +541,9 @@ const mercadoPagoWebhook = async (req, res, next) => {
         }
         
         const walletId = initialTxResult.rows[0].wallet_id;
+        if (tokenOrganizationId && String(tokenOrganizationId) !== String(initialTxResult.rows[0].organization_id)) {
+          throw new AppError('El pago no pertenece a la organizaciÃ³n esperada', 409, 'ORGANIZATION_MISMATCH');
+        }
         
         // Step 2: Lock wallet FIRST (anti-deadlock order: wallets -> wallet_transactions)
         await client.query(`SELECT id FROM wallets WHERE id = $1 FOR UPDATE`, [walletId]);
@@ -575,14 +611,11 @@ const mercadoPagoWebhook = async (req, res, next) => {
         await client.query('COMMIT');
         return res.status(200).json({ success: true });
       } catch (txErr) {
-        await client.query('ROLLBACK');
         throw txErr;
       }
     }
 
     const registrationId = referenceId;
-
-    await client.query('BEGIN');
 
     const registrationResult = await client.query(
       `
@@ -607,6 +640,10 @@ const mercadoPagoWebhook = async (req, res, next) => {
     }
 
     const registration = registrationResult.rows[0];
+
+    if (tokenOrganizationId && String(tokenOrganizationId) !== String(registration.organization_id)) {
+      throw new AppError('El pago no pertenece a la organizaciÃ³n esperada', 409, 'ORGANIZATION_MISMATCH');
+    }
 
     // The provider snapshot remains authoritative. Establish the owning
     // tenant before writing the internal audit ledger.
@@ -792,10 +829,12 @@ const mercadoPagoWebhook = async (req, res, next) => {
       },
     });
   } catch (err) {
-    try {
-      await client.query('ROLLBACK');
-    } catch {
-      // Ignore rollback errors.
+    if (client) {
+      try {
+        await client.query('ROLLBACK');
+      } catch {
+        // Ignore rollback errors.
+      }
     }
 
     await finishReceipt('failed', err);
@@ -806,8 +845,10 @@ const mercadoPagoWebhook = async (req, res, next) => {
 
     next(err);
   } finally {
-    client.release();
+    client?.release();
   }
+    }
+  );
 };
 
 module.exports = {

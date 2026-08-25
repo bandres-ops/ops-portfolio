@@ -1,6 +1,13 @@
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
-const { encrypt, decrypt } = require('../services/cryptoService');
+const {
+  CREDENTIAL_STORAGE_STATUS,
+  classifyCredentialStorage,
+  decryptStoredCredentials,
+  encryptCredentials,
+  readLegacyCredentialsForMigration,
+  sanitizeCredentialMetadata,
+} = require('../services/emailCredentialStorage');
 
 const getSettings = async (req, res, next) => {
   try {
@@ -12,18 +19,7 @@ const getSettings = async (req, res, next) => {
       
       // Mask sensitive data and decrypt if necessary
       if (row.key === 'global_email' && val.credentials) {
-        if (val.credentials.encrypted) {
-          try {
-            const decrypted = JSON.parse(decrypt(val.credentials.encrypted));
-            val.credentials = decrypted;
-          } catch (e) {
-            console.error('Failed to decrypt global_email for frontend', e);
-            val.credentials = {};
-          }
-        }
-        if (val.credentials.pass) {
-          val.credentials.pass = '********';
-        }
+        val.credentials = sanitizeCredentialMetadata(val.credentials);
       }
       if (row.key === 'global_billing' && val.mercadopago_token) {
         val.mercadopago_token = '********';
@@ -55,28 +51,31 @@ const updateSettings = async (req, res, next) => {
       let emailVal = updates.global_email;
       let currentEmail = current.global_email || {};
       let currentCreds = currentEmail.credentials || {};
-      let currentPass = currentCreds.pass;
-      
-      // Decrypt current credentials if they are encrypted
-      if (currentCreds.encrypted) {
-        try {
-          const decrypted = JSON.parse(decrypt(currentCreds.encrypted));
-          currentPass = decrypted.pass;
-        } catch (e) {
-          console.error('Failed to decrypt current global_email for update', e);
-        }
+      const currentStorageStatus = classifyCredentialStorage(currentCreds);
+      let currentPass = '';
+      if (currentStorageStatus === CREDENTIAL_STORAGE_STATUS.ENCRYPTED) {
+        currentPass = decryptStoredCredentials(currentCreds)?.pass || '';
+      } else if (currentStorageStatus === CREDENTIAL_STORAGE_STATUS.LEGACY_PLAINTEXT) {
+        currentPass = readLegacyCredentialsForMigration(currentCreds)?.pass || '';
       }
 
       // Ignore any password submitted via this endpoint for security reasons.
       // Secrets must be managed via ENV or a separate secure interface.
       if (emailVal.credentials) {
+        if (currentStorageStatus === CREDENTIAL_STORAGE_STATUS.LEGACY_PLAINTEXT
+          && !emailVal.credentials.pass) {
+          throw new AppError(
+            'Las credenciales globales históricas requieren una contraseña nueva para migrarse de forma segura',
+            503,
+            'EMAIL_CREDENTIALS_MIGRATION_REQUIRED'
+          );
+        }
         emailVal.credentials.pass = currentPass || '';
       }
       
       // Always re-encrypt the credentials object before saving
       if (emailVal.credentials && (emailVal.credentials.host || emailVal.credentials.user)) {
-         const credStr = JSON.stringify(emailVal.credentials);
-         emailVal.credentials = { encrypted: encrypt(credStr) };
+         emailVal.credentials = encryptCredentials(emailVal.credentials);
       }
       
       await client.query(

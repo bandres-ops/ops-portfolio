@@ -2,7 +2,14 @@ const db = require('../config/database');
 const OrganizationRepository = require('../repositories/OrganizationRepository');
 const { AppError } = require('../middleware/errorHandler');
 const { tenantStore } = require('../middleware/tenantContext');
-const { encrypt, decrypt } = require('../services/cryptoService');
+const {
+  CREDENTIAL_STORAGE_STATUS,
+  classifyCredentialStorage,
+  decryptStoredCredentials,
+  encryptCredentials,
+  readLegacyCredentialsForMigration,
+  sanitizeCredentialMetadata,
+} = require('../services/emailCredentialStorage');
 const dns = require('node:dns/promises');
 
 
@@ -17,27 +24,8 @@ const getSettings = async (req, res, next) => {
 
     let settings = result.rows[0]?.email_settings || {};
 
-    // Convert sensitive credentials to boolean flags for frontend
     if (settings.credentials) {
-      let decryptedCreds = {};
-      if (settings.credentials.encrypted) {
-        try {
-          decryptedCreds = JSON.parse(decrypt(settings.credentials.encrypted));
-        } catch (e) {
-          // Keep empty if decryption fails
-        }
-      } else {
-        decryptedCreds = settings.credentials; // Legacy non-encrypted fallback
-      }
-      
-      settings.credentials = {
-        host: decryptedCreds.host,
-        port: decryptedCreds.port,
-        user: decryptedCreds.user,
-        has_pass: !!decryptedCreds.pass,
-        has_api_key: !!(decryptedCreds.api_key || decryptedCreds.apiKey),
-        _configured: true
-      };
+      settings.credentials = sanitizeCredentialMetadata(settings.credentials);
     }
 
     res.json({ success: true, data: settings });
@@ -65,14 +53,13 @@ const updateSettings = async (req, res, next) => {
 
     // If new credentials were provided, process them
     if (credentials) {
-      // Decrypt current credentials from DB to preserve them if not modified
       let decryptedCurrentCreds = {};
-      if (currentSettings.credentials?.encrypted) {
-        try {
-          decryptedCurrentCreds = JSON.parse(decrypt(currentSettings.credentials.encrypted));
-        } catch (e) {}
-      } else if (currentSettings.credentials) {
-        decryptedCurrentCreds = currentSettings.credentials;
+      if (currentSettings.credentials) {
+        if (readLegacyCredentialsForMigration(currentSettings.credentials)) {
+          decryptedCurrentCreds = readLegacyCredentialsForMigration(currentSettings.credentials);
+        } else {
+          decryptedCurrentCreds = decryptStoredCredentials(currentSettings.credentials) || {};
+        }
       }
 
       const newCreds = { ...credentials };
@@ -93,8 +80,19 @@ const updateSettings = async (req, res, next) => {
       delete newCreds.has_api_key;
       delete newCreds._configured;
 
-      const credsString = JSON.stringify(newCreds);
-      credentialsToStore = { encrypted: encrypt(credsString) };
+      credentialsToStore = encryptCredentials(newCreds);
+    } else if (classifyCredentialStorage(currentSettings.credentials) === CREDENTIAL_STORAGE_STATUS.LEGACY_PLAINTEXT) {
+      throw new AppError(
+        'Las credenciales de email históricas requieren migración segura antes de editar esta configuración',
+        503,
+        'EMAIL_CREDENTIALS_MIGRATION_REQUIRED'
+      );
+    } else if (classifyCredentialStorage(currentSettings.credentials) === CREDENTIAL_STORAGE_STATUS.INVALID) {
+      throw new AppError(
+        'Las credenciales de email almacenadas no son válidas y requieren revisión',
+        503,
+        'EMAIL_CREDENTIALS_INVALID'
+      );
     }
 
     const newSettings = {
@@ -119,23 +117,8 @@ const updateSettings = async (req, res, next) => {
       [newSettings, organizationId]
     );
 
-    // Convert sensitive credentials to boolean flags for frontend response
     if (newSettings.credentials) {
-      let decryptedCreds = {};
-      if (newSettings.credentials.encrypted) {
-        try {
-          decryptedCreds = JSON.parse(decrypt(newSettings.credentials.encrypted));
-        } catch (e) {}
-      }
-      
-      newSettings.credentials = {
-        host: decryptedCreds.host,
-        port: decryptedCreds.port,
-        user: decryptedCreds.user,
-        has_pass: !!decryptedCreds.pass,
-        has_api_key: !!decryptedCreds.api_key,
-        _configured: true
-      };
+      newSettings.credentials = sanitizeCredentialMetadata(newSettings.credentials);
     }
 
     res.json({ success: true, data: newSettings });

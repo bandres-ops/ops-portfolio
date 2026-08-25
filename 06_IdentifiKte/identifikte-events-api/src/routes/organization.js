@@ -3,7 +3,7 @@ const router = express.Router();
 const { requireAuth, requireRole } = require('../middleware/auth');
 const apicache = require('apicache');
 const { auditAction } = require('../middleware/audit');
-const { getFeatureEntitlements, getBranding, updateBranding } = require('../controllers/organizationController');
+const { getFeatureEntitlements, getBranding, updateBranding, verifyCustomDomain } = require('../controllers/organizationController');
 const { getOrganizationDashboard, getOrganizationLogs, exportData } = require('../controllers/metricsController');
 const cache = apicache.middleware;
 const { getSettings, updateSettings, verifyDomain, getLogs } = require('../controllers/organizationEmailController');
@@ -30,6 +30,7 @@ const { uploadMiddleware, validateMagicBytes, uploadToCloud } = require('../midd
 
 router.get('/branding', getBranding);
 router.put('/branding', auditAction({ action: 'update_branding', entity: 'organization' }), updateBranding);
+router.post('/domain/verify', auditAction({ action: 'verify_custom_domain', entity: 'organization' }), verifyCustomDomain);
 
 router.post('/branding/upload-logo', uploadMiddleware.single('file'), validateMagicBytes, uploadToCloud, async (req, res, next) => {
   try {

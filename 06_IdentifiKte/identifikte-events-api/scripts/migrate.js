@@ -10,6 +10,10 @@ const {
   isMigrationDirectory,
   buildMigrationCatalog,
 } = require('./migrationCatalog');
+const {
+  getMigrationExecutionState,
+  buildRollbackPlan,
+} = require('./migrationState');
 
 // Use the raw pool directly — migrations are system-level operations
 // that must bypass the tenant-aware query wrapper.
@@ -211,16 +215,17 @@ const runUp = async () => {
 const runDown = async (targetCount) => {
   await withClient(async (client) => {
     const applied = await loadAppliedMigrations(client);
-    const migrationsToRevert = [...applied].reverse();
+    const rollbackPlan = buildRollbackPlan(applied, targetCount);
 
-    const count =
-      targetCount === 'all'
-        ? migrationsToRevert.length
-        : Math.max(0, Number.parseInt(targetCount || '1', 10));
+    rollbackPlan.superseded.forEach((row) => {
+      logger.info({ version: row.version }, 'Skipping superseded migration during rollback');
+    });
 
-    for (const row of migrationsToRevert.slice(0, count)) {
+    for (const row of rollbackPlan.selected) {
       await revertMigration(client, row.version);
     }
+
+    logger.info({ count: rollbackPlan.selected.length }, 'Rollback plan completed');
   });
 };
 
@@ -241,7 +246,8 @@ const runStatus = async () => {
 
       const checksumLabel = appliedRow.checksum === hash ? 'ok' : 'checksum-mismatch';
       const appliedAt = new Date(appliedRow.applied_at).toISOString();
-      return `${version}  applied  ${checksumLabel}  ${appliedAt}`;
+      const state = getMigrationExecutionState(appliedRow).toLowerCase();
+      return `${version}  ${state}  ${checksumLabel}  ${appliedAt}`;
     });
 
     const resolved = await Promise.all(lines);

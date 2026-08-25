@@ -41,7 +41,8 @@ export const getEventFeatureEntitlements = async (eventId) => {
   return response.data.data?.limits || {};
 };
 
-export const getOrganizationFeatureEntitlements = async () => {
-  const response = await api.get('/api/organization/feature-entitlements');
+export const getOrganizationFeatureEntitlements = async (organizationId = null) => {
+  const params = organizationId ? { organizationId } : undefined;
+  const response = await api.get('/api/organization/feature-entitlements', { params });
   return response.data.data?.limits || {};
 };

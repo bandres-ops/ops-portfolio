@@ -6,14 +6,18 @@ const { paidRegistration, soldTicket, grossTicketValue, buyerTotal } = require('
 const getEventAdvancedAnalytics = async (eventId, client = db) => {
   const result = await client.query(`
     WITH event_scope AS (
-      SELECT id, organization_id FROM events WHERE id = $1
+      SELECT id, organization_id
+      FROM events_base
+      WHERE id = $1 AND deleted_at IS NULL
     ),
     sales_by_hour AS (
       SELECT date_trunc('hour', COALESCE(r.paid_at, r.created_at)) AS bucket,
              COUNT(*) FILTER (WHERE ${soldTicket('r')})::int AS sold,
              COALESCE(SUM(${grossTicketValue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS gross_ticket_value,
              COALESCE(SUM(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS buyer_total
-      FROM registrations r JOIN event_scope e ON e.id = r.event_id
+      FROM registrations_base r
+      JOIN event_scope e ON e.id = r.event_id
+      WHERE r.deleted_at IS NULL
       GROUP BY 1 ORDER BY 1
     ),
     checkins_by_hour AS (
@@ -32,9 +36,10 @@ const getEventAdvancedAnalytics = async (eventId, client = db) => {
              COUNT(r.id) FILTER (WHERE ${paidRegistration('r')})::int AS paid,
              COUNT(r.id) FILTER (WHERE r.checked_in = true)::int AS check_ins,
              COALESCE(SUM(${grossTicketValue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS gross_ticket_value
-      FROM events e
-      LEFT JOIN registrations r ON r.event_id = e.id
+      FROM events_base e
+      LEFT JOIN registrations_base r ON r.event_id = e.id AND r.deleted_at IS NULL
       WHERE e.organization_id = (SELECT organization_id FROM event_scope)
+        AND e.deleted_at IS NULL
         AND e.id <> $1
       GROUP BY e.id, e.name
       ORDER BY e.id DESC
@@ -53,8 +58,12 @@ const getEventAdvancedAnalytics = async (eventId, client = db) => {
       )) FROM event_comparison), '[]'::jsonb) AS event_comparison
   `, [eventId]);
 
+  const row = result.rows[0] || {};
   return {
-    ...(result.rows[0] || {}),
+    sales_by_hour: Array.isArray(row.sales_by_hour) ? row.sales_by_hour : [],
+    entry_throughput: Array.isArray(row.entry_throughput) ? row.entry_throughput : [],
+    scanner_performance: Array.isArray(row.scanner_performance) ? row.scanner_performance : [],
+    event_comparison: Array.isArray(row.event_comparison) ? row.event_comparison : [],
     capabilities: {
       historical: true,
       eventComparison: true,

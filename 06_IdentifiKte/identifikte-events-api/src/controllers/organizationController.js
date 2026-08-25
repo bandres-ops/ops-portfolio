@@ -3,9 +3,37 @@ const { AppError } = require('../middleware/errorHandler');
 const { tenantStore } = require('../middleware/tenantContext');
 const { hasFeature, resolveLimits } = require('../services/billing/featureEntitlementService');
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const resolveFeatureEntitlementOrganizationId = (req) => {
+  const context = tenantStore.getStore() || {};
+  const isGlobalOperator = ['superadmin', 'saas_owner'].includes(req.user?.role);
+
+  if (isGlobalOperator) {
+    const requestedOrganizationId = String(req.query?.organizationId || '').trim();
+    if (!requestedOrganizationId) {
+      throw new AppError(
+        'Seleccioná una organización para consultar sus entitlements.',
+        400,
+        'ORGANIZATION_CONTEXT_REQUIRED'
+      );
+    }
+    if (!UUID_RE.test(requestedOrganizationId)) {
+      throw new AppError('El contexto de organización no es válido.', 400, 'INVALID_ORGANIZATION_CONTEXT');
+    }
+    return requestedOrganizationId;
+  }
+
+  const organizationId = String(context.organizationId || req.user?.organizationId || '').trim();
+  if (!organizationId) {
+    throw new AppError('Contexto de organización requerido.', 400, 'ORGANIZATION_CONTEXT_REQUIRED');
+  }
+  return organizationId;
+};
+
 const getFeatureEntitlements = async (req, res, next) => {
   try {
-    const { organizationId } = tenantStore.getStore();
+    const organizationId = resolveFeatureEntitlementOrganizationId(req);
     const limits = await resolveLimits(organizationId);
     res.json({ success: true, data: { limits } });
   } catch (error) {
@@ -106,6 +134,7 @@ const updateBranding = async (req, res, next) => {
 
 module.exports = {
   getFeatureEntitlements,
+  resolveFeatureEntitlementOrganizationId,
   getBranding,
   updateBranding,
 };

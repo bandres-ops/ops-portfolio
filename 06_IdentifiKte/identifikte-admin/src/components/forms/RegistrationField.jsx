@@ -15,6 +15,7 @@ export default function RegistrationField({
   showSystemBadge = false,
   darkContext = false,
   consumedOptions = {},
+  featureLocked = false,
 }) {
   const [showPassword, setShowPassword] = useState(false);
 
@@ -246,7 +247,12 @@ export default function RegistrationField({
           </span>
         </label>
       ) : field.type === 'file' ? (
-        <div className="w-full">
+        featureLocked ? (
+          <div className="rounded-xl border border-brand-primary/30 bg-brand-primary/5 p-4 text-sm text-text-secondary">
+            <strong className="block text-text-primary">Adjuntos no disponibles</strong>
+            Este campo pertenece a una función premium del evento. La configuración histórica se conserva, pero no se pueden cargar archivos actualmente.
+          </div>
+        ) : <div className="w-full">
           {isFileSelected ? (
             getFilePreview()
           ) : (

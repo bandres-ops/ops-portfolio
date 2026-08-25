@@ -21,12 +21,13 @@ const AdvancedAnalyticsPage = lazy(() => import('./pages/AdvancedAnalyticsPage')
 const EventFormBuilderPage = lazy(() => import('./pages/EventFormBuilderPage'));
 const StaffManagementPage = lazy(() => import('./pages/StaffManagementPage'));
 const LiveMapRoute = lazy(() => import('./components/entitlements/LiveMapRoute'));
+const CheckpointsPage = lazy(() => import('./pages/CheckpointsPage'));
 const StaffScannerPage = lazy(() => import('./pages/StaffScannerPage'));
 const PublicEventPage = lazy(() => import('./pages/PublicEventPage'));
 const ConfigurationPage = lazy(() => import('./pages/ConfigurationPage'));
 const SuperadminPlatformDashboardPage = lazy(() => import('./pages/SuperadminPlatformDashboardPage'));
 const SuperAdminEventsPage = lazy(() => import('./pages/SuperAdminEventsPage'));
-const CashlessVendorsPage = lazy(() => import('./pages/CashlessVendorsPage'));
+const CashlessRoute = lazy(() => import('./components/entitlements/CashlessRoute'));
 const EventAuditLogsPage = lazy(() => import('./pages/EventAuditLogsPage'));
 
 const SaaSSettingsLayout = lazy(() => import('./components/layout/SaaSSettingsLayout'));
@@ -273,8 +274,8 @@ function AppRoutes() {
         <Route
           path="/event/:eventId/cashless"
           element={(
-            <ProtectedRoute requireCashless>
-              <CashlessVendorsPage />
+          <ProtectedRoute>
+              <CashlessRoute />
             </ProtectedRoute>
           )}
         />
@@ -301,6 +302,10 @@ function AppRoutes() {
               <LiveMapRoute />
             </ProtectedRoute>
           )}
+        />
+        <Route
+          path="/event/:eventId/checkpoints"
+          element={<ProtectedRoute permissions={['location.read']}><CheckpointsPage /></ProtectedRoute>}
         />
         <Route
           path="/event/:eventId/settings"

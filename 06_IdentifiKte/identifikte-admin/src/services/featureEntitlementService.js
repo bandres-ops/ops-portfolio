@@ -9,6 +9,7 @@ export const FEATURE_CODES = Object.freeze({
   CUSTOM_INTEGRATIONS: 'CUSTOM_INTEGRATIONS',
   AUTOMATIONS: 'AUTOMATIONS',
   WHITE_LABEL: 'WHITE_LABEL',
+  OPERATION_GROUPS: 'OPERATION_GROUPS',
 });
 
 const FEATURE_LIMIT_KEYS = {
@@ -20,6 +21,7 @@ const FEATURE_LIMIT_KEYS = {
   CUSTOM_INTEGRATIONS: ['allows_custom_integrations'],
   AUTOMATIONS: ['allows_automations'],
   WHITE_LABEL: ['allows_white_label'],
+  OPERATION_GROUPS: ['allows_operation_groups', 'allows_operational_tools'],
 };
 
 export const hasFeatureFromLimits = (limits, feature) => {
@@ -30,5 +32,10 @@ export const hasFeatureFromLimits = (limits, feature) => {
 
 export const getEventFeatureEntitlements = async (eventId) => {
   const response = await api.get(`/api/events/${eventId}/feature-entitlements`);
+  return response.data.data?.limits || {};
+};
+
+export const getOrganizationFeatureEntitlements = async () => {
+  const response = await api.get('/api/organization/feature-entitlements');
   return response.data.data?.limits || {};
 };

@@ -5,7 +5,6 @@ import { Dialog } from '../../components/ui/Dialog';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { DEFAULT_ROLE_PERMISSIONS, ROLE_OPTIONS, PERMISSION_METADATA } from './staffConstants';
-import { useAuth } from '../../context/AuthContext';
 import ResetPasswordModal from './ResetPasswordModal';
 
 function validate({ fullName, email }, isEdit) {
@@ -23,8 +22,6 @@ function validate({ fullName, email }, isEdit) {
 
 export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword, initialData = null, isEdit = false }) {
   const toast = useToast();
-  const { user } = useAuth();
-  
   const [fullName, setFullName] = useState(initialData?.full_name || '');
   const [email, setEmail] = useState(initialData?.email || '');
   const [role, setRole] = useState(initialData?.role || 'checker');
@@ -61,12 +58,7 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
     }
   }, [initialData, isOpen]);
 
-  const isEnterprise = user?.orgPlanName?.toLowerCase() === 'enterprise';
-  const isSuperadmin = user?.accessScope === 'superadmin';
-  const availableMetadata = useMemo(() => PERMISSION_METADATA.filter(p => {
-    if (p.key === 'cashless.access' && !isEnterprise && !isSuperadmin) return false;
-    return true;
-  }), [isEnterprise, isSuperadmin]);
+  const availableMetadata = useMemo(() => PERMISSION_METADATA, []);
 
   const groups = useMemo(() => [...new Set(availableMetadata.map((p) => p.group))], [availableMetadata]);
 

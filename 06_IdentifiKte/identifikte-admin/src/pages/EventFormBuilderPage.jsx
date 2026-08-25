@@ -46,6 +46,8 @@ import { DropdownMenu, DropdownItem } from '../components/ui/DropdownMenu';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageLoader } from '../components/ui/PageLoader';
 import { useOnboarding } from '../context/OnboardingContext';
+import { useFeatureEntitlement } from '../hooks/useFeatureEntitlement';
+import UpgradeCard from '../components/entitlements/UpgradeCard';
 
 import {
   normalizeSectionedSchema,
@@ -86,6 +88,8 @@ export default function EventFormBuilderPage() {
   const [isDirty, setIsDirty] = useState(false);
   
   const fileInputRef = useRef(null);
+  const { status: fileUploadsStatus, allowed: fileUploadsAllowed, error: fileUploadsError } = useFeatureEntitlement(eventId, 'FILE_UPLOADS');
+  const { status: advancedFormsStatus, allowed: advancedFormsAllowed, error: advancedFormsError } = useFeatureEntitlement(eventId, 'ADVANCED_FORMS');
 
   const fetchSchema = async () => {
     setLoading(true);
@@ -126,6 +130,22 @@ export default function EventFormBuilderPage() {
   }, [isDirty]);
 
   const handleSaveSchema = async () => {
+    const allSchemaFields = schema?.sections?.flatMap((section) => section.fields || []) || [];
+    const hasFileField = allSchemaFields.some((field) => field.type === 'file');
+    const hasAdvancedFormFeatures = (schema?.sections?.length || 0) > 1
+      || allSchemaFields.some((field) => field.logic || field.richText);
+    if (fileUploadsStatus === 'loading' || advancedFormsStatus === 'loading') {
+      setError('Estamos verificando los permisos del formulario. Intentá publicar nuevamente en unos segundos.');
+      return;
+    }
+    if (fileUploadsStatus === 'error' || advancedFormsStatus === 'error') {
+      setError('No pudimos verificar los permisos del formulario. Intentá nuevamente.');
+      return;
+    }
+    if ((hasFileField && !fileUploadsAllowed) || (hasAdvancedFormFeatures && !advancedFormsAllowed)) {
+      setError('Hay funciones premium en este formulario. Conservamos la configuración existente, pero necesitás mejorar el plan para publicar cambios sobre esas funciones.');
+      return;
+    }
     setSaving(true);
     try {
       await api.put(`/api/events/${eventId}/form-schema`, { registrationFormSchema: schema });
@@ -211,6 +231,7 @@ export default function EventFormBuilderPage() {
   };
 
   const addSection = () => {
+    if (advancedFormsStatus === 'ready' && !advancedFormsAllowed) return;
     setSchema((prev) => {
       setIsDirty(true);
       const next = structuredClone(prev);
@@ -405,7 +426,7 @@ export default function EventFormBuilderPage() {
               <Button 
                 variant="primary" 
                 onClick={handleSaveSchema} 
-                disabled={loading || saving} 
+                disabled={loading || saving || fileUploadsStatus === 'loading' || advancedFormsStatus === 'loading'} 
                 isLoading={saving}
                 leftIcon={<Save size={16} />}
               >
@@ -414,6 +435,8 @@ export default function EventFormBuilderPage() {
             </div>
           }
         />
+
+        {(fileUploadsError || advancedFormsError) && <div role="alert" className="mb-6 rounded-xl border border-semantic-error/30 bg-semantic-error/10 p-4 text-sm text-danger">No pudimos verificar los permisos premium del formulario. Podés seguir viendo la configuración, pero publicar cambios está temporalmente deshabilitado.</div>}
 
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_400px] xl:grid-cols-[1fr_450px] gap-8 items-start mb-12">
           
@@ -509,13 +532,13 @@ export default function EventFormBuilderPage() {
               </div>
             ))}
 
-            <button 
+            {advancedFormsStatus !== 'ready' || advancedFormsAllowed ? <button 
               type="button" 
               className="flex items-center justify-center gap-2 p-4 w-full bg-surface-elevated border border-dashed border-border rounded-xl text-sm text-text-primary font-semibold hover:border-brand-primary hover:text-brand-primary hover:bg-brand-primary/5 transition-colors shadow-sm"
               onClick={addSection}
             >
               <Plus size={18} /> Añadir nueva sección
-            </button>
+            </button> : <UpgradeCard compact title="Múltiples secciones" description="Organizá formularios avanzados con secciones y reglas de navegación." />}
           </div>
 
           {/* RIGHT: Real-time Preview */}
@@ -604,6 +627,8 @@ export default function EventFormBuilderPage() {
         <FieldEditorModal
           field={editorField}
           allInputFields={allInputFields}
+          fileUploadsAllowed={fileUploadsStatus !== 'ready' || fileUploadsAllowed}
+          advancedFormsAllowed={advancedFormsStatus !== 'ready' || advancedFormsAllowed}
           onClose={() => setEditorField(null)}
           onSave={onSaveField}
         />

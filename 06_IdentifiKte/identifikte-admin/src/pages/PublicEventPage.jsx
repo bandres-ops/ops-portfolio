@@ -342,6 +342,9 @@ export default function PublicEventPage() {
       // We must serialize additional_data and upload any files first
       for (const [key, value] of Object.entries(payload.additional_data)) {
         if (value instanceof File) {
+          if (event?.entitlements?.fileUploads !== true) {
+            throw new Error('Los adjuntos no están disponibles para este evento actualmente.');
+          }
           const fileData = new FormData();
           fileData.append('file', value);
           
@@ -848,6 +851,7 @@ export default function PublicEventPage() {
                         error={fieldErrors[item.key]}
                         onChange={handleFieldChange}
                         disabled={submitting}
+                        featureLocked={item.type === 'file' && event?.entitlements?.fileUploads === false}
                         darkContext={true}
                         consumedOptions={consumedOptions}
                       />

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
 import { API_BASE_URL } from '../services/apiBaseUrl';
@@ -12,6 +12,10 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { Input } from '../components/ui/Input';
 import { CreditCard, Mail, Palette, AlertTriangle, Key, Activity, Upload, X, Lock } from 'lucide-react';
 import EmergencyControlsSection from '../components/settings/EmergencyControlsSection';
+import UpgradeCard from '../components/entitlements/UpgradeCard';
+import PageErrorBanner from '../components/PageErrorBanner';
+import { useFeatureEntitlement } from '../hooks/useFeatureEntitlement';
+import { FEATURE_CODES } from '../services/featureEntitlementService';
 
 const MODULES = [
   {
@@ -63,7 +67,7 @@ const MODULES = [
 export default function ConfigurationPage() {
   const { eventId } = useParams();
   const toast = useToast();
-  const [isLocked, setIsLocked] = useState(false);
+  const { status: brandingStatus, allowed: brandingAllowed, retry: retryBranding } = useFeatureEntitlement(eventId, FEATURE_CODES.ADVANCED_BRANDING);
   
   const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -88,18 +92,10 @@ export default function ConfigurationPage() {
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [res, subRes] = await Promise.all([
-        api.get(`/api/events/${eventId}/settings`),
-        api.get('/api/organization/billing/subscription').catch(() => ({ data: { data: null } }))
-      ]);
+      const res = await api.get(`/api/events/${eventId}/settings`);
       const ev = res.data.data.event;
       setEvent(ev);
       
-      const planName = subRes.data.data?.plan_name || 'Standard';
-      if (planName === 'Standard') {
-        setIsLocked(true);
-      }
-
       if (ev.settings) {
         setSettings({
           payment_methods: ev.settings.payment_methods || settings.payment_methods,
@@ -174,6 +170,8 @@ export default function ConfigurationPage() {
       </div>
     </div>
   );
+
+  const isLocked = brandingStatus !== 'ready' || !brandingAllowed;
 
   const getFullLogoUrl = (url) => {
     if (!url) return '';
@@ -446,18 +444,18 @@ export default function ConfigurationPage() {
                   <X size={20} />
                 </button>
 
-                {isLocked ? (
+                {brandingStatus === 'error' ? (
+                  <div className="p-8"><PageErrorBanner message="No pudimos verificar el acceso a esta función." onRetry={retryBranding} /></div>
+                ) : isLocked ? (
                   <div className="p-12 flex flex-col items-center justify-center text-center">
                     <div className="w-16 h-16 bg-brand-primary/10 rounded-full flex items-center justify-center mb-6">
                       <Lock className="w-8 h-8 text-brand-primary" />
                     </div>
                     <h3 className="text-xl font-bold text-text-primary mb-2">Función Exclusiva</h3>
                     <p className="text-text-secondary mb-8">
-                      Configura el correo remitente personalizado para tus eventos actualizando al plan Pro.
+                    Configurá el correo remitente personalizado para tus eventos con una función premium.
                     </p>
-                    <Link to="/settings/billing" className="w-full">
-                      <Button variant="primary" className="w-full">Mejorar Plan</Button>
-                    </Link>
+                    <UpgradeCard compact title="Comunicaciones personalizadas" description="Configurá el remitente y la identidad de los correos de tus eventos." />
                   </div>
                 ) : (
                   <>

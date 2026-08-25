@@ -3,18 +3,19 @@ import { Button } from '../../components/ui/Button';
 import { useToast } from '../../context/ToastContext';
 import api from '../../services/api';
 import { getErrorMessage } from '../../utils/errorHandler';
-import { Mail, Globe, CheckCircle, Save, Lock } from 'lucide-react';
+import { Mail, Globe, CheckCircle, Save } from 'lucide-react';
 import PageErrorBanner from '../../components/PageErrorBanner';
-import { Link } from 'react-router-dom';
 import { Skeleton } from '../../components/ui/Skeleton';
-import { BrandLogo } from '../../components/ui/BrandLogo';
+import UpgradeCard from '../../components/entitlements/UpgradeCard';
+import { useOrganizationFeatureEntitlement } from '../../hooks/useOrganizationFeatureEntitlement';
+import { FEATURE_CODES } from '../../services/featureEntitlementService';
 
 export default function OrgDomainPage() {
   const toast = useToast();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
-  const [isLocked, setIsLocked] = useState(false);
+  const { status: entitlementStatus, allowed: brandingAllowed, retry: retryEntitlement } = useOrganizationFeatureEntitlement(FEATURE_CODES.ADVANCED_BRANDING);
   
   const [domain, setDomain] = useState('');
   const [emailSettings, setEmailSettings] = useState({
@@ -31,10 +32,9 @@ export default function OrgDomainPage() {
     try {
       setLoading(true);
       setError(null);
-      const [brandingRes, emailRes, subRes] = await Promise.all([
+      const [brandingRes, emailRes] = await Promise.all([
         api.get('/api/organization/branding'),
-        api.get('/api/organization/email/settings').catch(() => ({ data: { data: null } })),
-        api.get('/api/organization/billing/subscription').catch(() => ({ data: { data: null } }))
+        api.get('/api/organization/email/settings').catch(() => ({ data: { data: null } }))
       ]);
       
       setDomain(brandingRes.data.data?.custom_domain || '');
@@ -45,10 +45,6 @@ export default function OrgDomainPage() {
         setShowPassInput(!emailRes.data.data.credentials?.has_pass);
       }
       
-      const planName = subRes.data.data?.plan_name || 'Standard';
-      if (planName.toLowerCase() !== 'enterprise') {
-        setIsLocked(true);
-      }
     } catch (err) {
       console.error(err);
       setError('Error cargando configuración de dominio y correos.');
@@ -93,7 +89,10 @@ export default function OrgDomainPage() {
     }
   };
 
-  if (loading) return <div className="p-8 space-y-6"><Skeleton className="h-8 w-48" /><div className="space-y-4"><Skeleton className="h-32 w-full" /><Skeleton className="h-12 w-full" /></div></div>;
+  if (loading || entitlementStatus === 'loading') return <div className="p-8 space-y-6"><Skeleton className="h-8 w-48" /><div className="space-y-4"><Skeleton className="h-32 w-full" /><Skeleton className="h-12 w-full" /></div></div>;
+  if (entitlementStatus === 'error') return <PageErrorBanner message="No pudimos verificar los permisos comerciales de esta función." onRetry={retryEntitlement} />;
+
+  const isLocked = !brandingAllowed;
 
   return (
     <div className="space-y-6 relative">
@@ -107,15 +106,9 @@ export default function OrgDomainPage() {
             </div>
             <h3 className="text-xl font-black tracking-tight text-text-primary">Función Exclusiva</h3>
             <p className="text-text-secondary">
-              Conecta tu propio dominio y configura tus credenciales SMTP actualizando al <strong>Plan Enterprise</strong>.
+              Conecta tu propio dominio y configura un remitente personalizado con una función premium.
             </p>
-            <div className="pt-4">
-              <Link to="/settings/billing">
-                <Button variant="primary" className="w-full">
-                  Mejorar Plan
-                </Button>
-              </Link>
-            </div>
+            <div className="pt-4"><UpgradeCard compact title="Dominio y correos personalizados" description="Usá tu dominio y remitente propios para comunicar tus eventos." /></div>
           </div>
         </div>
       )}

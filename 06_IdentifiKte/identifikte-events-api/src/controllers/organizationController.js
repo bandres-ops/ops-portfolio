@@ -1,7 +1,17 @@
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
 const { tenantStore } = require('../middleware/tenantContext');
-const { hasFeature } = require('../services/billing/featureEntitlementService');
+const { hasFeature, resolveLimits } = require('../services/billing/featureEntitlementService');
+
+const getFeatureEntitlements = async (req, res, next) => {
+  try {
+    const { organizationId } = tenantStore.getStore();
+    const limits = await resolveLimits(organizationId);
+    res.json({ success: true, data: { limits } });
+  } catch (error) {
+    next(error);
+  }
+};
 
 const getBranding = async (req, res, next) => {
   try {
@@ -95,6 +105,7 @@ const updateBranding = async (req, res, next) => {
 };
 
 module.exports = {
+  getFeatureEntitlements,
   getBranding,
   updateBranding,
 };

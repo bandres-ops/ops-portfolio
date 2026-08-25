@@ -24,6 +24,7 @@ import {
   BookOpen,
   Rocket,
   Shield,
+  Flag,
 } from 'lucide-react';
 import {
   canAccessScanner,
@@ -94,6 +95,13 @@ const eventNavTemplate = [
     to: (eventId) => `/event/${eventId}/map`,
     label: 'Mapa en vivo',
     icon: Map,
+    premium: true,
+    show: (user) => canUseEventSection(user, 'location.read'),
+  },
+  {
+    to: (eventId) => `/event/${eventId}/checkpoints`,
+    label: 'Checkpoints',
+    icon: Flag,
     premium: true,
     show: (user) => canUseEventSection(user, 'location.read'),
   },

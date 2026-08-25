@@ -11,6 +11,10 @@ import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
 import { createEventSocket } from '../services/socket';
 import { useToast } from '../context/ToastContext';
+import { useAuth } from '../context/AuthContext';
+import { hasPermission } from '../utils/access';
+import { useFeatureEntitlement } from '../hooks/useFeatureEntitlement';
+import { FEATURE_CODES } from '../services/featureEntitlementService';
 import PageErrorBanner from '../components/PageErrorBanner';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
@@ -38,6 +42,9 @@ import {
 export default function OperationalMapPage() {
   const { eventId } = useParams();
   const toast = useToast();
+  const { user } = useAuth();
+  const { status: checkpointsStatus, allowed: checkpointsAllowed } = useFeatureEntitlement(eventId, FEATURE_CODES.CHECKPOINTS);
+  const canUpdateCheckpoints = hasPermission(user?.permissions, 'location.update');
   
   const mapRef = useRef(null);
   const mapInstanceRef = useRef(null);
@@ -57,8 +64,6 @@ export default function OperationalMapPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
-  // Entitlement gating is handled before this operational page mounts.
-  const featureLocked = false;
   const [connected, setConnected] = useState(false);
   const [historyEnabled, setHistoryEnabled] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
@@ -79,21 +84,24 @@ export default function OperationalMapPage() {
     setError('');
 
     try {
-      const requests = [
-        api.get(`/api/events/${eventId}/locations`),
-        api.get(`/api/events/${eventId}/settings/checkpoints`)
-      ];
-      
+      const requests = [api.get(`/api/events/${eventId}/locations`)];
+      const checkpointsIndex = checkpointsStatus === 'ready' && checkpointsAllowed
+        ? requests.push(api.get(`/api/events/${eventId}/settings/checkpoints`)) - 1
+        : -1;
+      const historyIndex = includeHistory ? requests.length : -1;
       if (includeHistory) {
         requests.push(api.get(`/api/events/${eventId}/locations`, { params: { history: 'true', hours: HISTORY_WINDOW_HOURS } }));
       }
 
-      const [latestRes, checkpointsRes, historyRes] = await Promise.all(requests);
+      const results = await Promise.all(requests);
+      const latestRes = results[0];
+      const checkpointsRes = checkpointsIndex === -1 ? null : results[checkpointsIndex];
+      const historyRes = includeHistory ? results[historyIndex] : null;
       
       const nextLocations = buildLatestLocations(latestRes.data.data.locations || []);
       setLocations(nextLocations);
       
-      const loadedCheckpoints = checkpointsRes.data?.data?.checkpoints || [];
+      const loadedCheckpoints = checkpointsRes?.data?.data?.checkpoints || [];
       setCheckpoints(loadedCheckpoints);
 
       if (includeHistory) {
@@ -120,7 +128,7 @@ export default function OperationalMapPage() {
   useEffect(() => {
     fetchLocations(true, historyEnabled);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eventId, historyEnabled, toast]);
+  }, [eventId, historyEnabled, toast, checkpointsStatus, checkpointsAllowed]);
 
   useEffect(() => {
     const socket = createEventSocket(eventId);
@@ -378,20 +386,20 @@ export default function OperationalMapPage() {
                 {connected ? <Wifi size={14} /> : <WifiOff size={14} />}
                 {connected ? 'En vivo' : 'Reconectando'}
               </span>
-              <button
+              {checkpointsAllowed && canUpdateCheckpoints && <button
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider border transition-colors ${historyEnabled ? 'bg-brand-green/10 text-brand-primary border-brand-green/30' : 'bg-surface text-text-secondary border-border hover:text-text-primary'}`}
                 onClick={() => setHistoryEnabled((value) => !value)}
               >
                 <Route size={14} />
                 Historial
-              </button>
-              <button
+              </button>}
+              {checkpointsAllowed && <button
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider border transition-colors ${isEditingCheckpoints ? 'bg-semantic-warning/10 text-warning border-semantic-warning/30' : 'bg-surface text-text-secondary border-border hover:text-text-primary'}`}
                 onClick={() => setIsEditingCheckpoints(!isEditingCheckpoints)}
               >
                 <Flag size={14} />
                 {isEditingCheckpoints ? 'Click para añadir' : 'Checkpoints'}
-              </button>
+              </button>}
               <Button variant="secondary" size="compact" onClick={() => fetchLocations(false)} disabled={refreshing}>
                 <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
               </Button>
@@ -400,10 +408,10 @@ export default function OperationalMapPage() {
         />
 
         <PageErrorBanner message={error} onRetry={() => fetchLocations(true, historyEnabled)} className="mb-6" />
-        {featureLocked && (
+        {false && (
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-primary/30 bg-brand-primary/5 px-4 py-3 text-sm">
             <span>El mapa en vivo y el GPS están disponibles con Pro.</span>
-            <Button variant="outline" onClick={() => navigate('/settings/billing')}>Ver Pro</Button>
+            <Button variant="outline" onClick={() => {}}>Ver Pro</Button>
           </div>
         )}
 
@@ -510,7 +518,7 @@ export default function OperationalMapPage() {
                     <EmptyState icon={Users} title="Sin staff" message="No hay staff activo con ubicación." compact />
                   )}
 
-                  {activeTab === 'checkpoints' && checkpoints.map((c) => {
+                  {checkpointsAllowed && activeTab === 'checkpoints' && checkpoints.map((c) => {
                     const staffInside = getStaffInsideCheckpoint(c);
                     return (
                       <div key={c.id} className="p-4 bg-background border border-border rounded-xl relative overflow-hidden group">
@@ -520,9 +528,9 @@ export default function OperationalMapPage() {
                             <div className="font-bold text-text-primary truncate" title={c.name}>{c.name}</div>
                             <div className="text-xs text-text-secondary mt-0.5">Radio: <span className="font-semibold">{c.radius}m</span></div>
                           </div>
-                          <button onClick={() => deleteCheckpoint(c.id)} className="p-1.5 text-text-muted hover:text-semantic-error hover:bg-semantic-error/10 rounded-lg transition-colors opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+                          {canUpdateCheckpoints && <button onClick={() => deleteCheckpoint(c.id)} className="p-1.5 text-text-muted hover:text-semantic-error hover:bg-semantic-error/10 rounded-lg transition-colors opacity-0 group-hover:opacity-100 focus-within:opacity-100">
                             <Trash2 size={16} />
-                          </button>
+                          </button>}
                         </div>
                         <div className="mt-3 pt-3 border-t border-border-subtle flex flex-col gap-1 text-sm">
                           <span className="font-semibold text-text-primary">Staff adentro: {staffInside.length}</span>
@@ -536,7 +544,7 @@ export default function OperationalMapPage() {
                     )
                   })}
 
-                  {activeTab === 'checkpoints' && checkpoints.length === 0 && (
+                  {checkpointsAllowed && activeTab === 'checkpoints' && checkpoints.length === 0 && (
                     <EmptyState icon={Flag} title="Sin checkpoints" message="Crea uno dando clic en el botón superior de 'Checkpoints'." compact />
                   )}
                 </div>

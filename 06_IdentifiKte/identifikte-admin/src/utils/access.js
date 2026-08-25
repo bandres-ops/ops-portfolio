@@ -81,20 +81,15 @@ export const canUseEventSection = (user, permission) => {
   return Boolean(user?.permissions && hasPermission(user.permissions, permission));
 };
 
-// Cashless/operational tools are Pro and Enterprise. The API remains the source
-// of truth and rejects Standard requests even if a direct URL is used.
-export const canUseCashless = (user, event = null) => {
+// Cashless visibility is an RBAC concern here; commercial access is resolved by
+// the OPERATION_GROUPS entitlement at the route/API boundary.
+export const canUseCashless = (user) => {
   if (!user) return false;
-  // Superadmin can always see everything
   if (user.accessScope === 'superadmin') return true;
-  // For owners/admins: Pro and Enterprise can see the operational section.
-  if (user.accessScope === 'admin' || user.role === 'owner') {
-    const plan = user.orgPlanName?.toLowerCase();
-    return ['pro', 'enterprise'].includes(plan);
-  }
-  // Staff: need explicit cashless.access permission AND the org must be Enterprise
   return (
     hasPermission(user.permissions, 'cashless.access') ||
-    hasPermission(user.permissions, 'event.form.manage')
+    hasPermission(user.permissions, 'event.form.manage') ||
+    user.accessScope === 'admin' ||
+    user.accessScope === 'owner'
   );
 };

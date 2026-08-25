@@ -3,7 +3,7 @@ const router = express.Router();
 const { requireAuth, requireRole } = require('../middleware/auth');
 const apicache = require('apicache');
 const { auditAction } = require('../middleware/audit');
-const { getBranding, updateBranding } = require('../controllers/organizationController');
+const { getFeatureEntitlements, getBranding, updateBranding } = require('../controllers/organizationController');
 const { getOrganizationDashboard, getOrganizationLogs, exportData } = require('../controllers/metricsController');
 const cache = apicache.middleware;
 const { getSettings, updateSettings, verifyDomain, getLogs } = require('../controllers/organizationEmailController');
@@ -17,6 +17,8 @@ const { emergencyControlValidation, emergencyRevokeValidation } = require('../va
 router.use(requireAuth);
 // tenantContext is now applied globally via app.js
 router.use(requireRole('admin', 'superadmin', 'owner', 'saas_owner'));
+
+router.get('/feature-entitlements', getFeatureEntitlements);
 
 router.get('/emergency-controls', getEmergencyControlState);
 router.post('/emergency-controls', (req, _res, next) => { req.body.scope = 'organization'; next(); }, validateRequest(emergencyControlValidation), auditAction({ action: 'activate_emergency_control', entity: 'emergency_control' }), createEmergencyControl);

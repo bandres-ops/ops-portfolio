@@ -80,6 +80,9 @@ const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
   row.fee_percent = billingContext.feePercent;
 
   const mappedEvent = mapPublicEvent(row);
+  mappedEvent.entitlements = {
+    fileUploads: await hasFeature(row.organization_id, row.id, 'FILE_UPLOADS'),
+  };
   mappedEvent.organization = {
     name: row.org_name,
     branding: row.org_branding || {},

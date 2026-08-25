@@ -4,6 +4,7 @@ import ConditionalLogicEditor from './ConditionalLogicEditor';
 import RichTextLabel from './RichTextLabel';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
+import UpgradeCard from '../entitlements/UpgradeCard';
 import {
   getFieldKindLabel,
   normalizeFieldKey,
@@ -65,7 +66,7 @@ const createEditorField = (form, fallbackId) => {
   return base;
 };
 
-export default function FieldEditorModal({ field, allInputFields, onClose, onSave }) {
+export default function FieldEditorModal({ field, allInputFields, onClose, onSave, fileUploadsAllowed = true, advancedFormsAllowed = true }) {
   const [form, setForm] = useState(() => cloneFieldForEditor(field));
   const [error, setError] = useState('');
 
@@ -83,6 +84,14 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (form.type === 'file' && !fileUploadsAllowed) {
+      setError('Los campos de archivo requieren un plan con esta función.');
+      return;
+    }
+    if (!advancedFormsAllowed && (form.logic || form.richText)) {
+      setError('Esta configuración avanzada requiere un plan superior.');
+      return;
+    }
     if (form.type !== 'heading' && form.type !== 'paragraph' && !form.label.trim()) {
       setError('La etiqueta no puede estar vacía');
       return;
@@ -149,7 +158,7 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
                 <select
                   className="w-full px-3 py-2 rounded-lg border border-border bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm disabled:bg-surface-overlay disabled:text-text-tertiary disabled:cursor-not-allowed"
                   value={form.type}
-                  onChange={(e) => setForm({ ...form, type: e.target.value })}
+                  onChange={(e) => { if (e.target.value === 'file' && !fileUploadsAllowed) return; setForm({ ...form, type: e.target.value }); }}
                   disabled={form.system}
                 >
                   <optgroup label="Entrada de datos">
@@ -157,7 +166,7 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
                     <option value="textarea">Texto largo</option>
                     <option value="number">Número</option>
                     <option value="date">Fecha</option>
-                    <option value="file">Subir archivo (Img/PDF)</option>
+                    <option value="file" disabled={!fileUploadsAllowed}>Subir archivo (Img/PDF){!fileUploadsAllowed ? ' · PRO' : ''}</option>
                   </optgroup>
                   <optgroup label="Opciones">
                     <option value="select">Lista desplegable</option>
@@ -169,6 +178,7 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
                     <option value="paragraph">Párrafo de texto</option>
                   </optgroup>
                 </select>
+                {!fileUploadsAllowed && form.type !== 'file' && <UpgradeCard compact title="Campos de archivo" description="Adjuntá comprobantes y documentos en tus formularios con una función premium." />}
               </div>
 
               {!isDisplay && (
@@ -188,7 +198,7 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
             </div>
           )}
 
-          {isDisplay && (
+          {isDisplay && advancedFormsAllowed && (
             <div className="flex flex-col gap-2">
               <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Contenido ({form.type === 'heading' ? 'Encabezado' : 'Párrafo'})</label>
               <RichTextLabel
@@ -198,15 +208,18 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
               />
             </div>
           )}
+          {isDisplay && !advancedFormsAllowed && <UpgradeCard compact title="Contenido enriquecido" description="Encabezados y contenido con formato requieren formularios avanzados." />}
 
           {form.type === 'file' && (
             <div className="flex flex-col gap-2 md:col-span-2">
+              {!fileUploadsAllowed && <UpgradeCard compact title="Campos de archivo" description="Adjuntá comprobantes y documentos en tus formularios con una función premium." />}
               <label className="text-xs font-bold uppercase tracking-wider text-text-secondary">Tipos permitidos (accept)</label>
               <input
                 type="text"
                 className="w-full px-3 py-2 rounded-lg border border-border bg-surface-white text-text-primary focus:outline-none focus:border-brand-primary focus:ring-4 focus:ring-brand-primary/20 text-sm"
                 value={form.accept || ''}
                 onChange={(e) => setForm({ ...form, accept: e.target.value })}
+                disabled={!fileUploadsAllowed}
                 placeholder="Ej: image/*,.pdf"
               />
               <small className="text-xs text-text-muted">Formatos que el navegador dejará seleccionar separados por comas.</small>
@@ -308,13 +321,14 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
             </div>
           )}
 
-          {!form.system && (
+          {!form.system && advancedFormsAllowed && (
             <ConditionalLogicEditor
               logic={form.logic}
               formFields={allInputFields}
               onChange={(logic) => setForm((current) => ({ ...current, logic }))}
             />
           )}
+          {!form.system && !advancedFormsAllowed && <UpgradeCard compact title="Lógica condicional" description="Mostrá campos según las respuestas del asistente con formularios avanzados." />}
 
           <div className="flex flex-col sm:flex-row justify-end gap-3 pt-6 border-t border-border">
             <Button type="button" variant="secondary" onClick={onClose} className="sm:w-auto w-full justify-center">

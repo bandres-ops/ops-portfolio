@@ -48,6 +48,7 @@ import { PageLoader } from '../components/ui/PageLoader';
 import { useOnboarding } from '../context/OnboardingContext';
 import { useFeatureEntitlement } from '../hooks/useFeatureEntitlement';
 import UpgradeCard from '../components/entitlements/UpgradeCard';
+import { FEATURE_CODES } from '../services/featureEntitlementService';
 
 import {
   normalizeSectionedSchema,
@@ -88,8 +89,8 @@ export default function EventFormBuilderPage() {
   const [isDirty, setIsDirty] = useState(false);
   
   const fileInputRef = useRef(null);
-  const { status: fileUploadsStatus, allowed: fileUploadsAllowed, error: fileUploadsError } = useFeatureEntitlement(eventId, 'FILE_UPLOADS');
-  const { status: advancedFormsStatus, allowed: advancedFormsAllowed, error: advancedFormsError } = useFeatureEntitlement(eventId, 'ADVANCED_FORMS');
+  const { status: fileUploadsStatus, allowed: fileUploadsAllowed, error: fileUploadsError } = useFeatureEntitlement(eventId, FEATURE_CODES.FILE_UPLOADS);
+  const { status: advancedFormsStatus, allowed: advancedFormsAllowed, error: advancedFormsError } = useFeatureEntitlement(eventId, FEATURE_CODES.ADVANCED_FORMS);
 
   const fetchSchema = async () => {
     setLoading(true);

@@ -1,6 +1,6 @@
 const db = require('../../config/database');
 const { AppError } = require('../../middleware/errorHandler');
-const { generateInvoice, processPayment } = require('./billingService');
+const { generateInvoice, getOrganizationPayerEmail } = require('./billingService');
 const MercadoPagoBillingAdapter = require('./mercadoPagoAdapter');
 const mpAdapter = new MercadoPagoBillingAdapter();
 
@@ -142,7 +142,10 @@ const changePlan = async (organizationId, newPlanId) => {
       // Find the active subscription again since newSubResult is scoped
       const activeSubQuery = await client.query(`SELECT id FROM subscriptions WHERE organization_id = $1 AND status = 'active'`, [organizationId]);
       // It's a brand new subscription and not a free plan
-      const checkoutRes = await mpAdapter.createSubscriptionCheckout({ id: activeSubQuery.rows[0].id }, newPlan);
+      const checkoutRes = await mpAdapter.createSubscriptionCheckout(
+        { id: activeSubQuery.rows[0].id, payer_email: await getOrganizationPayerEmail(organizationId, client) },
+        newPlan,
+      );
       subscriptionCheckoutUrl = checkoutRes.checkoutUrl;
       
       // Save provider_subscription_id mapping in metadata or similar, but we use external_reference in MP

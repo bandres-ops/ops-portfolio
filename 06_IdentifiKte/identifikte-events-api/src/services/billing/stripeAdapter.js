@@ -1,5 +1,11 @@
 const GatewayAdapter = require('./gatewayAdapter');
-const { v4: uuidv4 } = require('uuid');
+const { AppError } = require('../../middleware/errorHandler');
+
+const stripeNotActive = () => new AppError(
+  'Stripe no está activo. El billing productivo utiliza Mercado Pago.',
+  501,
+  'STRIPE_NOT_ACTIVE'
+);
 
 class StripeAdapter extends GatewayAdapter {
   constructor(config = {}) {
@@ -8,25 +14,19 @@ class StripeAdapter extends GatewayAdapter {
   }
 
   async charge(amount, currency, paymentMethodDetails, billingDetails) {
-    console.log(`[Stripe] Attempted to charge but gateway is disabled.`);
-    return {
-      success: false,
-      status: 'failed',
-      error: 'Stripe payments are currently disabled for this region. Please use MercadoPago.',
-    };
+    throw stripeNotActive();
+  }
+
+  async createCheckout() {
+    throw new AppError('Stripe checkout está deshabilitado; use Mercado Pago.', 501, 'CHECKOUT_NOT_SUPPORTED');
   }
 
   async refund(transactionId, amount) {
-    console.log(`[Stripe Stub] Refunding ${amount} for tx ${transactionId}`);
-    return {
-      success: true,
-      refundId: `re_${uuidv4()}`,
-      status: 'success',
-    };
+    throw stripeNotActive();
   }
 
   async getStatus(transactionId) {
-    return 'success';
+    throw stripeNotActive();
   }
 }
 

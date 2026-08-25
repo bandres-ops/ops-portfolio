@@ -60,9 +60,14 @@ class MercadoPagoSaaSAdapter {
     // Si no tenemos el preapprovalPlanId creado previamente (en entorno de desarrollo),
     // creamos uno al vuelo, o usamos checkout normal. Aquí usaremos /preapproval.
     
+    const payerEmail = String(organization.billing_email || organization.owner_email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payerEmail)) {
+      throw new AppError('No hay un email de facturación válido para iniciar el checkout.', 400, 'PAYER_EMAIL_REQUIRED');
+    }
+
     const payload = {
       preapproval_plan_id: preapprovalPlanId,
-      payer_email: organization.billing_email || 'test_user@testuser.com',
+      payer_email: payerEmail,
       back_url: `${FRONTEND_URL}/settings/billing/success`,
       reason: `Suscripción ${plan.name} - ${organization.name}`,
       external_reference: organization.id

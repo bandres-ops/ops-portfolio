@@ -399,6 +399,13 @@ const markPaidBodySchema = z
   })
   .strict();
 
+const refundBodySchema = z
+  .object({
+    reason: z.string().trim().min(5).max(1000),
+    confirm: z.literal(true),
+  })
+  .strict();
+
 const emergencyControlBodySchema = z.object({
   scope: z.enum(['global', 'organization', 'event']).optional(),
   organizationId: z.string().uuid().optional().nullable(),
@@ -605,6 +612,10 @@ module.exports = {
   markPaidValidation: {
     params: registrationActionParamsSchema,
     body: markPaidBodySchema,
+  },
+  refundRegistrationValidation: {
+    params: registrationActionParamsSchema,
+    body: refundBodySchema,
   },
   createManualRegistrationValidation: {
     params: eventIdParamsSchema,

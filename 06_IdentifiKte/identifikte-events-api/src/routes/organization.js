@@ -58,7 +58,7 @@ router.post('/branding/upload-logo', uploadMiddleware.single('file'), validateMa
 });
 
 router.get('/email/settings', getSettings);
-router.put('/email/settings', auditAction({ action: 'update_email_settings', entity: 'organization' }), updateSettings);
+router.put('/email/settings', checkPlanFeature('ADVANCED_BRANDING'), auditAction({ action: 'update_email_settings', entity: 'organization' }), updateSettings);
 router.post('/email/verify-domain', verifyDomain);
 router.get('/email/logs', getLogs);
 

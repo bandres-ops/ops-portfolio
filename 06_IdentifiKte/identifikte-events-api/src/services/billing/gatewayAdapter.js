@@ -19,6 +19,17 @@ class GatewayAdapter {
   }
 
   /**
+   * Create a hosted checkout for an invoice. The invoice is not paid until
+   * the provider webhook confirms the resulting payment.
+   * @param {object} invoice
+   * @param {object} context
+   * @returns {Promise<object>} { checkoutUrl: string, preferenceId: string }
+   */
+  async createCheckout(invoice, context = {}) {
+    throw new Error('Method not implemented');
+  }
+
+  /**
    * Create a recurring subscription checkout (e.g., MP Preapproval).
    * @param {object} subscription - The internal subscription object.
    * @param {object} plan - The plan object.

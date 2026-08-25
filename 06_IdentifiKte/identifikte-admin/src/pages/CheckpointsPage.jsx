@@ -13,6 +13,7 @@ import { PageLoader } from '../components/ui/PageLoader';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import api from '../services/api';
+import { FEATURE_CODES } from '../services/featureEntitlementService';
 import { hasPermission } from '../utils/access';
 
 const emptyForm = { id: '', name: '', description: '', lat: '', lng: '', radius: '50' };
@@ -88,5 +89,5 @@ function CheckpointsContent({ eventId }) {
 
 export default function CheckpointsPage() {
   const { eventId } = useParams();
-  return <FeatureGate eventId={eventId} feature="CHECKPOINTS" title="Checkpoints" description="Definí puntos de control geográficos para supervisar la operación de tu evento." icon={Flag}><CheckpointsContent eventId={eventId} /></FeatureGate>;
+  return <FeatureGate eventId={eventId} feature={FEATURE_CODES.CHECKPOINTS} title="Checkpoints" description="Definí puntos de control geográficos para supervisar la operación de tu evento." icon={Flag}><CheckpointsContent eventId={eventId} /></FeatureGate>;
 }

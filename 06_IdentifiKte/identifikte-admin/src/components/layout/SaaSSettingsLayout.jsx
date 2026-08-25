@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
-import { Settings, CreditCard, Palette, Mail, Activity, Users } from 'lucide-react';
+import { Settings, CreditCard, Palette, Mail, Activity, Users, AlertTriangle } from 'lucide-react';
 import OrgBillingSection from '../../pages/settings/OrgBillingSection';
 import OrgIdentitySection from '../../pages/settings/OrgIdentitySection';
 import OrgDomainSection from '../../pages/settings/OrgDomainSection';
+import EmergencyControlsSection from '../settings/EmergencyControlsSection';
 import { Badge } from '../ui/Badge';
 import { useAuth } from '../../context/AuthContext';
 
@@ -12,7 +13,8 @@ const SECTIONS = [
   { id: 'summary', label: 'Resumen', icon: Activity, path: '/settings' },
   { id: 'billing', label: 'Suscripción y pagos', icon: CreditCard, path: '/settings/billing' },
   { id: 'identity', label: 'Identidad visual', icon: Palette, path: '/settings/identity' },
-  { id: 'domain', label: 'Dominios y correos', icon: Mail, path: '/settings/domain' }
+  { id: 'domain', label: 'Dominios y correos', icon: Mail, path: '/settings/domain' },
+  { id: 'emergency', label: 'Seguridad operativa', icon: AlertTriangle, path: '/settings/emergency' }
 ];
 
 export default function SaaSSettingsLayout() {
@@ -26,7 +28,8 @@ export default function SaaSSettingsLayout() {
     summary: useRef(null),
     billing: useRef(null),
     identity: useRef(null),
-    domain: useRef(null)
+    domain: useRef(null),
+    emergency: useRef(null)
   };
 
 
@@ -36,6 +39,7 @@ export default function SaaSSettingsLayout() {
     if (location.pathname.includes('billing')) target = 'billing';
     else if (location.pathname.includes('identity')) target = 'identity';
     else if (location.pathname.includes('domain')) target = 'domain';
+    else if (location.pathname.includes('emergency')) target = 'emergency';
 
     if (sectionRefs[target]?.current) {
       // Small timeout to allow children to mount
@@ -174,6 +178,16 @@ export default function SaaSSettingsLayout() {
                     <p className="text-sm text-text-secondary mt-1">Configurá remitentes personalizados y dominios de marca blanca.</p>
                   </div>
                   <OrgDomainSection />
+                </section>
+
+                <hr className="border-border/50" />
+
+                <section id="emergency" ref={sectionRefs.emergency} className="scroll-mt-8">
+                  <div className="mb-6">
+                    <h2 className="text-2xl font-bold text-text-primary tracking-tight">Seguridad operativa</h2>
+                    <p className="text-sm text-text-secondary mt-1">Pausá acciones concretas de la organización ante una situación excepcional.</p>
+                  </div>
+                  <EmergencyControlsSection scope="organization" title="Controles de emergencia · Organización" description="Estas acciones afectan las operaciones de toda tu organización." />
                 </section>
 
               </div>

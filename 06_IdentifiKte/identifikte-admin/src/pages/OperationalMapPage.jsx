@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import L from 'leaflet';
 import 'leaflet.markercluster';
 import 'leaflet.markercluster/dist/MarkerCluster.css';
 import 'leaflet.markercluster/dist/MarkerCluster.Default.css';
-import { MapPin, RefreshCw, Wifi, WifiOff, Clock3, Users, Navigation, Route, Flag, Trash2, Edit3, Maximize } from 'lucide-react';
+import { MapPin, RefreshCw, Wifi, WifiOff, Clock3, Users, Navigation, Route, Flag, Trash2, Edit3, Maximize, Plus } from 'lucide-react';
 
 import { EmptyState } from '../components/ui/EmptyState';
 import { Sidebar } from '../components/layout/Sidebar';
@@ -22,6 +22,8 @@ import { PageLoader } from '../components/ui/PageLoader';
 import { MapSearch } from '../components/ui/MapSearch';
 import { PageHeader } from '../components/ui/PageHeader';
 import { StatStrip } from '../components/ui/StatStrip';
+import UpgradeCard from '../components/entitlements/UpgradeCard';
+import CheckpointEditorDialog from '../components/checkpoints/CheckpointEditorDialog';
 
 import 'leaflet/dist/leaflet.css';
 import {
@@ -41,9 +43,10 @@ import {
 
 export default function OperationalMapPage() {
   const { eventId } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const toast = useToast();
   const { user } = useAuth();
-  const { status: checkpointsStatus, allowed: checkpointsAllowed } = useFeatureEntitlement(eventId, FEATURE_CODES.CHECKPOINTS);
+  const { status: checkpointsStatus, allowed: checkpointsAllowed, retry: retryCheckpoints } = useFeatureEntitlement(eventId, FEATURE_CODES.CHECKPOINTS);
   const canUpdateCheckpoints = hasPermission(user?.permissions, 'location.update');
   
   const mapRef = useRef(null);
@@ -57,20 +60,25 @@ export default function OperationalMapPage() {
   const [locations, setLocations] = useState([]);
   const [routePoints, setRoutePoints] = useState([]);
   const [checkpoints, setCheckpoints] = useState([]);
-  const [isEditingCheckpoints, setIsEditingCheckpoints] = useState(false);
-  const [activeTab, setActiveTab] = useState('staff');
-  const isEditingRef = useRef(isEditingCheckpoints);
+  const [editor, setEditor] = useState(null);
+  const [activeTab, setActiveTab] = useState(searchParams.get('tab') === 'checkpoints' ? 'checkpoints' : 'staff');
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [savingCheckpoints, setSavingCheckpoints] = useState(false);
   const [error, setError] = useState('');
   const [connected, setConnected] = useState(false);
   const [historyEnabled, setHistoryEnabled] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
 
   useEffect(() => {
-    isEditingRef.current = isEditingCheckpoints;
-  }, [isEditingCheckpoints]);
+    setActiveTab(searchParams.get('tab') === 'checkpoints' ? 'checkpoints' : 'staff');
+  }, [searchParams]);
+
+  const selectTab = (tab) => {
+    setActiveTab(tab);
+    setSearchParams(tab === 'checkpoints' ? { tab: 'checkpoints' } : {});
+  };
 
   const handleMapSearch = useCallback((lat, lon) => {
     if (mapInstanceRef.current) {
@@ -183,37 +191,43 @@ export default function OperationalMapPage() {
   }, []);
 
   const saveCheckpoints = async (newCheckpoints) => {
+    setSavingCheckpoints(true);
     try {
       await api.patch(`/api/events/${eventId}/settings/checkpoints`, { checkpoints: newCheckpoints });
       setCheckpoints(newCheckpoints);
       toast.success('Checkpoints guardados exitosamente');
+      return true;
     } catch (err) {
       toast.error('Error guardando checkpoints');
+      return false;
+    } finally {
+      setSavingCheckpoints(false);
     }
   };
-
-  const handleMapClick = useCallback((e) => {
-    if (!isEditingRef.current) return;
-    
-    const name = window.prompt('Ingresa el nombre del punto de control:');
-    if (!name) return;
-    
-    const radiusStr = window.prompt('Ingresa el radio de alerta en metros:', '50');
-    const radius = Number(radiusStr) || 50;
-
-    const newCheckpoint = { id: crypto.randomUUID(), name, lat: e.latlng.lat, lng: e.latlng.lng, radius };
-
-    setCheckpoints(prev => {
-      const next = [...prev, newCheckpoint];
-      saveCheckpoints(next);
-      return next; 
-    });
-  }, [eventId]);
 
   const deleteCheckpoint = (id) => {
     if (!window.confirm('¿Eliminar este punto de control?')) return;
     const next = checkpoints.filter(c => c.id !== id);
     saveCheckpoints(next);
+  };
+
+  const handleCheckpointSubmit = async (event) => {
+    event.preventDefault();
+    if (!editor || !canUpdateCheckpoints) return;
+
+    const lat = Number(editor.lat);
+    const lng = Number(editor.lng);
+    const radius = Number(editor.radius);
+    if (!editor.name?.trim() || !Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180 || !Number.isFinite(radius) || radius <= 0) {
+      toast.error('Completá un nombre, coordenadas válidas y un radio mayor a cero.');
+      return;
+    }
+
+    const normalized = { ...editor, name: editor.name.trim(), description: editor.description?.trim() || '', lat, lng, radius };
+    const next = editor.id
+      ? checkpoints.map((checkpoint) => checkpoint.id === editor.id ? normalized : checkpoint)
+      : [...checkpoints, { ...normalized, id: crypto.randomUUID() }];
+    if (await saveCheckpoints(next)) setEditor(null);
   };
 
   const toggleFullscreen = () => {
@@ -266,8 +280,6 @@ export default function OperationalMapPage() {
     routeLayerRef.current = routes;
     checkpointLayerRef.current = checks;
 
-    map.on('click', (e) => handleMapClick(e));
-
     return () => {
       map.remove();
       mapInstanceRef.current = null;
@@ -275,7 +287,7 @@ export default function OperationalMapPage() {
       routeLayerRef.current = null;
       checkpointLayerRef.current = null;
     };
-  }, [handleMapClick]);
+  }, []);
 
   useEffect(() => {
     const map = mapInstanceRef.current;
@@ -394,12 +406,16 @@ export default function OperationalMapPage() {
                 Historial
               </button>}
               {checkpointsAllowed && <button
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider border transition-colors ${isEditingCheckpoints ? 'bg-semantic-warning/10 text-warning border-semantic-warning/30' : 'bg-surface text-text-secondary border-border hover:text-text-primary'}`}
-                onClick={() => setIsEditingCheckpoints(!isEditingCheckpoints)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider border transition-colors bg-surface text-text-secondary border-border hover:text-text-primary"
+                onClick={() => selectTab('checkpoints')}
               >
                 <Flag size={14} />
-                {isEditingCheckpoints ? 'Click para añadir' : 'Checkpoints'}
+                Checkpoints
               </button>}
+              {checkpointsAllowed && canUpdateCheckpoints && activeTab === 'checkpoints' && <Button variant="primary" size="compact" onClick={() => setEditor({ id: '', name: '', description: '', lat: '', lng: '', radius: '50' })}>
+                <Plus size={14} />
+                Nuevo checkpoint
+              </Button>}
               <Button variant="secondary" size="compact" onClick={() => fetchLocations(false)} disabled={refreshing}>
                 <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
               </Button>
@@ -449,7 +465,7 @@ export default function OperationalMapPage() {
             </div>
 
             <div className="relative h-[650px] w-full z-0">
-              <div ref={mapRef} className="absolute inset-0 z-0" style={{ cursor: isEditingCheckpoints ? 'crosshair' : 'grab' }} />
+              <div ref={mapRef} className="absolute inset-0 z-0" style={{ cursor: 'grab' }} />
             </div>
             
             {historyEnabled && (
@@ -463,21 +479,25 @@ export default function OperationalMapPage() {
           <div className="flex flex-col h-[650px] bg-surface border border-border rounded-xl overflow-hidden shadow-sm">
             <div className="flex border-b border-border-subtle shrink-0">
               <button 
-                onClick={() => setActiveTab('staff')}
+                onClick={() => selectTab('staff')}
                 className={`flex-1 px-4 py-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'staff' ? 'text-brand-primary border-brand-green' : 'text-text-secondary border-transparent hover:bg-surface-hover hover:text-text-primary'}`}
               >
                 Staff Activo
               </button>
               <button 
-                onClick={() => setActiveTab('checkpoints')}
+                onClick={() => selectTab('checkpoints')}
                 className={`flex-1 px-4 py-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'checkpoints' ? 'text-brand-primary border-brand-green' : 'text-text-secondary border-transparent hover:bg-surface-hover hover:text-text-primary'}`}
               >
                 Checkpoints
               </button>
             </div>
 
-            {loading ? (
+            {loading || checkpointsStatus === 'loading' ? (
               <div className="p-8 flex justify-center"><PageLoader /></div>
+            ) : checkpointsStatus === 'error' ? (
+              <div className="p-4"><PageErrorBanner message="No pudimos verificar el acceso a checkpoints." onRetry={retryCheckpoints} /></div>
+            ) : !checkpointsAllowed && activeTab === 'checkpoints' ? (
+              <div className="p-4"><UpgradeCard compact title="Checkpoints" description="Definí puntos de control geográficos para supervisar la operación de tu evento." icon={Flag} /></div>
             ) : (
               <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
                 <div className="flex flex-col gap-3">
@@ -528,9 +548,14 @@ export default function OperationalMapPage() {
                             <div className="font-bold text-text-primary truncate" title={c.name}>{c.name}</div>
                             <div className="text-xs text-text-secondary mt-0.5">Radio: <span className="font-semibold">{c.radius}m</span></div>
                           </div>
-                          {canUpdateCheckpoints && <button onClick={() => deleteCheckpoint(c.id)} className="p-1.5 text-text-muted hover:text-semantic-error hover:bg-semantic-error/10 rounded-lg transition-colors opacity-0 group-hover:opacity-100 focus-within:opacity-100">
-                            <Trash2 size={16} />
-                          </button>}
+                          {canUpdateCheckpoints && <div className="flex gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+                            <button aria-label={`Editar ${c.name}`} onClick={() => setEditor({ ...c, lat: String(c.lat), lng: String(c.lng), radius: String(c.radius) })} className="p-1.5 text-text-muted hover:text-text-primary hover:bg-surface-hover rounded-lg transition-colors">
+                              <Edit3 size={16} />
+                            </button>
+                            <button aria-label={`Eliminar ${c.name}`} onClick={() => deleteCheckpoint(c.id)} className="p-1.5 text-text-muted hover:text-semantic-error hover:bg-semantic-error/10 rounded-lg transition-colors">
+                              <Trash2 size={16} />
+                            </button>
+                          </div>}
                         </div>
                         <div className="mt-3 pt-3 border-t border-border-subtle flex flex-col gap-1 text-sm">
                           <span className="font-semibold text-text-primary">Staff adentro: {staffInside.length}</span>
@@ -552,6 +577,7 @@ export default function OperationalMapPage() {
             )}
           </div>
         </div>
+        <CheckpointEditorDialog checkpoint={editor} saving={savingCheckpoints} onClose={() => setEditor(null)} onChange={setEditor} onSubmit={handleCheckpointSubmit} />
       </main>
     </div>
   );

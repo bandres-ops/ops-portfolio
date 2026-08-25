@@ -264,6 +264,48 @@ const fetchPayment = async (paymentId, tenantToken = null) => {
   return data;
 };
 
+const createFullRefund = async ({ paymentId, tenantToken, idempotencyKey }) => {
+  const accessToken = tenantToken || ensureMercadoPagoConfig();
+  const normalizedPaymentId = String(paymentId || '').trim();
+  const normalizedIdempotencyKey = String(idempotencyKey || '').trim();
+
+  if (!normalizedPaymentId) {
+    throw new AppError('paymentId es requerido para solicitar el reembolso', 400, 'PAYMENT_ID_REQUIRED');
+  }
+  if (!normalizedIdempotencyKey) {
+    throw new AppError('La solicitud de reembolso no tiene una clave de idempotencia', 500, 'REFUND_IDEMPOTENCY_REQUIRED');
+  }
+
+  if (process.env.NODE_ENV === 'test') {
+    return { id: `test_refund_${normalizedPaymentId}`, payment_id: normalizedPaymentId, amount: null };
+  }
+
+  const response = await fetchWithTimeout(
+    `${MP_API_BASE_URL}/v1/payments/${encodeURIComponent(normalizedPaymentId)}/refunds`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+        'X-Idempotency-Key': normalizedIdempotencyKey,
+      },
+      body: JSON.stringify({}),
+    }
+  );
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new AppError(
+      data?.message || data?.error || 'Mercado Pago rechazó el reembolso',
+      502,
+      'MERCADOPAGO_REFUND_ERROR',
+      { providerStatus: response.status }
+    );
+  }
+
+  return data;
+};
+
 const mapMercadoPagoStatus = (status) => {
   switch (String(status || '').toLowerCase()) {
     case 'approved':
@@ -352,6 +394,7 @@ module.exports = {
   createCheckoutPreference,
   createWalletTopupPreference,
   fetchPayment,
+  createFullRefund,
   mapMercadoPagoStatus,
   getPaymentReferenceId,
   normalizeAmount,

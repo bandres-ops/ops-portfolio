@@ -1,4 +1,17 @@
 const db = require('../../config/database');
+const { mergePlanLimits } = require('./featureEntitlementService');
+
+const CANONICAL_PLAN_ALIASES = Object.freeze({
+  standard: new Set(['standard', 'starter']),
+  pro: new Set(['pro', 'professional', 'legacy_pro']),
+  enterprise: new Set(['enterprise']),
+});
+
+const normalizePlanCode = (value) => {
+  const normalized = String(value || '').trim().toLowerCase();
+  return Object.entries(CANONICAL_PLAN_ALIASES)
+    .find(([, aliases]) => aliases.has(normalized))?.[0] || normalized || null;
+};
 
 /**
  * Resuelve el contexto de facturación y plan para un evento específico.
@@ -57,14 +70,14 @@ async function resolveEventBillingContext(eventId) {
   let effectivePlanCode = row.base_plan_code;
   let effectiveBillingMode = row.base_billing_mode;
   let effectiveAllowsFreeEvents = row.base_allows_free_events;
-  let effectiveLimits = row.base_limits || {};
+  let effectiveLimits = mergePlanLimits(row.base_limits);
 
   // Override con Suscripción (si existe)
   if (row.sub_plan_code) {
     effectivePlanCode = row.sub_plan_code;
     effectiveBillingMode = row.sub_billing_mode;
     effectiveAllowsFreeEvents = row.sub_allows_free_events;
-    effectiveLimits = row.sub_limits || {};
+    effectiveLimits = mergePlanLimits(effectiveLimits, row.sub_limits);
   }
 
   // Override con Entitlement por Evento (si existe)
@@ -72,17 +85,17 @@ async function resolveEventBillingContext(eventId) {
     effectivePlanCode = row.ent_plan_code;
     effectiveBillingMode = row.ent_billing_mode;
     effectiveAllowsFreeEvents = row.ent_allows_free_events;
-    effectiveLimits = row.ent_limits || {};
+    effectiveLimits = mergePlanLimits(effectiveLimits, row.ent_limits);
   }
 
   // Fallbacks de seguridad
-  effectiveLimits = { ...effectiveLimits, ...(row.org_plan_overrides || {}) };
+  effectiveLimits = mergePlanLimits(effectiveLimits, row.org_plan_overrides);
   effectiveAllowsFreeEvents = effectiveLimits.allows_free_events ?? effectiveAllowsFreeEvents;
   const feeValue = effectiveLimits.marketplace_fee_percent;
   const feePercent = feeValue === null || feeValue === undefined ? null : parseFloat(feeValue);
 
   return {
-    planCode: effectivePlanCode,
+    planCode: normalizePlanCode(effectivePlanCode),
     billingMode: effectiveBillingMode,
     feePercent: feePercent,
     allowsFreeEvents: !!effectiveAllowsFreeEvents,
@@ -125,22 +138,22 @@ async function resolveOrganizationBillingContext(organizationId) {
   let effectivePlanCode = row.base_plan_code;
   let effectiveBillingMode = row.base_billing_mode;
   let effectiveAllowsFreeEvents = row.base_allows_free_events;
-  let effectiveLimits = row.base_limits || {};
+  let effectiveLimits = mergePlanLimits(row.base_limits);
 
   if (row.sub_plan_code) {
     effectivePlanCode = row.sub_plan_code;
     effectiveBillingMode = row.sub_billing_mode;
     effectiveAllowsFreeEvents = row.sub_allows_free_events;
-    effectiveLimits = row.sub_limits || {};
+    effectiveLimits = mergePlanLimits(effectiveLimits, row.sub_limits);
   }
 
-  effectiveLimits = { ...effectiveLimits, ...(row.org_plan_overrides || {}) };
+  effectiveLimits = mergePlanLimits(effectiveLimits, row.org_plan_overrides);
   effectiveAllowsFreeEvents = effectiveLimits.allows_free_events ?? effectiveAllowsFreeEvents;
   const feeValue = effectiveLimits.marketplace_fee_percent;
   const feePercent = feeValue === null || feeValue === undefined ? null : parseFloat(feeValue);
 
   return {
-    planCode: effectivePlanCode,
+    planCode: normalizePlanCode(effectivePlanCode),
     billingMode: effectiveBillingMode,
     feePercent: feePercent,
     allowsFreeEvents: !!effectiveAllowsFreeEvents,
@@ -150,5 +163,6 @@ async function resolveOrganizationBillingContext(organizationId) {
 
 module.exports = {
   resolveEventBillingContext,
-  resolveOrganizationBillingContext
+  resolveOrganizationBillingContext,
+  normalizePlanCode
 };

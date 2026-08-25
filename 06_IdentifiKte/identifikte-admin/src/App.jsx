@@ -21,7 +21,6 @@ const AdvancedAnalyticsPage = lazy(() => import('./pages/AdvancedAnalyticsPage')
 const EventFormBuilderPage = lazy(() => import('./pages/EventFormBuilderPage'));
 const StaffManagementPage = lazy(() => import('./pages/StaffManagementPage'));
 const LiveMapRoute = lazy(() => import('./components/entitlements/LiveMapRoute'));
-const CheckpointsPage = lazy(() => import('./pages/CheckpointsPage'));
 const StaffScannerPage = lazy(() => import('./pages/StaffScannerPage'));
 const PublicEventPage = lazy(() => import('./pages/PublicEventPage'));
 const ConfigurationPage = lazy(() => import('./pages/ConfigurationPage'));
@@ -70,6 +69,11 @@ function ProtectedRoute({ children, scope, permissions = [], requireStaffSession
   }
 
   return children;
+}
+
+function LegacyCheckpointsRedirect() {
+  const { eventId } = useParams();
+  return <Navigate to={`/event/${eventId}/map?tab=checkpoints`} replace />;
 }
 
 function NoAccessScreen() {
@@ -174,7 +178,7 @@ function AppRoutes() {
         <Route
           path="/settings"
           element={(
-            <ProtectedRoute scope={['superadmin', 'admin']}>
+            <ProtectedRoute scope={['superadmin', 'admin', 'owner']}>
               <SaaSSettingsLayout />
             </ProtectedRoute>
           )}
@@ -184,6 +188,7 @@ function AppRoutes() {
           <Route path="billing" element={null} />
           <Route path="identity" element={null} />
           <Route path="domain" element={null} />
+          <Route path="emergency" element={null} />
         </Route>
         <Route
           path="/superadmin/users"
@@ -213,7 +218,7 @@ function AppRoutes() {
         <Route
           path="/superadmin/configuration"
           element={(
-            <ProtectedRoute scope="superadmin">
+            <ProtectedRoute scope={['superadmin', 'saas_owner']}>
               <SaaSSuperAdminConfigurationPage />
             </ProtectedRoute>
           )}
@@ -305,7 +310,7 @@ function AppRoutes() {
         />
         <Route
           path="/event/:eventId/checkpoints"
-          element={<ProtectedRoute permissions={['location.read']}><CheckpointsPage /></ProtectedRoute>}
+          element={<LegacyCheckpointsRedirect />}
         />
         <Route
           path="/event/:eventId/settings"

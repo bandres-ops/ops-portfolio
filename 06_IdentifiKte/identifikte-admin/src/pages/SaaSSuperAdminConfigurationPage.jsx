@@ -8,6 +8,7 @@ import api from '../services/api';
 import { Skeleton } from '../components/ui/Skeleton';
 import { CreditCard, Mail, Settings } from 'lucide-react';
 import { BrandLogo } from '../components/ui/BrandLogo';
+import EmergencyControlsSection from '../components/settings/EmergencyControlsSection';
 
 export default function SaaSSuperAdminConfigurationPage() {
   const toast = useToast();
@@ -245,6 +246,12 @@ export default function SaaSSuperAdminConfigurationPage() {
               </Button>
             </div>
           </form>
+
+          <EmergencyControlsSection
+            scope="global"
+            title="Controles de emergencia · Global"
+            description="Pausá acciones concretas de la plataforma. Estos controles no eliminan datos ni detienen el API."
+          />
 
         </div>
       </main>

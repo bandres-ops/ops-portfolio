@@ -61,13 +61,14 @@ const getPayments = async (req, res, next) => {
 
 const processPayment = async (req, res, next) => {
   try {
-    const { invoiceId, provider, paymentMethodDetails } = req.body;
+    const { invoiceId, provider } = req.body;
+    const { organizationId } = tenantStore.getStore();
     
     if (!invoiceId) {
       throw new AppError('invoiceId es requerido', 400);
     }
 
-    const result = await billingService.processPayment({ invoiceId, provider, paymentMethodDetails });
+    const result = await billingService.processPayment({ organizationId, invoiceId, provider });
     res.json({ success: true, data: result });
   } catch (error) {
     next(error);

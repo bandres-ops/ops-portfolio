@@ -52,10 +52,17 @@ const FEATURE_LIMIT_KEYS = Object.freeze({
   CUSTOM_INTEGRATIONS: ['allows_custom_integrations'],
 });
 
+const mergePlanLimits = (...limitSets) => limitSets.reduce(
+  (merged, limits) => ({ ...merged, ...(limits || {}) }),
+  {}
+);
+
 const resolveLimits = async (organizationId, eventId = null, client = db) => {
   const result = await client.query(`
-    SELECT COALESCE(event_plan.limits, sub_plan.limits, base_plan.limits)
-             || COALESCE(o.plan_overrides, '{}'::jsonb) AS limits
+    SELECT base_plan.limits AS base_limits,
+           sub_plan.limits AS subscription_limits,
+           event_plan.limits AS event_limits,
+           o.plan_overrides AS organization_overrides
     FROM organizations o
     JOIN plans base_plan ON o.active_plan_id = base_plan.id
     LEFT JOIN subscriptions sub ON sub.organization_id = o.id AND sub.status = 'active'
@@ -73,7 +80,14 @@ const resolveLimits = async (organizationId, eventId = null, client = db) => {
   if (result.rows.length === 0) {
     throw new AppError('Organización no encontrada o sin plan', 404);
   }
-  return result.rows[0].limits || {};
+  const row = result.rows[0];
+  return mergePlanLimits(
+    row.base_limits,
+    row.subscription_limits,
+    row.event_limits,
+    row.organization_overrides,
+    row.limits
+  );
 };
 
 const hasFeatureFromLimits = (limits, featureCode) => {
@@ -111,6 +125,7 @@ const requireFeature = (featureCode, options = {}) => async (req, res, next) => 
 
 module.exports = {
   FEATURE_CODES,
+  mergePlanLimits,
   resolveLimits,
   hasFeature,
   hasFeatureFromLimits,

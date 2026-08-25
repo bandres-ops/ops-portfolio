@@ -1,35 +1,105 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import api from '../../services/api';
 import { Button } from '../ui/Button';
 
-const initialFlags = { pauseSales: false, pauseRegistrations: false, pauseManualOperations: false };
+const initialFlags = { pauseCheckouts: false, pauseSales: false, pauseRegistrations: false, pauseManualOperations: false };
 
-export default function EmergencyControlsSection({ eventId }) {
+const scopeConfig = {
+  event: {
+    get: (eventId) => `/api/events/${eventId}/emergency-control`,
+    create: (eventId) => `/api/events/${eventId}/emergency-control`,
+    revoke: (eventId, id) => `/api/events/${eventId}/emergency-control/${id}/revoke`,
+    label: 'Evento',
+  },
+  organization: {
+    get: () => '/api/organization/emergency-controls',
+    create: () => '/api/organization/emergency-controls',
+    revoke: (_eventId, id) => `/api/organization/emergency-controls/${id}/revoke`,
+    label: 'Organización',
+  },
+  global: {
+    get: () => '/api/superadmin/emergency-controls',
+    create: () => '/api/superadmin/emergency-controls',
+    revoke: (_eventId, id) => `/api/superadmin/emergency-controls/${id}/revoke`,
+    label: 'Global',
+  },
+};
+
+const flagLabels = [
+  ['pauseCheckouts', 'Pausar nuevos checkouts'],
+  ['pauseSales', 'Pausar nuevas ventas'],
+  ['pauseRegistrations', 'Pausar inscripciones'],
+  ['pauseManualOperations', 'Pausar operaciones manuales'],
+];
+
+const formatDate = (value) => value ? new Date(value).toLocaleString('es-AR') : 'Registrado';
+const toSnakeCase = (value) => value.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+
+export default function EmergencyControlsSection({ eventId, scope = 'event', title, description }) {
+  const config = scopeConfig[scope] || scopeConfig.event;
   const [state, setState] = useState(null);
   const [flags, setFlags] = useState(initialFlags);
   const [reason, setReason] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const load = async () => { try { const response = await api.get(`/api/events/${eventId}/emergency-control`); setState(response.data.data); } catch (err) { setError(err?.response?.data?.error?.message || 'No pudimos cargar el estado operativo.'); } };
-  useEffect(() => { void load(); }, [eventId]);
-  const active = state?.controls?.find((control) => control.active && control.scope === 'event');
+
+  const load = useCallback(async () => {
+    try {
+      setError('');
+      const response = await api.get(config.get(eventId));
+      setState(response.data.data);
+    } catch (err) {
+      setError(err?.response?.data?.error?.message || 'No pudimos cargar el estado operativo.');
+    }
+  }, [config, eventId]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const active = useMemo(() => (state?.controls || []).find((control) => control.active && control.scope === scope), [scope, state]);
+  const effectiveControls = state?.controls || [];
+
   const submit = async (event) => {
     event.preventDefault();
-    if (reason.trim().length < 5 || !Object.values(flags).some(Boolean)) { setError('Seleccioná una acción y explicá el motivo (mínimo 5 caracteres).'); return; }
-    setLoading(true); setError('');
-    try { await api.post(`/api/events/${eventId}/emergency-control`, { ...flags, pauseCheckouts: flags.pauseSales, reason: reason.trim(), confirm: true }); setReason(''); setFlags(initialFlags); await load(); } catch (err) { setError(err?.response?.data?.error?.message || 'No pudimos activar el control.'); } finally { setLoading(false); }
+    if (reason.trim().length < 5 || !Object.values(flags).some(Boolean)) {
+      setError('Seleccioná una acción y explicá el motivo (mínimo 5 caracteres).');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      await api.post(config.create(eventId), { ...flags, ...(scope === 'global' ? { scope: 'global' } : {}), reason: reason.trim(), confirm: true });
+      setReason('');
+      setFlags(initialFlags);
+      await load();
+    } catch (err) {
+      setError(err?.response?.data?.error?.message || 'No pudimos activar el control.');
+    } finally {
+      setLoading(false);
+    }
   };
+
   const revoke = async () => {
     const revokeReason = window.prompt('Motivo para revertir el control (mínimo 5 caracteres):', 'Operación normal restablecida');
     if (!revokeReason || revokeReason.trim().length < 5 || !active) return;
-    setLoading(true); setError('');
-    try { await api.post(`/api/events/${eventId}/emergency-control/${active.id}/revoke`, { reason: revokeReason.trim(), confirm: true }); await load(); } catch (err) { setError(err?.response?.data?.error?.message || 'No pudimos revertir el control.'); } finally { setLoading(false); }
+    setLoading(true);
+    setError('');
+    try {
+      await api.post(config.revoke(eventId, active.id), { reason: revokeReason.trim(), confirm: true });
+      await load();
+    } catch (err) {
+      setError(err?.response?.data?.error?.message || 'No pudimos revertir el control.');
+    } finally {
+      setLoading(false);
+    }
   };
-  return <section className="mt-8 rounded-xl border border-semantic-warning/30 bg-surface p-6" aria-labelledby="emergency-controls-title">
-    <div className="flex items-start gap-3"><div className="rounded-lg bg-semantic-warning/10 p-2 text-warning"><AlertTriangle size={20} /></div><div><h2 id="emergency-controls-title" className="font-semibold text-text-primary">Controles de emergencia</h2><p className="mt-1 text-sm text-text-secondary">Pausá temporalmente nuevas ventas o inscripciones cuando la operación lo requiera.</p></div></div>
-    {active && <div className="mt-4 rounded-lg border border-semantic-warning/30 bg-semantic-warning/10 p-4 text-sm"><p className="font-semibold text-warning">Control activo</p><p className="mt-1 text-text-secondary">{active.reason}</p><p className="mt-1 text-xs text-text-muted">Activado {active.activated_at ? new Date(active.activated_at).toLocaleString('es-AR') : ''} · actor {active.activated_by || 'registrado'}</p><Button className="mt-3" variant="secondary" onClick={revoke} isLoading={loading}>Revertir control</Button></div>}
-    {!active && <form onSubmit={submit} className="mt-5 space-y-4"><div className="grid gap-3 sm:grid-cols-3">{[['pauseSales', 'Pausar nuevas ventas'], ['pauseRegistrations', 'Pausar inscripciones'], ['pauseManualOperations', 'Pausar registros manuales']].map(([key, label]) => <label key={key} className="flex items-center gap-2 rounded-lg border border-border p-3 text-sm text-text-secondary"><input type="checkbox" checked={flags[key]} onChange={(e) => setFlags((current) => ({ ...current, [key]: e.target.checked }))} />{label}</label>)}</div><textarea required minLength={5} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Motivo obligatorio" className="min-h-20 w-full rounded-lg border border-border bg-input-background p-3 text-sm text-text-primary" />{error && <p role="alert" className="text-sm text-danger">{error}</p>}<Button type="submit" variant="secondary" isLoading={loading}>Activar control</Button></form>}
+
+  return <section className="mt-8 rounded-xl border border-semantic-warning/30 bg-surface p-6" aria-labelledby={`emergency-controls-${scope}`}>
+    <div className="flex items-start gap-3"><div className="rounded-lg bg-semantic-warning/10 p-2 text-warning"><AlertTriangle size={20} /></div><div><h2 id={`emergency-controls-${scope}`} className="font-semibold text-text-primary">{title || `Controles de emergencia · ${config.label}`}</h2><p className="mt-1 text-sm text-text-secondary">{description || 'Pausá acciones concretas de la operación cuando sea necesario.'}</p></div></div>
+
+    {effectiveControls.length > 0 && <div className="mt-4 space-y-3">{effectiveControls.map((control) => <div key={control.id} className={`rounded-lg border p-4 text-sm ${control.scope === scope && control.active ? 'border-semantic-warning/30 bg-semantic-warning/10' : 'border-border bg-background'}`}><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold text-text-primary">{control.active ? 'Control activo' : 'Control finalizado'} · {control.scope}</p>{control.active && control.scope === scope && <Button variant="secondary" onClick={revoke} isLoading={loading}>Revertir</Button>}</div><p className="mt-1 text-text-secondary">{control.reason}</p><p className="mt-2 text-xs text-text-muted">Activado por {control.activated_by || 'usuario autorizado'} · {formatDate(control.activated_at)}{control.deactivated_at ? ` · Revertido ${formatDate(control.deactivated_at)}` : ''}</p><p className="mt-2 text-xs text-text-muted">{flagLabels.filter(([key]) => control[toSnakeCase(key)]).map(([, label]) => label).join(' · ') || 'Sin acciones registradas'}</p></div>)}</div>}
+
+    {!active && <form onSubmit={submit} className="mt-5 space-y-4"><div className="grid gap-3 sm:grid-cols-2">{flagLabels.map(([key, label]) => <label key={key} className="flex items-center gap-2 rounded-lg border border-border p-3 text-sm text-text-secondary"><input type="checkbox" checked={flags[key]} onChange={(event) => setFlags((current) => ({ ...current, [key]: event.target.checked }))} />{label}</label>)}</div><textarea required minLength={5} maxLength={1000} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Motivo obligatorio" className="min-h-20 w-full rounded-lg border border-border bg-input-background p-3 text-sm text-text-primary" />{error && <p role="alert" className="text-sm text-danger">{error}</p>}<Button type="submit" variant="secondary" isLoading={loading}>Activar control</Button></form>}
     {active && error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
   </section>;
 }

@@ -42,17 +42,60 @@ const handlePayment = async (client, paymentId) => {
     if (invoiceRes.rows.length === 0) return;
     const invoice = invoiceRes.rows[0];
 
-    // Create payment record
-    await client.query(
-      `
-        INSERT INTO payments (organization_id, invoice_id, amount, currency, provider, provider_payment_id, status)
-        VALUES ($1, $2, $3, $4, $5, $6, $7)
-      `,
-      [invoice.organization_id, invoice.id, payment.transaction_amount, 'ARS', 'mercadopago', payment.id, status]
-    );
+    if (payment.metadata.organization_id
+      && String(payment.metadata.organization_id) !== String(invoice.organization_id)) {
+      return;
+    }
 
-    if (status === 'paid' && invoice.status !== 'paid') {
-      await client.query(`UPDATE invoices SET status = 'paid', paid_at = NOW() WHERE id = $1`, [invoice.id]);
+    // Finalize the pending checkout payment when possible, otherwise create
+    // the provider payment record for webhooks arriving without a local row.
+    const pendingPaymentRes = await client.query(
+      `
+        SELECT id FROM payments
+        WHERE invoice_id = $1 AND status = 'pending'
+        ORDER BY created_at DESC
+        LIMIT 1
+        FOR UPDATE
+      `,
+      [invoice.id]
+    );
+    const paymentMetadata = {
+      provider_status: payment.status,
+      invoice_id: invoice.id,
+      organization_id: invoice.organization_id,
+      is_saas_billing: true,
+    };
+
+    if (pendingPaymentRes.rows.length > 0) {
+      await client.query(
+        `
+          UPDATE payments
+          SET amount = $1, currency = $2, provider_payment_id = $3, status = $4,
+              metadata = COALESCE(metadata, '{}'::jsonb) || $5::jsonb, updated_at = NOW()
+          WHERE id = $6
+        `,
+        [payment.transaction_amount, 'ARS', String(payment.id), status, JSON.stringify(paymentMetadata), pendingPaymentRes.rows[0].id]
+      );
+    } else {
+      await client.query(
+        `
+          INSERT INTO payments (organization_id, invoice_id, amount, currency, provider, provider_payment_id, status, metadata)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        `,
+        [invoice.organization_id, invoice.id, payment.transaction_amount, 'ARS', 'mercadopago', payment.id, status, paymentMetadata]
+      );
+    }
+
+    const invoiceStatus = {
+      paid: 'paid',
+      failed: 'failed',
+      cancelled: 'cancelled',
+    }[status];
+    if (invoiceStatus && invoice.status !== 'paid') {
+      await client.query(
+        `UPDATE invoices SET status = $2, paid_at = CASE WHEN $2 = 'paid' THEN NOW() ELSE paid_at END, updated_at = NOW() WHERE id = $1`,
+        [invoice.id, invoiceStatus]
+      );
     }
   } else {
     // Possibly a recurring preapproval payment

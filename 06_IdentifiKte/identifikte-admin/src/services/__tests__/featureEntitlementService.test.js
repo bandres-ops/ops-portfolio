@@ -7,9 +7,31 @@ describe('feature entitlements', () => {
     expect(hasFeatureFromLimits({ allows_live_map: true }, FEATURE_CODES.LIVE_MAP)).toBe(true);
   });
 
+  it('resolves FILE_UPLOADS from the backend entitlement key', () => {
+    expect(FEATURE_CODES.FILE_UPLOADS).toBe('FILE_UPLOADS');
+    expect(hasFeatureFromLimits({ allows_file_uploads: false }, FEATURE_CODES.FILE_UPLOADS)).toBe(false);
+    expect(hasFeatureFromLimits({ allows_file_uploads: true }, FEATURE_CODES.FILE_UPLOADS)).toBe(true);
+    expect(hasFeatureFromLimits({ FILE_UPLOADS: true }, FEATURE_CODES.FILE_UPLOADS)).toBe(false);
+  });
+
+  it('resolves ADVANCED_FORMS from the canonical backend entitlement key', () => {
+    expect(FEATURE_CODES.ADVANCED_FORMS).toBe('ADVANCED_FORMS');
+    expect(hasFeatureFromLimits({ allows_advanced_forms: false }, FEATURE_CODES.ADVANCED_FORMS)).toBe(false);
+    expect(hasFeatureFromLimits({ allows_advanced_forms: true }, FEATURE_CODES.ADVANCED_FORMS)).toBe(true);
+    expect(hasFeatureFromLimits({ ADVANCED_FORMS: true }, FEATURE_CODES.ADVANCED_FORMS)).toBe(false);
+  });
+
   it('supports custom enterprise limits and independent GPS fallback', () => {
     expect(hasFeatureFromLimits({ allows_live_map: true, allows_gps_tracking: false }, FEATURE_CODES.LIVE_MAP)).toBe(true);
     expect(hasFeatureFromLimits({ allows_live_map: true }, FEATURE_CODES.GPS_TRACKING)).toBe(true);
     expect(hasFeatureFromLimits({ allows_live_map: false, allows_gps_tracking: true }, FEATURE_CODES.GPS_TRACKING)).toBe(true);
+  });
+
+  it('resolves CHECKPOINTS from the canonical backend limit', () => {
+    expect(FEATURE_CODES.CHECKPOINTS).toBe('CHECKPOINTS');
+    expect(hasFeatureFromLimits({ allows_checkpoints: false }, FEATURE_CODES.CHECKPOINTS)).toBe(false);
+    expect(hasFeatureFromLimits({ allows_checkpoints: true }, FEATURE_CODES.CHECKPOINTS)).toBe(true);
+    expect(hasFeatureFromLimits({ CHECKPOINTS: true }, FEATURE_CODES.CHECKPOINTS)).toBe(false);
+    expect(hasFeatureFromLimits({ allows_checkpoints: false, allows_operational_tools: true }, FEATURE_CODES.CHECKPOINTS)).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 const db = require('../config/database');
 const { AppError } = require('./errorHandler');
 const { tenantStore } = require('./tenantContext');
-const { requireFeature } = require('../services/billing/featureEntitlementService');
+const { requireFeature, resolveLimits } = require('../services/billing/featureEntitlementService');
 
 const getConfiguredLimit = (limits = {}, resourceType) => resourceType === 'attendees'
   ? (limits.max_attendees_per_event ?? limits.attendees)
@@ -25,29 +25,9 @@ const resolveLimitOrganizationId = (context, requestedOrganizationId = null) => 
  * @param {object} options - Optional parameters like eventId
  */
 const checkOrgLimit = async (organizationId, resourceType, options = {}, client = db) => {
-  // 1. Get the organization's active plan limits
-  const planResult = await client.query(`
-    SELECT COALESCE(event_plan.limits, sub_plan.limits, base_plan.limits)
-             || COALESCE(o.plan_overrides, '{}'::jsonb) AS limits
-    FROM organizations o
-    JOIN plans base_plan ON o.active_plan_id = base_plan.id
-    LEFT JOIN subscriptions sub ON sub.organization_id = o.id AND sub.status = 'active'
-    LEFT JOIN plans sub_plan ON sub.plan_id = sub_plan.id
-    LEFT JOIN events_base e ON e.id = $2 AND e.organization_id = o.id
-    LEFT JOIN event_entitlements entitlement ON entitlement.event_id = e.id
-      AND entitlement.organization_id = e.organization_id
-      AND entitlement.status = 'active'
-    LEFT JOIN plans event_plan ON entitlement.plan_code = event_plan.plan_code
-    WHERE o.id = $1
-    ORDER BY entitlement.created_at DESC NULLS LAST, sub.created_at DESC NULLS LAST
-    LIMIT 1
-  `, [organizationId, options.eventId || null]);
-
-  if (planResult.rows.length === 0) {
-    throw new AppError('Organización no encontrada o sin plan', 404);
-  }
-
-  const limits = planResult.rows[0].limits || {};
+  // Use the same canonical entitlement resolver as feature gates. This keeps
+  // resource limits and feature access consistent for legacy/sparse plan rows.
+  const limits = await resolveLimits(organizationId, options.eventId || null, client);
   const limit = getConfiguredLimit(limits, resourceType);
 
   if (limit === undefined || limit === -1) {

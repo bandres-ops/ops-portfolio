@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { resolveEventBillingContext } from '../../src/services/billing/planResolutionService';
+import { normalizePlanCode, resolveEventBillingContext } from '../../src/services/billing/planResolutionService';
 import { resolveLimits } from '../../src/services/billing/featureEntitlementService';
 import { resolveLimitOrganizationId } from '../../src/middleware/checkLimits';
 const db = require('../../src/config/database');
@@ -36,5 +36,12 @@ describe('ownership semantics', () => {
   it('uses tenant context rather than request body organization_id for limits', async () => {
     expect(resolveLimitOrganizationId({ scope: 'tenant', organizationId: 'org-a' }, 'org-b')).toBe('org-a');
     expect(resolveLimitOrganizationId({ scope: 'global' }, 'org-b')).toBe('org-b');
+  });
+
+  it('normalizes legacy Pro aliases to the canonical commercial code', () => {
+    expect(normalizePlanCode('professional')).toBe('pro');
+    expect(normalizePlanCode('legacy_pro')).toBe('pro');
+    expect(normalizePlanCode('starter')).toBe('standard');
+    expect(normalizePlanCode('business')).toBe('business');
   });
 });

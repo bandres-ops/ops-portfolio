@@ -825,6 +825,10 @@ export default function EventDashboardPage() {
           event={event}
           isOpen={!!detailsTarget}
           onClose={() => setDetailsTarget(null)}
+          onRefunded={() => {
+            setDetailsTarget(null);
+            void fetchData({ silent: true });
+          }}
         />
 
         <ManualRegistrationModal

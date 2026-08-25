@@ -17,6 +17,7 @@ const {
 const {
   recordManualPaymentApproval,
   recordCancellation,
+  recordProviderPaymentEvent,
 } = require('../services/financialLedgerService');
 const { createManualRegistration } = require('../services/manualRegistrationService');
 const { assertManualOperationsAllowed } = require('../services/emergencyControlService');
@@ -695,6 +696,111 @@ const getEventStats = async (req, res, next) => {
   }
 };
 
+// POST /api/events/:eventId/registrations/:regId/refund
+const refundRegistration = async (req, res, next) => {
+  const client = await db.pool.connect();
+  try {
+    const { eventId, regId } = req.params;
+    await client.query('BEGIN');
+
+    const ticketResult = await client.query(
+      `SELECT r.*, e.organization_id AS event_organization_id,
+              bd.mp_access_token
+       FROM registrations_base r
+       INNER JOIN events e ON e.id = r.event_id
+       LEFT JOIN billing_details bd ON bd.organization_id = e.organization_id
+       WHERE r.id = $1 AND r.event_id = $2
+       FOR UPDATE`,
+      [regId, eventId]
+    );
+
+    if (ticketResult.rows.length === 0) {
+      throw new AppError('Inscripción no encontrada', 404, 'NOT_FOUND');
+    }
+
+    const ticket = ticketResult.rows[0];
+    if (ticket.payment_status === 'refunded') {
+      await client.query('ROLLBACK');
+      return res.json({ success: true, idempotent: true, status: 'refunded' });
+    }
+    if (ticket.payment_status !== 'paid') {
+      throw new AppError('Solo se puede reembolsar una entrada pagada', 409, 'REFUND_REQUIRES_PAID');
+    }
+    if (ticket.checked_in) {
+      throw new AppError('No se puede reembolsar una entrada que ya fue utilizada', 409, 'TICKET_ALREADY_USED');
+    }
+
+    const providerPaymentId = String(ticket.provider_payment_id || ticket.payment_id || '').trim();
+    if (!providerPaymentId) {
+      throw new AppError('La entrada no tiene un pago de Mercado Pago reembolsable', 409, 'REFUND_PAYMENT_NOT_FOUND');
+    }
+    if (String(ticket.payment_provider || 'mercadopago').toLowerCase() !== 'mercadopago') {
+      throw new AppError('Esta entrada no fue cobrada por Mercado Pago', 409, 'REFUND_PROVIDER_UNSUPPORTED');
+    }
+    if (!ticket.mp_access_token) {
+      throw new AppError('La cuenta de Mercado Pago de la organización no está conectada', 409, 'MP_NOT_CONNECTED');
+    }
+
+    const refund = await mercadoPagoService.createFullRefund({
+      paymentId: providerPaymentId,
+      tenantToken: ticket.mp_access_token,
+      idempotencyKey: `registration:${regId}:full-refund`,
+    });
+
+    const updatedResult = await client.query(
+      `UPDATE registrations_base
+       SET payment_status = 'refunded',
+           qr_code = NULL,
+           qr_image_url = NULL,
+           updated_at = NOW()
+       WHERE id = $1 AND event_id = $2
+       RETURNING *`,
+      [regId, eventId]
+    );
+
+    const updatedRegistration = {
+      ...updatedResult.rows[0],
+      organization_id: ticket.event_organization_id,
+    };
+    await recordProviderPaymentEvent({
+      registration: updatedRegistration,
+      event: { id: eventId, organization_id: ticket.event_organization_id },
+      payment: {
+        id: providerPaymentId,
+        status: 'refunded',
+        transaction_amount: ticket.buyer_total ?? ticket.ticket_price,
+        currency_id: ticket.currency || 'ARS',
+      },
+      providerEventId: refund.id || `refund:${regId}`,
+      providerPaymentId,
+      resolvedStatus: 'refunded',
+      processorFee: ticket.processor_fee,
+      client,
+    });
+
+    req.auditEntityId = regId;
+    req.auditDetails = {
+      reason: req.body.reason,
+      provider_payment_id: providerPaymentId,
+      amount: ticket.buyer_total ?? ticket.ticket_price,
+      result: 'refunded',
+    };
+
+    await client.query('COMMIT');
+    return res.json({
+      success: true,
+      status: 'refunded',
+      refundId: refund.id || null,
+      registration: updatedRegistration,
+    });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    return next(err);
+  } finally {
+    client.release();
+  }
+};
+
 const getAdvancedEventAnalytics = async (req, res, next) => {
   try {
     const data = await getEventAdvancedAnalytics(req.params.eventId);
@@ -990,6 +1096,7 @@ module.exports = {
   resendRegistrationQr,
   scanRegistration,
   cancelRegistration,
+  refundRegistration,
   deleteRegistration,
   getEventStats,
   getAdvancedEventAnalytics,

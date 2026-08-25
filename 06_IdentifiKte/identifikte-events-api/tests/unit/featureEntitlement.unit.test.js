@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { hasFeature, hasFeatureFromLimits } from '../../src/services/billing/featureEntitlementService';
+import { hasFeature, hasFeatureFromLimits, mergePlanLimits } from '../../src/services/billing/featureEntitlementService';
 const db = require('../../src/config/database');
 
 describe('Feature entitlements', () => {
@@ -58,6 +58,27 @@ describe('Feature entitlements', () => {
 
     await expect(hasFeature('org-pro', 'event-pro', 'LIVE_MAP')).resolves.toBe(true);
     expect(db.query).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves canonical Pro checkpoints when an active source has sparse limits', () => {
+    const limits = mergePlanLimits(
+      { allows_operational_tools: true, allows_checkpoints: true },
+      { marketplace_fee_percent: 5 },
+      { allows_live_map: true }
+    );
+
+    expect(hasFeatureFromLimits(limits, 'CHECKPOINTS')).toBe(true);
+  });
+
+  it('merges base Pro limits with sparse subscription limits before resolving CHECKPOINTS', async () => {
+    db.query.mockResolvedValueOnce({ rows: [{
+      base_limits: { allows_checkpoints: true, allows_operational_tools: true },
+      subscription_limits: { marketplace_fee_percent: 5 },
+      event_limits: null,
+      organization_overrides: {},
+    }] });
+
+    await expect(hasFeature('org-pro', 'event-pro', 'CHECKPOINTS')).resolves.toBe(true);
   });
 
   it('covers the canonical Standard, Pro and Enterprise entitlement model', () => {

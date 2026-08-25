@@ -24,7 +24,6 @@ import {
   BookOpen,
   Rocket,
   Shield,
-  Flag,
 } from 'lucide-react';
 import {
   canAccessScanner,
@@ -39,6 +38,10 @@ const superadminNav = [
   { to: '/superadmin/reports', label: 'Reportes', icon: BarChart3 },
   { to: '/superadmin/audit', label: 'Auditoría', icon: History },
   { to: '/superadmin/configuration', label: 'Configuración', icon: Settings },
+];
+
+const saasOwnerNav = [
+  { to: '/superadmin/configuration', label: 'ConfiguraciÃ³n', icon: Settings },
 ];
 
 const eventNavTemplate = [
@@ -95,13 +98,6 @@ const eventNavTemplate = [
     to: (eventId) => `/event/${eventId}/map`,
     label: 'Mapa en vivo',
     icon: Map,
-    premium: true,
-    show: (user) => canUseEventSection(user, 'location.read'),
-  },
-  {
-    to: (eventId) => `/event/${eventId}/checkpoints`,
-    label: 'Checkpoints',
-    icon: Flag,
     premium: true,
     show: (user) => canUseEventSection(user, 'location.read'),
   },
@@ -166,7 +162,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
           premium: item.premium,
         }));
       
-      if (user?.accessScope === 'superadmin' || user?.accessScope === 'admin') {
+      if (user?.accessScope === 'superadmin' || user?.accessScope === 'saas_owner' || user?.accessScope === 'admin') {
         links.unshift({
           to: '/dashboard',
           label: 'Volver al Dashboard',
@@ -180,7 +176,11 @@ export const Sidebar = ({ eventId, className = '' }) => {
       return superadminNav;
     }
 
-    if (user?.accessScope === 'admin') {
+    if (user?.accessScope === 'saas_owner') {
+      return saasOwnerNav;
+    }
+
+    if (user?.accessScope === 'admin' || user?.accessScope === 'owner') {
       return [
         { to: '/dashboard', label: 'Mis Eventos', icon: LayoutDashboard },
         { to: '/reports', label: 'Reportes', icon: BarChart3 },

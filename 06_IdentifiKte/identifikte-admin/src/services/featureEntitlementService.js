@@ -1,6 +1,8 @@
 import api from './api';
 
 export const FEATURE_CODES = Object.freeze({
+  FILE_UPLOADS: 'FILE_UPLOADS',
+  ADVANCED_FORMS: 'ADVANCED_FORMS',
   LIVE_MAP: 'LIVE_MAP',
   GPS_TRACKING: 'GPS_TRACKING',
   ADVANCED_ANALYTICS: 'ADVANCED_ANALYTICS',
@@ -10,9 +12,12 @@ export const FEATURE_CODES = Object.freeze({
   AUTOMATIONS: 'AUTOMATIONS',
   WHITE_LABEL: 'WHITE_LABEL',
   OPERATION_GROUPS: 'OPERATION_GROUPS',
+  CHECKPOINTS: 'CHECKPOINTS',
 });
 
 const FEATURE_LIMIT_KEYS = {
+  FILE_UPLOADS: ['allows_file_uploads'],
+  ADVANCED_FORMS: ['allows_advanced_forms'],
   LIVE_MAP: ['allows_live_map'],
   GPS_TRACKING: ['allows_gps_tracking', 'allows_live_map'],
   ADVANCED_ANALYTICS: ['allows_advanced_analytics'],
@@ -22,6 +27,7 @@ const FEATURE_LIMIT_KEYS = {
   AUTOMATIONS: ['allows_automations'],
   WHITE_LABEL: ['allows_white_label'],
   OPERATION_GROUPS: ['allows_operation_groups', 'allows_operational_tools'],
+  CHECKPOINTS: ['allows_checkpoints', 'allows_operational_tools'],
 };
 
 export const hasFeatureFromLimits = (limits, feature) => {

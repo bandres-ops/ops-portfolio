@@ -10,6 +10,14 @@ const {
 
 const MP_API_BASE_URL = 'https://api.mercadopago.com';
 
+const normalizePayerEmail = (value) => {
+  const email = String(value || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new AppError('No hay un email de facturación válido para iniciar el checkout.', 400, 'PAYER_EMAIL_REQUIRED');
+  }
+  return email;
+};
+
 class MercadoPagoBillingAdapter extends GatewayAdapter {
   constructor(config = {}) {
     super(config);
@@ -36,7 +44,7 @@ class MercadoPagoBillingAdapter extends GatewayAdapter {
     return token;
   }
 
-  async createSubscriptionCheckout(subscription, plan) {
+  async createSubscriptionCheckout(subscription, plan, context = {}) {
     const token = await this._getAccessToken();
     
     if (token === 'TEST') {
@@ -62,7 +70,7 @@ class MercadoPagoBillingAdapter extends GatewayAdapter {
       },
       back_url: `${FRONTEND_URL}/saas-panel/billing`,
       external_reference: subscription.id,
-      payer_email: 'test_user_saas@testuser.com', // In reality, we'd pull the org owner's email
+      payer_email: normalizePayerEmail(context.payerEmail || subscription.payer_email),
       status: 'pending',
     };
 
@@ -145,8 +153,10 @@ class MercadoPagoBillingAdapter extends GatewayAdapter {
     };
   }
 
-  async createOneOffCheckout(invoice, description) {
+  async createCheckout(invoice, context = {}) {
     const token = await this._getAccessToken();
+    const description = context.description || invoice.description;
+    const payerEmail = normalizePayerEmail(context.payerEmail || invoice.payer_email);
     
     if (token === 'TEST') {
       return {
@@ -167,6 +177,9 @@ class MercadoPagoBillingAdapter extends GatewayAdapter {
           currency_id: 'ARS',
         },
       ],
+      payer: {
+        email: payerEmail,
+      },
       external_reference: invoice.id,
       metadata: {
         invoice_id: invoice.id,
@@ -201,6 +214,10 @@ class MercadoPagoBillingAdapter extends GatewayAdapter {
       checkoutUrl: data.init_point,
       preferenceId: data.id,
     };
+  }
+
+  async createOneOffCheckout(invoice, description) {
+    return this.createCheckout(invoice, { description });
   }
 
   async cancelSubscription(providerSubscriptionId) {

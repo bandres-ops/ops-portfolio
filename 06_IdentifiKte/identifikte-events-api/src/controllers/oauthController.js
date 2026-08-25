@@ -1,8 +1,8 @@
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
 const { tenantStore } = require('../middleware/tenantContext');
-const crypto = require('crypto');
 const { MERCADOPAGO_CLIENT_ID, MERCADOPAGO_CLIENT_SECRET, FRONTEND_URL, APP_BASE_URL } = require('../config/appConfig');
+const { createOAuthState, consumeOAuthState } = require('../services/mercadoPagoOAuthStateStore');
 
 const MP_API_BASE_URL = 'https://api.mercadopago.com';
 
@@ -11,11 +11,12 @@ const getMpAuthUrl = async (req, res, next) => {
     const { organizationId } = tenantStore.getStore();
     const clientId = MERCADOPAGO_CLIENT_ID;
 
-    // Use a random state parameter for security
-    const state = crypto.randomBytes(16).toString('hex');
-    
-    // In production, we'd store the state in the db/session to verify on callback.
-    // Here we'll just return it.
+    const state = await createOAuthState({
+      organizationId,
+      userId: req.user?.id,
+      sessionId: req.user?.sid,
+    });
+
     // We MUST use FRONTEND_URL to prevent OAuth callback hijacking via Origin spoofing
     const redirectUri = `${FRONTEND_URL}/settings/billing/mp-callback`;
 
@@ -49,6 +50,16 @@ const mpCallback = async (req, res, next) => {
   try {
     const { organizationId } = tenantStore.getStore();
     const { code, state } = req.body;
+
+    const stateContext = await consumeOAuthState({
+      state,
+      organizationId,
+      userId: req.user?.id,
+      sessionId: req.user?.sid,
+    });
+    if (!stateContext) {
+      throw new AppError('La autorización de Mercado Pago no es válida o expiró.', 400, 'MP_OAUTH_STATE_INVALID');
+    }
 
     if (!code) {
       throw new AppError('Código de autorización es requerido', 400);

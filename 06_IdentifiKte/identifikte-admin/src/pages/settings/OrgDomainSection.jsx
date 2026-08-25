@@ -3,7 +3,7 @@ import { Button } from '../../components/ui/Button';
 import { useToast } from '../../context/ToastContext';
 import api from '../../services/api';
 import { getErrorMessage } from '../../utils/errorHandler';
-import { Mail, Globe, CheckCircle, Save } from 'lucide-react';
+import { Mail, Globe, CheckCircle, Save, Lock } from 'lucide-react';
 import PageErrorBanner from '../../components/PageErrorBanner';
 import { Skeleton } from '../../components/ui/Skeleton';
 import UpgradeCard from '../../components/entitlements/UpgradeCard';

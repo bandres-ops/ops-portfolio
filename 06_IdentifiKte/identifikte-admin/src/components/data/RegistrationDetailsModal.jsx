@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { X, User, Shield, ExternalLink, Calendar, MapPin, Activity, CheckCircle, Clock, AlertCircle } from 'lucide-react';
+import { X, User, Shield, ExternalLink, Calendar, MapPin, Activity, CheckCircle, Clock } from 'lucide-react';
 import { MediaPreview } from '../ui/MediaPreview';
 import { useAuth } from '../../context/AuthContext';
 import { canUseEventSection } from '../../utils/access';
+import api from '../../services/api';
 
 const PAY_STATUS_COLORS = {
   paid: 'bg-[#00E887]/10 text-brand-primary border-[#00E887]/30',
@@ -24,6 +25,24 @@ const PAY_STATUS_LABELS = {
   cancelled: 'CANCELADO',
 };
 
+const AUDIT_TIMELINE_LABELS = {
+  mark_paid: 'Pago aprobado',
+  checkin_qr: 'Check-in',
+  refund_registration: 'Reembolso',
+  refunded: 'Reembolso',
+  chargeback: 'Contracargo',
+  charged_back: 'Contracargo',
+  cancel_registration: 'Cancelación',
+  cancelled: 'Cancelación',
+  reject_registration: 'Registro rechazado',
+  ticket_transfer_accepted: 'Transferencia de titular',
+  transfer_ticket: 'Transferencia de titular',
+};
+
+const formatTimelineDate = (value) => value
+  ? new Date(value).toLocaleString('es-AR')
+  : 'Fecha no disponible';
+
 // Heuristic function to categorize additional data keys
 const getCategoryForLabel = (label) => {
   const lower = String(label).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -43,8 +62,12 @@ const getCategoryForLabel = (label) => {
   return 'INFORMACION_COMPLEMENTARIA';
 };
 
-const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ registration, event, isOpen, onClose }) {
+const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ registration, event, isOpen, onClose, onRefunded }) {
   const [activeTab, setActiveTab] = useState('perfil');
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [refundLoading, setRefundLoading] = useState(false);
+  const [refundError, setRefundError] = useState('');
   const { user } = useAuth();
 
   const isHighLevelAdmin = canUseEventSection(user, 'staff.read');
@@ -77,6 +100,32 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
       document.body.style.overflow = '';
     };
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || !registration?.id || !event?.id) return undefined;
+
+    let cancelled = false;
+    const loadAuditLogs = async () => {
+      setAuditLoading(true);
+      try {
+        const response = await api.get(`/api/events/${event.id}/audit-logs`, { params: { limit: 100 } });
+        const logs = response.data?.data || [];
+        if (!cancelled) {
+          setAuditLogs(logs.filter((log) => (
+            log.entity === 'registration' && String(log.entity_id) === String(registration.id)
+          )));
+        }
+      } catch (_error) {
+        // La información base de la registration sigue siendo válida aunque el historial no esté disponible.
+        if (!cancelled) setAuditLogs([]);
+      } finally {
+        if (!cancelled) setAuditLoading(false);
+      }
+    };
+
+    void loadAuditLogs();
+    return () => { cancelled = true; };
+  }, [event?.id, isOpen, registration?.id]);
 
   const fieldConfigs = useMemo(() => {
     if (!event?.registration_form_schema?.sections) return {};
@@ -188,6 +237,78 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
   const sourceLabels = { provider: 'Mercado Pago', mercadopago: 'Mercado Pago', manual: 'Manual', complimentary: 'Cortesía' };
   const sourceLabel = sourceLabels[registration.registration_source || registration.payment_provider] || registration.payment_method || 'Otro';
   const qrInvalid = ['refunded', 'cancelled', 'charged_back', 'chargeback'].includes(registration.payment_status);
+  const canRefund = ['admin', 'owner', 'superadmin'].includes(user?.accessScope);
+  const canRequestRefund = canRefund
+    && registration.payment_status === 'paid'
+    && !registration.checked_in
+    && String(registration.payment_provider || 'mercadopago').toLowerCase() === 'mercadopago'
+    && Boolean(registration.provider_payment_id || registration.payment_id);
+
+  const handleRefund = async () => {
+    const reason = window.prompt('Motivo del reembolso (mínimo 5 caracteres):');
+    if (!reason || reason.trim().length < 5) return;
+    if (!window.confirm('Se solicitará un reembolso total a Mercado Pago. ¿Confirmás esta acción?')) return;
+
+    setRefundLoading(true);
+    setRefundError('');
+    try {
+      await api.post(`/api/events/${event.id}/registrations/${registration.id}/refund`, {
+        reason: reason.trim(),
+        confirm: true,
+      });
+      onRefunded?.();
+    } catch (error) {
+      setRefundError(error?.response?.data?.error?.message || 'No se pudo solicitar el reembolso. La entrada no fue modificada.');
+    } finally {
+      setRefundLoading(false);
+    }
+  };
+
+  const timeline = useMemo(() => {
+    const events = [];
+    const hasAuditAction = (action) => auditLogs.some((log) => log.action === action);
+
+    if (registration.created_at) {
+      events.push({
+        id: 'created',
+        label: 'Entrada creada',
+        timestamp: registration.created_at,
+      });
+    }
+
+    if (registration.paid_at && registration.payment_status === 'paid' && !hasAuditAction('mark_paid')) {
+      events.push({
+        id: 'paid',
+        label: sourceLabel === 'Cortesía' ? 'Entrada confirmada' : 'Pago aprobado',
+        timestamp: registration.paid_at,
+      });
+    }
+
+    if (registration.checked_in && registration.checked_in_at && !hasAuditAction('checkin_qr')) {
+      events.push({
+        id: 'checkin',
+        label: 'Check-in',
+        timestamp: registration.checked_in_at,
+      });
+    }
+
+    auditLogs.forEach((log) => {
+      const label = AUDIT_TIMELINE_LABELS[log.action];
+      if (!label) return;
+      events.push({
+        id: `audit-${log.id}`,
+        label,
+        timestamp: log.timestamp,
+        actor: log.user_name,
+      });
+    });
+
+    return events.sort((left, right) => {
+      if (!left.timestamp) return 1;
+      if (!right.timestamp) return -1;
+      return new Date(left.timestamp) - new Date(right.timestamp);
+    });
+  }, [auditLogs, registration, sourceLabel]);
 
   return (
     <div className="fixed inset-0 z-[100] flex justify-end p-0 sm:p-2">
@@ -441,9 +562,53 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
                 </div>
               )}
 
-              <div className="flex items-center gap-3 p-4 rounded-xl bg-semantic-error/10 border border-semantic-error/20 text-danger">
-                <AlertCircle size={20} className="shrink-0" />
-                <p className="text-sm">En desarrollo: Historial de pagos, reembolsos y cambios de titularidad.</p>
+              {canRequestRefund && (
+                <div className="rounded-xl border border-semantic-error/20 bg-semantic-error/5 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold text-text-primary">Reembolso total</p>
+                      <p className="mt-1 text-xs text-text-secondary">Solicita la devolución al proveedor y luego invalida el QR.</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleRefund}
+                      disabled={refundLoading}
+                      className="rounded-lg border border-semantic-error/30 bg-semantic-error/10 px-3 py-2 text-xs font-semibold text-danger hover:bg-semantic-error/20 disabled:opacity-50"
+                    >
+                      {refundLoading ? 'Procesando…' : 'Solicitar reembolso'}
+                    </button>
+                  </div>
+                  {refundError && <p role="alert" className="mt-3 text-sm text-danger">{refundError}</p>}
+                </div>
+              )}
+
+              <div className="space-y-3">
+                <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-primary">
+                  <span className="w-1 h-4 bg-brand-primary rounded-full shadow-[0_0_5px_rgba(0,255,200,0.6)]"></span>
+                  Actividad de la entrada
+                </h3>
+                <div className="bg-surface border border-border-default/50 rounded-xl p-4 shadow-sm">
+                  {auditLoading && <p className="text-sm text-text-muted">Cargando actividad…</p>}
+                  {!auditLoading && timeline.length === 0 && (
+                    <p className="text-sm text-text-muted">No hay actividad adicional disponible.</p>
+                  )}
+                  {!auditLoading && timeline.length > 0 && (
+                    <ol className="space-y-4">
+                      {timeline.map((item) => (
+                        <li key={item.id} className="flex gap-3">
+                          <CheckCircle size={16} className="mt-0.5 shrink-0 text-brand-primary" />
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-text-primary">{item.label}</p>
+                            <p className="text-xs text-text-muted">
+                              {formatTimelineDate(item.timestamp)}
+                              {item.actor ? ` · ${item.actor}` : ''}
+                            </p>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
               </div>
             </div>
           )}

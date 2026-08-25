@@ -61,6 +61,7 @@ const {
   createManualRegistrationValidation,
   scanRegistrationValidation,
   cancelRegistrationValidation,
+  refundRegistrationValidation,
   resendRegistrationQrValidation,
   getEventFormSchemaValidation,
   updateEventFormSchemaValidation,
@@ -146,6 +147,19 @@ router.patch(
     getEventId: (req) => req.params.eventId,
   }),
   rejectRegistration
+);
+
+router.post(
+  '/:eventId/registrations/:regId/refund',
+  requireRole('owner', 'admin', 'superadmin'),
+  validateRequest(refundRegistrationValidation),
+  auditAction({
+    action: 'refund_registration',
+    entity: 'registration',
+    getEntityId: (req) => req.params.regId,
+    getEventId: (req) => req.params.eventId,
+  }),
+  refundRegistration
 );
 
 router.patch(

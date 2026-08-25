@@ -4,6 +4,7 @@ import {
   mapMercadoPagoStatus,
   normalizeAmount,
   verifyWebhookSignature,
+  createFullRefund,
 } from '../../src/services/mercadoPagoService';
 import { AppError } from '../../src/middleware/errorHandler';
 
@@ -135,6 +136,44 @@ describe('Mercado Pago Service Unit Tests', () => {
         body: { data: { id: 'data123' } },
       };
       expect(() => verifyWebhookSignature(req)).toThrow(/invalida/);
+    });
+  });
+
+  describe('createFullRefund', () => {
+    it('calls the provider refund endpoint with a stable idempotency key', async () => {
+      const originalNodeEnv = process.env.NODE_ENV;
+      process.env.NODE_ENV = 'development';
+      const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+        ok: true,
+        status: 201,
+        json: async () => ({ id: 'refund-1', payment_id: 'payment-1' }),
+      });
+
+      await expect(createFullRefund({
+        paymentId: 'payment-1',
+        tenantToken: 'tenant-token',
+        idempotencyKey: 'registration:registration-1:full-refund',
+      })).resolves.toMatchObject({ id: 'refund-1' });
+
+      expect(fetchSpy).toHaveBeenCalledWith(
+        'https://api.mercadopago.com/v1/payments/payment-1/refunds',
+        expect.objectContaining({
+          method: 'POST',
+          headers: expect.objectContaining({
+            Authorization: 'Bearer tenant-token',
+            'X-Idempotency-Key': 'registration:registration-1:full-refund',
+          }),
+          body: '{}',
+        })
+      );
+
+      fetchSpy.mockRestore();
+      process.env.NODE_ENV = originalNodeEnv;
+    });
+
+    it('rejects a refund request without idempotency', async () => {
+      await expect(createFullRefund({ paymentId: 'payment-1', tenantToken: 'tenant-token' }))
+        .rejects.toMatchObject({ code: 'REFUND_IDEMPOTENCY_REQUIRED' });
     });
   });
 });

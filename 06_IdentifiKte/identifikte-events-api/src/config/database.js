@@ -120,6 +120,7 @@ const contextAwarePool = {
 module.exports = {
   query,
   pool: contextAwarePool,
+  rawPool,
   applyContext,
   withTransaction,
   withTenantTransaction,

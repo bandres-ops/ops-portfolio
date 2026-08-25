@@ -6,6 +6,10 @@ const path = require('path');
 const db = require('../src/config/database');
 const { logger } = require('../src/config/logger');
 
+// Use the raw pool directly — migrations are system-level operations
+// that must bypass the tenant-aware query wrapper.
+const pool = db.rawPool;
+
 const MIGRATIONS_DIR = path.join(__dirname, '..', 'db', 'migrations');
 const TRACKING_TABLE = 'schema_migrations';
 
@@ -49,7 +53,7 @@ const loadAppliedMigrations = async (client) => {
 };
 
 const withClient = async (fn) => {
-  const client = await db.pool.connect();
+  const client = await pool.connect();
   try {
     return await fn(client);
   } finally {
@@ -193,5 +197,5 @@ main()
     process.exitCode = 1;
   })
   .finally(async () => {
-    await db.pool.end();
+    await pool.end();
   });

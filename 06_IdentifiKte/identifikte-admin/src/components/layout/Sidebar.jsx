@@ -20,7 +20,6 @@ import {
   Calendar,
   Store,
   ChevronLeft,
-  Map,
   BookOpen,
   Rocket,
   Shield,
@@ -100,14 +99,7 @@ const eventNavTemplate = [
     label: 'Operación en vivo',
     icon: RadioTower,
     premium: true,
-    show: (user) => canUseEventSection(user, 'location.read'),
-  },
-  {
-    to: (eventId) => `/event/${eventId}/map`,
-    label: 'Mapa en vivo',
-    icon: Map,
-    premium: true,
-    show: (user) => canUseEventSection(user, 'location.read'),
+    show: (user) => ['admin', 'owner', 'superadmin'].includes(user?.accessScope) || canUseEventSection(user, 'location.read'),
   },
   {
     to: (eventId) => `/event/${eventId}/settings`,
@@ -236,7 +228,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
         />
       )}
 
-      <aside className={`fixed md:relative inset-y-0 right-0 md:right-auto md:left-0 z-[70] transform ${isMobileOpen ? 'translate-x-0' : 'translate-x-full'} md:translate-x-0 transition-all duration-200 flex flex-col ${isCollapsed ? 'w-[72px]' : 'w-60'} h-[100dvh] md:h-full bg-sidebar shadow-2xl md:shadow-none ${className}`}>
+      <aside className={`fixed inset-y-0 right-0 z-[70] flex h-[100dvh] flex-col self-start bg-sidebar shadow-2xl transition-all duration-200 md:sticky md:left-0 md:right-auto md:top-0 md:translate-x-0 md:shadow-none ${isMobileOpen ? 'translate-x-0' : 'translate-x-full'} ${isCollapsed ? 'w-[72px]' : 'w-60'} ${className}`}>
         
         {/* Mobile Close */}
         <button
@@ -290,7 +282,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
               <NavLink
                 key={to}
                 to={to}
-                end
+                end={!to.endsWith('/operations')}
                 title={isCollapsed ? label : undefined}
                 className={({ isActive }) =>
                   `group flex items-center gap-3 rounded-lg text-[13px] font-medium transition-all duration-150 outline-none relative ${

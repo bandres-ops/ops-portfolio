@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, Clock3, Map, MapPin, Plus, Radio, RefreshCw, Search, ShieldAlert, UserRound, Users, Route as RouteIcon, ArrowUp, ArrowDown, FileText, Upload, Trash2, Truck } from 'lucide-react';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Activity, AlertTriangle, CheckCircle2, Map, MapPin, Plus, RefreshCw, Search, ShieldAlert, UserRound, Users, Route as RouteIcon, ArrowUp, ArrowDown, FileText, Upload, Trash2, Truck } from 'lucide-react';
 import api from '../services/api';
 import { Sidebar } from '../components/layout/Sidebar';
 import { PageLoader } from '../components/ui/PageLoader';
@@ -18,6 +18,8 @@ import { OperationalTimeline } from '../components/operations/OperationalTimelin
 import { AlertCenter } from '../components/operations/AlertCenter';
 import { MediaPreview } from '../components/ui/MediaPreview';
 import { useFeatureEntitlement } from '../hooks/useFeatureEntitlement';
+import { LiveOperationsLayout } from '../components/operations/LiveOperationsLayout';
+import { OperationsStaffView } from '../components/operations/OperationsStaffView';
 
 const EVENT_STATUS_LABELS = {
   draft: 'Borrador',
@@ -35,6 +37,16 @@ const EVENT_STATUS_VARIANTS = {
   completed: 'default',
   cancelled: 'error',
   canceled: 'error',
+};
+
+const ACTIVITY_LABELS = {
+  CHECKPOINT_REACHED: 'alcanzó un checkpoint',
+  STAFF_ONLINE: 'inició actividad operativa',
+  STAFF_OFFLINE: 'dejó de reportar actividad',
+  STAFF_GPS_LOST: 'perdió señal GPS',
+  STAFF_GPS_RESTORED: 'recuperó señal GPS',
+  INCIDENT_CREATED: 'registró un incidente',
+  ROUTE_ACTIVATED: 'activó una ruta',
 };
 
 const INCIDENT_TYPE_LABELS = { MEDICAL: 'Médico', SECURITY: 'Seguridad', LOGISTICS: 'Logística', LOST_PERSON: 'Persona perdida', VEHICLE: 'Vehículo', INFRASTRUCTURE: 'Infraestructura', OTHER: 'Otro' };
@@ -188,6 +200,14 @@ function VehiclePanel({ eventId }) {
 
 export default function LiveOperationsPage() {
   const { eventId } = useParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const basePath = `/event/${eventId}/operations`;
+  const activeView = location.pathname.slice(basePath.length).replace(/^\/+|\/+$/g, '') || 'overview';
+  const validViews = ['overview', 'map', 'staff', 'checkpoints', 'incidents', 'alerts', 'routes', 'vehicles', 'activity'];
+  const needsIncidents = activeView === 'incidents' || activeView === 'map';
+  const needsRoutes = ['map', 'staff', 'checkpoints', 'routes'].includes(activeView);
+  const vehicleEntitlement = useFeatureEntitlement(eventId, FEATURE_CODES.VEHICLE_TRACKING);
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -209,9 +229,7 @@ export default function LiveOperationsPage() {
   const [routeCreatorOpen, setRouteCreatorOpen] = useState(false);
   const [routeError, setRouteError] = useState('');
   const [routeLoading, setRouteLoading] = useState(false);
-  const [selectedRouteId, setSelectedRouteId] = useState(null);
-  const [mapSnapshot, setMapSnapshot] = useState({ locations: [], checkpoints: [], activeCount: 0, onlineCount: 0, lastUpdate: null, connected: false, loading: true });
-  const [staffMapCommand, setStaffMapCommand] = useState(null);
+  const [staffRefreshKey, setStaffRefreshKey] = useState(0);
   const createIncidentKeyRef = useRef(null);
 
   const loadOverview = useCallback(async (showLoading = true) => {
@@ -241,14 +259,14 @@ export default function LiveOperationsPage() {
   }, [eventId, incidentFilters]);
 
   useEffect(() => { void loadOverview(); }, [loadOverview]);
-  useEffect(() => { void loadIncidents(); }, [loadIncidents]);
+  useEffect(() => { if (needsIncidents) void loadIncidents(); }, [loadIncidents, needsIncidents]);
   const loadRoutes = useCallback(async () => { try { const [routeResponse, checkpointResponse] = await Promise.all([api.get(`/api/events/${eventId}/operations/routes`), api.get(`/api/events/${eventId}/settings/checkpoints`)]); setRoutes(routeResponse.data.data?.items || []); setRouteCheckpoints(checkpointResponse.data.data?.checkpoints || []); } catch (requestError) { setRouteError(requestError.response?.data?.error?.message || 'No pudimos cargar las rutas.'); } }, [eventId]);
-  useEffect(() => { void loadRoutes(); }, [loadRoutes]);
+  useEffect(() => { if (needsRoutes) void loadRoutes(); }, [loadRoutes, needsRoutes]);
 
   useEffect(() => {
     const socket = createEventSocket(eventId);
-    const refreshOverview = () => { void loadOverview(false); };
-    const refreshOperational = () => { void loadOverview(false); void loadIncidents(); setTimelineRefreshKey((value) => value + 1); setAlertRefreshKey((value) => value + 1); };
+    const refreshOverview = () => { void loadOverview(false); setStaffRefreshKey((value) => value + 1); };
+    const refreshOperational = () => { void loadOverview(false); if (needsIncidents) void loadIncidents(); setTimelineRefreshKey((value) => value + 1); setAlertRefreshKey((value) => value + 1); };
     socket.on('connect', () => setConnectionState('connected'));
     socket.on('disconnect', () => setConnectionState('disconnected'));
     socket.on('connect_error', () => setConnectionState('disconnected'));
@@ -257,24 +275,24 @@ export default function LiveOperationsPage() {
     socket.on('incident.updated', refreshOperational);
     socket.on('operational.event', refreshOperational);
     socket.on('alert.updated', refreshOperational);
-    socket.on('route.updated', () => { void loadRoutes(); void loadOverview(false); setTimelineRefreshKey((value) => value + 1); });
+    socket.on('route.updated', () => { if (needsRoutes) void loadRoutes(); void loadOverview(false); setTimelineRefreshKey((value) => value + 1); });
     const fallback = window.setInterval(refreshOperational, 30000);
     return () => {
       window.clearInterval(fallback);
       socket.disconnect();
     };
-  }, [eventId, loadOverview, loadIncidents, loadRoutes]);
+  }, [eventId, loadOverview, loadIncidents, loadRoutes, needsIncidents, needsRoutes]);
 
   const createRoute = async (form) => { setRouteLoading(true); setRouteError(''); try { await api.post(`/api/events/${eventId}/operations/routes`, { name: form.name, description: form.description, checkpointIds: form.ids, geometry: form.geometry }); setRouteCreatorOpen(false); await loadRoutes(); } catch (requestError) { setRouteError(requestError.response?.data?.error?.message || 'No pudimos crear la ruta.'); } finally { setRouteLoading(false); } };
   const commandRoute = async (route, command) => { setRouteLoading(true); try { await api.post(`/api/events/${eventId}/operations/routes/${route.id}/${command}`); await loadRoutes(); } catch (requestError) { setRouteError(requestError.response?.data?.error?.message || 'No pudimos actualizar la ruta.'); } finally { setRouteLoading(false); } };
 
   useEffect(() => {
-    if (!incidentFormOpen || staffLoaded) return;
+    if ((!incidentFormOpen && !incidentDetail) || staffLoaded) return;
     api.get(`/api/events/${eventId}/staff`).then((response) => {
       setStaffList(response.data.data?.staff || []);
       setStaffLoaded(true);
     }).catch(() => setStaffList([]));
-  }, [eventId, incidentFormOpen, staffLoaded]);
+  }, [eventId, incidentDetail, incidentFormOpen, staffLoaded]);
 
   const event = overview?.event ? {
     ...overview.event,
@@ -330,10 +348,6 @@ export default function LiveOperationsPage() {
     } finally { setIncidentActionLoading(false); }
   };
 
-  const handleMapSnapshot = useCallback((snapshot) => setMapSnapshot(snapshot), []);
-  const focusStaffOnMap = useCallback((staffId, history) => {
-    setStaffMapCommand({ staffId, history, commandId: Date.now() });
-  }, []);
   const openIncidentCreator = useCallback(() => {
     setIncidentError('');
     setStaffLoaded(false);
@@ -341,55 +355,64 @@ export default function LiveOperationsPage() {
     setIncidentFormOpen(true);
   }, []);
 
-  return (
-    <div className="relative flex min-h-screen overflow-hidden bg-background page-transition-enter">
-      <Sidebar eventId={eventId} />
-      <main className="min-h-screen min-w-0 flex-1 overflow-y-auto custom-scrollbar">
-        <div className="mx-auto w-full max-w-[1920px] px-4 py-4 sm:px-5 sm:py-5 lg:px-6 xl:px-8">
-          <header className="mb-4 flex flex-col gap-4 border-b border-border-subtle pb-4 md:flex-row md:items-end md:justify-between">
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-brand-primary">Centro operacional</p>
-              <h1 className="mt-1 text-2xl font-bold tracking-tight text-text-primary">Operación en vivo</h1>
-              <p className="mt-1 truncate text-sm font-medium text-text-secondary">{event?.name || 'Cargando evento...'}</p>
-              {event && <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-text-muted"><span><Clock3 size={12} className="mr-1 inline" />{formatDate(event.start_date)}</span><span className="truncate">{event.locationLabel}</span><span>Última actividad: {lastActivity ? formatRelative(lastActivity) : 'Sin actividad'}</span></div>}
-            </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
-              <Badge variant={EVENT_STATUS_VARIANTS[status] || 'default'}>{statusLabel}</Badge>
-              <Badge variant={connectionState === 'connected' ? 'success' : 'warning'}><Radio size={12} className="mr-1" />{connectionState === 'connected' ? 'En vivo' : connectionState === 'connecting' ? 'Conectando' : 'Actualización retrasada'}</Badge>
-              <Button variant="secondary" size="compact" onClick={() => loadOverview(false)} disabled={refreshing}><RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} /> Actualizar</Button>
-            </div>
-          </header>
+  if (!validViews.includes(activeView)) return <Navigate to={basePath} replace />;
 
+  const query = new URLSearchParams(location.search);
+  const selectedRouteId = query.get('route');
+
+  const renderOverview = () => <div className="space-y-4">
+    <StatStrip items={stats} compact />
+    <section className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+      <div className="flex items-center justify-between gap-3 border-b border-border-subtle px-4 py-3 sm:px-5">
+        <div><h2 className="flex items-center gap-2 text-sm font-bold text-text-primary"><Activity size={17} className="text-brand-primary" />Actividad reciente</h2><p className="mt-0.5 text-xs text-text-muted">Los últimos hechos operativos del evento.</p></div>
+        <Link to={`${basePath}/activity`} className="text-xs font-semibold text-brand-primary hover:underline">Ver actividad completa</Link>
+      </div>
+      <div className="p-3 sm:p-4">
+        {activity.length ? <div className="divide-y divide-border-subtle">{activity.slice(0, 5).map((item, index) => <div key={item.id || `${item.type}-${index}`} className="flex items-center gap-3 px-2 py-3"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-primary/10 text-brand-primary"><Activity size={14} /></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-text-primary">{item.title || item.message || ACTIVITY_LABELS[item.type] || 'Actividad operacional'}</p><p className="mt-0.5 text-[11px] text-text-muted">{formatRelative(item.occurredAt || item.occurred_at)}</p></div></div>)}</div> : <EmptyState icon={Activity} title="Sin actividad todavía" message="Los hechos operativos aparecerán aquí." compact />}
+      </div>
+    </section>
+    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Accesos operacionales">
+      {[
+        { to: 'staff', label: 'Staff', detail: `${staff.total || 0} asignados`, icon: Users },
+        { to: 'checkpoints', label: 'Checkpoints', detail: `${checkpoints.total || 0} configurados`, icon: CheckCircle2 },
+        { to: 'alerts', label: 'Alertas', detail: `${alerts.open || 0} abiertas`, icon: ShieldAlert },
+        { to: 'incidents', label: 'Incidentes', detail: `${(incidentSummary.open || 0) + (incidentSummary.in_progress || 0)} activos`, icon: AlertTriangle },
+      ].map(({ to, label, detail, icon: Icon }) => <Link key={to} to={`${basePath}/${to}`} className="flex items-center gap-3 rounded-xl border border-border-subtle bg-surface px-4 py-3 transition hover:border-brand-primary/40 hover:bg-surface-hover"><Icon size={17} className="text-brand-primary" /><span className="min-w-0"><span className="block text-sm font-semibold text-text-primary">{label}</span><span className="block text-xs text-text-muted">{detail}</span></span></Link>)}
+    </section>
+  </div>;
+
+  const renderVehicleView = () => {
+    if (vehicleEntitlement.status === 'loading') return <PageLoader text="Verificando acceso a Vehículos..." />;
+    if (vehicleEntitlement.status === 'error') return <section className="mx-auto max-w-xl rounded-2xl border border-semantic-error/30 bg-semantic-error/5 p-6 text-center"><h2 className="font-bold text-text-primary">No pudimos verificar Vehicle Tracking</h2><p className="mt-2 text-sm text-text-secondary">Reintentá la comprobación sin salir de Operación en vivo.</p><Button className="mt-4" variant="secondary" size="compact" onClick={vehicleEntitlement.retry}>Reintentar</Button></section>;
+    if (!vehicleEntitlement.allowed) return <section className="mx-auto flex min-h-[320px] max-w-2xl flex-col items-center justify-center rounded-2xl border border-border bg-surface p-8 text-center"><span className="flex h-14 w-14 items-center justify-center rounded-full bg-brand-primary/10 text-brand-primary"><Truck size={26} /></span><p className="mt-5 text-[10px] font-bold uppercase tracking-[0.18em] text-brand-primary">Enterprise</p><h2 className="mt-1 text-xl font-bold text-text-primary">Vehículos</h2><p className="mt-3 max-w-md text-sm leading-6 text-text-secondary">Vehicle Tracking permite seguir vehículos operativos mediante teléfonos de staff y GPS en tiempo real.</p><Link to="/settings/billing" className="mt-6"><Button>Ver planes</Button></Link></section>;
+    return <VehiclePanel eventId={eventId} />;
+  };
+
+  const renderActiveView = () => {
+    if (activeView === 'overview') return renderOverview();
+    if (activeView === 'map') return <section className="h-[calc(100dvh-230px)] min-h-[520px] overflow-hidden rounded-2xl border border-border bg-surface shadow-sm"><FeatureGate eventId={eventId} feature={FEATURE_CODES.LIVE_MAP} title="Mapa en vivo" description="Visualizá la operación geográfica del evento." icon={Map} inline><OperationalMapPage embedded navigatorMode="none" incidents={incidents} routes={routes} selectedRouteId={selectedRouteId} onRouteSelect={(route) => navigate(`${basePath}/map?route=${route.id}`)} onIncidentSelect={openIncidentDetail} /></FeatureGate></section>;
+    if (activeView === 'staff') return <OperationsStaffView eventId={eventId} refreshKey={staffRefreshKey} routes={routes} />;
+    if (activeView === 'checkpoints') return <FeatureGate eventId={eventId} feature={FEATURE_CODES.CHECKPOINTS} title="Checkpoints" description="Gestioná los puntos de control del evento." icon={MapPin} inline><section className="h-[calc(100dvh-230px)] min-h-[560px] overflow-hidden"><OperationalMapPage embedded navigatorMode="checkpoints" routes={routes} /></section></FeatureGate>;
+    if (activeView === 'incidents') return <IncidentPanel incidents={incidents} summary={incidentSummary} filters={incidentFilters} onFiltersChange={(change) => setIncidentFilters((current) => ({ ...current, ...change }))} onCreate={openIncidentCreator} onOpen={openIncidentDetail} loading={incidentsLoading} />;
+    if (activeView === 'alerts') return <AlertCenter eventId={eventId} summary={alerts} refreshKey={alertRefreshKey} onOpenEntity={(alert) => alert.entityRef?.type === 'incident' && openIncidentDetail({ id: alert.entityRef.id })} />;
+    if (activeView === 'routes') return <RoutePanel routes={routes} checkpoints={routeCheckpoints} onCreate={() => { setRouteError(''); setRouteCreatorOpen(true); }} onSelect={(route) => navigate(`${basePath}/map?route=${route.id}`)} onCommand={commandRoute} />;
+    if (activeView === 'vehicles') return renderVehicleView();
+    return <OperationalTimeline eventId={eventId} refreshKey={timelineRefreshKey} onItemClick={(item) => item.subject?.type === 'incident' && openIncidentDetail({ id: item.subject.id })} />;
+  };
+
+  return (
+    <div className="relative flex h-[100dvh] overflow-hidden bg-background page-transition-enter">
+      <Sidebar eventId={eventId} />
+      <main className="min-w-0 flex-1 overflow-y-auto custom-scrollbar">
+        <LiveOperationsLayout eventId={eventId} event={event} statusLabel={statusLabel} statusVariant={EVENT_STATUS_VARIANTS[status] || 'default'} connectionState={connectionState} lastActivityLabel={lastActivity ? formatRelative(lastActivity) : 'Sin actividad'} formatDate={formatDate} refreshing={refreshing} onRefresh={() => loadOverview(false)} vehiclesLocked={vehicleEntitlement.status === 'ready' && !vehicleEntitlement.allowed}>
           {loading ? <PageLoader text="Cargando operación..." /> : error ? (
             <section className="rounded-2xl border border-semantic-error/30 bg-semantic-error/5 p-6"><div className="flex items-start gap-3"><AlertTriangle className="mt-0.5 text-danger" size={20} /><div><h2 className="font-bold text-text-primary">No pudimos cargar la operación</h2><p className="mt-1 text-sm text-text-secondary">{error}</p><Button className="mt-4" variant="secondary" size="compact" onClick={() => loadOverview()}>Reintentar</Button></div></div></section>
-          ) : <div className="space-y-4">
-            <StatStrip items={stats} compact />
-
-            <div className="grid min-w-0 gap-4 min-[1280px]:grid-cols-[minmax(0,3fr)_minmax(320px,1fr)]">
-              <section className="flex h-[clamp(560px,76vh,790px)] min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-sm" aria-labelledby="operations-map-title">
-                <div className="flex shrink-0 items-center justify-between gap-3 px-4 py-3.5 sm:px-5"><div className="min-w-0"><h2 id="operations-map-title" className="flex items-center gap-2 text-base font-bold text-text-primary"><Map size={17} className="text-brand-primary" />Mapa operativo</h2><p className="mt-0.5 truncate text-xs text-text-secondary">Seguimiento en tiempo real del evento</p></div></div>
-                <div className="min-h-0 flex-1">
-                  <FeatureGate eventId={eventId} feature={FEATURE_CODES.LIVE_MAP} title="Mapa en vivo" description="Visualizá la ubicación del staff y la operación de tu evento." icon={Map} inline>
-                    <OperationalMapPage embedded incidents={incidents} routes={routes} selectedRouteId={selectedRouteId} staffCommand={staffMapCommand} onSnapshotChange={handleMapSnapshot} onRouteSelect={(route) => setSelectedRouteId(route.id)} onIncidentSelect={openIncidentDetail} />
-                  </FeatureGate>
-                </div>
-              </section>
-
-              <OperationsSidePanel eventId={eventId} staffSnapshot={mapSnapshot} alerts={alerts} alertRefreshKey={alertRefreshKey} incidents={incidents} incidentSummary={incidentSummary} incidentFilters={incidentFilters} setIncidentFilters={setIncidentFilters} onCreateIncident={openIncidentCreator} onOpenIncident={openIncidentDetail} incidentsLoading={incidentsLoading} onStaffAction={focusStaffOnMap} />
-            </div>
-
-            <OperationalTimeline compact eventId={eventId} refreshKey={timelineRefreshKey} onItemClick={(item) => item.subject?.type === 'incident' && openIncidentDetail({ id: item.subject.id })} />
-
-            <RoutePanel routes={routes} checkpoints={routeCheckpoints} onCreate={() => { setRouteError(''); setRouteCreatorOpen(true); }} onSelect={(route) => setSelectedRouteId(route.id)} onCommand={commandRoute} />
-
-            <FeatureGate eventId={eventId} feature={FEATURE_CODES.VEHICLE_TRACKING} title="Vehículos" description="Gestioná los vehículos operativos del evento." icon={Truck}>
-              <VehiclePanel eventId={eventId} />
-            </FeatureGate>
-          </div>}
+          ) : renderActiveView()}
           {incidentError && !incidentDetail && <p className="mt-4 text-sm text-danger" role="alert">{incidentError}</p>}
           <IncidentForm open={incidentFormOpen} onClose={() => setIncidentFormOpen(false)} onSubmit={createNewIncident} staff={staffList} loading={incidentActionLoading} error={incidentError} />
           <IncidentDetail detail={incidentDetail} staff={staffList} loading={incidentActionLoading} onClose={() => setIncidentDetail(null)} onUpdate={updateIncident} eventId={eventId} />
-        </div>
+          <RouteCreator open={routeCreatorOpen} onClose={() => setRouteCreatorOpen(false)} checkpoints={routeCheckpoints} loading={routeLoading} error={routeError} onSubmit={createRoute} />
+        </LiveOperationsLayout>
       </main>
     </div>
   );

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import L from 'leaflet';
 import 'leaflet.markercluster';
 import 'leaflet.markercluster/dist/MarkerCluster.css';
@@ -43,9 +43,12 @@ import {
   escapeHtml,
 } from '../utils/mapUtils';
 
-export default function OperationalMapPage({ embedded = false, incidents = [], routes = [], selectedRouteId = null, onIncidentSelect, onRouteSelect, onSnapshotChange, staffCommand }) {
+export default function OperationalMapPage({ embedded = false, incidents = [], routes = [], selectedRouteId = null, onIncidentSelect, onRouteSelect, onSnapshotChange, staffCommand, navigatorMode }) {
   const { eventId } = useParams();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const resolvedNavigatorMode = navigatorMode || (embedded ? 'none' : 'all');
+  const showNavigator = resolvedNavigatorMode !== 'none';
   const toast = useToast();
   const { user } = useAuth();
   const { status: checkpointsStatus, allowed: checkpointsAllowed, retry: retryCheckpoints } = useFeatureEntitlement(eventId, FEATURE_CODES.CHECKPOINTS);
@@ -75,7 +78,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   const [locationSelectionMode, setLocationSelectionMode] = useState(false);
   const [pendingLocation, setPendingLocation] = useState(null);
   const [selectionDraft, setSelectionDraft] = useState(null);
-  const [activeTab, setActiveTab] = useState(searchParams.get('tab') === 'checkpoints' ? 'checkpoints' : 'staff');
+  const [activeTab, setActiveTab] = useState(resolvedNavigatorMode === 'checkpoints' || searchParams.get('tab') === 'checkpoints' ? 'checkpoints' : 'staff');
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -88,8 +91,8 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   const [nowTick, setNowTick] = useState(() => Date.now());
 
   useEffect(() => {
-    setActiveTab(searchParams.get('tab') === 'checkpoints' ? 'checkpoints' : 'staff');
-  }, [searchParams]);
+    setActiveTab(resolvedNavigatorMode === 'checkpoints' || searchParams.get('tab') === 'checkpoints' ? 'checkpoints' : 'staff');
+  }, [resolvedNavigatorMode, searchParams]);
 
   const selectTab = (tab) => {
     setActiveTab(tab);
@@ -364,14 +367,23 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   };
 
   useEffect(() => {
-    if (!staffCommand?.staffId) return;
-    const location = viewLocations.find((item) => String(item.staff_id) === String(staffCommand.staffId));
+    const requestedStaffId = staffCommand?.staffId || searchParams.get('staff');
+    if (!requestedStaffId) return;
+    const location = viewLocations.find((item) => String(item.staff_id) === String(requestedStaffId));
     if (!location) return;
     if (staffCommand.history) setHistoryEnabled(true);
     focusStaff(location);
     // A monotonically increasing command id makes repeated focus actions explicit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [staffCommand?.commandId]);
+  }, [searchParams, staffCommand?.commandId, viewLocations]);
+
+  useEffect(() => {
+    const checkpointId = searchParams.get('checkpoint');
+    if (!checkpointId) return;
+    const checkpoint = checkpoints.find((item) => String(item.id) === String(checkpointId));
+    if (checkpoint) focusCheckpoint(checkpoint);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkpoints, searchParams]);
 
   const getCheckpointActivity = (checkpoint) => getStaffInsideCheckpointData(viewLocations, checkpoint).length;
 
@@ -703,7 +715,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
         )}
 
         {/* Map Layout */}
-        <div className={embedded ? 'min-h-0 flex-1' : 'grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)] gap-4 lg:gap-5 items-start'}>
+        <div className={showNavigator ? 'grid min-h-0 flex-1 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]' : 'min-h-0 flex-1'}>
           
           {/* Map Canvas */}
           <div className={`relative z-0 flex min-w-0 flex-col overflow-hidden bg-surface ${embedded ? 'h-full' : 'h-full rounded-xl border border-border shadow-sm'}`}>
@@ -753,19 +765,19 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
           </div>
 
           {/* Sidebar Tabs */}
-          {!embedded && <div className="flex flex-col h-[clamp(500px,64vh,680px)] min-h-[420px] bg-surface border border-border rounded-xl overflow-hidden shadow-sm">
+          {showNavigator && <div className={`${embedded ? 'h-full' : 'h-[clamp(500px,64vh,680px)]'} flex min-h-[420px] flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-sm`}>
             <div className="flex border-b border-border-subtle shrink-0">
-              <button 
+              {resolvedNavigatorMode === 'all' && <button
                 onClick={() => selectTab('staff')}
                 className={`flex-1 px-4 py-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'staff' ? 'text-brand-primary border-brand-green' : 'text-text-secondary border-transparent hover:bg-surface-hover hover:text-text-primary'}`}
               >
                 Staff Activo
-              </button>
+              </button>}
               <button 
                 onClick={() => selectTab('checkpoints')}
                 className={`flex-1 px-4 py-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'checkpoints' ? 'text-brand-primary border-brand-green' : 'text-text-secondary border-transparent hover:bg-surface-hover hover:text-text-primary'}`}
               >
-                Checkpoints
+                {resolvedNavigatorMode === 'checkpoints' ? 'Gestión de checkpoints' : 'Checkpoints'}
               </button>
             </div>
 
@@ -822,6 +834,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
                   {checkpointsAllowed && activeTab === 'checkpoints' && checkpoints.map((c) => {
                     const staffInside = getStaffInsideCheckpoint(c);
                     const activityCount = staffInside.length;
+                    const checkpointRoutes = routes.filter((route) => (route.checkpoint_items || route.checkpoints || []).some((item) => String(item.id || item.checkpoint_id) === String(c.id)));
                     return (
                       <div key={c.id} onClick={() => focusCheckpoint(c)} className={`p-4 bg-background border rounded-xl relative overflow-hidden group cursor-pointer hover:border-brand-green hover:shadow-sm ${selectedCheckpointId === c.id ? 'border-brand-green ring-1 ring-brand-green/40' : 'border-border'}`}>
                         <div className="absolute top-0 bottom-0 left-0 w-1 bg-brand-primary" />
@@ -847,6 +860,8 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
                               {staffInside.map(s => s.full_name).join(', ')}
                             </span>
                           )}
+                          {checkpointRoutes.length > 0 && <span className="mt-1 text-[11px] text-text-secondary">Rutas: {checkpointRoutes.map((route) => route.name).join(', ')}</span>}
+                          {resolvedNavigatorMode === 'checkpoints' && <Button type="button" variant="ghost" size="compact" className="mt-2 self-start" onClick={(event) => { event.stopPropagation(); navigate(`/event/${eventId}/operations/map?checkpoint=${c.id}`); }}><MapPin size={13} /> Ver en mapa</Button>}
                         </div>
                       </div>
                     )

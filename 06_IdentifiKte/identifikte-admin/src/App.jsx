@@ -21,7 +21,6 @@ const EventDashboardPage = lazy(() => import('./pages/EventDashboardPage'));
 const FinancialDashboardPage = lazy(() => import('./pages/FinancialDashboardPage'));
 const EventFormBuilderPage = lazy(() => import('./pages/EventFormBuilderPage'));
 const StaffManagementPage = lazy(() => import('./pages/StaffManagementPage'));
-const LiveMapRoute = lazy(() => import('./components/entitlements/LiveMapRoute'));
 const StaffScannerPage = lazy(() => import('./pages/StaffScannerPage'));
 const PublicEventPage = lazy(() => import('./pages/PublicEventPage'));
 const ConfigurationPage = lazy(() => import('./pages/ConfigurationPage'));
@@ -35,6 +34,11 @@ const LiveOperationsPage = lazy(() => import('./pages/LiveOperationsPage'));
 function LegacyAdvancedAnalyticsRedirect() {
   const { eventId } = useParams();
   return <Navigate to={`/event/${eventId}/reports?tab=operations`} replace />;
+}
+
+function LegacyLiveMapRedirect() {
+  const { eventId } = useParams();
+  return <Navigate to={`/event/${eventId}/operations/map`} replace />;
 }
 
 const SaaSSettingsLayout = lazy(() => import('./components/layout/SaaSSettingsLayout'));
@@ -81,7 +85,7 @@ function ProtectedRoute({ children, scope, permissions = [], requireStaffSession
 
 function LegacyCheckpointsRedirect() {
   const { eventId } = useParams();
-  return <Navigate to={`/event/${eventId}/map?tab=checkpoints`} replace />;
+  return <Navigate to={`/event/${eventId}/operations/checkpoints`} replace />;
 }
 
 function NoAccessScreen() {
@@ -310,16 +314,12 @@ function AppRoutes() {
         />
         <Route
           path="/event/:eventId/map"
-          element={(
-            <ProtectedRoute permissions={['location.read']}>
-              <LiveMapRoute />
-            </ProtectedRoute>
-          )}
+          element={<LegacyLiveMapRedirect />}
         />
         <Route
-          path="/event/:eventId/operations"
+          path="/event/:eventId/operations/*"
           element={(
-            <ProtectedRoute permissions={['location.read']}>
+            <ProtectedRoute>
               <FeatureGate feature={FEATURE_CODES.LIVE_OPERATIONS} title="Operación en vivo" description="Centro de operación en vivo para eventos."><LiveOperationsPage /></FeatureGate>
             </ProtectedRoute>
           )}

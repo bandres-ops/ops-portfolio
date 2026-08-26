@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import LiveOperationsPage from '../LiveOperationsPage';
@@ -6,38 +6,17 @@ import api from '../../services/api';
 
 vi.mock('../../services/api', () => ({ default: { get: vi.fn(), post: vi.fn(), patch: vi.fn() } }));
 vi.mock('../../components/layout/Sidebar', () => ({ Sidebar: () => <aside data-testid="global-sidebar">Navegación</aside> }));
-vi.mock('../../components/entitlements/FeatureGate', () => ({
-  FeatureGate: ({ title, children }) => title === 'Vehículos' ? null : children,
+vi.mock('../../components/entitlements/FeatureGate', () => ({ FeatureGate: ({ children }) => children }));
+vi.mock('../../hooks/useFeatureEntitlement', () => ({
+  useFeatureEntitlement: (_eventId, feature) => ({ status: 'ready', allowed: feature !== 'VEHICLE_TRACKING', retry: vi.fn() }),
 }));
 vi.mock('../../components/operations/AlertCenter', () => ({ AlertCenter: () => <div>Listado de alertas</div> }));
-vi.mock('../../components/operations/OperationalTimeline', () => ({ OperationalTimeline: () => <section>Actividad operacional</section> }));
-vi.mock('../OperationalMapPage', async () => {
-  const React = await vi.importActual('react');
-  return { default: ({ onSnapshotChange }) => {
-    React.useEffect(() => onSnapshotChange?.({
-      locations: [{ staff_id: 'staff-1', full_name: 'Cinthia', role: 'Checker', is_online: false, location_status: 'offline' }],
-      checkpoints: [],
-      activeCount: 1,
-      onlineCount: 0,
-      lastUpdate: null,
-      connected: true,
-      loading: false,
-    }), [onSnapshotChange]);
-    return <div data-testid="operational-map">Leaflet map</div>;
-  } };
-});
-vi.mock('../../services/socket', () => ({
-  createEventSocket: () => ({ on: vi.fn(), disconnect: vi.fn() }),
-}));
+vi.mock('../../components/operations/OperationalTimeline', () => ({ OperationalTimeline: () => <section>Actividad operacional completa</section> }));
+vi.mock('../OperationalMapPage', () => ({ default: ({ navigatorMode }) => <div data-testid="operational-map">Mapa {navigatorMode}</div> }));
+vi.mock('../../services/socket', () => ({ createEventSocket: () => ({ on: vi.fn(), disconnect: vi.fn() }) }));
 
 const overview = {
-  event: {
-    id: 'event-1',
-    name: '52.ª Peregrinación Juvenil a Luján',
-    location: { name: 'Basílica de Luján', city: 'Luján' },
-    status: 'active',
-    start_date: '2026-10-03T13:00:00.000Z',
-  },
+  event: { id: 'event-1', name: '52.ª Peregrinación Juvenil a Luján', location: { name: 'Basílica de Luján', city: 'Luján' }, status: 'active', start_date: '2026-10-03T13:00:00.000Z' },
   staff: { total: 2, live: 0, stale: 0, lost: 0, not_started: 2 },
   checkpoints: { total: 0, visited: 0, visits: 0 },
   alerts: { open: 0, acknowledged: 0, critical: 0 },
@@ -45,8 +24,13 @@ const overview = {
   recentActivity: [],
 };
 
-describe('LiveOperationsPage command center', () => {
+function renderRoute(path) {
+  return render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/event/:eventId/operations/*" element={<LiveOperationsPage />} /></Routes></MemoryRouter>);
+}
+
+describe('LiveOperationsPage module navigation', () => {
   beforeEach(() => {
+    api.get.mockReset();
     api.get.mockImplementation((url) => {
       if (url.endsWith('/operations/overview')) return Promise.resolve({ data: { data: overview } });
       if (url.endsWith('/incidents')) return Promise.resolve({ data: { data: { items: [] } } });
@@ -56,19 +40,36 @@ describe('LiveOperationsPage command center', () => {
     });
   });
 
-  it('renders one shell, one map heading and a tabbed operational panel', async () => {
-    render(<MemoryRouter initialEntries={['/event/event-1/operations']}><Routes><Route path="/event/:eventId/operations" element={<LiveOperationsPage />} /></Routes></MemoryRouter>);
-
+  it('renders a bounded overview without mounting full child views', async () => {
+    renderRoute('/event/event-1/operations');
     expect(await screen.findByRole('heading', { name: 'Operación en vivo' })).toBeInTheDocument();
     expect(screen.getAllByTestId('global-sidebar')).toHaveLength(1);
-    expect(screen.getAllByRole('heading', { name: 'Mapa operativo' })).toHaveLength(1);
-    expect(screen.getByRole('tab', { name: 'Staff' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: 'Alertas' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Incidentes' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Secciones de Operación en vivo' })).toBeInTheDocument();
     expect(screen.getByText('Basílica de Luján · Luján')).toBeInTheDocument();
+    expect(screen.queryByTestId('operational-map')).not.toBeInTheDocument();
+    expect(screen.queryByText('Listado de alertas')).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent('[object Object]');
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/api/events/event-1/operations/overview'));
+    expect(api.get.mock.calls.some(([url]) => url.endsWith('/incidents'))).toBe(false);
+    expect(api.get.mock.calls.some(([url]) => url.endsWith('/operations/routes'))).toBe(false);
+  });
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Alertas' }));
-    await waitFor(() => expect(screen.getByText('Listado de alertas')).toBeVisible());
+  it('supports a direct map URL and mounts the map only there', async () => {
+    renderRoute('/event/event-1/operations/map');
+    expect(await screen.findByTestId('operational-map')).toHaveTextContent('Mapa none');
+    expect(screen.getAllByTestId('global-sidebar')).toHaveLength(1);
+  });
+
+  it('isolates the Enterprise upgrade to Vehicles without vehicle API calls', async () => {
+    renderRoute('/event/event-1/operations/vehicles');
+    expect(await screen.findByRole('heading', { name: 'Vehículos' })).toBeInTheDocument();
+    expect(screen.getByText(/Vehicle Tracking permite/)).toBeInTheDocument();
+    expect(api.get.mock.calls.some(([url]) => url.includes('/operations/vehicles'))).toBe(false);
+    expect(screen.getAllByTestId('global-sidebar')).toHaveLength(1);
+  });
+
+  it('loads dedicated activity content from its URL', async () => {
+    renderRoute('/event/event-1/operations/activity');
+    expect(await screen.findByText('Actividad operacional completa')).toBeInTheDocument();
   });
 });

@@ -65,6 +65,8 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
 
   const [locations, setLocations] = useState([]);
   const [vehiclePositions, setVehiclePositions] = useState([]);
+  const [selectedVehicleId, setSelectedVehicleId] = useState(null);
+  const [vehicleTrail, setVehicleTrail] = useState([]);
   const [routePoints, setRoutePoints] = useState([]);
   const [checkpoints, setCheckpoints] = useState([]);
   const [selectedStaffId, setSelectedStaffId] = useState(null);
@@ -243,6 +245,9 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
     socket.on('vehicle.position.updated', (payload) => {
       if (payload?.eventId && payload.eventId !== eventId) return;
       setVehiclePositions((previous) => [...previous.filter((vehicle) => vehicle.id !== payload.vehicleId), payload]);
+      if (payload.vehicleId === selectedVehicleId && payload.tracking?.position) {
+        setVehicleTrail((previous) => previous.some((point) => point.capturedAt === payload.tracking.position.capturedAt) ? previous : [...previous, payload.tracking.position]);
+      }
     });
 
     socket.on('geofence:alert', (alert) => {
@@ -258,7 +263,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       socket.off('geofence:alert');
       socket.disconnect();
     };
-  }, [eventId, historyEnabled, toast]);
+  }, [eventId, historyEnabled, selectedVehicleId, toast]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowTick(Date.now()), 30 * 1000);
@@ -504,8 +509,18 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
           }),
         });
         marker.bindPopup(`<div style="min-width:190px"><strong>${escapeHtml(vehicle.name || 'Vehículo')}</strong><div style="font-size:12px;margin-top:5px">${escapeHtml(vehicle.type || 'OTHER')}${vehicle.identifier ? ` · ${escapeHtml(vehicle.identifier)}` : ''}</div><div style="font-size:12px;margin-top:4px">${stale ? 'STALE · última posición conocida' : 'LIVE'}</div><div style="font-size:12px;margin-top:4px">Última señal: ${formatTime(vehicle.tracking.lastSeen)}</div></div>`, { closeButton: false });
+        marker.on('click', () => {
+          setSelectedVehicleId(vehicle.id);
+          void api.get(`/api/events/${eventId}/operations/vehicles/${vehicle.id}/history`, { params: { limit: 2000 } }).then((response) => setVehicleTrail(response.data.data?.points || [])).catch(() => setVehicleTrail([]));
+        });
         vehicleLayer.addLayer(marker);
       });
+
+    if (vehicleTrail.length > 1) {
+      const trailPath = vehicleTrail.map((point) => [point.lat, point.lng]);
+      L.polyline(trailPath, { color: '#111827', weight: 7, opacity: 0.42, lineCap: 'round', lineJoin: 'round' }).addTo(routeLayer);
+      L.polyline(trailPath, { color: '#F97316', weight: 4, opacity: 0.95, dashArray: '2 7', lineCap: 'round', lineJoin: 'round' }).addTo(routeLayer).bindTooltip('Recorrido real del vehículo', { sticky: true });
+    }
 
     routes.filter((route) => route.geometry?.type === 'LineString' && route.geometry.coordinates?.length > 1).forEach((route) => {
       const selected = route.id === selectedRouteId;
@@ -579,7 +594,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       else map.fitBounds(bounds.pad(0.18), { animate: true });
       didFitRef.current = true;
     }
-  }, [historyEnabled, routeGroups, viewLocations, vehiclePositions, checkpoints, incidents, routes, selectedRouteId, pendingLocation, selectedCheckpointId, onIncidentSelect, onRouteSelect]);
+  }, [historyEnabled, routeGroups, viewLocations, vehiclePositions, vehicleTrail, checkpoints, incidents, routes, selectedRouteId, pendingLocation, selectedCheckpointId, onIncidentSelect, onRouteSelect]);
 
   const getStaffInsideCheckpoint = (checkpoint) => {
     return getStaffInsideCheckpointData(viewLocations, checkpoint);

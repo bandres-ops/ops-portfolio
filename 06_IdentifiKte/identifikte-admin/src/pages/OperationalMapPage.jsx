@@ -666,7 +666,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
         <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)] gap-4 lg:gap-5 items-start">
           
           {/* Map Canvas */}
-          <div className="flex flex-col h-full bg-surface border border-border rounded-xl overflow-hidden shadow-sm relative z-0">
+          <div className="flex min-w-0 flex-col h-full bg-surface border border-border rounded-xl overflow-hidden shadow-sm relative z-0">
             {/* Map Action Bar */}
             <div className="absolute top-4 left-4 right-4 z-[400] flex flex-wrap items-start justify-between gap-2 pointer-events-none">
               <div className="pointer-events-auto">

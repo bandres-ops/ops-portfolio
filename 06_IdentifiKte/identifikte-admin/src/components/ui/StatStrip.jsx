@@ -30,7 +30,7 @@ export const StatStrip = ({ items = [], className = '' }) => {
 
   return (
     <div className={`bg-border-subtle border border-border rounded-xl overflow-hidden ${className}`}>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-none lg:grid-flow-col lg:auto-cols-fr gap-[1px]">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-none xl:grid-flow-col xl:auto-cols-fr gap-[1px]">
         {items.map((item, idx) => {
           const Icon = item.icon;
           const color = item.color || 'default';

@@ -70,8 +70,8 @@ const formatRelative = (value) => {
 
 function PreviewPanel({ title, icon: Icon, children, action }) {
   return (
-    <section className="rounded-2xl border border-border bg-surface shadow-sm">
-      <div className="flex items-center justify-between gap-3 border-b border-border-subtle px-4 py-3">
+    <section className="min-w-0 overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+      <div className="flex min-h-12 items-center justify-between gap-3 border-b border-border-subtle bg-surface/80 px-4 py-3">
         <div className="flex items-center gap-2 text-sm font-bold text-text-primary"><Icon size={17} className="text-brand-primary" />{title}</div>
         {action}
       </div>
@@ -296,9 +296,9 @@ export default function LiveOperationsPage() {
     <div className="flex min-h-screen bg-background relative page-transition-enter overflow-hidden">
       <div className="absolute top-0 left-0 right-0 h-[260px] bg-header-background pointer-events-none z-0 border-b border-border" />
       <Sidebar eventId={eventId} />
-      <main className="flex-1 min-w-0 min-h-screen overflow-y-auto relative z-10 p-4 sm:p-5 lg:p-8 custom-scrollbar">
+      <main className="relative z-10 min-h-screen min-w-0 flex-1 overflow-y-auto p-4 sm:p-5 lg:p-8 custom-scrollbar">
         <PageHeader
-          className="mb-5"
+          className="mx-auto mb-5 w-full max-w-[1800px]"
           badge="Centro operacional"
           title="Operación en vivo"
           subtitle={event ? `${event.name} · ${event.location || 'Sin ubicación configurada'}` : 'Mapa, señales y actividad del evento en una sola vista.'}
@@ -322,8 +322,8 @@ export default function LiveOperationsPage() {
         ) : (
           <>
             {event && <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-secondary"><span><Clock3 size={13} className="mr-1 inline" />{formatDate(event.start_date)}</span><span>Última actividad: {lastActivity ? formatRelative(lastActivity) : 'Sin actividad'}</span>{status === 'active' && <span className="font-semibold text-brand-primary">Seguimiento activo</span>}</div>}
-            <StatStrip items={stats} className="mb-5" />
-            <div className="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_360px]">
+            <div className="mx-auto w-full max-w-[1800px]"><StatStrip items={stats} className="mb-4" /></div>
+            <div className="mx-auto grid w-full max-w-[1800px] gap-4 2xl:grid-cols-[minmax(0,1fr)_360px]">
               <section className="min-w-0 rounded-2xl border border-border bg-surface p-3 shadow-sm">
                 <div className="mb-3 flex items-center justify-between px-2"><div><h2 className="flex items-center gap-2 text-base font-bold text-text-primary"><Map size={18} className="text-brand-primary" />Mapa operativo</h2><p className="mt-1 text-xs text-text-secondary">Ubicaciones válidas del staff y checkpoints del evento.</p></div></div>
                 <FeatureGate eventId={eventId} feature={FEATURE_CODES.LIVE_MAP} title="Mapa en vivo" description="Visualizá la ubicación del staff y la operación de tu evento." icon={Map} inline>
@@ -340,10 +340,10 @@ export default function LiveOperationsPage() {
                 <IncidentPanel incidents={incidents} summary={incidentSummary} filters={incidentFilters} onFiltersChange={(next) => setIncidentFilters((current) => ({ ...current, ...next }))} onCreate={() => { setIncidentError(''); setStaffLoaded(false); createIncidentKeyRef.current = window.crypto?.randomUUID?.() || `incident-${Date.now()}`; setIncidentFormOpen(true); }} onOpen={openIncidentDetail} loading={incidentsLoading} />
               </aside>
             </div>
-            <div className="mt-4">
+            <div className="mx-auto mt-4 w-full max-w-[1800px]">
               <OperationalTimeline eventId={eventId} refreshKey={timelineRefreshKey} onItemClick={(item) => item.subject?.type === 'incident' && openIncidentDetail({ id: item.subject.id })} />
             </div>
-            <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+            <div className="mx-auto mt-4 grid w-full max-w-[1800px] gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
               <div className="hidden"><PreviewPanel title="Actividad reciente" icon={Activity}>
                 {activity.length ? <div className="space-y-3">{activity.map((item) => <div key={item.id} className="flex gap-3 border-b border-border-subtle pb-3 last:border-0 last:pb-0"><div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-primary/10 text-brand-primary"><Activity size={14} /></div><div className="min-w-0"><p className="text-sm text-text-primary"><strong>{item.staff_name || 'Actividad operativa'}</strong> {ACTIVITY_LABELS[item.type] || 'registró actividad'}</p><p className="mt-1 text-xs text-text-muted">{formatDate(item.occurred_at)}</p></div></div>)}</div> : <EmptyState icon={Activity} title="Sin actividad todavía" message="Las entradas de checkpoints y señales operativas aparecerán aquí." compact />}
               </PreviewPanel></div>

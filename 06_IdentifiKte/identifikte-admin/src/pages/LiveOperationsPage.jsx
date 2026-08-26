@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Activity, AlertTriangle, CheckCircle2, Clock3, Map, MapPin, Plus, Radio, RefreshCw, Search, ShieldAlert, UserRound, Users } from 'lucide-react';
+import { Activity, AlertTriangle, CheckCircle2, Clock3, Map, MapPin, Plus, Radio, RefreshCw, Search, ShieldAlert, UserRound, Users, Route as RouteIcon, ArrowUp, ArrowDown } from 'lucide-react';
 import api from '../services/api';
 import { Sidebar } from '../components/layout/Sidebar';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -100,6 +100,21 @@ function IncidentDetail({ detail, staff, loading, onClose, onUpdate }) {
   return <Dialog isOpen={!!incident} onClose={onClose} title={incident.title} description={`${INCIDENT_TYPE_LABELS[incident.type] || incident.type} · ${INCIDENT_SEVERITY_LABELS[incident.severity] || incident.severity}`} size="wide"><div className="flex flex-wrap gap-2"><Badge variant={incident.severity === 'CRITICAL' ? 'error' : incident.severity === 'HIGH' ? 'warning' : 'default'}>{INCIDENT_SEVERITY_LABELS[incident.severity]}</Badge><Badge variant={INCIDENT_STATUS_VARIANTS[incident.status] || 'default'}>{INCIDENT_STATUS_LABELS[incident.status]}</Badge></div><p className="mt-4 whitespace-pre-wrap text-sm text-text-secondary">{incident.description || 'Sin descripción.'}</p>{incident.latitude != null && <p className="mt-3 text-xs text-text-muted"><MapPin size={13} className="mr-1 inline" />Ubicación registrada en el mapa.</p>}<div className="mt-5 grid gap-4 md:grid-cols-2"><label className="text-xs font-medium uppercase tracking-wider text-text-secondary">Asignado<select disabled={closed || loading} value={assignedStaffId} onChange={(event) => setAssignedStaffId(event.target.value)} className="mt-1.5 h-10 w-full rounded-lg border border-border bg-input-background px-3 text-sm text-text-primary"><option value="">Sin asignar</option>{staff.map((member) => <option key={member.id} value={member.id}>{member.full_name}</option>)}</select></label><div className="text-xs text-text-secondary"><span className="font-medium uppercase tracking-wider">Creado por</span><p className="mt-2 text-sm text-text-primary">{incident.created_by_name || 'Administrador'} · {formatDate(incident.occurred_at)}</p></div></div>{!closed && <div className="mt-5 space-y-3"><Button variant="secondary" size="compact" disabled={loading} onClick={() => onUpdate({ assignedStaffId })}><UserRound size={14} />Guardar asignación</Button><div className="flex flex-wrap gap-2"><Button size="compact" variant="secondary" disabled={loading || incident.status !== 'OPEN'} onClick={() => onUpdate({ status: 'IN_PROGRESS' })}>Marcar en progreso</Button><Button size="compact" disabled={loading} onClick={() => onUpdate({ status: 'RESOLVED', resolutionNotes })}>Resolver</Button><Button size="compact" variant="danger" disabled={loading} onClick={() => onUpdate({ status: 'CANCELLED', cancelReason })}>Cancelar incidente</Button></div><textarea value={incident.status === 'IN_PROGRESS' ? resolutionNotes : cancelReason} onChange={(event) => incident.status === 'IN_PROGRESS' ? setResolutionNotes(event.target.value) : setCancelReason(event.target.value)} placeholder={incident.status === 'IN_PROGRESS' ? 'Nota de resolución (obligatoria al resolver)' : 'Motivo de cancelación (opcional)'} rows={3} className="w-full rounded-lg border border-border bg-input-background px-3 py-2 text-sm text-text-primary outline-none focus:border-brand-green" /></div>}{closed && <div className="mt-5 rounded-xl bg-background p-3 text-sm text-text-secondary">{incident.status === 'RESOLVED' ? `Resuelto: ${incident.resolution_notes || 'Sin notas.'}` : `Cancelado: ${incident.cancel_reason || 'Sin motivo.'}`}</div>}<div className="mt-6 border-t border-border-subtle pt-4"><h3 className="text-sm font-bold text-text-primary">Actividad del incidente</h3><div className="mt-3 space-y-2">{detail.history?.map((event) => <div key={event.id} className="flex justify-between gap-3 text-xs text-text-secondary"><span>{event.type.replace('INCIDENT_', '').replaceAll('_', ' ')}</span><span>{formatDate(event.occurred_at)}</span></div>)}</div></div></Dialog>;
 }
 
+function RoutePanel({ routes, checkpoints, onCreate, onSelect, onCommand }) {
+  return <PreviewPanel title="Rutas" icon={RouteIcon} action={<Button size="compact" onClick={onCreate}><Plus size={14} /> Nueva</Button>}>
+    {routes.length ? <div className="space-y-2">{routes.map((route) => <button type="button" key={route.id} onClick={() => onSelect(route)} className="w-full rounded-xl border border-border-subtle bg-background p-3 text-left hover:border-brand-green"><div className="flex items-start justify-between gap-2"><span className="truncate text-sm font-semibold text-text-primary">{route.name}</span><Badge variant={route.status === 'ACTIVE' ? 'success' : route.status === 'CANCELLED' ? 'default' : 'info'}>{route.status}</Badge></div><div className="mt-2 flex items-center justify-between text-xs text-text-secondary"><span>{route.progress?.contiguous || 0}/{route.progress?.total || route.checkpoint_items?.length || 0} checkpoints</span><span>{route.progress?.percentage || 0}%</span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-border"><div className="h-full rounded-full bg-brand-primary" style={{ width: `${route.progress?.percentage || 0}%` }} /></div>{route.status === 'DRAFT' && <Button type="button" size="compact" className="mt-3" onClick={(event) => { event.stopPropagation(); onCommand(route, 'activate'); }}>Activar</Button>}{route.status === 'ACTIVE' && <Button type="button" size="compact" variant="secondary" className="mt-3" onClick={(event) => { event.stopPropagation(); onCommand(route, 'complete'); }}>Marcar completada</Button>}</button>)}</div> : <EmptyState icon={RouteIcon} title="Todavía no hay rutas configuradas" message={checkpoints.length < 2 ? 'Necesitás al menos dos checkpoints para crear una ruta.' : 'Creá una ruta para ordenar el recorrido operativo.'} compact />}
+  </PreviewPanel>;
+}
+
+function RouteCreator({ open, onClose, checkpoints, loading, error, onSubmit }) {
+  const [form, setForm] = useState({ name: '', description: '', ids: [] });
+  useEffect(() => { if (open) setForm({ name: '', description: '', ids: [] }); }, [open]);
+  const toggle = (id) => setForm((current) => ({ ...current, ids: current.ids.includes(id) ? current.ids.filter((item) => item !== id) : [...current.ids, id] }));
+  const move = (index, delta) => setForm((current) => { const ids = [...current.ids]; const next = index + delta; if (next < 0 || next >= ids.length) return current; [ids[index], ids[next]] = [ids[next], ids[index]]; return { ...current, ids }; });
+  const geometry = form.ids.map((id) => checkpoints.find((checkpoint) => String(checkpoint.id) === String(id))).filter((checkpoint) => checkpoint?.lng != null && checkpoint?.lat != null).map((checkpoint) => [Number(checkpoint.lng), Number(checkpoint.lat)]);
+  return <Dialog isOpen={open} onClose={() => !loading && onClose()} title="Nueva ruta" description="Seleccioná al menos dos checkpoints y ordenalos para definir el recorrido." size="wide"><Input label="Nombre" required maxLength={120} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Ej. Ruta Norte" /><Input label="Descripción (opcional)" maxLength={2000} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="Indicaciones breves" /><div className="mt-4"><p className="text-xs font-medium uppercase tracking-wider text-text-secondary">Checkpoints en orden</p><div className="mt-2 space-y-2">{checkpoints.map((checkpoint) => { const index = form.ids.indexOf(String(checkpoint.id)); return <div key={checkpoint.id} className="flex items-center gap-2 rounded-lg border border-border-subtle p-2"><input type="checkbox" checked={index >= 0} onChange={() => toggle(String(checkpoint.id))} /><span className="flex-1 text-sm text-text-primary">{checkpoint.name}</span>{index >= 0 && <><span className="text-xs text-text-muted">#{index + 1}</span><button type="button" aria-label="Subir checkpoint" onClick={() => move(index, -1)}><ArrowUp size={14} /></button><button type="button" aria-label="Bajar checkpoint" onClick={() => move(index, 1)}><ArrowDown size={14} /></button></>}</div>; })}</div></div>{error && <p className="mt-4 text-sm text-danger" role="alert">{error}</p>}<div className="mt-6 flex justify-end gap-2"><Button variant="secondary" onClick={onClose} disabled={loading}>Cancelar</Button><Button onClick={() => onSubmit({ ...form, geometry: geometry.length > 1 ? { type: 'LineString', coordinates: geometry } : null })} isLoading={loading} disabled={form.ids.length < 2 || !form.name.trim()}>Guardar ruta</Button></div></Dialog>;
+}
+
 export default function LiveOperationsPage() {
   const { eventId } = useParams();
   const [overview, setOverview] = useState(null);
@@ -118,6 +133,12 @@ export default function LiveOperationsPage() {
   const [staffLoaded, setStaffLoaded] = useState(false);
   const [timelineRefreshKey, setTimelineRefreshKey] = useState(0);
   const [alertRefreshKey, setAlertRefreshKey] = useState(0);
+  const [routes, setRoutes] = useState([]);
+  const [routeCheckpoints, setRouteCheckpoints] = useState([]);
+  const [routeCreatorOpen, setRouteCreatorOpen] = useState(false);
+  const [routeError, setRouteError] = useState('');
+  const [routeLoading, setRouteLoading] = useState(false);
+  const [selectedRouteId, setSelectedRouteId] = useState(null);
   const createIncidentKeyRef = useRef(null);
 
   const loadOverview = useCallback(async (showLoading = true) => {
@@ -148,6 +169,8 @@ export default function LiveOperationsPage() {
 
   useEffect(() => { void loadOverview(); }, [loadOverview]);
   useEffect(() => { void loadIncidents(); }, [loadIncidents]);
+  const loadRoutes = useCallback(async () => { try { const [routeResponse, checkpointResponse] = await Promise.all([api.get(`/api/events/${eventId}/operations/routes`), api.get(`/api/events/${eventId}/settings/checkpoints`)]); setRoutes(routeResponse.data.data?.items || []); setRouteCheckpoints(checkpointResponse.data.data?.checkpoints || []); } catch (requestError) { setRouteError(requestError.response?.data?.error?.message || 'No pudimos cargar las rutas.'); } }, [eventId]);
+  useEffect(() => { void loadRoutes(); }, [loadRoutes]);
 
   useEffect(() => {
     const socket = createEventSocket(eventId);
@@ -161,12 +184,16 @@ export default function LiveOperationsPage() {
     socket.on('incident.updated', refreshOperational);
     socket.on('operational.event', refreshOperational);
     socket.on('alert.updated', refreshOperational);
+    socket.on('route.updated', () => { void loadRoutes(); void loadOverview(false); setTimelineRefreshKey((value) => value + 1); });
     const fallback = window.setInterval(refreshOperational, 30000);
     return () => {
       window.clearInterval(fallback);
       socket.disconnect();
     };
-  }, [eventId, loadOverview, loadIncidents]);
+  }, [eventId, loadOverview, loadIncidents, loadRoutes]);
+
+  const createRoute = async (form) => { setRouteLoading(true); setRouteError(''); try { await api.post(`/api/events/${eventId}/operations/routes`, { name: form.name, description: form.description, checkpointIds: form.ids, geometry: form.geometry }); setRouteCreatorOpen(false); await loadRoutes(); } catch (requestError) { setRouteError(requestError.response?.data?.error?.message || 'No pudimos crear la ruta.'); } finally { setRouteLoading(false); } };
+  const commandRoute = async (route, command) => { setRouteLoading(true); try { await api.post(`/api/events/${eventId}/operations/routes/${route.id}/${command}`); await loadRoutes(); } catch (requestError) { setRouteError(requestError.response?.data?.error?.message || 'No pudimos actualizar la ruta.'); } finally { setRouteLoading(false); } };
 
   useEffect(() => {
     if (!incidentFormOpen || staffLoaded) return;
@@ -260,7 +287,7 @@ export default function LiveOperationsPage() {
               <section className="min-w-0 rounded-2xl border border-border bg-surface p-3 shadow-sm">
                 <div className="mb-3 flex items-center justify-between px-2"><div><h2 className="flex items-center gap-2 text-base font-bold text-text-primary"><Map size={18} className="text-brand-primary" />Mapa operativo</h2><p className="mt-1 text-xs text-text-secondary">Ubicaciones válidas del staff y checkpoints del evento.</p></div></div>
                 <FeatureGate eventId={eventId} feature={FEATURE_CODES.LIVE_MAP} title="Mapa en vivo" description="Visualizá la ubicación del staff y la operación de tu evento." icon={Map} inline>
-                  <OperationalMapPage embedded incidents={incidents} onIncidentSelect={openIncidentDetail} />
+                  <OperationalMapPage embedded incidents={incidents} routes={routes} selectedRouteId={selectedRouteId} onRouteSelect={(route) => setSelectedRouteId(route.id)} onIncidentSelect={openIncidentDetail} />
                 </FeatureGate>
               </section>
               <aside className="space-y-5">
@@ -280,7 +307,7 @@ export default function LiveOperationsPage() {
               <div className="hidden"><PreviewPanel title="Actividad reciente" icon={Activity}>
                 {activity.length ? <div className="space-y-3">{activity.map((item) => <div key={item.id} className="flex gap-3 border-b border-border-subtle pb-3 last:border-0 last:pb-0"><div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-primary/10 text-brand-primary"><Activity size={14} /></div><div className="min-w-0"><p className="text-sm text-text-primary"><strong>{item.staff_name || 'Actividad operativa'}</strong> {ACTIVITY_LABELS[item.type] || 'registró actividad'}</p><p className="mt-1 text-xs text-text-muted">{formatDate(item.occurred_at)}</p></div></div>)}</div> : <EmptyState icon={Activity} title="Sin actividad todavía" message="Las entradas de checkpoints y señales operativas aparecerán aquí." compact />}
               </PreviewPanel></div>
-              <PreviewPanel title="Rutas" icon={Map}><p className="text-sm text-text-secondary">La gestión de rutas se integrará aquí cuando esté disponible.</p></PreviewPanel>
+              <RoutePanel routes={routes} checkpoints={routeCheckpoints} onCreate={() => { setRouteError(''); setRouteCreatorOpen(true); }} onSelect={(route) => setSelectedRouteId(route.id)} onCommand={commandRoute} />
             </div>
           </>
         )}

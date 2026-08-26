@@ -82,15 +82,23 @@ const { getOperationsOverview } = require('../controllers/operationsController')
 const { getIncidents, getIncidentById, postIncident, patchIncident } = require('../controllers/incidentController');
 const { getOperationalTimeline } = require('../controllers/operationalTimelineController');
 const { getAlerts, getAlertById, acknowledgeAlert, resolveAlert, assignAlert } = require('../controllers/alertCenterController');
+const { getRoutes, getRoute, postRoute, patchRoute, activateRoute, completeRoute, cancelRoute } = require('../controllers/routeController');
 
 router.use('/:eventId', requireAuth, requireEventAccess);
 
 router.get('/:eventId/emergency-control', getEmergencyControlState);
 router.get('/:eventId/feature-entitlements', getEventEntitlements);
-router.get('/:eventId/operations/overview', requirePermission(PERMISSIONS.LOCATION_READ), getOperationsOverview);
+router.get('/:eventId/operations/overview', requirePermission(PERMISSIONS.LOCATION_READ), checkPlanFeature('LIVE_OPERATIONS'), getOperationsOverview);
 router.get('/:eventId/operations/timeline', requirePermission(PERMISSIONS.LOCATION_READ), getOperationalTimeline);
 router.get('/:eventId/operations/alerts', requirePermission(PERMISSIONS.LOCATION_READ), getAlerts);
 router.get('/:eventId/operations/alerts/:alertId', requirePermission(PERMISSIONS.LOCATION_READ), getAlertById);
+router.get('/:eventId/operations/routes', requirePermission(PERMISSIONS.LOCATION_READ), checkPlanFeature('LIVE_OPERATIONS'), getRoutes);
+router.get('/:eventId/operations/routes/:routeId', requirePermission(PERMISSIONS.LOCATION_READ), checkPlanFeature('LIVE_OPERATIONS'), getRoute);
+router.post('/:eventId/operations/routes', requireRole('owner', 'admin'), checkPlanFeature('LIVE_OPERATIONS'), checkPlanFeature('CHECKPOINTS'), auditAction({ action: 'route.created', entity: 'route', getEventId: (req) => req.params.eventId }), postRoute);
+router.patch('/:eventId/operations/routes/:routeId', requireRole('owner', 'admin'), checkPlanFeature('LIVE_OPERATIONS'), checkPlanFeature('CHECKPOINTS'), auditAction({ action: 'route.updated', entity: 'route', getEntityId: (req) => req.params.routeId, getEventId: (req) => req.params.eventId }), patchRoute);
+router.post('/:eventId/operations/routes/:routeId/activate', requireRole('owner', 'admin'), checkPlanFeature('LIVE_OPERATIONS'), auditAction({ action: 'route.activated', entity: 'route', getEntityId: (req) => req.params.routeId, getEventId: (req) => req.params.eventId }), activateRoute);
+router.post('/:eventId/operations/routes/:routeId/complete', requireRole('owner', 'admin'), checkPlanFeature('LIVE_OPERATIONS'), auditAction({ action: 'route.completed', entity: 'route', getEntityId: (req) => req.params.routeId, getEventId: (req) => req.params.eventId }), completeRoute);
+router.post('/:eventId/operations/routes/:routeId/cancel', requireRole('owner', 'admin'), checkPlanFeature('LIVE_OPERATIONS'), auditAction({ action: 'route.cancelled', entity: 'route', getEntityId: (req) => req.params.routeId, getEventId: (req) => req.params.eventId }), cancelRoute);
 router.post('/:eventId/operations/alerts/:alertId/acknowledge', requireRole('owner', 'admin'), acknowledgeAlert);
 router.post('/:eventId/operations/alerts/:alertId/resolve', requireRole('owner', 'admin'), resolveAlert);
 router.post('/:eventId/operations/alerts/:alertId/assign', requireRole('owner', 'admin'), assignAlert);

@@ -82,6 +82,33 @@ polling; los lifecycle de incidentes mantienen separados resuelto y cancelado.
 
 ### Alert Center
 
+### Routes V1
+
+La migración aditiva `0069_live_operations_routes_v1` agrega `routes` y
+`route_checkpoints`, ambas protegidas por RLS. Una ruta exige al menos dos checkpoints
+activos del mismo evento y persiste su orden explícito. La geometría es GeoJSON
+`LineString` en JSONB, validada a 2..2000 puntos y coordenadas WGS84; no hay routing
+externo.
+
+El lifecycle es `DRAFT -> ACTIVE -> COMPLETED` o `CANCELLED`. Las rutas activas no
+admiten cambios estructurales. El progreso se deriva de `checkpoint_visits`, es
+event-level, ignora visitas repetidas y calcula porcentaje según el tramo contiguo más
+lejano. Los eventos `ROUTE_CREATED`, `ROUTE_ACTIVATED`,
+`ROUTE_CHECKPOINT_REACHED`, `ROUTE_COMPLETED` y `ROUTE_CANCELLED` son idempotentes y
+aparecen en Operational Timeline.
+
+El Command Center reutiliza `OperationalMapPage`: la capa Routes dibuja las polilíneas
+en el mismo mapa Leaflet junto con staff, checkpoints e incidentes, con selección,
+Socket.IO event-scoped y polling acotado como recuperación. Overview conserva solo
+resúmenes; routes, alerts, incidents y timeline usan endpoints separados.
+
+### Activación final
+
+Los endpoints de Live Operations exigen `LIVE_OPERATIONS`; las mutaciones de Routes
+exigen owner/admin y `CHECKPOINTS`. GPS y mapa mantienen sus gates independientes.
+Standard queda bloqueado por entitlement; Pro y Enterprise heredan el acceso. Esta
+fase no implementa vehículos, fleet, desvío, ETA ni Automation V2.
+
 El Alert Center usa `internal_alerts` como fuente unica de atencion. Expone listado
 event-scoped con filtros y cursor de prioridad, detalle y comandos explicitos para
 acknowledge, assign y resolve. El lifecycle es `OPEN -> ACKNOWLEDGED -> RESOLVED`;

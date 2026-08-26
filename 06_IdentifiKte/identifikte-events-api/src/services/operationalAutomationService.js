@@ -88,6 +88,15 @@ const recordCheckpointTransition = async ({ organizationId, eventId, staffId, ch
     VALUES ($1, $2, 'CHECKPOINT_REACHED', $3, $4, $5, $6, $7, $8::jsonb)
     ON CONFLICT (organization_id, occurrence_key) DO NOTHING
     RETURNING id`, [organizationId, eventId, staffId, checkpoint.id, visitId, occurrenceKey, timestamp.toISOString(), JSON.stringify({ checkpointName: checkpoint.name })]);
+  await client.query(`
+    INSERT INTO operational_events (organization_id, event_id, type, actor_staff_id, checkpoint_id, source_entity_id, occurrence_key, occurred_at, metadata)
+    SELECT $1, $2, 'ROUTE_CHECKPOINT_REACHED', $3, $4, rc.route_id,
+           'route:' || rc.route_id || ':checkpoint:' || rc.checkpoint_id || ':reached', $5,
+           jsonb_build_object('routeId', rc.route_id, 'checkpointName', $6, 'sequence', rc.sequence)
+      FROM route_checkpoints rc
+      JOIN routes r ON r.id = rc.route_id AND r.organization_id = $1 AND r.event_id = $2 AND r.status IN ('ACTIVE', 'COMPLETED')
+     WHERE rc.checkpoint_id = $4
+    ON CONFLICT (organization_id, occurrence_key) DO NOTHING`, [organizationId, eventId, staffId, String(checkpoint.id), timestamp.toISOString(), checkpoint.name]);
   const executions = await emitAutomationTriggerInTransaction({
     client, organizationId, eventId, triggerType: 'CHECKPOINT_REACHED', checkpointId: String(checkpoint.id),
     triggerReference: checkpointReference({ visitId, staffId, checkpointId: checkpoint.id, checkpointName: checkpoint.name, enteredAt: timestamp.toISOString() }),

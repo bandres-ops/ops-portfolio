@@ -8,6 +8,7 @@ const CATEGORY_TYPES = Object.freeze({
   GPS: ['STAFF_GPS_LOST', 'STAFF_GPS_RESTORED'],
   INCIDENTS: ['INCIDENT_CREATED', 'INCIDENT_ASSIGNED', 'INCIDENT_STATUS_CHANGED', 'INCIDENT_RESOLVED', 'INCIDENT_CANCELLED'],
   ALERTS: ['ALERT_ACKNOWLEDGED', 'ALERT_ASSIGNED', 'ALERT_RESOLVED'],
+  ROUTES: ['ROUTE_CREATED', 'ROUTE_UPDATED', 'ROUTE_ACTIVATED', 'ROUTE_COMPLETED', 'ROUTE_CANCELLED', 'ROUTE_CHECKPOINT_REACHED'],
 });
 const ALL_TYPES = new Set(Object.values(CATEGORY_TYPES).flat());
 
@@ -31,6 +32,7 @@ const categoryFor = (type) => {
   if (CATEGORY_TYPES.GPS.includes(type)) return 'GPS';
   if (CATEGORY_TYPES.INCIDENTS.includes(type)) return 'INCIDENTS';
   if (CATEGORY_TYPES.ALERTS.includes(type)) return 'ALERTS';
+  if (CATEGORY_TYPES.ROUTES.includes(type)) return 'ROUTES';
   return 'SYSTEM';
 };
 
@@ -55,6 +57,7 @@ const serializeOperationalEvent = (row) => {
   const incidentType = safeText(row.incident_type || metadata.incidentType);
   const severity = safeText(row.incident_severity || metadata.severity);
   const alertTitle = safeText(row.alert_title || metadata.alertTitle, 'Alerta operativa');
+  const routeName = safeText(row.route_name || metadata.routeName, 'Ruta operativa');
   let title = 'Actividad operativa';
   let message = null;
   let subject = null;
@@ -89,6 +92,11 @@ const serializeOperationalEvent = (row) => {
     message = `${alertTitle}${metadata.assignedStaffId ? ` · ${metadata.assignedStaffId}` : ''}`;
     subject = row.source_entity_id ? { type: 'alert', id: row.source_entity_id, title: alertTitle } : null;
     mapTarget = row.alert_incident_id && row.alert_incident_latitude != null ? { type: 'incident', id: row.alert_incident_id, latitude: Number(row.alert_incident_latitude), longitude: Number(row.alert_incident_longitude) } : null;
+  } else if (type.startsWith('ROUTE_')) {
+    const labels = { ROUTE_CREATED: 'creada', ROUTE_UPDATED: 'actualizada', ROUTE_ACTIVATED: 'activada', ROUTE_COMPLETED: 'completada', ROUTE_CANCELLED: 'cancelada' };
+    title = type === 'ROUTE_CHECKPOINT_REACHED' ? `${routeName}: ${checkpointName} completado` : `${routeName} ${labels[type] || 'actualizada'}`;
+    message = type === 'ROUTE_CHECKPOINT_REACHED' ? `Checkpoint ${metadata.sequence || ''}`.trim() : null;
+    subject = row.source_entity_id ? { type: 'route', id: row.source_entity_id, name: routeName } : null;
   }
 
   return {
@@ -101,7 +109,7 @@ const serializeOperationalEvent = (row) => {
     severity,
     actor: row.actor_staff_id ? { id: row.actor_staff_id, name: staffName } : null,
     subject,
-    entityRef: row.source_entity_id ? { type: type.startsWith('INCIDENT_') ? 'incident' : category.toLowerCase(), id: row.source_entity_id } : null,
+    entityRef: row.source_entity_id ? { type: type.startsWith('INCIDENT_') ? 'incident' : type.startsWith('ROUTE_') ? 'route' : category.toLowerCase(), id: row.source_entity_id } : null,
     mapTarget,
   };
 };
@@ -146,6 +154,7 @@ const listOperationalTimeline = async ({ organizationId, eventId, filters = {} }
            alert_incident.id AS alert_incident_id,
            alert_incident.latitude AS alert_incident_latitude,
            alert_incident.longitude AS alert_incident_longitude,
+           route.name AS route_name,
            assigned.full_name AS assigned_staff_name
       FROM operational_events oe
       LEFT JOIN staff ON staff.id = oe.actor_staff_id AND staff.organization_id = oe.organization_id
@@ -160,6 +169,7 @@ const listOperationalTimeline = async ({ organizationId, eventId, filters = {} }
       LEFT JOIN staff assigned ON assigned.id = i.assigned_staff_id AND assigned.organization_id = oe.organization_id
       LEFT JOIN internal_alerts alert_source ON alert_source.id = oe.source_entity_id AND alert_source.organization_id = oe.organization_id AND alert_source.event_id = oe.event_id
       LEFT JOIN incidents alert_incident ON alert_source.source_type = 'incident' AND alert_incident.id::text = alert_source.source_id AND alert_incident.organization_id = oe.organization_id AND alert_incident.event_id = oe.event_id
+      LEFT JOIN routes route ON route.id = oe.source_entity_id AND route.organization_id = oe.organization_id AND route.event_id = oe.event_id
      WHERE ${conditions.join(' AND ')}
      ORDER BY oe.occurred_at DESC, oe.id DESC
      LIMIT $${params.length + 1}`, [...params, limit + 1]);

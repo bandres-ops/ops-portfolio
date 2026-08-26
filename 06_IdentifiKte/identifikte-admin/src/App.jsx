@@ -5,6 +5,8 @@ import { SessionTimeout } from './components/layout/SessionTimeout';
 import { ToastProvider } from './context/ToastContext';
 import { canAccessScanner, getLandingRoute, hasAllPermissions, canUseCashless } from './utils/access';
 import { PageLoader } from './components/ui/PageLoader';
+import { FeatureGate } from './components/entitlements/FeatureGate';
+import { FEATURE_CODES } from './services/featureEntitlementService';
 
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
@@ -318,7 +320,7 @@ function AppRoutes() {
           path="/event/:eventId/operations"
           element={(
             <ProtectedRoute permissions={['location.read']}>
-              <LiveOperationsPage />
+              <FeatureGate feature={FEATURE_CODES.LIVE_OPERATIONS} title="Operación en vivo" description="Centro de operación en vivo para eventos."><LiveOperationsPage /></FeatureGate>
             </ProtectedRoute>
           )}
         />

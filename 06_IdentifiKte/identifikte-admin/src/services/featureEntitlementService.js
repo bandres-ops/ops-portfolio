@@ -13,6 +13,7 @@ export const FEATURE_CODES = Object.freeze({
   WHITE_LABEL: 'WHITE_LABEL',
   OPERATION_GROUPS: 'OPERATION_GROUPS',
   CHECKPOINTS: 'CHECKPOINTS',
+  LIVE_OPERATIONS: 'LIVE_OPERATIONS',
 });
 
 export const FEATURE_LABELS = Object.freeze({
@@ -45,6 +46,7 @@ const FEATURE_LIMIT_KEYS = {
   WHITE_LABEL: ['allows_white_label'],
   OPERATION_GROUPS: ['allows_operation_groups'],
   CHECKPOINTS: ['allows_checkpoints'],
+  LIVE_OPERATIONS: ['allows_live_operations'],
 };
 
 export const hasFeatureFromLimits = (limits, feature) => {

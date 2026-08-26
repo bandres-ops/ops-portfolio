@@ -133,6 +133,14 @@ Los estados son `NEVER_SEEN`, `ONLINE` y `OFFLINE`. `NEVER_SEEN` nunca genera of
 
 Presence no depende de Socket.IO. GPS es independiente: un staff puede estar `ONLINE` con `GPS_LOST`. La Timeline muestra el hecho operacional sin coordenadas ni payloads de heartbeat; no se crean alertas ni triggers de Automations V1.
 
+## Asignaciones de rutas
+
+La auditoría del modelo existente no encontró una entidad canónica de grupos o equipos operativos. V1 implementa únicamente `route_staff_assignments`, una relación many-to-many entre ruta y staff, con `organization_id`, `event_id`, `assigned_by` y `assigned_at`. No duplica datos de staff y permite que una persona opere varias rutas.
+
+Las asignaciones se validan contra staff activo del mismo evento y organización. La clave primaria `(route_id, staff_id)` hace idempotente la asignación y evita duplicados concurrentes. DRAFT permite cambios; ACTIVE permite agregar o quitar staff como operación explícita y auditada; COMPLETED/CANCELLED son de solo lectura. Cada cambio escribe `ROUTE_STAFF_ASSIGNED` o `ROUTE_STAFF_UNASSIGNED` en `operational_events`.
+
+El listado expone `assignedStaffCount`; el detalle expone `assignedStaff` con id, nombre visible y estado activo. La asignación no cambia el progreso de ruta: sigue siendo event-level por checkpoints. Grupos, progreso individual, vehículos y desviación quedan fuera de V1.
+
 ## System Alerts
 
 La fuente `SYSTEM` del Alert Center usa exclusivamente `internal_alerts`. En V1 se

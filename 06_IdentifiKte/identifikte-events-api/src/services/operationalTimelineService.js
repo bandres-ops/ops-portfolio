@@ -11,6 +11,7 @@ const CATEGORY_TYPES = Object.freeze({
   ALERTS: ['ALERT_ACKNOWLEDGED', 'ALERT_ASSIGNED', 'ALERT_RESOLVED'],
   ROUTES: ['ROUTE_CREATED', 'ROUTE_UPDATED', 'ROUTE_ACTIVATED', 'ROUTE_COMPLETED', 'ROUTE_CANCELLED', 'ROUTE_CHECKPOINT_REACHED'],
   SYSTEM: ['SYSTEM_DEGRADED', 'SYSTEM_RECOVERED'],
+  ROUTE_ASSIGNMENTS: ['ROUTE_STAFF_ASSIGNED', 'ROUTE_STAFF_UNASSIGNED'],
 });
 const ALL_TYPES = new Set(Object.values(CATEGORY_TYPES).flat());
 
@@ -36,6 +37,7 @@ const categoryFor = (type) => {
   if (CATEGORY_TYPES.INCIDENTS.includes(type)) return 'INCIDENTS';
   if (CATEGORY_TYPES.ALERTS.includes(type)) return 'ALERTS';
   if (CATEGORY_TYPES.ROUTES.includes(type)) return 'ROUTES';
+  if (CATEGORY_TYPES.ROUTE_ASSIGNMENTS.includes(type)) return 'ROUTES';
   return 'SYSTEM';
 };
 
@@ -111,6 +113,10 @@ const serializeOperationalEvent = (row) => {
     const systemType = safeText(metadata.systemType, 'servicio operativo');
     title = type === 'SYSTEM_DEGRADED' ? 'Servicio operativo degradado' : 'Servicio operativo recuperado';
     message = systemType === 'EMAIL_OPERATIONS_DEGRADED' ? (type === 'SYSTEM_DEGRADED' ? 'La cola de emails operativos está acumulada.' : 'La cola de emails operativos volvió a niveles normales.') : null;
+  } else if (type === 'ROUTE_STAFF_ASSIGNED' || type === 'ROUTE_STAFF_UNASSIGNED') {
+    const assignedName = safeText(metadata.staffName, 'Staff');
+    title = type === 'ROUTE_STAFF_ASSIGNED' ? `${assignedName} fue asignado a ${routeName}` : `${assignedName} fue removido de ${routeName}`;
+    subject = row.source_entity_id ? { type: 'route', id: row.source_entity_id, name: routeName } : null;
   }
 
   return {

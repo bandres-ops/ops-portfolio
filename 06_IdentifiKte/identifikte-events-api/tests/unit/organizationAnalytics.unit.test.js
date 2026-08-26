@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+const db = require('../../src/config/database');
 const { getOrganizationAdvancedAnalytics } = require('../../src/services/organizationAnalyticsService');
 
 describe('organization advanced analytics', () => {
@@ -45,5 +46,22 @@ describe('organization advanced analytics', () => {
     expect(result.events).toEqual([]);
     expect(result.trends).toEqual([]);
     expect(result.sources).toEqual([]);
+  });
+
+  it('establishes an explicit tenant transaction when no client is supplied', async () => {
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] });
+    const withTenantTransaction = vi.spyOn(db, 'withTenantTransaction')
+      .mockImplementation(async (organizationId, callback) => callback({ query }));
+
+    await getOrganizationAdvancedAnalytics('org-explicit-context');
+
+    expect(withTenantTransaction).toHaveBeenCalledWith('org-explicit-context', expect.any(Function));
+    expect(query).toHaveBeenCalledTimes(3);
+    expect(query.mock.calls.every((call) => call[1][0] === 'org-explicit-context')).toBe(true);
+
+    withTenantTransaction.mockRestore();
   });
 });

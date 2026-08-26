@@ -13,9 +13,8 @@ const {
 const toNumber = (value) => Number.parseFloat(value || 0);
 const toInteger = (value) => Number.parseInt(value, 10) || 0;
 
-const getOrganizationAdvancedAnalytics = async (organizationId, client = db) => {
-  const [eventResult, trendResult, sourceResult] = await Promise.all([
-    client.query(`
+const loadOrganizationAnalyticsRows = async (organizationId, client) => {
+  const eventResult = await client.query(`
       SELECT
         e.id AS event_id,
         e.name AS event_name,
@@ -37,8 +36,9 @@ const getOrganizationAdvancedAnalytics = async (organizationId, client = db) => 
         AND e.deleted_at IS NULL
       GROUP BY e.id, e.name, e.status
       ORDER BY revenue DESC, e.name ASC
-    `, [organizationId]),
-    client.query(`
+    `, [organizationId]);
+
+  const trendResult = await client.query(`
       SELECT
         date_trunc('month', COALESCE(r.paid_at, r.created_at)) AS month,
         COUNT(r.id) FILTER (WHERE ${paidRegistration('r')}) AS paid_entries,
@@ -52,8 +52,9 @@ const getOrganizationAdvancedAnalytics = async (organizationId, client = db) => 
         AND ${paidRegistration('r')}
       GROUP BY 1
       ORDER BY 1 ASC
-    `, [organizationId]),
-    client.query(`
+    `, [organizationId]);
+
+  const sourceResult = await client.query(`
       SELECT
         ${registrationSource('r')} AS source,
         COUNT(r.id) FILTER (WHERE ${paidRegistration('r')}) AS entries,
@@ -65,8 +66,12 @@ const getOrganizationAdvancedAnalytics = async (organizationId, client = db) => 
         AND r.deleted_at IS NULL
       GROUP BY 1
       ORDER BY entries DESC, source ASC
-    `, [organizationId]),
-  ]);
+    `, [organizationId]);
+
+  return { eventResult, trendResult, sourceResult };
+};
+
+const buildOrganizationAnalytics = (organizationId, { eventResult, trendResult, sourceResult }) => {
 
   const events = eventResult.rows.map((row) => {
     const entriesIssued = toInteger(row.entries_issued);
@@ -124,6 +129,20 @@ const getOrganizationAdvancedAnalytics = async (organizationId, client = db) => 
       revenue: toNumber(row.revenue),
     })),
   };
+};
+
+const getOrganizationAdvancedAnalytics = async (organizationId, client) => {
+  if (client) {
+    return buildOrganizationAnalytics(organizationId, await loadOrganizationAnalyticsRows(organizationId, client));
+  }
+
+  // Keep the tenant boundary explicit at the service boundary. The caller has
+  // already resolved this organization from authenticated request context;
+  // establishing it here prevents analytics queries from depending on an
+  // ambient AsyncLocalStorage context and failing before the first SQL query.
+  return db.withTenantTransaction(organizationId, async (tenantClient) => (
+    buildOrganizationAnalytics(organizationId, await loadOrganizationAnalyticsRows(organizationId, tenantClient))
+  ));
 };
 
 module.exports = { getOrganizationAdvancedAnalytics };

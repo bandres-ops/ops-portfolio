@@ -53,6 +53,12 @@ const formatDate = (value) => value
   ? new Date(value).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' })
   : 'Sin fecha';
 
+const displayText = (value, fallback = '') => {
+  if (typeof value === 'string' || typeof value === 'number') return String(value);
+  if (value && typeof value === 'object') return value.name || value.title || value.label || fallback;
+  return fallback;
+};
+
 const formatRelative = (value) => {
   if (!value) return 'Sin fecha';
   const age = Math.max(0, Date.now() - new Date(value).getTime());
@@ -236,7 +242,7 @@ export default function LiveOperationsPage() {
     }).catch(() => setStaffList([]));
   }, [eventId, incidentFormOpen, staffLoaded]);
 
-  const event = overview?.event;
+  const event = overview?.event ? { ...overview.event, name: displayText(overview.event.name, 'Evento'), location: displayText(overview.event.location, 'Sin ubicación configurada') } : null;
   const staff = overview?.staff || {};
   const checkpoints = overview?.checkpoints || {};
   const alerts = overview?.alerts || {};
@@ -290,8 +296,9 @@ export default function LiveOperationsPage() {
     <div className="flex min-h-screen bg-background relative page-transition-enter overflow-hidden">
       <div className="absolute top-0 left-0 right-0 h-[260px] bg-header-background pointer-events-none z-0 border-b border-border" />
       <Sidebar eventId={eventId} />
-      <main className="flex-1 min-w-0 min-h-screen overflow-y-auto relative z-10 p-5 md:p-8 custom-scrollbar">
+      <main className="flex-1 min-w-0 min-h-screen overflow-y-auto relative z-10 p-4 sm:p-5 lg:p-8 custom-scrollbar">
         <PageHeader
+          className="mb-5"
           badge="Centro operacional"
           title="Operación en vivo"
           subtitle={event ? `${event.name} · ${event.location || 'Sin ubicación configurada'}` : 'Mapa, señales y actividad del evento en una sola vista.'}
@@ -316,14 +323,14 @@ export default function LiveOperationsPage() {
           <>
             {event && <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-secondary"><span><Clock3 size={13} className="mr-1 inline" />{formatDate(event.start_date)}</span><span>Última actividad: {lastActivity ? formatRelative(lastActivity) : 'Sin actividad'}</span>{status === 'active' && <span className="font-semibold text-brand-primary">Seguimiento activo</span>}</div>}
             <StatStrip items={stats} className="mb-5" />
-            <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_360px]">
               <section className="min-w-0 rounded-2xl border border-border bg-surface p-3 shadow-sm">
                 <div className="mb-3 flex items-center justify-between px-2"><div><h2 className="flex items-center gap-2 text-base font-bold text-text-primary"><Map size={18} className="text-brand-primary" />Mapa operativo</h2><p className="mt-1 text-xs text-text-secondary">Ubicaciones válidas del staff y checkpoints del evento.</p></div></div>
                 <FeatureGate eventId={eventId} feature={FEATURE_CODES.LIVE_MAP} title="Mapa en vivo" description="Visualizá la ubicación del staff y la operación de tu evento." icon={Map} inline>
                   <OperationalMapPage embedded incidents={incidents} routes={routes} selectedRouteId={selectedRouteId} onRouteSelect={(route) => setSelectedRouteId(route.id)} onIncidentSelect={openIncidentDetail} />
                 </FeatureGate>
               </section>
-              <aside className="space-y-5">
+              <aside className="min-w-0 space-y-4">
                 <PreviewPanel title="Staff" icon={Users}><div className="grid grid-cols-2 gap-2 text-sm"><div className="rounded-xl bg-background p-3"><div className="text-xs text-text-muted">Con GPS</div><div className="mt-1 text-xl font-bold text-success">{staff.live || 0}</div></div><div className="rounded-xl bg-background p-3"><div className="text-xs text-text-muted">Sin señal</div><div className="mt-1 text-xl font-bold text-warning">{(staff.stale || 0) + (staff.lost || 0)}</div></div></div><p className="mt-3 text-xs text-text-secondary">{staff.not_started || 0} staff todavía no inició seguimiento.</p></PreviewPanel>
                 <AlertCenter eventId={eventId} summary={alerts} refreshKey={alertRefreshKey} onOpenEntity={(alert) => alert.entityRef?.type === 'incident' && openIncidentDetail({ id: alert.entityRef.id })} />
                 <div className="hidden"><PreviewPanel title="Alertas" icon={ShieldAlert} action={<Badge variant={alerts.critical ? 'error' : 'default'}>{alerts.open || 0} abiertas</Badge>}>
@@ -333,10 +340,10 @@ export default function LiveOperationsPage() {
                 <IncidentPanel incidents={incidents} summary={incidentSummary} filters={incidentFilters} onFiltersChange={(next) => setIncidentFilters((current) => ({ ...current, ...next }))} onCreate={() => { setIncidentError(''); setStaffLoaded(false); createIncidentKeyRef.current = window.crypto?.randomUUID?.() || `incident-${Date.now()}`; setIncidentFormOpen(true); }} onOpen={openIncidentDetail} loading={incidentsLoading} />
               </aside>
             </div>
-            <div className="mt-5">
+            <div className="mt-4">
               <OperationalTimeline eventId={eventId} refreshKey={timelineRefreshKey} onItemClick={(item) => item.subject?.type === 'incident' && openIncidentDetail({ id: item.subject.id })} />
             </div>
-            <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
               <div className="hidden"><PreviewPanel title="Actividad reciente" icon={Activity}>
                 {activity.length ? <div className="space-y-3">{activity.map((item) => <div key={item.id} className="flex gap-3 border-b border-border-subtle pb-3 last:border-0 last:pb-0"><div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-primary/10 text-brand-primary"><Activity size={14} /></div><div className="min-w-0"><p className="text-sm text-text-primary"><strong>{item.staff_name || 'Actividad operativa'}</strong> {ACTIVITY_LABELS[item.type] || 'registró actividad'}</p><p className="mt-1 text-xs text-text-muted">{formatDate(item.occurred_at)}</p></div></div>)}</div> : <EmptyState icon={Activity} title="Sin actividad todavía" message="Las entradas de checkpoints y señales operativas aparecerán aquí." compact />}
               </PreviewPanel></div>

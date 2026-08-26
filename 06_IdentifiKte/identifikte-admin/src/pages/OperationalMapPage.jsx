@@ -609,10 +609,10 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
     <div className={`flex ${embedded ? 'min-h-0' : 'h-screen'} bg-background relative page-transition-enter overflow-hidden`}>
       {!embedded && <div className="absolute top-0 left-0 right-0 h-[240px] bg-header-background pointer-events-none z-0 border-b border-border" />}
       {!embedded && <Sidebar eventId={eventId} />}
-      <main className={`flex-1 min-w-0 ${embedded ? 'p-0' : 'p-5 md:p-8 overflow-y-auto'} relative z-10 custom-scrollbar`}>
+      <main className={`flex-1 min-w-0 ${embedded ? 'p-0' : 'p-4 sm:p-5 lg:p-8 overflow-y-auto'} relative z-10 custom-scrollbar`}>
         
         {/* Header */}
-        <PageHeader
+        {!embedded && <PageHeader
           title="Mapa Operativo"
           subtitle="Seguimiento en tiempo real del staff activo del evento."
           actions={
@@ -640,7 +640,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
               </Button>
             </div>
           }
-        />
+        />}
 
         <PageErrorBanner message={error} onRetry={() => fetchLocations(true, historyEnabled)} className="mb-6" />
         {historyEnabled && historyError && <PageErrorBanner message={historyError} onRetry={() => fetchLocations(false, true)} className="mb-6" />}
@@ -652,7 +652,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
         )}
 
         {/* Stats */}
-        <StatStrip
+        {!embedded && <StatStrip
           className="mb-8"
           items={[
             { label: 'Staff Activos', value: activeCount, icon: Users, color: 'default' },
@@ -660,10 +660,10 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
             { label: 'Puntos de control', value: checkpoints.length, icon: Flag, color: 'warning' },
             { label: 'Última actualización', value: formatTime(lastUpdate), icon: Clock3, color: 'metric' },
           ]}
-        />
+        />}
 
         {/* Map Layout */}
-        <div className="grid grid-cols-1 xl:grid-cols-[2fr_1fr] gap-6 items-start">
+        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)] gap-4 lg:gap-5 items-start">
           
           {/* Map Canvas */}
           <div className="flex flex-col h-full bg-surface border border-border rounded-xl overflow-hidden shadow-sm relative z-0">
@@ -694,7 +694,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
               </div>
             </div>
 
-            <div className="relative h-[650px] w-full z-0">
+            <div className="relative h-[clamp(420px,62vh,650px)] min-h-[420px] w-full z-0">
               {locationSelectionMode && (
                 <div className="absolute top-20 left-1/2 z-[401] flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl border border-brand-green/30 bg-surface-base/95 px-4 py-3 text-sm shadow-lg backdrop-blur">
                   <MapPin size={18} className="shrink-0 text-brand-primary" />
@@ -713,7 +713,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
           </div>
 
           {/* Sidebar Tabs */}
-          <div className="flex flex-col h-[650px] bg-surface border border-border rounded-xl overflow-hidden shadow-sm">
+          <div className="flex flex-col h-[clamp(420px,62vh,650px)] min-h-[420px] bg-surface border border-border rounded-xl overflow-hidden shadow-sm">
             <div className="flex border-b border-border-subtle shrink-0">
               <button 
                 onClick={() => selectTab('staff')}

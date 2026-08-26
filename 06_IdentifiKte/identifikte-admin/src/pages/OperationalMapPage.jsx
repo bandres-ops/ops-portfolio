@@ -43,7 +43,7 @@ import {
   escapeHtml,
 } from '../utils/mapUtils';
 
-export default function OperationalMapPage({ embedded = false, incidents = [], routes = [], selectedRouteId = null, onIncidentSelect, onRouteSelect }) {
+export default function OperationalMapPage({ embedded = false, incidents = [], routes = [], selectedRouteId = null, onIncidentSelect, onRouteSelect, onSnapshotChange, staffCommand }) {
   const { eventId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const toast = useToast();
@@ -343,6 +343,18 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   const onlineCount = viewLocations.filter((location) => location.is_online).length;
   const lastUpdate = getLatestLocationTimestamp(viewLocations);
 
+  useEffect(() => {
+    onSnapshotChange?.({
+      locations: viewLocations,
+      checkpoints,
+      activeCount,
+      onlineCount,
+      lastUpdate,
+      connected,
+      loading,
+    });
+  }, [activeCount, checkpoints, connected, lastUpdate, loading, onSnapshotChange, onlineCount, viewLocations]);
+
   const focusStaff = (location) => {
     setSelectedStaffId(location.staff_id);
     if (location.latitude != null && location.longitude != null && mapInstanceRef.current) {
@@ -350,6 +362,16 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
+
+  useEffect(() => {
+    if (!staffCommand?.staffId) return;
+    const location = viewLocations.find((item) => String(item.staff_id) === String(staffCommand.staffId));
+    if (!location) return;
+    if (staffCommand.history) setHistoryEnabled(true);
+    focusStaff(location);
+    // A monotonically increasing command id makes repeated focus actions explicit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [staffCommand?.commandId]);
 
   const getCheckpointActivity = (checkpoint) => getStaffInsideCheckpointData(viewLocations, checkpoint).length;
 
@@ -606,10 +628,10 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   };
 
   return (
-    <div className={`flex ${embedded ? 'min-h-0' : 'h-screen'} bg-background relative page-transition-enter overflow-hidden`}>
+    <div className={`flex ${embedded ? 'h-full min-h-0' : 'h-screen'} bg-background relative page-transition-enter overflow-hidden`}>
       {!embedded && <div className="absolute top-0 left-0 right-0 h-[240px] bg-header-background pointer-events-none z-0 border-b border-border" />}
       {!embedded && <Sidebar eventId={eventId} />}
-      <main className={`flex-1 min-w-0 ${embedded ? 'p-0' : 'p-4 sm:p-5 lg:p-8 overflow-y-auto'} relative z-10 custom-scrollbar`}>
+      <main className={`flex-1 min-w-0 ${embedded ? 'flex h-full min-h-0 flex-col p-0' : 'p-4 sm:p-5 lg:p-8 overflow-y-auto'} relative z-10 custom-scrollbar`}>
         
         {/* Header */}
         {!embedded && <PageHeader
@@ -662,11 +684,29 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
           ]}
         />}
 
+        {embedded && (
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-3 py-2.5 sm:px-4">
+            <p className="min-w-0 text-[11px] text-text-secondary sm:text-xs">
+              <span className="font-semibold text-text-primary">{activeCount} staff</span>
+              <span className="mx-1.5 text-text-muted">·</span>{onlineCount} online
+              <span className="mx-1.5 text-text-muted">·</span>{checkpoints.length} checkpoints
+              <span className="mx-1.5 text-text-muted">·</span>Actualizado {lastUpdate ? formatTime(lastUpdate) : '--:--'}
+            </p>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wider ${connected ? 'bg-semantic-success/10 text-success' : 'bg-semantic-warning/10 text-warning'}`}>
+                {connected ? <Wifi size={12} /> : <WifiOff size={12} />}{connected ? 'En vivo' : 'Reconectando'}
+              </span>
+              {canReadLocations && <Button variant={historyEnabled ? 'primary' : 'ghost'} size="compact" onClick={() => { setHistoryEnabled((value) => !value); if (historyEnabled) setSelectedStaffId(null); }}><Route size={13} />{historyEnabled ? 'Historial activo' : 'Historial'}</Button>}
+              <Button variant="ghost" size="compact" aria-label="Actualizar mapa" onClick={() => fetchLocations(false)} disabled={refreshing}><RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} /></Button>
+            </div>
+          </div>
+        )}
+
         {/* Map Layout */}
-        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)] gap-4 lg:gap-5 items-start">
+        <div className={embedded ? 'min-h-0 flex-1' : 'grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)] gap-4 lg:gap-5 items-start'}>
           
           {/* Map Canvas */}
-          <div className="flex min-w-0 flex-col h-full bg-surface border border-border rounded-xl overflow-hidden shadow-sm relative z-0">
+          <div className={`relative z-0 flex min-w-0 flex-col overflow-hidden bg-surface ${embedded ? 'h-full' : 'h-full rounded-xl border border-border shadow-sm'}`}>
             {/* Map Action Bar */}
             <div className="absolute top-4 left-4 right-4 z-[400] flex flex-wrap items-start justify-between gap-2 pointer-events-none">
               <div className="pointer-events-auto">
@@ -694,7 +734,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
               </div>
             </div>
 
-            <div className="relative h-[clamp(420px,62vh,650px)] min-h-[420px] w-full z-0">
+            <div className={`relative min-h-[420px] w-full flex-1 z-0 ${embedded ? '' : 'h-[clamp(500px,64vh,680px)]'}`}>
               {locationSelectionMode && (
                 <div className="absolute top-20 left-1/2 z-[401] flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl border border-brand-green/30 bg-surface-base/95 px-4 py-3 text-sm shadow-lg backdrop-blur">
                   <MapPin size={18} className="shrink-0 text-brand-primary" />
@@ -713,7 +753,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
           </div>
 
           {/* Sidebar Tabs */}
-          <div className="flex flex-col h-[clamp(420px,62vh,650px)] min-h-[420px] bg-surface border border-border rounded-xl overflow-hidden shadow-sm">
+          {!embedded && <div className="flex flex-col h-[clamp(500px,64vh,680px)] min-h-[420px] bg-surface border border-border rounded-xl overflow-hidden shadow-sm">
             <div className="flex border-b border-border-subtle shrink-0">
               <button 
                 onClick={() => selectTab('staff')}
@@ -823,7 +863,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
                 </div>
               </div>
             )}
-          </div>
+          </div>}
         </div>
         <CheckpointEditorDialog
           checkpoint={editor}

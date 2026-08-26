@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Activity, AlertTriangle, CheckCircle2, Clock3, Map, MapPin, Plus, Radio, RefreshCw, Search, ShieldAlert, UserRound, Users, Route as RouteIcon, ArrowUp, ArrowDown, FileText, Upload, Trash2, Truck } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock3, Map, MapPin, Plus, Radio, RefreshCw, Search, ShieldAlert, UserRound, Users, Route as RouteIcon, ArrowUp, ArrowDown, FileText, Upload, Trash2, Truck } from 'lucide-react';
 import api from '../services/api';
 import { Sidebar } from '../components/layout/Sidebar';
-import { PageHeader } from '../components/ui/PageHeader';
 import { PageLoader } from '../components/ui/PageLoader';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -38,12 +37,6 @@ const EVENT_STATUS_VARIANTS = {
   canceled: 'error',
 };
 
-const ACTIVITY_LABELS = {
-  CHECKPOINT_REACHED: 'alcanzó un checkpoint',
-  STAFF_GPS_LOST: 'perdió señal GPS',
-  STAFF_GPS_RESTORED: 'recuperó señal GPS',
-};
-
 const INCIDENT_TYPE_LABELS = { MEDICAL: 'Médico', SECURITY: 'Seguridad', LOGISTICS: 'Logística', LOST_PERSON: 'Persona perdida', VEHICLE: 'Vehículo', INFRASTRUCTURE: 'Infraestructura', OTHER: 'Otro' };
 const INCIDENT_SEVERITY_LABELS = { LOW: 'Baja', MEDIUM: 'Media', HIGH: 'Alta', CRITICAL: 'Crítica' };
 const INCIDENT_STATUS_LABELS = { OPEN: 'Abierto', IN_PROGRESS: 'En progreso', RESOLVED: 'Resuelto', CANCELLED: 'Cancelado' };
@@ -53,10 +46,13 @@ const formatDate = (value) => value
   ? new Date(value).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' })
   : 'Sin fecha';
 
-const displayText = (value, fallback = '') => {
-  if (typeof value === 'string' || typeof value === 'number') return String(value);
-  if (value && typeof value === 'object') return value.name || value.title || value.label || fallback;
-  return fallback;
+const formatEventLocation = (location) => {
+  if (typeof location === 'string') return location.trim() || 'Sin ubicación configurada';
+  if (!location || typeof location !== 'object') return 'Sin ubicación configurada';
+  const parts = [location.name, location.address, location.city]
+    .filter((part) => typeof part === 'string' && part.trim())
+    .map((part) => part.trim());
+  return [...new Set(parts)].join(' · ') || 'Sin ubicación configurada';
 };
 
 const formatRelative = (value) => {
@@ -88,6 +84,42 @@ function IncidentPanel({ incidents, summary, filters, onFiltersChange, onCreate,
       {loading ? <p className="py-6 text-center text-sm text-text-muted">Cargando incidentes...</p> : incidents.length ? <div className="space-y-2">{incidents.map((incident) => <button type="button" key={incident.id} onClick={() => onOpen(incident)} className="w-full rounded-xl border border-border-subtle bg-background p-3 text-left transition hover:border-brand-green"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="truncate text-sm font-semibold text-text-primary">{incident.title}</p><p className="mt-1 text-[11px] text-text-secondary">{INCIDENT_TYPE_LABELS[incident.type] || incident.type} · {incident.assigned_staff_name || 'Sin asignar'}</p></div><Badge variant={incident.severity === 'CRITICAL' ? 'error' : incident.severity === 'HIGH' ? 'warning' : INCIDENT_STATUS_VARIANTS[incident.status] || 'default'}>{INCIDENT_SEVERITY_LABELS[incident.severity] || incident.severity}</Badge></div><div className="mt-2 flex items-center justify-between text-[11px] text-text-muted"><span>{INCIDENT_STATUS_LABELS[incident.status] || incident.status}</span><span>{formatRelative(incident.occurred_at)}</span></div></button>)}</div> : <EmptyState icon={AlertTriangle} title="No hay incidentes" message="Los incidentes activos y recientes aparecerán aquí." compact />}
     </PreviewPanel>
   );
+}
+
+function StaffOperationsTab({ snapshot, onStaffAction }) {
+  const locations = snapshot.locations || [];
+  const withoutSignal = locations.filter((location) => !location.is_online).length;
+  return <div className="p-4">
+    <div className="mb-3 grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-border-subtle">
+      <div className="bg-background px-3 py-2"><p className="text-[10px] uppercase tracking-wider text-text-muted">Con GPS</p><p className="mt-0.5 text-lg font-bold text-success">{snapshot.onlineCount || 0}</p></div>
+      <div className="bg-background px-3 py-2"><p className="text-[10px] uppercase tracking-wider text-text-muted">Sin señal</p><p className="mt-0.5 text-lg font-bold text-warning">{withoutSignal}</p></div>
+    </div>
+    {locations.length ? <div className="space-y-1.5">{locations.map((location) => {
+      const hasPosition = location.latitude != null && location.longitude != null;
+      const status = location.is_online ? 'Online' : location.location_status === 'stale' ? 'Señal antigua' : 'Offline';
+      return <div key={location.staff_id} className="rounded-xl bg-background px-3 py-2.5">
+        <div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="truncate text-sm font-semibold text-text-primary">{location.full_name || 'Staff'}</p><p className="truncate text-[11px] text-text-muted">{location.role || 'Staff'}</p></div><span className={`shrink-0 text-[10px] font-semibold ${location.is_online ? 'text-success' : 'text-text-muted'}`}>{status}</span></div>
+        <div className="mt-2 flex items-center justify-between gap-2"><p className="truncate text-[11px] text-text-secondary">{hasPosition ? `Visto ${formatRelative(location.last_seen_at)}` : 'Sin posición registrada'}</p><div className="flex shrink-0 gap-1"><Button variant="ghost" size="compact" disabled={!hasPosition} onClick={() => onStaffAction(location.staff_id, false)}>Ver</Button><Button variant="ghost" size="compact" disabled={!hasPosition} onClick={() => onStaffAction(location.staff_id, true)}>Historial</Button></div></div>
+      </div>;
+    })}</div> : <EmptyState icon={Users} title="Sin staff operativo" message="El staff con acceso al evento aparecerá aquí." compact />}
+  </div>;
+}
+
+function OperationsSidePanel({ eventId, staffSnapshot, alerts, alertRefreshKey, incidents, incidentSummary, incidentFilters, setIncidentFilters, onCreateIncident, onOpenIncident, incidentsLoading, onStaffAction }) {
+  const [activeTab, setActiveTab] = useState('staff');
+  const tabs = [
+    { id: 'staff', label: 'Staff', icon: Users, count: staffSnapshot.activeCount || 0 },
+    { id: 'alerts', label: 'Alertas', icon: ShieldAlert, count: alerts.open || 0 },
+    { id: 'incidents', label: 'Incidentes', icon: AlertTriangle, count: (incidentSummary.open || 0) + (incidentSummary.in_progress || 0) },
+  ];
+  return <aside className="flex h-[clamp(560px,76vh,790px)] min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-sm" aria-label="Panel operacional">
+    <div className="shrink-0 border-b border-border-subtle px-2 pt-2"><div className="grid grid-cols-3 gap-1" role="tablist" aria-label="Vista operacional">{tabs.map(({ id, label, icon: Icon, count }) => <button key={id} type="button" role="tab" aria-selected={activeTab === id} onClick={() => setActiveTab(id)} className={`flex min-w-0 items-center justify-center gap-1.5 rounded-t-lg border-b-2 px-2 py-2.5 text-xs font-semibold transition ${activeTab === id ? 'border-brand-green bg-brand-primary/5 text-brand-primary' : 'border-transparent text-text-muted hover:bg-surface-hover hover:text-text-primary'}`}><Icon size={14} /><span className="truncate">{label}</span>{count > 0 && <span className="rounded-full bg-input-background px-1.5 py-0.5 text-[9px] text-text-secondary">{count}</span>}</button>)}</div></div>
+    <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">
+      <div hidden={activeTab !== 'staff'}><StaffOperationsTab snapshot={staffSnapshot} onStaffAction={onStaffAction} /></div>
+      <div hidden={activeTab !== 'alerts'} className="[&>section]:rounded-none [&>section]:border-0 [&>section]:shadow-none"><AlertCenter eventId={eventId} summary={alerts} refreshKey={alertRefreshKey} onOpenEntity={(alert) => alert.entityRef?.type === 'incident' && onOpenIncident({ id: alert.entityRef.id })} /></div>
+      <div hidden={activeTab !== 'incidents'} className="[&>section]:rounded-none [&>section]:border-0 [&>section]:shadow-none"><IncidentPanel incidents={incidents} summary={incidentSummary} filters={incidentFilters} onFiltersChange={(next) => setIncidentFilters((current) => ({ ...current, ...next }))} onCreate={onCreateIncident} onOpen={onOpenIncident} loading={incidentsLoading} /></div>
+    </div>
+  </aside>;
 }
 
 function IncidentForm({ open, onClose, onSubmit, staff, loading, error }) {
@@ -178,6 +210,8 @@ export default function LiveOperationsPage() {
   const [routeError, setRouteError] = useState('');
   const [routeLoading, setRouteLoading] = useState(false);
   const [selectedRouteId, setSelectedRouteId] = useState(null);
+  const [mapSnapshot, setMapSnapshot] = useState({ locations: [], checkpoints: [], activeCount: 0, onlineCount: 0, lastUpdate: null, connected: false, loading: true });
+  const [staffMapCommand, setStaffMapCommand] = useState(null);
   const createIncidentKeyRef = useRef(null);
 
   const loadOverview = useCallback(async (showLoading = true) => {
@@ -242,7 +276,11 @@ export default function LiveOperationsPage() {
     }).catch(() => setStaffList([]));
   }, [eventId, incidentFormOpen, staffLoaded]);
 
-  const event = overview?.event ? { ...overview.event, name: displayText(overview.event.name, 'Evento'), location: displayText(overview.event.location, 'Sin ubicación configurada') } : null;
+  const event = overview?.event ? {
+    ...overview.event,
+    name: typeof overview.event.name === 'string' && overview.event.name.trim() ? overview.event.name.trim() : 'Evento',
+    locationLabel: formatEventLocation(overview.event.location),
+  } : null;
   const staff = overview?.staff || {};
   const checkpoints = overview?.checkpoints || {};
   const alerts = overview?.alerts || {};
@@ -292,71 +330,66 @@ export default function LiveOperationsPage() {
     } finally { setIncidentActionLoading(false); }
   };
 
-  return (
-    <div className="flex min-h-screen bg-background relative page-transition-enter overflow-hidden">
-      <div className="absolute top-0 left-0 right-0 h-[260px] bg-header-background pointer-events-none z-0 border-b border-border" />
-      <Sidebar eventId={eventId} />
-      <main className="relative z-10 min-h-screen min-w-0 flex-1 overflow-y-auto p-4 sm:p-5 lg:p-8 custom-scrollbar">
-        <PageHeader
-          className="mx-auto mb-5 w-full max-w-[1800px]"
-          badge="Centro operacional"
-          title="Operación en vivo"
-          subtitle={event ? `${event.name} · ${event.location || 'Sin ubicación configurada'}` : 'Mapa, señales y actividad del evento en una sola vista.'}
-          actions={(
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={EVENT_STATUS_VARIANTS[status] || 'default'}>{statusLabel}</Badge>
-              <Badge variant={connectionState === 'connected' ? 'success' : 'warning'}>
-                <Radio size={12} className="mr-1" />{connectionState === 'connected' ? 'En vivo' : connectionState === 'connecting' ? 'Conectando' : 'Actualización retrasada'}
-              </Badge>
-              <Button variant="secondary" size="compact" onClick={() => loadOverview(false)} disabled={refreshing}>
-                <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} /> Actualizar
-              </Button>
-            </div>
-          )}
-        />
+  const handleMapSnapshot = useCallback((snapshot) => setMapSnapshot(snapshot), []);
+  const focusStaffOnMap = useCallback((staffId, history) => {
+    setStaffMapCommand({ staffId, history, commandId: Date.now() });
+  }, []);
+  const openIncidentCreator = useCallback(() => {
+    setIncidentError('');
+    setStaffLoaded(false);
+    createIncidentKeyRef.current = window.crypto?.randomUUID?.() || `incident-${Date.now()}`;
+    setIncidentFormOpen(true);
+  }, []);
 
-        {loading ? <PageLoader text="Cargando operación..." /> : error ? (
-          <section className="rounded-2xl border border-semantic-error/30 bg-semantic-error/5 p-6">
-            <div className="flex items-start gap-3"><AlertTriangle className="mt-0.5 text-danger" size={20} /><div><h2 className="font-bold text-text-primary">No pudimos cargar la operación</h2><p className="mt-1 text-sm text-text-secondary">{error}</p><Button className="mt-4" variant="secondary" size="compact" onClick={() => loadOverview()}>Reintentar</Button></div></div>
-          </section>
-        ) : (
-          <>
-            {event && <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-secondary"><span><Clock3 size={13} className="mr-1 inline" />{formatDate(event.start_date)}</span><span>Última actividad: {lastActivity ? formatRelative(lastActivity) : 'Sin actividad'}</span>{status === 'active' && <span className="font-semibold text-brand-primary">Seguimiento activo</span>}</div>}
-            <div className="mx-auto w-full max-w-[1800px]"><StatStrip items={stats} className="mb-4" /></div>
-            <div className="mx-auto grid w-full max-w-[1800px] gap-4 2xl:grid-cols-[minmax(0,1fr)_360px]">
-              <section className="min-w-0 rounded-2xl border border-border bg-surface p-3 shadow-sm">
-                <div className="mb-3 flex items-center justify-between px-2"><div><h2 className="flex items-center gap-2 text-base font-bold text-text-primary"><Map size={18} className="text-brand-primary" />Mapa operativo</h2><p className="mt-1 text-xs text-text-secondary">Ubicaciones válidas del staff y checkpoints del evento.</p></div></div>
-                <FeatureGate eventId={eventId} feature={FEATURE_CODES.LIVE_MAP} title="Mapa en vivo" description="Visualizá la ubicación del staff y la operación de tu evento." icon={Map} inline>
-                  <OperationalMapPage embedded incidents={incidents} routes={routes} selectedRouteId={selectedRouteId} onRouteSelect={(route) => setSelectedRouteId(route.id)} onIncidentSelect={openIncidentDetail} />
-                </FeatureGate>
+  return (
+    <div className="relative flex min-h-screen overflow-hidden bg-background page-transition-enter">
+      <Sidebar eventId={eventId} />
+      <main className="min-h-screen min-w-0 flex-1 overflow-y-auto custom-scrollbar">
+        <div className="mx-auto w-full max-w-[1920px] px-4 py-4 sm:px-5 sm:py-5 lg:px-6 xl:px-8">
+          <header className="mb-4 flex flex-col gap-4 border-b border-border-subtle pb-4 md:flex-row md:items-end md:justify-between">
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-brand-primary">Centro operacional</p>
+              <h1 className="mt-1 text-2xl font-bold tracking-tight text-text-primary">Operación en vivo</h1>
+              <p className="mt-1 truncate text-sm font-medium text-text-secondary">{event?.name || 'Cargando evento...'}</p>
+              {event && <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-text-muted"><span><Clock3 size={12} className="mr-1 inline" />{formatDate(event.start_date)}</span><span className="truncate">{event.locationLabel}</span><span>Última actividad: {lastActivity ? formatRelative(lastActivity) : 'Sin actividad'}</span></div>}
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <Badge variant={EVENT_STATUS_VARIANTS[status] || 'default'}>{statusLabel}</Badge>
+              <Badge variant={connectionState === 'connected' ? 'success' : 'warning'}><Radio size={12} className="mr-1" />{connectionState === 'connected' ? 'En vivo' : connectionState === 'connecting' ? 'Conectando' : 'Actualización retrasada'}</Badge>
+              <Button variant="secondary" size="compact" onClick={() => loadOverview(false)} disabled={refreshing}><RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} /> Actualizar</Button>
+            </div>
+          </header>
+
+          {loading ? <PageLoader text="Cargando operación..." /> : error ? (
+            <section className="rounded-2xl border border-semantic-error/30 bg-semantic-error/5 p-6"><div className="flex items-start gap-3"><AlertTriangle className="mt-0.5 text-danger" size={20} /><div><h2 className="font-bold text-text-primary">No pudimos cargar la operación</h2><p className="mt-1 text-sm text-text-secondary">{error}</p><Button className="mt-4" variant="secondary" size="compact" onClick={() => loadOverview()}>Reintentar</Button></div></div></section>
+          ) : <div className="space-y-4">
+            <StatStrip items={stats} compact />
+
+            <div className="grid min-w-0 gap-4 min-[1280px]:grid-cols-[minmax(0,3fr)_minmax(320px,1fr)]">
+              <section className="flex h-[clamp(560px,76vh,790px)] min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-sm" aria-labelledby="operations-map-title">
+                <div className="flex shrink-0 items-center justify-between gap-3 px-4 py-3.5 sm:px-5"><div className="min-w-0"><h2 id="operations-map-title" className="flex items-center gap-2 text-base font-bold text-text-primary"><Map size={17} className="text-brand-primary" />Mapa operativo</h2><p className="mt-0.5 truncate text-xs text-text-secondary">Seguimiento en tiempo real del evento</p></div></div>
+                <div className="min-h-0 flex-1">
+                  <FeatureGate eventId={eventId} feature={FEATURE_CODES.LIVE_MAP} title="Mapa en vivo" description="Visualizá la ubicación del staff y la operación de tu evento." icon={Map} inline>
+                    <OperationalMapPage embedded incidents={incidents} routes={routes} selectedRouteId={selectedRouteId} staffCommand={staffMapCommand} onSnapshotChange={handleMapSnapshot} onRouteSelect={(route) => setSelectedRouteId(route.id)} onIncidentSelect={openIncidentDetail} />
+                  </FeatureGate>
+                </div>
               </section>
-              <aside className="min-w-0 space-y-4">
-                <PreviewPanel title="Staff" icon={Users}><div className="grid grid-cols-2 gap-2 text-sm"><div className="rounded-xl bg-background p-3"><div className="text-xs text-text-muted">Con GPS</div><div className="mt-1 text-xl font-bold text-success">{staff.live || 0}</div></div><div className="rounded-xl bg-background p-3"><div className="text-xs text-text-muted">Sin señal</div><div className="mt-1 text-xl font-bold text-warning">{(staff.stale || 0) + (staff.lost || 0)}</div></div></div><p className="mt-3 text-xs text-text-secondary">{staff.not_started || 0} staff todavía no inició seguimiento.</p></PreviewPanel>
-                <AlertCenter eventId={eventId} summary={alerts} refreshKey={alertRefreshKey} onOpenEntity={(alert) => alert.entityRef?.type === 'incident' && openIncidentDetail({ id: alert.entityRef.id })} />
-                <div className="hidden"><PreviewPanel title="Alertas" icon={ShieldAlert} action={<Badge variant={alerts.critical ? 'error' : 'default'}>{alerts.open || 0} abiertas</Badge>}>
-                  {alerts.recent?.length ? <div className="space-y-2">{alerts.recent.map((alert) => <div key={alert.id} className="rounded-xl border border-border-subtle bg-background p-3"><div className="flex items-start justify-between gap-2"><p className="text-sm font-semibold text-text-primary">{alert.title}</p><Badge variant={alert.severity === 'CRITICAL' ? 'error' : alert.severity === 'WARNING' ? 'warning' : 'default'}>{alert.status}</Badge></div><p className="mt-1 line-clamp-2 text-xs text-text-secondary">{alert.message}</p><p className="mt-2 text-[11px] text-text-muted">{formatRelative(alert.created_at)}</p></div>)}</div> : <p className="text-sm text-text-secondary">No hay alertas registradas.</p>}
-                  <p className="mt-3 text-xs text-text-muted">El detalle y la gestión completa estarán disponibles en Alert Center.</p>
-                </PreviewPanel></div>
-                <IncidentPanel incidents={incidents} summary={incidentSummary} filters={incidentFilters} onFiltersChange={(next) => setIncidentFilters((current) => ({ ...current, ...next }))} onCreate={() => { setIncidentError(''); setStaffLoaded(false); createIncidentKeyRef.current = window.crypto?.randomUUID?.() || `incident-${Date.now()}`; setIncidentFormOpen(true); }} onOpen={openIncidentDetail} loading={incidentsLoading} />
-              </aside>
+
+              <OperationsSidePanel eventId={eventId} staffSnapshot={mapSnapshot} alerts={alerts} alertRefreshKey={alertRefreshKey} incidents={incidents} incidentSummary={incidentSummary} incidentFilters={incidentFilters} setIncidentFilters={setIncidentFilters} onCreateIncident={openIncidentCreator} onOpenIncident={openIncidentDetail} incidentsLoading={incidentsLoading} onStaffAction={focusStaffOnMap} />
             </div>
-            <div className="mx-auto mt-4 w-full max-w-[1800px]">
-              <OperationalTimeline eventId={eventId} refreshKey={timelineRefreshKey} onItemClick={(item) => item.subject?.type === 'incident' && openIncidentDetail({ id: item.subject.id })} />
-            </div>
-            <div className="mx-auto mt-4 grid w-full max-w-[1800px] gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-              <div className="hidden"><PreviewPanel title="Actividad reciente" icon={Activity}>
-                {activity.length ? <div className="space-y-3">{activity.map((item) => <div key={item.id} className="flex gap-3 border-b border-border-subtle pb-3 last:border-0 last:pb-0"><div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-primary/10 text-brand-primary"><Activity size={14} /></div><div className="min-w-0"><p className="text-sm text-text-primary"><strong>{item.staff_name || 'Actividad operativa'}</strong> {ACTIVITY_LABELS[item.type] || 'registró actividad'}</p><p className="mt-1 text-xs text-text-muted">{formatDate(item.occurred_at)}</p></div></div>)}</div> : <EmptyState icon={Activity} title="Sin actividad todavía" message="Las entradas de checkpoints y señales operativas aparecerán aquí." compact />}
-              </PreviewPanel></div>
-              <RoutePanel routes={routes} checkpoints={routeCheckpoints} onCreate={() => { setRouteError(''); setRouteCreatorOpen(true); }} onSelect={(route) => setSelectedRouteId(route.id)} onCommand={commandRoute} />
-              <FeatureGate eventId={eventId} feature={FEATURE_CODES.VEHICLE_TRACKING} title="Vehículos" description="Gestioná los vehículos operativos del evento." icon={Truck}>
-                <VehiclePanel eventId={eventId} />
-              </FeatureGate>
-            </div>
-          </>
-        )}
-        {incidentError && !incidentDetail && <p className="mt-4 text-sm text-danger" role="alert">{incidentError}</p>}
-        <IncidentForm open={incidentFormOpen} onClose={() => setIncidentFormOpen(false)} onSubmit={createNewIncident} staff={staffList} loading={incidentActionLoading} error={incidentError} />
-        <IncidentDetail detail={incidentDetail} staff={staffList} loading={incidentActionLoading} onClose={() => setIncidentDetail(null)} onUpdate={updateIncident} eventId={eventId} />
+
+            <OperationalTimeline compact eventId={eventId} refreshKey={timelineRefreshKey} onItemClick={(item) => item.subject?.type === 'incident' && openIncidentDetail({ id: item.subject.id })} />
+
+            <RoutePanel routes={routes} checkpoints={routeCheckpoints} onCreate={() => { setRouteError(''); setRouteCreatorOpen(true); }} onSelect={(route) => setSelectedRouteId(route.id)} onCommand={commandRoute} />
+
+            <FeatureGate eventId={eventId} feature={FEATURE_CODES.VEHICLE_TRACKING} title="Vehículos" description="Gestioná los vehículos operativos del evento." icon={Truck}>
+              <VehiclePanel eventId={eventId} />
+            </FeatureGate>
+          </div>}
+          {incidentError && !incidentDetail && <p className="mt-4 text-sm text-danger" role="alert">{incidentError}</p>}
+          <IncidentForm open={incidentFormOpen} onClose={() => setIncidentFormOpen(false)} onSubmit={createNewIncident} staff={staffList} loading={incidentActionLoading} error={incidentError} />
+          <IncidentDetail detail={incidentDetail} staff={staffList} loading={incidentActionLoading} onClose={() => setIncidentDetail(null)} onUpdate={updateIncident} eventId={eventId} />
+        </div>
       </main>
     </div>
   );

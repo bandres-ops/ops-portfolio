@@ -25,7 +25,7 @@ export function OperationalTimeline({ eventId, refreshKey = 0, compact = false, 
     if (append) setLoadingMore(true); else setLoading(true);
     setError('');
     try {
-      const params = { limit: compact ? 15 : 50 };
+      const params = { limit: compact ? 8 : 50 };
       if (category !== 'ALL') params.type = category;
       if (append && nextCursor) params.cursor = nextCursor;
       const response = await api.get(`/api/events/${eventId}/operations/timeline`, { params });
@@ -39,7 +39,7 @@ export function OperationalTimeline({ eventId, refreshKey = 0, compact = false, 
 
   useEffect(() => { setItems([]); setNextCursor(null); }, [category, eventId]);
   useEffect(() => { void load(); }, [eventId, category, refreshKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const visibleItems = useMemo(() => compact ? items.slice(0, 15) : items, [compact, items]);
+  const visibleItems = useMemo(() => compact ? items.slice(0, 8) : items, [compact, items]);
 
   return <section className="rounded-2xl border border-border bg-surface shadow-sm" aria-label="Timeline operacional">
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle px-4 py-3">

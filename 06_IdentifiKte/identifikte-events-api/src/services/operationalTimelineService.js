@@ -10,6 +10,7 @@ const CATEGORY_TYPES = Object.freeze({
   INCIDENTS: ['INCIDENT_CREATED', 'INCIDENT_ASSIGNED', 'INCIDENT_STATUS_CHANGED', 'INCIDENT_RESOLVED', 'INCIDENT_CANCELLED', 'INCIDENT_EVIDENCE_ADDED', 'INCIDENT_EVIDENCE_REMOVED'],
   ALERTS: ['ALERT_ACKNOWLEDGED', 'ALERT_ASSIGNED', 'ALERT_RESOLVED'],
   ROUTES: ['ROUTE_CREATED', 'ROUTE_UPDATED', 'ROUTE_ACTIVATED', 'ROUTE_COMPLETED', 'ROUTE_CANCELLED', 'ROUTE_CHECKPOINT_REACHED'],
+  SYSTEM: ['SYSTEM_DEGRADED', 'SYSTEM_RECOVERED'],
 });
 const ALL_TYPES = new Set(Object.values(CATEGORY_TYPES).flat());
 
@@ -106,6 +107,10 @@ const serializeOperationalEvent = (row) => {
     title = type === 'ROUTE_CHECKPOINT_REACHED' ? `${routeName}: ${checkpointName} completado` : `${routeName} ${labels[type] || 'actualizada'}`;
     message = type === 'ROUTE_CHECKPOINT_REACHED' ? `Checkpoint ${metadata.sequence || ''}`.trim() : null;
     subject = row.source_entity_id ? { type: 'route', id: row.source_entity_id, name: routeName } : null;
+  } else if (type === 'SYSTEM_DEGRADED' || type === 'SYSTEM_RECOVERED') {
+    const systemType = safeText(metadata.systemType, 'servicio operativo');
+    title = type === 'SYSTEM_DEGRADED' ? 'Servicio operativo degradado' : 'Servicio operativo recuperado';
+    message = systemType === 'EMAIL_OPERATIONS_DEGRADED' ? (type === 'SYSTEM_DEGRADED' ? 'La cola de emails operativos está acumulada.' : 'La cola de emails operativos volvió a niveles normales.') : null;
   }
 
   return {

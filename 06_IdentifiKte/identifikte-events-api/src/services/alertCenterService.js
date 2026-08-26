@@ -56,6 +56,7 @@ const serializeAlert = (row) => {
   let triggerReference = {};
   try { triggerReference = JSON.parse(row.trigger_reference || '{}'); } catch { /* legacy/non-json references stay private */ }
   const sourceType = normalizeSource(row.source_type);
+  const systemType = sourceType === 'system' ? String(row.source_id || '').split(':')[0] || null : null;
   const entityRef = row.incident_id ? { type: 'incident', id: row.incident_id, title: row.incident_title } : null;
   const mapTarget = row.incident_id && row.incident_latitude != null
     ? { type: 'incident', id: row.incident_id, latitude: Number(row.incident_latitude), longitude: Number(row.incident_longitude) }
@@ -69,6 +70,7 @@ const serializeAlert = (row) => {
     message: row.message,
     sourceType,
     sourceId: row.source_id,
+    systemType,
     occurredAt: row.created_at,
     createdAt: row.created_at,
     acknowledgedAt: row.acknowledged_at,

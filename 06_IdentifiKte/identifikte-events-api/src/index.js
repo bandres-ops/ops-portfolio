@@ -18,6 +18,7 @@ const { startEmailWorker } = require('./workers/emailWorker');
 const { startAutomationWorker } = require('./workers/automationWorker');
 const { recordValidStaffLocation, recordCheckpointTransition } = require('./services/operationalAutomationService');
 const { presenceEvents } = require('./services/staffPresenceService');
+const { systemAlertEvents } = require('./services/systemOperationalAlertService');
 
 const SOCKET_LOCATION_WINDOW_MS = 10 * 1000;
 const SOCKET_LOCATION_MAX_UPDATES = 30;
@@ -130,6 +131,10 @@ app.set('io', io);
 presenceEvents.on('transition', ({ eventId, staffId, state, operationalEventId }) => {
   io.to(`event:${eventId}`).emit('staff:presence-update', { eventId, staffId, state, operationalEventId });
   if (operationalEventId) io.to(`event:${eventId}`).emit('operational.event', { id: operationalEventId, eventId, type: state === 'ONLINE' ? 'STAFF_ONLINE' : 'STAFF_OFFLINE' });
+});
+systemAlertEvents.on('transition', ({ eventId, state, alertId, operationalEventId }) => {
+  io.to(`event:${eventId}`).emit('alert.updated', { eventId, alertId, type: state === 'DEGRADED' ? 'created' : 'resolved' });
+  if (operationalEventId) io.to(`event:${eventId}`).emit('operational.event', { id: operationalEventId, eventId, type: state === 'DEGRADED' ? 'SYSTEM_DEGRADED' : 'SYSTEM_RECOVERED' });
 });
 
 io.use((socket, next) => {

@@ -3,6 +3,7 @@ const { runWithGlobalContext } = require('../middleware/tenantContext');
 const { observeCapacityThresholds } = require('./automationTriggerService');
 const { reconcileGpsLost } = require('./operationalAutomationService');
 const { reconcileStaffPresence } = require('./staffPresenceService');
+const { reconcileSystemOperationalAlerts } = require('./systemOperationalAlertService');
 const { reconcilePaymentAutomations } = require('./paymentAutomationService');
 
 const reconcileCapacityAutomations = async () => {
@@ -117,6 +118,7 @@ const scheduleCommunicationAutomations = async () => {
   await reconcileGpsLost();
   const payments = await reconcilePaymentAutomations();
   await reconcileStaffPresence();
+  await reconcileSystemOperationalAlerts();
   return payments;
 };
 

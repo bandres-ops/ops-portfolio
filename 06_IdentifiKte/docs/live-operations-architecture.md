@@ -133,6 +133,27 @@ Los estados son `NEVER_SEEN`, `ONLINE` y `OFFLINE`. `NEVER_SEEN` nunca genera of
 
 Presence no depende de Socket.IO. GPS es independiente: un staff puede estar `ONLINE` con `GPS_LOST`. La Timeline muestra el hecho operacional sin coordenadas ni payloads de heartbeat; no se crean alertas ni triggers de Automations V1.
 
+## System Alerts
+
+La fuente `SYSTEM` del Alert Center usa exclusivamente `internal_alerts`. En V1 se
+implementa `EMAIL_OPERATIONS_DEGRADED`, basado en backlog persistente de `email_jobs`
+operativos asociado al `eventId` del payload: al menos 10 trabajos pendientes o en
+procesamiento con más de 15 minutos. Un error aislado, una desconexión de navegador,
+un GPS perdido individual o un evento global de infraestructura no crea esta alerta.
+
+`system_operational_states` conserva la ocurrencia por organización, evento y tipo.
+La primera degradación crea una única alerta WARNING y `SYSTEM_DEGRADED`; los checks
+repetidos solo actualizan el estado. La recuperación se verifica cuando el backlog
+vuelve debajo del umbral, resuelve únicamente la alerta de la misma occurrence y
+escribe `SYSTEM_RECOVERED`. Una degradación posterior obtiene una nueva occurrence.
+Una resolución manual mientras el problema continúa no reabre ni genera un loop.
+
+El reconciliador corre en el worker durable existente, filtra eventos activos/próximos
+y distribuye cambios por el Socket.IO actual; el polling sirve como catch-up. Los DTOs
+solo exponen título, mensaje, severidad y `system`/`sourceId`, nunca stacks, hosts,
+URLs, secretos ni identificadores de observabilidad. No se crean incidentes, emails,
+SMS ni triggers de Automations V1 automáticamente.
+
 El Alert Center usa `internal_alerts` como fuente unica de atencion. Expone listado
 event-scoped con filtros y cursor de prioridad, detalle y comandos explicitos para
 acknowledge, assign y resolve. El lifecycle es `OPEN -> ACKNOWLEDGED -> RESOLVED`;

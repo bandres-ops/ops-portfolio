@@ -1,0 +1,1 @@
+-- Catalog correction is intentionally forward-only; reverting would restore an invalid matrix.

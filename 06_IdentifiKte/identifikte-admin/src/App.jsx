@@ -28,6 +28,7 @@ const SuperAdminEventsPage = lazy(() => import('./pages/SuperAdminEventsPage'));
 const CashlessRoute = lazy(() => import('./components/entitlements/CashlessRoute'));
 const EventAuditLogsPage = lazy(() => import('./pages/EventAuditLogsPage'));
 const EventAutomationsPage = lazy(() => import('./pages/EventAutomationsPage'));
+const LiveOperationsPage = lazy(() => import('./pages/LiveOperationsPage'));
 
 function LegacyAdvancedAnalyticsRedirect() {
   const { eventId } = useParams();
@@ -310,6 +311,14 @@ function AppRoutes() {
           element={(
             <ProtectedRoute permissions={['location.read']}>
               <LiveMapRoute />
+            </ProtectedRoute>
+          )}
+        />
+        <Route
+          path="/event/:eventId/operations"
+          element={(
+            <ProtectedRoute permissions={['location.read']}>
+              <LiveOperationsPage />
             </ProtectedRoute>
           )}
         />

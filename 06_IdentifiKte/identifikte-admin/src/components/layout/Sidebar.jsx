@@ -25,6 +25,7 @@ import {
   Rocket,
   Shield,
   Workflow,
+  RadioTower,
 } from 'lucide-react';
 import {
   canAccessScanner,
@@ -93,6 +94,13 @@ const eventNavTemplate = [
     label: 'Comercios',
     icon: Store,
     show: (user) => canUseCashless(user),
+  },
+  {
+    to: (eventId) => `/event/${eventId}/operations`,
+    label: 'Operación en vivo',
+    icon: RadioTower,
+    premium: true,
+    show: (user) => canUseEventSection(user, 'location.read'),
   },
   {
     to: (eventId) => `/event/${eventId}/map`,

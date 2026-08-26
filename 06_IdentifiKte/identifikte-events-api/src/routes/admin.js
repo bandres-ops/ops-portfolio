@@ -78,11 +78,18 @@ const {
 const { emergencyControlValidation, emergencyRevokeValidation } = require('../validation/requestSchemas');
 const { createEmergencyControl, getEmergencyControlState, revokeEmergencyControl } = require('../controllers/emergencyControlController');
 const { getAutomations, postAutomation, patchAutomation, removeAutomation, getAutomationExecutions } = require('../controllers/automationController');
+const { getOperationsOverview } = require('../controllers/operationsController');
+const { getIncidents, getIncidentById, postIncident, patchIncident } = require('../controllers/incidentController');
 
 router.use('/:eventId', requireAuth, requireEventAccess);
 
 router.get('/:eventId/emergency-control', getEmergencyControlState);
 router.get('/:eventId/feature-entitlements', getEventEntitlements);
+router.get('/:eventId/operations/overview', requirePermission(PERMISSIONS.LOCATION_READ), getOperationsOverview);
+router.get('/:eventId/incidents', requirePermission(PERMISSIONS.LOCATION_READ), getIncidents);
+router.get('/:eventId/incidents/:incidentId', requirePermission(PERMISSIONS.LOCATION_READ), getIncidentById);
+router.post('/:eventId/incidents', requireRole('owner', 'admin'), postIncident);
+router.patch('/:eventId/incidents/:incidentId', requireRole('owner', 'admin'), patchIncident);
 router.get('/:eventId/automations', requireRole('owner', 'admin', 'superadmin', 'saas_owner'), checkPlanFeature('AUTOMATIONS'), getAutomations);
 router.post('/:eventId/automations', requireRole('owner', 'admin', 'superadmin', 'saas_owner'), checkPlanFeature('AUTOMATIONS'), auditAction({ action: 'automation.created', entity: 'automation' }), postAutomation);
 router.patch('/:eventId/automations/:automationId', requireRole('owner', 'admin', 'superadmin', 'saas_owner'), checkPlanFeature('AUTOMATIONS'), auditAction({ action: 'automation.updated', entity: 'automation', getEntityId: (req) => req.params.automationId }), patchAutomation);

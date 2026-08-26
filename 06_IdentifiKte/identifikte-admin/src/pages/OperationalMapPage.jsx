@@ -40,9 +40,10 @@ import {
   getLatestLocationTimestamp,
   LOCATION_STATUS_LABELS,
   getStaffInsideCheckpoint as getStaffInsideCheckpointData,
+  escapeHtml,
 } from '../utils/mapUtils';
 
-export default function OperationalMapPage() {
+export default function OperationalMapPage({ embedded = false, incidents = [], onIncidentSelect }) {
   const { eventId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const toast = useToast();
@@ -56,6 +57,7 @@ export default function OperationalMapPage() {
   const markerLayerRef = useRef(null);
   const routeLayerRef = useRef(null);
   const checkpointLayerRef = useRef(null);
+  const incidentLayerRef = useRef(null);
   const socketRef = useRef(null);
   const didFitRef = useRef(false);
 
@@ -187,6 +189,16 @@ export default function OperationalMapPage() {
     fetchLocations(true, historyEnabled);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventId, historyEnabled, toast, checkpointsStatus, checkpointsAllowed]);
+
+  useEffect(() => {
+    if (!embedded) return undefined;
+    const fallbackRefresh = window.setInterval(() => {
+      fetchLocations(false, historyEnabled);
+    }, 30000);
+    return () => window.clearInterval(fallbackRefresh);
+    // The embedded Command Center owns the bounded fallback refresh.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [embedded, eventId, historyEnabled]);
 
   useEffect(() => {
     const socket = createEventSocket(eventId);
@@ -340,11 +352,13 @@ export default function OperationalMapPage() {
     const markers = L.layerGroup().addTo(map);
     const routes = L.layerGroup().addTo(map);
     const checks = L.layerGroup().addTo(map);
+    const incidentsLayer = L.layerGroup().addTo(map);
 
     mapInstanceRef.current = map;
     markerLayerRef.current = markers;
     routeLayerRef.current = routes;
     checkpointLayerRef.current = checks;
+    incidentLayerRef.current = incidentsLayer;
 
     return () => {
       map.remove();
@@ -352,6 +366,7 @@ export default function OperationalMapPage() {
       markerLayerRef.current = null;
       routeLayerRef.current = null;
       checkpointLayerRef.current = null;
+      incidentLayerRef.current = null;
     };
   }, []);
 
@@ -383,11 +398,13 @@ export default function OperationalMapPage() {
     const markerLayer = markerLayerRef.current;
     const routeLayer = routeLayerRef.current;
     const checkpointLayer = checkpointLayerRef.current;
-    if (!map || !markerLayer || !routeLayer || !checkpointLayer) return;
+    const incidentLayer = incidentLayerRef.current;
+    if (!map || !markerLayer || !routeLayer || !checkpointLayer || !incidentLayer) return;
 
     markerLayer.clearLayers();
     routeLayer.clearLayers();
     checkpointLayer.clearLayers();
+    incidentLayer.clearLayers();
 
     if (pendingLocation && Number.isFinite(pendingLocation.lat) && Number.isFinite(pendingLocation.lng)) {
       const previewRadius = Number(pendingLocation.radius) || 50;
@@ -436,6 +453,24 @@ export default function OperationalMapPage() {
         .on('click', () => setSelectedCheckpointId(c.id))
         .bindTooltip(c.name, { direction: 'top', offset: [0, -16] });
     });
+
+    incidents
+      .filter((incident) => incident.status === 'OPEN' || incident.status === 'IN_PROGRESS')
+      .filter((incident) => incident.latitude != null && incident.longitude != null)
+      .forEach((incident) => {
+        const severityColor = incident.severity === 'CRITICAL' ? '#E55353' : incident.severity === 'HIGH' ? '#D99016' : '#6B8CFF';
+        const marker = L.marker([Number(incident.latitude), Number(incident.longitude)], {
+          icon: L.divIcon({
+            className: 'incident-marker',
+            html: `<div style="width:32px;height:32px;border-radius:10px 10px 10px 3px;transform:rotate(-45deg);background:${severityColor};border:3px solid white;box-shadow:0 4px 10px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center"><span style="color:white;font-weight:900;font-size:14px;transform:rotate(45deg)">!</span></div>`,
+            iconSize: [32, 32],
+            iconAnchor: [16, 30],
+          }),
+        });
+        marker.bindPopup(`<div style="min-width:190px"><strong>${escapeHtml(incident.title)}</strong><div style="font-size:12px;margin-top:5px">${escapeHtml(incident.type || 'OTHER')} · ${escapeHtml(incident.severity || 'MEDIUM')}</div><div style="font-size:12px;margin-top:4px">${escapeHtml(incident.status || 'OPEN')}</div></div>`, { closeButton: false });
+        marker.on('click', () => onIncidentSelect?.(incident));
+        incidentLayer.addLayer(marker);
+      });
 
     const points = viewLocations.filter((location) => location.latitude != null && location.longitude != null);
 
@@ -499,18 +534,17 @@ export default function OperationalMapPage() {
       else map.fitBounds(bounds.pad(0.18), { animate: true });
       didFitRef.current = true;
     }
-  }, [historyEnabled, routeGroups, viewLocations, checkpoints, pendingLocation, selectedCheckpointId]);
+  }, [historyEnabled, routeGroups, viewLocations, checkpoints, incidents, pendingLocation, selectedCheckpointId, onIncidentSelect]);
 
   const getStaffInsideCheckpoint = (checkpoint) => {
     return getStaffInsideCheckpointData(viewLocations, checkpoint);
   };
 
   return (
-    <div className="flex h-screen bg-background relative page-transition-enter overflow-hidden">
-      {/* Brand petrol top banner */}
-      <div className="absolute top-0 left-0 right-0 h-[240px] bg-header-background pointer-events-none z-0 border-b border-border" />
-      <Sidebar eventId={eventId} />
-      <main className="flex-1 min-w-0 p-5 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
+    <div className={`flex ${embedded ? 'min-h-0' : 'h-screen'} bg-background relative page-transition-enter overflow-hidden`}>
+      {!embedded && <div className="absolute top-0 left-0 right-0 h-[240px] bg-header-background pointer-events-none z-0 border-b border-border" />}
+      {!embedded && <Sidebar eventId={eventId} />}
+      <main className={`flex-1 min-w-0 ${embedded ? 'p-0' : 'p-5 md:p-8 overflow-y-auto'} relative z-10 custom-scrollbar`}>
         
         {/* Header */}
         <PageHeader

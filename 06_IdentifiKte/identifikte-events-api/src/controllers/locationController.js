@@ -1,6 +1,7 @@
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
 const { logger } = require('../config/logger');
+const { getVehiclePositionsForStaff } = require('../services/vehiclePositionService');
 
 /**
  * POST /api/events/:eventId/location
@@ -63,6 +64,12 @@ const postLocation = async (req, res, next) => {
         accuracy: location.accuracy,
         timestamp: location.timestamp,
       });
+      try {
+        const vehiclePositions = await getVehiclePositionsForStaff({ organizationId: req.user.organizationId, eventId, staffId });
+        vehiclePositions.forEach((vehicle) => io.to(`event:${eventId}`).emit('vehicle.position.updated', { eventId, vehicleId: vehicle.id, name: vehicle.name, type: vehicle.type, identifier: vehicle.identifier, status: vehicle.status, responsibleStaff: vehicle.responsibleStaff, route: vehicle.route, tracker: vehicle.tracker, tracking: vehicle.tracking }));
+      } catch (vehicleError) {
+        logger.warn({ err: vehicleError, eventId, staffId }, 'Vehicle position derivation failed after HTTP staff GPS ingest');
+      }
     }
 
     logger.info(

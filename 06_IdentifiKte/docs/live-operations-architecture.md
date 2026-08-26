@@ -200,3 +200,10 @@ reservado y no se habilitan sonido, push, snooze, escalacion, rutas ni vehiculos
 El layout reserva espacio para Alert Center y Routes,
 pero esta parte no implementa esos módulos, vehículos ni gestión de rutas. Los paneles
 de preview consumen únicamente entidades que ya existen.
+## Vehicle position tracking
+
+Vehicle position is derived from the canonical staff GPS pipeline. A vehicle configured with `tracker_mode=STAFF_PHONE` resolves the latest valid `staff_locations` row for its current `tracker_staff_id`; no vehicle GPS ingestion endpoint or duplicated coordinate history is introduced. The position endpoint and the existing Leaflet map require `LIVE_OPERATIONS`, `VEHICLE_TRACKING`, `GPS_TRACKING`, and the existing location-read permission.
+
+Tracking health is separate from administrative vehicle status: `NOT_CONFIGURED` means no tracker, `READY` means a tracker has no valid signal yet, `LIVE` means the latest valid signal is within the existing two-minute freshness window, and `STALE` preserves the last known position without presenting it as live. Latest locations are ordered by timestamp and id, so delayed packets cannot move the vehicle backwards; tracker reassignment resolves only the new staff and resets naturally to `READY` until that staff reports.
+
+The existing event-scoped Socket.IO room emits a small `vehicle.position.updated` DTO after canonical staff GPS persistence. HTTP and socket GPS paths share the same derived lookup, while polling remains the recovery path. Position updates do not create timeline rows, alerts, route-deviation calculations, checkpoint events, or automation triggers. Vehicle markers are a distinct layer on the existing Leaflet map and show `LIVE` or `STALE` only when a valid last position exists. No trail/history or second map is included in this phase.

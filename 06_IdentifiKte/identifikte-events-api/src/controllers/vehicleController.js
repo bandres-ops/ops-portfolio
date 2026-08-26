@@ -1,8 +1,10 @@
 const { tenantStore } = require('../middleware/tenantContext');
 const service = require('../services/vehicleService');
+const positionService = require('../services/vehiclePositionService');
 const organizationIdFor = (req) => tenantStore.getStore()?.organizationId || req.user?.organizationId;
 const emit = (req, eventId, vehicle, type) => req.app.get('io')?.to(`event:${eventId}`).emit('vehicle.updated', { eventId, vehicleId: vehicle?.id || vehicle?.vehicle?.id, type });
 const getVehicles = async (req, res, next) => { try { res.json({ success: true, data: await service.listVehicles({ organizationId: organizationIdFor(req), eventId: req.params.eventId, filters: req.query }) }); } catch (e) { next(e); } };
 const getVehicle = async (req, res, next) => { try { res.json({ success: true, data: await service.getVehicle({ organizationId: organizationIdFor(req), eventId: req.params.eventId, vehicleId: req.params.vehicleId }) }); } catch (e) { next(e); } };
+const getVehiclePositions = async (req, res, next) => { try { res.json({ success: true, data: await positionService.getVehiclePositions({ organizationId: organizationIdFor(req), eventId: req.params.eventId, vehicleId: req.params.vehicleId || null }) }); } catch (e) { next(e); } };
 const saveVehicle = async (req, res, next) => { try { const allowed = ['name', 'type', 'identifier', 'responsibleStaffId', 'routeId', 'trackerMode', 'trackerStaffId', 'status']; const unknown = Object.keys(req.body || {}).filter((key) => !allowed.includes(key)); if (unknown.length) { const error = new Error('La solicitud contiene campos no permitidos.'); error.statusCode = 400; error.code = 'INVALID_VEHICLE_UPDATE'; throw error; } const data = await service.saveVehicle({ organizationId: organizationIdFor(req), eventId: req.params.eventId, vehicleId: req.params.vehicleId, actorId: req.user.id, input: req.body || {} }); emit(req, req.params.eventId, data.vehicle, req.params.vehicleId ? 'updated' : 'created'); res.status(req.params.vehicleId ? 200 : 201).json({ success: true, data }); } catch (e) { next(e); } };
-module.exports = { getVehicles, getVehicle, createVehicle: saveVehicle, updateVehicle: saveVehicle };
+module.exports = { getVehicles, getVehicle, getVehiclePositions, createVehicle: saveVehicle, updateVehicle: saveVehicle };

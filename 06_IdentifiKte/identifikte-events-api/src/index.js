@@ -19,6 +19,7 @@ const { startAutomationWorker } = require('./workers/automationWorker');
 const { recordValidStaffLocation, recordCheckpointTransition } = require('./services/operationalAutomationService');
 const { presenceEvents } = require('./services/staffPresenceService');
 const { systemAlertEvents } = require('./services/systemOperationalAlertService');
+const { getVehiclePositionsForStaff } = require('./services/vehiclePositionService');
 
 const SOCKET_LOCATION_WINDOW_MS = 10 * 1000;
 const SOCKET_LOCATION_MAX_UPDATES = 30;
@@ -276,6 +277,12 @@ io.on('connection', (socket) => {
       };
 
       io.to(`event:${eventId}`).emit('staff:locations-update', payload);
+      try {
+        const vehiclePositions = await getVehiclePositionsForStaff({ organizationId: socket.data.user.organizationId, eventId, staffId });
+        vehiclePositions.forEach((vehicle) => io.to(`event:${eventId}`).emit('vehicle.position.updated', { eventId, vehicleId: vehicle.id, name: vehicle.name, type: vehicle.type, identifier: vehicle.identifier, status: vehicle.status, responsibleStaff: vehicle.responsibleStaff, route: vehicle.route, tracker: vehicle.tracker, tracking: vehicle.tracking }));
+      } catch (vehicleError) {
+        logger.warn({ err: vehicleError, eventId, staffId }, 'Vehicle position derivation failed after staff GPS ingest');
+      }
 
       // Geofencing Logic
       try {

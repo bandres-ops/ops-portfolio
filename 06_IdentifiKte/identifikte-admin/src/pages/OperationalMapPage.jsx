@@ -49,6 +49,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   const toast = useToast();
   const { user } = useAuth();
   const { status: checkpointsStatus, allowed: checkpointsAllowed, retry: retryCheckpoints } = useFeatureEntitlement(eventId, FEATURE_CODES.CHECKPOINTS);
+  const { allowed: vehiclesAllowed } = useFeatureEntitlement(eventId, FEATURE_CODES.VEHICLE_TRACKING);
   const canUpdateCheckpoints = hasPermission(user?.permissions, 'location.update');
   const canReadLocations = hasPermission(user?.permissions, 'location.read');
   
@@ -58,10 +59,12 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   const routeLayerRef = useRef(null);
   const checkpointLayerRef = useRef(null);
   const incidentLayerRef = useRef(null);
+  const vehicleLayerRef = useRef(null);
   const socketRef = useRef(null);
   const didFitRef = useRef(false);
 
   const [locations, setLocations] = useState([]);
+  const [vehiclePositions, setVehiclePositions] = useState([]);
   const [routePoints, setRoutePoints] = useState([]);
   const [checkpoints, setCheckpoints] = useState([]);
   const [selectedStaffId, setSelectedStaffId] = useState(null);
@@ -143,6 +146,8 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       if (includeHistory) {
         requests.push(api.get(`/api/events/${eventId}/locations`, { params: { history: 'true', hours: HISTORY_WINDOW_HOURS } }));
       }
+      const vehiclesIndex = vehiclesAllowed && canReadLocations ? requests.length : -1;
+      if (vehiclesIndex !== -1) requests.push(api.get(`/api/events/${eventId}/operations/vehicles/positions`));
 
       const results = await Promise.allSettled(requests);
       const latestResult = results[0];
@@ -150,9 +155,11 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       const latestRes = latestResult.value;
       const checkpointsResult = checkpointsIndex === -1 ? null : results[checkpointsIndex];
       const historyResult = includeHistory ? results[historyIndex] : null;
+      const vehiclesResult = vehiclesIndex === -1 ? null : results[vehiclesIndex];
       
       const nextLocations = buildLatestLocations(latestRes.data.data.locations || []);
       setLocations(nextLocations);
+      if (vehiclesResult?.status === 'fulfilled') setVehiclePositions(vehiclesResult.value.data?.data?.items || []);
       
       if (checkpointsResult?.status === 'fulfilled') {
         setCheckpoints(checkpointsResult.value.data?.data?.checkpoints || []);
@@ -188,7 +195,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   useEffect(() => {
     fetchLocations(true, historyEnabled);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eventId, historyEnabled, toast, checkpointsStatus, checkpointsAllowed]);
+  }, [eventId, historyEnabled, toast, checkpointsStatus, checkpointsAllowed, vehiclesAllowed, canReadLocations]);
 
   useEffect(() => {
     if (!embedded) return undefined;
@@ -233,6 +240,11 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       if (historyEnabled) setRoutePoints((prev) => [...prev, normalized]);
     });
 
+    socket.on('vehicle.position.updated', (payload) => {
+      if (payload?.eventId && payload.eventId !== eventId) return;
+      setVehiclePositions((previous) => [...previous.filter((vehicle) => vehicle.id !== payload.vehicleId), payload]);
+    });
+
     socket.on('geofence:alert', (alert) => {
       if (alert.type === 'enter') toast.success(`ðŸ“  ${alert.staffName || 'Staff'} ingresó a ${alert.checkpointName}`);
       else if (alert.type === 'exit') toast.info(`ðŸ ƒ ${alert.staffName || 'Staff'} salió de ${alert.checkpointName}`);
@@ -242,6 +254,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       socket.off('connect');
       socket.off('disconnect');
       socket.off('staff:locations-update');
+      socket.off('vehicle.position.updated');
       socket.off('geofence:alert');
       socket.disconnect();
     };
@@ -353,12 +366,14 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
     const routes = L.layerGroup().addTo(map);
     const checks = L.layerGroup().addTo(map);
     const incidentsLayer = L.layerGroup().addTo(map);
+    const vehiclesLayer = L.layerGroup().addTo(map);
 
     mapInstanceRef.current = map;
     markerLayerRef.current = markers;
     routeLayerRef.current = routes;
     checkpointLayerRef.current = checks;
     incidentLayerRef.current = incidentsLayer;
+    vehicleLayerRef.current = vehiclesLayer;
 
     return () => {
       map.remove();
@@ -367,6 +382,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       routeLayerRef.current = null;
       checkpointLayerRef.current = null;
       incidentLayerRef.current = null;
+      vehicleLayerRef.current = null;
     };
   }, []);
 
@@ -399,12 +415,14 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
     const routeLayer = routeLayerRef.current;
     const checkpointLayer = checkpointLayerRef.current;
     const incidentLayer = incidentLayerRef.current;
-    if (!map || !markerLayer || !routeLayer || !checkpointLayer || !incidentLayer) return;
+    const vehicleLayer = vehicleLayerRef.current;
+    if (!map || !markerLayer || !routeLayer || !checkpointLayer || !incidentLayer || !vehicleLayer) return;
 
     markerLayer.clearLayers();
     routeLayer.clearLayers();
     checkpointLayer.clearLayers();
     incidentLayer.clearLayers();
+    vehicleLayer.clearLayers();
 
     if (pendingLocation && Number.isFinite(pendingLocation.lat) && Number.isFinite(pendingLocation.lng)) {
       const previewRadius = Number(pendingLocation.radius) || 50;
@@ -470,6 +488,23 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
         marker.bindPopup(`<div style="min-width:190px"><strong>${escapeHtml(incident.title)}</strong><div style="font-size:12px;margin-top:5px">${escapeHtml(incident.type || 'OTHER')} · ${escapeHtml(incident.severity || 'MEDIUM')}</div><div style="font-size:12px;margin-top:4px">${escapeHtml(incident.status || 'OPEN')}</div></div>`, { closeButton: false });
         marker.on('click', () => onIncidentSelect?.(incident));
         incidentLayer.addLayer(marker);
+      });
+
+    vehiclePositions
+      .filter((vehicle) => vehicle.tracking?.position && ['LIVE', 'STALE'].includes(vehicle.tracking.state))
+      .forEach((vehicle) => {
+        const current = vehicle.tracking.position;
+        const stale = vehicle.tracking.state === 'STALE';
+        const marker = L.marker([current.lat, current.lng], {
+          icon: L.divIcon({
+            className: `vehicle-marker ${stale ? 'is-stale' : ''}`,
+            html: `<div style="width:32px;height:32px;border-radius:9px;background:${stale ? '#6B7280' : '#2563EB'};border:3px solid white;box-shadow:0 4px 10px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;color:white;font-size:16px">▣</div>`,
+            iconSize: [32, 32],
+            iconAnchor: [16, 16],
+          }),
+        });
+        marker.bindPopup(`<div style="min-width:190px"><strong>${escapeHtml(vehicle.name || 'Vehículo')}</strong><div style="font-size:12px;margin-top:5px">${escapeHtml(vehicle.type || 'OTHER')}${vehicle.identifier ? ` · ${escapeHtml(vehicle.identifier)}` : ''}</div><div style="font-size:12px;margin-top:4px">${stale ? 'STALE · última posición conocida' : 'LIVE'}</div><div style="font-size:12px;margin-top:4px">Última señal: ${formatTime(vehicle.tracking.lastSeen)}</div></div>`, { closeButton: false });
+        vehicleLayer.addLayer(marker);
       });
 
     routes.filter((route) => route.geometry?.type === 'LineString' && route.geometry.coordinates?.length > 1).forEach((route) => {
@@ -544,7 +579,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       else map.fitBounds(bounds.pad(0.18), { animate: true });
       didFitRef.current = true;
     }
-  }, [historyEnabled, routeGroups, viewLocations, checkpoints, incidents, routes, selectedRouteId, pendingLocation, selectedCheckpointId, onIncidentSelect, onRouteSelect]);
+  }, [historyEnabled, routeGroups, viewLocations, vehiclePositions, checkpoints, incidents, routes, selectedRouteId, pendingLocation, selectedCheckpointId, onIncidentSelect, onRouteSelect]);
 
   const getStaffInsideCheckpoint = (checkpoint) => {
     return getStaffInsideCheckpointData(viewLocations, checkpoint);

@@ -23,6 +23,10 @@ describe('organization advanced analytics', () => {
     expect(result.summary.attendanceRate).toBe(0.5);
     expect(result.events[0].attendanceRate).toBe(0.5);
     expect(result.sources).toHaveLength(2);
+    expect(query.mock.calls[0][0]).toContain('r.organization_id = e.organization_id');
+    expect(query.mock.calls[1][0]).toContain('r.organization_id = e.organization_id');
+    expect(query.mock.calls[2][0]).toContain('r.organization_id = e.organization_id');
+    expect(query.mock.calls[0][0]).toContain("r.payment_status = 'paid' AND r.checked_in = TRUE");
   });
 
   it('returns empty aggregates for an organization without events', async () => {
@@ -46,6 +50,28 @@ describe('organization advanced analytics', () => {
     expect(result.events).toEqual([]);
     expect(result.trends).toEqual([]);
     expect(result.sources).toEqual([]);
+  });
+
+  it('keeps valid zero-valued metrics for events without payments', async () => {
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [{
+        event_id: 'event-free', event_name: 'Evento gratuito', event_status: 'active',
+        entries_issued: '3', paid_entries: '0', provider_entries: '0', manual_entries: '0',
+        complimentary_entries: '3', pending_payment: '0', check_ins: '2', revenue: '0', average_ticket: '0',
+      }, {
+        event_id: 'event-empty', event_name: 'Sin pagos', event_status: 'active',
+        entries_issued: '0', paid_entries: '0', provider_entries: '0', manual_entries: '0',
+        complimentary_entries: '0', pending_payment: '0', check_ins: '0', revenue: '0', average_ticket: '0',
+      }] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] });
+
+    const result = await getOrganizationAdvancedAnalytics('org-a', { query });
+
+    expect(result.summary.revenue).toBe(0);
+    expect(result.events[0].attendanceRate).toBe(2 / 3);
+    expect(result.events[1].attendanceRate).toBeNull();
+    expect(Number.isFinite(result.summary.averageTicket)).toBe(true);
   });
 
   it('establishes an explicit tenant transaction when no client is supplied', async () => {

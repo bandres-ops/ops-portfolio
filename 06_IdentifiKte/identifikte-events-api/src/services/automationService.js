@@ -1,0 +1,259 @@
+const db = require('../config/database');
+const { AppError } = require('../middleware/errorHandler');
+const { validateRuleDefinition } = require('./automationValidation');
+const { hasFeature, createFeatureUnavailableError } = require('./billing/featureEntitlementService');
+
+const EXECUTION_STATUSES = Object.freeze({
+  PENDING: 'PENDING', RUNNING: 'RUNNING', SUCCEEDED: 'SUCCEEDED', FAILED: 'FAILED',
+  RETRYING: 'RETRYING', SKIPPED: 'SKIPPED', CANCELLED: 'CANCELLED',
+});
+const DEFAULT_MAX_ATTEMPTS = 4;
+const RETRY_DELAYS_MS = Object.freeze([60 * 1000, 5 * 60 * 1000, 15 * 60 * 1000]);
+const getExecutor = (client) => client || db;
+
+const toRule = (row) => ({
+  id: row.id,
+  organizationId: row.organization_id,
+  eventId: row.event_id,
+  name: row.name,
+  triggerType: row.trigger_type,
+  triggerConfig: row.trigger_config || {},
+  actionType: row.action_type,
+  actionConfig: row.action_config || {},
+  enabled: row.enabled,
+  createdBy: row.created_by,
+  lastRunAt: row.last_run_at,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+});
+
+const toExecution = (row) => ({
+  id: row.id,
+  automationRuleId: row.automation_rule_id,
+  eventId: row.event_id,
+  triggerType: row.trigger_type,
+  triggerReference: row.trigger_reference,
+  status: row.status,
+  attempt: row.attempt,
+  scheduledFor: row.scheduled_for,
+  startedAt: row.started_at,
+  completedAt: row.completed_at,
+  nextRetryAt: row.next_retry_at,
+  errorCode: row.error_code,
+  errorMessage: row.error_message_safe,
+  createdAt: row.created_at,
+});
+
+const assertEventBelongsToOrganization = async (client, eventId, organizationId) => {
+  const result = await client.query(
+    `SELECT id, organization_id FROM events_base WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL LIMIT 1`,
+    [eventId, organizationId]
+  );
+  if (!result.rows[0]) throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
+  return result.rows[0];
+};
+
+const validateCapacityRuleEvent = async (client, eventId, triggerType, triggerConfig) => {
+  if (!['CAPACITY_THRESHOLD_REACHED', 'REMAINING_CAPACITY_THRESHOLD'].includes(triggerType)) return;
+  const result = await client.query(`
+    SELECT COALESCE(NULLIF(settings->>'capacity', '')::int, 0) AS capacity
+      FROM events_base WHERE id = $1 AND deleted_at IS NULL LIMIT 1`, [eventId]);
+  const capacity = Number(result.rows[0]?.capacity || 0);
+  if (capacity <= 0) throw new AppError('Este evento no tiene límite de capacidad', 409, 'EVENT_HAS_NO_CAPACITY_LIMIT');
+  if (triggerType === 'REMAINING_CAPACITY_THRESHOLD' && Number(triggerConfig.remaining) > capacity) {
+    throw new AppError('El umbral de cupos no puede superar la capacidad del evento', 400, 'INVALID_RULE_CONFIG');
+  }
+};
+
+const validateOperationsRuleEvent = async (client, organizationId, eventId, triggerType, triggerConfig, enabled = false) => {
+  if (!['CHECKPOINT_REACHED', 'STAFF_GPS_LOST'].includes(triggerType)) return;
+  if (enabled) {
+    const feature = triggerType === 'CHECKPOINT_REACHED' ? 'CHECKPOINTS' : 'GPS_TRACKING';
+    if (!await hasFeature(organizationId, eventId, feature, client)) throw createFeatureUnavailableError(feature);
+  }
+  if (triggerType !== 'CHECKPOINT_REACHED') return;
+  if (triggerConfig.scope === 'SPECIFIC_CHECKPOINT') {
+    if (!triggerConfig.checkpoint_id) throw new AppError('Falta configurar checkpoint_id', 400, 'INVALID_RULE_CONFIG');
+    const result = await client.query(`
+      SELECT 1 FROM events_base
+       WHERE id = $1 AND organization_id = $2
+         AND EXISTS (
+           SELECT 1 FROM jsonb_array_elements(COALESCE(settings->'checkpoints', '[]'::jsonb)) checkpoint
+            WHERE checkpoint->>'id' = $3
+         )`, [eventId, organizationId, triggerConfig.checkpoint_id]);
+    if (!result.rows[0]) throw new AppError('El checkpoint no pertenece al evento', 400, 'CHECKPOINT_EVENT_MISMATCH');
+  }
+};
+
+const listRules = async ({ organizationId, eventId, client }) => {
+  const executor = getExecutor(client);
+  await assertEventBelongsToOrganization(executor, eventId, organizationId);
+  const result = await executor.query(
+    `SELECT * FROM automation_rules WHERE organization_id = $1 AND event_id = $2 AND deleted_at IS NULL ORDER BY created_at ASC`,
+    [organizationId, eventId]
+  );
+  return result.rows.map(toRule);
+};
+
+const createRule = async ({ organizationId, eventId, createdBy, input, client }) => {
+  const executor = getExecutor(client);
+  await assertEventBelongsToOrganization(executor, eventId, organizationId);
+  const name = String(input?.name || '').trim();
+  if (!name || name.length > 160) throw new AppError('El nombre de la automatización no es válido', 400, 'VALIDATION_ERROR');
+  const validated = validateRuleDefinition(input || {});
+  await validateCapacityRuleEvent(executor, eventId, validated.trigger.code, validated.triggerConfig);
+  await validateOperationsRuleEvent(executor, organizationId, eventId, validated.trigger.code, validated.triggerConfig, Boolean(input?.enabled));
+  const result = await executor.query(
+    `INSERT INTO automation_rules
+      (organization_id, event_id, name, trigger_type, trigger_config, action_type, action_config, enabled, created_by)
+     VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7::jsonb, FALSE, $8)
+     RETURNING *`,
+    [organizationId, eventId, name, validated.trigger.code, JSON.stringify(validated.triggerConfig), validated.action.code, JSON.stringify(validated.actionConfig), createdBy]
+  );
+  return toRule(result.rows[0]);
+};
+
+const updateRule = async ({ organizationId, eventId, ruleId, input, client }) => {
+  const executor = getExecutor(client);
+  const current = await executor.query(
+    `SELECT * FROM automation_rules WHERE id = $1 AND organization_id = $2 AND event_id = $3 AND deleted_at IS NULL FOR UPDATE`,
+    [ruleId, organizationId, eventId]
+  );
+  if (!current.rows[0]) throw new AppError('Automatización no encontrada', 404, 'NOT_FOUND');
+  const row = current.rows[0];
+  const merged = {
+    name: input?.name === undefined ? row.name : String(input.name).trim(),
+    triggerType: input?.triggerType || row.trigger_type,
+    triggerConfig: input?.triggerConfig || row.trigger_config,
+    actionType: input?.actionType || row.action_type,
+    actionConfig: input?.actionConfig || row.action_config,
+  };
+  if (!merged.name || merged.name.length > 160) throw new AppError('El nombre de la automatización no es válido', 400, 'VALIDATION_ERROR');
+  const enabled = input?.enabled === undefined ? row.enabled : Boolean(input.enabled);
+  const validated = validateRuleDefinition(merged);
+  await validateCapacityRuleEvent(executor, eventId, validated.trigger.code, validated.triggerConfig);
+  await validateOperationsRuleEvent(executor, organizationId, eventId, validated.trigger.code, validated.triggerConfig, enabled);
+  const scheduleChanged = merged.triggerType !== row.trigger_type
+    || JSON.stringify(merged.triggerConfig || {}) !== JSON.stringify(row.trigger_config || {});
+  if (scheduleChanged) {
+    await executor.query(
+      `UPDATE automation_executions
+          SET status = 'SKIPPED', completed_at = NOW(), locked_at = NULL, locked_by = NULL,
+              error_code = 'RULE_RESCHEDULED', error_message_safe = 'La regla fue reprogramada', updated_at = NOW()
+        WHERE automation_rule_id = $1 AND status IN ('PENDING', 'RETRYING')`,
+      [ruleId]
+    );
+  }
+  const result = await executor.query(
+    `UPDATE automation_rules
+        SET name = $4, trigger_type = $5, trigger_config = $6::jsonb,
+            action_type = $7, action_config = $8::jsonb, enabled = $9,
+            updated_at = NOW()
+      WHERE id = $1 AND organization_id = $2 AND event_id = $3 AND deleted_at IS NULL
+      RETURNING *`,
+    [ruleId, organizationId, eventId, merged.name, validated.trigger.code, JSON.stringify(validated.triggerConfig), validated.action.code, JSON.stringify(validated.actionConfig), enabled]
+  );
+  if (!enabled) {
+    await executor.query(
+      `UPDATE automation_executions SET status = 'SKIPPED', completed_at = NOW(), updated_at = NOW()
+       WHERE automation_rule_id = $1 AND status IN ('PENDING', 'RETRYING')`,
+      [ruleId]
+    );
+  }
+  return toRule(result.rows[0]);
+};
+
+const deleteRule = async ({ organizationId, eventId, ruleId, client }) => {
+  const executor = getExecutor(client);
+  const result = await executor.query(
+    `UPDATE automation_rules SET enabled = FALSE, deleted_at = NOW(), updated_at = NOW()
+     WHERE id = $1 AND organization_id = $2 AND event_id = $3 AND deleted_at IS NULL RETURNING id`,
+    [ruleId, organizationId, eventId]
+  );
+  if (!result.rows[0]) throw new AppError('Automatización no encontrada', 404, 'NOT_FOUND');
+  await executor.query(
+    `UPDATE automation_executions SET status = 'SKIPPED', completed_at = NOW(), updated_at = NOW()
+     WHERE automation_rule_id = $1 AND status IN ('PENDING', 'RETRYING')`,
+    [ruleId]
+  );
+};
+
+const listExecutions = async ({ organizationId, eventId, ruleId, status, page = 1, limit = 50, client }) => {
+  const executor = getExecutor(client);
+  await assertEventBelongsToOrganization(executor, eventId, organizationId);
+  const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 100);
+  const safePage = Math.max(Number(page) || 1, 1);
+  const params = [organizationId, eventId];
+  const filters = ['organization_id = $1', 'event_id = $2'];
+  if (ruleId) { params.push(ruleId); filters.push(`automation_rule_id = $${params.length}`); }
+  if (status) { params.push(status); filters.push(`status = $${params.length}`); }
+  params.push(safeLimit, (safePage - 1) * safeLimit);
+  const result = await executor.query(
+    `SELECT * FROM automation_executions WHERE ${filters.join(' AND ')} ORDER BY created_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    params
+  );
+  return { items: result.rows.map(toExecution), page: safePage, limit: safeLimit };
+};
+
+const scheduleExecution = async ({ organizationId, eventId, ruleId, triggerType, triggerReference, idempotencyKey, scheduledFor = new Date(), client }) => {
+  const executor = getExecutor(client);
+  const result = await executor.query(
+    `INSERT INTO automation_executions
+      (organization_id, event_id, automation_rule_id, trigger_type, trigger_reference, idempotency_key, action_type, action_config_snapshot, status, scheduled_for)
+     SELECT organization_id, event_id, id, trigger_type, $4, $5, action_type, action_config, 'PENDING', $6
+       FROM automation_rules
+      WHERE id = $1 AND organization_id = $2 AND event_id = $3 AND enabled = TRUE AND deleted_at IS NULL
+     ON CONFLICT (automation_rule_id, idempotency_key) DO NOTHING
+     RETURNING *`,
+    [ruleId, organizationId, eventId, triggerReference, idempotencyKey, scheduledFor]
+  );
+  if (result.rows[0]) return toExecution(result.rows[0]);
+  const existing = await executor.query(
+    `SELECT * FROM automation_executions WHERE automation_rule_id = $1 AND idempotency_key = $2 LIMIT 1`,
+    [ruleId, idempotencyKey]
+  );
+  return existing.rows[0] ? toExecution(existing.rows[0]) : null;
+};
+
+const claimExecutions = async ({ client, limit = 10, workerId = 'automation-worker', visibilityTimeoutMs = 15 * 60 * 1000 }) => {
+  const executor = getExecutor(client);
+  const staleBefore = new Date(Date.now() - visibilityTimeoutMs);
+  const result = await executor.query(
+    `WITH claimable AS (
+       SELECT id FROM automation_executions
+        WHERE attempt < $1 AND (
+          (status IN ('PENDING', 'RETRYING') AND COALESCE(next_retry_at, scheduled_for) <= NOW())
+          OR (status = 'RUNNING' AND locked_at < $2)
+        )
+        ORDER BY COALESCE(next_retry_at, scheduled_for) ASC, created_at ASC
+        LIMIT $3 FOR UPDATE SKIP LOCKED
+     )
+     UPDATE automation_executions e
+        SET status = 'RUNNING', attempt = e.attempt + 1, started_at = NOW(), locked_at = NOW(), locked_by = $4, updated_at = NOW()
+       FROM claimable c WHERE e.id = c.id RETURNING e.*`,
+    [DEFAULT_MAX_ATTEMPTS, staleBefore, limit, workerId]
+  );
+  return result.rows;
+};
+
+const completeExecution = async (client, executionId) => {
+  const executor = getExecutor(client);
+  return executor.query(
+    `UPDATE automation_executions e SET status = 'SUCCEEDED', completed_at = NOW(), locked_at = NULL, locked_by = NULL, error_code = NULL, error_message_safe = NULL, updated_at = NOW()
+      WHERE e.id = $1 AND e.status = 'RUNNING' RETURNING *`, [executionId]
+  );
+};
+
+const failExecution = async (client, execution, error, retryable = true) => {
+  const executor = getExecutor(client);
+  const canRetry = retryable && execution.attempt < DEFAULT_MAX_ATTEMPTS;
+  const delay = RETRY_DELAYS_MS[Math.min(Math.max(execution.attempt - 1, 0), RETRY_DELAYS_MS.length - 1)] || RETRY_DELAYS_MS.at(-1);
+  return executor.query(
+    `UPDATE automation_executions SET status = $2, next_retry_at = $3, completed_at = CASE WHEN $2 = 'FAILED' THEN NOW() ELSE NULL END,
+        locked_at = NULL, locked_by = NULL, error_code = $4, error_message_safe = $5, updated_at = NOW()
+      WHERE id = $1 AND status = 'RUNNING' RETURNING *`,
+    [execution.id, canRetry ? EXECUTION_STATUSES.RETRYING : EXECUTION_STATUSES.FAILED, canRetry ? new Date(Date.now() + delay) : null, error?.code || 'AUTOMATION_EXECUTION_FAILED', String(error?.safeMessage || error?.message || 'No se pudo ejecutar la automatización').slice(0, 500)]
+  );
+};
+
+module.exports = { EXECUTION_STATUSES, DEFAULT_MAX_ATTEMPTS, RETRY_DELAYS_MS, toRule, toExecution, listRules, createRule, updateRule, deleteRule, listExecutions, scheduleExecution, claimExecutions, completeExecution, failExecution };

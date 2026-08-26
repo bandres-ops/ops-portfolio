@@ -1,0 +1,141 @@
+const db = require('../config/database');
+const { scheduleExecution } = require('./automationService');
+const { logger } = require('../config/logger');
+const { hasFeature } = require('./billing/featureEntitlementService');
+
+const emitAutomationTriggerInTransaction = async ({ client, organizationId, eventId, triggerType, triggerReference, scheduledFor = new Date(), checkpointId = null }) => {
+    if (!await hasFeature(organizationId, eventId, 'AUTOMATIONS', client)) return [];
+    if (triggerType === 'CHECKPOINT_REACHED' && !await hasFeature(organizationId, eventId, 'CHECKPOINTS', client)) return [];
+    if (triggerType === 'STAFF_GPS_LOST' && !await hasFeature(organizationId, eventId, 'GPS_TRACKING', client)) return [];
+    const filters = [`organization_id = $1`, `event_id = $2`, `trigger_type = $3`, 'enabled = TRUE', 'deleted_at IS NULL'];
+    const params = [organizationId, eventId, triggerType];
+    if (triggerType === 'CHECKPOINT_REACHED' && checkpointId) {
+      params.push(checkpointId);
+      filters.push(`(trigger_config->>'scope' = 'ALL_CHECKPOINTS' OR (trigger_config->>'scope' = 'SPECIFIC_CHECKPOINT' AND trigger_config->>'checkpoint_id' = $${params.length}))`);
+    }
+    let paymentTransition = null;
+    let paymentOccurredAt = null;
+    if (triggerType === 'REFUND_OR_CHARGEBACK') {
+      try {
+        const paymentReference = JSON.parse(triggerReference || '{}');
+        paymentTransition = paymentReference.transitionType;
+        paymentOccurredAt = paymentReference.occurredAt || null;
+      } catch { paymentTransition = null; }
+      if (paymentOccurredAt) {
+        params.push(paymentOccurredAt);
+        filters.push(`created_at <= $${params.length}`);
+      }
+    }
+    const rules = await client.query(`SELECT id, trigger_config FROM automation_rules WHERE ${filters.join(' AND ')}`, params);
+    const executions = [];
+    for (const rule of rules.rows) {
+      if (triggerType === 'REFUND_OR_CHARGEBACK' && !rule.trigger_config?.transitions?.includes(paymentTransition)) continue;
+      const execution = await scheduleExecution({
+        organizationId,
+        eventId,
+        ruleId: rule.id,
+        triggerType,
+        triggerReference,
+        idempotencyKey: `${rule.id}:${triggerReference}`,
+        scheduledFor,
+        client,
+      });
+      if (execution) executions.push(execution);
+    }
+    return executions;
+};
+
+// Domain code emits only after durable state is written. The helper can share
+// that transaction so a crash cannot leave an operational event without its
+// automation execution.
+const emitAutomationTrigger = async (input) => db.withTenantTransaction(input.organizationId, (client) => emitAutomationTriggerInTransaction({ ...input, client }));
+
+const capacityReference = ({ triggerType, threshold, previousUsage, currentUsage, previousRemaining, currentRemaining }) => JSON.stringify({
+  kind: 'capacity', triggerType, threshold, previousUsage, currentUsage, previousRemaining, currentRemaining,
+});
+
+const observeCapacityThresholds = async ({ organizationId, eventId }) => db.withTenantTransaction(organizationId, async (client) => {
+  const eventResult = await client.query(`
+    SELECT id, organization_id, status,
+           COALESCE(NULLIF(settings->>'capacity', '')::int, 0) AS capacity,
+           occupied_spots
+      FROM events_base
+     WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL
+     FOR UPDATE`, [eventId, organizationId]);
+  const event = eventResult.rows[0];
+  if (!event) return [];
+  if (!await hasFeature(organizationId, eventId, 'AUTOMATIONS', client)) return [];
+
+  const capacity = Number(event.capacity || 0);
+  const rawOccupied = Number(event.occupied_spots || 0);
+  if (rawOccupied < 0) logger.warn({ event: 'capacity_inconsistency', eventId, organizationId, occupiedSpots: rawOccupied });
+  if (capacity <= 0 || event.status !== 'active') return [];
+
+  const occupied = Math.max(rawOccupied, 0);
+  const currentUsage = (occupied / capacity) * 100;
+  const currentRemaining = capacity - occupied;
+  const rules = await client.query(`
+    SELECT id, trigger_type, trigger_config
+      FROM automation_rules
+     WHERE organization_id = $1 AND event_id = $2 AND enabled = TRUE AND deleted_at IS NULL
+       AND trigger_type IN ('CAPACITY_THRESHOLD_REACHED', 'REMAINING_CAPACITY_THRESHOLD')
+     ORDER BY id
+     FOR UPDATE`, [organizationId, eventId]);
+
+  const executions = [];
+  for (const rule of rules.rows) {
+    const stateResult = await client.query(`
+      SELECT last_usage, last_remaining
+        FROM automation_capacity_rule_state
+       WHERE automation_rule_id = $1
+       FOR UPDATE`, [rule.id]);
+    const previous = stateResult.rows[0];
+    if (!previous) {
+      await client.query(`
+        INSERT INTO automation_capacity_rule_state
+          (automation_rule_id, organization_id, event_id, last_usage, last_remaining)
+        VALUES ($1, $2, $3, $4, $5)
+        ON CONFLICT (automation_rule_id) DO UPDATE
+          SET last_usage = EXCLUDED.last_usage, last_remaining = EXCLUDED.last_remaining, updated_at = NOW()
+      `, [rule.id, organizationId, eventId, currentUsage, currentRemaining]);
+      continue;
+    }
+
+    const previousUsage = Number(previous.last_usage);
+    const previousRemaining = Number(previous.last_remaining);
+    await client.query(`
+      UPDATE automation_capacity_rule_state
+         SET last_usage = $2, last_remaining = $3, updated_at = NOW()
+       WHERE automation_rule_id = $1`, [rule.id, currentUsage, currentRemaining]);
+
+    const threshold = rule.trigger_type === 'CAPACITY_THRESHOLD_REACHED'
+      ? Number(rule.trigger_config?.percentage)
+      : Number(rule.trigger_config?.remaining);
+    const crossed = rule.trigger_type === 'CAPACITY_THRESHOLD_REACHED'
+      ? previousUsage < threshold && currentUsage >= threshold
+      : previousRemaining > threshold && currentRemaining <= threshold;
+    if (!crossed) continue;
+
+    const triggerReference = capacityReference({
+      triggerType: rule.trigger_type,
+      threshold,
+      previousUsage,
+      currentUsage,
+      previousRemaining,
+      currentRemaining,
+    });
+    const execution = await scheduleExecution({
+      organizationId,
+      eventId,
+      ruleId: rule.id,
+      triggerType: rule.trigger_type,
+      triggerReference,
+      idempotencyKey: `${rule.id}:event:${eventId}:capacity:${threshold}`,
+      client,
+    });
+    if (execution) executions.push(execution);
+  }
+  return executions;
+});
+
+module.exports = { emitAutomationTrigger, emitAutomationTriggerInTransaction, observeCapacityThresholds };

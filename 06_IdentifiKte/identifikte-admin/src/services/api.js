@@ -24,8 +24,17 @@ const normalizeAuthPayload = (payload = {}) => {
 };
 
 let refreshPromise = null;
+let logoutInProgress = false;
+let authGeneration = 0;
+
+export const beginLogout = () => {
+  logoutInProgress = true;
+  authGeneration += 1;
+};
 
 const performRefresh = async () => {
+  if (logoutInProgress) throw new Error('Logout in progress');
+  const generation = authGeneration;
   // The refresh token is stored exclusively in an HttpOnly cookie.
   // withCredentials: true ensures the browser sends it automatically.
   // No manual token handling needed on the frontend side.
@@ -36,13 +45,14 @@ const performRefresh = async () => {
   );
 
   const session = normalizeAuthPayload(data);
-  if (session.accessToken) {
+  if (session.accessToken && !logoutInProgress && generation === authGeneration) {
     setAccessToken(session.accessToken);
   }
   return session;
 };
 
 export const refreshAuthSession = async (_options = {}) => {
+  if (logoutInProgress) throw new Error('Logout in progress');
   if (!refreshPromise) {
     refreshPromise = performRefresh()
       .then((session) => {
@@ -68,7 +78,7 @@ api.interceptors.response.use(
       || requestUrl.includes('/api/auth/logout')
       || requestUrl.includes('/api/auth/password-reset');
 
-    if (error.response?.status === 401 && !original._retry && !isAuthRoute) {
+    if (error.response?.status === 401 && !original._retry && !isAuthRoute && !logoutInProgress) {
       original._retry = true;
       try {
         const session = await refreshAuthSession();

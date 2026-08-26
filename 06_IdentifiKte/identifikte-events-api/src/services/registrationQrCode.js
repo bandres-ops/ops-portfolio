@@ -144,4 +144,5 @@ module.exports = {
   ensureRegistrationQrCode,
   buildQrCodeValue,
   buildQrImageUrl,
+  getQrKey,
 };

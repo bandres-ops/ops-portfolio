@@ -15,11 +15,14 @@ const { redisClient, USE_REDIS } = require('./config/redis');
 const { Sentry } = require('./config/sentry');
 const { authorizeSocketLocationUpdate } = require('./services/socketLocationAuthorization');
 const { startEmailWorker } = require('./workers/emailWorker');
+const { startAutomationWorker } = require('./workers/automationWorker');
+const { recordValidStaffLocation, recordCheckpointTransition } = require('./services/operationalAutomationService');
 
 const SOCKET_LOCATION_WINDOW_MS = 10 * 1000;
 const SOCKET_LOCATION_MAX_UPDATES = 30;
 const socketLocationRate = new Map();
 let emailWorkerHandle = null;
+let automationWorkerHandle = null;
 let shuttingDown = false;
 
 const shouldRunEmbeddedEmailWorker = () => {
@@ -77,6 +80,7 @@ const shutdown = (signal, error = null) => {
   void (async () => {
     try {
       await emailWorkerHandle?.stop();
+      await automationWorkerHandle?.stop();
     } catch (workerError) {
       logger.error({ err: workerError }, 'Embedded email worker shutdown failed');
     }
@@ -225,19 +229,19 @@ io.on('connection', (socket) => {
 
       const timestamp = rawTimestamp ? new Date(rawTimestamp) : new Date();
 
-      await db.query(
-        `INSERT INTO staff_locations (staff_id, event_id, latitude, longitude, accuracy, timestamp)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [staffId, eventId, latitude, longitude, accuracy, timestamp.toISOString()]
-      );
-
-      await db.query(
-        `UPDATE staff
-         SET last_active = $1,
-             updated_at = NOW()
-         WHERE id = $2`,
-        [timestamp.toISOString(), staffId]
-      );
+      const locationResult = await recordValidStaffLocation({
+        organizationId: socket.data.user.organizationId,
+        eventId,
+        staffId,
+        latitude,
+        longitude,
+        accuracy,
+        timestamp,
+      });
+      if (!locationResult.accepted) {
+        if (typeof ack === 'function') ack({ success: false, error: 'EVENT_NOT_ACTIVE' });
+        return;
+      }
 
       const payload = {
         eventId,
@@ -275,19 +279,17 @@ io.on('connection', (socket) => {
 
             if (isInsideNow !== wasInside) {
               // 3. Only hit the DB if the state actually changed
-              await db.query(
-                `INSERT INTO staff_geofence_status (staff_id, event_id, checkpoint_id, is_inside, updated_at)
-                 VALUES ($1, $2, $3, $4, NOW())
-                 ON CONFLICT (staff_id, event_id, checkpoint_id) DO UPDATE SET is_inside = $4, updated_at = NOW()`,
-                [staffId, eventId, checkpoint.id, isInsideNow]
-              );
-
-              io.to(`event:${eventId}`).emit('geofence:alert', {
-                type: isInsideNow ? 'enter' : 'exit',
+              const transition = await recordCheckpointTransition({
+                organizationId: socket.data.user.organizationId,
+                eventId,
                 staffId,
-                checkpointId: checkpoint.id,
-                checkpointName: checkpoint.name,
-                timestamp: timestamp.toISOString()
+                checkpoint,
+                isInside: isInsideNow,
+                timestamp,
+              });
+              if (transition.changed) io.to(`event:${eventId}`).emit('geofence:alert', {
+                type: isInsideNow ? 'enter' : 'exit', staffId, checkpointId: checkpoint.id,
+                checkpointName: checkpoint.name, timestamp: timestamp.toISOString(),
               });
             }
           }
@@ -315,20 +317,30 @@ if (require.main === module) {
 
     if (!shouldRunEmbeddedEmailWorker()) {
       logger.info({ runEmailWorker: false }, 'Embedded email worker disabled');
-      return;
+    } else {
+      // npm run start executes db:migrate first. Starting here guarantees that
+      // migrations succeeded and the HTTP server is already listening.
+      void startEmailWorker({ registerSignalHandlers: false })
+        .then((worker) => {
+          emailWorkerHandle = worker;
+          worker.done.catch((error) => {
+            logger.error({ err: error, workerId: worker.workerId }, 'Embedded email worker stopped unexpectedly');
+          });
+        })
+        .catch((error) => {
+          logger.error({ err: error }, 'Embedded email worker failed to start');
+        });
     }
 
-    // npm run start executes db:migrate first. Starting here guarantees that
-    // migrations succeeded and the HTTP server is already listening.
-    void startEmailWorker({ registerSignalHandlers: false })
+    void startAutomationWorker({ registerSignalHandlers: false })
       .then((worker) => {
-        emailWorkerHandle = worker;
+        automationWorkerHandle = worker;
         worker.done.catch((error) => {
-          logger.error({ err: error, workerId: worker.workerId }, 'Embedded email worker stopped unexpectedly');
+          logger.error({ err: error, workerId: worker.workerId }, 'Automation worker stopped unexpectedly');
         });
       })
       .catch((error) => {
-        logger.error({ err: error }, 'Embedded email worker failed to start');
+        logger.error({ err: error }, 'Automation worker failed to start');
       });
   });
 }

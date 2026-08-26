@@ -24,6 +24,8 @@ const {
   reconcileProviderSnapshot,
 } = require('../services/financialLedgerService');
 const { WEBHOOK_RECEIPT_DOMAINS } = require('../services/paymentContexts');
+const { observeCapacityThresholds } = require('../services/automationTriggerService');
+const { PAYMENT_TRANSITIONS, recordPaymentAutomationEvent } = require('../services/paymentAutomationService');
 
 const resolveWebhookPaymentId = (req) =>
   req.body?.data?.id ||
@@ -326,6 +328,7 @@ const createRegistrationCheckout = async (req, res, next) => {
     await client.query('COMMIT');
     client.release();
     clientReleased = true;
+    void observeCapacityThresholds({ organizationId: event.organization_id, eventId: event.id }).catch((error) => logger.warn({ event: 'capacity_automation_observation_failed', eventId: event.id, organizationId: event.organization_id, errorCode: error.code }));
 
     if (buyerTotal <= 0 && paidRegistration) {
       qrResult = await ensureRegistrationQrCode(db, paidRegistration);
@@ -753,6 +756,25 @@ const mercadoPagoWebhook = async (req, res, next) => {
         moneyReleaseDate
       ]
     );
+
+    const negativeTransition = resolvedStatus === 'refunded'
+      ? PAYMENT_TRANSITIONS.REFUND
+      : resolvedStatus === 'charged_back'
+        ? PAYMENT_TRANSITIONS.CHARGEBACK
+        : null;
+    if (negativeTransition && currentStatus !== resolvedStatus) {
+      await recordPaymentAutomationEvent({
+        client,
+        organizationId: registration.organization_id,
+        eventId: registration.event_id,
+        registrationId: registration.id,
+        paymentId: providerPaymentId,
+        transitionType: negativeTransition,
+        amount: updatedRegistrationResult.rows[0]?.buyer_total ?? updatedRegistrationResult.rows[0]?.ticket_price ?? expectedAmount,
+        occurredAt: new Date(),
+        metadata: { source: 'mercadopago_webhook', providerEventId: req.body?.id || req.body?.data?.id || paymentId },
+      });
+    }
 
     if (resolvedStatus === 'paid') {
       const qrResult = await ensureRegistrationQrCode(client, updatedRegistrationResult.rows[0]);

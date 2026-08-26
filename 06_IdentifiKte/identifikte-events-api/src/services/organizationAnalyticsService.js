@@ -25,12 +25,14 @@ const loadOrganizationAnalyticsRows = async (organizationId, client) => {
         COUNT(r.id) FILTER (WHERE ${manualSale('r')}) AS manual_entries,
         COUNT(r.id) FILTER (WHERE ${complimentaryRegistration('r')}) AS complimentary_entries,
         COUNT(r.id) FILTER (WHERE r.payment_status = 'pending' AND ${buyerTotal('r')} > 0) AS pending_payment,
-        COUNT(r.id) FILTER (WHERE r.checked_in = TRUE) AS check_ins,
+        COUNT(r.id) FILTER (WHERE ${paidRegistration('r')} AND r.checked_in = TRUE) AS check_ins,
         COALESCE(SUM(${grossTicketValue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS revenue,
         COALESCE(AVG(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')} AND r.ticket_price IS NOT NULL), 0) AS average_ticket
       FROM events_base e
       LEFT JOIN registrations_base r
         ON r.event_id = e.id
+       AND r.organization_id = e.organization_id
+       AND r.organization_id = $1
        AND r.deleted_at IS NULL
       WHERE e.organization_id = $1
         AND e.deleted_at IS NULL
@@ -42,12 +44,13 @@ const loadOrganizationAnalyticsRows = async (organizationId, client) => {
       SELECT
         date_trunc('month', COALESCE(r.paid_at, r.created_at)) AS month,
         COUNT(r.id) FILTER (WHERE ${paidRegistration('r')}) AS paid_entries,
-        COUNT(r.id) FILTER (WHERE r.checked_in = TRUE) AS check_ins,
+        COUNT(r.id) FILTER (WHERE ${paidRegistration('r')} AND r.checked_in = TRUE) AS check_ins,
         COALESCE(SUM(${grossTicketValue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS revenue
       FROM registrations_base r
       INNER JOIN events_base e ON e.id = r.event_id
       WHERE e.organization_id = $1
         AND e.deleted_at IS NULL
+        AND r.organization_id = e.organization_id
         AND r.deleted_at IS NULL
         AND ${paidRegistration('r')}
       GROUP BY 1
@@ -63,6 +66,7 @@ const loadOrganizationAnalyticsRows = async (organizationId, client) => {
       INNER JOIN events_base e ON e.id = r.event_id
       WHERE e.organization_id = $1
         AND e.deleted_at IS NULL
+        AND r.organization_id = e.organization_id
         AND r.deleted_at IS NULL
       GROUP BY 1
       ORDER BY entries DESC, source ASC

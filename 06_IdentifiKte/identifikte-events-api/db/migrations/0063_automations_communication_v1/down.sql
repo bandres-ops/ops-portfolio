@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS ux_automation_rules_active_communication_slot;

@@ -7,6 +7,7 @@ const EMAIL_JOB_TYPES = {
   PENDING_PAYMENT: 'pending_payment',
   PASSWORD_CHANGED: 'password_changed',
   EVENT_REMINDER: 'event_reminder',
+  AUTOMATION_COMMUNICATION: 'automation_communication',
   TICKET_TRANSFER: 'ticket_transfer',
   MAGIC_LINK: 'magic_link',
 };

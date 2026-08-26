@@ -1,0 +1,130 @@
+const crypto = require('node:crypto');
+const db = require('../config/database');
+const { AppError } = require('../middleware/errorHandler');
+const { hasFeature } = require('./billing/featureEntitlementService');
+const { emitAutomationTriggerInTransaction } = require('./automationTriggerService');
+
+const checkpointReference = ({ visitId, staffId, checkpointId, checkpointName, enteredAt }) => JSON.stringify({
+  kind: 'checkpoint', visitId, staffId, checkpointId, checkpointName, enteredAt,
+});
+
+const gpsReference = ({ occurrenceId, staffId, lastLocationAt, threshold }) => JSON.stringify({
+  kind: 'gps_lost', occurrenceId, staffId, lastLocationAt, threshold,
+});
+
+const recordValidStaffLocation = async ({ organizationId, eventId, staffId, latitude, longitude, accuracy, timestamp }) => db.withTenantTransaction(organizationId, async (client) => {
+  const event = await client.query(`SELECT id, status FROM events_base WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL FOR SHARE`, [eventId, organizationId]);
+  if (!event.rows[0] || ['cancelled', 'archived', 'finished'].includes(event.rows[0].status)) return { accepted: false };
+  const staff = await client.query(`SELECT id FROM staff WHERE id = $1 AND event_id = $2 AND organization_id = $3 AND status = 'active' LIMIT 1`, [staffId, eventId, organizationId]);
+  if (!staff.rows[0]) return { accepted: false };
+  await client.query(`INSERT INTO staff_locations (staff_id, event_id, organization_id, latitude, longitude, accuracy, timestamp) VALUES ($1, $2, $3, $4, $5, $6, $7)`, [staffId, eventId, organizationId, latitude, longitude, accuracy, timestamp.toISOString()]);
+  await client.query(`UPDATE staff SET last_active = $1, updated_at = NOW() WHERE id = $2`, [timestamp.toISOString(), staffId]);
+  const previous = await client.query(`SELECT tracking_active FROM staff_tracking_state WHERE event_id = $1 AND staff_id = $2 FOR UPDATE`, [eventId, staffId]);
+  await client.query(`
+    INSERT INTO staff_tracking_state (organization_id, event_id, staff_id, last_location_at, tracking_active, lost_at, restored_at, loss_occurrence_id)
+    VALUES ($1, $2, $3, $4, TRUE, NULL, NULL, NULL)
+    ON CONFLICT (event_id, staff_id) DO UPDATE SET
+      organization_id = EXCLUDED.organization_id, last_location_at = EXCLUDED.last_location_at,
+      tracking_active = TRUE, restored_at = CASE WHEN staff_tracking_state.tracking_active = FALSE THEN EXCLUDED.last_location_at ELSE staff_tracking_state.restored_at END,
+      updated_at = NOW()` , [organizationId, eventId, staffId, timestamp.toISOString()]);
+  return { accepted: true, restored: Boolean(previous.rows[0] && previous.rows[0].tracking_active === false) };
+});
+
+const recordCheckpointTransition = async ({ organizationId, eventId, staffId, checkpoint, isInside, timestamp }) => db.withTenantTransaction(organizationId, async (client) => {
+  const event = await client.query(`SELECT id, status, start_date, end_date, settings FROM events_base WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL FOR SHARE`, [eventId, organizationId]);
+  if (!event.rows[0] || ['cancelled', 'archived', 'finished'].includes(event.rows[0].status)) return { changed: false };
+  if ((event.rows[0].start_date && timestamp < new Date(event.rows[0].start_date)) || (event.rows[0].end_date && timestamp > new Date(event.rows[0].end_date))) return { changed: false };
+  const configured = (event.rows[0].settings?.checkpoints || []).find((item) => String(item.id) === String(checkpoint.id));
+  if (!configured) throw new AppError('El checkpoint no pertenece al evento', 400, 'CHECKPOINT_EVENT_MISMATCH');
+  const state = await client.query(`SELECT is_inside FROM staff_geofence_status WHERE staff_id = $1 AND event_id = $2 AND checkpoint_id = $3 FOR UPDATE`, [staffId, eventId, checkpoint.id]);
+  const wasInside = Boolean(state.rows[0]?.is_inside);
+  if (wasInside === isInside) return { changed: false };
+  await client.query(`
+    INSERT INTO staff_geofence_status (organization_id, staff_id, event_id, checkpoint_id, is_inside, updated_at)
+    VALUES ($1, $2, $3, $4, $5, NOW())
+    ON CONFLICT (staff_id, event_id, checkpoint_id) DO UPDATE SET is_inside = EXCLUDED.is_inside, updated_at = NOW()`, [organizationId, staffId, eventId, checkpoint.id, isInside]);
+  if (!isInside) {
+    await client.query(`UPDATE checkpoint_visits SET exited_at = $1 WHERE staff_id = $2 AND event_id = $3 AND checkpoint_id = $4 AND exited_at IS NULL`, [timestamp.toISOString(), staffId, eventId, checkpoint.id]);
+    return { changed: true, entered: false };
+  }
+  const visit = await client.query(`
+    INSERT INTO checkpoint_visits (organization_id, event_id, checkpoint_id, staff_id, entered_at)
+    VALUES ($1, $2, $3, $4, $5)
+    ON CONFLICT (staff_id, event_id, checkpoint_id) WHERE exited_at IS NULL DO NOTHING
+    RETURNING id`, [organizationId, eventId, checkpoint.id, staffId, timestamp.toISOString()]);
+  if (!visit.rows[0]) return { changed: true, entered: false };
+  const visitId = visit.rows[0].id;
+  const occurrenceKey = `checkpoint:${visitId}`;
+  await client.query(`
+    INSERT INTO operational_events (organization_id, event_id, type, actor_staff_id, checkpoint_id, source_entity_id, occurrence_key, occurred_at, metadata)
+    VALUES ($1, $2, 'CHECKPOINT_REACHED', $3, $4, $5, $6, $7, $8::jsonb)
+    ON CONFLICT (organization_id, occurrence_key) DO NOTHING`, [organizationId, eventId, staffId, checkpoint.id, visitId, occurrenceKey, timestamp.toISOString(), JSON.stringify({ checkpointName: checkpoint.name })]);
+  const executions = await emitAutomationTriggerInTransaction({
+    client, organizationId, eventId, triggerType: 'CHECKPOINT_REACHED', checkpointId: String(checkpoint.id),
+    triggerReference: checkpointReference({ visitId, staffId, checkpointId: checkpoint.id, checkpointName: checkpoint.name, enteredAt: timestamp.toISOString() }),
+  });
+  return { changed: true, entered: true, visitId, executions };
+});
+
+const markGpsLost = async ({ organizationId, eventId, staffId, now = new Date() }) => db.withTenantTransaction(organizationId, async (client) => {
+  const state = await client.query(`
+    SELECT s.*, e.status AS event_status, e.start_date, e.end_date, st.status AS staff_status
+      FROM staff_tracking_state s
+      JOIN events_base e ON e.id = s.event_id AND e.organization_id = s.organization_id
+      JOIN staff st ON st.id = s.staff_id AND st.event_id = s.event_id AND st.organization_id = s.organization_id
+     WHERE s.organization_id = $1 AND s.event_id = $2 AND s.staff_id = $3
+     FOR UPDATE`, [organizationId, eventId, staffId]);
+  const row = state.rows[0];
+  if (!row || !row.tracking_active || row.staff_status !== 'active' || row.event_status !== 'active') return { changed: false };
+  if ((row.start_date && now < new Date(row.start_date)) || (row.end_date && now > new Date(row.end_date))) return { changed: false };
+  if (!await hasFeature(organizationId, eventId, 'GPS_TRACKING', client)) return { changed: false, skipped: 'FEATURE_NOT_AVAILABLE' };
+  const rules = await client.query(`
+    SELECT id, trigger_config, created_at
+      FROM automation_rules
+     WHERE organization_id = $1 AND event_id = $2 AND trigger_type = 'STAFF_GPS_LOST' AND enabled = TRUE AND deleted_at IS NULL`, [organizationId, eventId]);
+  const eligibleRules = [];
+  for (const rule of rules.rows) {
+    const threshold = Number(rule.trigger_config?.minutes_without_signal);
+    const ageMs = now.getTime() - new Date(row.last_location_at).getTime();
+    if (ageMs >= threshold * 60000 && new Date(rule.created_at).getTime() <= new Date(row.last_location_at).getTime() + threshold * 60000) eligibleRules.push({ ...rule, threshold });
+  }
+  if (!eligibleRules.length) return { changed: false };
+  const occurrenceId = row.loss_occurrence_id || crypto.randomUUID();
+  await client.query(`UPDATE staff_tracking_state SET tracking_active = FALSE, lost_at = COALESCE(lost_at, $2), loss_occurrence_id = $3, updated_at = NOW() WHERE event_id = $1 AND staff_id = $4`, [eventId, now.toISOString(), occurrenceId, staffId]);
+  const eventInsert = await client.query(`
+    INSERT INTO operational_events (organization_id, event_id, type, actor_staff_id, source_entity_id, occurrence_key, occurred_at, metadata)
+    VALUES ($1, $2, 'STAFF_GPS_LOST', $3, $4, $5, $6, $7::jsonb)
+    ON CONFLICT (organization_id, occurrence_key) DO NOTHING RETURNING id`, [organizationId, eventId, staffId, staffId, `gps:${occurrenceId}`, now.toISOString(), JSON.stringify({ lastLocationAt: row.last_location_at })]);
+  const executions = [];
+  if (eventInsert.rows[0]) {
+    for (const rule of eligibleRules) {
+      const result = await emitAutomationTriggerInTransaction({
+        client, organizationId, eventId, triggerType: 'STAFF_GPS_LOST',
+        triggerReference: gpsReference({ occurrenceId, staffId, lastLocationAt: row.last_location_at, threshold: rule.threshold }),
+      });
+      executions.push(...result);
+    }
+  }
+  return { changed: true, occurrenceId, executions };
+});
+
+const reconcileGpsLost = async () => {
+  const candidates = await db.withGlobalTransaction({ actor: { type: 'worker', name: 'automation-gps-reconciliation' }, reason: 'list-gps-loss-candidates' }, async (client) => {
+    const result = await client.query(`
+      SELECT DISTINCT s.organization_id, s.event_id, s.staff_id
+        FROM staff_tracking_state s
+        JOIN events_base e ON e.id = s.event_id AND e.organization_id = s.organization_id
+        JOIN automation_rules ar ON ar.organization_id = s.organization_id AND ar.event_id = s.event_id
+       WHERE s.tracking_active = TRUE AND ar.enabled = TRUE AND ar.deleted_at IS NULL
+         AND ar.trigger_type = 'STAFF_GPS_LOST' AND e.status = 'active' AND e.deleted_at IS NULL
+         AND (e.start_date IS NULL OR e.start_date <= NOW())
+         AND (e.end_date IS NULL OR e.end_date >= NOW())
+         AND s.last_location_at <= NOW() - make_interval(mins => (ar.trigger_config->>'minutes_without_signal')::int)`);
+    return result.rows;
+  });
+  const results = [];
+  for (const candidate of candidates) results.push(await markGpsLost(candidate));
+  return results;
+};
+
+module.exports = { recordValidStaffLocation, recordCheckpointTransition, markGpsLost, reconcileGpsLost };

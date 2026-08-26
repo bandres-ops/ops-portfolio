@@ -24,6 +24,7 @@ import {
   BookOpen,
   Rocket,
   Shield,
+  Workflow,
 } from 'lucide-react';
 import {
   canAccessScanner,
@@ -80,6 +81,12 @@ const eventNavTemplate = [
     label: 'Formulario',
     icon: SlidersHorizontal,
     show: (user) => canUseEventSection(user, 'event.form.manage'),
+  },
+  {
+    to: (eventId) => `/event/${eventId}/automations`,
+    label: 'Automatizaciones',
+    icon: Workflow,
+    show: (user) => ['admin', 'owner', 'superadmin'].includes(user?.accessScope),
   },
   {
     to: (eventId) => `/event/${eventId}/cashless`,
@@ -198,7 +205,6 @@ export const Sidebar = ({ eventId, className = '' }) => {
 
   const handleLogout = async () => {
     await logout();
-    window.location.href = '/login';
   };
 
   const orgName = user?.organizationName || user?.fullName || 'Workspace';

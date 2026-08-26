@@ -1,0 +1,216 @@
+const db = require('../config/database');
+const { enqueueEmailJob, EMAIL_JOB_TYPES } = require('./emailJobQueue');
+const { paidRegistration, soldTicket, manualSale, complimentaryRegistration, grossTicketValue, buyerTotal } = require('./metricsDefinitions');
+
+const skip = (code, reason) => ({ status: 'skipped', code, reason });
+const getRegistrationId = (reference) => {
+  try {
+    const parsed = JSON.parse(reference || '{}');
+    if (parsed.registrationId) return String(parsed.registrationId);
+  } catch { /* legacy references are handled below */ }
+  return String(reference || '').match(/registration:([^:]+)/)?.[1] || null;
+};
+const buildEvent = (row) => ({ id: row.event_id || row.id, name: row.event_name || row.name, start_date: row.start_date, end_date: row.end_date, location: row.location, status: row.event_status || row.status, organization_id: row.event_organization_id || row.organization_id });
+
+const loadRegistration = async (client, execution) => {
+  const registrationId = getRegistrationId(execution.trigger_reference);
+  if (!registrationId) return null;
+  const result = await client.query(`
+    SELECT r.*, e.id AS event_id, e.name AS event_name, e.start_date, e.end_date, e.location,
+           e.status AS event_status, e.organization_id AS event_organization_id
+      FROM registrations_base r JOIN events_base e ON e.id = r.event_id AND e.organization_id = r.organization_id
+     WHERE r.id = $1 AND r.organization_id = $2 AND r.deleted_at IS NULL AND e.deleted_at IS NULL LIMIT 1`,
+  [registrationId, execution.organization_id]);
+  return result.rows[0] || null;
+};
+
+const enqueueCommunication = async (client, execution, recipientEmail, payload, suffix) => enqueueEmailJob({
+  client, jobType: EMAIL_JOB_TYPES.AUTOMATION_COMMUNICATION, recipientEmail,
+  organizationId: execution.organization_id, payload: { ...payload, recipientEmail },
+  correlationId: `automation:${execution.id}`,
+  idempotencyKey: `automation-email:${execution.id}:${String(recipientEmail).trim().toLowerCase()}:${payload.template}:${suffix || ''}`,
+});
+
+const buildSummary = async (client, eventId, organizationId) => {
+  const result = await client.query(`
+    SELECT e.id, e.name, e.start_date, e.end_date, e.status, e.organization_id,
+      COUNT(r.id) FILTER (WHERE ${paidRegistration('r')}) AS entries_issued,
+      COUNT(r.id) FILTER (WHERE ${soldTicket('r')}) AS paid_entries,
+      COUNT(r.id) FILTER (WHERE ${manualSale('r')}) AS manual_entries,
+      COUNT(r.id) FILTER (WHERE ${complimentaryRegistration('r')}) AS complimentary_entries,
+      COUNT(r.id) FILTER (WHERE ${paidRegistration('r')} AND r.checked_in = TRUE) AS check_ins,
+      COUNT(r.id) FILTER (WHERE r.payment_status = 'pending' AND ${buyerTotal('r')} > 0) AS pending,
+      COUNT(r.id) FILTER (WHERE r.payment_status = 'refunded') AS refunds,
+      COALESCE(SUM(${grossTicketValue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS revenue,
+      COALESCE(AVG(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')} AND r.ticket_price IS NOT NULL), 0) AS average_ticket
+      FROM events_base e LEFT JOIN registrations_base r
+        ON r.event_id = e.id AND r.organization_id = e.organization_id AND r.deleted_at IS NULL
+     WHERE e.id = $1 AND e.organization_id = $2 AND e.deleted_at IS NULL GROUP BY e.id`, [eventId, organizationId]);
+  const row = result.rows[0];
+  if (!row) return null;
+  const numeric = { entriesIssued: row.entries_issued, paidEntries: row.paid_entries, manualEntries: row.manual_entries, complimentaryEntries: row.complimentary_entries, checkIns: row.check_ins, pending: row.pending, refunds: row.refunds, revenue: row.revenue, averageTicket: row.average_ticket };
+  return { event: { id: row.id, name: row.name, start_date: row.start_date, end_date: row.end_date, status: row.status }, summary: Object.fromEntries(Object.entries(numeric).map(([key, value]) => [key, Number(value || 0)])) };
+};
+
+const parseCapacityReference = (reference) => {
+  try {
+    const value = JSON.parse(reference || '{}');
+    return value.kind === 'capacity' ? value : null;
+  } catch {
+    return null;
+  }
+};
+
+const capacityAlertContent = (execution, reference) => {
+  const percentage = execution.trigger_type === 'CAPACITY_THRESHOLD_REACHED';
+  const threshold = Number(reference?.threshold || 0);
+  const currentUsage = Number(reference?.currentUsage || 0);
+  const currentRemaining = Number(reference?.currentRemaining || 0);
+  const severity = percentage
+    ? threshold >= 100 ? 'CRITICAL' : threshold >= 90 ? 'WARNING' : 'INFO'
+    : currentRemaining <= 0 ? 'CRITICAL' : threshold <= 10 ? 'WARNING' : 'INFO';
+  return percentage
+    ? { severity, title: `Capacidad del evento: ${Math.round(currentUsage)}%`, message: `El evento alcanzó el ${threshold}% de capacidad (${Math.max(0, Math.round(currentUsage))}% utilizado).` }
+    : { severity, title: `Quedan ${Math.max(0, currentRemaining)} cupos`, message: `Al evento le quedan ${Math.max(0, currentRemaining)} cupos disponibles.` };
+};
+
+const executeCapacityAlert = async (execution) => db.withTenantTransaction(execution.organization_id, async (client) => {
+  const reference = parseCapacityReference(execution.trigger_reference);
+  if (!reference) return skip('INVALID_CAPACITY_REFERENCE', 'La referencia de capacidad no es válida.');
+  const event = await client.query(`
+    SELECT id, name, status, organization_id,
+           COALESCE(NULLIF(settings->>'capacity', '')::int, 0) AS capacity,
+           occupied_spots
+      FROM events_base
+     WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL
+     LIMIT 1`, [execution.event_id, execution.organization_id]);
+  const row = event.rows[0];
+  if (!row || ['cancelled', 'archived', 'finished'].includes(row.status) || Number(row.capacity || 0) <= 0) return skip('EVENT_NOT_ELIGIBLE', 'El evento no tiene capacidad activa para notificar.');
+  const content = capacityAlertContent(execution, reference);
+  const audience = execution.action_type === 'NOTIFY_ADMINS' ? 'admins' : 'organization';
+  const idempotencyKey = `automation-alert:${execution.id}:${execution.action_type}`;
+  const inserted = await client.query(`
+    INSERT INTO internal_alerts
+      (organization_id, event_id, automation_execution_id, idempotency_key, source_type, source_id, audience, severity, title, message)
+    VALUES ($1, $2, $3, $4, 'automation_capacity', $5, $6, $7, $8, $9)
+    ON CONFLICT (organization_id, idempotency_key) DO NOTHING
+    RETURNING id`, [execution.organization_id, execution.event_id, execution.id, idempotencyKey, execution.id, audience, content.severity, content.title, content.message]);
+  return { status: 'queued', alertCreated: Boolean(inserted.rows[0]), audience, eventName: row.name };
+});
+
+const executeOperationalAlert = async (execution) => db.withTenantTransaction(execution.organization_id, async (client) => {
+  let reference;
+  try { reference = JSON.parse(execution.trigger_reference || '{}'); } catch { return skip('INVALID_OPERATIONAL_REFERENCE', 'La referencia operativa no es válida.'); }
+  if (!['checkpoint', 'gps_lost'].includes(reference.kind)) return skip('INVALID_OPERATIONAL_REFERENCE', 'La referencia operativa no es válida.');
+  const eventResult = await client.query(`SELECT id, name, status FROM events_base WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL LIMIT 1`, [execution.event_id, execution.organization_id]);
+  const event = eventResult.rows[0];
+  if (!event || ['cancelled', 'archived', 'finished'].includes(event.status)) return skip('EVENT_NOT_ELIGIBLE', 'El evento ya no está operativo.');
+  const staffResult = await client.query(`SELECT full_name FROM staff WHERE id = $1 AND event_id = $2 AND organization_id = $3 AND status = 'active' LIMIT 1`, [reference.staffId, execution.event_id, execution.organization_id]);
+  const staffName = staffResult.rows[0]?.full_name || 'Staff';
+  const isCheckpoint = reference.kind === 'checkpoint';
+  const title = isCheckpoint ? `${staffName} alcanzó ${reference.checkpointName || 'un checkpoint'}` : 'GPS perdido';
+  const message = isCheckpoint
+    ? `${staffName} ingresó a ${reference.checkpointName || 'un checkpoint'} en ${event.name}.`
+    : `${staffName} no reporta una ubicación válida desde hace ${reference.threshold} minutos.`;
+  const severity = isCheckpoint ? 'INFO' : Number(reference.threshold) >= 15 ? 'CRITICAL' : 'WARNING';
+  const audience = execution.action_type === 'NOTIFY_ADMINS' ? 'admins' : 'organization';
+  const inserted = await client.query(`
+    INSERT INTO internal_alerts (organization_id, event_id, automation_execution_id, idempotency_key, source_type, source_id, audience, severity, title, message)
+    VALUES ($1, $2, $3, $4, 'automation_operations', $5, $6, $7, $8, $9)
+    ON CONFLICT (organization_id, idempotency_key) DO NOTHING RETURNING id`, [execution.organization_id, execution.event_id, execution.id, `automation-alert:${execution.id}:${execution.action_type}`, execution.id, audience, severity, title, message]);
+  return { status: 'queued', alertCreated: Boolean(inserted.rows[0]), audience };
+});
+
+const parsePaymentReference = (reference) => {
+  try {
+    const value = JSON.parse(reference || '{}');
+    return value.kind === 'payment' && ['REFUND', 'CHARGEBACK'].includes(value.transitionType) ? value : null;
+  } catch {
+    return null;
+  }
+};
+
+const executePaymentAlert = async (execution) => db.withTenantTransaction(execution.organization_id, async (client) => {
+  const reference = parsePaymentReference(execution.trigger_reference);
+  if (!reference) return skip('INVALID_PAYMENT_REFERENCE', 'La referencia de pago no es válida.');
+  const row = await loadRegistration(client, execution);
+  if (!row || !['refunded', 'charged_back'].includes(row.payment_status)) return skip('PAYMENT_STATE_CHANGED', 'El estado financiero ya no requiere esta notificación.');
+  const isChargeback = reference.transitionType === 'CHARGEBACK';
+  const title = isChargeback ? 'Chargeback recibido' : 'Pago reembolsado';
+  const message = isChargeback
+    ? `El pago de ${row.full_name || 'un asistente'} para ${row.event_name} fue revertido. La entrada quedó invalidada por CORE.`
+    : `El pago de ${row.full_name || 'un asistente'} para ${row.event_name} fue reembolsado. La entrada quedó invalidada por CORE.`;
+  const inserted = await client.query(`
+    INSERT INTO internal_alerts
+      (organization_id, event_id, automation_execution_id, idempotency_key, source_type, source_id, audience, severity, title, message)
+    VALUES ($1, $2, $3, $4, 'automation_payments', $5, $6, $7, $8, $9)
+    ON CONFLICT (organization_id, idempotency_key) DO NOTHING RETURNING id`, [
+    execution.organization_id, execution.event_id, execution.id,
+    `automation-alert:${execution.id}:${execution.action_type}`,
+    reference.paymentEventId || execution.id,
+    execution.action_type === 'NOTIFY_ADMINS' ? 'admins' : 'organization',
+    isChargeback ? 'CRITICAL' : 'WARNING', title, message,
+  ]);
+  return { status: 'queued', alertCreated: Boolean(inserted.rows[0]) };
+});
+
+const executeSendEmail = async (execution) => db.withTenantTransaction(execution.organization_id, async (client) => {
+  if (execution.trigger_type === 'REFUND_OR_CHARGEBACK') {
+    const reference = parsePaymentReference(execution.trigger_reference);
+    const row = await loadRegistration(client, execution);
+    const expectedStatus = reference?.transitionType === 'CHARGEBACK' ? 'charged_back' : 'refunded';
+    if (!reference) return skip('INVALID_PAYMENT_REFERENCE', 'La referencia de pago no es válida.');
+    if (!row || row.payment_status !== expectedStatus) return skip('PAYMENT_STATE_CHANGED', 'El estado financiero ya no requiere esta notificación.');
+    if (!row.email) return skip('RECIPIENT_MISSING_EMAIL', 'La inscripción no tiene email.');
+    await enqueueCommunication(client, execution, row.email, { template: 'REFUND_OR_CHARGEBACK', registration: row, event: buildEvent(row), transitionType: reference.transitionType, amount: reference.amount }, row.id);
+    return { status: 'queued', queuedCount: 1 };
+  }
+  if (execution.trigger_type === 'PAYMENT_PENDING_TOO_LONG') {
+    const row = await loadRegistration(client, execution);
+    const source = row?.registration_source || row?.payment_provider || 'provider';
+    if (!row || row.event_status !== 'active' || row.payment_status !== 'pending' || Number(row.buyer_total ?? row.ticket_price ?? 0) <= 0 || ['manual', 'complimentary'].includes(source)) return skip('PAYMENT_ALREADY_RESOLVED', 'El pago ya no está pendiente o no requiere pago.');
+    if (!row.email) return skip('RECIPIENT_MISSING_EMAIL', 'La inscripción no tiene email.');
+    await enqueueCommunication(client, execution, row.email, { template: 'PAYMENT_PENDING_TOO_LONG', registration: row, event: buildEvent(row) }, row.id);
+    return { status: 'queued', queuedCount: 1 };
+  }
+  if (execution.trigger_type === 'EVENT_STARTS_IN') {
+    const row = await loadRegistration(client, execution);
+    if (!row || row.event_status === 'cancelled' || row.event_status === 'archived' || new Date(row.start_date).getTime() <= Date.now() || row.payment_status !== 'paid' || !row.qr_code) return skip('EVENT_NOT_ELIGIBLE', 'El evento o la entrada ya no es elegible.');
+    if (!row.email) return skip('RECIPIENT_MISSING_EMAIL', 'La inscripción no tiene email.');
+    await enqueueCommunication(client, execution, row.email, { template: 'EVENT_STARTS_IN', registration: row, event: buildEvent(row) }, row.id);
+    return { status: 'queued', queuedCount: 1 };
+  }
+  if (execution.trigger_type === 'EVENT_FINISHED') {
+    const report = await buildSummary(client, execution.event_id, execution.organization_id);
+    if (!report || ['cancelled', 'archived'].includes(report.event.status) || !report.event.end_date || new Date(report.event.end_date).getTime() > Date.now()) return skip('EVENT_NOT_FINISHED', 'El evento todavía no finalizó o fue cancelado.');
+    const recipients = await client.query(`SELECT id, email FROM users WHERE organization_id = $1 AND status = 'active' AND role IN ('owner', 'admin') AND email IS NOT NULL ORDER BY role, email`, [execution.organization_id]);
+    let queuedCount = 0;
+    for (const recipient of recipients.rows) {
+      await enqueueCommunication(client, execution, recipient.email, { template: 'EVENT_FINISHED', event: report.event, summary: report.summary }, recipient.id);
+      queuedCount += 1;
+    }
+    return queuedCount ? { status: 'queued', queuedCount } : skip('RECIPIENT_MISSING_EMAIL', 'No hay owner/admin con email válido.');
+  }
+  return skip('UNSUPPORTED_TRIGGER', 'Trigger de comunicación no soportado.');
+});
+
+const executeAutomationAction = async (execution) => {
+  if (['CREATE_INTERNAL_ALERT', 'NOTIFY_ADMINS'].includes(execution.action_type)
+    && ['CAPACITY_THRESHOLD_REACHED', 'REMAINING_CAPACITY_THRESHOLD'].includes(execution.trigger_type)) {
+    return executeCapacityAlert(execution);
+  }
+  if (['CREATE_INTERNAL_ALERT', 'NOTIFY_ADMINS'].includes(execution.action_type)
+    && ['CHECKPOINT_REACHED', 'STAFF_GPS_LOST'].includes(execution.trigger_type)) {
+    return executeOperationalAlert(execution);
+  }
+  if (['CREATE_INTERNAL_ALERT', 'NOTIFY_ADMINS'].includes(execution.action_type)
+    && execution.trigger_type === 'REFUND_OR_CHARGEBACK') {
+    return executePaymentAlert(execution);
+  }
+  if (execution.action_type !== 'SEND_EMAIL') {
+    const error = new Error('Action not supported'); error.code = 'AUTOMATION_ACTION_NOT_ACTIVE'; error.retryable = false; throw error;
+  }
+  return executeSendEmail(execution);
+};
+
+module.exports = { executeAutomationAction, executeSendEmail, executeCapacityAlert, executeOperationalAlert, executePaymentAlert, buildSummary };

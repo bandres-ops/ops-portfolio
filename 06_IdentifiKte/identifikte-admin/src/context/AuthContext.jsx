@@ -1,5 +1,5 @@
-import { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
-import api, { refreshAuthSession } from '../services/api';
+import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import api, { beginLogout, refreshAuthSession } from '../services/api';
 import { clearAccessToken, setAccessToken } from '../services/authTokenStore';
 
 const AuthContext = createContext(null);
@@ -7,6 +7,7 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const logoutPromiseRef = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -93,26 +94,41 @@ export function AuthProvider({ children }) {
   }, []);
 
   const logout = useCallback(async (broadcast = true) => {
-    try {
-      await api.post('/api/auth/logout', {});
-    } catch (error) {
-      console.error(error);
-    }
-    clearAccessToken();
-    localStorage.clear();
-    sessionStorage.clear();
-    
-    if (broadcast) {
+    if (logoutPromiseRef.current) return logoutPromiseRef.current;
+
+    beginLogout();
+    logoutPromiseRef.current = (async () => {
+      let serverInvalidated = false;
       try {
-        const channel = new BroadcastChannel('identifikte_session');
-        channel.postMessage({ type: 'LOGOUT' });
-        channel.close();
-      } catch (e) {
-        // Ignore BroadcastChannel errors in unsupported environments
+        await api.post('/api/auth/logout', {});
+        serverInvalidated = true;
+      } catch (error) {
+        // The local session is still cleared, but callers can distinguish a
+        // server-side failure instead of treating it as a successful revoke.
+        console.error('Logout request failed', error);
+      } finally {
+        clearAccessToken();
+        setUser(null);
+        localStorage.clear();
+        sessionStorage.clear();
+
+        if (broadcast) {
+          try {
+            const channel = new BroadcastChannel('identifikte_session');
+            channel.postMessage({ type: 'LOGOUT' });
+            channel.close();
+          } catch {
+            // Ignore BroadcastChannel errors in unsupported environments.
+          }
+        }
+
       }
-    }
-    
-    window.location.href = '/login';
+
+      window.location.replace('/login');
+      return { serverInvalidated };
+    })();
+
+    return logoutPromiseRef.current;
   }, []);
 
   useEffect(() => {
@@ -122,6 +138,7 @@ export function AuthProvider({ children }) {
       channel.onmessage = (event) => {
         if (event.data.type === 'LOGOUT') {
           clearAccessToken();
+          setUser(null);
           localStorage.clear();
           sessionStorage.clear();
           window.location.href = '/login';

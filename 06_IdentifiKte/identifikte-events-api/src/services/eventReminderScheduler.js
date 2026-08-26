@@ -44,6 +44,16 @@ const scheduleReminders = async () => {
               AND ej.payload->>'registrationId' = r.id::text
               AND ej.payload->>'reminderType' = $3::text
           )
+          AND NOT EXISTS (
+            SELECT 1
+              FROM automation_rules ar
+             WHERE ar.organization_id = e.organization_id
+               AND ar.event_id = e.id
+               AND ar.trigger_type = 'EVENT_STARTS_IN'
+               AND ar.enabled = TRUE
+               AND ar.deleted_at IS NULL
+               AND ar.trigger_config->>'hours_before' = CASE WHEN $3::text = '24h' THEN '24' ELSE '__automation_v1_slot__' END
+          )
         RETURNING id;
       `, [intervalStart, intervalEnd, reminderType]);
 

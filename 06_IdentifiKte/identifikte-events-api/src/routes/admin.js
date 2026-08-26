@@ -10,6 +10,7 @@ const {
   resendRegistrationQr,
   scanRegistration,
   cancelRegistration,
+  refundRegistration,
   deleteRegistration,
   getEventStats,
   getAdvancedEventAnalytics,
@@ -76,11 +77,18 @@ const {
 } = require('../validation/requestSchemas');
 const { emergencyControlValidation, emergencyRevokeValidation } = require('../validation/requestSchemas');
 const { createEmergencyControl, getEmergencyControlState, revokeEmergencyControl } = require('../controllers/emergencyControlController');
+const { getAutomations, postAutomation, patchAutomation, removeAutomation, getAutomationExecutions } = require('../controllers/automationController');
 
 router.use('/:eventId', requireAuth, requireEventAccess);
 
 router.get('/:eventId/emergency-control', getEmergencyControlState);
 router.get('/:eventId/feature-entitlements', getEventEntitlements);
+router.get('/:eventId/automations', requireRole('owner', 'admin', 'superadmin', 'saas_owner'), checkPlanFeature('AUTOMATIONS'), getAutomations);
+router.post('/:eventId/automations', requireRole('owner', 'admin', 'superadmin', 'saas_owner'), checkPlanFeature('AUTOMATIONS'), auditAction({ action: 'automation.created', entity: 'automation' }), postAutomation);
+router.patch('/:eventId/automations/:automationId', requireRole('owner', 'admin', 'superadmin', 'saas_owner'), checkPlanFeature('AUTOMATIONS'), auditAction({ action: 'automation.updated', entity: 'automation', getEntityId: (req) => req.params.automationId }), patchAutomation);
+router.delete('/:eventId/automations/:automationId', requireRole('owner', 'admin', 'superadmin', 'saas_owner'), checkPlanFeature('AUTOMATIONS'), auditAction({ action: 'automation.deleted', entity: 'automation', getEntityId: (req) => req.params.automationId }), removeAutomation);
+router.get('/:eventId/automations/executions', requireRole('owner', 'admin', 'superadmin', 'saas_owner'), checkPlanFeature('AUTOMATIONS'), getAutomationExecutions);
+router.get('/:eventId/automations/:automationId/executions', requireRole('owner', 'admin', 'superadmin', 'saas_owner'), checkPlanFeature('AUTOMATIONS'), getAutomationExecutions);
 router.post('/:eventId/emergency-control', requireRole('owner', 'admin', 'superadmin'), (req, _res, next) => { req.body.scope = 'event'; req.body.eventId = req.params.eventId; next(); }, validateRequest(emergencyControlValidation), auditAction({ action: 'activate_emergency_control', entity: 'emergency_control' }), createEmergencyControl);
 router.post('/:eventId/emergency-control/:controlId/revoke', requireRole('owner', 'admin', 'superadmin'), (req, _res, next) => { req.emergencyScope = 'event'; next(); }, validateRequest(emergencyRevokeValidation), auditAction({ action: 'revoke_emergency_control', entity: 'emergency_control' }), revokeEmergencyControl);
 

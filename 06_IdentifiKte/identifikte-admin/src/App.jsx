@@ -27,6 +27,7 @@ const SuperadminPlatformDashboardPage = lazy(() => import('./pages/SuperadminPla
 const SuperAdminEventsPage = lazy(() => import('./pages/SuperAdminEventsPage'));
 const CashlessRoute = lazy(() => import('./components/entitlements/CashlessRoute'));
 const EventAuditLogsPage = lazy(() => import('./pages/EventAuditLogsPage'));
+const EventAutomationsPage = lazy(() => import('./pages/EventAutomationsPage'));
 
 function LegacyAdvancedAnalyticsRedirect() {
   const { eventId } = useParams();
@@ -311,6 +312,10 @@ function AppRoutes() {
               <LiveMapRoute />
             </ProtectedRoute>
           )}
+        />
+        <Route
+          path="/event/:eventId/automations"
+          element={<ProtectedRoute scope={['admin', 'owner', 'superadmin']}><EventAutomationsPage /></ProtectedRoute>}
         />
         <Route
           path="/event/:eventId/checkpoints"

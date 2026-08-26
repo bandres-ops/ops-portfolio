@@ -2,6 +2,7 @@ const crypto = require('node:crypto');
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
 const { recordProviderPaymentEvent } = require('./financialLedgerService');
+const { PAYMENT_TRANSITIONS, recordPaymentAutomationEvent } = require('./paymentAutomationService');
 
 const REFUND_REQUEST_KEY = 'refund_request';
 const REFUND_STATUSES = Object.freeze({
@@ -201,6 +202,18 @@ const finalizeRefund = async ({ eventId, registrationId, organizationId, provide
       resolvedStatus: 'refunded',
       processorFee: ticket.processor_fee,
       client,
+    });
+
+    await recordPaymentAutomationEvent({
+      client,
+      organizationId: ticket.event_organization_id,
+      eventId,
+      registrationId,
+      paymentId: providerPaymentId,
+      transitionType: PAYMENT_TRANSITIONS.REFUND,
+      amount: ticket.buyer_total ?? ticket.ticket_price,
+      occurredAt: new Date(),
+      metadata: { source: 'manual_refund', providerRefundId },
     });
 
     return { status: 'refunded', registration: updatedRegistration, refundId: providerRefundId };

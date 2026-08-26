@@ -15,6 +15,7 @@ const { sendAdminWelcomeEmail } = require('../services/adminWelcomeEmail');
 const { sendPendingPaymentEmail } = require('../services/pendingPaymentEmail');
 const { sendPasswordChangedEmail } = require('../services/passwordChangedEmail');
 const { sendEventReminderEmail } = require('../services/eventReminderEmail');
+const { sendAutomationCommunicationEmail } = require('../services/automationCommunicationEmail');
 const { scheduleReminders } = require('../services/eventReminderScheduler');
 const { sendTicketTransferEmail } = require('../services/ticketTransferEmail');
 const { redactEmail } = require('../utils/redact');
@@ -55,6 +56,10 @@ const dispatchEmailJob = async (job) => {
 
   if (job.job_type === EMAIL_JOB_TYPES.EVENT_REMINDER) {
     return sendEventReminderEmail(payload);
+  }
+
+  if (job.job_type === EMAIL_JOB_TYPES.AUTOMATION_COMMUNICATION) {
+    return sendAutomationCommunicationEmail(payload);
   }
 
   if (job.job_type === EMAIL_JOB_TYPES.TICKET_TRANSFER) {

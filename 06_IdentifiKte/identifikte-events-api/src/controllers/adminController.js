@@ -23,6 +23,8 @@ const { createManualRegistration } = require('../services/manualRegistrationServ
 const { assertManualOperationsAllowed } = require('../services/emergencyControlService');
 const { getEventAdvancedAnalytics } = require('../services/advancedAnalyticsService');
 const { getRegistrationTransfers } = require('../services/ticketTransferHistoryService');
+const mercadoPagoService = require('../services/mercadoPagoService');
+const { observeCapacityThresholds } = require('../services/automationTriggerService');
 const {
   REFUND_STATUSES,
   reserveRefund,
@@ -86,6 +88,7 @@ const createManualRegistrationController = async (req, res, next) => {
       amount: result.registration.buyer_total,
       classification: req.body.classification,
     };
+    void observeCapacityThresholds({ organizationId, eventId: req.params.eventId }).catch((error) => logger.warn({ event: 'capacity_automation_observation_failed', eventId: req.params.eventId, organizationId, errorCode: error.code }));
     return res.status(201).json({ success: true, data: { ...result, source: result.registration.registration_source } });
   } catch (error) {
     if (error?.message?.includes('SOLD_OUT_TRIGGER')) {
@@ -952,6 +955,9 @@ const updateEventSettings = async (req, res, next) => {
     req.auditDetails = {
       changed_fields: calculateDiff(existingEvent, event, diffConfig),
     };
+    if (Object.prototype.hasOwnProperty.call(req.body.settings || {}, 'capacity')) {
+      void observeCapacityThresholds({ organizationId: event.organization_id, eventId }).catch((error) => logger.warn({ event: 'capacity_automation_observation_failed', eventId, organizationId: event.organization_id, errorCode: error.code }));
+    }
 
     res.json({
       success: true,

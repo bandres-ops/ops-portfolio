@@ -156,7 +156,8 @@ arbitrarios, coordenadas ni estados online/offline. La posiciÃ³n, historial, d
 de paradas y alertas quedan para las partes siguientes.
 
 Los endpoints `/operations/vehicles` exigen `LIVE_OPERATIONS` y
-`VEHICLE_TRACKING`; este Ãºltimo no activa comercialmente la feature en esta parte.
+`VEHICLE_TRACKING`. La matriz comercial final mantiene `VEHICLE_TRACKING` activo
+Ãºnicamente para Enterprise; Pro conserva Live Operations sin acceso al mÃ³dulo Vehicle.
 El panel de Command Center solo muestra configuraciÃ³n, responsable, ruta y tracker,
 sin marker falso. No existe soporte de grupos hasta que haya un modelo canÃ³nico.
 
@@ -204,9 +205,9 @@ de preview consumen únicamente entidades que ya existen.
 
 Vehicle position is derived from the canonical staff GPS pipeline. A vehicle configured with `tracker_mode=STAFF_PHONE` resolves the latest valid `staff_locations` row for its current `tracker_staff_id`; no vehicle GPS ingestion endpoint or duplicated coordinate history is introduced. The position endpoint and the existing Leaflet map require `LIVE_OPERATIONS`, `VEHICLE_TRACKING`, `GPS_TRACKING`, and the existing location-read permission.
 
-Tracking health is separate from administrative vehicle status: `NOT_CONFIGURED` means no tracker, `READY` means a tracker has no valid signal yet, `LIVE` means the latest valid signal is within the existing two-minute freshness window, and `STALE` preserves the last known position without presenting it as live. Latest locations are ordered by timestamp and id, so delayed packets cannot move the vehicle backwards; tracker reassignment resolves only the new staff and resets naturally to `READY` until that staff reports.
+Tracking health is separate from administrative vehicle status: `NOT_CONFIGURED` means no tracker, `READY` means a tracker has no valid signal yet, `LIVE` means the latest valid signal is within the existing two-minute freshness window, and `OFFLINE` preserves the last known position without presenting it as live. Latest locations are ordered by timestamp and id, so delayed packets cannot move the vehicle backwards; tracker reassignment resolves only the new staff and resets naturally to `READY` until that staff reports.
 
-The existing event-scoped Socket.IO room emits a small `vehicle.position.updated` DTO after canonical staff GPS persistence. HTTP and socket GPS paths share the same derived lookup, while polling remains the recovery path. Position updates do not create timeline rows, alerts, route-deviation calculations, checkpoint events, or automation triggers. Vehicle markers are a distinct layer on the existing Leaflet map and show `LIVE` or `STALE` only when a valid last position exists. No trail/history or second map is included in this phase.
+The existing event-scoped Socket.IO room emits a small `vehicle.position.updated` DTO after canonical staff GPS persistence. HTTP and socket GPS paths share the same derived lookup, while polling remains the recovery path. Position updates do not create timeline rows, alerts, route-deviation calculations, checkpoint events, or automation triggers. Vehicle markers are a distinct layer on the existing Leaflet map and show `LIVE` or `OFFLINE` only when a valid last position exists. Trail, stops and a second map are not part of the position-ingestion pipeline.
 
 ## Vehicle history and trail
 

@@ -111,16 +111,16 @@ describe('Feature entitlements', () => {
       ...standard,
       allows_file_uploads: true, allows_live_map: true, allows_gps_tracking: true,
       allows_free_events: true, allows_advanced_forms: true, allows_operation_groups: true,
-      allows_vehicle_tracking: true, allows_checkpoints: true, allows_live_operations: true,
+      allows_vehicle_tracking: false, allows_checkpoints: true, allows_live_operations: true,
       allows_advanced_analytics: true, allows_advanced_exports: true, allows_advanced_branding: true,
       allows_automations: true,
     };
-    const enterprise = { ...pro, allows_white_label: true, allows_custom_integrations: true };
+    const enterprise = { ...pro, allows_vehicle_tracking: true, allows_white_label: true, allows_custom_integrations: true };
 
     const expectedStandard = Object.fromEntries(featureCodes.map((code) => [code,
       ['FORMS'].includes(code) ? true : false]));
     const expectedPro = Object.fromEntries(featureCodes.map((code) => [code,
-      !['WHITE_LABEL', 'CUSTOM_INTEGRATIONS'].includes(code)]));
+      !['WHITE_LABEL', 'CUSTOM_INTEGRATIONS', 'VEHICLE_TRACKING'].includes(code)]));
     const expectedEnterprise = Object.fromEntries(featureCodes.map((code) => [code, true]));
 
     for (const code of featureCodes) {

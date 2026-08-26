@@ -501,7 +501,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       });
 
     vehiclePositions
-      .filter((vehicle) => vehicle.status === 'ACTIVE' && vehicle.tracking?.position && ['LIVE', 'STALE', 'OFFLINE'].includes(vehicle.tracking.state))
+      .filter((vehicle) => vehicle.status !== 'INACTIVE' && vehicle.tracking?.position && ['LIVE', 'STALE', 'OFFLINE'].includes(vehicle.tracking.state))
       .forEach((vehicle) => {
         const current = vehicle.tracking.position;
         const stale = vehicle.tracking.state !== 'LIVE';

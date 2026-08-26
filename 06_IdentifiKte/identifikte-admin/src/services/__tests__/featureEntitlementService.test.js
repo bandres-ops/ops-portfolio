@@ -7,6 +7,11 @@ describe('feature entitlements', () => {
     expect(hasFeatureFromLimits({ allows_live_map: true }, FEATURE_CODES.LIVE_MAP)).toBe(true);
   });
 
+  it('keeps Live Operations independent from Vehicle Tracking', () => {
+    expect(hasFeatureFromLimits({ allows_live_operations: true, allows_vehicle_tracking: false }, FEATURE_CODES.LIVE_OPERATIONS)).toBe(true);
+    expect(hasFeatureFromLimits({ allows_live_operations: true, allows_vehicle_tracking: false }, FEATURE_CODES.VEHICLE_TRACKING)).toBe(false);
+  });
+
   it('resolves FILE_UPLOADS from the backend entitlement key', () => {
     expect(FEATURE_CODES.FILE_UPLOADS).toBe('FILE_UPLOADS');
     expect(hasFeatureFromLimits({ allows_file_uploads: false }, FEATURE_CODES.FILE_UPLOADS)).toBe(false);

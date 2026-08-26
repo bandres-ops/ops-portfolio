@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { Lock } from 'lucide-react';
 import { Sidebar } from '../layout/Sidebar';
 import { Button } from '../ui/Button';
@@ -31,11 +31,13 @@ function LockedFeatureCard({ title, description, Icon }) {
 }
 
 export function FeatureGate({ eventId, feature, title, description, icon: Icon = Lock, children, inline = false }) {
-  const { status, allowed, retry } = useFeatureEntitlement(eventId, feature);
+  const routeParams = useParams();
+  const resolvedEventId = eventId || routeParams.eventId;
+  const { status, allowed, retry } = useFeatureEntitlement(resolvedEventId, feature);
 
   if (status === 'loading') {
     if (inline) return <div className="flex min-h-40 items-center justify-center rounded-xl border border-border bg-surface"><PageLoader text="Verificando acceso..." /></div>;
-    return <GateShell eventId={eventId}><div className="min-h-full flex items-center justify-center"><PageLoader text="Verificando acceso..." /></div></GateShell>;
+    return <GateShell eventId={resolvedEventId}><div className="min-h-full flex items-center justify-center"><PageLoader text="Verificando acceso..." /></div></GateShell>;
   }
 
   if (status === 'error') {
@@ -47,5 +49,5 @@ export function FeatureGate({ eventId, feature, title, description, icon: Icon =
 
   if (inline) return <div className="flex min-h-64 items-center justify-center py-6"><LockedFeatureCard title={title} description={description} Icon={Icon} /></div>;
 
-  return <GateShell eventId={eventId}><div className="min-h-full flex items-center justify-center py-10"><div className="w-full max-w-lg"><LockedFeatureCard title={title} description={description} Icon={Icon} /></div></div></GateShell>;
+  return <GateShell eventId={resolvedEventId}><div className="min-h-full flex items-center justify-center py-10"><div className="w-full max-w-lg"><LockedFeatureCard title={title} description={description} Icon={Icon} /></div></div></GateShell>;
 }

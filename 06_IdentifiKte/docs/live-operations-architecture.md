@@ -141,6 +141,25 @@ Las asignaciones se validan contra staff activo del mismo evento y organización
 
 El listado expone `assignedStaffCount`; el detalle expone `assignedStaff` con id, nombre visible y estado activo. La asignación no cambia el progreso de ruta: sigue siendo event-level por checkpoints. Grupos, progreso individual, vehículos y desviación quedan fuera de V1.
 
+## Vehicle Tracking V1 — core
+
+La auditorÃ­a no encontrÃ³ una entidad canÃ³nica de fleet, grupos o equipos. La
+migraciÃ³n `0074_vehicle_tracking_core_v1` agrega `vehicles` estrictamente
+event-scoped, con catÃ¡logo controlado de tipos, estados administrativos
+`ACTIVE`/`INACTIVE`/`OUT_OF_SERVICE`, responsable opcional, ruta DRAFT/ACTIVE opcional
+y tracker `NONE`/`STAFF_PHONE`.
+
+Responsable y tracker deben ser staff activo del mismo evento y organizaciÃ³n. Un
+tracker STAFF_PHONE no puede representar dos vehÃ­culos ACTIVE en el mismo evento; la
+unicidad se refuerza en PostgreSQL. No se aceptan identificadores de dispositivos
+arbitrarios, coordenadas ni estados online/offline. La posiciÃ³n, historial, detecciÃ³n
+de paradas y alertas quedan para las partes siguientes.
+
+Los endpoints `/operations/vehicles` exigen `LIVE_OPERATIONS` y
+`VEHICLE_TRACKING`; este Ãºltimo no activa comercialmente la feature en esta parte.
+El panel de Command Center solo muestra configuraciÃ³n, responsable, ruta y tracker,
+sin marker falso. No existe soporte de grupos hasta que haya un modelo canÃ³nico.
+
 ## System Alerts
 
 La fuente `SYSTEM` del Alert Center usa exclusivamente `internal_alerts`. En V1 se

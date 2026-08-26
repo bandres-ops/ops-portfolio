@@ -14,6 +14,7 @@ export const FEATURE_CODES = Object.freeze({
   OPERATION_GROUPS: 'OPERATION_GROUPS',
   CHECKPOINTS: 'CHECKPOINTS',
   LIVE_OPERATIONS: 'LIVE_OPERATIONS',
+  VEHICLE_TRACKING: 'VEHICLE_TRACKING',
 });
 
 export const FEATURE_LABELS = Object.freeze({
@@ -45,6 +46,7 @@ const FEATURE_LIMIT_KEYS = {
   AUTOMATIONS: ['allows_automations'],
   WHITE_LABEL: ['allows_white_label'],
   OPERATION_GROUPS: ['allows_operation_groups'],
+  VEHICLE_TRACKING: ['allows_vehicle_tracking'],
   CHECKPOINTS: ['allows_checkpoints'],
   LIVE_OPERATIONS: ['allows_live_operations'],
 };

@@ -12,6 +12,7 @@ const CATEGORY_TYPES = Object.freeze({
   ROUTES: ['ROUTE_CREATED', 'ROUTE_UPDATED', 'ROUTE_ACTIVATED', 'ROUTE_COMPLETED', 'ROUTE_CANCELLED', 'ROUTE_CHECKPOINT_REACHED'],
   SYSTEM: ['SYSTEM_DEGRADED', 'SYSTEM_RECOVERED'],
   ROUTE_ASSIGNMENTS: ['ROUTE_STAFF_ASSIGNED', 'ROUTE_STAFF_UNASSIGNED'],
+  VEHICLES: ['VEHICLE_CREATED', 'VEHICLE_UPDATED', 'VEHICLE_STATUS_CHANGED', 'VEHICLE_ROUTE_ASSIGNED', 'VEHICLE_ROUTE_UNASSIGNED', 'VEHICLE_TRACKER_ASSIGNED', 'VEHICLE_TRACKER_UNASSIGNED'],
 });
 const ALL_TYPES = new Set(Object.values(CATEGORY_TYPES).flat());
 
@@ -38,6 +39,7 @@ const categoryFor = (type) => {
   if (CATEGORY_TYPES.ALERTS.includes(type)) return 'ALERTS';
   if (CATEGORY_TYPES.ROUTES.includes(type)) return 'ROUTES';
   if (CATEGORY_TYPES.ROUTE_ASSIGNMENTS.includes(type)) return 'ROUTES';
+  if (CATEGORY_TYPES.VEHICLES.includes(type)) return 'VEHICLES';
   return 'SYSTEM';
 };
 
@@ -117,6 +119,11 @@ const serializeOperationalEvent = (row) => {
     const assignedName = safeText(metadata.staffName, 'Staff');
     title = type === 'ROUTE_STAFF_ASSIGNED' ? `${assignedName} fue asignado a ${routeName}` : `${assignedName} fue removido de ${routeName}`;
     subject = row.source_entity_id ? { type: 'route', id: row.source_entity_id, name: routeName } : null;
+  } else if (type.startsWith('VEHICLE_')) {
+    const vehicleName = safeText(metadata.vehicleName, 'Vehículo');
+    const labels = { VEHICLE_CREATED: 'fue registrado', VEHICLE_UPDATED: 'fue actualizado', VEHICLE_STATUS_CHANGED: 'cambió de estado', VEHICLE_ROUTE_ASSIGNED: 'fue asignado a una ruta', VEHICLE_ROUTE_UNASSIGNED: 'fue removido de una ruta', VEHICLE_TRACKER_ASSIGNED: 'recibió un tracker', VEHICLE_TRACKER_UNASSIGNED: 'quedó sin tracker' };
+    title = `${vehicleName} ${labels[type] || 'fue actualizado'}`;
+    subject = row.source_entity_id ? { type: 'vehicle', id: row.source_entity_id, name: vehicleName } : null;
   }
 
   return {

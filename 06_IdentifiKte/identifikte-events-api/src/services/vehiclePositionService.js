@@ -13,9 +13,11 @@ function trackingHealth({ trackerMode, trackerStaffId, timestamp, vehicleStatus 
 }
 
 const position = (row) => {
-  const state = trackingHealth(row);
+  let state = row.state_tracker_staff_id === row.tracker_staff_id && row.tracking_status ? row.tracking_status : trackingHealth(row);
+  if (state === 'LIVE' && row.location_timestamp && Date.now() - new Date(row.location_timestamp).getTime() > LIVE_WINDOW_MS) state = 'OFFLINE';
   return {
     state,
+    movement: row.state_tracker_staff_id === row.tracker_staff_id && row.movement_status ? { status: row.movement_status, since: row.movement_since || null, activeStopId: row.active_stop_id || null } : { status: state === 'LIVE' ? 'MOVING' : 'UNKNOWN', since: null, activeStopId: null },
     lastSeen: row.location_timestamp || null,
     position: row.latitude == null || row.longitude == null ? null : {
       lat: Number(row.latitude),
@@ -44,17 +46,22 @@ const query = `
   SELECT v.id, v.name, v.type, v.identifier, v.status, v.tracker_mode, v.tracker_staff_id,
     v.responsible_staff_id, rs.full_name AS responsible_staff_name,
     ts.full_name AS tracker_staff_name, v.route_id, r.name AS route_name, r.status AS route_status,
+    vts.tracker_staff_id AS state_tracker_staff_id, vts.tracking_status, vts.movement_status, vts.movement_since, vts.active_stop_id,
     loc.latitude, loc.longitude, loc.accuracy, loc.timestamp AS location_timestamp
   FROM vehicles v
   LEFT JOIN staff rs ON rs.id = v.responsible_staff_id AND rs.organization_id = v.organization_id
   LEFT JOIN staff ts ON ts.id = v.tracker_staff_id AND ts.organization_id = v.organization_id
   LEFT JOIN routes r ON r.id = v.route_id AND r.organization_id = v.organization_id AND r.event_id = v.event_id
+  LEFT JOIN vehicle_tracker_assignments vta ON vta.vehicle_id = v.id
+    AND vta.organization_id = v.organization_id AND vta.event_id = v.event_id AND vta.ends_at IS NULL
+  LEFT JOIN vehicle_tracking_state vts ON vts.vehicle_id = v.id AND vts.organization_id = v.organization_id AND vts.event_id = v.event_id
   LEFT JOIN LATERAL (
     SELECT sl.latitude, sl.longitude, sl.accuracy, sl.timestamp
     FROM staff_locations sl
     WHERE sl.organization_id = v.organization_id
       AND sl.event_id = v.event_id
       AND sl.staff_id = v.tracker_staff_id
+      AND (vta.starts_at IS NULL OR sl.timestamp >= vta.starts_at)
     ORDER BY sl.timestamp DESC, sl.id DESC
     LIMIT 1
   ) loc ON v.tracker_mode = 'STAFF_PHONE' AND v.tracker_staff_id IS NOT NULL

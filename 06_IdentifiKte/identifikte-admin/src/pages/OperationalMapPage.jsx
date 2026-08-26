@@ -249,6 +249,10 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
         setVehicleTrail((previous) => previous.some((point) => point.capturedAt === payload.tracking.position.capturedAt) ? previous : [...previous, payload.tracking.position]);
       }
     });
+    socket.on('vehicle.tracking.updated', (payload) => {
+      if (payload?.eventId && payload.eventId !== eventId) return;
+      fetchLocations(false, false);
+    });
 
     socket.on('geofence:alert', (alert) => {
       if (alert.type === 'enter') toast.success(`ðŸ“  ${alert.staffName || 'Staff'} ingresó a ${alert.checkpointName}`);
@@ -260,6 +264,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       socket.off('disconnect');
       socket.off('staff:locations-update');
       socket.off('vehicle.position.updated');
+      socket.off('vehicle.tracking.updated');
       socket.off('geofence:alert');
       socket.disconnect();
     };
@@ -496,10 +501,10 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       });
 
     vehiclePositions
-      .filter((vehicle) => vehicle.tracking?.position && ['LIVE', 'STALE'].includes(vehicle.tracking.state))
+      .filter((vehicle) => vehicle.status === 'ACTIVE' && vehicle.tracking?.position && ['LIVE', 'STALE', 'OFFLINE'].includes(vehicle.tracking.state))
       .forEach((vehicle) => {
         const current = vehicle.tracking.position;
-        const stale = vehicle.tracking.state === 'STALE';
+        const stale = vehicle.tracking.state !== 'LIVE';
         const marker = L.marker([current.lat, current.lng], {
           icon: L.divIcon({
             className: `vehicle-marker ${stale ? 'is-stale' : ''}`,

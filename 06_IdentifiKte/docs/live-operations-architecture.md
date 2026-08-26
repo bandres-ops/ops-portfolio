@@ -213,3 +213,34 @@ The existing event-scoped Socket.IO room emits a small `vehicle.position.updated
 `staff_locations` remains the canonical historical GPS source. The additive `vehicle_tracker_assignments` table records each tracker interval, so trail queries join staff locations to the assignment interval that was active at `captured_at`; changing the current tracker does not erase prior segments. A database trigger keeps this interval history synchronized with vehicle tracker changes, including existing vehicles during migration. No vehicle location points are copied into a second history table.
 
 `GET /api/events/:eventId/operations/vehicles/:vehicleId/history` is read-only, requires `LIVE_OPERATIONS`, `VEHICLE_TRACKING`, `GPS_TRACKING`, and `location.read`, and defaults to the last two hours. Requests are limited to 24 hours and 2,000 points, with chronological results and a cursor for bounded continuation. The API never accepts manually authored trail points and emits no timeline, alert, or automation side effects. The existing Leaflet map draws a selected vehicle's actual trail with a distinct style from its assigned route; only one selected trail is loaded at a time. Retention continues to follow the existing GPS retention policy, so ranges beyond retained staff locations are simply unavailable.
+
+## Vehicle stops and offline state
+
+La migración aditiva `0077_vehicle_tracking_stops_v1` agrega `vehicle_tracking_state` y
+`vehicle_stops`. El estado separa tres dimensiones: estado administrativo del vehículo
+(`ACTIVE`/`INACTIVE`/`OUT_OF_SERVICE`), salud de tracking
+(`NOT_CONFIGURED`/`READY`/`LIVE`/`OFFLINE`) y movimiento
+(`UNKNOWN`/`MOVING`/`STOPPED`). Un vehículo sin tracker queda `NOT_CONFIGURED`; uno con
+tracker pero sin una ubicación válida queda `READY`; `OFFLINE` solo ocurre después de
+haber estado `LIVE` y superar la ventana canónica de dos minutos desde la última
+ubicación GPS válida. El worker durable existente reconcilia únicamente vehículos
+ACTIVE de eventos operativos, es idempotente y no usa Socket.IO como fuente de verdad.
+
+La recuperación de una ubicación válida vuelve a `LIVE` y genera un único
+`VEHICLE_ONLINE`; la pérdida de señal genera un único `VEHICLE_OFFLINE`. Quitar o
+reasignar el tracker vuelve a `NOT_CONFIGURED`/`READY`, no crea un offline falso, y el
+cierre del evento detiene la detección masiva. Estos estados no crean Alert Center,
+email ni triggers de Automations V2.
+
+Las paradas se detectan incrementalmente con ubicaciones GPS válidas: al menos dos
+puntos dentro de un radio de 30 metros durante tres minutos. Para reanudar movimiento
+se usa hysteresis de 45 metros. Cada ocurrencia se persiste en `vehicle_stops`, con una
+sola parada activa por vehículo; reinicios del proceso conservan el estado. Los hechos
+`VEHICLE_STOPPED` y `VEHICLE_MOVING` aparecen en Operational Timeline, sin registrar
+cada coordenada. `GET /api/events/:eventId/operations/vehicles/:vehicleId/stops`
+devuelve un rango acotado y DTO de ubicación protegido por `location.read`.
+
+El Command Center reutiliza la capa Leaflet existente: el marcador de vehículo conserva
+la última posición conocida cuando queda offline y la marca como no-live; no se inventan
+coordenadas ni se crea otro mapa. Los cambios de tracking y movimiento se publican por
+la room Socket.IO del evento y el polling existente funciona como catch-up.

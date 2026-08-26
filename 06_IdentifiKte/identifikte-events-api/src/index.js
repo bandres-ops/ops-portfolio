@@ -20,6 +20,8 @@ const { recordValidStaffLocation, recordCheckpointTransition } = require('./serv
 const { presenceEvents } = require('./services/staffPresenceService');
 const { systemAlertEvents } = require('./services/systemOperationalAlertService');
 const { getVehiclePositionsForStaff } = require('./services/vehiclePositionService');
+const { processVehicleLocation } = require('./services/vehicleTrackingService');
+const { vehicleTrackingEvents } = require('./services/vehicleTrackingService');
 
 const SOCKET_LOCATION_WINDOW_MS = 10 * 1000;
 const SOCKET_LOCATION_MAX_UPDATES = 30;
@@ -136,6 +138,10 @@ presenceEvents.on('transition', ({ eventId, staffId, state, operationalEventId }
 systemAlertEvents.on('transition', ({ eventId, state, alertId, operationalEventId }) => {
   io.to(`event:${eventId}`).emit('alert.updated', { eventId, alertId, type: state === 'DEGRADED' ? 'created' : 'resolved' });
   if (operationalEventId) io.to(`event:${eventId}`).emit('operational.event', { id: operationalEventId, eventId, type: state === 'DEGRADED' ? 'SYSTEM_DEGRADED' : 'SYSTEM_RECOVERED' });
+});
+vehicleTrackingEvents.on('transition', async (event) => {
+  io.to(`event:${event.eventId}`).emit('operational.event', event);
+  io.to(`event:${event.eventId}`).emit('vehicle.tracking.updated', { eventId: event.eventId, vehicleId: event.vehicleId, type: event.type });
 });
 
 io.use((socket, next) => {
@@ -278,6 +284,7 @@ io.on('connection', (socket) => {
 
       io.to(`event:${eventId}`).emit('staff:locations-update', payload);
       try {
+        await processVehicleLocation({ organizationId: socket.data.user.organizationId, eventId, staffId });
         const vehiclePositions = await getVehiclePositionsForStaff({ organizationId: socket.data.user.organizationId, eventId, staffId });
         vehiclePositions.forEach((vehicle) => io.to(`event:${eventId}`).emit('vehicle.position.updated', { eventId, vehicleId: vehicle.id, name: vehicle.name, type: vehicle.type, identifier: vehicle.identifier, status: vehicle.status, responsibleStaff: vehicle.responsibleStaff, route: vehicle.route, tracker: vehicle.tracker, tracking: vehicle.tracking }));
       } catch (vehicleError) {

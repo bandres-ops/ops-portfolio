@@ -3,6 +3,7 @@ const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
 const { hasFeature } = require('./billing/featureEntitlementService');
 const { emitAutomationTriggerInTransaction } = require('./automationTriggerService');
+const { recordPresenceSignalInTransaction } = require('./staffPresenceService');
 
 const checkpointReference = ({ visitId, staffId, checkpointId, checkpointName, enteredAt }) => JSON.stringify({
   kind: 'checkpoint', visitId, staffId, checkpointId, checkpointName, enteredAt,
@@ -17,6 +18,7 @@ const recordValidStaffLocation = async ({ organizationId, eventId, staffId, lati
   if (!event.rows[0] || ['cancelled', 'archived', 'finished'].includes(event.rows[0].status)) return { accepted: false };
   const staff = await client.query(`SELECT id FROM staff WHERE id = $1 AND event_id = $2 AND organization_id = $3 AND status = 'active' LIMIT 1`, [staffId, eventId, organizationId]);
   if (!staff.rows[0]) return { accepted: false };
+  const presence = await recordPresenceSignalInTransaction({ client, organizationId, eventId, staffId, now: timestamp, source: 'location' });
   await client.query(`INSERT INTO staff_locations (staff_id, event_id, organization_id, latitude, longitude, accuracy, timestamp) VALUES ($1, $2, $3, $4, $5, $6, $7)`, [staffId, eventId, organizationId, latitude, longitude, accuracy, timestamp.toISOString()]);
   await client.query(`UPDATE staff SET last_active = $1, updated_at = NOW() WHERE id = $2`, [timestamp.toISOString(), staffId]);
   const previous = await client.query(`SELECT tracking_active, loss_occurrence_id FROM staff_tracking_state WHERE event_id = $1 AND staff_id = $2 FOR UPDATE`, [eventId, staffId]);
@@ -55,7 +57,7 @@ const recordValidStaffLocation = async ({ organizationId, eventId, staffId, lati
       }
     }
   }
-  return { accepted: true, restored, operationalEventId };
+  return { accepted: true, restored, operationalEventId, presenceChanged: presence.changed, presenceOperationalEventId: presence.operationalEventId };
 });
 
 const recordCheckpointTransition = async ({ organizationId, eventId, staffId, checkpoint, isInside, timestamp }) => db.withTenantTransaction(organizationId, async (client) => {

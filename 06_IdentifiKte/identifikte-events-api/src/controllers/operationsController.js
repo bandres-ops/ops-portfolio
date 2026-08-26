@@ -29,10 +29,15 @@ const getOperationsOverview = async (req, res, next) => {
             COUNT(*) FILTER (WHERE COALESCE(loc.timestamp, s.last_active) < NOW() - INTERVAL '2 minutes'
               AND COALESCE(loc.timestamp, s.last_active) >= NOW() - INTERVAL '15 minutes')::int AS stale,
             COUNT(*) FILTER (WHERE st.tracking_active = FALSE OR COALESCE(loc.timestamp, s.last_active) < NOW() - INTERVAL '15 minutes')::int AS lost,
-            COUNT(*) FILTER (WHERE loc.timestamp IS NULL AND s.last_active IS NULL)::int AS not_started
+            COUNT(*) FILTER (WHERE loc.timestamp IS NULL AND s.last_active IS NULL)::int AS not_started,
+            COUNT(*) FILTER (WHERE ps.state = 'ONLINE')::int AS presence_online,
+            COUNT(*) FILTER (WHERE ps.state = 'OFFLINE')::int AS presence_offline,
+            COUNT(*) FILTER (WHERE ps.state IS NULL OR ps.state = 'NEVER_SEEN')::int AS presence_never_seen
             FROM staff s
             LEFT JOIN staff_tracking_state st
               ON st.staff_id = s.id AND st.event_id = s.event_id AND st.organization_id = s.organization_id
+            LEFT JOIN staff_presence_state ps
+              ON ps.staff_id = s.id AND ps.event_id = s.event_id AND ps.organization_id = s.organization_id
             LEFT JOIN LATERAL (
               SELECT sl.timestamp
                 FROM staff_locations sl

@@ -17,6 +17,7 @@ const { authorizeSocketLocationUpdate } = require('./services/socketLocationAuth
 const { startEmailWorker } = require('./workers/emailWorker');
 const { startAutomationWorker } = require('./workers/automationWorker');
 const { recordValidStaffLocation, recordCheckpointTransition } = require('./services/operationalAutomationService');
+const { presenceEvents } = require('./services/staffPresenceService');
 
 const SOCKET_LOCATION_WINDOW_MS = 10 * 1000;
 const SOCKET_LOCATION_MAX_UPDATES = 30;
@@ -125,6 +126,11 @@ if (process.env.NODE_ENV !== 'test' && USE_REDIS) {
 }
 
 app.set('io', io);
+
+presenceEvents.on('transition', ({ eventId, staffId, state, operationalEventId }) => {
+  io.to(`event:${eventId}`).emit('staff:presence-update', { eventId, staffId, state, operationalEventId });
+  if (operationalEventId) io.to(`event:${eventId}`).emit('operational.event', { id: operationalEventId, eventId, type: state === 'ONLINE' ? 'STAFF_ONLINE' : 'STAFF_OFFLINE' });
+});
 
 io.use((socket, next) => {
   const token =
@@ -249,6 +255,10 @@ io.on('connection', (socket) => {
           eventId,
           type: 'STAFF_GPS_RESTORED',
         });
+      }
+      if (locationResult.presenceChanged) {
+        io.to(`event:${eventId}`).emit('staff:presence-update', { eventId, staffId, state: 'ONLINE', operationalEventId: locationResult.presenceOperationalEventId });
+        if (locationResult.presenceOperationalEventId) io.to(`event:${eventId}`).emit('operational.event', { id: locationResult.presenceOperationalEventId, eventId, type: 'STAFF_ONLINE' });
       }
 
       const payload = {

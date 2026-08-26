@@ -50,6 +50,7 @@ const {
 } = require('../controllers/eventFormController');
 const { getStaff, addStaff, updateStaff, removeStaff, resetStaffPassword } = require('../controllers/staffController');
 const { postLocation, getLocations } = require('../controllers/locationController');
+const { postPresenceHeartbeat } = require('../controllers/presenceController');
 const { getEventEntitlements } = require('../controllers/eventEntitlementController');
 const { validateRequest } = require('../middleware/validateRequest');
 const {
@@ -80,6 +81,7 @@ const { createEmergencyControl, getEmergencyControlState, revokeEmergencyControl
 const { getAutomations, postAutomation, patchAutomation, removeAutomation, getAutomationExecutions } = require('../controllers/automationController');
 const { getOperationsOverview } = require('../controllers/operationsController');
 const { getIncidents, getIncidentById, postIncident, patchIncident } = require('../controllers/incidentController');
+const { getEvidence, postEvidence, removeEvidence, getEvidenceAccess, validateIncidentEvidenceFile } = require('../controllers/incidentEvidenceController');
 const { getOperationalTimeline } = require('../controllers/operationalTimelineController');
 const { getAlerts, getAlertById, acknowledgeAlert, resolveAlert, assignAlert } = require('../controllers/alertCenterController');
 const { getRoutes, getRoute, postRoute, patchRoute, activateRoute, completeRoute, cancelRoute } = require('../controllers/routeController');
@@ -106,6 +108,10 @@ router.get('/:eventId/incidents', requirePermission(PERMISSIONS.LOCATION_READ), 
 router.get('/:eventId/incidents/:incidentId', requirePermission(PERMISSIONS.LOCATION_READ), getIncidentById);
 router.post('/:eventId/incidents', requireRole('owner', 'admin'), postIncident);
 router.patch('/:eventId/incidents/:incidentId', requireRole('owner', 'admin'), patchIncident);
+router.get('/:eventId/incidents/:incidentId/evidence', requirePermission(PERMISSIONS.LOCATION_READ), checkPlanFeature('LIVE_OPERATIONS'), getEvidence);
+router.get('/:eventId/incidents/:incidentId/evidence/:evidenceId/access', requirePermission(PERMISSIONS.LOCATION_READ), checkPlanFeature('LIVE_OPERATIONS'), getEvidenceAccess);
+router.post('/:eventId/incidents/:incidentId/evidence', requireRole('owner', 'admin'), checkPlanFeature('LIVE_OPERATIONS'), checkPlanFeature('FILE_UPLOADS'), uploadMiddleware.single('file'), validateMagicBytes, validateIncidentEvidenceFile, uploadToCloud, auditAction({ action: 'incident.evidence_added', entity: 'incident_evidence', getEventId: (req) => req.params.eventId }), postEvidence);
+router.delete('/:eventId/incidents/:incidentId/evidence/:evidenceId', requireRole('owner', 'admin'), checkPlanFeature('LIVE_OPERATIONS'), auditAction({ action: 'incident.evidence_removed', entity: 'incident_evidence', getEntityId: (req) => req.params.evidenceId, getEventId: (req) => req.params.eventId }), removeEvidence);
 router.get('/:eventId/automations', requireRole('owner', 'admin', 'superadmin', 'saas_owner'), checkPlanFeature('AUTOMATIONS'), getAutomations);
 router.post('/:eventId/automations', requireRole('owner', 'admin', 'superadmin', 'saas_owner'), checkPlanFeature('AUTOMATIONS'), auditAction({ action: 'automation.created', entity: 'automation' }), postAutomation);
 router.patch('/:eventId/automations/:automationId', requireRole('owner', 'admin', 'superadmin', 'saas_owner'), checkPlanFeature('AUTOMATIONS'), auditAction({ action: 'automation.updated', entity: 'automation', getEntityId: (req) => req.params.automationId }), patchAutomation);
@@ -238,6 +244,7 @@ router.post(
   validateRequest(postLocationValidation),
   postLocation
 );
+router.post('/:eventId/presence/heartbeat', requireStaffAccess, checkPlanFeature('LIVE_OPERATIONS'), postPresenceHeartbeat);
 router.get(
   '/:eventId/locations',
   requirePermission(PERMISSIONS.LOCATION_READ),

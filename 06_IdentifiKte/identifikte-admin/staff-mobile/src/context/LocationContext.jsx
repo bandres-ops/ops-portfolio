@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createStaffSocket } from '../services/socket';
+import api from '../services/api';
 import { useAuth } from './AuthContext';
 
 const LocationContext = createContext(null);
@@ -9,6 +10,7 @@ export function LocationProvider({ children }) {
   const { user } = useAuth();
   const socketRef = useRef(null);
   const intervalRef = useRef(null);
+  const presenceIntervalRef = useRef(null);
   const enabledRef = useRef(true);
   const wakeLockRef = useRef(null);
 
@@ -53,14 +55,34 @@ export function LocationProvider({ children }) {
     }
   };
 
+  const clearPresenceTimer = () => {
+    if (presenceIntervalRef.current) {
+      window.clearInterval(presenceIntervalRef.current);
+      presenceIntervalRef.current = null;
+    }
+  };
+
   const stopSocket = () => {
     clearTimer();
+    clearPresenceTimer();
     if (socketRef.current) {
       socketRef.current.disconnect();
       socketRef.current = null;
     }
     setConnected(false);
     releaseWakeLock();
+  };
+
+  const sendPresenceHeartbeat = async () => {
+    if (!enabledRef.current || !user?.eventId) return false;
+    try {
+      await api.post(`/api/events/${user.eventId}/presence/heartbeat`, {});
+      setStatus('online');
+      setError('');
+      return true;
+    } catch {
+      return false;
+    }
   };
 
   const sendLocation = async () => {
@@ -158,10 +180,13 @@ export function LocationProvider({ children }) {
 
     socket.on('connect', () => {
       setConnected(true);
-      setStatus('online');
+      setStatus('connecting');
       setSharing(true);
       enabledRef.current = true;
       clearTimer();
+      clearPresenceTimer();
+      sendPresenceHeartbeat();
+      presenceIntervalRef.current = window.setInterval(sendPresenceHeartbeat, LOCATION_INTERVAL_MS);
       intervalRef.current = window.setInterval(() => {
         sendLocation();
       }, LOCATION_INTERVAL_MS);
@@ -171,8 +196,9 @@ export function LocationProvider({ children }) {
     socket.on('disconnect', () => {
       setConnected(false);
       setSharing(false);
-      setStatus('offline');
+      setStatus('idle');
       clearTimer();
+      clearPresenceTimer();
     });
 
     socket.on('connect_error', () => {
@@ -182,6 +208,7 @@ export function LocationProvider({ children }) {
 
     return () => {
       clearTimer();
+      clearPresenceTimer();
       socket.off('connect');
       socket.off('disconnect');
       socket.off('connect_error');
@@ -204,16 +231,20 @@ export function LocationProvider({ children }) {
       requestWakeLock();
       if (connected) {
         sendLocation();
+        sendPresenceHeartbeat();
         clearTimer();
+        clearPresenceTimer();
         intervalRef.current = window.setInterval(() => {
           sendLocation();
         }, LOCATION_INTERVAL_MS);
+        presenceIntervalRef.current = window.setInterval(sendPresenceHeartbeat, LOCATION_INTERVAL_MS);
       }
     },
     disableSharing: () => {
       enabledRef.current = false;
       setSharing(false);
       clearTimer();
+      clearPresenceTimer();
       setStatus('idle');
       releaseWakeLock();
     },

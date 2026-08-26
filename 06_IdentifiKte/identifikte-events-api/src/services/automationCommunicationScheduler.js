@@ -2,6 +2,7 @@ const db = require('../config/database');
 const { runWithGlobalContext } = require('../middleware/tenantContext');
 const { observeCapacityThresholds } = require('./automationTriggerService');
 const { reconcileGpsLost } = require('./operationalAutomationService');
+const { reconcileStaffPresence } = require('./staffPresenceService');
 const { reconcilePaymentAutomations } = require('./paymentAutomationService');
 
 const reconcileCapacityAutomations = async () => {
@@ -114,7 +115,9 @@ const scheduleCommunicationAutomations = async () => {
   );
   await reconcileCapacityAutomations();
   await reconcileGpsLost();
-  return reconcilePaymentAutomations();
+  const payments = await reconcilePaymentAutomations();
+  await reconcileStaffPresence();
+  return payments;
 };
 
 module.exports = { scheduleCommunicationAutomations, reconcileCapacityAutomations };

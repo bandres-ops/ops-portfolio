@@ -104,10 +104,34 @@ resúmenes; routes, alerts, incidents y timeline usan endpoints separados.
 
 ### Activación final
 
+### Incident Evidence
+
+La evidencia de incidentes reutiliza `stored_files` y los adaptadores privados Local/S3/R2.
+`incident_evidence` solo guarda la relación con el incidente, nombre original sanitizado,
+actor y fecha; no guarda bytes ni duplica object key, MIME o tamaño. Los archivos se
+validan con el middleware existente por magic bytes y la política de uploads existente
+(5 MB; JPG, PNG, WebP y PDF para evidencia).
+
+Los endpoints están scoped por evento e incidente y verifican tenant, evento y estado del
+incidente. Agregar/quitar evidencia requiere owner/admin, `LIVE_OPERATIONS` y para subir
+también `FILE_UPLOADS`; el CRUD base de incidentes no depende de `FILE_UPLOADS`. Los
+incidentes resueltos o cancelados son de solo lectura. La visualización obtiene una URL
+privada de corta duración mediante el mecanismo de acceso autorizado existente; ninguna
+URL firmada se persiste ni se emite por Socket.IO. Solo se notifica un cambio seguro de
+evidencia y Timeline registra el hecho sin contenido sensible.
+
 Los endpoints de Live Operations exigen `LIVE_OPERATIONS`; las mutaciones de Routes
 exigen owner/admin y `CHECKPOINTS`. GPS y mapa mantienen sus gates independientes.
 Standard queda bloqueado por entitlement; Pro y Enterprise heredan el acceso. Esta
 fase no implementa vehículos, fleet, desvío, ETA ni Automation V2.
+
+## Presencia operacional del staff
+
+La presencia utiliza `staff_presence_state`, separada de `staff_tracking_state` para no confundir actividad con salud GPS. El Staff PWA envia un heartbeat autenticado cada 45 segundos y una ubicacion valida tambien cuenta como senal operacional.
+
+Los estados son `NEVER_SEEN`, `ONLINE` y `OFFLINE`. `NEVER_SEEN` nunca genera offline. Una senal valida escribe un unico `STAFF_ONLINE`; el reconciliador durable marca offline despues de 180 segundos sin senal y escribe una sola ocurrencia `STAFF_OFFLINE`. Solo evalua eventos activos dentro de su ventana operativa.
+
+Presence no depende de Socket.IO. GPS es independiente: un staff puede estar `ONLINE` con `GPS_LOST`. La Timeline muestra el hecho operacional sin coordenadas ni payloads de heartbeat; no se crean alertas ni triggers de Automations V1.
 
 El Alert Center usa `internal_alerts` como fuente unica de atencion. Expone listado
 event-scoped con filtros y cursor de prioridad, detalle y comandos explicitos para

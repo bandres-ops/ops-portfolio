@@ -6,7 +6,8 @@ const MAX_LIMIT = 100;
 const CATEGORY_TYPES = Object.freeze({
   CHECKPOINTS: ['CHECKPOINT_REACHED'],
   GPS: ['STAFF_GPS_LOST', 'STAFF_GPS_RESTORED'],
-  INCIDENTS: ['INCIDENT_CREATED', 'INCIDENT_ASSIGNED', 'INCIDENT_STATUS_CHANGED', 'INCIDENT_RESOLVED', 'INCIDENT_CANCELLED'],
+  PRESENCE: ['STAFF_ONLINE', 'STAFF_OFFLINE'],
+  INCIDENTS: ['INCIDENT_CREATED', 'INCIDENT_ASSIGNED', 'INCIDENT_STATUS_CHANGED', 'INCIDENT_RESOLVED', 'INCIDENT_CANCELLED', 'INCIDENT_EVIDENCE_ADDED', 'INCIDENT_EVIDENCE_REMOVED'],
   ALERTS: ['ALERT_ACKNOWLEDGED', 'ALERT_ASSIGNED', 'ALERT_RESOLVED'],
   ROUTES: ['ROUTE_CREATED', 'ROUTE_UPDATED', 'ROUTE_ACTIVATED', 'ROUTE_COMPLETED', 'ROUTE_CANCELLED', 'ROUTE_CHECKPOINT_REACHED'],
 });
@@ -30,6 +31,7 @@ const decodeCursor = (value) => {
 const categoryFor = (type) => {
   if (CATEGORY_TYPES.CHECKPOINTS.includes(type)) return 'CHECKPOINTS';
   if (CATEGORY_TYPES.GPS.includes(type)) return 'GPS';
+  if (CATEGORY_TYPES.PRESENCE.includes(type)) return 'PRESENCE';
   if (CATEGORY_TYPES.INCIDENTS.includes(type)) return 'INCIDENTS';
   if (CATEGORY_TYPES.ALERTS.includes(type)) return 'ALERTS';
   if (CATEGORY_TYPES.ROUTES.includes(type)) return 'ROUTES';
@@ -76,13 +78,20 @@ const serializeOperationalEvent = (row) => {
     title = `${staffName} recuperó señal GPS`;
     subject = { type: 'staff', id: row.actor_staff_id, name: staffName };
     mapTarget = row.actor_staff_id ? { type: 'staff', id: row.actor_staff_id } : null;
+  } else if (type === 'STAFF_ONLINE' || type === 'STAFF_OFFLINE') {
+    title = type === 'STAFF_ONLINE' ? `${staffName} inició actividad operativa` : `${staffName} dejó de reportar actividad`;
+    subject = { type: 'staff', id: row.actor_staff_id, name: staffName };
+    mapTarget = row.actor_staff_id ? { type: 'staff', id: row.actor_staff_id } : null;
   } else if (type.startsWith('INCIDENT_')) {
     const statusLabel = { OPEN: 'abierto', IN_PROGRESS: 'en progreso', RESOLVED: 'resuelto', CANCELLED: 'cancelado' }[metadata.status];
-    title = type === 'INCIDENT_CREATED' ? 'Incidente creado'
+    title = type === 'INCIDENT_EVIDENCE_ADDED' ? 'Evidencia agregada al incidente'
+      : type === 'INCIDENT_EVIDENCE_REMOVED' ? 'Evidencia retirada del incidente'
+      : type === 'INCIDENT_CREATED' ? 'Incidente creado'
       : type === 'INCIDENT_ASSIGNED' ? 'Incidente asignado'
         : type === 'INCIDENT_RESOLVED' ? 'Incidente resuelto'
           : type === 'INCIDENT_CANCELLED' ? 'Incidente cancelado' : 'Estado de incidente actualizado';
-    message = type === 'INCIDENT_CREATED' ? incidentTitle
+    message = type.startsWith('INCIDENT_EVIDENCE_') ? incidentTitle
+      : type === 'INCIDENT_CREATED' ? incidentTitle
       : type === 'INCIDENT_ASSIGNED' ? `${incidentTitle}${safeText(row.assigned_staff_name) ? ` · ${row.assigned_staff_name}` : ''}`
         : `${incidentTitle}${statusLabel ? ` · ${statusLabel}` : ''}`;
     subject = row.source_entity_id ? { type: 'incident', id: row.source_entity_id, title: incidentTitle } : null;

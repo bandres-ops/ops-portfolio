@@ -8,6 +8,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const logoutPromiseRef = useRef(null);
+  const logoutInProgressRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -15,7 +16,7 @@ export function AuthProvider({ children }) {
     const hydrateSession = async () => {
       try {
         const session = await refreshAuthSession({ allowLegacy: false });
-        if (cancelled) return;
+        if (cancelled || logoutInProgressRef.current) return;
 
         if (session.user) {
           setUser(session.user);
@@ -42,8 +43,10 @@ export function AuthProvider({ children }) {
   }, []);
 
   const reloadUser = useCallback(async () => {
+    if (logoutInProgressRef.current) return null;
     try {
       const session = await refreshAuthSession({ allowLegacy: false });
+      if (logoutInProgressRef.current) return null;
       if (session.user) {
         setUser(session.user);
       }
@@ -96,7 +99,10 @@ export function AuthProvider({ children }) {
   const logout = useCallback(async (broadcast = true) => {
     if (logoutPromiseRef.current) return logoutPromiseRef.current;
 
+    logoutInProgressRef.current = true;
     beginLogout();
+    clearAccessToken();
+    setUser(null);
     logoutPromiseRef.current = (async () => {
       let serverInvalidated = false;
       try {
@@ -137,6 +143,8 @@ export function AuthProvider({ children }) {
       channel = new BroadcastChannel('identifikte_session');
       channel.onmessage = (event) => {
         if (event.data.type === 'LOGOUT') {
+          logoutInProgressRef.current = true;
+          beginLogout();
           clearAccessToken();
           setUser(null);
           localStorage.clear();

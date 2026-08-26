@@ -68,7 +68,36 @@ las consultas del overview filtran `organization_id` y `event_id`; no se usa `ra
 ni se confía en el `eventId` del navegador como autoridad.
 
 ## Extensiones futuras
+### Operational Timeline
 
-El layout reserva espacio para Alert Center, Timeline completa, Incidents y Routes,
+La Timeline consume exclusivamente `operational_events`, fuente append-only protegida
+por tenant y evento. `GET /api/events/:eventId/operations/timeline` aplica filtros
+server-side y cursor estable basado en `(occurred_at, id)`, con limite maximo de 100.
+No usa offsets grandes ni carga el historial completo en el frontend.
+
+El backend transforma cada fila en un DTO seguro con etiquetas humanas, actor/sujeto y
+referencia de mapa. No expone metadata JSON cruda, coordenadas GPS ni descripcion
+sensible completa de incidentes. El frontend deduplica por `id` al combinar realtime y
+polling; los lifecycle de incidentes mantienen separados resuelto y cancelado.
+
+### Alert Center
+
+El Alert Center usa `internal_alerts` como fuente unica de atencion. Expone listado
+event-scoped con filtros y cursor de prioridad, detalle y comandos explicitos para
+acknowledge, assign y resolve. El lifecycle es `OPEN -> ACKNOWLEDGED -> RESOLVED`;
+las transiciones se ejecutan con lock de fila y escriben `ALERT_ACKNOWLEDGED`,
+`ALERT_ASSIGNED` o `ALERT_RESOLVED` en `operational_events` sin duplicar el hecho que
+creo la alerta.
+
+Las alertas GPS se correlacionan por `loss_occurrence_id`: una restauracion solo
+resuelve sus propias alertas y evita que el worker cree una alerta stale. Las alertas
+de capacidad no se auto-resuelven. Las alertas de incidentes permanecen vinculadas al
+incidente; resolver la alerta manualmente no resuelve la entidad incidente.
+
+La migracion aditiva `0068_live_operations_alert_center_v1` agrega actores de
+acknowledge/resolve, asignacion y nota de resolucion. `LIVE_OPERATIONS` permanece
+reservado y no se habilitan sonido, push, snooze, escalacion, rutas ni vehiculos.
+
+El layout reserva espacio para Alert Center y Routes,
 pero esta parte no implementa esos módulos, vehículos ni gestión de rutas. Los paneles
 de preview consumen únicamente entidades que ya existen.

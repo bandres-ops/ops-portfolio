@@ -19,7 +19,7 @@ const recordValidStaffLocation = async ({ organizationId, eventId, staffId, lati
   if (!staff.rows[0]) return { accepted: false };
   await client.query(`INSERT INTO staff_locations (staff_id, event_id, organization_id, latitude, longitude, accuracy, timestamp) VALUES ($1, $2, $3, $4, $5, $6, $7)`, [staffId, eventId, organizationId, latitude, longitude, accuracy, timestamp.toISOString()]);
   await client.query(`UPDATE staff SET last_active = $1, updated_at = NOW() WHERE id = $2`, [timestamp.toISOString(), staffId]);
-  const previous = await client.query(`SELECT tracking_active FROM staff_tracking_state WHERE event_id = $1 AND staff_id = $2 FOR UPDATE`, [eventId, staffId]);
+  const previous = await client.query(`SELECT tracking_active, loss_occurrence_id FROM staff_tracking_state WHERE event_id = $1 AND staff_id = $2 FOR UPDATE`, [eventId, staffId]);
   await client.query(`
     INSERT INTO staff_tracking_state (organization_id, event_id, staff_id, last_location_at, tracking_active, lost_at, restored_at, loss_occurrence_id)
     VALUES ($1, $2, $3, $4, TRUE, NULL, NULL, NULL)
@@ -27,7 +27,35 @@ const recordValidStaffLocation = async ({ organizationId, eventId, staffId, lati
       organization_id = EXCLUDED.organization_id, last_location_at = EXCLUDED.last_location_at,
       tracking_active = TRUE, restored_at = CASE WHEN staff_tracking_state.tracking_active = FALSE THEN EXCLUDED.last_location_at ELSE staff_tracking_state.restored_at END,
       updated_at = NOW()` , [organizationId, eventId, staffId, timestamp.toISOString()]);
-  return { accepted: true, restored: Boolean(previous.rows[0] && previous.rows[0].tracking_active === false) };
+  const restored = Boolean(previous.rows[0] && previous.rows[0].tracking_active === false);
+  let operationalEventId = null;
+  if (restored) {
+    const restoredEvent = await client.query(`
+      INSERT INTO operational_events (organization_id, event_id, type, actor_staff_id, source_entity_id, occurrence_key, occurred_at, metadata)
+      VALUES ($1, $2, 'STAFF_GPS_RESTORED', $3, $3, $4, $5, $6::jsonb)
+      ON CONFLICT (organization_id, occurrence_key) DO NOTHING
+      RETURNING id`, [organizationId, eventId, staffId, `gps-restored:${previous.rows[0].loss_occurrence_id || crypto.randomUUID()}`, timestamp.toISOString(), JSON.stringify({ restoredAt: timestamp.toISOString() })]);
+    operationalEventId = restoredEvent.rows[0]?.id || null;
+    if (previous.rows[0].loss_occurrence_id) {
+      const linkedAlerts = await client.query(`
+        SELECT ia.id
+          FROM internal_alerts ia
+          JOIN automation_executions ae ON ae.id::text = ia.source_id
+         WHERE ia.organization_id = $1 AND ia.event_id = $2
+           AND ia.source_type = 'automation_operations'
+           AND ia.status IN ('OPEN', 'ACKNOWLEDGED')
+           AND ae.trigger_type = 'STAFF_GPS_LOST'
+           AND ae.trigger_reference LIKE $3`, [organizationId, eventId, `%${previous.rows[0].loss_occurrence_id}%`]);
+      for (const alert of linkedAlerts.rows) {
+        await client.query(`UPDATE internal_alerts SET status = 'RESOLVED', resolved_at = COALESCE(resolved_at, NOW()), updated_at = NOW() WHERE id = $1 AND organization_id = $2 AND event_id = $3 AND status IN ('OPEN', 'ACKNOWLEDGED')`, [alert.id, organizationId, eventId]);
+        await client.query(`
+          INSERT INTO operational_events (organization_id, event_id, type, source_entity_id, occurrence_key, occurred_at, metadata)
+          VALUES ($1, $2, 'ALERT_RESOLVED', $3, $4, $5, $6::jsonb)
+          ON CONFLICT (organization_id, occurrence_key) DO NOTHING`, [organizationId, eventId, alert.id, `alert:${alert.id}:resolved:gps:${previous.rows[0].loss_occurrence_id}`, timestamp.toISOString(), JSON.stringify({ alertId: alert.id, reason: 'GPS_RESTORED' })]);
+      }
+    }
+  }
+  return { accepted: true, restored, operationalEventId };
 });
 
 const recordCheckpointTransition = async ({ organizationId, eventId, staffId, checkpoint, isInside, timestamp }) => db.withTenantTransaction(organizationId, async (client) => {
@@ -55,15 +83,16 @@ const recordCheckpointTransition = async ({ organizationId, eventId, staffId, ch
   if (!visit.rows[0]) return { changed: true, entered: false };
   const visitId = visit.rows[0].id;
   const occurrenceKey = `checkpoint:${visitId}`;
-  await client.query(`
+  const operationalEvent = await client.query(`
     INSERT INTO operational_events (organization_id, event_id, type, actor_staff_id, checkpoint_id, source_entity_id, occurrence_key, occurred_at, metadata)
     VALUES ($1, $2, 'CHECKPOINT_REACHED', $3, $4, $5, $6, $7, $8::jsonb)
-    ON CONFLICT (organization_id, occurrence_key) DO NOTHING`, [organizationId, eventId, staffId, checkpoint.id, visitId, occurrenceKey, timestamp.toISOString(), JSON.stringify({ checkpointName: checkpoint.name })]);
+    ON CONFLICT (organization_id, occurrence_key) DO NOTHING
+    RETURNING id`, [organizationId, eventId, staffId, checkpoint.id, visitId, occurrenceKey, timestamp.toISOString(), JSON.stringify({ checkpointName: checkpoint.name })]);
   const executions = await emitAutomationTriggerInTransaction({
     client, organizationId, eventId, triggerType: 'CHECKPOINT_REACHED', checkpointId: String(checkpoint.id),
     triggerReference: checkpointReference({ visitId, staffId, checkpointId: checkpoint.id, checkpointName: checkpoint.name, enteredAt: timestamp.toISOString() }),
   });
-  return { changed: true, entered: true, visitId, executions };
+  return { changed: true, entered: true, visitId, operationalEventId: operationalEvent.rows[0]?.id || null, executions };
 });
 
 const markGpsLost = async ({ organizationId, eventId, staffId, now = new Date() }) => db.withTenantTransaction(organizationId, async (client) => {
@@ -105,7 +134,7 @@ const markGpsLost = async ({ organizationId, eventId, staffId, now = new Date() 
       executions.push(...result);
     }
   }
-  return { changed: true, occurrenceId, executions };
+  return { changed: true, occurrenceId, operationalEventId: eventInsert.rows[0]?.id || null, executions };
 });
 
 const reconcileGpsLost = async () => {

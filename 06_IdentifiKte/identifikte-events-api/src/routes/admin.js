@@ -80,12 +80,20 @@ const { createEmergencyControl, getEmergencyControlState, revokeEmergencyControl
 const { getAutomations, postAutomation, patchAutomation, removeAutomation, getAutomationExecutions } = require('../controllers/automationController');
 const { getOperationsOverview } = require('../controllers/operationsController');
 const { getIncidents, getIncidentById, postIncident, patchIncident } = require('../controllers/incidentController');
+const { getOperationalTimeline } = require('../controllers/operationalTimelineController');
+const { getAlerts, getAlertById, acknowledgeAlert, resolveAlert, assignAlert } = require('../controllers/alertCenterController');
 
 router.use('/:eventId', requireAuth, requireEventAccess);
 
 router.get('/:eventId/emergency-control', getEmergencyControlState);
 router.get('/:eventId/feature-entitlements', getEventEntitlements);
 router.get('/:eventId/operations/overview', requirePermission(PERMISSIONS.LOCATION_READ), getOperationsOverview);
+router.get('/:eventId/operations/timeline', requirePermission(PERMISSIONS.LOCATION_READ), getOperationalTimeline);
+router.get('/:eventId/operations/alerts', requirePermission(PERMISSIONS.LOCATION_READ), getAlerts);
+router.get('/:eventId/operations/alerts/:alertId', requirePermission(PERMISSIONS.LOCATION_READ), getAlertById);
+router.post('/:eventId/operations/alerts/:alertId/acknowledge', requireRole('owner', 'admin'), acknowledgeAlert);
+router.post('/:eventId/operations/alerts/:alertId/resolve', requireRole('owner', 'admin'), resolveAlert);
+router.post('/:eventId/operations/alerts/:alertId/assign', requireRole('owner', 'admin'), assignAlert);
 router.get('/:eventId/incidents', requirePermission(PERMISSIONS.LOCATION_READ), getIncidents);
 router.get('/:eventId/incidents/:incidentId', requirePermission(PERMISSIONS.LOCATION_READ), getIncidentById);
 router.post('/:eventId/incidents', requireRole('owner', 'admin'), postIncident);

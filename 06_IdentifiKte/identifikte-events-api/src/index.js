@@ -243,6 +243,14 @@ io.on('connection', (socket) => {
         return;
       }
 
+      if (locationResult.operationalEventId) {
+        io.to(`event:${eventId}`).emit('operational.event', {
+          id: locationResult.operationalEventId,
+          eventId,
+          type: 'STAFF_GPS_RESTORED',
+        });
+      }
+
       const payload = {
         eventId,
         staffId,
@@ -287,10 +295,17 @@ io.on('connection', (socket) => {
                 isInside: isInsideNow,
                 timestamp,
               });
-              if (transition.changed) io.to(`event:${eventId}`).emit('geofence:alert', {
+              if (transition.changed) {
+                if (transition.operationalEventId) io.to(`event:${eventId}`).emit('operational.event', {
+                  id: transition.operationalEventId,
+                  eventId,
+                  type: isInsideNow ? 'CHECKPOINT_REACHED' : 'CHECKPOINT_EXITED',
+                });
+                io.to(`event:${eventId}`).emit('geofence:alert', {
                 type: isInsideNow ? 'enter' : 'exit', staffId, checkpointId: checkpoint.id,
                 checkpointName: checkpoint.name, timestamp: timestamp.toISOString(),
-              });
+                });
+              }
             }
           }
         }

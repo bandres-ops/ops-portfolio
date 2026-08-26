@@ -15,6 +15,8 @@ import { FeatureGate } from '../components/entitlements/FeatureGate';
 import { FEATURE_CODES } from '../services/featureEntitlementService';
 import OperationalMapPage from './OperationalMapPage';
 import { createEventSocket } from '../services/socket';
+import { OperationalTimeline } from '../components/operations/OperationalTimeline';
+import { AlertCenter } from '../components/operations/AlertCenter';
 
 const EVENT_STATUS_LABELS = {
   draft: 'Borrador',
@@ -114,6 +116,8 @@ export default function LiveOperationsPage() {
   const [incidentActionLoading, setIncidentActionLoading] = useState(false);
   const [staffList, setStaffList] = useState([]);
   const [staffLoaded, setStaffLoaded] = useState(false);
+  const [timelineRefreshKey, setTimelineRefreshKey] = useState(0);
+  const [alertRefreshKey, setAlertRefreshKey] = useState(0);
   const createIncidentKeyRef = useRef(null);
 
   const loadOverview = useCallback(async (showLoading = true) => {
@@ -147,14 +151,17 @@ export default function LiveOperationsPage() {
 
   useEffect(() => {
     const socket = createEventSocket(eventId);
-    const refresh = () => { void loadOverview(false); void loadIncidents(); };
+    const refreshOverview = () => { void loadOverview(false); };
+    const refreshOperational = () => { void loadOverview(false); void loadIncidents(); setTimelineRefreshKey((value) => value + 1); setAlertRefreshKey((value) => value + 1); };
     socket.on('connect', () => setConnectionState('connected'));
     socket.on('disconnect', () => setConnectionState('disconnected'));
     socket.on('connect_error', () => setConnectionState('disconnected'));
-    socket.on('staff:locations-update', refresh);
-    socket.on('geofence:alert', refresh);
-    socket.on('incident.updated', refresh);
-    const fallback = window.setInterval(() => { void loadOverview(false); }, 30000);
+    socket.on('staff:locations-update', refreshOverview);
+    socket.on('geofence:alert', refreshOperational);
+    socket.on('incident.updated', refreshOperational);
+    socket.on('operational.event', refreshOperational);
+    socket.on('alert.updated', refreshOperational);
+    const fallback = window.setInterval(refreshOperational, 30000);
     return () => {
       window.clearInterval(fallback);
       socket.disconnect();
@@ -258,17 +265,21 @@ export default function LiveOperationsPage() {
               </section>
               <aside className="space-y-5">
                 <PreviewPanel title="Staff" icon={Users}><div className="grid grid-cols-2 gap-2 text-sm"><div className="rounded-xl bg-background p-3"><div className="text-xs text-text-muted">Con GPS</div><div className="mt-1 text-xl font-bold text-success">{staff.live || 0}</div></div><div className="rounded-xl bg-background p-3"><div className="text-xs text-text-muted">Sin señal</div><div className="mt-1 text-xl font-bold text-warning">{(staff.stale || 0) + (staff.lost || 0)}</div></div></div><p className="mt-3 text-xs text-text-secondary">{staff.not_started || 0} staff todavía no inició seguimiento.</p></PreviewPanel>
-                <PreviewPanel title="Alertas" icon={ShieldAlert} action={<Badge variant={alerts.critical ? 'error' : 'default'}>{alerts.open || 0} abiertas</Badge>}>
+                <AlertCenter eventId={eventId} summary={alerts} refreshKey={alertRefreshKey} onOpenEntity={(alert) => alert.entityRef?.type === 'incident' && openIncidentDetail({ id: alert.entityRef.id })} />
+                <div className="hidden"><PreviewPanel title="Alertas" icon={ShieldAlert} action={<Badge variant={alerts.critical ? 'error' : 'default'}>{alerts.open || 0} abiertas</Badge>}>
                   {alerts.recent?.length ? <div className="space-y-2">{alerts.recent.map((alert) => <div key={alert.id} className="rounded-xl border border-border-subtle bg-background p-3"><div className="flex items-start justify-between gap-2"><p className="text-sm font-semibold text-text-primary">{alert.title}</p><Badge variant={alert.severity === 'CRITICAL' ? 'error' : alert.severity === 'WARNING' ? 'warning' : 'default'}>{alert.status}</Badge></div><p className="mt-1 line-clamp-2 text-xs text-text-secondary">{alert.message}</p><p className="mt-2 text-[11px] text-text-muted">{formatRelative(alert.created_at)}</p></div>)}</div> : <p className="text-sm text-text-secondary">No hay alertas registradas.</p>}
                   <p className="mt-3 text-xs text-text-muted">El detalle y la gestión completa estarán disponibles en Alert Center.</p>
-                </PreviewPanel>
+                </PreviewPanel></div>
                 <IncidentPanel incidents={incidents} summary={incidentSummary} filters={incidentFilters} onFiltersChange={(next) => setIncidentFilters((current) => ({ ...current, ...next }))} onCreate={() => { setIncidentError(''); setStaffLoaded(false); createIncidentKeyRef.current = window.crypto?.randomUUID?.() || `incident-${Date.now()}`; setIncidentFormOpen(true); }} onOpen={openIncidentDetail} loading={incidentsLoading} />
               </aside>
             </div>
+            <div className="mt-5">
+              <OperationalTimeline eventId={eventId} refreshKey={timelineRefreshKey} onItemClick={(item) => item.subject?.type === 'incident' && openIncidentDetail({ id: item.subject.id })} />
+            </div>
             <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-              <PreviewPanel title="Actividad reciente" icon={Activity}>
+              <div className="hidden"><PreviewPanel title="Actividad reciente" icon={Activity}>
                 {activity.length ? <div className="space-y-3">{activity.map((item) => <div key={item.id} className="flex gap-3 border-b border-border-subtle pb-3 last:border-0 last:pb-0"><div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-primary/10 text-brand-primary"><Activity size={14} /></div><div className="min-w-0"><p className="text-sm text-text-primary"><strong>{item.staff_name || 'Actividad operativa'}</strong> {ACTIVITY_LABELS[item.type] || 'registró actividad'}</p><p className="mt-1 text-xs text-text-muted">{formatDate(item.occurred_at)}</p></div></div>)}</div> : <EmptyState icon={Activity} title="Sin actividad todavía" message="Las entradas de checkpoints y señales operativas aparecerán aquí." compact />}
-              </PreviewPanel>
+              </PreviewPanel></div>
               <PreviewPanel title="Rutas" icon={Map}><p className="text-sm text-text-secondary">La gestión de rutas se integrará aquí cuando esté disponible.</p></PreviewPanel>
             </div>
           </>

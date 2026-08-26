@@ -105,6 +105,10 @@ const executeOperationalAlert = async (execution) => db.withTenantTransaction(ex
   const eventResult = await client.query(`SELECT id, name, status FROM events_base WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL LIMIT 1`, [execution.event_id, execution.organization_id]);
   const event = eventResult.rows[0];
   if (!event || ['cancelled', 'archived', 'finished'].includes(event.status)) return skip('EVENT_NOT_ELIGIBLE', 'El evento ya no está operativo.');
+  if (reference.kind === 'gps_lost' && reference.occurrenceId) {
+    const tracking = await client.query(`SELECT tracking_active, loss_occurrence_id FROM staff_tracking_state WHERE organization_id = $1 AND event_id = $2 AND staff_id = $3 LIMIT 1`, [execution.organization_id, execution.event_id, reference.staffId]);
+    if (!tracking.rows[0] || tracking.rows[0].tracking_active || String(tracking.rows[0].loss_occurrence_id) !== String(reference.occurrenceId)) return skip('GPS_RESTORED', 'La señal GPS ya fue restaurada o la ocurrencia cambió.');
+  }
   const staffResult = await client.query(`SELECT full_name FROM staff WHERE id = $1 AND event_id = $2 AND organization_id = $3 AND status = 'active' LIMIT 1`, [reference.staffId, execution.event_id, execution.organization_id]);
   const staffName = staffResult.rows[0]?.full_name || 'Staff';
   const isCheckpoint = reference.kind === 'checkpoint';

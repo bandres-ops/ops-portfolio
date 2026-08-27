@@ -709,6 +709,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
                 {connected ? <Wifi size={12} /> : <WifiOff size={12} />}{connected ? 'En vivo' : 'Reconectando'}
               </span>
               {canReadLocations && <Button variant={historyEnabled ? 'primary' : 'ghost'} size="compact" onClick={() => { setHistoryEnabled((value) => !value); if (historyEnabled) setSelectedStaffId(null); }}><Route size={13} />{historyEnabled ? 'Historial activo' : 'Historial'}</Button>}
+              {checkpointsAllowed && canUpdateCheckpoints && activeTab === 'checkpoints' && <Button variant="primary" size="compact" onClick={startNewCheckpoint}><Plus size={13} />Nuevo checkpoint</Button>}
               <Button variant="ghost" size="compact" aria-label="Actualizar mapa" onClick={() => fetchLocations(false)} disabled={refreshing}><RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} /></Button>
             </div>
           </div>

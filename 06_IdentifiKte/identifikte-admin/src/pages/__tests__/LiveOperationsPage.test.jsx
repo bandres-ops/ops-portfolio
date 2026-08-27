@@ -62,10 +62,9 @@ describe('LiveOperationsPage module navigation', () => {
     expect(screen.getAllByTestId('global-sidebar')).toHaveLength(1);
   });
 
-  it('keeps checkpoint management in its own view without mounting a second map', async () => {
+  it('opens checkpoint management on the operational map without creating a second map', async () => {
     renderRoute('/event/event-1/operations/checkpoints');
-    expect(await screen.findByText('Sin checkpoints')).toBeInTheDocument();
-    expect(screen.queryByTestId('operational-map')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('operational-map')).toHaveTextContent('Mapa checkpoints');
     expect(screen.getAllByTestId('global-sidebar')).toHaveLength(1);
   });
 

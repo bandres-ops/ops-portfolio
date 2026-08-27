@@ -622,6 +622,9 @@ export default function PublicEventPage() {
           url={window.location.href}
           favicon={resolvedEventImage}
           eventData={event}
+          branding={resolvedBranding}
+          customDomain={event.organization?.customDomain}
+          pageType="PUBLIC_EVENT"
         />
       )}
       <header className="absolute top-0 w-full z-50 bg-[var(--brand-background)]/90 backdrop-blur-md border-b border-[var(--brand-border)]">

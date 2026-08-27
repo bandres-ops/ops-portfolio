@@ -1,5 +1,6 @@
 import React from 'react';
 import { Helmet } from 'react-helmet-async';
+import { resolvePublicMetadata } from '../../utils/publicMetadata';
 
 export const SEO = ({ 
   title, 
@@ -8,21 +9,33 @@ export const SEO = ({
   url, 
   type = 'website',
   favicon,
-  eventData // Optional for Schema.org Event JSON-LD
+  eventData, // Optional for Schema.org Event JSON-LD
+  branding,
+  customDomain,
+  pageType = 'DEFAULT',
 }) => {
-  const siteName = 'IDENTIFIKTE';
-  const defaultImage = 'https://identifikte.com/default-og-image.png'; // Placeholder fallback
-  const fullTitle = title ? `${title} | ${siteName}` : siteName;
+  const metadata = resolvePublicMetadata({
+    title,
+    description,
+    image,
+    url,
+    favicon,
+    eventData,
+    branding,
+    customDomain,
+    pageType,
+    type,
+  });
 
   const schemaOrgJSONLD = eventData ? [
     {
       '@context': 'http://schema.org',
       '@type': 'Event',
       name: eventData.name,
-      description: eventData.description || description,
+      description: eventData.description || metadata.description,
       startDate: eventData.start_date,
       endDate: eventData.end_date,
-      image: image || defaultImage,
+      image: metadata.image,
       location: {
         '@type': 'Place',
         name: typeof eventData.location === 'object' ? eventData.location.name : eventData.location,
@@ -30,8 +43,8 @@ export const SEO = ({
       },
       organizer: {
         '@type': 'Organization',
-        name: eventData.organization_name || siteName,
-        url: url,
+        name: eventData.organization_name || metadata.siteName,
+        url: metadata.canonicalUrl,
       }
     }
   ] : [];
@@ -39,24 +52,25 @@ export const SEO = ({
   return (
     <Helmet>
       {/* Standard metadata */}
-      <title>{fullTitle}</title>
-      <meta name="description" content={description} />
-      {url && <link rel="canonical" href={url} />}
-      {favicon && <link rel="icon" href={favicon} />}
+      <title>{metadata.title}</title>
+      <meta name="description" content={metadata.description} />
+      <meta name="robots" content={metadata.robots} />
+      {metadata.canonicalUrl && <link rel="canonical" href={metadata.canonicalUrl} />}
+      {metadata.favicon && <link rel="icon" href={metadata.favicon} />}
 
       {/* OpenGraph */}
-      <meta property="og:title" content={fullTitle} />
-      <meta property="og:description" content={description} />
-      <meta property="og:image" content={image || defaultImage} />
-      <meta property="og:url" content={url} />
-      <meta property="og:type" content={type} />
-      <meta property="og:site_name" content={siteName} />
+      <meta property="og:title" content={metadata.title} />
+      <meta property="og:description" content={metadata.description} />
+      <meta property="og:image" content={metadata.image} />
+      <meta property="og:url" content={metadata.canonicalUrl} />
+      <meta property="og:type" content={metadata.type} />
+      <meta property="og:site_name" content={metadata.siteName} />
 
       {/* Twitter Cards */}
       <meta name="twitter:card" content="summary_large_image" />
-      <meta name="twitter:title" content={fullTitle} />
-      <meta name="twitter:description" content={description} />
-      <meta name="twitter:image" content={image || defaultImage} />
+      <meta name="twitter:title" content={metadata.title} />
+      <meta name="twitter:description" content={metadata.description} />
+      <meta name="twitter:image" content={metadata.image} />
 
       {/* Schema.org */}
       {schemaOrgJSONLD.length > 0 && (

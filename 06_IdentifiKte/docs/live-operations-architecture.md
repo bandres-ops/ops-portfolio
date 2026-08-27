@@ -453,3 +453,22 @@ una sola vez y la profundidad máxima es cinco, evitando loops indirectos sin
 bloquear eventos operativos independientes. La deduplicación se mantiene en
 las tablas canónicas de ejecuciones y efectos; no se agregan alertas ni
 reintentos por errores técnicos aislados.
+
+## White Label Enterprise: dominio y metadata pública
+
+La metadata pública usa el branding ya resuelto por `brandingResolver`; no
+existe un segundo sistema de branding ni se resuelven colores o assets de forma
+distinta para un dominio personalizado. El endpoint público solo expone el
+dominio de la organización cuando su estado canónico es `ACTIVE`.
+
+`resolvePublicMetadata` centraliza título, descripción, favicon, imagen Open
+Graph, Twitter Cards, robots y canonical URL. Un dominio personalizado activo
+define el origen canónico; en cualquier otro caso se conserva el origen de la
+URL pública actual. No se persisten URLs firmadas ni se exponen hosts internos,
+tokens de verificación u object keys privados. Las superficies de ticket/QR
+pueden declarar `noindex, nofollow`; la página pública del evento permanece
+indexable.
+
+La verificación DNS, el estado del dominio y el gating Enterprise siguen siendo
+responsabilidad de la infraestructura existente. Esta integración no crea DNS,
+no envía correos y no altera la resolución de tenant.

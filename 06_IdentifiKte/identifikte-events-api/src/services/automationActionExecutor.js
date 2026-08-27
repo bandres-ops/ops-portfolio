@@ -323,15 +323,18 @@ const claimActionExecution = async (execution, action, position, workerId = 'aut
     VALUES ($1,$2,$3,$4,$5,$6,$7,'RUNNING',1,NOW(),$8)
     ON CONFLICT (automation_execution_id, action_id) DO UPDATE
       SET status = 'RUNNING', attempt = automation_action_executions.attempt + 1, started_at = NOW(), locked_at = NOW(), locked_by = $8, updated_at = NOW()
-      WHERE automation_action_executions.status <> 'SUCCEEDED'
-        AND (automation_action_executions.status <> 'RUNNING' OR automation_action_executions.locked_at IS NULL OR automation_action_executions.locked_at < $9)
+      WHERE automation_action_executions.status = 'FAILED_RETRYABLE'
+        OR (automation_action_executions.status = 'RUNNING' AND (automation_action_executions.locked_at IS NULL OR automation_action_executions.locked_at < $9))
     RETURNING status`, [execution.organization_id, execution.event_id, execution.id, action.id, position, action.type, `automation:${execution.id}:${action.id}`, workerId, new Date(Date.now() - visibilityTimeoutMs)]);
-  return result.rows[0]?.status || 'SUCCEEDED';
+  if (result.rows[0]) return result.rows[0].status;
+  const existing = await client.query(`SELECT status, locked_at FROM automation_action_executions
+    WHERE automation_execution_id = $1 AND action_id = $2 LIMIT 1`, [execution.id, action.id]);
+  return existing.rows[0]?.status || 'SUCCEEDED';
 });
 
 const finishActionExecution = async (execution, action, status, result, error) => db.withTenantTransaction(execution.organization_id, (client) => client.query(`UPDATE automation_action_executions
   SET status = $4, result_metadata = $5::jsonb, error_code = $7, error_message_safe = $6, locked_at = NULL, locked_by = NULL, next_retry_at = CASE WHEN $4 = 'FAILED_RETRYABLE' THEN NOW() + INTERVAL '1 minute' ELSE NULL END, completed_at = CASE WHEN $4 IN ('SUCCEEDED','SKIPPED','FAILED_PERMANENT') THEN NOW() ELSE NULL END, updated_at = NOW()
-  WHERE automation_execution_id = $1 AND action_id = $2 AND organization_id = $3`, [execution.id, action.id, execution.organization_id, status, JSON.stringify(result || {}), error ? String(error.safeMessage || error.message || 'No se pudo ejecutar la acción').slice(0, 500) : null, error?.code || null]));
+  WHERE automation_execution_id = $1 AND action_id = $2 AND organization_id = $3 AND status = 'RUNNING' AND ($8::text IS NULL OR locked_by = $8)`, [execution.id, action.id, execution.organization_id, status, JSON.stringify(result || {}), error ? String(error.safeMessage || error.message || 'No se pudo ejecutar la acción').slice(0, 500) : null, error?.code || null, execution.locked_by || null]));
 
 const executeAutomationAction = async (execution, { actionOnly = null, positionOverride = null } = {}) => {
   const actions = actionOnly ? [actionOnly] : getActions(execution);
@@ -339,13 +342,13 @@ const executeAutomationAction = async (execution, { actionOnly = null, positionO
   for (const [position, action] of actions.entries()) {
     const actionExecution = { ...execution, action_id: action.id, action_type: action.type, action_config_snapshot: action.config || {} };
     const claimed = await claimActionExecution(execution, action, positionOverride ?? position, execution.locked_by || 'automation-worker');
-    if (claimed === 'SUCCEEDED') continue;
+    if (['SUCCEEDED', 'SKIPPED', 'FAILED_PERMANENT'].includes(claimed)) continue;
     try {
       const result = action.type === 'NOTIFY_COORDINATORS' ? await executeNotifyCoordinators(actionExecution)
         : action.type === 'CREATE_INTERNAL_NOTIFICATION' ? await executeInternalNotification(actionExecution)
           : action.type === 'CREATE_INCIDENT' ? await executeCreateIncident(actionExecution)
             : await executeSingleAutomationAction(actionExecution);
-      if (actions.length > 1 || actionOnly) await finishActionExecution(execution, action, result?.status === 'skipped' ? 'SKIPPED' : 'SUCCEEDED', result);
+      await finishActionExecution(execution, action, result?.status === 'skipped' ? 'SKIPPED' : 'SUCCEEDED', result);
       results.push(result);
     } catch (error) {
       error.actionId = action.id;

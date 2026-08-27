@@ -62,6 +62,7 @@ const toExecution = (row) => ({
   attempt: row.attempt,
   scheduledFor: row.scheduled_for,
   startedAt: row.started_at,
+  lockedBy: row.locked_by || null,
   completedAt: row.completed_at,
   nextRetryAt: row.next_retry_at,
   errorCode: row.error_code,

@@ -106,6 +106,10 @@ const serializeOperationalEvent = (row) => {
     message = `${alertTitle}${metadata.assignedStaffId ? ` · ${metadata.assignedStaffId}` : ''}`;
     subject = row.source_entity_id ? { type: 'alert', id: row.source_entity_id, title: alertTitle } : null;
     mapTarget = row.alert_incident_id && row.alert_incident_latitude != null ? { type: 'incident', id: row.alert_incident_id, latitude: Number(row.alert_incident_latitude), longitude: Number(row.alert_incident_longitude) } : null;
+  } else if (type === 'ROUTE_STAFF_ASSIGNED' || type === 'ROUTE_STAFF_UNASSIGNED') {
+    const assignedName = safeText(metadata.staffName, 'Staff');
+    title = type === 'ROUTE_STAFF_ASSIGNED' ? `${assignedName} fue asignado a ${routeName}` : `${assignedName} fue removido de ${routeName}`;
+    subject = row.source_entity_id ? { type: 'route', id: row.source_entity_id, name: routeName } : null;
   } else if (type.startsWith('ROUTE_')) {
     const labels = { ROUTE_CREATED: 'creada', ROUTE_UPDATED: 'actualizada', ROUTE_ACTIVATED: 'activada', ROUTE_COMPLETED: 'completada', ROUTE_CANCELLED: 'cancelada' };
     title = type === 'ROUTE_CHECKPOINT_REACHED' ? `${routeName}: ${checkpointName} completado` : `${routeName} ${labels[type] || 'actualizada'}`;
@@ -115,10 +119,6 @@ const serializeOperationalEvent = (row) => {
     const systemType = safeText(metadata.systemType, 'servicio operativo');
     title = type === 'SYSTEM_DEGRADED' ? 'Servicio operativo degradado' : 'Servicio operativo recuperado';
     message = systemType === 'EMAIL_OPERATIONS_DEGRADED' ? (type === 'SYSTEM_DEGRADED' ? 'La cola de emails operativos está acumulada.' : 'La cola de emails operativos volvió a niveles normales.') : null;
-  } else if (type === 'ROUTE_STAFF_ASSIGNED' || type === 'ROUTE_STAFF_UNASSIGNED') {
-    const assignedName = safeText(metadata.staffName, 'Staff');
-    title = type === 'ROUTE_STAFF_ASSIGNED' ? `${assignedName} fue asignado a ${routeName}` : `${assignedName} fue removido de ${routeName}`;
-    subject = row.source_entity_id ? { type: 'route', id: row.source_entity_id, name: routeName } : null;
   } else if (type.startsWith('VEHICLE_')) {
     const vehicleName = safeText(metadata.vehicleName, 'Vehículo');
     const labels = { VEHICLE_CREATED: 'fue registrado', VEHICLE_UPDATED: 'fue actualizado', VEHICLE_STATUS_CHANGED: 'cambió de estado', VEHICLE_ROUTE_ASSIGNED: 'fue asignado a una ruta', VEHICLE_ROUTE_UNASSIGNED: 'fue removido de una ruta', VEHICLE_TRACKER_ASSIGNED: 'recibió un tracker', VEHICLE_TRACKER_UNASSIGNED: 'quedó sin tracker' };

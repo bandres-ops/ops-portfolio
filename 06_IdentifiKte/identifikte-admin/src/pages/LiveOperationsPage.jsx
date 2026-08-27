@@ -166,11 +166,76 @@ function IncidentDetail({ detail, staff, loading, onClose, onUpdate, eventId }) 
   return <Dialog isOpen={!!incident} onClose={onClose} title={incident.title} description={`${INCIDENT_TYPE_LABELS[incident.type] || incident.type} · ${INCIDENT_SEVERITY_LABELS[incident.severity] || incident.severity}`} size="wide"><div className="flex flex-wrap gap-2"><Badge variant={incident.severity === 'CRITICAL' ? 'error' : incident.severity === 'HIGH' ? 'warning' : 'default'}>{INCIDENT_SEVERITY_LABELS[incident.severity]}</Badge><Badge variant={INCIDENT_STATUS_VARIANTS[incident.status] || 'default'}>{INCIDENT_STATUS_LABELS[incident.status]}</Badge></div><p className="mt-4 whitespace-pre-wrap text-sm text-text-secondary">{incident.description || 'Sin descripción.'}</p>{incident.latitude != null && <p className="mt-3 text-xs text-text-muted"><MapPin size={13} className="mr-1 inline" />Ubicación registrada en el mapa.</p>}<div className="mt-5 grid gap-4 md:grid-cols-2"><label className="text-xs font-medium uppercase tracking-wider text-text-secondary">Asignado<select disabled={closed || loading} value={assignedStaffId} onChange={(event) => setAssignedStaffId(event.target.value)} className="mt-1.5 h-10 w-full rounded-lg border border-border bg-input-background px-3 text-sm text-text-primary"><option value="">Sin asignar</option>{staff.map((member) => <option key={member.id} value={member.id}>{member.full_name}</option>)}</select></label><div className="text-xs text-text-secondary"><span className="font-medium uppercase tracking-wider">Creado por</span><p className="mt-2 text-sm text-text-primary">{incident.created_by_name || 'Administrador'} · {formatDate(incident.occurred_at)}</p></div></div>{!closed && <div className="mt-5 space-y-3"><Button variant="secondary" size="compact" disabled={loading} onClick={() => onUpdate({ assignedStaffId })}><UserRound size={14} />Guardar asignación</Button><div className="flex flex-wrap gap-2"><Button size="compact" variant="secondary" disabled={loading || incident.status !== 'OPEN'} onClick={() => onUpdate({ status: 'IN_PROGRESS' })}>Marcar en progreso</Button><Button size="compact" disabled={loading} onClick={() => onUpdate({ status: 'RESOLVED', resolutionNotes })}>Resolver</Button><Button size="compact" variant="danger" disabled={loading} onClick={() => onUpdate({ status: 'CANCELLED', cancelReason })}>Cancelar incidente</Button></div><textarea value={incident.status === 'IN_PROGRESS' ? resolutionNotes : cancelReason} onChange={(event) => incident.status === 'IN_PROGRESS' ? setResolutionNotes(event.target.value) : setCancelReason(event.target.value)} placeholder={incident.status === 'IN_PROGRESS' ? 'Nota de resolución (obligatoria al resolver)' : 'Motivo de cancelación (opcional)'} rows={3} className="w-full rounded-lg border border-border bg-input-background px-3 py-2 text-sm text-text-primary outline-none focus:border-brand-green" /></div>}{closed && <div className="mt-5 rounded-xl bg-background p-3 text-sm text-text-secondary">{incident.status === 'RESOLVED' ? `Resuelto: ${incident.resolution_notes || 'Sin notas.'}` : `Cancelado: ${incident.cancel_reason || 'Sin motivo.'}`}</div>}<IncidentEvidence eventId={eventId} incident={incident} onChanged={() => {}} /><div className="mt-6 border-t border-border-subtle pt-4"><h3 className="text-sm font-bold text-text-primary">Actividad del incidente</h3><div className="mt-3 space-y-2">{detail?.history?.map((event) => <div key={event.id} className="flex justify-between gap-3 text-xs text-text-secondary"><span>{event.type.replace('INCIDENT_', '').replaceAll('_', ' ')}</span><span>{formatDate(event.occurred_at)}</span></div>)}</div></div></Dialog>;
 }
 
-function RoutePanel({ routes, checkpoints, onCreate, onCreateCheckpoint, onSelect, onCommand }) {
-  return <PreviewPanel title="Rutas" icon={RouteIcon} action={<Button size="compact" onClick={onCreate}><Plus size={14} /> Nueva</Button>}>
-    {routes.length ? <div className="space-y-2">{routes.map((route) => <button type="button" key={route.id} onClick={() => onSelect(route)} className="w-full rounded-xl border border-border-subtle bg-background p-3 text-left hover:border-brand-green"><div className="flex items-start justify-between gap-2"><span className="truncate text-sm font-semibold text-text-primary">{route.name}</span><Badge variant={route.status === 'ACTIVE' ? 'success' : route.status === 'CANCELLED' ? 'default' : 'info'}>{route.status}</Badge></div><div className="mt-2 flex items-center justify-between text-xs text-text-secondary"><span>{route.progress?.contiguous || 0}/{route.progress?.total || route.checkpoint_items?.length || 0} checkpoints</span><span>{route.progress?.percentage || 0}%</span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-border"><div className="h-full rounded-full bg-brand-primary" style={{ width: `${route.progress?.percentage || 0}%` }} /></div>{route.status === 'DRAFT' && <Button type="button" size="compact" className="mt-3" onClick={(event) => { event.stopPropagation(); onCommand(route, 'activate'); }}>Activar</Button>}{route.status === 'ACTIVE' && <Button type="button" size="compact" variant="secondary" className="mt-3" onClick={(event) => { event.stopPropagation(); onCommand(route, 'complete'); }}>Marcar completada</Button>}</button>)}</div> : <EmptyState icon={RouteIcon} title="Todavía no hay rutas configuradas" message={checkpoints.length < 2 ? 'Necesitás al menos dos checkpoints para crear una ruta.' : 'Creá una ruta para ordenar el recorrido operativo.'} compact />}
+function RouteAssignmentDialog({ eventId, route, open, onClose, onChanged }) {
+  const [staff, setStaff] = useState([]);
+  const [assignedStaff, setAssignedStaff] = useState([]);
+  const [selectedStaffId, setSelectedStaffId] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [busyStaffId, setBusyStaffId] = useState('');
+  const [error, setError] = useState('');
+
+  const load = useCallback(async () => {
+    if (!route?.id) return;
+    setLoading(true); setError('');
+    try {
+      const [routeResponse, staffResponse] = await Promise.all([
+        api.get(`/api/events/${eventId}/operations/routes/${route.id}`),
+        api.get(`/api/events/${eventId}/staff`),
+      ]);
+      const routeData = routeResponse.data.data?.route || {};
+      setAssignedStaff(routeData.assignedStaff || routeData.assigned_staff || []);
+      setStaff(staffResponse.data.data?.staff || staffResponse.data.data?.items || staffResponse.data.data || []);
+    } catch (requestError) {
+      setError(requestError.response?.data?.error?.message || 'No pudimos cargar las asignaciones de la ruta.');
+    } finally { setLoading(false); }
+  }, [eventId, route?.id]);
+
+  useEffect(() => { if (open) void load(); }, [load, open]);
+
+  const changeAssignment = async (staffId, assigned) => {
+    if (route.status === 'ACTIVE' && !window.confirm('Esta ruta está activa. El cambio será visible inmediatamente en Operación en vivo. ¿Continuar?')) return;
+    setBusyStaffId(staffId); setError('');
+    try {
+      const action = assigned ? 'post' : 'delete';
+      await api[action](`/api/events/${eventId}/operations/routes/${route.id}/staff/${staffId}`);
+      await load();
+      onChanged?.();
+    } catch (requestError) {
+      setError(requestError.response?.data?.error?.message || 'No pudimos actualizar la asignación.');
+    } finally { setBusyStaffId(''); }
+  };
+
+  const assignedIds = new Set(assignedStaff.map((member) => String(member.id || member.staff_id)));
+  const availableStaff = staff.filter((member) => member.status === 'active' && !assignedIds.has(String(member.id)));
+  const closed = ['COMPLETED', 'CANCELLED'].includes(route?.status);
+  return <Dialog isOpen={open} onClose={onClose} title={`Asignaciones · ${route?.name || 'Ruta'}`} description="Definí quién está operando esta ruta. Las asignaciones no cambian el progreso de checkpoints." size="wide">
+    {loading ? <p className="py-6 text-center text-sm text-text-muted">Cargando asignaciones...</p> : <>
+      {error && <p className="mb-4 text-sm text-danger" role="alert">{error}</p>}
+      <div className="flex items-end gap-2">
+        <label className="min-w-0 flex-1 text-xs font-medium uppercase tracking-wider text-text-secondary">Asignar staff
+          <select value={selectedStaffId} onChange={(event) => setSelectedStaffId(event.target.value)} disabled={closed || Boolean(busyStaffId)} className="mt-1.5 h-10 w-full rounded-lg border border-border bg-input-background px-3 text-sm normal-case text-text-primary">
+            <option value="">Seleccionar staff activo</option>
+            {availableStaff.map((member) => <option key={member.id} value={member.id}>{member.full_name || member.displayName || 'Staff'}</option>)}
+          </select>
+        </label>
+        <Button size="compact" disabled={closed || !selectedStaffId || Boolean(busyStaffId)} onClick={() => { void changeAssignment(selectedStaffId, true); setSelectedStaffId(''); }}><Plus size={14} />Asignar</Button>
+      </div>
+      <div className="mt-5">
+        <p className="text-xs font-medium uppercase tracking-wider text-text-secondary">Staff asignado ({assignedStaff.length})</p>
+        {assignedStaff.length ? <div className="mt-2 divide-y divide-border-subtle rounded-xl border border-border-subtle bg-background">{assignedStaff.map((member) => <div key={member.id || member.staff_id} className="flex items-center justify-between gap-3 px-3 py-2.5"><div className="min-w-0"><p className="truncate text-sm font-semibold text-text-primary">{member.displayName || member.full_name || 'Staff'}</p><p className="text-[11px] text-text-muted">{member.active === false ? 'Ya no está activo en el evento' : 'Activo en el evento'}</p></div><Button variant="ghost" size="compact" disabled={closed || busyStaffId === (member.id || member.staff_id)} onClick={() => void changeAssignment(member.id || member.staff_id, false)}>Quitar</Button></div>)}</div> : <p className="mt-2 rounded-xl border border-dashed border-border p-4 text-sm text-text-secondary">Todavía no hay staff asignado a esta ruta.</p>}
+      </div>
+      {closed && <p className="mt-4 text-xs text-text-muted">Las rutas completadas o canceladas son de solo lectura.</p>}
+    </>}
+  </Dialog>;
+}
+
+function RoutePanel({ eventId, routes, checkpoints, onCreate, onCreateCheckpoint, onSelect, onCommand, onAssignmentsChanged }) {
+  const [assignmentRoute, setAssignmentRoute] = useState(null);
+  return <><PreviewPanel title="Rutas" icon={RouteIcon} action={<Button size="compact" onClick={onCreate}><Plus size={14} /> Nueva</Button>}>
+    {routes.length ? <div className="space-y-2">{routes.map((route) => <div key={route.id} className="rounded-xl border border-border-subtle bg-background p-3"><button type="button" onClick={() => onSelect(route)} className="w-full text-left"><div className="flex items-start justify-between gap-2"><span className="truncate text-sm font-semibold text-text-primary">{route.name}</span><Badge variant={route.status === 'ACTIVE' ? 'success' : route.status === 'CANCELLED' ? 'default' : 'info'}>{route.status}</Badge></div><div className="mt-2 flex items-center justify-between text-xs text-text-secondary"><span>{route.progress?.contiguous || 0}/{route.progress?.total || route.checkpoint_items?.length || 0} checkpoints</span><span>{route.progress?.percentage || 0}% · {route.assignedStaffCount || 0} staff</span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-border"><div className="h-full rounded-full bg-brand-primary" style={{ width: `${route.progress?.percentage || 0}%` }} /></div></button><div className="mt-3 flex flex-wrap gap-2"><Button type="button" variant="secondary" size="compact" onClick={() => setAssignmentRoute(route)}>Asignaciones</Button>{route.status === 'DRAFT' && <Button type="button" size="compact" onClick={() => onCommand(route, 'activate')}>Activar</Button>}{route.status === 'ACTIVE' && <Button type="button" size="compact" variant="secondary" onClick={() => onCommand(route, 'complete')}>Marcar completada</Button>}</div></div>)}</div> : <EmptyState icon={RouteIcon} title="Todavía no hay rutas configuradas" message={checkpoints.length < 2 ? 'Necesitás al menos dos checkpoints para crear una ruta.' : 'Creá una ruta para ordenar el recorrido operativo.'} compact />}
     {!routes.length && checkpoints.length < 2 && onCreateCheckpoint && <Button type="button" variant="secondary" size="compact" className="mt-3" onClick={onCreateCheckpoint}><MapPin size={14} /> Crear checkpoint en el mapa</Button>}
-  </PreviewPanel>;
+  </PreviewPanel><RouteAssignmentDialog eventId={eventId} route={assignmentRoute} open={Boolean(assignmentRoute)} onClose={() => setAssignmentRoute(null)} onChanged={onAssignmentsChanged} />
+  </>;
 }
 
 function RouteCreator({ open, onClose, checkpoints, loading, error, onSubmit }) {
@@ -397,7 +462,7 @@ export default function LiveOperationsPage() {
     if (activeView === 'staff') return <OperationsStaffView eventId={eventId} refreshKey={staffRefreshKey} routes={routes} />;
     if (activeView === 'incidents') return <IncidentPanel incidents={incidents} summary={incidentSummary} filters={incidentFilters} onFiltersChange={(change) => setIncidentFilters((current) => ({ ...current, ...change }))} onCreate={openIncidentCreator} onOpen={openIncidentDetail} loading={incidentsLoading} />;
     if (activeView === 'alerts') return <AlertCenter eventId={eventId} summary={alerts} refreshKey={alertRefreshKey} onOpenEntity={(alert) => { if (alert.entityRef?.type === 'incident') openIncidentDetail({ id: alert.entityRef.id }); else if (alert.entityRef?.type === 'vehicle') navigate(alert.vehicleDeviation?.routeId ? `${basePath}/map?focusType=vehicle&focusId=${alert.entityRef.id}&showRoute=${alert.vehicleDeviation.routeId}` : `${basePath}/vehicles?focusId=${alert.entityRef.id}`); }} />;
-    if (activeView === 'routes') return <RoutePanel routes={routes} checkpoints={routeCheckpoints} onCreate={() => { setRouteError(''); setRouteCreatorOpen(true); }} onCreateCheckpoint={() => navigate(`${basePath}/map?action=create-checkpoint`)} onSelect={(route) => navigate(`${basePath}/map?route=${route.id}`)} onCommand={commandRoute} />;
+    if (activeView === 'routes') return <RoutePanel eventId={eventId} routes={routes} checkpoints={routeCheckpoints} onCreate={() => { setRouteError(''); setRouteCreatorOpen(true); }} onCreateCheckpoint={() => navigate(`${basePath}/map?action=create-checkpoint`)} onSelect={(route) => navigate(`${basePath}/map?route=${route.id}`)} onCommand={commandRoute} onAssignmentsChanged={loadRoutes} />;
     if (activeView === 'vehicles') return renderVehicleView();
     return <OperationalTimeline eventId={eventId} refreshKey={timelineRefreshKey} onItemClick={(item) => item.subject?.type === 'incident' && openIncidentDetail({ id: item.subject.id })} />;
   };

@@ -20,6 +20,21 @@ describe('operational timeline', () => {
     expect(dto.metadata).toBeUndefined();
   });
 
+  it('renders route staff assignment events without exposing extra personal data', () => {
+    const dto = serializeOperationalEvent({
+      id: 'route-event-1', type: 'ROUTE_STAFF_ASSIGNED', occurred_at: '2026-08-25T21:00:00.000Z',
+      source_entity_id: 'route-1', route_name: 'Ruta Norte',
+      metadata: { staffName: 'Juan Pérez', staffId: 'staff-1', email: 'juan@example.com' },
+    });
+
+    expect(dto).toMatchObject({
+      type: 'ROUTE_STAFF_ASSIGNED', category: 'ROUTES', title: 'Juan Pérez fue asignado a Ruta Norte',
+      subject: { type: 'route', id: 'route-1' },
+    });
+    expect(JSON.stringify(dto)).not.toContain('juan@example.com');
+    expect(dto.metadata).toBeUndefined();
+  });
+
   it('uses event-scoped cursor pagination and returns a safe DTO', async () => {
     const query = vi.fn().mockResolvedValue({ rows: [
       { id: '00000000-0000-0000-0000-000000000002', type: 'CHECKPOINT_REACHED', checkpoint_id: 'cp-1', occurred_at: '2026-08-25T21:00:00.000Z', actor_staff_id: 'staff-1', staff_name: 'María', metadata: { checkpointName: 'Puesto 3' } },

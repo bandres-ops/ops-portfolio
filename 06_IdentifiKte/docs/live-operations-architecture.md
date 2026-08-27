@@ -318,3 +318,29 @@ ni eventos finalizados. Los eventos `VEHICLE_ROUTE_DEVIATED` y
 `VEHICLE_ROUTE_RECOVERED` se incorporan a Operational Timeline sin registrar cada
 posición. Alert Center recibe realtime por la room existente y no se agregan emails,
 SMS, webhooks ni triggers de Automations V2.
+
+## Route Assignments
+
+Las rutas pueden tener asignaciones directas de staff mediante la relación
+`route_staff_assignments`. La relación conserva referencias canónicas a ruta,
+staff, organización y evento; no duplica datos del staff ni persiste una lista de
+miembros derivada. Cada asignación exige que el staff esté activo y pertenezca al
+mismo evento y organización. Un staff puede operar más de una ruta y la unicidad
+se limita a una combinación ruta/staff.
+
+En el panel de Rutas se puede abrir `Asignaciones` para agregar o quitar staff
+activo. En rutas `DRAFT` la operación es libre; en rutas `ACTIVE` se confirma el
+cambio porque es visible inmediatamente en Operación en vivo; rutas `COMPLETED` y
+`CANCELLED` son de solo lectura. El backend vuelve a validar alcance, estado y
+elegibilidad, con RLS y RBAC existentes.
+
+Cada transición real escribe auditoría y un `operational_event` seguro
+(`ROUTE_STAFF_ASSIGNED` o `ROUTE_STAFF_UNASSIGNED`) y se publica por la room del
+evento para actualizar la UI sin recarga. Los reintentos son idempotentes y no
+generan eventos duplicados. El progreso de la ruta sigue siendo el progreso
+contiguo de `checkpoint_visits`; las asignaciones no lo alteran.
+
+El repositorio no contiene un modelo canónico de grupos/equipos operacionales,
+por lo que V1 implementa únicamente asignaciones directas de staff. No se creó
+una entidad ni una tabla de grupos ficticia; el soporte de grupos queda preparado
+como extensión futura cuando exista ese modelo canónico.

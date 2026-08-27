@@ -109,4 +109,10 @@ const rotateSecret = async ({ organizationId, id, client = db }) => {
   return { ...toDto({ ...result.rows[0], event_types: [] }), secretOnce: secret };
 };
 
-module.exports = { MAX_ENDPOINTS, validateUrl, validateInput, list, get, create, update, rotateSecret };
+const getDeliveryMaterial = async ({ organizationId, id, client = db }) => {
+  const result = await client.query(`SELECT id, url, enabled, secret_encrypted, secret_version FROM webhook_endpoints WHERE organization_id = $1 AND id = $2`, [organizationId, id]);
+  if (!result.rows[0]) throw new AppError('Webhook no encontrado.', 404, 'WEBHOOK_NOT_FOUND');
+  return result.rows[0];
+};
+
+module.exports = { MAX_ENDPOINTS, validateUrl, validateInput, list, get, create, update, rotateSecret, getDeliveryMaterial };

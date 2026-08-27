@@ -254,4 +254,16 @@ const requestManualRetry = async ({ organizationId, endpointId, deliveryId, clie
   return result.rows[0];
 };
 
-module.exports = { DELIVERY_STATUS, RETRY_DELAYS_MS, MAX_ATTEMPTS, LEASE_MS, REQUEST_TIMEOUT_MS, MAX_CLOCK_SKEW_SECONDS, classifyFailure, safeResponseExcerpt, isPrivateAddress, safeDnsLookup, buildSignature, createDeliveriesForEvent, reconcileOperationalEvents, claimDeliveries, startAttempt, finishAttempt, finishDelivery, sendDelivery, runDeliveryWorker, toDeliveryDto, listDeliveries, getDeliveryDetail, requestManualRetry };
+const createTestDelivery = async ({ organizationId, endpoint, createdBy, client = db }) => {
+  if (!endpoint.enabled) {
+    const error = new Error('El webhook está desactivado.'); error.statusCode = 409; error.code = 'WEBHOOK_DISABLED'; throw error;
+  }
+  const testId = `evt_test_${crypto.randomUUID()}`;
+  const occurredAt = new Date().toISOString();
+  const payload = { id: testId, type: 'webhook.test', version: '1', created_at: occurredAt, organization_id: organizationId, data: { message: 'IdentifiKTe webhook test' } };
+  const event = await client.query(`INSERT INTO outbound_webhook_events (organization_id, event_type, payload_version, payload, occurrence_key, occurred_at) VALUES ($1, 'webhook.test', '1', $2::jsonb, $3, $4) RETURNING id`, [organizationId, JSON.stringify(payload), `test:${crypto.randomUUID()}`, occurredAt]);
+  const delivery = await client.query(`INSERT INTO webhook_deliveries (organization_id, webhook_event_id, webhook_endpoint_id, event_type, payload_version, payload, target_url, secret_encrypted_snapshot) VALUES ($1, $2, $3, 'webhook.test', '1', $4::jsonb, $5, $6) RETURNING id, event_type, status, attempt_count, created_at`, [organizationId, event.rows[0].id, endpoint.id, JSON.stringify(payload), endpoint.url, endpoint.secret_encrypted]);
+  return { ...toDeliveryDto(delivery.rows[0]), test: true };
+};
+
+module.exports = { DELIVERY_STATUS, RETRY_DELAYS_MS, MAX_ATTEMPTS, LEASE_MS, REQUEST_TIMEOUT_MS, MAX_CLOCK_SKEW_SECONDS, classifyFailure, safeResponseExcerpt, isPrivateAddress, safeDnsLookup, buildSignature, createDeliveriesForEvent, reconcileOperationalEvents, claimDeliveries, startAttempt, finishAttempt, finishDelivery, sendDelivery, runDeliveryWorker, toDeliveryDto, listDeliveries, getDeliveryDetail, requestManualRetry, createTestDelivery };

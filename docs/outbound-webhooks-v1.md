@@ -37,3 +37,7 @@ Las deliveries pendientes o en retry no se envían mientras el endpoint está de
 La Parte 3 agrega HMAC-SHA256 sobre `timestamp.deliveryId.rawBody`, con headers de firma, timestamp y delivery ID. El body se serializa una sola vez y esa misma cadena se firma y envía. El worker no sigue redirects y bloquea localhost, loopback, link-local, rangos privados y resoluciones DNS que solo devuelvan direcciones privadas. La resolución se valida al conectar para reducir el riesgo de DNS rebinding. El secreto nunca aparece en logs ni payloads.
 
 La Parte 4 expone historial de deliveries y attempts con DTOs seguros, permite retry manual conservando la misma delivery y la historia previa, y permite rotar el secreto entregando el nuevo valor una sola vez. Las deliveries existentes conservan su snapshot cifrado; la rotación solo afecta nuevas deliveries.
+
+## Cierre V1
+
+La pantalla de Integraciones permite crear, editar, activar/desactivar y probar endpoints. El historial tiene filtros por estado, detalle bajo demanda, payload público escapado, extracto de respuesta acotado, intentos y retry manual. `webhook.test` se crea como delivery durable y se procesa por el mismo worker firmado y protegido contra SSRF que los eventos reales; no es una suscripción seleccionable ni un evento de negocio. La rotación muestra el secreto nuevo una sola vez y nunca permite revelar el secreto vigente.

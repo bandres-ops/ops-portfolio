@@ -11,6 +11,7 @@ const OPERATORS = Object.freeze({
 const SEVERITY_RANK = Object.freeze({ LOW: 1, MEDIUM: 2, HIGH: 3, CRITICAL: 4 });
 const allOperationalTriggers = ['CHECKPOINT_REACHED', 'checkpoint.entered', 'STAFF_GPS_LOST', 'staff.gps_lost', 'STAFF_GPS_RESTORED', 'staff.gps_restored', 'incident.created', 'incident.severity_changed', 'incident.resolved', 'vehicle.offline', 'vehicle.online', 'vehicle.checkpoint_reached', 'vehicle.route_deviation', 'route.progress_reached'];
 const paymentTriggers = ['PAYMENT_PENDING_TOO_LONG', 'REFUND_OR_CHARGEBACK'];
+const capacityTriggers = ['CAPACITY_THRESHOLD_REACHED', 'REMAINING_CAPACITY_THRESHOLD'];
 const FIELDS = {
   'event.id': { id: 'event.id', label: 'Evento', type: 'ENTITY', source: 'trigger', triggers: [...allOperationalTriggers, ...paymentTriggers] },
   'event.status': { id: 'event.status', label: 'Estado del evento', type: 'ENUM', values: ['draft', 'published', 'active', 'finished', 'cancelled', 'archived'], source: 'trigger', triggers: [...allOperationalTriggers, ...paymentTriggers] },
@@ -18,6 +19,8 @@ const FIELDS = {
   'payment.amount': { id: 'payment.amount', label: 'Importe del pago', type: 'NUMBER', source: 'trigger', triggers: paymentTriggers },
   'payment.currency': { id: 'payment.currency', label: 'Moneda del pago', type: 'ENUM', values: ['ARS', 'USD', 'EUR'], source: 'trigger', triggers: paymentTriggers },
   'payment.method': { id: 'payment.method', label: 'Método de pago', type: 'STRING', source: 'trigger', triggers: paymentTriggers },
+  'capacity.percentage': { id: 'capacity.percentage', label: 'Porcentaje de capacidad', type: 'NUMBER', source: 'trigger', triggers: capacityTriggers },
+  'capacity.remaining': { id: 'capacity.remaining', label: 'Cupos restantes', type: 'NUMBER', source: 'trigger', triggers: capacityTriggers },
   'vehicle.id': { id: 'vehicle.id', label: 'Vehículo', type: 'ENTITY', source: 'trigger', triggers: ['vehicle.offline', 'vehicle.online', 'vehicle.checkpoint_reached', 'vehicle.route_deviation', 'route.progress_reached'] },
   'vehicle.type': { id: 'vehicle.type', label: 'Tipo de vehículo', type: 'ENUM', values: ['BUS', 'VAN', 'CAR', 'MOTORCYCLE', 'AMBULANCE', 'TRUCK', 'SUPPORT', 'OTHER'], source: 'trigger', triggers: ['vehicle.offline', 'vehicle.online', 'vehicle.checkpoint_reached', 'vehicle.route_deviation'] },
   'vehicle.status': { id: 'vehicle.status', label: 'Estado del vehículo', type: 'ENUM', values: ['ACTIVE', 'INACTIVE', 'OUT_OF_SERVICE'], source: 'trigger', triggers: ['vehicle.offline', 'vehicle.online', 'vehicle.checkpoint_reached', 'vehicle.route_deviation'] },
@@ -40,6 +43,7 @@ const valueForField = (reference = {}, field) => ({
   'event.id': reference.eventId || reference.event_id, 'event.status': reference.eventStatus || reference.event_status,
   'payment.status': reference.paymentStatus || reference.status, 'payment.amount': reference.amount,
   'payment.currency': reference.currency, 'payment.method': reference.paymentMethod || reference.method,
+  'capacity.percentage': reference.currentUsage ?? reference.percentage, 'capacity.remaining': reference.currentRemaining ?? reference.remaining,
   'vehicle.id': reference.vehicleId, 'vehicle.type': reference.vehicleType, 'vehicle.status': reference.vehicleStatus,
   'route.id': reference.routeId, 'route.progress': reference.currentPercent, 'checkpoint.id': reference.checkpointId,
   'checkpoint.type': reference.checkpointType, 'staff.id': reference.staffId, 'staff.role': reference.staffRole,

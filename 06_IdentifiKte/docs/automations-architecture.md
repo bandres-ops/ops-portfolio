@@ -91,8 +91,8 @@ centrales de 1, 5 y 15 minutos. Fan-out y email usan jobs durables, no un
 ## Fuera de V1
 
 No incluye webhooks custom, HTTP arbitrario, builder libre, workflows
-multi-step, automatizaciones de organización, vehículos, rutas, incidentes,
-GPS restored comercial ni integraciones externas.
+multi-step, plataforma global, vehículos, rutas, incidentes, GPS restored
+comercial ni integraciones externas.
 
 ## Condition Engine V2 (Advanced Automations Enterprise)
 
@@ -157,6 +157,21 @@ Recipient selectors are typed and bounded. `EVENT_ADMINS`, `EVENT_STAFF`, `EVENT
 Every execution remains event-scoped: an organization rule is scheduled with the event that produced the fact. This preserves source-event context for emails, event coordinators, incidents, webhooks and delays. `event.id` conditions on organization rules are validated against the same organization, while specific staff and webhook endpoints are tenant-checked.
 
 Organization-scoped management is Enterprise-only through `ADVANCED_AUTOMATIONS`. Event-scoped rules continue using their existing route and permissions. Event and organization rules that match the same fact execute independently; neither silently overrides or suppresses the other. Downgraded organizations retain their rules, while the worker skips queued organization executions when the capability is no longer available; re-upgrade does not replay missed facts.
+
+“Todos los eventos” is represented by one `ORGANIZATION` rule without an
+`event.id` restriction. “Eventos seleccionados” uses the canonical
+`event.id IN (...)` condition and is validated against the organization. The
+dispatcher uses the source event already present in each canonical fact; it
+does not iterate through every event or clone the rule. A newly created event
+is therefore covered automatically when it emits a compatible fact.
+
+Capacity threshold crossings continue to belong to the canonical capacity
+detector. Its baseline is keyed by `(automation_rule_id, event_id)`, so an
+organization rule has independent 89% → 90% crossing state for each event.
+The automation engine consumes the crossing snapshot and never recounts
+registrations independently. Replays use the existing rule/event/fact
+idempotency keys, while event and organization rules may both execute for the
+same fact.
 
 ## Advanced Automation Builder
 

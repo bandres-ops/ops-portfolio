@@ -81,6 +81,7 @@ const assertEventBelongsToOrganization = async (client, eventId, organizationId)
 
 const validateCapacityRuleEvent = async (client, eventId, triggerType, triggerConfig) => {
   if (!['CAPACITY_THRESHOLD_REACHED', 'REMAINING_CAPACITY_THRESHOLD'].includes(triggerType)) return;
+  if (!eventId) return;
   const result = await client.query(`
     SELECT COALESCE(NULLIF(settings->>'capacity', '')::int, 0) AS capacity
       FROM events_base WHERE id = $1 AND deleted_at IS NULL LIMIT 1`, [eventId]);
@@ -186,7 +187,7 @@ const createRule = async ({ organizationId, eventId = null, scope = null, create
   const name = String(input?.name || '').trim();
   if (!name || name.length > 160) throw new AppError('El nombre de la automatización no es válido', 400, 'VALIDATION_ERROR');
   const validated = validateRuleDefinition(input || {});
-  if (ruleScope === RULE_SCOPES.ORGANIZATION && (validated.trigger.executionMode !== 'EVENT' || validated.trigger.supportsOrganizationScope === false)) throw new AppError('Este trigger todavía requiere alcance de evento', 400, 'TRIGGER_SCOPE_UNSUPPORTED');
+  if (ruleScope === RULE_SCOPES.ORGANIZATION && validated.trigger.supportsOrganizationScope === false) throw new AppError('Este trigger todavía requiere alcance de evento', 400, 'TRIGGER_SCOPE_UNSUPPORTED');
   if ((validated.advancedConditions || validated.hasDelays) && !await hasFeature(organizationId, eventId, 'ADVANCED_AUTOMATIONS', executor)) throw createFeatureUnavailableError('ADVANCED_AUTOMATIONS');
   for (const feature of validated.requiredFeatures || []) if (!await hasFeature(organizationId, eventId, feature, executor)) throw createFeatureUnavailableError(feature);
   await validateCapacityRuleEvent(executor, eventId, validated.trigger.code, validated.triggerConfig);

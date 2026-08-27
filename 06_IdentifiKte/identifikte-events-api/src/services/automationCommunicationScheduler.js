@@ -61,16 +61,19 @@ const scheduleCommunicationAutomations = async () => {
       const queries = [
         `
           INSERT INTO automation_executions
-            (organization_id, event_id, automation_rule_id, trigger_type, trigger_reference, idempotency_key, action_type, action_config_snapshot, conditions_snapshot, condition_tree_snapshot, condition_schema_version, execution_plan_snapshot, event_start_snapshot, status, scheduled_for)
+            (organization_id, event_id, automation_rule_id, trigger_type, trigger_reference, idempotency_key, action_type, action_config_snapshot, conditions_snapshot, condition_tree_snapshot, condition_schema_version, execution_plan_snapshot, event_start_snapshot, rule_snapshot, trigger_snapshot, status, scheduled_for)
           SELECT ar.organization_id, e.id, ar.id, ar.trigger_type,
                  'event:' || e.id || ':registration:' || r.id || ':starts:' || (ar.trigger_config->>'hours_before'),
                  'event-starts:' || ar.id || ':' || r.id || ':' || (ar.trigger_config->>'hours_before'),
-                 ar.action_type, ar.action_config, ar.conditions, ar.condition_tree, COALESCE(ar.condition_schema_version, 1), ar.execution_plan, e.start_date, 'PENDING',
+                 ar.action_type, ar.action_config, ar.conditions, ar.condition_tree, COALESCE(ar.condition_schema_version, 1), ar.execution_plan, e.start_date,
+                 jsonb_build_object('id', ar.id, 'name', ar.name, 'scope', ar.scope, 'triggerType', ar.trigger_type, 'triggerConfig', ar.trigger_config, 'actionType', ar.action_type, 'actionConfig', ar.action_config, 'conditions', ar.conditions, 'conditionTree', ar.condition_tree, 'executionPlan', ar.execution_plan),
+                 jsonb_build_object('type', ar.trigger_type, 'config', ar.trigger_config), 'PENDING',
                  GREATEST(e.start_date - make_interval(hours => (ar.trigger_config->>'hours_before')::int), NOW())
             FROM automation_rules ar
-            JOIN events_base e ON e.id = ar.event_id AND e.organization_id = ar.organization_id
+            JOIN events_base e ON e.organization_id = ar.organization_id
             JOIN registrations_base r ON r.event_id = e.id AND r.organization_id = e.organization_id
            WHERE ar.trigger_type = 'EVENT_STARTS_IN' AND ar.enabled = TRUE AND ar.deleted_at IS NULL
+             AND (ar.scope = 'ORGANIZATION' OR ar.event_id = e.id)
              AND e.deleted_at IS NULL AND e.status = 'active'
              AND e.start_date > NOW()
              AND ar.created_at <= e.start_date - make_interval(hours => (ar.trigger_config->>'hours_before')::int)
@@ -79,16 +82,19 @@ const scheduleCommunicationAutomations = async () => {
         `,
         `
           INSERT INTO automation_executions
-            (organization_id, event_id, automation_rule_id, trigger_type, trigger_reference, idempotency_key, action_type, action_config_snapshot, conditions_snapshot, condition_tree_snapshot, condition_schema_version, execution_plan_snapshot, event_start_snapshot, status, scheduled_for)
+            (organization_id, event_id, automation_rule_id, trigger_type, trigger_reference, idempotency_key, action_type, action_config_snapshot, conditions_snapshot, condition_tree_snapshot, condition_schema_version, execution_plan_snapshot, event_start_snapshot, rule_snapshot, trigger_snapshot, status, scheduled_for)
           SELECT ar.organization_id, e.id, ar.id, ar.trigger_type,
                  'registration:' || r.id,
                  'payment-pending:' || ar.id || ':' || r.id,
-                 ar.action_type, ar.action_config, ar.conditions, ar.condition_tree, COALESCE(ar.condition_schema_version, 1), ar.execution_plan, e.start_date, 'PENDING',
+                 ar.action_type, ar.action_config, ar.conditions, ar.condition_tree, COALESCE(ar.condition_schema_version, 1), ar.execution_plan, e.start_date,
+                 jsonb_build_object('id', ar.id, 'name', ar.name, 'scope', ar.scope, 'triggerType', ar.trigger_type, 'triggerConfig', ar.trigger_config, 'actionType', ar.action_type, 'actionConfig', ar.action_config, 'conditions', ar.conditions, 'conditionTree', ar.condition_tree, 'executionPlan', ar.execution_plan),
+                 jsonb_build_object('type', ar.trigger_type, 'config', ar.trigger_config), 'PENDING',
                  GREATEST(r.created_at + make_interval(mins => (ar.trigger_config->>'minutes')::int), NOW())
             FROM automation_rules ar
-            JOIN events_base e ON e.id = ar.event_id AND e.organization_id = ar.organization_id
+            JOIN events_base e ON e.organization_id = ar.organization_id
             JOIN registrations_base r ON r.event_id = e.id AND r.organization_id = e.organization_id
            WHERE ar.trigger_type = 'PAYMENT_PENDING_TOO_LONG' AND ar.enabled = TRUE AND ar.deleted_at IS NULL
+             AND (ar.scope = 'ORGANIZATION' OR ar.event_id = e.id)
              AND e.deleted_at IS NULL AND e.status = 'active'
              AND ar.created_at <= r.created_at
              AND r.deleted_at IS NULL AND r.payment_status = 'pending'
@@ -98,15 +104,18 @@ const scheduleCommunicationAutomations = async () => {
         `,
         `
           INSERT INTO automation_executions
-            (organization_id, event_id, automation_rule_id, trigger_type, trigger_reference, idempotency_key, action_type, action_config_snapshot, conditions_snapshot, condition_tree_snapshot, condition_schema_version, execution_plan_snapshot, event_start_snapshot, status, scheduled_for)
+            (organization_id, event_id, automation_rule_id, trigger_type, trigger_reference, idempotency_key, action_type, action_config_snapshot, conditions_snapshot, condition_tree_snapshot, condition_schema_version, execution_plan_snapshot, event_start_snapshot, rule_snapshot, trigger_snapshot, status, scheduled_for)
           SELECT ar.organization_id, e.id, ar.id, ar.trigger_type,
                  'event:' || e.id || ':finished:' || (ar.trigger_config->>'delay_hours'),
                  'event-finished:' || ar.id || ':' || (ar.trigger_config->>'delay_hours'),
-                 ar.action_type, ar.action_config, ar.conditions, ar.condition_tree, COALESCE(ar.condition_schema_version, 1), ar.execution_plan, e.start_date, 'PENDING',
+                 ar.action_type, ar.action_config, ar.conditions, ar.condition_tree, COALESCE(ar.condition_schema_version, 1), ar.execution_plan, e.start_date,
+                 jsonb_build_object('id', ar.id, 'name', ar.name, 'scope', ar.scope, 'triggerType', ar.trigger_type, 'triggerConfig', ar.trigger_config, 'actionType', ar.action_type, 'actionConfig', ar.action_config, 'conditions', ar.conditions, 'conditionTree', ar.condition_tree, 'executionPlan', ar.execution_plan),
+                 jsonb_build_object('type', ar.trigger_type, 'config', ar.trigger_config), 'PENDING',
                  e.end_date + make_interval(hours => (ar.trigger_config->>'delay_hours')::int)
             FROM automation_rules ar
-            JOIN events_base e ON e.id = ar.event_id AND e.organization_id = ar.organization_id
+            JOIN events_base e ON e.organization_id = ar.organization_id
            WHERE ar.trigger_type = 'EVENT_FINISHED' AND ar.enabled = TRUE AND ar.deleted_at IS NULL
+             AND (ar.scope = 'ORGANIZATION' OR ar.event_id = e.id)
              AND e.deleted_at IS NULL AND e.status NOT IN ('cancelled', 'archived')
              AND e.end_date IS NOT NULL
              AND ar.created_at <= e.end_date + make_interval(hours => (ar.trigger_config->>'delay_hours')::int)

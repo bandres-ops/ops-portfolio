@@ -32,4 +32,10 @@ describe('Automations V2 operational actions', () => {
     expect(result.action.code).toBe('CREATE_INTERNAL_ALERT');
     expect(result.actions).toEqual([{ id: 'action-0', type: 'CREATE_INTERNAL_ALERT', config: {} }]);
   });
+
+  it('keeps organization scope capability in the canonical trigger registry', () => {
+    expect(TRIGGERS.CAPACITY_THRESHOLD_REACHED.supportsOrganizationScope).toBe(true);
+    expect(TRIGGERS.INCIDENT_CREATED.supportsOrganizationScope).toBe(true);
+    expect(TRIGGERS.EVENT_STARTS_IN.supportsOrganizationScope).toBe(true);
+  });
 });

@@ -22,4 +22,12 @@ describe('Automations V2 conditions', () => {
     const conditions = validateConditions([{ field: 'staff.role', operator: 'EQ', value: 'coordinator' }], 'staff.gps_lost');
     expect(conditionsMatch(conditions, { staffId: 'staff-1' })).toBe(false);
   });
+
+  it('evaluates canonical capacity facts for organization-scoped rules', () => {
+    const conditions = validateConditions([
+      { field: 'capacity.percentage', operator: 'GTE', value: 90 },
+    ], 'CAPACITY_THRESHOLD_REACHED');
+    expect(conditionsMatch(conditions, { currentUsage: 90 })).toBe(true);
+    expect(conditionsMatch(conditions, { currentUsage: 89 })).toBe(false);
+  });
 });

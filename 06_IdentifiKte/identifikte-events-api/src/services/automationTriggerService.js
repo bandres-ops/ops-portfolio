@@ -115,9 +115,9 @@ const observeCapacityThresholds = async ({ organizationId, eventId }) => db.with
   const currentUsage = (occupied / capacity) * 100;
   const currentRemaining = capacity - occupied;
   const rules = await client.query(`
-    SELECT id, trigger_type, trigger_config
+    SELECT id, scope, trigger_type, trigger_config, conditions, condition_tree, condition_schema_version
       FROM automation_rules
-     WHERE organization_id = $1 AND event_id = $2 AND enabled = TRUE AND deleted_at IS NULL
+     WHERE organization_id = $1 AND (event_id = $2 OR scope = 'ORGANIZATION') AND enabled = TRUE AND deleted_at IS NULL
        AND trigger_type IN ('CAPACITY_THRESHOLD_REACHED', 'REMAINING_CAPACITY_THRESHOLD')
      ORDER BY id
      FOR UPDATE`, [organizationId, eventId]);
@@ -127,15 +127,15 @@ const observeCapacityThresholds = async ({ organizationId, eventId }) => db.with
     const stateResult = await client.query(`
       SELECT last_usage, last_remaining
         FROM automation_capacity_rule_state
-       WHERE automation_rule_id = $1
-       FOR UPDATE`, [rule.id]);
+       WHERE automation_rule_id = $1 AND event_id = $2
+       FOR UPDATE`, [rule.id, eventId]);
     const previous = stateResult.rows[0];
     if (!previous) {
       await client.query(`
         INSERT INTO automation_capacity_rule_state
           (automation_rule_id, organization_id, event_id, last_usage, last_remaining)
         VALUES ($1, $2, $3, $4, $5)
-        ON CONFLICT (automation_rule_id) DO UPDATE
+        ON CONFLICT (automation_rule_id, event_id) DO UPDATE
           SET last_usage = EXCLUDED.last_usage, last_remaining = EXCLUDED.last_remaining, updated_at = NOW()
       `, [rule.id, organizationId, eventId, currentUsage, currentRemaining]);
       continue;
@@ -146,7 +146,7 @@ const observeCapacityThresholds = async ({ organizationId, eventId }) => db.with
     await client.query(`
       UPDATE automation_capacity_rule_state
          SET last_usage = $2, last_remaining = $3, updated_at = NOW()
-       WHERE automation_rule_id = $1`, [rule.id, currentUsage, currentRemaining]);
+       WHERE automation_rule_id = $1 AND event_id = $4`, [rule.id, currentUsage, currentRemaining, eventId]);
 
     const threshold = rule.trigger_type === 'CAPACITY_THRESHOLD_REACHED'
       ? Number(rule.trigger_config?.percentage)
@@ -164,6 +164,9 @@ const observeCapacityThresholds = async ({ organizationId, eventId }) => db.with
       previousRemaining,
       currentRemaining,
     });
+    const conditionTree = rule.condition_tree || rule.conditions || [];
+    if (conditionTree && !conditionsMatch(conditionTree, { eventId, triggerType: rule.trigger_type, currentUsage, currentRemaining, percentage: currentUsage, remaining: currentRemaining })) continue;
+    if (rule.scope === 'ORGANIZATION' && !await hasFeature(organizationId, eventId, 'ADVANCED_AUTOMATIONS', client)) continue;
     const execution = await scheduleExecution({
       organizationId,
       eventId,

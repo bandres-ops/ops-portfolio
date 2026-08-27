@@ -13,7 +13,7 @@ const { createEmergencyControl, getEmergencyControlState, revokeEmergencyControl
 const { getOrganizationAnalytics } = require('../controllers/organizationAnalyticsController');
 const { validateRequest } = require('../middleware/validateRequest');
 const { emergencyControlValidation, emergencyRevokeValidation } = require('../validation/requestSchemas');
-const { listWebhooks, getWebhook, createWebhook, updateWebhook, getWebhookEvents } = require('../controllers/webhookController');
+const { listWebhooks, getWebhook, createWebhook, updateWebhook, getWebhookEvents, listDeliveries, getDelivery, retryDelivery, rotateWebhookSecret } = require('../controllers/webhookController');
 
 // All organization settings routes require admin or superadmin role
 router.use(requireAuth);
@@ -26,6 +26,10 @@ router.get('/webhooks', checkPlanFeature('OUTBOUND_WEBHOOKS'), listWebhooks);
 router.post('/webhooks', checkPlanFeature('OUTBOUND_WEBHOOKS'), auditAction({ action: 'create_webhook_endpoint', entity: 'webhook_endpoint' }), createWebhook);
 router.get('/webhooks/:webhookId', checkPlanFeature('OUTBOUND_WEBHOOKS'), getWebhook);
 router.patch('/webhooks/:webhookId', checkPlanFeature('OUTBOUND_WEBHOOKS'), auditAction({ action: 'update_webhook_endpoint', entity: 'webhook_endpoint', getEntityId: (req) => req.params.webhookId }), updateWebhook);
+router.post('/webhooks/:webhookId/rotate-secret', checkPlanFeature('OUTBOUND_WEBHOOKS'), auditAction({ action: 'rotate_webhook_secret', entity: 'webhook_endpoint', getEntityId: (req) => req.params.webhookId }), rotateWebhookSecret);
+router.get('/webhooks/:webhookId/deliveries', checkPlanFeature('OUTBOUND_WEBHOOKS'), listDeliveries);
+router.get('/webhooks/:webhookId/deliveries/:deliveryId', checkPlanFeature('OUTBOUND_WEBHOOKS'), getDelivery);
+router.post('/webhooks/:webhookId/deliveries/:deliveryId/retry', checkPlanFeature('OUTBOUND_WEBHOOKS'), auditAction({ action: 'retry_webhook_delivery', entity: 'webhook_delivery', getEntityId: (req) => req.params.deliveryId }), retryDelivery);
 router.get('/reports/analytics', checkPlanFeature('ADVANCED_ANALYTICS'), getOrganizationAnalytics);
 
 router.get('/emergency-controls', getEmergencyControlState);

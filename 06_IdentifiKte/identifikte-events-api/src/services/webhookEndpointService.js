@@ -97,4 +97,16 @@ const update = async ({ organizationId, id, input, client = db }) => {
   return get({ organizationId, id, client });
 };
 
-module.exports = { MAX_ENDPOINTS, validateUrl, validateInput, list, get, create, update };
+const rotateSecret = async ({ organizationId, id, client = db }) => {
+  const secret = `whsec_${crypto.randomBytes(32).toString('base64url')}`;
+  const result = await client.query(`
+    UPDATE webhook_endpoints SET secret_encrypted = $3, secret_version = secret_version + 1,
+      secret_rotated_at = NOW(), updated_at = NOW()
+    WHERE organization_id = $1 AND id = $2
+    RETURNING id, name, url, enabled, created_at, updated_at
+  `, [organizationId, id, encrypt(secret)]);
+  if (!result.rows[0]) throw new AppError('Webhook no encontrado.', 404, 'WEBHOOK_NOT_FOUND');
+  return { ...toDto({ ...result.rows[0], event_types: [] }), secretOnce: secret };
+};
+
+module.exports = { MAX_ENDPOINTS, validateUrl, validateInput, list, get, create, update, rotateSecret };

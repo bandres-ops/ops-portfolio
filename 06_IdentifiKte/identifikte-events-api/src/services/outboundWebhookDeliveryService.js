@@ -132,7 +132,7 @@ const claimDeliveries = async ({ organizationId, limit = DEFAULT_BATCH_SIZE, wor
     WITH claimable AS (
       SELECT id FROM webhook_deliveries
       WHERE organization_id = $1
-        AND attempt_count < $2
+        AND (attempt_count < $2 OR manual_retry_requested = TRUE)
         AND status IN ($3, $4)
         AND next_attempt_at <= NOW()
         AND (lease_expires_at IS NULL OR lease_expires_at < NOW())
@@ -142,7 +142,7 @@ const claimDeliveries = async ({ organizationId, limit = DEFAULT_BATCH_SIZE, wor
       FOR UPDATE SKIP LOCKED
     )
     UPDATE webhook_deliveries d
-    SET status = $6, attempt_count = d.attempt_count + 1,
+    SET status = $6, attempt_count = d.attempt_count + 1, manual_retry_requested = FALSE,
         claimed_at = NOW(), lease_expires_at = NOW() + ($7 * INTERVAL '1 millisecond'),
         claimed_by = $8, last_attempt_at = NOW(), updated_at = NOW()
     FROM claimable c WHERE d.id = c.id
@@ -231,4 +231,27 @@ const runDeliveryWorker = async ({ organizationId, limit = DEFAULT_BATCH_SIZE, w
 
 const toDeliveryDto = (row) => ({ id: row.id, eventType: row.event_type, status: row.status, attemptCount: row.attempt_count, lastHttpStatus: row.last_http_status, lastAttemptAt: row.last_attempt_at, deliveredAt: row.delivered_at, createdAt: row.created_at });
 
-module.exports = { DELIVERY_STATUS, RETRY_DELAYS_MS, MAX_ATTEMPTS, LEASE_MS, REQUEST_TIMEOUT_MS, MAX_CLOCK_SKEW_SECONDS, classifyFailure, safeResponseExcerpt, isPrivateAddress, safeDnsLookup, buildSignature, createDeliveriesForEvent, reconcileOperationalEvents, claimDeliveries, startAttempt, finishAttempt, finishDelivery, sendDelivery, runDeliveryWorker, toDeliveryDto };
+const listDeliveries = async ({ organizationId, endpointId, status, limit = 50, client = db }) => {
+  const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 100);
+  const params = [organizationId, endpointId];
+  const statusClause = status ? 'AND d.status = $3' : '';
+  if (status) params.push(status);
+  const result = await client.query(`SELECT d.* FROM webhook_deliveries d WHERE d.organization_id = $1 AND d.webhook_endpoint_id = $2 ${statusClause} ORDER BY d.created_at DESC LIMIT ${safeLimit}`, params);
+  return result.rows.map(toDeliveryDto);
+};
+
+const getDeliveryDetail = async ({ organizationId, endpointId, deliveryId, client = db }) => {
+  const deliveryResult = await client.query('SELECT * FROM webhook_deliveries WHERE organization_id = $1 AND webhook_endpoint_id = $2 AND id = $3', [organizationId, endpointId, deliveryId]);
+  const delivery = deliveryResult.rows[0];
+  if (!delivery) return null;
+  const attempts = await client.query('SELECT id, attempt_number, started_at, completed_at, http_status, latency_ms, outcome, error_code, error_safe, response_excerpt FROM webhook_delivery_attempts WHERE organization_id = $1 AND delivery_id = $2 ORDER BY attempt_number ASC', [organizationId, deliveryId]);
+  return { ...toDeliveryDto(delivery), payload: delivery.payload, attempts: attempts.rows };
+};
+
+const requestManualRetry = async ({ organizationId, endpointId, deliveryId, client = db }) => {
+  const result = await client.query(`UPDATE webhook_deliveries SET status = $4, manual_retry_requested = TRUE, next_attempt_at = NOW(), dead_at = NULL, updated_at = NOW() WHERE organization_id = $1 AND webhook_endpoint_id = $2 AND id = $3 AND status IN ($5, $6) RETURNING id`, [organizationId, endpointId, deliveryId, DELIVERY_STATUS.PENDING, DELIVERY_STATUS.DEAD, DELIVERY_STATUS.FAILED]);
+  if (!result.rows[0]) return null;
+  return result.rows[0];
+};
+
+module.exports = { DELIVERY_STATUS, RETRY_DELAYS_MS, MAX_ATTEMPTS, LEASE_MS, REQUEST_TIMEOUT_MS, MAX_CLOCK_SKEW_SECONDS, classifyFailure, safeResponseExcerpt, isPrivateAddress, safeDnsLookup, buildSignature, createDeliveriesForEvent, reconcileOperationalEvents, claimDeliveries, startAttempt, finishAttempt, finishDelivery, sendDelivery, runDeliveryWorker, toDeliveryDto, listDeliveries, getDeliveryDetail, requestManualRetry };

@@ -35,3 +35,5 @@ El worker usa leases y `FOR UPDATE SKIP LOCKED`, timeout total de 10 segundos, J
 Las deliveries pendientes o en retry no se envían mientras el endpoint está deshabilitado y pueden continuar si se reactiva. Todavía no existe retry manual ni UI completa de entregas.
 
 La Parte 3 agrega HMAC-SHA256 sobre `timestamp.deliveryId.rawBody`, con headers de firma, timestamp y delivery ID. El body se serializa una sola vez y esa misma cadena se firma y envía. El worker no sigue redirects y bloquea localhost, loopback, link-local, rangos privados y resoluciones DNS que solo devuelvan direcciones privadas. La resolución se valida al conectar para reducir el riesgo de DNS rebinding. El secreto nunca aparece en logs ni payloads.
+
+La Parte 4 expone historial de deliveries y attempts con DTOs seguros, permite retry manual conservando la misma delivery y la historia previa, y permite rotar el secreto entregando el nuevo valor una sola vez. Las deliveries existentes conservan su snapshot cifrado; la rotación solo afecta nuevas deliveries.

@@ -370,3 +370,25 @@ se registran health checks ni posiciones individuales. Alert Center expone la
 fuente `Vehículos`, metadata operacional acotada y ningún secreto, hostname o
 payload técnico. Las alertas no crean Automations V2, emails, SMS ni incidentes
 automáticos.
+
+## Automations V2 operativas
+
+Los hechos operacionales durables de Live Operations se conectan al motor de
+Automations V1 mediante `operationalAutomationDispatchService`. El adaptador
+consume `operational_events` y registra cada pareja evento/trigger en
+`automation_operational_dispatches`, evitando replay histórico y duplicados.
+
+Los triggers V2 disponibles son `checkpoint.entered`, `staff.gps_lost`,
+`staff.gps_restored`, `incident.created`, `incident.severity_changed`,
+`incident.resolved`, `vehicle.offline`, `vehicle.online`,
+`vehicle.checkpoint_reached`, `vehicle.route_deviation` y
+`route.progress_reached`. El progreso de ruta se dispara únicamente cuando un
+evento de dominio cruza el umbral configurado (25/50/75/100); no se vuelve a
+detectar GPS, incidentes o rutas dentro del worker.
+
+La entrega usa el mismo `automation_executions`, acciones y reintentos de V1.
+Las reglas se validan por tenant, evento y entitlement (`LIVE_OPERATIONS`,
+`GPS_TRACKING`, `CHECKPOINTS` o `VEHICLE_TRACKING` según el trigger). Las
+referencias son DTOs operacionales mínimos: no incluyen coordenadas, secretos,
+payloads de dispositivos ni metadata interna. Los aliases históricos
+`CHECKPOINT_REACHED` y `STAFF_GPS_LOST` permanecen compatibles.

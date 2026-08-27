@@ -101,13 +101,35 @@ const executeCapacityAlert = async (execution) => db.withTenantTransaction(execu
 const executeOperationalAlert = async (execution) => db.withTenantTransaction(execution.organization_id, async (client) => {
   let reference;
   try { reference = JSON.parse(execution.trigger_reference || '{}'); } catch { return skip('INVALID_OPERATIONAL_REFERENCE', 'La referencia operativa no es válida.'); }
-  if (!['checkpoint', 'gps_lost'].includes(reference.kind)) return skip('INVALID_OPERATIONAL_REFERENCE', 'La referencia operativa no es válida.');
+  if (!['checkpoint', 'gps_lost', 'operational'].includes(reference.kind)) return skip('INVALID_OPERATIONAL_REFERENCE', 'La referencia operativa no es válida.');
   const eventResult = await client.query(`SELECT id, name, status FROM events_base WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL LIMIT 1`, [execution.event_id, execution.organization_id]);
   const event = eventResult.rows[0];
   if (!event || ['cancelled', 'archived', 'finished'].includes(event.status)) return skip('EVENT_NOT_ELIGIBLE', 'El evento ya no está operativo.');
   if (reference.kind === 'gps_lost' && reference.occurrenceId) {
     const tracking = await client.query(`SELECT tracking_active, loss_occurrence_id FROM staff_tracking_state WHERE organization_id = $1 AND event_id = $2 AND staff_id = $3 LIMIT 1`, [execution.organization_id, execution.event_id, reference.staffId]);
     if (!tracking.rows[0] || tracking.rows[0].tracking_active || String(tracking.rows[0].loss_occurrence_id) !== String(reference.occurrenceId)) return skip('GPS_RESTORED', 'La señal GPS ya fue restaurada o la ocurrencia cambió.');
+  }
+  if (reference.kind === 'operational') {
+    const content = {
+      'checkpoint.entered': ['Checkpoint alcanzado', `Se registró la entrada a ${reference.checkpointName || 'un checkpoint'} en ${event.name}.`, 'INFO'],
+      'staff.gps_lost': ['Staff sin GPS', 'Un miembro del staff dejó de reportar una ubicación válida.', 'WARNING'],
+      'staff.gps_restored': ['GPS restaurado', 'Un miembro del staff volvió a reportar una ubicación válida.', 'INFO'],
+      'incident.created': ['Nuevo incidente operativo', `Se creó un incidente ${reference.severity || 'operativo'} en ${event.name}.`, reference.severity === 'CRITICAL' ? 'CRITICAL' : 'WARNING'],
+      'incident.severity_changed': ['Severidad de incidente modificada', `La severidad cambió de ${reference.oldSeverity || 'anterior'} a ${reference.newSeverity || 'actual'}.`, reference.newSeverity === 'CRITICAL' ? 'CRITICAL' : 'WARNING'],
+      'incident.resolved': ['Incidente resuelto', 'Un incidente operativo fue marcado como resuelto.', 'INFO'],
+      'vehicle.offline': ['Vehículo sin señal', 'Un vehículo dejó de reportar ubicación.', 'WARNING'],
+      'vehicle.online': ['Vehículo volvió a reportar', 'Un vehículo volvió a reportar ubicación.', 'INFO'],
+      'vehicle.checkpoint_reached': ['Vehículo en checkpoint', 'Un vehículo alcanzó un checkpoint operativo.', 'INFO'],
+      'vehicle.route_deviation': ['Desvío de ruta detectado', 'Un vehículo reportó un desvío respecto de la ruta asignada.', 'WARNING'],
+      'route.progress_reached': ['Progreso de ruta alcanzado', `Una ruta alcanzó el ${reference.currentPercent || 0}% de progreso.`, 'INFO'],
+    }[execution.trigger_type];
+    if (!content) return skip('UNSUPPORTED_TRIGGER', 'Trigger operativo no soportado.');
+    const audience = execution.action_type === 'NOTIFY_ADMINS' ? 'admins' : 'organization';
+    const inserted = await client.query(`
+      INSERT INTO internal_alerts (organization_id, event_id, automation_execution_id, idempotency_key, source_type, source_id, audience, severity, title, message)
+      VALUES ($1, $2, $3, $4, 'automation_operations', $5, $6, $7, $8, $9)
+      ON CONFLICT (organization_id, idempotency_key) DO NOTHING RETURNING id`, [execution.organization_id, execution.event_id, execution.id, `automation-alert:${execution.id}:${execution.action_type}`, execution.id, audience, content[2], content[0], content[1]]);
+    return { status: 'queued', alertCreated: Boolean(inserted.rows[0]), audience };
   }
   const staffResult = await client.query(`SELECT full_name FROM staff WHERE id = $1 AND event_id = $2 AND organization_id = $3 AND status = 'active' LIMIT 1`, [reference.staffId, execution.event_id, execution.organization_id]);
   const staffName = staffResult.rows[0]?.full_name || 'Staff';
@@ -204,7 +226,7 @@ const executeAutomationAction = async (execution) => {
     return executeCapacityAlert(execution);
   }
   if (['CREATE_INTERNAL_ALERT', 'NOTIFY_ADMINS'].includes(execution.action_type)
-    && ['CHECKPOINT_REACHED', 'STAFF_GPS_LOST'].includes(execution.trigger_type)) {
+    && ['CHECKPOINT_REACHED', 'STAFF_GPS_LOST', 'checkpoint.entered', 'staff.gps_lost', 'staff.gps_restored', 'incident.created', 'incident.severity_changed', 'incident.resolved', 'vehicle.offline', 'vehicle.online', 'vehicle.checkpoint_reached', 'vehicle.route_deviation', 'route.progress_reached'].includes(execution.trigger_type)) {
     return executeOperationalAlert(execution);
   }
   if (['CREATE_INTERNAL_ALERT', 'NOTIFY_ADMINS'].includes(execution.action_type)

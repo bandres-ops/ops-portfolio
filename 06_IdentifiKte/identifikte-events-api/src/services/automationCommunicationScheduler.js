@@ -8,6 +8,7 @@ const { reconcileVehicleOffline } = require('./vehicleTrackingService');
 const { reconcileVehicleOfflineAlerts } = require('./vehicleOfflineAlertService');
 const { reconcileVehicleRouteDeviations } = require('./routeDeviationService');
 const { reconcilePaymentAutomations } = require('./paymentAutomationService');
+const { reconcileOperationalAutomationEvents } = require('./operationalAutomationDispatchService');
 
 const reconcileCapacityAutomations = async () => {
   const events = await db.withGlobalTransaction(
@@ -125,6 +126,7 @@ const scheduleCommunicationAutomations = async () => {
   await reconcileVehicleOffline();
   await reconcileVehicleOfflineAlerts();
   await reconcileVehicleRouteDeviations();
+  await reconcileOperationalAutomationEvents();
   return payments;
 };
 

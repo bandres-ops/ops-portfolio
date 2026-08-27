@@ -90,7 +90,7 @@ const recordCheckpointTransition = async ({ organizationId, eventId, staffId, ch
     VALUES ($1, $2, 'CHECKPOINT_REACHED', $3, $4, $5, $6, $7, $8::jsonb)
     ON CONFLICT (organization_id, occurrence_key) DO NOTHING
     RETURNING id`, [organizationId, eventId, staffId, checkpoint.id, visitId, occurrenceKey, timestamp.toISOString(), JSON.stringify({ checkpointName: checkpoint.name })]);
-  await client.query(`
+  const routeEvents = await client.query(`
     INSERT INTO operational_events (organization_id, event_id, type, actor_staff_id, checkpoint_id, source_entity_id, occurrence_key, occurred_at, metadata)
     SELECT $1, $2, 'ROUTE_CHECKPOINT_REACHED', $3, $4, rc.route_id,
            'route:' || rc.route_id || ':checkpoint:' || rc.checkpoint_id || ':reached', $5,
@@ -98,7 +98,39 @@ const recordCheckpointTransition = async ({ organizationId, eventId, staffId, ch
       FROM route_checkpoints rc
       JOIN routes r ON r.id = rc.route_id AND r.organization_id = $1 AND r.event_id = $2 AND r.status IN ('ACTIVE', 'COMPLETED')
      WHERE rc.checkpoint_id = $4
-    ON CONFLICT (organization_id, occurrence_key) DO NOTHING`, [organizationId, eventId, staffId, String(checkpoint.id), timestamp.toISOString(), checkpoint.name]);
+     ON CONFLICT (organization_id, occurrence_key) DO NOTHING RETURNING id`, [organizationId, eventId, staffId, String(checkpoint.id), timestamp.toISOString(), checkpoint.name]);
+  const routeRows = routeEvents.rows[0]?.id ? await client.query(`
+    SELECT rc.route_id, rc.checkpoint_id, rc.sequence,
+           (cv.id IS NOT NULL) AS visited
+      FROM route_checkpoints rc
+      JOIN routes r ON r.id = rc.route_id AND r.organization_id = $1 AND r.event_id = $2 AND r.status IN ('ACTIVE', 'COMPLETED')
+      LEFT JOIN checkpoint_visits cv ON cv.event_id = $2 AND cv.organization_id = $1 AND cv.checkpoint_id = rc.checkpoint_id AND cv.exited_at IS NULL
+     WHERE rc.route_id IN (SELECT route_id FROM route_checkpoints WHERE checkpoint_id = $3)
+     ORDER BY rc.route_id, rc.sequence`, [organizationId, eventId, String(checkpoint.id)]) : { rows: [] };
+  const progressBefore = new Map();
+  for (const row of routeRows.rows) {
+    const route = progressBefore.get(row.route_id) || { total: 0, contiguous: 0, checkpoints: [] };
+    route.total += 1;
+    route.checkpoints.push({ sequence: Number(row.sequence), visited: Boolean(row.visited), checkpointId: String(row.checkpoint_id) });
+    progressBefore.set(row.route_id, route);
+  }
+  for (const route of progressBefore.values()) {
+    route.checkpoints.sort((a, b) => a.sequence - b.sequence);
+    while (route.checkpoints[route.contiguous]?.visited) route.contiguous += 1;
+    route.previousPercent = route.total ? Math.round((route.contiguous / route.total) * 100) : 0;
+  }
+  for (const [routeId, route] of progressBefore.entries()) {
+    const reachedCheckpoint = route.checkpoints.find((item) => item.checkpointId === String(checkpoint.id));
+    if (reachedCheckpoint) reachedCheckpoint.visited = true;
+    let contiguous = 0;
+    while (route.checkpoints[contiguous]?.visited) contiguous += 1;
+    const currentPercent = route.total ? Math.round((contiguous / route.total) * 100) : 0;
+    if (currentPercent <= route.previousPercent) continue;
+    await client.query(`
+      INSERT INTO operational_events (organization_id, event_id, type, actor_staff_id, source_entity_id, occurrence_key, occurred_at, metadata)
+      VALUES ($1, $2, 'ROUTE_PROGRESS_UPDATED', $3, $4, $5, $6, $7::jsonb)
+      ON CONFLICT (organization_id, occurrence_key) DO NOTHING`, [organizationId, eventId, staffId, routeId, `route-progress:${routeId}:${visitId}`, timestamp.toISOString(), JSON.stringify({ routeId, previousPercent: route.previousPercent, currentPercent, progressOccurrenceId: visitId })]);
+  }
   const executions = await emitAutomationTriggerInTransaction({
     client, organizationId, eventId, triggerType: 'CHECKPOINT_REACHED', checkpointId: String(checkpoint.id),
     triggerReference: checkpointReference({ visitId, staffId, checkpointId: checkpoint.id, checkpointName: checkpoint.name, enteredAt: timestamp.toISOString() }),

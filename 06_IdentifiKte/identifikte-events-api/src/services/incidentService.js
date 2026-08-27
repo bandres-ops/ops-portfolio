@@ -165,8 +165,11 @@ const updateIncident = async ({ organizationId, eventId, incidentId, actorId, in
   if (!current) throw new AppError('Incidente no encontrado.', 404, 'NOT_FOUND');
   const hasAssignment = Object.prototype.hasOwnProperty.call(input, 'assignedStaffId');
   const hasStatus = Object.prototype.hasOwnProperty.call(input, 'status');
+  const hasSeverity = Object.prototype.hasOwnProperty.call(input, 'severity');
   const nextStatus = hasStatus ? String(input.status).toUpperCase() : current.status;
+  const nextSeverity = hasSeverity ? String(input.severity).toUpperCase() : current.severity;
   if (!INCIDENT_STATUSES.includes(nextStatus)) throw new AppError('Estado de incidente no válido.', 400, 'INVALID_INCIDENT_STATUS');
+  if (hasSeverity) assertEnum(nextSeverity, INCIDENT_SEVERITIES, 'INVALID_INCIDENT_SEVERITY', 'Severidad');
   if (current.status !== nextStatus && !VALID_TRANSITIONS[current.status].includes(nextStatus)) throw new AppError('Transición de estado no permitida.', 409, 'INVALID_INCIDENT_TRANSITION');
   if (['RESOLVED', 'CANCELLED'].includes(current.status) && (hasAssignment || hasStatus || Object.keys(input).some((key) => ['type', 'severity', 'title', 'description', 'latitude', 'longitude'].includes(key)))) {
     throw new AppError('Un incidente cerrado es de solo lectura.', 409, 'INCIDENT_CLOSED');
@@ -186,12 +189,13 @@ const updateIncident = async ({ organizationId, eventId, incidentId, actorId, in
     UPDATE incidents
        SET assigned_staff_id = $1,
            status = $2,
+           severity = $5,
            resolved_at = CASE WHEN $2 = 'RESOLVED' THEN COALESCE(resolved_at, NOW()) ELSE resolved_at END,
            cancelled_at = CASE WHEN $2 = 'CANCELLED' THEN COALESCE(cancelled_at, NOW()) ELSE cancelled_at END,
            resolution_notes = $3,
            cancel_reason = $4,
            updated_at = NOW()
-     WHERE id = $5 AND organization_id = $6 AND event_id = $7`, [assignedStaffId, nextStatus, resolutionNotes, cancelReason, incidentId, organizationId, eventId]);
+     WHERE id = $6 AND organization_id = $7 AND event_id = $8`, [assignedStaffId, nextStatus, resolutionNotes, cancelReason, nextSeverity, incidentId, organizationId, eventId]);
   if (hasAssignment && assignedStaffId !== current.assigned_staff_id) await writeOperationalEvent(client, { organizationId, eventId, incidentId, type: 'INCIDENT_ASSIGNED', actorId, metadata: { assignedStaffId } });
   if (hasStatus && nextStatus !== current.status) {
     const eventType = nextStatus === 'RESOLVED'
@@ -202,6 +206,7 @@ const updateIncident = async ({ organizationId, eventId, incidentId, actorId, in
     await writeOperationalEvent(client, { organizationId, eventId, incidentId, type: eventType, actorId, metadata: { status: nextStatus } });
     if (nextStatus === 'RESOLVED') await client.query(`UPDATE internal_alerts SET status = 'RESOLVED', resolved_at = COALESCE(resolved_at, NOW()) WHERE organization_id = $1 AND event_id = $2 AND source_type = 'incident' AND source_id = $3 AND status IN ('OPEN', 'ACKNOWLEDGED')`, [organizationId, eventId, incidentId]);
   }
+  if (hasSeverity && nextSeverity !== current.severity) await writeOperationalEvent(client, { organizationId, eventId, incidentId, type: 'INCIDENT_SEVERITY_CHANGED', actorId, metadata: { oldSeverity: current.severity, newSeverity: nextSeverity } });
   return getIncidentRow(client, organizationId, eventId, incidentId);
 });
 

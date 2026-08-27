@@ -3,7 +3,7 @@ const { scheduleExecution } = require('./automationService');
 const { logger } = require('../config/logger');
 const { hasFeature } = require('./billing/featureEntitlementService');
 
-const emitAutomationTriggerInTransaction = async ({ client, organizationId, eventId, triggerType, triggerReference, scheduledFor = new Date(), checkpointId = null }) => {
+const emitAutomationTriggerInTransaction = async ({ client, organizationId, eventId, triggerType, triggerReference, scheduledFor = new Date(), checkpointId = null, idempotencyKey = null, routeProgress = null }) => {
     if (!await hasFeature(organizationId, eventId, 'AUTOMATIONS', client)) return [];
     if (triggerType === 'CHECKPOINT_REACHED' && !await hasFeature(organizationId, eventId, 'CHECKPOINTS', client)) return [];
     if (triggerType === 'STAFF_GPS_LOST' && !await hasFeature(organizationId, eventId, 'GPS_TRACKING', client)) return [];
@@ -30,13 +30,17 @@ const emitAutomationTriggerInTransaction = async ({ client, organizationId, even
     const executions = [];
     for (const rule of rules.rows) {
       if (triggerType === 'REFUND_OR_CHARGEBACK' && !rule.trigger_config?.transitions?.includes(paymentTransition)) continue;
+      if (triggerType === 'route.progress_reached') {
+        const threshold = Number(rule.trigger_config?.thresholdPercent);
+        if (!routeProgress || !Number.isFinite(threshold) || routeProgress.previousPercent >= threshold || routeProgress.currentPercent < threshold) continue;
+      }
       const execution = await scheduleExecution({
         organizationId,
         eventId,
         ruleId: rule.id,
         triggerType,
         triggerReference,
-        idempotencyKey: `${rule.id}:${triggerReference}`,
+        idempotencyKey: idempotencyKey ? `${idempotencyKey}:${rule.id}` : `${rule.id}:${triggerReference}`,
         scheduledFor,
         client,
       });

@@ -38,6 +38,17 @@ const validateConfig = (definition, config, field) => {
       throw new AppError(`${key} no tiene valores permitidos`, 400, 'INVALID_RULE_CONFIG');
     }
   }
+  const allowedKeys = new Set([
+    ...(definition.configSchema.required || []),
+    ...Object.keys(definition.configSchema.allowedValues || {}),
+    ...(definition.configSchema.positiveInteger || []),
+    ...(definition.configSchema.percentage || []),
+    ...(definition.configSchema.string || []),
+    ...(Object.keys(definition.configSchema.arrayAllowedValues || {})),
+  ]);
+  if (definition.configSchema.allowedKeys && Object.keys(value).some((key) => !allowedKeys.has(key))) {
+    throw new AppError(`${field} contiene campos no permitidos`, 400, 'INVALID_RULE_CONFIG');
+  }
   return value;
 };
 

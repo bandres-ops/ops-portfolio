@@ -1,0 +1,20 @@
+const METRIC_UNITS = Object.freeze({ SECONDS: 'seconds', MINUTES: 'minutes', PERCENTAGE: 'percentage', COUNT: 'count', RATIO: 'ratio', TIMESTAMP: 'timestamp', DISTANCE: 'distance' });
+const METRIC_DEFINITIONS = Object.freeze([
+  { key: 'staff.online_time', version: 'v1', entityType: 'staff', unit: METRIC_UNITS.SECONDS, aggregation: 'sum', source: 'staff_presence_state transitions/intervals', description: 'Tiempo de intersección entre intervalos ONLINE y la ventana operacional.' },
+  { key: 'staff.availability', version: 'v1', entityType: 'staff', unit: METRIC_UNITS.RATIO, aggregation: 'ratio', source: 'staff_presence_state + event_staff assignment window', description: 'online_seconds dividido por el tiempo operacional esperado del staff.' },
+  { key: 'staff.gps_uptime', version: 'v1', entityType: 'staff', unit: METRIC_UNITS.RATIO, aggregation: 'ratio', source: 'canonical GPS availability/loss facts', description: 'Tiempo GPS disponible dividido por el tiempo en que GPS era esperado.' },
+  { key: 'staff.gps_loss_events', version: 'v1', entityType: 'staff', unit: METRIC_UNITS.COUNT, aggregation: 'count_distinct_occurrences', source: 'canonical GPS lost transitions', description: 'Episodios de pérdida GPS, no heartbeats faltantes.' },
+  { key: 'checkpoint.arrival_delay', version: 'v1', entityType: 'checkpoint', unit: METRIC_UNITS.SECONDS, aggregation: 'per_occurrence', source: 'checkpoint reached fact + planned timestamp', description: 'actual_reached_at menos planned_at; puede ser negativo.' },
+  { key: 'checkpoint.punctuality', version: 'v1', entityType: 'checkpoint', unit: METRIC_UNITS.RATIO, aggregation: 'ratio', source: 'checkpoint reached fact + centralized tolerance', description: 'Llegadas EARLY/ON_TIME/LATE con tolerancia central.' },
+  { key: 'route.progress', version: 'v1', entityType: 'route', unit: METRIC_UNITS.RATIO, aggregation: 'ratio', source: 'canonical route checkpoint completion', description: 'checkpoints requeridos completados dividido por checkpoints requeridos.' },
+  { key: 'route.completion', version: 'v1', entityType: 'route', unit: METRIC_UNITS.TIMESTAMP, aggregation: 'canonical_state', source: 'route lifecycle/progress facts', description: 'Usa el estado canónico de ruta, no una segunda regla.' },
+  { key: 'incident.count', version: 'v1', entityType: 'incident', unit: METRIC_UNITS.COUNT, aggregation: 'count', source: 'incidents created in event window', description: 'Incidentes creados para el evento dentro de la ventana.' },
+  { key: 'incident.resolution_time', version: 'v1', entityType: 'incident', unit: METRIC_UNITS.SECONDS, aggregation: 'average/median/p90', source: 'incidents.created_at → resolved_at', description: 'Solo incidentes resueltos; abiertos no reciben duración inventada.' },
+  { key: 'vehicle.uptime', version: 'v1', entityType: 'vehicle', unit: METRIC_UNITS.RATIO, aggregation: 'ratio', source: 'canonical vehicle tracking state transitions', description: 'Tiempo LIVE dividido por el tiempo operacional esperado del vehículo.' },
+  { key: 'vehicle.offline_time', version: 'v1', entityType: 'vehicle', unit: METRIC_UNITS.SECONDS, aggregation: 'sum', source: 'canonical vehicle offline intervals', description: 'Duración de episodios OFFLINE dentro de la ventana.' },
+  { key: 'vehicle.route_deviations', version: 'v1', entityType: 'vehicle', unit: METRIC_UNITS.COUNT, aggregation: 'count_distinct_occurrences', source: 'canonical route deviation occurrences', description: 'Episodios canónicos de desvío, no puntos GPS fuera de ruta.' },
+]);
+const getMetricDefinition = (key, version = 'v1') => METRIC_DEFINITIONS.find((metric) => metric.key === key && metric.version === version) || null;
+const listMetricDefinitions = () => METRIC_DEFINITIONS.map((metric) => ({ ...metric }));
+const requireMetricDefinition = (key, version = 'v1') => { const definition = getMetricDefinition(key, version); if (!definition) throw new Error(`Unknown operational metric: ${key}@${version}`); return definition; };
+module.exports = { METRIC_UNITS, METRIC_DEFINITIONS, getMetricDefinition, listMetricDefinitions, requireMetricDefinition };

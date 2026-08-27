@@ -1,0 +1,13 @@
+const toMs = (value) => value instanceof Date ? value.getTime() : new Date(value).getTime();
+const normalizeInterval = ([start, end]) => { const startMs = toMs(start); const endMs = toMs(end); return Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs ? [startMs, endMs] : null; };
+const mergeIntervals = (intervals = []) => intervals.map(normalizeInterval).filter(Boolean).sort((a, b) => a[0] - b[0]).reduce((merged, current) => { const previous = merged[merged.length - 1]; if (!previous || current[0] > previous[1]) merged.push([...current]); else previous[1] = Math.max(previous[1], current[1]); return merged; }, []);
+const intersectIntervals = (intervals = [], window) => { const bounded = normalizeInterval(window); if (!bounded) return []; return mergeIntervals(intervals).map(([start, end]) => [Math.max(start, bounded[0]), Math.min(end, bounded[1])]).filter(([start, end]) => end > start); };
+const durationSeconds = (intervals = []) => mergeIntervals(intervals).reduce((sum, [start, end]) => sum + (end - start) / 1000, 0);
+const boundedRatio = (numerator, denominator) => Number.isFinite(numerator) && Number.isFinite(denominator) && denominator > 0 ? Math.min(1, Math.max(0, numerator / denominator)) : null;
+const classifyCheckpoint = ({ actualAt, plannedAt, toleranceSeconds = 300 }) => { if (!actualAt) return 'NOT_REACHED'; if (!plannedAt) return 'NO_SCHEDULE'; const delay = (toMs(actualAt) - toMs(plannedAt)) / 1000; if (delay < -Math.abs(toleranceSeconds)) return 'EARLY'; if (delay > Math.abs(toleranceSeconds)) return 'LATE'; return 'ON_TIME'; };
+const checkpointDelaySeconds = ({ actualAt, plannedAt }) => actualAt && plannedAt ? (toMs(actualAt) - toMs(plannedAt)) / 1000 : null;
+const routeProgress = ({ completedRequired = 0, totalRequired = 0 }) => boundedRatio(completedRequired, totalRequired);
+const resolutionSeconds = ({ createdAt, resolvedAt }) => createdAt && resolvedAt && toMs(resolvedAt) >= toMs(createdAt) ? (toMs(resolvedAt) - toMs(createdAt)) / 1000 : null;
+const average = (values = []) => { const valid = values.filter(Number.isFinite); return valid.length ? valid.reduce((sum, value) => sum + value, 0) / valid.length : null; };
+const median = (values = []) => { const valid = values.filter(Number.isFinite).sort((a, b) => a - b); if (!valid.length) return null; const middle = Math.floor(valid.length / 2); return valid.length % 2 ? valid[middle] : (valid[middle - 1] + valid[middle]) / 2; };
+module.exports = { mergeIntervals, intersectIntervals, durationSeconds, boundedRatio, classifyCheckpoint, checkpointDelaySeconds, routeProgress, resolutionSeconds, average, median };

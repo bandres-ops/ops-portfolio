@@ -7,6 +7,7 @@ const { listDelayCapabilities } = require('../services/automationDelays');
 const { listRecipientCatalog } = require('../services/automationRecipients');
 const { listOrganizationAutomationPresets } = require('../services/organizationAutomationPresets');
 const { hasFeature } = require('../services/billing/featureEntitlementService');
+const { listOrganizationOverlapWarnings } = require('../services/automationOverlapService');
 const { listRules, createRule, updateRule, deleteRule, listExecutions } = require('../services/automationService');
 
 const getOrganizationId = (req) => tenantStore.getStore()?.organizationId || req.user?.organizationId || null;
@@ -66,9 +67,21 @@ const getOrganizationAutomations = async (req, res, next) => {
         if (!featureCache.has(feature)) featureCache.set(feature, await hasFeature(organizationId, null, feature, client));
         return featureCache.get(feature);
       };
-      return { rules, presets: await listOrganizationAutomationPresets({ hasFeature: featureEnabled }) };
+      const overlapWarnings = await listOrganizationOverlapWarnings(client, { organizationId });
+      return { rules, presets: await listOrganizationAutomationPresets({ hasFeature: featureEnabled }), overlapWarnings };
     });
     res.json({ success: true, data: { ...data, triggers: listTriggerCatalog(), actions: listActionCatalog(), recipientTypes: listRecipientCatalog(), conditionCapabilities: listConditionCapabilities(), delayCapabilities: listDelayCapabilities() } });
+  } catch (error) { next(error); }
+};
+
+const getOrganizationAutomationHistory = async (req, res, next) => {
+  try {
+    const organizationId = requireOrganizationContext(req);
+    const data = await db.withTenantTransaction(organizationId, (client) => listExecutions({
+      organizationId, scope: 'ORGANIZATION', ruleId: req.query.ruleId || null, eventFilterId: req.query.eventId || null,
+      status: req.query.status || null, page: req.query.page, limit: req.query.limit, client,
+    }));
+    res.json({ success: true, data });
   } catch (error) { next(error); }
 };
 
@@ -120,4 +133,4 @@ const getOrganizationAutomationExecutions = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
-module.exports = { getAutomations, postAutomation, patchAutomation, removeAutomation, getAutomationExecutions, getOrganizationAutomations, getOrganizationAutomationMembers, postOrganizationAutomation, patchOrganizationAutomation, removeOrganizationAutomation, getOrganizationAutomationExecutions };
+module.exports = { getAutomations, postAutomation, patchAutomation, removeAutomation, getAutomationExecutions, getOrganizationAutomations, getOrganizationAutomationHistory, getOrganizationAutomationMembers, postOrganizationAutomation, patchOrganizationAutomation, removeOrganizationAutomation, getOrganizationAutomationExecutions };

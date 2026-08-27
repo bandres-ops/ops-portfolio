@@ -42,6 +42,9 @@ const toExecution = (row) => ({
   automationRuleId: row.automation_rule_id,
   eventId: row.event_id,
   sourceEventId: row.event_id,
+  ruleName: row.rule_name || row.rule_snapshot?.name || null,
+  eventName: row.event_name || row.event_snapshot?.name || null,
+  eventStatus: row.event_status || null,
   scope: row.rule_snapshot?.scope || null,
   triggerType: row.trigger_type,
   triggerReference: row.trigger_reference,
@@ -291,22 +294,27 @@ const deleteRule = async ({ organizationId, eventId = null, scope = RULE_SCOPES.
   );
 };
 
-const listExecutions = async ({ organizationId, eventId = null, scope = RULE_SCOPES.EVENT, ruleId, status, page = 1, limit = 50, client }) => {
+const listExecutions = async ({ organizationId, eventId = null, eventFilterId = null, scope = RULE_SCOPES.EVENT, ruleId, status, page = 1, limit = 50, client }) => {
   const executor = getExecutor(client);
   if (scope === RULE_SCOPES.EVENT) await assertEventBelongsToOrganization(executor, eventId, organizationId);
   const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 100);
   const safePage = Math.max(Number(page) || 1, 1);
   const params = [organizationId];
-  const filters = ['organization_id = $1', scope === RULE_SCOPES.EVENT ? 'event_id = $2' : 'automation_rule_id IN (SELECT id FROM automation_rules WHERE organization_id = $1 AND scope = \'ORGANIZATION\')'];
+  const filters = ['x.organization_id = $1', scope === RULE_SCOPES.EVENT ? 'x.event_id = $2' : "x.automation_rule_id IN (SELECT id FROM automation_rules WHERE organization_id = $1 AND scope = 'ORGANIZATION')"];
   if (scope === RULE_SCOPES.EVENT) params.push(eventId);
-  if (ruleId) { params.push(ruleId); filters.push(`automation_rule_id = $${params.length}`); }
-  if (status) { params.push(status); filters.push(`status = $${params.length}`); }
-  params.push(safeLimit, (safePage - 1) * safeLimit);
+  if (eventFilterId) { params.push(eventFilterId); filters.push(`x.event_id = $${params.length}`); }
+  if (ruleId) { params.push(ruleId); filters.push(`x.automation_rule_id = $${params.length}`); }
+  if (status) { params.push(status); filters.push(`x.status = $${params.length}`); }
+  params.push(safeLimit + 1, (safePage - 1) * safeLimit);
   const result = await executor.query(
-    `SELECT * FROM automation_executions WHERE ${filters.join(' AND ')} ORDER BY created_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    `SELECT x.*, r.name AS rule_name, ev.name AS event_name, ev.status AS event_status
+       FROM automation_executions x
+       JOIN automation_rules r ON r.id = x.automation_rule_id AND r.organization_id = x.organization_id
+       LEFT JOIN events_base ev ON ev.id = x.event_id AND ev.organization_id = x.organization_id
+      WHERE ${filters.join(' AND ')} ORDER BY x.created_at DESC, x.id DESC LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params
   );
-  return { items: result.rows.map(toExecution), page: safePage, limit: safeLimit };
+  return { items: result.rows.slice(0, safeLimit).map(toExecution), page: safePage, limit: safeLimit, hasMore: result.rows.length > safeLimit };
 };
 
 const scheduleExecution = async ({ organizationId, eventId, ruleId, triggerType, triggerReference, idempotencyKey, scheduledFor = new Date(), correlationId = null, causationId = null, rootOccurrenceId = null, automationDepth = 0, client }) => {

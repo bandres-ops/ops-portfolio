@@ -86,6 +86,7 @@ const { getOperationalTimeline } = require('../controllers/operationalTimelineCo
 const { getAlerts, getAlertById, acknowledgeAlert, resolveAlert, assignAlert } = require('../controllers/alertCenterController');
 const { getRoutes, getRoute, postRoute, patchRoute, activateRoute, completeRoute, cancelRoute, assignStaff, unassignStaff } = require('../controllers/routeController');
 const { getVehicles, getVehicle, getVehiclePositions, getVehicleHistory, getVehicleStops, createVehicle, updateVehicle } = require('../controllers/vehicleController');
+const { getVehicleOfflineAlertRule, saveVehicleOfflineAlertRule } = require('../controllers/vehicleOfflineAlertController');
 
 router.use('/:eventId', requireAuth, requireEventAccess);
 
@@ -104,6 +105,8 @@ router.post('/:eventId/operations/routes/:routeId/complete', requireRole('owner'
 router.post('/:eventId/operations/routes/:routeId/cancel', requireRole('owner', 'admin'), checkPlanFeature('LIVE_OPERATIONS'), auditAction({ action: 'route.cancelled', entity: 'route', getEntityId: (req) => req.params.routeId, getEventId: (req) => req.params.eventId }), cancelRoute);
 router.post('/:eventId/operations/routes/:routeId/staff/:staffId', requireRole('owner', 'admin'), checkPlanFeature('LIVE_OPERATIONS'), auditAction({ action: 'route.staff_assigned', entity: 'route_staff_assignment', getEntityId: (req) => req.params.staffId, getEventId: (req) => req.params.eventId }), assignStaff);
 router.delete('/:eventId/operations/routes/:routeId/staff/:staffId', requireRole('owner', 'admin'), checkPlanFeature('LIVE_OPERATIONS'), auditAction({ action: 'route.staff_unassigned', entity: 'route_staff_assignment', getEntityId: (req) => req.params.staffId, getEventId: (req) => req.params.eventId }), unassignStaff);
+router.get('/:eventId/operations/vehicles/alerts/offline', checkPlanFeature('LIVE_OPERATIONS'), checkPlanFeature('VEHICLE_TRACKING'), getVehicleOfflineAlertRule);
+router.put('/:eventId/operations/vehicles/alerts/offline', requireRole('owner', 'admin'), checkPlanFeature('LIVE_OPERATIONS'), checkPlanFeature('VEHICLE_TRACKING'), auditAction({ action: 'vehicle.offline_alert_rule.updated', entity: 'vehicle_alert_rule', getEventId: (req) => req.params.eventId }), saveVehicleOfflineAlertRule);
 router.get('/:eventId/operations/vehicles', checkPlanFeature('LIVE_OPERATIONS'), checkPlanFeature('VEHICLE_TRACKING'), getVehicles);
 router.get('/:eventId/operations/vehicles/positions', requirePermission(PERMISSIONS.LOCATION_READ), checkPlanFeature('LIVE_OPERATIONS'), checkPlanFeature('VEHICLE_TRACKING'), checkPlanFeature('GPS_TRACKING'), getVehiclePositions);
 router.get('/:eventId/operations/vehicles/:vehicleId/history', requirePermission(PERMISSIONS.LOCATION_READ), checkPlanFeature('LIVE_OPERATIONS'), checkPlanFeature('VEHICLE_TRACKING'), checkPlanFeature('GPS_TRACKING'), getVehicleHistory);

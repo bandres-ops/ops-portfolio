@@ -3,7 +3,7 @@ const { AppError } = require('../middleware/errorHandler');
 
 const STATUSES = Object.freeze(['OPEN', 'ACKNOWLEDGED', 'RESOLVED']);
 const SEVERITIES = Object.freeze(['INFO', 'WARNING', 'CRITICAL']);
-const SOURCE_TYPES = Object.freeze(['incident', 'automation_capacity', 'automation_operations', 'automation_payments', 'gps', 'capacity', 'checkpoint', 'system']);
+const SOURCE_TYPES = Object.freeze(['incident', 'automation_capacity', 'automation_operations', 'automation_payments', 'gps', 'capacity', 'checkpoint', 'system', 'vehicle']);
 const STATUS_RANK = Object.freeze({ OPEN: 0, ACKNOWLEDGED: 1, RESOLVED: 2 });
 const SEVERITY_RANK = Object.freeze({ CRITICAL: 0, WARNING: 1, INFO: 2 });
 
@@ -45,19 +45,30 @@ const alertSelect = `
          i.id AS incident_id, i.title AS incident_title, i.type AS incident_type,
          i.latitude AS incident_latitude, i.longitude AS incident_longitude,
          ae.trigger_type AS automation_trigger_type, ae.trigger_reference
+         ,v.name AS vehicle_name, v.type AS vehicle_type, v.identifier AS vehicle_identifier,
+         v.route_id AS vehicle_route_id, r.name AS vehicle_route_name,
+         ia.metadata AS alert_metadata
     FROM internal_alerts ia
     LEFT JOIN staff assigned ON assigned.id = ia.assigned_staff_id AND assigned.organization_id = ia.organization_id
     LEFT JOIN users ack_user ON ack_user.id = ia.acknowledged_by AND ack_user.organization_id = ia.organization_id
     LEFT JOIN users resolve_user ON resolve_user.id = ia.resolved_by AND resolve_user.organization_id = ia.organization_id
     LEFT JOIN incidents i ON ia.source_type = 'incident' AND i.id::text = ia.source_id AND i.organization_id = ia.organization_id AND i.event_id = ia.event_id
-    LEFT JOIN automation_executions ae ON ae.id::text = ia.source_id AND ae.organization_id = ia.organization_id AND ae.event_id = ia.event_id`;
+    LEFT JOIN automation_executions ae ON ae.id::text = ia.source_id AND ae.organization_id = ia.organization_id AND ae.event_id = ia.event_id
+    LEFT JOIN vehicles v ON ia.source_type = 'vehicle' AND v.id::text = ia.source_id AND v.organization_id = ia.organization_id AND v.event_id = ia.event_id
+    LEFT JOIN routes r ON r.id = v.route_id AND r.organization_id = v.organization_id AND r.event_id = v.event_id`;
+
 
 const serializeAlert = (row) => {
   let triggerReference = {};
   try { triggerReference = JSON.parse(row.trigger_reference || '{}'); } catch { /* legacy/non-json references stay private */ }
   const sourceType = normalizeSource(row.source_type);
   const systemType = sourceType === 'system' ? String(row.source_id || '').split(':')[0] || null : null;
-  const entityRef = row.incident_id ? { type: 'incident', id: row.incident_id, title: row.incident_title } : null;
+  let vehicleMetadata = {};
+  if (sourceType === 'vehicle' && row.alert_metadata) {
+    try { vehicleMetadata = typeof row.alert_metadata === 'object' ? row.alert_metadata : JSON.parse(row.alert_metadata); } catch { vehicleMetadata = {}; }
+  }
+  const entityRef = row.incident_id ? { type: 'incident', id: row.incident_id, title: row.incident_title }
+    : row.vehicle_name ? { type: 'vehicle', id: row.source_id, name: row.vehicle_name, typeName: row.vehicle_type, identifier: row.vehicle_identifier, route: row.vehicle_route_id ? { id: row.vehicle_route_id, name: row.vehicle_route_name } : null } : null;
   const mapTarget = row.incident_id && row.incident_latitude != null
     ? { type: 'incident', id: row.incident_id, latitude: Number(row.incident_latitude), longitude: Number(row.incident_longitude) }
     : null;
@@ -83,6 +94,8 @@ const serializeAlert = (row) => {
     mapTarget,
     subjectStaffId: sourceType === 'gps' ? triggerReference.staffId || null : null,
     triggerType: row.automation_trigger_type || null,
+    vehicle: row.vehicle_name ? { id: row.source_id, name: row.vehicle_name, type: row.vehicle_type, identifier: row.vehicle_identifier, route: row.vehicle_route_id ? { id: row.vehicle_route_id, name: row.vehicle_route_name } : null } : null,
+    vehicleOffline: row.vehicle_name && vehicleMetadata.ruleType === 'VEHICLE_OFFLINE' ? { offlineSince: vehicleMetadata.offlineSince || null, thresholdMinutes: Number(vehicleMetadata.thresholdMinutes || 0) || null, occurrenceId: vehicleMetadata.occurrenceId || null } : null,
   };
 };
 

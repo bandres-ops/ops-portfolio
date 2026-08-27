@@ -21,7 +21,7 @@ const writeOperationalEvent = async (client, { organizationId, eventId, vehicleI
   return result.rows[0]?.id || null;
 };
 
-const upsertState = async (client, values) => client.query(`INSERT INTO vehicle_tracking_state (vehicle_id,organization_id,event_id,tracker_staff_id,tracking_status,movement_status,last_location_at,anchor_lat,anchor_lng,movement_since,active_stop_id,updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,NOW()) ON CONFLICT (vehicle_id) DO UPDATE SET tracker_staff_id=EXCLUDED.tracker_staff_id,tracking_status=EXCLUDED.tracking_status,movement_status=EXCLUDED.movement_status,last_location_at=EXCLUDED.last_location_at,anchor_lat=EXCLUDED.anchor_lat,anchor_lng=EXCLUDED.anchor_lng,movement_since=EXCLUDED.movement_since,active_stop_id=EXCLUDED.active_stop_id,updated_at=NOW()`, values);
+const upsertState = async (client, values) => client.query(`INSERT INTO vehicle_tracking_state (vehicle_id,organization_id,event_id,tracker_staff_id,tracking_status,movement_status,last_location_at,anchor_lat,anchor_lng,movement_since,active_stop_id,offline_since,offline_occurrence_id,updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NOW()) ON CONFLICT (vehicle_id) DO UPDATE SET tracker_staff_id=EXCLUDED.tracker_staff_id,tracking_status=EXCLUDED.tracking_status,movement_status=EXCLUDED.movement_status,last_location_at=EXCLUDED.last_location_at,anchor_lat=EXCLUDED.anchor_lat,anchor_lng=EXCLUDED.anchor_lng,movement_since=EXCLUDED.movement_since,active_stop_id=EXCLUDED.active_stop_id,offline_since=EXCLUDED.offline_since,offline_occurrence_id=EXCLUDED.offline_occurrence_id,updated_at=NOW()`, values);
 
 async function processVehicleLocation({ organizationId, eventId, staffId }) {
   const emitted = await db.withTenantTransaction(organizationId, async (client) => {
@@ -44,7 +44,7 @@ async function processVehicleLocation({ organizationId, eventId, staffId }) {
       let movementSince = state?.movement_since || null;
       let activeStopId = state?.active_stop_id || null;
       const transitionEvents = [];
-      if (state?.tracking_status === 'OFFLINE') transitionEvents.push({ type: 'VEHICLE_ONLINE', at: new Date(latest.timestamp) });
+      if (state?.tracking_status === 'OFFLINE') transitionEvents.push({ type: 'VEHICLE_ONLINE', at: new Date(latest.timestamp), metadata: { offlineOccurrenceId: state.offline_occurrence_id || null } });
       if (previousMovement === 'STOPPED' && distanceMeters(latestPoint, { lat: state.anchor_lat, lng: state.anchor_lng }) > RESUME_RADIUS_METERS) {
         movement = 'MOVING';
         movementSince = latest.timestamp;
@@ -63,9 +63,9 @@ async function processVehicleLocation({ organizationId, eventId, staffId }) {
         movement = 'MOVING';
         movementSince = latest.timestamp;
       }
-      await upsertState(client, [vehicle.id, organizationId, eventId, staffId, 'LIVE', movement, latest.timestamp, latest.latitude, latest.longitude, movementSince, activeStopId]);
+      await upsertState(client, [vehicle.id, organizationId, eventId, staffId, 'LIVE', movement, latest.timestamp, latest.latitude, latest.longitude, movementSince, activeStopId, null, null]);
       for (const event of transitionEvents) {
-        const id = await writeOperationalEvent(client, { organizationId, eventId, vehicleId: vehicle.id, type: event.type, occurredAt: event.at, metadata: { movement } });
+        const id = await writeOperationalEvent(client, { organizationId, eventId, vehicleId: vehicle.id, type: event.type, occurredAt: event.at, metadata: { movement, ...(event.metadata || {}) } });
         if (id) emitted.push({ id, eventId, vehicleId: vehicle.id, type: event.type });
       }
     }
@@ -80,7 +80,7 @@ async function reconcileVehicleOffline() {
     const candidates = (await client.query(`SELECT v.id, v.organization_id, v.event_id, s.last_location_at, s.tracker_staff_id FROM vehicle_tracking_state s JOIN vehicles v ON v.id=s.vehicle_id AND v.organization_id=s.organization_id AND v.event_id=s.event_id JOIN events_base e ON e.id=v.event_id WHERE v.status='ACTIVE' AND v.archived_at IS NULL AND v.tracker_mode='STAFF_PHONE' AND s.tracking_status='LIVE' AND e.status NOT IN ('finished','cancelled','archived') AND s.last_location_at < NOW() - INTERVAL '2 minutes' FOR UPDATE OF s`).catch(() => ({ rows: [] }))).rows;
     const events = [];
     for (const row of candidates) {
-      await client.query(`UPDATE vehicle_tracking_state SET tracking_status='OFFLINE', movement_status='UNKNOWN', active_stop_id=NULL, updated_at=NOW() WHERE vehicle_id=$1 AND tracking_status='LIVE'`, [row.id]);
+      await client.query(`UPDATE vehicle_tracking_state SET tracking_status='OFFLINE', movement_status='UNKNOWN', active_stop_id=NULL, offline_since=COALESCE(offline_since, NOW()), offline_occurrence_id=COALESCE(offline_occurrence_id, gen_random_uuid()), updated_at=NOW() WHERE vehicle_id=$1 AND tracking_status='LIVE'`, [row.id]);
       await client.query('UPDATE vehicle_stops SET ended_at=$1 WHERE vehicle_id=$2 AND ended_at IS NULL', [row.last_location_at, row.id]);
       const id = await writeOperationalEvent(client, { organizationId: row.organization_id, eventId: row.event_id, vehicleId: row.id, type: 'VEHICLE_OFFLINE', occurredAt: new Date(), metadata: {} });
       if (id) events.push({ id, eventId: row.event_id, vehicleId: row.id, type: 'VEHICLE_OFFLINE' });

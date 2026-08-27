@@ -245,3 +245,29 @@ El Command Center reutiliza la capa Leaflet existente: el marcador de vehículo 
 la última posición conocida cuando queda offline y la marca como no-live; no se inventan
 coordenadas ni se crea otro mapa. Los cambios de tracking y movimiento se publican por
 la room Socket.IO del evento y el polling existente funciona como catch-up.
+
+## Vehicle Offline Alerts
+
+Las alertas de vehículo reutilizan `vehicle_tracking_state`: primero debe existir una
+ocurrencia real `OFFLINE` con `offline_since` y `offline_occurrence_id`; recién cuando
+supera la regla configurada se crea una alerta en `internal_alerts` con
+`source_type=vehicle`. La configuración es event-scoped en
+`vehicle_route_alert_rules`, tiene una única regla `VEHICLE_OFFLINE` por evento, está
+apagada por defecto y acepta únicamente 5, 10, 15, 30 o 60 minutos. La severidad puede
+ser `WARNING` o `CRITICAL`.
+
+El reconciliador durable existente consulta solo eventos operativos, vehículos activos,
+reglas habilitadas y estados offline cuya condición `NOW() - offline_since` se cumplió.
+La clave `vehicle-offline-alert:<vehicleId>:<occurrenceId>` evita duplicados y también
+evita un loop si un administrador resuelve manualmente la alerta mientras la misma
+ocurrencia continúa. Cuando el vehículo vuelve a `LIVE`, cambia de tracker, deja de estar
+activo o termina el evento, se resuelve únicamente la alerta Vehicle Offline asociada.
+Una nueva ocurrencia offline obtiene una nueva alerta.
+
+Alert Center sigue siendo la fuente única; no existe una tabla separada de alertas de
+vehículos. Los DTOs exponen únicamente nombre, ruta, umbral y fecha de inicio offline,
+nunca coordenadas, teléfonos, PII o detalles internos. La configuración y el lifecycle
+requieren `LIVE_OPERATIONS`, `VEHICLE_TRACKING` y el RBAC existente. No se envían emails,
+SMS ni se agregan triggers de Automations V2. La UI de configuración vive dentro de la
+vista Enterprise de Vehículos y el realtime reutiliza `alert.updated` en la room del
+evento.

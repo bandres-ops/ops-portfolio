@@ -17,6 +17,7 @@ import { Button } from '../components/ui/Button';
 import { FeatureGate } from '../components/entitlements/FeatureGate';
 import { FEATURE_CODES } from '../services/featureEntitlementService';
 import { AnalyticsContent } from './AdvancedAnalyticsPage';
+import OperationalAnalyticsContent from '../components/reports/OperationalAnalyticsContent';
 import OrganizationAnalyticsSection from '../components/reports/OrganizationAnalyticsSection';
 import {
   ComposedChart,
@@ -493,7 +494,15 @@ export default function FinancialDashboardPage() {
             <div className="space-y-6">
               {!isEventView && (activeReportTab === 'sales' || activeReportTab === 'checkin') && <BasicOrganizationReportSection tab={activeReportTab} report={report} />}
               {isEventView && (activeReportTab === 'sales' || activeReportTab === 'checkin') && <BasicEventReportSection tab={activeReportTab} report={report} stats={eventStats} />}
-              {isEventView ? <FeatureGate
+              {isEventView && activeReportTab === 'operations' ? <FeatureGate
+                eventId={eventId}
+                feature={FEATURE_CODES.OPERATIONAL_ANALYTICS}
+                title="Analítica operacional"
+                description="Entendé disponibilidad, cumplimiento y respuesta operativa con datos reales de tu evento."
+                inline
+              >
+                <OperationalAnalyticsContent eventId={eventId} />
+              </FeatureGate> : isEventView ? <FeatureGate
                 eventId={eventId}
                 feature={FEATURE_CODES.ADVANCED_ANALYTICS}
                 title="Analytics avanzados"

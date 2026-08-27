@@ -12,6 +12,13 @@ describe('feature entitlements', () => {
     expect(hasFeatureFromLimits({ allows_live_operations: true, allows_vehicle_tracking: false }, FEATURE_CODES.VEHICLE_TRACKING)).toBe(false);
   });
 
+  it('keeps Operational Analytics independently addressable', () => {
+    expect(FEATURE_CODES.OPERATIONAL_ANALYTICS).toBe('OPERATIONAL_ANALYTICS');
+    expect(hasFeatureFromLimits({ allows_operational_analytics: true }, FEATURE_CODES.OPERATIONAL_ANALYTICS)).toBe(true);
+    expect(hasFeatureFromLimits({ allows_advanced_analytics: true }, FEATURE_CODES.OPERATIONAL_ANALYTICS)).toBe(true);
+    expect(hasFeatureFromLimits({ allows_advanced_analytics: false }, FEATURE_CODES.OPERATIONAL_ANALYTICS)).toBe(false);
+  });
+
   it('resolves FILE_UPLOADS from the backend entitlement key', () => {
     expect(FEATURE_CODES.FILE_UPLOADS).toBe('FILE_UPLOADS');
     expect(hasFeatureFromLimits({ allows_file_uploads: false }, FEATURE_CODES.FILE_UPLOADS)).toBe(false);

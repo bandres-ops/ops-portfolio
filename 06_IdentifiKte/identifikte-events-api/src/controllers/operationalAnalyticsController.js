@@ -1,5 +1,6 @@
 const { tenantStore } = require('../middleware/tenantContext');
 const { AppError } = require('../middleware/errorHandler');
+const db = require('../config/database');
 const { getStaffAnalytics } = require('../services/staffOperationalAnalyticsService');
 const { getGpsAnalytics } = require('../services/staffGpsAnalyticsService');
 const { getCheckpointAnalytics } = require('../services/checkpointOperationalAnalyticsService');
@@ -16,6 +17,22 @@ const paginate = (items, req) => {
   const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 250);
   const offset = Math.max(Number(req.query.offset) || 0, 0);
   return { items: items.slice(offset, offset + limit), limit, offset, total: items.length, hasMore: offset + limit < items.length };
+};
+
+const loadEventContext = (organizationId, eventId) => db.withTenantTransaction(organizationId, (client) => client.query(
+  `SELECT id, name, status, start_date, end_date, created_at
+     FROM events_base
+    WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL
+    LIMIT 1`,
+  [eventId, organizationId]
+).then((result) => result.rows[0] || null));
+
+const isUpcomingEvent = (event, now = new Date()) => {
+  if (!event) return false;
+  const terminalStatuses = new Set(['FINISHED', 'COMPLETED', 'CANCELLED', 'ARCHIVED']);
+  const start = event.start_date ? new Date(event.start_date) : null;
+  return !terminalStatuses.has(String(event.status || '').toUpperCase())
+    && start && !Number.isNaN(start.getTime()) && start > now;
 };
 
 const getStaffOperationalAnalytics = async (req, res, next) => {
@@ -54,6 +71,18 @@ const getIncidentOperationalAnalytics = async (req, res, next) => {
 const getOperationalAnalyticsSummary = async (req, res, next) => {
   try {
     const organizationId = organizationIdFromRequest(req);
+    const event = await loadEventContext(organizationId, req.params.eventId);
+    requireAnalyticsData(event);
+    if (isUpcomingEvent(event)) {
+      return res.json({
+        success: true,
+        data: {
+          state: 'UPCOMING',
+          event,
+          message: 'Las métricas operativas estarán disponibles cuando comience la operación del evento.',
+        },
+      });
+    }
     const [staff, gps, checkpoints, routes, vehicles, incidents] = await Promise.all([
       getStaffAnalytics({ organizationId, eventId: req.params.eventId }),
       getGpsAnalytics({ organizationId, eventId: req.params.eventId }),
@@ -63,7 +92,7 @@ const getOperationalAnalyticsSummary = async (req, res, next) => {
       getIncidentAnalytics({ organizationId, eventId: req.params.eventId }),
     ]);
     requireAnalyticsData(staff); requireAnalyticsData(gps); requireAnalyticsData(checkpoints); requireAnalyticsData(routes); requireAnalyticsData(vehicles); requireAnalyticsData(incidents);
-    res.json({ success: true, data: { window: staff.window, staff: staff.summary, gps: gps.summary, checkpoints: checkpoints.summary, routes: routes.summary, vehicles: vehicles.summary, incidents: incidents.summary } });
+    res.json({ success: true, data: { state: staff.window.status, event, window: staff.window, staff: staff.summary, gps: gps.summary, checkpoints: checkpoints.summary, routes: routes.summary, vehicles: vehicles.summary, incidents: incidents.summary } });
   } catch (error) { next(error); }
 };
 

@@ -15,6 +15,7 @@ const { validateRequest } = require('../middleware/validateRequest');
 const { emergencyControlValidation, emergencyRevokeValidation } = require('../validation/requestSchemas');
 const { listWebhooks, getWebhook, createWebhook, updateWebhook, getWebhookEvents, listDeliveries, getDelivery, retryDelivery, rotateWebhookSecret, testWebhook } = require('../controllers/webhookController');
 const { getOrganizationAutomations, getOrganizationAutomationHistory, getOrganizationAutomationMembers, postOrganizationAutomation, patchOrganizationAutomation, removeOrganizationAutomation, getOrganizationAutomationExecutions } = require('../controllers/automationController');
+const { listApiKeys, getApiKey, createApiKey } = require('../controllers/apiKeyController');
 
 // All organization settings routes require admin or superadmin role
 router.use(requireAuth);
@@ -30,6 +31,9 @@ router.patch('/automations/:automationId', checkPlanFeature('AUTOMATIONS'), audi
 router.delete('/automations/:automationId', checkPlanFeature('AUTOMATIONS'), auditAction({ action: 'organization_automation.deleted', entity: 'automation', getEntityId: (req) => req.params.automationId }), removeOrganizationAutomation);
 router.get('/automations/:automationId/executions', checkPlanFeature('AUTOMATIONS'), getOrganizationAutomationExecutions);
 router.get('/webhooks/events', checkPlanFeature('OUTBOUND_WEBHOOKS'), getWebhookEvents);
+router.get('/api-keys', checkPlanFeature('CUSTOM_INTEGRATIONS'), listApiKeys);
+router.post('/api-keys', checkPlanFeature('CUSTOM_INTEGRATIONS'), auditAction({ action: 'create_api_key', entity: 'organization_api_key' }), createApiKey);
+router.get('/api-keys/:apiKeyId', checkPlanFeature('CUSTOM_INTEGRATIONS'), getApiKey);
 router.get('/webhooks', checkPlanFeature('OUTBOUND_WEBHOOKS'), listWebhooks);
 router.post('/webhooks', checkPlanFeature('OUTBOUND_WEBHOOKS'), auditAction({ action: 'create_webhook_endpoint', entity: 'webhook_endpoint' }), createWebhook);
 router.get('/webhooks/:webhookId', checkPlanFeature('OUTBOUND_WEBHOOKS'), getWebhook);

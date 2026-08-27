@@ -185,6 +185,14 @@ Organization rules reuse the same recipient resolver at execution time. In addit
 
 The organization automation workspace exposes a paginated, tenant-scoped member search and a static set of supported presets. Presets are drafts only: they never execute or persist until the normal rule validator accepts the edited trigger, conditions, actions, recipients, and entitlements. Preset availability is filtered by the canonical trigger/action registry and feature resolver; vehicle and GPS presets are not offered without their required capabilities. There is no organization contact entity or second recipient engine.
 
+## Custom Integrations V2: API key core
+
+Organization API keys are separate integration credentials, never user sessions or refresh tokens. They are Enterprise-gated through the canonical `CUSTOM_INTEGRATIONS` entitlement and belong to exactly one organization. Management currently supports creation, list, and detail; public `/api/v1` authentication and scope enforcement are intentionally deferred to Part 2.
+
+The generated format is versioned as `idk_live_<public-prefix>_<secret>`. The server returns the complete value only in the successful creation response. It stores only the organization, label, non-secret prefix, HMAC-SHA256 digest, hash version, scopes, and lifecycle timestamps. The HMAC key comes from the `API_KEY_HASH_SECRET` environment secret and is never stored in source code or the database.
+
+The initial canonical read-only scopes are `events:read`, `registrations:read`, `checkins:read`, `reports:read`, and `incidents:read`; arbitrary or write scopes are rejected. Active credentials are bounded per organization by `MAX_ACTIVE_API_KEYS_PER_ORG` (default 20), revoked records are retained, and downgrade preserves records while future authentication will be entitlement-gated. List/detail DTOs never expose plaintext or hashes, and audit metadata contains only the key record identity, never the secret.
+
 ## Organization automation hardening
 
 Organization rules are bounded at save time without truncation: the default limit is 100 active rules per organization and 50 distinct `event.id` values per rule. These limits are centralized and can be adjusted through `MAX_ORGANIZATION_AUTOMATION_RULES` and `MAX_ORGANIZATION_AUTOMATION_EVENT_IDS` when deployment policy requires it.

@@ -18,4 +18,16 @@ describe('effective branding resolver', () => {
     expect(basic.theme.brand.primary).toBe('#FFFFFF');
     expect(basic.theme.surfaces.background).not.toBe('#FFFFFF');
   });
+
+  it('ignores invalid legacy color values and falls back without breaking public branding', () => {
+    const branding = resolveEffectiveBranding({
+      event: { name: 'Evento seguro', settings: { branding: { theme: { primary: 'javascript:alert(1)', background: '#fff' } } } },
+      organization: { name: 'Organización', branding: { theme: { secondary: '#123456' } } },
+      capabilities: { whiteLabel: true },
+    });
+
+    expect(branding.theme.brand.primary).toBe('#00E887');
+    expect(branding.theme.surfaces.background).toBe('#FFFFFF');
+    expect(branding.favicon).toBe('/favicon.svg');
+  });
 });

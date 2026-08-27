@@ -499,3 +499,22 @@ branding con el tenant correcto. La resolución se realiza al procesar el job,
 usando el contexto encolado; el remitente y el contenido siguen las políticas
 vigentes del pipeline. No se creó infraestructura de correo paralela, SMTP por
 cliente, HTML/CSS/JS arbitrario ni una segunda verificación de dominios.
+
+## White Label Enterprise: cierre de fase
+
+White Label está activo únicamente para organizaciones Enterprise mediante el
+entitlement canónico `WHITE_LABEL`. El contrato final es único: se mezclan primero
+los inputs de evento, organización y defaults, y recién después se derivan los
+tokens seguros (`ResolvedBrandTheme`). Los valores inválidos de branding legado se
+descartan por campo y vuelven al fallback seguro, sin romper el render público.
+
+Las superficies públicas usan `ResolvedBranding` para registro, confirmación,
+ticket, QR, attendee y evento público; metadata, favicon, Open Graph, theme-color,
+canonical y robots se construyen desde ese contrato. Los dominios web verificados
+y los remitentes de email verificados son sistemas independientes. El shell de
+email comparte la misma identidad y aplica la política central de attribution,
+pero nunca permite spoofing, CSS/JS/HTML del cliente ni URLs privadas efímeras.
+
+El downgrade conserva configuración, dominios y preferencias, pero el resolver
+deja de aplicar capacidades Enterprise hasta el re-upgrade. No se modificaron
+migraciones históricas ni se realizó ninguna modificación manual de producción.

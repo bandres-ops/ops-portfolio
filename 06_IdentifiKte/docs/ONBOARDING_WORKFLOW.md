@@ -29,7 +29,7 @@
 ### 4. Configuración del Dominio (dominio personalizado)
 * **Acción:** El Cliente decide dónde vivirán sus eventos. Puede usar la ruta por defecto (ej. `identifikte.com/sunrise`) o solicitar/configurar un dominio personalizado (ej. `tickets.sunrise.com`). Esto no implica que la experiencia completa de marca blanca esté activa.
 * **Actor:** Cliente (Soporte opcional).
-* **Resultado:** El cliente configura el CNAME en su proveedor de DNS apuntando a los servidores de IdentifiKte. La resolución de dominios personalizados requiere validación operativa; el entitlement `WHITE_LABEL` permanece reservado hasta contar con verificación y propagación de identidad completas.
+* **Resultado:** El cliente configura el CNAME en su proveedor de DNS apuntando a los servidores de IdentifiKte. La experiencia White Label Enterprise solo se activa después de verificar la propiedad del dominio; los hosts pendientes, revocados o desconocidos continúan usando la identidad y URL de IdentifiKte.
 
 ### 5. Configuración de Envíos (Resend)
 * **Acción:** Para que los tickets lleguen a nombre de `ventas@sunrise.com` (y no de `no-reply@identifikte.com`), el cliente debe verificar su dominio.

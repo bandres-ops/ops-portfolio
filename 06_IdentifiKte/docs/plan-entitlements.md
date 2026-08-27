@@ -27,12 +27,13 @@ organizations, and are excluded from customer-facing plan lists.
 - Enterprise: custom plan overrides, custom fee/capacity, and all Pro entitlement
   flags when enabled by contract.
 
-## Prepared in configuration
+## Implemented and entitlement-gated
 
 The resolver recognizes `VEHICLE_TRACKING`, `LIVE_OPERATIONS`, `AUTOMATIONS`,
-`WHITE_LABEL`, and `CUSTOM_INTEGRATIONS`. These are entitlement-ready reserved
-capabilities; their database flags do not constitute a customer-facing product
-claim and no API is exposed unless the corresponding capability exists.
+`WHITE_LABEL`, and `CUSTOM_INTEGRATIONS`. `WHITE_LABEL` is an active Enterprise
+capability backed by the canonical resolver and is applied only to public
+event-facing surfaces. `VEHICLE_TRACKING`, `AUTOMATIONS`, and
+`CUSTOM_INTEGRATIONS` remain separately gated by their own catalog flags.
 
 The canonical resolver also keeps `GPS_TRACKING` independent from `LIVE_MAP` and
 supports separate `OPERATION_GROUPS`, `CHECKPOINTS`, and `LIVE_OPERATIONS` keys.
@@ -40,22 +41,29 @@ The migration `0055_canonical_feature_entitlements` backfills those keys from
 the legacy operational flags without changing historical event or payment data;
 legacy fallback resolution remains in place for older plan rows.
 
-## Not currently implemented
+## White Label Enterprise
 
-There are no dedicated product endpoints yet for vehicle/bus tracking, a separate
-Live Operations product, group workflows, geolocated incidents, automated
-workflows, white-label delivery, or custom integrations. These remain roadmap
-items. The currently active operational experience is the event map/GPS flow,
-using `LIVE_MAP`, `GPS_TRACKING`, and the independent `CHECKPOINTS` entitlement.
+White Label is implemented for Enterprise as a controlled identity layer. Branding
+is resolved once through the hierarchy event → organization → IdentifiKTe, with
+field-level fallback and validated theme tokens. Public registration, success,
+ticket, QR, attendee, public-event metadata, verified custom domains, and event
+transactional emails consume that resolved contract. Admin, superadmin, staff,
+security, legal, and support contexts retain IdentifiKTe identity.
 
-`WHITE_LABEL` is reserved for a future Enterprise capability. Current organization
-branding (name, logo, colors), advanced sender/domain settings, and the public
-event fallback are not a complete white-label product: there is no verified custom
-domain lifecycle, host-safe branded shell propagation, or consistent removal of
-IdentifiKTe identity across public pages, emails, attendee views, and staff tools.
-The entitlement remains available to the resolver for forward compatibility, but
-must not be advertised as active or used to grant access to the existing branding
-endpoints.
+Custom web domains and custom email senders are independent verification systems:
+a verified web domain never verifies an email domain. Custom senders are used only
+when the email provider/domain state is verified; otherwise the platform sender is
+used. Configuration is preserved across Enterprise → Pro downgrade, but runtime
+resolution removes Enterprise-only behavior until re-upgrade.
+
+The public attribution policy is centralized (`FULL`, `REDUCED`, `HIDDEN`). Only
+Enterprise may use the reduced/hidden modes, and hidden attribution never removes
+IdentifiKTe identity from admin, system, security, legal, support, or compliance
+contexts. No customer CSS, JavaScript, HTML head, SMTP infrastructure, or separate
+tenant storage is supported.
+
+The currently active operational experience continues to use `LIVE_MAP`,
+`GPS_TRACKING`, and independent `CHECKPOINTS` entitlements.
 
 `AUTOMATIONS` is reserved for future customer-configurable workflows. The
 email, finance, retention, backup, and reconciliation workers are internal

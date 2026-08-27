@@ -10,7 +10,8 @@ const {
   verifyDnsChallenge,
 } = require('../services/customDomainService');
 const { invalidateDomainCache } = require('../middleware/domainTenantResolver');
-const { validateBrandThemeInput, resolveBrandTheme } = require('../utils/brandTheme');
+const { validateBrandThemeInput } = require('../utils/brandTheme');
+const { resolveEffectiveBranding } = require('../services/brandingResolver');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const BASIC_BRANDING_FIELDS = Object.freeze(['name', 'slug', 'branding', 'currency']);
@@ -116,7 +117,7 @@ const getBranding = async (req, res, next) => {
       success: true,
       data: {
         ...organization,
-        resolved_branding: resolveBrandTheme(organization.branding?.theme || organization.branding || {}),
+        resolved_branding: resolveEffectiveBranding({ organization }),
         custom_domain_verification: verificationForOrganization(organization),
         custom_domain_verification_token: undefined,
       },
@@ -141,8 +142,8 @@ const updateBranding = async (req, res, next) => {
       throw new AppError('El slug solo puede contener letras minusculas, numeros y guiones', 400);
     }
 
-    if (premiumDomainChanges.requested.length > 0 && !(await hasFeature(organizationId, null, 'ADVANCED_BRANDING'))) {
-      throw createFeatureUnavailableError('ADVANCED_BRANDING');
+    if (premiumDomainChanges.requested.length > 0 && !(await hasFeature(organizationId, null, 'WHITE_LABEL'))) {
+      throw createFeatureUnavailableError('WHITE_LABEL');
     }
 
     const updates = [];
@@ -244,8 +245,8 @@ const updateBranding = async (req, res, next) => {
 const verifyCustomDomain = async (req, res, next) => {
   try {
     const organizationId = resolveOrganizationIdForSettings(req);
-    if (!(await hasFeature(organizationId, null, 'ADVANCED_BRANDING'))) {
-      throw createFeatureUnavailableError('ADVANCED_BRANDING');
+    if (!(await hasFeature(organizationId, null, 'WHITE_LABEL'))) {
+      throw createFeatureUnavailableError('WHITE_LABEL');
     }
 
     const pending = await db.withTenantTransaction(organizationId, async (client) => {

@@ -16,6 +16,7 @@ export default function OrgDomainPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const { status: entitlementStatus, allowed: brandingAllowed, retry: retryEntitlement } = useOrganizationFeatureEntitlement(FEATURE_CODES.ADVANCED_BRANDING);
+  const { status: whiteLabelStatus, allowed: whiteLabelAllowed, retry: retryWhiteLabel } = useOrganizationFeatureEntitlement(FEATURE_CODES.WHITE_LABEL);
   
   const [domain, setDomain] = useState('');
   const [domainVerification, setDomainVerification] = useState({ status: 'DISABLED', challenge: null });
@@ -105,16 +106,18 @@ export default function OrgDomainPage() {
     }
   };
 
-  if (loading || entitlementStatus === 'loading') return <div className="p-8 space-y-6"><Skeleton className="h-8 w-48" /><div className="space-y-4"><Skeleton className="h-32 w-full" /><Skeleton className="h-12 w-full" /></div></div>;
+  if (loading || entitlementStatus === 'loading' || whiteLabelStatus === 'loading') return <div className="p-8 space-y-6"><Skeleton className="h-8 w-48" /><div className="space-y-4"><Skeleton className="h-32 w-full" /><Skeleton className="h-12 w-full" /></div></div>;
   if (entitlementStatus === 'error') return <PageErrorBanner message="No pudimos verificar los permisos comerciales de esta función." onRetry={retryEntitlement} />;
+  if (whiteLabelStatus === 'error') return <PageErrorBanner message="No pudimos verificar el acceso a White Label." onRetry={retryWhiteLabel} />;
 
-  const isLocked = !brandingAllowed;
+  const emailLocked = !brandingAllowed;
+  const domainLocked = !whiteLabelAllowed;
 
   return (
     <div className="space-y-6 relative">
       <PageErrorBanner message={error} onRetry={loadData} />
 
-      {isLocked && (
+      {emailLocked && (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-surface-overlay/60 backdrop-blur-sm rounded-xl">
           <div className="bg-background border border-border shadow-xl rounded-2xl p-8 max-w-md text-center space-y-4">
             <div className="w-16 h-16 bg-brand-primary/10 rounded-full flex items-center justify-center mx-auto mb-2">
@@ -130,14 +133,14 @@ export default function OrgDomainPage() {
       )}
       
       {/* Custom Domain Section */}
-      <div className={`space-y-4 ${isLocked ? 'opacity-30 pointer-events-none' : ''}`}>
+      <div className={`space-y-4 ${domainLocked ? 'opacity-30 pointer-events-none' : ''}`}>
         <h3 className="text-lg font-bold text-text-primary flex items-center gap-2">
           <Globe className="text-brand-primary" size={20} /> Dominio Personalizado
         </h3>
         
         <div className="bg-surface border border-border p-6 rounded-xl space-y-4">
           <p className="text-sm text-text-secondary">
-            Configurá el dominio público de tu organización (ej. <strong>eventos.tuempresa.com</strong>). La experiencia de marca blanca completa todavía no está disponible.
+            Configurá el dominio público de tu organización (ej. <strong>eventos.tuempresa.com</strong>). Requiere White Label Enterprise y verificación DNS.
           </p>
           
           <div>
@@ -176,7 +179,7 @@ export default function OrgDomainPage() {
       <div className="bg-surface border border-border p-4 rounded-xl text-sm text-text-secondary">
         <div className="flex items-center justify-between gap-3">
           <span>Estado del dominio: <strong className="text-text-primary">{domainVerification.status}</strong></span>
-          {domainVerification.challenge && domainVerification.status !== 'ACTIVE' && (
+          {domainVerification.challenge && domainVerification.status !== 'ACTIVE' && !domainLocked && (
             <Button variant="secondary" onClick={handleVerifyDomain} disabled={saving}>Verificar dominio</Button>
           )}
         </div>
@@ -189,7 +192,7 @@ export default function OrgDomainPage() {
       </div>
 
       {/* Email Sender Settings Section */}
-      <div className={`space-y-4 ${isLocked ? 'opacity-30 pointer-events-none' : ''}`}>
+      <div className={`space-y-4 ${emailLocked ? 'opacity-30 pointer-events-none' : ''}`}>
         <h3 className="text-lg font-bold text-text-primary flex items-center gap-2">
           <Mail className="text-brand-primary" size={20} /> Correos Salientes (Remitente)
         </h3>

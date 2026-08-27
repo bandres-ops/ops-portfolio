@@ -1,6 +1,7 @@
 const db = require('../config/database');
 const { enqueueEmailJob, EMAIL_JOB_TYPES } = require('./emailJobQueue');
 const { paidRegistration, soldTicket, manualSale, complimentaryRegistration, grossTicketValue, buyerTotal } = require('./metricsDefinitions');
+const { createIncident } = require('./incidentService');
 
 const skip = (code, reason) => ({ status: 'skipped', code, reason });
 const getRegistrationId = (reference) => {
@@ -220,7 +221,46 @@ const executeSendEmail = async (execution) => db.withTenantTransaction(execution
   return skip('UNSUPPORTED_TRIGGER', 'Trigger de comunicación no soportado.');
 });
 
-const executeAutomationAction = async (execution) => {
+const executeOperationalEmail = async (execution) => db.withTenantTransaction(execution.organization_id, async (client) => {
+  const eventResult = await client.query('SELECT id, name FROM events_base WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL LIMIT 1', [execution.event_id, execution.organization_id]);
+  if (!eventResult.rows[0]) return skip('EVENT_NOT_ELIGIBLE', 'El evento no está disponible.');
+  const config = execution.action_config_snapshot || {};
+  const recipients = await client.query("SELECT email FROM users WHERE organization_id = $1 AND status = 'active' AND role IN ('owner', 'admin') AND email IS NOT NULL", [execution.organization_id]);
+  for (const recipient of recipients.rows) await enqueueCommunication(client, execution, recipient.email, { template: 'OPERATIONAL_ALERT', event: eventResult.rows[0], title: config.title || 'Actualización operativa', message: config.message || 'Hay una actualización operativa para revisar.' }, execution.action_id || 'action-0');
+  return recipients.rows.length ? { status: 'queued', queuedCount: recipients.rows.length } : skip('RECIPIENT_MISSING_EMAIL', 'No hay administradores con email válido.');
+});
+
+const executeInternalNotification = async (execution) => db.withTenantTransaction(execution.organization_id, async (client) => {
+  const config = execution.action_config_snapshot || {};
+  const target = config.target || 'EVENT_ADMINS';
+  if (!['EVENT_ADMINS', 'EVENT_STAFF'].includes(target)) return skip('INVALID_NOTIFICATION_TARGET', 'El destinatario de la notificación no es válido.');
+  const recipients = target === 'EVENT_ADMINS'
+    ? await client.query("SELECT id AS user_id, NULL::uuid AS staff_id FROM users WHERE organization_id = $1 AND status = 'active' AND role IN ('owner', 'admin')", [execution.organization_id])
+    : await client.query("SELECT user_id, id AS staff_id FROM staff WHERE organization_id = $1 AND event_id = $2 AND status = 'active'", [execution.organization_id, execution.event_id]);
+  let created = 0;
+  for (const recipient of recipients.rows) {
+    const result = await client.query(`INSERT INTO internal_notifications
+      (organization_id, event_id, automation_execution_id, action_id, recipient_staff_id, recipient_user_id, title, message)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+      ON CONFLICT (organization_id, automation_execution_id, action_id, recipient_staff_id, recipient_user_id) DO NOTHING RETURNING id`, [execution.organization_id, execution.event_id, execution.id, execution.action_id || 'action-0', recipient.staff_id, recipient.user_id, config.title, config.message]);
+    created += result.rowCount;
+  }
+  return { status: 'queued', notificationCreated: created };
+});
+
+const executeNotifyCoordinators = async (execution) => executeInternalNotification({ ...execution, action_config_snapshot: { ...(execution.action_config_snapshot || {}), target: 'EVENT_STAFF' } });
+
+const executeCreateIncident = async (execution) => {
+  const config = execution.action_config_snapshot || {};
+  return createIncident({
+    organizationId: execution.organization_id, eventId: execution.event_id, actorId: null,
+    idempotencyKey: `automation:${execution.id}:${execution.action_id || 'action-0'}`,
+    input: { type: config.type, severity: config.severity, title: config.title, description: config.description || '' },
+    automationContext: { origin: 'AUTOMATION', automationExecutionId: execution.id, actionId: execution.action_id || 'action-0' },
+  }).then((incident) => ({ status: 'queued', incidentId: incident.id }));
+};
+
+const executeSingleAutomationAction = async (execution) => {
   if (['CREATE_INTERNAL_ALERT', 'NOTIFY_ADMINS'].includes(execution.action_type)
     && ['CAPACITY_THRESHOLD_REACHED', 'REMAINING_CAPACITY_THRESHOLD'].includes(execution.trigger_type)) {
     return executeCapacityAlert(execution);
@@ -236,7 +276,49 @@ const executeAutomationAction = async (execution) => {
   if (execution.action_type !== 'SEND_EMAIL') {
     const error = new Error('Action not supported'); error.code = 'AUTOMATION_ACTION_NOT_ACTIVE'; error.retryable = false; throw error;
   }
-  return executeSendEmail(execution);
+  return ['REFUND_OR_CHARGEBACK', 'PAYMENT_PENDING_TOO_LONG', 'EVENT_STARTS_IN', 'EVENT_FINISHED'].includes(execution.trigger_type)
+    ? executeSendEmail(execution)
+    : executeOperationalEmail(execution);
 };
 
-module.exports = { executeAutomationAction, executeSendEmail, executeCapacityAlert, executeOperationalAlert, executePaymentAlert, buildSummary };
+const getActions = (execution) => Array.isArray(execution.action_config_snapshot?.actions)
+  ? execution.action_config_snapshot.actions
+  : [{ id: 'action-0', type: execution.action_type, config: execution.action_config_snapshot || {} }];
+
+const claimActionExecution = async (execution, action, position) => db.withTenantTransaction(execution.organization_id, async (client) => {
+  const result = await client.query(`INSERT INTO automation_action_executions
+    (organization_id, event_id, automation_execution_id, action_id, position, action_type, status, attempt)
+    VALUES ($1,$2,$3,$4,$5,$6,'RUNNING',1)
+    ON CONFLICT (automation_execution_id, action_id) DO UPDATE SET status = 'RUNNING', attempt = automation_action_executions.attempt + 1, started_at = NOW(), updated_at = NOW()
+      WHERE automation_action_executions.status <> 'SUCCEEDED'
+    RETURNING status`, [execution.organization_id, execution.event_id, execution.id, action.id, position, action.type]);
+  return result.rows[0]?.status || 'SUCCEEDED';
+});
+
+const finishActionExecution = async (execution, action, status, result, error) => db.withTenantTransaction(execution.organization_id, (client) => client.query(`UPDATE automation_action_executions
+  SET status = $4, result_metadata = $5::jsonb, error_message_safe = $6, completed_at = CASE WHEN $4 IN ('SUCCEEDED','SKIPPED','FAILED_PERMANENT') THEN NOW() ELSE NULL END, updated_at = NOW()
+  WHERE automation_execution_id = $1 AND action_id = $2 AND organization_id = $3`, [execution.id, action.id, execution.organization_id, status, JSON.stringify(result || {}), error ? String(error.safeMessage || error.message || 'No se pudo ejecutar la acción').slice(0, 500) : null]));
+
+const executeAutomationAction = async (execution) => {
+  const actions = getActions(execution);
+  const results = [];
+  for (const [position, action] of actions.entries()) {
+    const actionExecution = { ...execution, action_id: action.id, action_type: action.type, action_config_snapshot: action.config || {} };
+    const claimed = actions.length > 1 ? await claimActionExecution(execution, action, position) : 'RUNNING';
+    if (claimed === 'SUCCEEDED') continue;
+    try {
+      const result = action.type === 'NOTIFY_COORDINATORS' ? await executeNotifyCoordinators(actionExecution)
+        : action.type === 'CREATE_INTERNAL_NOTIFICATION' ? await executeInternalNotification(actionExecution)
+          : action.type === 'CREATE_INCIDENT' ? await executeCreateIncident(actionExecution)
+            : await executeSingleAutomationAction(actionExecution);
+      if (actions.length > 1) await finishActionExecution(execution, action, result?.status === 'skipped' ? 'SKIPPED' : 'SUCCEEDED', result);
+      results.push(result);
+    } catch (error) {
+      if (actions.length > 1) await finishActionExecution(execution, action, error.retryable === false ? 'FAILED_PERMANENT' : 'FAILED_RETRYABLE', null, error);
+      throw error;
+    }
+  }
+  return { status: 'queued', actions: results };
+};
+
+module.exports = { executeAutomationAction, executeSendEmail, executeCapacityAlert, executeOperationalAlert, executePaymentAlert, buildSummary, executeInternalNotification, executeCreateIncident };

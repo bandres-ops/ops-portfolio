@@ -74,6 +74,12 @@ const buildRefundOrChargeback = ({ registration, event, transitionType, amount }
   };
 };
 
+const buildOperational = ({ event, title, message }) => ({
+  subject: `${title || 'Actualización operativa'}: ${event.name || 'evento'}`,
+  text: [`Evento: ${event.name || 'evento'}`, '', title || 'Actualización operativa', '', message || 'Hay una actualización operativa para revisar.'].join('\n'),
+  html: `<h2>${escapeHtml(title || 'Actualización operativa')}</h2><p><strong>${escapeHtml(event.name || 'Evento')}</strong></p><p>${escapeHtml(message || 'Hay una actualización operativa para revisar.')}</p>`,
+});
+
 const readStream = async (stream) => new Promise((resolve, reject) => {
   const chunks = [];
   stream.on('data', (chunk) => chunks.push(chunk));
@@ -94,6 +100,8 @@ const sendAutomationCommunicationEmail = async (payload = {}) => {
         ? buildSummary(payload)
         : template === 'REFUND_OR_CHARGEBACK'
           ? buildRefundOrChargeback(payload)
+          : template === 'OPERATIONAL_ALERT'
+            ? buildOperational(payload)
         : null;
   if (!content) throw new AppError('Template de comunicación no soportado', 400, 'INVALID_RULE_CONFIG');
   const attachments = [];
@@ -105,4 +113,4 @@ const sendAutomationCommunicationEmail = async (payload = {}) => {
   return sendMail({ to: recipientEmail, subject: content.subject, text: content.text, html: wrapEmailHtml({ title: content.subject, preheader: content.subject, content: content.html }), attachments });
 };
 
-module.exports = { sendAutomationCommunicationEmail, buildPending, buildPreEvent, buildSummary, buildRefundOrChargeback };
+module.exports = { sendAutomationCommunicationEmail, buildPending, buildPreEvent, buildSummary, buildRefundOrChargeback, buildOperational };

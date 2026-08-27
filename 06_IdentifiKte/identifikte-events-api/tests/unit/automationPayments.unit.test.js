@@ -12,7 +12,7 @@ describe('payment automations', () => {
   it('activates refund/chargeback with only implemented actions', () => {
     expect(TRIGGERS.REFUND_OR_CHARGEBACK.status).toBe(STATUS.ACTIVE);
     expect(TRIGGERS.REFUND_OR_CHARGEBACK.supportedActions).toEqual(['SEND_EMAIL', 'CREATE_INTERNAL_ALERT', 'NOTIFY_ADMINS']);
-    expect(ACTIONS.NOTIFY_COORDINATORS.status).toBe(STATUS.PLANNED);
+    expect(ACTIONS.NOTIFY_COORDINATORS.status).toBe(STATUS.ACTIVE);
   });
 
   it('queues one attendee email with a distinct chargeback template', async () => {

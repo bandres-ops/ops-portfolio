@@ -392,3 +392,25 @@ Las reglas se validan por tenant, evento y entitlement (`LIVE_OPERATIONS`,
 referencias son DTOs operacionales mínimos: no incluyen coordenadas, secretos,
 payloads de dispositivos ni metadata interna. Los aliases históricos
 `CHECKPOINT_REACHED` y `STAFF_GPS_LOST` permanecen compatibles.
+
+## Automations V2: acciones operativas
+
+Las reglas operativas pueden ejecutar hasta cinco acciones ordenadas. Se
+mantiene compatibilidad con las reglas V1 (`action_type` y `action_config`),
+mientras que las reglas múltiples se almacenan en `action_config.actions` con
+un identificador estable por acción.
+
+Las acciones activas son `CREATE_INTERNAL_ALERT`, `NOTIFY_COORDINATORS`,
+`CREATE_INCIDENT`, `SEND_EMAIL` y `CREATE_INTERNAL_NOTIFICATION`, además de
+`NOTIFY_ADMINS` donde el trigger existente lo permite. Las alertas siguen
+usando `internal_alerts`; los incidentes pasan por `incidentService`; los
+emails usan la cola de email existente; y las notificaciones internas se
+guardan en `internal_notifications` con destinatarios limitados al evento y
+tenant. Los coordinadores se resuelven desde el rol canónico de `staff`.
+
+Cada acción conserva la idempotencia de su efecto mediante la ejecución y el
+identificador de acción. Un reintento puede repetir la ejecución de la regla
+sin duplicar alertas, incidentes, emails o notificaciones. No se agregaron
+condiciones nuevas, segmentación arbitraria ni acciones que envíen mensajes
+fuera de los destinatarios canónicos. Una regla `incident.created` no puede
+crear incidentes nuevamente, evitando recursión directa.

@@ -20,6 +20,7 @@ const toRule = (row) => ({
   triggerConfig: row.trigger_config || {},
   actionType: row.action_type,
   actionConfig: row.action_config || {},
+  actions: Array.isArray(row.action_config?.actions) ? row.action_config.actions : [{ id: 'action-0', type: row.action_type, config: row.action_config || {} }],
   enabled: row.enabled,
   createdBy: row.created_by,
   lastRunAt: row.last_run_at,
@@ -135,6 +136,7 @@ const updateRule = async ({ organizationId, eventId, ruleId, input, client }) =>
     triggerConfig: input?.triggerConfig || row.trigger_config,
     actionType: input?.actionType || row.action_type,
     actionConfig: input?.actionConfig || row.action_config,
+    actions: input?.actions === undefined ? (Array.isArray(row.action_config?.actions) ? row.action_config.actions : undefined) : input.actions,
   };
   if (!merged.name || merged.name.length > 160) throw new AppError('El nombre de la automatización no es válido', 400, 'VALIDATION_ERROR');
   const enabled = input?.enabled === undefined ? row.enabled : Boolean(input.enabled);

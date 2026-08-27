@@ -30,6 +30,11 @@ const validateConfig = (definition, config, field) => {
       throw new AppError(`${key} no es válido`, 400, 'VALIDATION_ERROR');
     }
   }
+  for (const key of definition.configSchema.optionalString || []) {
+    if (value[key] !== undefined && (typeof value[key] !== 'string' || value[key].length > 2000)) {
+      throw new AppError(`${key} no es válido`, 400, 'VALIDATION_ERROR');
+    }
+  }
   for (const [key, allowed] of Object.entries(definition.configSchema.allowedValues || {})) {
     if (!allowed.includes(value[key])) throw new AppError(`${key} no tiene un valor permitido`, 400, 'INVALID_RULE_CONFIG');
   }
@@ -44,6 +49,7 @@ const validateConfig = (definition, config, field) => {
     ...(definition.configSchema.positiveInteger || []),
     ...(definition.configSchema.percentage || []),
     ...(definition.configSchema.string || []),
+    ...(definition.configSchema.optionalString || []),
     ...(Object.keys(definition.configSchema.arrayAllowedValues || {})),
   ]);
   if (definition.configSchema.allowedKeys && Object.keys(value).some((key) => !allowedKeys.has(key))) {
@@ -52,21 +58,38 @@ const validateConfig = (definition, config, field) => {
   return value;
 };
 
-const validateRuleDefinition = ({ triggerType, triggerConfig, actionType, actionConfig }) => {
+const validateRuleDefinition = ({ triggerType, triggerConfig, actionType, actionConfig, actions }) => {
   const trigger = getTrigger(triggerType);
   if (!trigger) throw new AppError('Trigger no soportado', 400, 'UNSUPPORTED_TRIGGER');
-  const action = getAction(actionType);
-  if (!action || !trigger.supportedActions.includes(actionType)) {
-    throw new AppError('Acción no soportada para este trigger', 400, 'UNSUPPORTED_ACTION');
+  const rawActions = actions === undefined
+    ? [{ id: 'action-0', type: actionType, config: actionConfig }]
+    : actions;
+  if (!Array.isArray(rawActions) || rawActions.length < 1 || rawActions.length > 5) {
+    throw new AppError('Una automatización debe tener entre 1 y 5 acciones', 400, 'INVALID_ACTIONS');
   }
-  if (trigger.status !== 'ACTIVE' || action.status !== 'ACTIVE') {
+  const validatedActions = rawActions.map((item, index) => {
+    const type = item?.type || item?.actionType;
+    const config = item?.config === undefined ? item?.actionConfig : item.config;
+    const action = getAction(type);
+    if (!action || !trigger.supportedActions.includes(type)) throw new AppError('Acción no soportada para este trigger', 400, 'UNSUPPORTED_ACTION');
+    if (action.status !== 'ACTIVE') throw new AppError('Esta acción todavía no está disponible', 409, 'AUTOMATION_NOT_AVAILABLE');
+    const legacyGeneratedConfig = action.code === 'CREATE_INTERNAL_ALERT'
+      && ['CAPACITY_THRESHOLD_REACHED', 'REMAINING_CAPACITY_THRESHOLD', 'CHECKPOINT_REACHED', 'STAFF_GPS_LOST', 'REFUND_OR_CHARGEBACK'].includes(trigger.code)
+      && (!config || Object.keys(config).length === 0);
+    return { id: String(item?.id || `action-${index}`).slice(0, 80), type: action.code, config: legacyGeneratedConfig ? {} : action.configSchema ? validateConfig(action, config || {}, `actions[${index}].config`) : asObject(config || {}, `actions[${index}].config`) };
+  });
+  if (trigger.status !== 'ACTIVE') {
     throw new AppError('Esta automatización todavía no está disponible', 409, 'AUTOMATION_NOT_AVAILABLE');
+  }
+  if (trigger.code === 'incident.created' && validatedActions.some((item) => item.type === 'CREATE_INCIDENT')) {
+    throw new AppError('Una automatización de incidente no puede crear otro incidente', 400, 'AUTOMATION_RECURSION_UNSAFE');
   }
   return {
     trigger,
-    action,
     triggerConfig: validateConfig(trigger, triggerConfig, 'trigger_config'),
-    actionConfig: asObject(actionConfig, 'action_config'),
+    action: getAction(validatedActions[0].type),
+    actionConfig: validatedActions.length === 1 ? validatedActions[0].config : { actions: validatedActions },
+    actions: validatedActions,
   };
 };
 

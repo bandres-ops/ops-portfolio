@@ -23,3 +23,13 @@ Solo se aceptan URLs HTTPS sin userinfo ni fragmentos. El secreto se genera en e
 Webhooks requiere `OUTBOUND_WEBHOOKS`, habilitado únicamente para Enterprise en el catálogo de planes. El acceso además requiere el rol administrativo ya usado por las rutas de organización. No existe bypass por ser owner. La capacidad no depende de `LIVE_OPERATIONS` ni de una excepción por evento.
 
 El límite inicial es de 10 endpoints por organización. La entrega HTTP, SSRF validation avanzada, rotación, retries y UI de deliveries se implementarán en fases posteriores.
+
+## Delivery engine — Parte 2
+
+Cada evento lógico genera como máximo una delivery por endpoint suscripto. La delivery guarda snapshots de URL, secreto cifrado y payload, por lo que cambios posteriores del endpoint no alteran entregas ya creadas. Los intentos son independientes y quedan registrados sin almacenar secretos ni respuestas binarias.
+
+El worker reconcilia de forma acotada los `operational_events` canónicos soportados antes de reclamar deliveries. La clave `operational:<event-id>` evita perder o duplicar eventos si el proceso se reinicia durante el fan-out.
+
+El worker usa leases y `FOR UPDATE SKIP LOCKED`, timeout total de 10 segundos, JSON, redirects deshabilitados y hasta 6 intentos (`0`, 1 minuto, 5 minutos, 15 minutos, 1 hora y 6 horas). `2xx` es `DELIVERED`; `429`, `408`, `5xx` y errores temporales se reintentan; el resto termina en `DEAD`. `Retry-After` se respeta con un máximo acotado. La semántica externa es at-least-once: el `delivery id` permanece estable y los receptores deben deduplicar.
+
+Las deliveries pendientes o en retry no se envían mientras el endpoint está deshabilitado y pueden continuar si se reactiva. Todavía no existe retry manual, firma HMAC, protección SSRF/DNS final ni UI completa de entregas.

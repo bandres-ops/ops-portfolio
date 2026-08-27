@@ -1,0 +1,186 @@
+const axios = require('axios');
+const db = require('../config/database');
+const { logger } = require('../config/logger');
+const { serializeOperationalEvent } = require('./outboundWebhookRegistry');
+
+const DELIVERY_STATUS = Object.freeze({ PENDING: 'PENDING', DELIVERED: 'DELIVERED', FAILED: 'FAILED', RETRYING: 'RETRYING', DEAD: 'DEAD' });
+const RETRY_DELAYS_MS = Object.freeze([0, 60_000, 5 * 60_000, 15 * 60_000, 60 * 60_000, 6 * 60 * 60_000]);
+const MAX_ATTEMPTS = RETRY_DELAYS_MS.length;
+const DEFAULT_BATCH_SIZE = 50;
+const LEASE_MS = 60_000;
+const REQUEST_TIMEOUT_MS = 10_000;
+const MAX_RESPONSE_EXCERPT = 4096;
+
+const safeResponseExcerpt = (response) => {
+  const contentType = String(response?.headers?.['content-type'] || '').toLowerCase();
+  if (!contentType.startsWith('text/') && !contentType.includes('application/json')) return null;
+  const value = typeof response.data === 'string' ? response.data : JSON.stringify(response.data);
+  return value ? value.slice(0, MAX_RESPONSE_EXCERPT) : null;
+};
+
+const classifyFailure = (error) => {
+  const status = error?.response?.status;
+  if (status === 408 || status === 429 || status >= 500) return { retryable: true, code: status === 429 ? 'HTTP_429' : `HTTP_${status || 500}` };
+  if (status) return { retryable: false, code: `HTTP_${status}` };
+  if (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT') return { retryable: true, code: 'TIMEOUT' };
+  if (['ECONNRESET', 'ENETUNREACH', 'EAI_AGAIN', 'ECONNREFUSED'].includes(error?.code)) return { retryable: true, code: error.code === 'EAI_AGAIN' ? 'DNS_ERROR' : 'CONNECTION_ERROR' };
+  return { retryable: false, code: 'REQUEST_ERROR' };
+};
+
+const retryAfterMs = (response) => {
+  const value = Number(response?.headers?.['retry-after']);
+  if (!Number.isFinite(value) || value < 0) return null;
+  return Math.min(value * 1000, RETRY_DELAYS_MS[MAX_ATTEMPTS - 1]);
+};
+
+const createDeliveriesForEvent = async ({ organizationId, webhookEventId, client = db }) => {
+  const result = await client.query(`
+    INSERT INTO webhook_deliveries (
+      organization_id, webhook_event_id, webhook_endpoint_id, event_type,
+      payload_version, payload, target_url, secret_encrypted_snapshot
+    )
+    SELECT e.organization_id, e.id, endpoint.id, e.event_type,
+           e.payload_version, e.payload, endpoint.url, endpoint.secret_encrypted
+    FROM outbound_webhook_events e
+    JOIN webhook_endpoint_events subscription
+      ON subscription.organization_id = e.organization_id AND subscription.event_type = e.event_type
+    JOIN webhook_endpoints endpoint
+      ON endpoint.id = subscription.webhook_endpoint_id
+     AND endpoint.organization_id = e.organization_id
+     AND endpoint.enabled = TRUE
+    WHERE e.organization_id = $1 AND e.id = $2
+    ON CONFLICT (webhook_event_id, webhook_endpoint_id) DO NOTHING
+    RETURNING id
+  `, [organizationId, webhookEventId]);
+  return result.rows;
+};
+
+// Reconciliation is deliberately bounded and idempotent. It lets a worker
+// recover events committed before a process crash without coupling domain
+// transactions to outbound HTTP.
+const reconcileOperationalEvents = async ({ organizationId, limit = DEFAULT_BATCH_SIZE, client = db }) => {
+  const source = await client.query(`
+    SELECT oe.*
+    FROM operational_events oe
+    WHERE oe.organization_id = $1
+      AND oe.type IN ('INCIDENT_CREATED', 'INCIDENT_RESOLVED', 'CHECKPOINT_REACHED', 'VEHICLE_OFFLINE')
+      AND NOT EXISTS (
+        SELECT 1 FROM outbound_webhook_events owe
+        WHERE owe.organization_id = oe.organization_id
+          AND owe.occurrence_key = ('operational:' || oe.id::text)
+      )
+    ORDER BY oe.occurred_at ASC
+    LIMIT $2
+  `, [organizationId, limit]);
+  let created = 0;
+  for (const event of source.rows) {
+    const payload = serializeOperationalEvent(event);
+    const inserted = await client.query(`
+      INSERT INTO outbound_webhook_events (organization_id, event_type, payload_version, payload, occurrence_key, occurred_at)
+      VALUES ($1, $2, $3, $4::jsonb, $5, $6)
+      ON CONFLICT (organization_id, occurrence_key) DO NOTHING
+      RETURNING id
+    `, [organizationId, payload.type, payload.version, JSON.stringify(payload), `operational:${event.id}`, event.occurred_at]);
+    if (inserted.rows[0]) {
+      await createDeliveriesForEvent({ organizationId, webhookEventId: inserted.rows[0].id, client });
+      created += 1;
+    }
+  }
+  return created;
+};
+
+const claimDeliveries = async ({ organizationId, limit = DEFAULT_BATCH_SIZE, workerId, client = db }) => {
+  const result = await client.query(`
+    WITH claimable AS (
+      SELECT id FROM webhook_deliveries
+      WHERE organization_id = $1
+        AND attempt_count < $2
+        AND status IN ($3, $4)
+        AND next_attempt_at <= NOW()
+        AND (lease_expires_at IS NULL OR lease_expires_at < NOW())
+        AND EXISTS (SELECT 1 FROM webhook_endpoints e WHERE e.id = webhook_deliveries.webhook_endpoint_id AND e.enabled = TRUE)
+      ORDER BY next_attempt_at ASC, created_at ASC
+      LIMIT $5
+      FOR UPDATE SKIP LOCKED
+    )
+    UPDATE webhook_deliveries d
+    SET status = $6, attempt_count = d.attempt_count + 1,
+        claimed_at = NOW(), lease_expires_at = NOW() + ($7 * INTERVAL '1 millisecond'),
+        claimed_by = $8, last_attempt_at = NOW(), updated_at = NOW()
+    FROM claimable c WHERE d.id = c.id
+    RETURNING d.*
+  `, [organizationId, MAX_ATTEMPTS, DELIVERY_STATUS.PENDING, DELIVERY_STATUS.RETRYING, limit, DELIVERY_STATUS.RETRYING, LEASE_MS, workerId]);
+  return result.rows;
+};
+
+const startAttempt = async ({ organizationId, deliveryId, attemptNumber, client = db }) => {
+  const result = await client.query(`
+    INSERT INTO webhook_delivery_attempts (organization_id, delivery_id, attempt_number)
+    VALUES ($1, $2, $3) ON CONFLICT (delivery_id, attempt_number) DO NOTHING RETURNING *
+  `, [organizationId, deliveryId, attemptNumber]);
+  return result.rows[0] || null;
+};
+
+const finishAttempt = async ({ organizationId, deliveryId, attemptNumber, result: outcome, client = db }) => {
+  await client.query(`
+    UPDATE webhook_delivery_attempts SET completed_at = NOW(), http_status = $4,
+      latency_ms = $5, outcome = $6, error_code = $7, error_safe = $8, response_excerpt = $9
+    WHERE organization_id = $1 AND delivery_id = $2 AND attempt_number = $3
+  `, [organizationId, deliveryId, attemptNumber, outcome.httpStatus, outcome.latencyMs, outcome.outcome, outcome.errorCode, outcome.errorSafe, outcome.responseExcerpt]);
+};
+
+const finishDelivery = async ({ delivery, workerId, outcome, client = db }) => {
+  const canUpdate = (await client.query(`SELECT id FROM webhook_deliveries WHERE id = $1 AND organization_id = $2 AND claimed_by = $3 AND lease_expires_at > NOW()`, [delivery.id, delivery.organization_id, workerId])).rows[0];
+  if (!canUpdate) return false;
+  const terminal = outcome.delivered || !outcome.retryable || delivery.attempt_count >= MAX_ATTEMPTS;
+  const status = outcome.delivered ? DELIVERY_STATUS.DELIVERED : terminal ? DELIVERY_STATUS.DEAD : DELIVERY_STATUS.RETRYING;
+  const retryDelay = outcome.retryAfterMs ?? RETRY_DELAYS_MS[Math.min(delivery.attempt_count, RETRY_DELAYS_MS.length - 1)];
+  await client.query(`
+    UPDATE webhook_deliveries SET status = $4, next_attempt_at = CASE WHEN $4 = $5 THEN NOW() + ($6 * INTERVAL '1 millisecond') ELSE next_attempt_at END,
+      delivered_at = CASE WHEN $4 = $7 THEN NOW() ELSE delivered_at END,
+      dead_at = CASE WHEN $4 = $8 THEN NOW() ELSE dead_at END,
+      last_http_status = $9, last_latency_ms = $10, last_error_code = $11, last_error_safe = $12,
+      claimed_at = NULL, lease_expires_at = NULL, claimed_by = NULL, updated_at = NOW()
+    WHERE id = $1 AND organization_id = $2 AND claimed_by = $3
+  `, [delivery.id, delivery.organization_id, workerId, status, DELIVERY_STATUS.RETRYING, retryDelay, DELIVERY_STATUS.DELIVERED, DELIVERY_STATUS.DEAD, outcome.httpStatus, outcome.latencyMs, outcome.errorCode, outcome.errorSafe]);
+  return true;
+};
+
+const sendDelivery = async ({ delivery, workerId, httpClient = axios }) => {
+  const started = Date.now();
+  let response;
+  let outcome;
+  try {
+    response = await httpClient.post(delivery.target_url, delivery.payload, {
+      timeout: REQUEST_TIMEOUT_MS, maxRedirects: 0, validateStatus: () => true,
+      headers: { 'content-type': 'application/json', 'user-agent': 'IdentifiKTe-Webhooks/1' },
+    });
+    const success = response.status >= 200 && response.status < 300;
+    const failure = classifyFailure({ response });
+    outcome = { delivered: success, retryable: !success && failure.retryable, errorCode: success ? null : failure.code, errorSafe: success ? null : `El endpoint respondió HTTP ${response.status}.`, httpStatus: response.status, responseExcerpt: success ? safeResponseExcerpt(response) : safeResponseExcerpt(response), latencyMs: Date.now() - started, retryAfterMs: retryAfterMs(response), outcome: success ? 'DELIVERED' : 'FAILED' };
+  } catch (error) {
+    const failure = classifyFailure(error);
+    outcome = { delivered: false, retryable: failure.retryable, errorCode: failure.code, errorSafe: failure.code === 'TIMEOUT' ? 'El endpoint no respondió dentro del tiempo límite.' : 'No se pudo conectar con el endpoint.', httpStatus: error?.response?.status || null, responseExcerpt: safeResponseExcerpt(error?.response), latencyMs: Date.now() - started, retryAfterMs: null, outcome: 'FAILED' };
+  }
+  await db.withTenantTransaction(delivery.organization_id, async (client) => {
+    await finishAttempt({ organizationId: delivery.organization_id, deliveryId: delivery.id, attemptNumber: delivery.attempt_count, result: outcome, client });
+    await finishDelivery({ delivery, workerId, outcome, client });
+  });
+  logger.info({ organizationId: delivery.organization_id, webhookEndpointId: delivery.webhook_endpoint_id, webhookEventId: delivery.webhook_event_id, deliveryId: delivery.id, attemptNumber: delivery.attempt_count, status: outcome.delivered ? 'DELIVERED' : 'FAILED', httpStatus: outcome.httpStatus, latencyMs: outcome.latencyMs }, 'Outbound webhook delivery processed');
+  return outcome;
+};
+
+const runDeliveryWorker = async ({ organizationId, limit = DEFAULT_BATCH_SIZE, workerId = `webhook-worker-${process.pid}`, httpClient = axios } = {}) => {
+  if (!organizationId) throw new Error('organizationId is required');
+  await db.withTenantTransaction(organizationId, (client) => reconcileOperationalEvents({ organizationId, limit, client }));
+  const deliveries = await db.withTenantTransaction(organizationId, (client) => claimDeliveries({ organizationId, limit, workerId, client }));
+  for (const delivery of deliveries) {
+    await db.withTenantTransaction(organizationId, (client) => startAttempt({ organizationId, deliveryId: delivery.id, attemptNumber: delivery.attempt_count, client }));
+    await sendDelivery({ delivery, workerId, httpClient });
+  }
+  return deliveries.length;
+};
+
+const toDeliveryDto = (row) => ({ id: row.id, eventType: row.event_type, status: row.status, attemptCount: row.attempt_count, lastHttpStatus: row.last_http_status, lastAttemptAt: row.last_attempt_at, deliveredAt: row.delivered_at, createdAt: row.created_at });
+
+module.exports = { DELIVERY_STATUS, RETRY_DELAYS_MS, MAX_ATTEMPTS, LEASE_MS, REQUEST_TIMEOUT_MS, classifyFailure, safeResponseExcerpt, createDeliveriesForEvent, reconcileOperationalEvents, claimDeliveries, startAttempt, finishAttempt, finishDelivery, sendDelivery, runDeliveryWorker, toDeliveryDto };

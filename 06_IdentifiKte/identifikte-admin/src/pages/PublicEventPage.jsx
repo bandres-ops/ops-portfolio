@@ -563,19 +563,22 @@ export default function PublicEventPage() {
   };
 
   const { name: title, description, startDate, endDate, location, capacity, availableSpots, coverUrl, status } = event;
+  const resolvedBranding = event.branding || {};
+  const publicTheme = resolvedBranding.theme || {};
+  const brandingLogo = resolvedBranding.source === 'IDENTIFIKTE' ? '' : resolvedBranding.logo;
   // Use availableSpots for rendering remaining places
   const displayCapacity = availableSpots !== undefined ? availableSpots : capacity;
   const isSoldOut = capacity !== null && displayCapacity <= 0;
   const isDraft = status === 'draft';
 
-  // Image priority: event logo → event cover → org logo → Identifikte default
+  // Branding fallback is resolved by the public API once for the whole experience.
   const resolvedEventImage = getFullLogoUrl(
-    settings?.logo_url || coverUrl || event?.organization?.branding?.logo_url
+    resolvedBranding.visualImage || brandingLogo || settings?.logo_url || coverUrl
   ) || logo;
   const resolvedImageIsDefault = resolvedEventImage === logo;
-  const resolvedImageLabel = settings?.logo_url || coverUrl
+  const resolvedImageLabel = brandingLogo || settings?.logo_url || coverUrl
     ? title
-    : event?.organization?.name || 'Identifikte';
+    : resolvedBranding.organizationName || 'Identifikte';
   
   const isLastStep = currentSection ? evaluateSectionNavigation(currentSection.navigation, formData) === 'submit' : false;
   
@@ -610,7 +613,7 @@ export default function PublicEventPage() {
   const showSectionHeader = currentSection?.title && currentSection.title.toLowerCase() !== 'formulario de inscripcion' && !isDefaultSectionTitle;
 
   return (
-    <div className="min-h-screen bg-[#121416] text-[#F5F7F6] page-transition-enter" data-theme="dark" ref={topRef}>
+    <div className="min-h-screen bg-[var(--brand-background)] text-[var(--brand-text)] page-transition-enter" data-theme="dark" data-public-branding="true" style={{ '--brand-primary': publicTheme.interactive?.primary || '#22B982', '--brand-primary-hover': publicTheme.interactive?.primaryHover || '#1B9A6D', '--brand-on-primary': publicTheme.interactive?.primaryText || '#07110D', '--brand-background': publicTheme.surfaces?.background || '#121416', '--brand-surface': publicTheme.surfaces?.surface || '#1A1E1F', '--brand-text': publicTheme.foreground?.text || '#F5F7F6', '--brand-text-muted': publicTheme.foreground?.muted || '#A7AFAC', '--brand-border': publicTheme.borders?.default || '#30383A', '--brand-focus': publicTheme.interactive?.focus || '#22B982' }} ref={topRef}>
       {event && (
         <SEO 
           title={title}
@@ -621,15 +624,15 @@ export default function PublicEventPage() {
           eventData={event}
         />
       )}
-      <header className="absolute top-0 w-full z-50 bg-[#121416]/90 backdrop-blur-md border-b border-[#30383A]">
+      <header className="absolute top-0 w-full z-50 bg-[var(--brand-background)]/90 backdrop-blur-md border-b border-[var(--brand-border)]">
         <div className="max-w-4xl mx-auto px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <img src="/identifikte-logo-blanco.svg" alt="Identifikte" className="h-5 hidden sm:block" />
-            <img src={logo} alt="Identifikte" className="w-6 h-6 brightness-0 invert sm:hidden" />
+            <img src={getFullLogoUrl(brandingLogo) || "/identifikte-logo-blanco.svg"} alt={resolvedBranding.logoAlt || "Identifikte"} className="h-5 hidden sm:block" />
+            <img src={getFullLogoUrl(brandingLogo) || logo} alt={resolvedBranding.logoAlt || "Identifikte"} className="w-6 h-6 brightness-0 invert sm:hidden" />
           </div>
           {event?.organization?.name && (
-            <span className="text-[#A7AFAC] text-xs font-semibold tracking-wider uppercase">
-              {event.organization.name}
+            <span className="text-[var(--brand-text-muted)] text-xs font-semibold tracking-wider uppercase">
+              {resolvedBranding.organizationName || event.organization.name}
             </span>
           )}
         </div>

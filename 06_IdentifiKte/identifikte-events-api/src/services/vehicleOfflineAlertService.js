@@ -1,11 +1,14 @@
 const { EventEmitter } = require('node:events');
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
+const { hasFeature, createFeatureUnavailableError } = require('./billing/featureEntitlementService');
 
 const RULE_TYPE = 'VEHICLE_OFFLINE';
 const STOP_RULE_TYPE = 'VEHICLE_STOPPED';
 const ROUTE_DEVIATION_TYPE = 'ROUTE_DEVIATION';
-const RULE_TYPES = Object.freeze([RULE_TYPE, STOP_RULE_TYPE, ROUTE_DEVIATION_TYPE]);
+const CHECKPOINT_RULE_TYPE = 'VEHICLE_CHECKPOINT_REACHED';
+const DESTINATION_RULE_TYPE = 'VEHICLE_DESTINATION_REACHED';
+const RULE_TYPES = Object.freeze([RULE_TYPE, STOP_RULE_TYPE, ROUTE_DEVIATION_TYPE, CHECKPOINT_RULE_TYPE, DESTINATION_RULE_TYPE]);
 const ALLOWED_THRESHOLDS = Object.freeze([300, 600, 900, 1800, 3600]);
 const DEFAULT_THRESHOLD_SECONDS = 600;
 const DEFAULT_STOP_THRESHOLD_SECONDS = 900;
@@ -17,14 +20,19 @@ const serializeRule = (row, type = RULE_TYPE) => ({
   id: row?.id || null,
   type,
   enabled: row?.enabled === true,
-  thresholdSeconds: Number(row?.threshold_seconds || defaultThreshold(type)),
-  thresholdMinutes: Math.floor(Number(row?.threshold_seconds || defaultThreshold(type)) / 60),
-  severity: row?.severity || 'WARNING',
+  thresholdSeconds: [CHECKPOINT_RULE_TYPE, DESTINATION_RULE_TYPE].includes(type) ? 0 : Number(row?.threshold_seconds || defaultThreshold(type)),
+  thresholdMinutes: [CHECKPOINT_RULE_TYPE, DESTINATION_RULE_TYPE].includes(type) ? 0 : Math.floor(Number(row?.threshold_seconds || defaultThreshold(type)) / 60),
+  severity: row?.severity || ([CHECKPOINT_RULE_TYPE, DESTINATION_RULE_TYPE].includes(type) ? 'INFO' : 'WARNING'),
   updatedAt: row?.updated_at || null,
   ...(type === 'ROUTE_DEVIATION' ? { config: row?.config || { distanceMeters: 100, durationSeconds: 60 } } : {}),
 });
 
 const validateRuleInput = (input = {}, type = RULE_TYPE) => {
+  if ([CHECKPOINT_RULE_TYPE, DESTINATION_RULE_TYPE].includes(type)) {
+    const severity = String(input.severity || 'INFO').toUpperCase();
+    if (!['INFO', 'WARNING', 'CRITICAL'].includes(severity)) throw new AppError('La severidad no es válida.', 400, 'INVALID_VEHICLE_ALERT_SEVERITY');
+    return { enabled: input.enabled === true, thresholdSeconds: 0, severity };
+  }
   if (type === ROUTE_DEVIATION_TYPE) {
     const severity = String(input.severity || 'WARNING').toUpperCase();
     if (!ALLOWED_SEVERITIES.includes(severity)) throw new AppError('La severidad no es válida.', 400, 'INVALID_VEHICLE_ALERT_SEVERITY');
@@ -49,6 +57,12 @@ const getVehicleAlertRule = ({ organizationId, eventId, type = RULE_TYPE }) => d
 const saveVehicleAlertRule = ({ organizationId, eventId, actorId, input, type = RULE_TYPE }) => db.withTenantTransaction(organizationId, async (client) => {
   if (!RULE_TYPES.includes(type)) throw new AppError('Tipo de alerta de vehículo no válido.', 400, 'INVALID_VEHICLE_ALERT_TYPE');
   const values = validateRuleInput(input, type);
+  if (values.enabled && !(await hasFeature(organizationId, eventId, 'GPS_TRACKING', client))) {
+    throw createFeatureUnavailableError('GPS_TRACKING');
+  }
+  if (values.enabled && [CHECKPOINT_RULE_TYPE, DESTINATION_RULE_TYPE].includes(type) && !(await hasFeature(organizationId, eventId, 'CHECKPOINTS', client))) {
+    throw createFeatureUnavailableError('CHECKPOINTS');
+  }
   const config = type === 'ROUTE_DEVIATION' ? (() => {
     const distanceMeters = Number(input.distanceMeters ?? input.config?.distanceMeters ?? 100);
     const durationSeconds = Number(input.durationSeconds ?? input.config?.durationSeconds ?? 60);
@@ -183,6 +197,8 @@ module.exports = {
   RULE_TYPES,
   STOP_RULE_TYPE,
   ROUTE_DEVIATION_TYPE,
+  CHECKPOINT_RULE_TYPE,
+  DESTINATION_RULE_TYPE,
   serializeRule,
   validateRuleInput,
   getVehicleOfflineAlertRule,

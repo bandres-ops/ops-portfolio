@@ -12,7 +12,7 @@ const CATEGORY_TYPES = Object.freeze({
   ROUTES: ['ROUTE_CREATED', 'ROUTE_UPDATED', 'ROUTE_ACTIVATED', 'ROUTE_COMPLETED', 'ROUTE_CANCELLED', 'ROUTE_CHECKPOINT_REACHED'],
   SYSTEM: ['SYSTEM_DEGRADED', 'SYSTEM_RECOVERED'],
   ROUTE_ASSIGNMENTS: ['ROUTE_STAFF_ASSIGNED', 'ROUTE_STAFF_UNASSIGNED'],
-  VEHICLES: ['VEHICLE_CREATED', 'VEHICLE_UPDATED', 'VEHICLE_STATUS_CHANGED', 'VEHICLE_ROUTE_ASSIGNED', 'VEHICLE_ROUTE_UNASSIGNED', 'VEHICLE_TRACKER_ASSIGNED', 'VEHICLE_TRACKER_UNASSIGNED', 'VEHICLE_ONLINE', 'VEHICLE_OFFLINE', 'VEHICLE_STOPPED', 'VEHICLE_MOVING'],
+  VEHICLES: ['VEHICLE_CREATED', 'VEHICLE_UPDATED', 'VEHICLE_STATUS_CHANGED', 'VEHICLE_ROUTE_ASSIGNED', 'VEHICLE_ROUTE_UNASSIGNED', 'VEHICLE_TRACKER_ASSIGNED', 'VEHICLE_TRACKER_UNASSIGNED', 'VEHICLE_ONLINE', 'VEHICLE_OFFLINE', 'VEHICLE_STOPPED', 'VEHICLE_MOVING', 'VEHICLE_ROUTE_DEVIATED', 'VEHICLE_ROUTE_RECOVERED', 'VEHICLE_CHECKPOINT_REACHED', 'VEHICLE_DESTINATION_REACHED'],
 });
 const ALL_TYPES = new Set(Object.values(CATEGORY_TYPES).flat());
 
@@ -122,7 +122,7 @@ const serializeOperationalEvent = (row) => {
   } else if (type.startsWith('VEHICLE_')) {
     const vehicleName = safeText(metadata.vehicleName, 'Vehículo');
     const labels = { VEHICLE_CREATED: 'fue registrado', VEHICLE_UPDATED: 'fue actualizado', VEHICLE_STATUS_CHANGED: 'cambió de estado', VEHICLE_ROUTE_ASSIGNED: 'fue asignado a una ruta', VEHICLE_ROUTE_UNASSIGNED: 'fue removido de una ruta', VEHICLE_TRACKER_ASSIGNED: 'recibió un tracker', VEHICLE_TRACKER_UNASSIGNED: 'quedó sin tracker' };
-    const trackingLabels = { VEHICLE_ONLINE: 'volviÃ³ a reportar ubicaciÃ³n', VEHICLE_OFFLINE: 'dejÃ³ de reportar ubicaciÃ³n', VEHICLE_STOPPED: 'se detuvo', VEHICLE_MOVING: 'volviÃ³ a moverse' };
+    const trackingLabels = { VEHICLE_ONLINE: 'volvió a reportar ubicación', VEHICLE_OFFLINE: 'dejó de reportar ubicación', VEHICLE_STOPPED: 'se detuvo', VEHICLE_MOVING: 'volvió a moverse', VEHICLE_ROUTE_DEVIATED: 'se desvió de la ruta', VEHICLE_ROUTE_RECOVERED: 'volvió a la ruta', VEHICLE_CHECKPOINT_REACHED: 'alcanzó un checkpoint', VEHICLE_DESTINATION_REACHED: 'llegó al destino' };
     title = `${vehicleName} ${trackingLabels[type] || labels[type] || 'fue actualizado'}`;
     subject = row.source_entity_id ? { type: 'vehicle', id: row.source_entity_id, name: vehicleName } : null;
   }

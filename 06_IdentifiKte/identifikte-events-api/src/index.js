@@ -24,6 +24,7 @@ const { processVehicleLocation } = require('./services/vehicleTrackingService');
 const { vehicleTrackingEvents } = require('./services/vehicleTrackingService');
 const { vehicleOfflineAlertEvents } = require('./services/vehicleOfflineAlertService');
 const { routeDeviationEvents } = require('./services/routeDeviationService');
+const { vehicleCheckpointAlertEvents } = require('./services/vehicleCheckpointAlertService');
 
 const SOCKET_LOCATION_WINDOW_MS = 10 * 1000;
 const SOCKET_LOCATION_MAX_UPDATES = 30;
@@ -151,6 +152,9 @@ vehicleOfflineAlertEvents.on('transition', (event) => {
 routeDeviationEvents.on('transition', (event) => {
   if (event.alertId) io.to(`event:${event.eventId}`).emit('alert.updated', { eventId: event.eventId, alertId: event.alertId, type: event.type, sourceType: 'vehicle' });
   if (event.id) io.to(`event:${event.eventId}`).emit('operational.event', { id: event.id, eventId: event.eventId, vehicleId: event.vehicleId, type: event.type });
+});
+vehicleCheckpointAlertEvents.on('transition', (event) => {
+  if (event.alertId) io.to(`event:${event.eventId}`).emit('alert.updated', { eventId: event.eventId, alertId: event.alertId, type: event.type, sourceType: 'vehicle' });
 });
 
 io.use((socket, next) => {

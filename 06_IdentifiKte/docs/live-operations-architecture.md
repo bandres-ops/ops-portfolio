@@ -344,3 +344,29 @@ El repositorio no contiene un modelo canónico de grupos/equipos operacionales,
 por lo que V1 implementa únicamente asignaciones directas de staff. No se creó
 una entidad ni una tabla de grupos ficticia; el soporte de grupos queda preparado
 como extensión futura cuando exista ese modelo canónico.
+
+## Vehicle / Route Alerts
+
+Las alertas de vehículos y rutas usan una única tabla `vehicle_route_alert_rules` y
+una única fuente de alertas, `internal_alerts`. El registry controlado incluye
+`VEHICLE_OFFLINE`, `VEHICLE_STOPPED`, `ROUTE_DEVIATION`,
+`VEHICLE_CHECKPOINT_REACHED` y `VEHICLE_DESTINATION_REACHED`. Los dos últimos son
+eventos puntuales: no usan umbral temporal y solo se generan para el siguiente
+checkpoint válido de la ruta, respetando el orden persistido y la visita única
+por transición de entrada.
+
+La detección de checkpoints se deriva del GPS canónico del tracker del vehículo,
+valida radio y precisión, persiste visitas en `vehicle_checkpoint_visits` y estado
+de entrada en `vehicle_checkpoint_states`. Una visita repetida no infla el
+progreso contiguo. El último checkpoint también produce el hecho de destino, sin
+crear un segundo sistema de progreso ni un incidente automático. La configuración
+de estas reglas se guarda por evento; habilitarlas requiere `GPS_TRACKING` y,
+para checkpoints/destino, `CHECKPOINTS`, además de `LIVE_OPERATIONS` y
+`VEHICLE_TRACKING`.
+
+Cada transición o milestone útil entra una vez en Operational Timeline con texto
+humano (`se desvió de la ruta`, `alcanzó un checkpoint`, `llegó al destino`). No
+se registran health checks ni posiciones individuales. Alert Center expone la
+fuente `Vehículos`, metadata operacional acotada y ningún secreto, hostname o
+payload técnico. Las alertas no crean Automations V2, emails, SMS ni incidentes
+automáticos.

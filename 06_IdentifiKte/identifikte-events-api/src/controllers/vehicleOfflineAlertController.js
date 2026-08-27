@@ -3,7 +3,7 @@ const service = require('../services/vehicleOfflineAlertService');
 
 const organizationIdFor = (req) => tenantStore.getStore()?.organizationId || req.user?.organizationId;
 
-const RULE_TYPES = { offline: 'VEHICLE_OFFLINE', stopped: 'VEHICLE_STOPPED', deviation: 'ROUTE_DEVIATION' };
+const RULE_TYPES = { offline: 'VEHICLE_OFFLINE', stopped: 'VEHICLE_STOPPED', deviation: 'ROUTE_DEVIATION', checkpoint: 'VEHICLE_CHECKPOINT_REACHED', destination: 'VEHICLE_DESTINATION_REACHED' };
 const ruleTypeFor = (req) => RULE_TYPES[String(req.params.ruleType || '').toLowerCase()];
 
 const getVehicleAlertRule = async (req, res, next) => {

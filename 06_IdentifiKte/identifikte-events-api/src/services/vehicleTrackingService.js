@@ -2,6 +2,7 @@ const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
 const { EventEmitter } = require('node:events');
 const { evaluateVehicleRouteDeviation, routeDeviationEvents } = require('./routeDeviationService');
+const { evaluateVehicleCheckpointAlerts, vehicleCheckpointAlertEvents } = require('./vehicleCheckpointAlertService');
 const vehicleTrackingEvents = new EventEmitter();
 
 const OFFLINE_AFTER_MS = 2 * 60 * 1000;
@@ -32,7 +33,7 @@ async function processVehicleLocation({ organizationId, eventId, staffId }) {
       WHERE v.organization_id=$1 AND v.event_id=$2 AND v.tracker_mode='STAFF_PHONE' AND v.tracker_staff_id=$3 AND v.status='ACTIVE' AND v.archived_at IS NULL FOR UPDATE OF v` , [organizationId, eventId, staffId])).rows;
     const emitted = [];
     for (const vehicle of vehicles) {
-      const latest = (await client.query(`SELECT latitude, longitude, accuracy, timestamp FROM staff_locations WHERE organization_id=$1 AND event_id=$2 AND staff_id=$3 AND ($4::timestamptz IS NULL OR timestamp >= $4) ORDER BY timestamp DESC, id DESC LIMIT 1`, [organizationId, eventId, staffId, vehicle.tracker_started_at])).rows[0];
+      const latest = (await client.query(`SELECT id, latitude, longitude, accuracy, timestamp FROM staff_locations WHERE organization_id=$1 AND event_id=$2 AND staff_id=$3 AND ($4::timestamptz IS NULL OR timestamp >= $4) ORDER BY timestamp DESC, id DESC LIMIT 1`, [organizationId, eventId, staffId, vehicle.tracker_started_at])).rows[0];
       if (!latest) continue;
       const state = (await client.query('SELECT * FROM vehicle_tracking_state WHERE vehicle_id=$1 FOR UPDATE', [vehicle.id])).rows[0];
       const previousMovement = state?.movement_status || 'UNKNOWN';
@@ -71,6 +72,12 @@ async function processVehicleLocation({ organizationId, eventId, staffId }) {
       } catch (error) {
         // Route deviation is derived telemetry; a detector failure must not reject canonical staff GPS ingestion.
       }
+      try {
+        const checkpointEvents = await evaluateVehicleCheckpointAlerts(client, { organizationId, eventId, vehicleId: vehicle.id, capturedAt: latest.timestamp, latitude: latest.latitude, longitude: latest.longitude, accuracy: latest.accuracy });
+        checkpointEvents.forEach((event) => emitted.push(event));
+      } catch (error) {
+        // Vehicle checkpoint/destination detection is derived telemetry and must not reject staff GPS ingestion.
+      }
       for (const event of transitionEvents) {
         const id = await writeOperationalEvent(client, { organizationId, eventId, vehicleId: vehicle.id, type: event.type, occurredAt: event.at, metadata: { movement, ...(event.metadata || {}) } });
         if (id) emitted.push({ id, eventId, vehicleId: vehicle.id, type: event.type });
@@ -78,7 +85,7 @@ async function processVehicleLocation({ organizationId, eventId, staffId }) {
     }
     return emitted;
   });
-  emitted.forEach((event) => (event.channel === 'route-alert' ? routeDeviationEvents.emit('transition', event) : vehicleTrackingEvents.emit('transition', event)));
+  emitted.forEach((event) => (event.channel === 'route-alert' ? routeDeviationEvents.emit('transition', event) : event.channel === 'vehicle-alert' ? vehicleCheckpointAlertEvents.emit('transition', event) : vehicleTrackingEvents.emit('transition', event)));
   return emitted;
 }
 

@@ -35,6 +35,11 @@ describe('operational timeline', () => {
     expect(dto.metadata).toBeUndefined();
   });
 
+  it('renders vehicle route and milestone events as safe human activity', () => {
+    expect(serializeOperationalEvent({ id: 'vehicle-event-1', type: 'VEHICLE_ROUTE_DEVIATED', occurred_at: '2026-08-25T21:00:00.000Z', source_entity_id: 'vehicle-1', metadata: { vehicleName: 'Bus 4', routeId: 'route-1' } })).toMatchObject({ category: 'VEHICLES', title: 'Bus 4 se desvió de la ruta', subject: { type: 'vehicle', id: 'vehicle-1' }, entityRef: { type: 'vehicles', id: 'vehicle-1' } });
+    expect(serializeOperationalEvent({ id: 'vehicle-event-2', type: 'VEHICLE_DESTINATION_REACHED', occurred_at: '2026-08-25T21:00:00.000Z', source_entity_id: 'vehicle-1', metadata: { vehicleName: 'Bus 4', checkpointName: 'Destino' } })).toMatchObject({ category: 'VEHICLES', title: 'Bus 4 llegó al destino' });
+  });
+
   it('uses event-scoped cursor pagination and returns a safe DTO', async () => {
     const query = vi.fn().mockResolvedValue({ rows: [
       { id: '00000000-0000-0000-0000-000000000002', type: 'CHECKPOINT_REACHED', checkpoint_id: 'cp-1', occurred_at: '2026-08-25T21:00:00.000Z', actor_staff_id: 'staff-1', staff_name: 'María', metadata: { checkpointName: 'Puesto 3' } },

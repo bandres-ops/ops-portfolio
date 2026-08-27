@@ -96,6 +96,8 @@ const serializeAlert = (row) => {
     triggerType: row.automation_trigger_type || null,
     vehicle: row.vehicle_name ? { id: row.source_id, name: row.vehicle_name, type: row.vehicle_type, identifier: row.vehicle_identifier, route: row.vehicle_route_id ? { id: row.vehicle_route_id, name: row.vehicle_route_name } : null } : null,
     vehicleOffline: row.vehicle_name && vehicleMetadata.ruleType === 'VEHICLE_OFFLINE' ? { offlineSince: vehicleMetadata.offlineSince || null, thresholdMinutes: Number(vehicleMetadata.thresholdMinutes || 0) || null, occurrenceId: vehicleMetadata.occurrenceId || null } : null,
+    vehicleStopped: row.vehicle_name && vehicleMetadata.ruleType === 'VEHICLE_STOPPED' ? { stopId: vehicleMetadata.stopId || null, startedAt: vehicleMetadata.startedAt || null, thresholdMinutes: Number(vehicleMetadata.thresholdMinutes || 0) || null } : null,
+    vehicleDeviation: row.vehicle_name && vehicleMetadata.ruleType === 'ROUTE_DEVIATION' ? { routeId: vehicleMetadata.routeId || null, deviationOccurrenceId: vehicleMetadata.deviationOccurrenceId || null, deviatedSince: vehicleMetadata.deviatedSince || null, configuredDistanceMeters: Number(vehicleMetadata.configuredDistanceMeters || 0) || null, durationSeconds: Number(vehicleMetadata.durationSeconds || 0) || null, maxDistanceMeters: Number(vehicleMetadata.maxDistanceMeters || 0) || null } : null,
   };
 };
 

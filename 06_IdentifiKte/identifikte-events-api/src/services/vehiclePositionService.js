@@ -39,7 +39,7 @@ const serialize = (row) => ({
   responsibleStaff: row.responsible_staff_id ? { id: row.responsible_staff_id, displayName: row.responsible_staff_name } : null,
   tracker: { mode: row.tracker_mode, staff: row.tracker_staff_id ? { id: row.tracker_staff_id, displayName: row.tracker_staff_name } : null },
   route: row.route_id ? { id: row.route_id, name: row.route_name, status: row.route_status } : null,
-  tracking: position(row),
+  tracking: { ...position(row), routeDeviation: row.deviation_state ? { state: row.deviation_state, distanceMeters: row.deviation_distance_meters == null ? null : Math.round(Number(row.deviation_distance_meters)), occurrenceId: row.deviation_occurrence_id || null } : null },
 });
 
 const query = `
@@ -47,6 +47,7 @@ const query = `
     v.responsible_staff_id, rs.full_name AS responsible_staff_name,
     ts.full_name AS tracker_staff_name, v.route_id, r.name AS route_name, r.status AS route_status,
     vts.tracker_staff_id AS state_tracker_staff_id, vts.tracking_status, vts.movement_status, vts.movement_since, vts.active_stop_id,
+    vds.state AS deviation_state, vds.last_distance_meters AS deviation_distance_meters, vds.occurrence_id AS deviation_occurrence_id,
     loc.latitude, loc.longitude, loc.accuracy, loc.timestamp AS location_timestamp
   FROM vehicles v
   LEFT JOIN staff rs ON rs.id = v.responsible_staff_id AND rs.organization_id = v.organization_id
@@ -55,6 +56,7 @@ const query = `
   LEFT JOIN vehicle_tracker_assignments vta ON vta.vehicle_id = v.id
     AND vta.organization_id = v.organization_id AND vta.event_id = v.event_id AND vta.ends_at IS NULL
   LEFT JOIN vehicle_tracking_state vts ON vts.vehicle_id = v.id AND vts.organization_id = v.organization_id AND vts.event_id = v.event_id
+  LEFT JOIN vehicle_route_deviation_state vds ON vds.vehicle_id = v.id AND vds.organization_id = v.organization_id AND vds.event_id = v.event_id AND vds.route_id = v.route_id
   LEFT JOIN LATERAL (
     SELECT sl.latitude, sl.longitude, sl.accuracy, sl.timestamp
     FROM staff_locations sl

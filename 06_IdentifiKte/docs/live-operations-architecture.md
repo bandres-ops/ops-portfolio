@@ -271,3 +271,50 @@ requieren `LIVE_OPERATIONS`, `VEHICLE_TRACKING` y el RBAC existente. No se enví
 SMS ni se agregan triggers de Automations V2. La UI de configuración vive dentro de la
 vista Enterprise de Vehículos y el realtime reutiliza `alert.updated` en la room del
 evento.
+
+## Vehicle Stop Alerts
+
+Las alertas por detención reutilizan el mismo registro de reglas y el mismo
+reconciliador durable de Vehicle Offline Alerts. La fuente canónica es
+`vehicle_stops`: solo una parada activa de un vehículo `ACTIVE` en un evento
+operativamente vigente puede generar una alerta cuando su duración confirmada
+supera el umbral configurado. No se recalcula una parada desde GPS ni se crea un
+segundo detector.
+
+La regla `VEHICLE_STOPPED` es event-scoped, está apagada por defecto y comparte los
+umbrales controlados de 5, 10, 15, 30 y 60 minutos; su valor predeterminado es 15
+minutos. Cada combinación vehículo/parada/regla tiene una clave idempotente, por lo
+que los reintentos del worker no duplican alertas. Cuando la parada termina, se
+resuelve únicamente la alerta vinculada a esa parada; nunca se resuelven alertas de
+vehículo sin señal ni alertas no relacionadas.
+
+El detalle seguro del Alert Center muestra vehículo, ruta, inicio de la parada y
+umbral, sin coordenadas ni metadatos internos. La configuración de ambas reglas se
+administra en la sección existente de alertas de vehículos. No se envían emails o
+SMS, no se crean incidentes y no se agregan triggers de Automations V2. La alerta
+reutiliza los permisos, RLS, entitlements y realtime existentes de Vehicle Tracking.
+
+## Route Deviation Alerts
+
+Las desviaciones comparan la posición actual canónica del vehículo con la
+`LineString` GeoJSON de su ruta activa asignada. El cálculo local usa distancia
+punto-segmento en metros; no hay servicio externo de routing ni una geometría
+paralela. Solo se evalúan vehículos activos, con `STAFF_PHONE`, tracking `LIVE`,
+ruta `ACTIVE`, posición válida y precisión suficiente. GPS `OFFLINE`, rutas sin
+geometría válida y puntos con accuracy peor que la tolerancia se omiten.
+
+La regla `ROUTE_DEVIATION` vive en `vehicle_route_alert_rules` y guarda una
+configuración controlada de distancia (50/100/150/250/500 m) y duración (30/60/120/300
+segundos), con default de 100 m y 1 minuto. El detector persiste
+`ON_ROUTE`/`DEVIATION_CANDIDATE`/`DEVIATED` en `vehicle_route_deviation_state`; una
+candidate no genera alerta. Usa entrada sobre la distancia configurada y recuperación
+al 70% de esa distancia para evitar flapping, además de exigir la duración completa.
+
+Cada ocurrencia confirmada tiene identidad propia y una sola alerta en
+`internal_alerts`, con metadata segura de vehículo, ruta, duración y distancia
+redondeada. La recuperación resuelve únicamente esa ocurrencia. Cambiar o quitar la
+ruta deja sin vigencia la desviación anterior; no se evalúan rutas `DRAFT`, cerradas
+ni eventos finalizados. Los eventos `VEHICLE_ROUTE_DEVIATED` y
+`VEHICLE_ROUTE_RECOVERED` se incorporan a Operational Timeline sin registrar cada
+posición. Alert Center recibe realtime por la room existente y no se agregan emails,
+SMS, webhooks ni triggers de Automations V2.

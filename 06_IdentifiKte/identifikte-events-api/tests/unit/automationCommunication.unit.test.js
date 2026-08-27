@@ -47,7 +47,7 @@ describe('communication automations', () => {
 
     await scheduleCommunicationAutomations();
 
-    expect(query).toHaveBeenCalledTimes(13);
+    expect(query).toHaveBeenCalledTimes(16);
     expect(query.mock.calls[0][0]).toContain("ex.trigger_type IN ('EVENT_STARTS_IN', 'EVENT_FINISHED')");
     expect(query.mock.calls[1][0]).toContain('ON CONFLICT (automation_rule_id, idempotency_key) DO NOTHING');
     expect(query.mock.calls[2][0]).toContain("r.payment_status = 'pending'");

@@ -1,6 +1,7 @@
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
 const { EventEmitter } = require('node:events');
+const { evaluateVehicleRouteDeviation, routeDeviationEvents } = require('./routeDeviationService');
 const vehicleTrackingEvents = new EventEmitter();
 
 const OFFLINE_AFTER_MS = 2 * 60 * 1000;
@@ -64,6 +65,12 @@ async function processVehicleLocation({ organizationId, eventId, staffId }) {
         movementSince = latest.timestamp;
       }
       await upsertState(client, [vehicle.id, organizationId, eventId, staffId, 'LIVE', movement, latest.timestamp, latest.latitude, latest.longitude, movementSince, activeStopId, null, null]);
+      try {
+        const deviationEvents = await evaluateVehicleRouteDeviation(client, { organizationId, eventId, vehicleId: vehicle.id, capturedAt: latest.timestamp, latitude: latest.latitude, longitude: latest.longitude, accuracy: latest.accuracy });
+        deviationEvents.forEach((event) => emitted.push(event));
+      } catch (error) {
+        // Route deviation is derived telemetry; a detector failure must not reject canonical staff GPS ingestion.
+      }
       for (const event of transitionEvents) {
         const id = await writeOperationalEvent(client, { organizationId, eventId, vehicleId: vehicle.id, type: event.type, occurredAt: event.at, metadata: { movement, ...(event.metadata || {}) } });
         if (id) emitted.push({ id, eventId, vehicleId: vehicle.id, type: event.type });
@@ -71,7 +78,7 @@ async function processVehicleLocation({ organizationId, eventId, staffId }) {
     }
     return emitted;
   });
-  emitted.forEach((event) => vehicleTrackingEvents.emit('transition', event));
+  emitted.forEach((event) => (event.channel === 'route-alert' ? routeDeviationEvents.emit('transition', event) : vehicleTrackingEvents.emit('transition', event)));
   return emitted;
 }
 

@@ -6,6 +6,7 @@ const { reconcileStaffPresence } = require('./staffPresenceService');
 const { reconcileSystemOperationalAlerts } = require('./systemOperationalAlertService');
 const { reconcileVehicleOffline } = require('./vehicleTrackingService');
 const { reconcileVehicleOfflineAlerts } = require('./vehicleOfflineAlertService');
+const { reconcileVehicleRouteDeviations } = require('./routeDeviationService');
 const { reconcilePaymentAutomations } = require('./paymentAutomationService');
 
 const reconcileCapacityAutomations = async () => {
@@ -123,6 +124,7 @@ const scheduleCommunicationAutomations = async () => {
   await reconcileSystemOperationalAlerts();
   await reconcileVehicleOffline();
   await reconcileVehicleOfflineAlerts();
+  await reconcileVehicleRouteDeviations();
   return payments;
 };
 

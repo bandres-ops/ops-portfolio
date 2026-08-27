@@ -393,6 +393,27 @@ referencias son DTOs operacionales mínimos: no incluyen coordenadas, secretos,
 payloads de dispositivos ni metadata interna. Los aliases históricos
 `CHECKPOINT_REACHED` y `STAFF_GPS_LOST` permanecen compatibles.
 
+## Automations V2: conditions y targeting
+
+Las reglas pueden almacenar hasta diez condiciones tipadas con semántica AND.
+Cada condición tiene `field`, `operator` y `value`; el registry limita los
+campos a los disponibles para el trigger y el backend valida tipo, operador,
+valor y pertenencia al mismo tenant/evento. Las entidades se identifican por
+ID canónico, no por nombre.
+
+El evaluator usa el contexto snapshot del trigger (`vehicle`, `route`,
+`checkpoint`, `staff`, `incident`, progreso y mediciones permitidas), devuelve
+no-match cuando falta un campo y nunca ejecuta código o expresiones del
+usuario. Las severidades se comparan con el ranking explícito
+`LOW < MEDIUM < HIGH < CRITICAL`, no lexicográficamente. Las condiciones se
+copian a `automation_executions.conditions_snapshot` al programar la
+ejecución, por lo que un retry de acciones no reevalúa el estado actual.
+
+Los IDs de entidades se validan contra el evento al guardar la regla. Las
+reglas V1 sin condiciones conservan `[]` y siguen aplicándose a todo evento
+del trigger. No se agregaron OR groups, scripts, regex, consultas arbitrarias
+ni una segunda condition engine.
+
 ## Automations V2: acciones operativas
 
 Las reglas operativas pueden ejecutar hasta cinco acciones ordenadas. Se

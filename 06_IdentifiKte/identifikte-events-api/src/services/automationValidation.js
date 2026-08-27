@@ -1,5 +1,6 @@
 const { AppError } = require('../middleware/errorHandler');
 const { getTrigger, getAction } = require('./automationRegistry');
+const { validateConditions } = require('./automationConditions');
 
 const asObject = (value, field) => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -58,7 +59,7 @@ const validateConfig = (definition, config, field) => {
   return value;
 };
 
-const validateRuleDefinition = ({ triggerType, triggerConfig, actionType, actionConfig, actions }) => {
+const validateRuleDefinition = ({ triggerType, triggerConfig, actionType, actionConfig, actions, conditions = [] }) => {
   const trigger = getTrigger(triggerType);
   if (!trigger) throw new AppError('Trigger no soportado', 400, 'UNSUPPORTED_TRIGGER');
   const rawActions = actions === undefined
@@ -87,6 +88,7 @@ const validateRuleDefinition = ({ triggerType, triggerConfig, actionType, action
   return {
     trigger,
     triggerConfig: validateConfig(trigger, triggerConfig, 'trigger_config'),
+    conditions: validateConditions(conditions, trigger.code),
     action: getAction(validatedActions[0].type),
     actionConfig: validatedActions.length === 1 ? validatedActions[0].config : { actions: validatedActions },
     actions: validatedActions,

@@ -18,6 +18,7 @@ const toRule = (row) => ({
   name: row.name,
   triggerType: row.trigger_type,
   triggerConfig: row.trigger_config || {},
+  conditions: row.conditions || [],
   actionType: row.action_type,
   actionConfig: row.action_config || {},
   actions: Array.isArray(row.action_config?.actions) ? row.action_config.actions : [{ id: 'action-0', type: row.action_type, config: row.action_config || {} }],
@@ -34,6 +35,7 @@ const toExecution = (row) => ({
   eventId: row.event_id,
   triggerType: row.trigger_type,
   triggerReference: row.trigger_reference,
+  conditionsSnapshot: row.conditions_snapshot || [],
   status: row.status,
   attempt: row.attempt,
   scheduledFor: row.scheduled_for,
@@ -94,6 +96,24 @@ const validateOperationsRuleEvent = async (client, organizationId, eventId, trig
   }
 };
 
+const validateConditionReferences = async (client, organizationId, eventId, conditions = []) => {
+  const checks = { 'vehicle.id': ['vehicles', 'id'], 'route.id': ['routes', 'id'], 'staff.id': ['staff', 'id'], 'incident.id': ['incidents', 'id'] };
+  for (const condition of conditions) {
+    if (condition.field === 'checkpoint.id') {
+      const values = ['IN', 'NOT_IN'].includes(condition.operator) ? condition.value : [condition.value];
+      const result = await client.query(`SELECT COUNT(*)::int AS count FROM jsonb_array_elements((SELECT COALESCE(settings->'checkpoints', '[]'::jsonb) FROM events_base WHERE id = $1 AND organization_id = $2)) checkpoint WHERE checkpoint->>'id' = ANY($3::text[])`, [eventId, organizationId, values]);
+      if (Number(result.rows[0]?.count || 0) !== values.length) throw new AppError('La condición referencia un checkpoint que no pertenece al evento', 400, 'CONDITION_ENTITY_SCOPE');
+      continue;
+    }
+    const check = checks[condition.field];
+    if (!check) continue;
+    const values = ['IN', 'NOT_IN'].includes(condition.operator) ? condition.value : [condition.value];
+    const table = check[0];
+    const result = await client.query(`SELECT id FROM ${table} WHERE id = ANY($1::uuid[]) AND organization_id = $2 AND event_id = $3`, [values, organizationId, eventId]);
+    if (result.rows.length !== values.length) throw new AppError('La condición referencia una entidad que no pertenece al evento', 400, 'CONDITION_ENTITY_SCOPE');
+  }
+};
+
 const listRules = async ({ organizationId, eventId, client }) => {
   const executor = getExecutor(client);
   await assertEventBelongsToOrganization(executor, eventId, organizationId);
@@ -112,12 +132,13 @@ const createRule = async ({ organizationId, eventId, createdBy, input, client })
   const validated = validateRuleDefinition(input || {});
   await validateCapacityRuleEvent(executor, eventId, validated.trigger.code, validated.triggerConfig);
   await validateOperationsRuleEvent(executor, organizationId, eventId, validated.trigger.code, validated.triggerConfig, Boolean(input?.enabled));
+  await validateConditionReferences(executor, organizationId, eventId, validated.conditions);
   const result = await executor.query(
     `INSERT INTO automation_rules
-      (organization_id, event_id, name, trigger_type, trigger_config, action_type, action_config, enabled, created_by)
-     VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7::jsonb, FALSE, $8)
+      (organization_id, event_id, name, trigger_type, trigger_config, action_type, action_config, conditions, enabled, created_by)
+     VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7::jsonb, $8::jsonb, FALSE, $9)
      RETURNING *`,
-    [organizationId, eventId, name, validated.trigger.code, JSON.stringify(validated.triggerConfig), validated.action.code, JSON.stringify(validated.actionConfig), createdBy]
+    [organizationId, eventId, name, validated.trigger.code, JSON.stringify(validated.triggerConfig), validated.action.code, JSON.stringify(validated.actionConfig), JSON.stringify(validated.conditions), createdBy]
   );
   return toRule(result.rows[0]);
 };
@@ -137,12 +158,14 @@ const updateRule = async ({ organizationId, eventId, ruleId, input, client }) =>
     actionType: input?.actionType || row.action_type,
     actionConfig: input?.actionConfig || row.action_config,
     actions: input?.actions === undefined ? (Array.isArray(row.action_config?.actions) ? row.action_config.actions : undefined) : input.actions,
+    conditions: input?.conditions === undefined ? (row.conditions || []) : input.conditions,
   };
   if (!merged.name || merged.name.length > 160) throw new AppError('El nombre de la automatización no es válido', 400, 'VALIDATION_ERROR');
   const enabled = input?.enabled === undefined ? row.enabled : Boolean(input.enabled);
   const validated = validateRuleDefinition(merged);
   await validateCapacityRuleEvent(executor, eventId, validated.trigger.code, validated.triggerConfig);
   await validateOperationsRuleEvent(executor, organizationId, eventId, validated.trigger.code, validated.triggerConfig, enabled);
+  await validateConditionReferences(executor, organizationId, eventId, validated.conditions);
   const scheduleChanged = merged.triggerType !== row.trigger_type
     || JSON.stringify(merged.triggerConfig || {}) !== JSON.stringify(row.trigger_config || {});
   if (scheduleChanged) {
@@ -157,11 +180,11 @@ const updateRule = async ({ organizationId, eventId, ruleId, input, client }) =>
   const result = await executor.query(
     `UPDATE automation_rules
         SET name = $4, trigger_type = $5, trigger_config = $6::jsonb,
-            action_type = $7, action_config = $8::jsonb, enabled = $9,
+            action_type = $7, action_config = $8::jsonb, conditions = $10::jsonb, enabled = $9,
             updated_at = NOW()
       WHERE id = $1 AND organization_id = $2 AND event_id = $3 AND deleted_at IS NULL
       RETURNING *`,
-    [ruleId, organizationId, eventId, merged.name, validated.trigger.code, JSON.stringify(validated.triggerConfig), validated.action.code, JSON.stringify(validated.actionConfig), enabled]
+    [ruleId, organizationId, eventId, merged.name, validated.trigger.code, JSON.stringify(validated.triggerConfig), validated.action.code, JSON.stringify(validated.actionConfig), enabled, JSON.stringify(validated.conditions)]
   );
   if (!enabled) {
     await executor.query(
@@ -209,8 +232,8 @@ const scheduleExecution = async ({ organizationId, eventId, ruleId, triggerType,
   const executor = getExecutor(client);
   const result = await executor.query(
     `INSERT INTO automation_executions
-      (organization_id, event_id, automation_rule_id, trigger_type, trigger_reference, idempotency_key, action_type, action_config_snapshot, status, scheduled_for)
-     SELECT organization_id, event_id, id, trigger_type, $4, $5, action_type, action_config, 'PENDING', $6
+      (organization_id, event_id, automation_rule_id, trigger_type, trigger_reference, idempotency_key, action_type, action_config_snapshot, conditions_snapshot, status, scheduled_for)
+     SELECT organization_id, event_id, id, trigger_type, $4, $5, action_type, action_config, conditions, 'PENDING', $6
        FROM automation_rules
       WHERE id = $1 AND organization_id = $2 AND event_id = $3 AND enabled = TRUE AND deleted_at IS NULL
      ON CONFLICT (automation_rule_id, idempotency_key) DO NOTHING

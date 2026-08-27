@@ -1,5 +1,6 @@
 const db = require('../config/database');
 const { emitAutomationTriggerInTransaction } = require('./automationTriggerService');
+const { conditionsMatch } = require('./automationConditions');
 
 const OPERATIONAL_TRIGGER_MAP = Object.freeze({
   CHECKPOINT_REACHED: ['checkpoint.entered'],
@@ -37,6 +38,7 @@ const safeTriggerReference = (event) => {
   if (event.type.startsWith('INCIDENT_')) Object.assign(reference, { incidentId: event.source_entity_id, incidentType: metadata.incidentType, severity: metadata.severity || metadata.newSeverity, oldSeverity: metadata.oldSeverity, newSeverity: metadata.newSeverity, status: metadata.status });
   if (event.type.startsWith('VEHICLE_')) Object.assign(reference, { vehicleId: event.source_entity_id, routeId: metadata.routeId, checkpointId: metadata.checkpointId, sequence: metadata.sequence, occurrenceId: metadata.occurrenceId || metadata.offlineOccurrenceId || metadata.deviationOccurrenceId });
   if (event.type === 'ROUTE_PROGRESS_UPDATED') Object.assign(reference, { routeId: event.source_entity_id, previousPercent: Number(metadata.previousPercent || 0), currentPercent: Number(metadata.currentPercent || 0), progressOccurrenceId: metadata.progressOccurrenceId });
+  Object.assign(reference, { vehicleType: metadata.vehicleType, staffRole: metadata.staffRole, distanceMeters: metadata.distanceMeters });
   return JSON.stringify(reference);
 };
 

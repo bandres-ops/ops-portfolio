@@ -2,6 +2,7 @@ const db = require('../config/database');
 const { scheduleExecution } = require('./automationService');
 const { logger } = require('../config/logger');
 const { hasFeature } = require('./billing/featureEntitlementService');
+const { conditionsMatch } = require('./automationConditions');
 
 const emitAutomationTriggerInTransaction = async ({ client, organizationId, eventId, triggerType, triggerReference, scheduledFor = new Date(), checkpointId = null, idempotencyKey = null, routeProgress = null }) => {
     if (!await hasFeature(organizationId, eventId, 'AUTOMATIONS', client)) return [];
@@ -26,7 +27,7 @@ const emitAutomationTriggerInTransaction = async ({ client, organizationId, even
         filters.push(`created_at <= $${params.length}`);
       }
     }
-    const rules = await client.query(`SELECT id, trigger_config FROM automation_rules WHERE ${filters.join(' AND ')}`, params);
+    const rules = await client.query(`SELECT id, trigger_config, conditions FROM automation_rules WHERE ${filters.join(' AND ')}`, params);
     const executions = [];
     for (const rule of rules.rows) {
       if (triggerType === 'REFUND_OR_CHARGEBACK' && !rule.trigger_config?.transitions?.includes(paymentTransition)) continue;
@@ -34,6 +35,9 @@ const emitAutomationTriggerInTransaction = async ({ client, organizationId, even
         const threshold = Number(rule.trigger_config?.thresholdPercent);
         if (!routeProgress || !Number.isFinite(threshold) || routeProgress.previousPercent >= threshold || routeProgress.currentPercent < threshold) continue;
       }
+      let referenceContext = {};
+      try { referenceContext = JSON.parse(triggerReference || '{}'); } catch { referenceContext = {}; }
+      if (!conditionsMatch(rule.conditions || [], referenceContext)) continue;
       const execution = await scheduleExecution({
         organizationId,
         eventId,

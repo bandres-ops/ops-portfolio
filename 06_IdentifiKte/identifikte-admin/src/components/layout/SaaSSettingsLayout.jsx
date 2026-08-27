@@ -9,6 +9,7 @@ import EmergencyControlsSection from '../settings/EmergencyControlsSection';
 import OrgWebhooksSection from '../../pages/settings/OrgWebhooksSection';
 import OrganizationAutomationsSection from '../../pages/settings/OrganizationAutomationsSection';
 import OrgApiKeysSection from '../../pages/settings/OrgApiKeysSection';
+import OrgConnectorsSection from '../../pages/settings/OrgConnectorsSection';
 import { Badge } from '../ui/Badge';
 import { useAuth } from '../../context/AuthContext';
 
@@ -196,6 +197,8 @@ export default function SaaSSettingsLayout() {
                   <OrgWebhooksSection />
                   <div className="my-8 border-t border-border/50" />
                   <OrgApiKeysSection />
+                  <div className="my-8 border-t border-border/50" />
+                  <OrgConnectorsSection />
                 </section>
 
                 <hr className="border-border/50" />

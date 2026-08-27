@@ -1,0 +1,73 @@
+const { AppError } = require('../middleware/errorHandler');
+
+// Connector definitions are deliberately code-owned. Database rows may only
+// reference a key/version; they can never provide executable connector code.
+const CONNECTOR_STATUSES = Object.freeze({
+  PENDING_CONFIGURATION: 'PENDING_CONFIGURATION',
+  CONNECTED: 'CONNECTED',
+  DEGRADED: 'DEGRADED',
+  ERROR: 'ERROR',
+  DISCONNECTED: 'DISCONNECTED',
+  DISABLED: 'DISABLED',
+});
+
+const CONNECTOR_CAPABILITIES = Object.freeze([
+  'events.read',
+  'registrations.read',
+  'attendance.read',
+  'incidents.read',
+  'messages.send',
+]);
+
+// Intentionally empty in V1. A provider is only exposed after a reviewed,
+// code-defined adapter and validation contract is shipped.
+const definitions = new Map();
+
+const normalizeKey = (value) => String(value || '').trim().toLowerCase();
+
+const validateDefinition = (definition) => {
+  if (!definition || !/^[a-z][a-z0-9._-]{1,63}$/.test(definition.key)) throw new Error('Invalid connector definition key');
+  if (!definition.displayName || !definition.version || !definition.authType) throw new Error('Incomplete connector definition');
+  if (!Array.isArray(definition.capabilities) || definition.capabilities.some((capability) => !CONNECTOR_CAPABILITIES.includes(capability))) throw new Error('Invalid connector capabilities');
+  if (typeof definition.validateConfiguration !== 'function') throw new Error('Connector configuration validator is required');
+  if (definition.adapter && typeof definition.adapter !== 'object') throw new Error('Connector adapter must be an object');
+};
+
+const registerConnectorDefinition = (definition) => {
+  validateDefinition(definition);
+  definitions.set(definition.key, Object.freeze({ ...definition, capabilities: Object.freeze([...definition.capabilities]) }));
+};
+
+const getConnectorDefinition = (key) => definitions.get(normalizeKey(key)) || null;
+const listConnectorDefinitions = () => [...definitions.values()].map((definition) => ({
+  key: definition.key,
+  displayName: definition.displayName,
+  version: definition.version,
+  authType: definition.authType,
+  capabilities: [...definition.capabilities],
+  configurationSchema: definition.configurationSchema || null,
+}));
+
+const requireConnectorDefinition = (key) => {
+  const definition = getConnectorDefinition(key);
+  if (!definition) throw new AppError('El conector solicitado no está disponible.', 404, 'CONNECTOR_NOT_AVAILABLE');
+  return definition;
+};
+
+const validateConfiguration = (key, configuration = {}) => {
+  const definition = requireConnectorDefinition(key);
+  if (!configuration || typeof configuration !== 'object' || Array.isArray(configuration)) throw new AppError('La configuración del conector debe ser un objeto.', 400, 'CONNECTOR_CONFIGURATION_INVALID');
+  const result = definition.validateConfiguration(configuration);
+  if (result !== true && result !== undefined) throw new AppError(typeof result === 'string' ? result : 'La configuración del conector no es válida.', 400, 'CONNECTOR_CONFIGURATION_INVALID');
+  return true;
+};
+
+module.exports = {
+  CONNECTOR_STATUSES,
+  CONNECTOR_CAPABILITIES,
+  registerConnectorDefinition,
+  getConnectorDefinition,
+  listConnectorDefinitions,
+  requireConnectorDefinition,
+  validateConfiguration,
+};

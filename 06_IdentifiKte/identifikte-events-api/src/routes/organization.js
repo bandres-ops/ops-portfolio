@@ -16,6 +16,9 @@ const { emergencyControlValidation, emergencyRevokeValidation } = require('../va
 const { listWebhooks, getWebhook, createWebhook, updateWebhook, getWebhookEvents, listDeliveries, getDelivery, retryDelivery, rotateWebhookSecret, testWebhook } = require('../controllers/webhookController');
 const { getOrganizationAutomations, getOrganizationAutomationHistory, getOrganizationAutomationMembers, postOrganizationAutomation, patchOrganizationAutomation, removeOrganizationAutomation, getOrganizationAutomationExecutions } = require('../controllers/automationController');
 const { listApiKeys, getApiKey, createApiKey, updateApiKey, revokeApiKey, rotateApiKey } = require('../controllers/apiKeyController');
+const { listDefinitions, listInstallations, getInstallation, createInstallation, updateInstallation, disableInstallation, enableInstallation } = require('../controllers/connectorController');
+const { listRequests, createRequest } = require('../controllers/integrationRequestController');
+const { integrationRequestRateLimiter } = require('../middleware/rateLimiters');
 
 // All organization settings routes require admin or superadmin role
 router.use(requireAuth);
@@ -37,6 +40,15 @@ router.get('/api-keys/:apiKeyId', getApiKey);
 router.patch('/api-keys/:apiKeyId', checkPlanFeature('CUSTOM_INTEGRATIONS'), auditAction({ action: 'api_key.updated', entity: 'organization_api_key', getEntityId: (req) => req.params.apiKeyId }), updateApiKey);
 router.post('/api-keys/:apiKeyId/rotate', checkPlanFeature('CUSTOM_INTEGRATIONS'), auditAction({ action: 'api_key.rotated', entity: 'organization_api_key', getEntityId: (req) => req.params.apiKeyId }), rotateApiKey);
 router.post('/api-keys/:apiKeyId/revoke', auditAction({ action: 'api_key.revoked', entity: 'organization_api_key', getEntityId: (req) => req.params.apiKeyId }), revokeApiKey);
+router.get('/connectors/definitions', checkPlanFeature('CUSTOM_INTEGRATIONS'), listDefinitions);
+router.get('/connectors', listInstallations);
+router.get('/connectors/:connectorId', getInstallation);
+router.post('/connectors', checkPlanFeature('CUSTOM_INTEGRATIONS'), auditAction({ action: 'connector.created', entity: 'organization_connector_installation' }), createInstallation);
+router.patch('/connectors/:connectorId', checkPlanFeature('CUSTOM_INTEGRATIONS'), auditAction({ action: 'connector.updated', entity: 'organization_connector_installation', getEntityId: (req) => req.params.connectorId }), updateInstallation);
+router.post('/connectors/:connectorId/enable', checkPlanFeature('CUSTOM_INTEGRATIONS'), auditAction({ action: 'connector.enabled', entity: 'organization_connector_installation', getEntityId: (req) => req.params.connectorId }), enableInstallation);
+router.post('/connectors/:connectorId/disable', auditAction({ action: 'connector.disabled', entity: 'organization_connector_installation', getEntityId: (req) => req.params.connectorId }), disableInstallation);
+router.get('/integration-requests', listRequests);
+router.post('/integration-requests', checkPlanFeature('CUSTOM_INTEGRATIONS'), integrationRequestRateLimiter, auditAction({ action: 'integration_request.created', entity: 'organization_integration_request' }), createRequest);
 router.get('/webhooks', checkPlanFeature('OUTBOUND_WEBHOOKS'), listWebhooks);
 router.post('/webhooks', checkPlanFeature('OUTBOUND_WEBHOOKS'), auditAction({ action: 'create_webhook_endpoint', entity: 'webhook_endpoint' }), createWebhook);
 router.get('/webhooks/:webhookId', checkPlanFeature('OUTBOUND_WEBHOOKS'), getWebhook);

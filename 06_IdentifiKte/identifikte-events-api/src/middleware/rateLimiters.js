@@ -214,6 +214,14 @@ const publicApiOrganizationRateLimiter = createLimiter({
   errorCode: 'rate_limited',
 });
 
+const integrationRequestRateLimiter = createLimiter({
+  windowMs: 60 * 1000,
+  limit: envLimit('INTEGRATION_REQUESTS_PER_USER_PER_MINUTE', 5),
+  keyGenerator: (req, res) => `user:${req.user?.id || rateLimit.ipKeyGenerator(req, res)}`,
+  prefix: 'rl:integration-request:',
+  message: 'Demasiadas solicitudes de integración. Intentá nuevamente más tarde.',
+});
+
 module.exports = {
   apiRateLimiter,
   loginRateLimiter,
@@ -231,4 +239,5 @@ module.exports = {
   publicApiInvalidAuthRateLimiter,
   publicApiKeyRateLimiter,
   publicApiOrganizationRateLimiter,
+  integrationRequestRateLimiter,
 };

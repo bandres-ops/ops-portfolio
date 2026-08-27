@@ -34,6 +34,35 @@ Los intervalos duplicados o solapados se fusionan antes de sumar. Los hechos deb
 
 Analytics es una capacidad de evento para Pro/Enterprise mediante entitlement server-side. Mantiene RLS/tenant y RBAC actuales. No expone trazas GPS crudas, contenido sensible de incidentes, rankings de staff, productividad ni comparaciones entre clientes. Las snapshots finales durables quedan preparadas para una parte posterior y podrán preservar numerador, denominador, versión y calidad después de la retención de telemetría.
 
+## Implementación Parte 2 — Staff, GPS y Checkpoints
+
+La Parte 2 calcula estas métricas bajo demanda desde hechos durables, con respuestas acotadas y protegidas:
+
+- `GET /api/events/:eventId/operational-analytics/summary`
+- `GET /api/events/:eventId/operational-analytics/staff`
+- `GET /api/events/:eventId/operational-analytics/gps`
+- `GET /api/events/:eventId/operational-analytics/checkpoints`
+
+Todos los endpoints requieren `EVENT_STATS_READ` y el entitlement `OPERATIONAL_ANALYTICS`. Este entitlement reutiliza la capacidad comercial canónica de `allows_advanced_analytics`, por lo que aplica a Pro y Enterprise sin crear una segunda matriz. Standard no puede acceder por llamada directa.
+
+### Staff
+
+La población se toma únicamente de `staff` asignado al evento. La ventana esperada comienza en `created_at` del assignment cuando no existe una ventana explícita y termina en el final de la ventana operacional. Las transiciones `STAFF_ONLINE` y `STAFF_OFFLINE` de `operational_events` reconstruyen intervalos; duplicados se fusionan, los intervalos se recortan a la ventana y un intervalo abierto solo cuenta hasta el cierre provisional/final. La respuesta expone `expectedSeconds`, `onlineSeconds`, `offlineSeconds`, `availabilityRatio` y `onlineSessions`, además de agregados ponderados por segundos. No existe score ni ranking de personas.
+
+La disponibilidad de evento es `sum(onlineSeconds) / sum(expectedSeconds)`, nunca el promedio simple de porcentajes. El divisor cero produce `null`. También se calculan `averageConcurrentStaff` y `peakConcurrentStaff` mediante sweep-line de intervalos, sin muestrear cada segundo.
+
+### GPS
+
+La expectativa GPS se limita a staff que posee fila en `staff_tracking_state`; el resto queda fuera del denominador (`NO_EXPECTATION`). La disponibilidad se reconstruye con `STAFF_GPS_RESTORED`/`STAFF_GPS_LOST` de `operational_events`, no con cantidad de puntos recibidos. Se devuelven `gpsExpectedSeconds`, `gpsAvailableSeconds`, `gpsUnavailableSeconds`, `gpsUptimeRatio`, episodios y duración de pérdida. El agregado es ponderado por segundos. La ausencia de historial de transiciones se marca `INSUFFICIENT_HISTORY`; no se inventa disponibilidad desde el inicio del evento.
+
+### Checkpoints
+
+La población se construye desde la configuración canónica del evento y las asignaciones `route_checkpoints`; los hechos reales salen de `checkpoint_visits`, tomando la primera visita válida. Cada instancia usa `routeId:checkpointId` cuando pertenece a una ruta, sin mezclar conceptualmente rutas distintas. Como el esquema actual de `checkpoint_visits` no persiste `route_id`, la distinción física entre dos rutas que comparten checkpoint solo es completa cuando el hecho canónico trae esa asociación.
+
+La demora es `reachedAt - plannedAt` y conserva offsets negativos. La tolerancia central actual es de ±300 segundos. En vivo, un checkpoint futuro es `UPCOMING` y uno vencido es `OVERDUE`; al cerrar el evento el no alcanzado pasa a `NOT_REACHED`. Sin horario se clasifica `NO_SCHEDULE` y no entra en denominadores de puntualidad. La finalización requerida es `requiredReached / requiredTotal`; si no hay requeridos devuelve `null`. Las tasas de puntualidad usan únicamente checkpoints alcanzados con horario y se exponen por separado de `notReachedCount`.
+
+Las respuestas no incluyen coordenadas GPS, email, teléfono, identificadores de dispositivo ni telemetría cruda. La Parte 2 no agrega tablas, snapshots, eventos operacionales, detectores, Socket.IO, dashboard final ni cambios destructivos de historial. Sus resultados incluyen numeradores/denominadores suficientes para snapshots finales de la Parte 5.
+
 ## Evolución
 
-Las definiciones están versionadas (`v1`). Si cambia una fórmula, se registra otra versión y no se reinterpretan silenciosamente reportes históricos. Parte 2 implementará cálculos de staff/GPS/checkpoints; Parte 3 rutas/vehículos/incidentes; Parte 4 UI; Parte 5 snapshots post-evento y hardening.
+Las definiciones están versionadas (`v1`). Si cambia una fórmula, se registra otra versión y no se reinterpretan silenciosamente reportes históricos. Parte 3 cubrirá rutas/vehículos/incidentes; Parte 4 UI; Parte 5 snapshots post-evento y hardening.

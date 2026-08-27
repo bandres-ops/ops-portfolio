@@ -6,6 +6,7 @@ const FEATURE_CODES = Object.freeze({
   QR: 'QR',
   SCANNER: 'SCANNER',
   ESSENTIAL_ANALYTICS: 'ESSENTIAL_ANALYTICS',
+  OPERATIONAL_ANALYTICS: 'OPERATIONAL_ANALYTICS',
   BASIC_FORMS: 'BASIC_FORMS',
   FORMS: 'FORMS',
   LIVE_MAP: 'LIVE_MAP',
@@ -52,6 +53,10 @@ const FEATURE_LIMIT_KEYS = Object.freeze({
   QR: ['allows_qr'],
   SCANNER: ['allows_scanner'],
   ESSENTIAL_ANALYTICS: ['allows_basic_reports'],
+  // Operational Analytics is the event-scoped analytics surface. It reuses
+  // the established Pro/Enterprise advanced analytics commercial capability
+  // until a separate catalog key is intentionally introduced.
+  OPERATIONAL_ANALYTICS: ['allows_operational_analytics', 'allows_advanced_analytics'],
   BASIC_FORMS: ['allows_basic_forms'],
   FORMS: ['allows_forms'],
   LIVE_MAP: ['allows_live_map'],

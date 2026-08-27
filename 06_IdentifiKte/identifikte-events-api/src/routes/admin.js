@@ -80,6 +80,7 @@ const { emergencyControlValidation, emergencyRevokeValidation } = require('../va
 const { createEmergencyControl, getEmergencyControlState, revokeEmergencyControl } = require('../controllers/emergencyControlController');
 const { getAutomations, postAutomation, patchAutomation, removeAutomation, getAutomationExecutions } = require('../controllers/automationController');
 const { getOperationsOverview } = require('../controllers/operationsController');
+const { getStaffOperationalAnalytics, getGpsOperationalAnalytics, getCheckpointOperationalAnalytics, getOperationalAnalyticsSummary } = require('../controllers/operationalAnalyticsController');
 const { getIncidents, getIncidentById, postIncident, patchIncident } = require('../controllers/incidentController');
 const { getEvidence, postEvidence, removeEvidence, getEvidenceAccess, validateIncidentEvidenceFile } = require('../controllers/incidentEvidenceController');
 const { getOperationalTimeline } = require('../controllers/operationalTimelineController');
@@ -93,6 +94,10 @@ router.use('/:eventId', requireAuth, requireEventAccess);
 router.get('/:eventId/emergency-control', getEmergencyControlState);
 router.get('/:eventId/feature-entitlements', getEventEntitlements);
 router.get('/:eventId/operations/overview', requirePermission(PERMISSIONS.LOCATION_READ), checkPlanFeature('LIVE_OPERATIONS'), getOperationsOverview);
+router.get('/:eventId/operational-analytics/summary', requirePermission(PERMISSIONS.EVENT_STATS_READ), checkPlanFeature('OPERATIONAL_ANALYTICS'), getOperationalAnalyticsSummary);
+router.get('/:eventId/operational-analytics/staff', requirePermission(PERMISSIONS.EVENT_STATS_READ), checkPlanFeature('OPERATIONAL_ANALYTICS'), getStaffOperationalAnalytics);
+router.get('/:eventId/operational-analytics/gps', requirePermission(PERMISSIONS.EVENT_STATS_READ), checkPlanFeature('OPERATIONAL_ANALYTICS'), getGpsOperationalAnalytics);
+router.get('/:eventId/operational-analytics/checkpoints', requirePermission(PERMISSIONS.EVENT_STATS_READ), checkPlanFeature('OPERATIONAL_ANALYTICS'), getCheckpointOperationalAnalytics);
 router.get('/:eventId/operations/timeline', requirePermission(PERMISSIONS.LOCATION_READ), getOperationalTimeline);
 router.get('/:eventId/operations/alerts', requirePermission(PERMISSIONS.LOCATION_READ), getAlerts);
 router.get('/:eventId/operations/alerts/:alertId', requirePermission(PERMISSIONS.LOCATION_READ), getAlertById);

@@ -69,6 +69,11 @@ describe('Feature entitlements', () => {
     expect(db.query).toHaveBeenCalledTimes(1);
   });
 
+  it('Operational Analytics reuses the canonical advanced analytics entitlement', () => {
+    expect(hasFeatureFromLimits({ allows_advanced_analytics: false }, 'OPERATIONAL_ANALYTICS')).toBe(false);
+    expect(hasFeatureFromLimits({ allows_advanced_analytics: true }, 'OPERATIONAL_ANALYTICS')).toBe(true);
+  });
+
   it('preserves canonical Pro checkpoints when an active source has sparse limits', () => {
     const limits = mergePlanLimits(
       { allows_operational_tools: true, allows_checkpoints: true },

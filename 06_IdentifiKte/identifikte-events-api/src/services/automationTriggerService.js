@@ -17,7 +17,7 @@ const emitAutomationTriggerInTransaction = async ({ client, organizationId, even
     if (!await hasFeature(organizationId, eventId, 'AUTOMATIONS', client)) return [];
     if (triggerType === 'CHECKPOINT_REACHED' && !await hasFeature(organizationId, eventId, 'CHECKPOINTS', client)) return [];
     if (triggerType === 'STAFF_GPS_LOST' && !await hasFeature(organizationId, eventId, 'GPS_TRACKING', client)) return [];
-    const filters = [`organization_id = $1`, `event_id = $2`, `trigger_type = $3`, 'enabled = TRUE', 'deleted_at IS NULL'];
+    const filters = [`organization_id = $1`, `trigger_type = $3`, 'enabled = TRUE', 'deleted_at IS NULL', `(scope = 'ORGANIZATION' OR (scope = 'EVENT' AND event_id = $2))`];
     const params = [organizationId, eventId, triggerType];
     if (triggerType === 'CHECKPOINT_REACHED' && checkpointId) {
       params.push(checkpointId);
@@ -36,9 +36,10 @@ const emitAutomationTriggerInTransaction = async ({ client, organizationId, even
         filters.push(`created_at <= $${params.length}`);
       }
     }
-    const rules = await client.query(`SELECT id, trigger_config, conditions, condition_tree, condition_schema_version FROM automation_rules WHERE ${filters.join(' AND ')}`, params);
+    const rules = await client.query(`SELECT id, scope, trigger_config, conditions, condition_tree, condition_schema_version FROM automation_rules WHERE ${filters.join(' AND ')}`, params);
     const executions = [];
     for (const rule of rules.rows) {
+      if (rule.scope === 'ORGANIZATION' && !await hasFeature(organizationId, eventId, 'ADVANCED_AUTOMATIONS', client)) continue;
       if (triggerType === 'REFUND_OR_CHARGEBACK' && !rule.trigger_config?.transitions?.includes(paymentTransition)) continue;
       if (triggerType === 'route.progress_reached') {
         const threshold = Number(rule.trigger_config?.thresholdPercent);
@@ -71,7 +72,7 @@ const emitAutomationTriggerInTransaction = async ({ client, organizationId, even
         ruleId: rule.id,
         triggerType,
         triggerReference,
-        idempotencyKey: idempotencyKey ? `${idempotencyKey}:${rule.id}` : `${rule.id}:${triggerReference}`,
+        idempotencyKey: idempotencyKey ? `${idempotencyKey}:${rule.id}:${eventId}` : `${rule.id}:${eventId}:${triggerReference}`,
         scheduledFor,
         correlationId: resolvedCorrelationId,
         causationId,

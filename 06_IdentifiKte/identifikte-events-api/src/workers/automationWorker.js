@@ -14,14 +14,15 @@ const processExecution = async (execution, actionExecutor = executeAutomationAct
   try {
     const state = await db.withTenantTransaction(execution.organization_id, async (client) => {
       const state = await client.query(
-        `SELECT r.enabled, r.deleted_at, r.execution_plan, e.status AS event_status FROM automation_rules r JOIN events_base e ON e.id = r.event_id
-          WHERE r.id = $1 AND r.organization_id = $2 FOR UPDATE`,
-        [execution.automation_rule_id, execution.organization_id]
+        `SELECT r.enabled, r.deleted_at, r.scope, r.execution_plan, e.status AS event_status FROM automation_rules r JOIN events_base e ON e.id = $3 AND e.organization_id = r.organization_id
+          WHERE r.id = $1 AND r.organization_id = $2 AND (r.event_id = $3 OR r.scope = 'ORGANIZATION') FOR UPDATE`,
+        [execution.automation_rule_id, execution.organization_id, execution.event_id]
       );
       const current = state.rows[0];
       if (!current || current.deleted_at || !current.enabled || ['cancelled', 'archived'].includes(current.event_status)) {
         return { skipped: true };
       }
+      if (current.scope === 'ORGANIZATION' && !(await hasFeature(execution.organization_id, execution.event_id, 'ADVANCED_AUTOMATIONS', client))) return { skipped: true, reason: 'ADVANCED_AUTOMATIONS_UNAVAILABLE' };
       if (Array.isArray(execution.execution_plan_snapshot) && execution.execution_plan_snapshot.some((step) => step.type === 'DELAY')
         && !(await hasFeature(execution.organization_id, execution.event_id, 'ADVANCED_AUTOMATIONS', client))) return { skipped: true, reason: 'ADVANCED_AUTOMATIONS_UNAVAILABLE' };
       return { skipped: false };

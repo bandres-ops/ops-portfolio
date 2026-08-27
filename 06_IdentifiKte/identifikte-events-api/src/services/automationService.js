@@ -13,11 +13,13 @@ const EXECUTION_STATUSES = Object.freeze({
 const DEFAULT_MAX_ATTEMPTS = 4;
 const RETRY_DELAYS_MS = Object.freeze([60 * 1000, 5 * 60 * 1000, 15 * 60 * 1000]);
 const getExecutor = (client) => client || db;
+const RULE_SCOPES = Object.freeze({ EVENT: 'EVENT', ORGANIZATION: 'ORGANIZATION' });
 
 const toRule = (row) => ({
   id: row.id,
   organizationId: row.organization_id,
   eventId: row.event_id,
+  scope: row.scope || RULE_SCOPES.EVENT,
   name: row.name,
   triggerType: row.trigger_type,
   triggerConfig: row.trigger_config || {},
@@ -39,6 +41,8 @@ const toExecution = (row) => ({
   id: row.id,
   automationRuleId: row.automation_rule_id,
   eventId: row.event_id,
+  sourceEventId: row.event_id,
+  scope: row.rule_snapshot?.scope || null,
   triggerType: row.trigger_type,
   triggerReference: row.trigger_reference,
   conditionsSnapshot: row.conditions_snapshot || [],
@@ -120,12 +124,20 @@ const validateConditionReferences = async (client, organizationId, eventId, cond
   for (const condition of conditions) {
     if (condition.field === 'event.id') {
       const values = ['IN', 'NOT_IN'].includes(condition.operator) ? condition.value : [condition.value];
-      if (values.some((value) => String(value) !== String(eventId))) throw new AppError('La condición debe referir al mismo evento', 400, 'CONDITION_ENTITY_SCOPE');
+      if (eventId && values.some((value) => String(value) !== String(eventId))) throw new AppError('La condición debe referir al mismo evento', 400, 'CONDITION_ENTITY_SCOPE');
+      if (!eventId) {
+        const result = await client.query('SELECT COUNT(*)::int AS count FROM events_base WHERE id = ANY($1::uuid[]) AND organization_id = $2 AND deleted_at IS NULL', [values, organizationId]);
+        if (Number(result.rows[0]?.count || 0) !== values.length) throw new AppError('La condición referencia un evento que no pertenece a la organización', 400, 'CONDITION_ENTITY_SCOPE');
+      }
       continue;
     }
     if (condition.field === 'checkpoint.id') {
       const values = ['IN', 'NOT_IN'].includes(condition.operator) ? condition.value : [condition.value];
-      const result = await client.query(`SELECT COUNT(*)::int AS count FROM jsonb_array_elements((SELECT COALESCE(settings->'checkpoints', '[]'::jsonb) FROM events_base WHERE id = $1 AND organization_id = $2)) checkpoint WHERE checkpoint->>'id' = ANY($3::text[])`, [eventId, organizationId, values]);
+      const result = eventId
+        ? await client.query(`SELECT COUNT(*)::int AS count FROM jsonb_array_elements((SELECT COALESCE(settings->'checkpoints', '[]'::jsonb) FROM events_base WHERE id = $1 AND organization_id = $2)) checkpoint WHERE checkpoint->>'id' = ANY($3::text[])`, [eventId, organizationId, values])
+        : await client.query(`SELECT COUNT(DISTINCT checkpoint->>'id')::int AS count
+            FROM events_base e, jsonb_array_elements(COALESCE(e.settings->'checkpoints', '[]'::jsonb)) checkpoint
+           WHERE e.organization_id = $1 AND e.deleted_at IS NULL AND checkpoint->>'id' = ANY($2::text[])`, [organizationId, values]);
       if (Number(result.rows[0]?.count || 0) !== values.length) throw new AppError('La condición referencia un checkpoint que no pertenece al evento', 400, 'CONDITION_ENTITY_SCOPE');
       continue;
     }
@@ -133,7 +145,7 @@ const validateConditionReferences = async (client, organizationId, eventId, cond
     if (!check) continue;
     const values = ['IN', 'NOT_IN'].includes(condition.operator) ? condition.value : [condition.value];
     const table = check[0];
-    const result = await client.query(`SELECT id FROM ${table} WHERE id = ANY($1::uuid[]) AND organization_id = $2 AND event_id = $3`, [values, organizationId, eventId]);
+    const result = await client.query(`SELECT id FROM ${table} WHERE id = ANY($1::uuid[]) AND organization_id = $2 ${eventId ? 'AND event_id = $3' : ''}`, eventId ? [values, organizationId, eventId] : [values, organizationId]);
     if (result.rows.length !== values.length) throw new AppError('La condición referencia una entidad que no pertenece al evento', 400, 'CONDITION_ENTITY_SCOPE');
   }
 };
@@ -147,52 +159,60 @@ const validateActionReferences = async (client, organizationId, eventId, actions
     }
     for (const selector of config.recipients || []) {
       if (selector.type !== 'SPECIFIC_STAFF') continue;
-      const result = await client.query("SELECT COUNT(*)::int AS count FROM staff WHERE id = ANY($1::uuid[]) AND organization_id = $2 AND event_id = $3 AND status = 'active'", [selector.staffIds, organizationId, eventId]);
+      const result = await client.query(`SELECT COUNT(*)::int AS count FROM staff WHERE id = ANY($1::uuid[]) AND organization_id = $2 ${eventId ? 'AND event_id = $3' : ''} AND status = 'active'`, eventId ? [selector.staffIds, organizationId, eventId] : [selector.staffIds, organizationId]);
       if (Number(result.rows[0]?.count || 0) !== selector.staffIds.length) throw new AppError('Uno de los destinatarios staff no pertenece al evento o está inactivo', 400, 'RECIPIENT_EVENT_MISMATCH');
     }
   }
 };
 
-const listRules = async ({ organizationId, eventId, client }) => {
+const listRules = async ({ organizationId, eventId = null, scope = RULE_SCOPES.EVENT, client }) => {
   const executor = getExecutor(client);
-  await assertEventBelongsToOrganization(executor, eventId, organizationId);
+  if (scope === RULE_SCOPES.EVENT) await assertEventBelongsToOrganization(executor, eventId, organizationId);
   const result = await executor.query(
-    `SELECT * FROM automation_rules WHERE organization_id = $1 AND event_id = $2 AND deleted_at IS NULL ORDER BY created_at ASC`,
-    [organizationId, eventId]
+    `SELECT * FROM automation_rules WHERE organization_id = $1 AND scope = $2 AND ${scope === RULE_SCOPES.EVENT ? 'event_id = $3' : 'event_id IS NULL'} AND deleted_at IS NULL ORDER BY created_at ASC`,
+    scope === RULE_SCOPES.EVENT ? [organizationId, scope, eventId] : [organizationId, scope]
   );
   return result.rows.map(toRule);
 };
 
-const createRule = async ({ organizationId, eventId, createdBy, input, client }) => {
+const createRule = async ({ organizationId, eventId = null, scope = null, createdBy, input, client }) => {
   const executor = getExecutor(client);
-  await assertEventBelongsToOrganization(executor, eventId, organizationId);
+  const ruleScope = scope || input?.scope || RULE_SCOPES.EVENT;
+  if (scope && input?.scope && scope !== input.scope) throw new AppError('El alcance no coincide con la ruta solicitada', 400, 'INVALID_RULE_SCOPE');
+  if (!Object.values(RULE_SCOPES).includes(ruleScope)) throw new AppError('El alcance de la automatización no es válido', 400, 'INVALID_RULE_SCOPE');
+  if (ruleScope === RULE_SCOPES.EVENT) await assertEventBelongsToOrganization(executor, eventId, organizationId);
+  else if (!await hasFeature(organizationId, null, 'ADVANCED_AUTOMATIONS', executor)) throw createFeatureUnavailableError('ADVANCED_AUTOMATIONS');
   const name = String(input?.name || '').trim();
   if (!name || name.length > 160) throw new AppError('El nombre de la automatización no es válido', 400, 'VALIDATION_ERROR');
   const validated = validateRuleDefinition(input || {});
+  if (ruleScope === RULE_SCOPES.ORGANIZATION && (validated.trigger.executionMode !== 'EVENT' || validated.trigger.supportsOrganizationScope === false)) throw new AppError('Este trigger todavía requiere alcance de evento', 400, 'TRIGGER_SCOPE_UNSUPPORTED');
   if ((validated.advancedConditions || validated.hasDelays) && !await hasFeature(organizationId, eventId, 'ADVANCED_AUTOMATIONS', executor)) throw createFeatureUnavailableError('ADVANCED_AUTOMATIONS');
   for (const feature of validated.requiredFeatures || []) if (!await hasFeature(organizationId, eventId, feature, executor)) throw createFeatureUnavailableError(feature);
   await validateCapacityRuleEvent(executor, eventId, validated.trigger.code, validated.triggerConfig);
-  await validateOperationsRuleEvent(executor, organizationId, eventId, validated.trigger.code, validated.triggerConfig, Boolean(input?.enabled));
-  await validateConditionReferences(executor, organizationId, eventId, validated.conditionTree);
-  await validateActionReferences(executor, organizationId, eventId, validated.actions);
+  if (eventId) await validateOperationsRuleEvent(executor, organizationId, eventId, validated.trigger.code, validated.triggerConfig, Boolean(input?.enabled));
+  await validateConditionReferences(executor, organizationId, ruleScope === RULE_SCOPES.EVENT ? eventId : null, validated.conditionTree);
+  await validateActionReferences(executor, organizationId, ruleScope === RULE_SCOPES.EVENT ? eventId : null, validated.actions);
   const result = await executor.query(
     `INSERT INTO automation_rules
-      (organization_id, event_id, name, trigger_type, trigger_config, action_type, action_config, conditions, condition_tree, condition_schema_version, execution_plan, enabled, created_by)
-     VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7::jsonb, $8::jsonb, $9::jsonb, 2, $10::jsonb, FALSE, $11)
+      (organization_id, event_id, scope, name, trigger_type, trigger_config, action_type, action_config, conditions, condition_tree, condition_schema_version, execution_plan, enabled, created_by)
+     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8::jsonb, $9::jsonb, $10::jsonb, 2, $11::jsonb, FALSE, $12)
      RETURNING *`,
-    [organizationId, eventId, name, validated.trigger.code, JSON.stringify(validated.triggerConfig), validated.action.code, JSON.stringify(validated.actionConfig), JSON.stringify(validated.conditions), JSON.stringify(validated.conditionTree), JSON.stringify(validated.executionPlan), createdBy]
+    [organizationId, ruleScope === RULE_SCOPES.EVENT ? eventId : null, ruleScope, name, validated.trigger.code, JSON.stringify(validated.triggerConfig), validated.action.code, JSON.stringify(validated.actionConfig), JSON.stringify(validated.conditions), JSON.stringify(validated.conditionTree), JSON.stringify(validated.executionPlan), createdBy]
   );
   return toRule(result.rows[0]);
 };
 
-const updateRule = async ({ organizationId, eventId, ruleId, input, client }) => {
+const updateRule = async ({ organizationId, eventId = null, scope = RULE_SCOPES.EVENT, ruleId, input, client }) => {
   const executor = getExecutor(client);
+  if (!Object.values(RULE_SCOPES).includes(scope)) throw new AppError('El alcance de la automatización no es válido', 400, 'INVALID_RULE_SCOPE');
   const current = await executor.query(
-    `SELECT * FROM automation_rules WHERE id = $1 AND organization_id = $2 AND event_id = $3 AND deleted_at IS NULL FOR UPDATE`,
-    [ruleId, organizationId, eventId]
+    `SELECT * FROM automation_rules WHERE id = $1 AND organization_id = $2 AND scope = $3 AND ${scope === RULE_SCOPES.EVENT ? 'event_id = $4' : 'event_id IS NULL'} AND deleted_at IS NULL FOR UPDATE`,
+    scope === RULE_SCOPES.EVENT ? [ruleId, organizationId, scope, eventId] : [ruleId, organizationId, scope]
   );
   if (!current.rows[0]) throw new AppError('Automatización no encontrada', 404, 'NOT_FOUND');
   const row = current.rows[0];
+  if (input?.scope && input.scope !== row.scope) throw new AppError('El alcance de una automatización no puede cambiarse', 400, 'INVALID_RULE_SCOPE');
+  const sourceEventId = row.event_id;
   const merged = {
     name: input?.name === undefined ? row.name : String(input.name).trim(),
     triggerType: input?.triggerType || row.trigger_type,
@@ -209,12 +229,13 @@ const updateRule = async ({ organizationId, eventId, ruleId, input, client }) =>
   if (!merged.name || merged.name.length > 160) throw new AppError('El nombre de la automatización no es válido', 400, 'VALIDATION_ERROR');
   const enabled = input?.enabled === undefined ? row.enabled : Boolean(input.enabled);
   const validated = validateRuleDefinition(merged);
-  if ((validated.advancedConditions || validated.hasDelays) && !await hasFeature(organizationId, eventId, 'ADVANCED_AUTOMATIONS', executor)) throw createFeatureUnavailableError('ADVANCED_AUTOMATIONS');
-  for (const feature of validated.requiredFeatures || []) if (!await hasFeature(organizationId, eventId, feature, executor)) throw createFeatureUnavailableError(feature);
-  await validateCapacityRuleEvent(executor, eventId, validated.trigger.code, validated.triggerConfig);
-  await validateOperationsRuleEvent(executor, organizationId, eventId, validated.trigger.code, validated.triggerConfig, enabled);
-  await validateConditionReferences(executor, organizationId, eventId, validated.conditionTree);
-  await validateActionReferences(executor, organizationId, eventId, validated.actions);
+  if ((validated.advancedConditions || validated.hasDelays) && !await hasFeature(organizationId, sourceEventId, 'ADVANCED_AUTOMATIONS', executor)) throw createFeatureUnavailableError('ADVANCED_AUTOMATIONS');
+  if (row.scope === RULE_SCOPES.ORGANIZATION && (validated.trigger.executionMode !== 'EVENT' || validated.trigger.supportsOrganizationScope === false)) throw new AppError('Este trigger todavía requiere alcance de evento', 400, 'TRIGGER_SCOPE_UNSUPPORTED');
+  for (const feature of validated.requiredFeatures || []) if (!await hasFeature(organizationId, sourceEventId, feature, executor)) throw createFeatureUnavailableError(feature);
+  await validateCapacityRuleEvent(executor, sourceEventId, validated.trigger.code, validated.triggerConfig);
+  if (sourceEventId) await validateOperationsRuleEvent(executor, organizationId, sourceEventId, validated.trigger.code, validated.triggerConfig, enabled);
+  await validateConditionReferences(executor, organizationId, row.scope === RULE_SCOPES.EVENT ? sourceEventId : null, validated.conditionTree);
+  await validateActionReferences(executor, organizationId, row.scope === RULE_SCOPES.EVENT ? sourceEventId : null, validated.actions);
   const scheduleChanged = merged.triggerType !== row.trigger_type
     || JSON.stringify(merged.triggerConfig || {}) !== JSON.stringify(row.trigger_config || {});
   if (scheduleChanged) {
@@ -232,10 +253,12 @@ const updateRule = async ({ organizationId, eventId, ruleId, input, client }) =>
             action_type = $7, action_config = $8::jsonb, conditions = $10::jsonb,
             condition_tree = $11::jsonb, condition_schema_version = 2, execution_plan = $12::jsonb, enabled = $9,
             updated_at = NOW()
-      WHERE id = $1 AND organization_id = $2 AND event_id = $3 AND deleted_at IS NULL
+      WHERE id = $1 AND organization_id = $2 AND scope = $13
+        AND ${scope === RULE_SCOPES.EVENT ? 'event_id = $3' : 'event_id IS NULL'} AND deleted_at IS NULL
       RETURNING *`,
-    [ruleId, organizationId, eventId, merged.name, validated.trigger.code, JSON.stringify(validated.triggerConfig), validated.action.code, JSON.stringify(validated.actionConfig), enabled, JSON.stringify(validated.conditions), JSON.stringify(validated.conditionTree), JSON.stringify(validated.executionPlan)]
+    [ruleId, organizationId, eventId, merged.name, validated.trigger.code, JSON.stringify(validated.triggerConfig), validated.action.code, JSON.stringify(validated.actionConfig), enabled, JSON.stringify(validated.conditions), JSON.stringify(validated.conditionTree), JSON.stringify(validated.executionPlan), scope]
   );
+  if (!result.rows[0]) throw new AppError('Automatización no encontrada', 404, 'NOT_FOUND');
   if (!enabled) {
     await executor.query(
       `UPDATE automation_executions SET status = 'SKIPPED', completed_at = NOW(), updated_at = NOW()
@@ -246,12 +269,12 @@ const updateRule = async ({ organizationId, eventId, ruleId, input, client }) =>
   return toRule(result.rows[0]);
 };
 
-const deleteRule = async ({ organizationId, eventId, ruleId, client }) => {
+const deleteRule = async ({ organizationId, eventId = null, scope = RULE_SCOPES.EVENT, ruleId, client }) => {
   const executor = getExecutor(client);
   const result = await executor.query(
     `UPDATE automation_rules SET enabled = FALSE, deleted_at = NOW(), updated_at = NOW()
-     WHERE id = $1 AND organization_id = $2 AND event_id = $3 AND deleted_at IS NULL RETURNING id`,
-    [ruleId, organizationId, eventId]
+     WHERE id = $1 AND organization_id = $2 AND scope = $3 AND ${scope === RULE_SCOPES.EVENT ? 'event_id = $4' : 'event_id IS NULL'} AND deleted_at IS NULL RETURNING id`,
+    scope === RULE_SCOPES.EVENT ? [ruleId, organizationId, scope, eventId] : [ruleId, organizationId, scope]
   );
   if (!result.rows[0]) throw new AppError('Automatización no encontrada', 404, 'NOT_FOUND');
   await executor.query(
@@ -261,13 +284,14 @@ const deleteRule = async ({ organizationId, eventId, ruleId, client }) => {
   );
 };
 
-const listExecutions = async ({ organizationId, eventId, ruleId, status, page = 1, limit = 50, client }) => {
+const listExecutions = async ({ organizationId, eventId = null, scope = RULE_SCOPES.EVENT, ruleId, status, page = 1, limit = 50, client }) => {
   const executor = getExecutor(client);
-  await assertEventBelongsToOrganization(executor, eventId, organizationId);
+  if (scope === RULE_SCOPES.EVENT) await assertEventBelongsToOrganization(executor, eventId, organizationId);
   const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 100);
   const safePage = Math.max(Number(page) || 1, 1);
-  const params = [organizationId, eventId];
-  const filters = ['organization_id = $1', 'event_id = $2'];
+  const params = [organizationId];
+  const filters = ['organization_id = $1', scope === RULE_SCOPES.EVENT ? 'event_id = $2' : 'automation_rule_id IN (SELECT id FROM automation_rules WHERE organization_id = $1 AND scope = \'ORGANIZATION\')'];
+  if (scope === RULE_SCOPES.EVENT) params.push(eventId);
   if (ruleId) { params.push(ruleId); filters.push(`automation_rule_id = $${params.length}`); }
   if (status) { params.push(status); filters.push(`status = $${params.length}`); }
   params.push(safeLimit, (safePage - 1) * safeLimit);
@@ -283,12 +307,12 @@ const scheduleExecution = async ({ organizationId, eventId, ruleId, triggerType,
   const result = await executor.query(
     `INSERT INTO automation_executions
       (organization_id, event_id, automation_rule_id, trigger_type, trigger_reference, idempotency_key, action_type, action_config_snapshot, conditions_snapshot, condition_tree_snapshot, condition_schema_version, execution_plan_snapshot, current_step, resume_at, event_start_snapshot, correlation_id, causation_id, root_occurrence_id, automation_depth, rule_snapshot, trigger_snapshot, status, scheduled_for)
-     SELECT organization_id, event_id, id, trigger_type, $4, $5, action_type, action_config, conditions, condition_tree, condition_schema_version, execution_plan, 0, NULL, e.start_date, $7, $8, $9, $10,
-            jsonb_build_object('id', id, 'name', name, 'triggerType', trigger_type, 'triggerConfig', trigger_config, 'actionType', action_type, 'actionConfig', action_config, 'conditions', conditions, 'conditionTree', condition_tree, 'executionPlan', execution_plan),
+       SELECT organization_id, $3, id, trigger_type, $4, $5, action_type, action_config, conditions, condition_tree, condition_schema_version, execution_plan, 0, NULL, e.start_date, $7, $8, $9, $10,
+            jsonb_build_object('id', id, 'name', name, 'scope', scope, 'triggerType', trigger_type, 'triggerConfig', trigger_config, 'actionType', action_type, 'actionConfig', action_config, 'conditions', conditions, 'conditionTree', condition_tree, 'executionPlan', execution_plan),
             jsonb_build_object('type', trigger_type, 'reference', $4), 'PENDING', $6
        FROM automation_rules
-       JOIN events_base e ON e.id = automation_rules.event_id AND e.organization_id = automation_rules.organization_id
-      WHERE id = $1 AND organization_id = $2 AND event_id = $3 AND enabled = TRUE AND deleted_at IS NULL
+       JOIN events_base e ON e.id = $3 AND e.organization_id = automation_rules.organization_id
+      WHERE automation_rules.id = $1 AND automation_rules.organization_id = $2 AND (automation_rules.event_id = $3 OR automation_rules.scope = 'ORGANIZATION') AND automation_rules.enabled = TRUE AND automation_rules.deleted_at IS NULL
      ON CONFLICT (automation_rule_id, idempotency_key) DO NOTHING
      RETURNING *`,
     [ruleId, organizationId, eventId, triggerReference, idempotencyKey, scheduledFor, correlationId, causationId, rootOccurrenceId, automationDepth]
@@ -372,4 +396,4 @@ const failExecution = async (client, execution, error, retryable = true) => {
   );
 };
 
-module.exports = { EXECUTION_STATUSES, DEFAULT_MAX_ATTEMPTS, RETRY_DELAYS_MS, toRule, toExecution, listRules, createRule, updateRule, deleteRule, listExecutions, scheduleExecution, claimExecutions, completeExecution, failExecution, advanceExecutionStep, resumeWaitingExecution, waitExecution, appendExecutionHistory };
+module.exports = { EXECUTION_STATUSES, DEFAULT_MAX_ATTEMPTS, RETRY_DELAYS_MS, RULE_SCOPES, toRule, toExecution, listRules, createRule, updateRule, deleteRule, listExecutions, scheduleExecution, claimExecutions, completeExecution, failExecution, advanceExecutionStep, resumeWaitingExecution, waitExecution, appendExecutionHistory };

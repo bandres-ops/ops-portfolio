@@ -14,6 +14,7 @@ const { getOrganizationAnalytics } = require('../controllers/organizationAnalyti
 const { validateRequest } = require('../middleware/validateRequest');
 const { emergencyControlValidation, emergencyRevokeValidation } = require('../validation/requestSchemas');
 const { listWebhooks, getWebhook, createWebhook, updateWebhook, getWebhookEvents, listDeliveries, getDelivery, retryDelivery, rotateWebhookSecret, testWebhook } = require('../controllers/webhookController');
+const { getOrganizationAutomations, postOrganizationAutomation, patchOrganizationAutomation, removeOrganizationAutomation, getOrganizationAutomationExecutions } = require('../controllers/automationController');
 
 // All organization settings routes require admin or superadmin role
 router.use(requireAuth);
@@ -21,6 +22,11 @@ router.use(requireAuth);
 router.use(requireRole('admin', 'superadmin', 'owner', 'saas_owner'));
 
 router.get('/feature-entitlements', getFeatureEntitlements);
+router.get('/automations', checkPlanFeature('AUTOMATIONS'), getOrganizationAutomations);
+router.post('/automations', checkPlanFeature('AUTOMATIONS'), auditAction({ action: 'organization_automation.created', entity: 'automation' }), postOrganizationAutomation);
+router.patch('/automations/:automationId', checkPlanFeature('AUTOMATIONS'), auditAction({ action: 'organization_automation.updated', entity: 'automation', getEntityId: (req) => req.params.automationId }), patchOrganizationAutomation);
+router.delete('/automations/:automationId', checkPlanFeature('AUTOMATIONS'), auditAction({ action: 'organization_automation.deleted', entity: 'automation', getEntityId: (req) => req.params.automationId }), removeOrganizationAutomation);
+router.get('/automations/:automationId/executions', checkPlanFeature('AUTOMATIONS'), getOrganizationAutomationExecutions);
 router.get('/webhooks/events', checkPlanFeature('OUTBOUND_WEBHOOKS'), getWebhookEvents);
 router.get('/webhooks', checkPlanFeature('OUTBOUND_WEBHOOKS'), listWebhooks);
 router.post('/webhooks', checkPlanFeature('OUTBOUND_WEBHOOKS'), auditAction({ action: 'create_webhook_endpoint', entity: 'webhook_endpoint' }), createWebhook);

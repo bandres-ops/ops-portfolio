@@ -149,3 +149,11 @@ Advanced rules persist one ordered execution plan. Action steps execute serially
 Recipient selectors are typed and bounded. `EVENT_ADMINS`, `EVENT_STAFF`, `EVENT_COORDINATORS` and `SPECIFIC_STAFF` resolve against the tenant and event at execution time; `CUSTOM_EMAILS` is limited to email actions. Direct recipients are capped at 25 and total fan-out at 100, with case-insensitive email deduplication. Removed or inactive staff are skipped safely.
 
 `SEND_WEBHOOK` accepts only an existing organization-owned webhook endpoint ID. It creates an `automation.triggered` outbound event and durable delivery in the existing Outbound Webhooks V1 tables. HTTP retries, HMAC signing, endpoint validation and SSRF protections remain owned by the outbound webhook worker; automations never accept arbitrary URLs or perform direct HTTP calls. The action requires `OUTBOUND_WEBHOOKS` in addition to `ADVANCED_AUTOMATIONS`.
+
+## Organization-scoped rules
+
+`automation_rules.scope` is `EVENT` or `ORGANIZATION`. Existing rules are backfilled by the database default as `EVENT` and retain their event foreign key. Organization rules have one durable row with `event_id = NULL`; they are never copied into individual events. The event trigger dispatcher performs an indexed lookup for both the source event and the same organization, then evaluates the same Condition Engine tree.
+
+Every execution remains event-scoped: an organization rule is scheduled with the event that produced the fact. This preserves source-event context for emails, event coordinators, incidents, webhooks and delays. `event.id` conditions on organization rules are validated against the same organization, while specific staff and webhook endpoints are tenant-checked.
+
+Organization-scoped management is Enterprise-only through `ADVANCED_AUTOMATIONS`. Event-scoped rules continue using their existing route and permissions. Event and organization rules that match the same fact execute independently; neither silently overrides or suppresses the other. Downgraded organizations retain their rules, while the worker skips queued organization executions when the capability is no longer available; re-upgrade does not replay missed facts.

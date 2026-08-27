@@ -16,6 +16,7 @@ const { Sentry } = require('./config/sentry');
 const { authorizeSocketLocationUpdate } = require('./services/socketLocationAuthorization');
 const { startEmailWorker } = require('./workers/emailWorker');
 const { startAutomationWorker } = require('./workers/automationWorker');
+const { startConnectorExecutionWorker } = require('./workers/connectorExecutionWorker');
 const { recordValidStaffLocation, recordCheckpointTransition } = require('./services/operationalAutomationService');
 const { presenceEvents } = require('./services/staffPresenceService');
 const { systemAlertEvents } = require('./services/systemOperationalAlertService');
@@ -31,6 +32,7 @@ const SOCKET_LOCATION_MAX_UPDATES = 30;
 const socketLocationRate = new Map();
 let emailWorkerHandle = null;
 let automationWorkerHandle = null;
+let connectorExecutionWorkerHandle = null;
 let shuttingDown = false;
 
 const shouldRunEmbeddedEmailWorker = () => {
@@ -89,6 +91,7 @@ const shutdown = (signal, error = null) => {
     try {
       await emailWorkerHandle?.stop();
       await automationWorkerHandle?.stop();
+      await connectorExecutionWorkerHandle?.stop();
     } catch (workerError) {
       logger.error({ err: workerError }, 'Embedded email worker shutdown failed');
     }
@@ -399,6 +402,15 @@ if (require.main === module) {
       .catch((error) => {
         logger.error({ err: error }, 'Automation worker failed to start');
       });
+
+    if (!['false', '0', 'no'].includes(String(process.env.RUN_CONNECTOR_EXECUTION_WORKER ?? 'true').toLowerCase())) {
+      void startConnectorExecutionWorker({ registerSignalHandlers: false })
+        .then((worker) => {
+          connectorExecutionWorkerHandle = worker;
+          worker.done.catch((error) => logger.error({ err: error, workerId: worker.workerId }, 'Connector execution worker stopped unexpectedly'));
+        })
+        .catch((error) => logger.error({ err: error }, 'Connector execution worker failed to start'));
+    }
   });
 }
 

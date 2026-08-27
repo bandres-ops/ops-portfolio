@@ -36,6 +36,7 @@ const validateDefinition = (definition) => {
   if (!definition.auth || !CONNECTOR_AUTH_TYPES[definition.auth.type]) throw new Error('Connector auth strategy is required');
   if (definition.auth.type === CONNECTOR_AUTH_TYPES.OAUTH2 && (!definition.auth.authorizationEndpoint || !definition.auth.tokenEndpoint || ![definition.auth.authorizationEndpoint, definition.auth.tokenEndpoint].every((url) => /^https:\/\//i.test(url)))) throw new Error('OAuth endpoints must be controlled HTTPS URLs');
   if (definition.adapter && typeof definition.adapter !== 'object') throw new Error('Connector adapter must be an object');
+  if (definition.operations && (!Array.isArray(definition.operations) || definition.operations.some((operation) => !operation.key || typeof operation.validateInput !== 'function'))) throw new Error('Invalid connector operations');
 };
 
 const registerConnectorDefinition = (definition) => {
@@ -76,6 +77,23 @@ const validateCredentials = (key, credentials = {}) => {
   return true;
 };
 
+const getOperationDefinition = (connectorKey, operationKey) => {
+  const definition = requireConnectorDefinition(connectorKey);
+  return definition.operations?.find((operation) => operation.key === operationKey) || null;
+};
+
+const validateOperationInput = (connectorKey, operationKey, input = {}) => {
+  const operation = getOperationDefinition(connectorKey, operationKey);
+  if (!operation) throw new AppError('La operación no está soportada por este conector.', 400, 'CONNECTOR_OPERATION_UNSUPPORTED');
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new AppError('La entrada de la operación no es válida.', 400, 'CONNECTOR_OPERATION_INPUT_INVALID');
+  if (Buffer.byteLength(JSON.stringify(input), 'utf8') > 32 * 1024) throw new AppError('La entrada de la operación supera el tamaño permitido.', 400, 'CONNECTOR_OPERATION_INPUT_TOO_LARGE');
+  const sensitive = JSON.stringify(input).match(/"(?:access[_-]?token|refresh[_-]?token|client[_-]?secret|authorization|api[_-]?key|password)"\s*:/i);
+  if (sensitive) throw new AppError('La entrada de la operación no puede contener credenciales.', 400, 'CONNECTOR_OPERATION_SECRET_INPUT');
+  const result = operation.validateInput(input);
+  if (result !== true && result !== undefined) throw new AppError(typeof result === 'string' ? result : 'La entrada de la operación no es válida.', 400, 'CONNECTOR_OPERATION_INPUT_INVALID');
+  return operation;
+};
+
 module.exports = {
   CONNECTOR_STATUSES,
   CONNECTOR_CAPABILITIES,
@@ -86,4 +104,6 @@ module.exports = {
   requireConnectorDefinition,
   validateConfiguration,
   validateCredentials,
+  getOperationDefinition,
+  validateOperationInput,
 };

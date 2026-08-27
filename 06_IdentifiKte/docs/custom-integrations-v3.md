@@ -29,3 +29,12 @@ Las credenciales de la Parte 2 usan `connector_credentials` y AES-256-GCM con en
 La clave `CONNECTOR_CREDENTIALS_ENCRYPTION_KEY` es un secreto del servidor de exactamente 32 bytes (hex de 64 caracteres o Base64 equivalente); no existe fallback productivo. `CONNECTOR_CREDENTIALS_KEY_VERSION` acompaña al envelope para una futura rotación controlada. Si la clave maestra se pierde, las credenciales no pueden recuperarse y será necesario reconectar.
 
 Una parte posterior puede agregar un proveedor concreto con adapter validado, health checks, ejecución y UI específica. Cada provider debe justificar sus capacidades, permisos, retención y límites antes de registrarse. El refresh distribuido, ejecución, retries y sincronización quedan para la Parte 3.
+## Connector execution and sync engine
+
+Connector executions are durable records in `connector_executions`, claimed by the existing database worker pattern (`FOR UPDATE SKIP LOCKED`). The queue is at-least-once: a provider adapter must be idempotent, and the platform never claims exactly-once delivery to an external system.
+
+Executions are created only for a code-owned connector operation. Inputs are validated and bounded before enqueueing; credentials, arbitrary URLs, HTTP methods, and provider payloads are never accepted from the client. The idempotency key is unique and retries keep the same execution ID. Attempt diagnostics are stored separately in `connector_execution_attempts` with redacted, bounded metadata.
+
+The lifecycle is `PENDING → RUNNING → SUCCEEDED`, or `RUNNING → RETRYING → RUNNING`, ending in `FAILED`, `DEAD`, or `CANCELLED`. Backoff and bounded jitter are centralized. Worker leases recover abandoned `RUNNING` records after a restart. Before every provider call, the worker revalidates organization status, `CUSTOM_INTEGRATIONS`, installation status/version, provider registration, operation, and server-side credentials. An auth failure is terminal for that execution and marks the credential for reauthentication when applicable.
+
+Sync cursors live in `connector_sync_state` and are advanced only after a provider batch succeeds, in the same short database transaction as the checkpoint update. There are no provider implementations in this release, so no external synchronization is claimed or simulated. Execution history is read-only through the organization-scoped API and never exposes credentials or raw provider responses.

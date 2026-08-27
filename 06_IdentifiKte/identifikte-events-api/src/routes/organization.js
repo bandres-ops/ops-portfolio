@@ -20,6 +20,7 @@ const { listDefinitions, listInstallations, getInstallation, createInstallation,
 const { listRequests, createRequest } = require('../controllers/integrationRequestController');
 const { integrationRequestRateLimiter } = require('../middleware/rateLimiters');
 const { metadata: getConnectorCredentialMetadata, save: saveConnectorCredential, disconnect: disconnectConnectorCredential, beginOAuth: beginConnectorOAuth, callback: connectorOAuthCallback } = require('../controllers/connectorCredentialController');
+const { list: listConnectorExecutions, get: getConnectorExecution, enqueue: enqueueConnectorExecution, retry: retryConnectorExecution } = require('../controllers/connectorExecutionController');
 
 // All organization settings routes require admin or superadmin role
 router.use(requireAuth);
@@ -55,6 +56,10 @@ router.post('/connectors/:connectorId/credentials', checkPlanFeature('CUSTOM_INT
 router.delete('/connectors/:connectorId/credentials', auditAction({ action: 'connector.disconnected', entity: 'connector_credentials', getEntityId: (req) => req.params.connectorId }), disconnectConnectorCredential);
 router.post('/connectors/:connectorId/oauth/start', checkPlanFeature('CUSTOM_INTEGRATIONS'), beginConnectorOAuth);
 router.post('/connectors/:connectorId/oauth/callback', checkPlanFeature('CUSTOM_INTEGRATIONS'), connectorOAuthCallback);
+router.get('/connectors/:connectorId/executions', checkPlanFeature('CUSTOM_INTEGRATIONS'), listConnectorExecutions);
+router.get('/connectors/:connectorId/executions/:executionId', checkPlanFeature('CUSTOM_INTEGRATIONS'), getConnectorExecution);
+router.post('/connectors/:connectorId/executions', checkPlanFeature('CUSTOM_INTEGRATIONS'), enqueueConnectorExecution);
+router.post('/connectors/:connectorId/executions/:executionId/retry', checkPlanFeature('CUSTOM_INTEGRATIONS'), retryConnectorExecution);
 router.get('/webhooks', checkPlanFeature('OUTBOUND_WEBHOOKS'), listWebhooks);
 router.post('/webhooks', checkPlanFeature('OUTBOUND_WEBHOOKS'), auditAction({ action: 'create_webhook_endpoint', entity: 'webhook_endpoint' }), createWebhook);
 router.get('/webhooks/:webhookId', checkPlanFeature('OUTBOUND_WEBHOOKS'), getWebhook);

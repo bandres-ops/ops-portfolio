@@ -21,7 +21,7 @@ const summary = {
 describe('OperationalAnalyticsContent', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    api.get.mockResolvedValue({ data: { data: summary } });
+    api.get.mockResolvedValue({ data: { data: { mode: 'LIVE', live: summary } } });
   });
 
   it('renders backend metrics and distinguishes a measured zero from N/A', async () => {
@@ -29,7 +29,7 @@ describe('OperationalAnalyticsContent', () => {
     expect(await screen.findByText('Analítica operacional')).toBeInTheDocument();
     expect(screen.getByText('0%')).toBeInTheDocument();
     expect(screen.getAllByText('N/A').length).toBeGreaterThan(0);
-    expect(api.get).toHaveBeenCalledWith('/api/events/event-1/operational-analytics/summary');
+    expect(api.get).toHaveBeenCalledWith('/api/events/event-1/operational-summary');
   });
 
   it('loads only the selected detail tab on demand', async () => {
@@ -42,7 +42,7 @@ describe('OperationalAnalyticsContent', () => {
   });
 
   it('does not invent KPI values while the event is upcoming', async () => {
-    api.get.mockResolvedValue({ data: { data: { state: 'UPCOMING', event: { name: 'Próximo evento' }, message: 'Disponible al comenzar.' } } });
+    api.get.mockResolvedValue({ data: { data: { mode: 'LIVE', live: { state: 'UPCOMING', event: { name: 'Próximo evento' }, message: 'Disponible al comenzar.' } } } });
     render(<MemoryRouter><OperationalAnalyticsContent eventId="event-1" /></MemoryRouter>);
     expect(await screen.findByText('El evento todavía no comenzó')).toBeInTheDocument();
     expect(screen.queryByText('Disponibilidad staff')).not.toBeInTheDocument();

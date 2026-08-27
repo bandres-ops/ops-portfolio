@@ -42,6 +42,9 @@ function StatusBadge({ state }) {
     UPCOMING: ['Preparación', 'border-sky-400/20 bg-sky-400/10 text-sky-200'],
     PROVISIONAL: ['Datos provisionales', 'border-amber-400/20 bg-amber-400/10 text-amber-200'],
     FINAL: ['Datos finales', 'border-emerald-400/20 bg-emerald-400/10 text-emerald-200'],
+    FINALIZING: ['Consolidando', 'border-sky-400/20 bg-sky-400/10 text-sky-200'],
+    FINALIZATION_FAILED: ['Consolidación fallida', 'border-red-400/20 bg-red-400/10 text-red-200'],
+    READY_TO_FINALIZE: ['Listo para consolidar', 'border-amber-400/20 bg-amber-400/10 text-amber-200'],
   }[state] || ['Sin estado', 'border-border bg-input-background text-text-secondary'];
   return <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold ${config[1]}`}>{config[0]}</span>;
 }
@@ -101,16 +104,33 @@ export default function OperationalAnalyticsContent({ eventId }) {
   const [error, setError] = useState('');
   const [lastUpdated, setLastUpdated] = useState(null);
   const [page, setPage] = useState(0);
+  const [finalization, setFinalization] = useState(null);
 
   const loadSummary = useCallback(async () => {
     setLoading(true); setError('');
-    try { const response = await api.get(`/api/events/${eventId}/operational-analytics/summary`); setSummary(response.data?.data || null); setLastUpdated(new Date()); }
+    try {
+      const response = await api.get(`/api/events/${eventId}/operational-summary`);
+      const data = response.data?.data || {};
+      if (data.mode === 'SNAPSHOT') {
+        const payload = data.snapshot?.payload || {};
+        setSummary({ state: 'FINAL', event: payload.event || data.event, window: payload.window, ...payload.summary, finalizationStatus: 'FINALIZED' });
+        setDetails(Object.fromEntries(Object.entries(payload.details || {}).map(([key, items]) => [key, { items, hasMore: false, total: items.length, offset: 0, limit: items.length }])));
+        setFinalization(null);
+      } else if (data.mode === 'FINALIZATION') {
+        setSummary({ state: data.status, event: data.event });
+        setFinalization(data);
+      } else {
+        setSummary(data.live || null);
+        setFinalization(null);
+      }
+      setLastUpdated(new Date());
+    }
     catch (requestError) { setError(requestError.response?.data?.message || 'No pudimos cargar la analítica operacional.'); }
     finally { setLoading(false); }
   }, [eventId]);
 
   const loadDetail = useCallback(async (tab, offset = 0) => {
-    if (!DETAIL_ENDPOINTS[tab] || summary?.state === 'UPCOMING') return;
+    if (!DETAIL_ENDPOINTS[tab] || summary?.state === 'UPCOMING' || summary?.finalizationStatus === 'FINALIZED') return;
     setDetailLoading(true); setError('');
     try { const response = await api.get(`/api/events/${eventId}/operational-analytics/${DETAIL_ENDPOINTS[tab]}`, { params: { limit: 50, offset } }); setDetails((current) => ({ ...current, [tab]: response.data?.data || null })); setPage(offset); }
     catch (requestError) { setError(requestError.response?.data?.message || 'No pudimos cargar esta sección.'); }
@@ -129,17 +149,19 @@ export default function OperationalAnalyticsContent({ eventId }) {
   if (!summary) return null;
 
   const isUpcoming = summary.state === 'UPCOMING';
+  const isFinalizationState = Boolean(finalization);
+  const isFinalized = summary.finalizationStatus === 'FINALIZED';
   const currentDetail = details[activeTab];
   const collection = currentDetail?.[activeTab];
   const hasMore = Boolean(collection?.hasMore);
   return <section className="space-y-6" aria-labelledby="operational-analytics-title">
     <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-5">
       <div><p className="text-[11px] font-bold uppercase tracking-[0.2em] text-brand-primary">Reportes operativos</p><h1 id="operational-analytics-title" className="mt-2 text-2xl font-bold text-text-primary">Analítica operacional</h1><p className="mt-1 max-w-2xl text-sm text-text-secondary">Disponibilidad, cumplimiento y respuesta operativa de {event?.name || 'este evento'}.</p><div className="mt-3 flex flex-wrap items-center gap-2"><StatusBadge state={summary.state} />{event?.status && <span className="text-xs text-text-muted">{labelFor(event.status)}</span>}{lastUpdated && <span className="text-xs text-text-muted">Actualizado {lastUpdated.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</span>}</div></div>
-      <div className="flex items-center gap-2"><Link className="rounded-lg px-3 py-2 text-xs font-semibold text-text-secondary hover:bg-input-background hover:text-text-primary" to={`/event/${eventId}/operations`}>Ver operación en vivo</Link><Button variant="secondary" size="sm" onClick={() => { loadSummary(); if (activeTab !== 'summary') loadDetail(activeTab, page); }}><RefreshCw size={15} />Actualizar</Button></div>
+      <div className="flex flex-wrap items-center justify-end gap-2"><Link className="rounded-lg px-3 py-2 text-xs font-semibold text-text-secondary hover:bg-input-background hover:text-text-primary" to={`/event/${eventId}/operations`}>Ver operación en vivo</Link>{isFinalized && <a className="rounded-lg border border-border bg-input-background px-3 py-2 text-xs font-semibold text-text-primary hover:bg-surface-hover" href={`/api/events/${eventId}/operational-summary/export`}>Exportar CSV</a>}<Button variant="secondary" size="sm" onClick={() => { loadSummary(); if (activeTab !== 'summary') loadDetail(activeTab, page); }}><RefreshCw size={15} />Actualizar</Button></div>
     </header>
     <nav className="flex gap-1 overflow-x-auto border-b border-border" aria-label="Secciones de analítica operacional">{TABS.map((tab) => <button key={tab.id} type="button" onClick={() => changeTab(tab.id)} className={`shrink-0 border-b-2 px-3 py-3 text-sm font-semibold transition-colors ${activeTab === tab.id ? 'border-brand-primary text-brand-primary' : 'border-transparent text-text-secondary hover:text-text-primary'}`}>{tab.label}</button>)}</nav>
     {error && <PageErrorBanner message={error} onRetry={() => activeTab === 'summary' ? loadSummary() : loadDetail(activeTab, page)} />}
-    {isUpcoming ? <EmptyState compact icon={Clock3} title="El evento todavía no comenzó" message={summary.message || 'Las métricas operativas estarán disponibles cuando comience la operación del evento.'} /> : activeTab === 'summary' ? <>
+    {isUpcoming ? <EmptyState compact icon={Clock3} title="El evento todavía no comenzó" message={summary.message || 'Las métricas operativas estarán disponibles cuando comience la operación del evento.'} /> : isFinalizationState ? <EmptyState compact icon={finalization.status === 'FINALIZATION_FAILED' ? AlertTriangle : Clock3} title={finalization.status === 'FINALIZATION_FAILED' ? 'No pudimos consolidar el resumen operacional' : finalization.status === 'FINALIZING' ? 'Estamos consolidando las métricas operativas' : 'El resumen está listo para consolidarse'} message={finalization.snapshot?.errorMessage || (finalization.status === 'READY_TO_FINALIZE' ? 'El evento terminó. La consolidación final se ejecuta de forma segura para preservar este resultado.' : 'No se muestran números finales hasta completar la consolidación.')} action={['READY_TO_FINALIZE', 'FINALIZATION_FAILED'].includes(finalization.status) ? <Button size="sm" onClick={async () => { await api.post(`/api/events/${eventId}/operational-summary/finalize`); await loadSummary(); }}>{finalization.status === 'FINALIZATION_FAILED' ? 'Reintentar consolidación' : 'Consolidar resumen'}</Button> : null} /> : activeTab === 'summary' ? <>
       <DataQuality warnings={warnings} />
       <div className="grid grid-cols-1 divide-y divide-border rounded-xl border border-border bg-surface sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-3 xl:grid-cols-6">
         <Metric icon={Users} label="Disponibilidad staff" value={formatPercent(summary.staff?.availabilityRatio)} context={`${formatDuration(summary.staff?.onlineSeconds)} / ${formatDuration(summary.staff?.expectedSeconds)}`} definition="Proporción del tiempo esperado en que el staff reportó actividad operacional válida." />

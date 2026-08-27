@@ -4,6 +4,8 @@
 
 La analítica operacional vive en `Evento → Reportes → Operación`. Es una vista histórica y explicable; no duplica el Command Center de `Evento → Operación en vivo`.
 
+Cuando existe un Operational Summary `FINALIZED`, esta vista utiliza el snapshot actual versionado como fuente autoritativa. Mientras el evento está activo muestra métricas provisionales; durante la consolidación no presenta números finales ficticios.
+
 ## Estados de datos
 
 - `UPCOMING`: el evento todavía no comenzó. La interfaz muestra preparación y no inventa ceros.

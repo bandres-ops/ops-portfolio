@@ -2,7 +2,7 @@ const db = require('../config/database');
 const { scheduleExecution } = require('./automationService');
 const { logger } = require('../config/logger');
 const { hasFeature } = require('./billing/featureEntitlementService');
-const { conditionsMatch } = require('./automationConditions');
+const { conditionsMatch, normalizeConditionTree, hasAdvancedTree } = require('./automationConditions');
 const { randomUUID } = require('crypto');
 
 const MAX_AUTOMATION_DEPTH = 5;
@@ -36,7 +36,7 @@ const emitAutomationTriggerInTransaction = async ({ client, organizationId, even
         filters.push(`created_at <= $${params.length}`);
       }
     }
-    const rules = await client.query(`SELECT id, trigger_config, conditions FROM automation_rules WHERE ${filters.join(' AND ')}`, params);
+    const rules = await client.query(`SELECT id, trigger_config, conditions, condition_tree, condition_schema_version FROM automation_rules WHERE ${filters.join(' AND ')}`, params);
     const executions = [];
     for (const rule of rules.rows) {
       if (triggerType === 'REFUND_OR_CHARGEBACK' && !rule.trigger_config?.transitions?.includes(paymentTransition)) continue;
@@ -46,7 +46,19 @@ const emitAutomationTriggerInTransaction = async ({ client, organizationId, even
       }
       let referenceContext = {};
       try { referenceContext = JSON.parse(triggerReference || '{}'); } catch { referenceContext = {}; }
-      if (!conditionsMatch(rule.conditions || [], referenceContext)) continue;
+      const rawTree = rule.condition_tree || rule.conditions || [];
+      let conditionTree;
+      try {
+        conditionTree = normalizeConditionTree(rawTree, triggerType).tree;
+        if (hasAdvancedTree(conditionTree) && !await hasFeature(organizationId, eventId, 'ADVANCED_AUTOMATIONS', client)) {
+          logger.info({ organizationId, eventId, ruleId: rule.id, triggerType }, 'Advanced automation condition skipped without entitlement');
+          continue;
+        }
+        if (!conditionsMatch(conditionTree, { ...referenceContext, eventId, triggerType })) continue;
+      } catch (error) {
+        logger.warn({ organizationId, eventId, ruleId: rule.id, triggerType, errorCode: error.code }, 'Automation condition configuration is invalid');
+        continue;
+      }
       const reentry = await client.query(`
         INSERT INTO automation_execution_reentries (organization_id, event_id, automation_rule_id, correlation_id)
         VALUES ($1, $2, $3, $4)

@@ -1,6 +1,6 @@
 const { AppError } = require('../middleware/errorHandler');
 const { getTrigger, getAction } = require('./automationRegistry');
-const { validateConditions } = require('./automationConditions');
+const { normalizeConditionTree } = require('./automationConditions');
 
 const asObject = (value, field) => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -59,7 +59,7 @@ const validateConfig = (definition, config, field) => {
   return value;
 };
 
-const validateRuleDefinition = ({ triggerType, triggerConfig, actionType, actionConfig, actions, conditions = [] }) => {
+const validateRuleDefinition = ({ triggerType, triggerConfig, actionType, actionConfig, actions, conditions = [], conditionTree }) => {
   const trigger = getTrigger(triggerType);
   if (!trigger) throw new AppError('Trigger no soportado', 400, 'UNSUPPORTED_TRIGGER');
   const rawActions = actions === undefined
@@ -85,10 +85,13 @@ const validateRuleDefinition = ({ triggerType, triggerConfig, actionType, action
   if (trigger.code === 'incident.created' && validatedActions.some((item) => item.type === 'CREATE_INCIDENT')) {
     throw new AppError('Una automatización de incidente no puede crear otro incidente', 400, 'AUTOMATION_RECURSION_UNSAFE');
   }
+  const normalizedConditions = normalizeConditionTree(conditionTree === undefined ? conditions : conditionTree, trigger.code);
   return {
     trigger,
     triggerConfig: validateConfig(trigger, triggerConfig, 'trigger_config'),
-    conditions: validateConditions(conditions, trigger.code),
+    conditions: normalizedConditions.tree.children,
+    conditionTree: normalizedConditions.tree,
+    advancedConditions: normalizedConditions.advanced,
     action: getAction(validatedActions[0].type),
     actionConfig: validatedActions.length === 1 ? validatedActions[0].config : { actions: validatedActions },
     actions: validatedActions,

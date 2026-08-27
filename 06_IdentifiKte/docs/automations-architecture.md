@@ -93,3 +93,29 @@ centrales de 1, 5 y 15 minutos. Fan-out y email usan jobs durables, no un
 No incluye webhooks custom, HTTP arbitrario, builder libre, workflows
 multi-step, automatizaciones de organización, vehículos, rutas, incidentes,
 GPS restored comercial ni integraciones externas.
+
+## Condition Engine V2 (Advanced Automations Enterprise)
+
+Las reglas conservan compatibilidad con `conditions`, una lista legacy que se
+evalúa como un grupo implícito `AND`. Las reglas nuevas pueden persistir un
+árbol tipado en `automation_rules.condition_tree` con grupos `AND`/`OR` y
+predicados registrados. El evaluador es puro y determinista: no ejecuta
+JavaScript, SQL, expresiones dinámicas, regex ni consultas a la base de datos.
+
+El registry central valida campos, operadores, tipos, compatibilidad con el
+trigger y valores de entidades. Las entidades (`event`, `vehicle`, `route`,
+`staff`, `incident` y `checkpoint`) se validan además contra la organización y
+el evento de la regla. El árbol está limitado a cinco niveles, 50 predicados y
+25 grupos. Los contextos sin condiciones coinciden siempre; un resultado falso
+se omite y no se considera una ejecución fallida.
+
+`ADVANCED_AUTOMATIONS` es un entitlement independiente y Enterprise-only. Pro
+mantiene las condiciones simples legacy; una regla avanzada conserva su
+configuración durante un downgrade, pero no se programa mientras falte el
+entitlement y vuelve a estar disponible al reactivarlo. No se transforma un
+`OR` en `AND`. Las ejecuciones guardan snapshot de la condición y su versión
+para preservar reproducibilidad histórica.
+
+La API de automatizaciones expone únicamente capacidades seguras del registry
+para que futuras interfaces no inventen campos ni operadores. No se expone
+metadata de storage, rutas internas ni código ejecutable.

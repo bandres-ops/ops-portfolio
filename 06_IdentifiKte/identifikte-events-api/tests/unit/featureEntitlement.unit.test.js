@@ -96,6 +96,7 @@ describe('Feature entitlements', () => {
       'GPS_TRACKING', 'OPERATION_GROUPS', 'VEHICLE_TRACKING', 'CHECKPOINTS',
       'LIVE_OPERATIONS', 'ADVANCED_ANALYTICS', 'ADVANCED_EXPORTS',
       'ADVANCED_BRANDING', 'AUTOMATIONS', 'WHITE_LABEL', 'CUSTOM_INTEGRATIONS',
+      'ADVANCED_AUTOMATIONS',
     ];
     const standard = {
       allows_ticket_sales: true, allows_qr: true, allows_scanner: true,
@@ -106,6 +107,7 @@ describe('Feature entitlements', () => {
       allows_live_operations: false, allows_advanced_analytics: false,
       allows_advanced_exports: false, allows_advanced_branding: false,
       allows_automations: false, allows_white_label: false, allows_custom_integrations: false,
+      allows_advanced_automations: false,
     };
     const pro = {
       ...standard,
@@ -114,13 +116,14 @@ describe('Feature entitlements', () => {
       allows_vehicle_tracking: false, allows_checkpoints: true, allows_live_operations: true,
       allows_advanced_analytics: true, allows_advanced_exports: true, allows_advanced_branding: true,
       allows_automations: true,
+      allows_advanced_automations: false,
     };
-    const enterprise = { ...pro, allows_vehicle_tracking: true, allows_white_label: true, allows_custom_integrations: true };
+    const enterprise = { ...pro, allows_vehicle_tracking: true, allows_advanced_automations: true, allows_white_label: true, allows_custom_integrations: true };
 
     const expectedStandard = Object.fromEntries(featureCodes.map((code) => [code,
       ['FORMS'].includes(code) ? true : false]));
     const expectedPro = Object.fromEntries(featureCodes.map((code) => [code,
-      !['WHITE_LABEL', 'CUSTOM_INTEGRATIONS', 'VEHICLE_TRACKING'].includes(code)]));
+      !['WHITE_LABEL', 'CUSTOM_INTEGRATIONS', 'VEHICLE_TRACKING', 'ADVANCED_AUTOMATIONS'].includes(code)]));
     const expectedEnterprise = Object.fromEntries(featureCodes.map((code) => [code, true]));
 
     for (const code of featureCodes) {
@@ -128,6 +131,11 @@ describe('Feature entitlements', () => {
       expect(hasFeatureFromLimits(pro, code), `Pro ${code}`).toBe(expectedPro[code]);
       expect(hasFeatureFromLimits(enterprise, code), `Enterprise ${code}`).toBe(expectedEnterprise[code]);
     }
+  });
+
+  it('keeps advanced automation conditions Enterprise-only', () => {
+    expect(hasFeatureFromLimits({ allows_advanced_automations: false }, 'ADVANCED_AUTOMATIONS')).toBe(false);
+    expect(hasFeatureFromLimits({ allows_advanced_automations: true }, 'ADVANCED_AUTOMATIONS')).toBe(true);
   });
 
   it('allows an Enterprise override to disable a canonical feature explicitly', () => {

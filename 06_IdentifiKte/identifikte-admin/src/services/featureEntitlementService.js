@@ -10,6 +10,7 @@ export const FEATURE_CODES = Object.freeze({
   ADVANCED_BRANDING: 'ADVANCED_BRANDING',
   CUSTOM_INTEGRATIONS: 'CUSTOM_INTEGRATIONS',
   AUTOMATIONS: 'AUTOMATIONS',
+  ADVANCED_AUTOMATIONS: 'ADVANCED_AUTOMATIONS',
   WHITE_LABEL: 'WHITE_LABEL',
   OPERATION_GROUPS: 'OPERATION_GROUPS',
   CHECKPOINTS: 'CHECKPOINTS',
@@ -31,6 +32,7 @@ export const FEATURE_LABELS = Object.freeze({
   CUSTOM_INTEGRATIONS: 'Integraciones personalizadas',
   OUTBOUND_WEBHOOKS: 'Webhooks salientes',
   AUTOMATIONS: 'Automatizaciones',
+  ADVANCED_AUTOMATIONS: 'Automatizaciones avanzadas',
   OPERATION_GROUPS: 'OperaciÃ³n avanzada',
 });
 
@@ -46,6 +48,7 @@ const FEATURE_LIMIT_KEYS = {
   ADVANCED_BRANDING: ['allows_advanced_branding'],
   CUSTOM_INTEGRATIONS: ['allows_custom_integrations'],
   AUTOMATIONS: ['allows_automations'],
+  ADVANCED_AUTOMATIONS: ['allows_advanced_automations'],
   WHITE_LABEL: ['allows_white_label'],
   OPERATION_GROUPS: ['allows_operation_groups'],
   VEHICLE_TRACKING: ['allows_vehicle_tracking'],

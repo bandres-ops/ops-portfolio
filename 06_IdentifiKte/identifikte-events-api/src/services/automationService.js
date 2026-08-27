@@ -138,6 +138,21 @@ const validateConditionReferences = async (client, organizationId, eventId, cond
   }
 };
 
+const validateActionReferences = async (client, organizationId, eventId, actions) => {
+  for (const action of actions || []) {
+    const config = action.config || {};
+    if (action.type === 'SEND_WEBHOOK') {
+      const endpoint = await client.query('SELECT 1 FROM webhook_endpoints WHERE id = $1 AND organization_id = $2 LIMIT 1', [config.webhookEndpointId, organizationId]);
+      if (!endpoint.rows[0]) throw new AppError('El endpoint webhook no pertenece a la organización', 400, 'WEBHOOK_ORGANIZATION_MISMATCH');
+    }
+    for (const selector of config.recipients || []) {
+      if (selector.type !== 'SPECIFIC_STAFF') continue;
+      const result = await client.query("SELECT COUNT(*)::int AS count FROM staff WHERE id = ANY($1::uuid[]) AND organization_id = $2 AND event_id = $3 AND status = 'active'", [selector.staffIds, organizationId, eventId]);
+      if (Number(result.rows[0]?.count || 0) !== selector.staffIds.length) throw new AppError('Uno de los destinatarios staff no pertenece al evento o está inactivo', 400, 'RECIPIENT_EVENT_MISMATCH');
+    }
+  }
+};
+
 const listRules = async ({ organizationId, eventId, client }) => {
   const executor = getExecutor(client);
   await assertEventBelongsToOrganization(executor, eventId, organizationId);
@@ -155,9 +170,11 @@ const createRule = async ({ organizationId, eventId, createdBy, input, client })
   if (!name || name.length > 160) throw new AppError('El nombre de la automatización no es válido', 400, 'VALIDATION_ERROR');
   const validated = validateRuleDefinition(input || {});
   if ((validated.advancedConditions || validated.hasDelays) && !await hasFeature(organizationId, eventId, 'ADVANCED_AUTOMATIONS', executor)) throw createFeatureUnavailableError('ADVANCED_AUTOMATIONS');
+  for (const feature of validated.requiredFeatures || []) if (!await hasFeature(organizationId, eventId, feature, executor)) throw createFeatureUnavailableError(feature);
   await validateCapacityRuleEvent(executor, eventId, validated.trigger.code, validated.triggerConfig);
   await validateOperationsRuleEvent(executor, organizationId, eventId, validated.trigger.code, validated.triggerConfig, Boolean(input?.enabled));
   await validateConditionReferences(executor, organizationId, eventId, validated.conditionTree);
+  await validateActionReferences(executor, organizationId, eventId, validated.actions);
   const result = await executor.query(
     `INSERT INTO automation_rules
       (organization_id, event_id, name, trigger_type, trigger_config, action_type, action_config, conditions, condition_tree, condition_schema_version, execution_plan, enabled, created_by)
@@ -193,9 +210,11 @@ const updateRule = async ({ organizationId, eventId, ruleId, input, client }) =>
   const enabled = input?.enabled === undefined ? row.enabled : Boolean(input.enabled);
   const validated = validateRuleDefinition(merged);
   if ((validated.advancedConditions || validated.hasDelays) && !await hasFeature(organizationId, eventId, 'ADVANCED_AUTOMATIONS', executor)) throw createFeatureUnavailableError('ADVANCED_AUTOMATIONS');
+  for (const feature of validated.requiredFeatures || []) if (!await hasFeature(organizationId, eventId, feature, executor)) throw createFeatureUnavailableError(feature);
   await validateCapacityRuleEvent(executor, eventId, validated.trigger.code, validated.triggerConfig);
   await validateOperationsRuleEvent(executor, organizationId, eventId, validated.trigger.code, validated.triggerConfig, enabled);
   await validateConditionReferences(executor, organizationId, eventId, validated.conditionTree);
+  await validateActionReferences(executor, organizationId, eventId, validated.actions);
   const scheduleChanged = merged.triggerType !== row.trigger_type
     || JSON.stringify(merged.triggerConfig || {}) !== JSON.stringify(row.trigger_config || {});
   if (scheduleChanged) {

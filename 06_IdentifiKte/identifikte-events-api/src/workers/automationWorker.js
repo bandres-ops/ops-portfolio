@@ -51,7 +51,7 @@ const processExecution = async (execution, actionExecutor = executeAutomationAct
       const stepExecution = { ...execution, action_config_snapshot: { ...(step.action.config || {}), actions: [step.action] }, action_type: step.action.type };
       // Actions may eventually call Resend or another provider. Keep all
       // network-capable work outside PostgreSQL transactions.
-      const actionResult = await actionExecutor(stepExecution, { actionOnly: step.action });
+      const actionResult = await actionExecutor(stepExecution, { actionOnly: step.action, positionOverride: currentStep });
       if (actionResult?.status === 'skipped') {
         await db.withTenantTransaction(execution.organization_id, (client) => client.query(
           `UPDATE automation_executions SET status = 'SKIPPED', completed_at = NOW(), locked_at = NULL, locked_by = NULL, error_code = $2, error_message_safe = $3, updated_at = NOW() WHERE id = $1 AND status = 'RUNNING'`,

@@ -17,7 +17,7 @@ integraciones externas ni condiciones AND/OR.
 - `CREATE_INTERNAL_ALERT`, usando `internal_alerts`.
 - `NOTIFY_ADMINS`, usando la misma persistencia de alertas.
 
-`NOTIFY_COORDINATORS` continúa `PLANNED` y no es seleccionable en la UI.
+`NOTIFY_COORDINATORS`, `CREATE_INCIDENT` y `CREATE_INTERNAL_NOTIFICATION` están disponibles para los triggers operativos compatibles.
 
 ## Runtime
 
@@ -142,3 +142,10 @@ el siguiente paso. Deshabilitar o eliminar una regla cancela también sus
 ejecuciones pendientes o `WAITING`; editarla no cambia el plan snapshot de una
 ejecución ya iniciada. Los delays requieren `ADVANCED_AUTOMATIONS`, y la pérdida
 del entitlement impide continuar ejecuciones delayed sin borrar su historial.
+## Advanced Automations: ordered actions, recipients and webhooks
+
+Advanced rules persist one ordered execution plan. Action steps execute serially and stop at the first permanent or retryable failure; delay steps resume through the existing durable automation worker. Each action is claimed with its own execution/action idempotency key, so retries do not repeat already completed steps.
+
+Recipient selectors are typed and bounded. `EVENT_ADMINS`, `EVENT_STAFF`, `EVENT_COORDINATORS` and `SPECIFIC_STAFF` resolve against the tenant and event at execution time; `CUSTOM_EMAILS` is limited to email actions. Direct recipients are capped at 25 and total fan-out at 100, with case-insensitive email deduplication. Removed or inactive staff are skipped safely.
+
+`SEND_WEBHOOK` accepts only an existing organization-owned webhook endpoint ID. It creates an `automation.triggered` outbound event and durable delivery in the existing Outbound Webhooks V1 tables. HTTP retries, HMAC signing, endpoint validation and SSRF protections remain owned by the outbound webhook worker; automations never accept arbitrary URLs or perform direct HTTP calls. The action requires `OUTBOUND_WEBHOOKS` in addition to `ADVANCED_AUTOMATIONS`.

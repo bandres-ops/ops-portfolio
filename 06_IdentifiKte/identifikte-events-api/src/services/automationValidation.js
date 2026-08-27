@@ -2,6 +2,9 @@ const { AppError } = require('../middleware/errorHandler');
 const { getTrigger, getAction } = require('./automationRegistry');
 const { normalizeConditionTree } = require('./automationConditions');
 const { MAX_DELAY_STEPS, MAX_PLAN_STEPS, validateDelay } = require('./automationDelays');
+const { validateRecipients } = require('./automationRecipients');
+
+const MAX_ACTION_STEPS = 20;
 
 const asObject = (value, field) => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -53,6 +56,7 @@ const validateConfig = (definition, config, field) => {
     ...(definition.configSchema.string || []),
     ...(definition.configSchema.optionalString || []),
     ...(Object.keys(definition.configSchema.arrayAllowedValues || {})),
+    ...(definition.configSchema.allowedKeys || []),
   ]);
   if (definition.configSchema.allowedKeys && Object.keys(value).some((key) => !allowedKeys.has(key))) {
     throw new AppError(`${field} contiene campos no permitidos`, 400, 'INVALID_RULE_CONFIG');
@@ -66,20 +70,23 @@ const validateRuleDefinition = ({ triggerType, triggerConfig, actionType, action
   const rawActions = actions === undefined
     ? [{ id: 'action-0', type: actionType, config: actionConfig }]
     : actions;
-  if (!Array.isArray(rawActions) || rawActions.length < 1 || rawActions.length > 5) {
-    throw new AppError('Una automatización debe tener entre 1 y 5 acciones', 400, 'INVALID_ACTIONS');
+  if (!Array.isArray(rawActions) || rawActions.length < 1 || rawActions.length > MAX_ACTION_STEPS) {
+    throw new AppError(`Una automatización debe tener entre 1 y ${MAX_ACTION_STEPS} acciones`, 400, 'INVALID_ACTIONS');
   }
   const validatedActions = rawActions.map((item, index) => {
     const type = item?.type || item?.actionType;
     const config = item?.config === undefined ? item?.actionConfig : item.config;
     const action = getAction(type);
-    if (!action || !trigger.supportedActions.includes(type)) throw new AppError('Acción no soportada para este trigger', 400, 'UNSUPPORTED_ACTION');
+    if (!action || (!trigger.supportedActions.includes(type) && type !== 'SEND_WEBHOOK')) throw new AppError('Acción no soportada para este trigger', 400, 'UNSUPPORTED_ACTION');
     if (action.status !== 'ACTIVE') throw new AppError('Esta acción todavía no está disponible', 409, 'AUTOMATION_NOT_AVAILABLE');
     const legacyGeneratedConfig = action.code === 'CREATE_INTERNAL_ALERT'
       && ['CAPACITY_THRESHOLD_REACHED', 'REMAINING_CAPACITY_THRESHOLD', 'CHECKPOINT_REACHED', 'STAFF_GPS_LOST', 'REFUND_OR_CHARGEBACK'].includes(trigger.code)
       && (!config || Object.keys(config).length === 0);
-    return { id: String(item?.id || `action-${index}`).slice(0, 80), type: action.code, config: legacyGeneratedConfig ? {} : action.configSchema ? validateConfig(action, config || {}, `actions[${index}].config`) : asObject(config || {}, `actions[${index}].config`) };
+    const validatedConfig = legacyGeneratedConfig ? {} : action.configSchema ? validateConfig(action, config || {}, `actions[${index}].config`) : asObject(config || {}, `actions[${index}].config`);
+    if (validatedConfig.recipients !== undefined) validateRecipients(validatedConfig.recipients, { allowCustomEmails: action.code === 'SEND_EMAIL', field: `actions[${index}].config.recipients` });
+    return { id: String(item?.id || `action-${index}`).slice(0, 80), type: action.code, config: validatedConfig };
   });
+  if (new Set(validatedActions.map((item) => item.id)).size !== validatedActions.length) throw new AppError('Las acciones deben tener identificadores únicos', 400, 'INVALID_ACTIONS');
   if (trigger.status !== 'ACTIVE') {
     throw new AppError('Esta automatización todavía no está disponible', 409, 'AUTOMATION_NOT_AVAILABLE');
   }
@@ -103,6 +110,8 @@ const validateRuleDefinition = ({ triggerType, triggerConfig, actionType, action
     return { id: stepId, type: 'ACTION', action: validatedAction };
   });
   if (!plan.some((step) => step.type === 'ACTION')) throw new AppError('El plan debe contener al menos una acción', 400, 'INVALID_EXECUTION_PLAN');
+  if (plan[plan.length - 1].type === 'DELAY') throw new AppError('El plan no puede terminar con una espera', 400, 'INVALID_EXECUTION_PLAN');
+  const requiredFeatures = [...new Set(validatedActions.map((item) => getAction(item.type)?.requiredFeature).filter(Boolean))];
   return {
     trigger,
     triggerConfig: validateConfig(trigger, triggerConfig, 'trigger_config'),
@@ -111,6 +120,7 @@ const validateRuleDefinition = ({ triggerType, triggerConfig, actionType, action
     advancedConditions: normalizedConditions.advanced,
     hasDelays: delayCount > 0,
     executionPlan: plan,
+    requiredFeatures,
     action: getAction(validatedActions[0].type),
     actionConfig: validatedActions.length === 1 ? validatedActions[0].config : { actions: validatedActions },
     actions: validatedActions,

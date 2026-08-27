@@ -2,6 +2,8 @@ const db = require('../config/database');
 const { enqueueEmailJob, EMAIL_JOB_TYPES } = require('./emailJobQueue');
 const { paidRegistration, soldTicket, manualSale, complimentaryRegistration, grossTicketValue, buyerTotal } = require('./metricsDefinitions');
 const { createIncident } = require('./incidentService');
+const { resolveRecipients } = require('./automationRecipients');
+const { getDeliveryMaterial } = require('./webhookEndpointService');
 
 const skip = (code, reason) => ({ status: 'skipped', code, reason });
 const actionKey = (execution, suffix = '') => `automation:${execution.id}:${execution.action_id || 'action-0'}${suffix ? `:${suffix}` : ''}`;
@@ -183,6 +185,14 @@ const executePaymentAlert = async (execution) => db.withTenantTransaction(execut
 });
 
 const executeSendEmail = async (execution) => db.withTenantTransaction(execution.organization_id, async (client) => {
+  const customConfig = execution.action_config_snapshot || {};
+  if (customConfig.recipients) {
+    const eventResult = await client.query('SELECT id, name FROM events_base WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL LIMIT 1', [execution.event_id, execution.organization_id]);
+    if (!eventResult.rows[0]) return skip('EVENT_NOT_ELIGIBLE', 'El evento no está disponible.');
+    const recipients = await resolveRecipients(client, { organizationId: execution.organization_id, eventId: execution.event_id, selectors: customConfig.recipients });
+    for (const recipient of recipients) await enqueueCommunication(client, execution, recipient.email, { template: 'OPERATIONAL_ALERT', event: eventResult.rows[0], title: customConfig.title || 'Actualización operativa', message: customConfig.message || 'Hay una actualización operativa para revisar.' }, execution.action_id || 'action-0');
+    return recipients.length ? { status: 'queued', queuedCount: recipients.length } : skip('RECIPIENT_MISSING_EMAIL', 'No hay destinatarios con email válido.');
+  }
   if (execution.trigger_type === 'REFUND_OR_CHARGEBACK') {
     const reference = parsePaymentReference(execution.trigger_reference);
     const row = await loadRegistration(client, execution);
@@ -226,13 +236,22 @@ const executeOperationalEmail = async (execution) => db.withTenantTransaction(ex
   const eventResult = await client.query('SELECT id, name FROM events_base WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL LIMIT 1', [execution.event_id, execution.organization_id]);
   if (!eventResult.rows[0]) return skip('EVENT_NOT_ELIGIBLE', 'El evento no está disponible.');
   const config = execution.action_config_snapshot || {};
-  const recipients = await client.query("SELECT email FROM users WHERE organization_id = $1 AND status = 'active' AND role IN ('owner', 'admin') AND email IS NOT NULL", [execution.organization_id]);
-  for (const recipient of recipients.rows) await enqueueCommunication(client, execution, recipient.email, { template: 'OPERATIONAL_ALERT', event: eventResult.rows[0], title: config.title || 'Actualización operativa', message: config.message || 'Hay una actualización operativa para revisar.' }, execution.action_id || 'action-0');
-  return recipients.rows.length ? { status: 'queued', queuedCount: recipients.rows.length } : skip('RECIPIENT_MISSING_EMAIL', 'No hay administradores con email válido.');
+  const recipients = config.recipients ? await resolveRecipients(client, { organizationId: execution.organization_id, eventId: execution.event_id, selectors: config.recipients }) : (await client.query("SELECT email FROM users WHERE organization_id = $1 AND status = 'active' AND role IN ('owner', 'admin') AND email IS NOT NULL", [execution.organization_id])).rows;
+  for (const recipient of recipients) await enqueueCommunication(client, execution, recipient.email || recipient, { template: 'OPERATIONAL_ALERT', event: eventResult.rows[0], title: config.title || 'Actualización operativa', message: config.message || 'Hay una actualización operativa para revisar.' }, execution.action_id || 'action-0');
+  return recipients.length ? { status: 'queued', queuedCount: recipients.length } : skip('RECIPIENT_MISSING_EMAIL', 'No hay destinatarios con email válido.');
 });
 
 const executeInternalNotification = async (execution) => db.withTenantTransaction(execution.organization_id, async (client) => {
   const config = execution.action_config_snapshot || {};
+  if (config.recipients) {
+    const recipients = await resolveRecipients(client, { organizationId: execution.organization_id, eventId: execution.event_id, selectors: config.recipients });
+    let created = 0;
+    for (const recipient of recipients.filter((item) => item.staffId || item.userId)) {
+      const result = await client.query(`INSERT INTO internal_notifications (organization_id, event_id, automation_execution_id, action_id, recipient_staff_id, recipient_user_id, title, message) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (organization_id, automation_execution_id, action_id, recipient_staff_id, recipient_user_id) DO NOTHING RETURNING id`, [execution.organization_id, execution.event_id, execution.id, execution.action_id || 'action-0', recipient.staffId, recipient.userId, config.title, config.message]);
+      created += result.rowCount;
+    }
+    return { status: 'queued', notificationCreated: created };
+  }
   const target = config.target || 'EVENT_ADMINS';
   if (!['EVENT_ADMINS', 'EVENT_STAFF'].includes(target)) return skip('INVALID_NOTIFICATION_TARGET', 'El destinatario de la notificación no es válido.');
   const recipients = target === 'EVENT_ADMINS'
@@ -262,6 +281,7 @@ const executeCreateIncident = async (execution) => {
 };
 
 const executeSingleAutomationAction = async (execution) => {
+  if (execution.action_type === 'SEND_WEBHOOK') return executeSendWebhook(execution);
   if (['CREATE_INTERNAL_ALERT', 'NOTIFY_ADMINS'].includes(execution.action_type)
     && ['CAPACITY_THRESHOLD_REACHED', 'REMAINING_CAPACITY_THRESHOLD'].includes(execution.trigger_type)) {
     return executeCapacityAlert(execution);
@@ -281,6 +301,17 @@ const executeSingleAutomationAction = async (execution) => {
     ? executeSendEmail(execution)
     : executeOperationalEmail(execution);
 };
+
+const executeSendWebhook = async (execution) => db.withTenantTransaction(execution.organization_id, async (client) => {
+  const config = execution.action_config_snapshot || {};
+  const endpoint = await getDeliveryMaterial({ organizationId: execution.organization_id, id: config.webhookEndpointId, client });
+  if (!endpoint.enabled) return skip('WEBHOOK_DISABLED', 'El endpoint webhook está desactivado.');
+  const eventPayload = { id: `automation_${execution.id}`, type: 'automation.triggered', version: '1', created_at: new Date().toISOString(), organization_id: execution.organization_id, data: { event_id: execution.event_id, trigger_type: execution.trigger_type, trigger_reference: execution.trigger_reference, automation_execution_id: execution.id, action_id: execution.action_id || 'action-0' } };
+  const event = await client.query(`INSERT INTO outbound_webhook_events (organization_id, event_type, payload_version, payload, occurrence_key, occurred_at) VALUES ($1, 'automation.triggered', '1', $2::jsonb, $3, NOW()) ON CONFLICT (organization_id, occurrence_key) DO NOTHING RETURNING id`, [execution.organization_id, JSON.stringify(eventPayload), `automation:${execution.id}:${execution.action_id || 'action-0'}`]);
+  if (!event.rows[0]) return { status: 'queued', deliveryCreated: false };
+  const delivery = await client.query(`INSERT INTO webhook_deliveries (organization_id, webhook_event_id, webhook_endpoint_id, event_type, payload_version, payload, target_url, secret_encrypted_snapshot) VALUES ($1,$2,$3,'automation.triggered','1',$4::jsonb,$5,$6) ON CONFLICT (webhook_event_id, webhook_endpoint_id) DO NOTHING RETURNING id`, [execution.organization_id, event.rows[0].id, endpoint.id, JSON.stringify(eventPayload), endpoint.url, endpoint.secret_encrypted]);
+  return { status: 'queued', deliveryCreated: Boolean(delivery.rows[0]), webhookEventId: event.rows[0].id };
+});
 
 const getActions = (execution) => Array.isArray(execution.action_config_snapshot?.actions)
   ? execution.action_config_snapshot.actions
@@ -302,12 +333,12 @@ const finishActionExecution = async (execution, action, status, result, error) =
   SET status = $4, result_metadata = $5::jsonb, error_code = $7, error_message_safe = $6, locked_at = NULL, locked_by = NULL, next_retry_at = CASE WHEN $4 = 'FAILED_RETRYABLE' THEN NOW() + INTERVAL '1 minute' ELSE NULL END, completed_at = CASE WHEN $4 IN ('SUCCEEDED','SKIPPED','FAILED_PERMANENT') THEN NOW() ELSE NULL END, updated_at = NOW()
   WHERE automation_execution_id = $1 AND action_id = $2 AND organization_id = $3`, [execution.id, action.id, execution.organization_id, status, JSON.stringify(result || {}), error ? String(error.safeMessage || error.message || 'No se pudo ejecutar la acción').slice(0, 500) : null, error?.code || null]));
 
-const executeAutomationAction = async (execution, { actionOnly = null } = {}) => {
+const executeAutomationAction = async (execution, { actionOnly = null, positionOverride = null } = {}) => {
   const actions = actionOnly ? [actionOnly] : getActions(execution);
   const results = [];
   for (const [position, action] of actions.entries()) {
     const actionExecution = { ...execution, action_id: action.id, action_type: action.type, action_config_snapshot: action.config || {} };
-    const claimed = await claimActionExecution(execution, action, position, execution.locked_by || 'automation-worker');
+    const claimed = await claimActionExecution(execution, action, positionOverride ?? position, execution.locked_by || 'automation-worker');
     if (claimed === 'SUCCEEDED') continue;
     try {
       const result = action.type === 'NOTIFY_COORDINATORS' ? await executeNotifyCoordinators(actionExecution)
@@ -325,4 +356,4 @@ const executeAutomationAction = async (execution, { actionOnly = null } = {}) =>
   return { status: 'queued', actions: results };
 };
 
-module.exports = { executeAutomationAction, executeSendEmail, executeCapacityAlert, executeOperationalAlert, executePaymentAlert, buildSummary, executeInternalNotification, executeCreateIncident };
+module.exports = { executeAutomationAction, executeSendEmail, executeCapacityAlert, executeOperationalAlert, executePaymentAlert, buildSummary, executeInternalNotification, executeCreateIncident, executeSendWebhook };

@@ -1,0 +1,12 @@
+const service = require('../services/publicApiService');
+const organizationId = (req) => req.auth.organizationId;
+const wrap = (fn) => async (req, res, next) => { try { res.json({ data: await fn(req) }); } catch (error) { next(error); } };
+const listEvents = wrap((req) => service.listEvents({ organizationId: organizationId(req), query: req.query }));
+const getEvent = wrap((req) => service.getEvent({ organizationId: organizationId(req), eventId: req.params.eventId }));
+const listRegistrations = wrap((req) => service.listRegistrations({ organizationId: organizationId(req), query: req.query }));
+const getRegistration = wrap((req) => service.getRegistration({ organizationId: organizationId(req), registrationId: req.params.registrationId }));
+const listCheckins = wrap((req) => service.listCheckins({ organizationId: organizationId(req), query: req.query }));
+const getReportSummary = wrap((req) => service.getReportSummary({ organizationId: organizationId(req), eventId: req.params.eventId || req.query.event_id }));
+const listIncidents = wrap((req) => service.listIncidents({ organizationId: organizationId(req), query: req.query }));
+const getIncident = wrap((req) => service.getIncident({ organizationId: organizationId(req), incidentId: req.params.incidentId }));
+module.exports = { listEvents, getEvent, listRegistrations, getRegistration, listCheckins, getReportSummary, listIncidents, getIncident };

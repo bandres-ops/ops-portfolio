@@ -25,6 +25,7 @@ const uploadsRoutes = require('./routes/uploads');
 const uploadAccessRoutes = require('./routes/uploadAccess');
 const attendeeAuthRoutes = require('./routes/attendeeAuth');
 const attendeeProfileRoutes = require('./routes/attendeeProfile');
+const publicApiV1Routes = require('./routes/publicApiV1');
 const { domainTenantResolver } = require('./middleware/domainTenantResolver');
 const { tenantMiddleware } = require('./middleware/tenantContext');
 
@@ -108,6 +109,7 @@ app.use('/api/attendee/profile', attendeeProfileRoutes);
 app.use('/api/superadmin', requireAuth, tenantMiddleware, adminApiRateLimiter, superadminRoutes);
 app.use('/api/events', requireAuth, tenantMiddleware, adminApiRateLimiter, adminRoutes);
 app.use('/api/public', domainTenantResolver, publicRoutes);
+app.use('/api/v1', publicApiV1Routes);
 app.use('/api/owner', requireAuth, tenantMiddleware, adminApiRateLimiter, ownerRoutes);
 app.use('/api/organization', requireAuth, tenantMiddleware, adminApiRateLimiter, organizationRoutes);
 app.use('/api/organization/billing', requireAuth, tenantMiddleware, adminApiRateLimiter, billingRoutes);

@@ -6,10 +6,8 @@ import OrgBillingSection from '../../pages/settings/OrgBillingSection';
 import OrgIdentitySection from '../../pages/settings/OrgIdentitySection';
 import OrgDomainSection from '../../pages/settings/OrgDomainSection';
 import EmergencyControlsSection from '../settings/EmergencyControlsSection';
-import OrgWebhooksSection from '../../pages/settings/OrgWebhooksSection';
 import OrganizationAutomationsSection from '../../pages/settings/OrganizationAutomationsSection';
-import OrgApiKeysSection from '../../pages/settings/OrgApiKeysSection';
-import OrgConnectorsSection from '../../pages/settings/OrgConnectorsSection';
+import OrgIntegrationsSection from '../../pages/settings/OrgIntegrationsSection';
 import { Badge } from '../ui/Badge';
 import { useAuth } from '../../context/AuthContext';
 
@@ -194,11 +192,7 @@ export default function SaaSSettingsLayout() {
 
                 <section id="integrations" ref={sectionRefs.integrations} className="scroll-mt-8">
                   <div className="mb-6"><h2 className="text-2xl font-bold text-text-primary tracking-tight">Integraciones</h2><p className="text-sm text-text-secondary mt-1">Conectá servicios externos con eventos seguros.</p></div>
-                  <OrgWebhooksSection />
-                  <div className="my-8 border-t border-border/50" />
-                  <OrgApiKeysSection />
-                  <div className="my-8 border-t border-border/50" />
-                  <OrgConnectorsSection />
+                  <OrgIntegrationsSection />
                 </section>
 
                 <hr className="border-border/50" />

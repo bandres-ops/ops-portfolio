@@ -9,6 +9,7 @@ const KEY_VERSION = 'v1';
 const KEY_PREFIX = 'idk_live';
 const HASH_VERSION = 'v1_hmac_sha256';
 const DEFAULT_MAX_ACTIVE_KEYS = 20;
+const DEFAULT_ROTATION_EXPIRY_DAYS = 90;
 const NAME_MAX_LENGTH = 100;
 const PREFIX_BYTES = 8;
 const SECRET_BYTES = 32;
@@ -125,6 +126,55 @@ const get = async ({ organizationId, id, client = db }) => {
   return safeDto(result.rows[0]);
 };
 
+const getRow = async ({ organizationId, id, client = db }) => {
+  const result = await client.query(`SELECT ${columns}, key_hash, hash_version FROM organization_api_keys WHERE organization_id = $1 AND id = $2 LIMIT 1`, [organizationId, id]);
+  if (!result.rows[0]) throw new AppError('API key no encontrada.', 404, 'API_KEY_NOT_FOUND');
+  return result.rows[0];
+};
+
+const assertMutable = (row) => {
+  if (row.revoked_at) throw new AppError('Una API key revocada no puede modificarse.', 409, 'API_KEY_REVOKED');
+  if (row.expires_at && new Date(row.expires_at).getTime() <= Date.now()) throw new AppError('Una API key expirada no puede reactivarse ni extenderse. Crea una nueva clave.', 409, 'API_KEY_EXPIRED');
+};
+
+const update = async ({ organizationId, id, input = {}, client = db }) => {
+  const row = await getRow({ organizationId, id, client });
+  assertMutable(row);
+  const allowed = Object.keys(input);
+  const unknown = allowed.filter((key) => !['name', 'scopes', 'expiresAt', 'expires_at'].includes(key));
+  if (unknown.length) throw new AppError('La actualización contiene campos no permitidos.', 400, 'API_KEY_FIELD_NOT_ALLOWED');
+  const name = input.name === undefined ? row.name : normalizeName(input.name);
+  const scopes = input.scopes === undefined ? row.scopes : normalizeScopes(input.scopes);
+  const currentScopes = new Set(row.scopes || []);
+  if ([...new Set(scopes)].some((scope) => !currentScopes.has(scope))) {
+    throw new AppError('Para agregar permisos debes rotar esta API key.', 409, 'API_KEY_SCOPE_EXPANSION_REQUIRES_ROTATION');
+  }
+  const expiresAt = input.expiresAt === undefined && input.expires_at === undefined ? row.expires_at : normalizeExpiry(input.expiresAt ?? input.expires_at);
+  if (row.expires_at && expiresAt && new Date(expiresAt).getTime() > new Date(row.expires_at).getTime()) {
+    throw new AppError('La expiración solo puede acortarse. Para extenderla, rota la API key.', 409, 'API_KEY_EXPIRY_EXTENSION_REQUIRES_ROTATION');
+  }
+  const result = await client.query(`UPDATE organization_api_keys SET name = $1, scopes = $2, expires_at = $3 WHERE organization_id = $4 AND id = $5 RETURNING ${columns}`, [name, scopes, expiresAt, organizationId, id]);
+  return { before: safeDto(row), after: safeDto(result.rows[0]) };
+};
+
+const revoke = async ({ organizationId, id, revokedBy, client = db }) => {
+  const result = await client.query(`UPDATE organization_api_keys SET revoked_at = COALESCE(revoked_at, NOW()), revoked_by = COALESCE(revoked_by, $1) WHERE organization_id = $2 AND id = $3 RETURNING ${columns}`, [revokedBy, organizationId, id]);
+  if (!result.rows[0]) throw new AppError('API key no encontrada.', 404, 'API_KEY_NOT_FOUND');
+  return safeDto(result.rows[0]);
+};
+
+const rotate = async ({ organizationId, id, createdBy, input = {}, client = db }) => {
+  const oldRow = await getRow({ organizationId, id, client });
+  const oldExpiry = oldRow.expires_at && new Date(oldRow.expires_at).getTime() > Date.now() ? oldRow.expires_at : null;
+  const replacementInput = {
+    name: oldRow.name,
+    scopes: oldRow.scopes,
+    expiresAt: input.expiresAt ?? input.expires_at ?? oldExpiry ?? new Date(Date.now() + DEFAULT_ROTATION_EXPIRY_DAYS * 86400000).toISOString(),
+  };
+  const replacement = await create({ organizationId, createdBy, input: replacementInput, client });
+  return { old: safeDto(oldRow), replacement };
+};
+
 const authenticate = async (credential) => {
   const parsed = parseApiKey(credential);
   if (!parsed) throw new AppError('Invalid or inactive API key.', 401, 'invalid_api_key');
@@ -168,4 +218,4 @@ const authenticate = async (credential) => {
   });
 };
 
-module.exports = { KEY_VERSION, KEY_PREFIX, HASH_VERSION, SUPPORTED_API_KEY_SCOPES, getApiKeyLimits, normalizeName, normalizeScopes, normalizeExpiry, buildApiKey, hashApiKey, parseApiKey, hashesMatch, safeDto, create, list, get, authenticate };
+module.exports = { KEY_VERSION, KEY_PREFIX, HASH_VERSION, SUPPORTED_API_KEY_SCOPES, getApiKeyLimits, normalizeName, normalizeScopes, normalizeExpiry, buildApiKey, hashApiKey, parseApiKey, hashesMatch, safeDto, create, list, get, update, revoke, rotate, authenticate };

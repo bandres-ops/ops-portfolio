@@ -68,4 +68,25 @@ describe('organization API key core', () => {
     expect(outcome('events:read', ['event:read'])?.code).toBe('insufficient_scope');
     expect(outcome('admin:*', ['admin:*'])?.code).toBe('insufficient_scope');
   });
+
+  it('allows metadata reduction but rejects scope expansion', async () => {
+    const row = { id: 'key-1', name: 'BI', scopes: ['events:read', 'reports:read'], created_by: 'user-1', created_at: new Date(), expires_at: null, last_used_at: null, revoked_at: null, revoked_by: null, prefix: 'idk_live_prefix' };
+    const client = { query: async (text) => {
+      if (text.includes('SELECT id, organization_id')) return { rows: [row] };
+      if (text.includes('UPDATE organization_api_keys')) return { rows: [{ ...row, name: 'BI nuevo', scopes: ['events:read'] }] };
+      throw new Error(`Unexpected query: ${text}`);
+    } };
+    const result = await service.update({ organizationId: 'org-1', id: 'key-1', input: { name: 'BI nuevo', scopes: ['events:read'] }, client });
+    expect(result.after.scopes).toEqual(['events:read']);
+    await expect(service.update({ organizationId: 'org-1', id: 'key-1', input: { scopes: ['events:read', 'checkins:read'] }, client })).rejects.toMatchObject({ code: 'API_KEY_SCOPE_EXPANSION_REQUIRES_ROTATION' });
+  });
+
+  it('revocation is idempotent and safe DTO never exposes secret material', async () => {
+    const row = { id: 'key-1', name: 'BI', scopes: ['events:read'], prefix: 'idk_live_prefix', created_at: new Date(), expires_at: null, last_used_at: null, revoked_at: new Date(), revoked_by: 'user-1', key_hash: 'secret-hash' };
+    const client = { query: async () => ({ rows: [row] }) };
+    const revoked = await service.revoke({ organizationId: 'org-1', id: 'key-1', revokedBy: 'user-1', client });
+    expect(revoked.status).toBe('REVOKED');
+    expect(revoked).not.toHaveProperty('keyHash');
+    expect(revoked).not.toHaveProperty('key_hash');
+  });
 });

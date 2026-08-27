@@ -110,7 +110,7 @@ const sendAutomationCommunicationEmail = async (payload = {}) => {
     const qrBuffer = await readStream(await StorageFactory.getInstance().getStream(qrKey));
     attachments.push({ filename: `qr-${payload.registration.id}.png`, content: qrBuffer, cid: 'identifikte-qr', contentType: 'image/png', contentDisposition: 'inline' });
   }
-  return sendMail({ to: recipientEmail, subject: content.subject, text: content.text, html: wrapEmailHtml({ title: content.subject, preheader: content.subject, content: content.html }), attachments });
+  return sendMail({ to: recipientEmail, subject: content.subject, text: content.text, html: wrapEmailHtml({ title: content.subject, preheader: content.subject, content: content.html, emailBrand: payload.emailBrand }), attachments });
 };
 
 module.exports = { sendAutomationCommunicationEmail, buildPending, buildPreEvent, buildSummary, buildRefundOrChargeback, buildOperational };

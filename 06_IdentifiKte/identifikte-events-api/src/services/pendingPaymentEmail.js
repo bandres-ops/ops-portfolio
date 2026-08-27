@@ -48,7 +48,7 @@ const buildPendingPaymentText = ({ registration, event }) => {
   ].join('\n');
 };
 
-const buildPendingPaymentHtml = ({ registration, event }) => {
+const buildPendingPaymentHtml = ({ registration, event, emailBrand }) => {
   const eventName = escapeHtml(event?.name || 'Tu evento');
   const fullName = escapeHtml(registration?.full_name || 'participante');
   const eventLocation = escapeHtml(formatLocation(event?.location));
@@ -103,11 +103,12 @@ const buildPendingPaymentHtml = ({ registration, event }) => {
   return wrapEmailHtml({
     title: 'Tu pago está pendiente',
     preheader: `Tu lugar para ${eventName} está reservado. Estamos esperando la acreditación del pago.`,
-    content
+    content,
+    emailBrand,
   });
 };
 
-const sendPendingPaymentEmail = async ({ registration, event }) => {
+const sendPendingPaymentEmail = async ({ registration, event, emailBrand }) => {
   const emailTo = String(registration?.email || '').trim();
   if (!emailTo) {
     throw new AppError('El usuario no tiene email', 400, 'PENDING_PAYMENT_EMAIL_REQUIRED');
@@ -117,7 +118,7 @@ const sendPendingPaymentEmail = async ({ registration, event }) => {
     to: emailTo,
     subject: `Tu pago para ${String(event?.name || 'el evento').trim()} está pendiente`,
     text: buildPendingPaymentText({ registration, event }),
-    html: buildPendingPaymentHtml({ registration, event }),
+    html: buildPendingPaymentHtml({ registration, event, emailBrand }),
   });
 
   logger.info(

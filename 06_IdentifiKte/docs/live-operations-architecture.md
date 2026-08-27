@@ -472,3 +472,30 @@ indexable.
 La verificación DNS, el estado del dominio y el gating Enterprise siguen siendo
 responsabilidad de la infraestructura existente. Esta integración no crea DNS,
 no envía correos y no altera la resolución de tenant.
+
+## White Label Enterprise: emails y attribution
+
+Los emails transaccionales asociados a eventos reutilizan la cola y el worker
+existentes. Antes de renderizar un job, `emailWorker` obtiene un
+`EmailBrandViewModel` desde `resolveEffectiveBranding`; el shell compartido
+aplica logo público, colores concretos compatibles con clientes de correo,
+nombre del evento, organización, CTA y footer. Los templates aportan solamente
+contenido específico y no vuelven a resolver fallbacks de marca.
+
+Los emails de evento usan white label permitido por `WHITE_LABEL`. La política
+de attribution es central: `FULL`/`REDUCED` muestran `Powered by IdentifiKTe`
+y `HIDDEN` solo se acepta para una organización con white label habilitado. La
+identidad de IdentifiKTe permanece visible en el footer técnico y en emails de
+plataforma, seguridad y legales; no se personaliza el admin.
+
+El dominio web verificado no habilita por sí mismo un remitente de email. El
+`From` personalizado solo proviene de `email_settings` con estado de proveedor
+verificado; los templates no pueden sobrescribirlo. Si se pierde la
+verificación, el transporte vuelve al remitente de plataforma. `replyTo` se
+valida contra inyección de headers y formato antes de enviarse.
+
+Los jobs de recordatorios conservan `organization_id` y `eventId` para resolver
+branding con el tenant correcto. La resolución se realiza al procesar el job,
+usando el contexto encolado; el remitente y el contenido siguen las políticas
+vigentes del pipeline. No se creó infraestructura de correo paralela, SMTP por
+cliente, HTML/CSS/JS arbitrario ni una segunda verificación de dominios.

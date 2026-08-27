@@ -64,7 +64,7 @@ const formatLocation = (location) => {
 };
 
 const buildRegistrationQrEmailText = (payload) => {
-  const { registration, event } = payload;
+  const { registration, event, emailBrand } = payload;
   const eventName = String(event?.name || 'Tu entrada').trim();
   const fullName = String(registration?.full_name || 'participante').trim();
   const qrCode = String(registration?.qr_code || '').trim();
@@ -179,7 +179,8 @@ const buildRegistrationQrEmailHtml = (payload) => {
   return wrapEmailHtml({
     title: 'Tu entrada está lista',
     preheader: `Confirmamos tu pago para ${eventName}. Abre este correo para ver tu código QR de acceso.`,
-    content
+    content,
+    emailBrand,
   });
 };
 
@@ -207,7 +208,7 @@ const sendRegistrationQrEmail = async (payload) => {
   });
 
   const qrImageFileName = `qr-${registration?.id || 'acceso'}.png`;
-  const html = buildRegistrationQrEmailHtml({ registration, event, magicToken: payload.magicToken });
+  const html = buildRegistrationQrEmailHtml({ registration, event, magicToken: payload.magicToken, emailBrand: payload.emailBrand });
   const text = buildRegistrationQrEmailText({ registration, event, magicToken: payload.magicToken });
 
   const info = await sendMail({

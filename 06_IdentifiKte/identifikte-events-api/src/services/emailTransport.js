@@ -10,6 +10,12 @@ const {
 const { AppError } = require('../middleware/errorHandler');
 const { redactEmail } = require('../utils/redact');
 
+const hasHeaderInjection = (value) => /[\r\n]/.test(String(value || ''));
+const isSafeEmail = (value) => {
+  const email = String(value || '').trim();
+  return Boolean(email) && !hasHeaderInjection(email) && /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(email);
+};
+
 const getTenantEmailConfig = async (organizationId) => {
   if (!organizationId) return null;
 
@@ -67,6 +73,13 @@ const sendMail = async ({ to, subject, text, html, replyTo, fromName, fromEmail,
     throw new AppError('El destinatario del email es requerido', 400, 'EMAIL_RECIPIENT_REQUIRED');
   }
 
+  if (hasHeaderInjection(subject) || hasHeaderInjection(replyTo) || hasHeaderInjection(fromName) || hasHeaderInjection(fromEmail)) {
+    throw new AppError('Los encabezados del email contienen caracteres inválidos', 400, 'EMAIL_HEADER_INVALID');
+  }
+  if (replyTo && !isSafeEmail(replyTo)) {
+    throw new AppError('El reply-to del email no es válido', 400, 'EMAIL_REPLY_TO_INVALID');
+  }
+
   // STAGING PROTECTION: Prevent accidental emails to real users
   if (process.env.NODE_ENV === 'staging' && process.env.STAGING_ALLOW_REAL_EMAILS !== 'true') {
     if (!emailTo.endsWith('@identifikte.com')) {
@@ -85,7 +98,8 @@ const sendMail = async ({ to, subject, text, html, replyTo, fromName, fromEmail,
       const providerConfig = {
         ...tenantConfig,
         from_name: fromName || tenantConfig.from_name,
-        from_email: fromEmail || tenantConfig.from_email
+        // A caller cannot override a provider-verified sender identity.
+        from_email: tenantConfig.from_email
       };
       providerInstance = EmailProviderFactory.create(providerConfig);
       providerName = providerConfig.provider;
@@ -98,7 +112,7 @@ const sendMail = async ({ to, subject, text, html, replyTo, fromName, fromEmail,
       providerInstance = EmailProviderFactory.create({
         ...defaultConfig,
         from_name: fromName || defaultConfig.from_name,
-        from_email: fromEmail || defaultConfig.from_email
+        from_email: defaultConfig.from_email
       });
       providerName = defaultConfig.provider;
 

@@ -37,7 +37,7 @@ const formatLocation = (location) => {
 };
 
 const sendEventReminderEmail = async (payload) => {
-  const { recipientEmail, eventName, startDate, endDate, location, reminderType, registrationId, _correlationId } = payload;
+  const { recipientEmail, eventName, startDate, endDate, location, reminderType, registrationId, _correlationId, emailBrand } = payload;
   const correlationId = _correlationId || `reminder-${registrationId}-${Date.now()}`;
   const requestLogger = logger.child({ correlation_id: correlationId });
 
@@ -94,7 +94,8 @@ const sendEventReminderEmail = async (payload) => {
     const finalHtml = wrapEmailHtml({
       title: `¡Tu evento ${timeText}!`,
       preheader: `Recordatorio: ${eventName} ${timeText}`,
-      content: innerHtml
+      content: innerHtml,
+      emailBrand
     });
 
     const info = await sendMail({

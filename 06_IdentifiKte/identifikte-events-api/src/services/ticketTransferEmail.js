@@ -17,7 +17,7 @@ const escapeHtml = (value) =>
  * @param {{ toEmail, fromName, eventName, eventDate, transferToken }} payload
  */
 const sendTicketTransferEmail = async (payload) => {
-  const { toEmail, fromName, eventName, eventDate, transferToken } = payload;
+  const { toEmail, fromName, eventName, eventDate, transferToken, emailBrand } = payload;
 
   if (!toEmail || !transferToken) {
     logger.warn({ payload }, 'ticketTransferEmail: missing required fields');
@@ -70,6 +70,7 @@ const sendTicketTransferEmail = async (payload) => {
     title: `Entrada transferida: ${eventName || 'Evento'}`,
     preheader: `${fromName || 'Alguien'} te envió una entrada para ${eventName || 'un evento'}.`,
     content,
+    emailBrand,
   });
 
   await sendMail({

@@ -52,4 +52,13 @@ describe('Email Configuration', () => {
       replyTo: 'soporte@identifikte.app',
     }));
   });
+
+  it('rejects header injection in reply-to', async () => {
+    await expect(emailTransport.sendMail({
+      to: 'test@example.com',
+      replyTo: 'safe@example.com\r\nBcc:evil@example.com',
+      subject: 'Safe',
+      text: 'Safe',
+    })).rejects.toMatchObject({ code: 'EMAIL_HEADER_INVALID' });
+  });
 });

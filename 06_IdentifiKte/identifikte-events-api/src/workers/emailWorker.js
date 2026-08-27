@@ -19,6 +19,7 @@ const { sendAutomationCommunicationEmail } = require('../services/automationComm
 const { scheduleReminders } = require('../services/eventReminderScheduler');
 const { sendTicketTransferEmail } = require('../services/ticketTransferEmail');
 const { redactEmail } = require('../utils/redact');
+const { resolveEmailBrandViewModel } = require('../services/emailBranding');
 
 const DEFAULT_POLL_INTERVAL_MS = 5000;
 const DEFAULT_BATCH_SIZE = 10;
@@ -32,7 +33,12 @@ const parseNumber = (value, fallback) => {
 };
 
 const dispatchEmailJob = async (job) => {
-  const payload = job.payload || {};
+  const payload = { ...(job.payload || {}) };
+  try {
+    payload.emailBrand = await resolveEmailBrandViewModel({ payload, organizationId: job.organization_id });
+  } catch (error) {
+    logger.warn({ jobId: job.id, err: { message: error.message, code: error.code } }, 'Email branding resolution failed; using platform fallback');
+  }
 
   if (job.job_type === EMAIL_JOB_TYPES.REGISTRATION_QR) {
     return sendRegistrationQrEmail(payload);

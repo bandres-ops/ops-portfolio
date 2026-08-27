@@ -43,7 +43,7 @@ const initiateTransfer = async (req, res, next) => {
     // Validate that the ticket belongs to this attendee and is transferable
     const ticketResult = await db.query(
       `SELECT r.id, r.email, r.payment_status, r.checked_in,
-              e.name as event_name, e.start_date
+              r.event_id, e.organization_id, e.name as event_name, e.start_date
        FROM registrations r
        JOIN events e ON r.event_id = e.id
        WHERE r.id = $1 AND r.email = $2
@@ -113,8 +113,10 @@ const initiateTransfer = async (req, res, next) => {
         fromName: fromName,
         eventName: ticket.event_name,
         eventDate,
+        eventId: ticket.event_id,
         transferToken: token,
       },
+      organizationId: ticket.organization_id,
     });
 
     logger.info({ ticket_id, fromEmail, toEmail: to_email }, 'Ticket transfer initiated');

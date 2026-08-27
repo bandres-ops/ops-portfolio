@@ -1,4 +1,7 @@
 const axios = require('axios');
+const crypto = require('crypto');
+const dns = require('dns');
+const net = require('net');
 const db = require('../config/database');
 const { logger } = require('../config/logger');
 const { serializeOperationalEvent } = require('./outboundWebhookRegistry');
@@ -10,6 +13,41 @@ const DEFAULT_BATCH_SIZE = 50;
 const LEASE_MS = 60_000;
 const REQUEST_TIMEOUT_MS = 10_000;
 const MAX_RESPONSE_EXCERPT = 4096;
+const SIGNATURE_HEADER = 'x-identifikte-signature';
+const DELIVERY_HEADER = 'x-identifikte-delivery';
+const TIMESTAMP_HEADER = 'x-identifikte-timestamp';
+const MAX_CLOCK_SKEW_SECONDS = 300;
+
+const isPrivateAddress = (address) => {
+  const version = net.isIP(address);
+  if (version === 4) {
+    const [a, b] = address.split('.').map(Number);
+    return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+  }
+  if (version === 6) {
+    const normalized = address.toLowerCase();
+    return normalized === '::1' || normalized === '::' || normalized.startsWith('fc') || normalized.startsWith('fd') || /^fe[89ab]/.test(normalized);
+  }
+  return false;
+};
+
+const safeDnsLookup = (hostname, options, callback) => {
+  dns.lookup(hostname, { all: true, family: options?.family || 0 }, (error, addresses) => {
+    if (error) return callback(error);
+    const allowed = addresses.filter((entry) => !isPrivateAddress(entry.address));
+    if (!allowed.length) {
+      const blocked = new Error('Webhook destination resolves to a private address');
+      blocked.code = 'SSRF_BLOCKED';
+      return callback(blocked);
+    }
+    return callback(null, allowed[0].address, allowed[0].family);
+  });
+};
+
+const buildSignature = ({ secret, timestamp, deliveryId, body }) => {
+  const digest = crypto.createHmac('sha256', secret).update(`${timestamp}.${deliveryId}.${body}`, 'utf8').digest('hex');
+  return `t=${timestamp},v1=${digest}`;
+};
 
 const safeResponseExcerpt = (response) => {
   const contentType = String(response?.headers?.['content-type'] || '').toLowerCase();
@@ -150,10 +188,20 @@ const sendDelivery = async ({ delivery, workerId, httpClient = axios }) => {
   const started = Date.now();
   let response;
   let outcome;
+  const body = typeof delivery.payload === 'string' ? delivery.payload : JSON.stringify(delivery.payload);
+  const timestamp = Math.floor(Date.now() / 1000);
   try {
-    response = await httpClient.post(delivery.target_url, delivery.payload, {
+    const parsedUrl = new URL(delivery.target_url);
+    if (parsedUrl.protocol !== 'https:' || isPrivateAddress(parsedUrl.hostname) || ['localhost', 'localhost.localdomain'].includes(parsedUrl.hostname.toLowerCase())) {
+      const blocked = new Error('Webhook destination is not allowed');
+      blocked.code = 'SSRF_BLOCKED';
+      throw blocked;
+    }
+    const secret = require('./cryptoService').decrypt(delivery.secret_encrypted_snapshot);
+    response = await httpClient.post(delivery.target_url, body, {
       timeout: REQUEST_TIMEOUT_MS, maxRedirects: 0, validateStatus: () => true,
-      headers: { 'content-type': 'application/json', 'user-agent': 'IdentifiKTe-Webhooks/1' },
+      lookup: safeDnsLookup,
+      headers: { 'content-type': 'application/json', 'user-agent': 'IdentifiKTe-Webhooks/1', [SIGNATURE_HEADER]: buildSignature({ secret, timestamp, deliveryId: delivery.id, body }), [DELIVERY_HEADER]: delivery.id, [TIMESTAMP_HEADER]: String(timestamp) },
     });
     const success = response.status >= 200 && response.status < 300;
     const failure = classifyFailure({ response });
@@ -183,4 +231,4 @@ const runDeliveryWorker = async ({ organizationId, limit = DEFAULT_BATCH_SIZE, w
 
 const toDeliveryDto = (row) => ({ id: row.id, eventType: row.event_type, status: row.status, attemptCount: row.attempt_count, lastHttpStatus: row.last_http_status, lastAttemptAt: row.last_attempt_at, deliveredAt: row.delivered_at, createdAt: row.created_at });
 
-module.exports = { DELIVERY_STATUS, RETRY_DELAYS_MS, MAX_ATTEMPTS, LEASE_MS, REQUEST_TIMEOUT_MS, classifyFailure, safeResponseExcerpt, createDeliveriesForEvent, reconcileOperationalEvents, claimDeliveries, startAttempt, finishAttempt, finishDelivery, sendDelivery, runDeliveryWorker, toDeliveryDto };
+module.exports = { DELIVERY_STATUS, RETRY_DELAYS_MS, MAX_ATTEMPTS, LEASE_MS, REQUEST_TIMEOUT_MS, MAX_CLOCK_SKEW_SECONDS, classifyFailure, safeResponseExcerpt, isPrivateAddress, safeDnsLookup, buildSignature, createDeliveriesForEvent, reconcileOperationalEvents, claimDeliveries, startAttempt, finishAttempt, finishDelivery, sendDelivery, runDeliveryWorker, toDeliveryDto };

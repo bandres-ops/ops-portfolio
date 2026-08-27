@@ -32,4 +32,6 @@ El worker reconcilia de forma acotada los `operational_events` canónicos soport
 
 El worker usa leases y `FOR UPDATE SKIP LOCKED`, timeout total de 10 segundos, JSON, redirects deshabilitados y hasta 6 intentos (`0`, 1 minuto, 5 minutos, 15 minutos, 1 hora y 6 horas). `2xx` es `DELIVERED`; `429`, `408`, `5xx` y errores temporales se reintentan; el resto termina en `DEAD`. `Retry-After` se respeta con un máximo acotado. La semántica externa es at-least-once: el `delivery id` permanece estable y los receptores deben deduplicar.
 
-Las deliveries pendientes o en retry no se envían mientras el endpoint está deshabilitado y pueden continuar si se reactiva. Todavía no existe retry manual, firma HMAC, protección SSRF/DNS final ni UI completa de entregas.
+Las deliveries pendientes o en retry no se envían mientras el endpoint está deshabilitado y pueden continuar si se reactiva. Todavía no existe retry manual ni UI completa de entregas.
+
+La Parte 3 agrega HMAC-SHA256 sobre `timestamp.deliveryId.rawBody`, con headers de firma, timestamp y delivery ID. El body se serializa una sola vez y esa misma cadena se firma y envía. El worker no sigue redirects y bloquea localhost, loopback, link-local, rangos privados y resoluciones DNS que solo devuelvan direcciones privadas. La resolución se valida al conectar para reducir el riesgo de DNS rebinding. El secreto nunca aparece en logs ni payloads.

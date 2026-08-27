@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 const service = require('../../src/services/apiKeyService');
+const { requireApiScope } = require('../../src/middleware/apiKeyAuth');
 
 describe('organization API key core', () => {
   const previousSecret = process.env.API_KEY_HASH_SECRET;
@@ -18,6 +19,16 @@ describe('organization API key core', () => {
     expect(first.value).not.toBe(second.value);
     expect(service.hashApiKey(first.value)).toHaveLength(64);
     expect(service.hashApiKey(first.value)).not.toBe(service.hashApiKey(second.value));
+  });
+
+  it('parses only the canonical credential format and compares digests safely', () => {
+    const generated = service.buildApiKey();
+    expect(service.parseApiKey(generated.value)).toMatchObject({ version: 'v1', prefix: generated.prefix });
+    expect(service.parseApiKey('Bearer ' + generated.value)).toBeNull();
+    expect(service.parseApiKey('idk_v2_bad_bad')).toBeNull();
+    process.env.API_KEY_HASH_SECRET = 'unit-test-secret';
+    expect(service.hashesMatch(service.hashApiKey(generated.value), service.hashApiKey(generated.value))).toBe(true);
+    expect(service.hashesMatch(service.hashApiKey(generated.value), service.hashApiKey(`${generated.value}x`))).toBe(false);
   });
 
   it('normalizes valid scopes and rejects arbitrary or write scopes', () => {
@@ -45,5 +56,16 @@ describe('organization API key core', () => {
     expect(created).not.toHaveProperty('keyHash');
     expect(created).not.toHaveProperty('secret');
     expect(inserted[0].params).not.toContain(created.apiKey);
+  });
+
+  it('enforces exact database scopes and denies by default', () => {
+    const outcome = (required, scopes) => {
+      let error;
+      requireApiScope(required)({ auth: { type: 'API_KEY', scopes } }, {}, (nextError) => { error = nextError; });
+      return error;
+    };
+    expect(outcome('events:read', ['events:read'])).toBeUndefined();
+    expect(outcome('events:read', ['event:read'])?.code).toBe('insufficient_scope');
+    expect(outcome('admin:*', ['admin:*'])?.code).toBe('insufficient_scope');
   });
 });

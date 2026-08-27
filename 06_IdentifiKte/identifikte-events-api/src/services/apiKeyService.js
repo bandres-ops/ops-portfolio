@@ -1,6 +1,8 @@
 const crypto = require('crypto');
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
+const { runWithGlobalContext } = require('../middleware/tenantContext');
+const { hasFeature } = require('./billing/featureEntitlementService');
 const { SUPPORTED_API_KEY_SCOPES } = require('./apiKeyRegistry');
 
 const KEY_VERSION = 'v1';
@@ -10,6 +12,8 @@ const DEFAULT_MAX_ACTIVE_KEYS = 20;
 const NAME_MAX_LENGTH = 100;
 const PREFIX_BYTES = 8;
 const SECRET_BYTES = 32;
+const PUBLIC_PART_LENGTH = Math.ceil((PREFIX_BYTES * 8) / 6);
+const SECRET_PART_LENGTH = Math.ceil((SECRET_BYTES * 8) / 6);
 
 const positiveEnv = (name, fallback) => {
   const value = Number.parseInt(process.env[name], 10);
@@ -57,6 +61,20 @@ const buildApiKey = () => {
 };
 
 const hashApiKey = (value) => crypto.createHmac('sha256', getHashSecret()).update(value, 'utf8').digest('hex');
+
+const parseApiKey = (value) => {
+  if (typeof value !== 'string' || value.length > 128) return null;
+  const match = value.match(new RegExp(`^(idk_live)_([A-Za-z0-9_-]{${PUBLIC_PART_LENGTH}})_([A-Za-z0-9_-]{${SECRET_PART_LENGTH}})$`));
+  if (!match) return null;
+  return { version: KEY_VERSION, prefix: `${match[1]}_${match[2]}`, value };
+};
+
+const hashesMatch = (suppliedHash, storedHash) => {
+  if (typeof suppliedHash !== 'string' || typeof storedHash !== 'string') return false;
+  const supplied = Buffer.from(suppliedHash, 'hex');
+  const stored = Buffer.from(storedHash, 'hex');
+  return supplied.length === stored.length && crypto.timingSafeEqual(supplied, stored);
+};
 
 const safeDto = (row) => ({
   id: row.id,
@@ -107,4 +125,47 @@ const get = async ({ organizationId, id, client = db }) => {
   return safeDto(result.rows[0]);
 };
 
-module.exports = { KEY_VERSION, KEY_PREFIX, HASH_VERSION, SUPPORTED_API_KEY_SCOPES, getApiKeyLimits, normalizeName, normalizeScopes, normalizeExpiry, buildApiKey, hashApiKey, safeDto, create, list, get };
+const authenticate = async (credential) => {
+  const parsed = parseApiKey(credential);
+  if (!parsed) throw new AppError('Invalid or inactive API key.', 401, 'invalid_api_key');
+
+  return runWithGlobalContext({ actor: { type: 'system_auth' }, reason: 'api-key-prefix-lookup' }, async () => {
+    const result = await db.query(
+      `SELECT k.id, k.organization_id, k.prefix, k.key_hash, k.hash_version, k.scopes,
+              k.expires_at, k.revoked_at, o.status AS organization_status
+       FROM organization_api_keys k
+       JOIN organizations o ON o.id = k.organization_id
+       WHERE k.prefix = $1 LIMIT 1`,
+      [parsed.prefix]
+    );
+    const candidate = result.rows[0];
+    if (!candidate || candidate.hash_version !== HASH_VERSION || !hashesMatch(hashApiKey(parsed.value), candidate.key_hash)) {
+      throw new AppError('Invalid or inactive API key.', 401, 'invalid_api_key');
+    }
+    if (candidate.revoked_at || (candidate.expires_at && new Date(candidate.expires_at).getTime() <= Date.now()) || candidate.organization_status !== 'active') {
+      throw new AppError('Invalid or inactive API key.', 401, 'invalid_api_key');
+    }
+    if (!(await hasFeature(candidate.organization_id, null, 'CUSTOM_INTEGRATIONS'))) {
+      throw new AppError('Invalid or inactive API key.', 401, 'invalid_api_key');
+    }
+    try {
+      await db.query(
+        `UPDATE organization_api_keys SET last_used_at = NOW()
+         WHERE id = $1 AND (last_used_at IS NULL OR last_used_at < NOW() - INTERVAL '5 minutes')`,
+        [candidate.id]
+      );
+    } catch {
+      // last_used_at is observability only; a valid credential must not fail closed here.
+    }
+    return {
+      type: 'API_KEY',
+      organizationId: candidate.organization_id,
+      apiKeyId: candidate.id,
+      scopes: Array.isArray(candidate.scopes) ? candidate.scopes : [],
+      prefix: candidate.prefix,
+      authenticationMethod: 'api_key',
+    };
+  });
+};
+
+module.exports = { KEY_VERSION, KEY_PREFIX, HASH_VERSION, SUPPORTED_API_KEY_SCOPES, getApiKeyLimits, normalizeName, normalizeScopes, normalizeExpiry, buildApiKey, hashApiKey, parseApiKey, hashesMatch, safeDto, create, list, get, authenticate };

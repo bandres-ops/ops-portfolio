@@ -193,6 +193,12 @@ The generated format is versioned as `idk_live_<public-prefix>_<secret>`. The se
 
 The initial canonical read-only scopes are `events:read`, `registrations:read`, `checkins:read`, `reports:read`, and `incidents:read`; arbitrary or write scopes are rejected. Active credentials are bounded per organization by `MAX_ACTIVE_API_KEYS_PER_ORG` (default 20), revoked records are retained, and downgrade preserves records while future authentication will be entitlement-gated. List/detail DTOs never expose plaintext or hashes, and audit metadata contains only the key record identity, never the secret.
 
+## API key authentication boundary
+
+The integration authentication middleware is intentionally separate from browser/session authentication and is only intended for a future versioned integration router. It accepts exactly `Authorization: Bearer <key>`, parses the versioned format before querying, looks up one candidate by unique prefix, verifies the HMAC digest with constant-time comparison, then checks revocation, expiry, organization status, and `CUSTOM_INTEGRATIONS` entitlement.
+
+On success it attaches only an `API_KEY` principal containing `organizationId`, `apiKeyId`, `scopes`, and `prefix`; it never impersonates the creating user or carries plaintext/hash material. The tenant context comes from the key record. Scope checks are explicit and deny by default through `requireApiScope`; request headers, query parameters, cookies, and body values cannot grant scopes. `last_used_at` is throttled to at most one write per five minutes and is best-effort observability, not an authentication dependency. Public resource endpoints, write scopes, final rate limits, and `/api/v1` routing remain deferred to later parts.
+
 ## Organization automation hardening
 
 Organization rules are bounded at save time without truncation: the default limit is 100 active rules per organization and 50 distinct `event.id` values per rule. These limits are centralized and can be adjusted through `MAX_ORGANIZATION_AUTOMATION_RULES` and `MAX_ORGANIZATION_AUTOMATION_EVENT_IDS` when deployment policy requires it.

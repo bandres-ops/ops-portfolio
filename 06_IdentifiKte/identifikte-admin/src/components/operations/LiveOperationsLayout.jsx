@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { Activity, AlertTriangle, Flag, LayoutDashboard, Map, Radio, RefreshCw, Route, ShieldAlert, Truck, Users } from 'lucide-react';
+import { Activity, AlertTriangle, LayoutDashboard, Map, Radio, RefreshCw, Route, ShieldAlert, Truck, Users } from 'lucide-react';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 
@@ -7,7 +7,6 @@ const NAV_ITEMS = [
   { id: 'overview', label: 'Resumen', path: '', icon: LayoutDashboard },
   { id: 'map', label: 'Mapa', path: '/map', icon: Map },
   { id: 'staff', label: 'Staff', path: '/staff', icon: Users },
-  { id: 'checkpoints', label: 'Checkpoints', path: '/checkpoints', icon: Flag },
   { id: 'incidents', label: 'Incidentes', path: '/incidents', icon: AlertTriangle },
   { id: 'alerts', label: 'Alertas', path: '/alerts', icon: ShieldAlert },
   { id: 'routes', label: 'Rutas', path: '/routes', icon: Route },

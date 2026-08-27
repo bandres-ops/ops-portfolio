@@ -85,7 +85,7 @@ function ProtectedRoute({ children, scope, permissions = [], requireStaffSession
 
 function LegacyCheckpointsRedirect() {
   const { eventId } = useParams();
-  return <Navigate to={`/event/${eventId}/operations/checkpoints`} replace />;
+  return <Navigate to={`/event/${eventId}/operations/map?panel=checkpoints`} replace />;
 }
 
 function NoAccessScreen() {

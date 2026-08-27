@@ -47,7 +47,8 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   const { eventId } = useParams();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const resolvedNavigatorMode = navigatorMode || (embedded ? 'none' : 'all');
+  const requestedPanel = searchParams.get('panel') || searchParams.get('tab');
+  const resolvedNavigatorMode = navigatorMode || (embedded ? (requestedPanel === 'checkpoints' ? 'checkpoints' : 'none') : 'all');
   const showNavigator = resolvedNavigatorMode !== 'none';
   const toast = useToast();
   const { user } = useAuth();
@@ -96,7 +97,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
 
   const selectTab = (tab) => {
     setActiveTab(tab);
-    setSearchParams(tab === 'checkpoints' ? { tab: 'checkpoints' } : {});
+    setSearchParams(tab === 'checkpoints' ? { panel: 'checkpoints' } : {});
   };
 
   const startNewCheckpoint = () => {
@@ -106,6 +107,15 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
     setLocationSelectionMode(true);
     selectTab('checkpoints');
   };
+
+  const openCheckpointPanel = () => selectTab('checkpoints');
+
+  useEffect(() => {
+    if (searchParams.get('action') !== 'create-checkpoint' || !checkpointsAllowed || !canUpdateCheckpoints) return;
+    startNewCheckpoint();
+    // The action is consumed by startNewCheckpoint, which switches to the checkpoint panel.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, checkpointsAllowed, canUpdateCheckpoints]);
 
   const cancelLocationSelection = () => {
     setLocationSelectionMode(false);
@@ -709,7 +719,8 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
                 {connected ? <Wifi size={12} /> : <WifiOff size={12} />}{connected ? 'En vivo' : 'Reconectando'}
               </span>
               {canReadLocations && <Button variant={historyEnabled ? 'primary' : 'ghost'} size="compact" onClick={() => { setHistoryEnabled((value) => !value); if (historyEnabled) setSelectedStaffId(null); }}><Route size={13} />{historyEnabled ? 'Historial activo' : 'Historial'}</Button>}
-              {checkpointsAllowed && canUpdateCheckpoints && activeTab === 'checkpoints' && <Button variant="primary" size="compact" onClick={startNewCheckpoint}><Plus size={13} />Nuevo checkpoint</Button>}
+              {checkpointsAllowed && <Button variant={activeTab === 'checkpoints' ? 'secondary' : 'ghost'} size="compact" onClick={openCheckpointPanel}><Flag size={13} />Checkpoints</Button>}
+              {checkpointsAllowed && canUpdateCheckpoints && <Button variant="primary" size="compact" onClick={startNewCheckpoint}><Plus size={13} />Checkpoint</Button>}
               <Button variant="ghost" size="compact" aria-label="Actualizar mapa" onClick={() => fetchLocations(false)} disabled={refreshing}><RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} /></Button>
             </div>
           </div>

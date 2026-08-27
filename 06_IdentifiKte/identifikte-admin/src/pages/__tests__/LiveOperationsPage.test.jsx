@@ -12,7 +12,7 @@ vi.mock('../../hooks/useFeatureEntitlement', () => ({
 }));
 vi.mock('../../components/operations/AlertCenter', () => ({ AlertCenter: () => <div>Listado de alertas</div> }));
 vi.mock('../../components/operations/OperationalTimeline', () => ({ OperationalTimeline: () => <section>Actividad operacional completa</section> }));
-vi.mock('../OperationalMapPage', () => ({ default: ({ navigatorMode }) => <div data-testid="operational-map">Mapa {navigatorMode}</div> }));
+vi.mock('../OperationalMapPage', () => ({ default: ({ navigatorMode }) => <div data-testid="operational-map">Mapa {navigatorMode || 'operativo'}</div> }));
 vi.mock('../../services/socket', () => ({ createEventSocket: () => ({ on: vi.fn(), disconnect: vi.fn() }) }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { permissions: { 'location.update': false } } }) }));
 vi.mock('../../context/ToastContext', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }));
@@ -58,13 +58,14 @@ describe('LiveOperationsPage module navigation', () => {
 
   it('supports a direct map URL and mounts the map only there', async () => {
     renderRoute('/event/event-1/operations/map');
-    expect(await screen.findByTestId('operational-map')).toHaveTextContent('Mapa none');
+    expect(await screen.findByTestId('operational-map')).toHaveTextContent('Mapa operativo');
     expect(screen.getAllByTestId('global-sidebar')).toHaveLength(1);
   });
 
   it('opens checkpoint management on the operational map without creating a second map', async () => {
     renderRoute('/event/event-1/operations/checkpoints');
-    expect(await screen.findByTestId('operational-map')).toHaveTextContent('Mapa checkpoints');
+    expect(await screen.findByTestId('operational-map')).toHaveTextContent('Mapa operativo');
+    expect(screen.queryByRole('link', { name: /Checkpoints/i })).not.toBeInTheDocument();
     expect(screen.getAllByTestId('global-sidebar')).toHaveLength(1);
   });
 

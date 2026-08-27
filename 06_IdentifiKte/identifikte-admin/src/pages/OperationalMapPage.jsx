@@ -371,7 +371,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
     if (!requestedStaffId) return;
     const location = viewLocations.find((item) => String(item.staff_id) === String(requestedStaffId));
     if (!location) return;
-    if (staffCommand.history) setHistoryEnabled(true);
+    if (staffCommand?.history) setHistoryEnabled(true);
     focusStaff(location);
     // A monotonically increasing command id makes repeated focus actions explicit.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -4,7 +4,7 @@ import L from 'leaflet';
 import 'leaflet.markercluster';
 import 'leaflet.markercluster/dist/MarkerCluster.css';
 import 'leaflet.markercluster/dist/MarkerCluster.Default.css';
-import { MapPin, RefreshCw, Wifi, WifiOff, Clock3, Users, Navigation, Route, Flag, Trash2, Edit3, Maximize, Plus } from 'lucide-react';
+import { MapPin, RefreshCw, Wifi, WifiOff, Clock3, Users, Navigation, Route, Flag, Trash2, Edit3, Maximize, Plus, X } from 'lucide-react';
 
 import { EmptyState } from '../components/ui/EmptyState';
 import { Sidebar } from '../components/layout/Sidebar';
@@ -79,7 +79,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   const [locationSelectionMode, setLocationSelectionMode] = useState(false);
   const [pendingLocation, setPendingLocation] = useState(null);
   const [selectionDraft, setSelectionDraft] = useState(null);
-  const [activeTab, setActiveTab] = useState(resolvedNavigatorMode === 'checkpoints' || searchParams.get('tab') === 'checkpoints' ? 'checkpoints' : 'staff');
+  const [activeTab, setActiveTab] = useState(resolvedNavigatorMode === 'checkpoints' || requestedPanel === 'checkpoints' ? 'checkpoints' : 'staff');
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -92,12 +92,20 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   const [nowTick, setNowTick] = useState(() => Date.now());
 
   useEffect(() => {
-    setActiveTab(resolvedNavigatorMode === 'checkpoints' || searchParams.get('tab') === 'checkpoints' ? 'checkpoints' : 'staff');
-  }, [resolvedNavigatorMode, searchParams]);
+    setActiveTab(resolvedNavigatorMode === 'checkpoints' || requestedPanel === 'checkpoints' ? 'checkpoints' : 'staff');
+  }, [requestedPanel, resolvedNavigatorMode]);
 
   const selectTab = (tab) => {
     setActiveTab(tab);
-    setSearchParams(tab === 'checkpoints' ? { panel: 'checkpoints' } : {});
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (tab === 'checkpoints') next.set('panel', 'checkpoints');
+      else {
+        next.delete('panel');
+        next.delete('tab');
+      }
+      return next;
+    }, { replace: true });
   };
 
   const startNewCheckpoint = () => {
@@ -105,15 +113,39 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
     setSelectionDraft(null);
     setPendingLocation(null);
     setLocationSelectionMode(true);
-    selectTab('checkpoints');
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete('action');
+      return next;
+    }, { replace: true });
   };
 
   const openCheckpointPanel = () => selectTab('checkpoints');
 
+  const closeCheckpointPanel = () => {
+    setLocationSelectionMode(false);
+    setPendingLocation(null);
+    setSelectionDraft(null);
+    setEditor(null);
+    setActiveTab('staff');
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete('panel');
+      next.delete('tab');
+      next.delete('action');
+      return next;
+    }, { replace: true });
+  };
+
+  const toggleCheckpointPanel = () => {
+    if (showNavigator && resolvedNavigatorMode === 'checkpoints') closeCheckpointPanel();
+    else openCheckpointPanel();
+  };
+
   useEffect(() => {
     if (searchParams.get('action') !== 'create-checkpoint' || !checkpointsAllowed || !canUpdateCheckpoints) return;
     startNewCheckpoint();
-    // The action is consumed by startNewCheckpoint, which switches to the checkpoint panel.
+    // The action is consumed by startNewCheckpoint without forcing the list panel open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, checkpointsAllowed, canUpdateCheckpoints]);
 
@@ -428,6 +460,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
     checkpointLayerRef.current = checks;
     incidentLayerRef.current = incidentsLayer;
     vehicleLayerRef.current = vehiclesLayer;
+    window.setTimeout(() => map.invalidateSize({ pan: false }), 0);
 
     return () => {
       map.remove();
@@ -439,6 +472,20 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       vehicleLayerRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return undefined;
+    const invalidate = () => map.invalidateSize({ pan: false });
+    const frame = window.requestAnimationFrame(invalidate);
+    const timer = window.setTimeout(invalidate, 240);
+    window.addEventListener('resize', invalidate);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+      window.removeEventListener('resize', invalidate);
+    };
+  }, [showNavigator]);
 
   useEffect(() => {
     const map = mapInstanceRef.current;
@@ -719,7 +766,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
                 {connected ? <Wifi size={12} /> : <WifiOff size={12} />}{connected ? 'En vivo' : 'Reconectando'}
               </span>
               {canReadLocations && <Button variant={historyEnabled ? 'primary' : 'ghost'} size="compact" onClick={() => { setHistoryEnabled((value) => !value); if (historyEnabled) setSelectedStaffId(null); }}><Route size={13} />{historyEnabled ? 'Historial activo' : 'Historial'}</Button>}
-              {checkpointsAllowed && <Button variant={activeTab === 'checkpoints' ? 'secondary' : 'ghost'} size="compact" onClick={openCheckpointPanel}><Flag size={13} />Checkpoints</Button>}
+              {checkpointsAllowed && <Button variant={showNavigator && resolvedNavigatorMode === 'checkpoints' ? 'secondary' : 'ghost'} size="compact" onClick={toggleCheckpointPanel}><Flag size={13} />Checkpoints</Button>}
               {checkpointsAllowed && canUpdateCheckpoints && <Button variant="primary" size="compact" onClick={startNewCheckpoint}><Plus size={13} />Checkpoint</Button>}
               <Button variant="ghost" size="compact" aria-label="Actualizar mapa" onClick={() => fetchLocations(false)} disabled={refreshing}><RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} /></Button>
             </div>
@@ -727,7 +774,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
         )}
 
         {/* Map Layout */}
-        <div className={showNavigator ? 'grid min-h-0 flex-1 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]' : 'min-h-0 flex-1'}>
+        <div className={showNavigator ? 'grid min-h-0 flex-1 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(340px,420px)]' : 'min-h-0 flex-1'}>
           
           {/* Map Canvas */}
           <div className={`relative z-0 flex min-w-0 flex-col overflow-hidden bg-surface ${embedded ? 'h-full' : 'h-full rounded-xl border border-border shadow-sm'}`}>
@@ -760,10 +807,10 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
 
             <div className={`relative min-h-[420px] w-full flex-1 z-0 ${embedded ? '' : 'h-[clamp(500px,64vh,680px)]'}`}>
               {locationSelectionMode && (
-                <div className="absolute top-20 left-1/2 z-[401] flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl border border-brand-green/30 bg-surface-base/95 px-4 py-3 text-sm shadow-lg backdrop-blur">
+                <div role="status" aria-live="polite" className="absolute top-16 left-1/2 z-[401] flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl border border-brand-green/50 bg-surface-elevated px-4 py-3 text-sm shadow-xl">
                   <MapPin size={18} className="shrink-0 text-brand-primary" />
-                  <span className="text-text-primary">Hacé click en el mapa para ubicar el checkpoint</span>
-                  <Button type="button" variant="ghost" size="compact" onClick={cancelLocationSelection}>Cancelar</Button>
+                  <span className="font-medium text-text-primary">Hacé click en el mapa para ubicar el checkpoint</span>
+                  <Button type="button" variant="secondary" size="compact" onClick={cancelLocationSelection}>Cancelar</Button>
                 </div>
               )}
               <div ref={mapRef} className="absolute inset-0 z-0" style={{ cursor: locationSelectionMode ? 'crosshair' : 'grab' }} />
@@ -778,7 +825,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
 
           {/* Sidebar Tabs */}
           {showNavigator && <div className={`${embedded ? 'h-full' : 'h-[clamp(500px,64vh,680px)]'} flex min-h-[420px] flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-sm`}>
-            <div className="flex border-b border-border-subtle shrink-0">
+            <div className="flex shrink-0 items-center border-b border-border-subtle">
               {resolvedNavigatorMode === 'all' && <button
                 onClick={() => selectTab('staff')}
                 className={`flex-1 px-4 py-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'staff' ? 'text-brand-primary border-brand-green' : 'text-text-secondary border-transparent hover:bg-surface-hover hover:text-text-primary'}`}
@@ -791,6 +838,9 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
               >
                 {resolvedNavigatorMode === 'checkpoints' ? 'Gestión de checkpoints' : 'Checkpoints'}
               </button>
+              {resolvedNavigatorMode === 'checkpoints' && <button type="button" aria-label="Cerrar panel de checkpoints" onClick={closeCheckpointPanel} className="mr-2 rounded-lg p-2 text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary">
+                <X size={16} />
+              </button>}
             </div>
 
             {loading || checkpointsStatus === 'loading' ? (
@@ -880,12 +930,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
                   })}
 
                   {checkpointsAllowed && activeTab === 'checkpoints' && checkpoints.length === 0 && (
-                    <div className="flex justify-center -mt-2 mb-3">
-                      <Button variant="primary" size="compact" onClick={startNewCheckpoint}><Plus size={14} /> Crear checkpoint</Button>
-                    </div>
-                  )}
-                  {checkpointsAllowed && activeTab === 'checkpoints' && checkpoints.length === 0 && (
-                    <EmptyState icon={Flag} title="Sin checkpoints" message="Usá el botón «Nuevo checkpoint» para crear el primero." compact />
+                    <EmptyState icon={Flag} title="Sin checkpoints" message="Todavía no hay checkpoints configurados para este evento." compact />
                   )}
                 </div>
               </div>

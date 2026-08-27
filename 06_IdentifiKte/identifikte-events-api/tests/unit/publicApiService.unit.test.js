@@ -30,4 +30,17 @@ describe('public API v1 contracts', () => {
     expect(registration).not.toHaveProperty('qr_code');
     expect(registration).not.toHaveProperty('full_name');
   });
+
+  it('binds cursors to the authenticated organization, resource, and filters', () => {
+    process.env.API_KEY_HASH_SECRET = 'cursor-test-secret';
+    const filters = { event_id: '123e4567-e89b-12d3-a456-426614174000' };
+    const cursor = service.encodeCursor({ resource: 'registrations', organizationId: 'org-a', filterHash: require('crypto').createHash('sha256').update(JSON.stringify(filters, Object.keys(filters).sort())).digest('hex'), createdAt: new Date().toISOString(), id: '123e4567-e89b-12d3-a456-426614174001' });
+    expect(service.decodeCursor(cursor, 'registrations', 'org-a', filters)).toMatchObject({ organizationId: 'org-a' });
+    expect(() => service.decodeCursor(cursor, 'registrations', 'org-b', filters)).toThrowError(/cursor/);
+    expect(() => service.decodeCursor(cursor, 'registrations', 'org-a', { event_id: '123e4567-e89b-12d3-a456-426614174002' })).toThrowError(/cursor/);
+  });
+
+  it('rejects unknown collection parameters instead of allowing an unreviewed query surface', () => {
+    expect(() => service.assertAllowedQuery({ limit: '10', sort: 'created_at' }, ['limit'])).toThrowError(/no soportado/);
+  });
 });

@@ -1,9 +1,12 @@
 const express = require('express');
 const router = express.Router();
 const { authenticateApiKey, requireApiScope } = require('../middleware/apiKeyAuth');
+const { publicApiInvalidAuthRateLimiter, publicApiKeyRateLimiter, publicApiOrganizationRateLimiter } = require('../middleware/rateLimiters');
 const controller = require('../controllers/publicApiController');
 
+router.use(publicApiInvalidAuthRateLimiter);
 router.use(authenticateApiKey);
+router.use(publicApiKeyRateLimiter, publicApiOrganizationRateLimiter);
 router.get('/events', requireApiScope('events:read'), controller.listEvents);
 router.get('/events/:eventId', requireApiScope('events:read'), controller.getEvent);
 router.get('/registrations', requireApiScope('registrations:read'), controller.listRegistrations);

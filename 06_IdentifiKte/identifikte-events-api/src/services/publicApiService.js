@@ -23,13 +23,18 @@ const parseDate = (value, field) => {
   if (Number.isNaN(date.getTime())) throw publicError(`${field} debe ser una fecha ISO 8601 válida.`, 400, 'invalid_request');
   return date.toISOString();
 };
+const assertAllowedQuery = (query, allowed) => {
+  const unknown = Object.keys(query || {}).filter((key) => !allowed.includes(key));
+  if (unknown.length) throw publicError(`Parámetro no soportado: ${unknown[0]}.`, 400, 'invalid_request');
+};
 const cursorSecret = () => String(process.env.API_KEY_HASH_SECRET || '');
+const filterHash = (filters = {}) => crypto.createHash('sha256').update(JSON.stringify(filters, Object.keys(filters).sort())).digest('hex');
 const encodeCursor = (payload) => {
   const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
   const signature = crypto.createHmac('sha256', cursorSecret()).update(body).digest('base64url');
   return `${body}.${signature}`;
 };
-const decodeCursor = (value, resource) => {
+const decodeCursor = (value, resource, organizationId = null, filters = {}) => {
   if (!value || !cursorSecret()) throw publicError('El cursor no es válido.', 400, 'invalid_request');
   const [body, signature] = String(value).split('.');
   if (!body || !signature) throw publicError('El cursor no es válido.', 400, 'invalid_request');
@@ -37,14 +42,14 @@ const decodeCursor = (value, resource) => {
   if (signature.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) throw publicError('El cursor no es válido.', 400, 'invalid_request');
   let parsed;
   try { parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')); } catch { throw publicError('El cursor no es válido.', 400, 'invalid_request'); }
-  if (parsed.resource !== resource || !parsed.createdAt || !UUID_RE.test(parsed.id)) throw publicError('El cursor no es válido.', 400, 'invalid_request');
+  if (parsed.resource !== resource || !parsed.createdAt || !UUID_RE.test(parsed.id) || (organizationId && parsed.organizationId !== organizationId) || (parsed.filterHash && parsed.filterHash !== filterHash(filters))) throw publicError('El cursor no es válido.', 400, 'invalid_request');
   return parsed;
 };
-const page = (rows, limit, resource) => {
+const page = (rows, limit, resource, organizationId, filters = {}) => {
   const hasMore = rows.length > limit;
   const items = hasMore ? rows.slice(0, limit) : rows;
   const last = items[items.length - 1];
-  return { items, pagination: { next_cursor: hasMore ? encodeCursor({ resource, createdAt: last.created_at || last.createdAt, id: last.id }) : null, has_more: hasMore } };
+  return { items, pagination: { next_cursor: hasMore ? encodeCursor({ resource, organizationId, filterHash: filterHash(filters), createdAt: last.created_at || last.createdAt, id: last.id }) : null, has_more: hasMore } };
 };
 
 const eventDto = (row) => ({ id: row.id, name: row.name, status: row.status, startsAt: row.start_date, endsAt: row.end_date, createdAt: row.created_at, updatedAt: row.updated_at, registrationCount: Number(row.registration_count || 0) });
@@ -53,6 +58,7 @@ const checkinDto = (row) => ({ id: row.id, eventId: row.event_id, registrationId
 const incidentDto = (row) => ({ id: row.id, eventId: row.event_id, type: row.type, severity: row.severity, status: row.status, title: row.title, occurredAt: row.occurred_at, resolvedAt: row.resolved_at || null });
 
 const listEvents = async ({ organizationId, query = {} }) => db.withTenantTransaction(organizationId, async (client) => {
+  assertAllowedQuery(query, ['limit', 'cursor', 'status', 'starts_after', 'starts_before', 'updated_since']);
   const limit = parseLimit(query.limit);
   const params = [organizationId];
   const conditions = ['e.organization_id = $1', 'e.deleted_at IS NULL'];
@@ -61,10 +67,11 @@ const listEvents = async ({ organizationId, query = {} }) => db.withTenantTransa
   const startsAfter = parseDate(query.starts_after, 'starts_after'); if (startsAfter) add('e.start_date >= ?', startsAfter);
   const startsBefore = parseDate(query.starts_before, 'starts_before'); if (startsBefore) add('e.start_date <= ?', startsBefore);
   const updatedSince = parseDate(query.updated_since, 'updated_since'); if (updatedSince) add('e.updated_at >= ?', updatedSince);
-  const cursor = query.cursor ? decodeCursor(query.cursor, 'events') : null;
+  const cursorFilters = { status: query.status ?? null, starts_after: query.starts_after ?? null, starts_before: query.starts_before ?? null, updated_since: query.updated_since ?? null };
+  const cursor = query.cursor ? decodeCursor(query.cursor, 'events', organizationId, cursorFilters) : null;
   if (cursor) { params.push(cursor.createdAt, cursor.id); conditions.push(`(e.created_at, e.id) < ($${params.length - 1}, $${params.length})`); }
   const result = await client.query(`SELECT e.id, e.name, e.status, e.start_date, e.end_date, e.created_at, e.updated_at, COUNT(r.id)::int AS registration_count FROM events_base e LEFT JOIN registrations_base r ON r.event_id = e.id AND r.organization_id = e.organization_id AND r.deleted_at IS NULL WHERE ${conditions.join(' AND ')} GROUP BY e.id ORDER BY e.created_at DESC, e.id DESC LIMIT $${params.length + 1}`, [...params, limit + 1]);
-  return page(result.rows.map(eventDto), limit, 'events');
+  return page(result.rows.map(eventDto), limit, 'events', organizationId, cursorFilters);
 });
 
 const getEvent = async ({ organizationId, eventId }) => db.withTenantTransaction(organizationId, async (client) => {
@@ -75,13 +82,15 @@ const getEvent = async ({ organizationId, eventId }) => db.withTenantTransaction
 });
 
 const listRegistrations = async ({ organizationId, query = {} }) => db.withTenantTransaction(organizationId, async (client) => {
+  assertAllowedQuery(query, ['limit', 'cursor', 'event_id']);
   const limit = parseLimit(query.limit); const params = [organizationId]; const conditions = ['r.organization_id = $1', 'r.deleted_at IS NULL'];
   const add = (sql, value) => { params.push(value); conditions.push(sql.replace('?', `$${params.length}`)); };
   if (query.event_id !== undefined) { assertUuid(query.event_id, 'event_id'); add('r.event_id = ?', query.event_id); }
-  const cursor = query.cursor ? decodeCursor(query.cursor, 'registrations') : null;
+  const cursorFilters = { event_id: query.event_id ?? null };
+  const cursor = query.cursor ? decodeCursor(query.cursor, 'registrations', organizationId, cursorFilters) : null;
   if (cursor) { params.push(cursor.createdAt, cursor.id); conditions.push(`(r.created_at, r.id) < ($${params.length - 1}, $${params.length})`); }
   const result = await client.query(`SELECT r.id, r.event_id, r.payment_status AS status, r.ticket_type, r.payment_status, r.created_at, r.approved_at, r.checked_in_at FROM registrations_base r WHERE ${conditions.join(' AND ')} ORDER BY r.created_at DESC, r.id DESC LIMIT $${params.length + 1}`, [...params, limit + 1]);
-  return page(result.rows.map(registrationDto), limit, 'registrations');
+  return page(result.rows.map(registrationDto), limit, 'registrations', organizationId, cursorFilters);
 });
 
 const getRegistration = async ({ organizationId, registrationId }) => db.withTenantTransaction(organizationId, async (client) => {
@@ -92,16 +101,18 @@ const getRegistration = async ({ organizationId, registrationId }) => db.withTen
 });
 
 const listCheckins = async ({ organizationId, query = {} }) => db.withTenantTransaction(organizationId, async (client) => {
+  assertAllowedQuery(query, ['limit', 'cursor', 'event_id', 'registration_id', 'from', 'to']);
   const limit = parseLimit(query.limit); const params = [organizationId]; const conditions = ['s.organization_id = $1'];
   const add = (sql, value) => { params.push(value); conditions.push(sql.replace('?', `$${params.length}`)); };
   if (query.event_id !== undefined) { assertUuid(query.event_id, 'event_id'); add('s.event_id = ?', query.event_id); }
   if (query.registration_id !== undefined) { assertUuid(query.registration_id, 'registration_id'); add('s.registration_id = ?', query.registration_id); }
   const from = parseDate(query.from, 'from'); if (from) add('s.scanned_at >= ?', from);
   const to = parseDate(query.to, 'to'); if (to) add('s.scanned_at <= ?', to);
-  const cursor = query.cursor ? decodeCursor(query.cursor, 'checkins') : null;
+  const cursorFilters = { event_id: query.event_id ?? null, registration_id: query.registration_id ?? null, from: query.from ?? null, to: query.to ?? null };
+  const cursor = query.cursor ? decodeCursor(query.cursor, 'checkins', organizationId, cursorFilters) : null;
   if (cursor) { params.push(cursor.createdAt, cursor.id); conditions.push(`(s.scanned_at, s.id) < ($${params.length - 1}, $${params.length})`); }
   const result = await client.query(`SELECT s.id, s.event_id, s.registration_id, s.scanned_at, s.scanned_at AS created_at FROM scans s WHERE ${conditions.join(' AND ')} ORDER BY s.scanned_at DESC, s.id DESC LIMIT $${params.length + 1}`, [...params, limit + 1]);
-  return page(result.rows.map(checkinDto), limit, 'checkins');
+  return page(result.rows.map(checkinDto), limit, 'checkins', organizationId, cursorFilters);
 });
 
 const getReportSummary = async ({ organizationId, eventId }) => db.withTenantTransaction(organizationId, async (client) => {
@@ -113,6 +124,7 @@ const getReportSummary = async ({ organizationId, eventId }) => db.withTenantTra
 });
 
 const listIncidents = async ({ organizationId, query = {} }) => db.withTenantTransaction(organizationId, async (client) => {
+  assertAllowedQuery(query, ['limit', 'cursor', 'event_id', 'severity', 'status', 'created_after', 'created_before']);
   const limit = parseLimit(query.limit); const params = [organizationId]; const conditions = ['i.organization_id = $1'];
   const add = (sql, value) => { params.push(value); conditions.push(sql.replace('?', `$${params.length}`)); };
   if (query.event_id !== undefined) { assertUuid(query.event_id, 'event_id'); add('i.event_id = ?', query.event_id); }
@@ -120,10 +132,11 @@ const listIncidents = async ({ organizationId, query = {} }) => db.withTenantTra
   if (query.status !== undefined) { if (!INCIDENT_STATUSES.includes(query.status)) throw publicError('status no es válido.', 400, 'invalid_request'); add('i.status = ?', query.status); }
   const after = parseDate(query.created_after, 'created_after'); if (after) add('i.created_at >= ?', after);
   const before = parseDate(query.created_before, 'created_before'); if (before) add('i.created_at <= ?', before);
-  const cursor = query.cursor ? decodeCursor(query.cursor, 'incidents') : null;
+  const cursorFilters = { event_id: query.event_id ?? null, severity: query.severity ?? null, status: query.status ?? null, created_after: query.created_after ?? null, created_before: query.created_before ?? null };
+  const cursor = query.cursor ? decodeCursor(query.cursor, 'incidents', organizationId, cursorFilters) : null;
   if (cursor) { params.push(cursor.createdAt, cursor.id); conditions.push(`(i.created_at, i.id) < ($${params.length - 1}, $${params.length})`); }
   const result = await client.query(`SELECT i.id, i.event_id, i.type, i.severity, i.status, i.title, i.occurred_at, i.resolved_at, i.created_at FROM incidents i WHERE ${conditions.join(' AND ')} ORDER BY i.created_at DESC, i.id DESC LIMIT $${params.length + 1}`, [...params, limit + 1]);
-  return page(result.rows.map(incidentDto), limit, 'incidents');
+  return page(result.rows.map(incidentDto), limit, 'incidents', organizationId, cursorFilters);
 });
 
 const getIncident = async ({ organizationId, incidentId }) => db.withTenantTransaction(organizationId, async (client) => {
@@ -133,4 +146,4 @@ const getIncident = async ({ organizationId, incidentId }) => db.withTenantTrans
   return incidentDto(result.rows[0]);
 });
 
-module.exports = { listEvents, getEvent, listRegistrations, getRegistration, listCheckins, getReportSummary, listIncidents, getIncident, eventDto, registrationDto, checkinDto, incidentDto, encodeCursor, decodeCursor, parseLimit };
+module.exports = { listEvents, getEvent, listRegistrations, getRegistration, listCheckins, getReportSummary, listIncidents, getIncident, eventDto, registrationDto, checkinDto, incidentDto, encodeCursor, decodeCursor, parseLimit, assertAllowedQuery };

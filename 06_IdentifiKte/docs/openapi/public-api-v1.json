@@ -1,0 +1,38 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "IdentifiKTe Public API",
+    "version": "1.0.0",
+    "description": "Read-only, organization-scoped integration API. API keys are created and managed from Workspace > Integraciones, never through this API."
+  },
+  "servers": [{ "url": "https://api.identifikte.app/api/v1" }],
+  "security": [{ "ApiKeyBearer": [] }],
+  "paths": {
+    "/events": { "get": { "summary": "List events", "operationId": "listEvents", "security": [{ "ApiKeyBearer": [] }], "parameters": [{ "$ref": "#/components/parameters/Limit" }, { "$ref": "#/components/parameters/Cursor" }, { "in": "query", "name": "status", "schema": { "type": "string", "enum": ["draft", "active", "finished", "archived"] } }, { "in": "query", "name": "starts_after", "schema": { "type": "string", "format": "date-time" } }, { "in": "query", "name": "starts_before", "schema": { "type": "string", "format": "date-time" } }, { "in": "query", "name": "updated_since", "schema": { "type": "string", "format": "date-time" } }], "responses": { "200": { "$ref": "#/components/responses/Success" }, "401": { "$ref": "#/components/responses/Error" }, "403": { "$ref": "#/components/responses/Error" }, "429": { "$ref": "#/components/responses/RateLimited" } } } },
+    "/events/{eventId}": { "get": { "summary": "Get an event", "operationId": "getEvent", "parameters": [{ "$ref": "#/components/parameters/EventId" }], "responses": { "200": { "$ref": "#/components/responses/Success" }, "404": { "$ref": "#/components/responses/Error" } } } },
+    "/registrations": { "get": { "summary": "List registrations", "operationId": "listRegistrations", "parameters": [{ "$ref": "#/components/parameters/Limit" }, { "$ref": "#/components/parameters/Cursor" }, { "in": "query", "name": "event_id", "schema": { "type": "string", "format": "uuid" } }], "responses": { "200": { "$ref": "#/components/responses/Success" }, "429": { "$ref": "#/components/responses/RateLimited" } } } },
+    "/registrations/{registrationId}": { "get": { "summary": "Get a registration", "operationId": "getRegistration", "parameters": [{ "$ref": "#/components/parameters/RegistrationId" }], "responses": { "200": { "$ref": "#/components/responses/Success" }, "404": { "$ref": "#/components/responses/Error" } } } },
+    "/checkins": { "get": { "summary": "List check-ins", "operationId": "listCheckins", "parameters": [{ "$ref": "#/components/parameters/Limit" }, { "$ref": "#/components/parameters/Cursor" }, { "in": "query", "name": "event_id", "schema": { "type": "string", "format": "uuid" } }, { "in": "query", "name": "registration_id", "schema": { "type": "string", "format": "uuid" } }, { "in": "query", "name": "from", "schema": { "type": "string", "format": "date-time" } }, { "in": "query", "name": "to", "schema": { "type": "string", "format": "date-time" } }], "responses": { "200": { "$ref": "#/components/responses/Success" }, "429": { "$ref": "#/components/responses/RateLimited" } } } },
+    "/reports": { "get": { "summary": "Get event report summary", "operationId": "getReportSummary", "parameters": [{ "$ref": "#/components/parameters/EventIdQuery" }], "responses": { "200": { "$ref": "#/components/responses/Success" }, "403": { "$ref": "#/components/responses/Error" } } } },
+    "/reports/events/{eventId}/summary": { "get": { "summary": "Get event report summary", "operationId": "getEventReportSummary", "parameters": [{ "$ref": "#/components/parameters/EventId" }], "responses": { "200": { "$ref": "#/components/responses/Success" }, "404": { "$ref": "#/components/responses/Error" } } } },
+    "/incidents": { "get": { "summary": "List incidents", "operationId": "listIncidents", "parameters": [{ "$ref": "#/components/parameters/Limit" }, { "$ref": "#/components/parameters/Cursor" }, { "in": "query", "name": "event_id", "schema": { "type": "string", "format": "uuid" } }, { "in": "query", "name": "severity", "schema": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"] } }, { "in": "query", "name": "status", "schema": { "type": "string", "enum": ["OPEN", "IN_PROGRESS", "RESOLVED", "CANCELLED"] } }, { "in": "query", "name": "created_after", "schema": { "type": "string", "format": "date-time" } }, { "in": "query", "name": "created_before", "schema": { "type": "string", "format": "date-time" } }], "responses": { "200": { "$ref": "#/components/responses/Success" }, "429": { "$ref": "#/components/responses/RateLimited" } } } },
+    "/incidents/{incidentId}": { "get": { "summary": "Get an incident", "operationId": "getIncident", "parameters": [{ "$ref": "#/components/parameters/IncidentId" }], "responses": { "200": { "$ref": "#/components/responses/Success" }, "404": { "$ref": "#/components/responses/Error" } } } }
+  },
+  "components": {
+    "securitySchemes": { "ApiKeyBearer": { "type": "http", "scheme": "bearer" } },
+    "parameters": {
+      "Limit": { "in": "query", "name": "limit", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 50 } },
+      "Cursor": { "in": "query", "name": "cursor", "schema": { "type": "string" } },
+      "EventId": { "in": "path", "name": "eventId", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "RegistrationId": { "in": "path", "name": "registrationId", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "IncidentId": { "in": "path", "name": "incidentId", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "EventIdQuery": { "in": "query", "name": "event_id", "required": true, "schema": { "type": "string", "format": "uuid" } }
+    },
+    "responses": {
+      "Success": { "description": "Successful response", "content": { "application/json": { "schema": { "type": "object", "required": ["data"], "properties": { "data": { "type": "object" } } } } } },
+      "Error": { "description": "Stable error response", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "RateLimited": { "description": "Rate limit exceeded. Retry after the number of seconds in Retry-After.", "headers": { "Retry-After": { "schema": { "type": "integer" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+    },
+    "schemas": { "Error": { "type": "object", "properties": { "error": { "type": "object", "properties": { "code": { "type": "string", "example": "rate_limited" }, "message": { "type": "string" } } } } } }
+  }
+}

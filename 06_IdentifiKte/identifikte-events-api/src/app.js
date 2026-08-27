@@ -100,6 +100,10 @@ app.use('/api/uploads', requireAuth, tenantMiddleware, uploadAccessRoutes);
 app.use('/saas-panel', express.static(path.join(__dirname, '..', 'public', 'saas-panel')));
 app.use(systemRoutes);
 
+// Public integrations have their own per-key/per-organization limits and
+// must not inherit the browser/admin /api bucket below.
+app.use('/api/v1', publicApiV1Routes);
+
 app.use('/api', apiRateLimiter);
 app.use('/api/auth', authRoutes);
 app.use('/api/attendee/auth', attendeeAuthRoutes);
@@ -109,7 +113,6 @@ app.use('/api/attendee/profile', attendeeProfileRoutes);
 app.use('/api/superadmin', requireAuth, tenantMiddleware, adminApiRateLimiter, superadminRoutes);
 app.use('/api/events', requireAuth, tenantMiddleware, adminApiRateLimiter, adminRoutes);
 app.use('/api/public', domainTenantResolver, publicRoutes);
-app.use('/api/v1', publicApiV1Routes);
 app.use('/api/owner', requireAuth, tenantMiddleware, adminApiRateLimiter, ownerRoutes);
 app.use('/api/organization', requireAuth, tenantMiddleware, adminApiRateLimiter, organizationRoutes);
 app.use('/api/organization/billing', requireAuth, tenantMiddleware, adminApiRateLimiter, billingRoutes);

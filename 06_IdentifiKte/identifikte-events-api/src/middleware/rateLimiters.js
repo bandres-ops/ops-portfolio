@@ -2,7 +2,7 @@ const { RedisStore } = require('rate-limit-redis');
 const { redisClient, USE_REDIS } = require('../config/redis');
 const rateLimit = require('express-rate-limit');
 
-const rateLimitHandler = (message) => (req, res, next, options) => {
+const rateLimitHandler = (message, code = 'RATE_LIMIT_EXCEEDED') => (req, res, next, options) => {
   const retryAfter = options?.resetTime
     ? Math.max(Math.ceil((options.resetTime.getTime() - Date.now()) / 1000), 0)
     : undefined;
@@ -14,13 +14,13 @@ const rateLimitHandler = (message) => (req, res, next, options) => {
   return res.status(429).json({
     success: false,
     error: {
-      code: 'RATE_LIMIT_EXCEEDED',
+      code,
       message,
     },
   });
 };
 
-const createLimiter = ({ windowMs, limit, message, keyGenerator, prefix = 'rl:' }) => {
+const createLimiter = ({ windowMs, limit, message, keyGenerator, prefix = 'rl:', errorCode = 'RATE_LIMIT_EXCEEDED' }) => {
   if (process.env.NODE_ENV === 'test') {
     return (req, res, next) => next();
   }
@@ -31,7 +31,7 @@ const createLimiter = ({ windowMs, limit, message, keyGenerator, prefix = 'rl:' 
     standardHeaders: true,
     legacyHeaders: false,
     keyGenerator,
-    handler: rateLimitHandler(message),
+    handler: rateLimitHandler(message, errorCode),
   };
 
   if (USE_REDIS) {
@@ -181,6 +181,39 @@ const adminApiRateLimiter = (() => {
   return rateLimit(options);
 })();
 
+const envLimit = (name, fallback) => {
+  const value = Number.parseInt(process.env[name], 10);
+  return Number.isInteger(value) && value > 0 ? value : fallback;
+};
+
+// Public integrations use independent distributed buckets. The key is always
+// an opaque server-side identity; raw credentials never become Redis keys.
+const publicApiInvalidAuthRateLimiter = createLimiter({
+  windowMs: 60 * 1000,
+  limit: envLimit('PUBLIC_API_INVALID_AUTH_PER_IP_PER_MINUTE', 30),
+  message: 'Demasiados intentos de autenticación. Intentá nuevamente en un minuto.',
+  prefix: 'rl:public-api:invalid-auth:',
+  errorCode: 'rate_limited',
+});
+
+const publicApiKeyRateLimiter = createLimiter({
+  windowMs: 60 * 1000,
+  limit: envLimit('PUBLIC_API_REQUESTS_PER_KEY_PER_MINUTE', 300),
+  keyGenerator: (req, res) => `api-key:${req.auth?.apiKeyId || rateLimit.ipKeyGenerator(req, res)}`,
+  prefix: 'rl:public-api:key:',
+  message: 'Límite de solicitudes de esta API key alcanzado. Intentá nuevamente más tarde.',
+  errorCode: 'rate_limited',
+});
+
+const publicApiOrganizationRateLimiter = createLimiter({
+  windowMs: 60 * 1000,
+  limit: envLimit('PUBLIC_API_REQUESTS_PER_ORG_PER_MINUTE', 1000),
+  keyGenerator: (req, res) => `organization:${req.auth?.organizationId || rateLimit.ipKeyGenerator(req, res)}`,
+  prefix: 'rl:public-api:organization:',
+  message: 'Límite de solicitudes de la organización alcanzado. Intentá nuevamente más tarde.',
+  errorCode: 'rate_limited',
+});
+
 module.exports = {
   apiRateLimiter,
   loginRateLimiter,
@@ -195,4 +228,7 @@ module.exports = {
   adminApiRateLimiter,
   attendeeAuthRateLimiter,
   attendeeAuthIdentityRateLimiter,
+  publicApiInvalidAuthRateLimiter,
+  publicApiKeyRateLimiter,
+  publicApiOrganizationRateLimiter,
 };

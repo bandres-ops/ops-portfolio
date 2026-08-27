@@ -88,6 +88,9 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
     return `${str.substring(0, 2)}${'*'.repeat(str.length - 4)}${str.substring(str.length - 2)}`;
   };
 
+  const sourceLabels = { provider: 'Mercado Pago', mercadopago: 'Mercado Pago', manual: 'Manual', complimentary: 'Cortesía' };
+  const sourceLabel = sourceLabels[registration?.registration_source || registration?.payment_provider] || registration?.payment_method || 'Otro';
+
   // Lock body scroll when modal is open
   useEffect(() => {
     if (isOpen) {
@@ -140,6 +143,54 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
     });
     return configs;
   }, [event]);
+
+  const timeline = useMemo(() => {
+    const events = [];
+    const hasAuditAction = (logAction) => auditLogs.some((log) => (log.type || log.action) === logAction);
+
+    if (registration?.created_at) {
+      events.push({
+        id: 'created',
+        label: 'Entrada creada',
+        timestamp: registration.created_at,
+      });
+    }
+
+    if (registration?.paid_at && registration.payment_status === 'paid' && !hasAuditAction('mark_paid')) {
+      events.push({
+        id: 'paid',
+        label: sourceLabel === 'Cortesía' ? 'Entrada confirmada' : 'Pago aprobado',
+        timestamp: registration.paid_at,
+      });
+    }
+
+    if (registration?.checked_in && registration.checked_in_at && !hasAuditAction('checkin_qr')) {
+      events.push({
+        id: 'checkin',
+        label: 'Check-in',
+        timestamp: registration.checked_in_at,
+      });
+    }
+
+    auditLogs.forEach((log) => {
+      const action = log.type || log.action;
+      const label = log.label || AUDIT_TIMELINE_LABELS[action];
+      if (!label) return;
+      events.push({
+        id: `audit-${log.id}`,
+        label,
+        timestamp: log.timestamp,
+        actor: log.actor || log.user_name,
+        details: log.details || null,
+      });
+    });
+
+    return events.sort((left, right) => {
+      if (!left.timestamp) return 1;
+      if (!right.timestamp) return -1;
+      return new Date(left.timestamp) - new Date(right.timestamp);
+    });
+  }, [auditLogs, registration, sourceLabel]);
 
   if (!isOpen || !registration) return null;
 
@@ -237,8 +288,6 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
   const createdDate = registration.created_at ? new Date(registration.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'numeric', year: 'numeric' }) : 'N/A';
   const payStatusLabel = PAY_STATUS_LABELS[registration.payment_status] || registration.payment_status || 'DESCONOCIDO';
   const payStatusColor = PAY_STATUS_COLORS[registration.payment_status] || 'bg-surface-elevated text-text-secondary border-border';
-  const sourceLabels = { provider: 'Mercado Pago', mercadopago: 'Mercado Pago', manual: 'Manual', complimentary: 'Cortesía' };
-  const sourceLabel = sourceLabels[registration.registration_source || registration.payment_provider] || registration.payment_method || 'Otro';
   const qrInvalid = ['refunded', 'cancelled', 'charged_back', 'chargeback'].includes(registration.payment_status);
   const canRefund = ['admin', 'owner', 'superadmin'].includes(user?.accessScope);
   const canRequestRefund = canRefund
@@ -266,54 +315,6 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
       setRefundLoading(false);
     }
   };
-
-  const timeline = useMemo(() => {
-    const events = [];
-    const hasAuditAction = (action) => auditLogs.some((log) => (log.type || log.action) === action);
-
-    if (registration.created_at) {
-      events.push({
-        id: 'created',
-        label: 'Entrada creada',
-        timestamp: registration.created_at,
-      });
-    }
-
-    if (registration.paid_at && registration.payment_status === 'paid' && !hasAuditAction('mark_paid')) {
-      events.push({
-        id: 'paid',
-        label: sourceLabel === 'Cortesía' ? 'Entrada confirmada' : 'Pago aprobado',
-        timestamp: registration.paid_at,
-      });
-    }
-
-    if (registration.checked_in && registration.checked_in_at && !hasAuditAction('checkin_qr')) {
-      events.push({
-        id: 'checkin',
-        label: 'Check-in',
-        timestamp: registration.checked_in_at,
-      });
-    }
-
-    auditLogs.forEach((log) => {
-      const action = log.type || log.action;
-      const label = log.label || AUDIT_TIMELINE_LABELS[action];
-      if (!label) return;
-      events.push({
-        id: `audit-${log.id}`,
-        label,
-        timestamp: log.timestamp,
-        actor: log.actor || log.user_name,
-        details: log.details || null,
-      });
-    });
-
-    return events.sort((left, right) => {
-      if (!left.timestamp) return 1;
-      if (!right.timestamp) return -1;
-      return new Date(left.timestamp) - new Date(right.timestamp);
-    });
-  }, [auditLogs, registration, sourceLabel]);
 
   return (
     <div className="fixed inset-0 z-[100] flex justify-end p-0 sm:p-2">

@@ -19,6 +19,7 @@ const { listApiKeys, getApiKey, createApiKey, updateApiKey, revokeApiKey, rotate
 const { listDefinitions, listInstallations, getInstallation, createInstallation, updateInstallation, disableInstallation, enableInstallation } = require('../controllers/connectorController');
 const { listRequests, createRequest } = require('../controllers/integrationRequestController');
 const { integrationRequestRateLimiter } = require('../middleware/rateLimiters');
+const { metadata: getConnectorCredentialMetadata, save: saveConnectorCredential, disconnect: disconnectConnectorCredential, beginOAuth: beginConnectorOAuth, callback: connectorOAuthCallback } = require('../controllers/connectorCredentialController');
 
 // All organization settings routes require admin or superadmin role
 router.use(requireAuth);
@@ -49,6 +50,11 @@ router.post('/connectors/:connectorId/enable', checkPlanFeature('CUSTOM_INTEGRAT
 router.post('/connectors/:connectorId/disable', auditAction({ action: 'connector.disabled', entity: 'organization_connector_installation', getEntityId: (req) => req.params.connectorId }), disableInstallation);
 router.get('/integration-requests', listRequests);
 router.post('/integration-requests', checkPlanFeature('CUSTOM_INTEGRATIONS'), integrationRequestRateLimiter, auditAction({ action: 'integration_request.created', entity: 'organization_integration_request' }), createRequest);
+router.get('/connectors/:connectorId/credentials', getConnectorCredentialMetadata);
+router.post('/connectors/:connectorId/credentials', checkPlanFeature('CUSTOM_INTEGRATIONS'), auditAction({ action: 'connector.credentials_replaced', entity: 'connector_credentials', getEntityId: (req) => req.params.connectorId }), saveConnectorCredential);
+router.delete('/connectors/:connectorId/credentials', auditAction({ action: 'connector.disconnected', entity: 'connector_credentials', getEntityId: (req) => req.params.connectorId }), disconnectConnectorCredential);
+router.post('/connectors/:connectorId/oauth/start', checkPlanFeature('CUSTOM_INTEGRATIONS'), beginConnectorOAuth);
+router.post('/connectors/:connectorId/oauth/callback', checkPlanFeature('CUSTOM_INTEGRATIONS'), connectorOAuthCallback);
 router.get('/webhooks', checkPlanFeature('OUTBOUND_WEBHOOKS'), listWebhooks);
 router.post('/webhooks', checkPlanFeature('OUTBOUND_WEBHOOKS'), auditAction({ action: 'create_webhook_endpoint', entity: 'webhook_endpoint' }), createWebhook);
 router.get('/webhooks/:webhookId', checkPlanFeature('OUTBOUND_WEBHOOKS'), getWebhook);

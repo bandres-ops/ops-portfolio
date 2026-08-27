@@ -19,6 +19,8 @@ const CONNECTOR_CAPABILITIES = Object.freeze([
   'messages.send',
 ]);
 
+const CONNECTOR_AUTH_TYPES = Object.freeze({ OAUTH2: 'OAUTH2', API_TOKEN: 'API_TOKEN', API_KEY: 'API_KEY' });
+
 // Intentionally empty in V1. A provider is only exposed after a reviewed,
 // code-defined adapter and validation contract is shipped.
 const definitions = new Map();
@@ -30,6 +32,9 @@ const validateDefinition = (definition) => {
   if (!definition.displayName || !definition.version || !definition.authType) throw new Error('Incomplete connector definition');
   if (!Array.isArray(definition.capabilities) || definition.capabilities.some((capability) => !CONNECTOR_CAPABILITIES.includes(capability))) throw new Error('Invalid connector capabilities');
   if (typeof definition.validateConfiguration !== 'function') throw new Error('Connector configuration validator is required');
+  if (typeof definition.validateCredentials !== 'function') throw new Error('Connector credential validator is required');
+  if (!definition.auth || !CONNECTOR_AUTH_TYPES[definition.auth.type]) throw new Error('Connector auth strategy is required');
+  if (definition.auth.type === CONNECTOR_AUTH_TYPES.OAUTH2 && (!definition.auth.authorizationEndpoint || !definition.auth.tokenEndpoint || ![definition.auth.authorizationEndpoint, definition.auth.tokenEndpoint].every((url) => /^https:\/\//i.test(url)))) throw new Error('OAuth endpoints must be controlled HTTPS URLs');
   if (definition.adapter && typeof definition.adapter !== 'object') throw new Error('Connector adapter must be an object');
 };
 
@@ -44,6 +49,7 @@ const listConnectorDefinitions = () => [...definitions.values()].map((definition
   displayName: definition.displayName,
   version: definition.version,
   authType: definition.authType,
+  auth: { type: definition.auth.type },
   capabilities: [...definition.capabilities],
   configurationSchema: definition.configurationSchema || null,
 }));
@@ -62,12 +68,22 @@ const validateConfiguration = (key, configuration = {}) => {
   return true;
 };
 
+const validateCredentials = (key, credentials = {}) => {
+  const definition = requireConnectorDefinition(key);
+  if (!credentials || typeof credentials !== 'object' || Array.isArray(credentials)) throw new AppError('La credencial del conector debe ser un objeto.', 400, 'CONNECTOR_CREDENTIAL_INVALID');
+  const result = definition.validateCredentials(credentials);
+  if (result !== true && result !== undefined) throw new AppError(typeof result === 'string' ? result : 'La credencial del conector no es válida.', 400, 'CONNECTOR_CREDENTIAL_INVALID');
+  return true;
+};
+
 module.exports = {
   CONNECTOR_STATUSES,
   CONNECTOR_CAPABILITIES,
+  CONNECTOR_AUTH_TYPES,
   registerConnectorDefinition,
   getConnectorDefinition,
   listConnectorDefinitions,
   requireConnectorDefinition,
   validateConfiguration,
+  validateCredentials,
 };

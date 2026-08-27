@@ -4,7 +4,7 @@ const { logger } = require('../config/logger');
 
 const SAFE_CORRELATION_ID = /^[A-Za-z0-9._:-]{1,128}$/;
 const SIGNED_URL_KEYS = new Set([
-  'token', 'password', 'key', 'secret', 'signature', 'sig', 'jwt', 'auth',
+  'token', 'password', 'key', 'secret', 'signature', 'sig', 'jwt', 'auth', 'credentials', 'access_token', 'refresh_token', 'client_secret', 'api_key',
   'expires', 'x-amz-algorithm', 'x-amz-credential', 'x-amz-date',
   'x-amz-expires', 'x-amz-signedheaders', 'x-amz-signature', 'x-amz-security-token',
   'x-goog-algorithm', 'x-goog-credential', 'x-goog-date', 'x-goog-expires',

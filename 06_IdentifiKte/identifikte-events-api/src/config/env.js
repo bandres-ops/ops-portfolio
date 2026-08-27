@@ -175,6 +175,9 @@ const envSchema = z.object({
     z.number().int().min(1).optional()
   ),
   MFA_ENCRYPTION_KEY: z.string().trim().min(32).optional(),
+  CONNECTOR_CREDENTIALS_ENCRYPTION_KEY: z.string().trim().min(32).optional(),
+  CONNECTOR_CREDENTIALS_KEY_VERSION: z.string().trim().max(32).default('v1'),
+  OAUTH_CONNECTOR_CALLBACK_URL: z.string().url().refine((value) => /^https:\/\//i.test(value), 'OAuth connector callback must use HTTPS').optional(),
   RETENTION_ENABLED: z.enum(['true', 'false']).default('false'),
   RETENTION_DRY_RUN: z.enum(['true', 'false']).default('true'),
   RETENTION_BATCH_SIZE: z.preprocess(
@@ -252,6 +255,11 @@ if (!isDevelopmentLike && !parsedEnv.MERCADOPAGO_WEBHOOK_SECRET) {
     'POST al endpoint del webhook. El servidor no puede iniciar de forma segura.\n' +
     'Genera un secreto con: node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'hex\'))"'
   );
+  process.exit(1);
+}
+
+if (!isDevelopmentLike && !parsedEnv.CONNECTOR_CREDENTIALS_ENCRYPTION_KEY) {
+  console.error('[SECURITY] CONNECTOR_CREDENTIALS_ENCRYPTION_KEY es obligatorio en production/staging para almacenar credenciales de terceros de forma segura.');
   process.exit(1);
 }
 
@@ -366,6 +374,9 @@ module.exports = {
   STORAGE_SECRET_KEY: parsedEnv.STORAGE_SECRET_KEY || null,
   TRUST_PROXY_HOPS: parsedEnv.TRUST_PROXY_HOPS || 1, // Default to 1 for standard single proxy
   MFA_ENCRYPTION_KEY: parsedEnv.MFA_ENCRYPTION_KEY || null,
+  CONNECTOR_CREDENTIALS_ENCRYPTION_KEY: parsedEnv.CONNECTOR_CREDENTIALS_ENCRYPTION_KEY || null,
+  CONNECTOR_CREDENTIALS_KEY_VERSION: parsedEnv.CONNECTOR_CREDENTIALS_KEY_VERSION,
+  OAUTH_CONNECTOR_CALLBACK_URL: parsedEnv.OAUTH_CONNECTOR_CALLBACK_URL || null,
   RETENTION_ENABLED: parsedEnv.RETENTION_ENABLED === 'true',
   RETENTION_DRY_RUN: parsedEnv.RETENTION_DRY_RUN === 'true',
   RETENTION_BATCH_SIZE: parsedEnv.RETENTION_BATCH_SIZE,

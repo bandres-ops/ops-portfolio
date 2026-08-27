@@ -24,4 +24,8 @@ El acceso usa `CUSTOM_INTEGRATIONS`, el mismo RBAC organizacional y el contexto 
 
 ## Próximas partes
 
-Una parte posterior puede agregar un proveedor concreto con adapter validado, OAuth/token vault, health checks, ejecución y UI específica. Cada provider debe justificar sus capacidades, permisos, retención y límites antes de registrarse.
+Las credenciales de la Parte 2 usan `connector_credentials` y AES-256-GCM con envelope versionado, clave dedicada de entorno y AAD formada por organización, instalación y estrategia. La UI recibe únicamente metadata segura. OAuth state es aleatorio, de un solo uso, con TTL corto, ligado a organización/instalación/actor/provider y PKCE S256; las URLs OAuth solo pueden venir de una definición backend HTTPS.
+
+La clave `CONNECTOR_CREDENTIALS_ENCRYPTION_KEY` es un secreto del servidor de exactamente 32 bytes (hex de 64 caracteres o Base64 equivalente); no existe fallback productivo. `CONNECTOR_CREDENTIALS_KEY_VERSION` acompaña al envelope para una futura rotación controlada. Si la clave maestra se pierde, las credenciales no pueden recuperarse y será necesario reconectar.
+
+Una parte posterior puede agregar un proveedor concreto con adapter validado, health checks, ejecución y UI específica. Cada provider debe justificar sus capacidades, permisos, retención y límites antes de registrarse. El refresh distribuido, ejecución, retries y sincronización quedan para la Parte 3.

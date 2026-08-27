@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
-import { Settings, CreditCard, Palette, Mail, Activity, Users, AlertTriangle, Webhook } from 'lucide-react';
+import { Settings, CreditCard, Palette, Mail, Activity, Users, AlertTriangle, Webhook, Zap } from 'lucide-react';
 import OrgBillingSection from '../../pages/settings/OrgBillingSection';
 import OrgIdentitySection from '../../pages/settings/OrgIdentitySection';
 import OrgDomainSection from '../../pages/settings/OrgDomainSection';
 import EmergencyControlsSection from '../settings/EmergencyControlsSection';
 import OrgWebhooksSection from '../../pages/settings/OrgWebhooksSection';
+import OrganizationAutomationsSection from '../../pages/settings/OrganizationAutomationsSection';
 import { Badge } from '../ui/Badge';
 import { useAuth } from '../../context/AuthContext';
 
@@ -16,7 +17,8 @@ const SECTIONS = [
   { id: 'identity', label: 'Identidad visual', icon: Palette, path: '/settings/identity' },
   { id: 'domain', label: 'Dominios y correos', icon: Mail, path: '/settings/domain' },
   { id: 'emergency', label: 'Seguridad operativa', icon: AlertTriangle, path: '/settings/emergency' },
-  { id: 'integrations', label: 'Integraciones', icon: Webhook, path: '/settings/integrations' }
+  { id: 'integrations', label: 'Integraciones', icon: Webhook, path: '/settings/integrations' },
+  { id: 'automations', label: 'Automatizaciones', icon: Zap, path: '/settings/automations' }
 ];
 
 export default function SaaSSettingsLayout() {
@@ -32,7 +34,8 @@ export default function SaaSSettingsLayout() {
     identity: useRef(null),
     domain: useRef(null),
     emergency: useRef(null),
-    integrations: useRef(null)
+    integrations: useRef(null),
+    automations: useRef(null)
   };
 
 
@@ -44,6 +47,7 @@ export default function SaaSSettingsLayout() {
     else if (location.pathname.includes('domain')) target = 'domain';
     else if (location.pathname.includes('emergency')) target = 'emergency';
     else if (location.pathname.includes('integrations')) target = 'integrations';
+    else if (location.pathname.includes('automations')) target = 'automations';
 
     if (sectionRefs[target]?.current) {
       // Small timeout to allow children to mount
@@ -199,6 +203,12 @@ export default function SaaSSettingsLayout() {
                     <p className="text-sm text-text-secondary mt-1">Pausá acciones concretas de la organización ante una situación excepcional.</p>
                   </div>
                   <EmergencyControlsSection scope="organization" title="Controles de emergencia · Organización" description="Estas acciones afectan las operaciones de toda tu organización." />
+                </section>
+
+                <hr className="border-border/50" />
+
+                <section id="automations" ref={sectionRefs.automations} className="scroll-mt-8">
+                  <OrganizationAutomationsSection />
                 </section>
 
               </div>

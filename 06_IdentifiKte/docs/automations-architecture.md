@@ -157,3 +157,9 @@ Recipient selectors are typed and bounded. `EVENT_ADMINS`, `EVENT_STAFF`, `EVENT
 Every execution remains event-scoped: an organization rule is scheduled with the event that produced the fact. This preserves source-event context for emails, event coordinators, incidents, webhooks and delays. `event.id` conditions on organization rules are validated against the same organization, while specific staff and webhook endpoints are tenant-checked.
 
 Organization-scoped management is Enterprise-only through `ADVANCED_AUTOMATIONS`. Event-scoped rules continue using their existing route and permissions. Event and organization rules that match the same fact execute independently; neither silently overrides or suppresses the other. Downgraded organizations retain their rules, while the worker skips queued organization executions when the capability is no longer available; re-upgrade does not replay missed facts.
+
+## Advanced Automation Builder
+
+Event and organization rules use the same admin builder. The UI presents a vertical `CUANDO / SI / ENTONCES` workflow with trigger and registry metadata, bounded nested condition groups, ordered actions and durable delays, typed recipients, and existing webhook endpoint selection. Organization scope is fixed by its workspace context and may filter `event.id` through the condition tree; rules are never copied into individual events.
+
+Simple event automations remain usable for Pro organizations while advanced groups, delays, multiple steps, webhooks, and organization scope follow the canonical entitlement response. Downgraded advanced rules remain inspectable and are not silently converted or deleted. Execution history keeps source event and safe status information without exposing webhook secrets or technical payloads.

@@ -202,6 +202,7 @@ function AppRoutes() {
           <Route path="domain" element={null} />
           <Route path="emergency" element={null} />
           <Route path="integrations" element={null} />
+          <Route path="automations" element={null} />
         </Route>
         <Route
           path="/superadmin/users"

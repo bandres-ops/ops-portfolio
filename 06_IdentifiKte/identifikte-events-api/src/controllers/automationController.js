@@ -4,6 +4,9 @@ const { tenantStore } = require('../middleware/tenantContext');
 const { listTriggerCatalog, listActionCatalog } = require('../services/automationRegistry');
 const { listConditionCapabilities } = require('../services/automationConditions');
 const { listDelayCapabilities } = require('../services/automationDelays');
+const { listRecipientCatalog } = require('../services/automationRecipients');
+const { listOrganizationAutomationPresets } = require('../services/organizationAutomationPresets');
+const { hasFeature } = require('../services/billing/featureEntitlementService');
 const { listRules, createRule, updateRule, deleteRule, listExecutions } = require('../services/automationService');
 
 const getOrganizationId = (req) => tenantStore.getStore()?.organizationId || req.user?.organizationId || null;
@@ -56,8 +59,32 @@ const getAutomationExecutions = async (req, res, next) => {
 const getOrganizationAutomations = async (req, res, next) => {
   try {
     const organizationId = requireOrganizationContext(req);
-    const rules = await db.withTenantTransaction(organizationId, (client) => listRules({ organizationId, scope: 'ORGANIZATION', client }));
-    res.json({ success: true, data: { rules, triggers: listTriggerCatalog(), actions: listActionCatalog(), conditionCapabilities: listConditionCapabilities(), delayCapabilities: listDelayCapabilities() } });
+    const data = await db.withTenantTransaction(organizationId, async (client) => {
+      const rules = await listRules({ organizationId, scope: 'ORGANIZATION', client });
+      const featureCache = new Map();
+      const featureEnabled = async (feature) => {
+        if (!featureCache.has(feature)) featureCache.set(feature, await hasFeature(organizationId, null, feature, client));
+        return featureCache.get(feature);
+      };
+      return { rules, presets: await listOrganizationAutomationPresets({ hasFeature: featureEnabled }) };
+    });
+    res.json({ success: true, data: { ...data, triggers: listTriggerCatalog(), actions: listActionCatalog(), recipientTypes: listRecipientCatalog(), conditionCapabilities: listConditionCapabilities(), delayCapabilities: listDelayCapabilities() } });
+  } catch (error) { next(error); }
+};
+
+const getOrganizationAutomationMembers = async (req, res, next) => {
+  try {
+    const organizationId = requireOrganizationContext(req);
+    const search = String(req.query.search || '').trim().slice(0, 80);
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 20));
+    const offset = (page - 1) * limit;
+    const pattern = `%${search.replace(/[\\%_]/g, '\\$&')}%`;
+    const data = await db.withTenantTransaction(organizationId, async (client) => {
+      const result = await client.query(`SELECT id, full_name AS "displayName", email, role FROM users WHERE organization_id = $1 AND status = 'active' AND ($2 = '%%' OR full_name ILIKE $2 ESCAPE '\\' OR email ILIKE $2 ESCAPE '\\') ORDER BY full_name ASC NULLS LAST, email ASC LIMIT $3 OFFSET $4`, [organizationId, pattern, limit + 1, offset]);
+      return { items: result.rows.slice(0, limit), hasMore: result.rows.length > limit, page, limit };
+    });
+    res.json({ success: true, data });
   } catch (error) { next(error); }
 };
 
@@ -93,4 +120,4 @@ const getOrganizationAutomationExecutions = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
-module.exports = { getAutomations, postAutomation, patchAutomation, removeAutomation, getAutomationExecutions, getOrganizationAutomations, postOrganizationAutomation, patchOrganizationAutomation, removeOrganizationAutomation, getOrganizationAutomationExecutions };
+module.exports = { getAutomations, postAutomation, patchAutomation, removeAutomation, getAutomationExecutions, getOrganizationAutomations, getOrganizationAutomationMembers, postOrganizationAutomation, patchOrganizationAutomation, removeOrganizationAutomation, getOrganizationAutomationExecutions };

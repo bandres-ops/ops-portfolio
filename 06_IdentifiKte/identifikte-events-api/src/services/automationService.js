@@ -160,9 +160,14 @@ const validateActionReferences = async (client, organizationId, eventId, actions
       if (!endpoint.rows[0]) throw new AppError('El endpoint webhook no pertenece a la organización', 400, 'WEBHOOK_ORGANIZATION_MISMATCH');
     }
     for (const selector of config.recipients || []) {
-      if (selector.type !== 'SPECIFIC_STAFF') continue;
-      const result = await client.query(`SELECT COUNT(*)::int AS count FROM staff WHERE id = ANY($1::uuid[]) AND organization_id = $2 ${eventId ? 'AND event_id = $3' : ''} AND status = 'active'`, eventId ? [selector.staffIds, organizationId, eventId] : [selector.staffIds, organizationId]);
-      if (Number(result.rows[0]?.count || 0) !== selector.staffIds.length) throw new AppError('Uno de los destinatarios staff no pertenece al evento o está inactivo', 400, 'RECIPIENT_EVENT_MISMATCH');
+      if (selector.type === 'SPECIFIC_STAFF') {
+        const result = await client.query(`SELECT COUNT(*)::int AS count FROM staff WHERE id = ANY($1::uuid[]) AND organization_id = $2 ${eventId ? 'AND event_id = $3' : ''} AND status = 'active'`, eventId ? [selector.staffIds, organizationId, eventId] : [selector.staffIds, organizationId]);
+        if (Number(result.rows[0]?.count || 0) !== selector.staffIds.length) throw new AppError('Uno de los destinatarios staff no pertenece al evento o está inactivo', 400, 'RECIPIENT_EVENT_MISMATCH');
+      }
+      if (selector.type === 'SPECIFIC_ORGANIZATION_MEMBERS') {
+        const result = await client.query("SELECT COUNT(*)::int AS count FROM users WHERE id = ANY($1::uuid[]) AND organization_id = $2 AND status = 'active'", [selector.userIds, organizationId]);
+        if (Number(result.rows[0]?.count || 0) !== selector.userIds.length) throw new AppError('Uno de los destinatarios no pertenece a la organización o está inactivo', 400, 'RECIPIENT_ORGANIZATION_MISMATCH');
+      }
     }
   }
 };

@@ -6,6 +6,7 @@ const { hasFeature, createFeatureUnavailableError } = require('./billing/feature
 const EXECUTION_STATUSES = Object.freeze({
   PENDING: 'PENDING', RUNNING: 'RUNNING', SUCCEEDED: 'SUCCEEDED', FAILED: 'FAILED',
   RETRYING: 'RETRYING', SKIPPED: 'SKIPPED', CANCELLED: 'CANCELLED',
+  PARTIALLY_FAILED: 'PARTIALLY_FAILED',
 });
 const DEFAULT_MAX_ATTEMPTS = 4;
 const RETRY_DELAYS_MS = Object.freeze([60 * 1000, 5 * 60 * 1000, 15 * 60 * 1000]);
@@ -36,6 +37,12 @@ const toExecution = (row) => ({
   triggerType: row.trigger_type,
   triggerReference: row.trigger_reference,
   conditionsSnapshot: row.conditions_snapshot || [],
+  correlationId: row.correlation_id || null,
+  causationId: row.causation_id || null,
+  rootOccurrenceId: row.root_occurrence_id || null,
+  automationDepth: row.automation_depth || 0,
+  ruleSnapshot: row.rule_snapshot || {},
+  triggerSnapshot: row.trigger_snapshot || {},
   status: row.status,
   attempt: row.attempt,
   scheduledFor: row.scheduled_for,
@@ -228,17 +235,19 @@ const listExecutions = async ({ organizationId, eventId, ruleId, status, page = 
   return { items: result.rows.map(toExecution), page: safePage, limit: safeLimit };
 };
 
-const scheduleExecution = async ({ organizationId, eventId, ruleId, triggerType, triggerReference, idempotencyKey, scheduledFor = new Date(), client }) => {
+const scheduleExecution = async ({ organizationId, eventId, ruleId, triggerType, triggerReference, idempotencyKey, scheduledFor = new Date(), correlationId = null, causationId = null, rootOccurrenceId = null, automationDepth = 0, client }) => {
   const executor = getExecutor(client);
   const result = await executor.query(
     `INSERT INTO automation_executions
-      (organization_id, event_id, automation_rule_id, trigger_type, trigger_reference, idempotency_key, action_type, action_config_snapshot, conditions_snapshot, status, scheduled_for)
-     SELECT organization_id, event_id, id, trigger_type, $4, $5, action_type, action_config, conditions, 'PENDING', $6
+      (organization_id, event_id, automation_rule_id, trigger_type, trigger_reference, idempotency_key, action_type, action_config_snapshot, conditions_snapshot, correlation_id, causation_id, root_occurrence_id, automation_depth, rule_snapshot, trigger_snapshot, status, scheduled_for)
+     SELECT organization_id, event_id, id, trigger_type, $4, $5, action_type, action_config, conditions, $7, $8, $9, $10,
+            jsonb_build_object('id', id, 'name', name, 'triggerType', trigger_type, 'triggerConfig', trigger_config, 'actionType', action_type, 'actionConfig', action_config, 'conditions', conditions),
+            jsonb_build_object('type', trigger_type, 'reference', $4), 'PENDING', $6
        FROM automation_rules
       WHERE id = $1 AND organization_id = $2 AND event_id = $3 AND enabled = TRUE AND deleted_at IS NULL
      ON CONFLICT (automation_rule_id, idempotency_key) DO NOTHING
      RETURNING *`,
-    [ruleId, organizationId, eventId, triggerReference, idempotencyKey, scheduledFor]
+    [ruleId, organizationId, eventId, triggerReference, idempotencyKey, scheduledFor, correlationId, causationId, rootOccurrenceId, automationDepth]
   );
   if (result.rows[0]) return toExecution(result.rows[0]);
   const existing = await executor.query(
@@ -282,7 +291,7 @@ const failExecution = async (client, execution, error, retryable = true) => {
   const canRetry = retryable && execution.attempt < DEFAULT_MAX_ATTEMPTS;
   const delay = RETRY_DELAYS_MS[Math.min(Math.max(execution.attempt - 1, 0), RETRY_DELAYS_MS.length - 1)] || RETRY_DELAYS_MS.at(-1);
   return executor.query(
-    `UPDATE automation_executions SET status = $2, next_retry_at = $3, completed_at = CASE WHEN $2 = 'FAILED' THEN NOW() ELSE NULL END,
+    `UPDATE automation_executions SET status = CASE WHEN $2 = 'FAILED' AND EXISTS (SELECT 1 FROM automation_action_executions a WHERE a.automation_execution_id = automation_executions.id AND a.status IN ('SUCCEEDED','SKIPPED')) THEN 'PARTIALLY_FAILED' ELSE $2 END, next_retry_at = $3, completed_at = CASE WHEN $2 = 'FAILED' THEN NOW() ELSE NULL END,
         locked_at = NULL, locked_by = NULL, error_code = $4, error_message_safe = $5, updated_at = NOW()
       WHERE id = $1 AND status = 'RUNNING' RETURNING *`,
     [execution.id, canRetry ? EXECUTION_STATUSES.RETRYING : EXECUTION_STATUSES.FAILED, canRetry ? new Date(Date.now() + delay) : null, error?.code || 'AUTOMATION_EXECUTION_FAILED', String(error?.safeMessage || error?.message || 'No se pudo ejecutar la automatización').slice(0, 500)]

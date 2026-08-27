@@ -32,6 +32,10 @@ const safeTriggerReference = (event) => {
     sourceEntityId: event.source_entity_id || null,
     occurredAt: event.occurred_at,
     type: event.type,
+    correlationId: metadata.correlationId || event.id,
+    causationId: metadata.causationId || event.id,
+    rootOccurrenceId: metadata.rootOccurrenceId || event.id,
+    automationDepth: Number(metadata.automationDepth || 0),
   };
   if (event.type === 'CHECKPOINT_REACHED') Object.assign(reference, { checkpointId: event.checkpoint_id || metadata.checkpointId, checkpointName: metadata.checkpointName, staffId: event.actor_staff_id, visitId: metadata.visitId || event.source_entity_id });
   if (event.type.startsWith('STAFF_GPS_')) Object.assign(reference, { staffId: event.actor_staff_id, occurrenceId: metadata.occurrenceId || metadata.lossOccurrenceId, lastLocationAt: metadata.lastLocationAt });
@@ -45,6 +49,8 @@ const safeTriggerReference = (event) => {
 const dispatchOne = async (event) => db.withTenantTransaction(event.organization_id, async (client) => {
   const triggerTypes = OPERATIONAL_TRIGGER_MAP[event.type] || [];
   const executions = [];
+  const triggerReference = safeTriggerReference(event);
+  const parsedReference = parseMetadata(triggerReference);
   for (const triggerType of triggerTypes) {
     const claimed = await client.query(`
       INSERT INTO automation_operational_dispatches (organization_id, event_id, operational_event_id, trigger_type)
@@ -57,9 +63,13 @@ const dispatchOne = async (event) => db.withTenantTransaction(event.organization
       organizationId: event.organization_id,
       eventId: event.event_id,
       triggerType,
-      triggerReference: safeTriggerReference(event),
+      triggerReference,
       idempotencyKey: `operational:${event.id}:${triggerType}`,
       routeProgress: event.type === 'ROUTE_PROGRESS_UPDATED' ? { previousPercent: Number(parseMetadata(event.metadata).previousPercent || 0), currentPercent: Number(parseMetadata(event.metadata).currentPercent || 0) } : null,
+      correlationId: parsedReference.correlationId,
+      causationId: parsedReference.causationId,
+      rootOccurrenceId: parsedReference.rootOccurrenceId,
+      automationDepth: parsedReference.automationDepth,
     }));
   }
   return executions;

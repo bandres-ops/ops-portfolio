@@ -115,7 +115,7 @@ const createIncident = async ({ organizationId, eventId, actorId, idempotencyKey
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
     RETURNING id`, [organizationId, eventId, type, severity, title, description, normalizedIdempotencyKey, latitude, longitude, input.assignedStaffId || null, actorId]);
   const incidentId = inserted.rows[0].id;
-  await writeOperationalEvent(client, { organizationId, eventId, incidentId, type: 'INCIDENT_CREATED', actorId, metadata: { incidentType: type, severity, ...(automationContext ? { origin: automationContext.origin, automationExecutionId: automationContext.automationExecutionId, actionId: automationContext.actionId } : {}) } });
+  await writeOperationalEvent(client, { organizationId, eventId, incidentId, type: 'INCIDENT_CREATED', actorId, metadata: { incidentType: type, severity, ...(automationContext ? { origin: automationContext.origin, automationExecutionId: automationContext.automationExecutionId, actionId: automationContext.actionId, correlationId: automationContext.correlationId, causationId: automationContext.causationId, rootOccurrenceId: automationContext.rootOccurrenceId, automationDepth: automationContext.automationDepth } : {}) } });
   if (input.assignedStaffId) await writeOperationalEvent(client, { organizationId, eventId, incidentId, type: 'INCIDENT_ASSIGNED', actorId, metadata: { assignedStaffId: input.assignedStaffId } });
   const incident = await getIncidentRow(client, organizationId, eventId, incidentId);
   await createIncidentAlert(client, { organizationId, eventId, incident });

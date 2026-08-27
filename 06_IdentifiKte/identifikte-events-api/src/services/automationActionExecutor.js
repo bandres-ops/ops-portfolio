@@ -4,6 +4,7 @@ const { paidRegistration, soldTicket, manualSale, complimentaryRegistration, gro
 const { createIncident } = require('./incidentService');
 
 const skip = (code, reason) => ({ status: 'skipped', code, reason });
+const actionKey = (execution, suffix = '') => `automation:${execution.id}:${execution.action_id || 'action-0'}${suffix ? `:${suffix}` : ''}`;
 const getRegistrationId = (reference) => {
   try {
     const parsed = JSON.parse(reference || '{}');
@@ -29,7 +30,7 @@ const enqueueCommunication = async (client, execution, recipientEmail, payload, 
   client, jobType: EMAIL_JOB_TYPES.AUTOMATION_COMMUNICATION, recipientEmail,
   organizationId: execution.organization_id, payload: { ...payload, recipientEmail },
   correlationId: `automation:${execution.id}`,
-  idempotencyKey: `automation-email:${execution.id}:${String(recipientEmail).trim().toLowerCase()}:${payload.template}:${suffix || ''}`,
+  idempotencyKey: `automation-email:${execution.id}:${execution.action_id && execution.action_id !== 'action-0' ? `${execution.action_id}:` : ''}${String(recipientEmail).trim().toLowerCase()}:${payload.template}:${suffix || ''}`,
 });
 
 const buildSummary = async (client, eventId, organizationId) => {
@@ -89,7 +90,7 @@ const executeCapacityAlert = async (execution) => db.withTenantTransaction(execu
   if (!row || ['cancelled', 'archived', 'finished'].includes(row.status) || Number(row.capacity || 0) <= 0) return skip('EVENT_NOT_ELIGIBLE', 'El evento no tiene capacidad activa para notificar.');
   const content = capacityAlertContent(execution, reference);
   const audience = execution.action_type === 'NOTIFY_ADMINS' ? 'admins' : 'organization';
-  const idempotencyKey = `automation-alert:${execution.id}:${execution.action_type}`;
+  const idempotencyKey = `automation-alert:${execution.id}:${execution.action_id || 'action-0'}`;
   const inserted = await client.query(`
     INSERT INTO internal_alerts
       (organization_id, event_id, automation_execution_id, idempotency_key, source_type, source_id, audience, severity, title, message)
@@ -129,7 +130,7 @@ const executeOperationalAlert = async (execution) => db.withTenantTransaction(ex
     const inserted = await client.query(`
       INSERT INTO internal_alerts (organization_id, event_id, automation_execution_id, idempotency_key, source_type, source_id, audience, severity, title, message)
       VALUES ($1, $2, $3, $4, 'automation_operations', $5, $6, $7, $8, $9)
-      ON CONFLICT (organization_id, idempotency_key) DO NOTHING RETURNING id`, [execution.organization_id, execution.event_id, execution.id, `automation-alert:${execution.id}:${execution.action_type}`, execution.id, audience, content[2], content[0], content[1]]);
+      ON CONFLICT (organization_id, idempotency_key) DO NOTHING RETURNING id`, [execution.organization_id, execution.event_id, execution.id, `automation-alert:${execution.id}:${execution.action_id || 'action-0'}`, execution.id, audience, content[2], content[0], content[1]]);
     return { status: 'queued', alertCreated: Boolean(inserted.rows[0]), audience };
   }
   const staffResult = await client.query(`SELECT full_name FROM staff WHERE id = $1 AND event_id = $2 AND organization_id = $3 AND status = 'active' LIMIT 1`, [reference.staffId, execution.event_id, execution.organization_id]);
@@ -144,7 +145,7 @@ const executeOperationalAlert = async (execution) => db.withTenantTransaction(ex
   const inserted = await client.query(`
     INSERT INTO internal_alerts (organization_id, event_id, automation_execution_id, idempotency_key, source_type, source_id, audience, severity, title, message)
     VALUES ($1, $2, $3, $4, 'automation_operations', $5, $6, $7, $8, $9)
-    ON CONFLICT (organization_id, idempotency_key) DO NOTHING RETURNING id`, [execution.organization_id, execution.event_id, execution.id, `automation-alert:${execution.id}:${execution.action_type}`, execution.id, audience, severity, title, message]);
+    ON CONFLICT (organization_id, idempotency_key) DO NOTHING RETURNING id`, [execution.organization_id, execution.event_id, execution.id, `automation-alert:${execution.id}:${execution.action_id || 'action-0'}`, execution.id, audience, severity, title, message]);
   return { status: 'queued', alertCreated: Boolean(inserted.rows[0]), audience };
 });
 
@@ -173,7 +174,7 @@ const executePaymentAlert = async (execution) => db.withTenantTransaction(execut
     VALUES ($1, $2, $3, $4, 'automation_payments', $5, $6, $7, $8, $9)
     ON CONFLICT (organization_id, idempotency_key) DO NOTHING RETURNING id`, [
     execution.organization_id, execution.event_id, execution.id,
-    `automation-alert:${execution.id}:${execution.action_type}`,
+    `automation-alert:${execution.id}:${execution.action_id || 'action-0'}`,
     reference.paymentEventId || execution.id,
     execution.action_type === 'NOTIFY_ADMINS' ? 'admins' : 'organization',
     isChargeback ? 'CRITICAL' : 'WARNING', title, message,
@@ -256,7 +257,7 @@ const executeCreateIncident = async (execution) => {
     organizationId: execution.organization_id, eventId: execution.event_id, actorId: null,
     idempotencyKey: `automation:${execution.id}:${execution.action_id || 'action-0'}`,
     input: { type: config.type, severity: config.severity, title: config.title, description: config.description || '' },
-    automationContext: { origin: 'AUTOMATION', automationExecutionId: execution.id, actionId: execution.action_id || 'action-0' },
+    automationContext: { origin: 'AUTOMATION', automationExecutionId: execution.id, actionId: execution.action_id || 'action-0', correlationId: execution.correlation_id || execution.correlationId, causationId: execution.id, rootOccurrenceId: execution.root_occurrence_id || execution.rootOccurrenceId, automationDepth: Number(execution.automation_depth ?? execution.automationDepth ?? 0) + 1 },
   }).then((incident) => ({ status: 'queued', incidentId: incident.id }));
 };
 
@@ -285,26 +286,28 @@ const getActions = (execution) => Array.isArray(execution.action_config_snapshot
   ? execution.action_config_snapshot.actions
   : [{ id: 'action-0', type: execution.action_type, config: execution.action_config_snapshot || {} }];
 
-const claimActionExecution = async (execution, action, position) => db.withTenantTransaction(execution.organization_id, async (client) => {
+const claimActionExecution = async (execution, action, position, workerId = 'automation-worker', visibilityTimeoutMs = 15 * 60 * 1000) => db.withTenantTransaction(execution.organization_id, async (client) => {
   const result = await client.query(`INSERT INTO automation_action_executions
-    (organization_id, event_id, automation_execution_id, action_id, position, action_type, status, attempt)
-    VALUES ($1,$2,$3,$4,$5,$6,'RUNNING',1)
-    ON CONFLICT (automation_execution_id, action_id) DO UPDATE SET status = 'RUNNING', attempt = automation_action_executions.attempt + 1, started_at = NOW(), updated_at = NOW()
+    (organization_id, event_id, automation_execution_id, action_id, position, action_type, idempotency_key, status, attempt, locked_at, locked_by)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,'RUNNING',1,NOW(),$8)
+    ON CONFLICT (automation_execution_id, action_id) DO UPDATE
+      SET status = 'RUNNING', attempt = automation_action_executions.attempt + 1, started_at = NOW(), locked_at = NOW(), locked_by = $8, updated_at = NOW()
       WHERE automation_action_executions.status <> 'SUCCEEDED'
-    RETURNING status`, [execution.organization_id, execution.event_id, execution.id, action.id, position, action.type]);
+        AND (automation_action_executions.status <> 'RUNNING' OR automation_action_executions.locked_at IS NULL OR automation_action_executions.locked_at < $9)
+    RETURNING status`, [execution.organization_id, execution.event_id, execution.id, action.id, position, action.type, `automation:${execution.id}:${action.id}`, workerId, new Date(Date.now() - visibilityTimeoutMs)]);
   return result.rows[0]?.status || 'SUCCEEDED';
 });
 
 const finishActionExecution = async (execution, action, status, result, error) => db.withTenantTransaction(execution.organization_id, (client) => client.query(`UPDATE automation_action_executions
-  SET status = $4, result_metadata = $5::jsonb, error_message_safe = $6, completed_at = CASE WHEN $4 IN ('SUCCEEDED','SKIPPED','FAILED_PERMANENT') THEN NOW() ELSE NULL END, updated_at = NOW()
-  WHERE automation_execution_id = $1 AND action_id = $2 AND organization_id = $3`, [execution.id, action.id, execution.organization_id, status, JSON.stringify(result || {}), error ? String(error.safeMessage || error.message || 'No se pudo ejecutar la acción').slice(0, 500) : null]));
+  SET status = $4, result_metadata = $5::jsonb, error_code = $7, error_message_safe = $6, locked_at = NULL, locked_by = NULL, next_retry_at = CASE WHEN $4 = 'FAILED_RETRYABLE' THEN NOW() + INTERVAL '1 minute' ELSE NULL END, completed_at = CASE WHEN $4 IN ('SUCCEEDED','SKIPPED','FAILED_PERMANENT') THEN NOW() ELSE NULL END, updated_at = NOW()
+  WHERE automation_execution_id = $1 AND action_id = $2 AND organization_id = $3`, [execution.id, action.id, execution.organization_id, status, JSON.stringify(result || {}), error ? String(error.safeMessage || error.message || 'No se pudo ejecutar la acción').slice(0, 500) : null, error?.code || null]));
 
 const executeAutomationAction = async (execution) => {
   const actions = getActions(execution);
   const results = [];
   for (const [position, action] of actions.entries()) {
     const actionExecution = { ...execution, action_id: action.id, action_type: action.type, action_config_snapshot: action.config || {} };
-    const claimed = actions.length > 1 ? await claimActionExecution(execution, action, position) : 'RUNNING';
+    const claimed = await claimActionExecution(execution, action, position, execution.locked_by || 'automation-worker');
     if (claimed === 'SUCCEEDED') continue;
     try {
       const result = action.type === 'NOTIFY_COORDINATORS' ? await executeNotifyCoordinators(actionExecution)
@@ -314,7 +317,8 @@ const executeAutomationAction = async (execution) => {
       if (actions.length > 1) await finishActionExecution(execution, action, result?.status === 'skipped' ? 'SKIPPED' : 'SUCCEEDED', result);
       results.push(result);
     } catch (error) {
-      if (actions.length > 1) await finishActionExecution(execution, action, error.retryable === false ? 'FAILED_PERMANENT' : 'FAILED_RETRYABLE', null, error);
+      error.actionId = action.id;
+      await finishActionExecution(execution, action, error.retryable === false ? 'FAILED_PERMANENT' : 'FAILED_RETRYABLE', null, error);
       throw error;
     }
   }

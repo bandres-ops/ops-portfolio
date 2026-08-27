@@ -435,3 +435,21 @@ sin duplicar alertas, incidentes, emails o notificaciones. No se agregaron
 condiciones nuevas, segmentación arbitraria ni acciones que envíen mensajes
 fuera de los destinatarios canónicos. Una regla `incident.created` no puede
 crear incidentes nuevamente, evitando recursión directa.
+
+## Automations V2: execution safety
+
+Cada ejecución conserva snapshots de la regla, del trigger y de sus
+condiciones; editar o deshabilitar una regla no muta una ejecución ya iniciada.
+Las acciones múltiples tienen estado, intento, lease e idempotency key propios,
+por lo que un worker reiniciado puede reanudar solo la acción pendiente y
+mantener las acciones ya exitosas sin repetir sus efectos. Los fallos
+permanentes quedan registrados y los fallos transitorios usan el backoff
+acotado existente; una ejecución puede quedar `PARTIALLY_FAILED` cuando ya
+completó acciones anteriores.
+
+Los eventos operativos transportan `correlationId`, `causationId`,
+`rootOccurrenceId` y profundidad. Una combinación regla/ocurrencia se reclama
+una sola vez y la profundidad máxima es cinco, evitando loops indirectos sin
+bloquear eventos operativos independientes. La deduplicación se mantiene en
+las tablas canónicas de ejecuciones y efectos; no se agregan alertas ni
+reintentos por errores técnicos aislados.

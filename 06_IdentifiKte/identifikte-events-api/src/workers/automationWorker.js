@@ -17,7 +17,7 @@ const processExecution = async (execution, actionExecutor = executeAutomationAct
         [execution.automation_rule_id, execution.organization_id]
       );
       const current = state.rows[0];
-      if (!current || !current.enabled || current.deleted_at || ['cancelled', 'archived'].includes(current.event_status)) {
+      if (!current || current.deleted_at || ['cancelled', 'archived'].includes(current.event_status)) {
         return { skipped: true };
       }
       return { skipped: false };

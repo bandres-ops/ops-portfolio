@@ -3,8 +3,17 @@ const { scheduleExecution } = require('./automationService');
 const { logger } = require('../config/logger');
 const { hasFeature } = require('./billing/featureEntitlementService');
 const { conditionsMatch } = require('./automationConditions');
+const { randomUUID } = require('crypto');
 
-const emitAutomationTriggerInTransaction = async ({ client, organizationId, eventId, triggerType, triggerReference, scheduledFor = new Date(), checkpointId = null, idempotencyKey = null, routeProgress = null }) => {
+const MAX_AUTOMATION_DEPTH = 5;
+
+const emitAutomationTriggerInTransaction = async ({ client, organizationId, eventId, triggerType, triggerReference, scheduledFor = new Date(), checkpointId = null, idempotencyKey = null, routeProgress = null, correlationId = null, causationId = null, rootOccurrenceId = null, automationDepth = 0 }) => {
+    const resolvedCorrelationId = correlationId || randomUUID();
+    const resolvedRootOccurrenceId = rootOccurrenceId || resolvedCorrelationId;
+    if (Number(automationDepth) >= MAX_AUTOMATION_DEPTH) {
+      logger.warn({ organizationId, eventId, triggerType, automationDepth }, 'Automation trigger ignored at maximum depth');
+      return [];
+    }
     if (!await hasFeature(organizationId, eventId, 'AUTOMATIONS', client)) return [];
     if (triggerType === 'CHECKPOINT_REACHED' && !await hasFeature(organizationId, eventId, 'CHECKPOINTS', client)) return [];
     if (triggerType === 'STAFF_GPS_LOST' && !await hasFeature(organizationId, eventId, 'GPS_TRACKING', client)) return [];
@@ -38,6 +47,12 @@ const emitAutomationTriggerInTransaction = async ({ client, organizationId, even
       let referenceContext = {};
       try { referenceContext = JSON.parse(triggerReference || '{}'); } catch { referenceContext = {}; }
       if (!conditionsMatch(rule.conditions || [], referenceContext)) continue;
+      const reentry = await client.query(`
+        INSERT INTO automation_execution_reentries (organization_id, event_id, automation_rule_id, correlation_id)
+        VALUES ($1, $2, $3, $4)
+        ON CONFLICT (organization_id, automation_rule_id, correlation_id) DO NOTHING
+        RETURNING id`, [organizationId, eventId, rule.id, resolvedCorrelationId]);
+      if (!reentry.rows[0]) continue;
       const execution = await scheduleExecution({
         organizationId,
         eventId,
@@ -46,6 +61,10 @@ const emitAutomationTriggerInTransaction = async ({ client, organizationId, even
         triggerReference,
         idempotencyKey: idempotencyKey ? `${idempotencyKey}:${rule.id}` : `${rule.id}:${triggerReference}`,
         scheduledFor,
+        correlationId: resolvedCorrelationId,
+        causationId,
+        rootOccurrenceId: resolvedRootOccurrenceId,
+        automationDepth: Number(automationDepth) || 0,
         client,
       });
       if (execution) executions.push(execution);

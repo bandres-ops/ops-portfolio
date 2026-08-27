@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
-import { Settings, CreditCard, Palette, Mail, Activity, Users, AlertTriangle } from 'lucide-react';
+import { Settings, CreditCard, Palette, Mail, Activity, Users, AlertTriangle, Webhook } from 'lucide-react';
 import OrgBillingSection from '../../pages/settings/OrgBillingSection';
 import OrgIdentitySection from '../../pages/settings/OrgIdentitySection';
 import OrgDomainSection from '../../pages/settings/OrgDomainSection';
 import EmergencyControlsSection from '../settings/EmergencyControlsSection';
+import OrgWebhooksSection from '../../pages/settings/OrgWebhooksSection';
 import { Badge } from '../ui/Badge';
 import { useAuth } from '../../context/AuthContext';
 
@@ -14,7 +15,8 @@ const SECTIONS = [
   { id: 'billing', label: 'Suscripción y pagos', icon: CreditCard, path: '/settings/billing' },
   { id: 'identity', label: 'Identidad visual', icon: Palette, path: '/settings/identity' },
   { id: 'domain', label: 'Dominios y correos', icon: Mail, path: '/settings/domain' },
-  { id: 'emergency', label: 'Seguridad operativa', icon: AlertTriangle, path: '/settings/emergency' }
+  { id: 'emergency', label: 'Seguridad operativa', icon: AlertTriangle, path: '/settings/emergency' },
+  { id: 'integrations', label: 'Integraciones', icon: Webhook, path: '/settings/integrations' }
 ];
 
 export default function SaaSSettingsLayout() {
@@ -29,7 +31,8 @@ export default function SaaSSettingsLayout() {
     billing: useRef(null),
     identity: useRef(null),
     domain: useRef(null),
-    emergency: useRef(null)
+    emergency: useRef(null),
+    integrations: useRef(null)
   };
 
 
@@ -40,6 +43,7 @@ export default function SaaSSettingsLayout() {
     else if (location.pathname.includes('identity')) target = 'identity';
     else if (location.pathname.includes('domain')) target = 'domain';
     else if (location.pathname.includes('emergency')) target = 'emergency';
+    else if (location.pathname.includes('integrations')) target = 'integrations';
 
     if (sectionRefs[target]?.current) {
       // Small timeout to allow children to mount
@@ -178,6 +182,13 @@ export default function SaaSSettingsLayout() {
                     <p className="text-sm text-text-secondary mt-1">Configurá remitentes personalizados y dominios para tu organización.</p>
                   </div>
                   <OrgDomainSection />
+                </section>
+
+                <hr className="border-border/50" />
+
+                <section id="integrations" ref={sectionRefs.integrations} className="scroll-mt-8">
+                  <div className="mb-6"><h2 className="text-2xl font-bold text-text-primary tracking-tight">Integraciones</h2><p className="text-sm text-text-secondary mt-1">Conectá servicios externos con eventos seguros.</p></div>
+                  <OrgWebhooksSection />
                 </section>
 
                 <hr className="border-border/50" />

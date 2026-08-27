@@ -1,0 +1,30 @@
+import React, { useEffect, useState } from 'react';
+import { Copy, Plus, RefreshCw, Webhook } from 'lucide-react';
+import api from '../../services/api';
+import UpgradeCard from '../../components/entitlements/UpgradeCard';
+import { FEATURE_CODES } from '../../services/featureEntitlementService';
+import { useOrganizationFeatureEntitlement } from '../../hooks/useOrganizationFeatureEntitlement';
+import { Button } from '../../components/ui/Button';
+
+const EMPTY_FORM = { name: '', url: '', eventTypes: [] };
+
+export default function OrgWebhooksSection() {
+  const { allowed, status: entitlementStatus } = useOrganizationFeatureEntitlement(FEATURE_CODES.OUTBOUND_WEBHOOKS);
+  const [endpoints, setEndpoints] = useState([]); const [eventTypes, setEventTypes] = useState([]);
+  const [form, setForm] = useState(EMPTY_FORM); const [showForm, setShowForm] = useState(false);
+  const [secretOnce, setSecretOnce] = useState(null); const [loading, setLoading] = useState(false); const [error, setError] = useState('');
+  const enabled = allowed;
+  const load = async () => { setLoading(true); setError(''); try { const [hooks, events] = await Promise.all([api.get('/api/organization/webhooks'), api.get('/api/organization/webhooks/events')]); setEndpoints(hooks.data.data || []); setEventTypes(events.data.data || []); } catch (err) { if (err?.response?.status !== 403) setError('No pudimos cargar los webhooks.'); } finally { setLoading(false); } };
+  useEffect(() => { if (enabled) load(); }, [enabled]);
+  const create = async (event) => { event.preventDefault(); setError(''); try { const response = await api.post('/api/organization/webhooks', form); setEndpoints((current) => [response.data.data, ...current]); setSecretOnce(response.data.data.secretOnce); setForm(EMPTY_FORM); setShowForm(false); } catch (err) { setError(err?.response?.data?.message || 'No pudimos crear el webhook.'); } };
+  if (entitlementStatus === 'loading') return <div className="p-5 text-sm text-text-secondary">Verificando disponibilidad…</div>;
+  if (entitlementStatus === 'error') return <div className="rounded-lg border border-red-400/30 bg-red-400/10 p-4 text-sm text-red-200">No pudimos verificar la disponibilidad de Webhooks. Intentá nuevamente.</div>;
+  if (!enabled) return <UpgradeCard compact icon={Webhook} title="Webhooks salientes" description="Conectá eventos de tu organización con tus sistemas externos. Disponible en Enterprise." />;
+  return <div className="space-y-5">
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold text-text-primary">Webhooks</h2><p className="mt-1 text-sm text-text-secondary">Enviá eventos a tus sistemas externos.</p></div><div className="flex gap-2"><Button variant="secondary" onClick={load} disabled={loading}><RefreshCw size={15} /> Actualizar</Button><Button variant="primary" onClick={() => setShowForm(true)}><Plus size={16} /> Nuevo webhook</Button></div></div>
+    {secretOnce && <div className="rounded-lg border border-amber-400/30 bg-amber-400/10 p-4 text-sm text-amber-100"><p className="font-semibold">Guardá este secret ahora. No volverá a mostrarse.</p><div className="mt-2 flex items-center gap-2"><code className="min-w-0 flex-1 break-all text-xs">{secretOnce}</code><button className="rounded p-2 hover:bg-white/10" onClick={() => navigator.clipboard?.writeText(secretOnce)} title="Copiar"><Copy size={15} /></button></div></div>}
+    {error && <p className="rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-200">{error}</p>}
+    {showForm && <form onSubmit={create} className="space-y-4 rounded-xl border border-border bg-surface p-5"><div className="flex justify-between"><h3 className="font-semibold text-text-primary">Nuevo webhook</h3><button type="button" onClick={() => setShowForm(false)} className="text-text-secondary">Cerrar</button></div><label className="block text-sm text-text-secondary">Nombre<input required maxLength={120} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-text-primary" /></label><label className="block text-sm text-text-secondary">URL HTTPS<input required type="url" placeholder="https://sistema.example/webhooks" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-text-primary" /></label><fieldset><legend className="mb-2 text-sm text-text-secondary">Eventos</legend><div className="grid gap-2 sm:grid-cols-2">{eventTypes.map((item) => <label key={item.type} className="flex gap-2 rounded-lg border border-border p-3 text-sm text-text-primary"><input type="checkbox" checked={form.eventTypes.includes(item.type)} onChange={(e) => setForm({ ...form, eventTypes: e.target.checked ? [...form.eventTypes, item.type] : form.eventTypes.filter((type) => type !== item.type) })} />{item.label}</label>)}</div></fieldset><div className="flex justify-end"><Button type="submit" variant="primary">Crear webhook</Button></div></form>}
+    <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">{endpoints.length === 0 ? <div className="p-8 text-center text-sm text-text-secondary">Todavía no hay endpoints configurados.</div> : endpoints.map((endpoint) => <div key={endpoint.id} className="p-4"><div className="flex items-center gap-2"><Webhook size={16} className="text-brand-primary" /><p className="font-semibold text-text-primary">{endpoint.name}</p><span className="rounded-full bg-emerald-400/10 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-300">{endpoint.enabled ? 'Activo' : 'Pausado'}</span></div><p className="mt-1 truncate text-xs text-text-secondary">{endpoint.url}</p><div className="mt-2 flex flex-wrap gap-1">{endpoint.eventTypes.map((type) => <span key={type} className="rounded bg-white/5 px-2 py-1 text-[11px] text-text-secondary">{type}</span>)}</div></div>)}</div>
+  </div>;
+}

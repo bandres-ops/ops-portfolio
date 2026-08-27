@@ -13,6 +13,7 @@ const { createEmergencyControl, getEmergencyControlState, revokeEmergencyControl
 const { getOrganizationAnalytics } = require('../controllers/organizationAnalyticsController');
 const { validateRequest } = require('../middleware/validateRequest');
 const { emergencyControlValidation, emergencyRevokeValidation } = require('../validation/requestSchemas');
+const { listWebhooks, getWebhook, createWebhook, updateWebhook, getWebhookEvents } = require('../controllers/webhookController');
 
 // All organization settings routes require admin or superadmin role
 router.use(requireAuth);
@@ -20,6 +21,11 @@ router.use(requireAuth);
 router.use(requireRole('admin', 'superadmin', 'owner', 'saas_owner'));
 
 router.get('/feature-entitlements', getFeatureEntitlements);
+router.get('/webhooks/events', checkPlanFeature('OUTBOUND_WEBHOOKS'), getWebhookEvents);
+router.get('/webhooks', checkPlanFeature('OUTBOUND_WEBHOOKS'), listWebhooks);
+router.post('/webhooks', checkPlanFeature('OUTBOUND_WEBHOOKS'), auditAction({ action: 'create_webhook_endpoint', entity: 'webhook_endpoint' }), createWebhook);
+router.get('/webhooks/:webhookId', checkPlanFeature('OUTBOUND_WEBHOOKS'), getWebhook);
+router.patch('/webhooks/:webhookId', checkPlanFeature('OUTBOUND_WEBHOOKS'), auditAction({ action: 'update_webhook_endpoint', entity: 'webhook_endpoint', getEntityId: (req) => req.params.webhookId }), updateWebhook);
 router.get('/reports/analytics', checkPlanFeature('ADVANCED_ANALYTICS'), getOrganizationAnalytics);
 
 router.get('/emergency-controls', getEmergencyControlState);

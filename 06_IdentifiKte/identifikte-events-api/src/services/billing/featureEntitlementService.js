@@ -23,6 +23,7 @@ const FEATURE_CODES = Object.freeze({
   AUTOMATIONS: 'AUTOMATIONS',
   WHITE_LABEL: 'WHITE_LABEL',
   CUSTOM_INTEGRATIONS: 'CUSTOM_INTEGRATIONS',
+  OUTBOUND_WEBHOOKS: 'OUTBOUND_WEBHOOKS',
 });
 
 const FEATURE_NOT_AVAILABLE_CODE = 'FEATURE_NOT_AVAILABLE';
@@ -67,6 +68,7 @@ const FEATURE_LIMIT_KEYS = Object.freeze({
   AUTOMATIONS: ['allows_automations'],
   WHITE_LABEL: ['allows_white_label'],
   CUSTOM_INTEGRATIONS: ['allows_custom_integrations'],
+  OUTBOUND_WEBHOOKS: ['allows_outbound_webhooks'],
 });
 
 const mergePlanLimits = (...limitSets) => limitSets.reduce(

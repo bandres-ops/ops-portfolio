@@ -83,7 +83,8 @@ export default function ConfigurationPage() {
     email_sender: '',
     custom_email_message: '',
     whatsapp_enabled: false,
-    logo_url: ''
+    logo_url: '',
+    branding: { theme: { primary: '#00E887', secondary: '#00BEFF', accent: '#7C3AED' } }
   });
 
   const [saving, setSaving] = useState(false);
@@ -103,7 +104,8 @@ export default function ConfigurationPage() {
           email_sender: ev.settings.email_sender || '',
           custom_email_message: ev.settings.custom_email_message || '',
           whatsapp_enabled: ev.settings.whatsapp_enabled || false,
-          logo_url: ev.settings.logo_url || ''
+          logo_url: ev.settings.logo_url || '',
+          branding: ev.settings.branding || settings.branding
         });
       }
     } catch (err) {
@@ -584,8 +586,28 @@ export default function ConfigurationPage() {
                     </div>
                   </div>
                   
+                  <div className="border-t border-border pt-5">
+                    <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-text-secondary">Colores de marca</p>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      {['primary', 'secondary', 'accent'].map((key) => (
+                        <label key={key} className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
+                          {key === 'primary' ? 'Principal' : key === 'secondary' ? 'Secundario' : 'Acento'}
+                          <div className="mt-1 flex items-center gap-2 rounded-lg border border-border bg-surface p-2">
+                            <input type="color" value={settings.branding?.theme?.[key] || '#00E887'} onChange={(e) => setSettings({ ...settings, branding: { ...(settings.branding || {}), theme: { ...(settings.branding?.theme || {}), [key]: e.target.value.toUpperCase() } } })} className="h-8 w-10 cursor-pointer rounded border-0 bg-transparent p-0" />
+                            <span className="text-xs text-text-primary">{settings.branding?.theme?.[key] || '#00E887'}</span>
+                          </div>
+                        </label>
+                      ))}
+                    </div>
+                    <div className="mt-4 rounded-xl p-4" style={{ backgroundColor: settings.branding?.theme?.primary || '#00E887', color: '#111111' }}>
+                      <p className="text-xs font-semibold uppercase tracking-wider opacity-70">Vista previa</p>
+                      <p className="mt-1 font-semibold">Identidad visual del evento</p>
+                      <button type="button" className="mt-3 rounded-lg px-3 py-2 text-xs font-semibold" style={{ backgroundColor: settings.branding?.theme?.secondary || '#00BEFF', color: '#111111' }}>Acción principal</button>
+                    </div>
+                  </div>
+
                   <div className="flex justify-end pt-4 border-t border-border">
-                    <Button variant="primary" isLoading={saving} onClick={() => saveSettings({ logo_url: settings.logo_url })}>
+                    <Button variant="primary" isLoading={saving} onClick={() => saveSettings({ logo_url: settings.logo_url, branding: settings.branding })}>
                       Guardar identidad
                     </Button>
                   </div>

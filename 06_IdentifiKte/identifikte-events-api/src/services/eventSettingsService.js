@@ -1,5 +1,6 @@
 const eventSettingsRepository = require('../repositories/EventSettingsRepository');
 const { AppError } = require('../middleware/errorHandler');
+const { validateBrandThemeInput } = require('../utils/brandTheme');
 
 const ALLOWED_SETTINGS_KEYS = [
   'capacity',
@@ -10,6 +11,7 @@ const ALLOWED_SETTINGS_KEYS = [
   'allow_offline_payments',
   'logo_url',
   'whatsapp_enabled',
+  'branding',
 ];
 
 const requireEvent = (event) => {
@@ -35,7 +37,7 @@ const normalizeCheckpoints = (checkpoints) => {
 const sanitizeSettings = (settings = {}) => Object.fromEntries(
   ALLOWED_SETTINGS_KEYS
     .filter((key) => settings[key] !== undefined)
-    .map((key) => [key, settings[key]])
+    .map((key) => [key, key === 'branding' ? { ...(settings[key] || {}), ...(settings[key]?.theme !== undefined ? { theme: validateBrandThemeInput(settings[key].theme) } : {}) } : settings[key]])
 );
 
 const getCheckpoints = (db, eventId) =>

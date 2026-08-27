@@ -10,6 +10,7 @@ const {
   verifyDnsChallenge,
 } = require('../services/customDomainService');
 const { invalidateDomainCache } = require('../middleware/domainTenantResolver');
+const { validateBrandThemeInput, resolveBrandTheme } = require('../utils/brandTheme');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const BASIC_BRANDING_FIELDS = Object.freeze(['name', 'slug', 'branding', 'currency']);
@@ -115,6 +116,7 @@ const getBranding = async (req, res, next) => {
       success: true,
       data: {
         ...organization,
+        resolved_branding: resolveBrandTheme(organization.branding?.theme || organization.branding || {}),
         custom_domain_verification: verificationForOrganization(organization),
         custom_domain_verification_token: undefined,
       },
@@ -129,6 +131,11 @@ const updateBranding = async (req, res, next) => {
     const organizationId = resolveOrganizationIdForSettings(req);
     const { name, slug, branding, currency } = req.body;
     const premiumDomainChanges = resolvePremiumDomainChanges(req.body);
+
+    if (branding?.theme !== undefined) {
+      if (!(await hasFeature(organizationId, null, 'ADVANCED_BRANDING'))) throw createFeatureUnavailableError('ADVANCED_BRANDING');
+      branding.theme = validateBrandThemeInput(branding.theme);
+    }
 
     if (slug && !/^[a-z0-9-]+$/.test(slug)) {
       throw new AppError('El slug solo puede contener letras minusculas, numeros y guiones', 400);

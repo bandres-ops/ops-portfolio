@@ -28,10 +28,11 @@ describe('organization automation recipients and presets', () => {
   });
 
   it('reports a heuristic overlap without changing either rule', async () => {
-    const client = { query: async () => ({ rows: [
+    const rows = [
       { id: 'org-1', name: 'Org rule', scope: 'ORGANIZATION', event_id: null, trigger_type: 'incident.created', action_type: 'SEND_EMAIL', execution_plan: [], condition_tree: { type: 'group', children: [] }, enabled: true },
       { id: 'event-1', name: 'Event rule', scope: 'EVENT', event_id: 'event-a', trigger_type: 'incident.created', action_type: 'SEND_EMAIL', execution_plan: [], condition_tree: { type: 'group', children: [] }, enabled: true },
-    ] }) };
+    ];
+    const client = { query: async (sql) => ({ rows: sql.includes("scope = 'ORGANIZATION'") ? [rows[0]] : [rows[1]] }) };
     const warnings = await listOrganizationOverlapWarnings(client, { organizationId: 'org' });
     expect(warnings).toEqual([expect.objectContaining({ ruleId: 'org-1', relatedRuleId: 'event-1', level: 'WARNING' })]);
   });

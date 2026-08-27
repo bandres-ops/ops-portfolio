@@ -184,3 +184,11 @@ Simple event automations remain usable for Pro organizations while advanced grou
 Organization rules reuse the same recipient resolver at execution time. In addition to event-relative audiences, email and internal notification actions can target organization owners, organization administrators, or a bounded list of active organization members. Member IDs are validated against the organization when the rule is saved, and the current email is resolved when it runs; membership removal and email changes therefore take effect without rewriting automation rules. Custom emails remain supported only where the action permits them, with CR/LF-safe validation, case-insensitive deduplication, and the existing direct-recipient and fan-out limits.
 
 The organization automation workspace exposes a paginated, tenant-scoped member search and a static set of supported presets. Presets are drafts only: they never execute or persist until the normal rule validator accepts the edited trigger, conditions, actions, recipients, and entitlements. Preset availability is filtered by the canonical trigger/action registry and feature resolver; vehicle and GPS presets are not offered without their required capabilities. There is no organization contact entity or second recipient engine.
+
+## Organization automation hardening
+
+Organization rules are bounded at save time without truncation: the default limit is 100 active rules per organization and 50 distinct `event.id` values per rule. These limits are centralized and can be adjusted through `MAX_ORGANIZATION_AUTOMATION_RULES` and `MAX_ORGANIZATION_AUTOMATION_EVENT_IDS` when deployment policy requires it.
+
+Overlap detection is advisory only. It is scoped to the tenant and active rules with matching trigger types, so it does not scan unrelated tenants or the full automation catalog. It never merges, disables, reprioritizes, or executes rules. Existing execution fan-out and recipient limits remain the final runtime safety boundary.
+
+Entitlements continue to be enforced both when a rule is saved and when an execution is dispatched. A downgrade preserves configuration and history but skips newly ineligible organization executions; a later upgrade does not replay missed facts. No historical migrations or operational data are rewritten by these protections.

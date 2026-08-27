@@ -15,9 +15,12 @@ const actionTypes = (rule) => {
 };
 
 const listOrganizationOverlapWarnings = async (client, { organizationId, ruleId = null }) => {
-  const rulesResult = await client.query(`SELECT id, name, scope, event_id, trigger_type, action_type, execution_plan, condition_tree, enabled FROM automation_rules WHERE organization_id = $1 AND deleted_at IS NULL`, [organizationId]);
-  const rules = rulesResult.rows;
-  const organizationRules = rules.filter((rule) => rule.id === ruleId || (!ruleId && true));
+  const organizationResult = await client.query(`SELECT id, name, scope, event_id, trigger_type, action_type, execution_plan, condition_tree, enabled FROM automation_rules WHERE organization_id = $1 AND scope = 'ORGANIZATION' AND deleted_at IS NULL`, [organizationId]);
+  const organizationRules = organizationResult.rows.filter((rule) => !ruleId || rule.id === ruleId);
+  const triggerTypes = [...new Set(organizationRules.map((rule) => rule.trigger_type).filter(Boolean))];
+  if (!triggerTypes.length) return [];
+  const eventResult = await client.query(`SELECT id, name, scope, event_id, trigger_type, action_type, execution_plan, condition_tree, enabled FROM automation_rules WHERE organization_id = $1 AND scope = 'EVENT' AND deleted_at IS NULL AND trigger_type = ANY($2::text[])`, [organizationId, triggerTypes]);
+  const rules = [...organizationResult.rows, ...eventResult.rows];
   const selected = ruleId ? organizationRules.filter((rule) => rule.id === ruleId) : organizationRules;
   const warnings = [];
   for (const orgRule of selected.filter((rule) => rule.scope === 'ORGANIZATION' || rule.event_id == null)) {

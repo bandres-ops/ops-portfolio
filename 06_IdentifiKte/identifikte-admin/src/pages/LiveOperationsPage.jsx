@@ -13,6 +13,7 @@ import { Input } from '../components/ui/Input';
 import { FeatureGate } from '../components/entitlements/FeatureGate';
 import { FEATURE_CODES } from '../services/featureEntitlementService';
 import OperationalMapPage from './OperationalMapPage';
+import { CheckpointsContent } from './CheckpointsPage';
 import { createEventSocket } from '../services/socket';
 import { OperationalTimeline } from '../components/operations/OperationalTimeline';
 import { AlertCenter } from '../components/operations/AlertCenter';
@@ -206,7 +207,7 @@ export default function LiveOperationsPage() {
   const activeView = location.pathname.slice(basePath.length).replace(/^\/+|\/+$/g, '') || 'overview';
   const validViews = ['overview', 'map', 'staff', 'checkpoints', 'incidents', 'alerts', 'routes', 'vehicles', 'activity'];
   const needsIncidents = activeView === 'incidents' || activeView === 'map';
-  const needsRoutes = ['map', 'staff', 'checkpoints', 'routes'].includes(activeView);
+  const needsRoutes = ['map', 'staff', 'routes'].includes(activeView);
   const vehicleEntitlement = useFeatureEntitlement(eventId, FEATURE_CODES.VEHICLE_TRACKING);
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -392,7 +393,7 @@ export default function LiveOperationsPage() {
     if (activeView === 'overview') return renderOverview();
     if (activeView === 'map') return <section className="h-[calc(100dvh-230px)] min-h-[520px] overflow-hidden rounded-2xl border border-border bg-surface shadow-sm"><FeatureGate eventId={eventId} feature={FEATURE_CODES.LIVE_MAP} title="Mapa en vivo" description="Visualizá la operación geográfica del evento." icon={Map} inline><OperationalMapPage embedded navigatorMode="none" incidents={incidents} routes={routes} selectedRouteId={selectedRouteId} onRouteSelect={(route) => navigate(`${basePath}/map?route=${route.id}`)} onIncidentSelect={openIncidentDetail} /></FeatureGate></section>;
     if (activeView === 'staff') return <OperationsStaffView eventId={eventId} refreshKey={staffRefreshKey} routes={routes} />;
-    if (activeView === 'checkpoints') return <FeatureGate eventId={eventId} feature={FEATURE_CODES.CHECKPOINTS} title="Checkpoints" description="Gestioná los puntos de control del evento." icon={MapPin} inline><section className="h-[calc(100dvh-230px)] min-h-[560px] overflow-hidden"><OperationalMapPage embedded navigatorMode="checkpoints" routes={routes} /></section></FeatureGate>;
+    if (activeView === 'checkpoints') return <FeatureGate eventId={eventId} feature={FEATURE_CODES.CHECKPOINTS} title="Checkpoints" description="Gestioná los puntos de control del evento." icon={MapPin} inline><CheckpointsContent eventId={eventId} embedded /></FeatureGate>;
     if (activeView === 'incidents') return <IncidentPanel incidents={incidents} summary={incidentSummary} filters={incidentFilters} onFiltersChange={(change) => setIncidentFilters((current) => ({ ...current, ...change }))} onCreate={openIncidentCreator} onOpen={openIncidentDetail} loading={incidentsLoading} />;
     if (activeView === 'alerts') return <AlertCenter eventId={eventId} summary={alerts} refreshKey={alertRefreshKey} onOpenEntity={(alert) => alert.entityRef?.type === 'incident' && openIncidentDetail({ id: alert.entityRef.id })} />;
     if (activeView === 'routes') return <RoutePanel routes={routes} checkpoints={routeCheckpoints} onCreate={() => { setRouteError(''); setRouteCreatorOpen(true); }} onSelect={(route) => navigate(`${basePath}/map?route=${route.id}`)} onCommand={commandRoute} />;

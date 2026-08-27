@@ -18,7 +18,7 @@ import { hasPermission } from '../utils/access';
 
 const emptyForm = { id: '', name: '', description: '', lat: '', lng: '', radius: '50' };
 
-function CheckpointsContent({ eventId }) {
+export function CheckpointsContent({ eventId, embedded = false }) {
   const { user } = useAuth();
   const toast = useToast();
   const canUpdate = hasPermission(user?.permissions, 'location.update');
@@ -77,7 +77,7 @@ function CheckpointsContent({ eventId }) {
     await save(checkpoints.filter((checkpoint) => checkpoint.id !== id));
   };
 
-  return <div className="flex h-screen bg-background relative page-transition-enter overflow-hidden"><Sidebar eventId={eventId} /><main className="flex-1 min-w-0 overflow-y-auto p-5 md:p-8 relative z-10 custom-scrollbar">
+  return <div className={embedded ? '' : 'flex h-screen bg-background relative page-transition-enter overflow-hidden'}>{!embedded && <Sidebar eventId={eventId} />}<main className={embedded ? '' : 'flex-1 min-w-0 overflow-y-auto p-5 md:p-8 relative z-10 custom-scrollbar'}>
     <PageHeader badge="PRO" title="Checkpoints" subtitle="Administrá los puntos de control geográficos de este evento." actions={canUpdate ? <Button variant="primary" onClick={() => setEditor({ ...emptyForm })} leftIcon={<Plus size={16} />}>Nuevo checkpoint</Button> : null} />
     <PageErrorBanner message={error} onRetry={() => void load()} className="mb-6" />
     {loading ? <div className="flex min-h-64 items-center justify-center"><PageLoader text="Cargando checkpoints..." /></div> : checkpoints.length === 0 ? <EmptyState icon={Flag} title="Sin checkpoints" message={canUpdate ? 'Creá el primer punto de control para este evento.' : 'Este evento todavía no tiene checkpoints configurados.'} compact /> : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{checkpoints.map((checkpoint) => <article key={checkpoint.id} className="rounded-xl border border-border bg-surface p-5"><div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-start gap-3"><div className="rounded-lg bg-brand-primary/10 p-2 text-brand-primary"><Flag size={18} /></div><div className="min-w-0"><h2 className="truncate font-semibold text-text-primary">{checkpoint.name}</h2><p className="mt-1 text-sm text-text-secondary">{checkpoint.description || 'Sin descripción'}</p></div></div>{canUpdate && <div className="flex shrink-0 gap-1"><button type="button" aria-label={`Editar ${checkpoint.name}`} className="rounded-lg p-2 text-text-muted hover:bg-surface-hover hover:text-text-primary" onClick={() => setEditor({ ...checkpoint, lat: String(checkpoint.lat), lng: String(checkpoint.lng), radius: String(checkpoint.radius) })}><Edit3 size={16} /></button><button type="button" aria-label={`Eliminar ${checkpoint.name}`} className="rounded-lg p-2 text-text-muted hover:bg-semantic-error/10 hover:text-danger" onClick={() => void remove(checkpoint.id)}><Trash2 size={16} /></button></div>}</div><div className="mt-5 flex items-center gap-2 border-t border-border-subtle pt-4 text-xs text-text-secondary"><MapPin size={14} className="text-brand-primary" /><span>{checkpoint.lat}, {checkpoint.lng}</span><span className="ml-auto font-semibold">Radio {checkpoint.radius} m</span></div></article>)}</div>}

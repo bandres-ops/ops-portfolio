@@ -14,6 +14,8 @@ vi.mock('../../components/operations/AlertCenter', () => ({ AlertCenter: () => <
 vi.mock('../../components/operations/OperationalTimeline', () => ({ OperationalTimeline: () => <section>Actividad operacional completa</section> }));
 vi.mock('../OperationalMapPage', () => ({ default: ({ navigatorMode }) => <div data-testid="operational-map">Mapa {navigatorMode}</div> }));
 vi.mock('../../services/socket', () => ({ createEventSocket: () => ({ on: vi.fn(), disconnect: vi.fn() }) }));
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { permissions: { 'location.update': false } } }) }));
+vi.mock('../../context/ToastContext', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }));
 
 const overview = {
   event: { id: 'event-1', name: '52.ª Peregrinación Juvenil a Luján', location: { name: 'Basílica de Luján', city: 'Luján' }, status: 'active', start_date: '2026-10-03T13:00:00.000Z' },
@@ -57,6 +59,13 @@ describe('LiveOperationsPage module navigation', () => {
   it('supports a direct map URL and mounts the map only there', async () => {
     renderRoute('/event/event-1/operations/map');
     expect(await screen.findByTestId('operational-map')).toHaveTextContent('Mapa none');
+    expect(screen.getAllByTestId('global-sidebar')).toHaveLength(1);
+  });
+
+  it('keeps checkpoint management in its own view without mounting a second map', async () => {
+    renderRoute('/event/event-1/operations/checkpoints');
+    expect(await screen.findByText('Sin checkpoints')).toBeInTheDocument();
+    expect(screen.queryByTestId('operational-map')).not.toBeInTheDocument();
     expect(screen.getAllByTestId('global-sidebar')).toHaveLength(1);
   });
 

@@ -3,7 +3,8 @@ const { AppError } = require('../middleware/errorHandler');
 const {
   normalizeRegistrationFormSchema,
 } = require('../services/registrationFormSchema');
-const { hasFeatureFromLimits, createFeatureUnavailableError } = require('../services/billing/featureEntitlementService');
+const { hasFeature, hasFeatureFromLimits, createFeatureUnavailableError } = require('../services/billing/featureEntitlementService');
+const { resolveEffectiveBranding } = require('../services/brandingResolver');
 
 const getSchemaFields = (schema) => (schema?.sections || []).flatMap((section) => section.fields || []);
 
@@ -36,7 +37,7 @@ const getEventRegistrationFormSchema = async (req, res, next) => {
   try {
     const { eventId } = req.params;
     const result = await db.query(
-      `SELECT e.id, e.slug, e.name, e.settings, e.registration_form_schema, e.registration_mode,
+      `SELECT e.id, e.organization_id, e.slug, e.name, e.settings, e.registration_form_schema, e.registration_mode,
               o.name as organization_name, o.branding as organization_branding
        FROM events e
        LEFT JOIN organizations o ON e.organization_id = o.id
@@ -61,6 +62,7 @@ const getEventRegistrationFormSchema = async (req, res, next) => {
         registrationMode: row.registration_mode || 'custom',
         organizationName: row.organization_name,
         organizationBranding: row.organization_branding || {},
+        branding: resolveEffectiveBranding({ organization: { name: row.organization_name, branding: row.organization_branding || {} }, event: row, capabilities: { whiteLabel: await hasFeature(row.organization_id, row.id, 'WHITE_LABEL') } }),
       },
     });
   } catch (err) {

@@ -6,6 +6,7 @@ const { resolveEventBillingContext } = require('../services/billing/planResoluti
 const { hasFeature } = require('../services/billing/featureEntitlementService');
 const { CLASSIFICATIONS, createStoredFile } = require('../services/storedFileService');
 const { runWithTenantContext } = require('../middleware/tenantContext');
+const { resolveEffectiveBranding } = require('../services/brandingResolver');
 
 const mapPublicEvent = (event) => {
   const capacity = Number(event.capacity || 0);
@@ -88,6 +89,7 @@ const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
     branding: row.org_branding || {},
     currency: row.org_currency || 'ARS'
   };
+  mappedEvent.branding = resolveEffectiveBranding({ organization: { name: row.org_name, branding: row.org_branding || {} }, event: row, capabilities: { whiteLabel: await hasFeature(row.organization_id, row.id, 'WHITE_LABEL') } });
   
   return mappedEvent;
 };

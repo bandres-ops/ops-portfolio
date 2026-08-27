@@ -3,10 +3,11 @@ const { AppError } = require('../middleware/errorHandler');
 const { validateRuleDefinition } = require('./automationValidation');
 const { hasFeature, createFeatureUnavailableError } = require('./billing/featureEntitlementService');
 const { normalizeConditionTree, flattenPredicates } = require('./automationConditions');
+const { resumeAtForDelay } = require('./automationDelays');
 
 const EXECUTION_STATUSES = Object.freeze({
   PENDING: 'PENDING', RUNNING: 'RUNNING', SUCCEEDED: 'SUCCEEDED', FAILED: 'FAILED',
-  RETRYING: 'RETRYING', SKIPPED: 'SKIPPED', CANCELLED: 'CANCELLED',
+  RETRYING: 'RETRYING', WAITING: 'WAITING', SKIPPED: 'SKIPPED', CANCELLED: 'CANCELLED',
   PARTIALLY_FAILED: 'PARTIALLY_FAILED',
 });
 const DEFAULT_MAX_ATTEMPTS = 4;
@@ -23,6 +24,7 @@ const toRule = (row) => ({
   conditions: row.conditions || [],
   conditionTree: row.condition_tree || { type: 'group', operator: 'AND', children: row.conditions || [] },
   conditionSchemaVersion: row.condition_schema_version || (row.condition_tree ? 2 : 1),
+  executionPlan: row.execution_plan || [{ id: 'action-0', type: 'ACTION', action: { id: 'action-0', type: row.action_type, config: row.action_config || {} } }],
   actionType: row.action_type,
   actionConfig: row.action_config || {},
   actions: Array.isArray(row.action_config?.actions) ? row.action_config.actions : [{ id: 'action-0', type: row.action_type, config: row.action_config || {} }],
@@ -42,6 +44,10 @@ const toExecution = (row) => ({
   conditionsSnapshot: row.conditions_snapshot || [],
   conditionTreeSnapshot: row.condition_tree_snapshot || null,
   conditionSchemaVersion: row.condition_schema_version || 1,
+  executionPlan: row.execution_plan_snapshot || null,
+  currentStep: row.current_step || 0,
+  resumeAt: row.resume_at || null,
+  eventStartSnapshot: row.event_start_snapshot || null,
   correlationId: row.correlation_id || null,
   causationId: row.causation_id || null,
   rootOccurrenceId: row.root_occurrence_id || null,
@@ -148,16 +154,16 @@ const createRule = async ({ organizationId, eventId, createdBy, input, client })
   const name = String(input?.name || '').trim();
   if (!name || name.length > 160) throw new AppError('El nombre de la automatización no es válido', 400, 'VALIDATION_ERROR');
   const validated = validateRuleDefinition(input || {});
-  if (validated.advancedConditions && !await hasFeature(organizationId, eventId, 'ADVANCED_AUTOMATIONS', executor)) throw createFeatureUnavailableError('ADVANCED_AUTOMATIONS');
+  if ((validated.advancedConditions || validated.hasDelays) && !await hasFeature(organizationId, eventId, 'ADVANCED_AUTOMATIONS', executor)) throw createFeatureUnavailableError('ADVANCED_AUTOMATIONS');
   await validateCapacityRuleEvent(executor, eventId, validated.trigger.code, validated.triggerConfig);
   await validateOperationsRuleEvent(executor, organizationId, eventId, validated.trigger.code, validated.triggerConfig, Boolean(input?.enabled));
   await validateConditionReferences(executor, organizationId, eventId, validated.conditionTree);
   const result = await executor.query(
     `INSERT INTO automation_rules
-      (organization_id, event_id, name, trigger_type, trigger_config, action_type, action_config, conditions, condition_tree, condition_schema_version, enabled, created_by)
-     VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7::jsonb, $8::jsonb, $9::jsonb, 2, FALSE, $10)
+      (organization_id, event_id, name, trigger_type, trigger_config, action_type, action_config, conditions, condition_tree, condition_schema_version, execution_plan, enabled, created_by)
+     VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7::jsonb, $8::jsonb, $9::jsonb, 2, $10::jsonb, FALSE, $11)
      RETURNING *`,
-    [organizationId, eventId, name, validated.trigger.code, JSON.stringify(validated.triggerConfig), validated.action.code, JSON.stringify(validated.actionConfig), JSON.stringify(validated.conditions), JSON.stringify(validated.conditionTree), createdBy]
+    [organizationId, eventId, name, validated.trigger.code, JSON.stringify(validated.triggerConfig), validated.action.code, JSON.stringify(validated.actionConfig), JSON.stringify(validated.conditions), JSON.stringify(validated.conditionTree), JSON.stringify(validated.executionPlan), createdBy]
   );
   return toRule(result.rows[0]);
 };
@@ -179,11 +185,14 @@ const updateRule = async ({ organizationId, eventId, ruleId, input, client }) =>
     actions: input?.actions === undefined ? (Array.isArray(row.action_config?.actions) ? row.action_config.actions : undefined) : input.actions,
     conditions: input?.conditions === undefined && input?.conditionTree === undefined ? (row.conditions || []) : input.conditions,
     conditionTree: input?.conditionTree === undefined ? (row.condition_tree || undefined) : input.conditionTree,
+    steps: input?.steps === undefined
+      ? (input?.actions === undefined && input?.actionType === undefined && input?.actionConfig === undefined ? (row.execution_plan || undefined) : undefined)
+      : input.steps,
   };
   if (!merged.name || merged.name.length > 160) throw new AppError('El nombre de la automatización no es válido', 400, 'VALIDATION_ERROR');
   const enabled = input?.enabled === undefined ? row.enabled : Boolean(input.enabled);
   const validated = validateRuleDefinition(merged);
-  if (validated.advancedConditions && !await hasFeature(organizationId, eventId, 'ADVANCED_AUTOMATIONS', executor)) throw createFeatureUnavailableError('ADVANCED_AUTOMATIONS');
+  if ((validated.advancedConditions || validated.hasDelays) && !await hasFeature(organizationId, eventId, 'ADVANCED_AUTOMATIONS', executor)) throw createFeatureUnavailableError('ADVANCED_AUTOMATIONS');
   await validateCapacityRuleEvent(executor, eventId, validated.trigger.code, validated.triggerConfig);
   await validateOperationsRuleEvent(executor, organizationId, eventId, validated.trigger.code, validated.triggerConfig, enabled);
   await validateConditionReferences(executor, organizationId, eventId, validated.conditionTree);
@@ -202,16 +211,16 @@ const updateRule = async ({ organizationId, eventId, ruleId, input, client }) =>
     `UPDATE automation_rules
         SET name = $4, trigger_type = $5, trigger_config = $6::jsonb,
             action_type = $7, action_config = $8::jsonb, conditions = $10::jsonb,
-            condition_tree = $11::jsonb, condition_schema_version = 2, enabled = $9,
+            condition_tree = $11::jsonb, condition_schema_version = 2, execution_plan = $12::jsonb, enabled = $9,
             updated_at = NOW()
       WHERE id = $1 AND organization_id = $2 AND event_id = $3 AND deleted_at IS NULL
       RETURNING *`,
-    [ruleId, organizationId, eventId, merged.name, validated.trigger.code, JSON.stringify(validated.triggerConfig), validated.action.code, JSON.stringify(validated.actionConfig), enabled, JSON.stringify(validated.conditions), JSON.stringify(validated.conditionTree)]
+    [ruleId, organizationId, eventId, merged.name, validated.trigger.code, JSON.stringify(validated.triggerConfig), validated.action.code, JSON.stringify(validated.actionConfig), enabled, JSON.stringify(validated.conditions), JSON.stringify(validated.conditionTree), JSON.stringify(validated.executionPlan)]
   );
   if (!enabled) {
     await executor.query(
       `UPDATE automation_executions SET status = 'SKIPPED', completed_at = NOW(), updated_at = NOW()
-       WHERE automation_rule_id = $1 AND status IN ('PENDING', 'RETRYING')`,
+      WHERE automation_rule_id = $1 AND status IN ('PENDING', 'RETRYING', 'WAITING')`,
       [ruleId]
     );
   }
@@ -228,7 +237,7 @@ const deleteRule = async ({ organizationId, eventId, ruleId, client }) => {
   if (!result.rows[0]) throw new AppError('Automatización no encontrada', 404, 'NOT_FOUND');
   await executor.query(
     `UPDATE automation_executions SET status = 'SKIPPED', completed_at = NOW(), updated_at = NOW()
-     WHERE automation_rule_id = $1 AND status IN ('PENDING', 'RETRYING')`,
+     WHERE automation_rule_id = $1 AND status IN ('PENDING', 'RETRYING', 'WAITING')`,
     [ruleId]
   );
 };
@@ -254,11 +263,12 @@ const scheduleExecution = async ({ organizationId, eventId, ruleId, triggerType,
   const executor = getExecutor(client);
   const result = await executor.query(
     `INSERT INTO automation_executions
-      (organization_id, event_id, automation_rule_id, trigger_type, trigger_reference, idempotency_key, action_type, action_config_snapshot, conditions_snapshot, condition_tree_snapshot, condition_schema_version, correlation_id, causation_id, root_occurrence_id, automation_depth, rule_snapshot, trigger_snapshot, status, scheduled_for)
-     SELECT organization_id, event_id, id, trigger_type, $4, $5, action_type, action_config, conditions, condition_tree, condition_schema_version, $7, $8, $9, $10,
-            jsonb_build_object('id', id, 'name', name, 'triggerType', trigger_type, 'triggerConfig', trigger_config, 'actionType', action_type, 'actionConfig', action_config, 'conditions', conditions, 'conditionTree', condition_tree),
+      (organization_id, event_id, automation_rule_id, trigger_type, trigger_reference, idempotency_key, action_type, action_config_snapshot, conditions_snapshot, condition_tree_snapshot, condition_schema_version, execution_plan_snapshot, current_step, resume_at, event_start_snapshot, correlation_id, causation_id, root_occurrence_id, automation_depth, rule_snapshot, trigger_snapshot, status, scheduled_for)
+     SELECT organization_id, event_id, id, trigger_type, $4, $5, action_type, action_config, conditions, condition_tree, condition_schema_version, execution_plan, 0, NULL, e.start_date, $7, $8, $9, $10,
+            jsonb_build_object('id', id, 'name', name, 'triggerType', trigger_type, 'triggerConfig', trigger_config, 'actionType', action_type, 'actionConfig', action_config, 'conditions', conditions, 'conditionTree', condition_tree, 'executionPlan', execution_plan),
             jsonb_build_object('type', trigger_type, 'reference', $4), 'PENDING', $6
        FROM automation_rules
+       JOIN events_base e ON e.id = automation_rules.event_id AND e.organization_id = automation_rules.organization_id
       WHERE id = $1 AND organization_id = $2 AND event_id = $3 AND enabled = TRUE AND deleted_at IS NULL
      ON CONFLICT (automation_rule_id, idempotency_key) DO NOTHING
      RETURNING *`,
@@ -280,9 +290,10 @@ const claimExecutions = async ({ client, limit = 10, workerId = 'automation-work
        SELECT id FROM automation_executions
         WHERE attempt < $1 AND (
           (status IN ('PENDING', 'RETRYING') AND COALESCE(next_retry_at, scheduled_for) <= NOW())
+          OR (status = 'WAITING' AND resume_at <= NOW())
           OR (status = 'RUNNING' AND locked_at < $2)
         )
-        ORDER BY COALESCE(next_retry_at, scheduled_for) ASC, created_at ASC
+        ORDER BY COALESCE(next_retry_at, resume_at, scheduled_for) ASC, created_at ASC
         LIMIT $3 FOR UPDATE SKIP LOCKED
      )
      UPDATE automation_executions e
@@ -301,6 +312,35 @@ const completeExecution = async (client, executionId) => {
   );
 };
 
+const appendExecutionHistory = (history, entry) => [...(Array.isArray(history) ? history : []), { ...entry, at: new Date().toISOString() }].slice(-50);
+
+const advanceExecutionStep = async (client, execution, plan, currentStep, eventStartSnapshot) => {
+  const nextIndex = currentStep + 1;
+  const nextStep = plan[nextIndex];
+  if (!nextStep) return completeExecution(client, execution.id);
+  if (nextStep.type === 'DELAY') {
+    const resumeAt = resumeAtForDelay({ delay: nextStep.delay, eventStart: eventStartSnapshot });
+    if (resumeAt.getTime() <= Date.now()) {
+      return client.query(`UPDATE automation_executions SET status = 'RUNNING', current_step = $2, resume_at = NULL, scheduled_for = NOW(), updated_at = NOW() WHERE id = $1 AND status = 'RUNNING' RETURNING *`, [execution.id, nextIndex + 1]);
+    }
+    return client.query(`UPDATE automation_executions SET status = 'WAITING', current_step = $2, resume_at = $3, scheduled_for = $3, locked_at = NULL, locked_by = NULL, updated_at = NOW() WHERE id = $1 AND status = 'RUNNING' RETURNING *`, [execution.id, nextIndex, resumeAt]);
+  }
+  return client.query(`UPDATE automation_executions SET status = 'PENDING', current_step = $2, resume_at = NULL, scheduled_for = NOW(), locked_at = NULL, locked_by = NULL, updated_at = NOW() WHERE id = $1 AND status = 'RUNNING' RETURNING *`, [execution.id, nextIndex]);
+};
+
+const resumeWaitingExecution = async ({ client, execution }) => {
+  const plan = Array.isArray(execution.execution_plan_snapshot) ? execution.execution_plan_snapshot : null;
+  if (!plan) return null;
+  const step = plan[Number(execution.current_step || 0)];
+  if (!step || step.type !== 'DELAY') return null;
+  return advanceExecutionStep(client, execution, plan, Number(execution.current_step || 0), execution.event_start_snapshot);
+};
+
+const waitExecution = async ({ client, execution, resumeAt }) => client.query(
+  `UPDATE automation_executions SET status = 'WAITING', resume_at = $2, scheduled_for = $2, locked_at = NULL, locked_by = NULL, updated_at = NOW() WHERE id = $1 AND status = 'RUNNING' RETURNING *`,
+  [execution.id, resumeAt]
+);
+
 const failExecution = async (client, execution, error, retryable = true) => {
   const executor = getExecutor(client);
   const canRetry = retryable && execution.attempt < DEFAULT_MAX_ATTEMPTS;
@@ -313,4 +353,4 @@ const failExecution = async (client, execution, error, retryable = true) => {
   );
 };
 
-module.exports = { EXECUTION_STATUSES, DEFAULT_MAX_ATTEMPTS, RETRY_DELAYS_MS, toRule, toExecution, listRules, createRule, updateRule, deleteRule, listExecutions, scheduleExecution, claimExecutions, completeExecution, failExecution };
+module.exports = { EXECUTION_STATUSES, DEFAULT_MAX_ATTEMPTS, RETRY_DELAYS_MS, toRule, toExecution, listRules, createRule, updateRule, deleteRule, listExecutions, scheduleExecution, claimExecutions, completeExecution, failExecution, advanceExecutionStep, resumeWaitingExecution, waitExecution, appendExecutionHistory };

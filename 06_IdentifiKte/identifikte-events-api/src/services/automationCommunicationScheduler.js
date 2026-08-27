@@ -61,11 +61,11 @@ const scheduleCommunicationAutomations = async () => {
       const queries = [
         `
           INSERT INTO automation_executions
-            (organization_id, event_id, automation_rule_id, trigger_type, trigger_reference, idempotency_key, action_type, action_config_snapshot, status, scheduled_for)
+            (organization_id, event_id, automation_rule_id, trigger_type, trigger_reference, idempotency_key, action_type, action_config_snapshot, conditions_snapshot, condition_tree_snapshot, condition_schema_version, execution_plan_snapshot, event_start_snapshot, status, scheduled_for)
           SELECT ar.organization_id, e.id, ar.id, ar.trigger_type,
                  'event:' || e.id || ':registration:' || r.id || ':starts:' || (ar.trigger_config->>'hours_before'),
                  'event-starts:' || ar.id || ':' || r.id || ':' || (ar.trigger_config->>'hours_before'),
-                 ar.action_type, ar.action_config, 'PENDING',
+                 ar.action_type, ar.action_config, ar.conditions, ar.condition_tree, COALESCE(ar.condition_schema_version, 1), ar.execution_plan, e.start_date, 'PENDING',
                  GREATEST(e.start_date - make_interval(hours => (ar.trigger_config->>'hours_before')::int), NOW())
             FROM automation_rules ar
             JOIN events_base e ON e.id = ar.event_id AND e.organization_id = ar.organization_id
@@ -79,11 +79,11 @@ const scheduleCommunicationAutomations = async () => {
         `,
         `
           INSERT INTO automation_executions
-            (organization_id, event_id, automation_rule_id, trigger_type, trigger_reference, idempotency_key, action_type, action_config_snapshot, status, scheduled_for)
+            (organization_id, event_id, automation_rule_id, trigger_type, trigger_reference, idempotency_key, action_type, action_config_snapshot, conditions_snapshot, condition_tree_snapshot, condition_schema_version, execution_plan_snapshot, event_start_snapshot, status, scheduled_for)
           SELECT ar.organization_id, e.id, ar.id, ar.trigger_type,
                  'registration:' || r.id,
                  'payment-pending:' || ar.id || ':' || r.id,
-                 ar.action_type, ar.action_config, 'PENDING',
+                 ar.action_type, ar.action_config, ar.conditions, ar.condition_tree, COALESCE(ar.condition_schema_version, 1), ar.execution_plan, e.start_date, 'PENDING',
                  GREATEST(r.created_at + make_interval(mins => (ar.trigger_config->>'minutes')::int), NOW())
             FROM automation_rules ar
             JOIN events_base e ON e.id = ar.event_id AND e.organization_id = ar.organization_id
@@ -98,11 +98,11 @@ const scheduleCommunicationAutomations = async () => {
         `,
         `
           INSERT INTO automation_executions
-            (organization_id, event_id, automation_rule_id, trigger_type, trigger_reference, idempotency_key, action_type, action_config_snapshot, status, scheduled_for)
+            (organization_id, event_id, automation_rule_id, trigger_type, trigger_reference, idempotency_key, action_type, action_config_snapshot, conditions_snapshot, condition_tree_snapshot, condition_schema_version, execution_plan_snapshot, event_start_snapshot, status, scheduled_for)
           SELECT ar.organization_id, e.id, ar.id, ar.trigger_type,
                  'event:' || e.id || ':finished:' || (ar.trigger_config->>'delay_hours'),
                  'event-finished:' || ar.id || ':' || (ar.trigger_config->>'delay_hours'),
-                 ar.action_type, ar.action_config, 'PENDING',
+                 ar.action_type, ar.action_config, ar.conditions, ar.condition_tree, COALESCE(ar.condition_schema_version, 1), ar.execution_plan, e.start_date, 'PENDING',
                  e.end_date + make_interval(hours => (ar.trigger_config->>'delay_hours')::int)
             FROM automation_rules ar
             JOIN events_base e ON e.id = ar.event_id AND e.organization_id = ar.organization_id

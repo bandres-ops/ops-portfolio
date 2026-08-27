@@ -119,3 +119,26 @@ para preservar reproducibilidad histórica.
 La API de automatizaciones expone únicamente capacidades seguras del registry
 para que futuras interfaces no inventen campos ni operadores. No se expone
 metadata de storage, rutas internas ni código ejecutable.
+
+## Delays y acciones programadas
+
+Las reglas avanzadas pueden persistir un `executionPlan` ordenado con pasos de
+acción y espera. Las esperas admitidas son `RELATIVE` (minutos, horas o días)
+y `EVENT_TIME_OFFSET` basado en `EVENT_START`; se normalizan a segundos o a un
+timestamp absoluto. El plan está limitado a 25 pasos, 10 esperas y 30 días por
+espera. No admite cron, expresiones de calendario, código del usuario ni
+fechas libres.
+
+La espera se guarda en `automation_executions` como `WAITING`, junto con
+`resume_at`, `current_step`, el plan snapshot y el `event_start_snapshot`. El
+worker existente reclama ejecuciones vencidas con `FOR UPDATE SKIP LOCKED` y
+leases; por eso un reinicio o una caída temporal recupera ejecuciones vencidas
+sin depender de `setTimeout`. Si el objetivo temporal ya pasó, el paso continúa
+en el siguiente ciclo del worker.
+
+Los retries de una acción siguen siendo independientes de una espera de negocio.
+La acción se registra primero con su idempotency key y solo después se persiste
+el siguiente paso. Deshabilitar o eliminar una regla cancela también sus
+ejecuciones pendientes o `WAITING`; editarla no cambia el plan snapshot de una
+ejecución ya iniciada. Los delays requieren `ADVANCED_AUTOMATIONS`, y la pérdida
+del entitlement impide continuar ejecuciones delayed sin borrar su historial.

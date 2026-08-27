@@ -3,6 +3,7 @@ const { AppError } = require('../middleware/errorHandler');
 const { tenantStore } = require('../middleware/tenantContext');
 const { listTriggerCatalog, listActionCatalog } = require('../services/automationRegistry');
 const { listConditionCapabilities } = require('../services/automationConditions');
+const { listDelayCapabilities } = require('../services/automationDelays');
 const { listRules, createRule, updateRule, deleteRule, listExecutions } = require('../services/automationService');
 
 const getOrganizationId = (req) => tenantStore.getStore()?.organizationId || req.user?.organizationId || null;
@@ -16,7 +17,7 @@ const getAutomations = async (req, res, next) => {
   try {
     const organizationId = requireOrganizationContext(req);
     const rules = await db.withTenantTransaction(organizationId, (client) => listRules({ organizationId, eventId: req.params.eventId, client }));
-    res.json({ success: true, data: { rules, triggers: listTriggerCatalog(), actions: listActionCatalog(), conditionCapabilities: listConditionCapabilities() } });
+    res.json({ success: true, data: { rules, triggers: listTriggerCatalog(), actions: listActionCatalog(), conditionCapabilities: listConditionCapabilities(), delayCapabilities: listDelayCapabilities() } });
   } catch (error) { next(error); }
 };
 

@@ -1,7 +1,9 @@
 const db = require('../config/database');
 const { logger } = require('../config/logger');
-const { claimExecutions, completeExecution, failExecution } = require('../services/automationService');
+const { claimExecutions, completeExecution, failExecution, advanceExecutionStep, resumeWaitingExecution, waitExecution } = require('../services/automationService');
 const { executeAutomationAction } = require('../services/automationActionExecutor');
+const { resumeAtForDelay } = require('../services/automationDelays');
+const { hasFeature } = require('../services/billing/featureEntitlementService');
 const { scheduleCommunicationAutomations } = require('../services/automationCommunicationScheduler');
 
 const DEFAULT_POLL_INTERVAL_MS = 5000;
@@ -12,14 +14,16 @@ const processExecution = async (execution, actionExecutor = executeAutomationAct
   try {
     const state = await db.withTenantTransaction(execution.organization_id, async (client) => {
       const state = await client.query(
-        `SELECT r.enabled, r.deleted_at, e.status AS event_status FROM automation_rules r JOIN events_base e ON e.id = r.event_id
+        `SELECT r.enabled, r.deleted_at, r.execution_plan, e.status AS event_status FROM automation_rules r JOIN events_base e ON e.id = r.event_id
           WHERE r.id = $1 AND r.organization_id = $2 FOR UPDATE`,
         [execution.automation_rule_id, execution.organization_id]
       );
       const current = state.rows[0];
-      if (!current || current.deleted_at || ['cancelled', 'archived'].includes(current.event_status)) {
+      if (!current || current.deleted_at || !current.enabled || ['cancelled', 'archived'].includes(current.event_status)) {
         return { skipped: true };
       }
+      if (Array.isArray(execution.execution_plan_snapshot) && execution.execution_plan_snapshot.some((step) => step.type === 'DELAY')
+        && !(await hasFeature(execution.organization_id, execution.event_id, 'ADVANCED_AUTOMATIONS', client))) return { skipped: true, reason: 'ADVANCED_AUTOMATIONS_UNAVAILABLE' };
       return { skipped: false };
     });
     if (state.skipped) {
@@ -28,6 +32,35 @@ const processExecution = async (execution, actionExecutor = executeAutomationAct
         [execution.id]
       ));
       return { status: 'skipped' };
+    }
+    const plan = Array.isArray(execution.execution_plan_snapshot) ? execution.execution_plan_snapshot : null;
+    if (plan) {
+      const currentStep = Number(execution.current_step || 0);
+      const step = plan[currentStep];
+      if (!step) {
+        await db.withTenantTransaction(execution.organization_id, (client) => completeExecution(client, execution.id));
+        return { status: 'succeeded' };
+      }
+      if (step.type === 'DELAY') {
+        const resumeAt = resumeAtForDelay({ delay: step.delay, eventStart: execution.event_start_snapshot });
+        await db.withTenantTransaction(execution.organization_id, (client) => resumeAt.getTime() > Date.now()
+          ? waitExecution({ client, execution, resumeAt })
+          : resumeWaitingExecution({ client, execution }));
+        return { status: 'waiting' };
+      }
+      const stepExecution = { ...execution, action_config_snapshot: { ...(step.action.config || {}), actions: [step.action] }, action_type: step.action.type };
+      // Actions may eventually call Resend or another provider. Keep all
+      // network-capable work outside PostgreSQL transactions.
+      const actionResult = await actionExecutor(stepExecution, { actionOnly: step.action });
+      if (actionResult?.status === 'skipped') {
+        await db.withTenantTransaction(execution.organization_id, (client) => client.query(
+          `UPDATE automation_executions SET status = 'SKIPPED', completed_at = NOW(), locked_at = NULL, locked_by = NULL, error_code = $2, error_message_safe = $3, updated_at = NOW() WHERE id = $1 AND status = 'RUNNING'`,
+          [execution.id, actionResult.code || 'AUTOMATION_SKIPPED', actionResult.reason || 'La condición ya no aplica']
+        ));
+        return { status: 'skipped' };
+      }
+      await db.withTenantTransaction(execution.organization_id, (client) => advanceExecutionStep(client, execution, plan, currentStep, execution.event_start_snapshot));
+      return { status: 'succeeded' };
     }
     // Actions may eventually call Resend or another provider. Keep all
     // network-capable work outside PostgreSQL transactions.

@@ -302,8 +302,8 @@ const finishActionExecution = async (execution, action, status, result, error) =
   SET status = $4, result_metadata = $5::jsonb, error_code = $7, error_message_safe = $6, locked_at = NULL, locked_by = NULL, next_retry_at = CASE WHEN $4 = 'FAILED_RETRYABLE' THEN NOW() + INTERVAL '1 minute' ELSE NULL END, completed_at = CASE WHEN $4 IN ('SUCCEEDED','SKIPPED','FAILED_PERMANENT') THEN NOW() ELSE NULL END, updated_at = NOW()
   WHERE automation_execution_id = $1 AND action_id = $2 AND organization_id = $3`, [execution.id, action.id, execution.organization_id, status, JSON.stringify(result || {}), error ? String(error.safeMessage || error.message || 'No se pudo ejecutar la acción').slice(0, 500) : null, error?.code || null]));
 
-const executeAutomationAction = async (execution) => {
-  const actions = getActions(execution);
+const executeAutomationAction = async (execution, { actionOnly = null } = {}) => {
+  const actions = actionOnly ? [actionOnly] : getActions(execution);
   const results = [];
   for (const [position, action] of actions.entries()) {
     const actionExecution = { ...execution, action_id: action.id, action_type: action.type, action_config_snapshot: action.config || {} };
@@ -314,7 +314,7 @@ const executeAutomationAction = async (execution) => {
         : action.type === 'CREATE_INTERNAL_NOTIFICATION' ? await executeInternalNotification(actionExecution)
           : action.type === 'CREATE_INCIDENT' ? await executeCreateIncident(actionExecution)
             : await executeSingleAutomationAction(actionExecution);
-      if (actions.length > 1) await finishActionExecution(execution, action, result?.status === 'skipped' ? 'SKIPPED' : 'SUCCEEDED', result);
+      if (actions.length > 1 || actionOnly) await finishActionExecution(execution, action, result?.status === 'skipped' ? 'SKIPPED' : 'SUCCEEDED', result);
       results.push(result);
     } catch (error) {
       error.actionId = action.id;

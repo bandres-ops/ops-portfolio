@@ -1,6 +1,7 @@
 const { AppError } = require('../middleware/errorHandler');
 const { getTrigger, getAction } = require('./automationRegistry');
 const { normalizeConditionTree } = require('./automationConditions');
+const { MAX_DELAY_STEPS, MAX_PLAN_STEPS, validateDelay } = require('./automationDelays');
 
 const asObject = (value, field) => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -59,7 +60,7 @@ const validateConfig = (definition, config, field) => {
   return value;
 };
 
-const validateRuleDefinition = ({ triggerType, triggerConfig, actionType, actionConfig, actions, conditions = [], conditionTree }) => {
+const validateRuleDefinition = ({ triggerType, triggerConfig, actionType, actionConfig, actions, steps, conditions = [], conditionTree }) => {
   const trigger = getTrigger(triggerType);
   if (!trigger) throw new AppError('Trigger no soportado', 400, 'UNSUPPORTED_TRIGGER');
   const rawActions = actions === undefined
@@ -86,12 +87,30 @@ const validateRuleDefinition = ({ triggerType, triggerConfig, actionType, action
     throw new AppError('Una automatización de incidente no puede crear otro incidente', 400, 'AUTOMATION_RECURSION_UNSAFE');
   }
   const normalizedConditions = normalizeConditionTree(conditionTree === undefined ? conditions : conditionTree, trigger.code);
+  const rawSteps = steps === undefined ? rawActions.map((item, index) => ({ id: String(item?.id || `action-${index}`).slice(0, 80), type: 'ACTION', action: item })) : steps;
+  if (!Array.isArray(rawSteps) || rawSteps.length < 1 || rawSteps.length > MAX_PLAN_STEPS) throw new AppError(`El plan debe tener entre 1 y ${MAX_PLAN_STEPS} pasos`, 400, 'INVALID_EXECUTION_PLAN');
+  let delayCount = 0;
+  const stepIds = new Set();
+  const plan = rawSteps.map((step, index) => {
+    const stepId = String(step?.id || `${step?.type === 'DELAY' ? 'delay' : 'action'}-${index}`).slice(0, 80);
+    if (stepIds.has(stepId)) throw new AppError('El plan contiene identificadores de paso duplicados', 400, 'INVALID_EXECUTION_PLAN');
+    stepIds.add(stepId);
+    if (step?.type === 'DELAY') { delayCount += 1; if (delayCount > MAX_DELAY_STEPS) throw new AppError(`Una regla puede tener como máximo ${MAX_DELAY_STEPS} esperas`, 400, 'DELAY_LIMIT_EXCEEDED'); return { id: stepId, type: 'DELAY', delay: validateDelay(step.delay, index) }; }
+    if (step?.type !== 'ACTION') throw new AppError('El tipo de paso no está permitido', 400, 'INVALID_EXECUTION_PLAN');
+    const action = step.action || step;
+    const validatedAction = validatedActions.find((item) => item.id === String(action?.id || `action-${index}`).slice(0, 80)) || validatedActions[index];
+    if (!validatedAction || validatedAction.type !== (action?.type || action?.actionType) || (action?.config && JSON.stringify(validatedAction.config) !== JSON.stringify(action.config))) throw new AppError('El paso de acción no es válido', 400, 'INVALID_EXECUTION_PLAN');
+    return { id: stepId, type: 'ACTION', action: validatedAction };
+  });
+  if (!plan.some((step) => step.type === 'ACTION')) throw new AppError('El plan debe contener al menos una acción', 400, 'INVALID_EXECUTION_PLAN');
   return {
     trigger,
     triggerConfig: validateConfig(trigger, triggerConfig, 'trigger_config'),
     conditions: normalizedConditions.tree.children,
     conditionTree: normalizedConditions.tree,
     advancedConditions: normalizedConditions.advanced,
+    hasDelays: delayCount > 0,
+    executionPlan: plan,
     action: getAction(validatedActions[0].type),
     actionConfig: validatedActions.length === 1 ? validatedActions[0].config : { actions: validatedActions },
     actions: validatedActions,

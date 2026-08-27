@@ -3,6 +3,9 @@ const { AppError } = require('../middleware/errorHandler');
 const { getStaffAnalytics } = require('../services/staffOperationalAnalyticsService');
 const { getGpsAnalytics } = require('../services/staffGpsAnalyticsService');
 const { getCheckpointAnalytics } = require('../services/checkpointOperationalAnalyticsService');
+const { getRouteAnalytics } = require('../services/routeOperationalAnalyticsService');
+const { getVehicleAnalytics } = require('../services/vehicleOperationalAnalyticsService');
+const { getIncidentAnalytics } = require('../services/incidentOperationalAnalyticsService');
 
 const organizationIdFromRequest = (req) => tenantStore.getStore()?.organizationId || req.user?.organizationId;
 const requireAnalyticsData = (data) => {
@@ -38,18 +41,30 @@ const getCheckpointOperationalAnalytics = async (req, res, next) => {
     res.json({ success: true, data: { summary: data.summary, window: data.window, checkpoints: page } });
   } catch (error) { next(error); }
 };
+const getRouteOperationalAnalytics = async (req, res, next) => {
+  try { const data = requireAnalyticsData(await getRouteAnalytics({ organizationId: organizationIdFromRequest(req), eventId: req.params.eventId })); res.json({ success: true, data: { summary: data.summary, window: data.window, routes: paginate(data.routes, req) } }); } catch (error) { next(error); }
+};
+const getVehicleOperationalAnalytics = async (req, res, next) => {
+  try { const data = requireAnalyticsData(await getVehicleAnalytics({ organizationId: organizationIdFromRequest(req), eventId: req.params.eventId })); res.json({ success: true, data: { summary: data.summary, window: data.window, vehicles: paginate(data.vehicles, req) } }); } catch (error) { next(error); }
+};
+const getIncidentOperationalAnalytics = async (req, res, next) => {
+  try { const data = requireAnalyticsData(await getIncidentAnalytics({ organizationId: organizationIdFromRequest(req), eventId: req.params.eventId })); res.json({ success: true, data: { summary: data.summary, window: data.window, incidents: paginate(data.incidents, req) } }); } catch (error) { next(error); }
+};
 
 const getOperationalAnalyticsSummary = async (req, res, next) => {
   try {
     const organizationId = organizationIdFromRequest(req);
-    const [staff, gps, checkpoints] = await Promise.all([
+    const [staff, gps, checkpoints, routes, vehicles, incidents] = await Promise.all([
       getStaffAnalytics({ organizationId, eventId: req.params.eventId }),
       getGpsAnalytics({ organizationId, eventId: req.params.eventId }),
       getCheckpointAnalytics({ organizationId, eventId: req.params.eventId }),
+      getRouteAnalytics({ organizationId, eventId: req.params.eventId }),
+      getVehicleAnalytics({ organizationId, eventId: req.params.eventId }),
+      getIncidentAnalytics({ organizationId, eventId: req.params.eventId }),
     ]);
-    requireAnalyticsData(staff); requireAnalyticsData(gps); requireAnalyticsData(checkpoints);
-    res.json({ success: true, data: { window: staff.window, staff: staff.summary, gps: gps.summary, checkpoints: checkpoints.summary } });
+    requireAnalyticsData(staff); requireAnalyticsData(gps); requireAnalyticsData(checkpoints); requireAnalyticsData(routes); requireAnalyticsData(vehicles); requireAnalyticsData(incidents);
+    res.json({ success: true, data: { window: staff.window, staff: staff.summary, gps: gps.summary, checkpoints: checkpoints.summary, routes: routes.summary, vehicles: vehicles.summary, incidents: incidents.summary } });
   } catch (error) { next(error); }
 };
 
-module.exports = { getStaffOperationalAnalytics, getGpsOperationalAnalytics, getCheckpointOperationalAnalytics, getOperationalAnalyticsSummary };
+module.exports = { getStaffOperationalAnalytics, getGpsOperationalAnalytics, getCheckpointOperationalAnalytics, getRouteOperationalAnalytics, getVehicleOperationalAnalytics, getIncidentOperationalAnalytics, getOperationalAnalyticsSummary };

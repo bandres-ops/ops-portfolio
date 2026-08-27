@@ -10,6 +10,7 @@ const routeProgress = ({ completedRequired = 0, totalRequired = 0 }) => boundedR
 const resolutionSeconds = ({ createdAt, resolvedAt }) => createdAt && resolvedAt && toMs(resolvedAt) >= toMs(createdAt) ? (toMs(resolvedAt) - toMs(createdAt)) / 1000 : null;
 const average = (values = []) => { const valid = values.filter(Number.isFinite); return valid.length ? valid.reduce((sum, value) => sum + value, 0) / valid.length : null; };
 const median = (values = []) => { const valid = values.filter(Number.isFinite).sort((a, b) => a - b); if (!valid.length) return null; const middle = Math.floor(valid.length / 2); return valid.length % 2 ? valid[middle] : (valid[middle - 1] + valid[middle]) / 2; };
+const percentile = (values = [], p = 0.5) => { const valid = values.filter(Number.isFinite).sort((a, b) => a - b); if (!valid.length) return null; const index = Math.min(valid.length - 1, Math.max(0, (valid.length - 1) * p)); const lower = Math.floor(index); const upper = Math.ceil(index); return valid[lower] + (valid[upper] - valid[lower]) * (index - lower); };
 const reconstructStateIntervals = ({ transitions = [], state = 'OFFLINE', start, end, openState = state }) => {
   const window = normalizeInterval([start, end]);
   if (!window) return [];
@@ -40,4 +41,4 @@ const sweepConcurrentIntervals = (intervals = []) => {
   const total = boundaries.length > 1 ? (boundaries[boundaries.length - 1][0] - boundaries[0][0]) / 1000 : 0;
   return { peak, weightedSeconds: weighted, coveredSeconds: total, average: total > 0 ? weighted / total : null };
 };
-module.exports = { mergeIntervals, intersectIntervals, durationSeconds, boundedRatio, classifyCheckpoint, checkpointDelaySeconds, routeProgress, resolutionSeconds, average, median, reconstructStateIntervals, sweepConcurrentIntervals };
+module.exports = { mergeIntervals, intersectIntervals, durationSeconds, boundedRatio, classifyCheckpoint, checkpointDelaySeconds, routeProgress, resolutionSeconds, average, median, percentile, reconstructStateIntervals, sweepConcurrentIntervals };

@@ -63,6 +63,28 @@ La demora es `reachedAt - plannedAt` y conserva offsets negativos. La tolerancia
 
 Las respuestas no incluyen coordenadas GPS, email, teléfono, identificadores de dispositivo ni telemetría cruda. La Parte 2 no agrega tablas, snapshots, eventos operacionales, detectores, Socket.IO, dashboard final ni cambios destructivos de historial. Sus resultados incluyen numeradores/denominadores suficientes para snapshots finales de la Parte 5.
 
+## Implementación Parte 3 — Routes, Vehicles e Incidents
+
+Parte 3 agrega endpoints protegidos para `routes`, `vehicles` e `incidents`, y extiende el resumen sin construir todavía dashboard ni reporte final:
+
+- `GET /api/events/:eventId/operational-analytics/routes`
+- `GET /api/events/:eventId/operational-analytics/vehicles`
+- `GET /api/events/:eventId/operational-analytics/incidents`
+
+### Routes
+
+La población incluye rutas `ACTIVE` o `COMPLETED` del evento; rutas `DRAFT` y `CANCELLED` no entran. El inicio y final se toman de `ROUTE_ACTIVATED` y `ROUTE_COMPLETED`; no se infieren desde GPS. `route.completion_ratio` (`completed routes / relevant routes`) es distinto de `route.checkpoint_weighted_progress` (`required checkpoints reached / required checkpoints total`). Los checkpoints opcionales no reducen el denominador y cero requeridos devuelve `null`. Una ruta incompleta no recibe duración final inventada. En vivo, una ruta con horario final vencido se marca `OVERDUE` cuando el dato canónico lo permite; al no existir horario persistido, se informa `IN_PROGRESS`/`NO_SCHEDULE`.
+
+### Vehicles
+
+Solo se incluyen vehículos activos con `STAFF_PHONE` y una asignación temporal de tracker. La expectativa es la intersección de esas asignaciones con la ventana operacional del evento. Uptime es ponderado por segundos: `sum(LIVE) / sum(expected)`, usando únicamente eventos canónicos `VEHICLE_ONLINE`/`VEHICLE_OFFLINE`; no se recalcula offline desde GPS. Paradas se cuentan desde `vehicle_stops` y desvíos desde `vehicle_route_deviation_state` en estado `DEVIATED`, deduplicando `occurrence_id`. No se exponen coordenadas ni datos del conductor.
+
+### Incidents
+
+La población son filas de `incidents` creadas dentro de la ventana operacional. Alert Center no se cuenta como incidente. Resolución solo usa incidentes con `resolved_at` válido y `resolved_at - created_at` no negativo; los abiertos quedan sin duración. La tasa es `resolved / total` y es `null` con cero incidentes. Se incluyen promedio, mediana y p90 de resolución. La severidad por defecto es la severidad actual/inicial de la fila; `critical` reconoce una escalada a CRITICAL solo cuando existe el evento durable `INCIDENT_SEVERITY_CHANGED`. Una resolución posterior al fin del evento conserva su duración porque la población se define por creación.
+
+Todas las respuestas exponen `metricVersion`, ventana, numeradores/denominadores y `dataQuality`, mantienen el entitlement `OPERATIONAL_ANALYTICS` y `EVENT_STATS_READ`, y no mutan rutas, vehículos, incidentes ni sus detectores. No se agregaron tablas ni migraciones en esta parte; los resultados son compatibles con snapshots posteriores.
+
 ## Evolución
 
 Las definiciones están versionadas (`v1`). Si cambia una fórmula, se registra otra versión y no se reinterpretan silenciosamente reportes históricos. Parte 3 cubrirá rutas/vehículos/incidentes; Parte 4 UI; Parte 5 snapshots post-evento y hardening.

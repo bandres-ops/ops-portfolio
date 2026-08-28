@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
+const { hasPermission } = require('../middleware/auth');
 
 const INCIDENT_TYPES = Object.freeze(['MEDICAL', 'SECURITY', 'LOGISTICS', 'LOST_PERSON', 'VEHICLE', 'INFRASTRUCTURE', 'OTHER']);
 const INCIDENT_SEVERITIES = Object.freeze(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']);
@@ -11,6 +12,27 @@ const VALID_TRANSITIONS = Object.freeze({
   RESOLVED: [],
   CANCELLED: [],
 });
+
+const INCIDENT_PERMISSIONS = Object.freeze({
+  VIEW: 'incident.view',
+  CREATE: 'incident.create',
+  UPDATE_OWN: 'incident.update_own',
+  CHANGE_SEVERITY: 'incident.change_severity',
+  ASSIGN: 'incident.assign',
+  RESOLVE: 'incident.resolve',
+});
+
+const assertPermission = (permissions, permission) => {
+  if (permissions && !hasPermission(permissions, permission)) {
+    throw new AppError('No tenes permisos para esta accion.', 403, 'FORBIDDEN');
+  }
+};
+
+const assertVisibleToStaff = (incident, { actorScope, actorId, actorStaffId }) => {
+  if (actorScope === 'staff' && incident.created_by !== actorId && incident.assigned_staff_id !== actorStaffId) {
+    throw new AppError('Incidente no encontrado.', 404, 'NOT_FOUND');
+  }
+};
 
 const assertEnum = (value, allowed, code, label) => {
   if (!allowed.includes(value)) throw new AppError(`${label} no válido.`, 400, code);
@@ -93,7 +115,8 @@ const createIncidentAlert = async (client, { organizationId, eventId, incident }
   ]);
 };
 
-const createIncident = async ({ organizationId, eventId, actorId, idempotencyKey, input, automationContext = null }) => db.withTenantTransaction(organizationId, async (client) => {
+const createIncident = async ({ organizationId, eventId, actorId, permissions, idempotencyKey, input, automationContext = null }) => db.withTenantTransaction(organizationId, async (client) => {
+  assertPermission(permissions, INCIDENT_PERMISSIONS.CREATE);
   await assertEvent(client, organizationId, eventId);
   const normalizedIdempotencyKey = String(idempotencyKey || '').trim().slice(0, 255) || null;
   if (normalizedIdempotencyKey) {
@@ -107,6 +130,7 @@ const createIncident = async ({ organizationId, eventId, actorId, idempotencyKey
   const title = cleanText(input.title, 120, 'El título', true);
   const description = cleanText(input.description, 2000, 'La descripción');
   const { latitude, longitude } = normalizeCoordinates(input);
+  if (input.assignedStaffId) assertPermission(permissions, INCIDENT_PERMISSIONS.ASSIGN);
   await assertAssignedStaff(client, organizationId, eventId, input.assignedStaffId);
 
   const inserted = await client.query(`
@@ -122,12 +146,17 @@ const createIncident = async ({ organizationId, eventId, actorId, idempotencyKey
   return incident;
 });
 
-const listIncidents = async ({ organizationId, eventId, filters = {} }) => db.withTenantTransaction(organizationId, async (client) => {
+const listIncidents = async ({ organizationId, eventId, actorScope, actorId, actorStaffId, permissions, filters = {} }) => db.withTenantTransaction(organizationId, async (client) => {
+  assertPermission(permissions, INCIDENT_PERMISSIONS.VIEW);
   const page = Math.max(Number(filters.page) || 1, 1);
   const limit = Math.min(Math.max(Number(filters.limit) || 25, 1), 100);
   const params = [organizationId, eventId];
   const conditions = ['i.organization_id = $1', 'i.event_id = $2'];
   const add = (condition, value) => { params.push(value); conditions.push(condition.replace('?', `$${params.length}`)); };
+  if (actorScope === 'staff') {
+    params.push(actorId, actorStaffId || null);
+    conditions.push(`(i.created_by = $${params.length - 1} OR i.assigned_staff_id = $${params.length})`);
+  }
   if (filters.status) { assertEnum(String(filters.status).toUpperCase(), INCIDENT_STATUSES, 'INVALID_INCIDENT_STATUS', 'Estado'); add('i.status = ?', String(filters.status).toUpperCase()); }
   if (filters.severity) { assertEnum(String(filters.severity).toUpperCase(), INCIDENT_SEVERITIES, 'INVALID_INCIDENT_SEVERITY', 'Severidad'); add('i.severity = ?', String(filters.severity).toUpperCase()); }
   if (filters.type) { assertEnum(String(filters.type).toUpperCase(), INCIDENT_TYPES, 'INVALID_INCIDENT_TYPE', 'Tipo de incidente'); add('i.type = ?', String(filters.type).toUpperCase()); }
@@ -149,9 +178,11 @@ const listIncidents = async ({ organizationId, eventId, filters = {} }) => db.wi
   return { items: result.rows, pagination: { page, limit, total: count.rows[0].total, pages: Math.ceil(count.rows[0].total / limit) } };
 });
 
-const getIncident = async ({ organizationId, eventId, incidentId }) => db.withTenantTransaction(organizationId, async (client) => {
+const getIncident = async ({ organizationId, eventId, incidentId, actorScope, actorId, actorStaffId, permissions }) => db.withTenantTransaction(organizationId, async (client) => {
+  assertPermission(permissions, INCIDENT_PERMISSIONS.VIEW);
   const incident = await getIncidentRow(client, organizationId, eventId, incidentId);
   if (!incident) throw new AppError('Incidente no encontrado.', 404, 'NOT_FOUND');
+  assertVisibleToStaff(incident, { actorScope, actorId, actorStaffId });
   const history = await client.query(`
     SELECT id, type, occurred_at, metadata
       FROM operational_events
@@ -160,14 +191,24 @@ const getIncident = async ({ organizationId, eventId, incidentId }) => db.withTe
   return { incident, history: history.rows };
 });
 
-const updateIncident = async ({ organizationId, eventId, incidentId, actorId, input }) => db.withTenantTransaction(organizationId, async (client) => {
+const updateIncident = async ({ organizationId, eventId, incidentId, actorId, actorScope, actorStaffId, permissions, input }) => db.withTenantTransaction(organizationId, async (client) => {
   const current = await getIncidentRow(client, organizationId, eventId, incidentId, true);
   if (!current) throw new AppError('Incidente no encontrado.', 404, 'NOT_FOUND');
+  assertVisibleToStaff(current, { actorScope, actorId, actorStaffId });
   const hasAssignment = Object.prototype.hasOwnProperty.call(input, 'assignedStaffId');
   const hasStatus = Object.prototype.hasOwnProperty.call(input, 'status');
   const hasSeverity = Object.prototype.hasOwnProperty.call(input, 'severity');
   const nextStatus = hasStatus ? String(input.status).toUpperCase() : current.status;
   const nextSeverity = hasSeverity ? String(input.severity).toUpperCase() : current.severity;
+  if (hasAssignment) assertPermission(permissions, INCIDENT_PERMISSIONS.ASSIGN);
+  if (hasSeverity) assertPermission(permissions, INCIDENT_PERMISSIONS.CHANGE_SEVERITY);
+  if (hasStatus) {
+    if (['RESOLVED', 'CANCELLED'].includes(nextStatus)) assertPermission(permissions, INCIDENT_PERMISSIONS.RESOLVE);
+    else if (nextStatus === 'IN_PROGRESS') {
+      assertPermission(permissions, INCIDENT_PERMISSIONS.UPDATE_OWN);
+      if (permissions && current.created_by !== actorId) throw new AppError('Solo podes actualizar incidentes propios.', 403, 'FORBIDDEN');
+    }
+  }
   if (!INCIDENT_STATUSES.includes(nextStatus)) throw new AppError('Estado de incidente no válido.', 400, 'INVALID_INCIDENT_STATUS');
   if (hasSeverity) assertEnum(nextSeverity, INCIDENT_SEVERITIES, 'INVALID_INCIDENT_SEVERITY', 'Severidad');
   if (current.status !== nextStatus && !VALID_TRANSITIONS[current.status].includes(nextStatus)) throw new AppError('Transición de estado no permitida.', 409, 'INVALID_INCIDENT_TRANSITION');
@@ -210,4 +251,4 @@ const updateIncident = async ({ organizationId, eventId, incidentId, actorId, in
   return getIncidentRow(client, organizationId, eventId, incidentId);
 });
 
-module.exports = { INCIDENT_TYPES, INCIDENT_SEVERITIES, INCIDENT_STATUSES, VALID_TRANSITIONS, createIncident, listIncidents, getIncident, updateIncident };
+module.exports = { INCIDENT_TYPES, INCIDENT_SEVERITIES, INCIDENT_STATUSES, VALID_TRANSITIONS, INCIDENT_PERMISSIONS, createIncident, listIncidents, getIncident, updateIncident };

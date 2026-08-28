@@ -149,12 +149,12 @@ router.patch('/:eventId/operations/vehicles/:vehicleId', requireRole('owner', 'a
 router.post('/:eventId/operations/alerts/:alertId/acknowledge', requireRole('owner', 'admin'), checkPlanFeature('LIVE_OPERATIONS'), acknowledgeAlert);
 router.post('/:eventId/operations/alerts/:alertId/resolve', requireRole('owner', 'admin'), checkPlanFeature('LIVE_OPERATIONS'), resolveAlert);
 router.post('/:eventId/operations/alerts/:alertId/assign', requireRole('owner', 'admin'), checkPlanFeature('LIVE_OPERATIONS'), assignAlert);
-router.get('/:eventId/incidents', requirePermission(PERMISSIONS.LOCATION_READ), checkPlanFeature('LIVE_OPERATIONS'), getIncidents);
-router.get('/:eventId/incidents/:incidentId', requirePermission(PERMISSIONS.LOCATION_READ), checkPlanFeature('LIVE_OPERATIONS'), getIncidentById);
-router.post('/:eventId/incidents', requireRole('owner', 'admin'), checkPlanFeature('LIVE_OPERATIONS'), postIncident);
-router.patch('/:eventId/incidents/:incidentId', requireRole('owner', 'admin'), checkPlanFeature('LIVE_OPERATIONS'), patchIncident);
-router.get('/:eventId/incidents/:incidentId/evidence', requirePermission(PERMISSIONS.LOCATION_READ), checkPlanFeature('LIVE_OPERATIONS'), getEvidence);
-router.get('/:eventId/incidents/:incidentId/evidence/:evidenceId/access', requirePermission(PERMISSIONS.LOCATION_READ), checkPlanFeature('LIVE_OPERATIONS'), getEvidenceAccess);
+router.get('/:eventId/incidents', requirePermission(PERMISSIONS.INCIDENT_VIEW), checkPlanFeature('LIVE_OPERATIONS'), getIncidents);
+router.get('/:eventId/incidents/:incidentId', requirePermission(PERMISSIONS.INCIDENT_VIEW), checkPlanFeature('LIVE_OPERATIONS'), getIncidentById);
+router.post('/:eventId/incidents', requirePermission(PERMISSIONS.INCIDENT_CREATE), checkPlanFeature('LIVE_OPERATIONS'), postIncident);
+router.patch('/:eventId/incidents/:incidentId', requirePermission(PERMISSIONS.INCIDENT_UPDATE_OWN, PERMISSIONS.INCIDENT_CHANGE_SEVERITY, PERMISSIONS.INCIDENT_ASSIGN, PERMISSIONS.INCIDENT_RESOLVE), checkPlanFeature('LIVE_OPERATIONS'), patchIncident);
+router.get('/:eventId/incidents/:incidentId/evidence', requirePermission(PERMISSIONS.INCIDENT_VIEW), checkPlanFeature('LIVE_OPERATIONS'), getEvidence);
+router.get('/:eventId/incidents/:incidentId/evidence/:evidenceId/access', requirePermission(PERMISSIONS.INCIDENT_VIEW), checkPlanFeature('LIVE_OPERATIONS'), getEvidenceAccess);
 router.post('/:eventId/incidents/:incidentId/evidence', requireRole('owner', 'admin'), checkPlanFeature('LIVE_OPERATIONS'), checkPlanFeature('FILE_UPLOADS'), uploadMiddleware.single('file'), validateMagicBytes, validateIncidentEvidenceFile, uploadToCloud, auditAction({ action: 'incident.evidence_added', entity: 'incident_evidence', getEventId: (req) => req.params.eventId }), postEvidence);
 router.delete('/:eventId/incidents/:incidentId/evidence/:evidenceId', requireRole('owner', 'admin'), checkPlanFeature('LIVE_OPERATIONS'), auditAction({ action: 'incident.evidence_removed', entity: 'incident_evidence', getEntityId: (req) => req.params.evidenceId, getEventId: (req) => req.params.eventId }), removeEvidence);
 router.get('/:eventId/automations', requireRole('owner', 'admin', 'superadmin', 'saas_owner'), checkPlanFeature('AUTOMATIONS'), getAutomations);

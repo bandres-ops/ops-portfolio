@@ -66,8 +66,9 @@ describe('Live Operations child endpoint entitlements', () => {
       "router.patch('/:eventId/incidents/:incidentId'",
     ]) {
       const line = adminRoutesSource.split('\n').find((candidate) => candidate.includes(route));
-      expect(line).toContain("requireRole('owner', 'admin')");
       expect(line).toContain("checkPlanFeature('LIVE_OPERATIONS')");
+      if (route.includes("incidents'")) expect(line).toContain('requirePermission(PERMISSIONS.INCIDENT_CREATE)');
+      if (route.includes("incidents/:incidentId'")) expect(line).toContain('requirePermission(PERMISSIONS.INCIDENT_UPDATE_OWN');
     }
   });
 

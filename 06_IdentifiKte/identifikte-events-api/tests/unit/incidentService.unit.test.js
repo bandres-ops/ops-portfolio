@@ -56,4 +56,19 @@ describe('incident service', () => {
     await expect(updateIncident({ organizationId: 'org-1', eventId: 'event-1', incidentId: 'incident-1', actorId: 'user-1', input: { status: 'OPEN' } }))
       .rejects.toMatchObject({ code: 'INVALID_INCIDENT_TRANSITION' });
   });
+
+  it('enforces action permissions in the service, not only in the route', async () => {
+    vi.spyOn(db, 'withTenantTransaction').mockImplementation(async (_org, callback) => callback({ query: vi.fn() }));
+    await expect(createIncident({
+      organizationId: 'org-1', eventId: 'event-1', actorId: 'user-1', permissions: { 'incident.view': true },
+      input: { type: 'OTHER', title: 'Sin permiso', description: '' },
+    })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+
+    const query = vi.fn().mockResolvedValueOnce({ rows: [{ id: 'incident-1', status: 'OPEN', assigned_staff_id: null, created_by: 'user-1' }] });
+    vi.spyOn(db, 'withTenantTransaction').mockImplementation(async (_org, callback) => callback({ query }));
+    await expect(updateIncident({
+      organizationId: 'org-1', eventId: 'event-1', incidentId: 'incident-1', actorId: 'user-1', actorScope: 'staff',
+      permissions: { 'incident.view': true }, input: { status: 'IN_PROGRESS' },
+    })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
 });

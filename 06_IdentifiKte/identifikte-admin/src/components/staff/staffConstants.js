@@ -38,6 +38,42 @@ export const PERMISSION_METADATA = [
     group: 'Evento',
   },
   {
+    key: 'incident.view',
+    label: 'Ver Incidentes',
+    desc: 'Permite consultar incidentes propios o asignados dentro de la operación en vivo.',
+    group: 'Operación en vivo · Incidentes',
+  },
+  {
+    key: 'incident.create',
+    label: 'Crear Incidentes',
+    desc: 'Permite registrar incidentes operativos.',
+    group: 'Operación en vivo · Incidentes',
+  },
+  {
+    key: 'incident.update_own',
+    label: 'Editar Incidentes Propios',
+    desc: 'Permite actualizar el estado de incidentes creados por la persona.',
+    group: 'Operación en vivo · Incidentes',
+  },
+  {
+    key: 'incident.change_severity',
+    label: 'Cambiar Severidad',
+    desc: 'Permite modificar la severidad de un incidente.',
+    group: 'Operación en vivo · Incidentes',
+  },
+  {
+    key: 'incident.assign',
+    label: 'Asignar Incidentes',
+    desc: 'Permite asignar o quitar la asignación de un incidente.',
+    group: 'Operación en vivo · Incidentes',
+  },
+  {
+    key: 'incident.resolve',
+    label: 'Resolver Incidentes',
+    desc: 'Permite resolver o cancelar incidentes.',
+    group: 'Operación en vivo · Incidentes',
+  },
+  {
     key: 'staff.read',
     label: 'Ver Staff',
     desc: 'Permite listar los miembros del staff y sus roles.',
@@ -80,6 +116,9 @@ export const DEFAULT_ROLE_PERMISSIONS = {
     'registrations.read': true,
     'registrations.mark_paid': true,
     'scanner.access': true,
+    'incident.view': true,
+    'incident.create': true,
+    'incident.update_own': true,
   },
   lead: {
     'registrations.read': true,
@@ -89,6 +128,10 @@ export const DEFAULT_ROLE_PERMISSIONS = {
     'location.read': true,
     'staff.read': true,
     'scanner.access': true,
+    'incident.view': true,
+    'incident.create': true,
+    'incident.update_own': true,
+    'incident.resolve': true,
   },
   coordinator: {
     'registrations.read': true,
@@ -101,6 +144,12 @@ export const DEFAULT_ROLE_PERMISSIONS = {
     'staff.update': true,
     'staff.delete': true,
     'scanner.access': true,
+    'incident.view': true,
+    'incident.create': true,
+    'incident.update_own': true,
+    'incident.change_severity': true,
+    'incident.assign': true,
+    'incident.resolve': true,
   },
 };
 

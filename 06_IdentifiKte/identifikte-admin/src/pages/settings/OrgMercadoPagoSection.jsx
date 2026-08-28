@@ -35,7 +35,11 @@ export default function OrgMercadoPagoSection() {
       const response = await api.get('/api/organization/billing/mercadopago/auth-url');
       if (response.data?.data?.url) window.location.href = response.data.data.url;
     } catch (err) {
-      toast.error('Error al iniciar la conexión con Mercado Pago');
+      const code = err.response?.data?.error?.code;
+      const message = err.response?.data?.error?.message;
+      toast.error(code === 'MERCADOPAGO_OAUTH_NOT_CONFIGURED'
+        ? 'Mercado Pago todavía no está configurado en el servidor.'
+        : message || 'No pudimos iniciar la conexión con Mercado Pago.');
       setActionLoading(false);
     }
   };

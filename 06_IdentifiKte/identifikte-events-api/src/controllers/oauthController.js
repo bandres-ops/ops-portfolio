@@ -1,8 +1,17 @@
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
 const { tenantStore } = require('../middleware/tenantContext');
-const { MERCADOPAGO_CLIENT_ID, MERCADOPAGO_CLIENT_SECRET, FRONTEND_URL, APP_BASE_URL } = require('../config/appConfig');
+const {
+  MERCADOPAGO_CLIENT_ID,
+  MERCADOPAGO_CLIENT_SECRET,
+  FRONTEND_URL,
+  ADMIN_FRONTEND_URL,
+} = require('../config/appConfig');
 const { createOAuthState, consumeOAuthState } = require('../services/mercadoPagoOAuthStateStore');
+const {
+  getMercadoPagoOAuthRedirectUri,
+  getMissingMercadoPagoOAuthConfig,
+} = require('../services/mercadoPagoOAuthConfig');
 
 const MP_API_BASE_URL = 'https://api.mercadopago.com';
 
@@ -10,6 +19,23 @@ const getMpAuthUrl = async (req, res, next) => {
   try {
     const { organizationId } = tenantStore.getStore();
     const clientId = MERCADOPAGO_CLIENT_ID;
+    const redirectUri = getMercadoPagoOAuthRedirectUri({ adminFrontendUrl: ADMIN_FRONTEND_URL, frontendUrl: FRONTEND_URL });
+    const requireAdminFrontendUrl = process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'staging';
+    const missingConfig = getMissingMercadoPagoOAuthConfig({
+      clientId,
+      clientSecret: MERCADOPAGO_CLIENT_SECRET,
+      redirectUri,
+      adminFrontendUrl: ADMIN_FRONTEND_URL,
+      requireAdminFrontendUrl,
+    });
+
+    if (missingConfig.length > 0 && process.env.NODE_ENV !== 'development' && process.env.NODE_ENV !== 'test') {
+      throw new AppError(
+        'La conexión con Mercado Pago no está configurada en el servidor. Contactá al administrador.',
+        503,
+        'MERCADOPAGO_OAUTH_NOT_CONFIGURED'
+      );
+    }
 
     const state = await createOAuthState({
       organizationId,
@@ -17,13 +43,7 @@ const getMpAuthUrl = async (req, res, next) => {
       sessionId: req.user?.sid,
     });
 
-    // We MUST use FRONTEND_URL to prevent OAuth callback hijacking via Origin spoofing
-    const redirectUri = `${FRONTEND_URL}/settings/billing/mp-callback`;
-
     if (!clientId || clientId === 'TEST') {
-      if (process.env.NODE_ENV === 'production') {
-        throw new AppError('La integración con Mercado Pago aún no ha sido configurada en el servidor (faltan credenciales).', 400);
-      }
       // Mock flow if no real client ID is set and not in production
       return res.json({
         success: true,
@@ -67,7 +87,22 @@ const mpCallback = async (req, res, next) => {
 
     const clientId = MERCADOPAGO_CLIENT_ID;
     const clientSecret = MERCADOPAGO_CLIENT_SECRET;
-    const redirectUri = `${FRONTEND_URL}/settings/billing/mp-callback`;
+    const redirectUri = getMercadoPagoOAuthRedirectUri({ adminFrontendUrl: ADMIN_FRONTEND_URL, frontendUrl: FRONTEND_URL });
+    const missingConfig = getMissingMercadoPagoOAuthConfig({
+      clientId,
+      clientSecret,
+      redirectUri,
+      adminFrontendUrl: ADMIN_FRONTEND_URL,
+      requireAdminFrontendUrl: process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'staging',
+    });
+
+    if (missingConfig.length > 0 && process.env.NODE_ENV !== 'development' && process.env.NODE_ENV !== 'test') {
+      throw new AppError(
+        'La conexión con Mercado Pago no está configurada en el servidor. Contactá al administrador.',
+        503,
+        'MERCADOPAGO_OAUTH_NOT_CONFIGURED'
+      );
+    }
 
     let tokenData;
 
@@ -103,7 +138,11 @@ const mpCallback = async (req, res, next) => {
       tokenData = await response.json();
 
       if (!response.ok) {
-        throw new AppError(tokenData.message || 'Error al conectar con Mercado Pago', 502, 'MP_OAUTH_ERROR', tokenData);
+        throw new AppError(
+          tokenData.message || 'Mercado Pago rechazó la autorización.',
+          502,
+          'MP_OAUTH_ERROR'
+        );
       }
     }
 

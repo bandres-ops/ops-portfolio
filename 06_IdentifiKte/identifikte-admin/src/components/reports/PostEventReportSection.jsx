@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Download, Eye, FileText, RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, CheckCircle2, Clock3, Download, Eye, FileText, History, Mail, RefreshCw, Send, ShieldAlert } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import api from '../../services/api';
 import { Button } from '../ui/Button';
 import PageErrorBanner from '../PageErrorBanner';
@@ -7,87 +8,80 @@ import { EmptyState } from '../ui/EmptyState';
 import { PageLoader } from '../ui/PageLoader';
 
 const errorMessage = (error, fallback) => error?.response?.data?.error?.message || error?.response?.data?.message || fallback;
+const formatDate = (value) => value ? new Date(value).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+const formatNumber = (value) => Number.isFinite(Number(value)) ? new Intl.NumberFormat('es-AR').format(Number(value)) : '—';
+const formatPercent = (value) => Number.isFinite(Number(value)) ? new Intl.NumberFormat('es-AR', { style: 'percent', maximumFractionDigits: 1 }).format(Number(value)) : '—';
+
+const workflowCopy = {
+  WAITING_FOR_SETTLEMENT: ['Esperando consolidación', 'El informe se generará cuando finalice el período de cierre del evento.', Clock3],
+  WAITING_FOR_DATA: ['Esperando datos finales', 'Estamos terminando de consolidar los datos del evento.', Clock3],
+  WAITING_FOR_OPERATIONAL_SUMMARY: ['Consolidando operación', 'Estamos terminando de procesar la analítica operacional.', Clock3],
+  COMPILING: ['Generando informe', 'Estamos generando el informe final con los datos consolidados.', Clock3],
+  READY_TO_SEND: ['Informe final listo', 'El informe consolidado está disponible para revisar y descargar.', CheckCircle2],
+  READY: ['Informe listo para generar', 'La información está consolidada y la generación automática continuará en segundo plano.', Clock3],
+  FAILED: ['No se pudo generar el informe', 'Podés reintentar la generación autorizada del informe.', AlertTriangle],
+  CANCELLED: ['Informe no disponible', 'La generación automática no está disponible para este evento.', ShieldAlert],
+};
+
+const deliveryCopy = {
+  PENDING: ['Pendiente de envío', 'neutral'], SENDING: ['Enviando', 'info'], SENT: ['Enviado', 'success'], DELIVERED: ['Entregado', 'success'],
+  RETRYING: ['Reintentando envío', 'warning'], FAILED: ['No se pudo enviar', 'danger'], DEAD: ['No se pudo enviar', 'danger'],
+  BLOCKED_NO_RECIPIENT: ['Sin destinatario configurado', 'warning'], CANCELLED: ['Envío cancelado', 'neutral'],
+};
+
+function StatusBadge({ children, tone = 'neutral' }) {
+  const tones = { success: 'bg-brand-primary/10 text-brand-primary', warning: 'bg-amber-400/10 text-amber-300', danger: 'bg-red-400/10 text-red-300', info: 'bg-sky-400/10 text-sky-300', neutral: 'bg-input-background text-text-secondary' };
+  return <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${tones[tone] || tones.neutral}`}>{children}</span>;
+}
+
+function Metric({ label, value, hint }) {
+  return <div className="rounded-xl bg-background/70 p-4"><p className="text-xs text-text-muted">{label}</p><p className="mt-1 text-xl font-bold text-text-primary">{value}</p>{hint && <p className="mt-1 text-xs text-text-secondary">{hint}</p>}</div>;
+}
+
+function reportMetrics(snapshot) {
+  const report = snapshot?.report || {}; const finance = report.finance || {}; const currency = finance.currencies?.[0];
+  return [
+    { label: 'Registraciones', value: formatNumber(report.registration?.eligible) },
+    { label: 'Asistencia', value: formatNumber(report.attendance?.uniqueCheckedInRegistrations), hint: formatPercent(report.attendance?.attendanceRate) },
+    { label: 'Check-in pico', value: formatNumber(report.attendance?.checkinPeak?.peakCount), hint: `${report.attendance?.checkinPeak?.bucketMinutes || 15} min` },
+    { label: 'Ventas netas', value: currency?.ticketSalesNetMinor == null ? '—' : `${formatNumber(currency.ticketSalesNetMinor / 100)} ${currency.currency || ''}`, hint: finance.status === 'PARTIAL' ? 'Datos parciales' : null },
+    { label: 'GPS', value: formatPercent(report.operations?.summary?.gps?.gpsUptimeRatio) },
+    { label: 'Checkpoints', value: formatPercent(report.operations?.summary?.checkpoints?.completionRatio) },
+    { label: 'Incidentes', value: formatNumber(report.operations?.summary?.incidents?.total) },
+  ];
+}
+
+function DeliveryDetail({ delivery, onResend, onLoadDetail, resending }) {
+  const [expanded, setExpanded] = useState(false); const [detail, setDetail] = useState(null); if (!delivery) return null;
+  const visibleDelivery = detail || delivery; const [label, tone] = deliveryCopy[visibleDelivery.status] || ['Estado de envío', 'neutral'];
+  const toggleHistory = async () => { const next = !expanded; setExpanded(next); if (next && !detail && onLoadDetail) setDetail(await onLoadDetail(delivery.id)); };
+  return <section className="rounded-2xl border border-border bg-surface p-5" aria-labelledby="delivery-title">
+    <div className="flex flex-wrap items-start justify-between gap-4"><div className="flex items-start gap-3"><div className="rounded-xl bg-brand-primary/10 p-2.5 text-brand-primary"><Mail size={20} /></div><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary">Entrega</p><h2 id="delivery-title" className="mt-1 text-lg font-bold text-text-primary">{label}</h2><p className="mt-1 text-sm text-text-secondary">{visibleDelivery.recipientCount || 0} destinatario{visibleDelivery.recipientCount === 1 ? '' : 's'} · {visibleDelivery.attemptCount || 0} intento{visibleDelivery.attemptCount === 1 ? '' : 's'}</p></div></div><div className="flex flex-wrap gap-2"><Button variant="secondary" size="compact" onClick={toggleHistory}><History size={14} />{expanded ? 'Ocultar historial' : 'Ver historial'}</Button><Button variant="primary" size="compact" onClick={onResend} disabled={resending || delivery.status === 'BLOCKED_NO_RECIPIENT'}>{resending ? 'Reenviando...' : 'Reenviar informe'}</Button></div></div>
+    <div className="mt-4 grid gap-3 text-sm sm:grid-cols-3"><div><p className="text-xs text-text-muted">Creado</p><p className="mt-1 text-text-primary">{formatDate(visibleDelivery.createdAt)}</p></div><div><p className="text-xs text-text-muted">Última actualización</p><p className="mt-1 text-text-primary">{formatDate(visibleDelivery.sentAt || visibleDelivery.failedAt || visibleDelivery.createdAt)}</p></div><div><p className="text-xs text-text-muted">Resultado</p><div className="mt-1"><StatusBadge tone={tone}>{label}</StatusBadge></div></div></div>
+    {visibleDelivery.status === 'BLOCKED_NO_RECIPIENT' && <div className="mt-4 rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-sm text-amber-100">No hay un destinatario configurado para recibir el informe. <Link className="font-semibold text-amber-300 underline" to={`/event/${visibleDelivery.eventId}/settings`}>Configurar contacto</Link></div>}
+    {visibleDelivery.lastErrorCode && visibleDelivery.status !== 'BLOCKED_NO_RECIPIENT' && <div className="mt-4 rounded-xl border border-red-400/20 bg-red-400/5 p-3 text-sm text-red-100">No se pudo enviar por correo. El informe sigue disponible para ver y descargar.</div>}
+    {expanded && <div className="mt-5 space-y-4 border-t border-border pt-4"><div><p className="mb-2 text-xs font-bold uppercase tracking-[0.14em] text-text-muted">Destinatarios</p><div className="space-y-2">{(visibleDelivery.recipients || []).map((recipient) => <div key={recipient.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-background px-3 py-2 text-sm"><span className="text-text-primary">{recipient.displayName || recipient.email}</span><span className="text-text-secondary">{recipient.email} · {recipient.status === 'SENT' ? 'Enviado' : recipient.status}</span></div>)}</div></div><div><p className="mb-2 text-xs font-bold uppercase tracking-[0.14em] text-text-muted">Intentos</p>{(visibleDelivery.attempts || []).length ? <div className="space-y-2">{visibleDelivery.attempts.map((attempt) => <div key={attempt.id} className="rounded-lg bg-background px-3 py-2 text-sm"><div className="flex flex-wrap justify-between gap-2"><span className="font-semibold text-text-primary">Intento {attempt.attemptNumber}</span><span className="text-text-secondary">{formatDate(attempt.startedAt)}</span></div><p className="mt-1 text-text-secondary">{attempt.status === 'SENT' ? 'Enviado' : attempt.safeErrorCode ? 'Error temporal o del proveedor' : 'Procesando'}</p></div>)}</div> : <p className="text-sm text-text-secondary">Todavía no hay intentos registrados.</p>}</div></div>}
+  </section>;
+}
 
 export default function PostEventReportSection({ eventId }) {
-  const [readiness, setReadiness] = useState(null);
-  const [snapshot, setSnapshot] = useState(null);
-  const [workflow, setWorkflow] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [generating, setGenerating] = useState(false);
-  const [error, setError] = useState('');
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const [readinessResponse, snapshotsResponse, workflowResponse] = await Promise.all([
-        api.get(`/api/events/${eventId}/post-event-report/readiness`),
-        api.get(`/api/events/${eventId}/post-event-report/snapshots`),
-        api.get(`/api/events/${eventId}/post-event-report/workflow`),
-      ]);
-      setReadiness(readinessResponse.data?.data || null);
-      setSnapshot(snapshotsResponse.data?.data?.snapshots?.[0] || null);
-      setWorkflow(workflowResponse.data?.data?.workflow || null);
-    } catch (loadError) {
-      setError(errorMessage(loadError, 'No pudimos cargar el estado del informe post-evento.'));
-    } finally {
-      setLoading(false);
-    }
-  }, [eventId]);
-
+  const [readiness, setReadiness] = useState(null); const [snapshot, setSnapshot] = useState(null); const [snapshots, setSnapshots] = useState([]); const [workflow, setWorkflow] = useState(null); const [deliveries, setDeliveries] = useState([]); const [loading, setLoading] = useState(true); const [retryingGeneration, setRetryingGeneration] = useState(false); const [resending, setResending] = useState(false); const [error, setError] = useState('');
+  const load = useCallback(async () => { setLoading(true); setError(''); try { const [readinessResponse, snapshotsResponse, workflowResponse, deliveriesResponse] = await Promise.all([api.get(`/api/events/${eventId}/post-event-report/readiness`), api.get(`/api/events/${eventId}/post-event-report/snapshots`), api.get(`/api/events/${eventId}/post-event-report/workflow`), api.get(`/api/events/${eventId}/post-event-report/deliveries`)]); const nextSnapshots = snapshotsResponse.data?.data?.snapshots || []; const nextSnapshot = nextSnapshots[0] || null; const snapshotResponse = nextSnapshot ? await api.get(`/api/events/${eventId}/post-event-report/snapshots/${nextSnapshot.id}`) : null; setReadiness(readinessResponse.data?.data || null); setSnapshots(nextSnapshots); setSnapshot(snapshotResponse?.data?.data?.snapshot || null); setWorkflow(workflowResponse.data?.data?.workflow || null); setDeliveries(deliveriesResponse.data?.data?.deliveries || []); } catch (loadError) { setError(errorMessage(loadError, 'No pudimos cargar el informe final.')); } finally { setLoading(false); } }, [eventId]);
   useEffect(() => { void load(); }, [load]);
-
-  const generate = async () => {
-    setGenerating(true);
-    setError('');
-    try {
-      const response = await api.post(`/api/events/${eventId}/post-event-report/snapshots`, {});
-      setSnapshot(response.data?.data?.snapshot || null);
-      await load();
-    } catch (generationError) {
-      setError(errorMessage(generationError, 'No pudimos generar el informe post-evento.'));
-    } finally {
-      setGenerating(false);
-    }
-  };
-
-  if (loading) return <PageLoader text="Cargando informe post-evento..." />;
-  if (error && !readiness) return <PageErrorBanner message={error} onRetry={load} />;
-
-  const ready = readiness?.readiness?.status === 'READY';
-  const workflowWaiting = workflow && !['READY_TO_SEND', 'FAILED', 'CANCELLED'].includes(workflow.status);
-  return (
-    <section className="space-y-6" aria-labelledby="post-event-report-title">
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-5">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-brand-primary">Informe final</p>
-          <h1 id="post-event-report-title" className="mt-2 text-2xl font-bold text-text-primary">Informe post-evento</h1>
-          <p className="mt-1 max-w-2xl text-sm text-text-secondary">Un reporte histórico generado desde una fotografía inmutable de los datos del evento.</p>
-        </div>
-        <Button variant="secondary" size="sm" onClick={load}><RefreshCw size={15} />Actualizar</Button>
-      </header>
-      {error && <PageErrorBanner message={error} onRetry={load} />}
-      {!ready && !snapshot ? (
-        <EmptyState compact icon={FileText} title={workflowWaiting ? 'Preparando informe post-evento' : 'El informe todavía no está listo'} message={workflowWaiting ? 'La generación continuará automáticamente cuando se consoliden los datos necesarios.' : readiness?.readiness?.reason === 'EVENT_NOT_FINISHED' ? 'Podrás generarlo cuando finalice el evento.' : 'El resumen operacional todavía debe consolidarse.'} />
-      ) : snapshot ? (
-        <section className="rounded-xl border border-border bg-surface p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary">Informe post-evento listo</p>
-              <h2 className="mt-2 text-xl font-bold text-text-primary">Versión {snapshot.snapshotVersion}</h2>
-              <p className="mt-1 text-sm text-text-secondary">Generado {new Date(snapshot.finalizedAt || snapshot.createdAt).toLocaleString('es-AR')} · Calidad {snapshot.qualityStatus === 'PARTIAL' ? 'parcial' : 'completa'}</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <a className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-border bg-input-background px-4 text-sm font-semibold text-text-primary hover:bg-surface-hover" href={`/api/events/${eventId}/post-event-report/snapshots/${snapshot.id}/preview`} target="_blank" rel="noreferrer"><Eye size={15} />Ver</a>
-              <a className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-border bg-input-background px-4 text-sm font-semibold text-text-primary hover:bg-surface-hover" href={`/api/events/${eventId}/post-event-report/snapshots/${snapshot.id}/download`}><Download size={15} />Descargar HTML</a>
-            </div>
-          </div>
-        </section>
-      ) : (
-        <section className="rounded-xl border border-border bg-surface p-6">
-          <div className="flex items-start gap-4"><FileText className="mt-1 text-brand-primary" size={24} /><div><h2 className="text-lg font-bold text-text-primary">Listo para generar</h2><p className="mt-1 text-sm text-text-secondary">La información del evento está preparada para crear la primera versión histórica.</p><Button className="mt-5" size="sm" onClick={generate} disabled={generating}>{generating ? 'Generando...' : 'Generar informe'}</Button></div></div>
-        </section>
-      )}
-    </section>
-  );
+  const retryGeneration = async () => { setRetryingGeneration(true); setError(''); try { await api.post(`/api/events/${eventId}/post-event-report/snapshots`, {}); await load(); } catch (generationError) { setError(errorMessage(generationError, 'No pudimos reintentar la generación del informe.')); } finally { setRetryingGeneration(false); } };
+  const resend = async (delivery) => { if (!delivery || !window.confirm(`Se reenviará la versión ${delivery.deliveryVersion} del informe a los destinatarios actuales. No se generará una nueva versión.`)) return; setResending(true); setError(''); try { await api.post(`/api/events/${eventId}/post-event-report/deliveries/${delivery.id}/resend`); await load(); } catch (resendError) { setError(errorMessage(resendError, 'No pudimos reenviar el informe.')); } finally { setResending(false); } };
+  const loadDeliveryDetail = async (deliveryId) => { try { const response = await api.get(`/api/events/${eventId}/post-event-report/deliveries/${deliveryId}`); return response.data?.data?.delivery || null; } catch (detailError) { setError(errorMessage(detailError, 'No pudimos cargar el historial de entrega.')); return null; } };
+  const currentDelivery = deliveries[0] || null; const latestSent = deliveries.find((delivery) => ['SENT', 'DELIVERED'].includes(delivery.status)); const currentStatus = snapshot ? ['Informe final listo', 'El snapshot actual está disponible para revisar.', CheckCircle2] : (workflowCopy[workflow?.status] || workflowCopy[readiness?.readiness?.status] || ['Informe no disponible', 'El estado del informe todavía no está disponible.', FileText]); const StatusIcon = currentStatus[2] || FileText; const metrics = useMemo(() => reportMetrics(snapshot), [snapshot]); const qualityPartial = snapshot?.qualityStatus === 'PARTIAL' || snapshot?.report?.finance?.status === 'PARTIAL';
+  if (loading) return <PageLoader text="Cargando informe final..." />; if (error && !readiness) return <PageErrorBanner message={error} onRetry={load} />;
+  return <section className="space-y-5" aria-labelledby="post-event-report-title"><header className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-5"><div><p className="text-[11px] font-bold uppercase tracking-[0.2em] text-brand-primary">Informe final</p><h1 id="post-event-report-title" className="mt-2 text-2xl font-bold text-text-primary">Resumen consolidado del evento</h1><p className="mt-1 max-w-2xl text-sm text-text-secondary">El informe se genera automáticamente cuando termina el evento y sus datos quedan consolidados.</p></div><Button variant="secondary" size="sm" onClick={load}><RefreshCw size={15} />Actualizar</Button></header>
+    {error && <PageErrorBanner message={error} onRetry={load} />}
+    <section className="rounded-2xl border border-border bg-surface p-5"><div className="flex flex-wrap items-start justify-between gap-4"><div className="flex items-start gap-3"><div className={`rounded-xl p-3 ${snapshot ? 'bg-brand-primary/10 text-brand-primary' : 'bg-input-background text-text-secondary'}`}><StatusIcon size={22} /></div><div><div className="flex flex-wrap items-center gap-2"><h2 className="text-lg font-bold text-text-primary">{currentStatus[0]}</h2>{snapshot && <StatusBadge tone={qualityPartial ? 'warning' : 'success'}>{qualityPartial ? 'Datos parciales' : 'Datos consolidados'}</StatusBadge>}</div><p className="mt-1 text-sm text-text-secondary">{currentStatus[1]}</p>{snapshot && <p className="mt-2 text-xs text-text-muted">Versión {snapshot.snapshotVersion} · Consolidado {formatDate(snapshot.finalizedAt || snapshot.createdAt)}</p>}</div></div><div className="flex flex-wrap gap-2">{snapshot && <><a className="inline-flex h-9 items-center gap-2 rounded-[10px] border border-border bg-input-background px-3 text-xs font-semibold text-text-primary hover:bg-surface-hover" href={`/api/events/${eventId}/post-event-report/snapshots/${snapshot.id}/preview`} target="_blank" rel="noreferrer"><Eye size={14} />Ver informe</a><a className="inline-flex h-9 items-center gap-2 rounded-[10px] border border-border bg-input-background px-3 text-xs font-semibold text-text-primary hover:bg-surface-hover" href={`/api/events/${eventId}/post-event-report/snapshots/${snapshot.id}/download`}><Download size={14} />Descargar</a></>}</div></div>{!snapshot && workflow?.status === 'FAILED' && <Button className="mt-4" size="sm" onClick={retryGeneration} disabled={retryingGeneration}>{retryingGeneration ? 'Reintentando...' : 'Reintentar generación'}</Button>}</section>
+    {snapshot && <section className="rounded-2xl border border-border bg-surface p-5"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary">Resumen del snapshot actual</p><h2 className="mt-1 text-lg font-bold text-text-primary">{snapshot.event?.name || 'Evento'}</h2></div>{qualityPartial && <p className="text-xs text-amber-200">Algunas secciones todavía contienen datos parciales.</p>}</div><div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{metrics.map((metric) => <Metric key={metric.label} {...metric} />)}</div></section>}
+    {currentDelivery && <DeliveryDetail delivery={currentDelivery} onLoadDetail={loadDeliveryDetail} onResend={() => resend(currentDelivery)} resending={resending} />}
+    {!currentDelivery && snapshot && <section className="rounded-2xl border border-border bg-surface p-5"><div className="flex items-start gap-3"><Send className="mt-0.5 text-brand-primary" size={19} /><div><h2 className="font-bold text-text-primary">Entrega por correo</h2><p className="mt-1 text-sm text-text-secondary">El informe está listo. La entrega automática todavía no tiene historial.</p></div></div></section>}
+    {latestSent && currentDelivery?.id !== latestSent.id && <section className="rounded-2xl border border-border bg-surface p-5 text-sm text-text-secondary">Última versión enviada: <strong className="text-text-primary">v{latestSent.deliveryVersion}</strong> · {formatDate(latestSent.sentAt)}. La versión actual puede ser diferente.</section>}
+    {snapshots.length > 1 && <section className="rounded-2xl border border-border bg-surface p-5"><div className="flex items-center gap-2"><History size={17} className="text-brand-primary" /><h2 className="font-bold text-text-primary">Versiones anteriores</h2></div><div className="mt-3 divide-y divide-border">{snapshots.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"><div><span className="font-semibold text-text-primary">Versión {item.snapshotVersion}</span>{item.id === snapshot?.id && <span className="ml-2"><StatusBadge tone="success">Actual</StatusBadge></span>}<p className="mt-1 text-xs text-text-secondary">{formatDate(item.finalizedAt || item.createdAt)} · {item.qualityStatus === 'PARTIAL' ? 'Datos parciales' : 'Datos consolidados'}</p></div><div className="flex gap-2"><a className="text-xs font-semibold text-brand-primary hover:underline" href={`/api/events/${eventId}/post-event-report/snapshots/${item.id}/preview`} target="_blank" rel="noreferrer">Ver</a><a className="text-xs font-semibold text-brand-primary hover:underline" href={`/api/events/${eventId}/post-event-report/snapshots/${item.id}/download`}>Descargar</a></div></div>)}</div></section>}
+    {snapshot?.qualityMetadata?.sections && <details className="rounded-2xl border border-border bg-surface p-5"><summary className="cursor-pointer font-bold text-text-primary">Calidad de datos</summary><div className="mt-3 grid gap-2 text-sm text-text-secondary sm:grid-cols-2">{Object.entries(snapshot.qualityMetadata.sections).map(([key, value]) => <div key={key} className="rounded-lg bg-background px-3 py-2"><span className="capitalize text-text-primary">{key}</span>: {value === 'COMPLETE' ? 'Completo' : value === 'PARTIAL' ? 'Parcial' : 'Pendiente'}</div>)}</div></details>}
+    {!snapshot && !workflow && <EmptyState compact icon={FileText} title="El informe todavía no está disponible" message="Podrás verlo cuando finalice el evento y se consoliden sus datos." />}
+  </section>;
 }

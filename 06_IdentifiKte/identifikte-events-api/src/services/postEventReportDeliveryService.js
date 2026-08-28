@@ -26,6 +26,21 @@ const serializeRecipient = (row) => ({
   sentAt: row.sent_at,
 });
 
+const serializeAttempt = (row) => ({
+  id: row.id,
+  recipientId: row.recipient_id,
+  attemptNumber: row.attempt_number,
+  startedAt: row.started_at,
+  completedAt: row.completed_at,
+  status: row.status,
+  provider: row.provider,
+  providerMessageId: row.provider_message_id,
+  providerSafeCode: row.provider_safe_code,
+  retryAfterAt: row.retry_after_at,
+  durationMs: row.duration_ms,
+  safeErrorCode: row.safe_error_code,
+});
+
 const serializeDelivery = (row, recipients = null, attempts = null) => row ? ({
   id: row.id,
   eventId: row.event_id,
@@ -50,7 +65,7 @@ const serializeDelivery = (row, recipients = null, attempts = null) => row ? ({
   manualResendOfDeliveryId: row.manual_resend_of_delivery_id,
   createdByType: row.created_by_type,
   recipients: recipients?.map(serializeRecipient),
-  attempts,
+  attempts: attempts?.map(serializeAttempt),
 }) : null;
 
 const loadReadyMaterial = async (client, { organizationId, eventId, workflowId, reportSnapshotId }) => {

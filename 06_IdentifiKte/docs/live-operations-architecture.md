@@ -649,3 +649,17 @@ activa y `ADVANCED_ANALYTICS`, y las tablas tienen tenant/RLS. No se emiten
 alertas, incidentes, automations ni eventos de Timeline por cada intento. El
 reenvío manual backend crea una nueva ocurrencia sobre el mismo snapshot y
 tiene cooldown. Ver `docs/post-event-report-delivery-spec-v1.md`.
+## Fase 17: Post-Event Report admin UX v1
+
+La Parte 5 consolida el informe final dentro de Reportes, sin duplicar las
+secciones de Analytics. La interfaz separa el lifecycle de generación del
+estado de entrega por correo, muestra el snapshot actual y sus versiones
+anteriores, conserva las acciones autenticadas de ver/descargar y presenta
+calidad parcial sin convertirla en ceros ficticios.
+
+El historial de delivery, destinatarios e intentos se consulta mediante las
+rutas backend protegidas existentes. Reenviar es una acción explícita de
+owner/admin sobre una delivery existente: no recompila métricas, no muta la
+delivery original y respeta el cooldown server-side. Los errores se presentan
+como mensajes operacionales seguros; los códigos internos y cuerpos del
+proveedor no se muestran.

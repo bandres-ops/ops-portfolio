@@ -62,19 +62,25 @@ export default function OrgMercadoPagoSection() {
 
   return (
     <section id="mercadopago" className="space-y-5" data-tour="step-3">
-      <div>
-        <p className="text-xs font-bold uppercase tracking-wider text-brand-primary">Pagos</p>
-        <h3 className="mt-1 flex items-center gap-2 text-lg font-bold text-text-primary">
-          <Link className="text-brand-primary" size={20} /> Mercado Pago
-        </h3>
-        <p className="mt-1 text-sm text-text-secondary">Vinculá tu cuenta de Mercado Pago para recibir los pagos de las entradas de tus eventos.</p>
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-primary/10 text-brand-primary">
+          <Link size={20} aria-hidden="true" />
+        </span>
+        <div>
+          <h3 className="text-xl font-bold text-text-primary">Mercado Pago</h3>
+          <p className="mt-1 max-w-2xl text-sm text-text-secondary">Vinculá tu cuenta para recibir y administrar los pagos de las entradas de tus eventos.</p>
+        </div>
       </div>
       {error && <div className="rounded-lg border border-semantic-error/30 bg-semantic-error/10 px-4 py-3 text-sm text-danger">{error}</div>}
-      <div className="flex flex-col items-start justify-between gap-4 bg-surface/40 py-5 md:flex-row md:items-center">
+      <div className="flex flex-col items-start justify-between gap-5 rounded-2xl border border-border bg-gradient-to-br from-brand-primary/[0.08] via-surface to-surface p-5 shadow-sm md:flex-row md:items-center md:p-6">
         <div>
-          <h4 className="mb-1 text-xl font-bold text-text-primary">Pasarela de pagos</h4>
-          <p className="text-sm text-text-secondary">Las ventas se acreditan directamente en la cuenta vinculada de tu organización.</p>
-          <p className="mt-3 text-sm text-text-primary">Estado: <span className={`font-bold uppercase ${mpConnected ? 'text-success' : 'text-text-muted'}`}>{mpConnected ? 'Conectado' : 'Desconectado'}</span></p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-text-muted">Cuenta de cobros</p>
+          <p className="mt-2 text-sm text-text-secondary">Las ventas se acreditan directamente en la cuenta vinculada de tu organización.</p>
+          <div className="mt-4 flex items-center gap-2 text-sm">
+            <span className={`h-2 w-2 rounded-full ${mpConnected ? 'bg-success' : 'bg-text-muted'}`} />
+            <span className="text-text-muted">Estado</span>
+            <span className={`font-bold uppercase ${mpConnected ? 'text-success' : 'text-text-muted'}`}>{mpConnected ? 'Conectado' : 'Desconectado'}</span>
+          </div>
         </div>
         {mpConnected ? (
           <Button variant="outline" onClick={handleDisconnect} disabled={actionLoading}>Desconectar cuenta</Button>

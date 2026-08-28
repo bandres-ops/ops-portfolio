@@ -101,11 +101,14 @@ export function AuthProvider({ children }) {
 
     logoutInProgressRef.current = true;
     beginLogout();
-    clearAccessToken();
     setUser(null);
     logoutPromiseRef.current = (async () => {
       let serverInvalidated = false;
       try {
+        // Keep the current access token available for the revoke request. The
+        // API can then invalidate the durable refresh session by bearer token
+        // as well as by cookie, which is important when the browser does not
+        // send a legacy/mismatched refresh cookie.
         await api.post('/api/auth/logout', {});
         serverInvalidated = true;
       } catch (error) {

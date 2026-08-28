@@ -47,4 +47,11 @@ describe('OperationalAnalyticsContent', () => {
     expect(await screen.findByText('El evento todavía no comenzó')).toBeInTheDocument();
     expect(screen.queryByText('Disponibilidad staff')).not.toBeInTheDocument();
   });
+
+  it('renders the backend error contract instead of replacing it with a generic message', async () => {
+    api.get.mockRejectedValueOnce({ response: { status: 500, data: { error: { code: 'INTERNAL_ERROR', message: 'Error interno del servidor' } } } });
+    render(<MemoryRouter><OperationalAnalyticsContent eventId="event-1" /></MemoryRouter>);
+    expect(await screen.findByText('Error interno del servidor')).toBeInTheDocument();
+    expect(screen.queryByText('No pudimos cargar la analítica operacional.')).not.toBeInTheDocument();
+  });
 });

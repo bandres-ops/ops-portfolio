@@ -125,7 +125,7 @@ export default function OperationalAnalyticsContent({ eventId }) {
       }
       setLastUpdated(new Date());
     }
-    catch (requestError) { setError(requestError.response?.data?.message || 'No pudimos cargar la analítica operacional.'); }
+    catch (requestError) { setError(requestError.response?.data?.error?.message || requestError.response?.data?.message || 'No pudimos cargar la analítica operacional.'); }
     finally { setLoading(false); }
   }, [eventId]);
 
@@ -133,7 +133,7 @@ export default function OperationalAnalyticsContent({ eventId }) {
     if (!DETAIL_ENDPOINTS[tab] || summary?.state === 'UPCOMING' || summary?.finalizationStatus === 'FINALIZED') return;
     setDetailLoading(true); setError('');
     try { const response = await api.get(`/api/events/${eventId}/operational-analytics/${DETAIL_ENDPOINTS[tab]}`, { params: { limit: 50, offset } }); setDetails((current) => ({ ...current, [tab]: response.data?.data || null })); setPage(offset); }
-    catch (requestError) { setError(requestError.response?.data?.message || 'No pudimos cargar esta sección.'); }
+    catch (requestError) { setError(requestError.response?.data?.error?.message || requestError.response?.data?.message || 'No pudimos cargar esta sección.'); }
     finally { setDetailLoading(false); }
   }, [eventId, summary?.state]);
 

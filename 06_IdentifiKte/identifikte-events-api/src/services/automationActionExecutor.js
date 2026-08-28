@@ -124,6 +124,7 @@ const executeOperationalAlert = async (execution) => db.withTenantTransaction(ex
       'vehicle.offline': ['Vehículo sin señal', 'Un vehículo dejó de reportar ubicación.', 'WARNING'],
       'vehicle.online': ['Vehículo volvió a reportar', 'Un vehículo volvió a reportar ubicación.', 'INFO'],
       'vehicle.checkpoint_reached': ['Vehículo en checkpoint', 'Un vehículo alcanzó un checkpoint operativo.', 'INFO'],
+      'vehicle.destination_reached': ['Vehículo llegó al destino', 'Un vehículo alcanzó el destino de su ruta.', 'INFO'],
       'vehicle.route_deviation': ['Desvío de ruta detectado', 'Un vehículo reportó un desvío respecto de la ruta asignada.', 'WARNING'],
       'route.progress_reached': ['Progreso de ruta alcanzado', `Una ruta alcanzó el ${reference.currentPercent || 0}% de progreso.`, 'INFO'],
     }[execution.trigger_type];
@@ -287,7 +288,7 @@ const executeSingleAutomationAction = async (execution) => {
     return executeCapacityAlert(execution);
   }
   if (['CREATE_INTERNAL_ALERT', 'NOTIFY_ADMINS'].includes(execution.action_type)
-    && ['CHECKPOINT_REACHED', 'STAFF_GPS_LOST', 'checkpoint.entered', 'staff.gps_lost', 'staff.gps_restored', 'incident.created', 'incident.severity_changed', 'incident.resolved', 'vehicle.offline', 'vehicle.online', 'vehicle.checkpoint_reached', 'vehicle.route_deviation', 'route.progress_reached'].includes(execution.trigger_type)) {
+    && ['CHECKPOINT_REACHED', 'STAFF_GPS_LOST', 'checkpoint.entered', 'staff.gps_lost', 'staff.gps_restored', 'incident.created', 'incident.severity_changed', 'incident.resolved', 'vehicle.offline', 'vehicle.online', 'vehicle.checkpoint_reached', 'vehicle.destination_reached', 'vehicle.route_deviation', 'route.progress_reached'].includes(execution.trigger_type)) {
     return executeOperationalAlert(execution);
   }
   if (['CREATE_INTERNAL_ALERT', 'NOTIFY_ADMINS'].includes(execution.action_type)

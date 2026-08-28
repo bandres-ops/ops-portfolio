@@ -96,6 +96,9 @@ const sendMail = async ({ to, subject, text, html, replyTo, fromName, fromEmail,
   if (!emailTo) {
     throw new AppError('El destinatario del email es requerido', 400, 'EMAIL_RECIPIENT_REQUIRED');
   }
+  if (!isSafeEmail(emailTo)) {
+    throw new AppError('El destinatario del email no es válido', 400, 'EMAIL_RECIPIENT_INVALID');
+  }
 
   if (hasHeaderInjection(subject) || hasHeaderInjection(replyTo) || hasHeaderInjection(fromName) || hasHeaderInjection(fromEmail)) {
     throw new AppError('Los encabezados del email contienen caracteres inválidos', 400, 'EMAIL_HEADER_INVALID');

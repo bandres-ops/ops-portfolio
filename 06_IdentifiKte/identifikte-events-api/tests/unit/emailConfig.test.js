@@ -62,6 +62,16 @@ describe('Email Configuration', () => {
     })).rejects.toMatchObject({ code: 'EMAIL_HEADER_INVALID' });
   });
 
+  it('rejects malformed recipients before invoking a provider', async () => {
+    await expect(emailTransport.sendMail({
+      to: 'not-an-email',
+      subject: 'Safe',
+      text: 'Safe',
+    })).rejects.toMatchObject({ code: 'EMAIL_RECIPIENT_INVALID' });
+
+    expect(providerSend).not.toHaveBeenCalled();
+  });
+
   it('does not allow a caller to override the sender address', async () => {
     vi.spyOn(db, 'query').mockResolvedValue({ rows: [] });
     env.RESEND_API_KEY = 'fake_key';

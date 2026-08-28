@@ -98,7 +98,7 @@ const validateCapacityRuleEvent = async (client, eventId, triggerType, triggerCo
 
 const validateOperationsRuleEvent = async (client, organizationId, eventId, triggerType, triggerConfig, enabled = false) => {
   const checkpointTrigger = ['CHECKPOINT_REACHED', 'checkpoint.entered', 'vehicle.checkpoint_reached'].includes(triggerType);
-  const gpsTrigger = ['STAFF_GPS_LOST', 'staff.gps_lost', 'staff.gps_restored', 'vehicle.offline', 'vehicle.online', 'vehicle.checkpoint_reached', 'vehicle.route_deviation'].includes(triggerType);
+  const gpsTrigger = ['STAFF_GPS_LOST', 'staff.gps_lost', 'staff.gps_restored', 'vehicle.offline', 'vehicle.online', 'vehicle.checkpoint_reached', 'vehicle.destination_reached', 'vehicle.route_deviation'].includes(triggerType);
   const incidentTrigger = ['incident.created', 'incident.severity_changed', 'incident.resolved'].includes(triggerType);
   const routeProgressTrigger = triggerType === 'route.progress_reached';
   if (!checkpointTrigger && !gpsTrigger && !incidentTrigger && !routeProgressTrigger) return;
@@ -107,7 +107,7 @@ const validateOperationsRuleEvent = async (client, organizationId, eventId, trig
     if (checkpointTrigger || routeProgressTrigger) features.push('CHECKPOINTS');
     if (gpsTrigger) features.push('GPS_TRACKING');
     if (incidentTrigger || routeProgressTrigger) features.push('LIVE_OPERATIONS');
-    if (['vehicle.offline', 'vehicle.online', 'vehicle.checkpoint_reached', 'vehicle.route_deviation'].includes(triggerType)) features.push('VEHICLE_TRACKING');
+    if (['vehicle.offline', 'vehicle.online', 'vehicle.checkpoint_reached', 'vehicle.destination_reached', 'vehicle.route_deviation'].includes(triggerType)) features.push('VEHICLE_TRACKING');
     for (const feature of features) if (!await hasFeature(organizationId, eventId, feature, client)) throw createFeatureUnavailableError(feature);
   }
   if (!['CHECKPOINT_REACHED', 'checkpoint.entered'].includes(triggerType)) return;

@@ -26,6 +26,8 @@ describe('outbound webhook delivery engine', () => {
   it('blocks private destinations', () => {
     expect(delivery.isPrivateAddress('127.0.0.1')).toBe(true);
     expect(delivery.isPrivateAddress('10.0.0.4')).toBe(true);
+    expect(delivery.isPrivateAddress('::ffff:127.0.0.1')).toBe(true);
+    expect(delivery.isPrivateAddress('::ffff:10.0.0.4')).toBe(true);
     expect(delivery.isPrivateAddress('8.8.8.8')).toBe(false);
   });
 });

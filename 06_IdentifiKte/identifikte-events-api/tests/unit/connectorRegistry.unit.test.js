@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 const registry = await import('../../src/services/connectorRegistry.js');
 
 describe('connector registry', () => {
-  it('does not expose providers that are not code-defined', () => {
-    expect(registry.listConnectorDefinitions()).toEqual([]);
+  it('exposes only code-defined providers', () => {
+    expect(registry.listConnectorDefinitions()).toEqual([expect.objectContaining({ key: 'slack', displayName: 'Slack', authType: 'API_KEY', capabilities: ['messages.send'] })]);
     expect(registry.getConnectorDefinition('salesforce')).toBeNull();
   });
 

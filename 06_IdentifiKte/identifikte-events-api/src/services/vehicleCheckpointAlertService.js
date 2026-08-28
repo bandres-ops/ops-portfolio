@@ -58,14 +58,19 @@ async function evaluateVehicleCheckpointAlerts(client, { organizationId, eventId
     const checkpointEvent = await writeOperationalEvent(client, { organizationId, eventId, vehicleId, type: 'VEHICLE_CHECKPOINT_REACHED', occurredAt: new Date(capturedAt), metadata: { occurrenceId, routeId: vehicle.route_id, checkpointId: item.checkpoint_id, checkpointName: checkpoint.name, sequence: item.sequence } });
     if (checkpointEvent.id) events.push({ channel: 'operational', id: checkpointEvent.id, eventId, vehicleId, type: 'VEHICLE_CHECKPOINT_REACHED' });
     const finalCheckpoint = Number(item.sequence) === Math.max(...routeItems.map((routeItem) => Number(routeItem.sequence)));
+    let destinationReachedNow = false;
     if (finalCheckpoint) {
-      const destinationEvent = await writeOperationalEvent(client, { organizationId, eventId, vehicleId, type: 'VEHICLE_DESTINATION_REACHED', occurredAt: new Date(capturedAt), metadata: { occurrenceId, routeId: vehicle.route_id, checkpointId: item.checkpoint_id, checkpointName: checkpoint.name } });
-      if (destinationEvent.id) events.push({ channel: 'operational', id: destinationEvent.id, eventId, vehicleId, type: 'VEHICLE_DESTINATION_REACHED' });
+      const destinationAlreadyReached = (await client.query(`SELECT 1 FROM operational_events WHERE organization_id=$1 AND event_id=$2 AND source_entity_id=$3 AND type='VEHICLE_DESTINATION_REACHED' AND metadata->>'routeId'=$4 LIMIT 1`, [organizationId, eventId, vehicleId, String(vehicle.route_id)])).rows[0];
+      if (!destinationAlreadyReached) {
+        destinationReachedNow = true;
+        const destinationEvent = await writeOperationalEvent(client, { organizationId, eventId, vehicleId, type: 'VEHICLE_DESTINATION_REACHED', occurredAt: new Date(capturedAt), metadata: { occurrenceId, routeId: vehicle.route_id, checkpointId: item.checkpoint_id, checkpointName: checkpoint.name } });
+        if (destinationEvent.id) events.push({ channel: 'operational', id: destinationEvent.id, eventId, vehicleId, type: 'VEHICLE_DESTINATION_REACHED' });
+      }
     }
     const rules = (await client.query(`SELECT type, enabled, severity FROM vehicle_route_alert_rules WHERE organization_id=$1 AND event_id=$2 AND type = ANY($3::text[])`, [organizationId, eventId, [CHECKPOINT_RULE, DESTINATION_RULE]])).rows;
     const checkpointRule = rules.find((rule) => rule.type === CHECKPOINT_RULE);
     if (checkpointRule?.enabled) { const alert = await createAlert(client, { organizationId, eventId, vehicleId, vehicleName: vehicle.name, ruleType: CHECKPOINT_RULE, severity: checkpointRule.severity, occurrenceId, routeId: vehicle.route_id, checkpointId: item.checkpoint_id, checkpointName: checkpoint.name, occurredAt: capturedAt }); if (alert) events.push({ channel: 'vehicle-alert', eventId, vehicleId, ...alert }); }
-    if (finalCheckpoint) {
+    if (finalCheckpoint && destinationReachedNow) {
       const destinationRule = rules.find((rule) => rule.type === DESTINATION_RULE);
       if (destinationRule?.enabled) { const alert = await createAlert(client, { organizationId, eventId, vehicleId, vehicleName: vehicle.name, ruleType: DESTINATION_RULE, severity: destinationRule.severity, occurrenceId, routeId: vehicle.route_id, checkpointId: item.checkpoint_id, checkpointName: checkpoint.name, occurredAt: capturedAt }); if (alert) events.push({ channel: 'vehicle-alert', eventId, vehicleId, ...alert }); }
     }

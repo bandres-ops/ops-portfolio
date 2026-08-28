@@ -14,6 +14,15 @@ describe('operations automations', () => {
     expect(ACTIONS.NOTIFY_ADMINS.status).toBe(STATUS.ACTIVE);
   });
 
+  it('exposes vehicle destination as a canonical automation trigger', async () => {
+    const { OPERATIONAL_TRIGGER_MAP, safeTriggerReference } = require('../../src/services/operationalAutomationDispatchService');
+    expect(TRIGGERS.VEHICLE_DESTINATION_REACHED).toMatchObject({ code: 'vehicle.destination_reached', status: STATUS.ACTIVE });
+    expect(OPERATIONAL_TRIGGER_MAP.VEHICLE_DESTINATION_REACHED).toEqual(['vehicle.destination_reached']);
+    expect(JSON.parse(safeTriggerReference({
+      id: 'event-1', organization_id: 'org-1', event_id: 'event-1', type: 'VEHICLE_DESTINATION_REACHED', source_entity_id: 'vehicle-1', occurred_at: new Date().toISOString(), metadata: { routeId: 'route-1', checkpointId: 'checkpoint-2', occurrenceId: 'occurrence-1' },
+    })).occurrenceId).toBe('occurrence-1');
+  });
+
   it('does not create GPS state for a staff member who never sent a location', async () => {
     const query = vi.fn().mockResolvedValueOnce({ rows: [] });
     vi.spyOn(db, 'withTenantTransaction').mockImplementation(async (_org, callback) => callback({ query }));

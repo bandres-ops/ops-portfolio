@@ -14,7 +14,7 @@ import AdvancedAutomationBuilder from '../components/automations/AdvancedAutomat
 const TRIGGERS = [
   ['checkpoint.entered', 'Entrada a checkpoint', 'Checkpoints'], ['staff.gps_lost', 'GPS de staff perdido', 'Staff'], ['staff.gps_restored', 'GPS de staff restaurado', 'Staff'],
   ['incident.created', 'Incidente creado', 'Incidentes'], ['incident.severity_changed', 'Severidad de incidente modificada', 'Incidentes'], ['incident.resolved', 'Incidente resuelto', 'Incidentes'],
-  ['vehicle.offline', 'Vehículo sin señal', 'Vehículos'], ['vehicle.online', 'Vehículo vuelve a estar en línea', 'Vehículos'], ['vehicle.checkpoint_reached', 'Vehículo alcanza checkpoint', 'Vehículos'], ['vehicle.route_deviation', 'Vehículo se desvía de la ruta', 'Vehículos'],
+  ['vehicle.offline', 'Vehículo sin señal', 'Vehículos'], ['vehicle.online', 'Vehículo vuelve a estar en línea', 'Vehículos'], ['vehicle.checkpoint_reached', 'Vehículo alcanza checkpoint', 'Vehículos'], ['vehicle.destination_reached', 'Vehículo llega al destino', 'Vehículos'], ['vehicle.route_deviation', 'Vehículo se desvía de la ruta', 'Vehículos'],
   ['route.progress_reached', 'Progreso de ruta alcanzado', 'Rutas'], ['CAPACITY_THRESHOLD_REACHED', 'Capacidad alcanzada', 'Capacidad'], ['REMAINING_CAPACITY_THRESHOLD', 'Pocos cupos', 'Capacidad'],
   ['PAYMENT_PENDING_TOO_LONG', 'Pago pendiente demasiado tiempo', 'Pagos'], ['EVENT_STARTS_IN', 'El evento está por comenzar', 'Evento'], ['EVENT_FINISHED', 'El evento finalizó', 'Evento'], ['REFUND_OR_CHARGEBACK', 'Reembolso o contracargo', 'Pagos'],
 ];

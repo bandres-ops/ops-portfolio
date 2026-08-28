@@ -12,10 +12,10 @@ const DEFAULT_POLL_INTERVAL_MS = 5000;
 const DEFAULT_BATCH_SIZE = 10;
 const DEFAULT_VISIBILITY_TIMEOUT_MS = 15 * 60 * 1000;
 
-const CHECKPOINT_TRIGGERS = new Set(['CHECKPOINT_REACHED', 'checkpoint.entered', 'vehicle.checkpoint_reached', 'route.progress_reached']);
-const GPS_TRIGGERS = new Set(['STAFF_GPS_LOST', 'staff.gps_lost', 'staff.gps_restored', 'vehicle.offline', 'vehicle.online', 'vehicle.checkpoint_reached', 'vehicle.route_deviation']);
+const CHECKPOINT_TRIGGERS = new Set(['CHECKPOINT_REACHED', 'checkpoint.entered', 'vehicle.checkpoint_reached', 'vehicle.destination_reached', 'route.progress_reached']);
+const GPS_TRIGGERS = new Set(['STAFF_GPS_LOST', 'staff.gps_lost', 'staff.gps_restored', 'vehicle.offline', 'vehicle.online', 'vehicle.checkpoint_reached', 'vehicle.destination_reached', 'vehicle.route_deviation']);
 const LIVE_OPERATIONS_TRIGGERS = new Set(['incident.created', 'incident.severity_changed', 'incident.resolved', 'route.progress_reached']);
-const VEHICLE_TRIGGERS = new Set(['vehicle.offline', 'vehicle.online', 'vehicle.checkpoint_reached', 'vehicle.route_deviation']);
+const VEHICLE_TRIGGERS = new Set(['vehicle.offline', 'vehicle.online', 'vehicle.checkpoint_reached', 'vehicle.destination_reached', 'vehicle.route_deviation']);
 
 const executionFeatures = (execution, rule) => {
   const features = new Set(['AUTOMATIONS']);

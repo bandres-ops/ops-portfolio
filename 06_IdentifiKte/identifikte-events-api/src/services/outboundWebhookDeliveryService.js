@@ -34,6 +34,8 @@ const isPrivateAddress = (address) => {
   }
   if (version === 6) {
     const normalized = address.toLowerCase();
+    const mappedIpv4 = normalized.match(/^::ffff:(?:0:)?([0-9.]+)$/i)?.[1];
+    if (mappedIpv4 && net.isIP(mappedIpv4) === 4) return isPrivateAddress(mappedIpv4);
     return normalized === '::1' || normalized === '::' || normalized.startsWith('fc') || normalized.startsWith('fd') || /^fe[89ab]/.test(normalized);
   }
   return false;

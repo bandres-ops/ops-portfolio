@@ -9,7 +9,7 @@ const OPERATORS = Object.freeze({
   NUMBER: ['EQ', 'NEQ', 'GT', 'GTE', 'LT', 'LTE'], STRING: ['EQ', 'NEQ'], BOOLEAN: ['EQ', 'NEQ'],
 });
 const SEVERITY_RANK = Object.freeze({ LOW: 1, MEDIUM: 2, HIGH: 3, CRITICAL: 4 });
-const allOperationalTriggers = ['CHECKPOINT_REACHED', 'checkpoint.entered', 'STAFF_GPS_LOST', 'staff.gps_lost', 'STAFF_GPS_RESTORED', 'staff.gps_restored', 'incident.created', 'incident.severity_changed', 'incident.resolved', 'vehicle.offline', 'vehicle.online', 'vehicle.checkpoint_reached', 'vehicle.route_deviation', 'route.progress_reached'];
+const allOperationalTriggers = ['CHECKPOINT_REACHED', 'checkpoint.entered', 'STAFF_GPS_LOST', 'staff.gps_lost', 'STAFF_GPS_RESTORED', 'staff.gps_restored', 'incident.created', 'incident.severity_changed', 'incident.resolved', 'vehicle.offline', 'vehicle.online', 'vehicle.checkpoint_reached', 'vehicle.destination_reached', 'vehicle.route_deviation', 'route.progress_reached'];
 const paymentTriggers = ['PAYMENT_PENDING_TOO_LONG', 'REFUND_OR_CHARGEBACK'];
 const capacityTriggers = ['CAPACITY_THRESHOLD_REACHED', 'REMAINING_CAPACITY_THRESHOLD'];
 const FIELDS = {
@@ -21,13 +21,13 @@ const FIELDS = {
   'payment.method': { id: 'payment.method', label: 'Método de pago', type: 'STRING', source: 'trigger', triggers: paymentTriggers },
   'capacity.percentage': { id: 'capacity.percentage', label: 'Porcentaje de capacidad', type: 'NUMBER', source: 'trigger', triggers: capacityTriggers },
   'capacity.remaining': { id: 'capacity.remaining', label: 'Cupos restantes', type: 'NUMBER', source: 'trigger', triggers: capacityTriggers },
-  'vehicle.id': { id: 'vehicle.id', label: 'Vehículo', type: 'ENTITY', source: 'trigger', triggers: ['vehicle.offline', 'vehicle.online', 'vehicle.checkpoint_reached', 'vehicle.route_deviation', 'route.progress_reached'] },
-  'vehicle.type': { id: 'vehicle.type', label: 'Tipo de vehículo', type: 'ENUM', values: ['BUS', 'VAN', 'CAR', 'MOTORCYCLE', 'AMBULANCE', 'TRUCK', 'SUPPORT', 'OTHER'], source: 'trigger', triggers: ['vehicle.offline', 'vehicle.online', 'vehicle.checkpoint_reached', 'vehicle.route_deviation'] },
-  'vehicle.status': { id: 'vehicle.status', label: 'Estado del vehículo', type: 'ENUM', values: ['ACTIVE', 'INACTIVE', 'OUT_OF_SERVICE'], source: 'trigger', triggers: ['vehicle.offline', 'vehicle.online', 'vehicle.checkpoint_reached', 'vehicle.route_deviation'] },
-  'route.id': { id: 'route.id', label: 'Ruta', type: 'ENTITY', source: 'trigger', triggers: ['vehicle.route_deviation', 'vehicle.checkpoint_reached', 'route.progress_reached'] },
+  'vehicle.id': { id: 'vehicle.id', label: 'Vehículo', type: 'ENTITY', source: 'trigger', triggers: ['vehicle.offline', 'vehicle.online', 'vehicle.checkpoint_reached', 'vehicle.destination_reached', 'vehicle.route_deviation', 'route.progress_reached'] },
+  'vehicle.type': { id: 'vehicle.type', label: 'Tipo de vehículo', type: 'ENUM', values: ['BUS', 'VAN', 'CAR', 'MOTORCYCLE', 'AMBULANCE', 'TRUCK', 'SUPPORT', 'OTHER'], source: 'trigger', triggers: ['vehicle.offline', 'vehicle.online', 'vehicle.checkpoint_reached', 'vehicle.destination_reached', 'vehicle.route_deviation'] },
+  'vehicle.status': { id: 'vehicle.status', label: 'Estado del vehículo', type: 'ENUM', values: ['ACTIVE', 'INACTIVE', 'OUT_OF_SERVICE'], source: 'trigger', triggers: ['vehicle.offline', 'vehicle.online', 'vehicle.checkpoint_reached', 'vehicle.destination_reached', 'vehicle.route_deviation'] },
+  'route.id': { id: 'route.id', label: 'Ruta', type: 'ENTITY', source: 'trigger', triggers: ['vehicle.route_deviation', 'vehicle.checkpoint_reached', 'vehicle.destination_reached', 'route.progress_reached'] },
   'route.progress': { id: 'route.progress', label: 'Progreso de ruta', type: 'NUMBER', source: 'trigger', triggers: ['route.progress_reached'] },
-  'checkpoint.id': { id: 'checkpoint.id', label: 'Checkpoint', type: 'ENTITY', source: 'trigger', triggers: ['checkpoint.entered', 'vehicle.checkpoint_reached'] },
-  'checkpoint.type': { id: 'checkpoint.type', label: 'Tipo de checkpoint', type: 'STRING', source: 'trigger', triggers: ['checkpoint.entered', 'vehicle.checkpoint_reached'] },
+  'checkpoint.id': { id: 'checkpoint.id', label: 'Checkpoint', type: 'ENTITY', source: 'trigger', triggers: ['checkpoint.entered', 'vehicle.checkpoint_reached', 'vehicle.destination_reached'] },
+  'checkpoint.type': { id: 'checkpoint.type', label: 'Tipo de checkpoint', type: 'STRING', source: 'trigger', triggers: ['checkpoint.entered', 'vehicle.checkpoint_reached', 'vehicle.destination_reached'] },
   'staff.id': { id: 'staff.id', label: 'Staff', type: 'ENTITY', source: 'trigger', triggers: ['STAFF_GPS_LOST', 'staff.gps_lost', 'STAFF_GPS_RESTORED', 'staff.gps_restored', 'checkpoint.entered'] },
   'staff.role': { id: 'staff.role', label: 'Rol del staff', type: 'ENUM', values: ['coordinator', 'checker', 'lead', 'kiosk'], source: 'trigger', triggers: ['STAFF_GPS_LOST', 'staff.gps_lost', 'STAFF_GPS_RESTORED', 'staff.gps_restored', 'checkpoint.entered'] },
   'incident.id': { id: 'incident.id', label: 'Incidente', type: 'ENTITY', source: 'trigger', triggers: ['incident.created', 'incident.severity_changed', 'incident.resolved'] },

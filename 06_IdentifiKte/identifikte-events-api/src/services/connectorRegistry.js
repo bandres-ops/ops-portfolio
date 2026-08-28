@@ -1,4 +1,5 @@
 const { AppError } = require('../middleware/errorHandler');
+const { definition: slackDefinition } = require('./connectors/slackConnector');
 
 // Connector definitions are deliberately code-owned. Database rows may only
 // reference a key/version; they can never provide executable connector code.
@@ -21,8 +22,6 @@ const CONNECTOR_CAPABILITIES = Object.freeze([
 
 const CONNECTOR_AUTH_TYPES = Object.freeze({ OAUTH2: 'OAUTH2', API_TOKEN: 'API_TOKEN', API_KEY: 'API_KEY' });
 
-// Intentionally empty in V1. A provider is only exposed after a reviewed,
-// code-defined adapter and validation contract is shipped.
 const definitions = new Map();
 
 const normalizeKey = (value) => String(value || '').trim().toLowerCase();
@@ -93,6 +92,8 @@ const validateOperationInput = (connectorKey, operationKey, input = {}) => {
   if (result !== true && result !== undefined) throw new AppError(typeof result === 'string' ? result : 'La entrada de la operación no es válida.', 400, 'CONNECTOR_OPERATION_INPUT_INVALID');
   return operation;
 };
+
+registerConnectorDefinition(slackDefinition);
 
 module.exports = {
   CONNECTOR_STATUSES,

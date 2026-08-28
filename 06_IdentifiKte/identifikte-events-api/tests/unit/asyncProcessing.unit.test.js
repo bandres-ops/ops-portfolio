@@ -18,6 +18,21 @@ describe('durable asynchronous processing', () => {
     expect(result.contentType).toContain('text/csv');
   });
 
+  it('neutralizes spreadsheet formula prefixes in user-controlled export text', async () => {
+    const result = await buildFinanceExportBuffer({
+      report: { summary: {}, monthly: [], events: [{ eventName: '=1+1', eventSlug: '+internal', eventStatus: '@pending' }], ticketCategories: [] },
+      format: 'csv',
+      eventPage: 1,
+      eventLimit: 50,
+    });
+
+    const csv = result.buffer.toString('utf8');
+    expect(csv).toContain("'=1+1");
+    expect(csv).toContain("'+internal");
+    expect(csv).toContain("'@pending");
+    expect(csv).not.toMatch(/\n=1\+1[,;]/);
+  });
+
   it('enqueues QR/email work with an idempotency key', async () => {
     const client = { query: vi.fn(async () => ({ rows: [{ id: 'job-1', status: 'pending' }] })) };
     await enqueueEmailJob({ client, jobType: 'registration_qr', recipientEmail: 'a@test.com', organizationId: 'org-1', idempotencyKey: 'registration-qr:r-1' });

@@ -24,6 +24,15 @@ const sanitizeFilenamePart = (value) =>
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '') || 'report';
 
+// Spreadsheet applications may evaluate user-controlled text beginning with
+// these characters as a formula. Prefixing only dangerous text keeps normal
+// values and numeric cells unchanged while making CSV and XLSX exports safe.
+const safeSpreadsheetText = (value) => {
+  if (value === null || value === undefined) return value;
+  const text = String(value);
+  return /^[=+\-@]/.test(text) ? `'${text}` : text;
+};
+
 const buildFinanceWorkbook = async (report, { eventPage = 1, eventLimit = MAX_EXPORT_ROWS } = {}) => {
   const workbook = new ExcelJS.Workbook();
   const eventOffset = (eventPage - 1) * eventLimit;
@@ -46,9 +55,9 @@ const buildFinanceWorkbook = async (report, { eventPage = 1, eventLimit = MAX_EX
   }));
 
   const eventSheetRows = eventRows.map((row) => ({
-    evento: row.eventName,
-    slug: row.eventSlug,
-    estado: row.eventStatus,
+    evento: safeSpreadsheetText(row.eventName),
+    slug: safeSpreadsheetText(row.eventSlug),
+    estado: safeSpreadsheetText(row.eventStatus),
     ingresos: toNumber(row.income),
     pendientes_de_cobro: toNumber(row.pendingCollection),
     tickets_vendidos: Number.parseInt(row.ticketsSold, 10) || 0,
@@ -85,9 +94,9 @@ const buildFinanceCsv = async (report, eventRows = []) => {
   const sheet = workbook.addWorksheet('eventos');
   
   const rows = eventRows.map((row) => ({
-    evento: row.eventName,
-    slug: row.eventSlug,
-    estado: row.eventStatus,
+    evento: safeSpreadsheetText(row.eventName),
+    slug: safeSpreadsheetText(row.eventSlug),
+    estado: safeSpreadsheetText(row.eventStatus),
     ingresos: toNumber(row.income),
     pendientes_de_cobro: toNumber(row.pendingCollection),
     tickets_vendidos: Number.parseInt(row.ticketsSold, 10) || 0,

@@ -12,6 +12,7 @@ const OPERATIONAL_TRIGGER_MAP = Object.freeze({
   VEHICLE_OFFLINE: ['vehicle.offline'],
   VEHICLE_ONLINE: ['vehicle.online'],
   VEHICLE_CHECKPOINT_REACHED: ['vehicle.checkpoint_reached'],
+  VEHICLE_DESTINATION_REACHED: ['vehicle.destination_reached'],
   VEHICLE_ROUTE_DEVIATED: ['vehicle.route_deviation'],
   ROUTE_PROGRESS_UPDATED: ['route.progress_reached'],
 });

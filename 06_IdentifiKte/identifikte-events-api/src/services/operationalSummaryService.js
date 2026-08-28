@@ -11,6 +11,11 @@ const { getIncidentAnalytics } = require('./incidentOperationalAnalyticsService'
 const FINAL_STATUSES = new Set(['finished', 'completed', 'cancelled', 'archived']);
 const SETTLEMENT_DELAY_SECONDS = Math.max(60, Number(process.env.OPERATIONAL_ANALYTICS_FINALIZATION_DELAY_SECONDS) || 600);
 const METRIC_SPEC_VERSION = 'v1';
+const isUpcomingEvent = (event, now = new Date()) => Boolean(
+  event?.start_date
+  && !Number.isNaN(new Date(event.start_date).getTime())
+  && new Date(event.start_date) > now
+);
 
 const loadEvent = (organizationId, eventId) => db.withTenantTransaction(organizationId, (client) => client.query(
   `SELECT id, name, status, start_date, end_date, created_at,
@@ -158,12 +163,26 @@ const finalize = async ({ organizationId, eventId, actorId = null, reason = 'EVE
 };
 
 const getOperationalSummary = async ({ organizationId, eventId }) => {
+  // Upcoming events have no analytics or snapshot state yet. Resolve the
+  // event first so the normal preparation response does not depend on the
+  // finalization storage path.
+  const event = await requireEvent(organizationId, eventId);
+  if (isUpcomingEvent(event)) {
+    return {
+      mode: 'LIVE',
+      event,
+      status: 'NOT_READY',
+      live: {
+        state: 'UPCOMING',
+        event,
+        message: 'Las métricas operativas estarán disponibles cuando comience la operación del evento.',
+      },
+    };
+  }
+
   const snapshotStatus = await status({ organizationId, eventId });
   if (snapshotStatus.snapshot?.status === 'FINALIZED') return { mode: 'SNAPSHOT', ...snapshotStatus };
   if (['FINALIZING', 'FINALIZATION_FAILED'].includes(snapshotStatus.status)) return { mode: 'FINALIZATION', ...snapshotStatus };
-  if (snapshotStatus.event.start_date && new Date(snapshotStatus.event.start_date) > new Date()) {
-    return { mode: 'LIVE', ...snapshotStatus, live: { state: 'UPCOMING', event: snapshotStatus.event, message: 'Las métricas operativas estarán disponibles cuando comience la operación del evento.' } };
-  }
   if (snapshotStatus.event.status && FINAL_STATUSES.has(String(snapshotStatus.event.status).toLowerCase())) {
     return { mode: 'FINALIZATION', ...snapshotStatus, status: 'READY_TO_FINALIZE' };
   }
@@ -171,4 +190,4 @@ const getOperationalSummary = async ({ organizationId, eventId }) => {
   return { mode: 'LIVE', ...snapshotStatus, live: { state: live.window.status, event: snapshotStatus.event, window: live.window, ...live.payload.summary } };
 };
 
-module.exports = { METRIC_SPEC_VERSION, SETTLEMENT_DELAY_SECONDS, finalizationEligibility, calculateSnapshot, getCurrentSnapshot, getSnapshotHistory, serializeSnapshot, status, finalize, getOperationalSummary };
+module.exports = { METRIC_SPEC_VERSION, SETTLEMENT_DELAY_SECONDS, finalizationEligibility, isUpcomingEvent, calculateSnapshot, getCurrentSnapshot, getSnapshotHistory, serializeSnapshot, status, finalize, getOperationalSummary };

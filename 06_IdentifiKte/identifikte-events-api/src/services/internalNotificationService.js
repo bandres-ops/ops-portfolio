@@ -25,7 +25,7 @@ const createIncidentAssignmentNotification = async (client, { organizationId, ev
     organizationId, eventId, incident.assigned_staff_id, staff.rows[0].user_id, incident.id,
     'Nuevo incidente asignado', `${incident.title} · Severidad ${String(incident.severity || '').toLowerCase()}`, idempotencyKey,
   ]);
-  return result.rows[0] ? { notification: serialize(result.rows[0]), staffId: incident.assigned_staff_id } : null;
+  return result.rows[0] ? { notification: serialize(result.rows[0]), staffId: incident.assigned_staff_id, userId: staff.rows[0].user_id } : null;
 };
 
 const listForUser = async ({ client, organizationId, userId, unreadOnly = false, limit = 50, cursor = null }) => {

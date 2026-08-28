@@ -22,6 +22,7 @@ Backend en Node.js + Express + PostgreSQL.
 - `FRONTEND_URL`: URL del frontend para links generados por la API. Debe ser una URL absoluta sin path.
 - `CORS_ALLOWED_ORIGINS`: lista separada por comas de orígenes extra permitidos. Cada origen se valida y `*` esta bloqueado.
 - `PUBLIC_API_URL`: URL publica del backend. Se mantiene por compatibilidad para otros enlaces publicos, pero no reemplaza el webhook de Mercado Pago.
+- `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`: credenciales server-side de Firebase Admin para enviar FCM. Son opcionales en desarrollo, pero deben configurarse juntas en el entorno que vaya a entregar push. Como alternativa se puede usar `GOOGLE_APPLICATION_CREDENTIALS` con ADC. Nunca se guardan en el repositorio.
 - `MERCADOPAGO_ACCESS_TOKEN`: access token privado de Mercado Pago. Requerido al arrancar.
 - `MERCADOPAGO_WEBHOOK_URL`: URL publica exacta donde Mercado Pago enviara webhooks. Requerido al arrancar.
 - `MERCADOPAGO_CURRENCY_ID`: moneda del checkout. Default `ARS`.

@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation, useNavigate } from 'react-router-dom';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SessionTimeout } from './components/layout/SessionTimeout';
 import { ToastProvider } from './context/ToastContext';
@@ -7,6 +7,7 @@ import { canAccessScanner, getLandingRoute, hasAllPermissions, canUseCashless } 
 import { PageLoader } from './components/ui/PageLoader';
 import { FeatureGate } from './components/entitlements/FeatureGate';
 import { FEATURE_CODES } from './services/featureEntitlementService';
+import { registerPushNotifications, setPushNavigationHandler } from './services/pushNotifications';
 
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
@@ -153,10 +154,19 @@ function EventRouteFallback() {
 }
 
 function AppRoutes() {
-  const { loading } = useAuth();
+  const { loading, user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const backgroundLocation = location.state?.backgroundLocation;
+
+  useEffect(() => {
+    setPushNavigationHandler(({ path }) => navigate(path));
+    return () => setPushNavigationHandler(null);
+  }, [navigate]);
+
+  useEffect(() => {
+    if (user) void registerPushNotifications(user).catch(() => {});
+  }, [user]);
 
   if (loading) {
     return <LoadingScreen />;

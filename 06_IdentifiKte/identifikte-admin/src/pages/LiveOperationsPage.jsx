@@ -401,6 +401,12 @@ export default function LiveOperationsPage() {
     }
   };
 
+  useEffect(() => {
+    const incidentId = new URLSearchParams(location.search).get('incidentId');
+    if (activeView !== 'incidents' || !incidentId || incidentDetail?.incident?.id === incidentId) return;
+    void openIncidentDetail({ id: incidentId });
+  }, [activeView, incidentDetail?.incident?.id, location.search]);
+
   const createNewIncident = async (form) => {
     setIncidentActionLoading(true);
     setIncidentError('');

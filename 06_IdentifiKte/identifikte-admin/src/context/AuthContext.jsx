@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import api, { beginLogout, refreshAuthSession } from '../services/api';
 import { clearAccessToken, setAccessToken } from '../services/authTokenStore';
+import { revokePushDevice, clearPushUser } from '../services/pushNotifications';
 
 const AuthContext = createContext(null);
 
@@ -100,6 +101,7 @@ export function AuthProvider({ children }) {
     if (logoutPromiseRef.current) return logoutPromiseRef.current;
 
     logoutInProgressRef.current = true;
+    await revokePushDevice();
     beginLogout();
     setUser(null);
     logoutPromiseRef.current = (async () => {
@@ -117,6 +119,7 @@ export function AuthProvider({ children }) {
         console.error('Logout request failed', error);
       } finally {
         clearAccessToken();
+        clearPushUser();
         setUser(null);
         localStorage.clear();
         sessionStorage.clear();

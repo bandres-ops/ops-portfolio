@@ -29,6 +29,7 @@ const publicApiV1Routes = require('./routes/publicApiV1');
 const { domainTenantResolver } = require('./middleware/domainTenantResolver');
 const { tenantMiddleware } = require('./middleware/tenantContext');
 const notificationsRoutes = require('./routes/notifications');
+const pushDevicesRoutes = require('./routes/pushDevices');
 
 const app = express();
 
@@ -118,6 +119,7 @@ app.use('/api/owner', requireAuth, tenantMiddleware, adminApiRateLimiter, ownerR
 app.use('/api/organization', requireAuth, tenantMiddleware, adminApiRateLimiter, organizationRoutes);
 app.use('/api/organization/billing', requireAuth, tenantMiddleware, adminApiRateLimiter, billingRoutes);
 app.use('/api/notifications', requireAuth, tenantMiddleware, adminApiRateLimiter, notificationsRoutes);
+app.use('/api/push/devices', requireAuth, tenantMiddleware, adminApiRateLimiter, pushDevicesRoutes);
 
 if (sentryEnabled) {
   Sentry.setupExpressErrorHandler(app);

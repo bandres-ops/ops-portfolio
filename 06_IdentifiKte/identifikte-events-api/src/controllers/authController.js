@@ -638,17 +638,29 @@ const extractBearerToken = (header) => {
 };
 
 const logout = async (req, res, next) => {
+  const accessToken = extractBearerToken(req.headers.authorization);
+  const refreshToken = getRefreshTokenFromRequest(req);
+  req.auditActor = {
+    id: req.user?.id,
+    role: req.user?.role,
+  };
+
+  // Logout is idempotent and must clear the browser credential even when the
+  // durable revocation path has nothing to revoke or returns an error.
+  if (!accessToken && !refreshToken) {
+    clearRefreshCookie(res);
+    return res.json({ success: true, message: 'Sesion cerrada' });
+  }
+
   try {
-    const accessToken = extractBearerToken(req.headers.authorization);
-    const refreshToken = getRefreshTokenFromRequest(req);
-    req.auditActor = {
-      id: req.user?.id,
-      role: req.user?.role,
-    };
     const result = await logoutSession({ accessToken, refreshToken, req });
     clearRefreshCookie(res);
     res.json({ success: true, message: result.message });
   } catch (err) {
+    // A failed revocation must never leave the old HttpOnly cookie in the
+    // browser. The error is still propagated so the caller can distinguish a
+    // server-side failure from a successful revocation.
+    clearRefreshCookie(res);
     next(err);
   }
 };

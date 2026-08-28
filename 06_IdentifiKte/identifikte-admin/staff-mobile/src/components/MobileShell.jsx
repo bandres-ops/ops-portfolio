@@ -1,9 +1,10 @@
 import { NavLink, useNavigate } from 'react-router-dom';
-import { LogOut, QrCode, Search, Map, Battery, BatteryCharging, Wifi, WifiOff, Navigation, History, SignalHigh } from 'lucide-react';
+import { LogOut, QrCode, Search, Map, Battery, BatteryCharging, Wifi, WifiOff, Navigation, History, SignalHigh, AlertTriangle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLocationReporter } from '../context/LocationContext';
 import { useTelemetry } from '../hooks/useTelemetry';
 import logo from '../assets/logo.svg';
+import { hasEffectivePermission } from '../services/permissions';
 
 export function MobileShell({ eventName, children, eventId }) {
   const { user, logout } = useAuth();
@@ -86,6 +87,10 @@ export function MobileShell({ eventName, children, eventId }) {
           <Map size={22} />
           <span>Mapa</span>
         </NavLink>
+        {(hasEffectivePermission(user?.permissions, 'incident.view') || hasEffectivePermission(user?.permissions, 'incident.create')) && <NavLink to={`/event/${eventId}/incidents`} className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}>
+          <AlertTriangle size={22} />
+          <span>Incidentes</span>
+        </NavLink>}
       </nav>
     </div>
   );

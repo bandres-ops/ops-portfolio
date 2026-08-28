@@ -12,6 +12,7 @@ const HistoryPage = lazy(() => import('./pages/HistoryPage'));
 const StaffMapPage = lazy(() => import('./pages/StaffMapPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const IncidentsPage = lazy(() => import('./pages/IncidentsPage'));
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -78,6 +79,14 @@ function AppRoutes() {
           element={
             <ProtectedRoute>
               <StaffMapPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/event/:eventId/incidents"
+          element={
+            <ProtectedRoute>
+              <IncidentsPage />
             </ProtectedRoute>
           }
         />

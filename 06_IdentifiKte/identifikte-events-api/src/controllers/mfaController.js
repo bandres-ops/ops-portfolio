@@ -1,4 +1,4 @@
-const { authenticator } = require('otplib');
+const { generateSecret, generateURI, verifySync } = require('otplib');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const db = require('../config/database');
@@ -25,8 +25,12 @@ const setupMfa = async (req, res, next) => {
     if (!user) throw new AppError('Usuario no encontrado', 404, 'NOT_FOUND');
     if (user.mfa_enabled) throw new AppError('MFA ya está habilitado', 400, 'MFA_ALREADY_ENABLED');
 
-    const secret = authenticator.generateSecret();
-    const otpauthUrl = authenticator.keyuri(user.email, 'Identifikte', secret);
+    const secret = generateSecret();
+    const otpauthUrl = generateURI({
+      issuer: 'Identifikte',
+      label: user.email,
+      secret,
+    });
 
     const setupToken = jwt.sign({ tempSecret: secret, userId }, JWT_SECRET, { expiresIn: '15m' });
 
@@ -63,8 +67,11 @@ const enableMfa = async (req, res, next) => {
       throw new AppError('Token de setup inválido', 400, 'INVALID_TOKEN');
     }
 
-    authenticator.options = { window: 1 };
-    const isValid = authenticator.check(code, payload.tempSecret);
+    const isValid = verifySync({
+      token: code,
+      secret: payload.tempSecret,
+      epochTolerance: 1,
+    }).valid;
     if (!isValid) {
       throw new AppError('Código incorrecto', 400, 'INVALID_MFA_CODE');
     }
@@ -133,8 +140,7 @@ const disableMfa = async (req, res, next) => {
     }
 
     const secret = decryptData(user.mfa_secret);
-    authenticator.options = { window: 1 };
-    if (!authenticator.check(code, secret)) {
+    if (!verifySync({ token: code, secret, epochTolerance: 1 }).valid) {
       throw new AppError('Código incorrecto', 401, 'INVALID_MFA_CODE');
     }
 

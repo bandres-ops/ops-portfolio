@@ -17,7 +17,7 @@ const {
   REFRESH_TOKEN_TTL_SECONDS,
 } = require('../services/refreshSessionStore');
 const { runWithGlobalContext } = require('../middleware/tenantContext');
-const { authenticator } = require('otplib');
+const { verifySync } = require('otplib');
 const { decryptData } = require('../utils/crypto');
 const { JWT_SECRET } = require('../config/env');
 
@@ -345,8 +345,7 @@ const verifyMfaLogin = async (req, res, next) => {
       const secret = decryptData(user.mfa_secret);
       
       // Allow a slightly larger time window (window: 1 means current, previous and next 30s)
-      authenticator.options = { window: 1 };
-      const isValid = authenticator.check(code, secret);
+      const isValid = verifySync({ token: code, secret, epochTolerance: 1 }).valid;
       
       if (!isValid) {
         throw new AppError('Código incorrecto', 401, 'INVALID_MFA_CODE');

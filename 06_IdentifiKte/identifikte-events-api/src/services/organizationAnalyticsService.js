@@ -36,9 +36,9 @@ const loadOrganizationAnalyticsRows = async (organizationId, client, filters = {
         e.end_date,
         COUNT(r.id) FILTER (WHERE ${paidRegistration('r')}) AS entries_issued,
         COUNT(r.id) FILTER (WHERE ${soldTicket('r')}) AS paid_entries,
-        COUNT(r.id) FILTER (WHERE ${providerSale('r')}) AS provider_entries,
-        COUNT(r.id) FILTER (WHERE ${manualSale('r')}) AS manual_entries,
-        COUNT(r.id) FILTER (WHERE ${complimentaryRegistration('r')}) AS complimentary_entries,
+        COUNT(r.id) FILTER (WHERE ${providerSale('r', 'e')}) AS provider_entries,
+        COUNT(r.id) FILTER (WHERE ${manualSale('r', 'e')}) AS manual_entries,
+        COUNT(r.id) FILTER (WHERE ${complimentaryRegistration('r', 'e')}) AS complimentary_entries,
         COUNT(r.id) FILTER (WHERE r.payment_status = 'pending' AND ${buyerTotal('r')} > 0) AS pending_payment,
         COUNT(r.id) FILTER (WHERE ${paidRegistration('r')} AND r.checked_in = TRUE) AS check_ins,
         COALESCE(SUM(${grossTicketValue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS revenue,
@@ -76,7 +76,7 @@ const loadOrganizationAnalyticsRows = async (organizationId, client, filters = {
 
   const sourceResult = await client.query(`
       SELECT
-        ${registrationSource('r')} AS source,
+        ${registrationSource('r', 'e')} AS source,
         COUNT(r.id) FILTER (WHERE ${paidRegistration('r')}) AS entries,
         COALESCE(SUM(${grossTicketValue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS revenue
       FROM registrations_base r

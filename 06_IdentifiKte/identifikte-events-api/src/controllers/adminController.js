@@ -690,8 +690,9 @@ const getEventStats = async (req, res, next) => {
         COUNT(*) FILTER (WHERE ${paidRegistration()} AND checked_in = false) AS absent,
         (SELECT COALESCE(jsonb_object_agg(source, source_count), '{}'::jsonb)
            FROM (
-             SELECT ${registrationSource('source_reg')} AS source, COUNT(*)::int AS source_count
+             SELECT ${registrationSource('source_reg', 'source_event')} AS source, COUNT(*)::int AS source_count
              FROM registrations source_reg
+             INNER JOIN events source_event ON source_event.id = source_reg.event_id
              WHERE source_reg.event_id = $1 AND ${paidRegistration('source_reg')}
              GROUP BY 1
            ) paid_sources) AS paid_by_source,

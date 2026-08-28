@@ -20,9 +20,19 @@ const METRIC_DEFINITIONS = Object.freeze({
 });
 
 const paidRegistration = (alias = 'r') => `${alias}.payment_status = '${PAID_STATUS}'`;
-const registrationSource = (alias = 'r') => `CASE
+const transferReceiptEvidence = (registrationAlias = 'r', eventAlias = null) => {
+  const explicitReceiptData = `COALESCE(${registrationAlias}.additional_data, '{}'::jsonb)::text ~* '(comprobante|receipt|payment[_-]?proof|proof|voucher|transferencia|transfer)'`;
+  const uploadedFile = `COALESCE(${registrationAlias}.additional_data, '{}'::jsonb)::text ~* '(/uploads/|upload[-_]|\\.(pdf|png|jpe?g|webp)("|$))'`;
+  const receiptFieldInEventSchema = eventAlias
+    ? `COALESCE(${eventAlias}.registration_form_schema::text, '') ~* '(comprobante|receipt|payment[_-]?proof|proof|voucher|transferencia|transfer)'`
+    : 'FALSE';
+
+  return `(${explicitReceiptData} OR (${uploadedFile} AND ${receiptFieldInEventSchema}))`;
+};
+
+const registrationSource = (alias = 'r', eventAlias = null) => `CASE
   WHEN ${alias}.payment_method = 'bank_transfer'
-    OR COALESCE(${alias}.additional_data, '{}'::jsonb)::text ~* '(comprobante|receipt|payment[_-]?proof|proof|transferencia|transfer)'
+    OR ${transferReceiptEvidence(alias, eventAlias)}
     THEN 'bank_transfer'
   WHEN ${alias}.registration_source = 'complimentary'
     OR ${alias}.payment_method IN ('complimentary', 'press', 'invitation')
@@ -39,10 +49,10 @@ END`;
 // A sold ticket is a paid registration with a positive buyer charge. A free
 // registration can be paid in the workflow but is not a sold ticket.
 const soldTicket = (alias = 'r') => `${paidRegistration(alias)} AND COALESCE(${alias}.buyer_total, ${alias}.ticket_price, 0) > 0`;
-const providerSale = (alias = 'r') => `${soldTicket(alias)} AND ${registrationSource(alias)} = 'provider'`;
-const manualSale = (alias = 'r') => `${soldTicket(alias)} AND ${registrationSource(alias)} = 'manual'`;
-const bankTransferSale = (alias = 'r') => `${soldTicket(alias)} AND ${registrationSource(alias)} = 'bank_transfer'`;
-const complimentaryRegistration = (alias = 'r') => `${paidRegistration(alias)} AND ${registrationSource(alias)} = 'complimentary'`;
+const providerSale = (alias = 'r', eventAlias = null) => `${soldTicket(alias)} AND ${registrationSource(alias, eventAlias)} = 'provider'`;
+const manualSale = (alias = 'r', eventAlias = null) => `${soldTicket(alias)} AND ${registrationSource(alias, eventAlias)} = 'manual'`;
+const bankTransferSale = (alias = 'r', eventAlias = null) => `${soldTicket(alias)} AND ${registrationSource(alias, eventAlias)} = 'bank_transfer'`;
+const complimentaryRegistration = (alias = 'r', eventAlias = null) => `${paidRegistration(alias)} AND ${registrationSource(alias, eventAlias)} = 'complimentary'`;
 
 const grossTicketValue = (alias = 'r') => `COALESCE(${alias}.base_amount, ${alias}.ticket_price, 0)`;
 const buyerTotal = (alias = 'r') => `COALESCE(${alias}.buyer_total, ${alias}.ticket_price, 0)`;
@@ -82,6 +92,7 @@ module.exports = {
   METRIC_DEFINITIONS,
   paidRegistration,
   registrationSource,
+  transferReceiptEvidence,
   soldTicket,
   providerSale,
   manualSale,

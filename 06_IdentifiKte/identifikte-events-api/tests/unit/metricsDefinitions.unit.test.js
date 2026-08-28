@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { calculateRegistrationMetrics, providerSale, manualSale, bankTransferSale, complimentaryRegistration, registrationSource, METRIC_DEFINITIONS } = require('../../src/services/metricsDefinitions.js');
+const { calculateRegistrationMetrics, providerSale, manualSale, bankTransferSale, complimentaryRegistration, registrationSource, transferReceiptEvidence, METRIC_DEFINITIONS } = require('../../src/services/metricsDefinitions.js');
 
 describe('canonical registration metric semantics', () => {
   it('exposes separate SQL predicates for provider, manual and complimentary sources', () => {
@@ -22,6 +22,13 @@ describe('canonical registration metric semantics', () => {
     expect(expression).toContain("additional_data");
     expect(expression).toContain('payment[_-]?proof');
     expect(expression).not.toContain("payment_provider = 'manual' AND ${alias}.additional_data");
+  });
+  it('matches generic upload URLs against the event form field labelled as a receipt', () => {
+    const expression = registrationSource('r', 'e');
+    expect(expression).toContain("r.additional_data");
+    expect(expression).toContain("e.registration_form_schema");
+    expect(expression).toContain("/uploads/");
+    expect(transferReceiptEvidence('r', 'e')).toContain("e.registration_form_schema");
   });
   it('distinguishes a paid sold ticket from its financial amounts', () => {
     expect(calculateRegistrationMetrics({

@@ -40,10 +40,10 @@ class FinanceRepository extends BaseRepository {
           COALESCE(SUM(${buyerTotal('r')}) FILTER (WHERE r.payment_status = 'pending'), 0) AS pending_collection,
           COUNT(*) FILTER (WHERE ${soldTicket('r')}) AS tickets_sold,
           COUNT(*) FILTER (WHERE ${paidRegistration('r')}) AS tickets_paid,
-          COUNT(*) FILTER (WHERE ${providerSale('r')}) AS provider_tickets_sold,
-          COUNT(*) FILTER (WHERE ${manualSale('r')}) AS manual_tickets_sold,
-          COUNT(*) FILTER (WHERE ${bankTransferSale('r')}) AS bank_transfer_tickets_sold,
-          COUNT(*) FILTER (WHERE ${complimentaryRegistration('r')}) AS complimentary_tickets,
+          COUNT(*) FILTER (WHERE ${providerSale('r', 'e')}) AS provider_tickets_sold,
+          COUNT(*) FILTER (WHERE ${manualSale('r', 'e')}) AS manual_tickets_sold,
+          COUNT(*) FILTER (WHERE ${bankTransferSale('r', 'e')}) AS bank_transfer_tickets_sold,
+          COUNT(*) FILTER (WHERE ${complimentaryRegistration('r', 'e')}) AS complimentary_tickets,
           COUNT(*) FILTER (WHERE r.payment_status = 'pending' AND ${buyerTotal('r')} > 0) AS tickets_pending,
           COUNT(*) FILTER (WHERE r.checked_in = TRUE) AS check_ins,
           COALESCE(AVG(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')} AND r.ticket_price IS NOT NULL), 0) AS average_per_registration
@@ -76,9 +76,9 @@ class FinanceRepository extends BaseRepository {
             COALESCE(SUM(${grossTicketValue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS income,
             COALESCE(SUM(${buyerTotal('r')}) FILTER (WHERE r.payment_status = 'pending'), 0) AS pending_collection,
             COUNT(*) FILTER (WHERE ${soldTicket('r')}) AS tickets_sold,
-            COUNT(*) FILTER (WHERE ${providerSale('r')}) AS provider_tickets_sold,
-            COUNT(*) FILTER (WHERE ${manualSale('r')}) AS manual_tickets_sold,
-            COUNT(*) FILTER (WHERE ${complimentaryRegistration('r')}) AS complimentary_tickets,
+          COUNT(*) FILTER (WHERE ${providerSale('r', 'e')}) AS provider_tickets_sold,
+          COUNT(*) FILTER (WHERE ${manualSale('r', 'e')}) AS manual_tickets_sold,
+          COUNT(*) FILTER (WHERE ${complimentaryRegistration('r', 'e')}) AS complimentary_tickets,
             COUNT(*) FILTER (WHERE r.payment_status = 'pending' AND ${buyerTotal('r')} > 0) AS tickets_pending
           FROM registrations r
           INNER JOIN events e ON e.id = r.event_id
@@ -114,10 +114,10 @@ class FinanceRepository extends BaseRepository {
           COALESCE(SUM(${buyerTotal('r')}) FILTER (WHERE r.payment_status = 'pending'), 0) AS pending_collection,
           COUNT(*) FILTER (WHERE ${soldTicket('r')}) AS tickets_sold,
           COUNT(*) FILTER (WHERE ${paidRegistration('r')}) AS tickets_paid,
-          COUNT(*) FILTER (WHERE ${providerSale('r')}) AS provider_tickets_sold,
-          COUNT(*) FILTER (WHERE ${manualSale('r')}) AS manual_tickets_sold,
-          COUNT(*) FILTER (WHERE ${bankTransferSale('r')}) AS bank_transfer_tickets_sold,
-          COUNT(*) FILTER (WHERE ${complimentaryRegistration('r')}) AS complimentary_tickets,
+          COUNT(*) FILTER (WHERE ${providerSale('r', 'e')}) AS provider_tickets_sold,
+          COUNT(*) FILTER (WHERE ${manualSale('r', 'e')}) AS manual_tickets_sold,
+          COUNT(*) FILTER (WHERE ${bankTransferSale('r', 'e')}) AS bank_transfer_tickets_sold,
+          COUNT(*) FILTER (WHERE ${complimentaryRegistration('r', 'e')}) AS complimentary_tickets,
           COUNT(*) FILTER (WHERE r.payment_status = 'pending' AND ${buyerTotal('r')} > 0) AS tickets_pending,
           COUNT(*) FILTER (WHERE r.checked_in = TRUE) AS check_ins,
           COALESCE(AVG(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')} AND r.ticket_price IS NOT NULL), 0) AS average_per_registration
@@ -142,10 +142,10 @@ class FinanceRepository extends BaseRepository {
           COALESCE(SUM(${grossTicketValue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS income,
           COUNT(*) FILTER (WHERE ${soldTicket('r')}) AS tickets_sold,
           COUNT(*) FILTER (WHERE ${paidRegistration('r')}) AS tickets_paid,
-          COUNT(*) FILTER (WHERE ${providerSale('r')}) AS provider_tickets_sold,
-          COUNT(*) FILTER (WHERE ${manualSale('r')}) AS manual_tickets_sold,
-          COUNT(*) FILTER (WHERE ${bankTransferSale('r')}) AS bank_transfer_tickets_sold,
-          COUNT(*) FILTER (WHERE ${complimentaryRegistration('r')}) AS complimentary_tickets,
+          COUNT(*) FILTER (WHERE ${providerSale('r', 'e')}) AS provider_tickets_sold,
+          COUNT(*) FILTER (WHERE ${manualSale('r', 'e')}) AS manual_tickets_sold,
+          COUNT(*) FILTER (WHERE ${bankTransferSale('r', 'e')}) AS bank_transfer_tickets_sold,
+          COUNT(*) FILTER (WHERE ${complimentaryRegistration('r', 'e')}) AS complimentary_tickets,
           COUNT(*) FILTER (WHERE r.payment_status = 'pending' AND ${buyerTotal('r')} > 0) AS tickets_pending,
           COALESCE(AVG(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')} AND r.ticket_price IS NOT NULL), 0) AS average_price
         FROM registrations r

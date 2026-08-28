@@ -5,7 +5,7 @@ import api from '../services/api';
 import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
-import { AlertCircle, CheckCircle, Clock, Download, RefreshCw, Search, Users, Upload, FileText, FileSpreadsheet, ChevronLeft, ChevronRight, SlidersHorizontal, Eye, QrCode, MoreVertical, XCircle, Mail } from 'lucide-react';
+import { AlertCircle, CheckCircle, Download, RefreshCw, Search, Users, Upload, FileText, FileSpreadsheet, ChevronLeft, ChevronRight, SlidersHorizontal, Eye, QrCode, MoreVertical, XCircle, Mail } from 'lucide-react';
 import ConfirmDialog from '../components/staff/ConfirmDialog';
 import { hasPermission } from '../utils/access';
 import { Button } from '../components/ui/Button';
@@ -411,26 +411,26 @@ export default function EventDashboardPage() {
 
         {/* ── Metrics ── */}
         {stats && (
-          <div className="mb-8 space-y-4">
+          <div className="mb-6 space-y-3">
             <StatStrip
+              compact
               items={[
                 { label: 'Entradas emitidas', value: stats.paid ?? 0, meta: 'Ventas, manuales y cortesías válidas', icon: Users, color: 'default' },
-                { label: 'Pagadas con importe', value: stats.sold ?? 0, meta: 'Ventas monetarias', icon: CheckCircle, color: 'success' },
-                { label: 'Presentes', value: stats.checked_in ?? 0, meta: 'Check-in confirmado', icon: CheckCircle, color: 'info' },
-                { label: 'Pendientes de ingreso', value: stats.pending_checkin ?? Math.max(Number(stats.paid || 0) - Number(stats.checked_in || 0), 0), meta: 'Emitidas que aún no ingresaron', icon: Clock, color: 'warning' },
-                ...(Number(stats.capacity) > 0 ? [{ label: 'Capacidad', value: `${stats.paid ?? 0}/${stats.capacity}`, meta: 'Entradas emitidas / cupo', icon: Users, color: 'default' }] : []),
+                { label: 'Pagadas con importe', value: stats.sold ?? 0, meta: 'Ventas con monto registrado', icon: CheckCircle, color: 'success' },
+                { label: 'Presentes', value: stats.checked_in ?? 0, meta: `${stats.pending_checkin ?? Math.max(Number(stats.paid || 0) - Number(stats.checked_in || 0), 0)} pendientes de ingreso`, icon: CheckCircle, color: 'info' },
+                ...(Number(stats.capacity) > 0 ? [{ label: 'Capacidad', value: `${stats.paid ?? 0}/${stats.capacity}`, meta: `${Math.round((Number(stats.paid || 0) / Number(stats.capacity)) * 100)}% utilizada`, icon: Users, color: 'default' }] : []),
               ]}
             />
 
-            <div className="rounded-xl border border-border bg-background px-4 py-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="rounded-xl border border-border bg-background px-4 py-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-text-secondary">Estado de cobros</h2>
                 <span className="text-xs text-text-muted" title="Entradas pagadas sobre el total de registros del evento">Tasa de pago: {payRate}%</span>
               </div>
-              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div><div className="text-xs text-text-muted">Pendientes de pago</div><div className="mt-1 text-lg font-bold text-warning">{stats.pending ?? 0}</div></div>
-                <div><div className="text-xs text-text-muted">Fallidas</div><div className="mt-1 text-lg font-bold text-danger">{stats.failed ?? 0}</div></div>
-                <div><div className="text-xs text-text-muted">Reembolsadas / canceladas</div><div className="mt-1 text-lg font-bold text-text-secondary">{Number(stats.refunded || 0) + Number(stats.cancelled || 0)}</div></div>
+              <div className="mt-2 grid grid-cols-1 divide-y divide-border-subtle text-sm sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                <div className="py-1 sm:px-4 sm:py-0"><span className="text-xs text-text-muted">Pendientes</span><strong className={`ml-2 font-semibold ${Number(stats.pending || 0) > 0 ? 'text-warning' : 'text-text-muted'}`}>{stats.pending ?? 0}</strong></div>
+                <div className="py-1 sm:px-4 sm:py-0"><span className="text-xs text-text-muted">Fallidas</span><strong className={`ml-2 font-semibold ${Number(stats.failed || 0) > 0 ? 'text-danger' : 'text-text-muted'}`}>{stats.failed ?? 0}</strong></div>
+                <div className="py-1 sm:px-4 sm:py-0"><span className="text-xs text-text-muted">Reembolsadas / canceladas</span><strong className="ml-2 font-semibold text-text-muted">{Number(stats.refunded || 0) + Number(stats.cancelled || 0)}</strong></div>
               </div>
             </div>
 

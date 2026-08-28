@@ -270,13 +270,13 @@ const organizationReportTabs = reportTabs.filter((tab) => tab.id !== 'operations
 
 function ReportTabs({ tabs = reportTabs, activeTab, onChange }) {
   return (
-    <nav className="mb-6 flex gap-2 overflow-x-auto border-b border-border pb-1" aria-label="Secciones de reportes">
+    <nav className="mb-8 flex gap-5 overflow-x-auto border-b border-border-subtle" aria-label="Secciones de reportes">
       {tabs.map((tab) => (
         <button
           key={tab.id}
           type="button"
           onClick={() => onChange(tab.id)}
-          className={`shrink-0 rounded-t-lg px-3 py-2 text-sm font-semibold transition-colors ${activeTab === tab.id ? 'border-b-2 border-brand-primary text-brand-primary' : 'text-text-secondary hover:text-text-primary'}`}
+          className={`shrink-0 border-b-2 px-1 pb-3 pt-1 text-sm font-semibold transition-colors ${activeTab === tab.id ? 'border-brand-primary text-text-primary' : 'border-transparent text-text-muted hover:text-text-primary'}`}
         >
           {tab.label}
         </button>
@@ -311,7 +311,7 @@ function BasicEventReportSection({ tab, report, stats }) {
 
 function BasicOrganizationReportSection({ tab, report }) {
   if (tab === 'sales') {
-    return <div className="grid gap-6 lg:grid-cols-2"><section className="rounded-xl border border-border bg-surface p-6"><MonthlyBars items={report.monthly || []} currency={report.summary?.currency} title="Evolución consolidada" subtitle="Recaudación confirmada y pendientes por mes." /></section><section className="rounded-xl border border-border bg-surface p-6"><h2 className="mb-4 text-base font-semibold text-text-primary">Origen de entradas</h2><div className="grid gap-3 sm:grid-cols-3"><div className="rounded-lg bg-background p-4"><p className="text-xs text-text-muted">Mercado Pago</p><p className="mt-1 text-xl font-bold text-text-primary">{formatCount(report.summary?.providerTicketsSold)}</p></div><div className="rounded-lg bg-background p-4"><p className="text-xs text-text-muted">Manual</p><p className="mt-1 text-xl font-bold text-text-primary">{formatCount(report.summary?.manualTicketsSold)}</p></div><div className="rounded-lg bg-background p-4"><p className="text-xs text-text-muted">Cortesías</p><p className="mt-1 text-xl font-bold text-text-primary">{formatCount(report.summary?.complimentaryTickets)}</p></div></div></section></div>;
+    return <div className="space-y-8"><section className="border-y border-border-subtle bg-surface/20 px-1 py-7 md:px-3"><MonthlyBars items={report.monthly || []} currency={report.summary?.currency} title="Evolución de ingresos" subtitle="Recaudación confirmada y pendientes por mes." /></section><section className="border-y border-border-subtle py-7"><div className="mb-6"><h2 className="text-base font-semibold text-text-primary">Origen de entradas</h2><p className="mt-1 text-sm text-text-secondary">Distribución de las entradas emitidas por origen.</p></div><div className="divide-y divide-border-subtle">{[['Mercado Pago', report.summary?.providerTicketsSold], ['Manual', report.summary?.manualTicketsSold], ['Cortesías', report.summary?.complimentaryTickets]].map(([label, value]) => <div key={label} className="flex items-center justify-between py-3"><span className="text-sm text-text-secondary">{label}</span><span className="text-sm font-semibold text-text-primary">{formatCount(value)}</span></div>)}</div></section></div>;
   }
 
   return <section className="rounded-xl border border-border bg-surface p-6"><h2 className="mb-1 text-base font-semibold text-text-primary">Asistencia básica</h2><p className="mb-5 text-xs text-text-secondary">Datos agregados disponibles para todos los planes.</p><div className="grid gap-4 sm:grid-cols-3"><div className="rounded-lg bg-background p-4"><p className="text-xs text-text-muted">Presentes</p><p className="mt-1 text-2xl font-bold text-text-primary">{formatCount(report.summary?.checkIns)}</p></div><div className="rounded-lg bg-background p-4"><p className="text-xs text-text-muted">Entradas emitidas</p><p className="mt-1 text-2xl font-bold text-text-primary">{formatCount(report.summary?.ticketsPaid)}</p></div><div className="rounded-lg bg-background p-4"><p className="text-xs text-text-muted">Tasa de asistencia</p><p className="mt-1 text-2xl font-bold text-text-primary">{report.summary?.attendanceRate == null ? '—' : `${Math.round(report.summary.attendanceRate * 100)}%`}</p></div></div></section>;
@@ -462,12 +462,12 @@ export default function FinancialDashboardPage() {
   };
 
   return (
-    <div className="flex h-screen bg-background page-transition-enter relative overflow-hidden">
+    <div className="relative flex h-screen bg-background page-transition-enter overflow-hidden">
       {/* Brand petrol top banner */}
       <div className="absolute top-0 left-0 right-0 h-[240px] bg-header-background pointer-events-none z-0 border-b border-border" />
       
       <Sidebar eventId={eventId} className="z-10" />
-      <main className="flex-1 min-w-0 p-5 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
+      <main className="relative z-10 min-w-0 flex-1 overflow-y-auto p-5 custom-scrollbar md:p-10">
         
         {/* ── Header ── */}
         <PageHeader
@@ -477,25 +477,25 @@ export default function FinancialDashboardPage() {
             </div>
           }
           subtitle={<span className="text-white/70">{scopeSubtitle}</span>}
-          className="mb-8"
+          className="mb-7"
           actions={
             !isEventView && (
-              <div className="flex items-center gap-3 bg-surface-overlay/50 p-1.5 rounded-xl border border-border backdrop-blur-sm">
+              <div className="flex items-center gap-1 border-l border-border-subtle pl-3">
                 <Button 
                   variant="ghost" 
                   size="compact" 
-                  className="hover:bg-surface-elevated text-text-secondary hover:text-white rounded-lg px-4 gap-2 border border-transparent hover:border-border-default shadow-none hover:shadow-lg transition-all" 
+                  className="gap-2 rounded-lg px-3 text-text-secondary hover:bg-surface-elevated hover:text-white"
                   onClick={() => handleExport('csv')} 
                   disabled={Boolean(exporting)}
                 >
                   <FileText size={16} className="text-brand-primary" /> 
                   <span className="font-semibold text-xs tracking-wide">CSV</span>
                 </Button>
-                <div className="w-[1px] h-4 bg-border-default"></div>
+                <div className="h-4 w-px bg-border-subtle"></div>
                 <Button 
                   variant="ghost" 
                   size="compact" 
-                  className="hover:bg-surface-elevated text-text-secondary hover:text-white rounded-lg px-4 gap-2 border border-transparent hover:border-border-default shadow-none hover:shadow-lg transition-all" 
+                  className="gap-2 rounded-lg px-3 text-text-secondary hover:bg-surface-elevated hover:text-white"
                   onClick={() => handleExport('xlsx')} 
                   disabled={Boolean(exporting)}
                 >
@@ -548,7 +548,7 @@ export default function FinancialDashboardPage() {
                 inline
               >
                 <AnalyticsContent eventId={eventId} section={activeReportTab} />
-              </FeatureGate> : (!isEventView && activeReportTab === 'post-event') ? null : <OrganizationAnalyticsSection
+              </FeatureGate> : (!isEventView && ['sales', 'post-event'].includes(activeReportTab)) ? null : <OrganizationAnalyticsSection
                 tab={activeReportTab}
                 report={report}
                 filters={attendanceFilters}
@@ -576,7 +576,7 @@ export default function FinancialDashboardPage() {
                   </div>
                   {!isEventView && <span className="text-xs text-text-muted">{activeEventCount} activos · {finishedEventCount} finalizados</span>}
                 </div>
-                <StatStrip items={[
+                <StatStrip compact items={[
                   { label: 'Recaudación confirmada', value: formatMoney(report.summary.totalIncome, report.summary.currency), meta: 'Valor base de entradas pagadas', icon: DollarSign, color: 'success', title: 'Valor base después de descuentos/add-ons y antes de la comisión de IdentifiKTe.' },
                   { label: 'Entradas pagadas', value: formatCount(report.summary.ticketsPaid ?? report.summary.ticketsSold), meta: 'Incluye ventas, manuales y cortesías', icon: Ticket, color: 'success' },
                   { label: 'Ticket promedio cobrado', value: formatMoney(report.summary.averagePerRegistration, report.summary.currency, 2), meta: 'Total cobrado al comprador por entrada', icon: ReceiptText, color: 'default' },
@@ -587,7 +587,7 @@ export default function FinancialDashboardPage() {
                   <h2 id="projection-metrics-title" className="text-xs font-bold uppercase tracking-[0.18em] text-text-secondary">PROYECCIÓN</h2>
                   <p className="mt-1 text-xs text-text-muted">Estimaciones basadas en capacidad, precio configurado y adicionales.</p>
                 </div>
-                <StatStrip items={[
+                <StatStrip compact items={[
                   { label: 'Proyección a capacidad', value: formatMoney(report.summary.projectedRevenue || 0, report.summary.currency), meta: 'Capacidad × precio base', icon: TrendingUp, color: 'metric' },
                   { label: 'Pendientes de cobro', value: formatMoney(report.summary.pendingCollection, report.summary.currency), meta: `${formatCount(report.summary.ticketsPending)} entradas en espera`, icon: Wallet, color: 'warning' },
                   { label: 'Adicionales proyectados', value: formatMoney(report.addons?.projected || 0, report.summary.currency), meta: `Cobrados: ${formatMoney(report.addons?.income || 0, report.summary.currency)}`, icon: PlusCircle, color: 'info' },
@@ -650,14 +650,14 @@ export default function FinancialDashboardPage() {
             {/* ── Main Layout ── */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
               {/* Chart (takes 2 or 3 columns depending on categories) */}
-              <div className={`${(!isEventView || categoryCards.length === 0) ? 'lg:col-span-3' : 'lg:col-span-2'} bg-surface border border-border rounded-xl p-6`}>
+              <section className={`${(!isEventView || categoryCards.length === 0) ? 'lg:col-span-3' : 'lg:col-span-2'} border-y border-border-subtle bg-surface/20 px-1 py-7 md:px-3`}>
                 <MonthlyBars 
                   items={monthlyCards} 
                   currency={report?.summary?.currency} 
                   title={isEventView ? `Evolución de ingresos del evento` : 'Evolución consolidada'}
                   subtitle={isEventView ? 'Ingresos cobrados vs pendientes en el tiempo para este evento.' : 'Ingresos cobrados vs pendientes consolidados de todos tus eventos.'}
                 />
-              </div>
+              </section>
 
               {/* Categories Breakdown */}
               {isEventView && categoryCards.length > 0 && (

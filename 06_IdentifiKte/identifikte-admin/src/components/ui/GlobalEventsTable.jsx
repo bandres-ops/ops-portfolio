@@ -59,8 +59,8 @@ export function GlobalEventsTable({ events = [], currency = 'ARS' }) {
 
   if (events.length === 0) {
     return (
-      <div className="bg-surface border border-border rounded-xl overflow-hidden flex flex-col mb-8">
-        <div className="p-5 border-b border-border-subtle bg-surface-elevated">
+      <div className="mb-8 flex flex-col overflow-hidden border-y border-border-subtle">
+        <div className="border-b border-border-subtle py-6">
           <h2 className="text-base font-semibold text-text-primary">Rendimiento por evento</h2>
           <p className="text-xs text-text-secondary mt-1">Compará ingresos, inscripciones y cobranzas de todos tus eventos.</p>
         </div>
@@ -70,8 +70,8 @@ export function GlobalEventsTable({ events = [], currency = 'ARS' }) {
   }
 
   return (
-    <div className="bg-surface border border-border rounded-xl overflow-hidden flex flex-col mb-8 shadow-sm">
-      <div className="p-5 border-b border-border-subtle bg-surface-elevated flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="mb-8 flex flex-col overflow-hidden border-y border-border-subtle">
+      <div className="flex flex-col justify-between gap-4 border-b border-border-subtle py-6 sm:flex-row sm:items-center">
         <div>
           <h2 className="text-base font-semibold text-text-primary">Rendimiento por evento</h2>
           <p className="text-xs text-text-secondary mt-1">Compará ingresos, inscripciones y cobranzas de todos tus eventos.</p>
@@ -90,7 +90,7 @@ export function GlobalEventsTable({ events = [], currency = 'ARS' }) {
       </div>
 
       {events.length === 1 && (
-        <div className="px-5 py-3 bg-brand-primary/10 border-b border-brand-primary/20 text-brand-primary text-sm font-medium flex items-center gap-2">
+        <div className="flex items-center gap-2 border-b border-brand-primary/20 bg-brand-primary/5 py-3 text-sm font-medium text-brand-primary">
           <div className="w-2 h-2 rounded-full bg-brand-primary"></div>
           Actualmente estás viendo datos de 1 único evento en la organización.
         </div>
@@ -98,7 +98,7 @@ export function GlobalEventsTable({ events = [], currency = 'ARS' }) {
 
       <div className="overflow-x-auto custom-scrollbar" style={{ maxHeight: '500px' }}>
         <table className="w-full text-sm text-left">
-          <thead className="bg-background border-b border-border sticky top-0 z-10 shadow-sm">
+          <thead className="sticky top-0 z-10 border-b border-border bg-background">
             <tr>
               <th 
                 className="px-5 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider cursor-pointer hover:bg-surface-hover transition-colors"

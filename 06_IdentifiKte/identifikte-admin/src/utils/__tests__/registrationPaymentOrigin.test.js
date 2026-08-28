@@ -12,6 +12,10 @@ describe('registration payment origin', () => {
     expect(getRegistrationPaymentOriginLabel({ payment_method: 'bank_transfer', payment_provider: 'manual' })).toBe('Transferencia');
   });
 
+  it('recognizes historical receipt evidence without relying on payment provider metadata', () => {
+    expect(resolveRegistrationPaymentOrigin({ payment_provider: 'mercadopago', additional_data: { comprobante_pago: '/uploads/comprobante.png' }, buyer_total: 199 })).toBe('bank_transfer');
+  });
+
   it('does not fall back to Mercado Pago when origin is unknown', () => {
     expect(resolveRegistrationPaymentOrigin({ payment_provider: 'mercadopago', buyer_total: 199 })).toBe('unknown');
     expect(getRegistrationPaymentOriginLabel({ payment_provider: 'mercadopago', buyer_total: 199 })).toBe('Sin determinar');

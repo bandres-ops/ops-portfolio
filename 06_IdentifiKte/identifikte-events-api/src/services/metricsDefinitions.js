@@ -22,7 +22,7 @@ const METRIC_DEFINITIONS = Object.freeze({
 const paidRegistration = (alias = 'r') => `${alias}.payment_status = '${PAID_STATUS}'`;
 const registrationSource = (alias = 'r') => `CASE
   WHEN ${alias}.payment_method = 'bank_transfer'
-    OR (${alias}.payment_provider = 'manual' AND ${alias}.additional_data::text ~* '"(comprobante|receipt|payment_proof|proof|transfer)"\\s*:')
+    OR COALESCE(${alias}.additional_data, '{}'::jsonb)::text ~* '(comprobante|receipt|payment[_-]?proof|proof|transferencia|transfer)'
     THEN 'bank_transfer'
   WHEN ${alias}.registration_source = 'complimentary'
     OR ${alias}.payment_method IN ('complimentary', 'press', 'invitation')

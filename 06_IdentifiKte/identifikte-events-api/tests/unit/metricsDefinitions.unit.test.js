@@ -17,6 +17,12 @@ describe('canonical registration metric semantics', () => {
     expect(expression).toContain("'bank_transfer'");
     expect(expression).toContain("ELSE 'unknown'");
   });
+  it('detects uploaded payment evidence even when historical provider metadata differs', () => {
+    const expression = registrationSource();
+    expect(expression).toContain("additional_data");
+    expect(expression).toContain('payment[_-]?proof');
+    expect(expression).not.toContain("payment_provider = 'manual' AND ${alias}.additional_data");
+  });
   it('distinguishes a paid sold ticket from its financial amounts', () => {
     expect(calculateRegistrationMetrics({
       payment_status: 'paid',

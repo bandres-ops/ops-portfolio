@@ -3,7 +3,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import api from '../../services/api';
-import { Shield, KeyRound, AlertTriangle, Loader2, CheckCircle2, Lock, Mail, Info, ArrowLeft } from 'lucide-react';
+import { Shield, KeyRound, AlertTriangle, Loader2, CheckCircle2, Lock, Mail, Info, ArrowLeft, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { getLandingRoute } from '../../utils/access';
 
@@ -37,7 +37,7 @@ export default function SecurityProfilePage() {
       setSetupData(data.data);
       setRecoveryCodes(null);
     } catch (err) {
-      toast.error('Error al iniciar la configuración de MFA');
+      toast.error(err.response?.data?.error?.message || 'Error al iniciar la configuración de MFA');
     } finally {
       setLoading(false);
     }
@@ -99,10 +99,14 @@ export default function SecurityProfilePage() {
   };
 
   return (
-    <div className="min-h-screen bg-background font-sans text-text-primary p-4 md:p-8 flex justify-center">
-      <div className="max-w-3xl w-full">
-        {/* Navbar for standalone page */}
-        <div className="mb-6 flex items-center justify-between bg-surface border border-border rounded-xl p-4">
+    <div className="fixed inset-0 z-50 flex min-h-screen items-center justify-center bg-background/80 p-3 font-sans text-text-primary backdrop-blur-sm sm:p-6">
+      <div
+        className="relative flex max-h-[calc(100vh-1.5rem)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl sm:max-h-[calc(100vh-3rem)]"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="security-profile-title"
+      >
+        <div className="flex shrink-0 items-center justify-between border-b border-border bg-surface/80 p-3 sm:p-4">
           <div className="flex items-center gap-4">
             <button
               onClick={() => navigate(getLandingRoute(user))}
@@ -112,13 +116,21 @@ export default function SecurityProfilePage() {
               <span className="text-sm font-medium">Volver al Dashboard</span>
             </button>
           </div>
-          <div className="hidden sm:block">
-            <img src="/identifikte-logo-blanco.svg" alt="IdentifiKTe" className="h-5 opacity-70" />
+          <div className="flex items-center gap-3">
+            <img src="/identifikte-logo-blanco.svg" alt="IdentifiKTe" className="hidden h-5 opacity-70 sm:block" />
+            <button
+              onClick={() => navigate(getLandingRoute(user))}
+              className="rounded-lg p-2 text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
+              aria-label="Cerrar seguridad de la cuenta"
+            >
+              <X size={18} />
+            </button>
           </div>
         </div>
 
+        <div className="min-h-0 overflow-y-auto p-4 md:p-8">
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-text-primary flex items-center gap-2">
+        <h1 id="security-profile-title" className="text-2xl font-bold text-text-primary flex items-center gap-2">
           <Shield className="text-[#00E887]" size={28} />
           Seguridad de la Cuenta
         </h1>
@@ -348,6 +360,7 @@ export default function SecurityProfilePage() {
         </div>
 
       </div>
+        </div>
       </div>
     </div>
   );

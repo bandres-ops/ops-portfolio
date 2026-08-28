@@ -6,9 +6,17 @@ const { AppError } = require('../middleware/errorHandler');
 const { encryptData } = require('../utils/crypto');
 const { JWT_SECRET } = require('../config/env');
 
+const getAuthenticatedUserId = (req) => {
+  const userId = req.user?.id;
+  if (!userId) {
+    throw new AppError('Usuario no autenticado', 401, 'UNAUTHENTICATED');
+  }
+  return userId;
+};
+
 const setupMfa = async (req, res, next) => {
   try {
-    const userId = req.auditActor.id;
+    const userId = getAuthenticatedUserId(req);
     
     // Check if user already has MFA enabled
     const userResult = await db.query(`SELECT email, mfa_enabled FROM users WHERE id = $1`, [userId]);
@@ -37,7 +45,7 @@ const setupMfa = async (req, res, next) => {
 
 const enableMfa = async (req, res, next) => {
   try {
-    const userId = req.auditActor.id;
+    const userId = getAuthenticatedUserId(req);
     const { setupToken, code } = req.body;
 
     if (!setupToken || !code) {
@@ -102,7 +110,7 @@ const enableMfa = async (req, res, next) => {
 
 const disableMfa = async (req, res, next) => {
   try {
-    const userId = req.auditActor.id;
+    const userId = getAuthenticatedUserId(req);
     const { password, code } = req.body;
 
     if (!password || !code) {

@@ -575,3 +575,30 @@ referencias seguras; no se copian contenidos a Timeline o Alert Center. No se
 creó migración porque este contrato consume las entidades existentes, y no se
 modificaron migraciones históricas ni se realizó ninguna modificación manual
 de producción.
+
+## Fase 17: Post-Event Report snapshot y renderer v1
+
+La Parte 2 persiste el contrato `post_event_report.v1` en
+`post_event_report_snapshots` cuando readiness está en `READY`. Cada evento
+tiene una versión corriente determinística; una regeneración explícita crea
+otra versión, conserva la anterior y la marca como superseded. Un lock
+transaccional por tenant/evento y las restricciones de versión evitan
+duplicados concurrentes. El contenido finalizado no se actualiza en sitio.
+
+El snapshot conserva el cutoff de fuentes, la referencia/versionado del
+Operational Summary de Fase 16, la calidad por sección, metadata de evento y
+una copia del branding resuelto. El renderer recibe solamente ese snapshot:
+no consulta registraciones, pagos, check-ins ni datos operativos, y no
+recalcula métricas. El HTML imprimible incluye resumen ejecutivo,
+registraciones, asistencia, pico de check-in, finanzas, operación y calidad.
+
+Preview y descarga HTML son rutas autenticadas event-scoped, protegidas por
+owner/admin, `EVENT_STATS_READ` y `ADVANCED_ANALYTICS`; no existe URL pública,
+email automático ni endpoint `/api/v1`. El contenido controlado por el
+organizador se escapa. El repositorio no tiene renderer PDF server-side
+aprobado, por lo que esta parte entrega HTML seguro e imprimible; una futura
+generación PDF debe derivarse del mismo HTML sin crear otro snapshot.
+
+La especificación detallada está en `docs/post-event-report-snapshot-spec-v1.md`
+y `docs/post-event-report-rendering-spec-v1.md`. La automatización post-evento,
+la entrega por email y el cierre E2E quedan para las Partes 3–5.

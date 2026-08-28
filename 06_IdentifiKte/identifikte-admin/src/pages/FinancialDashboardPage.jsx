@@ -19,6 +19,7 @@ import { FEATURE_CODES } from '../services/featureEntitlementService';
 import { AnalyticsContent } from './AdvancedAnalyticsPage';
 import OperationalAnalyticsContent from '../components/reports/OperationalAnalyticsContent';
 import OrganizationAnalyticsSection from '../components/reports/OrganizationAnalyticsSection';
+import PostEventReportSection from '../components/reports/PostEventReportSection';
 import {
   ComposedChart,
   Bar,
@@ -262,6 +263,7 @@ const reportTabs = [
   { id: 'checkin', label: 'Asistencia' },
   { id: 'operations', label: 'Operación' },
   { id: 'comparison', label: 'Comparativas' },
+  { id: 'post-event', label: 'Informe final' },
 ];
 const organizationReportTabs = reportTabs.filter((tab) => tab.id !== 'operations');
 
@@ -492,6 +494,15 @@ export default function FinancialDashboardPage() {
         ) : report ? (
           activeReportTab !== 'summary' ? (
             <div className="space-y-6">
+              {isEventView && activeReportTab === 'post-event' ? <FeatureGate
+                eventId={eventId}
+                feature={FEATURE_CODES.ADVANCED_ANALYTICS}
+                title="Informe post-evento"
+                description="Generá un reporte histórico y branded con los resultados consolidados del evento."
+                inline
+              >
+                <PostEventReportSection eventId={eventId} />
+              </FeatureGate> : null}
               {!isEventView && (activeReportTab === 'sales' || activeReportTab === 'checkin') && <BasicOrganizationReportSection tab={activeReportTab} report={report} />}
               {isEventView && (activeReportTab === 'sales' || activeReportTab === 'checkin') && <BasicEventReportSection tab={activeReportTab} report={report} stats={eventStats} />}
               {isEventView && activeReportTab === 'operations' ? <FeatureGate

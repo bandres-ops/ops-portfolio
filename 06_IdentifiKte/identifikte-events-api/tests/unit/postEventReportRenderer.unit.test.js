@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+
+const { renderReportHtml, escapeHtml } = require('../../src/services/postEventReportRenderer');
+
+const snapshot = {
+  snapshotVersion: 1,
+  finalizedAt: '2026-10-04T00:00:00.000Z',
+  organizationName: 'Organización demo',
+  event: { name: 'Evento demo', timezone: 'America/Argentina/Buenos_Aires', currency: 'ARS' },
+  branding: { source: 'IDENTIFIKTE', organizationName: 'Organización demo', brandingOwnerName: 'Organización demo', theme: { primary: '#16c784' } },
+  report: {
+    event: { name: '<script>alert(1)</script>', organizationName: 'Organización demo', timezone: 'UTC', currency: 'ARS' },
+    registration: { submitted: 10, eligible: 8, approved: 8 },
+    attendance: { uniqueCheckedInRegistrations: 6, attendanceRate: 0.75, checkinPeak: { peakCount: 3, bucketMinutes: 15 } },
+    finance: { status: 'COMPLETE', currencies: [{ currency: 'ARS', ticketSalesGrossMinor: 10000, refundsMinor: 1000, ticketSalesNetMinor: 9000 }] },
+    operations: { summary: { staff: { availabilityRatio: 0.9 }, gps: { gpsUptimeRatio: 0.8 }, checkpoints: { completionRatio: 1 }, incidents: { total: 2 } } },
+    dataQuality: { status: 'COMPLETE' },
+  },
+};
+
+describe('post-event report renderer', () => {
+  it('renders a branded HTML report from snapshot data only', () => {
+    const html = renderReportHtml(snapshot);
+    expect(html).toContain('Resumen ejecutivo');
+    expect(html).toContain('Registraciones válidas');
+    expect(html).toContain('Ventas netas de entradas');
+    expect(html).toContain('Resumen operacional');
+    expect(html).not.toContain('<script>alert(1)</script>');
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+  });
+
+  it('escapes user-controlled report text', () => {
+    expect(escapeHtml('<img src=x onerror=alert(1)>')).toBe('&lt;img src=x onerror=alert(1)&gt;');
+  });
+});

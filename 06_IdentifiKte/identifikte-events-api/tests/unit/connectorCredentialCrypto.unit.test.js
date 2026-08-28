@@ -33,9 +33,56 @@ describe('connector credential authenticated encryption', () => {
   it('rejects tampered ciphertext and invalid key material', () => {
     const context = { organizationId: 'org-a', connectorInstallationId: 'installation-a', authType: 'API_KEY' };
     const envelope = crypto.encryptCredentialPayload({ ...context, payload: { apiKey: 'secret' } });
-    envelope.ciphertext = `${envelope.ciphertext.slice(0, -1)}A`;
+    envelope.ciphertext = `B${envelope.ciphertext.slice(1)}`;
     expect(() => crypto.decryptCredentialPayload({ ...context, envelope })).toThrowError(/reconectada/i);
     process.env.CONNECTOR_CREDENTIALS_ENCRYPTION_KEY = 'weak-key';
     expect(() => crypto.encryptCredentialPayload({ ...context, payload: { apiKey: 'secret' } })).toThrowError(/32 bytes/i);
+  });
+
+  it('uses a fresh cryptographic IV for repeated encryption', () => {
+    const context = { organizationId: 'org-a', connectorInstallationId: 'installation-a', authType: 'API_TOKEN' };
+    const first = crypto.encryptCredentialPayload({ ...context, payload: { accessToken: 'same-secret' } });
+    const second = crypto.encryptCredentialPayload({ ...context, payload: { accessToken: 'same-secret' } });
+    expect(first.iv).not.toBe(second.iv);
+    expect(first.ciphertext).not.toBe(second.ciphertext);
+    expect(crypto.decryptCredentialPayload({ ...context, envelope: first })).toEqual({ accessToken: 'same-secret' });
+    expect(crypto.decryptCredentialPayload({ ...context, envelope: second })).toEqual({ accessToken: 'same-secret' });
+  });
+
+  it.each([
+    ['authentication tag', (envelope) => ({ ...envelope, authTag: `B${envelope.authTag.slice(1)}` })],
+    ['IV', (envelope) => ({ ...envelope, iv: `B${envelope.iv.slice(1)}` })],
+  ])('rejects tampered %s', (_label, mutate) => {
+    const context = { organizationId: 'org-a', connectorInstallationId: 'installation-a', authType: 'OAUTH2' };
+    const envelope = crypto.encryptCredentialPayload({ ...context, payload: { refreshToken: 'refresh-secret' } });
+    expect(() => crypto.decryptCredentialPayload({ ...context, envelope: mutate(envelope) })).toThrowError(/reconectada/i);
+  });
+
+  it('rejects wrong keys, malformed envelopes and unknown versions safely', () => {
+    const context = { organizationId: 'org-a', connectorInstallationId: 'installation-a', authType: 'API_TOKEN' };
+    const envelope = crypto.encryptCredentialPayload({ ...context, payload: { token: 'secret' } });
+    process.env.CONNECTOR_CREDENTIALS_ENCRYPTION_KEY = '22'.repeat(32);
+    expect(() => crypto.decryptCredentialPayload({ ...context, envelope })).toThrowError(/reconectada/i);
+    process.env.CONNECTOR_CREDENTIALS_ENCRYPTION_KEY = TEST_ENCRYPTION_KEY;
+    expect(() => crypto.decryptCredentialPayload({ ...context, envelope: { ...envelope, version: 'v99' } })).toThrowError(/reconectada/i);
+    expect(() => crypto.decryptCredentialPayload({ ...context, envelope: { ...envelope, ciphertext: 'not-base64-envelope' } })).toThrowError(/reconectada/i);
+    expect(() => crypto.decryptCredentialPayload({ ...context, envelope: null })).toThrowError(/reconectada/i);
+  });
+
+  it.each([
+    ['organization', { organizationId: 'org-b' }],
+    ['connector installation', { connectorInstallationId: 'installation-b' }],
+    ['credential type', { authType: 'API_KEY' }],
+  ])('rejects an incorrect AAD %s binding', (_label, override) => {
+    const context = { organizationId: 'org-a', connectorInstallationId: 'installation-a', authType: 'API_TOKEN' };
+    const envelope = crypto.encryptCredentialPayload({ ...context, payload: { token: 'secret' } });
+    expect(() => crypto.decryptCredentialPayload({ ...context, ...override, envelope })).toThrowError(/reconectada/i);
+  });
+
+  it('fails closed when the encryption key is missing', () => {
+    const context = { organizationId: 'org-a', connectorInstallationId: 'installation-a', authType: 'API_TOKEN' };
+    delete process.env.CONNECTOR_CREDENTIALS_ENCRYPTION_KEY;
+    expect(() => crypto.encryptCredentialPayload({ ...context, payload: { token: 'secret' } })).toThrowError(/no está disponible/i);
+    process.env.CONNECTOR_CREDENTIALS_ENCRYPTION_KEY = TEST_ENCRYPTION_KEY;
   });
 });

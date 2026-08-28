@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../context/ToastContext';
 import api from '../../services/api';
@@ -134,20 +135,20 @@ export default function OrgDomainPage() {
       <PageErrorBanner message={error} onRetry={loadData} />
 
       {fullyLocked && (
-        <section className="relative overflow-hidden border-y border-border-subtle" aria-labelledby="locked-domain-preview-title">
-          <div aria-hidden="true" className="pointer-events-none select-none space-y-6 py-8 opacity-45 blur-[2px]">
+        <section className="relative min-h-[360px] overflow-hidden border-y border-border-subtle" aria-labelledby="locked-domain-preview-title">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 select-none p-6 opacity-35 blur-[2px]">
             <div className="grid gap-5 lg:grid-cols-2">
               <div className="rounded-xl bg-surface p-6"><p className="text-xs font-bold uppercase tracking-wider text-text-muted">Remitente personalizado</p><p className="mt-3 text-lg font-semibold text-text-primary">correo@tudominio.com</p><p className="mt-2 text-sm text-text-secondary">Estado: No configurado</p></div>
               <div className="rounded-xl bg-surface p-6"><p className="text-xs font-bold uppercase tracking-wider text-text-muted">Dominio personalizado</p><p className="mt-3 text-lg font-semibold text-text-primary">eventos.tudominio.com</p><p className="mt-2 text-sm text-text-secondary">Estado: No configurado</p></div>
             </div>
           </div>
-          <div className="absolute inset-0 flex items-center justify-center bg-background/35 p-5">
+          <div className="absolute inset-0 flex items-center justify-center bg-background/75 p-5">
             <div className="max-w-md text-center">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-primary/10 text-brand-primary"><Lock size={23} /></div>
               <h3 id="locked-domain-preview-title" className="mt-3 text-xl font-bold text-text-primary">Dominios y correos personalizados</h3>
               <p className="mt-2 text-sm text-text-secondary">Usá tu propio dominio y remitente verificado para comunicar tus eventos con tu identidad.</p>
               <p className="mt-3 text-xs font-bold uppercase tracking-wider text-brand-primary">Disponible en Enterprise</p>
-              <div className="mt-4"><UpgradeCard compact title="Conocer Enterprise" description="Accedé a dominios y correos personalizados para tu organización." /></div>
+              <Link to="/settings/billing" className="mt-5 inline-block"><Button variant="primary">Conocer Enterprise</Button></Link>
             </div>
           </div>
         </section>

@@ -8,6 +8,7 @@ import { CreditCard, CheckCircle, Package, Receipt } from 'lucide-react';
 import PageErrorBanner from '../../components/PageErrorBanner';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
+import PlanCards from './PlanCards';
 
 export default function OrgBillingPage() {
   const toast = useToast();
@@ -97,6 +98,8 @@ export default function OrgBillingPage() {
     }
   };
 
+  const handleContactSales = () => window.open('https://wa.me/5491100000000?text=Hola,%20me%20interesa%20el%20plan%20Enterprise%20de%20IDENTIFIKTE.', '_blank');
+
   if (loading) return <div className="p-8 text-center text-text-muted">Cargando datos de facturación...</div>;
 
   return (
@@ -141,6 +144,14 @@ export default function OrgBillingPage() {
       </div>
 
       {/* Available Plans */}
+      <div className="space-y-4" data-tour="step-2">
+        <h3 className="text-lg font-bold text-text-primary flex items-center gap-2">
+          <CreditCard className="text-brand-primary" size={20} /> Planes y Upgrades
+        </h3>
+        <PlanCards plans={plans} subscription={subscription} actionLoading={actionLoading} onChangePlan={handleChangePlan} onContactSales={handleContactSales} />
+      </div>
+
+      {false && (
       <div className="space-y-4" data-tour="step-2">
         <h3 className="text-lg font-bold text-text-primary flex items-center gap-2">
           <CreditCard className="text-brand-primary" size={20} /> Planes y Upgrades
@@ -248,6 +259,7 @@ export default function OrgBillingPage() {
           </div>
         )}
       </div>
+      )}
 
       {/* Billing History */}
       <div className="space-y-4">

@@ -23,6 +23,8 @@ import PostEventReportSection from '../components/reports/PostEventReportSection
 import { useOrganizationFeatureEntitlement } from '../hooks/useOrganizationFeatureEntitlement';
 import {
   ComposedChart,
+  AreaChart,
+  Area,
   Bar,
   Line,
   XAxis,
@@ -173,16 +175,18 @@ function MonthlyBars({ items, currency = 'ARS', title = 'Evolución mensual', su
     return null;
   };
 
+  const hasPending = data.some((point) => point.Pendiente > 0);
+
   const renderLegend = () => (
     <div className="flex items-center justify-end gap-5 text-[11px] font-semibold text-text-secondary mb-2 md:mb-0">
       <div className="flex items-center gap-2">
         <div className="w-2.5 h-2.5 rounded-sm bg-brand-primary" />
         <span>Cobrado</span>
       </div>
-      <div className="flex items-center gap-2">
+      {hasPending && <div className="flex items-center gap-2">
         <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: '#D99016' }} />
         <span>Pendiente</span>
-      </div>
+      </div>}
     </div>
   );
 
@@ -216,8 +220,14 @@ function MonthlyBars({ items, currency = 'ARS', title = 'Evolución mensual', su
       {/* ── Gráfico ── */}
       <div className="h-[280px] md:h-[320px] w-full mt-2 relative">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={data} margin={{ top: 20, right: 25, left: 10, bottom: 20 }}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#25292B" />
+          <AreaChart data={data} margin={{ top: 20, right: 25, left: 10, bottom: 20 }}>
+            <defs>
+              <linearGradient id="incomeAreaGradient" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#00E887" stopOpacity={0.18} />
+                <stop offset="100%" stopColor="#00E887" stopOpacity={0.01} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#25292B" strokeOpacity={0.7} />
             <XAxis 
               dataKey="name" 
               axisLine={false} 
@@ -230,28 +240,35 @@ function MonthlyBars({ items, currency = 'ARS', title = 'Evolución mensual', su
               axisLine={false} 
               tickLine={false} 
               tick={{ fill: '#929A9D', fontSize: 10, fontWeight: 600 }}
-              tickFormatter={(value) => `$${value >= 1000000 ? (value/1000000).toFixed(value % 1000000 === 0 ? 0 : 1).replace('.', ',') + 'M' : value >= 1000 ? (value/1000).toFixed(0) + 'k' : value}`}
+              tickFormatter={(value) => formatMoney(value, currency, 0).replace(/\s/g, '')}
               dx={-10}
               width={55}
               domain={[0, 'dataMax']}
               scale="linear"
             />
             <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(255,255,255,0.02)' }} />
-            <Bar 
+            <Area
               dataKey="Cobrado" 
-              fill="#00E887" 
-              radius={[6, 6, 0, 0]}
-              maxBarSize={30}
+              fillOpacity={1}
+              stroke="#00E887"
+              strokeWidth={2.5}
+              type="monotone"
+              activeDot={{ r: 4, strokeWidth: 0, fill: '#00E887' }}
+              dot={false}
+              name="Cobrado"
+              fill="url(#incomeAreaGradient)"
             />
-            <Line 
+            {hasPending && <Line
               type="monotone" 
               dataKey="Pendiente" 
               stroke="#D99016" 
-              strokeWidth={3}
-              dot={{ r: 4, strokeWidth: 0, fill: '#D99016' }}
-              activeDot={{ r: 6, strokeWidth: 0, fill: '#D99016' }}
+              strokeWidth={2}
+              dot={false}
+              activeDot={{ r: 4, strokeWidth: 0, fill: '#D99016' }}
+              name="Pendiente"
             />
-          </ComposedChart>
+            }
+          </AreaChart>
         </ResponsiveContainer>
       </div>
     </div>
@@ -292,7 +309,7 @@ function OrganizationSalesTrend({ items, currency = 'ARS' }) {
     ventas: Number(item.ticketsSold || 0),
     ingresos: Number(item.income || 0),
   }));
-  return <div className="h-64 w-full"><ResponsiveContainer width="100%" height="100%"><ComposedChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}><CartesianGrid vertical={false} stroke="#25292B" strokeOpacity={0.5} /><XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#929A9D', fontSize: 10 }} dy={8} /><YAxis yAxisId="sales" allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: '#929A9D', fontSize: 10 }} width={32} /><YAxis yAxisId="income" orientation="right" axisLine={false} tickLine={false} tick={{ fill: '#929A9D', fontSize: 10 }} width={48} tickFormatter={(value) => formatMoney(value, currency, 0).replace(/\s/g, '')} /><Tooltip contentStyle={{ background: '#171B1D', border: '1px solid #303638', borderRadius: 8, color: '#F4F6F5' }} formatter={(value, name) => [name === 'Ingresos' ? formatMoney(value, currency) : formatCount(value), name]} /><Bar yAxisId="sales" dataKey="ventas" name="Ventas" fill="#6B8CFF" radius={[4, 4, 0, 0]} maxBarSize={26} /><Line yAxisId="income" type="monotone" dataKey="ingresos" name="Ingresos" stroke="#00E887" strokeWidth={2.5} dot={false} activeDot={{ r: 4 }} /></ComposedChart></ResponsiveContainer></div>;
+  return <div className="h-64 w-full"><ResponsiveContainer width="100%" height="100%"><ComposedChart data={data} margin={{ top: 12, right: 18, left: 0, bottom: 8 }}><CartesianGrid vertical={false} stroke="#25292B" strokeOpacity={0.5} /><XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#929A9D', fontSize: 10 }} dy={8} /><YAxis yAxisId="sales" allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: '#929A9D', fontSize: 10 }} width={36} label={{ value: 'Entradas', angle: -90, position: 'insideLeft', fill: '#747D79', fontSize: 10 }} /><YAxis yAxisId="income" orientation="right" axisLine={false} tickLine={false} tick={{ fill: '#929A9D', fontSize: 10 }} width={56} tickFormatter={(value) => formatMoney(value, currency, 0).replace(/\s/g, '')} label={{ value: 'Ingresos', angle: 90, position: 'insideRight', fill: '#747D79', fontSize: 10 }} /><Tooltip contentStyle={{ background: '#171B1D', border: '1px solid #303638', borderRadius: 8, color: '#F4F6F5' }} labelClassName="text-text-primary" formatter={(value, name) => [name === 'Ingresos' ? formatMoney(value, currency) : formatCount(value), name === 'Ventas' ? 'Entradas' : name]} /><Legend wrapperStyle={{ color: '#A7AFAC', fontSize: 11, paddingTop: 8 }} formatter={(value) => value === 'Ventas' ? 'Entradas' : value} /><Bar yAxisId="sales" dataKey="ventas" name="Ventas" fill="#6B8CFF" radius={[4, 4, 0, 0]} maxBarSize={22} /><Line yAxisId="income" type="monotone" dataKey="ingresos" name="Ingresos" stroke="#00E887" strokeWidth={2.5} dot={false} activeDot={{ r: 4 }} /></ComposedChart></ResponsiveContainer></div>;
 }
 
 function BasicEventReportSection({ tab, report, stats }) {
@@ -322,7 +339,8 @@ function BasicEventReportSection({ tab, report, stats }) {
 function BasicOrganizationReportSection({ tab, report }) {
   if (tab === 'sales') {
     const sources = [['Mercado Pago', report.summary?.providerTicketsSold], ['Transferencia', report.summary?.bankTransferTicketsSold], ['Manual', report.summary?.manualTicketsSold], ['Cortesías', report.summary?.complimentaryTickets]];
-    return <div className="space-y-10"><section className="rounded-xl bg-surface/40 p-5 md:p-7"><MonthlyBars items={report.monthly || []} currency={report.summary?.currency} title="Evolución de ingresos" subtitle="Recaudación confirmada y pendientes por mes." /></section><div className="grid gap-8 lg:grid-cols-[minmax(0,1.45fr)_minmax(280px,0.8fr)]"><section className="rounded-xl bg-surface/40 p-5 md:p-7"><div className="mb-5"><h2 className="text-base font-semibold text-text-primary">Tendencia de ventas e ingresos</h2><p className="mt-1 text-sm text-text-secondary">Volumen de entradas e ingresos a lo largo del tiempo.</p></div><OrganizationSalesTrend items={report.monthly || []} currency={report.summary?.currency} /></section><section className="rounded-xl bg-surface/40 p-5 md:p-7"><div className="mb-5"><h2 className="text-base font-semibold text-text-primary">Origen de entradas</h2><p className="mt-1 text-sm text-text-secondary">Clasificación según el origen persistido de cada inscripción.</p></div><div className="space-y-1">{sources.map(([label, value]) => <div key={label} className="flex items-center justify-between gap-4 py-3"><span className={`text-sm ${Number(value || 0) ? 'text-text-secondary' : 'text-text-muted'}`}>{label}</span><span className="text-sm font-semibold text-text-primary">{formatCount(value)}</span></div>)}</div></section></div></div>;
+    const totalSources = sources.reduce((total, [, value]) => total + Number(value || 0), 0);
+    return <div className="space-y-10"><section className="rounded-xl bg-surface/40 p-5 md:p-7"><MonthlyBars items={report.monthly || []} currency={report.summary?.currency} title="Evolución de ingresos" subtitle="Recaudación confirmada y pendientes por período." /></section><div className="grid gap-8 lg:grid-cols-[minmax(0,1.45fr)_minmax(280px,0.8fr)]"><section className="rounded-xl bg-surface/40 p-5 md:p-7"><div className="mb-5"><h2 className="text-base font-semibold text-text-primary">Tendencia de ventas e ingresos</h2><p className="mt-1 text-sm text-text-secondary">Compará volumen de entradas e ingresos a lo largo del tiempo.</p></div><OrganizationSalesTrend items={report.monthly || []} currency={report.summary?.currency} /></section><section className="rounded-xl bg-surface/40 p-5 md:p-7"><div className="mb-5"><h2 className="text-base font-semibold text-text-primary">Origen de entradas</h2><p className="mt-1 text-sm text-text-secondary">Distribución de entradas según su origen.</p></div><div className="space-y-4">{sources.map(([label, value]) => { const count = Number(value || 0); const percentage = totalSources > 0 ? Math.round((count / totalSources) * 100) : 0; return <div key={label} className={count ? '' : 'opacity-45'}><div className="mb-1.5 flex items-center justify-between gap-3"><span className="truncate text-sm text-text-secondary">{label}</span><span className="whitespace-nowrap text-xs font-semibold text-text-primary">{formatCount(count)} · {percentage}%</span></div><div className="h-2 overflow-hidden rounded-full bg-background" role="progressbar" aria-label={`${label}: ${percentage}%`} aria-valuenow={percentage} aria-valuemin="0" aria-valuemax="100"><div className="h-full rounded-full bg-brand-primary transition-all" style={{ width: `${percentage}%` }} /></div></div>; })}</div></section></div></div>;
   }
 
   return <section className="rounded-xl border border-border bg-surface p-6"><h2 className="mb-1 text-base font-semibold text-text-primary">Asistencia básica</h2><p className="mb-5 text-xs text-text-secondary">Datos agregados disponibles para todos los planes.</p><div className="grid gap-4 sm:grid-cols-3"><div className="rounded-lg bg-background p-4"><p className="text-xs text-text-muted">Presentes</p><p className="mt-1 text-2xl font-bold text-text-primary">{formatCount(report.summary?.checkIns)}</p></div><div className="rounded-lg bg-background p-4"><p className="text-xs text-text-muted">Entradas emitidas</p><p className="mt-1 text-2xl font-bold text-text-primary">{formatCount(report.summary?.ticketsPaid)}</p></div><div className="rounded-lg bg-background p-4"><p className="text-xs text-text-muted">Tasa de asistencia</p><p className="mt-1 text-2xl font-bold text-text-primary">{report.summary?.attendanceRate == null ? '—' : `${Math.round(report.summary.attendanceRate * 100)}%`}</p></div></div></section>;

@@ -671,15 +671,17 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       const opacityClass = location.is_online ? '' : 'opacity: 0.8; filter: grayscale(1);';
       const initials = (location.full_name || '??').substring(0, 2).toUpperCase();
 
+      const selected = selectedStaffId === location.staff_id;
       const icon = L.divIcon({
-        className: 'custom-div-icon',
-        html: `<div style="background-color: ${bgColor}; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 11px; border: 2px solid white; box-shadow: 0 4px 6px rgba(0,0,0,0.3); ${opacityClass}">${initials}</div>`,
+        className: `staff-marker ${selected ? 'is-selected' : ''}`,
+        html: `<div class="staff-marker__dot" style="background-color: ${bgColor}; ${opacityClass}">${initials}</div>`,
         iconSize: [28, 28],
         iconAnchor: [14, 14]
       });
 
       const marker = L.marker([location.latitude, location.longitude], { icon });
       marker.bindPopup(buildPopupHtml(location), { closeButton: false, maxWidth: 260, className: 'rounded-xl overflow-hidden shadow-xl border-0 font-sans' });
+      marker.on('click', () => focusStaff(location));
       markerLayer.addLayer(marker);
     });
 
@@ -690,7 +692,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       else map.fitBounds(bounds.pad(0.18), { animate: true });
       didFitRef.current = true;
     }
-  }, [historyEnabled, routeGroups, viewLocations, vehiclePositions, vehicleTrail, checkpoints, incidents, routes, selectedRouteId, pendingLocation, selectedCheckpointId, onIncidentSelect, onRouteSelect]);
+  }, [historyEnabled, routeGroups, viewLocations, vehiclePositions, vehicleTrail, checkpoints, incidents, routes, selectedRouteId, pendingLocation, selectedCheckpointId, selectedStaffId, onIncidentSelect, onRouteSelect]);
 
   const getStaffInsideCheckpoint = (checkpoint) => {
     return getStaffInsideCheckpointData(viewLocations, checkpoint);

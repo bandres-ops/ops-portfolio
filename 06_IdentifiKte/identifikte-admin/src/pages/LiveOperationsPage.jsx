@@ -439,14 +439,6 @@ export default function LiveOperationsPage() {
         {activity.length ? <div className="divide-y divide-border-subtle">{activity.slice(0, 5).map((item, index) => <div key={item.id || `${item.type}-${index}`} className="flex items-center gap-3 px-2 py-3"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-primary/10 text-brand-primary"><Activity size={14} /></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-text-primary">{item.title || item.message || ACTIVITY_LABELS[item.type] || 'Actividad operacional'}</p><p className="mt-0.5 text-[11px] text-text-muted">{formatRelative(item.occurredAt || item.occurred_at)}</p></div></div>)}</div> : <EmptyState icon={Activity} title="Sin actividad todavía" message="Los hechos operativos aparecerán aquí." compact />}
       </div>
     </section>
-    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Accesos operacionales">
-      {[
-        { to: 'staff', label: 'Staff', detail: `${staff.total || 0} asignados`, icon: Users },
-        { to: 'checkpoints', label: 'Checkpoints', detail: `${checkpoints.total || 0} configurados`, icon: CheckCircle2 },
-        { to: 'alerts', label: 'Alertas', detail: `${alerts.open || 0} abiertas`, icon: ShieldAlert },
-        { to: 'incidents', label: 'Incidentes', detail: `${(incidentSummary.open || 0) + (incidentSummary.in_progress || 0)} activos`, icon: AlertTriangle },
-      ].map(({ to, label, detail, icon: Icon }) => <Link key={to} to={`${basePath}/${to}`} className="flex items-center gap-3 rounded-xl border border-border-subtle bg-surface px-4 py-3 transition hover:border-brand-primary/40 hover:bg-surface-hover"><Icon size={17} className="text-brand-primary" /><span className="min-w-0"><span className="block text-sm font-semibold text-text-primary">{label}</span><span className="block text-xs text-text-muted">{detail}</span></span></Link>)}
-    </section>
   </div>;
 
   const renderVehicleView = () => {

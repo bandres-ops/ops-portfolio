@@ -46,7 +46,35 @@ function EventComparison({ events }) {
   return <div className="space-y-5"><div className="grid gap-3 md:grid-cols-2"><label className="text-xs font-semibold uppercase tracking-wide text-text-muted">Evento A<select value={firstId} onChange={(event) => setFirstId(event.target.value)} className="mt-2 block w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-text-primary">{events.map((item) => <option key={item.eventId} value={item.eventId}>{item.eventName}</option>)}</select></label><label className="text-xs font-semibold uppercase tracking-wide text-text-muted">Evento B<select value={secondId} onChange={(event) => setSecondId(event.target.value)} className="mt-2 block w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-text-primary">{events.map((item) => <option key={item.eventId} value={item.eventId}>{item.eventName}</option>)}</select></label></div><div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead className="border-b border-border text-xs uppercase tracking-wide text-text-muted"><tr><th className="pb-3">Evento</th><th className="pb-3 text-right">Recaudación</th><th className="pb-3 text-right">Pagadas</th><th className="pb-3 text-right">Asistencia</th><th className="pb-3 text-right">Ticket promedio</th></tr></thead><tbody>{selected.map((event) => <tr key={event.eventId} className="border-b border-border-subtle"><td className="py-3 font-semibold text-text-primary">{event.eventName}</td><td className="py-3 text-right text-text-secondary">{formatMoney(event.revenue)}</td><td className="py-3 text-right text-text-secondary">{formatNumber(event.paidEntries)}</td><td className="py-3 text-right text-text-secondary">{event.attendanceRate == null ? '—' : `${Math.round(event.attendanceRate * 100)}%`}</td><td className="py-3 text-right font-semibold text-text-primary">{formatMoney(event.averageTicket)}</td></tr>)}</tbody></table></div></div>;
 }
 
-export default function OrganizationAnalyticsSection({ tab, report }) {
+function AttendanceFilters({ events, filters, onChange }) {
+  const invalidRange = filters.from && filters.to && filters.from > filters.to;
+  return <div className="rounded-xl border border-border bg-surface p-4">
+    <div className="flex flex-wrap items-end gap-3">
+      <label className="min-w-[220px] flex-1 text-xs font-semibold uppercase tracking-wide text-text-muted">Evento<select value={filters.eventId} onChange={(event) => onChange({ eventId: event.target.value })} className="mt-2 block h-10 w-full rounded-lg border border-border bg-background px-3 text-sm font-medium normal-case tracking-normal text-text-primary"><option value="">Todos los eventos</option>{events.map((event) => <option key={event.eventId} value={event.eventId}>{event.eventName}</option>)}</select></label>
+      <label className="text-xs font-semibold uppercase tracking-wide text-text-muted">Desde<input type="date" value={filters.from} onChange={(event) => onChange({ from: event.target.value })} className="mt-2 block h-10 rounded-lg border border-border bg-background px-3 text-sm font-medium normal-case tracking-normal text-text-primary" /></label>
+      <label className="text-xs font-semibold uppercase tracking-wide text-text-muted">Hasta<input type="date" value={filters.to} onChange={(event) => onChange({ to: event.target.value })} className="mt-2 block h-10 rounded-lg border border-border bg-background px-3 text-sm font-medium normal-case tracking-normal text-text-primary" /></label>
+      {(filters.eventId || filters.from || filters.to) && <button type="button" onClick={() => onChange({ eventId: '', from: '', to: '' })} className="h-10 rounded-lg px-3 text-xs font-semibold text-brand-primary hover:bg-brand-primary/10">Limpiar filtros</button>}
+    </div>
+    {invalidRange && <p className="mt-3 text-xs font-medium text-danger" role="alert">La fecha desde debe ser anterior o igual a la fecha hasta.</p>}
+  </div>;
+}
+
+function AttendanceReport({ data, filters, onFilterChange }) {
+  const filteredEvents = data?.events || [];
+  const summary = data?.summary || {};
+  const attendanceRate = Number(summary.entriesIssued || 0) > 0 ? (Number(summary.checkIns || 0) / Number(summary.entriesIssued || 0)) * 100 : 0;
+  return <div className="space-y-5">
+    <AttendanceFilters events={data?.events || []} filters={filters} onChange={onFilterChange} />
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {[['Entradas emitidas', formatNumber(summary.entriesIssued)], ['Presentes', formatNumber(summary.checkIns)], ['Tasa de asistencia', `${Math.round(attendanceRate)}%`], ['Eventos analizados', formatNumber(summary.eventCount)]].map(([label, value]) => <div key={label} className="rounded-xl border border-border bg-surface p-4"><p className="text-xs uppercase tracking-wide text-text-muted">{label}</p><p className="mt-2 text-2xl font-bold text-text-primary">{value}</p></div>)}
+    </div>
+    <Panel title="Asistencia por evento" subtitle="Los resultados respetan el evento y el rango de fechas seleccionados.">
+      {!filteredEvents.length ? <EmptyPanel>No hay eventos con datos de asistencia para los filtros seleccionados.</EmptyPanel> : <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead className="border-b border-border text-xs uppercase tracking-wide text-text-muted"><tr><th className="pb-3">Evento</th><th className="pb-3 text-right">Emitidas</th><th className="pb-3 text-right">Presentes</th><th className="pb-3 text-right">Asistencia</th></tr></thead><tbody>{filteredEvents.map((event) => <tr key={event.eventId} className="border-b border-border-subtle"><td className="py-3 font-semibold text-text-primary">{event.eventName}</td><td className="py-3 text-right text-text-secondary">{formatNumber(event.entriesIssued)}</td><td className="py-3 text-right text-text-secondary">{formatNumber(event.checkIns)}</td><td className="py-3 text-right font-semibold text-text-primary">{event.attendanceRate == null ? '0%' : `${Math.round(event.attendanceRate * 100)}%`}</td></tr>)}</tbody></table></div>}
+    </Panel>
+  </div>;
+}
+
+export default function OrganizationAnalyticsSection({ tab, report, filters = { eventId: '', from: '', to: '' }, onFilterChange = () => {} }) {
   const { status: entitlementStatus, allowed, retry } = useOrganizationFeatureEntitlement(FEATURE_CODES.ADVANCED_ANALYTICS);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -56,11 +84,12 @@ export default function OrganizationAnalyticsSection({ tab, report }) {
     if (entitlementStatus !== 'ready' || !allowed) return undefined;
     let cancelled = false;
     setError('');
-    api.get('/api/organization/reports/analytics')
+    const params = tab === 'checkin' ? Object.fromEntries(Object.entries(filters).filter(([, value]) => value)) : {};
+    api.get('/api/organization/reports/analytics', { params })
       .then((response) => { if (!cancelled) setData(response.data?.data || null); })
       .catch((requestError) => { if (!cancelled) setError(requestError?.response?.data?.error?.message || 'No pudimos cargar esta sección de reportes.'); });
     return () => { cancelled = true; };
-  }, [entitlementStatus, allowed, retryKey]);
+  }, [entitlementStatus, allowed, retryKey, tab, filters.eventId, filters.from, filters.to]);
 
   if (entitlementStatus === 'loading') return <div className="flex min-h-64 items-center justify-center rounded-xl border border-border bg-surface"><PageLoader text="Verificando acceso..." /></div>;
   if (entitlementStatus === 'error') return <PageErrorBanner message="No pudimos verificar el acceso a esta función." onRetry={retry} />;
@@ -69,6 +98,6 @@ export default function OrganizationAnalyticsSection({ tab, report }) {
   if (!data) return <PageLoader text="Cargando analytics de la organización..." />;
 
   if (tab === 'sales') return <div className="grid gap-6 lg:grid-cols-2"><Panel title="Tendencia de ventas e ingresos" subtitle="Usa la fecha de venta registrada, no la fecha de creación del evento."><TrendsPanel trends={data.trends || []} /></Panel><Panel title="Origen de entradas" subtitle="Distribución basada en el origen persistido de cada registration."><SourceBreakdown sources={data.sources || []} /></Panel></div>;
-  if (tab === 'checkin') return <div className="space-y-6"><div className="grid gap-4 sm:grid-cols-3"><div className="rounded-xl border border-border bg-surface p-5"><p className="text-xs uppercase tracking-wide text-text-muted">Presentes</p><p className="mt-2 text-2xl font-bold text-text-primary">{formatNumber(data.summary.checkIns)}</p></div><div className="rounded-xl border border-border bg-surface p-5"><p className="text-xs uppercase tracking-wide text-text-muted">Tasa de asistencia</p><p className="mt-2 text-2xl font-bold text-text-primary">{data.summary.attendanceRate == null ? '—' : `${Math.round(data.summary.attendanceRate * 100)}%`}</p></div><div className="rounded-xl border border-border bg-surface p-5"><p className="text-xs uppercase tracking-wide text-text-muted">Eventos analizados</p><p className="mt-2 text-2xl font-bold text-text-primary">{formatNumber(data.summary.eventCount)}</p></div></div><Panel title="Asistencia por evento" subtitle="La tasa se calcula por evento y no sumando porcentajes."><div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead className="border-b border-border text-xs uppercase tracking-wide text-text-muted"><tr><th className="pb-3">Evento</th><th className="pb-3 text-right">Emitidas</th><th className="pb-3 text-right">Presentes</th><th className="pb-3 text-right">Asistencia</th></tr></thead><tbody>{data.events.map((event) => <tr key={event.eventId} className="border-b border-border-subtle"><td className="py-3 font-semibold text-text-primary">{event.eventName}</td><td className="py-3 text-right text-text-secondary">{formatNumber(event.entriesIssued)}</td><td className="py-3 text-right text-text-secondary">{formatNumber(event.checkIns)}</td><td className="py-3 text-right font-semibold text-text-primary">{event.attendanceRate == null ? '—' : `${Math.round(event.attendanceRate * 100)}%`}</td></tr>)}</tbody></table></div></Panel></div>;
+  if (tab === 'checkin') return <AttendanceReport data={data} filters={filters} onFilterChange={onFilterChange} />;
   return <Panel title="Comparativa entre eventos" subtitle="Elegí dos eventos para comparar rendimiento real."><EventComparison events={data.events || []} /></Panel>;
 }

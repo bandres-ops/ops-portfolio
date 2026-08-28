@@ -342,6 +342,11 @@ export default function FinancialDashboardPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const isEventView = Boolean(eventId);
   const requestedReportTab = searchParams.get('tab');
+  const attendanceFilters = {
+    eventId: searchParams.get('event') || '',
+    from: searchParams.get('from') || '',
+    to: searchParams.get('to') || '',
+  };
   const availableReportTabs = isEventView ? reportTabs : organizationReportTabs;
   const activeReportTab = availableReportTabs.some((tab) => tab.id === requestedReportTab) ? requestedReportTab : 'summary';
   const toast = useToast();
@@ -524,7 +529,7 @@ export default function FinancialDashboardPage() {
               >
                 <PostEventReportSection eventId={eventId} />
               </FeatureGate> : null}
-              {!isEventView && (activeReportTab === 'sales' || activeReportTab === 'checkin') && <BasicOrganizationReportSection tab={activeReportTab} report={report} />}
+              {!isEventView && activeReportTab === 'sales' && <BasicOrganizationReportSection tab={activeReportTab} report={report} />}
               {!isEventView && activeReportTab === 'post-event' && <OrganizationPostEventReportSection report={report} />}
               {isEventView && (activeReportTab === 'sales' || activeReportTab === 'checkin') && <BasicEventReportSection tab={activeReportTab} report={report} stats={eventStats} />}
               {isEventView && activeReportTab === 'operations' ? <FeatureGate
@@ -543,7 +548,21 @@ export default function FinancialDashboardPage() {
                 inline
               >
                 <AnalyticsContent eventId={eventId} section={activeReportTab} />
-              </FeatureGate> : (!isEventView && activeReportTab === 'post-event') ? null : <OrganizationAnalyticsSection tab={activeReportTab} report={report} />}
+              </FeatureGate> : (!isEventView && activeReportTab === 'post-event') ? null : <OrganizationAnalyticsSection
+                tab={activeReportTab}
+                report={report}
+                filters={attendanceFilters}
+                onFilterChange={(changes) => {
+                  const next = new URLSearchParams(searchParams);
+                  next.set('tab', 'checkin');
+                  ['eventId', 'from', 'to'].forEach((key) => {
+                    const queryKey = key === 'eventId' ? 'event' : key;
+                    const value = changes[key] !== undefined ? changes[key] : attendanceFilters[key];
+                    if (value) next.set(queryKey, value); else next.delete(queryKey);
+                  });
+                  setSearchParams(next);
+                }}
+              />}
             </div>
           ) : (
           <>

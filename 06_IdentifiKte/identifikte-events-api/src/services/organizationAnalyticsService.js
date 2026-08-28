@@ -13,12 +13,27 @@ const {
 const toNumber = (value) => Number.parseFloat(value || 0);
 const toInteger = (value) => Number.parseInt(value, 10) || 0;
 
-const loadOrganizationAnalyticsRows = async (organizationId, client) => {
+const buildEventFilters = (filters = {}, startIndex = 2) => {
+  const clauses = [];
+  const params = [];
+  let index = startIndex;
+  if (filters.eventId) { clauses.push(`e.id = $${index++}`); params.push(filters.eventId); }
+  if (filters.from) { clauses.push(`e.start_date::date >= $${index++}::date`); params.push(filters.from); }
+  if (filters.to) { clauses.push(`e.start_date::date <= $${index++}::date`); params.push(filters.to); }
+  return { sql: clauses.length ? ` AND ${clauses.join(' AND ')}` : '', params };
+};
+
+const loadOrganizationAnalyticsRows = async (organizationId, client, filters = {}) => {
+  const eventFilters = buildEventFilters(filters);
+  const trendFilters = buildEventFilters(filters);
+  const sourceFilters = buildEventFilters(filters);
   const eventResult = await client.query(`
       SELECT
         e.id AS event_id,
         e.name AS event_name,
         e.status AS event_status,
+        e.start_date,
+        e.end_date,
         COUNT(r.id) FILTER (WHERE ${paidRegistration('r')}) AS entries_issued,
         COUNT(r.id) FILTER (WHERE ${soldTicket('r')}) AS paid_entries,
         COUNT(r.id) FILTER (WHERE ${providerSale('r')}) AS provider_entries,
@@ -36,9 +51,10 @@ const loadOrganizationAnalyticsRows = async (organizationId, client) => {
        AND r.deleted_at IS NULL
       WHERE e.organization_id = $1
         AND e.deleted_at IS NULL
-      GROUP BY e.id, e.name, e.status
+        ${eventFilters.sql}
+      GROUP BY e.id, e.name, e.status, e.start_date, e.end_date
       ORDER BY revenue DESC, e.name ASC
-    `, [organizationId]);
+    `, [organizationId, ...eventFilters.params]);
 
   const trendResult = await client.query(`
       SELECT
@@ -53,9 +69,10 @@ const loadOrganizationAnalyticsRows = async (organizationId, client) => {
         AND r.organization_id = e.organization_id
         AND r.deleted_at IS NULL
         AND ${paidRegistration('r')}
+        ${trendFilters.sql}
       GROUP BY 1
       ORDER BY 1 ASC
-    `, [organizationId]);
+    `, [organizationId, ...trendFilters.params]);
 
   const sourceResult = await client.query(`
       SELECT
@@ -68,9 +85,10 @@ const loadOrganizationAnalyticsRows = async (organizationId, client) => {
         AND e.deleted_at IS NULL
         AND r.organization_id = e.organization_id
         AND r.deleted_at IS NULL
+        ${sourceFilters.sql}
       GROUP BY 1
       ORDER BY entries DESC, source ASC
-    `, [organizationId]);
+    `, [organizationId, ...sourceFilters.params]);
 
   return { eventResult, trendResult, sourceResult };
 };
@@ -84,6 +102,8 @@ const buildOrganizationAnalytics = (organizationId, { eventResult, trendResult, 
       eventId: row.event_id,
       eventName: row.event_name,
       eventStatus: row.event_status,
+      eventStartDate: row.start_date,
+      eventEndDate: row.end_date,
       entriesIssued,
       paidEntries: toInteger(row.paid_entries),
       providerEntries: toInteger(row.provider_entries),
@@ -135,9 +155,9 @@ const buildOrganizationAnalytics = (organizationId, { eventResult, trendResult, 
   };
 };
 
-const getOrganizationAdvancedAnalytics = async (organizationId, client) => {
+const getOrganizationAdvancedAnalytics = async (organizationId, client, filters = {}) => {
   if (client) {
-    return buildOrganizationAnalytics(organizationId, await loadOrganizationAnalyticsRows(organizationId, client));
+    return buildOrganizationAnalytics(organizationId, await loadOrganizationAnalyticsRows(organizationId, client, filters));
   }
 
   // Keep the tenant boundary explicit at the service boundary. The caller has
@@ -145,7 +165,7 @@ const getOrganizationAdvancedAnalytics = async (organizationId, client) => {
   // establishing it here prevents analytics queries from depending on an
   // ambient AsyncLocalStorage context and failing before the first SQL query.
   return db.withTenantTransaction(organizationId, async (tenantClient) => (
-    buildOrganizationAnalytics(organizationId, await loadOrganizationAnalyticsRows(organizationId, tenantClient))
+    buildOrganizationAnalytics(organizationId, await loadOrganizationAnalyticsRows(organizationId, tenantClient, filters))
   ));
 };
 

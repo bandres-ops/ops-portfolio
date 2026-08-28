@@ -1,14 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { useLocation, Outlet } from 'react-router-dom';
+import React from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Settings, CreditCard, Palette, Mail, Activity, AlertTriangle, Webhook, Zap } from 'lucide-react';
 import { Sidebar } from './Sidebar';
-import { Settings, CreditCard, Palette, Mail, Activity, Users, AlertTriangle, Webhook, Zap } from 'lucide-react';
-import OrgBillingSection from '../../pages/settings/OrgBillingSection';
-import OrgIdentitySection from '../../pages/settings/OrgIdentitySection';
-import OrgDomainSection from '../../pages/settings/OrgDomainSection';
-import EmergencyControlsSection from '../settings/EmergencyControlsSection';
-import OrganizationAutomationsSection from '../../pages/settings/OrganizationAutomationsSection';
-import OrgIntegrationsSection from '../../pages/settings/OrgIntegrationsSection';
-import { Badge } from '../ui/Badge';
 import { useAuth } from '../../context/AuthContext';
 
 const SECTIONS = [
@@ -18,204 +11,81 @@ const SECTIONS = [
   { id: 'domain', label: 'Dominios y correos', icon: Mail, path: '/settings/domain' },
   { id: 'emergency', label: 'Seguridad operativa', icon: AlertTriangle, path: '/settings/emergency' },
   { id: 'integrations', label: 'Integraciones', icon: Webhook, path: '/settings/integrations' },
-  { id: 'automations', label: 'Automatizaciones', icon: Zap, path: '/settings/automations' }
+  { id: 'automations', label: 'Automatizaciones', icon: Zap, path: '/settings/automations' },
 ];
+
+const SECTION_META = {
+  summary: ['Resumen del workspace', 'Una vista rápida del estado y los accesos de tu organización.'],
+  billing: ['Suscripción y pagos', 'Gestioná tu plan, la pasarela de eventos y la facturación.'],
+  identity: ['Identidad visual', 'Personalizá la apariencia de tus eventos, correos y tickets.'],
+  domain: ['Dominios y correos', 'Configurá la identidad de envío y los dominios de tu organización.'],
+  emergency: ['Seguridad operativa', 'Pausá acciones concretas ante una situación excepcional.'],
+  integrations: ['Integraciones', 'Conectá servicios externos con permisos y estados claros.'],
+  automations: ['Automatizaciones', 'Configurá reglas para operar eventos y organizaciones.'],
+};
+
+function getSection(pathname) {
+  const match = SECTIONS.find((section) => section.id !== 'summary' && pathname.startsWith(section.path));
+  return match?.id || 'summary';
+}
 
 export default function SaaSSettingsLayout() {
   const location = useLocation();
   const { user } = useAuth();
-  
-  const [activeSection, setActiveSection] = useState('summary');
-  
-  // Refs for sections
-  const sectionRefs = {
-    summary: useRef(null),
-    billing: useRef(null),
-    identity: useRef(null),
-    domain: useRef(null),
-    emergency: useRef(null),
-    integrations: useRef(null),
-    automations: useRef(null)
-  };
+  const isCallback = location.pathname.includes('/mp-callback');
+  const activeId = getSection(location.pathname);
+  const [title, description] = SECTION_META[activeId];
 
-
-  // ScrollSpy logic on mount based on initial route
-  useEffect(() => {
-    let target = 'summary';
-    if (location.pathname.includes('billing')) target = 'billing';
-    else if (location.pathname.includes('identity')) target = 'identity';
-    else if (location.pathname.includes('domain')) target = 'domain';
-    else if (location.pathname.includes('emergency')) target = 'emergency';
-    else if (location.pathname.includes('integrations')) target = 'integrations';
-    else if (location.pathname.includes('automations')) target = 'automations';
-
-    if (sectionRefs[target]?.current) {
-      // Small timeout to allow children to mount
-      setTimeout(() => {
-        sectionRefs[target].current?.scrollIntoView({ behavior: 'smooth' });
-        setActiveSection(target);
-      }, 100);
-    }
-  }, [location.pathname]);
-
-  // Handle Intersection Observer for updating active section on scroll
-  useEffect(() => {
-    const observer = new IntersectionObserver((entries) => {
-      // Find the most visible intersecting entry
-      const visibleEntries = entries.filter(e => e.isIntersecting);
-      if (visibleEntries.length > 0) {
-        // Just pick the first one hitting the top area
-        setActiveSection(visibleEntries[0].target.id);
-      }
-    }, { rootMargin: '-100px 0px -60% 0px' });
-
-    Object.values(sectionRefs).forEach(ref => {
-      if (ref.current) observer.observe(ref.current);
-    });
-
-    return () => observer.disconnect();
-  }, []);
-
-  const scrollToSection = (id) => {
-    if (sectionRefs[id]?.current) {
-      sectionRefs[id].current.scrollIntoView({ behavior: 'smooth' });
-      setActiveSection(id);
-      window.history.replaceState(null, '', SECTIONS.find(s => s.id === id).path);
-    }
-  };
+  if (isCallback) {
+    return (
+      <div className="flex h-screen min-h-0 overflow-hidden bg-background">
+        <Sidebar />
+        <main className="min-w-0 flex-1 overflow-y-auto p-5 md:p-8 custom-scrollbar"><Outlet /></main>
+      </div>
+    );
+  }
 
   return (
-    <div className="flex h-screen bg-background overflow-hidden relative flex-col md:flex-row">
+    <div className="flex h-screen min-h-0 overflow-hidden bg-background">
       <Sidebar />
-      <main className="flex-1 flex flex-col h-screen overflow-hidden relative z-10">
-        
-        {location.pathname.includes('/mp-callback') ? (
-          <div className="flex-1 flex flex-col overflow-hidden relative z-10 p-8 custom-scrollbar">
-            <Outlet />
-          </div>
-        ) : (
-          <>
-            {/* Header */}
-            <header className="px-5 md:px-8 py-8 shrink-0 bg-header-background border-b border-border">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-full bg-surface-white/10 text-text-primary flex items-center justify-center">
-                  <Settings size={24} />
-                </div>
-                <div>
-                  <h1 className="text-2xl md:text-[28px] font-bold text-text-primary tracking-tight">Configuración del Workspace</h1>
-                  <p className="text-sm text-[#F4F6F5]/80 mt-1 hidden md:block">Administrá la identidad, suscripción y comunicaciones de tu organización.</p>
-                </div>
-              </div>
-
-              <nav className="flex items-center gap-2 mt-6 overflow-x-auto pb-2 custom-scrollbar hide-scrollbar-arrows">
-                {SECTIONS.map((item) => (
-                  <button
-                    key={item.id}
-                    onClick={() => scrollToSection(item.id)}
-                    className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap transition-all duration-200 ${
-                      activeSection === item.id 
-                        ? 'bg-surface-white/10 text-text-primary shadow-sm ring-1 ring-white/10' 
-                        : 'text-text-secondary hover:text-text-primary hover:bg-surface-white/5'
-                    }`}
-                  >
-                    <item.icon size={16} className={activeSection === item.id ? 'text-text-primary' : 'text-text-secondary'} />
-                    {item.label}
-                  </button>
-                ))}
-              </nav>
-            </header>
-
-            {/* Scrollable Content Area */}
-            <div className="flex-1 overflow-y-auto overflow-x-hidden relative scroll-smooth custom-scrollbar bg-background">
-              <div className="max-w-5xl mx-auto p-5 md:p-8 space-y-12 pb-32">
-                
-                <section id="summary" ref={sectionRefs.summary} className="scroll-mt-8 group">
-                  <div className="mb-6 flex items-center justify-between">
-                    <div>
-                      <h2 className="text-2xl font-bold text-text-primary tracking-tight">Resumen</h2>
-                      <p className="text-sm text-text-secondary mt-1">Estado general de tu organización y configuraciones principales.</p>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="bg-surface border border-border p-5 rounded-xl shadow-sm transition-colors hover:border-brand-primary/30">
-                      <p className="text-xs font-bold uppercase tracking-wider text-text-muted mb-1">Organización</p>
-                      <p className="text-lg font-bold text-text-primary truncate">{user?.organization?.name || 'No configurada'}</p>
-                    </div>
-                    <div className="bg-surface border border-border p-5 rounded-xl shadow-sm transition-colors hover:border-brand-primary/30">
-                      <p className="text-xs font-bold uppercase tracking-wider text-text-muted mb-1">Plan Actual</p>
-                      <div className="flex items-center gap-2">
-                        <p className="text-lg font-bold text-text-primary truncate">{user?.orgPlanName || 'Sin Plan'}</p>
-                        {user?.orgPlanName && <Badge variant="success">Activo</Badge>}
-                      </div>
-                    </div>
-                    <div className="bg-surface border border-border p-5 rounded-xl shadow-sm transition-colors hover:border-brand-primary/30">
-                      <p className="text-xs font-bold uppercase tracking-wider text-text-muted mb-1">Roles</p>
-                      <p className="text-sm font-medium text-text-primary mt-1 flex items-center gap-2">
-                        <Users size={16} className="text-brand-primary" />
-                        <span>{user?.role === 'owner' ? 'Propietario' : 'Administrador'}</span>
-                      </p>
-                    </div>
-                  </div>
-                </section>
-
-                <hr className="border-border/50" />
-
-                <section id="billing" ref={sectionRefs.billing} className="scroll-mt-8">
-                  <div className="mb-6">
-                    <h2 className="text-2xl font-bold text-text-primary tracking-tight">Suscripción y pagos</h2>
-                    <p className="text-sm text-text-secondary mt-1">Gestioná tu plan, pasarelas de pago y facturación.</p>
-                  </div>
-                  <OrgBillingSection />
-                </section>
-
-                <hr className="border-border/50" />
-
-                <section id="identity" ref={sectionRefs.identity} className="scroll-mt-8">
-                  <div className="mb-6">
-                    <h2 className="text-2xl font-bold text-text-primary tracking-tight">Identidad visual</h2>
-                    <p className="text-sm text-text-secondary mt-1">Personalizá la apariencia de tus eventos, correos y tickets.</p>
-                  </div>
-                  <OrgIdentitySection />
-                </section>
-
-                <hr className="border-border/50" />
-
-                <section id="domain" ref={sectionRefs.domain} className="scroll-mt-8">
-                  <div className="mb-6">
-                    <h2 className="text-2xl font-bold text-text-primary tracking-tight">Dominios y correos</h2>
-                    <p className="text-sm text-text-secondary mt-1">Configurá remitentes personalizados y dominios para tu organización.</p>
-                  </div>
-                  <OrgDomainSection />
-                </section>
-
-                <hr className="border-border/50" />
-
-                <section id="integrations" ref={sectionRefs.integrations} className="scroll-mt-8">
-                  <div className="mb-6"><h2 className="text-2xl font-bold text-text-primary tracking-tight">Integraciones</h2><p className="text-sm text-text-secondary mt-1">Conectá servicios externos con eventos seguros.</p></div>
-                  <OrgIntegrationsSection />
-                </section>
-
-                <hr className="border-border/50" />
-
-                <section id="emergency" ref={sectionRefs.emergency} className="scroll-mt-8">
-                  <div className="mb-6">
-                    <h2 className="text-2xl font-bold text-text-primary tracking-tight">Seguridad operativa</h2>
-                    <p className="text-sm text-text-secondary mt-1">Pausá acciones concretas de la organización ante una situación excepcional.</p>
-                  </div>
-                  <EmergencyControlsSection scope="organization" title="Controles de emergencia · Organización" description="Estas acciones afectan las operaciones de toda tu organización." />
-                </section>
-
-                <hr className="border-border/50" />
-
-                <section id="automations" ref={sectionRefs.automations} className="scroll-mt-8">
-                  <OrganizationAutomationsSection />
-                </section>
-
+      <main className="min-w-0 flex-1 overflow-y-auto custom-scrollbar">
+        <header className="border-b border-border bg-header-background">
+          <div className="mx-auto w-full max-w-7xl px-5 py-7 md:px-8 md:py-8">
+            <div className="flex items-start gap-4">
+              <div className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-primary/10 text-brand-primary sm:flex"><Settings size={21} /></div>
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-primary">Workspace</p>
+                <h1 className="mt-1 text-2xl font-bold tracking-tight text-text-primary md:text-[28px]">Configuración del Workspace</h1>
+                <p className="mt-1 max-w-2xl text-sm text-text-secondary">Administrá la identidad, suscripción y comunicaciones de {user?.organization?.name || 'tu organización'}.</p>
               </div>
             </div>
-          </>
-        )}
+            <nav aria-label="Secciones de configuración" className="mt-7 -mb-px flex gap-1 overflow-x-auto pb-1">
+              {SECTIONS.map(({ id, label, icon: Icon, path }) => (
+                <NavLink
+                  key={id}
+                  to={path}
+                  end={id === 'summary'}
+                  aria-current={activeId === id ? 'page' : undefined}
+                  className={({ isActive }) => `flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold transition-colors ${isActive ? 'border-brand-primary text-text-primary' : 'border-transparent text-text-muted hover:border-border hover:text-text-primary'}`}
+                >
+                  <Icon size={16} aria-hidden="true" />
+                  {label}
+                </NavLink>
+              ))}
+            </nav>
+          </div>
+        </header>
+
+        <div className="mx-auto w-full max-w-7xl px-5 py-7 md:px-8 md:py-9">
+          <div className="mb-7">
+            <h2 className="text-xl font-bold tracking-tight text-text-primary md:text-2xl">{title}</h2>
+            <p className="mt-1 text-sm text-text-secondary">{description}</p>
+          </div>
+          <div key={location.pathname} className="min-w-0"><Outlet /></div>
+        </div>
       </main>
     </div>
   );
 }
+
+export { SECTIONS };

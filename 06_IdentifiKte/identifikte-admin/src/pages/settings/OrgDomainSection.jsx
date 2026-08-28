@@ -133,27 +133,28 @@ export default function OrgDomainPage() {
       <PageErrorBanner message={error} onRetry={loadData} />
 
       {emailLocked && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-surface-overlay/60 backdrop-blur-sm rounded-xl">
+        <div className="rounded-xl border border-border bg-surface p-5">
           <div className="bg-background border border-border shadow-xl rounded-2xl p-8 max-w-md text-center space-y-4">
             <div className="w-16 h-16 bg-brand-primary/10 rounded-full flex items-center justify-center mx-auto mb-2">
               <Lock className="w-8 h-8 text-brand-primary" />
             </div>
-            <h3 className="text-xl font-black tracking-tight text-text-primary">Función Exclusiva</h3>
+            <h3 className="text-xl font-black tracking-tight text-text-primary">Remitente personalizado</h3>
             <p className="text-text-secondary">
-              Conecta tu propio dominio y configura un remitente personalizado con una función premium.
+              Configurá un remitente verificado para comunicar tus eventos. Disponible en Enterprise.
             </p>
-            <div className="pt-4"><UpgradeCard compact title="Dominio y correos personalizados" description="Usá tu dominio y remitente propios para comunicar tus eventos." /></div>
+            <div className="pt-4"><UpgradeCard compact title="Conocer Enterprise" description="Accedé a dominios y correos personalizados para tu organización." /></div>
           </div>
         </div>
       )}
       
       {/* Custom Domain Section */}
-      <div className={`space-y-4 ${domainLocked ? 'opacity-30 pointer-events-none' : ''}`}>
+      <div className="space-y-4">
         <h3 className="text-lg font-bold text-text-primary flex items-center gap-2">
           <Globe className="text-brand-primary" size={20} /> Dominio Personalizado
         </h3>
+        {domainLocked && <UpgradeCard compact icon={Globe} title="Dominio personalizado" description="Usá tu propio dominio para publicar y comunicar tus eventos. Disponible en Enterprise." />}
         
-        <div className="bg-surface border border-border p-6 rounded-xl space-y-4">
+        <div className={`bg-surface border border-border p-6 rounded-xl space-y-4 ${domainLocked ? 'hidden' : ''}`}>
           <p className="text-sm text-text-secondary">
             Configurá el dominio público de tu organización (ej. <strong>eventos.tuempresa.com</strong>). Requiere White Label Enterprise y verificación DNS.
           </p>
@@ -207,7 +208,7 @@ export default function OrgDomainPage() {
       </div>
 
       {/* Email Sender Settings Section */}
-      <div className={`space-y-4 ${emailLocked ? 'opacity-30 pointer-events-none' : ''}`}>
+      <div className={`space-y-4 ${emailLocked ? 'hidden' : ''}`}>
         <h3 className="text-lg font-bold text-text-primary flex items-center gap-2">
           <Mail className="text-brand-primary" size={20} /> Correos Salientes (Remitente)
         </h3>
@@ -307,7 +308,7 @@ export default function OrgDomainPage() {
         </div>
       </div>
 
-      <div className={`bg-surface border border-border p-4 rounded-xl text-sm text-text-secondary ${emailLocked ? 'opacity-30 pointer-events-none' : ''}`}>
+      <div className={`bg-surface border border-border p-4 rounded-xl text-sm text-text-secondary ${emailLocked ? 'hidden' : ''}`}>
         <div className="flex items-center justify-between gap-3">
           <span>Verificación del dominio de envío: <strong className="text-text-primary">{emailVerification.status}</strong></span>
           {emailSettings.from_email && emailVerification.status !== 'VERIFIED' && (

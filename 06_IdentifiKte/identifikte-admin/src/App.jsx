@@ -43,6 +43,12 @@ function LegacyLiveMapRedirect() {
 
 const SaaSSettingsLayout = lazy(() => import('./components/layout/SaaSSettingsLayout'));
 const OrgBillingSection = lazy(() => import('./pages/settings/OrgBillingSection'));
+const WorkspaceOverviewPage = lazy(() => import('./pages/settings/WorkspaceOverviewPage'));
+const OrgIdentitySection = lazy(() => import('./pages/settings/OrgIdentitySection'));
+const OrgDomainSection = lazy(() => import('./pages/settings/OrgDomainSection'));
+const EmergencyControlsSection = lazy(() => import('./components/settings/EmergencyControlsSection'));
+const OrgIntegrationsSection = lazy(() => import('./pages/settings/OrgIntegrationsSection'));
+const OrganizationAutomationsSection = lazy(() => import('./pages/settings/OrganizationAutomationsSection'));
 const MercadoPagoCallbackPage = lazy(() => import('./pages/settings/MercadoPagoCallbackPage'));
 const SecurityProfilePage = lazy(() => import('./pages/settings/SecurityProfilePage'));
 
@@ -195,14 +201,14 @@ function AppRoutes() {
             </ProtectedRoute>
           )}
         >
-          <Route index element={<Navigate to="/settings/billing" replace />} />
+          <Route index element={<WorkspaceOverviewPage />} />
           <Route path="billing/mp-callback" element={<MercadoPagoCallbackPage />} />
-          <Route path="billing" element={null} />
-          <Route path="identity" element={null} />
-          <Route path="domain" element={null} />
-          <Route path="emergency" element={null} />
-          <Route path="integrations" element={null} />
-          <Route path="automations" element={null} />
+          <Route path="billing" element={<OrgBillingSection />} />
+          <Route path="identity" element={<OrgIdentitySection />} />
+          <Route path="domain" element={<OrgDomainSection />} />
+          <Route path="emergency" element={<EmergencyControlsSection scope="organization" title="Controles de emergencia · Organización" description="Estas acciones afectan las operaciones de toda tu organización." />} />
+          <Route path="integrations" element={<OrgIntegrationsSection />} />
+          <Route path="automations" element={<OrganizationAutomationsSection />} />
         </Route>
         <Route
           path="/superadmin/users"

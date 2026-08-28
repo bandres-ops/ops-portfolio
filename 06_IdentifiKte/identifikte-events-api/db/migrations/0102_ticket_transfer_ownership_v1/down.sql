@@ -1,0 +1,4 @@
+DROP INDEX IF EXISTS idx_registrations_base_event_original_purchaser_email;
+DROP TRIGGER IF EXISTS registrations_original_purchaser_email ON registrations_base;
+DROP FUNCTION IF EXISTS initialize_registration_original_purchaser_email();
+ALTER TABLE registrations_base DROP COLUMN IF EXISTS original_purchaser_email;

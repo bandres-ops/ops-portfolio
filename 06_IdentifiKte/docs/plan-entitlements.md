@@ -51,10 +51,12 @@ transactional emails consume that resolved contract. Admin, superadmin, staff,
 security, legal, and support contexts retain IdentifiKTe identity.
 
 Custom web domains and custom email senders are independent verification systems:
-a verified web domain never verifies an email domain. Custom senders are used only
-when the email provider/domain state is verified; otherwise the platform sender is
-used. Configuration is preserved across Enterprise → Pro downgrade, but runtime
-resolution removes Enterprise-only behavior until re-upgrade.
+a verified web domain never verifies an email domain. `CUSTOM_EMAIL_SENDER` is
+Enterprise-only and uses the canonical Resend domain status; custom senders are
+used only when the provider/domain state is currently verified, otherwise the
+platform sender is used. Configuration is preserved across Enterprise → Pro
+downgrade, but runtime resolution removes Enterprise-only behavior until
+re-upgrade.
 
 The public attribution policy is centralized (`FULL`, `REDUCED`, `HIDDEN`). Only
 Enterprise may use the reduced/hidden modes, and hidden attribution never removes

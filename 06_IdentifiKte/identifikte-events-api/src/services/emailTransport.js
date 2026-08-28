@@ -9,6 +9,8 @@ const {
 } = require('./emailCredentialStorage');
 const { AppError } = require('../middleware/errorHandler');
 const { redactEmail } = require('../utils/redact');
+const { hasFeature } = require('./billing/featureEntitlementService');
+const { refreshDomain, toVerification, normalizeDomain } = require('./resendDomainService');
 
 const hasHeaderInjection = (value) => /[\r\n]/.test(String(value || ''));
 const isSafeEmail = (value) => {
@@ -20,17 +22,18 @@ const getTenantEmailConfig = async (organizationId) => {
   if (!organizationId) return null;
 
   const result = await db.query(
-    `SELECT email_settings FROM organizations WHERE id = $1`,
+    `SELECT email_settings, status FROM organizations WHERE id = $1`,
     [organizationId]
   );
 
   if (result.rows.length === 0 || !result.rows[0].email_settings) {
     return null;
   }
+  if (result.rows[0].status && result.rows[0].status !== 'active') return null;
 
   const settings = result.rows[0].email_settings;
   
-  if (!settings.provider || !settings.credentials) {
+  if (!settings.provider) {
     return null;
   }
 
@@ -42,7 +45,7 @@ const getTenantEmailConfig = async (organizationId) => {
       'EMAIL_CREDENTIALS_MIGRATION_REQUIRED'
     );
   }
-  if (storageStatus !== CREDENTIAL_STORAGE_STATUS.ENCRYPTED) {
+  if (storageStatus !== CREDENTIAL_STORAGE_STATUS.ENCRYPTED && storageStatus !== CREDENTIAL_STORAGE_STATUS.MISSING) {
     throw new AppError(
       'Las credenciales de email almacenadas no son válidas',
       503,
@@ -50,21 +53,42 @@ const getTenantEmailConfig = async (organizationId) => {
     );
   }
 
-  // Verify domain status
-  if (settings.domain_verification?.status !== 'verified') {
+  if (!(await hasFeature(organizationId, null, 'CUSTOM_EMAIL_SENDER'))) {
+    return null;
+  }
+
+  const verification = settings.domain_verification;
+  const configuredDomain = String(settings.from_email || '').split('@')[1]?.toLowerCase();
+  if (settings.provider !== 'resend'
+    || verification?.status !== 'VERIFIED'
+    || verification?.provider !== 'resend'
+    || verification?.domain !== configuredDomain
+    || !verification?.provider_domain_id) {
     return null; // Fallback to default if not verified
   }
 
-  const credentials = decryptStoredCredentials(settings.credentials);
+  // Resend is the authority for verification. Organization-stored provider
+  // credentials are never used to authorize a custom From identity.
+  const providerDomain = await refreshDomain({ domainId: verification.provider_domain_id });
+  if (providerDomain.status !== 'verified') {
+    return null;
+  }
+
+  const globalConfig = await getMailerConfig();
+  if (globalConfig?.provider !== 'resend' || !(globalConfig.credentials?.api_key || globalConfig.credentials?.apiKey)) return null;
+
+  const currentVerification = toVerification(providerDomain);
+  if (currentVerification.domain !== normalizeDomain(configuredDomain)) return null;
+
   return {
-    provider: settings.provider,
+    provider: 'resend',
     from_name: settings.from_name,
     from_email: settings.from_email,
-    credentials
+    credentials: globalConfig.credentials,
   };
 };
 
-const sendMail = async ({ to, subject, text, html, replyTo, fromName, fromEmail, attachments = [] }) => {
+const sendMail = async ({ to, subject, text, html, replyTo, fromName, fromEmail, attachments = [], systemSender = false }) => {
   const context = tenantStore.getStore();
   const organizationId = context?.organizationId;
 
@@ -92,12 +116,12 @@ const sendMail = async ({ to, subject, text, html, replyTo, fromName, fromEmail,
   let providerName = 'system_default';
   
   try {
-    const tenantConfig = await getTenantEmailConfig(organizationId);
+    const tenantConfig = systemSender ? null : await getTenantEmailConfig(organizationId);
 
     if (tenantConfig) {
       const providerConfig = {
         ...tenantConfig,
-        from_name: fromName || tenantConfig.from_name,
+        from_name: tenantConfig.from_name,
         // A caller cannot override a provider-verified sender identity.
         from_email: tenantConfig.from_email
       };

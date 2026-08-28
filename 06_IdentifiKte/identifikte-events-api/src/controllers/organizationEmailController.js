@@ -10,7 +10,10 @@ const {
   readLegacyCredentialsForMigration,
   sanitizeCredentialMetadata,
 } = require('../services/emailCredentialStorage');
-const dns = require('node:dns/promises');
+const { hasFeature } = require('../services/billing/featureEntitlementService');
+const { normalizeDomain, ensureDomain, refreshDomain, toVerification } = require('../services/resendDomainService');
+
+const isSafeEmail = (value) => /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(String(value || '').trim());
 
 
 const getSettings = async (req, res, next) => {
@@ -41,6 +44,12 @@ const updateSettings = async (req, res, next) => {
 
     if (!provider || !from_email) {
       throw new AppError('Provider y from_email son requeridos', 400);
+    }
+    if (provider !== 'resend') {
+      throw new AppError('El remitente personalizado requiere Resend.', 409, 'EMAIL_PROVIDER_UNSUPPORTED');
+    }
+    if (/[\r\n]/.test(String(from_name || '')) || !isSafeEmail(from_email)) {
+      throw new AppError('El remitente personalizado no es válido.', 400, 'EMAIL_SENDER_INVALID');
     }
 
     const currentResult = await db.query(
@@ -95,21 +104,24 @@ const updateSettings = async (req, res, next) => {
       );
     }
 
+    const emailDomain = normalizeDomain(String(from_email).split('@')[1] || '');
     const newSettings = {
       ...currentSettings,
       provider,
       from_name,
       from_email,
       credentials: credentialsToStore,
-      domain_verification: currentSettings.domain_verification || { status: 'pending', dkim_verified: false, spf_verified: false }
+      domain_verification: currentSettings.domain_verification || { status: 'PENDING', domain: emailDomain }
     };
 
     // If from_email domain changed, reset verification
-    const currentDomain = currentSettings.from_email?.split('@')[1];
-    const newDomain = from_email.split('@')[1];
+    const currentDomain = currentSettings.from_email?.split('@')[1]?.toLowerCase();
+    const newDomain = emailDomain;
 
-    if (currentDomain !== newDomain) {
-      newSettings.domain_verification = { status: 'pending', dkim_verified: false, spf_verified: false };
+    if (currentDomain !== newDomain || currentSettings.provider !== provider) {
+      newSettings.domain_verification = { status: 'PENDING', domain: newDomain };
+    } else if (newSettings.domain_verification?.domain !== newDomain) {
+      newSettings.domain_verification = { status: 'PENDING', domain: newDomain };
     }
 
     await db.query(
@@ -131,6 +143,10 @@ const verifyDomain = async (req, res, next) => {
   try {
     const { organizationId } = tenantStore.getStore();
 
+    if (!(await hasFeature(organizationId, null, 'CUSTOM_EMAIL_SENDER'))) {
+      throw new AppError('El remitente personalizado requiere Enterprise.', 403, 'FEATURE_NOT_AVAILABLE');
+    }
+
     const result = await db.query(
       `SELECT email_settings FROM organizations WHERE id = $1`,
       [organizationId]
@@ -141,44 +157,14 @@ const verifyDomain = async (req, res, next) => {
       throw new AppError('No hay un email de remitente configurado', 400);
     }
 
-    const domain = settings.from_email.split('@')[1];
-
-    // Check SPF
-    let spfVerified = false;
-    try {
-      const txtRecords = await dns.resolveTxt(domain);
-      // Flat the arrays from resolveTxt (it returns array of arrays)
-      const records = txtRecords.map(r => r.join(''));
-      spfVerified = records.some(r => r.startsWith('v=spf1') && r.includes('include:')); 
-      // Very basic SPF validation check - usually it includes the provider's domain
-    } catch (e) {
-      console.error('SPF DNS Lookup failed', e);
+    const domain = normalizeDomain(settings.from_email.split('@')[1]);
+    if (settings.provider !== 'resend') {
+      throw new AppError('La verificación de remitentes personalizados requiere Resend.', 409, 'EMAIL_PROVIDER_UNSUPPORTED');
     }
 
-    // Check DKIM (Usually depends on provider, e.g. for Resend it's resend._domainkey.domain)
-    // As a generic stub, we will check a standard selector
-    let dkimVerified = false;
-    let selector = 'resend';
-    if (settings.provider === 'mailgun') selector = 'pic';
-    if (settings.provider === 'ses') selector = 'amazonses';
-
-    try {
-      const dkimRecords = await dns.resolveTxt(`${selector}._domainkey.${domain}`);
-      const records = dkimRecords.map(r => r.join(''));
-      dkimVerified = records.some(r => r.includes('p='));
-    } catch (e) {
-      console.error('DKIM DNS Lookup failed', e);
-    }
-
-    // Since we don't have true DNS for all test domains, in development we might auto-pass
-    // but in this implementation we'll save the true state.
-
-    settings.domain_verification = {
-      status: (spfVerified && dkimVerified) ? 'verified' : 'pending',
-      dkim_verified: dkimVerified,
-      spf_verified: spfVerified,
-      last_checked_at: new Date().toISOString()
-    };
+    const providerDomain = await ensureDomain(domain);
+    const refreshed = await refreshDomain({ domainId: providerDomain.id, verify: providerDomain.status !== 'verified' });
+    settings.domain_verification = toVerification(refreshed);
 
     await db.query(
       `UPDATE organizations SET email_settings = $1 WHERE id = $2`,

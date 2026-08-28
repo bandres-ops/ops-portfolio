@@ -15,13 +15,14 @@ export default function OrgDomainPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
-  const { status: entitlementStatus, allowed: brandingAllowed, retry: retryEntitlement } = useOrganizationFeatureEntitlement(FEATURE_CODES.ADVANCED_BRANDING);
+  const { status: entitlementStatus, allowed: brandingAllowed, retry: retryEntitlement } = useOrganizationFeatureEntitlement(FEATURE_CODES.CUSTOM_EMAIL_SENDER);
   const { status: whiteLabelStatus, allowed: whiteLabelAllowed, retry: retryWhiteLabel } = useOrganizationFeatureEntitlement(FEATURE_CODES.WHITE_LABEL);
   
   const [domain, setDomain] = useState('');
   const [domainVerification, setDomainVerification] = useState({ status: 'DISABLED', challenge: null });
+  const [emailVerification, setEmailVerification] = useState({ status: 'DISABLED', records: [] });
   const [emailSettings, setEmailSettings] = useState({
-    provider: 'smtp',
+    provider: 'resend',
     from_name: '',
     from_email: '',
     credentials: {}
@@ -43,7 +44,8 @@ export default function OrgDomainPage() {
       setDomainVerification(brandingRes.data.data?.custom_domain_verification || { status: 'DISABLED', challenge: null });
       
       if (emailRes.data.data) {
-        setEmailSettings(emailRes.data.data);
+        setEmailSettings({ ...emailRes.data.data, provider: 'resend' });
+        setEmailVerification(emailRes.data.data.domain_verification || { status: 'DISABLED', records: [] });
         setShowApiKeyInput(!emailRes.data.data.credentials?.has_api_key);
         setShowPassInput(!emailRes.data.data.credentials?.has_pass);
       }
@@ -101,6 +103,19 @@ export default function OrgDomainPage() {
       toast.success('Configuración de correo actualizada');
     } catch (err) {
       toast.error(getErrorMessage(err, 'Error al guardar credenciales de correo'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleVerifyEmailDomain = async () => {
+    try {
+      setSaving(true);
+      const response = await api.post('/api/organization/email/verify-domain');
+      setEmailVerification(response.data.data || { status: 'PENDING', records: [] });
+      toast.success(response.data.data?.status === 'VERIFIED' ? 'Dominio verificado y activado' : 'Verificación iniciada. Configurá los registros DNS indicados.');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'No pudimos verificar el dominio de email todavía'));
     } finally {
       setSaving(false);
     }
@@ -228,11 +243,10 @@ export default function OrgDomainPage() {
               value={emailSettings.provider}
               onChange={e => setEmailSettings({...emailSettings, provider: e.target.value})}
             >
-              <option value="smtp">Servidor SMTP Tradicional</option>
-              <option value="resend">Resend (API)</option>
+              <option value="resend">Resend (servidor)</option>
             </select>
 
-            {emailSettings.provider === 'smtp' && (
+            {false && emailSettings.provider === 'smtp' && (
               <div className="grid grid-cols-2 gap-4 bg-surface p-4 rounded-xl border border-border">
                 <div className="col-span-2 md:col-span-1">
                   <label className="block text-xs text-text-secondary mb-1">Servidor SMTP (Host)</label>
@@ -278,24 +292,8 @@ export default function OrgDomainPage() {
             )}
 
             {emailSettings.provider === 'resend' && (
-              <div className="bg-background p-4 rounded-xl border border-border mt-4">
-                <label className="block text-xs text-text-secondary mb-1">Resend API Key</label>
-                {!showApiKeyInput && emailSettings.credentials?.has_api_key ? (
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1 bg-input-background border border-border rounded-lg px-3 py-2 text-sm text-text-secondary flex items-center gap-2">
-                      <CheckCircle size={14} className="text-success" />
-                      <span className="font-mono text-text-primary">re_••••••••••••</span>
-                    </div>
-                    <Button variant="outline" onClick={() => setShowApiKeyInput(true)}>
-                      Cambiar API Key
-                    </Button>
-                  </div>
-                ) : (
-                  <input type="password" placeholder="re_..." className="w-full p-2 rounded border border-border text-sm"
-                    value={emailSettings.credentials?.api_key || ''}
-                    onChange={e => setEmailSettings({...emailSettings, credentials: {...(emailSettings.credentials || {}), api_key: e.target.value}})}
-                  />
-                )}
+              <div className="bg-background p-4 rounded-xl border border-border mt-4 text-sm text-text-secondary">
+                Resend se administra de forma segura en el servidor. La API key nunca se configura ni se expone en esta organización.
               </div>
             )}
           </div>
@@ -306,6 +304,20 @@ export default function OrgDomainPage() {
               Guardar Correos
             </Button>
           </div>
+        </div>
+      </div>
+
+      <div className={`bg-surface border border-border p-4 rounded-xl text-sm text-text-secondary ${emailLocked ? 'opacity-30 pointer-events-none' : ''}`}>
+        <div className="flex items-center justify-between gap-3">
+          <span>Verificación del dominio de envío: <strong className="text-text-primary">{emailVerification.status}</strong></span>
+          {emailSettings.from_email && emailVerification.status !== 'VERIFIED' && (
+            <Button variant="secondary" onClick={handleVerifyEmailDomain} disabled={saving}>Verificar dominio</Button>
+          )}
+        </div>
+        <div className="mt-3 space-y-1 text-xs">
+          {emailVerification.records?.length > 0 ? emailVerification.records.map((record) => (
+            <div key={`${record.type}-${record.name}-${record.value}`}>{record.type}: <code className="font-mono text-brand-primary break-all">{record.name} → {record.value}</code></div>
+          )) : <span>Guardá un remitente Resend y solicitá la verificación para obtener los registros DNS.</span>}
         </div>
       </div>
     </div>

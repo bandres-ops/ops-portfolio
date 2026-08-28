@@ -117,7 +117,7 @@ const sendMagicLinkEmail = async (attendee, token, options = {}) => {
   }
 
   try {
-    const result = await sendMail(payload);
+    const result = await sendMail({ ...payload, systemSender: true });
     logger.info({ email: attendee.email, correlationId }, 'Magic Link email enviado sincrónicamente');
     return result;
   } catch (error) {

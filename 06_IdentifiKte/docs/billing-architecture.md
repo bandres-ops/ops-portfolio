@@ -15,6 +15,31 @@ checkout preference
 
 Incluye pagos, refunds totales iniciados desde el admin, chargebacks recibidos por webhook y reconciliación financiera.
 
+### Ticket Transfers — estado de auditoría
+
+`Ticket Transfers` está implementado parcialmente (`PARTIAL`), pero no debe
+considerarse una funcionalidad activa/completa. Existe un flujo real de
+solicitud, invitación por email, aceptación/cancelación y consulta de historial
+para una `registration`, con protección transaccional durante la aceptación.
+
+La Parte 1 del trabajo separa de forma explícita el comprador original y el
+titular actual. `registrations.email` se conserva temporalmente como el titular
+actual por compatibilidad, mientras `registrations_base.original_purchaser_email`
+queda inicializado de forma inmutable para nuevas registrations y backfills no
+ambiguos. La aceptación actualiza solamente el titular dentro de la misma
+transacción que marca la transferencia como aceptada.
+
+Quedan pendientes antes de declararlo `ACTIVE`: invalidar/versionar el QR
+anterior, hacer durable la
+expiración, blindar la creación concurrente de transferencias pendientes,
+incorporar auditoría/tenant scope propio y definir la política de datos
+personales transferidos, refunds y chargebacks. La transferencia actual no
+reescribe el historial de pago ni crea una venta adicional.
+
+No existe un entitlement comercial propio ni un trigger/webhook público
+`ticket.transferred` activo. Esta clasificación no elimina ni modifica la
+tabla histórica `ticket_transfers`.
+
 ### SaaS billing
 
 La facturación de planes utiliza **Mercado Pago**:

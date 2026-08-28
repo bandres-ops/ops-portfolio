@@ -7,6 +7,7 @@ const { logger } = require('../config/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { JWT_SECRET, FRONTEND_URL } = require('../config/env');
 const { enqueueEmailJob, EMAIL_JOB_TYPES } = require('../services/emailJobQueue');
+const { normalizeEmail, toOwnership, isCurrentHolder } = require('../services/registrationOwnershipService');
 
 // Token expires in 48h
 const TRANSFER_TOKEN_EXPIRY = '48h';
@@ -42,11 +43,11 @@ const initiateTransfer = async (req, res, next) => {
 
     // Validate that the ticket belongs to this attendee and is transferable
     const ticketResult = await db.query(
-      `SELECT r.id, r.email, r.payment_status, r.checked_in,
+      `SELECT r.id, r.email, r.original_purchaser_email, r.payment_status, r.checked_in,
               r.event_id, e.organization_id, e.name as event_name, e.start_date
        FROM registrations r
        JOIN events e ON r.event_id = e.id
-       WHERE r.id = $1 AND r.email = $2
+      WHERE r.id = $1 AND LOWER(r.email) = LOWER($2)
        LIMIT 1`,
       [ticket_id, fromEmail]
     );
@@ -56,6 +57,11 @@ const initiateTransfer = async (req, res, next) => {
     }
 
     const ticket = ticketResult.rows[0];
+    const ownership = toOwnership(ticket);
+
+    if (!isCurrentHolder(ownership, fromEmail)) {
+      throw new AppError('Solo el titular actual puede transferir esta entrada', 403, 'TICKET_NOT_CURRENT_HOLDER');
+    }
 
     if (ticket.payment_status !== 'paid') {
       throw new AppError('Solo puedes transferir entradas con pago confirmado', 400, 'TICKET_NOT_PAID');
@@ -136,8 +142,8 @@ const initiateTransfer = async (req, res, next) => {
  * Body: { token }
  */
 const acceptTransferInTransaction = async (client, { token, ticketId, fromEmail, toEmail }) => {
-  const normalizedFromEmail = String(fromEmail).trim().toLowerCase();
-  const normalizedToEmail = String(toEmail).trim().toLowerCase();
+  const normalizedFromEmail = normalizeEmail(fromEmail);
+  const normalizedToEmail = normalizeEmail(toEmail);
 
   // Lock the transfer itself first. This prevents two concurrent accepts from
   // both observing the same pending state.
@@ -169,7 +175,7 @@ const acceptTransferInTransaction = async (client, { token, ticketId, fromEmail,
   }
 
   const ticketResult = await client.query(
-    `SELECT id, email, checked_in, payment_status, event_id
+    `SELECT id, email, original_purchaser_email, checked_in, payment_status, event_id
      FROM registrations
      WHERE id = $1
      FOR UPDATE`,
@@ -189,6 +195,8 @@ const acceptTransferInTransaction = async (client, { token, ticketId, fromEmail,
   if (ticket.payment_status !== 'paid') {
     throw new AppError('Esta entrada ya no es válida para transferencia', 400, 'TICKET_INVALID');
   }
+
+  const ownership = toOwnership(ticket);
 
   const duplicateCheck = await client.query(
     `SELECT id
@@ -250,6 +258,8 @@ const acceptTransferInTransaction = async (client, { token, ticketId, fromEmail,
     ticketId: ticket.id,
     fromEmail: normalizedFromEmail,
     toEmail: normalizedToEmail,
+    originalPurchaserEmail: ownership.originalPurchaserEmail,
+    currentHolderEmail: ownership.currentHolderEmail,
   };
 };
 

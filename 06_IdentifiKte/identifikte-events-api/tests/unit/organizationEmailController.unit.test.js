@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 const { encrypt } = require('../../src/services/cryptoService');
 const db = require('../../src/config/database');
 const { tenantStore } = require('../../src/middleware/tenantContext');
-const { getSettings } = require('../../src/controllers/organizationEmailController');
+const { getSettings, updateSettings } = require('../../src/controllers/organizationEmailController');
 
 const runWithTenant = (callback) => tenantStore.run(
   { organizationId: 'org-email-test', scope: 'tenant' },
@@ -69,5 +69,16 @@ describe('organization email settings', () => {
       },
     });
     expect(JSON.stringify(res.json.mock.calls[0])).not.toContain('invalid-ciphertext');
+  });
+
+  it('rejects SMTP as a custom sender provider', async () => {
+    vi.clearAllMocks();
+    const res = response();
+    const next = vi.fn();
+
+    await runWithTenant(() => updateSettings({ body: { provider: 'smtp', from_name: 'Test', from_email: 'events@example.com' } }, res, next));
+
+    expect(next).toHaveBeenCalledWith(expect.objectContaining({ code: 'EMAIL_PROVIDER_UNSUPPORTED' }));
+    expect(res.json).not.toHaveBeenCalled();
   });
 });

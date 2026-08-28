@@ -61,4 +61,17 @@ describe('Email Configuration', () => {
       text: 'Safe',
     })).rejects.toMatchObject({ code: 'EMAIL_HEADER_INVALID' });
   });
+
+  it('does not allow a caller to override the sender address', async () => {
+    vi.spyOn(db, 'query').mockResolvedValue({ rows: [] });
+    env.RESEND_API_KEY = 'fake_key';
+    await emailTransport.sendMail({
+      to: 'test@example.com',
+      fromEmail: 'attacker@external.example',
+      subject: 'Safe',
+      text: 'Safe',
+    });
+
+    expect(providerSend).toHaveBeenCalledWith(expect.not.objectContaining({ fromEmail: 'attacker@external.example' }));
+  });
 });

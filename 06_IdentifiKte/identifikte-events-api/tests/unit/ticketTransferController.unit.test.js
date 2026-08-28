@@ -35,6 +35,7 @@ const makeClient = ({ finalUpdateFails = false, transferStatus = 'pending' } = {
           rows: [{
             id: 'ticket-1',
             email: 'from@example.com',
+            original_purchaser_email: 'from@example.com',
             checked_in: false,
             payment_status: 'paid',
             event_id: 'event-1',
@@ -65,6 +66,8 @@ describe('ticket transfer acceptance transaction', () => {
     const result = await acceptTransferInTransaction(client, transferInput);
 
     expect(result).toMatchObject({ ticketId: 'ticket-1', toEmail: 'to@example.com' });
+    expect(result.originalPurchaserEmail).toBe('from@example.com');
+    expect(result.currentHolderEmail).toBe('from@example.com');
     expect(client.queries.filter((sql) => sql.includes('FOR UPDATE'))).toHaveLength(3);
     expect(client.queries.some((sql) => sql.includes('UPDATE registrations'))).toBe(true);
     expect(client.queries.some((sql) => sql.includes('UPDATE ticket_transfers'))).toBe(true);

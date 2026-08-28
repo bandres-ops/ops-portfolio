@@ -130,6 +130,7 @@ const sendAdminWelcomeEmail = async ({ user, token, temporaryPassword, verificat
     subject: 'Tu cuenta en IdentifiKte',
     text: buildAdminWelcomeText({ user, token, temporaryPassword, verificationToken }),
     html: buildAdminWelcomeHtml({ user, token, temporaryPassword, verificationToken }),
+    systemSender: true,
   });
 
   logger.info(

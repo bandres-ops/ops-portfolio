@@ -121,6 +121,7 @@ const sendPasswordResetEmail = async ({ user, encryptedToken }) => {
     subject: 'Restablecé tu contraseña de IdentifiKte',
     text: buildPasswordResetText({ user, token }),
     html: buildPasswordResetHtml({ user, token }),
+    systemSender: true,
   });
 
   logger.info(

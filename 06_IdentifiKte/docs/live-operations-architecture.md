@@ -489,10 +489,11 @@ identidad de IdentifiKTe permanece visible en el footer técnico y en emails de
 plataforma, seguridad y legales; no se personaliza el admin.
 
 El dominio web verificado no habilita por sí mismo un remitente de email. El
-`From` personalizado solo proviene de `email_settings` con estado de proveedor
-verificado; los templates no pueden sobrescribirlo. Si se pierde la
-verificación, el transporte vuelve al remitente de plataforma. `replyTo` se
-valida contra inyección de headers y formato antes de enviarse.
+`From` personalizado solo proviene de `email_settings` con estado `VERIFIED`
+emitido por Resend y entitlement `CUSTOM_EMAIL_SENDER`; los templates no pueden
+sobrescribirlo. El transporte revalida el dominio contra Resend antes de usarlo.
+Si se pierde la verificación o el entitlement, vuelve al remitente de plataforma.
+`replyTo` se valida contra inyección de headers y formato antes de enviarse.
 
 Los jobs de recordatorios conservan `organization_id` y `eventId` para resolver
 branding con el tenant correcto. La resolución se realiza al procesar el job,

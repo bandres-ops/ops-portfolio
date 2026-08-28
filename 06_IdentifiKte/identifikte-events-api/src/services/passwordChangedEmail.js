@@ -96,6 +96,7 @@ const sendPasswordChangedEmail = async ({ user }) => {
     subject: 'Contraseña actualizada en IdentifiKte Events',
     text: buildPasswordChangedText({ user }),
     html: buildPasswordChangedHtml({ user }),
+    systemSender: true,
   });
 
   logger.info(

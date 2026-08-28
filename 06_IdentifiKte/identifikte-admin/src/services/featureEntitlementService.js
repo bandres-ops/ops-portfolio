@@ -18,6 +18,7 @@ export const FEATURE_CODES = Object.freeze({
   LIVE_OPERATIONS: 'LIVE_OPERATIONS',
   VEHICLE_TRACKING: 'VEHICLE_TRACKING',
   OUTBOUND_WEBHOOKS: 'OUTBOUND_WEBHOOKS',
+  CUSTOM_EMAIL_SENDER: 'CUSTOM_EMAIL_SENDER',
 });
 
 export const FEATURE_LABELS = Object.freeze({
@@ -33,6 +34,7 @@ export const FEATURE_LABELS = Object.freeze({
   WHITE_LABEL: 'White label',
   CUSTOM_INTEGRATIONS: 'Integraciones personalizadas',
   OUTBOUND_WEBHOOKS: 'Webhooks salientes',
+  CUSTOM_EMAIL_SENDER: 'Remitente de email personalizado',
   AUTOMATIONS: 'Automatizaciones',
   ADVANCED_AUTOMATIONS: 'Automatizaciones avanzadas',
   OPERATION_GROUPS: 'OperaciÃ³n avanzada',
@@ -58,6 +60,7 @@ const FEATURE_LIMIT_KEYS = {
   CHECKPOINTS: ['allows_checkpoints'],
   LIVE_OPERATIONS: ['allows_live_operations'],
   OUTBOUND_WEBHOOKS: ['allows_outbound_webhooks'],
+  CUSTOM_EMAIL_SENDER: ['allows_custom_email_sender'],
 };
 
 export const hasFeatureFromLimits = (limits, feature) => {

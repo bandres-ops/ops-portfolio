@@ -110,8 +110,8 @@ router.post('/branding/upload-logo', uploadMiddleware.single('file'), validateMa
 });
 
 router.get('/email/settings', getSettings);
-router.put('/email/settings', checkPlanFeature('ADVANCED_BRANDING'), auditAction({ action: 'update_email_settings', entity: 'organization' }), updateSettings);
-router.post('/email/verify-domain', verifyDomain);
+router.put('/email/settings', checkPlanFeature('CUSTOM_EMAIL_SENDER'), auditAction({ action: 'update_email_settings', entity: 'organization' }), updateSettings);
+router.post('/email/verify-domain', checkPlanFeature('CUSTOM_EMAIL_SENDER'), auditAction({ action: 'verify_email_domain', entity: 'organization' }), verifyDomain);
 router.get('/email/logs', getLogs);
 
 // Metrics Dashboard & Export

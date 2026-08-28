@@ -1,11 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { useLocation } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../context/ToastContext';
 import api from '../../services/api';
-import { useOrgBillingData } from '../../hooks/useOrgBillingData';
-import { CreditCard, CheckCircle, Package, Link , Receipt} from 'lucide-react';
+import { CreditCard, CheckCircle, Package, Receipt } from 'lucide-react';
 
 import PageErrorBanner from '../../components/PageErrorBanner';
 import { Skeleton } from '../../components/ui/Skeleton';
@@ -13,7 +11,6 @@ import { EmptyState } from '../../components/ui/EmptyState';
 
 export default function OrgBillingPage() {
   const toast = useToast();
-  const location = useLocation();
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -21,7 +18,6 @@ export default function OrgBillingPage() {
   const [subscription, setSubscription] = useState(null);
   const [plans, setPlans] = useState([]);
   const [invoices, setInvoices] = useState([]);
-  const [mpConnected, setMpConnected] = useState(false);
   const parentRef = useRef(null);
 
   const rowVirtualizer = useVirtualizer({
@@ -35,7 +31,7 @@ export default function OrgBillingPage() {
     try {
       setLoading(true);
       setError(null);
-            const [subRes, plansRes, invRes, mpRes] = await Promise.all([
+            const [subRes, plansRes, invRes] = await Promise.all([
         api.get('/api/organization/billing/subscription').catch(err => {
           console.error('Subscription error', err);
           return { data: { data: null } };
@@ -47,17 +43,12 @@ export default function OrgBillingPage() {
         api.get('/api/organization/billing/invoices').catch(err => {
           console.error('Invoices error', err);
           return { data: { data: [] } };
-        }),
-        api.get('/api/organization/billing/mercadopago/status').catch(err => {
-          console.error('MP error', err);
-          return { data: { data: { isConnected: false } } };
         })
       ]);
 
       setSubscription(subRes.data.data);
       setPlans(plansRes.data.data);
       setInvoices(invRes.data.data);
-      setMpConnected(mpRes.data.data.isConnected);
     } catch (err) {
       console.error(err);
       setError('Error cargando la información de facturación.');
@@ -69,15 +60,6 @@ export default function OrgBillingPage() {
   useEffect(() => {
     void loadData();
   }, []);
-
-  useEffect(() => {
-    if (!loading && location.hash === '#mercadopago') {
-      setTimeout(() => {
-        const el = document.getElementById('mercadopago');
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 100);
-    }
-  }, [loading, location.hash]);
 
     const handleChangePlan = async (planId) => {
     try {
@@ -114,36 +96,6 @@ export default function OrgBillingPage() {
       setActionLoading(false);
     }
   };
-
-  const handleConnectMp = async () => {
-    try {
-      setActionLoading(true);
-      const res = await api.get('/api/organization/billing/mercadopago/auth-url');
-      if (res.data.data.url) {
-        window.location.href = res.data.data.url;
-      }
-      setTimeout(() => setActionLoading(false), 1500);
-    } catch (err) {
-      toast.error('Error al iniciar la conexión con Mercado Pago');
-      setActionLoading(false);
-    }
-  };
-
-  const handleDisconnectMp = async () => {
-    if (!window.confirm('¿Seguro que deseas desconectar tu cuenta de Mercado Pago? No podrás vender entradas pagas hasta volver a conectarla.')) return;
-    try {
-      setActionLoading(true);
-      await api.delete('/api/organization/billing/mercadopago/disconnect');
-      toast.success('Mercado Pago desconectado');
-      await loadData();
-      setActionLoading(false);
-    } catch (err) {
-      toast.error('Error al desconectar Mercado Pago');
-      setActionLoading(false);
-    }
-  };
-
-
 
   if (loading) return <div className="p-8 text-center text-text-muted">Cargando datos de facturación...</div>;
 
@@ -295,35 +247,6 @@ export default function OrgBillingPage() {
             </div>
           </div>
         )}
-      </div>
-
-      {/* Mercado Pago Connect */}
-      <div id="mercadopago" className="space-y-4 pt-4" data-tour="step-3">
-        <h3 className="text-lg font-bold text-text-primary flex items-center gap-2">
-          <Link className="text-brand-primary" size={20} /> Pasarela de Pagos (Mercado Pago)
-        </h3>
-        <div className="bg-surface p-6 border border-border rounded-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <div>
-            <h3 className="text-xl font-bold text-text-primary mb-1">Recibe los pagos de tus eventos</h3>
-            <p className="text-sm text-text-secondary mb-2">
-              Vincula tu cuenta de Mercado Pago para procesar ventas de entradas de forma directa. Las ventas irán directamente a tu cuenta, descontando automáticamente la comisión de la plataforma. <br/><span className="text-xs text-text-muted font-bold mt-1 inline-block">* La comisión del procesador de pagos (Mercado Pago) se calcula y cobra por separado según sus términos.</span>
-            </p>
-            <p className="text-sm">
-              Estado: <span className={`font-bold uppercase ${mpConnected ? 'text-success' : 'text-text-muted'}`}>{mpConnected ? 'Conectado' : 'Desconectado'}</span>
-            </p>
-          </div>
-          <div className="shrink-0">
-            {mpConnected ? (
-              <Button variant="outline" onClick={handleDisconnectMp} disabled={actionLoading}>
-                Desconectar Cuenta
-              </Button>
-            ) : (
-              <Button variant="primary" onClick={handleConnectMp} disabled={actionLoading}>
-                Vincular Mercado Pago
-              </Button>
-            )}
-          </div>
-        </div>
       </div>
 
       {/* Billing History */}

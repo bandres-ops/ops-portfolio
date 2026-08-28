@@ -39,7 +39,7 @@ export default function OrganizerGuidePage() {
 
           <h2 className="text-2xl font-bold text-text-primary mt-8 mb-4">3. Conecta Mercado Pago</h2>
           <p>Para vender entradas pagas, vincula tu cuenta de Mercado Pago.</p>
-          <p>Ve a: <strong>Configuración global → Suscripción y pagos → Vincular Mercado Pago</strong></p>
+          <p>Ve a: <strong>Configuración global → Integraciones → Pagos → Mercado Pago</strong></p>
           <p>Sigue las instrucciones que aparecen en pantalla. Los pagos de las entradas se acreditarán en la cuenta de Mercado Pago vinculada por tu organización.</p>
           <p className="mt-4">Antes de continuar, verifica que la cuenta conectada sea la correcta.</p>
 

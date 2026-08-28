@@ -16,7 +16,7 @@ export default function MercadoPagoCallbackPage() {
 
     if (!code) {
       toast.error('No se recibió código de autorización');
-      navigate('/settings/billing', { replace: true });
+      navigate('/settings/integrations?tab=payments', { replace: true });
       return;
     }
 
@@ -28,7 +28,7 @@ export default function MercadoPagoCallbackPage() {
         console.error('Error linking MP account', err);
         toast.error(err.response?.data?.error?.message || 'Hubo un error al vincular la cuenta');
       } finally {
-        navigate('/settings/billing', { replace: true });
+        navigate('/settings/integrations?tab=payments', { replace: true });
       }
     };
 

@@ -16,11 +16,11 @@ const SECTIONS = [
 
 const SECTION_META = {
   summary: ['Resumen del workspace', 'Una vista rápida del estado y los accesos de tu organización.'],
-  billing: ['Suscripción y pagos', 'Gestioná tu plan, la pasarela de eventos y la facturación.'],
+  billing: ['Suscripción y pagos', 'Gestioná tu plan, suscripción y facturación de IdentifiKTe.'],
   identity: ['Identidad visual', 'Personalizá la apariencia de tus eventos, correos y tickets.'],
   domain: ['Dominios y correos', 'Configurá la identidad de envío y los dominios de tu organización.'],
   emergency: ['Seguridad operativa', 'Pausá acciones concretas ante una situación excepcional.'],
-  integrations: ['Integraciones', 'Conectá servicios externos con permisos y estados claros.'],
+  integrations: ['Integraciones', 'Gestioná pagos, conexiones externas y herramientas de integración.'],
   automations: ['Automatizaciones', 'Configurá reglas para operar eventos y organizaciones.'],
 };
 

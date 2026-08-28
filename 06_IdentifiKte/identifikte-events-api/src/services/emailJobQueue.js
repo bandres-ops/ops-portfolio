@@ -10,6 +10,7 @@ const EMAIL_JOB_TYPES = {
   AUTOMATION_COMMUNICATION: 'automation_communication',
   TICKET_TRANSFER: 'ticket_transfer',
   MAGIC_LINK: 'magic_link',
+  POST_EVENT_REPORT: 'post_event_report',
 };
 
 

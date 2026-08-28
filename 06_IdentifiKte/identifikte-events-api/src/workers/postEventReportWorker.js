@@ -1,10 +1,15 @@
 const { logger } = require('../config/logger');
 const workflowService = require('../services/postEventReportWorkflowService');
+const deliveryService = require('../services/postEventReportDeliveryService');
 
 const DEFAULT_POLL_INTERVAL_MS = 60 * 1000;
 const DEFAULT_BATCH_SIZE = 10;
 
-const pollOnce = ({ workerId = `post-event-report-worker-${process.pid}`, batchSize = DEFAULT_BATCH_SIZE } = {}) => workflowService.reconcile({ workerId, batchSize });
+const pollOnce = async ({ workerId = `post-event-report-worker-${process.pid}`, batchSize = DEFAULT_BATCH_SIZE } = {}) => {
+  const workflowResult = await workflowService.reconcile({ workerId, batchSize });
+  const deliveries = await deliveryService.ensureReadyDeliveries({ limit: batchSize });
+  return { ...workflowResult, deliveries: deliveries.length };
+};
 
 let activeWorker = null;
 

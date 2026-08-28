@@ -85,6 +85,7 @@ const { getOperationalSummary, getOperationalSummaryStatus, getOperationalSummar
 const { getPostEventReportPreview, getPostEventReportReadiness } = require('../controllers/postEventReportController');
 const { listSnapshots: listPostEventReportSnapshots, createSnapshot: createPostEventReportSnapshot, getSnapshot: getPostEventReportSnapshot, previewSnapshot: previewPostEventReportSnapshot, downloadSnapshot: downloadPostEventReportSnapshot } = require('../controllers/postEventReportSnapshotController');
 const { getWorkflow: getPostEventReportWorkflow } = require('../controllers/postEventReportWorkflowController');
+const { listDeliveries: listPostEventReportDeliveries, getDelivery: getPostEventReportDelivery, manualResend: manualResendPostEventReport } = require('../controllers/postEventReportDeliveryController');
 const { getIncidents, getIncidentById, postIncident, patchIncident } = require('../controllers/incidentController');
 const { getEvidence, postEvidence, removeEvidence, getEvidenceAccess, validateIncidentEvidenceFile } = require('../controllers/incidentEvidenceController');
 const { getOperationalTimeline } = require('../controllers/operationalTimelineController');
@@ -109,6 +110,9 @@ router.get('/:eventId/operational-summary/export', requirePermission(PERMISSIONS
 router.get('/:eventId/post-event-report/readiness', requireRole('owner', 'admin'), requirePermission(PERMISSIONS.EVENT_STATS_READ), checkPlanFeature('ADVANCED_ANALYTICS'), getPostEventReportReadiness);
 router.get('/:eventId/post-event-report/preview', requireRole('owner', 'admin'), requirePermission(PERMISSIONS.EVENT_STATS_READ), checkPlanFeature('ADVANCED_ANALYTICS'), getPostEventReportPreview);
 router.get('/:eventId/post-event-report/workflow', requireRole('owner', 'admin'), requirePermission(PERMISSIONS.EVENT_STATS_READ), checkPlanFeature('ADVANCED_ANALYTICS'), getPostEventReportWorkflow);
+router.get('/:eventId/post-event-report/deliveries', requireRole('owner', 'admin'), requirePermission(PERMISSIONS.EVENT_STATS_READ), checkPlanFeature('ADVANCED_ANALYTICS'), listPostEventReportDeliveries);
+router.get('/:eventId/post-event-report/deliveries/:deliveryId', requireRole('owner', 'admin'), requirePermission(PERMISSIONS.EVENT_STATS_READ), checkPlanFeature('ADVANCED_ANALYTICS'), getPostEventReportDelivery);
+router.post('/:eventId/post-event-report/deliveries/:deliveryId/resend', requireRole('owner', 'admin'), requirePermission(PERMISSIONS.EVENT_STATS_READ), checkPlanFeature('ADVANCED_ANALYTICS'), auditAction({ action: 'post_event_report.delivery_resend', entity: 'post_event_report_delivery', getEntityId: (req) => req.params.deliveryId, getEventId: (req) => req.params.eventId }), manualResendPostEventReport);
 router.get('/:eventId/post-event-report/snapshots', requireRole('owner', 'admin'), requirePermission(PERMISSIONS.EVENT_STATS_READ), checkPlanFeature('ADVANCED_ANALYTICS'), listPostEventReportSnapshots);
 router.post('/:eventId/post-event-report/snapshots', requireRole('owner', 'admin'), requirePermission(PERMISSIONS.EVENT_STATS_READ), checkPlanFeature('ADVANCED_ANALYTICS'), auditAction({ action: 'post_event_report.snapshot_created', entity: 'post_event_report_snapshot', getEventId: (req) => req.params.eventId }), createPostEventReportSnapshot);
 router.get('/:eventId/post-event-report/snapshots/:snapshotId/preview', requireRole('owner', 'admin'), requirePermission(PERMISSIONS.EVENT_STATS_READ), checkPlanFeature('ADVANCED_ANALYTICS'), previewPostEventReportSnapshot);

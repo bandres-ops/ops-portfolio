@@ -623,3 +623,29 @@ Esperar al Operational Summary no consume los intentos técnicos. Los estados,
 errores seguros y referencias de snapshot quedan protegidos por tenant/RLS;
 los payloads de cola contienen únicamente IDs. La especificación está en
 `docs/post-event-report-orchestration-spec-v1.md`.
+
+## Fase 17: Post-Event Report delivery v1
+
+La Parte 4 consume exclusivamente workflows `READY_TO_SEND` y snapshots
+`FINALIZED`. La entrega persiste una ocurrencia por workflow/snapshot/version,
+una fotografía acotada de destinatarios y cada intento en
+`post_event_report_deliveries`, `post_event_report_delivery_recipients` y
+`post_event_report_delivery_attempts`. Se reutilizan `emailTransport`, los
+proveedores Resend/SMTP configurados, `email_jobs` y `emailWorker`; no se creó
+otro proveedor ni otra cola.
+
+Los destinatarios se resuelven server-side desde contacto del evento, contacto
+de la organización y, como fallback, owners/admins activos de la organización,
+con deduplicación y máximo diez. No se envía a staff normal. Sin destinatarios
+la entrega queda `BLOCKED_NO_RECIPIENT`. Los reintentos contienen solo IDs,
+usan idempotency keys y no recompilan el reporte. La aceptación del proveedor
+es `SENT`; `DELIVERED` requiere una señal externa confiable que todavía no
+existe.
+
+El correo contiene un resumen agregado y un enlace al informe autenticado del
+admin; no hay URL pública permanente ni PDF adjunto porque Parte 2 solo tiene
+renderer HTML seguro bajo demanda. El envío vuelve a validar organización
+activa y `ADVANCED_ANALYTICS`, y las tablas tienen tenant/RLS. No se emiten
+alertas, incidentes, automations ni eventos de Timeline por cada intento. El
+reenvío manual backend crea una nueva ocurrencia sobre el mismo snapshot y
+tiene cooldown. Ver `docs/post-event-report-delivery-spec-v1.md`.

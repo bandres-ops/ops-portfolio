@@ -474,9 +474,6 @@ export default function FinancialDashboardPage() {
 
   return (
     <div className="relative flex h-screen bg-background page-transition-enter overflow-hidden">
-      {/* Brand petrol top banner */}
-      <div className="absolute top-0 left-0 right-0 h-[240px] bg-header-background pointer-events-none z-0 border-b border-border" />
-      
       <Sidebar eventId={eventId} className="z-10" />
       <main className="relative z-10 min-w-0 flex-1 overflow-y-auto p-5 custom-scrollbar md:p-10">
         

@@ -561,7 +561,7 @@ export default function EventDashboardPage() {
                     {rowVirtualizer.getVirtualItems().map((virtualRow) => {
                       const reg = filteredRegistrations[virtualRow.index];
                       const badge = PAY_STATUS[reg.payment_status] || PAY_STATUS.pending;
-                      const source = getRegistrationPaymentOriginLabel(reg);
+                      const source = getRegistrationPaymentOriginLabel(reg, event?.registration_form_schema);
                       return (
                         <tr
                           key={virtualRow.index}

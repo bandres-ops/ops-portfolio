@@ -89,7 +89,7 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
     return `${str.substring(0, 2)}${'*'.repeat(str.length - 4)}${str.substring(str.length - 2)}`;
   };
 
-  const sourceLabel = getRegistrationPaymentOriginLabel(registration);
+  const sourceLabel = getRegistrationPaymentOriginLabel(registration, event?.registration_form_schema);
 
   // Lock body scroll when modal is open
   useEffect(() => {

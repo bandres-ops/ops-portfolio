@@ -20,6 +20,13 @@ describe('registration payment origin', () => {
     expect(resolveRegistrationPaymentOrigin({ payment_provider: 'mercadopago', additional_data: { comprobante_pago: '/uploads/comprobante.png' }, buyer_total: 199 })).toBe('bank_transfer');
   });
 
+  it('recognizes a receipt stored under an internal field key using its form label', () => {
+    expect(resolveRegistrationPaymentOrigin(
+      { additional_data: { field_9f2a: '/uploads/file-123.png' }, buyer_total: 199 },
+      { sections: [{ fields: [{ key: 'field_9f2a', label: 'Comprobante de pago' }] }] }
+    )).toBe('bank_transfer');
+  });
+
   it('does not fall back to Mercado Pago when origin is unknown', () => {
     expect(resolveRegistrationPaymentOrigin({ payment_provider: 'mercadopago', buyer_total: 199 })).toBe('unknown');
     expect(getRegistrationPaymentOriginLabel({ payment_provider: 'mercadopago', buyer_total: 199 })).toBe('Sin determinar');

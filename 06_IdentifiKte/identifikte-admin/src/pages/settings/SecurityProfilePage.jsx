@@ -3,7 +3,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import api from '../../services/api';
-import { Shield, KeyRound, AlertTriangle, Loader2, CheckCircle2, Lock, Mail, Info, ArrowLeft, X } from 'lucide-react';
+import { Shield, KeyRound, AlertTriangle, Loader2, CheckCircle2, Lock, Mail, Info, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { getLandingRoute } from '../../utils/access';
 
@@ -107,16 +107,7 @@ export default function SecurityProfilePage({ onClose }) {
         aria-modal="true"
         aria-labelledby="security-profile-title"
       >
-        <div className="flex shrink-0 items-center justify-between border-b border-border bg-surface/80 p-3 sm:p-4">
-          <div className="flex items-center gap-4">
-            <button
-              onClick={closeSecurity}
-              className="p-2 rounded-lg bg-background border border-border hover:bg-surface-hover text-text-secondary hover:text-text-primary transition-colors flex items-center gap-2"
-            >
-              <ArrowLeft size={18} />
-              <span className="text-sm font-medium">Volver al Dashboard</span>
-            </button>
-          </div>
+        <div className="flex shrink-0 items-center justify-end border-b border-border bg-surface/80 p-3 sm:p-4">
           <div className="flex items-center gap-3">
             <img src="/identifikte-logo-blanco.svg" alt="IdentifiKTe" className="hidden h-5 opacity-70 sm:block" />
             <button

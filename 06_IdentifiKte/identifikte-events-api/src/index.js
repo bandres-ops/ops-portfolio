@@ -17,6 +17,7 @@ const { authorizeSocketLocationUpdate } = require('./services/socketLocationAuth
 const { startEmailWorker } = require('./workers/emailWorker');
 const { startAutomationWorker } = require('./workers/automationWorker');
 const { startConnectorExecutionWorker } = require('./workers/connectorExecutionWorker');
+const { startPostEventReportWorker } = require('./workers/postEventReportWorker');
 const { recordValidStaffLocation, recordCheckpointTransition } = require('./services/operationalAutomationService');
 const { presenceEvents } = require('./services/staffPresenceService');
 const { systemAlertEvents } = require('./services/systemOperationalAlertService');
@@ -33,6 +34,7 @@ const socketLocationRate = new Map();
 let emailWorkerHandle = null;
 let automationWorkerHandle = null;
 let connectorExecutionWorkerHandle = null;
+let postEventReportWorkerHandle = null;
 let shuttingDown = false;
 
 const shouldRunEmbeddedEmailWorker = () => {
@@ -92,6 +94,7 @@ const shutdown = (signal, error = null) => {
       await emailWorkerHandle?.stop();
       await automationWorkerHandle?.stop();
       await connectorExecutionWorkerHandle?.stop();
+      await postEventReportWorkerHandle?.stop();
     } catch (workerError) {
       logger.error({ err: workerError }, 'Embedded email worker shutdown failed');
     }
@@ -410,6 +413,15 @@ if (require.main === module) {
           worker.done.catch((error) => logger.error({ err: error, workerId: worker.workerId }, 'Connector execution worker stopped unexpectedly'));
         })
         .catch((error) => logger.error({ err: error }, 'Connector execution worker failed to start'));
+    }
+
+    if (!['false', '0', 'no'].includes(String(process.env.RUN_POST_EVENT_REPORT_WORKER ?? 'true').toLowerCase())) {
+      void startPostEventReportWorker({ registerSignalHandlers: false })
+        .then((worker) => {
+          postEventReportWorkerHandle = worker;
+          worker.done.catch((error) => logger.error({ err: error, workerId: worker.workerId }, 'Post-event report worker stopped unexpectedly'));
+        })
+        .catch((error) => logger.error({ err: error }, 'Post-event report worker failed to start'));
     }
   });
 }

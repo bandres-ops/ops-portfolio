@@ -602,3 +602,24 @@ generación PDF debe derivarse del mismo HTML sin crear otro snapshot.
 La especificación detallada está en `docs/post-event-report-snapshot-spec-v1.md`
 y `docs/post-event-report-rendering-spec-v1.md`. La automatización post-evento,
 la entrega por email y el cierre E2E quedan para las Partes 3–5.
+
+## Fase 17: Post-Event Report orchestration v1
+
+La Parte 3 agrega `post_event_report_workflows`, un workflow interno durable que
+se crea al reconciliar el estado canónico `finished`/`completed` del evento.
+Su identidad única es organización + evento + `post-event-report-workflow.v1`;
+los eventos duplicados y los workers concurrentes reutilizan la misma fila.
+
+El worker persistente espera el settlement configurado por Fase 16, consulta
+la readiness de Parte 1, compila mediante el contrato canónico y crea/reutiliza
+el snapshot de Parte 2. El renderer HTML autenticado es el artifact lógico de
+esta implementación, por lo que el workflow queda en `READY_TO_SEND` con
+`artifact_id` nulo. No se envía email, no se agrega una Automation Rule y no se
+recalculan métricas dentro del worker.
+
+La recuperación usa `FOR UPDATE SKIP LOCKED`, lease vencible, reintentos con
+backoff y un límite de espera configurable (`POST_EVENT_REPORT_MAX_WAIT_HOURS`).
+Esperar al Operational Summary no consume los intentos técnicos. Los estados,
+errores seguros y referencias de snapshot quedan protegidos por tenant/RLS;
+los payloads de cola contienen únicamente IDs. La especificación está en
+`docs/post-event-report-orchestration-spec-v1.md`.

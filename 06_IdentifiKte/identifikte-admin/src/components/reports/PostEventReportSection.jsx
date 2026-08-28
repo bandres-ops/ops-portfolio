@@ -11,6 +11,7 @@ const errorMessage = (error, fallback) => error?.response?.data?.error?.message 
 export default function PostEventReportSection({ eventId }) {
   const [readiness, setReadiness] = useState(null);
   const [snapshot, setSnapshot] = useState(null);
+  const [workflow, setWorkflow] = useState(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState('');
@@ -19,12 +20,14 @@ export default function PostEventReportSection({ eventId }) {
     setLoading(true);
     setError('');
     try {
-      const [readinessResponse, snapshotsResponse] = await Promise.all([
+      const [readinessResponse, snapshotsResponse, workflowResponse] = await Promise.all([
         api.get(`/api/events/${eventId}/post-event-report/readiness`),
         api.get(`/api/events/${eventId}/post-event-report/snapshots`),
+        api.get(`/api/events/${eventId}/post-event-report/workflow`),
       ]);
       setReadiness(readinessResponse.data?.data || null);
       setSnapshot(snapshotsResponse.data?.data?.snapshots?.[0] || null);
+      setWorkflow(workflowResponse.data?.data?.workflow || null);
     } catch (loadError) {
       setError(errorMessage(loadError, 'No pudimos cargar el estado del informe post-evento.'));
     } finally {
@@ -52,6 +55,7 @@ export default function PostEventReportSection({ eventId }) {
   if (error && !readiness) return <PageErrorBanner message={error} onRetry={load} />;
 
   const ready = readiness?.readiness?.status === 'READY';
+  const workflowWaiting = workflow && !['READY_TO_SEND', 'FAILED', 'CANCELLED'].includes(workflow.status);
   return (
     <section className="space-y-6" aria-labelledby="post-event-report-title">
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-5">
@@ -64,7 +68,7 @@ export default function PostEventReportSection({ eventId }) {
       </header>
       {error && <PageErrorBanner message={error} onRetry={load} />}
       {!ready && !snapshot ? (
-        <EmptyState compact icon={FileText} title="El informe todavía no está listo" message={readiness?.readiness?.reason === 'EVENT_NOT_FINISHED' ? 'Podrás generarlo cuando finalice el evento.' : 'El resumen operacional todavía debe consolidarse.'} />
+        <EmptyState compact icon={FileText} title={workflowWaiting ? 'Preparando informe post-evento' : 'El informe todavía no está listo'} message={workflowWaiting ? 'La generación continuará automáticamente cuando se consoliden los datos necesarios.' : readiness?.readiness?.reason === 'EVENT_NOT_FINISHED' ? 'Podrás generarlo cuando finalice el evento.' : 'El resumen operacional todavía debe consolidarse.'} />
       ) : snapshot ? (
         <section className="rounded-xl border border-border bg-surface p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">

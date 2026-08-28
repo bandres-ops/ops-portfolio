@@ -518,3 +518,60 @@ pero nunca permite spoofing, CSS/JS/HTML del cliente ni URLs privadas efímeras.
 El downgrade conserva configuración, dominios y preferencias, pero el resolver
 deja de aplicar capacidades Enterprise hasta el re-upgrade. No se modificaron
 migraciones históricas ni se realizó ninguna modificación manual de producción.
+
+## Fase 17: Post-Event Report data contract v1
+
+La primera parte del reporte post-evento define únicamente el contrato canónico
+de datos y sus estados de preparación. No genera PDF, no envía email, no crea
+snapshots propios ni materializa un reporte inmutable; esas responsabilidades
+quedan para las partes siguientes. Tampoco recalcula ni modifica las métricas
+finalizadas de Analytics Operacional.
+
+El contrato versionado es `post_event_report.v1`. Sus fuentes son el evento y
+su organización (`events_base`), las inscripciones (`registrations_base`), el
+ledger financiero append-only (`financial_ledger_entries`) y el snapshot
+`FINALIZED` de `operationalSummaryService`. La consulta siempre está acotada
+por `organization_id` y `event_id` dentro del contexto de tenant.
+
+La métrica primaria de registro es `eligible`: en eventos pagos son las
+inscripciones con pago aprobado; en eventos gratuitos son las inscripciones no
+fallidas ni canceladas, sin inventar un pago. La asistencia cuenta registros
+únicos elegibles con `checked_in` y `checked_in_at`; su denominador es el total
+elegible y devuelve `null` cuando no hay denominador, nunca una tasa artificial
+de cero. El pico de check-in usa buckets de 15 minutos en la zona horaria del
+evento, conserva el rango temporal y resuelve empates eligiendo el bucket más
+temprano. Los timestamps se almacenan/transportan en UTC y se presentan en la
+zona del evento.
+
+Finanzas usa únicamente entradas realizadas del ledger: pagos aprobados,
+aprobaciones manuales, reembolsos, cancelaciones, chargebacks y platform fees;
+entradas fallidas se excluyen. Los importes se expresan en unidades menores y
+se agrupan por moneda, sin sumar monedas distintas. Reembolsos, cancelaciones y
+chargebacks reducen el neto; las comisiones de plataforma se mantienen
+separadas y no se calcula margen interno ni fees de proveedor no presentes en
+la fuente. Si existen pagos aprobados pero no hay entradas financieras, la
+sección queda `PARTIAL` y el reporte no inventa valores.
+
+La sección operativa es solamente una referencia segura al snapshot finalizado
+de Fase 16 (`snapshotId`, versión, `metricSpecVersion`, `sourceCutoffAt`, estado
+de calidad y resumen público del snapshot). Mientras el evento no termina o
+el snapshot no está finalizado, readiness es respectivamente
+`WAITING_FOR_EVENT_FINISH` o `WAITING_FOR_OPERATIONAL_SUMMARY`; con las fuentes
+listas es `READY`. Una finanza `PARTIAL` se informa como calidad parcial, pero
+no bloquea indefinidamente la preparación de las demás secciones.
+
+La API de preview es `GET /api/admin/:eventId/post-event-report/preview` y la
+API acotada de readiness es
+`GET /api/admin/:eventId/post-event-report/readiness`. Ambas reutilizan
+autenticación, aislamiento de evento, RLS y permisos existentes: owner/admin,
+`EVENT_STATS_READ` y el entitlement canónico `ADVANCED_ANALYTICS`. No existe
+API pública ni acceso basado en un plan hardcodeado. `LIVE_OPERATIONS` no queda
+alterado y el reporte no depende de `VEHICLE_TRACKING`.
+
+El DTO nunca incluye PII de participantes, emails, teléfonos, datos de pago
+crudos, payloads del proveedor, coordenadas GPS, cuerpos de incidentes,
+secretos ni metadatos internos. El reporte es una vista de datos agregados y
+referencias seguras; no se copian contenidos a Timeline o Alert Center. No se
+creó migración porque este contrato consume las entidades existentes, y no se
+modificaron migraciones históricas ni se realizó ninguna modificación manual
+de producción.

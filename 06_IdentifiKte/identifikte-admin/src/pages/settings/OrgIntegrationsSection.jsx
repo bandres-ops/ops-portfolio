@@ -30,9 +30,9 @@ export default function OrgIntegrationsSection() {
   const content = activeTab === 'payments' ? <OrgMercadoPagoSection /> : activeTab === 'webhooks' ? <OrgWebhooksSection /> : activeTab === 'api-keys' ? <OrgApiKeysSection /> : <OrgConnectorsSection />;
 
   return <div className="space-y-6">
-    <div className="rounded-2xl border border-border bg-surface/40 p-1.5">
-      <nav aria-label="Tipos de integración" className="flex gap-1 overflow-x-auto">
-        {TABS.map(({ id, label, icon: Icon }) => <button key={id} type="button" onClick={() => selectTab(id)} aria-current={activeTab === id ? 'page' : undefined} className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${activeTab === id ? 'bg-brand-primary text-on-brand shadow-sm' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'}`}><Icon size={16} />{label}</button>)}
+    <div className="border-b border-border-subtle">
+      <nav aria-label="Tipos de integración" className="flex gap-5 overflow-x-auto">
+        {TABS.map(({ id, label, icon: Icon }) => <button key={id} type="button" onClick={() => selectTab(id)} aria-current={activeTab === id ? 'page' : undefined} className={`flex shrink-0 items-center gap-2 border-b-2 px-1 pb-3 pt-2 text-sm font-semibold transition-colors ${activeTab === id ? 'border-brand-primary text-text-primary' : 'border-transparent text-text-secondary hover:text-text-primary'}`}><Icon size={16} />{label}</button>)}
       </nav>
     </div>
     <div key={activeTab} className="min-w-0">{content}</div>

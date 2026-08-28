@@ -127,28 +127,34 @@ export default function OrgDomainPage() {
 
   const emailLocked = !brandingAllowed;
   const domainLocked = !whiteLabelAllowed;
+  const fullyLocked = emailLocked && domainLocked;
 
   return (
     <div className="space-y-6 relative">
       <PageErrorBanner message={error} onRetry={loadData} />
 
-      {emailLocked && (
-        <div className="rounded-xl border border-border bg-surface p-5">
-          <div className="bg-background border border-border shadow-xl rounded-2xl p-8 max-w-md text-center space-y-4">
-            <div className="w-16 h-16 bg-brand-primary/10 rounded-full flex items-center justify-center mx-auto mb-2">
-              <Lock className="w-8 h-8 text-brand-primary" />
+      {fullyLocked && (
+        <section className="relative overflow-hidden border-y border-border-subtle" aria-labelledby="locked-domain-preview-title">
+          <div aria-hidden="true" className="pointer-events-none select-none space-y-6 py-8 opacity-45 blur-[2px]">
+            <div className="grid gap-5 lg:grid-cols-2">
+              <div className="rounded-xl bg-surface p-6"><p className="text-xs font-bold uppercase tracking-wider text-text-muted">Remitente personalizado</p><p className="mt-3 text-lg font-semibold text-text-primary">correo@tudominio.com</p><p className="mt-2 text-sm text-text-secondary">Estado: No configurado</p></div>
+              <div className="rounded-xl bg-surface p-6"><p className="text-xs font-bold uppercase tracking-wider text-text-muted">Dominio personalizado</p><p className="mt-3 text-lg font-semibold text-text-primary">eventos.tudominio.com</p><p className="mt-2 text-sm text-text-secondary">Estado: No configurado</p></div>
             </div>
-            <h3 className="text-xl font-black tracking-tight text-text-primary">Remitente personalizado</h3>
-            <p className="text-text-secondary">
-              Configurá un remitente verificado para comunicar tus eventos. Disponible en Enterprise.
-            </p>
-            <div className="pt-4"><UpgradeCard compact title="Conocer Enterprise" description="Accedé a dominios y correos personalizados para tu organización." /></div>
           </div>
-        </div>
+          <div className="absolute inset-0 flex items-center justify-center bg-background/35 p-5">
+            <div className="max-w-md text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-primary/10 text-brand-primary"><Lock size={23} /></div>
+              <h3 id="locked-domain-preview-title" className="mt-3 text-xl font-bold text-text-primary">Dominios y correos personalizados</h3>
+              <p className="mt-2 text-sm text-text-secondary">Usá tu propio dominio y remitente verificado para comunicar tus eventos con tu identidad.</p>
+              <p className="mt-3 text-xs font-bold uppercase tracking-wider text-brand-primary">Disponible en Enterprise</p>
+              <div className="mt-4"><UpgradeCard compact title="Conocer Enterprise" description="Accedé a dominios y correos personalizados para tu organización." /></div>
+            </div>
+          </div>
+        </section>
       )}
       
       {/* Custom Domain Section */}
-      <div className="space-y-4">
+      <div className={`space-y-4 ${fullyLocked ? 'hidden' : ''}`}>
         <h3 className="text-lg font-bold text-text-primary flex items-center gap-2">
           <Globe className="text-brand-primary" size={20} /> Dominio Personalizado
         </h3>
@@ -192,7 +198,7 @@ export default function OrgDomainPage() {
         </div>
       </div>
 
-      <div className="bg-surface border border-border p-4 rounded-xl text-sm text-text-secondary">
+      <div className={`bg-surface border border-border p-4 rounded-xl text-sm text-text-secondary ${fullyLocked ? 'hidden' : ''}`}>
         <div className="flex items-center justify-between gap-3">
           <span>Estado del dominio: <strong className="text-text-primary">{domainVerification.status}</strong></span>
           {domainVerification.challenge && domainVerification.status !== 'ACTIVE' && !domainLocked && (
@@ -208,6 +214,7 @@ export default function OrgDomainPage() {
       </div>
 
       {/* Email Sender Settings Section */}
+      {emailLocked && !fullyLocked && <section className="border-y border-border-subtle py-6" aria-labelledby="locked-sender-title"><div className="flex items-start gap-3"><div className="mt-0.5 text-brand-primary"><Lock size={19} /></div><div><h3 id="locked-sender-title" className="font-semibold text-text-primary">Remitente personalizado</h3><p className="mt-1 text-sm text-text-secondary">Configurá un remitente verificado para comunicar tus eventos.</p><p className="mt-2 text-xs font-bold uppercase tracking-wider text-brand-primary">Disponible en Enterprise</p></div></div><div className="mt-4"><UpgradeCard compact title="Conocer Enterprise" description="Accedé a correos personalizados para tu organización." /></div></section>}
       <div className={`space-y-4 ${emailLocked ? 'hidden' : ''}`}>
         <h3 className="text-lg font-bold text-text-primary flex items-center gap-2">
           <Mail className="text-brand-primary" size={20} /> Correos Salientes (Remitente)

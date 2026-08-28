@@ -57,7 +57,7 @@ export default function OrgMercadoPagoSection() {
   if (loading) return <div className="py-8 text-center text-sm text-text-muted">Cargando estado de Mercado Pago...</div>;
 
   return (
-    <section id="mercadopago" className="space-y-4" data-tour="step-3">
+    <section id="mercadopago" className="space-y-5 border-y border-border-subtle py-7" data-tour="step-3">
       <div>
         <p className="text-xs font-bold uppercase tracking-wider text-brand-primary">Pagos</p>
         <h3 className="mt-1 flex items-center gap-2 text-lg font-bold text-text-primary">
@@ -66,7 +66,7 @@ export default function OrgMercadoPagoSection() {
         <p className="mt-1 text-sm text-text-secondary">Vinculá tu cuenta de Mercado Pago para recibir los pagos de las entradas de tus eventos.</p>
       </div>
       {error && <div className="rounded-lg border border-semantic-error/30 bg-semantic-error/10 px-4 py-3 text-sm text-danger">{error}</div>}
-      <div className="flex flex-col items-start justify-between gap-4 rounded-xl border border-border bg-surface p-6 md:flex-row md:items-center">
+      <div className="flex flex-col items-start justify-between gap-4 bg-surface/40 py-5 md:flex-row md:items-center">
         <div>
           <h4 className="mb-1 text-xl font-bold text-text-primary">Pasarela de pagos</h4>
           <p className="text-sm text-text-secondary">Las ventas se acreditan directamente en la cuenta vinculada de tu organización.</p>

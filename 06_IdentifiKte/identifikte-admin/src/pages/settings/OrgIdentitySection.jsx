@@ -95,7 +95,7 @@ export default function OrgIdentityPage() {
           <Palette className="text-brand-primary" size={20} /> Marca del Workspace
         </h3>
 
-        <div className="bg-surface border border-border p-6 rounded-xl space-y-6">
+        <div className="border-y border-border-subtle py-6 space-y-6">
           <div>
             <label className="block text-xs font-bold text-text-secondary uppercase mb-3">Logotipo Global</label>
             <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">

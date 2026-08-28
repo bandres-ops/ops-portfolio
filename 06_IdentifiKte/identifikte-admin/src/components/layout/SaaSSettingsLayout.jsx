@@ -50,7 +50,7 @@ export default function SaaSSettingsLayout() {
       <Sidebar />
       <main className="min-w-0 flex-1 overflow-y-auto custom-scrollbar">
         <header className="border-b border-border bg-header-background">
-          <div className="mx-auto w-full max-w-7xl px-5 py-7 md:px-8 md:py-8">
+          <div className="mx-auto w-full max-w-[1500px] px-4 py-6 sm:px-6 md:px-8 md:py-8 xl:px-10">
             <div className="flex items-start gap-4">
               <div className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-primary/10 text-brand-primary sm:flex"><Settings size={21} /></div>
               <div className="min-w-0">
@@ -76,7 +76,7 @@ export default function SaaSSettingsLayout() {
           </div>
         </header>
 
-        <div className="mx-auto w-full max-w-7xl px-5 py-7 md:px-8 md:py-9">
+        <div className="mx-auto w-full max-w-[1500px] px-4 py-7 sm:px-6 md:px-8 md:py-10 xl:px-10">
           <div className="mb-7">
             <h2 className="text-xl font-bold tracking-tight text-text-primary md:text-2xl">{title}</h2>
             <p className="mt-1 text-sm text-text-secondary">{description}</p>

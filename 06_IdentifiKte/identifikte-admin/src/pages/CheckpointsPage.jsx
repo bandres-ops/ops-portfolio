@@ -4,6 +4,7 @@ import { Edit3, Flag, MapPin, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { FeatureGate } from '../components/entitlements/FeatureGate';
 import { Sidebar } from '../components/layout/Sidebar';
 import { Button } from '../components/ui/Button';
+import CheckpointRouteGuardDialog from '../components/checkpoints/CheckpointRouteGuardDialog';
 import { Dialog } from '../components/ui/Dialog';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Input } from '../components/ui/Input';
@@ -27,6 +28,8 @@ export function CheckpointsContent({ eventId, embedded = false }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [editor, setEditor] = useState(null);
+  const [routeGuard, setRouteGuard] = useState(null);
+  const [routeBusy, setRouteBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -74,7 +77,44 @@ export function CheckpointsContent({ eventId, embedded = false }) {
 
   const remove = async (id) => {
     if (!canUpdate || !window.confirm('¿Eliminar este checkpoint?')) return;
-    await save(checkpoints.filter((checkpoint) => checkpoint.id !== id));
+    try {
+      const response = await api.get(`/api/events/${eventId}/operations/routes`);
+      const routes = response.data?.data?.items || [];
+      const linked = routes.filter((route) => (route.checkpoint_items || route.checkpoints || []).some((item) => String(item.checkpointId || item.id || item.checkpoint_id) === String(id)));
+      if (linked.length) {
+        setRouteGuard({ checkpoint: checkpoints.find((checkpoint) => String(checkpoint.id) === String(id)), routes: linked });
+        return;
+      }
+      await save(checkpoints.filter((checkpoint) => checkpoint.id !== id));
+    } catch (err) {
+      setError(err?.response?.data?.error?.message || 'No pudimos comprobar las rutas asociadas.');
+    }
+  };
+
+  const deleteRoutesAndCheckpoint = async () => {
+    setRouteBusy(true);
+    try {
+      await Promise.all(routeGuard.routes.map((route) => api.delete(`/api/events/${eventId}/operations/routes/${route.id}`)));
+      setRouteGuard(null);
+      await save(checkpoints.filter((checkpoint) => checkpoint.id !== routeGuard.checkpoint.id));
+    } catch (err) {
+      setError(err?.response?.data?.error?.message || 'No pudimos borrar las rutas afectadas.');
+    } finally { setRouteBusy(false); }
+  };
+
+  const replaceCheckpointAndDelete = async (replacementByRoute) => {
+    setRouteBusy(true);
+    try {
+      await Promise.all(routeGuard.routes.map((route) => {
+        const currentIds = (route.checkpoint_items || route.checkpoints || []).map((item) => String(item.checkpointId || item.id || item.checkpoint_id));
+        const checkpointIds = currentIds.map((checkpointId) => checkpointId === String(routeGuard.checkpoint.id) ? replacementByRoute[route.id] : checkpointId);
+        return api.patch(`/api/events/${eventId}/operations/routes/${route.id}`, { checkpointIds });
+      }));
+      setRouteGuard(null);
+      await save(checkpoints.filter((checkpoint) => checkpoint.id !== routeGuard.checkpoint.id));
+    } catch (err) {
+      setError(err?.response?.data?.error?.message || 'No pudimos reemplazar el checkpoint en las rutas.');
+    } finally { setRouteBusy(false); }
   };
 
   return <div className={embedded ? '' : 'flex h-screen bg-background relative page-transition-enter overflow-hidden'}>{!embedded && <Sidebar eventId={eventId} />}<main className={embedded ? '' : 'flex-1 min-w-0 overflow-y-auto p-5 md:p-8 relative z-10 custom-scrollbar'}>
@@ -84,6 +124,7 @@ export function CheckpointsContent({ eventId, embedded = false }) {
     <Dialog isOpen={Boolean(editor)} onClose={() => !saving && setEditor(null)} title={editor?.id ? 'Editar checkpoint' : 'Nuevo checkpoint'} description="Usá las coordenadas y el radio que ya soporta la configuración del evento.">
       <form onSubmit={submit} className="space-y-4"><Input label="Nombre" required value={editor?.name || ''} onChange={(event) => setEditor((current) => ({ ...current, name: event.target.value }))} /><label className="block text-sm text-text-secondary">Descripción<textarea className="mt-1 min-h-20 w-full rounded-lg border border-border bg-input-background p-3 text-text-primary" value={editor?.description || ''} onChange={(event) => setEditor((current) => ({ ...current, description: event.target.value }))} /></label><div className="grid gap-4 sm:grid-cols-3"><Input label="Latitud" type="number" step="any" required value={editor?.lat || ''} onChange={(event) => setEditor((current) => ({ ...current, lat: event.target.value }))} /><Input label="Longitud" type="number" step="any" required value={editor?.lng || ''} onChange={(event) => setEditor((current) => ({ ...current, lng: event.target.value }))} /><Input label="Radio (m)" type="number" min="1" step="1" required value={editor?.radius || ''} onChange={(event) => setEditor((current) => ({ ...current, radius: event.target.value }))} /></div><div className="flex justify-end gap-3 pt-2"><Button type="button" variant="ghost" onClick={() => setEditor(null)}>Cancelar</Button><Button type="submit" variant="primary" isLoading={saving}>Guardar</Button></div></form>
     </Dialog>
+    <CheckpointRouteGuardDialog checkpoint={routeGuard?.checkpoint} routes={routeGuard?.routes || []} checkpoints={checkpoints} busy={routeBusy || saving} onClose={() => setRouteGuard(null)} onDeleteRoutes={deleteRoutesAndCheckpoint} onReplace={replaceCheckpointAndDelete} />
   </main></div>;
 }
 

@@ -24,6 +24,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { StatStrip } from '../components/ui/StatStrip';
 import UpgradeCard from '../components/entitlements/UpgradeCard';
 import CheckpointEditorDialog from '../components/checkpoints/CheckpointEditorDialog';
+import CheckpointRouteGuardDialog from '../components/checkpoints/CheckpointRouteGuardDialog';
 
 import 'leaflet/dist/leaflet.css';
 import {
@@ -76,6 +77,8 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   const [selectedStaffId, setSelectedStaffId] = useState(null);
   const [selectedCheckpointId, setSelectedCheckpointId] = useState(null);
   const [editor, setEditor] = useState(null);
+  const [routeGuard, setRouteGuard] = useState(null);
+  const [routeBusy, setRouteBusy] = useState(false);
   const [locationSelectionMode, setLocationSelectionMode] = useState(false);
   const [pendingLocation, setPendingLocation] = useState(null);
   const [selectionDraft, setSelectionDraft] = useState(null);
@@ -337,8 +340,35 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
 
   const deleteCheckpoint = (id) => {
     if (!window.confirm('¿Eliminar este punto de control?')) return;
+    const linked = routes.filter((route) => (route.checkpoint_items || route.checkpoints || []).some((item) => String(item.checkpointId || item.id || item.checkpoint_id) === String(id)));
+    if (linked.length) {
+      setRouteGuard({ checkpoint: checkpoints.find((checkpoint) => String(checkpoint.id) === String(id)), routes: linked });
+      return;
+    }
     const next = checkpoints.filter(c => c.id !== id);
     saveCheckpoints(next);
+  };
+
+  const deleteRoutesAndCheckpoint = async () => {
+    setRouteBusy(true);
+    try {
+      await Promise.all(routeGuard.routes.map((route) => api.delete(`/api/events/${eventId}/operations/routes/${route.id}`)));
+      setRouteGuard(null);
+      await saveCheckpoints(checkpoints.filter((checkpoint) => checkpoint.id !== routeGuard.checkpoint.id));
+    } finally { setRouteBusy(false); }
+  };
+
+  const replaceCheckpointAndDelete = async (replacementByRoute) => {
+    setRouteBusy(true);
+    try {
+      await Promise.all(routeGuard.routes.map((route) => {
+        const currentIds = (route.checkpoint_items || route.checkpoints || []).map((item) => String(item.checkpointId || item.id || item.checkpoint_id));
+        const checkpointIds = currentIds.map((checkpointId) => checkpointId === String(routeGuard.checkpoint.id) ? replacementByRoute[route.id] : checkpointId);
+        return api.patch(`/api/events/${eventId}/operations/routes/${route.id}`, { checkpointIds });
+      }));
+      setRouteGuard(null);
+      await saveCheckpoints(checkpoints.filter((checkpoint) => checkpoint.id !== routeGuard.checkpoint.id));
+    } finally { setRouteBusy(false); }
   };
 
   const handleCheckpointSubmit = async (event) => {
@@ -949,6 +979,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
           onChangeLocation={changeCheckpointLocation}
           onSubmit={handleCheckpointSubmit}
         />
+        <CheckpointRouteGuardDialog checkpoint={routeGuard?.checkpoint} routes={routeGuard?.routes || []} checkpoints={checkpoints} busy={routeBusy || savingCheckpoints} onClose={() => setRouteGuard(null)} onDeleteRoutes={deleteRoutesAndCheckpoint} onReplace={replaceCheckpointAndDelete} />
       </main>
     </div>
   );

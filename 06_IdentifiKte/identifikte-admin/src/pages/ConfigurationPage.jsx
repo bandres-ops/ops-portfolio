@@ -164,8 +164,6 @@ export default function ConfigurationPage() {
 
   if (loading) return (
     <div className="flex h-screen bg-background relative">
-      {/* Brand petrol top banner */}
-      <div className="absolute top-0 left-0 right-0 h-[240px] bg-header-background pointer-events-none z-0 border-b border-border" />
       <Sidebar eventId={eventId} />
       <div className="flex-1 flex flex-col items-center justify-center">
         <PageLoader text="Cargando configuración..." />
@@ -188,8 +186,6 @@ export default function ConfigurationPage() {
 
   return (
     <div className="flex h-screen bg-background page-transition-enter overflow-hidden relative">
-      {/* Brand petrol top banner */}
-      <div className="absolute top-0 left-0 right-0 h-[240px] bg-header-background pointer-events-none z-0 border-b border-border" />
       <Sidebar eventId={eventId} />
       
       <main className="flex-1 min-w-0 overflow-y-auto p-5 md:p-8 relative z-10 custom-scrollbar">

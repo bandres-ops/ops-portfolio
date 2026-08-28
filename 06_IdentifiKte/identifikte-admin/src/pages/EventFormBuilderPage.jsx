@@ -330,8 +330,6 @@ export default function EventFormBuilderPage() {
   if (loading) {
     return (
       <div className="flex h-screen bg-background relative">
-      {/* Brand petrol top banner */}
-      <div className="absolute top-0 left-0 right-0 h-[240px] bg-header-background pointer-events-none z-0 border-b border-border" />
         <Sidebar eventId={eventId} />
         <main className="flex-1 min-w-0 p-4 md:p-8 flex items-center justify-center">
           <PageLoader text="Cargando constructor..." />

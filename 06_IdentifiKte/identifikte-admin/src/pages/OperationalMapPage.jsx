@@ -698,7 +698,6 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
 
   return (
     <div className={`flex ${embedded ? 'h-full min-h-0' : 'h-screen'} bg-background relative page-transition-enter overflow-hidden`}>
-      {!embedded && <div className="absolute top-0 left-0 right-0 h-[240px] bg-header-background pointer-events-none z-0 border-b border-border" />}
       {!embedded && <Sidebar eventId={eventId} />}
       <main className={`flex-1 min-w-0 ${embedded ? 'flex h-full min-h-0 flex-col p-0' : 'p-4 sm:p-5 lg:p-8 overflow-y-auto'} relative z-10 custom-scrollbar`}>
         

@@ -41,6 +41,7 @@ END`;
 const soldTicket = (alias = 'r') => `${paidRegistration(alias)} AND COALESCE(${alias}.buyer_total, ${alias}.ticket_price, 0) > 0`;
 const providerSale = (alias = 'r') => `${soldTicket(alias)} AND ${registrationSource(alias)} = 'provider'`;
 const manualSale = (alias = 'r') => `${soldTicket(alias)} AND ${registrationSource(alias)} = 'manual'`;
+const bankTransferSale = (alias = 'r') => `${soldTicket(alias)} AND ${registrationSource(alias)} = 'bank_transfer'`;
 const complimentaryRegistration = (alias = 'r') => `${paidRegistration(alias)} AND ${registrationSource(alias)} = 'complimentary'`;
 
 const grossTicketValue = (alias = 'r') => `COALESCE(${alias}.base_amount, ${alias}.ticket_price, 0)`;
@@ -84,6 +85,7 @@ module.exports = {
   soldTicket,
   providerSale,
   manualSale,
+  bankTransferSale,
   complimentaryRegistration,
   grossTicketValue,
   buyerTotal,

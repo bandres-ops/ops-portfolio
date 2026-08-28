@@ -13,10 +13,10 @@ const numberFormatter = new Intl.NumberFormat('es-AR');
 const moneyFormatter = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 });
 const formatNumber = (value) => numberFormatter.format(Number(value || 0));
 const formatMoney = (value) => moneyFormatter.format(Number(value || 0));
-const SOURCE_LABELS = { provider: 'Mercado Pago', manual: 'Manual', complimentary: 'Cortesía', other: 'Otro' };
+const SOURCE_LABELS = { provider: 'Mercado Pago', bank_transfer: 'Transferencia', manual: 'Manual', complimentary: 'Cortesía', other: 'Otro', unknown: 'Sin determinar' };
 
 function Panel({ title, subtitle, children }) {
-  return <section className="border-y border-border-subtle py-7"><div className="mb-6"><h2 className="text-base font-semibold text-text-primary">{title}</h2>{subtitle && <p className="mt-1 text-sm text-text-secondary">{subtitle}</p>}</div>{children}</section>;
+  return <section className="rounded-xl bg-surface/40 p-5 md:p-7"><div className="mb-6"><h2 className="text-base font-semibold text-text-primary">{title}</h2>{subtitle && <p className="mt-1 text-sm text-text-secondary">{subtitle}</p>}</div>{children}</section>;
 }
 
 function EmptyPanel({ children = 'Todavía no hay datos suficientes.' }) {
@@ -49,7 +49,7 @@ function EventComparison({ events }) {
 
 function AttendanceFilters({ events, filters, onChange }) {
   const invalidRange = filters.from && filters.to && filters.from > filters.to;
-  return <div className="border-y border-border-subtle py-4">
+  return <div className="py-1">
     <div className="flex flex-wrap items-end gap-3">
       <label className="min-w-[220px] flex-1 text-xs font-semibold uppercase tracking-wide text-text-muted">Evento<select value={filters.eventId} onChange={(event) => onChange({ eventId: event.target.value })} className="mt-2 block h-10 w-full rounded-lg border border-border bg-background px-3 text-sm font-medium normal-case tracking-normal text-text-primary"><option value="">Todos los eventos</option>{events.map((event) => <option key={event.eventId} value={event.eventId}>{event.eventName}</option>)}</select></label>
       <label className="text-xs font-semibold uppercase tracking-wide text-text-muted">Desde<input type="date" value={filters.from} onChange={(event) => onChange({ from: event.target.value })} className="mt-2 block h-10 rounded-lg border border-border bg-background px-3 text-sm font-medium normal-case tracking-normal text-text-primary" /></label>
@@ -66,8 +66,11 @@ function AttendanceReport({ data, filters, onFilterChange }) {
   const attendanceRate = Number(summary.entriesIssued || 0) > 0 ? (Number(summary.checkIns || 0) / Number(summary.entriesIssued || 0)) * 100 : 0;
   return <div className="space-y-5">
     <AttendanceFilters events={data?.events || []} filters={filters} onChange={onFilterChange} />
-    <div className="grid gap-4 border-y border-border-subtle py-5 sm:grid-cols-2 lg:grid-cols-4">
-      {[['Entradas emitidas', formatNumber(summary.entriesIssued)], ['Presentes', formatNumber(summary.checkIns)], ['Tasa de asistencia', `${Math.round(attendanceRate)}%`], ['Eventos analizados', formatNumber(summary.eventCount)]].map(([label, value], index) => <div key={label} className={`min-w-0 ${index > 0 ? 'border-l border-border-subtle pl-4 sm:pl-5' : ''}`}><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">{label}</p><p className="mt-2 text-2xl font-bold text-text-primary">{value}</p></div>)}
+    <div className="rounded-xl bg-surface/40 p-5 md:p-6">
+      <div className="grid gap-4 sm:grid-cols-3">
+        {[['Entradas emitidas', formatNumber(summary.entriesIssued)], ['Presentes', formatNumber(summary.checkIns)], ['Tasa de asistencia', `${Math.round(attendanceRate)}%`]].map(([label, value], index) => <div key={label} className={`min-w-0 ${index > 0 ? 'border-l border-border-subtle pl-4 sm:pl-5' : ''}`}><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">{label}</p><p className="mt-2 text-2xl font-bold text-text-primary">{value}</p></div>)}
+      </div>
+      <p className="mt-4 text-xs text-text-muted">{formatNumber(summary.eventCount)} {summary.eventCount === 1 ? 'evento analizado' : 'eventos analizados'}</p>
     </div>
     <Panel title="Asistencia por evento" subtitle="Los resultados respetan el evento y el rango de fechas seleccionados.">
       {!filteredEvents.length ? <EmptyPanel>No hay eventos con datos de asistencia para los filtros seleccionados.</EmptyPanel> : <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead className="border-b border-border text-xs uppercase tracking-wide text-text-muted"><tr><th className="pb-3">Evento</th><th className="pb-3 text-right">Emitidas</th><th className="pb-3 text-right">Presentes</th><th className="pb-3 text-right">Asistencia</th></tr></thead><tbody>{filteredEvents.map((event) => <tr key={event.eventId} className="border-b border-border-subtle"><td className="py-3 font-semibold text-text-primary">{event.eventName}</td><td className="py-3 text-right text-text-secondary">{formatNumber(event.entriesIssued)}</td><td className="py-3 text-right text-text-secondary">{formatNumber(event.checkIns)}</td><td className="py-3 text-right font-semibold text-text-primary">{event.attendanceRate == null ? '0%' : `${Math.round(event.attendanceRate * 100)}%`}</td></tr>)}</tbody></table></div>}

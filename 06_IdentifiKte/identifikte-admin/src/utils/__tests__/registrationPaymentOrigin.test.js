@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { resolveRegistrationPaymentOrigin, getRegistrationPaymentOriginLabel } from '../registrationPaymentOrigin';
 
 describe('registration payment origin', () => {
+  it('does not crash when a registration is null or incomplete', () => {
+    expect(getRegistrationPaymentOriginLabel(null)).toBe('Sin determinar');
+  });
+
   it('recognizes a Mercado Pago payment only with provider evidence', () => {
     expect(resolveRegistrationPaymentOrigin({ payment_provider: 'mercadopago', provider_payment_id: 'mp-1' })).toBe('provider');
     expect(getRegistrationPaymentOriginLabel({ payment_provider: 'mercadopago', provider_payment_id: 'mp-1' })).toBe('Mercado Pago');

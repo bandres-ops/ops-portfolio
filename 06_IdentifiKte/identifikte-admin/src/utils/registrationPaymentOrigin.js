@@ -17,15 +17,16 @@ const hasTransferReceipt = (additionalData = {}) => Object.entries(additionalDat
 });
 
 export function resolveRegistrationPaymentOrigin(registration = {}) {
-  const paymentMethod = String(registration.payment_method || '').toLowerCase();
-  const provider = String(registration.payment_provider || '').toLowerCase();
-  const explicitSource = String(registration.registration_source || '').toLowerCase();
-  const amount = Number(registration.buyer_total ?? registration.ticket_price ?? 0);
+  const safeRegistration = registration && typeof registration === 'object' ? registration : {};
+  const paymentMethod = String(safeRegistration.payment_method || '').toLowerCase();
+  const provider = String(safeRegistration.payment_provider || '').toLowerCase();
+  const explicitSource = String(safeRegistration.registration_source || '').toLowerCase();
+  const amount = Number(safeRegistration.buyer_total ?? safeRegistration.ticket_price ?? 0);
 
-  if (paymentMethod === 'bank_transfer' || hasTransferReceipt(registration.additional_data)) return 'bank_transfer';
+  if (paymentMethod === 'bank_transfer' || hasTransferReceipt(safeRegistration.additional_data)) return 'bank_transfer';
   if (explicitSource === 'complimentary' || ['complimentary', 'press', 'invitation'].includes(paymentMethod) || (provider === 'manual' && amount === 0)) return 'complimentary';
   if (explicitSource === 'manual' || provider === 'manual') return 'manual';
-  if (explicitSource === 'provider' || (provider === 'mercadopago' && (registration.provider_payment_id || registration.provider_preference_id))) return 'provider';
+  if (explicitSource === 'provider' || (provider === 'mercadopago' && (safeRegistration.provider_payment_id || safeRegistration.provider_preference_id))) return 'provider';
   return 'unknown';
 }
 

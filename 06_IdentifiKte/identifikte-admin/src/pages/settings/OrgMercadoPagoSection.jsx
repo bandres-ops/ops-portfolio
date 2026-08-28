@@ -61,7 +61,7 @@ export default function OrgMercadoPagoSection() {
   if (loading) return <div className="py-8 text-center text-sm text-text-muted">Cargando estado de Mercado Pago...</div>;
 
   return (
-    <section id="mercadopago" className="space-y-5 border-y border-border-subtle py-7" data-tour="step-3">
+    <section id="mercadopago" className="space-y-5" data-tour="step-3">
       <div>
         <p className="text-xs font-bold uppercase tracking-wider text-brand-primary">Pagos</p>
         <h3 className="mt-1 flex items-center gap-2 text-lg font-bold text-text-primary">

@@ -139,7 +139,7 @@ const getHistory = async (req, res, next) => {
     // Since registrations are tied to email historically (not attendee_id directly due to public purchases),
     // we query registrations by email
     const result = await db.query(
-      `SELECT r.id, r.event_id, r.ticket_type, r.ticket_price, r.payment_status, r.created_at, r.checked_in, r.qr_code as qr_payload,
+      `SELECT r.id, r.event_id, r.ticket_type, r.ticket_price, r.payment_status, r.created_at, r.checked_in, r.holder_profile_status, r.qr_code as qr_payload,
               e.name as event_name, e.start_date, e.end_date, e.location
        FROM registrations r
        JOIN events e ON r.event_id = e.id

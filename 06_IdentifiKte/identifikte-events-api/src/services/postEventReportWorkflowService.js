@@ -4,6 +4,7 @@ const contractService = require('./postEventReportContractService');
 const operationalSummaryService = require('./operationalSummaryService');
 const snapshotService = require('./postEventReportSnapshotService');
 const { hasFeature } = require('./billing/featureEntitlementService');
+const { FEATURE_KEY, canonicalFinishTimestamp, getAutoWorkflowEligibility } = require('./postEventReportEligibilityService');
 
 const WORKFLOW_VERSION = 'post-event-report-workflow.v1';
 const TERMINAL_STATUSES = new Set(['READY_TO_SEND', 'FAILED', 'CANCELLED']);
@@ -51,8 +52,11 @@ const ensureFinishedWorkflows = async ({ limit = 100 } = {}) => db.withGlobalTra
     const result = await client.query(`
       SELECT e.id, e.organization_id, e.end_date, e.updated_at, e.created_at
         FROM events_base e
+        JOIN system_feature_activation activation
+          ON activation.feature_key = $1
        WHERE e.status IN ('finished', 'completed')
          AND e.deleted_at IS NULL
+         AND COALESCE(e.end_date, e.updated_at, e.created_at) >= activation.activated_at
          AND NOT EXISTS (
            SELECT 1 FROM post_event_report_workflows w
             WHERE w.organization_id = e.organization_id
@@ -62,10 +66,10 @@ const ensureFinishedWorkflows = async ({ limit = 100 } = {}) => db.withGlobalTra
        ORDER BY COALESCE(e.end_date, e.updated_at, e.created_at) ASC
        LIMIT $2
        FOR UPDATE OF e SKIP LOCKED
-    `, [WORKFLOW_VERSION, limit]);
+    `, [FEATURE_KEY, limit]);
     const created = [];
     for (const event of result.rows) {
-      const eventFinishedAt = event.end_date || event.updated_at || event.created_at;
+      const eventFinishedAt = canonicalFinishTimestamp(event);
       const notBeforeAt = new Date(new Date(eventFinishedAt).getTime() + operationalSummaryService.SETTLEMENT_DELAY_SECONDS * 1000);
       const inserted = await client.query(`
         INSERT INTO post_event_report_workflows
@@ -150,6 +154,16 @@ const scheduleRetry = async (workflow, error) => {
 const processWorkflow = async (workflow, { workerId = 'post-event-report-worker' } = {}) => {
   if (!workflow || TERMINAL_STATUSES.has(workflow.status)) return serializeWorkflow(workflow);
   try {
+    const eligibility = await db.withGlobalTransaction(
+      { actor: { type: 'worker', name: 'post-event-report-worker' }, reason: 'revalidate-post-event-report-cutover' },
+      (client) => getAutoWorkflowEligibility({ client, organizationId: workflow.organization_id, eventId: workflow.event_id }),
+    );
+    if (!eligibility.eligible) {
+      logger.debug({ eventId: workflow.event_id, organizationId: workflow.organization_id, reason: eligibility.reason, finishedAt: eligibility.finishedAt, activationAt: eligibility.activationAt }, 'Post-event report auto workflow skipped by activation cutover');
+      return serializeWorkflow(await db.withTenantTransaction(workflow.organization_id, (client) => updateWorkflow(client, workflow, {
+        status: 'CANCELLED', cancelled_at: new Date(), last_error_code: eligibility.reason, lease_owner: null, lease_expires_at: null,
+      })));
+    }
     const allowed = await db.withTenantTransaction(workflow.organization_id, (client) => hasFeature(workflow.organization_id, workflow.event_id, 'ADVANCED_ANALYTICS', client));
     if (!allowed) {
       return serializeWorkflow(await db.withTenantTransaction(workflow.organization_id, (client) => updateWorkflow(client, workflow, {

@@ -101,7 +101,8 @@ const reconcileOperationalEvents = async ({ organizationId, limit = DEFAULT_BATC
     SELECT oe.*
     FROM operational_events oe
     WHERE oe.organization_id = $1
-      AND oe.type IN ('INCIDENT_CREATED', 'INCIDENT_RESOLVED', 'CHECKPOINT_REACHED', 'VEHICLE_OFFLINE')
+      AND oe.type IN ('INCIDENT_CREATED', 'INCIDENT_RESOLVED', 'CHECKPOINT_REACHED', 'VEHICLE_OFFLINE', 'TICKET_TRANSFERRED')
+      AND (oe.type <> 'TICKET_TRANSFERRED' OR oe.outbound_webhook_eligible_at IS NOT NULL)
       AND NOT EXISTS (
         SELECT 1 FROM outbound_webhook_events owe
         WHERE owe.organization_id = oe.organization_id

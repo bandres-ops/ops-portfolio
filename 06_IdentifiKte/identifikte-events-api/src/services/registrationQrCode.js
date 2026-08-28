@@ -37,7 +37,7 @@ const ensureRegistrationQrCode = async (client, registration) => {
     throw new AppError('La inscripcion debe estar paga para generar el QR', 403, 'FORBIDDEN');
   }
 
-  if (registration.qr_code && String(registration.qr_code).startsWith('idk:v1:')) {
+  if (registration.qr_code && (String(registration.qr_code).startsWith('idk:v1:') || String(registration.qr_code).startsWith('idk:v2:'))) {
     const qrCode = String(registration.qr_code);
     const qrKey = getQrKey(qrCode);
     const qrImageUrl = buildQrImageUrl(qrCode);
@@ -140,9 +140,41 @@ const ensureRegistrationQrCode = async (client, registration) => {
   throw new AppError('No se pudo generar un QR unico para la inscripcion', 500, 'QR_GENERATION_FAILED');
 };
 
+const rotateRegistrationQrCode = async (client, registration) => {
+  if (!client?.query) throw new Error('Database client is required to rotate a QR code');
+  if (!registration?.id) throw new AppError('Inscripcion no encontrada', 404, 'NOT_FOUND');
+  if (registration.payment_status !== 'paid') {
+    throw new AppError('La inscripcion debe estar paga para rotar el QR', 403, 'FORBIDDEN');
+  }
+  const eventResult = await client.query('SELECT settings FROM events WHERE id = $1 FOR SHARE', [registration.event_id]);
+  const secret = eventResult.rows[0]?.settings?.qr_secret;
+  if (!secret) throw new AppError('Este evento no tiene secreto QR configurado', 500, 'MISSING_QR_SECRET');
+  const nextGeneration = Number(registration.qr_generation || 1) + 1;
+  const qrCode = generateQrPayload(registration.event_id, registration.id, secret, nextGeneration);
+  const qrKey = getQrKey(qrCode);
+  const qrImageUrl = buildQrImageUrl(qrCode);
+  try {
+    const qrImageBuffer = await ensureQrImageBuffer(qrCode);
+    await StorageFactory.getInstance().uploadBuffer(qrImageBuffer, qrKey, 'image/png');
+    const updateResult = await client.query(
+      `UPDATE registrations_base
+       SET qr_code = $1, qr_image_url = $2, qr_generation = $3, updated_at = NOW()
+       WHERE id = $4 AND payment_status = 'paid'
+       RETURNING id, qr_generation`,
+      [qrCode, qrImageUrl, nextGeneration, registration.id]
+    );
+    if (updateResult.rowCount !== 1) throw new AppError('La rotación del QR fue abortada porque la inscripción cambió', 409, 'QR_ROTATION_ABORTED');
+    return { qrCode, qrImageUrl, qrKey, generation: nextGeneration };
+  } catch (error) {
+    try { await StorageFactory.getInstance().delete(qrKey); } catch (_) { /* best effort cleanup */ }
+    throw error;
+  }
+};
+
 module.exports = {
   ensureRegistrationQrCode,
   buildQrCodeValue,
   buildQrImageUrl,
   getQrKey,
+  rotateRegistrationQrCode,
 };

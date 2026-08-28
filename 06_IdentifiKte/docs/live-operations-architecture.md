@@ -660,7 +660,30 @@ calidad parcial sin convertirla en ceros ficticios.
 
 El historial de delivery, destinatarios e intentos se consulta mediante las
 rutas backend protegidas existentes. Reenviar es una acción explícita de
-owner/admin sobre una delivery existente: no recompila métricas, no muta la
-delivery original y respeta el cooldown server-side. Los errores se presentan
-como mensajes operacionales seguros; los códigos internos y cuerpos del
-proveedor no se muestran.
+    owner/admin sobre una delivery existente: no recompila métricas, no muta la
+    delivery original y respeta el cooldown server-side. Los errores se presentan
+    como mensajes operacionales seguros; los códigos internos y cuerpos del
+    proveedor no se muestran.
+
+## Ticket Transfers V1 — Parte 2
+
+Las transferencias usan una expiración durable de 48 horas (`expires_at`),
+controlada por PostgreSQL. Las transferencias pendientes vencidas se marcan
+lazy al iniciar, previsualizar, cancelar o aceptar; no dependen de timers en
+memoria. Un índice único parcial permite una sola transferencia pendiente por
+entrada y la creación se realiza bajo lock de la inscripción.
+
+Aceptar una transferencia bloquea primero la transferencia y luego la
+inscripción, valida estado pendiente, vencimiento, titular actual, pago y
+check-in, cambia el titular y rota el QR dentro de la misma transacción. El QR
+vigente conserva el formato HMAC existente; los QRs v1 históricos siguen siendo
+compatibles para la generación inicial y cada rotación genera un payload v2 con
+una generación autenticada. El scanner además exige que el payload presentado
+coincida con el QR vigente almacenado, por lo que el QR anterior queda
+invalidado después del commit.
+
+El historial de transferencias no se reescribe ni se rotan ciegamente QRs de
+transferencias históricas: una reconciliación histórica requiere una operación
+explícita que pueda entregar el nuevo credential al titular actual. No se
+guardan bytes de QR en PostgreSQL ni se exponen secretos; la imagen se genera
+usando la infraestructura existente.

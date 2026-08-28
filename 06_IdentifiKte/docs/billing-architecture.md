@@ -17,8 +17,7 @@ Incluye pagos, refunds totales iniciados desde el admin, chargebacks recibidos p
 
 ### Ticket Transfers — estado de auditoría
 
-`Ticket Transfers` está implementado parcialmente (`PARTIAL`), pero no debe
-considerarse una funcionalidad activa/completa. Existe un flujo real de
+`Ticket Transfers` está implementado como una funcionalidad activa (`ACTIVE`). Existe un flujo real de
 solicitud, invitación por email, aceptación/cancelación y consulta de historial
 para una `registration`, con protección transaccional durante la aceptación.
 
@@ -29,15 +28,9 @@ queda inicializado de forma inmutable para nuevas registrations y backfills no
 ambiguos. La aceptación actualiza solamente el titular dentro de la misma
 transacción que marca la transferencia como aceptada.
 
-Quedan pendientes antes de declararlo `ACTIVE`: invalidar/versionar el QR
-anterior, hacer durable la
-expiración, blindar la creación concurrente de transferencias pendientes,
-incorporar auditoría/tenant scope propio y definir la política de datos
-personales transferidos, refunds y chargebacks. La transferencia actual no
-reescribe el historial de pago ni crea una venta adicional.
-
-No existe un entitlement comercial propio ni un trigger/webhook público
-`ticket.transferred` activo. Esta clasificación no elimina ni modifica la
+La aceptación invalida/versiona el QR anterior, usa expiración durable,
+protege la concurrencia, aplica la política de datos personales y conserva la
+atribución financiera original. Esta clasificación no elimina ni modifica la
 tabla histórica `ticket_transfers`.
 
 ### SaaS billing
@@ -97,3 +90,46 @@ No existe fallback automático a Stripe.
 ## Datos históricos
 
 Esta clasificación no elimina ni modifica pagos históricos, subscriptions, invoices, registrations, QR ni ledger.
+
+## Ticket Transfers V1 — Parte 3
+
+La transferencia no hereda automáticamente respuestas personales o sensibles,
+archivos privados ni consentimientos del titular anterior. Cuando el modelo de
+formulario no permite clasificar un campo con seguridad, la política conserva
+la respuesta histórica en `registrations_base.transfer_data_history`, retira
+los datos holder-specific del estado efectivo y marca
+`holder_profile_status = needs_completion` para que el nuevo titular aporte
+sus datos cuando el flujo lo soporte. Los datos de compra y la atribución
+financiera permanecen con el comprador original.
+
+Refunds y chargebacks se resuelven por la relación de pago/inscripción, no por
+el email del titular actual. El dinero vuelve al instrumento de pago original;
+la inscripción del titular vigente queda invalidada y no puede revivir mediante
+otra transferencia. La misma inscripción y capacidad se conservan.
+
+Las transiciones emiten hechos idempotentes `TICKET_TRANSFER_INITIATED` y
+`TICKET_TRANSFERRED` en `operational_events`, con referencias enmascaradas y
+sin tokens, secretos QR, respuestas de formulario ni payloads del proveedor.
+El preview público tampoco expone datos financieros o personales sensibles.
+El hecho `TICKET_TRANSFERRED` está disponible para el registro de Outbound
+Webhooks como `ticket.transferred`; no se agrega un trigger de Automation.
+## Ticket Transfers V1 — cierre comercial y de integraciones
+
+Ticket Transfers usa el entitlement canónico `TICKET_TRANSFERS`, persistido como
+`allows_ticket_transfers`. La capacidad está habilitada para Standard, Pro y
+Enterprise; no requiere Automations ni Outbound Webhooks. El backend exige el
+entitlement al iniciar nuevas transferencias. Aceptar o cancelar una pendiente
+ya creada sigue permitido durante un downgrade seguro, y el historial aceptado
+no se borra ni revierte.
+
+El hecho durable `TICKET_TRANSFERRED` se publica como `ticket.transferred` a
+través del motor existente de Outbound Webhooks. Se genera una sola vez por
+transferencia aceptada desde `operational_events`; la reconciliación es
+idempotente, no hace backfill de transferencias históricas y reutiliza los
+reintentos y el historial de entregas existentes. El payload contiene solo
+referencias mínimas de la inscripción/titular enmascaradas: nunca tokens, QR,
+pagos, respuestas de formularios, archivos ni notas internas.
+
+Ticket Transfers no agrega endpoints de escritura a `/api/v1`; el API público
+de transferencias de asistentes continúa siendo el contrato de aceptación y
+preview, separado del API de integraciones read-only.

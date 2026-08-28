@@ -8,6 +8,10 @@ const { AppError } = require('../middleware/errorHandler');
 const { JWT_SECRET, FRONTEND_URL } = require('../config/env');
 const { enqueueEmailJob, EMAIL_JOB_TYPES } = require('../services/emailJobQueue');
 const { normalizeEmail, toOwnership, isCurrentHolder } = require('../services/registrationOwnershipService');
+const { rotateRegistrationQrCode } = require('../services/registrationQrCode');
+const { buildTransferDataTransition } = require('../services/registrationTransferDataPolicy');
+const { maskEmail, recordTicketTransferEvent } = require('../services/ticketTransferOperationalEventService');
+const { hasFeature, createFeatureUnavailableError } = require('../services/billing/featureEntitlementService');
 
 // Token expires in 48h
 const TRANSFER_TOKEN_EXPIRY = '48h';
@@ -57,6 +61,9 @@ const initiateTransfer = async (req, res, next) => {
     }
 
     const ticket = ticketResult.rows[0];
+    if (!await hasFeature(ticket.organization_id, ticket.event_id, 'TICKET_TRANSFERS')) {
+      throw createFeatureUnavailableError('TICKET_TRANSFERS');
+    }
     const ownership = toOwnership(ticket);
 
     if (!isCurrentHolder(ownership, fromEmail)) {
@@ -75,34 +82,55 @@ const initiateTransfer = async (req, res, next) => {
       throw new AppError('No puedes transferirte una entrada a ti mismo', 400, 'SAME_EMAIL');
     }
 
-    // Prevent duplicate pending transfers for the same ticket
-    const existingTransfer = await db.query(
-      `SELECT id FROM ticket_transfers WHERE ticket_id = $1 AND status = 'pending' LIMIT 1`,
-      [ticket_id]
-    );
-    if (existingTransfer.rows.length > 0) {
-      throw new AppError(
-        'Ya existe una transferencia pendiente para esta entrada. Cancélala primero.',
-        409,
-        'TRANSFER_PENDING'
+    const transfer = await db.withTransaction(async (client) => {
+      const lockedTicket = await client.query(
+        `SELECT id, email, payment_status, checked_in, event_id, organization_id
+         FROM registrations_base WHERE id = $1 FOR UPDATE`,
+        [ticket_id]
       );
-    }
+      const currentTicket = lockedTicket.rows[0];
+      if (!currentTicket || normalizeEmail(currentTicket.email) !== normalizeEmail(fromEmail)
+        || currentTicket.payment_status !== 'paid' || currentTicket.checked_in) {
+        throw new AppError('La entrada ya no es transferible', 409, 'TICKET_NOT_TRANSFERABLE');
+      }
 
-    // Generate signed transfer token
-    const tokenPayload = {
-      transfer_type: 'ticket_transfer',
-      ticket_id,
-      from_email: fromEmail,
-      to_email: to_email.toLowerCase(),
-    };
-    const token = jwt.sign(tokenPayload, JWT_SECRET, { expiresIn: TRANSFER_TOKEN_EXPIRY });
+      await client.query(
+        `UPDATE ticket_transfers SET status = 'expired'
+         WHERE ticket_id = $1 AND status = 'pending' AND expires_at <= NOW()`,
+        [ticket_id]
+      );
+      const existingTransfer = await client.query(
+        `SELECT id FROM ticket_transfers WHERE ticket_id = $1 AND status = 'pending' FOR UPDATE`,
+        [ticket_id]
+      );
+      if (existingTransfer.rows.length > 0) {
+        throw new AppError('Ya existe una transferencia pendiente para esta entrada. Cancélala primero.', 409, 'TRANSFER_PENDING');
+      }
 
-    // Insert transfer record
-    await db.query(
-      `INSERT INTO ticket_transfers (ticket_id, from_email, to_email, token, status)
-       VALUES ($1, $2, $3, $4, 'pending')`,
-      [ticket_id, fromEmail, to_email.toLowerCase(), token]
-    );
+      const tokenPayload = {
+        transfer_type: 'ticket_transfer', ticket_id, from_email: normalizeEmail(fromEmail), to_email: normalizeEmail(to_email),
+      };
+      const token = jwt.sign(tokenPayload, JWT_SECRET, { expiresIn: TRANSFER_TOKEN_EXPIRY });
+      const inserted = await client.query(
+        `INSERT INTO ticket_transfers (ticket_id, organization_id, event_id, from_email, to_email, token, status, expires_at)
+         VALUES ($1, $2, $3, $4, $5, $6, 'pending', NOW() + INTERVAL '48 hours')
+       RETURNING id, token, expires_at`,
+        [ticket_id, currentTicket.organization_id, currentTicket.event_id, fromEmail, normalizeEmail(to_email), token]
+      );
+      await recordTicketTransferEvent(client, {
+        organizationId: currentTicket.organization_id,
+        eventId: currentTicket.event_id,
+        registrationId: ticket_id,
+        transferId: inserted.rows[0].id,
+        type: 'TICKET_TRANSFER_INITIATED',
+        fromEmail,
+        toEmail,
+        actorType: 'ATTENDEE',
+        actorId: attendeeId,
+      });
+      return inserted.rows[0];
+    });
+    const token = transfer.token;
 
     // Format date for email
     const eventDate = ticket.start_date
@@ -125,7 +153,7 @@ const initiateTransfer = async (req, res, next) => {
       organizationId: ticket.organization_id,
     });
 
-    logger.info({ ticket_id, fromEmail, toEmail: to_email }, 'Ticket transfer initiated');
+    logger.info({ ticket_id, fromEmail: maskEmail(fromEmail), toEmail: maskEmail(to_email) }, 'Ticket transfer initiated');
 
     res.json({
       success: true,
@@ -148,7 +176,7 @@ const acceptTransferInTransaction = async (client, { token, ticketId, fromEmail,
   // Lock the transfer itself first. This prevents two concurrent accepts from
   // both observing the same pending state.
   const transferResult = await client.query(
-    `SELECT id, ticket_id, from_email, to_email, status
+    `SELECT id, ticket_id, from_email, to_email, status, expires_at, (expires_at <= NOW()) AS is_expired, organization_id, event_id
      FROM ticket_transfers
      WHERE token = $1
      FOR UPDATE`,
@@ -164,6 +192,11 @@ const acceptTransferInTransaction = async (client, { token, ticketId, fromEmail,
     );
   }
 
+  if (transfer.is_expired === true || (transfer.is_expired === undefined && new Date(transfer.expires_at).getTime() <= Date.now())) {
+    await client.query(`UPDATE ticket_transfers SET status = 'expired' WHERE id = $1 AND status = 'pending'`, [transfer.id]);
+    throw new AppError('Esta transferencia expiró', 409, 'TRANSFER_EXPIRED');
+  }
+
   // Bind the signed token to the persisted transfer record. The token is not
   // allowed to select a different ticket or recipient.
   if (
@@ -175,7 +208,7 @@ const acceptTransferInTransaction = async (client, { token, ticketId, fromEmail,
   }
 
   const ticketResult = await client.query(
-    `SELECT id, email, original_purchaser_email, checked_in, payment_status, event_id
+    `SELECT id, email, original_purchaser_email, checked_in, payment_status, event_id, organization_id, qr_code, qr_generation, additional_data, transfer_data_history
      FROM registrations
      WHERE id = $1
      FOR UPDATE`,
@@ -197,6 +230,7 @@ const acceptTransferInTransaction = async (client, { token, ticketId, fromEmail,
   }
 
   const ownership = toOwnership(ticket);
+  const dataTransition = buildTransferDataTransition(ticket.additional_data);
 
   const duplicateCheck = await client.query(
     `SELECT id
@@ -231,16 +265,24 @@ const acceptTransferInTransaction = async (client, { token, ticketId, fromEmail,
   }
 
   const updateResult = await client.query(
-    `UPDATE registrations
-     SET email = $1, updated_at = NOW()
-     WHERE id = $2 AND checked_in = false AND payment_status = 'paid'
+    `UPDATE registrations_base
+     SET email = $1,
+         additional_data = $2::jsonb,
+         transfer_data_history = COALESCE(transfer_data_history, '[]'::jsonb) || $3::jsonb,
+         holder_profile_status = CASE WHEN $4 THEN 'needs_completion' ELSE 'complete' END,
+         updated_at = NOW()
+     WHERE id = $5 AND checked_in = false AND payment_status = 'paid'
      RETURNING id`,
-    [normalizedToEmail, ticketId]
+    [normalizedToEmail, JSON.stringify(dataTransition.currentData), JSON.stringify([{ transferId: transfer.id, holderEmail: normalizedFromEmail, data: dataTransition.historicalData, recordedAt: new Date().toISOString() }]), dataTransition.requiresProfileCompletion, ticketId]
   );
 
   if (updateResult.rowCount === 0) {
     throw new AppError('Transferencia abortada: Esta entrada ya no es transferible.', 409, 'TICKET_NOT_TRANSFERABLE');
   }
+
+  // Rotate the bearer credential before accepting the transfer. It runs on
+  // the same transaction client; any storage/DB failure aborts ownership.
+  await rotateRegistrationQrCode(client, ticket);
 
   const finalizedTransfer = await client.query(
     `UPDATE ticket_transfers
@@ -253,6 +295,17 @@ const acceptTransferInTransaction = async (client, { token, ticketId, fromEmail,
   if (finalizedTransfer.rowCount === 0) {
     throw new AppError('La transferencia ya no está pendiente', 409, 'TRANSFER_NOT_PENDING');
   }
+
+  await recordTicketTransferEvent(client, {
+    organizationId: transfer.organization_id,
+    eventId: transfer.event_id || ticket.event_id,
+    registrationId: ticket.id,
+    transferId: transfer.id,
+    type: 'TICKET_TRANSFERRED',
+    fromEmail: normalizedFromEmail,
+    toEmail: normalizedToEmail,
+    actorType: 'SYSTEM',
+  });
 
   return {
     ticketId: ticket.id,
@@ -293,7 +346,7 @@ const acceptTransfer = async (req, res, next) => {
     }));
 
     logger.info(
-      { ticket_id: acceptedTransfer.ticketId, from_email: acceptedTransfer.fromEmail, to_email: acceptedTransfer.toEmail },
+      { ticket_id: acceptedTransfer.ticketId, from_email: maskEmail(acceptedTransfer.fromEmail), to_email: maskEmail(acceptedTransfer.toEmail) },
       'Ticket transfer accepted — ownership changed'
     );
 
@@ -329,13 +382,34 @@ const cancelTransfer = async (req, res, next) => {
       throw new AppError('Asistente no encontrado', 404, 'NOT_FOUND');
     }
 
-    const result = await db.query(
-      `UPDATE ticket_transfers
-       SET status = 'cancelled'
-       WHERE ticket_id = $1 AND from_email = $2 AND status = 'pending'
-       RETURNING id`,
-      [ticket_id, fromEmail]
-    );
+    const result = await db.withTransaction(async (client) => {
+      const pending = await client.query(
+        `SELECT id, event_id, organization_id, from_email, to_email, expires_at, (expires_at <= NOW()) AS is_expired
+         FROM ticket_transfers
+         WHERE ticket_id = $1 AND from_email = $2 AND status = 'pending'
+         FOR UPDATE`,
+        [ticket_id, fromEmail]
+      );
+      const transfer = pending.rows[0];
+      if (!transfer || transfer.is_expired === true || (transfer.is_expired === undefined && new Date(transfer.expires_at).getTime() <= Date.now())) {
+        if (transfer) await client.query(`UPDATE ticket_transfers SET status = 'expired' WHERE id = $1 AND status = 'pending'`, [transfer.id]);
+        return { rows: [] };
+      }
+      const cancelled = await client.query(
+        `UPDATE ticket_transfers SET status = 'cancelled'
+         WHERE id = $1 AND status = 'pending' RETURNING id`,
+        [transfer.id]
+      );
+      if (cancelled.rowCount === 1) {
+        await recordTicketTransferEvent(client, {
+          organizationId: transfer.organization_id, eventId: transfer.event_id,
+          registrationId: ticket_id, transferId: transfer.id,
+          type: 'TICKET_TRANSFER_CANCELLED', fromEmail: transfer.from_email,
+          toEmail: transfer.to_email, actorType: 'ATTENDEE', actorId: attendeeId,
+        });
+      }
+      return cancelled;
+    });
 
     if (result.rows.length === 0) {
       throw new AppError('No se encontró una transferencia pendiente para cancelar', 404, 'NOT_FOUND');
@@ -371,11 +445,11 @@ const previewTransfer = async (req, res, next) => {
       throw new AppError('Token inválido', 400, 'INVALID_TOKEN');
     }
 
-    const { ticket_id, from_email, to_email } = decoded;
+    const { ticket_id } = decoded;
 
     // Verify it's still pending
     const transferResult = await db.query(
-      `SELECT status FROM ticket_transfers WHERE token = $1 LIMIT 1`,
+      `SELECT status, expires_at FROM ticket_transfers WHERE token = $1 LIMIT 1`,
       [token]
     );
 
@@ -383,7 +457,11 @@ const previewTransfer = async (req, res, next) => {
       throw new AppError('Transferencia no encontrada', 404, 'NOT_FOUND');
     }
 
-    const { status } = transferResult.rows[0];
+    let { status, expires_at: expiresAt } = transferResult.rows[0];
+    if (status === 'pending' && new Date(expiresAt).getTime() <= Date.now()) {
+      await db.query(`UPDATE ticket_transfers SET status = 'expired' WHERE token = $1 AND status = 'pending'`, [token]);
+      status = 'expired';
+    }
 
     // Fetch event info for display
     const ticketResult = await db.query(
@@ -399,8 +477,7 @@ const previewTransfer = async (req, res, next) => {
       success: true,
       data: {
         status,
-        from_email,
-        to_email,
+        expires_at: expiresAt,
         event_name: ticket?.event_name,
         event_date: ticket?.start_date,
         event_location: ticket?.location,

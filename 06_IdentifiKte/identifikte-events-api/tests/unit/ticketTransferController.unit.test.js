@@ -39,8 +39,15 @@ const makeClient = ({ finalUpdateFails = false, transferStatus = 'pending' } = {
             checked_in: false,
             payment_status: 'paid',
             event_id: 'event-1',
+            qr_code: 'idk:v1:event-1:ticket-1:placeholder',
+            qr_generation: 1,
           }],
         };
+      }
+      if (text.includes('SELECT settings FROM events')) return { rows: [{ settings: { qr_secret: 'test-secret' } }] };
+      if (text.includes('UPDATE registrations_base')) {
+        if (finalUpdateFails) return Promise.reject(new Error('registration update failed'));
+        return { rowCount: 1, rows: [{ id: 'ticket-1', qr_generation: 2 }] };
       }
       if (text.includes('LOWER(email) = $2')) return { rows: [] };
       if (text.includes('FROM attendees')) return { rows: [{ id: 'attendee-1' }] };

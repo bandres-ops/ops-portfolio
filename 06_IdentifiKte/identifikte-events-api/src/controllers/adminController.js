@@ -380,8 +380,8 @@ const scanRegistration = async (req, res, next) => {
     }
 
     // Require cryptographic verification for all QR codes
-    if (!normalizedCode.startsWith('idk:v1:')) {
-      throw new AppError('Formato de QR no válido o obsoleto. Se requiere código seguro (v1).', 400, 'INVALID_QR_FORMAT');
+    if (!normalizedCode.startsWith('idk:v1:') && !normalizedCode.startsWith('idk:v2:')) {
+      throw new AppError('Formato de QR no válido o obsoleto.', 400, 'INVALID_QR_FORMAT');
     }
 
     const eventResult = await db.pool.query(`
@@ -423,6 +423,7 @@ const scanRegistration = async (req, res, next) => {
           updated_at = NOW()
       WHERE event_id = $1
         AND id = $2
+        AND qr_code = $3
         AND payment_status = 'paid'
         AND checked_in = FALSE
       RETURNING id, full_name, email, ticket_type, ticket_price, payment_status, checked_in, checked_in_at, additional_data
@@ -431,7 +432,7 @@ const scanRegistration = async (req, res, next) => {
     const registration = await db.withTransaction(async (client) => {
       const updateResult = await client.query(
         updateQuery,
-        [eventId, targetRegistrationId]
+        [eventId, targetRegistrationId, normalizedCode]
       );
 
       if (updateResult.rows.length === 0) return null;
@@ -488,7 +489,7 @@ const scanRegistration = async (req, res, next) => {
     }
 
     // 2. Si no se actualizó, averiguamos por qué (Fallbacks lentos pero poco frecuentes)
-      const getQuery = `SELECT id, full_name, email, ticket_type, ticket_price, payment_status, checked_in, checked_in_at, additional_data FROM registrations WHERE event_id = $1 AND id = $2`;
+      const getQuery = `SELECT id, full_name, email, ticket_type, ticket_price, payment_status, checked_in, checked_in_at, additional_data, qr_code FROM registrations WHERE event_id = $1 AND id = $2`;
         
       const checkResult = await db.pool.query(
         getQuery,
@@ -505,6 +506,13 @@ const scanRegistration = async (req, res, next) => {
           message: 'QR invalido o no reconocido',
           code: normalizedCode,
         },
+      });
+    }
+
+    if (existingRegistration.qr_code !== normalizedCode) {
+      return res.json({
+        success: true,
+        data: { status: 'invalid', message: 'El QR ya no es válido; solicita el código vigente.', code: normalizedCode },
       });
     }
 

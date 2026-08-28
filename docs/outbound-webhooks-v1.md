@@ -10,7 +10,7 @@ Los endpoints viven en `webhook_endpoints` y sus suscripciones en `webhook_endpo
 
 ## Eventos V1 disponibles
 
-Solo se publican hechos que ya tienen una fuente operacional canónica: `incident.created`, `incident.resolved`, `checkpoint.reached` (staff) y `vehicle.offline`. Los eventos de pagos, registros, transferencias y umbrales de capacidad quedan fuera del registro activo hasta que exista un hecho de dominio durable inequívoco.
+Solo se publican hechos que ya tienen una fuente operacional canónica: `incident.created`, `incident.resolved`, `checkpoint.reached` (staff), `vehicle.offline` y `ticket.transferred`. Los eventos de pagos, registros y umbrales de capacidad quedan fuera del registro activo hasta que exista un hecho de dominio durable inequívoco.
 
 El envelope es versionado y los adaptadores publican únicamente identificadores y estado operacional necesario. Nunca se envían filas crudas, credenciales, URLs firmadas, evidencia, coordenadas GPS ni PII innecesaria.
 

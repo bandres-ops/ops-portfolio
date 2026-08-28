@@ -6,6 +6,7 @@ const { hasFeature } = require('./billing/featureEntitlementService');
 const recipientResolver = require('./postEventReportRecipientResolver');
 const { buildEmail, TEMPLATE_VERSION } = require('./postEventReportEmailTemplate');
 const { AppError } = require('../middleware/errorHandler');
+const { getAutoWorkflowEligibility } = require('./postEventReportEligibilityService');
 
 const MAX_ATTEMPTS = Math.max(1, Number(process.env.POST_EVENT_REPORT_DELIVERY_MAX_ATTEMPTS) || 5);
 const RETRY_BASE_MS = Math.max(1_000, Number(process.env.POST_EVENT_REPORT_DELIVERY_RETRY_BASE_MS) || 60_000);
@@ -110,7 +111,15 @@ const nextVersion = async (client, workflowId, snapshotId) => {
 };
 
 const ensureReadyDeliveries = async ({ limit = 25 } = {}) => db.withGlobalTransaction({ actor: { type: 'worker', name: 'post-event-report-delivery' }, reason: 'ensure-post-event-report-deliveries' }, async (client) => {
-  const result = await client.query(`SELECT w.*, s.id AS snapshot_id, s.event_name_snapshot AS snapshot_event_name, s.event_name_snapshot, s.organization_name_snapshot, s.timezone_snapshot, s.currency_snapshot, s.branding_snapshot, s.report_data FROM post_event_report_workflows w JOIN post_event_report_snapshots s ON s.id = w.report_snapshot_id AND s.organization_id = w.organization_id AND s.event_id = w.event_id WHERE w.status = 'READY_TO_SEND' AND w.delivery_id IS NULL AND s.status = 'FINALIZED' ORDER BY w.ready_at ASC NULLS LAST LIMIT $1 FOR UPDATE OF w SKIP LOCKED`, [limit]);
+  const result = await client.query(`SELECT w.*, s.id AS snapshot_id, s.event_name_snapshot AS snapshot_event_name, s.event_name_snapshot, s.organization_name_snapshot, s.timezone_snapshot, s.currency_snapshot, s.branding_snapshot, s.report_data
+    FROM post_event_report_workflows w
+    JOIN post_event_report_snapshots s ON s.id = w.report_snapshot_id AND s.organization_id = w.organization_id AND s.event_id = w.event_id
+    JOIN events_base e ON e.id = w.event_id AND e.organization_id = w.organization_id AND e.deleted_at IS NULL
+    JOIN system_feature_activation activation ON activation.feature_key = 'POST_EVENT_REPORT_AUTO_WORKFLOW'
+   WHERE w.status = 'READY_TO_SEND' AND w.delivery_id IS NULL AND s.status = 'FINALIZED'
+     AND e.status IN ('finished', 'completed')
+     AND COALESCE(e.end_date, e.updated_at, e.created_at) >= activation.activated_at
+   ORDER BY w.ready_at ASC NULLS LAST LIMIT $1 FOR UPDATE OF w SKIP LOCKED`, [limit]);
   const created = [];
   for (const workflow of result.rows) {
     const snapshot = { id: workflow.report_snapshot_id, eventId: workflow.event_id, event: { name: workflow.snapshot_event_name, timezone: workflow.timezone_snapshot, currency: workflow.currency_snapshot }, organizationName: workflow.organization_name_snapshot, branding: workflow.branding_snapshot || {}, report: workflow.report_data };
@@ -133,10 +142,12 @@ const sendRecipient = async ({ organizationId, deliveryId, recipientId, job }) =
     const row = await loadRecipientJob(client, { organizationId, deliveryId, recipientId });
     if (!row || ['SENT', 'DEAD'].includes(row.recipient_status)) return null;
     const organization = await client.query('SELECT status FROM organizations WHERE id = $1 LIMIT 1', [organizationId]);
+    const eligibility = await getAutoWorkflowEligibility({ client, organizationId, eventId: row.event_id });
     const reportStillEntitled = await hasFeature(organizationId, row.event_id, 'ADVANCED_ANALYTICS', client);
-    if ((organization.rows[0]?.status && organization.rows[0].status !== 'active') || !reportStillEntitled) {
-      await client.query(`UPDATE post_event_report_delivery_recipients SET status='DEAD', last_error_code='REPORT_DELIVERY_NOT_AVAILABLE', next_attempt_at=NULL WHERE organization_id=$1 AND delivery_id=$2 AND id=$3`, [organizationId, deliveryId, recipientId]);
-      await client.query(`UPDATE post_event_report_deliveries SET status='CANCELLED', last_error_code='REPORT_DELIVERY_NOT_AVAILABLE', last_error_at=NOW(), failed_at=COALESCE(failed_at,NOW()) WHERE organization_id=$1 AND id=$2`, [organizationId, deliveryId]);
+    if (!eligibility.eligible || (organization.rows[0]?.status && organization.rows[0].status !== 'active') || !reportStillEntitled) {
+      const reason = eligibility.eligible ? 'REPORT_DELIVERY_NOT_AVAILABLE' : eligibility.reason;
+      await client.query(`UPDATE post_event_report_delivery_recipients SET status='DEAD', last_error_code=$4, next_attempt_at=NULL WHERE organization_id=$1 AND delivery_id=$2 AND id=$3`, [organizationId, deliveryId, recipientId, reason]);
+      await client.query(`UPDATE post_event_report_deliveries SET status='CANCELLED', last_error_code=$3, last_error_at=NOW(), failed_at=COALESCE(failed_at,NOW()) WHERE organization_id=$1 AND id=$2`, [organizationId, deliveryId, reason]);
       return null;
     }
     const attempt = Number(job?.attempts || row.recipient_attempt_count || 0);

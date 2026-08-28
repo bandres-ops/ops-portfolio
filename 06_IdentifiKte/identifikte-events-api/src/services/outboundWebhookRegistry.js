@@ -5,6 +5,7 @@ const WEBHOOK_EVENT_TYPES = Object.freeze({
   INCIDENT_RESOLVED: 'incident.resolved',
   CHECKPOINT_REACHED: 'checkpoint.reached',
   VEHICLE_OFFLINE: 'vehicle.offline',
+  TICKET_TRANSFERRED: 'ticket.transferred',
 });
 
 const REGISTRY = Object.freeze([
@@ -12,6 +13,7 @@ const REGISTRY = Object.freeze([
   { type: WEBHOOK_EVENT_TYPES.INCIDENT_RESOLVED, label: 'Incidente resuelto', description: 'Se resolvió un incidente operativo.', sourceType: 'INCIDENT_RESOLVED' },
   { type: WEBHOOK_EVENT_TYPES.CHECKPOINT_REACHED, label: 'Checkpoint alcanzado', description: 'Un miembro del staff alcanzó un checkpoint.', sourceType: 'CHECKPOINT_REACHED' },
   { type: WEBHOOK_EVENT_TYPES.VEHICLE_OFFLINE, label: 'Vehículo sin señal', description: 'Un vehículo dejó de reportar ubicación.', sourceType: 'VEHICLE_OFFLINE' },
+  { type: WEBHOOK_EVENT_TYPES.TICKET_TRANSFERRED, label: 'Entrada transferida', description: 'Se completó una transferencia de entrada.', sourceType: 'TICKET_TRANSFERRED' },
 ]);
 
 const registryByType = new Map(REGISTRY.map((entry) => [entry.type, entry]));
@@ -44,6 +46,13 @@ const serializeOperationalEvent = (event) => {
     Object.assign(data, { checkpoint_id: event.checkpoint_id, staff_id: event.actor_staff_id });
   } else if (event.type === 'VEHICLE_OFFLINE') {
     Object.assign(data, { vehicle_id: event.source_entity_id, offline_since: safeValue(metadata.offlineSince || metadata.offline_since) });
+  } else if (event.type === 'TICKET_TRANSFERRED') {
+    Object.assign(data, {
+      registration_id: event.source_entity_id,
+      transfer_id: safeValue(metadata.transferId || metadata.transfer_id),
+      from_holder: safeValue(metadata.fromHolder || metadata.from_holder),
+      to_holder: safeValue(metadata.toHolder || metadata.to_holder),
+    });
   }
   return { id: event.id, type: entry.type, version: '1', created_at: event.occurred_at, organization_id: event.organization_id, data };
 };

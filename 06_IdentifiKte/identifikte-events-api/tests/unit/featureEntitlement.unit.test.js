@@ -101,7 +101,7 @@ describe('Feature entitlements', () => {
       'GPS_TRACKING', 'OPERATION_GROUPS', 'VEHICLE_TRACKING', 'CHECKPOINTS',
       'LIVE_OPERATIONS', 'ADVANCED_ANALYTICS', 'ADVANCED_EXPORTS',
       'ADVANCED_BRANDING', 'AUTOMATIONS', 'WHITE_LABEL', 'CUSTOM_INTEGRATIONS',
-      'ADVANCED_AUTOMATIONS',
+      'ADVANCED_AUTOMATIONS', 'TICKET_TRANSFERS',
     ];
     const standard = {
       allows_ticket_sales: true, allows_qr: true, allows_scanner: true,
@@ -113,6 +113,7 @@ describe('Feature entitlements', () => {
       allows_advanced_exports: false, allows_advanced_branding: false,
       allows_automations: false, allows_white_label: false, allows_custom_integrations: false,
       allows_advanced_automations: false,
+      allows_ticket_transfers: true,
     };
     const pro = {
       ...standard,
@@ -126,7 +127,7 @@ describe('Feature entitlements', () => {
     const enterprise = { ...pro, allows_vehicle_tracking: true, allows_advanced_automations: true, allows_white_label: true, allows_custom_integrations: true };
 
     const expectedStandard = Object.fromEntries(featureCodes.map((code) => [code,
-      ['FORMS'].includes(code) ? true : false]));
+      ['FORMS', 'TICKET_TRANSFERS'].includes(code) ? true : false]));
     const expectedPro = Object.fromEntries(featureCodes.map((code) => [code,
       !['WHITE_LABEL', 'CUSTOM_INTEGRATIONS', 'VEHICLE_TRACKING', 'ADVANCED_AUTOMATIONS'].includes(code)]));
     const expectedEnterprise = Object.fromEntries(featureCodes.map((code) => [code, true]));
@@ -141,6 +142,11 @@ describe('Feature entitlements', () => {
   it('keeps advanced automation conditions Enterprise-only', () => {
     expect(hasFeatureFromLimits({ allows_advanced_automations: false }, 'ADVANCED_AUTOMATIONS')).toBe(false);
     expect(hasFeatureFromLimits({ allows_advanced_automations: true }, 'ADVANCED_AUTOMATIONS')).toBe(true);
+  });
+
+  it('keeps Ticket Transfers enabled for every commercial plan', () => {
+    expect(hasFeatureFromLimits({ allows_ticket_transfers: true }, 'TICKET_TRANSFERS')).toBe(true);
+    expect(hasFeatureFromLimits({ allows_ticket_transfers: false }, 'TICKET_TRANSFERS')).toBe(false);
   });
 
   it('allows an Enterprise override to disable a canonical feature explicitly', () => {

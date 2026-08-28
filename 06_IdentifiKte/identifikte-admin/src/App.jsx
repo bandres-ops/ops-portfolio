@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation, useNavigate } from 'react-router-dom';
 import { lazy, Suspense } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SessionTimeout } from './components/layout/SessionTimeout';
@@ -154,6 +154,9 @@ function EventRouteFallback() {
 
 function AppRoutes() {
   const { loading } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const backgroundLocation = location.state?.backgroundLocation;
 
   if (loading) {
     return <LoadingScreen />;
@@ -162,7 +165,7 @@ function AppRoutes() {
   return (
     <Suspense fallback={<PageLoader text="Cargando vista..." />}>
       <TermsAcceptanceModal />
-      <Routes>
+      <Routes location={backgroundLocation || location}>
         <Route path="/public/event/:slug" element={<PublicEventPage />} />
 
         <Route path="/login" element={<LoginRoute />} />
@@ -361,6 +364,18 @@ function AppRoutes() {
 
         <Route path="*" element={<EventRouteFallback />} />
       </Routes>
+      {backgroundLocation && (
+        <Routes>
+          <Route
+            path="/profile/security"
+            element={(
+              <ProtectedRoute scope={['superadmin', 'admin', 'saas_owner', 'owner', 'staff']}>
+                <SecurityProfilePage onClose={() => navigate(-1)} />
+              </ProtectedRoute>
+            )}
+          />
+        </Routes>
+      )}
     </Suspense>
   );
 }

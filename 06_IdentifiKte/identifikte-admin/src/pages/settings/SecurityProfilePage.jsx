@@ -7,10 +7,11 @@ import { Shield, KeyRound, AlertTriangle, Loader2, CheckCircle2, Lock, Mail, Inf
 import { useNavigate } from 'react-router-dom';
 import { getLandingRoute } from '../../utils/access';
 
-export default function SecurityProfilePage() {
+export default function SecurityProfilePage({ onClose }) {
   const { user } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
+  const closeSecurity = onClose || (() => navigate(getLandingRoute(user)));
   const [loading, setLoading] = useState(false);
   
   const [mfaEnabled, setMfaEnabled] = useState(user?.mfa_enabled || false);
@@ -109,7 +110,7 @@ export default function SecurityProfilePage() {
         <div className="flex shrink-0 items-center justify-between border-b border-border bg-surface/80 p-3 sm:p-4">
           <div className="flex items-center gap-4">
             <button
-              onClick={() => navigate(getLandingRoute(user))}
+              onClick={closeSecurity}
               className="p-2 rounded-lg bg-background border border-border hover:bg-surface-hover text-text-secondary hover:text-text-primary transition-colors flex items-center gap-2"
             >
               <ArrowLeft size={18} />
@@ -119,7 +120,7 @@ export default function SecurityProfilePage() {
           <div className="flex items-center gap-3">
             <img src="/identifikte-logo-blanco.svg" alt="IdentifiKTe" className="hidden h-5 opacity-70 sm:block" />
             <button
-              onClick={() => navigate(getLandingRoute(user))}
+              onClick={closeSecurity}
               className="rounded-lg p-2 text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
               aria-label="Cerrar seguridad de la cuenta"
             >

@@ -1,4 +1,4 @@
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useMemo, useState, useEffect } from 'react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -137,6 +137,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isGuideOpen, setIsGuideOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (user?.accessScope === 'admin') {
@@ -319,6 +320,10 @@ export const Sidebar = ({ eventId, className = '' }) => {
         <div className={`p-2 mt-auto border-t border-white/[0.06] ${isCollapsed ? 'flex justify-center' : ''}`}>
           <NavLink
             to="/profile/security"
+            onClick={(event) => {
+              event.preventDefault();
+              navigate('/profile/security', { state: { backgroundLocation: location } });
+            }}
             title={isCollapsed ? "Seguridad de la cuenta" : undefined}
             className={({ isActive }) =>
               `flex items-center gap-3 rounded-lg text-[13px] font-medium transition-colors duration-150 ${

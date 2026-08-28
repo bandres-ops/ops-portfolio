@@ -16,12 +16,15 @@ describe('incident service', () => {
   it('creates an incident, operational event and one idempotent alert', async () => {
     const query = vi.fn()
       .mockResolvedValueOnce({ rows: [{ id: 'event-1', name: 'Evento', status: 'active' }] })
-      .mockResolvedValueOnce({ rows: [{ id: 'staff-1', full_name: 'Staff A' }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'staff-1', user_id: 'user-staff-1', full_name: 'Staff A' }] })
       .mockResolvedValueOnce({ rows: [{ id: 'incident-1' }] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [{ id: 'incident-1', type: 'MEDICAL', severity: 'CRITICAL', title: 'Asistencia', status: 'OPEN' }] })
-      .mockResolvedValueOnce({ rows: [] });
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ id: 'incident-1', type: 'MEDICAL', severity: 'CRITICAL', title: 'Asistencia', status: 'OPEN', assigned_staff_id: 'staff-1', assignment_version: 1 }] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ id: 'staff-1', user_id: 'user-staff-1' }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'notification-1', type: 'INCIDENT_ASSIGNED', event_id: 'event-1', entity_id: 'incident-1', title: 'Nuevo incidente asignado', message: 'Asistencia · Severidad critical', created_at: new Date(), read_at: null }] });
     vi.spyOn(db, 'withTenantTransaction').mockImplementation(async (_org, callback) => callback({ query }));
 
     const incident = await createIncident({

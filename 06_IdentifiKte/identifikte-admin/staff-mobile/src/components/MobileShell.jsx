@@ -1,16 +1,18 @@
 import { NavLink, useNavigate } from 'react-router-dom';
-import { LogOut, QrCode, Search, Map, Battery, BatteryCharging, Wifi, WifiOff, Navigation, History, SignalHigh, AlertTriangle } from 'lucide-react';
+import { LogOut, QrCode, Search, Map, Battery, BatteryCharging, Wifi, WifiOff, Navigation, History, SignalHigh, AlertTriangle, Bell } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLocationReporter } from '../context/LocationContext';
 import { useTelemetry } from '../hooks/useTelemetry';
 import logo from '../assets/logo.svg';
 import { hasEffectivePermission } from '../services/permissions';
+import { useNotifications } from '../context/NotificationContext';
 
 export function MobileShell({ eventName, children, eventId }) {
   const { user, logout } = useAuth();
   const location = useLocationReporter();
   const navigate = useNavigate();
   const { isOnline, batteryLevel, isCharging, gpsStatus } = useTelemetry();
+  const { unreadCount } = useNotifications() || {};
 
   const handleLogout = async () => {
     await logout();
@@ -52,9 +54,12 @@ export function MobileShell({ eventName, children, eventId }) {
           </div>
         </div>
 
-        <div className={`status-pill ${location?.connected ? 'online' : 'offline'}`}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <button type="button" className="notification-bell-mobile" onClick={() => navigate('/notifications')} aria-label={`Notificaciones${unreadCount ? `, ${unreadCount} sin leer` : ''}`}><Bell size={19} />{unreadCount > 0 && <span>{unreadCount > 9 ? '9+' : unreadCount}</span>}</button>
+          <div className={`status-pill ${location?.connected ? 'online' : 'offline'}`}>
           <SignalHigh size={13} />
           {location?.connected ? 'En linea' : 'Desconectado'}
+          </div>
         </div>
       </header>
 

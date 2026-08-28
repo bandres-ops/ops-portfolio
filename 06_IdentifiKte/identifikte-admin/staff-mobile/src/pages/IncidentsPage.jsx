@@ -83,7 +83,7 @@ function IncidentDetail({ incident, onBack }) {
 }
 
 export default function IncidentsPage() {
-  const { eventId } = useParams();
+  const { eventId, incidentId } = useParams();
   const { user } = useAuth();
   const canView = hasEffectivePermission(user?.permissions, 'incident.view');
   const canCreate = hasEffectivePermission(user?.permissions, 'incident.create');
@@ -108,6 +108,10 @@ export default function IncidentsPage() {
   }, [canView, eventId]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!incidentId || !canView) return;
+    void openDetail({ id: incidentId });
+  }, [incidentId, canView]);
   useEffect(() => { api.get(`/api/events/${eventId}/stats`).then((response) => setEventName(response.data.data?.event_name || 'Evento')).catch(() => {}); }, [eventId]);
 
   const handleCreated = (incident) => {

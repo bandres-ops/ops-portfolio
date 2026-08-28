@@ -13,6 +13,13 @@ const emitIncidentUpdate = (req, eventId, incident, type) => {
   });
 };
 
+const emitAssignmentNotification = (req, incident) => {
+  const assignment = incident.assignmentNotification;
+  if (assignment) req.app.get('io')?.to(`staff:${assignment.staffId}`).emit('notification.created', assignment.notification);
+};
+
+const publicIncident = ({ assignmentNotification, ...incident }) => incident;
+
 const getIncidents = async (req, res, next) => {
   try {
     const data = await listIncidents({ organizationId: organizationIdFor(req), eventId: req.params.eventId, actorScope: req.eventAccess?.scope, actorId: req.user.id, actorStaffId: req.eventAccess?.staffId, permissions: req.eventAccess?.permissions, filters: req.query });
@@ -31,7 +38,8 @@ const postIncident = async (req, res, next) => {
   try {
     const incident = await createIncident({ organizationId: organizationIdFor(req), eventId: req.params.eventId, actorId: req.user.id, actorScope: req.eventAccess?.scope, actorStaffId: req.eventAccess?.staffId, permissions: req.eventAccess?.permissions, idempotencyKey: req.get('Idempotency-Key'), input: req.body || {} });
     emitIncidentUpdate(req, req.params.eventId, incident, 'created');
-    res.status(201).json({ success: true, data: { incident } });
+    emitAssignmentNotification(req, incident);
+    res.status(201).json({ success: true, data: { incident: publicIncident(incident) } });
   } catch (error) { next(error); }
 };
 
@@ -44,7 +52,8 @@ const patchIncident = async (req, res, next) => {
     if (!Object.keys(input).length) throw new AppError('No hay cambios para aplicar.', 400, 'INVALID_INCIDENT_UPDATE');
     const incident = await updateIncident({ organizationId: organizationIdFor(req), eventId: req.params.eventId, incidentId: req.params.incidentId, actorId: req.user.id, actorScope: req.eventAccess?.scope, actorStaffId: req.eventAccess?.staffId, permissions: req.eventAccess?.permissions, input });
     emitIncidentUpdate(req, req.params.eventId, incident, input.status ? 'status_changed' : 'updated');
-    res.json({ success: true, data: { incident } });
+    emitAssignmentNotification(req, incident);
+    res.json({ success: true, data: { incident: publicIncident(incident) } });
   } catch (error) { next(error); }
 };
 

@@ -3,6 +3,7 @@ import { lazy, Suspense } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import { LocationProvider } from './context/LocationContext';
+import { NotificationProvider } from './context/NotificationContext';
 
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
@@ -13,6 +14,7 @@ const StaffMapPage = lazy(() => import('./pages/StaffMapPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const IncidentsPage = lazy(() => import('./pages/IncidentsPage'));
+const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -90,6 +92,8 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         />
+        <Route path="/event/:eventId/incidents/:incidentId" element={<ProtectedRoute><IncidentsPage /></ProtectedRoute>} />
+        <Route path="/notifications" element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>} />
         <Route
           path="/profile"
           element={
@@ -122,7 +126,9 @@ export default function App() {
       <AuthProvider>
         <ToastProvider>
           <LocationProvider>
-            <AppRoutes />
+            <NotificationProvider>
+              <AppRoutes />
+            </NotificationProvider>
           </LocationProvider>
         </ToastProvider>
       </AuthProvider>

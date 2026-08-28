@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
 const { hasPermission } = require('../middleware/auth');
+const { createIncidentAssignmentNotification } = require('./internalNotificationService');
 
 const INCIDENT_TYPES = Object.freeze(['MEDICAL', 'SECURITY', 'LOGISTICS', 'LOST_PERSON', 'VEHICLE', 'INFRASTRUCTURE', 'OTHER']);
 const INCIDENT_SEVERITIES = Object.freeze(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']);
@@ -141,9 +142,11 @@ const createIncident = async ({ organizationId, eventId, actorId, permissions, i
   const incidentId = inserted.rows[0].id;
   await writeOperationalEvent(client, { organizationId, eventId, incidentId, type: 'INCIDENT_CREATED', actorId, metadata: { incidentType: type, severity, ...(automationContext ? { origin: automationContext.origin, automationExecutionId: automationContext.automationExecutionId, actionId: automationContext.actionId, correlationId: automationContext.correlationId, causationId: automationContext.causationId, rootOccurrenceId: automationContext.rootOccurrenceId, automationDepth: automationContext.automationDepth } : {}) } });
   if (input.assignedStaffId) await writeOperationalEvent(client, { organizationId, eventId, incidentId, type: 'INCIDENT_ASSIGNED', actorId, metadata: { assignedStaffId: input.assignedStaffId } });
+  if (input.assignedStaffId) await client.query('UPDATE incidents SET assignment_version = 1 WHERE id = $1 AND organization_id = $2 AND event_id = $3', [incidentId, organizationId, eventId]);
   const incident = await getIncidentRow(client, organizationId, eventId, incidentId);
   await createIncidentAlert(client, { organizationId, eventId, incident });
-  return incident;
+  const assignmentNotification = await createIncidentAssignmentNotification(client, { organizationId, eventId, incident });
+  return { ...incident, assignmentNotification };
 });
 
 const listIncidents = async ({ organizationId, eventId, actorScope, actorId, actorStaffId, permissions, filters = {} }) => db.withTenantTransaction(organizationId, async (client) => {
@@ -226,9 +229,11 @@ const updateIncident = async ({ organizationId, eventId, incidentId, actorId, ac
   if (nextStatus === 'RESOLVED' && current.status !== 'RESOLVED') resolutionNotes = cleanText(input.resolutionNotes, 2000, 'La nota de resolución', true);
   if (nextStatus === 'CANCELLED' && current.status !== 'CANCELLED') cancelReason = cleanText(input.cancelReason, 500, 'El motivo de cancelación');
 
+  const assignmentChanged = hasAssignment && assignedStaffId !== current.assigned_staff_id;
   await client.query(`
     UPDATE incidents
        SET assigned_staff_id = $1,
+           assignment_version = CASE WHEN $9 THEN assignment_version + 1 ELSE assignment_version END,
            status = $2,
            severity = $5,
            resolved_at = CASE WHEN $2 = 'RESOLVED' THEN COALESCE(resolved_at, NOW()) ELSE resolved_at END,
@@ -236,8 +241,8 @@ const updateIncident = async ({ organizationId, eventId, incidentId, actorId, ac
            resolution_notes = $3,
            cancel_reason = $4,
            updated_at = NOW()
-     WHERE id = $6 AND organization_id = $7 AND event_id = $8`, [assignedStaffId, nextStatus, resolutionNotes, cancelReason, nextSeverity, incidentId, organizationId, eventId]);
-  if (hasAssignment && assignedStaffId !== current.assigned_staff_id) await writeOperationalEvent(client, { organizationId, eventId, incidentId, type: 'INCIDENT_ASSIGNED', actorId, metadata: { assignedStaffId } });
+     WHERE id = $6 AND organization_id = $7 AND event_id = $8`, [assignedStaffId, nextStatus, resolutionNotes, cancelReason, nextSeverity, incidentId, organizationId, eventId, assignmentChanged]);
+  if (assignmentChanged && assignedStaffId) await writeOperationalEvent(client, { organizationId, eventId, incidentId, type: 'INCIDENT_ASSIGNED', actorId, metadata: { assignedStaffId } });
   if (hasStatus && nextStatus !== current.status) {
     const eventType = nextStatus === 'RESOLVED'
       ? 'INCIDENT_RESOLVED'
@@ -248,7 +253,11 @@ const updateIncident = async ({ organizationId, eventId, incidentId, actorId, ac
     if (nextStatus === 'RESOLVED') await client.query(`UPDATE internal_alerts SET status = 'RESOLVED', resolved_at = COALESCE(resolved_at, NOW()) WHERE organization_id = $1 AND event_id = $2 AND source_type = 'incident' AND source_id = $3 AND status IN ('OPEN', 'ACKNOWLEDGED')`, [organizationId, eventId, incidentId]);
   }
   if (hasSeverity && nextSeverity !== current.severity) await writeOperationalEvent(client, { organizationId, eventId, incidentId, type: 'INCIDENT_SEVERITY_CHANGED', actorId, metadata: { oldSeverity: current.severity, newSeverity: nextSeverity } });
-  return getIncidentRow(client, organizationId, eventId, incidentId);
+  const incident = await getIncidentRow(client, organizationId, eventId, incidentId);
+  const assignmentNotification = assignmentChanged && assignedStaffId
+    ? await createIncidentAssignmentNotification(client, { organizationId, eventId, incident })
+    : null;
+  return { ...incident, assignmentNotification };
 });
 
 module.exports = { INCIDENT_TYPES, INCIDENT_SEVERITIES, INCIDENT_STATUSES, VALID_TRANSITIONS, INCIDENT_PERMISSIONS, createIncident, listIncidents, getIncident, updateIncident };

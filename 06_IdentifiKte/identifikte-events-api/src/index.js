@@ -197,7 +197,19 @@ io.on('connection', (socket) => {
       }),
   };
 
-  runWithTenantContext(context, () => {
+  runWithTenantContext(context, async () => {
+    if (user.role === 'staff') {
+      const staffResult = await db.query(
+        `SELECT id FROM staff WHERE user_id = $1 AND organization_id = $2 AND status = 'active' ORDER BY created_at DESC LIMIT 1`,
+        [user.id, user.organizationId]
+      );
+      if (!staffResult.rows[0]) {
+        socket.disconnect(true);
+        return;
+      }
+      socket.data.staffId = staffResult.rows[0].id;
+      socket.join(`staff:${socket.data.staffId}`);
+    }
     if (requestedEventId) {
       resolveEventAccess(user, requestedEventId)
         .then((access) => {

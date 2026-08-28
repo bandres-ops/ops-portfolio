@@ -1,11 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const {
   createVerificationChallenge,
   normalizeCustomDomain,
   verificationRecordFor,
   verifyDnsChallenge,
+  evaluateCustomDomainServing,
 } = require('../../src/services/customDomainService');
+const featureEntitlementService = require('../../src/services/billing/featureEntitlementService');
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('custom domain verification', () => {
   it('normalizes public hostnames and rejects URL/IP/internal forms', () => {
@@ -56,5 +60,35 @@ describe('custom domain verification', () => {
     });
 
     expect(result).toMatchObject({ verified: false, reason: 'dns_unavailable' });
+  });
+
+  it('requires technical activation, verification and current WHITE_LABEL entitlement', async () => {
+    const domainRecord = {
+      id: 'org-enterprise',
+      custom_domain: 'events.example.com',
+      custom_domain_status: 'ACTIVE',
+      custom_domain_verified_at: '2026-08-28T12:00:00.000Z',
+      status: 'active',
+      deleted_at: null,
+    };
+    vi.spyOn(featureEntitlementService, 'hasFeature').mockResolvedValue(true);
+
+    await expect(evaluateCustomDomainServing({ domainRecord })).resolves.toMatchObject({
+      allowed: true,
+      organizationId: 'org-enterprise',
+    });
+    expect(featureEntitlementService.hasFeature).toHaveBeenCalledWith(
+      'org-enterprise', null, 'WHITE_LABEL', expect.anything()
+    );
+  });
+
+  it('denies a technically active domain when WHITE_LABEL is false', async () => {
+    vi.spyOn(featureEntitlementService, 'hasFeature').mockResolvedValue(false);
+    await expect(evaluateCustomDomainServing({
+      domainRecord: {
+        id: 'org-pro', custom_domain: 'events.example.com', custom_domain_status: 'ACTIVE',
+        custom_domain_verified_at: '2026-08-28T12:00:00.000Z', status: 'active', deleted_at: null,
+      },
+    })).resolves.toMatchObject({ allowed: false, reason: 'WHITE_LABEL_NOT_ENTITLED' });
   });
 });

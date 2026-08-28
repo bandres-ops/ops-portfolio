@@ -3,6 +3,13 @@ import { describe, it, expect, vi } from 'vitest';
 import Wallet from '../Wallet';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
+import { ToastProvider } from '../../context/ToastContext';
+
+const renderWallet = () => render(
+  <ToastProvider>
+    <Wallet />
+  </ToastProvider>
+);
 
 // Mock react-router
 vi.mock('react-router-dom', () => ({
@@ -31,7 +38,7 @@ describe('Wallet Page', () => {
     useAuth.mockReturnValue({ user: { fullName: 'Test Attendee' } });
     api.get.mockResolvedValueOnce({ data: { data: { allPurchases: [] } } });
     
-    render(<Wallet />);
+    renderWallet();
     
     await waitFor(() => {
       expect(screen.getByText('Sin Entradas')).toBeInTheDocument();
@@ -56,12 +63,12 @@ describe('Wallet Page', () => {
       }
     });
 
-    render(<Wallet />);
+    renderWallet();
 
     await waitFor(() => {
       expect(screen.getByText('Test Event 2024')).toBeInTheDocument();
-      // It should render 'PRÓXIMA' since it's paid and not past
-      expect(screen.getByText('PRÓXIMA')).toBeInTheDocument();
+      // Upcoming paid tickets are presented as 'Activo' in the wallet UI.
+      expect(screen.getByText('Activo')).toBeInTheDocument();
     });
   });
 });

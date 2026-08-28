@@ -5,6 +5,8 @@ const net = require('net');
 const db = require('../config/database');
 const { logger } = require('../config/logger');
 const { serializeOperationalEvent } = require('./outboundWebhookRegistry');
+const { hasFeature } = require('./billing/featureEntitlementService');
+const { AppError } = require('../middleware/errorHandler');
 
 const DELIVERY_STATUS = Object.freeze({ PENDING: 'PENDING', DELIVERED: 'DELIVERED', FAILED: 'FAILED', RETRYING: 'RETRYING', DEAD: 'DEAD' });
 const RETRY_DELAYS_MS = Object.freeze([0, 60_000, 5 * 60_000, 15 * 60_000, 60 * 60_000, 6 * 60 * 60_000]);
@@ -17,6 +19,12 @@ const SIGNATURE_HEADER = 'x-identifikte-signature';
 const DELIVERY_HEADER = 'x-identifikte-delivery';
 const TIMESTAMP_HEADER = 'x-identifikte-timestamp';
 const MAX_CLOCK_SKEW_SECONDS = 300;
+
+const EXECUTION_BLOCK_MESSAGES = Object.freeze({
+  ENTITLEMENT_LOST: 'La organización ya no tiene habilitados los webhooks salientes.',
+  ORGANIZATION_INACTIVE: 'La organización no puede ejecutar webhooks salientes en este momento.',
+  ENDPOINT_DISABLED: 'El webhook está desactivado o ya no existe.',
+});
 
 const isPrivateAddress = (address) => {
   const version = net.isIP(address);
@@ -69,6 +77,34 @@ const retryAfterMs = (response) => {
   const value = Number(response?.headers?.['retry-after']);
   if (!Number.isFinite(value) || value < 0) return null;
   return Math.min(value * 1000, RETRY_DELAYS_MS[MAX_ATTEMPTS - 1]);
+};
+
+const getExecutionBlock = async ({ organizationId, endpointId, client = db }) => {
+  const organization = await client.query('SELECT status FROM organizations WHERE id = $1 LIMIT 1', [organizationId]);
+  const organizationStatus = organization.rows[0]?.status;
+  if (!organization.rows[0] || (organizationStatus && String(organizationStatus).toLowerCase() !== 'active')) {
+    return { code: 'ORGANIZATION_INACTIVE', message: EXECUTION_BLOCK_MESSAGES.ORGANIZATION_INACTIVE };
+  }
+
+  if (!(await hasFeature(organizationId, null, 'OUTBOUND_WEBHOOKS', client))) {
+    return { code: 'ENTITLEMENT_LOST', message: EXECUTION_BLOCK_MESSAGES.ENTITLEMENT_LOST };
+  }
+
+  const endpoint = await client.query(
+    'SELECT enabled FROM webhook_endpoints WHERE organization_id = $1 AND id = $2 LIMIT 1',
+    [organizationId, endpointId]
+  );
+  if (!endpoint.rows[0]?.enabled) {
+    return { code: 'ENDPOINT_DISABLED', message: EXECUTION_BLOCK_MESSAGES.ENDPOINT_DISABLED };
+  }
+  return null;
+};
+
+const assertExecutionAllowed = async ({ organizationId, endpointId, client = db }) => {
+  const blocked = await getExecutionBlock({ organizationId, endpointId, client });
+  if (!blocked) return true;
+  const statusCode = blocked.code === 'ENDPOINT_DISABLED' ? 409 : 403;
+  throw new AppError(blocked.message, statusCode, blocked.code);
 };
 
 const createDeliveriesForEvent = async ({ organizationId, webhookEventId, client = db }) => {
@@ -191,6 +227,32 @@ const sendDelivery = async ({ delivery, workerId, httpClient = axios }) => {
   let outcome;
   const body = typeof delivery.payload === 'string' ? delivery.payload : JSON.stringify(delivery.payload);
   const timestamp = Math.floor(Date.now() / 1000);
+
+  const executionBlock = await db.withTenantTransaction(delivery.organization_id, (client) => getExecutionBlock({
+    organizationId: delivery.organization_id,
+    endpointId: delivery.webhook_endpoint_id,
+    client,
+  }));
+  if (executionBlock) {
+    outcome = {
+      delivered: false,
+      retryable: false,
+      errorCode: executionBlock.code,
+      errorSafe: executionBlock.message,
+      httpStatus: null,
+      responseExcerpt: null,
+      latencyMs: Date.now() - started,
+      retryAfterMs: null,
+      outcome: 'BLOCKED',
+    };
+    await db.withTenantTransaction(delivery.organization_id, async (client) => {
+      await finishAttempt({ organizationId: delivery.organization_id, deliveryId: delivery.id, attemptNumber: delivery.attempt_count, result: outcome, client });
+      await finishDelivery({ delivery, workerId, outcome, client });
+    });
+    logger.info({ organizationId: delivery.organization_id, webhookEndpointId: delivery.webhook_endpoint_id, webhookEventId: delivery.webhook_event_id, deliveryId: delivery.id, attemptNumber: delivery.attempt_count, status: 'BLOCKED', reason: executionBlock.code }, 'Outbound webhook delivery blocked before external request');
+    return outcome;
+  }
+
   try {
     const parsedUrl = new URL(delivery.target_url);
     if (parsedUrl.protocol !== 'https:' || isPrivateAddress(parsedUrl.hostname) || ['localhost', 'localhost.localdomain'].includes(parsedUrl.hostname.toLowerCase())) {
@@ -250,12 +312,14 @@ const getDeliveryDetail = async ({ organizationId, endpointId, deliveryId, clien
 };
 
 const requestManualRetry = async ({ organizationId, endpointId, deliveryId, client = db }) => {
+  await assertExecutionAllowed({ organizationId, endpointId, client });
   const result = await client.query(`UPDATE webhook_deliveries SET status = $4, manual_retry_requested = TRUE, next_attempt_at = NOW(), dead_at = NULL, updated_at = NOW() WHERE organization_id = $1 AND webhook_endpoint_id = $2 AND id = $3 AND status IN ($5, $6) RETURNING id`, [organizationId, endpointId, deliveryId, DELIVERY_STATUS.PENDING, DELIVERY_STATUS.DEAD, DELIVERY_STATUS.FAILED]);
   if (!result.rows[0]) return null;
   return result.rows[0];
 };
 
 const createTestDelivery = async ({ organizationId, endpoint, createdBy, client = db }) => {
+  await assertExecutionAllowed({ organizationId, endpointId: endpoint.id, client });
   if (!endpoint.enabled) {
     const error = new Error('El webhook está desactivado.'); error.statusCode = 409; error.code = 'WEBHOOK_DISABLED'; throw error;
   }
@@ -267,4 +331,4 @@ const createTestDelivery = async ({ organizationId, endpoint, createdBy, client 
   return { ...toDeliveryDto(delivery.rows[0]), test: true };
 };
 
-module.exports = { DELIVERY_STATUS, RETRY_DELAYS_MS, MAX_ATTEMPTS, LEASE_MS, REQUEST_TIMEOUT_MS, MAX_CLOCK_SKEW_SECONDS, classifyFailure, safeResponseExcerpt, isPrivateAddress, safeDnsLookup, buildSignature, createDeliveriesForEvent, reconcileOperationalEvents, claimDeliveries, startAttempt, finishAttempt, finishDelivery, sendDelivery, runDeliveryWorker, toDeliveryDto, listDeliveries, getDeliveryDetail, requestManualRetry, createTestDelivery };
+module.exports = { DELIVERY_STATUS, RETRY_DELAYS_MS, MAX_ATTEMPTS, LEASE_MS, REQUEST_TIMEOUT_MS, MAX_CLOCK_SKEW_SECONDS, classifyFailure, safeResponseExcerpt, isPrivateAddress, safeDnsLookup, buildSignature, getExecutionBlock, assertExecutionAllowed, createDeliveriesForEvent, reconcileOperationalEvents, claimDeliveries, startAttempt, finishAttempt, finishDelivery, sendDelivery, runDeliveryWorker, toDeliveryDto, listDeliveries, getDeliveryDetail, requestManualRetry, createTestDelivery };

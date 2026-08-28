@@ -469,9 +469,16 @@ tokens de verificación u object keys privados. Las superficies de ticket/QR
 pueden declarar `noindex, nofollow`; la página pública del evento permanece
 indexable.
 
-La verificación DNS, el estado del dominio y el gating Enterprise siguen siendo
-responsabilidad de la infraestructura existente. Esta integración no crea DNS,
-no envía correos y no altera la resolución de tenant.
+La verificación DNS, el estado técnico del dominio y el gating Enterprise son
+capas independientes. Al recibir una request por un hostname personalizado,
+`domainTenantResolver` vuelve a evaluar `ACTIVE`, `custom_domain_verified_at`,
+el estado de la organización y el entitlement canónico `WHITE_LABEL`; la
+identidad del dominio no se considera autorización comercial y no se cachea
+como tal. Si la evaluación falla o el entitlement ya no existe, el dominio
+responde de forma controlada sin resolver un tenant alternativo. La fila,
+verificación y metadata DNS se conservan para que un re-upgrade pueda reanudar
+el serving sin repetir DNS. Esta integración no crea DNS, no envía correos y no
+altera la resolución de tenant para los hosts canónicos.
 
 ## White Label Enterprise: emails y attribution
 
@@ -613,10 +620,11 @@ los eventos duplicados y los workers concurrentes reutilizan la misma fila.
 
 El worker persistente espera el settlement configurado por Fase 16, consulta
 la readiness de Parte 1, compila mediante el contrato canónico y crea/reutiliza
-el snapshot de Parte 2. El renderer HTML autenticado es el artifact lógico de
-esta implementación, por lo que el workflow queda en `READY_TO_SEND` con
-`artifact_id` nulo. No se envía email, no se agrega una Automation Rule y no se
-recalculan métricas dentro del worker.
+el snapshot de Parte 2. Antes de `READY_TO_SEND`, `postEventReportArtifactService`
+genera una representación HTML server-side desde el snapshot y la persiste en
+el storage privado canónico. El workflow conserva el `artifact_id` exacto; no
+se envía email, no se agrega una Automation Rule y no se recalculan métricas
+dentro del worker.
 
 La recuperación usa `FOR UPDATE SKIP LOCKED`, lease vencible, reintentos con
 backoff y un límite de espera configurable (`POST_EVENT_REPORT_MAX_WAIT_HOURS`).
@@ -635,21 +643,43 @@ una fotografía acotada de destinatarios y cada intento en
 proveedores Resend/SMTP configurados, `email_jobs` y `emailWorker`; no se creó
 otro proveedor ni otra cola.
 
-Los destinatarios se resuelven server-side desde contacto del evento, contacto
-de la organización y, como fallback, owners/admins activos de la organización,
-con deduplicación y máximo diez. No se envía a staff normal. Sin destinatarios
-la entrega queda `BLOCKED_NO_RECIPIENT`. Los reintentos contienen solo IDs,
+Los destinatarios se resuelven server-side en este orden: contacto designado del
+evento, contacto de la organización y, como fallback, el owner activo. Se elige
+un único destinatario canónico; no se envía masivamente a todos los admins ni a
+staff normal. Sin destinatarios la entrega queda `BLOCKED_NO_RECIPIENT` y puede
+reintentarse explícitamente cuando se configure un contacto, sin recomputar el
+reporte. Los reintentos contienen solo IDs,
 usan idempotency keys y no recompilan el reporte. La aceptación del proveedor
 es `SENT`; `DELIVERED` requiere una señal externa confiable que todavía no
 existe.
 
-El correo contiene un resumen agregado y un enlace al informe autenticado del
-admin; no hay URL pública permanente ni PDF adjunto porque Parte 2 solo tiene
-renderer HTML seguro bajo demanda. El envío vuelve a validar organización
-activa y `ADVANCED_ANALYTICS`, y las tablas tienen tenant/RLS. No se emiten
-alertas, incidentes, automations ni eventos de Timeline por cada intento. El
-reenvío manual backend crea una nueva ocurrencia sobre el mismo snapshot y
+El correo contiene un resumen agregado y adjunta el artifact HTML exacto del
+snapshot de la delivery; no hay URL pública permanente ni PDF porque el stack
+no tiene renderer PDF server-side aprobado. Preview y descarga autenticados
+reutilizan el artifact persistido, con `Cache-Control: private, no-store` y CSP
+restrictiva. El envío vuelve a validar organización activa y
+`ADVANCED_ANALYTICS`, y las tablas tienen tenant/RLS. No se emiten alertas,
+incidentes, automations ni eventos de Timeline por cada intento. El reenvío
+manual backend crea una nueva ocurrencia sobre el mismo snapshot y artifact, y
 tiene cooldown. Ver `docs/post-event-report-delivery-spec-v1.md`.
+
+## Fase 17: Post-Event Report private artifact v1
+
+`post_event_report_artifacts` es la metadata durable del artifact renderizado y
+está ligada exactamente a `post_event_report_snapshots` mediante snapshot,
+formato y versión de plantilla. La identidad única impide duplicados; los
+workers concurrentes reutilizan un artifact `GENERATING` reciente y los
+reintentos de fallos antiguos reutilizan su mismo ID y storage key. El artifact
+V1 es HTML (`text/html; charset=utf-8`); PDF queda preparado como formato futuro,
+pero no se simula.
+
+El objeto se guarda a través de `StorageFactory` (R2/S3/local según la
+configuración existente), con una key server-side bajo organización, evento y
+snapshot. No se persiste URL pública: el endpoint autenticado verifica tenant,
+permisos y entitlement antes de servir el stream privado. El renderer recibe
+solamente snapshot finalizado y branding congelado; no consulta datos live,
+registraciones, pagos ni analytics. Se persisten tamaño, SHA-256 y estado, sin
+exponer storage key o metadata interna en DTOs.
 ## Fase 17: Post-Event Report admin UX v1
 
 La Parte 5 consolida el informe final dentro de Reportes, sin duplicar las

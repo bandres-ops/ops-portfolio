@@ -168,4 +168,46 @@ describe('Feature entitlements', () => {
     expect(hasFeatureFromLimits({ allows_checkpoints: false, allows_operational_tools: true }, 'CHECKPOINTS')).toBe(false);
     expect(hasFeatureFromLimits({ allows_vehicle_tracking: false, allows_operational_tools: true }, 'VEHICLE_TRACKING')).toBe(false);
   });
+
+  it('treats null and missing boolean overrides as inherit', () => {
+    expect(hasFeatureFromLimits(mergePlanLimits({ allows_live_operations: true }, { allows_live_operations: null }), 'LIVE_OPERATIONS')).toBe(true);
+    expect(hasFeatureFromLimits(mergePlanLimits({ allows_live_operations: false }, { allows_live_operations: null }), 'LIVE_OPERATIONS')).toBe(false);
+    expect(hasFeatureFromLimits(mergePlanLimits({ allows_live_operations: true }, {}), 'LIVE_OPERATIONS')).toBe(true);
+    expect(hasFeatureFromLimits(mergePlanLimits({ allows_live_operations: false }, {}), 'LIVE_OPERATIONS')).toBe(false);
+  });
+
+  it('preserves explicit boolean decisions across layers', () => {
+    expect(hasFeatureFromLimits(mergePlanLimits({ allows_live_operations: true }, { allows_live_operations: false }, { allows_live_operations: null }), 'LIVE_OPERATIONS')).toBe(false);
+    expect(hasFeatureFromLimits(mergePlanLimits({ allows_live_operations: false }, { allows_live_operations: true }, { allows_live_operations: null }), 'LIVE_OPERATIONS')).toBe(true);
+    expect(hasFeatureFromLimits(mergePlanLimits({ allows_live_operations: true }, { allows_live_operations: null }, { allows_live_operations: false }), 'LIVE_OPERATIONS')).toBe(false);
+    expect(hasFeatureFromLimits(mergePlanLimits({ allows_live_operations: false }, { allows_live_operations: null }, { allows_live_operations: true }), 'LIVE_OPERATIONS')).toBe(true);
+  });
+
+  it('does not coerce malformed feature override values into access', () => {
+    expect(hasFeatureFromLimits({ allows_live_operations: 'true' }, 'LIVE_OPERATIONS')).toBe(false);
+    expect(hasFeatureFromLimits({ allows_live_operations: 1 }, 'LIVE_OPERATIONS')).toBe(false);
+    expect(hasFeatureFromLimits({ allows_gps_tracking: 'true', allows_live_map: true }, 'GPS_TRACKING')).toBe(false);
+  });
+
+  it('keeps null numeric limits on the existing merge path', () => {
+    expect(mergePlanLimits({ max_attendees: 100 }, { max_attendees: null }).max_attendees).toBeNull();
+  });
+
+  it('resolves raw JSON null overrides as inherited values', async () => {
+    db.query.mockResolvedValueOnce({ rows: [{
+      base_limits: { allows_automations: true },
+      subscription_limits: null,
+      event_limits: null,
+      organization_overrides: { allows_automations: null },
+    }] });
+    await expect(hasFeature('org-pro', 'event-1', 'AUTOMATIONS')).resolves.toBe(true);
+  });
+
+  it('requires both analytics and vehicle entitlements for Vehicle Analytics', () => {
+    const access = (limits) => hasFeatureFromLimits(limits, 'OPERATIONAL_ANALYTICS')
+      && hasFeatureFromLimits(limits, 'VEHICLE_TRACKING');
+    expect(access({ allows_advanced_analytics: false, allows_vehicle_tracking: true })).toBe(false);
+    expect(access({ allows_advanced_analytics: true, allows_vehicle_tracking: false })).toBe(false);
+    expect(access({ allows_advanced_analytics: true, allows_vehicle_tracking: true })).toBe(true);
+  });
 });

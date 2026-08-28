@@ -3,6 +3,7 @@ const { logger } = require('../config/logger');
 const contractService = require('./postEventReportContractService');
 const operationalSummaryService = require('./operationalSummaryService');
 const snapshotService = require('./postEventReportSnapshotService');
+const artifactService = require('./postEventReportArtifactService');
 const { hasFeature } = require('./billing/featureEntitlementService');
 const { FEATURE_KEY, canonicalFinishTimestamp, getAutoWorkflowEligibility } = require('./postEventReportEligibilityService');
 
@@ -195,10 +196,15 @@ const processWorkflow = async (workflow, { workerId = 'post-event-report-worker'
     // this worker never performs registration, attendance, or finance SQL.
     const snapshot = await snapshotService.generateSnapshot({ organizationId: workflow.organization_id, eventId: workflow.event_id, actorId: null, force: false });
     if (!snapshot) throw Object.assign(new Error('No se pudo crear el snapshot del informe'), { code: 'POST_EVENT_REPORT_SNAPSHOT_MISSING' });
+    const artifact = await artifactService.ensureArtifact({ organizationId: workflow.organization_id, eventId: workflow.event_id, snapshotId: snapshot.id });
+    if (!artifact || artifact.status !== artifactService.ARTIFACT_STATUS.READY) {
+      throw Object.assign(new Error('El artifact del informe todavía no está listo'), { code: 'REPORT_ARTIFACT_NOT_READY' });
+    }
     const ready = await db.withTenantTransaction(workflow.organization_id, (client) => updateWorkflow(client, workflow, {
       status: 'READY_TO_SEND',
       current_step: 'READY_TO_SEND',
       report_snapshot_id: snapshot.id,
+      artifact_id: artifact.id,
       operational_summary_snapshot_id: snapshot.operationalSummarySnapshotId || null,
       quality_status: snapshot.qualityStatus || null,
       ready_at: new Date(),

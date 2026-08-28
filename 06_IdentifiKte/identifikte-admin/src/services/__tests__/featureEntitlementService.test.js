@@ -2,6 +2,61 @@ import { describe, expect, it } from 'vitest';
 import { FEATURE_CODES, hasFeatureFromLimits } from '../featureEntitlementService';
 
 describe('feature entitlements', () => {
+  it('keeps the frontend registry aligned with the canonical backend feature keys', () => {
+    expect(Object.values(FEATURE_CODES).sort()).toEqual([
+      'ADVANCED_ANALYTICS',
+      'ADVANCED_AUTOMATIONS',
+      'ADVANCED_BRANDING',
+      'ADVANCED_EXPORTS',
+      'ADVANCED_FORMS',
+      'AUTOMATIONS',
+      'BASIC_FORMS',
+      'CHECKPOINTS',
+      'CUSTOM_EMAIL_SENDER',
+      'CUSTOM_INTEGRATIONS',
+      'ESSENTIAL_ANALYTICS',
+      'FILE_UPLOADS',
+      'FORMS',
+      'FREE_EVENTS',
+      'GPS_TRACKING',
+      'LIVE_MAP',
+      'LIVE_OPERATIONS',
+      'OPERATIONAL_ANALYTICS',
+      'OPERATION_GROUPS',
+      'OUTBOUND_WEBHOOKS',
+      'QR',
+      'SCANNER',
+      'TICKET_SALES',
+      'TICKET_TRANSFERS',
+      'VEHICLE_TRACKING',
+      'WHITE_LABEL',
+    ].sort());
+  });
+
+  it('keeps core ticketing, forms and essential analytics non-premium', () => {
+    const coreLimits = {
+      allows_ticket_sales: true,
+      allows_qr: true,
+      allows_scanner: true,
+      allows_basic_forms: true,
+      allows_forms: true,
+      allows_basic_reports: true,
+      allows_ticket_transfers: true,
+    };
+
+    for (const feature of [
+      FEATURE_CODES.TICKET_SALES,
+      FEATURE_CODES.QR,
+      FEATURE_CODES.SCANNER,
+      FEATURE_CODES.BASIC_FORMS,
+      FEATURE_CODES.FORMS,
+      FEATURE_CODES.ESSENTIAL_ANALYTICS,
+      FEATURE_CODES.TICKET_TRANSFERS,
+    ]) {
+      expect(hasFeatureFromLimits(coreLimits, feature), feature).toBe(true);
+    }
+  });
+
   it('resolves LIVE_MAP from effective limits instead of plan names', () => {
     expect(hasFeatureFromLimits({ allows_live_map: false }, FEATURE_CODES.LIVE_MAP)).toBe(false);
     expect(hasFeatureFromLimits({ allows_live_map: true }, FEATURE_CODES.LIVE_MAP)).toBe(true);

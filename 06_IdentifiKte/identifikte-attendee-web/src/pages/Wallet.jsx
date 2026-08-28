@@ -1,6 +1,7 @@
 import { Share2, Download, QrCode, Copy, Calendar, MapPin, Building, CheckCircle2, X, CalendarPlus, Map, ArrowRightLeft, Send, Loader2 } from 'lucide-react';
 import { MobileShell } from '../components/layout/MobileShell';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { QRCodeSVG, QRCodeCanvas } from 'qrcode.react';
 import { EmptyState } from '../components/ui/EmptyState';
 import { useRef, useState, useEffect } from 'react';

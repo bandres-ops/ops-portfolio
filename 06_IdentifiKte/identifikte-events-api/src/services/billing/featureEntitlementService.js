@@ -82,10 +82,18 @@ const FEATURE_LIMIT_KEYS = Object.freeze({
   TICKET_TRANSFERS: ['allows_ticket_transfers'],
 });
 
-const mergePlanLimits = (...limitSets) => limitSets.reduce(
-  (merged, limits) => ({ ...merged, ...(limits || {}) }),
-  {}
-);
+const BOOLEAN_LIMIT_KEYS = new Set(Object.values(FEATURE_LIMIT_KEYS).flat());
+
+// Boolean feature limits are tri-state at every override layer: true and
+// false are explicit decisions, while null/undefined means inherit. Numeric
+// and custom limits intentionally keep the existing shallow-merge semantics.
+const mergePlanLimits = (...limitSets) => limitSets.reduce((merged, limits) => {
+  for (const [key, value] of Object.entries(limits || {})) {
+    if (BOOLEAN_LIMIT_KEYS.has(key) && (value === null || value === undefined)) continue;
+    merged[key] = value;
+  }
+  return merged;
+}, {});
 
 const resolveLimits = async (organizationId, eventId = null, client = db) => {
   const result = await client.query(`
@@ -122,8 +130,13 @@ const resolveLimits = async (organizationId, eventId = null, client = db) => {
 
 const hasFeatureFromLimits = (limits, featureCode) => {
   const keys = FEATURE_LIMIT_KEYS[featureCode] || [featureCode];
-  const configuredKey = keys.find((key) => typeof limits?.[key] === 'boolean');
-  return configuredKey ? limits[configuredKey] === true : false;
+  for (const key of keys) {
+    if (!Object.prototype.hasOwnProperty.call(limits || {}, key)) continue;
+    const value = limits[key];
+    if (value === null || value === undefined) continue;
+    return value === true;
+  }
+  return false;
 };
 
 const hasFeature = async (organizationId, eventId, featureCode, client = db) => {

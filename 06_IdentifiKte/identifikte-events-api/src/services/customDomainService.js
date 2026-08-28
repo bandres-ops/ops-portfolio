@@ -3,6 +3,8 @@ const dns = require('node:dns').promises;
 const net = require('node:net');
 const { domainToASCII } = require('node:url');
 const { encrypt, decrypt } = require('./cryptoService');
+const db = require('../config/database');
+const featureEntitlementService = require('./billing/featureEntitlementService');
 
 const CUSTOM_DOMAIN_STATUS = Object.freeze({
   DISABLED: 'DISABLED',
@@ -94,6 +96,38 @@ const verifyDnsChallenge = async ({ domain, encryptedToken, resolveTxt = dns.res
   }
 };
 
+/**
+ * Serving eligibility is deliberately evaluated at request time. The domain
+ * row describes technical ownership/configuration; WHITE_LABEL is the current
+ * commercial permission to serve it and must never be cached with the domain
+ * identity.
+ */
+const evaluateCustomDomainServing = async ({ domainRecord, client = db }) => {
+  if (!domainRecord?.id || !domainRecord.custom_domain) {
+    return { allowed: false, reason: 'DOMAIN_NOT_CONFIGURED' };
+  }
+  if (domainRecord.custom_domain_status !== CUSTOM_DOMAIN_STATUS.ACTIVE) {
+    return { allowed: false, reason: 'DOMAIN_NOT_ACTIVE' };
+  }
+  if (!domainRecord.custom_domain_verified_at) {
+    return { allowed: false, reason: 'DOMAIN_NOT_VERIFIED' };
+  }
+  if (domainRecord.deleted_at || (domainRecord.status && String(domainRecord.status).toLowerCase() !== 'active')) {
+    return { allowed: false, reason: 'ORGANIZATION_UNAVAILABLE' };
+  }
+
+  let entitled;
+  try {
+    entitled = await featureEntitlementService.hasFeature(domainRecord.id, null, 'WHITE_LABEL', client);
+  } catch (error) {
+    error.code = error.code || 'CUSTOM_DOMAIN_ENTITLEMENT_UNAVAILABLE';
+    throw error;
+  }
+  return entitled
+    ? { allowed: true, organizationId: domainRecord.id }
+    : { allowed: false, reason: 'WHITE_LABEL_NOT_ENTITLED' };
+};
+
 module.exports = {
   CUSTOM_DOMAIN_STATUS,
   DNS_LOOKUP_TIMEOUT_MS,
@@ -103,4 +137,5 @@ module.exports = {
   getVerificationDetails,
   resolveTxtWithTimeout,
   verifyDnsChallenge,
+  evaluateCustomDomainServing,
 };

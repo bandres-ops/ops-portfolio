@@ -336,11 +336,14 @@ const finishActionExecution = async (execution, action, status, result, error) =
   SET status = $4, result_metadata = $5::jsonb, error_code = $7, error_message_safe = $6, locked_at = NULL, locked_by = NULL, next_retry_at = CASE WHEN $4 = 'FAILED_RETRYABLE' THEN NOW() + INTERVAL '1 minute' ELSE NULL END, completed_at = CASE WHEN $4 IN ('SUCCEEDED','SKIPPED','FAILED_PERMANENT') THEN NOW() ELSE NULL END, updated_at = NOW()
   WHERE automation_execution_id = $1 AND action_id = $2 AND organization_id = $3 AND status = 'RUNNING' AND ($8::text IS NULL OR locked_by = $8)`, [execution.id, action.id, execution.organization_id, status, JSON.stringify(result || {}), error ? String(error.safeMessage || error.message || 'No se pudo ejecutar la acción').slice(0, 500) : null, error?.code || null, execution.locked_by || null]));
 
-const executeAutomationAction = async (execution, { actionOnly = null, positionOverride = null } = {}) => {
+const executeAutomationAction = async (execution, { actionOnly = null, positionOverride = null, beforeAction = null } = {}) => {
   const actions = actionOnly ? [actionOnly] : getActions(execution);
   const results = [];
   for (const [position, action] of actions.entries()) {
     const actionExecution = { ...execution, action_id: action.id, action_type: action.type, action_config_snapshot: action.config || {} };
+    if (beforeAction && !(await beforeAction({ execution: actionExecution, action, position }))) {
+      return { status: 'skipped', code: 'ENTITLEMENT_LOST', reason: 'La automatización ya no está habilitada para esta organización.' };
+    }
     const claimed = await claimActionExecution(execution, action, positionOverride ?? position, execution.locked_by || 'automation-worker');
     if (['SUCCEEDED', 'SKIPPED', 'FAILED_PERMANENT'].includes(claimed)) continue;
     try {

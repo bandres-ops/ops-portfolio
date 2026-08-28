@@ -61,6 +61,7 @@ const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
         o.branding as org_branding,
         o.custom_domain,
         o.custom_domain_status,
+        o.custom_domain_verified_at,
         o.email_settings as org_email_settings,
         o.currency as org_currency,
         COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 8) AS fee_percent
@@ -83,6 +84,7 @@ const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
   row.fee_percent = billingContext.feePercent;
 
   const mappedEvent = mapPublicEvent(row);
+  const whiteLabel = await hasFeature(row.organization_id, row.id, 'WHITE_LABEL');
   mappedEvent.entitlements = {
     fileUploads: await hasFeature(row.organization_id, row.id, 'FILE_UPLOADS'),
   };
@@ -90,11 +92,11 @@ const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
     name: row.org_name,
     branding: row.org_branding || {},
     currency: row.org_currency || 'ARS',
-    customDomain: row.custom_domain_status === 'ACTIVE'
+    customDomain: whiteLabel && row.custom_domain_status === 'ACTIVE' && row.custom_domain_verified_at
       ? { domain: row.custom_domain, status: row.custom_domain_status }
       : null,
   };
-  mappedEvent.branding = resolveEffectiveBranding({ organization: { name: row.org_name, branding: row.org_branding || {} }, event: row, capabilities: { whiteLabel: await hasFeature(row.organization_id, row.id, 'WHITE_LABEL') } });
+  mappedEvent.branding = resolveEffectiveBranding({ organization: { name: row.org_name, branding: row.org_branding || {} }, event: row, capabilities: { whiteLabel } });
   
   return mappedEvent;
 };

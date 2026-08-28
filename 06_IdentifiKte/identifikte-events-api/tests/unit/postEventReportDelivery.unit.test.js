@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 const { buildEmail, escapeHtml, TEMPLATE_VERSION } = require('../../src/services/postEventReportEmailTemplate');
-const { normalizeEmail, validEmail, MAX_RECIPIENTS } = require('../../src/services/postEventReportRecipientResolver');
+const { normalizeEmail, validEmail, MAX_RECIPIENTS, resolveRecipients } = require('../../src/services/postEventReportRecipientResolver');
 const { backoffMs, serializeDelivery } = require('../../src/services/postEventReportDeliveryService');
 
 const snapshot = {
@@ -44,5 +44,18 @@ describe('post-event report delivery', () => {
     expect(dto).not.toHaveProperty('reportData');
     expect(dto).not.toHaveProperty('html');
     expect(dto).not.toHaveProperty('secret');
+  });
+
+  it('resolves one canonical event contact before organization fallback or owner', async () => {
+    const rows = [{ settings: { contact_email: 'event@example.com', contact_name: 'Evento' }, email_settings: { contact_email: 'org@example.com' }, user_id: 'owner-1', email: 'owner@example.com', full_name: 'Owner', role: 'owner' }, { settings: null, email_settings: null, user_id: 'admin-1', email: 'admin@example.com', full_name: 'Admin', role: 'admin' }];
+    const client = { query: async () => ({ rows }) };
+    await expect(resolveRecipients(client, { organizationId: 'org-1', eventId: 'event-1' })).resolves.toEqual([{ recipientType: 'EVENT_CONTACT', sourceReferenceId: null, email: 'event@example.com', displayName: 'Evento' }]);
+  });
+
+  it('falls back to organization contact and then owner without mailing every admin', async () => {
+    const client = { query: async () => ({ rows: [{ settings: {}, email_settings: { contact_email: 'org@example.com', contact_name: 'Organización' }, user_id: 'owner-1', email: 'owner@example.com', full_name: 'Owner', role: 'owner' }, { settings: {}, email_settings: {}, user_id: 'admin-1', email: 'admin@example.com', full_name: 'Admin', role: 'admin' }] }) };
+    await expect(resolveRecipients(client, { organizationId: 'org-1', eventId: 'event-1' })).resolves.toEqual([{ recipientType: 'ORGANIZATION_CONTACT', sourceReferenceId: null, email: 'org@example.com', displayName: 'Organización' }]);
+    const ownerOnlyClient = { query: async () => ({ rows: [{ settings: {}, email_settings: {}, user_id: 'owner-1', email: 'owner@example.com', full_name: 'Owner', role: 'owner' }, { settings: {}, email_settings: {}, user_id: 'admin-1', email: 'admin@example.com', full_name: 'Admin', role: 'admin' }] }) };
+    await expect(resolveRecipients(ownerOnlyClient, { organizationId: 'org-1', eventId: 'event-1' })).resolves.toEqual([{ recipientType: 'ORGANIZATION_OWNER', sourceReferenceId: 'owner-1', email: 'owner@example.com', displayName: 'Owner' }]);
   });
 });

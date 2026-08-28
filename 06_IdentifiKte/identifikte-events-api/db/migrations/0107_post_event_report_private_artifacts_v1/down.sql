@@ -1,0 +1,3 @@
+ALTER TABLE post_event_report_deliveries DROP CONSTRAINT IF EXISTS post_event_report_delivery_artifact_fk;
+ALTER TABLE post_event_report_workflows DROP CONSTRAINT IF EXISTS post_event_report_workflow_artifact_fk;
+DROP TABLE IF EXISTS post_event_report_artifacts;

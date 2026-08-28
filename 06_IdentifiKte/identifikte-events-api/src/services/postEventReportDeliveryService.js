@@ -7,6 +7,7 @@ const recipientResolver = require('./postEventReportRecipientResolver');
 const { buildEmail, TEMPLATE_VERSION } = require('./postEventReportEmailTemplate');
 const { AppError } = require('../middleware/errorHandler');
 const { getAutoWorkflowEligibility } = require('./postEventReportEligibilityService');
+const artifactService = require('./postEventReportArtifactService');
 
 const MAX_ATTEMPTS = Math.max(1, Number(process.env.POST_EVENT_REPORT_DELIVERY_MAX_ATTEMPTS) || 5);
 const RETRY_BASE_MS = Math.max(1_000, Number(process.env.POST_EVENT_REPORT_DELIVERY_RETRY_BASE_MS) || 60_000);
@@ -84,6 +85,9 @@ const loadReadyMaterial = async (client, { organizationId, eventId, workflowId, 
 };
 
 const insertDelivery = async (client, { organizationId, eventId, workflow, snapshot, actorId = null, manualResendOfDeliveryId = null }) => {
+  if (!workflow.artifact_id) {
+    throw Object.assign(new Error('El artifact del informe es requerido antes de crear la delivery'), { code: 'REPORT_ARTIFACT_REQUIRED' });
+  }
   const recipients = await recipientResolver.resolveRecipients(client, { organizationId, eventId });
   const firstExisting = await client.query(`SELECT * FROM post_event_report_deliveries WHERE organization_id = $1 AND workflow_id = $2 AND report_snapshot_id = $3 AND created_by_type = 'SYSTEM' LIMIT 1`, [organizationId, workflow.id, snapshot.id]);
   if (firstExisting.rows[0] && !manualResendOfDeliveryId) {
@@ -122,6 +126,12 @@ const ensureReadyDeliveries = async ({ limit = 25 } = {}) => db.withGlobalTransa
    ORDER BY w.ready_at ASC NULLS LAST LIMIT $1 FOR UPDATE OF w SKIP LOCKED`, [limit]);
   const created = [];
   for (const workflow of result.rows) {
+    const artifact = await artifactService.ensureArtifact({ organizationId: workflow.organization_id, eventId: workflow.event_id, snapshotId: workflow.report_snapshot_id });
+    if (!artifact || artifact.status !== artifactService.ARTIFACT_STATUS.READY) {
+      throw Object.assign(new Error('El artifact del informe todavía no está listo'), { code: 'REPORT_ARTIFACT_NOT_READY' });
+    }
+    workflow.artifact_id = artifact.id;
+    await client.query('UPDATE post_event_report_workflows SET artifact_id = $2 WHERE id = $1 AND artifact_id IS NULL', [workflow.id, artifact.id]);
     const snapshot = { id: workflow.report_snapshot_id, eventId: workflow.event_id, event: { name: workflow.snapshot_event_name, timezone: workflow.timezone_snapshot, currency: workflow.currency_snapshot }, organizationName: workflow.organization_name_snapshot, branding: workflow.branding_snapshot || {}, report: workflow.report_data };
     created.push(await insertDelivery(client, { organizationId: workflow.organization_id, eventId: workflow.event_id, workflow, snapshot }));
   }
@@ -129,7 +139,7 @@ const ensureReadyDeliveries = async ({ limit = 25 } = {}) => db.withGlobalTransa
 });
 
 const loadRecipientJob = async (client, { organizationId, deliveryId, recipientId }) => {
-  const result = await client.query(`SELECT d.*, r.id AS recipient_id, r.email_snapshot, r.display_name_snapshot, r.status AS recipient_status, r.attempt_count AS recipient_attempt_count, r.last_error_code AS recipient_error_code, s.report_data, s.branding_snapshot, s.event_name_snapshot, s.timezone_snapshot, s.currency_snapshot, s.status AS snapshot_status FROM post_event_report_deliveries d JOIN post_event_report_delivery_recipients r ON r.delivery_id = d.id AND r.organization_id = d.organization_id JOIN post_event_report_snapshots s ON s.id = d.report_snapshot_id AND s.organization_id = d.organization_id AND s.event_id = d.event_id WHERE d.organization_id = $1 AND d.id = $2 AND r.id = $3 AND s.status = 'FINALIZED' LIMIT 1`, [organizationId, deliveryId, recipientId]);
+  const result = await client.query(`SELECT d.*, r.id AS recipient_id, r.email_snapshot, r.display_name_snapshot, r.status AS recipient_status, r.attempt_count AS recipient_attempt_count, r.last_error_code AS recipient_error_code, s.report_data, s.branding_snapshot, s.event_name_snapshot, s.snapshot_version, s.timezone_snapshot, s.currency_snapshot, s.status AS snapshot_status FROM post_event_report_deliveries d JOIN post_event_report_delivery_recipients r ON r.delivery_id = d.id AND r.organization_id = d.organization_id JOIN post_event_report_snapshots s ON s.id = d.report_snapshot_id AND s.organization_id = d.organization_id AND s.event_id = d.event_id WHERE d.organization_id = $1 AND d.id = $2 AND r.id = $3 AND s.status = 'FINALIZED' LIMIT 1`, [organizationId, deliveryId, recipientId]);
   return result.rows[0] || null;
 };
 
@@ -154,12 +164,21 @@ const sendRecipient = async ({ organizationId, deliveryId, recipientId, job }) =
     await client.query(`INSERT INTO post_event_report_delivery_attempts (organization_id,delivery_id,recipient_id,attempt_number,status) VALUES ($1,$2,$3,$4,'SENDING') ON CONFLICT (delivery_id,recipient_id,attempt_number) DO NOTHING`, [organizationId, deliveryId, recipientId, Math.max(attempt, 1)]);
     await client.query(`UPDATE post_event_report_delivery_recipients SET status='SENDING', attempt_count=$4 WHERE organization_id=$1 AND delivery_id=$2 AND id=$3`, [organizationId, deliveryId, recipientId, Math.max(attempt, 1)]);
     await client.query(`UPDATE post_event_report_deliveries SET status='SENDING', started_at=COALESCE(started_at,NOW()), attempt_count=GREATEST(attempt_count,$2) WHERE organization_id=$1 AND id=$3`, [organizationId, Math.max(attempt, 1), deliveryId]);
-    return { ...row, attempt: Math.max(attempt, 1), snapshot: { id: row.report_snapshot_id, eventId: row.event_id, event: { name: row.event_name_snapshot, timezone: row.timezone_snapshot, currency: row.currency_snapshot }, branding: row.branding_snapshot || {}, report: row.report_data } };
+    return { ...row, attempt: Math.max(attempt, 1), snapshot: { id: row.report_snapshot_id, eventId: row.event_id, snapshotVersion: row.snapshot_version, event: { name: row.event_name_snapshot, timezone: row.timezone_snapshot, currency: row.currency_snapshot }, branding: row.branding_snapshot || {}, report: row.report_data } };
   });
   if (!material) return { status: 'already-complete' };
-  const email = buildEmail({ snapshot: material.snapshot, recipientName: material.display_name_snapshot });
   try {
-    const providerMessageId = await tenantStore.run({ organizationId, idempotencyKey: `post-event-report:${deliveryId}:${recipientId}` }, () => sendMail({ to: material.email_snapshot, subject: email.subject, text: email.text, html: email.html }));
+    const artifact = await artifactService.ensureArtifact({ organizationId, eventId: material.event_id, snapshotId: material.report_snapshot_id });
+    if (!artifact || artifact.status !== artifactService.ARTIFACT_STATUS.READY) throw Object.assign(new Error('El artifact del informe todavía no está listo'), { code: 'REPORT_ARTIFACT_NOT_READY' });
+    await db.withTenantTransaction(organizationId, (client) => client.query(
+      `UPDATE post_event_report_deliveries SET artifact_id = $3 WHERE organization_id = $1 AND id = $2 AND (artifact_id IS NULL OR artifact_id = $3)`,
+      [organizationId, deliveryId, artifact.id],
+    ));
+    const email = buildEmail({ snapshot: material.snapshot, recipientName: material.display_name_snapshot });
+    const artifactContent = await artifactService.readArtifactBuffer({ organizationId, eventId: material.event_id, snapshotId: material.report_snapshot_id, artifactId: artifact.id });
+    if (!artifactContent) throw Object.assign(new Error('No se pudo leer el artifact del informe'), { code: 'REPORT_ARTIFACT_NOT_READY' });
+    const attachments = [{ filename: `informe-post-evento-v${material.snapshot.snapshotVersion || 1}.html`, content: artifactContent.buffer, contentType: artifactContent.artifact.contentType }];
+    const providerMessageId = await tenantStore.run({ organizationId, idempotencyKey: `post-event-report:${deliveryId}:${recipientId}` }, () => sendMail({ to: material.email_snapshot, subject: email.subject, text: email.text, html: email.html, attachments }));
     await db.withTenantTransaction(organizationId, async (client) => {
       await client.query(`UPDATE post_event_report_delivery_attempts SET completed_at=NOW(), status='SENT', provider_message_id=$5, provider_safe_code='ACCEPTED', duration_ms=EXTRACT(EPOCH FROM (NOW()-started_at))*1000 WHERE organization_id=$1 AND delivery_id=$2 AND recipient_id=$3 AND attempt_number=$4`, [organizationId, deliveryId, recipientId, material.attempt, providerMessageId]);
       await client.query(`UPDATE post_event_report_delivery_recipients SET status='SENT', provider_status='SENT', provider_message_id=$4, sent_at=NOW(), last_error_code=NULL WHERE organization_id=$1 AND delivery_id=$2 AND id=$3`, [organizationId, deliveryId, recipientId, providerMessageId]);
@@ -213,7 +232,9 @@ const manualResend = async ({ organizationId, eventId, deliveryId, actorId }) =>
     branding: snapshotRow.branding_snapshot || {},
     report: snapshotRow.report_data,
   };
-  const workflow = { id: original.rows[0].workflow_id, report_snapshot_id: original.rows[0].report_snapshot_id, artifact_id: original.rows[0].artifact_id };
+  const artifact = await artifactService.ensureArtifact({ organizationId, eventId, snapshotId: original.rows[0].report_snapshot_id });
+  if (!artifact || artifact.status !== artifactService.ARTIFACT_STATUS.READY) throw Object.assign(new Error('El artifact del informe todavía no está listo'), { code: 'REPORT_ARTIFACT_NOT_READY' });
+  const workflow = { id: original.rows[0].workflow_id, report_snapshot_id: original.rows[0].report_snapshot_id, artifact_id: artifact.id };
   return insertDelivery(client, { organizationId, eventId, workflow, snapshot, actorId, manualResendOfDeliveryId: deliveryId });
 });
 

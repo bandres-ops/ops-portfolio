@@ -1,6 +1,13 @@
 import api from './api';
 
 export const FEATURE_CODES = Object.freeze({
+  TICKET_SALES: 'TICKET_SALES',
+  QR: 'QR',
+  SCANNER: 'SCANNER',
+  ESSENTIAL_ANALYTICS: 'ESSENTIAL_ANALYTICS',
+  BASIC_FORMS: 'BASIC_FORMS',
+  FORMS: 'FORMS',
+  FREE_EVENTS: 'FREE_EVENTS',
   FILE_UPLOADS: 'FILE_UPLOADS',
   ADVANCED_FORMS: 'ADVANCED_FORMS',
   LIVE_MAP: 'LIVE_MAP',
@@ -19,9 +26,17 @@ export const FEATURE_CODES = Object.freeze({
   VEHICLE_TRACKING: 'VEHICLE_TRACKING',
   OUTBOUND_WEBHOOKS: 'OUTBOUND_WEBHOOKS',
   CUSTOM_EMAIL_SENDER: 'CUSTOM_EMAIL_SENDER',
+  TICKET_TRANSFERS: 'TICKET_TRANSFERS',
 });
 
 export const FEATURE_LABELS = Object.freeze({
+  TICKET_SALES: 'Venta de entradas',
+  QR: 'Códigos QR',
+  SCANNER: 'Scanner',
+  ESSENTIAL_ANALYTICS: 'Métricas esenciales',
+  BASIC_FORMS: 'Formularios básicos',
+  FORMS: 'Formularios',
+  FREE_EVENTS: 'Eventos gratuitos',
   LIVE_MAP: 'Mapa en vivo',
   GPS_TRACKING: 'Seguimiento GPS',
   CHECKPOINTS: 'Checkpoints',
@@ -38,11 +53,19 @@ export const FEATURE_LABELS = Object.freeze({
   AUTOMATIONS: 'Automatizaciones',
   ADVANCED_AUTOMATIONS: 'Automatizaciones avanzadas',
   OPERATION_GROUPS: 'OperaciÃ³n avanzada',
+  TICKET_TRANSFERS: 'Transferencias de entradas',
 });
 
 export const getFeatureLabel = (featureCode) => FEATURE_LABELS[featureCode] || 'Esta función';
 
 const FEATURE_LIMIT_KEYS = {
+  TICKET_SALES: ['allows_ticket_sales'],
+  QR: ['allows_qr'],
+  SCANNER: ['allows_scanner'],
+  ESSENTIAL_ANALYTICS: ['allows_basic_reports'],
+  BASIC_FORMS: ['allows_basic_forms'],
+  FORMS: ['allows_forms'],
+  FREE_EVENTS: ['allows_free_events'],
   FILE_UPLOADS: ['allows_file_uploads'],
   ADVANCED_FORMS: ['allows_advanced_forms'],
   LIVE_MAP: ['allows_live_map'],
@@ -61,6 +84,7 @@ const FEATURE_LIMIT_KEYS = {
   LIVE_OPERATIONS: ['allows_live_operations'],
   OUTBOUND_WEBHOOKS: ['allows_outbound_webhooks'],
   CUSTOM_EMAIL_SENDER: ['allows_custom_email_sender'],
+  TICKET_TRANSFERS: ['allows_ticket_transfers'],
 };
 
 export const hasFeatureFromLimits = (limits, feature) => {

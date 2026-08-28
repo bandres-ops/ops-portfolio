@@ -25,15 +25,15 @@ const resolveRecipients = async (client, { organizationId, eventId }) => {
   const candidates = [];
   const eventContact = first.settings?.contact_email;
   const organizationContact = first.email_settings?.contact_email;
-  if (validEmail(eventContact)) candidates.push({ recipientType: 'EVENT_CONTACT', sourceReferenceId: null, email: normalizeEmail(eventContact), displayName: first.settings?.contact_name || null });
-  if (validEmail(organizationContact)) candidates.push({ recipientType: 'ORGANIZATION_CONTACT', sourceReferenceId: null, email: normalizeEmail(organizationContact), displayName: first.email_settings?.contact_name || null });
-  result.rows.filter((row) => validEmail(row.email)).forEach((row) => candidates.push({ recipientType: row.role === 'owner' ? 'ORGANIZATION_OWNER' : 'ORGANIZATION_ADMIN', sourceReferenceId: row.user_id, email: normalizeEmail(row.email), displayName: row.full_name || null }));
-  const seen = new Set();
-  return candidates.filter((candidate) => {
-    if (seen.has(candidate.email)) return false;
-    seen.add(candidate.email);
-    return true;
-  }).slice(0, MAX_RECIPIENTS);
+  if (validEmail(eventContact)) {
+    candidates.push({ recipientType: 'EVENT_CONTACT', sourceReferenceId: null, email: normalizeEmail(eventContact), displayName: first.settings?.contact_name || null });
+  } else if (validEmail(organizationContact)) {
+    candidates.push({ recipientType: 'ORGANIZATION_CONTACT', sourceReferenceId: null, email: normalizeEmail(organizationContact), displayName: first.email_settings?.contact_name || null });
+  } else {
+    const owner = result.rows.find((row) => row.role === 'owner' && validEmail(row.email));
+    if (owner) candidates.push({ recipientType: 'ORGANIZATION_OWNER', sourceReferenceId: owner.user_id, email: normalizeEmail(owner.email), displayName: owner.full_name || null });
+  }
+  return candidates.slice(0, MAX_RECIPIENTS);
 };
 
 module.exports = { MAX_RECIPIENTS, normalizeEmail, validEmail, resolveRecipients };

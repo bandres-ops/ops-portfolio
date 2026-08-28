@@ -3,13 +3,13 @@ import { Lock } from 'lucide-react';
 import { Button } from '../ui/Button';
 
 export default function UpgradeCard({ title, description, icon: Icon = Lock, compact = false }) {
-  return <section className={`relative isolate overflow-hidden rounded-2xl border border-border bg-surface ${compact ? 'min-h-[190px]' : 'min-h-[290px] shadow-xl'}`}>
+  return <section className={`relative isolate overflow-hidden rounded-2xl border border-border bg-surface ${compact ? 'min-h-[240px]' : 'min-h-[320px] shadow-xl'}`}>
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 select-none p-5 opacity-35 blur-[5px]">
       <div className="flex items-center justify-between border-b border-border-subtle pb-4"><div className="h-3 w-32 rounded-full bg-text-muted/60" /><div className="h-7 w-20 rounded-lg bg-brand-primary/30" /></div>
       <div className="mt-5 grid gap-3 sm:grid-cols-2"><div className="h-20 rounded-xl bg-background/80" /><div className="h-20 rounded-xl bg-background/80" /></div>
       <div className="mt-4 space-y-3"><div className="h-3 w-3/4 rounded-full bg-text-muted/50" /><div className="h-3 w-1/2 rounded-full bg-text-muted/40" /><div className="h-9 w-28 rounded-lg bg-brand-primary/35" /></div>
     </div>
-    <div className="absolute inset-0 flex items-center justify-center bg-background/72 p-5 text-center backdrop-blur-[1px]">
+    <div className="absolute inset-0 flex min-h-full items-center justify-center bg-background/72 p-7 text-center backdrop-blur-[1px]">
       <div className="max-w-md">
         <div className={`mx-auto mb-4 flex items-center justify-center rounded-full bg-brand-primary/10 ${compact ? 'h-10 w-10' : 'h-14 w-14'}`}><Icon className="text-brand-primary" size={compact ? 20 : 28} aria-hidden="true" /></div>
         <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-brand-primary">Función premium</p>

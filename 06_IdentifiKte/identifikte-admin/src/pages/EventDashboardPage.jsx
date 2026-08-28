@@ -30,6 +30,7 @@ import {
   getPaymentRate,
   getStatusLabel,
 } from '../utils/eventDashboardFilters';
+import { getRegistrationPaymentOriginLabel } from '../utils/registrationPaymentOrigin';
 
 const PAY_STATUS = {
   paid:    { label: 'Pagado',   variant: 'success' },
@@ -39,13 +40,6 @@ const PAY_STATUS = {
   charged_back: { label: 'Contracargo', variant: 'error' },
   chargeback: { label: 'Contracargo', variant: 'error' },
   cancelled: { label: 'Cancelado', variant: 'error' },
-};
-
-const REGISTRATION_SOURCES = {
-  provider: 'Mercado Pago',
-  mercadopago: 'Mercado Pago',
-  manual: 'Manual',
-  complimentary: 'Cortesía',
 };
 
 const getErrorMessage = (err, fallback) =>
@@ -444,11 +438,11 @@ export default function EventDashboardPage() {
 
             {stats.paid_by_source && Object.keys(stats.paid_by_source).length > 0 && (
               <details className="rounded-xl border border-border bg-surface px-4 py-3">
-                <summary className="cursor-pointer text-xs font-bold uppercase tracking-wider text-text-secondary">Origen de entradas emitidas</summary>
+                <summary className="cursor-pointer text-xs font-bold uppercase tracking-wider text-text-secondary">Medio de pago de entradas emitidas</summary>
                 <div className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
                   {Object.entries(stats.paid_by_source).map(([source, count]) => (
                     <div key={source} className="rounded-lg border border-border-subtle bg-background px-3 py-2">
-                      <div className="text-xs text-text-muted">{{ provider: 'Proveedor de pago', manual: 'Manual', complimentary: 'Cortesía' }[source] || 'Otro'}</div>
+                      <div className="text-xs text-text-muted">{{ provider: 'Mercado Pago', bank_transfer: 'Transferencia', manual: 'Manual', complimentary: 'Cortesía', unknown: 'Sin determinar' }[source] || 'Sin determinar'}</div>
                       <div className="mt-1 font-bold text-text-primary">{count}</div>
                     </div>
                   ))}
@@ -567,7 +561,7 @@ export default function EventDashboardPage() {
                     {rowVirtualizer.getVirtualItems().map((virtualRow) => {
                       const reg = filteredRegistrations[virtualRow.index];
                       const badge = PAY_STATUS[reg.payment_status] || PAY_STATUS.pending;
-                      const source = REGISTRATION_SOURCES[reg.registration_source || reg.payment_provider] || reg.payment_method || 'Otro';
+                      const source = getRegistrationPaymentOriginLabel(reg);
                       return (
                         <tr
                           key={virtualRow.index}

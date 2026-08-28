@@ -2,13 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { calculateRegistrationMetrics, providerSale, manualSale, complimentaryRegistration, METRIC_DEFINITIONS } = require('../../src/services/metricsDefinitions.js');
+const { calculateRegistrationMetrics, providerSale, manualSale, complimentaryRegistration, registrationSource, METRIC_DEFINITIONS } = require('../../src/services/metricsDefinitions.js');
 
 describe('canonical registration metric semantics', () => {
   it('exposes separate SQL predicates for provider, manual and complimentary sources', () => {
     expect(providerSale()).toContain("registration_source");
     expect(manualSale()).toContain("= 'manual'");
     expect(complimentaryRegistration()).toContain("= 'complimentary'");
+  });
+  it('does not classify a manual transfer receipt as a payment provider', () => {
+    const expression = registrationSource();
+    expect(expression).toContain("payment_method = 'bank_transfer'");
+    expect(expression).toContain("'bank_transfer'");
+    expect(expression).toContain("ELSE 'unknown'");
   });
   it('distinguishes a paid sold ticket from its financial amounts', () => {
     expect(calculateRegistrationMetrics({

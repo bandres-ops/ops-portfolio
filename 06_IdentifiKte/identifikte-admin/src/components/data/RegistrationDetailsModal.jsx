@@ -4,6 +4,7 @@ import { MediaPreview } from '../ui/MediaPreview';
 import { useAuth } from '../../context/AuthContext';
 import { canUseEventSection } from '../../utils/access';
 import api from '../../services/api';
+import { getRegistrationPaymentOriginLabel } from '../../utils/registrationPaymentOrigin';
 
 const PAY_STATUS_COLORS = {
   paid: 'bg-[#00E887]/10 text-brand-primary border-[#00E887]/30',
@@ -88,8 +89,7 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
     return `${str.substring(0, 2)}${'*'.repeat(str.length - 4)}${str.substring(str.length - 2)}`;
   };
 
-  const sourceLabels = { provider: 'Mercado Pago', mercadopago: 'Mercado Pago', manual: 'Manual', complimentary: 'Cortesía' };
-  const sourceLabel = sourceLabels[registration?.registration_source || registration?.payment_provider] || registration?.payment_method || 'Otro';
+  const sourceLabel = getRegistrationPaymentOriginLabel(registration);
 
   // Lock body scroll when modal is open
   useEffect(() => {

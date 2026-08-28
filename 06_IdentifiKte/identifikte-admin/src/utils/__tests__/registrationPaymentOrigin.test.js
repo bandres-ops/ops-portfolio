@@ -1,0 +1,19 @@
+import { describe, expect, it } from 'vitest';
+import { resolveRegistrationPaymentOrigin, getRegistrationPaymentOriginLabel } from '../registrationPaymentOrigin';
+
+describe('registration payment origin', () => {
+  it('recognizes a Mercado Pago payment only with provider evidence', () => {
+    expect(resolveRegistrationPaymentOrigin({ payment_provider: 'mercadopago', provider_payment_id: 'mp-1' })).toBe('provider');
+    expect(getRegistrationPaymentOriginLabel({ payment_provider: 'mercadopago', provider_payment_id: 'mp-1' })).toBe('Mercado Pago');
+  });
+
+  it('recognizes bank transfer with a receipt', () => {
+    expect(resolveRegistrationPaymentOrigin({ payment_provider: 'manual', additional_data: { comprobante: '/uploads/receipt.png' }, buyer_total: 199 })).toBe('bank_transfer');
+    expect(getRegistrationPaymentOriginLabel({ payment_method: 'bank_transfer', payment_provider: 'manual' })).toBe('Transferencia');
+  });
+
+  it('does not fall back to Mercado Pago when origin is unknown', () => {
+    expect(resolveRegistrationPaymentOrigin({ payment_provider: 'mercadopago', buyer_total: 199 })).toBe('unknown');
+    expect(getRegistrationPaymentOriginLabel({ payment_provider: 'mercadopago', buyer_total: 199 })).toBe('Sin determinar');
+  });
+});

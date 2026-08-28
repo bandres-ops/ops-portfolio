@@ -20,7 +20,21 @@ const METRIC_DEFINITIONS = Object.freeze({
 });
 
 const paidRegistration = (alias = 'r') => `${alias}.payment_status = '${PAID_STATUS}'`;
-const registrationSource = (alias = 'r') => `COALESCE(${alias}.registration_source, CASE WHEN ${alias}.payment_provider = 'manual' AND COALESCE(${alias}.buyer_total, ${alias}.ticket_price, 0) = 0 THEN 'complimentary' WHEN ${alias}.payment_provider = 'manual' THEN 'manual' ELSE 'provider' END)`;
+const registrationSource = (alias = 'r') => `CASE
+  WHEN ${alias}.payment_method = 'bank_transfer'
+    OR (${alias}.payment_provider = 'manual' AND ${alias}.additional_data::text ~* '"(comprobante|receipt|payment_proof|proof|transfer)"\\s*:')
+    THEN 'bank_transfer'
+  WHEN ${alias}.registration_source = 'complimentary'
+    OR ${alias}.payment_method IN ('complimentary', 'press', 'invitation')
+    OR (${alias}.payment_provider = 'manual' AND COALESCE(${alias}.buyer_total, ${alias}.ticket_price, 0) = 0)
+    THEN 'complimentary'
+  WHEN ${alias}.registration_source = 'manual' OR ${alias}.payment_provider = 'manual'
+    THEN 'manual'
+  WHEN ${alias}.registration_source = 'provider'
+    OR (${alias}.payment_provider = 'mercadopago' AND (${alias}.provider_payment_id IS NOT NULL OR ${alias}.provider_preference_id IS NOT NULL))
+    THEN 'provider'
+  ELSE 'unknown'
+END`;
 
 // A sold ticket is a paid registration with a positive buyer charge. A free
 // registration can be paid in the workflow but is not a sold ticket.

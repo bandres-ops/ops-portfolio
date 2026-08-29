@@ -44,15 +44,13 @@ const plans = [
     </section>
 
     <section class="manifesto wrap reveal">
+      <img class="manifesto-background" src="/system-fullbleed.png" alt="" aria-hidden="true" loading="lazy" decoding="async" />
+      <div class="manifesto-background-overlay"></div>
       <div class="manifesto-layout">
         <div class="manifesto-copy">
           <p class="index">01 — EL SISTEMA COMPLETO</p>
           <h2>NO ES SOLO<br />UNA<br />ENTRADA.<br /><em>ES TODA LA<br />OPERACIÓN.</em></h2>
           <p class="manifesto-lead">Una entrada conecta personas, pagos, accesos, equipos, decisiones y datos. IdentifiKTe las reúne para que puedas ver qué pasa y actuar a tiempo.</p>
-        </div>
-
-        <div class="manifesto-visual">
-          <img src="/system-overview-composition.png" alt="Demostración del ecosistema operativo de IdentifiKTe con acceso QR, pagos, asistencia y actividad reciente" />
         </div>
         <div class="manifesto-cycle">
         <div class="cycle-item"><span class="cycle-icon"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg></span><span><b>CREAR</b><small>y configurar</small></span></div>
@@ -66,6 +64,13 @@ const plans = [
     </section>
 
     <section id="historia" class="dark-section flow-section">
+      <img
+        class="flow-reference"
+        src="/flow-connected-fullbleed.png"
+        alt="Flujo conectado de IdentifiKTe: antes del evento con configuración; durante el evento con operación en vivo; y después del evento con resumen y reportes."
+        loading="lazy"
+        decoding="async"
+      />
       <div class="flow-inner">
         <div class="flow-intro reveal">
           <p class="index">02 — UN FLUJO CONECTADO</p>
@@ -114,6 +119,14 @@ const plans = [
     <section class="offline reveal"><div><p class="kicker">OPERACIÓN PREPARADA</p><h2>Sin señal.<br /><em>Sin detener el evento.</em></h2></div><div class="offline-flow"><span>Validación local</span><i>→</i><b>Sin conexión</b><i>→</i><span>Sincronización</span></div><p>Las capacidades diseñadas para ello continúan trabajando localmente y sincronizan cuando vuelve la conexión.</p></section>
 
     <section class="live dark-section live-operations">
+      <img
+        class="live-background"
+        src="/live-operations-fullbleed.png"
+        alt="Mapa operativo en vivo con checkpoints, staff, incidente, acceso VIP, ruta principal y vehículo conectado."
+        loading="lazy"
+        decoding="async"
+      />
+      <div class="live-background-overlay" aria-hidden="true"></div>
       <div class="live-operations-inner">
         <div class="live-copy">
           <p class="index">04 — OPERACIÓN EN VIVO</p>
@@ -600,6 +613,269 @@ const plans = [
   @media(max-width:1200px){.live-operations{padding-left:5vw;padding-right:5vw}.live-operations-inner{grid-template-columns:minmax(0,.42fr) minmax(0,.58fr);column-gap:2.5rem}.live-copy h2{font-size:clamp(3.4rem,5vw,5.3rem)}.live-metrics>div{padding-right:.55rem}.live-metrics>div:not(:first-child){padding-left:.55rem}.live-metrics strong{font-size:1.45rem}.live-metrics span{font-size:.55rem}.live-metrics small{font-size:.42rem}.live-visual{width:calc(100% + 4vw);margin-left:-2vw}}
   @media(max-width:900px){.live-operations{padding-top:6rem;padding-bottom:6rem}.live-operations-inner{grid-template-columns:1fr;grid-template-rows:auto auto auto;gap:2.5rem}.live-copy{grid-column:1;grid-row:1}.live-copy h2{font-size:clamp(4rem,11vw,6.5rem)}.live-visual{grid-column:1;grid-row:2;width:calc(100% + 8vw);margin-left:-4vw}.live-cta{grid-column:1;grid-row:3}.live-metrics{margin-top:2rem}}
   @media(max-width:560px){.live-operations{padding:5rem 1.25rem}.live-copy h2{font-size:clamp(3.3rem,15vw,5.2rem)}.live-metrics>div{padding:.95rem .45rem .95rem 0}.live-metrics>div:not(:first-child){padding-left:.45rem}.live-metrics strong{font-size:1.35rem}.live-visual{width:calc(100% + 2.5rem);margin-left:-1.25rem}.live-visual img{mask-image:radial-gradient(ellipse 92% 86% at 50% 48%,#000 58%,#000c 80%,transparent 100%);-webkit-mask-image:radial-gradient(ellipse 92% 86% at 50% 48%,#000 58%,#000c 80%,transparent 100%)}.live-visual small{right:2%;bottom:0;font-size:.45rem}}
+</style>
+
+<style>
+  /* Sección 01 full-bleed: imagen original completa y contenido en el vacío izquierdo. */
+  .manifesto{
+    position:relative;
+    isolation:isolate;
+    width:100%;
+    max-width:none;
+    min-height:max(860px,calc(100svh - 64px));
+    margin:0;
+    padding:clamp(5rem,8vh,7rem) 4vw;
+    display:flex;
+    align-items:center;
+    overflow:hidden;
+    border-top:1px solid #26312f;
+    background:#030505;
+  }
+  .manifesto-background{
+    position:absolute;
+    inset:0;
+    z-index:0;
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    object-position:center center;
+    pointer-events:none;
+  }
+  .manifesto-background-overlay{
+    position:absolute;
+    inset:0;
+    z-index:1;
+    background:
+      linear-gradient(90deg,rgba(2,4,4,.25) 0%,rgba(2,4,4,.12) 39%,transparent 57%),
+      linear-gradient(0deg,rgba(2,4,4,.34),transparent 25%);
+    pointer-events:none;
+  }
+  .manifesto-layout{
+    position:relative;
+    z-index:2;
+    display:block;
+    width:100%;
+    max-width:1800px;
+    margin:auto;
+  }
+  .manifesto-copy{
+    width:min(42vw,650px);
+    max-width:none;
+    text-shadow:0 2px 24px rgba(0,0,0,.92);
+  }
+  .manifesto-copy h2{
+    max-width:7.4ch;
+    margin:1.3rem 0 1.8rem;
+    font-size:clamp(4.1rem,5.55vw,6.8rem);
+    line-height:.84;
+    letter-spacing:-.07em;
+  }
+  .manifesto-lead{
+    max-width:31rem;
+    color:#d0d6d4;
+    font-size:clamp(.92rem,1vw,1.05rem);
+    line-height:1.65;
+    text-shadow:0 2px 14px #000;
+  }
+  .manifesto-cycle{
+    position:relative;
+    z-index:2;
+    width:min(45vw,720px);
+    display:grid;
+    grid-template-columns:repeat(6,minmax(0,1fr));
+    margin-top:2.6rem;
+    padding-top:1.4rem;
+    border-top:1px solid rgba(166,193,185,.28);
+  }
+  .manifesto-cycle .cycle-item{
+    min-width:0;
+    display:flex;
+    flex-direction:column;
+    align-items:flex-start;
+    gap:.25rem;
+    padding:.15rem .7rem;
+    border-right:1px solid rgba(166,193,185,.18);
+    border-bottom:0;
+    text-align:left;
+  }
+  .manifesto-cycle .cycle-item:first-child{padding-left:0}
+  .manifesto-cycle .cycle-item:last-child{border-right:0}
+  .manifesto-cycle .cycle-icon{width:2.55rem;height:2.55rem;margin-bottom:.45rem;background:rgba(8,20,17,.68);backdrop-filter:blur(6px)}
+  .manifesto-cycle .cycle-item>span:last-child{min-width:0}
+  .manifesto-cycle .cycle-item b{font-size:.61rem}
+  .manifesto-cycle .cycle-item small{font-size:.55rem}
+  @media(max-width:1100px){
+    .manifesto{padding-inline:4vw}
+    .manifesto-copy{width:min(45vw,560px)}
+    .manifesto-copy h2{font-size:clamp(3.6rem,5.6vw,5.6rem)}
+    .manifesto-cycle{width:min(48vw,650px)}
+    .manifesto-cycle .cycle-item{padding-inline:.45rem}
+  }
+  @media(max-width:900px){
+    .manifesto{min-height:980px;padding:5.5rem 5vw 4rem;align-items:flex-end}
+    .manifesto-background{object-position:57% center}
+    .manifesto-background-overlay{background:linear-gradient(90deg,rgba(2,4,4,.87),rgba(2,4,4,.56) 67%,rgba(2,4,4,.22)),linear-gradient(0deg,rgba(2,4,4,.76),transparent 68%)}
+    .manifesto-copy{width:min(78vw,590px)}
+    .manifesto-copy h2{font-size:clamp(3.9rem,11vw,6rem)}
+    .manifesto-cycle{width:min(90vw,700px);grid-template-columns:repeat(3,1fr);row-gap:1rem}
+    .manifesto-cycle .cycle-item{padding:.5rem .7rem;border-bottom:1px solid rgba(166,193,185,.18)}
+    .manifesto-cycle .cycle-item:nth-child(3n){border-right:0}
+    .manifesto-cycle .cycle-item:nth-last-child(-n+3){border-bottom:0}
+  }
+  @media(max-width:560px){
+    .manifesto{min-height:1040px;padding:4.8rem 1.25rem 2.5rem}
+    .manifesto-background{object-position:53% center}
+    .manifesto-background-overlay{background:linear-gradient(90deg,rgba(2,4,4,.9),rgba(2,4,4,.66) 78%,rgba(2,4,4,.4)),linear-gradient(0deg,rgba(2,4,4,.84),transparent 72%)}
+    .manifesto-copy{width:100%}
+    .manifesto-copy h2{font-size:clamp(3.05rem,14.4vw,4.7rem);margin:1rem 0 1.3rem}
+    .manifesto-lead{font-size:.86rem;line-height:1.55;max-width:22rem}
+    .manifesto-cycle{width:100%;grid-template-columns:repeat(3,1fr);margin-top:1.8rem;padding-top:1rem}
+    .manifesto-cycle .cycle-item{padding:.45rem .35rem}
+    .manifesto-cycle .cycle-icon{width:2.25rem;height:2.25rem;margin-bottom:.55rem}
+    .manifesto-cycle .cycle-item b{font-size:.54rem}
+    .manifesto-cycle .cycle-item small{font-size:.49rem}
+  }
+</style>
+
+<style>
+  /* Sección 02: la composición de referencia completa ocupa todo el bloque en desktop. */
+  .flow-section{
+    width:100%;
+    max-width:none;
+    margin:0;
+    padding:0;
+    overflow:hidden;
+    background:#07090b;
+  }
+  .flow-reference{
+    display:block;
+    width:100%;
+    height:auto;
+  }
+  .flow-section .flow-inner{display:none}
+  @media(max-width:900px){
+    .flow-section{padding:6rem 5vw}
+    .flow-reference{display:none}
+    .flow-section .flow-inner{display:grid}
+  }
+  @media(max-width:560px){
+    .flow-section{padding:5rem 1.25rem}
+  }
+</style>
+
+<style>
+  /* Sección 04 full-bleed: mapa completo y contenido editorial en el vacío izquierdo. */
+  .live-operations{
+    position:relative;
+    isolation:isolate;
+    width:100%;
+    max-width:none;
+    min-height:760px;
+    aspect-ratio:1670/940;
+    margin:0;
+    padding:clamp(4.5rem,7vh,6.5rem) 4vw;
+    display:flex;
+    align-items:center;
+    overflow:hidden;
+    background:#020505;
+  }
+  .live-background{
+    position:absolute;
+    inset:0;
+    z-index:0;
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    object-position:center center;
+    pointer-events:none;
+  }
+  .live-background-overlay{
+    position:absolute;
+    inset:0;
+    z-index:1;
+    background:linear-gradient(90deg,rgba(1,3,3,.2) 0%,rgba(1,3,3,.12) 34%,transparent 54%);
+    pointer-events:none;
+  }
+  .live-operations .live-operations-inner{
+    position:relative;
+    z-index:2;
+    display:block;
+    width:100%;
+    max-width:1800px;
+    margin:auto;
+  }
+  .live-operations .live-copy{
+    width:min(42vw,640px);
+    text-shadow:0 2px 24px rgba(0,0,0,.95);
+  }
+  .live-operations .live-copy h2{
+    max-width:10ch;
+    margin:1.25rem 0 1.55rem;
+    font-size:clamp(3.7rem,4.55vw,5.9rem);
+    line-height:.88;
+    letter-spacing:-.065em;
+  }
+  .live-operations .live-copy>p:not(.index){
+    max-width:31rem;
+    color:#d0d6d4;
+    font-size:clamp(.9rem,1vw,1.05rem);
+    line-height:1.65;
+  }
+  .live-operations .live-metrics{
+    width:min(43vw,690px);
+    margin-top:2.7rem;
+    border-color:rgba(166,193,185,.28);
+  }
+  .live-operations .live-metrics>div{
+    padding:1rem .85rem 1rem 0;
+    border-color:rgba(166,193,185,.22);
+    text-shadow:0 2px 12px #000;
+  }
+  .live-operations .live-metrics>div:not(:first-child){padding-left:.85rem}
+  .live-operations .live-metrics strong{font-size:clamp(1.65rem,2.15vw,2.5rem)}
+  .live-operations .live-metrics span{font-size:.72rem}
+  .live-operations .live-metrics small{font-size:.55rem}
+  .live-operations .live-visual{display:none}
+  .live-operations .live-cta{
+    display:inline-flex;
+    width:auto;
+    margin-top:2.5rem;
+    padding:1.1rem 1.55rem;
+    background:rgba(2,8,7,.52);
+    backdrop-filter:blur(8px);
+  }
+  @media(max-width:1100px){
+    .live-operations{padding-inline:4vw}
+    .live-operations .live-copy{width:min(45vw,550px)}
+    .live-operations .live-copy h2{font-size:clamp(3.3rem,5vw,5rem)}
+    .live-operations .live-metrics{width:min(46vw,620px)}
+    .live-operations .live-metrics span{font-size:.62rem}
+  }
+  @media(max-width:900px){
+    .live-operations{min-height:1040px;aspect-ratio:auto;padding:5.5rem 5vw 4rem;align-items:flex-end}
+    .live-background{object-position:32% center}
+    .live-background-overlay{background:linear-gradient(90deg,rgba(1,3,3,.87),rgba(1,3,3,.63) 70%,rgba(1,3,3,.26)),linear-gradient(0deg,rgba(1,3,3,.85),transparent 73%)}
+    .live-operations .live-copy{width:min(82vw,610px)}
+    .live-operations .live-copy h2{font-size:clamp(3.8rem,11vw,5.8rem)}
+    .live-operations .live-metrics{width:min(90vw,700px);margin-top:2.2rem}
+    .live-operations .live-cta{margin-top:2rem}
+  }
+  @media(max-width:560px){
+    .live-operations{min-height:1100px;padding:4.8rem 1.25rem 2.6rem}
+    .live-background{object-position:18% center}
+    .live-background-overlay{background:linear-gradient(90deg,rgba(1,3,3,.91),rgba(1,3,3,.69) 78%,rgba(1,3,3,.42)),linear-gradient(0deg,rgba(1,3,3,.9),transparent 74%)}
+    .live-operations .live-copy{width:100%}
+    .live-operations .live-copy h2{font-size:clamp(3.05rem,14.4vw,4.65rem);margin:1rem 0 1.2rem}
+    .live-operations .live-copy>p:not(.index){max-width:22rem;font-size:.86rem;line-height:1.55}
+    .live-operations .live-metrics{width:100%;margin-top:1.7rem}
+    .live-operations .live-metrics>div{padding:.8rem .35rem .8rem 0}
+    .live-operations .live-metrics>div:not(:first-child){padding-left:.35rem}
+    .live-operations .live-metrics svg{width:20px;height:20px}
+    .live-operations .live-metrics strong{font-size:1.35rem}
+    .live-operations .live-metrics span{font-size:.52rem}
+    .live-operations .live-metrics small{font-size:.43rem}
+    .live-operations .live-cta{margin-top:1.7rem;padding:1rem 1.2rem}
+  }
 </style>
 <script>
   import { gsap } from 'gsap';

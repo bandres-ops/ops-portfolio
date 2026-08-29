@@ -2,7 +2,6 @@
 import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
-import LandingProductDetails from '../components/LandingProductDetails.astro';
 
 const demo = 'https://tally.so/r/EkV9lo';
 const login = 'https://admin.identifikte.app/login';
@@ -20,8 +19,8 @@ const faqs = [
   ['¿Puedo conectar mis sistemas?', 'Enterprise incluye API Keys, Outbound Webhooks y Custom Integrations para conectar tu infraestructura.'],
 ];
 const plans = [
-  { name: 'Standard', note: 'Para empezar', price: '$0 / mes', copy: 'Pagás solo cuando vendés: 8% por entrada paga, hasta 1.000 asistentes.', items: ['Entradas, QR y scanner', 'Formularios básicos', 'Staff y métricas esenciales', 'Transferencias de entradas', 'No incluye eventos gratuitos', 'Sin uploads de archivos'], cta: 'Crear un evento', href: login },
-  { name: 'Pro', note: 'Para operar mejor', price: 'Consultar plan', copy: 'Suscripción mensual + 5% por entrada paga, hasta 10.000 asistentes.', items: ['Todo Standard', 'Eventos gratuitos y formularios avanzados', 'Uploads, Live Map y GPS', 'Checkpoints, rutas y Live Operations', 'Analytics y exportaciones avanzadas', 'Automatizaciones por evento'], cta: 'Solicitar demo', href: demo, featured: true },
+  { name: 'Standard', note: 'Para empezar', price: '$0', copy: 'La base para crear y vender tu evento sin mensualidad.', items: ['Eventos y registros', 'Formularios básicos', 'Entradas, QR y scanner', 'Staff base', 'Métricas esenciales', 'Transferencias de entradas'], cta: 'Crear un evento', href: login },
+  { name: 'Pro', note: 'Para operar mejor', price: 'A medida', copy: 'Más control para equipos y operaciones que necesitan crecer.', items: ['Todo Standard', 'Formularios y uploads avanzados', 'Live Operations y mapa', 'GPS, checkpoints y rutas', 'Incidentes y alertas', 'Automatizaciones y analytics'], cta: 'Solicitar demo', href: demo, featured: true },
   { name: 'Enterprise', note: 'Para escalar', price: 'A medida', copy: 'Marca, integraciones e infraestructura para organizaciones complejas.', items: ['Todo Pro', 'Vehicle Tracking', 'White Label y Custom Domain', 'Advanced y Organization Automations', 'API Keys, Webhooks e Integrations', 'Límites según acuerdo'], cta: 'Hablar con IdentifiKTe', href: demo },
 ];
 ---
@@ -31,7 +30,6 @@ const plans = [
   <main>
     <section class="hero">
       <div class="grid-bg"></div>
-      <div class="landing-toolbar" aria-hidden="true"><span class="back-mark">←</span><span class="search-bar"><b>⌕</b> Explorar la operación <strong>IdentifiKTe</strong></span></div>
       <div class="hero-inner">
         <div class="hero-copy reveal">
           <p class="kicker"><span class="dot"></span> Plataforma operativa para eventos</p>
@@ -75,7 +73,6 @@ const plans = [
     <section class="soon wrap reveal"><p class="kicker">PRÓXIMAMENTE</p><h2>La experiencia<br /><em>del participante.</em></h2><p>Una aplicación dedicada para interactuar con el ecosistema de cada evento.</p></section>
     <section id="faq" class="faq wrap"><div class="reveal"><p class="index">10 — PREGUNTAS FRECUENTES</p><h2>Claro desde<br /><em>el principio.</em></h2></div><div class="faq-list reveal">{faqs.map(([q,a],i) => <details open={i === 0}><summary>{q}<b>+</b></summary><p>{a}</p></details>)}</div></section>
     <section class="final"><div class="grid-bg"></div><div class="reveal"><p class="index">TU EVENTO EMPIEZA MUCHO ANTES DE ABRIR LAS PUERTAS.</p><h2>Cerrá el evento.<br /><em>Con datos.</em></h2><p>Creá la operación que necesitás hoy. Y tené el sistema listo para lo que viene.</p><div class="actions"><a class="btn primary" href={login}>Empezar sin mensualidad <span>↗</span></a><a class="btn outline" href={demo}>Solicitar demo <span>↗</span></a></div></div></section>
-    <LandingProductDetails />
   </main>
   <Footer />
 </Layout>
@@ -109,17 +106,3 @@ const plans = [
     document.querySelectorAll('.stats b[data-count]').forEach((element) => { element.textContent = element.getAttribute('data-count') || ''; });
   }
 </script>
-
-<style>
-  :global(body){background:#050606}
-  :global(#main-header){background:#050606!important;border-bottom-color:#ffffff16!important}
-  .hero{min-height:auto;padding:8rem 5vw 9rem;text-align:center;background:#050606;display:block}
-  .hero-inner{display:flex;flex-direction:column;gap:0;max-width:1120px}
-  .landing-toolbar{display:flex;align-items:center;justify-content:center;gap:1rem;max-width:1120px;width:calc(100% - 10vw);position:absolute;top:6rem;left:5vw;z-index:2;color:#fff}
-  .back-mark{font:2rem/1 Georgia,serif;opacity:.9}
-  .search-bar{border:1px solid #ffffffbb;border-radius:999px;min-height:3.1rem;display:flex;align-items:center;gap:.8rem;padding:.55rem 1rem;width:min(100%,580px);margin:auto;font-size:.78rem;letter-spacing:.01em;text-align:left}
-  .search-bar b{font:1.4rem/1 Arial,sans-serif}.search-bar strong{margin-left:auto;border-left:1px solid #ffffff45;padding-left:1rem;color:#22b982;font-size:.68rem;letter-spacing:.08em;text-transform:uppercase}
-  .hero-copy{order:1;max-width:920px;margin:0 auto;padding-top:4rem}.hero-copy .kicker{justify-content:center}.hero h1{font-family:Georgia,'Times New Roman',serif;font-style:italic;font-weight:800;text-transform:none;letter-spacing:-.08em;font-size:clamp(4.5rem,9vw,9rem);line-height:.82;margin:1.2rem 0 2rem}.hero h1 em{color:#fff}.hero h1 em::after{content:'';display:block}.hero .lead{margin:auto;max-width:38rem;color:#c0c7c5;font-size:1rem}.hero .actions{justify-content:center}.hero .proof{margin-top:2.5rem}.console{order:2;width:min(100%,960px);margin:5rem auto 0;text-align:left;border-color:#ffffff28;border-radius:1.4rem;background:#111516;box-shadow:0 35px 100px #000c;overflow:hidden}.console-bar{background:#171c1d}.console-body{padding:clamp(1rem,3vw,2rem)}.console-title h2{font-size:clamp(1.1rem,2.4vw,1.7rem)}.stats{gap:1.5rem}.mini-map{height:clamp(220px,38vw,390px);border-radius:.8rem}.console .demo{right:1.4rem;bottom:.8rem;color:#8aa09a;background:#101a18;padding:.35rem .55rem;border-radius:999px}
-  .manifesto,.access,.people,.faq{background:#050606}.manifesto{padding-top:8rem}.manifesto h2,.section-head h2,.access h2,.people h2,.intel-grid h2,.enterprise h2,.pricing h2,.soon h2,.faq h2,.final h2{font-family:Georgia,'Times New Roman',serif;font-style:italic;font-weight:800;letter-spacing:-.07em;text-transform:none}.manifesto h2{font-size:clamp(3rem,7vw,7rem);line-height:.9}.dark-section{background:#0b0d0f}.story article,.incident-flow>div,.faq-list details{border-color:#ffffff1c}.story-card,.incident-card,.enterprise-panel,.chart,.staff-panel,.plan{border-color:#ffffff1f;box-shadow:0 20px 70px #0004}.live{background:#0b0d0f}.enterprise{background:#0b1512}.final{background:#050606}.final h2{font-size:clamp(4rem,11vw,10rem)}
-  @media(max-width:560px){.hero{padding:6.5rem 1rem 5rem}.landing-toolbar{top:5.2rem;width:calc(100% - 2rem);left:1rem}.search-bar{font-size:.67rem;min-height:2.8rem}.search-bar strong{font-size:.55rem}.back-mark{font-size:1.7rem;position:absolute;left:0}.hero-copy{padding-top:3rem}.hero h1{font-size:clamp(4rem,18vw,7rem)}.hero .lead{font-size:.9rem}.console{margin-top:3.5rem;border-radius:1rem}.console-bar{font-size:.48rem}.console-body{padding:.85rem}.stats{gap:.55rem}.stats>div{padding-right:.55rem}.stats b{font-size:1.15rem}.stats small{font-size:.48rem}.stats span,.stats em{font-size:.55rem}.manifesto h2{font-size:clamp(3.2rem,15vw,5.5rem)}.incident-grid{gap:1.2rem}.final h2{font-size:clamp(3.6rem,18vw,6.5rem)}}
-</style>

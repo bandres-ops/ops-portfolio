@@ -2,11 +2,10 @@
 import Button from './Button.astro';
 
 const navItems = [
-  { label: 'Plataforma', href: '#plataforma' },
-  { label: 'Cómo funciona', href: '#como-funciona' },
-  { label: 'Para quién es', href: '#para-quien-es' },
-  { label: 'Precios', href: '#pricing' },
-  { label: 'Preguntas frecuentes', href: '#faq' },
+  { label: 'Producto', href: '#historia' },
+  { label: 'Operación en vivo', href: '#plataforma' },
+  { label: 'Planes', href: '#planes' },
+  { label: 'FAQ', href: '#faq' },
 ];
 ---
 
@@ -32,11 +31,11 @@ const navItems = [
       <a href="https://admin.identifikte.app/login" class="text-sm font-medium text-text-muted hover:text-white transition-colors">
         Iniciar Sesión
       </a>
-      <Button href="https://tally.so/r/EkV9lo" className="px-5 py-2 text-sm">Solicitar demo</Button>
+      <Button href="https://admin.identifikte.app/login" className="px-5 py-2 text-sm">Empezar</Button>
     </div>
 
     <!-- Mobile Menu Toggle -->
-    <button id="mobile-menu-btn" class="lg:hidden text-white p-2">
+    <button id="mobile-menu-btn" class="lg:hidden text-white p-2" aria-label="Abrir menú" aria-expanded="false" aria-controls="mobile-menu">
       <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/>
       </svg>
@@ -69,11 +68,16 @@ const navItems = [
   if (btn && menu) {
     btn.addEventListener('click', () => {
       menu.classList.toggle('hidden');
+      const isOpen = !menu.classList.contains('hidden');
+      btn.setAttribute('aria-expanded', String(isOpen));
+      btn.setAttribute('aria-label', isOpen ? 'Cerrar menú' : 'Abrir menú');
     });
 
     links.forEach(link => {
       link.addEventListener('click', () => {
         menu.classList.add('hidden');
+        btn.setAttribute('aria-expanded', 'false');
+        btn.setAttribute('aria-label', 'Abrir menú');
       });
     });
   }

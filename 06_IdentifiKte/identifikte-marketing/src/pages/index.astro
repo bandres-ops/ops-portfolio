@@ -376,6 +376,30 @@ const plans = [
     @media(prefers-reduced-motion:reduce){.flow-card:hover{transform:none}.flow-cards .reveal{transition:none}}
   </style>
   <style>
+    /* Section 04: spacious editorial split with the map composition emerging into the page. */
+    .live-operations{padding:clamp(5rem,7vw,7rem) 4.5vw 5rem;background:#0b0d0f;overflow:hidden;}
+    .live-operations-inner{max-width:1800px;grid-template-columns:minmax(0,.4fr) minmax(0,.6fr);column-gap:clamp(2rem,3.5vw,4.5rem);}
+    .live-copy{position:relative;z-index:2;}
+    .live-copy h2{font-size:clamp(3.7rem,4.65vw,5.9rem);line-height:.87;margin:1.35rem 0 1.7rem;}
+    .live-copy>p:not(.index){max-width:28rem;font-size:1.02rem;}
+    .live-metrics{margin-top:2.35rem;}
+    .live-metrics>div{padding:1.2rem 1rem 1.2rem 0;}
+    .live-metrics>div:not(:first-child){padding-left:1rem;}
+    .live-metrics svg{width:24px;height:24px;}
+    .live-metrics strong{font-size:1.75rem;}
+    .live-metrics span{font-size:.63rem;}
+    .live-metrics small{font-size:.48rem;}
+    .live-visual{width:calc(100% + 7vw);margin-left:-3vw;align-self:center;}
+    .live-visual img{width:100%;filter:brightness(1.14) saturate(.92);mix-blend-mode:screen;mask-image:radial-gradient(ellipse 86% 88% at 52% 48%,#000 54%,#000c 78%,transparent 100%);-webkit-mask-image:radial-gradient(ellipse 86% 88% at 52% 48%,#000 54%,#000c 78%,transparent 100%);}
+    .live-visual::after{inset:10% 7%;background:#22b98212;filter:blur(80px);}
+    .live-visual small{right:5%;bottom:2%;font-size:.5rem;}
+    .live-cta{margin-top:1.8rem;padding:1.05rem 1.4rem;}
+    @media(max-width:1200px){.live-operations{padding-left:5vw;padding-right:5vw}.live-operations-inner{grid-template-columns:minmax(0,.42fr) minmax(0,.58fr);column-gap:2.5rem}.live-copy h2{font-size:clamp(3.4rem,5vw,5.3rem)}.live-metrics>div{padding-right:.55rem}.live-metrics>div:not(:first-child){padding-left:.55rem}.live-metrics strong{font-size:1.45rem}.live-metrics span{font-size:.55rem}.live-metrics small{font-size:.42rem}.live-visual{width:calc(100% + 4vw);margin-left:-2vw}}
+    @media(max-width:900px){.live-operations{padding-top:6rem;padding-bottom:6rem}.live-operations-inner{grid-template-columns:1fr;grid-template-rows:auto auto auto;gap:2.5rem}.live-copy{grid-column:1;grid-row:1}.live-copy h2{font-size:clamp(4rem,11vw,6.5rem)}.live-visual{grid-column:1;grid-row:2;width:calc(100% + 8vw);margin-left:-4vw}.live-cta{grid-column:1;grid-row:3}.live-metrics{margin-top:2rem}}
+    @media(max-width:560px){.live-operations{padding:5rem 1.25rem}.live-copy h2{font-size:clamp(3.3rem,15vw,5.2rem)}.live-metrics>div{padding:.95rem .45rem .95rem 0}.live-metrics>div:not(:first-child){padding-left:.45rem}.live-metrics strong{font-size:1.35rem}.live-visual{width:calc(100% + 2.5rem);margin-left:-1.25rem}.live-visual img{mask-image:radial-gradient(ellipse 92% 86% at 50% 48%,#000 58%,#000c 80%,transparent 100%);-webkit-mask-image:radial-gradient(ellipse 92% 86% at 50% 48%,#000 58%,#000c 80%,transparent 100%)}.live-visual small{right:2%;bottom:0;font-size:.45rem}}
+  </style>
+
+  <style>
     .live-operations{padding:clamp(6rem,9vw,10rem) 4.5vw;background:#0b0d0f;overflow:hidden}
     .live-operations-inner{max-width:1600px;margin:0 auto;display:grid;grid-template-columns:minmax(340px,.36fr) minmax(0,1fr);grid-template-rows:auto auto;column-gap:clamp(2.5rem,5vw,6rem);align-items:center}
     .live-copy{grid-column:1;grid-row:1;align-self:center}
@@ -499,6 +523,18 @@ const plans = [
   @media(max-width:1200px){.hero{padding-inline:4vw}.hero-inner{grid-template-columns:minmax(0,.45fr) minmax(0,.55fr);gap:3vw}.hero h1{font-size:clamp(4rem,6.4vw,6.5rem)}.hero-photo-wrap{aspect-ratio:1.5}}
   @media(max-width:900px){.hero{min-height:0;padding:5.5rem 5vw 5rem}.hero-inner{grid-template-columns:1fr;gap:3rem}.hero-copy{max-width:42rem}.hero h1{font-size:clamp(4rem,11vw,6.5rem)}.hero-visual{width:100%}.hero-photo-panel{max-width:none}.hero-photo-wrap{aspect-ratio:1.5}}
   @media(max-width:560px){.hero{padding:4.5rem 1.25rem 4rem}.hero h1{font-size:clamp(3.35rem,15vw,5.2rem);line-height:.87}.hero .lead{font-size:1rem}.hero-photo-wrap{aspect-ratio:1.12}.hero-live-pill{top:.75rem;left:.75rem}.hero-metric,.hero-checkin{padding:.5rem .58rem}.hero-metric{min-width:0}.hero-metric strong{font-size:1rem}.hero-metric small,.hero-checkin small{font-size:.43rem}.hero-metric em,.hero-checkin span{font-size:.48rem}.hero-metric-tickets{top:28%;left:.75rem}.hero-metric-attendance{top:49%;left:.75rem}.hero-metric-incidents{left:.75rem;bottom:.75rem}.hero-checkin{right:.75rem;bottom:.75rem;min-width:0}.hero-checkin strong{font-size:.72rem}.demo{font-size:.45rem}}
+</style>
+
+<style>
+  /* Final section 04 composition overrides. */
+  .live-operations{padding:clamp(5rem,7vw,7rem) 4.5vw 5rem;background:#0b0d0f;overflow:hidden}
+  .live-operations-inner{max-width:1800px;grid-template-columns:minmax(0,.4fr) minmax(0,.6fr);column-gap:clamp(2rem,3.5vw,4.5rem)}
+  .live-copy{position:relative;z-index:2}.live-copy h2{font-size:clamp(3.7rem,4.65vw,5.9rem);line-height:.87;margin:1.35rem 0 1.7rem}.live-copy>p:not(.index){max-width:28rem;font-size:1.02rem}
+  .live-metrics{margin-top:2.35rem}.live-metrics>div{padding:1.2rem 1rem 1.2rem 0}.live-metrics>div:not(:first-child){padding-left:1rem}.live-metrics svg{width:24px;height:24px}.live-metrics strong{font-size:1.75rem}.live-metrics span{font-size:.63rem}.live-metrics small{font-size:.48rem}
+  .live-visual{width:calc(100% + 7vw);margin-left:-3vw;align-self:center}.live-visual img{width:100%;filter:brightness(1.14) saturate(.92);mix-blend-mode:screen;mask-image:radial-gradient(ellipse 86% 88% at 52% 48%,#000 54%,#000c 78%,transparent 100%);-webkit-mask-image:radial-gradient(ellipse 86% 88% at 52% 48%,#000 54%,#000c 78%,transparent 100%)}.live-visual::after{inset:10% 7%;background:#22b98212;filter:blur(80px)}.live-visual small{right:5%;bottom:2%;font-size:.5rem}.live-cta{margin-top:1.8rem;padding:1.05rem 1.4rem}
+  @media(max-width:1200px){.live-operations{padding-left:5vw;padding-right:5vw}.live-operations-inner{grid-template-columns:minmax(0,.42fr) minmax(0,.58fr);column-gap:2.5rem}.live-copy h2{font-size:clamp(3.4rem,5vw,5.3rem)}.live-metrics>div{padding-right:.55rem}.live-metrics>div:not(:first-child){padding-left:.55rem}.live-metrics strong{font-size:1.45rem}.live-metrics span{font-size:.55rem}.live-metrics small{font-size:.42rem}.live-visual{width:calc(100% + 4vw);margin-left:-2vw}}
+  @media(max-width:900px){.live-operations{padding-top:6rem;padding-bottom:6rem}.live-operations-inner{grid-template-columns:1fr;grid-template-rows:auto auto auto;gap:2.5rem}.live-copy{grid-column:1;grid-row:1}.live-copy h2{font-size:clamp(4rem,11vw,6.5rem)}.live-visual{grid-column:1;grid-row:2;width:calc(100% + 8vw);margin-left:-4vw}.live-cta{grid-column:1;grid-row:3}.live-metrics{margin-top:2rem}}
+  @media(max-width:560px){.live-operations{padding:5rem 1.25rem}.live-copy h2{font-size:clamp(3.3rem,15vw,5.2rem)}.live-metrics>div{padding:.95rem .45rem .95rem 0}.live-metrics>div:not(:first-child){padding-left:.45rem}.live-metrics strong{font-size:1.35rem}.live-visual{width:calc(100% + 2.5rem);margin-left:-1.25rem}.live-visual img{mask-image:radial-gradient(ellipse 92% 86% at 50% 48%,#000 58%,#000c 80%,transparent 100%);-webkit-mask-image:radial-gradient(ellipse 92% 86% at 50% 48%,#000 58%,#000c 80%,transparent 100%)}.live-visual small{right:2%;bottom:0;font-size:.45rem}}
 </style>
 <script>
   import { gsap } from 'gsap';

@@ -9,15 +9,15 @@ const navItems = [
 ];
 ---
 
-<header class="fixed top-0 w-full bg-[#080b0c]/92 backdrop-blur-xl border-b border-white/8 z-50 transition-all duration-300" id="main-header">
-  <div class="max-w-[1600px] mx-auto px-5 lg:px-12 h-[74px] flex items-center justify-between">
+<header class="fixed top-0 w-full bg-background lg:bg-background/80 lg:backdrop-blur-xl border-b border-surface-elevated/50 z-50 transition-all duration-300" id="main-header">
+  <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
     <!-- Logo -->
     <a href="/" class="flex items-center gap-2 flex-shrink-0 transition-transform hover:opacity-80">
-      <img src="/identifikte-logo-blanco.svg" alt="IdentifiKTe" class="h-7 w-auto" />
+      <img src="/identifikte-logo-blanco.svg" alt="Identifikte" class="h-6 w-auto" />
     </a>
     
     <!-- Desktop Nav -->
-    <nav aria-label="Navegación principal" class="hidden lg:flex items-center gap-10 text-sm font-medium text-text-muted">
+    <nav class="hidden lg:flex items-center gap-8 text-sm font-medium text-text-muted">
       {navItems.map(item => (
         <a href={item.href} class="hover:text-white transition-colors relative group">
           {item.label}
@@ -29,7 +29,7 @@ const navItems = [
     <!-- Desktop Actions -->
     <div class="hidden lg:flex items-center gap-4">
       <a href="https://admin.identifikte.app/login" class="text-sm font-medium text-text-muted hover:text-white transition-colors">
-        Iniciar sesión
+        Iniciar Sesión
       </a>
       <Button href="https://admin.identifikte.app/login" className="px-5 py-2 text-sm">Empezar</Button>
     </div>
@@ -43,7 +43,7 @@ const navItems = [
   </div>
 
   <!-- Mobile Nav (Hidden by default) -->
-  <div id="mobile-menu" class="hidden lg:hidden bg-[#0d1213] border-b border-white/10 absolute w-full left-0 top-[74px] shadow-xl">
+  <div id="mobile-menu" class="hidden lg:hidden bg-surface-elevated border-b border-surface-elevated absolute w-full left-0 top-16 shadow-xl">
     <nav class="flex flex-col p-6 gap-4">
       {navItems.map(item => (
         <a href={item.href} class="text-white font-medium hover:text-brand transition-colors mobile-link">
@@ -54,7 +54,7 @@ const navItems = [
       <a href="https://admin.identifikte.app/login" class="text-white font-medium hover:text-brand transition-colors mobile-link">
         Iniciar Sesión
       </a>
-      <Button href="https://admin.identifikte.app/login" className="w-full mt-2 mobile-link">Empezar</Button>
+      <Button href="https://tally.so/r/EkV9lo" className="w-full mt-2 mobile-link">Solicitar demo</Button>
     </nav>
   </div>
 </header>

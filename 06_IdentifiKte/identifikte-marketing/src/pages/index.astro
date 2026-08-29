@@ -2,6 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
+import LandingProductDetails from '../components/LandingProductDetails.astro';
 
 const demo = 'https://tally.so/r/EkV9lo';
 const login = 'https://admin.identifikte.app/login';
@@ -74,6 +75,7 @@ const plans = [
     <section class="soon wrap reveal"><p class="kicker">PRÓXIMAMENTE</p><h2>La experiencia<br /><em>del participante.</em></h2><p>Una aplicación dedicada para interactuar con el ecosistema de cada evento.</p></section>
     <section id="faq" class="faq wrap"><div class="reveal"><p class="index">10 — PREGUNTAS FRECUENTES</p><h2>Claro desde<br /><em>el principio.</em></h2></div><div class="faq-list reveal">{faqs.map(([q,a],i) => <details open={i === 0}><summary>{q}<b>+</b></summary><p>{a}</p></details>)}</div></section>
     <section class="final"><div class="grid-bg"></div><div class="reveal"><p class="index">TU EVENTO EMPIEZA MUCHO ANTES DE ABRIR LAS PUERTAS.</p><h2>Cerrá el evento.<br /><em>Con datos.</em></h2><p>Creá la operación que necesitás hoy. Y tené el sistema listo para lo que viene.</p><div class="actions"><a class="btn primary" href={login}>Empezar sin mensualidad <span>↗</span></a><a class="btn outline" href={demo}>Solicitar demo <span>↗</span></a></div></div></section>
+    <LandingProductDetails />
   </main>
   <Footer />
 </Layout>

@@ -29,6 +29,8 @@ const plans = [
   <Header />
   <main>
     <section class="hero">
+      <img class="hero-background" src="/hero-checkin.png" alt="" aria-hidden="true" />
+      <div class="hero-background-overlay"></div>
       <div class="grid-bg"></div>
       <div class="hero-inner">
         <div class="hero-copy reveal">
@@ -37,20 +39,6 @@ const plans = [
           <p class="lead">Creá, vendé, acreditá y operá tu evento desde un mismo sistema. Empezá simple. Crecé cuando tu operación lo necesite.</p>
           <div class="actions"><a class="btn primary" href={login}>Empezar sin mensualidad <span>↗</span></a><a class="link" href="#historia">Ver cómo funciona <span>↓</span></a></div>
           <p class="proof"><b>01</b> Desde el primer registro hasta el cierre operativo.</p>
-        </div>
-        <div class="hero-visual reveal">
-          <div class="hero-photo-panel">
-          <div class="hero-photo-wrap">
-            <img class="hero-photo" src="/hero-checkin.png" alt="Staff de IdentifiKTe validando una entrada con código QR" />
-            <div class="hero-photo-shade"></div>
-            <div class="hero-live-pill"><span class="dot"></span> EN VIVO</div>
-            <div class="hero-metric hero-metric-tickets"><small>ENTRADAS HOY</small><strong>1.248</strong><em>↑ 12,4%</em></div>
-            <div class="hero-metric hero-metric-attendance"><small>ASISTENCIA</small><strong>93%</strong><em>En objetivo</em></div>
-            <div class="hero-metric hero-metric-incidents"><small>INCIDENCIAS</small><strong>3</strong><em>↓ 25% vs ayer</em></div>
-            <div class="hero-checkin"><small>CHECK-IN</small><strong>Puerta Sur</strong><span><i></i> En línea</span></div>
-          </div>
-          <small class="demo">VISTA DE DEMOSTRACIÓN</small>
-          </div>
         </div>
       </div>
     </section>
@@ -523,6 +511,83 @@ const plans = [
   @media(max-width:1200px){.hero{padding-inline:4vw}.hero-inner{grid-template-columns:minmax(0,.45fr) minmax(0,.55fr);gap:3vw}.hero h1{font-size:clamp(4rem,6.4vw,6.5rem)}.hero-photo-wrap{aspect-ratio:1.5}}
   @media(max-width:900px){.hero{min-height:0;padding:5.5rem 5vw 5rem}.hero-inner{grid-template-columns:1fr;gap:3rem}.hero-copy{max-width:42rem}.hero h1{font-size:clamp(4rem,11vw,6.5rem)}.hero-visual{width:100%}.hero-photo-panel{max-width:none}.hero-photo-wrap{aspect-ratio:1.5}}
   @media(max-width:560px){.hero{padding:4.5rem 1.25rem 4rem}.hero h1{font-size:clamp(3.35rem,15vw,5.2rem);line-height:.87}.hero .lead{font-size:1rem}.hero-photo-wrap{aspect-ratio:1.12}.hero-live-pill{top:.75rem;left:.75rem}.hero-metric,.hero-checkin{padding:.5rem .58rem}.hero-metric{min-width:0}.hero-metric strong{font-size:1rem}.hero-metric small,.hero-checkin small{font-size:.43rem}.hero-metric em,.hero-checkin span{font-size:.48rem}.hero-metric-tickets{top:28%;left:.75rem}.hero-metric-attendance{top:49%;left:.75rem}.hero-metric-incidents{left:.75rem;bottom:.75rem}.hero-checkin{right:.75rem;bottom:.75rem;min-width:0}.hero-checkin strong{font-size:.72rem}.demo{font-size:.45rem}}
+</style>
+
+<style>
+  /* Hero full-bleed: la fotografía original ocupa toda la primera pantalla. */
+  .hero{
+    min-height:calc(100svh - 68px);
+    padding:clamp(5rem,8vh,7rem) 4vw clamp(3rem,6vh,5rem);
+    isolation:isolate;
+    background:#030505;
+  }
+  .hero-background{
+    position:absolute;
+    inset:0;
+    z-index:0;
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    object-position:center center;
+    pointer-events:none;
+  }
+  .hero-background-overlay{
+    position:absolute;
+    inset:0;
+    z-index:1;
+    background:
+      linear-gradient(90deg,rgba(2,4,4,.34) 0%,rgba(2,4,4,.15) 37%,transparent 55%),
+      linear-gradient(0deg,rgba(2,4,4,.42) 0%,transparent 28%),
+      linear-gradient(180deg,rgba(2,4,4,.26) 0%,transparent 24%);
+    pointer-events:none;
+  }
+  .hero .grid-bg{z-index:2;opacity:.16;mask-image:linear-gradient(90deg,#000 0%,#0009 42%,transparent 68%)}
+  .hero-inner{
+    display:block;
+    width:100%;
+    max-width:1800px;
+    margin:auto;
+    position:relative;
+    z-index:3;
+  }
+  .hero-copy{
+    width:min(42vw,650px);
+    max-width:none;
+    text-shadow:0 2px 24px rgba(0,0,0,.9);
+  }
+  .hero h1{
+    font-size:clamp(4.5rem,6.4vw,7.6rem);
+    line-height:.84;
+    margin:1.45rem 0 1.8rem;
+  }
+  .hero .lead{max-width:31rem;color:#d0d6d4;text-shadow:0 2px 14px #000}
+  .hero .proof{color:#8d9895;margin-top:3rem}
+  @media(max-width:1200px){
+    .hero{padding-inline:4vw}
+    .hero-copy{width:min(44vw,570px)}
+    .hero h1{font-size:clamp(4rem,6.5vw,6.4rem)}
+    .hero-background-overlay{background:linear-gradient(90deg,rgba(2,4,4,.48),rgba(2,4,4,.18) 42%,transparent 62%),linear-gradient(0deg,rgba(2,4,4,.45),transparent 32%)}
+  }
+  @media(max-width:900px){
+    .hero{min-height:calc(100svh - 64px);padding:6rem 5vw 4rem;display:flex;align-items:flex-end}
+    .hero-background{object-position:63% center}
+    .hero-background-overlay{background:linear-gradient(90deg,rgba(2,4,4,.85) 0%,rgba(2,4,4,.54) 58%,rgba(2,4,4,.18) 100%),linear-gradient(0deg,rgba(2,4,4,.72) 0%,transparent 64%)}
+    .hero-copy{width:min(78vw,570px)}
+    .hero h1{font-size:clamp(4rem,11vw,6.2rem)}
+    .hero .lead{max-width:29rem}
+  }
+  @media(max-width:560px){
+    .hero{min-height:calc(100svh - 64px);padding:5.2rem 1.25rem 2.2rem;align-items:flex-end}
+    .hero-background{object-position:55% center}
+    .hero-background-overlay{background:linear-gradient(90deg,rgba(2,4,4,.86),rgba(2,4,4,.57) 70%,rgba(2,4,4,.32)),linear-gradient(0deg,rgba(2,4,4,.8),transparent 70%)}
+    .hero-copy{width:100%}
+    .hero h1{font-size:clamp(3.2rem,14.5vw,4.75rem);line-height:.86;margin:1rem 0 1.25rem}
+    .hero .lead{font-size:.88rem;line-height:1.55;max-width:22rem}
+    .hero .actions{margin-top:1.4rem;gap:1rem}
+    .hero .btn{padding:.9rem 1rem;font-size:.62rem}
+    .hero .link{font-size:.63rem}
+    .hero .proof{margin-top:1.4rem;font-size:.58rem}
+  }
 </style>
 
 <style>

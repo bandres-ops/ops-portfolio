@@ -25,12 +25,14 @@ import {
   Shield,
   Workflow,
   RadioTower,
+  Bell,
 } from 'lucide-react';
 import {
   canAccessScanner,
   canUseEventSection,
   canUseCashless,
 } from '../../utils/access';
+import { useNotifications } from '../../context/NotificationContext';
 
 const superadminNav = [
   { to: '/superadmin/saas', label: 'Panel SaaS', icon: LayoutDashboard },
@@ -311,6 +313,21 @@ export const Sidebar = ({ eventId, className = '' }) => {
           </div>
         </nav>
 
+        {user?.role === 'staff' && (
+          <div className={`border-t border-white/[0.06] p-2 ${isCollapsed ? 'flex justify-center' : ''}`}>
+            <NavLink
+              to="/notifications"
+              title={isCollapsed ? 'Notificaciones' : undefined}
+              aria-label="Notificaciones"
+              className={({ isActive }) => `flex items-center gap-3 rounded-lg text-[13px] font-medium transition-colors duration-150 ${isActive ? 'bg-[#00E887]/10 text-[#00E887]' : 'text-text-muted hover:bg-white/[0.04] hover:text-white'} ${isCollapsed ? 'p-2.5' : 'w-full px-3 py-2'}`}
+            >
+              <Bell size={16} />
+              {!isCollapsed && <span className="flex min-w-0 flex-1 items-center justify-between gap-2"><span>Notificaciones</span><NotificationBadge /></span>}
+              {isCollapsed && <NotificationBadge />}
+            </NavLink>
+          </div>
+        )}
+
         {/* ── Onboarding Resume ── */}
         {user && (user.accessScope === 'admin' || user.accessScope === 'owner') && (
           <OnboardingResumeButton isCollapsed={isCollapsed} />
@@ -367,3 +384,9 @@ export const Sidebar = ({ eventId, className = '' }) => {
     </>
   );
 };
+
+function NotificationBadge() {
+  const { unreadCount } = useNotifications();
+  if (!unreadCount) return null;
+  return <span className="min-w-5 rounded-full bg-brand-primary px-1.5 py-0.5 text-center text-[10px] font-bold leading-4 text-background">{unreadCount > 99 ? '99+' : unreadCount}</span>;
+}

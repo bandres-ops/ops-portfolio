@@ -40,13 +40,35 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
+      - name: Inject Firebase Android configuration
+        env:
+          FIREBASE_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.FIREBASE_GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          set -euo pipefail
+          output="android/app/google-services.json"
+
+          if [ -z "${FIREBASE_GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
+            echo "Firebase Android configuration is missing."
+            exit 1
+          fi
+
+          umask 077
+          printf '%s' "$FIREBASE_GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > "$output"
+
+          if [ ! -s "$output" ]; then
+            echo "Firebase Android configuration is empty."
+            exit 1
+          fi
+
+          node -e "const fs = require('fs'); const config = JSON.parse(fs.readFileSync(process.argv[1], 'utf8')); const expected = 'com.identifikte.scanner'; const matches = (config.client || []).some((client) => client.client_info?.android_client_info?.package_name === expected); if (!matches) { console.error('Firebase Android package does not match com.identifikte.scanner.'); process.exit(1); }" "$output"
+
       - name: Build Debug APK with Gradle
         working-directory: ./06_IdentifiKte/identifikte-admin/android
         run: |
           sudo apt-get install -y dos2unix
           dos2unix ./gradlew
           chmod +x ./gradlew
-          ./gradlew assembleDebug --stacktrace
+          ./gradlew assembleDebug -PallowCleartextTraffic=false --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

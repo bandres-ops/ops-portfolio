@@ -8,6 +8,7 @@ import { PageLoader } from './components/ui/PageLoader';
 import { FeatureGate } from './components/entitlements/FeatureGate';
 import { FEATURE_CODES } from './services/featureEntitlementService';
 import { registerPushNotifications, setPushNavigationHandler } from './services/pushNotifications';
+import { NotificationProvider } from './context/NotificationContext';
 
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
@@ -52,6 +53,7 @@ const OrgIntegrationsSection = lazy(() => import('./pages/settings/OrgIntegratio
 const OrganizationAutomationsSection = lazy(() => import('./pages/settings/OrganizationAutomationsSection'));
 const MercadoPagoCallbackPage = lazy(() => import('./pages/settings/MercadoPagoCallbackPage'));
 const SecurityProfilePage = lazy(() => import('./pages/settings/SecurityProfilePage'));
+const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
 
 // Legal and Help Pages
 const PrivacyPolicyPage = lazy(() => import('./pages/legal/PrivacyPolicyPage'));
@@ -290,6 +292,10 @@ function AppRoutes() {
           )}
         />
         <Route
+          path="/notifications"
+          element={<ProtectedRoute scope={['staff']}><NotificationsPage /></ProtectedRoute>}
+        />
+        <Route
           path="/event/:eventId/advanced-analytics"
           element={<ProtectedRoute permissions={['event.stats.read']}><LegacyAdvancedAnalyticsRedirect /></ProtectedRoute>}
         />
@@ -403,7 +409,9 @@ export default function App() {
           <OnboardingProvider>
             <ToastProvider>
               <SessionTimeout timeout={19 * 60 * 1000} />
-              <AppRoutes />
+              <NotificationProvider>
+                <AppRoutes />
+              </NotificationProvider>
               <OnboardingWelcomeModal />
               <OnboardingOverlay />
             </ToastProvider>

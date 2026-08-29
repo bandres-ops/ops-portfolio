@@ -24,4 +24,23 @@ describe('connector execution policy', () => {
     expect(dto).not.toHaveProperty('inputPayload');
     expect(dto).not.toHaveProperty('resultMetadata');
   });
+  it('claims a batch with qualified execution columns', async () => {
+    const queries = [];
+    const client = {
+      query: async (text, params) => {
+        queries.push({ text, params });
+        return { rows: [{ id: 'execution-1', organization_id: 'org-1', status: 'RUNNING' }] };
+      },
+    };
+
+    const rows = await service.claim({ client, workerId: 'worker-1', limit: 3, leaseMs: 15_000 });
+
+    expect(rows).toEqual([{ id: 'execution-1', organization_id: 'org-1', status: 'RUNNING' }]);
+    expect(queries).toHaveLength(1);
+    expect(queries[0].params).toEqual([3, 15_000, 'worker-1']);
+    expect(queries[0].text).toContain('SELECT ce.id FROM connector_executions ce');
+    expect(queries[0].text).toContain('WHERE e.id = c.id');
+    expect(queries[0].text).toContain('RETURNING e.id, e.organization_id');
+    expect(queries[0].text).not.toMatch(/RETURNING id\b/);
+  });
 });

@@ -6,14 +6,34 @@ const normalizeBaseUrl = (value) => {
   return value.replace(/\/api\/?$/, '').replace(/\/$/, '');
 };
 
-export function createEventSocket(eventId) {
-  const token = getAccessToken();
+const eventSockets = new Map();
 
-  return io(normalizeBaseUrl(API_BASE_URL), {
+export function createEventSocket(eventId) {
+  const key = String(eventId || '');
+  const existing = eventSockets.get(key);
+  if (existing) {
+    existing.references += 1;
+    return existing.socket;
+  }
+
+  const token = getAccessToken();
+  const socket = io(normalizeBaseUrl(API_BASE_URL), {
     autoConnect: true,
     auth: {
       token,
       eventId,
     },
   });
+  const originalDisconnect = socket.disconnect.bind(socket);
+  const entry = { socket, references: 1 };
+  eventSockets.set(key, entry);
+  socket.disconnect = (...args) => {
+    entry.references -= 1;
+    if (entry.references <= 0) {
+      eventSockets.delete(key);
+      originalDisconnect(...args);
+    }
+    return socket;
+  };
+  return socket;
 }

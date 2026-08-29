@@ -49,6 +49,7 @@ import { useOnboarding } from '../context/OnboardingContext';
 import { useFeatureEntitlement } from '../hooks/useFeatureEntitlement';
 import UpgradeCard from '../components/entitlements/UpgradeCard';
 import { FEATURE_CODES } from '../services/featureEntitlementService';
+import { Capacitor } from '@capacitor/core';
 
 import {
   normalizeSectionedSchema,
@@ -181,7 +182,9 @@ export default function EventFormBuilderPage() {
 
   const copyPublicLink = () => {
     if (!slug) return;
-    const url = `${window.location.origin}/public/event/${slug}`;
+    const configuredAdminOrigin = String(import.meta.env.VITE_ADMIN_APP_URL || '').trim().replace(/\/$/, '');
+    const appOrigin = configuredAdminOrigin || (Capacitor.isNativePlatform() ? 'https://admin.identifikte.app' : window.location.origin);
+    const url = `${appOrigin}/public/event/${slug}`;
     navigator.clipboard.writeText(url).then(() => {
       toast.success('Enlace copiado al portapapeles.');
     });

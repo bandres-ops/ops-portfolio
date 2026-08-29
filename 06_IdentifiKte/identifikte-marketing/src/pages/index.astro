@@ -38,8 +38,8 @@ const plans = [
           <div class="actions"><a class="btn primary" href={login}>Empezar sin mensualidad <span>↗</span></a><a class="link" href="#historia">Ver cómo funciona <span>↓</span></a></div>
           <p class="proof"><b>01</b> Desde el primer registro hasta el cierre operativo.</p>
         </div>
-        <div class="console hero-console reveal">
-          <div class="hero-console-bar"><span class="window-dots"><i></i><i></i><i></i></span><span>IDENTIFIKTE / OPERACIÓN EN VIVO</span><b><span class="dot"></span> EN VIVO</b></div>
+        <div class="hero-visual reveal">
+          <div class="hero-photo-panel">
           <div class="hero-photo-wrap">
             <img class="hero-photo" src="/hero-checkin.png" alt="Staff de IdentifiKTe validando una entrada con código QR" />
             <div class="hero-photo-shade"></div>
@@ -50,6 +50,7 @@ const plans = [
             <div class="hero-checkin"><small>CHECK-IN</small><strong>Puerta Sur</strong><span><i></i> En línea</span></div>
           </div>
           <small class="demo">VISTA DE DEMOSTRACIÓN</small>
+          </div>
         </div>
       </div>
     </section>
@@ -452,7 +453,36 @@ const plans = [
     @media(max-width:900px){.enterprise-layout{grid-template-columns:1fr;grid-template-rows:auto auto auto;row-gap:2.5rem}.enterprise-copy{grid-column:1;grid-row:1}.enterprise-visual{grid-column:1;grid-row:2}.enterprise-cta{grid-column:1;grid-row:3;margin-top:-1rem}.enterprise-copy h2{font-size:clamp(4rem,11vw,6.5rem)}.enterprise-copy>p:last-child{max-width:38rem;font-size:1rem}}
     @media(max-width:560px){.enterprise-section{padding:5rem 1.25rem}.enterprise-layout{row-gap:2rem}.enterprise-copy h2{font-size:clamp(3.2rem,14.5vw,5rem)}.enterprise-copy>p:last-child{font-size:.9rem}.enterprise-visual{width:calc(100% + 1rem);margin-left:-.5rem}.enterprise-visual img{mask-image:none}.enterprise-cta{margin-top:0}}
     @media(prefers-reduced-motion:reduce){.enterprise-copy.reveal,.enterprise-visual.reveal{transition:none}}
-  </style>
+</style>
+
+<style>
+  /* Hero principal: composición editorial a escala completa. */
+  .hero{min-height:calc(100svh - 68px);align-items:center;padding:4.8rem 3.1vw 3.8rem;}
+  .hero-inner{width:100%;max-width:1800px;grid-template-columns:minmax(0,.43fr) minmax(0,.57fr);gap:clamp(2.5rem,4.2vw,5.5rem);}
+  .hero-copy{max-width:42rem;}
+  .hero h1{font-size:clamp(4.35rem,6.35vw,7.35rem);line-height:.85;margin:1.5rem 0 2rem;}
+  .hero-visual{min-width:0;width:100%;align-self:center;}
+  .hero-photo-panel{position:relative;width:100%;max-width:980px;margin-left:auto;}
+  .hero-photo-wrap{aspect-ratio:1.62;border:1px solid #465250;border-radius:7px;background:#060808;box-shadow:0 24px 65px #0009;}
+  .hero-photo{object-position:58% center;}
+  .hero-photo-shade{background:linear-gradient(90deg,#0507088f 0%,#05070820 28%,transparent 62%),linear-gradient(0deg,#050708a8 0%,transparent 29%),linear-gradient(180deg,#05070830,transparent 22%);}
+  .hero-live-pill,.hero-metric,.hero-checkin{background:rgba(8,14,13,.42);border:1px solid rgba(198,224,216,.26);border-radius:6px;padding:.62rem .72rem;box-shadow:0 10px 24px #0006,0 1px 0 #ffffff12 inset;backdrop-filter:blur(7px);}
+  .hero-live-pill{top:1rem;left:1rem;font-size:.55rem;}
+  .hero-metric{min-width:116px;gap:.2rem;}
+  .hero-metric small,.hero-checkin small{font-size:.5rem;}
+  .hero-metric strong{font-size:1.28rem;}
+  .hero-metric em{font-size:.56rem;}
+  .hero-metric-tickets{left:1rem;top:30%;}
+  .hero-metric-attendance{left:1rem;top:53%;}
+  .hero-metric-incidents{left:1rem;top:auto;bottom:1rem;}
+  .hero-checkin{right:1rem;bottom:1rem;min-width:126px;}
+  .hero-checkin strong{font-size:.84rem;}
+  .hero-checkin span{font-size:.57rem;}
+  .demo{position:relative;right:auto;bottom:auto;display:block;text-align:right;margin-top:.62rem;font-size:.5rem;}
+  @media(max-width:1200px){.hero{padding-inline:4vw}.hero-inner{grid-template-columns:minmax(0,.45fr) minmax(0,.55fr);gap:3vw}.hero h1{font-size:clamp(4rem,6.4vw,6.5rem)}.hero-photo-wrap{aspect-ratio:1.5}}
+  @media(max-width:900px){.hero{min-height:0;padding:5.5rem 5vw 5rem}.hero-inner{grid-template-columns:1fr;gap:3rem}.hero-copy{max-width:42rem}.hero h1{font-size:clamp(4rem,11vw,6.5rem)}.hero-visual{width:100%}.hero-photo-panel{max-width:none}.hero-photo-wrap{aspect-ratio:1.5}}
+  @media(max-width:560px){.hero{padding:4.5rem 1.25rem 4rem}.hero h1{font-size:clamp(3.35rem,15vw,5.2rem);line-height:.87}.hero .lead{font-size:1rem}.hero-photo-wrap{aspect-ratio:1.12}.hero-live-pill{top:.75rem;left:.75rem}.hero-metric,.hero-checkin{padding:.5rem .58rem}.hero-metric{min-width:0}.hero-metric strong{font-size:1rem}.hero-metric small,.hero-checkin small{font-size:.43rem}.hero-metric em,.hero-checkin span{font-size:.48rem}.hero-metric-tickets{top:28%;left:.75rem}.hero-metric-attendance{top:49%;left:.75rem}.hero-metric-incidents{left:.75rem;bottom:.75rem}.hero-checkin{right:.75rem;bottom:.75rem;min-width:0}.hero-checkin strong{font-size:.72rem}.demo{font-size:.45rem}}
+</style>
 <script>
   import { gsap } from 'gsap';
   import { ScrollTrigger } from 'gsap/ScrollTrigger';

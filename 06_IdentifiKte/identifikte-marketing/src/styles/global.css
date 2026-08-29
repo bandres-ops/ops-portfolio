@@ -8,6 +8,9 @@
   --color-surface-elevated: #282b30;
   --color-text: #ffffff;
   --color-text-muted: #a0a0a0;
+  --color-gps: #64a8ff;
+  --color-warning: #e9ad48;
+  --color-critical: #e05a4f;
   
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
 

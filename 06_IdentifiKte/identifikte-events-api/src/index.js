@@ -11,7 +11,7 @@ const { recordUnhandledError } = require('./observability/metrics');
 const { resolveEventAccess, verifyAccessToken } = require('./middleware/auth');
 const { runWithTenantContext } = require('./middleware/tenantContext');
 const { createAdapter } = require('@socket.io/redis-adapter');
-const { redisClient, USE_REDIS } = require('./config/redis');
+const { redisClient, USE_REDIS, connectRedis } = require('./config/redis');
 const { Sentry } = require('./config/sentry');
 const { authorizeSocketLocationUpdate } = require('./services/socketLocationAuthorization');
 const { startEmailWorker } = require('./workers/emailWorker');
@@ -129,10 +129,12 @@ const io = new Server(server, {
 });
 
 if (process.env.NODE_ENV !== 'test' && USE_REDIS) {
-  const pubClient = redisClient.duplicate();
-  const subClient = redisClient.duplicate();
-  Promise.all([pubClient.connect(), subClient.connect()]).then(() => {
-    io.adapter(createAdapter(pubClient, subClient));
+  connectRedis().then(() => {
+    const pubClient = redisClient.duplicate();
+    const subClient = redisClient.duplicate();
+    return Promise.all([pubClient.connect(), subClient.connect()]).then(() => {
+      io.adapter(createAdapter(pubClient, subClient));
+    });
   }).catch((err) => {
     logger.error({ err }, 'Failed to connect Redis adapter for Socket.IO');
   });

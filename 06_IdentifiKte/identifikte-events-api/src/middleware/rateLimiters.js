@@ -1,5 +1,5 @@
 const { RedisStore } = require('rate-limit-redis');
-const { redisClient, USE_REDIS } = require('../config/redis');
+const { redisClient, USE_REDIS, connectRedis } = require('../config/redis');
 const rateLimit = require('express-rate-limit');
 
 const rateLimitHandler = (message, code = 'RATE_LIMIT_EXCEEDED') => (req, res, next, options) => {
@@ -20,6 +20,8 @@ const rateLimitHandler = (message, code = 'RATE_LIMIT_EXCEEDED') => (req, res, n
   });
 };
 
+const sendRedisCommand = (...args) => connectRedis().then(() => redisClient.sendCommand(args));
+
 const createLimiter = ({ windowMs, limit, message, keyGenerator, prefix = 'rl:', errorCode = 'RATE_LIMIT_EXCEEDED' }) => {
   if (process.env.NODE_ENV === 'test') {
     return (req, res, next) => next();
@@ -36,7 +38,7 @@ const createLimiter = ({ windowMs, limit, message, keyGenerator, prefix = 'rl:',
 
   if (USE_REDIS) {
     options.store = new RedisStore({
-      sendCommand: (...args) => redisClient.sendCommand(args),
+      sendCommand: sendRedisCommand,
       prefix,
     });
   }
@@ -173,7 +175,7 @@ const adminApiRateLimiter = (() => {
 
   if (USE_REDIS) {
     options.store = new RedisStore({
-      sendCommand: (...args) => redisClient.sendCommand(args),
+      sendCommand: sendRedisCommand,
       prefix: 'rl:admin:',
     });
   }

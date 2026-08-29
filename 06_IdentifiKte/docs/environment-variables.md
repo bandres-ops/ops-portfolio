@@ -12,7 +12,7 @@ IdentifiKte depende estrictamente del manejo correcto de sus variables de entorn
 | **`DATABASE_URL`** | Requerido | Connection string de PostgreSQL. |
 | **`TEST_DATABASE_URL`** | Opcional | Connection string aislado para tests unitarios y CI (evita truncar Prod). |
 | **`USE_REDIS`** | Opcional | `true` o `false`. Determina si Socket.IO y Rate Limiting se anclan a Redis. |
-| **`REDIS_URL`** | Requerido si USE_REDIS=true | Connection string de Redis (ej: `redis://localhost:6379`). |
+| **`REDIS_URL`** | Requerido si USE_REDIS=true | URL TCP de Redis (`redis://` o `rediss://`). Para Upstash en Render usar el endpoint TLS `rediss://...:6379`; no usar la URL REST `https://...`. |
 | **`JWT_SECRET`** | Requerido | Secreto criptográfico fuerte (HS256) para firmar los *Access Tokens*. |
 | **`JWT_REFRESH_SECRET`** | Requerido | Secreto criptográfico fuerte para firmar los *Refresh Tokens*. |
 | **`SENTRY_DSN`** | Opcional | URL de Sentry para captura de errores y performance profiling. Si no se provee, la telemetría Sentry se desactiva. |

@@ -82,7 +82,7 @@ const plans = [
 </style>
 
 <style>
-  .live-map-svg{position:absolute;inset:0;width:100%;height:100%}.live-map-svg .street{fill:none;stroke:#35514a;stroke-width:5}.live-map-svg .street.minor{stroke:#263b38;stroke-width:2}.live-map-svg .route-path{fill:none;stroke:#22b982;stroke-width:8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 8px #22b98299);stroke-dasharray:900;stroke-dashoffset:0}.live-map-svg .map-checkpoint{fill:#22b982;stroke:#b6f8de;stroke-width:3}.live-map-svg .map-checkpoint.pending{fill:#e9ad48;stroke:#ffe2a1}.live-map-svg .map-staff{fill:#64a8ff;stroke:#d4e1ff;stroke-width:3;filter:drop-shadow(0 0 7px #64a8ff)}
+  .large-map{background-color:#192726;background-image:none}.live-map-svg{position:absolute;inset:0;width:100%;height:100%}.live-map-svg .street{fill:none;stroke:#35514a;stroke-width:5}.live-map-svg .street.minor{stroke:#263b38;stroke-width:2}.live-map-svg .route-path{fill:none;stroke:#22b982;stroke-width:8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 8px #22b98299);stroke-dasharray:900;stroke-dashoffset:0}.live-map-svg .map-checkpoint{fill:#22b982;stroke:#b6f8de;stroke-width:3}.live-map-svg .map-checkpoint.pending{fill:#e9ad48;stroke:#ffe2a1}.live-map-svg .map-staff{fill:#64a8ff;stroke:#d4e1ff;stroke-width:3;filter:drop-shadow(0 0 7px #64a8ff)}
 </style>
 
 <script>
@@ -97,7 +97,7 @@ const plans = [
   document.querySelectorAll('.reveal').forEach((element) => observer.observe(element));
 
   if (!reducedMotion) {
-    gsap.from('.stats b[data-count]', { textContent: 0, duration: 1.4, ease: 'power2.out', snap: { textContent: 1 }, stagger: 0.12, delay: 0.45 });
+    gsap.from('.stats b[data-count]', { textContent: 0, duration: 1.4, ease: 'power2.out', stagger: 0.12, delay: 0.45 });
     gsap.from('.story article .story-card', { y: 28, opacity: 0, stagger: 0.18, duration: .7, ease: 'power2.out', scrollTrigger: { trigger: '.story', start: 'top 78%' } });
     gsap.from('.incident-flow > div', { y: 22, opacity: 0, stagger: .18, duration: .65, scrollTrigger: { trigger: '.incident-flow', start: 'top 78%' } });
     gsap.from('.bars i', { scaleY: 0, transformOrigin: 'bottom', stagger: .08, duration: .8, ease: 'power2.out', scrollTrigger: { trigger: '.chart', start: 'top 80%' } });

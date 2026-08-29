@@ -33,19 +33,23 @@ const plans = [
       <div class="hero-inner">
         <div class="hero-copy reveal">
           <p class="kicker"><span class="dot"></span> Plataforma operativa para eventos</p>
-          <h1>Todo tu evento.<br /><em>Bajo control.</em></h1>
+          <h1>Todo tu<br />evento.<br /><em>Bajo<br />control.</em></h1>
           <p class="lead">Creá, vendé, acreditá y operá tu evento desde un mismo sistema. Empezá simple. Crecé cuando tu operación lo necesite.</p>
           <div class="actions"><a class="btn primary" href={login}>Empezar sin mensualidad <span>↗</span></a><a class="link" href="#historia">Ver cómo funciona <span>↓</span></a></div>
           <p class="proof"><b>01</b> Desde el primer registro hasta el cierre operativo.</p>
         </div>
-        <div class="console reveal">
-          <div class="console-bar"><span class="window-dots"><i></i><i></i><i></i></span><span>IDENTIFIKTE / OPERACIÓN EN VIVO</span><b><span class="dot"></span> EN VIVO</b></div>
-          <div class="console-body">
-            <div class="console-title"><div><small>EVENTO ACTIVO</small><h2>52.ª Peregrinación Juvenil</h2><p>Operación centralizada · Actualizado ahora</p></div><strong>OPERANDO</strong></div>
-            <div class="stats"><div><small>ENTRADAS EMITIDAS</small><b data-count="1.248">1.248</b><em>↑ 12,4%</em></div><div><small>CHECK-IN</small><b data-count="836">836</b><span>67% del total</span></div><div><small>STAFF ACTIVO</small><b data-count="18">18<small>/24</small></b><span class="blue">6 sin señal</span></div></div>
-            <div class="mini-map"><div class="route"></div><i class="node n1"></i><i class="node n2 amber"></i><i class="node n3"></i><label class="map-label">MAPA OPERATIVO <span>EN VIVO</span></label></div>
-            <div class="feed"><span><b>✓</b> Checkpoint 02 completado <time>ahora</time></span><span class="warn"><b>!</b> Incidente asignado a coordinación <time>hace 2m</time></span></div>
-          </div><small class="demo">VISTA DE DEMOSTRACIÓN</small>
+        <div class="console hero-console reveal">
+          <div class="hero-console-bar"><span class="window-dots"><i></i><i></i><i></i></span><span>IDENTIFIKTE / OPERACIÓN EN VIVO</span><b><span class="dot"></span> EN VIVO</b></div>
+          <div class="hero-photo-wrap">
+            <img class="hero-photo" src="/hero-checkin.png" alt="Staff de IdentifiKTe validando una entrada con código QR" />
+            <div class="hero-photo-shade"></div>
+            <div class="hero-live-pill"><span class="dot"></span> EN VIVO</div>
+            <div class="hero-metric hero-metric-tickets"><small>ENTRADAS HOY</small><strong>1.248</strong><em>↑ 12,4%</em></div>
+            <div class="hero-metric hero-metric-attendance"><small>ASISTENCIA</small><strong>93%</strong><em>En objetivo</em></div>
+            <div class="hero-metric hero-metric-incidents"><small>INCIDENCIAS</small><strong>3</strong><em>↓ 25% vs ayer</em></div>
+            <div class="hero-checkin"><small>CHECK-IN</small><strong>Puerta Sur</strong><span><i></i> En línea</span></div>
+          </div>
+          <small class="demo">VISTA DE DEMOSTRACIÓN</small>
         </div>
       </div>
     </section>
@@ -83,6 +87,35 @@ const plans = [
 
 <style>
   .large-map{background-color:#192726;background-image:none}.live-map-svg{position:absolute;inset:0;width:100%;height:100%}.live-map-svg .street{fill:none;stroke:#35514a;stroke-width:5}.live-map-svg .street.minor{stroke:#263b38;stroke-width:2}.live-map-svg .route-path{fill:none;stroke:#22b982;stroke-width:8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 8px #22b98299);stroke-dasharray:900;stroke-dashoffset:0}.live-map-svg .map-checkpoint{fill:#22b982;stroke:#b6f8de;stroke-width:3}.live-map-svg .map-checkpoint.pending{fill:#e9ad48;stroke:#ffe2a1}.live-map-svg .map-staff{fill:#64a8ff;stroke:#d4e1ff;stroke-width:3;filter:drop-shadow(0 0 7px #64a8ff)}.story-card,.incident-card,.enterprise-panel{margin-top:1.25rem;background:#1e2023;border:1px solid #344043;padding:1rem 1.1rem}.story-card{display:grid;gap:.4rem}.story-card small,.incident-card small,.ent-panel-head span{color:#758184;font-size:.58rem;letter-spacing:.12em}.story-card strong,.incident-card>strong{font-size:.82rem}.story-card span,.incident-card p,.incident-card footer{color:#8e999a;font-size:.68rem}.blue-dot,.critical-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#64a8ff;box-shadow:0 0 0 4px #64a8ff22}.critical-dot{background:#e05a4f;box-shadow:0 0 0 4px #e05a4f22}.incident-grid{display:grid;grid-template-columns:1fr .75fr;gap:2rem;align-items:start;margin-top:3rem}.incident-grid .incident-flow{margin-top:0}.incident-card header,.incident-card footer,.ent-panel-head{display:flex;align-items:center;gap:.55rem}.incident-card header b,.ent-panel-head b{margin-left:auto;color:#e05a4f;font-size:.58rem}.incident-card p{margin:.45rem 0 1rem}.incident-card footer{justify-content:space-between;border-top:1px solid #344043;padding-top:.8rem}.incident-card footer b{color:#fff}.incident-card footer em{font-style:normal}.enterprise-panel{background:#15191b;padding:1.25rem}.ent-panel-head{padding-bottom:1rem;border-bottom:1px solid #344043;color:#8e999a;font-size:.62rem}.ent-panel-head b{color:#22b982}.ent-flow{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:1.5rem 0;color:#dbe1df}.ent-flow strong{font-size:.65rem;text-align:center}.ent-flow i{color:#22b982;font-style:normal}.enterprise-panel .ent-list{border-top:1px solid #365349}.enterprise-panel .ent-list span{padding:.8rem .5rem;font-size:.55rem}@media(max-width:900px){.incident-grid{grid-template-columns:1fr}}@media(max-width:560px){.ent-flow{gap:.25rem}.ent-flow strong{font-size:.55rem}.enterprise-panel{padding:.9rem}.story-card{padding:.8rem}}
+</style>
+
+<style>
+  .hero-console{width:100%;max-width:760px;justify-self:end;margin-bottom:1.5rem;overflow:visible}
+  .hero-console-bar{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 1.2rem;border-bottom:1px solid #283033;color:#677477;font:.6rem monospace;letter-spacing:.13em;background:#15191b}
+  .hero-console-bar b{color:#22b982;font-size:.58rem;white-space:nowrap}
+  .hero-console-bar .dot{width:6px;height:6px;box-shadow:0 0 0 3px #22b98222;vertical-align:middle;margin-right:.25rem}
+  .hero-photo-wrap{position:relative;isolation:isolate;aspect-ratio:1.42;overflow:hidden;background:#080b0c;border:1px solid #344043}
+  .hero-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center center;display:block}
+  .hero-photo-shade{position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,#050708cc 0%,#05070835 38%,transparent 64%),linear-gradient(0deg,#050708aa 0%,transparent 35%);pointer-events:none}
+  .hero-live-pill,.hero-metric,.hero-checkin{position:absolute;z-index:2;background:#101719e8;border:1px solid #50605f;padding:.7rem .8rem;box-shadow:0 12px 28px #0008;backdrop-filter:blur(8px)}
+  .hero-live-pill{top:1.15rem;right:1.15rem;color:#22b982;font-size:.57rem;font-weight:800;letter-spacing:.14em}
+  .hero-live-pill .dot{width:6px;height:6px;margin-right:.35rem;box-shadow:0 0 0 3px #22b9822e;animation:hero-pulse 2.4s ease-in-out infinite}
+  .hero-metric{display:grid;min-width:126px;gap:.22rem}
+  .hero-metric small,.hero-checkin small{color:#92a19f;font-size:.53rem;letter-spacing:.13em}
+  .hero-metric strong{font-size:1.35rem;line-height:1;color:#fff}
+  .hero-metric em{font-size:.58rem;font-style:normal;color:#22b982}
+  .hero-metric-tickets{left:1.15rem;top:1.15rem}
+  .hero-metric-attendance{left:1.15rem;bottom:1.15rem}
+  .hero-metric-incidents{right:1.15rem;bottom:1.15rem}
+  .hero-metric-incidents em{color:#e9ad48}
+  .hero-checkin{right:1.15rem;top:5.25rem;display:grid;gap:.3rem;min-width:132px}
+  .hero-checkin strong{font-size:.86rem;color:#fff}
+  .hero-checkin span{font-size:.6rem;color:#b7c2bf}
+  .hero-checkin i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#22b982;box-shadow:0 0 0 3px #22b98222;margin-right:.25rem}
+  @keyframes hero-pulse{0%,100%{opacity:.65;transform:scale(.9)}50%{opacity:1;transform:scale(1)}}
+  @media(max-width:900px){.hero-console{max-width:none;justify-self:stretch}.hero-photo-wrap{aspect-ratio:1.5}}
+  @media(max-width:560px){.hero-console-bar{padding:.8rem .9rem;font-size:.5rem}.hero-photo-wrap{aspect-ratio:auto;min-height:430px}.hero-metric,.hero-checkin{padding:.55rem .6rem;min-width:0}.hero-metric strong{font-size:1.05rem}.hero-metric small,.hero-checkin small{font-size:.46rem}.hero-metric em,.hero-checkin span{font-size:.52rem}.hero-live-pill{top:.8rem;right:.8rem;font-size:.5rem}.hero-metric-tickets{top:.8rem;left:.8rem}.hero-checkin{top:4.3rem;right:.8rem}.hero-metric-attendance{bottom:.8rem;left:.8rem}.hero-metric-incidents{bottom:.8rem;right:.8rem}}
+  @media(prefers-reduced-motion:reduce){.hero-live-pill .dot{animation:none}}
 </style>
 
 <script>

@@ -529,7 +529,11 @@ const plans = [
 <style>
   /* Hero full-bleed: la fotografía original ocupa toda la primera pantalla. */
   .hero{
-    min-height:calc(100svh - 68px);
+    width:min(100%,1920px);
+    max-width:1920px;
+    min-height:0;
+    aspect-ratio:1.92;
+    margin-inline:auto;
     padding:clamp(5rem,8vh,7rem) 4vw clamp(3rem,6vh,5rem);
     isolation:isolate;
     background:#030505;
@@ -582,7 +586,7 @@ const plans = [
     .hero-background-overlay{background:linear-gradient(90deg,rgba(2,4,4,.48),rgba(2,4,4,.18) 42%,transparent 62%),linear-gradient(0deg,rgba(2,4,4,.45),transparent 32%)}
   }
   @media(max-width:900px){
-    .hero{min-height:calc(100svh - 64px);padding:6rem 5vw 4rem;display:flex;align-items:flex-end}
+    .hero{min-height:calc(100svh - 64px);aspect-ratio:auto;padding:6rem 5vw 4rem;display:flex;align-items:flex-end}
     .hero-background{object-position:63% center}
     .hero-background-overlay{background:linear-gradient(90deg,rgba(2,4,4,.85) 0%,rgba(2,4,4,.54) 58%,rgba(2,4,4,.18) 100%),linear-gradient(0deg,rgba(2,4,4,.72) 0%,transparent 64%)}
     .hero-copy{width:min(78vw,570px)}
@@ -628,7 +632,7 @@ const plans = [
     display:flex;
     align-items:center;
     overflow:hidden;
-    border-top:1px solid #26312f;
+    border-top:0;
     background:#030505;
   }
   .manifesto-background{

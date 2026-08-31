@@ -1,6 +1,18 @@
 ---
 import Button from './Button.astro';
 
+interface Props {
+  loginLabel?: string;
+  ctaLabel?: string;
+  ctaHref?: string;
+}
+
+const {
+  loginLabel = 'Iniciar Sesión',
+  ctaLabel = 'Empezar',
+  ctaHref = 'https://admin.identifikte.app/login',
+} = Astro.props;
+
 const navItems = [
   { label: 'Producto', href: '#historia' },
   { label: 'Operación en vivo', href: '#plataforma' },
@@ -29,9 +41,9 @@ const navItems = [
     <!-- Desktop Actions -->
     <div class="hidden lg:flex items-center gap-4">
       <a href="https://admin.identifikte.app/login" class="text-sm font-medium text-text-muted hover:text-white transition-colors">
-        Iniciar Sesión
+        {loginLabel}
       </a>
-      <Button href="https://admin.identifikte.app/login" className="px-5 py-2 text-sm">Empezar</Button>
+      <Button href={ctaHref} className="px-5 py-2 text-sm">{ctaLabel} <span aria-hidden="true">→</span></Button>
     </div>
 
     <!-- Mobile Menu Toggle -->
@@ -52,9 +64,9 @@ const navItems = [
       ))}
       <hr class="border-border-subtle my-2" />
       <a href="https://admin.identifikte.app/login" class="text-white font-medium hover:text-brand transition-colors mobile-link">
-        Iniciar Sesión
+        {loginLabel}
       </a>
-      <Button href="https://tally.so/r/EkV9lo" className="w-full mt-2 mobile-link">Solicitar demo</Button>
+      <Button href={ctaHref} className="w-full mt-2 mobile-link">{ctaLabel} <span aria-hidden="true">→</span></Button>
     </nav>
   </div>
 </header>

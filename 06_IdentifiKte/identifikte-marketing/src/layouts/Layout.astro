@@ -3,23 +3,57 @@ import '../styles/global.css';
 
 interface Props {
 	title: string;
+	description?: string;
 }
 
-const { title } = Astro.props;
+const {
+	title,
+	description = 'IdentifiKTe: plataforma operativa para crear, vender, acreditar, operar y analizar eventos.',
+} = Astro.props;
+const siteUrl = 'https://www.identifikte.app';
+const canonical = new URL(Astro.url.pathname, siteUrl).toString();
+const organizationSchema = {
+	'@type': 'Organization',
+	name: 'IdentifiKTe',
+	url: siteUrl,
+	logo: `${siteUrl}/identifikte-logo-horizontal.svg`,
+};
+const structuredData = Astro.url.pathname === '/' ? {
+	'@context': 'https://schema.org',
+	'@graph': [
+		organizationSchema,
+		{
+			'@type': 'SoftwareApplication',
+			name: 'IdentifiKTe',
+			applicationCategory: 'BusinessApplication',
+			operatingSystem: 'Web',
+			description,
+			url: siteUrl,
+			offers: { '@type': 'Offer', price: '0', priceCurrency: 'ARS' },
+			publisher: organizationSchema,
+		},
+	],
+} : { '@context': 'https://schema.org', ...organizationSchema };
 ---
 
 <!doctype html>
 <html lang="es" class="scroll-smooth">
 	<head>
 		<meta charset="UTF-8" />
-		<meta name="description" content="IdentifiKTe: plataforma operativa para crear, vender, acreditar, operar y analizar eventos." />
+		<meta name="description" content={description} />
+		<meta name="robots" content="index,follow,max-image-preview:large" />
 		<meta property="og:title" content={`${title} | IdentifiKTe`} />
-		<meta property="og:description" content="Todo tu evento. Bajo control." />
+		<meta property="og:description" content={description} />
 		<meta property="og:type" content="website" />
+		<meta property="og:url" content={canonical} />
+		<meta property="og:site_name" content="IdentifiKTe" />
+		<meta name="twitter:card" content="summary" />
 		<meta name="viewport" content="width=device-width" />
+		<link rel="canonical" href={canonical} />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<meta name="generator" content={Astro.generator} />
 		<title>{title} | Identifikte</title>
+		<script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">

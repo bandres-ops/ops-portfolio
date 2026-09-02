@@ -4,14 +4,17 @@ import '../styles/global.css';
 interface Props {
 	title: string;
 	description?: string;
+	noindex?: boolean;
 }
 
 const {
 	title,
 	description = 'IdentifiKTe: plataforma operativa para crear, vender, acreditar, operar y analizar eventos.',
+	noindex = false,
 } = Astro.props;
 const siteUrl = 'https://www.identifikte.app';
 const canonical = new URL(Astro.url.pathname, siteUrl).toString();
+const gaId = import.meta.env.PUBLIC_GA_MEASUREMENT_ID;
 const organizationSchema = {
 	'@type': 'Organization',
 	name: 'IdentifiKTe',
@@ -41,12 +44,16 @@ const structuredData = Astro.url.pathname === '/' ? {
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="description" content={description} />
-		<meta name="robots" content="index,follow,max-image-preview:large" />
+		<meta name="robots" content={noindex ? 'noindex,nofollow' : 'index,follow,max-image-preview:large'} />
 		<meta property="og:title" content={`${title} | IdentifiKTe`} />
 		<meta property="og:description" content={description} />
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content={canonical} />
 		<meta property="og:site_name" content="IdentifiKTe" />
+		<meta property="og:image" content={`${siteUrl}/social-card.svg`} />
+		<meta name="twitter:title" content={`${title} | IdentifiKte`} />
+		<meta name="twitter:description" content={description} />
+		<meta name="twitter:image" content={`${siteUrl}/social-card.svg`} />
 		<meta name="twitter:card" content="summary" />
 		<meta name="viewport" content="width=device-width" />
 		<link rel="canonical" href={canonical} />
@@ -54,50 +61,13 @@ const structuredData = Astro.url.pathname === '/' ? {
 		<meta name="generator" content={Astro.generator} />
 		<title>{title} | Identifikte</title>
 		<script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-		
-		<!-- Google Analytics 4 -->
-		<script async src="https://www.googletagmanager.com/gtag/js?id=G-K6X1W7K4M8"></script>
-		<script>
-		  window.dataLayer = window.dataLayer || [];
-		  function gtag(){dataLayer.push(arguments);}
-		  gtag('js', new Date());
-		  gtag('config', 'G-K6X1W7K4M8');
-		</script>
+		{gaId && <><script async src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}></script><script is:inline define:vars={{ gaId }}>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}gtag('js',new Date());gtag('config',gaId);</script></>}
+		<script is:inline>document.addEventListener('click',(event)=>{const target=event.target.closest('[data-analytics]');if(target&&typeof window.gtag==='function')window.gtag('event',target.dataset.analytics)});</script>
 
 
 	</head>
-	<body class="bg-background text-text font-sans antialiased min-h-screen flex flex-col selection:bg-brand selection:text-white">
+	<body>
 		<slot />
 		
-		<script>
-			// Intersection Observer para revelar elementos al hacer scroll
-			const setupObserver = () => {
-				const observer = new IntersectionObserver((entries) => {
-					entries.forEach(entry => {
-						if (entry.isIntersecting) {
-							entry.target.classList.add('active');
-							// Opcional: Desobservar después de animar
-							// observer.unobserve(entry.target);
-						}
-					});
-				}, {
-					threshold: 0.1,
-					rootMargin: '0px 0px -50px 0px'
-				});
-
-				document.querySelectorAll('.reveal').forEach((el) => {
-					observer.observe(el);
-				});
-			};
-
-			// Ejecutar al montar
-			setupObserver();
-			
-			// Para Astro View Transitions
-			document.addEventListener('astro:page-load', setupObserver);
-		</script>
 	</body>
 </html>

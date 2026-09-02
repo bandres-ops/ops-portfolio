@@ -25,7 +25,7 @@ const configureTestEnvironment = () => {
   process.env.MERCADOPAGO_WEBHOOK_URL = `${process.env.PUBLIC_API_URL}/api/public/payments/mercadopago/webhook`;
   process.env.AUTH_COOKIE_SECURE = 'false';
   process.env.AUTH_COOKIE_SAMESITE = 'lax';
-  process.env.USE_REDIS = 'false';
+  process.env.USE_REDIS = process.env.USE_REDIS || 'false';
   process.env.LOG_LEVEL = 'silent';
 };
 

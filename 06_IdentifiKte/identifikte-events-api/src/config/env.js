@@ -111,6 +111,7 @@ const portSchema = z.preprocess(
 
 const envSchema = z.object({
   NODE_ENV: z.enum(ENVIRONMENTS).default('development'),
+  APP_ENV: z.enum(ENVIRONMENTS).optional(),
   PORT: portSchema,
   DATABASE_URL: requiredText('DATABASE_URL'),
   JWT_SECRET: requiredText('JWT_SECRET'),
@@ -156,6 +157,11 @@ const envSchema = z.object({
     z.string().email().optional()
   ),
   CORS_ALLOWED_ORIGINS: z.string().trim().optional(),
+  USE_REDIS: z.enum(['true', 'false']).default('true'),
+  REDIS_URL: z.string().trim().optional(),
+  EMAIL_ENABLED: z.enum(['true', 'false']).default('false'),
+  STAGING_ALLOW_REAL_EMAILS: z.enum(['true', 'false']).default('false'),
+  STAGING_EMAIL_ALLOWLIST: z.string().trim().optional(),
   AUTH_COOKIE_SECURE: z.enum(['true', 'false']).optional(),
   AUTH_COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).optional(),
   PUBLIC_API_URL: z.string().trim().optional(),
@@ -240,11 +246,37 @@ if (!parsedEnvResult.success) {
 }
 
 const parsedEnv = parsedEnvResult.data;
-const isProduction = parsedEnv.NODE_ENV === 'production';
-const isStaging = parsedEnv.NODE_ENV === 'staging';
-const isDevelopment = parsedEnv.NODE_ENV === 'development';
-const isTest = parsedEnv.NODE_ENV === 'test';
+const APP_ENV = parsedEnv.APP_ENV || parsedEnv.NODE_ENV;
+const isProduction = APP_ENV === 'production';
+const isStaging = APP_ENV === 'staging';
+const isDevelopment = APP_ENV === 'development';
+const isTest = APP_ENV === 'test';
 const isDevelopmentLike = isDevelopment || isTest;
+
+const isRedisEnabled = parsedEnv.USE_REDIS === 'true';
+
+if (isStaging) {
+  if (isRedisEnabled && !parsedEnv.REDIS_URL) {
+    console.error('[STAGING] REDIS_URL es obligatorio cuando USE_REDIS=true.');
+    process.exit(1);
+  }
+  if (!parsedEnv.CORS_ALLOWED_ORIGINS) {
+    console.error('[STAGING] CORS_ALLOWED_ORIGINS debe declarar explícitamente los orígenes de staging.');
+    process.exit(1);
+  }
+  if (/^(APP_USR-|APP_USR|LIVE)/i.test(parsedEnv.MERCADOPAGO_ACCESS_TOKEN)) {
+    console.error('[STAGING] MERCADOPAGO_ACCESS_TOKEN parece productivo; usa credenciales TEST/sandbox.');
+    process.exit(1);
+  }
+  if (parsedEnv.EMAIL_ENABLED === 'true' && !parsedEnv.RESEND_API_KEY && !parsedEnv.SMTP_HOST) {
+    console.error('[STAGING] EMAIL_ENABLED=true requiere provider de email sandbox configurado.');
+    process.exit(1);
+  }
+  if (parsedEnv.STAGING_ALLOW_REAL_EMAILS === 'true' && !parsedEnv.STAGING_EMAIL_ALLOWLIST) {
+    console.error('[STAGING] STAGING_ALLOW_REAL_EMAILS=true requiere STAGING_EMAIL_ALLOWLIST explícita.');
+    process.exit(1);
+  }
+}
 
 // P0 SECURITY FIX: webhook secret is mandatory in production and staging.
 // Without it, any attacker can forge payment confirmations (free tickets).
@@ -341,7 +373,7 @@ const refreshCookieOptions = {
 };
 
 module.exports = {
-  APP_ENV: parsedEnv.NODE_ENV,
+  APP_ENV,
   PORT: parsedEnv.PORT,
   DATABASE_URL: parsedEnv.DATABASE_URL,
   JWT_SECRET: parsedEnv.JWT_SECRET,
@@ -349,6 +381,11 @@ module.exports = {
   FRONTEND_URL,
   ADMIN_FRONTEND_URL,
   MERCADOPAGO_ACCESS_TOKEN: parsedEnv.MERCADOPAGO_ACCESS_TOKEN,
+  USE_REDIS: isRedisEnabled,
+  REDIS_URL: parsedEnv.REDIS_URL || null,
+  EMAIL_ENABLED: parsedEnv.EMAIL_ENABLED === 'true',
+  STAGING_ALLOW_REAL_EMAILS: parsedEnv.STAGING_ALLOW_REAL_EMAILS === 'true',
+  STAGING_EMAIL_ALLOWLIST: parsedEnv.STAGING_EMAIL_ALLOWLIST || null,
   SMTP_HOST: parsedEnv.SMTP_HOST || null,
   SMTP_PORT: parsedEnv.SMTP_PORT || null,
   SMTP_USER: parsedEnv.SMTP_USER || null,

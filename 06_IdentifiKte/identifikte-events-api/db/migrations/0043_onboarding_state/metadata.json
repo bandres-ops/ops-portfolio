@@ -1,0 +1,4 @@
+{
+  "reversible": false,
+  "reason": "Onboarding state columns are additive and may contain user progress; automatic rollback could destroy customer state."
+}

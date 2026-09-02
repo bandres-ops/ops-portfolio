@@ -63,7 +63,7 @@ const initSentry = () => {
       ],
       tracesSampleRate: process.env.SENTRY_TRACES_SAMPLE_RATE ? parseFloat(process.env.SENTRY_TRACES_SAMPLE_RATE) : 0.1,
       profilesSampleRate: process.env.SENTRY_PROFILES_SAMPLE_RATE ? parseFloat(process.env.SENTRY_PROFILES_SAMPLE_RATE) : 0,
-      environment: process.env.NODE_ENV || 'development',
+      environment: process.env.APP_ENV || process.env.NODE_ENV || 'development',
       release: process.env.APP_RELEASE || process.env.RENDER_GIT_COMMIT || process.env.GITHUB_SHA || undefined,
       sendDefaultPii: false,
       beforeSend: sanitizeEvent,

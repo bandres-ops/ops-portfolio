@@ -1,0 +1,4 @@
+{
+  "reversible": false,
+  "reason": "Push-device registrations are retained integration state; automatic rollback could invalidate notification delivery records."
+}

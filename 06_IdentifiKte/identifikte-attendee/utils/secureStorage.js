@@ -4,16 +4,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const isWeb = Platform.OS === 'web';
 
-// Note: expo-secure-store does not work on web.
-// For web fallback, we use localStorage (though the attendee app is mostly mobile,
-// the web build might still be useful for development).
+// Refresh tokens must never be persisted in browser storage. The web client
+// relies on the HttpOnly refresh cookie; native clients use SecureStore.
 const setItemAsync = async (key, value) => {
   if (isWeb) {
-    try {
-      localStorage.setItem(key, value);
-    } catch (e) {
-      console.error('Local storage is unavailable:', e);
-    }
+    return;
   } else {
     await SecureStore.setItemAsync(key, value);
   }
@@ -21,12 +16,7 @@ const setItemAsync = async (key, value) => {
 
 const getItemAsync = async (key) => {
   if (isWeb) {
-    try {
-      return localStorage.getItem(key);
-    } catch (e) {
-      console.error('Local storage is unavailable:', e);
-      return null;
-    }
+    return null;
   } else {
     return await SecureStore.getItemAsync(key);
   }
@@ -34,11 +24,7 @@ const getItemAsync = async (key) => {
 
 const deleteItemAsync = async (key) => {
   if (isWeb) {
-    try {
-      localStorage.removeItem(key);
-    } catch (e) {
-      console.error('Local storage is unavailable:', e);
-    }
+    return;
   } else {
     await SecureStore.deleteItemAsync(key);
   }

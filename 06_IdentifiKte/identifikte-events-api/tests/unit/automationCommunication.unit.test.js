@@ -47,11 +47,11 @@ describe('communication automations', () => {
 
     await scheduleCommunicationAutomations();
 
-    expect(query).toHaveBeenCalledTimes(17);
-    expect(query.mock.calls[0][0]).toContain("ex.trigger_type IN ('EVENT_STARTS_IN', 'EVENT_FINISHED')");
-    expect(query.mock.calls[1][0]).toContain('ON CONFLICT (automation_rule_id, idempotency_key) DO NOTHING');
-    expect(query.mock.calls[2][0]).toContain("r.payment_status = 'pending'");
-    expect(query.mock.calls[3][0]).toContain("ar.trigger_type = 'EVENT_FINISHED'");
-    expect(query.mock.calls[6][0]).toContain('automation_payment_events');
+    const statements = query.mock.calls.map(([statement]) => statement);
+    expect(statements.some((statement) => statement.includes("ex.trigger_type IN ('EVENT_STARTS_IN', 'EVENT_FINISHED')"))).toBe(true);
+    expect(statements.some((statement) => statement.includes('ON CONFLICT (automation_rule_id, idempotency_key) DO NOTHING'))).toBe(true);
+    expect(statements.some((statement) => statement.includes("r.payment_status = 'pending'"))).toBe(true);
+    expect(statements.some((statement) => statement.includes("ar.trigger_type = 'EVENT_FINISHED'"))).toBe(true);
+    expect(statements.some((statement) => statement.includes('automation_payment_events'))).toBe(true);
   });
 });

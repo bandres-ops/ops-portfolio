@@ -5,8 +5,10 @@ import { getHeaders, login, randomInt } from '../utils.js';
 
 export const options = getScenarioOptions();
 
-const TEST_EMAIL = __ENV.TEST_EMAIL || 'admin@identifikte.com';
-const TEST_PASSWORD = __ENV.TEST_PASSWORD || '123456';
+const TEST_EMAIL = __ENV.TEST_EMAIL;
+const TEST_PASSWORD = __ENV.TEST_PASSWORD;
+
+if (!TEST_EMAIL || !TEST_PASSWORD) throw new Error('TEST_EMAIL and TEST_PASSWORD are required');
 
 // DATA ISOLATION POR VU:
 // El token vive en memoria del Virtual User actual y se reutiliza

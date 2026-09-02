@@ -1,8 +1,6 @@
-name: Build Android APK
+name: Build Android debug APK
 
 on:
-  push:
-    branches: [ "main" ]
   workflow_dispatch:
 
 jobs:
@@ -30,37 +28,15 @@ jobs:
           java-version: '21'
 
       - name: Install NPM Dependencies
-        run: npm install
+        run: npm ci
 
       - name: Build Web App
         run: npm run build
         env:
-          VITE_API_URL: https://api.identifikte.app
+          VITE_API_URL: https://api.identifikte.com
 
       - name: Sync Capacitor
         run: npx cap sync android
-
-      - name: Inject Firebase Android configuration
-        env:
-          FIREBASE_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.FIREBASE_GOOGLE_SERVICES_JSON_BASE64 }}
-        run: |
-          set -euo pipefail
-          output="android/app/google-services.json"
-
-          if [ -z "${FIREBASE_GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
-            echo "Firebase Android configuration is missing."
-            exit 1
-          fi
-
-          umask 077
-          printf '%s' "$FIREBASE_GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > "$output"
-
-          if [ ! -s "$output" ]; then
-            echo "Firebase Android configuration is empty."
-            exit 1
-          fi
-
-          node -e "const fs = require('fs'); const config = JSON.parse(fs.readFileSync(process.argv[1], 'utf8')); const expected = 'com.identifikte.scanner'; const matches = (config.client || []).some((client) => client.client_info?.android_client_info?.package_name === expected); if (!matches) { console.error('Firebase Android package does not match com.identifikte.scanner.'); process.exit(1); }" "$output"
 
       - name: Build Debug APK with Gradle
         working-directory: ./06_IdentifiKte/identifikte-admin/android
@@ -73,6 +49,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: IdentifiKte-Scanner
+          name: IdentifiKte-Scanner-Debug
           path: ./06_IdentifiKte/identifikte-admin/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 3

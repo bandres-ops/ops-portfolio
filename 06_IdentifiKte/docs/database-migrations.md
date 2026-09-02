@@ -30,7 +30,7 @@ identifikte-events-api/
 ## Flujo
 
 - `up.sql` crea o modifica el esquema.
-- `down.sql` revierte la migración.
+- `down.sql` revierte la migración. Si una migración no puede revertirse de forma segura, debe incluir un `metadata.json` con `{"reversible":false,"reason":"..."}`.
 - `schema_migrations` guarda qué versiones ya se aplicaron y su checksum.
 - Si un archivo aplicado cambia después de haber sido ejecutado, el runner se detiene para evitar drift silencioso.
 
@@ -41,6 +41,7 @@ identifikte-events-api/
 - `npm run db:migrate:down -- 3` revierte las últimas tres migraciones.
 - `npm run db:migrate:down -- all` revierte todas las migraciones.
 - `npm run db:migrate:status` muestra qué migraciones están pendientes o aplicadas.
+- `npm run db:migrate:validate` valida IDs, archivos requeridos y metadatos sin conectarse a PostgreSQL.
 - `npm run db:migrate:reset` baja todo y vuelve a subir desde cero.
 
 ## Rollback
@@ -67,3 +68,5 @@ npm run db:migrate
 ```
 
 Eso es suficiente para levantar desde cero la estructura completa del esquema actual.
+
+El catálogo rechaza IDs duplicados, carpetas sin `up.sql` y migraciones reversibles sin `down.sql`. Las migraciones declaradas irreversibles se aplican normalmente, pero el rollback se detiene antes de ejecutar una operación destructiva.

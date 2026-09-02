@@ -4,6 +4,19 @@ IdentifiKte depende estrictamente del manejo correcto de sus variables de entorn
 
 ---
 
+## Matriz por entorno
+
+| Área | development | test | staging | production |
+| :--- | :--- | :--- | :--- | :--- |
+| Identidad | `NODE_ENV=development` | `NODE_ENV=test` | `APP_ENV=staging`, `NODE_ENV=production` | `APP_ENV=production`, `NODE_ENV=production` |
+| PostgreSQL | DB local/dev | DB aislada de tests | DB y credenciales dedicadas | DB productiva dedicada |
+| Redis | opcional/local | aislado de tests | `USE_REDIS=true`, URL TCP dedicada | URL TCP productiva |
+| Pagos | mock o sandbox | mock/sandbox | Mercado Pago `TEST-` | credenciales productivas |
+| Storage | local/minio | local/minio | bucket R2 staging | bucket R2 productivo |
+| Email | deshabilitado/sink | sink | deshabilitado o sink/allowlist | proveedor productivo |
+
+Los perfiles staging de API, admin, attendee web y staff mobile están en sus respectivos `.env.staging.example`. Se validan con `npm run db:staging:validate`; staging no acepta localhost, la API productiva ni tokens Mercado Pago productivos.
+
 ## 🗄️ Backend (`identifikte-events-api`)
 
 | Variable | Estado | Descripción |

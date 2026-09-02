@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Cable, CheckCircle2, Clock3, Eye, Loader2, Plus, RefreshCw, RotateCcw, XCircle } from 'lucide-react';
+import { Cable, CheckCircle2, Clock3, Eye, Loader2, Plus, RefreshCw, RotateCcw, X, XCircle } from 'lucide-react';
 import api from '../../services/api';
 import UpgradeCard from '../../components/entitlements/UpgradeCard';
 import { FEATURE_CODES } from '../../services/featureEntitlementService';

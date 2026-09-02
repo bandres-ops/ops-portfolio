@@ -5,9 +5,11 @@ import { getHeaders, login, randomString, randomInt } from '../utils.js';
 
 export const options = getScenarioOptions();
 
-const TEST_EMAIL = __ENV.STAFF_EMAIL || 'staff@identifikte.com';
-const TEST_PASSWORD = __ENV.STAFF_PASSWORD || '123456';
-const EVENT_ID = __ENV.EVENT_ID || '1'; 
+const TEST_EMAIL = __ENV.STAFF_EMAIL;
+const TEST_PASSWORD = __ENV.STAFF_PASSWORD;
+const EVENT_ID = __ENV.EVENT_ID;
+
+if (!TEST_EMAIL || !TEST_PASSWORD || !EVENT_ID) throw new Error('STAFF_EMAIL, STAFF_PASSWORD and EVENT_ID are required');
 
 // DATA ISOLATION POR VU:
 let vuToken = null;

@@ -48,7 +48,7 @@ jobs:
           printf '%s\n' "${files[@]}" | xargs -r -n 1 node --check
 
       - name: Backend lint
-        run: npx --no-install eslint src scripts
+        run: npm run lint
 
       - name: Backend build
         run: npm run build
@@ -56,9 +56,57 @@ jobs:
       - name: Backend unit tests
         run: npm run test:unit
 
+  migration-integrity:
+    name: Migration integrity
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 06_IdentifiKte/identifikte-events-api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.x
+          cache: npm
+          cache-dependency-path: 06_IdentifiKte/identifikte-events-api/package-lock.json
+      - name: Install backend dependencies reproducibly
+        run: npm ci
+      - name: Validate migration catalog and structure
+        run: npm run db:migrate:validate
+      - name: Run migration integrity tests
+        run: npx vitest run tests/unit/migrationCatalog.unit.test.js tests/unit/migrationState.unit.test.js
+
+  observability-recovery-safety:
+    name: Observability and recovery safety checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 06_IdentifiKte/identifikte-events-api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.x
+          cache: npm
+          cache-dependency-path: 06_IdentifiKte/identifikte-events-api/package-lock.json
+      - name: Install backend dependencies reproducibly
+        run: npm ci
+      - name: Run observability and backup safety tests
+        run: npx vitest run tests/unit/phase8Observability.unit.test.js tests/unit/productionObservability.unit.test.js tests/unit/postgresBackup.unit.test.js
+      - name: Confirm backup command fails closed without non-production configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +e
+          npm run db:backup:nonprod
+          status=$?
+          set -e
+          test "$status" -eq 2
+
   backend-migrations:
     name: Backend migrations and schema validation
     runs-on: ubuntu-latest
+    needs: [migration-integrity]
     services:
       postgres:
         image: postgres:15-alpine
@@ -95,6 +143,8 @@ jobs:
           cache-dependency-path: 06_IdentifiKte/identifikte-events-api/package-lock.json
       - name: Install backend dependencies reproducibly
         run: npm ci
+      - name: Validate migration catalog and structure
+        run: npm run db:migrate:validate
       - name: Apply all migrations
         run: npm run db:migrate
       - name: Validate migration state
@@ -234,6 +284,24 @@ jobs:
             echo 'No attendee web test files are currently present; build and lint remain mandatory.'
           fi
 
+  marketing:
+    name: Marketing build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 06_IdentifiKte/identifikte-marketing
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: npm
+          cache-dependency-path: 06_IdentifiKte/identifikte-marketing/package-lock.json
+      - name: Install marketing dependencies reproducibly
+        run: npm ci
+      - name: Astro build
+        run: npm run build
+
   mobile-sanity:
     name: Staff mobile and attendee mobile sanity checks
     runs-on: ubuntu-latest
@@ -255,6 +323,9 @@ jobs:
       - name: Build staff mobile web bundle
         working-directory: 06_IdentifiKte/identifikte-admin/staff-mobile
         run: npm run build
+      - name: Lint staff mobile
+        working-directory: 06_IdentifiKte/identifikte-admin/staff-mobile
+        run: npm run lint
       - name: Install attendee mobile dependencies reproducibly
         working-directory: 06_IdentifiKte/identifikte-attendee
         run: npm ci
@@ -280,9 +351,19 @@ jobs:
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
     env:
       NODE_ENV: test
       TEST_DATABASE_URL: postgresql://testuser:testpassword@127.0.0.1:5432/identifikte_test
+      REDIS_URL: redis://127.0.0.1:6379
       E2E_API_URL: http://127.0.0.1:3000
       E2E_ADMIN_URL: http://127.0.0.1:5175
       TEST_FRONTEND_URL: http://127.0.0.1:5175
@@ -293,7 +374,7 @@ jobs:
       MERCADOPAGO_WEBHOOK_SECRET: ci-e2e-webhook-secret
       AUTH_COOKIE_SECURE: 'false'
       AUTH_COOKIE_SAMESITE: lax
-      USE_REDIS: 'false'
+      USE_REDIS: 'true'
       LOG_LEVEL: silent
     steps:
       - uses: actions/checkout@v4
@@ -330,3 +411,36 @@ jobs:
             06_IdentifiKte/e2e-audit/playwright-report
             06_IdentifiKte/e2e-audit/test-results
           if-no-files-found: ignore
+
+  dependency-audit:
+    name: Production dependency audit (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: api
+            directory: 06_IdentifiKte/identifikte-events-api
+          - name: admin
+            directory: 06_IdentifiKte/identifikte-admin
+          - name: attendee-web
+            directory: 06_IdentifiKte/identifikte-attendee-web
+          - name: attendee-mobile
+            directory: 06_IdentifiKte/identifikte-attendee
+          - name: marketing
+            directory: 06_IdentifiKte/identifikte-marketing
+          - name: staff-mobile
+            directory: 06_IdentifiKte/identifikte-admin/staff-mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.x
+          cache: npm
+          cache-dependency-path: ${{ matrix.directory }}/package-lock.json
+      - name: Install dependencies reproducibly
+        working-directory: ${{ matrix.directory }}
+        run: npm ci
+      - name: Audit production dependencies
+        working-directory: ${{ matrix.directory }}
+        run: npm audit --omit=dev --audit-level=high

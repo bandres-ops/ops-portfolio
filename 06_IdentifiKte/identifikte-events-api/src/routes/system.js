@@ -1,6 +1,7 @@
 const express = require('express');
 const { buildHealthPayload, buildLivePayload } = require('../observability/health');
 const { renderMetrics } = require('../observability/metrics');
+const packageJson = require('../../package.json');
 
 const router = express.Router();
 
@@ -66,6 +67,15 @@ router.get('/health/ready', async (_req, res, next) => {
   } catch (error) {
     return next(error);
   }
+});
+
+router.get('/version', (_req, res) => {
+  res.json({
+    service: 'identifikte-events-api',
+    version: packageJson.version,
+    commit: process.env.APP_RELEASE || process.env.RENDER_GIT_COMMIT || process.env.GITHUB_SHA || 'unknown',
+    environment: process.env.APP_ENV || process.env.NODE_ENV || 'unknown',
+  });
 });
 
 router.get('/metrics', requireMetricsAccess, (_req, res) => {

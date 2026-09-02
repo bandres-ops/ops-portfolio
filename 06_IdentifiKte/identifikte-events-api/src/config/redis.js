@@ -1,7 +1,8 @@
 const { createClient } = require('redis');
 
-const USE_REDIS = process.env.USE_REDIS !== 'false';
-const isProductionLike = ['production', 'staging'].includes(process.env.NODE_ENV);
+const USE_REDIS = !['false', '0', 'no'].includes(String(process.env.USE_REDIS ?? 'true').toLowerCase());
+const runtimeEnvironment = process.env.APP_ENV || process.env.NODE_ENV;
+const isProductionLike = ['production', 'staging'].includes(runtimeEnvironment);
 const configuredRedisUrl = process.env.REDIS_URL?.trim();
 
 const validateRedisUrl = (redisUrl, { required = false, tlsRequired = false } = {}) => {

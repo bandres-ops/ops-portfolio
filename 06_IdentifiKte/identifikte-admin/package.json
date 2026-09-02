@@ -3,10 +3,15 @@
   "private": true,
   "version": "1.0.1",
   "type": "module",
+  "engines": {
+    "node": ">=22 <23",
+    "npm": ">=10"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "lint": "echo \"Skipping lint for emergency deploy\"",
+    "build:staging": "vite build --mode staging",
+    "lint": "eslint src",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -33,6 +38,7 @@
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "react-helmet-async": "^3.0.0",
+    "react-is": "^19.0.0",
     "react-quill-new": "^3.8.3",
     "react-router-dom": "^6.22.3",
     "recharts": "^3.9.0",

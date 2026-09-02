@@ -1,5 +1,25 @@
 apply plugin: 'com.android.application'
 
+def packageMetadata = new groovy.json.JsonSlurper().parse(file('../package.json'))
+def configuredVersionName = (project.findProperty('androidVersionName') ?: System.getenv('ANDROID_VERSION_NAME') ?: packageMetadata.version ?: '1.0.0').toString()
+def configuredVersionCode = (project.findProperty('androidVersionCode') ?: System.getenv('ANDROID_VERSION_CODE') ?: '1').toString()
+if (!(configuredVersionCode ==~ /[1-9][0-9]*/)) {
+    throw new GradleException("ANDROID_VERSION_CODE debe ser un entero positivo; recibido: ${configuredVersionCode}")
+}
+def releaseRequested = gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') }
+def signingValue = { propertyName, environmentName ->
+    project.findProperty(propertyName) ?: System.getenv(environmentName)
+}
+def releaseStoreFile = signingValue('androidKeystoreFile', 'ANDROID_KEYSTORE_FILE')
+def releaseStorePassword = signingValue('androidKeystorePassword', 'ANDROID_KEYSTORE_PASSWORD')
+def releaseKeyAlias = signingValue('androidKeyAlias', 'ANDROID_KEY_ALIAS')
+def releaseKeyPassword = signingValue('androidKeyPassword', 'ANDROID_KEY_PASSWORD')
+def hasReleaseSigning = [releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword].every { it != null && !it.toString().trim().isEmpty() }
+
+if (releaseRequested && !hasReleaseSigning) {
+    throw new GradleException('Release Android requiere signing seguro: ANDROID_KEYSTORE_FILE, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS y ANDROID_KEY_PASSWORD.')
+}
+
 android {
     namespace = "com.identifikte.scanner"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,14 +27,24 @@ android {
         applicationId "com.identifikte.scanner"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode Integer.parseInt(configuredVersionCode)
+        versionName configuredVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders = [allowCleartextTraffic: "false"]
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(releaseStoreFile)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
         }
     }
     buildTypes {
@@ -25,8 +55,12 @@ android {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
         }
     }
+
 }
 
 repositories {

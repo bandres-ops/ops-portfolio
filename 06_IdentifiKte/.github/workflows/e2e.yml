@@ -28,11 +28,21 @@ jobs:
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
     env:
       NODE_ENV: test
       PORT: 3000
       DATABASE_URL: postgresql://testuser:testpassword@127.0.0.1:5432/identifikte_test
       TEST_DATABASE_URL: postgresql://testuser:testpassword@127.0.0.1:5432/identifikte_test
+      REDIS_URL: redis://127.0.0.1:6379
       JWT_SECRET: e2e-ci-jwt-secret
       JWT_REFRESH_SECRET: e2e-ci-refresh-secret
       FRONTEND_URL: http://127.0.0.1:5175
@@ -44,7 +54,7 @@ jobs:
       MERCADOPAGO_WEBHOOK_SECRET: e2e-ci-webhook-secret
       AUTH_COOKIE_SECURE: 'false'
       AUTH_COOKIE_SAMESITE: lax
-      USE_REDIS: 'false'
+      USE_REDIS: 'true'
       LOG_LEVEL: silent
     steps:
       - uses: actions/checkout@v4

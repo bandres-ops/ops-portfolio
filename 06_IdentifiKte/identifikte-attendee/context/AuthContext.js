@@ -1,4 +1,5 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
+import { Platform } from 'react-native';
 import { getRefreshToken, saveTokens, clearTokens, clearLegacyTokens } from '../utils/secureStorage';
 import api, { setMemoryAccessToken, clearMemoryAccessToken, setOnSessionExpired } from '../utils/api';
 
@@ -20,7 +21,7 @@ export const AuthProvider = ({ children }) => {
       await clearLegacyTokens();
       
       const refreshToken = await getRefreshToken();
-      if (refreshToken) {
+      if (Platform.OS === 'web' || refreshToken) {
         // Hacemos una llamada que requiere autenticación. Si el access token en memoria
         // es nulo (que lo es al inicio), axios mandará sin token -> 401 -> el interceptor
         // hará refresh automático -> reintenta -> success.

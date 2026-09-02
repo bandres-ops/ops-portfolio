@@ -38,6 +38,8 @@ const scheduleCommunicationAutomations = async () => {
   () => db.withGlobalTransaction(
     { actor: { type: 'worker', name: 'automation-communication-scheduler' }, reason: 'schedule-communication-automations' },
     async (client) => {
+      const lock = await client.query("SELECT pg_try_advisory_xact_lock(hashtextextended('identifikte:automation-scheduler', 0)) AS acquired");
+      if (lock.rows?.[0] && !lock.rows[0].acquired) return false;
       // Recalculate future event-based executions from the current event dates.
       // A changed date therefore moves the existing durable execution instead
       // of creating a second reminder.

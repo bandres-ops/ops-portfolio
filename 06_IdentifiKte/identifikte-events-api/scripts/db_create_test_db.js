@@ -2,7 +2,8 @@ const { Client } = require('pg');
 require('dotenv').config();
 
 async function main() {
-  const dbUrl = "postgresql://postgres:Arepill0vvv8125@localhost:5432/postgres";
+  const dbUrl = process.env.DATABASE_URL;
+  if (!dbUrl) throw new Error('DATABASE_URL is required; no database credentials are embedded in this script.');
   const client = new Client({ connectionString: dbUrl });
 
   try {

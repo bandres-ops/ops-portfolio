@@ -5,9 +5,11 @@ const { runWithGlobalContext } = require('../middleware/tenantContext');
 
 const scheduleReminders = async () => {
   try {
-    return await runWithGlobalContext({ actor: { type: 'worker', name: 'event-reminders' }, reason: 'enqueue-event-reminders' }, async () => {
+    return await runWithGlobalContext({ actor: { type: 'worker', name: 'event-reminders' }, reason: 'enqueue-event-reminders' }, async () => db.withGlobalTransaction({ actor: { type: 'worker', name: 'event-reminders' }, reason: 'enqueue-event-reminders' }, async (client) => {
+    const lock = await client.query("SELECT pg_try_advisory_xact_lock(hashtextextended('identifikte:event-reminder-scheduler', 0)) AS acquired");
+    if (lock.rows?.[0] && !lock.rows[0].acquired) return { skipped: true, reason: 'SCHEDULER_LOCK_BUSY' };
     const processRemindersBulk = async (intervalStart, intervalEnd, reminderType) => {
-      const result = await db.query(`
+      const result = await client.query(`
         INSERT INTO email_jobs (
           job_type,
           recipient_email,
@@ -70,7 +72,7 @@ const scheduleReminders = async () => {
     
     // 2 Hour query
     await processRemindersBulk('1.5 hours', '2.5 hours', '2h');
-    });
+    }));
 
   } catch (error) {
     logger.error({ err: error }, 'Error running event reminder scheduler');

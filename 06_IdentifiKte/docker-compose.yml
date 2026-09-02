@@ -1,18 +1,43 @@
-version: '3.8'
-
 services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: identifikte
+      POSTGRES_PASSWORD: identifikte
+      POSTGRES_DB: identifikte
+    ports:
+      - "5432:5432"
+    volumes:
+      - identifikte-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U identifikte -d identifikte"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
   api:
     build:
       context: ./identifikte-events-api
+    command: ["sh", "-c", "npm run db:migrate && node src/index.js"]
     environment:
-      - NODE_ENV=${NODE_ENV:-development}
-      - PORT=5000
-      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET_IS_REQUIRED}
-      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET_IS_REQUIRED}
-      - REDIS_URL=redis://:${REDIS_PASSWORD:?REDIS_PASSWORD_IS_REQUIRED}@redis:6379
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 5000
+      DATABASE_URL: postgresql://identifikte:identifikte@postgres:5432/identifikte
+      JWT_SECRET: ${JWT_SECRET:-local-development-jwt-secret}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-local-development-refresh-secret}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5174}
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:5000}
+      REDIS_URL: redis://:${REDIS_PASSWORD:-localredis}@redis:6379
+      MERCADOPAGO_ACCESS_TOKEN: ${MERCADOPAGO_ACCESS_TOKEN:-TEST}
+      MERCADOPAGO_WEBHOOK_URL: ${MERCADOPAGO_WEBHOOK_URL:-http://localhost:5000/api/public/payments/mercadopago/webhook}
+      MERCADOPAGO_WEBHOOK_SECRET: ${MERCADOPAGO_WEBHOOK_SECRET:-local-webhook-secret}
+      AUTH_COOKIE_SECURE: "false"
+      AUTH_COOKIE_SAMESITE: lax
     ports:
       - "5000:5000"
     depends_on:
+      postgres:
+        condition: service_healthy
       redis:
         condition: service_healthy
     healthcheck:
@@ -27,16 +52,20 @@ services:
     ports:
       - "80:80"
     depends_on:
-      - api
+      api:
+        condition: service_healthy
 
 
 
   redis:
     image: redis:7-alpine
-    command: redis-server --requirepass ${REDIS_PASSWORD:?REDIS_PASSWORD_IS_REQUIRED}
+    command: redis-server --requirepass ${REDIS_PASSWORD:-localredis}
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-localredis}", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
+
+volumes:
+  identifikte-postgres-data:
 

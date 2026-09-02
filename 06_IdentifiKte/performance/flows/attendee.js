@@ -5,7 +5,9 @@ import { getHeaders, randomString, randomInt } from '../utils.js';
 
 export const options = getScenarioOptions();
 
-const EVENT_SLUG = __ENV.EVENT_SLUG || 'test-event-123';
+const EVENT_SLUG = __ENV.EVENT_SLUG;
+
+if (!EVENT_SLUG) throw new Error('EVENT_SLUG is required');
 
 export default function () {
   // 1. Ver evento público

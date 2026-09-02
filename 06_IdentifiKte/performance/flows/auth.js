@@ -5,8 +5,10 @@ import { getHeaders, login, randomInt } from '../utils.js';
 
 export const options = getScenarioOptions();
 
-const TEST_EMAIL = __ENV.TEST_EMAIL || 'guzman.brian@proton.me';
-const TEST_PASSWORD = __ENV.TEST_PASSWORD || 'Arepill0#';
+const TEST_EMAIL = __ENV.TEST_EMAIL;
+const TEST_PASSWORD = __ENV.TEST_PASSWORD;
+
+if (!TEST_EMAIL || !TEST_PASSWORD) throw new Error('TEST_EMAIL and TEST_PASSWORD are required');
 
 export default function () {
   // 1. Login

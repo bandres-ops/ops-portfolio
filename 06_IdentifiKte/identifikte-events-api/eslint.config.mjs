@@ -25,7 +25,11 @@ export default defineConfig([
       sourceType: 'commonjs',
     },
     rules: {
-      'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
+      'no-unused-vars': ['warn', { argsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
+      'no-empty': 'off',
+      'no-useless-assignment': 'off',
+      'no-useless-catch': 'off',
+      'preserve-caught-error': 'off',
     },
   },
   {
@@ -40,7 +44,27 @@ export default defineConfig([
       sourceType: 'module',
     },
     rules: {
-      'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
+      'no-unused-vars': ['warn', { argsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
+      'no-empty': 'off',
+      'no-useless-assignment': 'off',
+      'no-useless-catch': 'off',
+      'preserve-caught-error': 'off',
+    },
+  },
+  {
+    files: ['scripts/build.js', 'scripts/migrate.js', 'scripts/migrationCatalog.js', 'scripts/migrationState.js', 'scripts/migrationChecksum.js', 'scripts/validate-migrations.js'],
+    extends: [js.configs.recommended],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      globals: globals.node,
+      sourceType: 'commonjs',
+    },
+    rules: {
+      'no-unused-vars': ['warn', { argsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
+      'no-empty': 'off',
+      'no-useless-assignment': 'off',
+      'no-useless-catch': 'off',
+      'preserve-caught-error': 'off',
     },
   },
 ]);

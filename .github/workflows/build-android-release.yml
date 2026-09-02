@@ -1,0 +1,165 @@
+name: Build Android release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Version legible (ej. 1.0.2). Vacío usa package.json.'
+        required: false
+        type: string
+      version_code:
+        description: 'Entero creciente. Vacío usa el número de ejecución.'
+        required: false
+        type: string
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Signed APK release
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./06_IdentifiKte/identifikte-admin
+    env:
+      ANDROID_VERSION_NAME: ${{ inputs.version_name || '' }}
+      ANDROID_VERSION_CODE: ${{ inputs.version_code || github.run_number }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: 06_IdentifiKte/identifikte-admin/package-lock.json
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Validate release secrets
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          FIREBASE_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.FIREBASE_GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD FIREBASE_GOOGLE_SERVICES_JSON_BASE64; do
+            if [ -z "${!name:-}" ]; then
+              echo "Required GitHub secret is missing: ${name}"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then exit 1; fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production web bundle
+        run: npm run build
+        env:
+          VITE_API_URL: https://api.identifikte.com
+
+      - name: Validate bundle output
+        shell: bash
+        run: test -d dist && test -f dist/index.html
+
+      - name: Sync Capacitor production bundle
+        run: npx cap sync android
+
+      - name: Validate generated Capacitor config
+        shell: bash
+        run: |
+          set -euo pipefail
+          config="android/app/src/main/assets/capacitor.config.json"
+          test -s "$config"
+          node - "$config" <<'NODE'
+          const fs = require('fs');
+          const config = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+          if (config.appId !== 'com.identifikte.scanner') throw new Error('Capacitor appId mismatch');
+          if (config.server?.url) throw new Error('Production Capacitor config must not contain server.url');
+          if (config.appName !== 'IdentifiKte') throw new Error('Unexpected production appName');
+          NODE
+
+      - name: Inject Firebase Android configuration
+        shell: bash
+        env:
+          FIREBASE_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.FIREBASE_GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          set -euo pipefail
+          output="android/app/google-services.json"
+          umask 077
+          printf '%s' "$FIREBASE_GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > "$output"
+          test -s "$output"
+          node - "$output" <<'NODE'
+          const fs = require('fs');
+          const config = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+          const expected = 'com.identifikte.scanner';
+          if (!(config.client || []).some((client) => client.client_info?.android_client_info?.package_name === expected)) {
+            throw new Error('Firebase Android package does not match com.identifikte.scanner');
+          }
+          NODE
+
+      - name: Prepare temporary release keystore
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          signing_dir="$RUNNER_TEMP/identifikte-android-signing"
+          mkdir -p "$signing_dir"
+          chmod 700 "$signing_dir"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$signing_dir/identifikte-release.jks"
+          chmod 600 "$signing_dir/identifikte-release.jks"
+          test -s "$signing_dir/identifikte-release.jks"
+          echo "ANDROID_KEYSTORE_FILE=$signing_dir/identifikte-release.jks" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        working-directory: ./06_IdentifiKte/identifikte-admin/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew assembleRelease -PallowCleartextTraffic=false --no-daemon --stacktrace
+
+      - name: Verify release APK
+        working-directory: ./06_IdentifiKte/identifikte-admin
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$apk"
+          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          apkanalyzer="$(find "$ANDROID_HOME/cmdline-tools" "$ANDROID_HOME/tools" -type f -name apkanalyzer 2>/dev/null | sort -V | tail -n 1)"
+          test -x "$apksigner"
+          "$apksigner" verify --verbose "$apk"
+          package_id="$("$apkanalyzer" manifest application-id "$apk")"
+          [ "$package_id" = "com.identifikte.scanner" ]
+          [ "$("$apkanalyzer" manifest debuggable "$apk")" = "false" ]
+          sha256sum "$apk" > "$apk.sha256"
+          cat "$apk.sha256"
+
+      - name: Upload signed release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: IdentifiKTe-Scanner-Release-v${{ env.ANDROID_VERSION_NAME || 'package-version' }}-${{ env.ANDROID_VERSION_CODE }}
+          path: |
+            ./06_IdentifiKte/identifikte-admin/android/app/build/outputs/apk/release/app-release.apk
+            ./06_IdentifiKte/identifikte-admin/android/app/build/outputs/apk/release/app-release.apk.sha256
+          retention-days: 3

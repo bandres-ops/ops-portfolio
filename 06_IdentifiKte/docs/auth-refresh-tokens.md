@@ -48,7 +48,7 @@ Ademas, la columna `users.token_version` marca la version activa de access token
 ## Operacion recomendada para MVP
 
 - Access token corto: 1 hora hoy, idealmente 10-15 minutos en una siguiente fase.
-- Refresh token en `localStorage` solo debe sobrevivir durante la ventana de migracion.
+- El frontend web no lee ni escribe refresh tokens en `localStorage`; las sesiones web usan exclusivamente la cookie `HttpOnly`. Los clientes nativos pueden usar SecureStore.
 - La version final usa cookie `HttpOnly` y access token en memoria.
 - Mantener rotacion de refresh obligatoria.
 - Revocar todas las sesiones del usuario en cambio de contrasena, suspension o alta de incidente.

@@ -2,6 +2,12 @@
 
 export const BASE_URL = __ENV.API_URL || 'http://localhost:3000';
 
+const target = new URL(BASE_URL);
+if (String(__ENV.APP_ENV || '').toLowerCase() === 'production'
+  || /(^|\.)api\.identifikte\.com$/i.test(target.hostname)) {
+  throw new Error('Refusing performance test: production target detected');
+}
+
 export function getScenarioOptions() {
   const scenario = __ENV.SCENARIO || 'smoke';
 

@@ -31,43 +31,19 @@ const clearLegacyAuthStorage = () => {
 
 let refreshPromise = null;
 
-const performRefresh = async ({ allowLegacy = true } = {}) => {
-  try {
-    const { data } = await axios.post(
-      `${baseURL}/api/attendee/auth/refresh`,
-      {},
-      { withCredentials: true }
-    );
+const performRefresh = async () => {
+  const { data } = await axios.post(
+    `${baseURL}/api/attendee/auth/refresh`,
+    {},
+    { withCredentials: true }
+  );
 
-    const session = normalizeAuthPayload(data);
-    if (session.accessToken) {
-      setAccessToken(session.accessToken);
-      clearLegacyAuthStorage();
-    }
-    return session;
-  } catch (cookieError) {
-    if (!allowLegacy) {
-      throw cookieError;
-    }
-
-    const legacyRefreshToken = localStorage.getItem('refreshToken');
-    if (!legacyRefreshToken) {
-      throw cookieError;
-    }
-
-    const { data } = await axios.post(
-      `${baseURL}/api/attendee/auth/refresh`,
-      { refreshToken: legacyRefreshToken },
-      { withCredentials: true }
-    );
-
-    const session = normalizeAuthPayload(data);
-    if (session.accessToken) {
-      setAccessToken(session.accessToken);
-      clearLegacyAuthStorage();
-    }
-    return session;
+  const session = normalizeAuthPayload(data);
+  if (session.accessToken) {
+    setAccessToken(session.accessToken);
+    clearLegacyAuthStorage();
   }
+  return session;
 };
 
 export const refreshAuthSession = async (options = {}) => {
@@ -93,7 +69,7 @@ api.interceptors.response.use(
     if (error.response?.status === 401 && !original._retry && !isAuthRoute) {
       original._retry = true;
       try {
-        const session = await refreshAuthSession({ allowLegacy: true });
+        const session = await refreshAuthSession();
         if (session.accessToken) {
           original.headers = { ...(original.headers || {}), Authorization: `Bearer ${session.accessToken}` };
           return api(original);

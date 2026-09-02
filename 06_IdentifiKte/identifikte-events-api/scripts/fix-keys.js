@@ -1,7 +1,9 @@
 const { Client } = require('pg');
 
+if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required; no database credentials are embedded in this script.');
+
 const run = async () => {
-  const client = new Client('postgresql://postgres:postgres@localhost:5432/identifikte');
+  const client = new Client(process.env.DATABASE_URL);
   await client.connect();
   
   const res = await client.query(`SELECT id, registration_form_schema FROM events WHERE slug LIKE '%peregri%'`);

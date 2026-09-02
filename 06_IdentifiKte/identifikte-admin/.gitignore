@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 android/app/google-services.json
+*.jks
+*.keystore
+!.env.staging.example
 
 # Editor directories and files
 .vscode/*

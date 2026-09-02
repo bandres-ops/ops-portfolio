@@ -6,8 +6,10 @@ const db = require('../src/config/database');
 const { logger } = require('../src/config/logger');
 const {
   LEGACY_MIGRATION_NAMES,
-  isMigrationDirectory,
+  MIGRATION_COMPATIBILITY_ALIASES,
+  canonicalMigrationVersion,
   buildMigrationCatalog,
+  validateMigrationStructure,
 } = require('./migrationCatalog');
 const {
   getMigrationExecutionState,
@@ -21,6 +23,7 @@ const pool = db.rawPool;
 
 const MIGRATIONS_DIR = path.join(__dirname, '..', 'db', 'migrations');
 const TRACKING_TABLE = 'schema_migrations';
+const MIGRATION_LOCK_KEY = 'identifikte:schema-migrations';
 
 const command = (process.argv[2] || 'up').toLowerCase();
 const commandArg = process.argv[3];
@@ -29,17 +32,45 @@ const commandOptions = process.argv.slice(4);
 const migrationDirs = async () => {
   const entries = await fs.readdir(MIGRATIONS_DIR, { withFileTypes: true });
   const discovered = entries
-    .filter((entry) => entry.isDirectory() && isMigrationDirectory(entry.name))
+    .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name);
 
+  const descriptors = await Promise.all(discovered.map(async (name) => {
+    const dir = path.join(MIGRATIONS_DIR, name);
+    let metadata = null;
+    try {
+      metadata = JSON.parse(await fs.readFile(path.join(dir, 'metadata.json'), 'utf8'));
+    } catch (error) {
+      if (error.code !== 'ENOENT') {
+        throw new Error(`Migration ${name} has unreadable metadata.json: ${error.message}`);
+      }
+    }
+    return {
+      name,
+      hasUp: await fs.stat(path.join(dir, 'up.sql')).then(() => true).catch(() => false),
+      hasDown: await fs.stat(path.join(dir, 'down.sql')).then(() => true).catch(() => false),
+      metadata,
+    };
+  }));
+
+  validateMigrationStructure(descriptors);
   return buildMigrationCatalog(discovered);
 };
 
 const filePath = (version, fileName) => path.join(MIGRATIONS_DIR, version, fileName);
 
 const readMigration = async (version, direction) => {
-  const sql = await fs.readFile(filePath(version, `${direction}.sql`), 'utf8');
+  const sql = await fs.readFile(filePath(canonicalMigrationVersion(version), `${direction}.sql`), 'utf8');
   return sql.trim();
+};
+
+const readMigrationMetadata = async (version) => {
+  try {
+    return JSON.parse(await fs.readFile(filePath(canonicalMigrationVersion(version), 'metadata.json'), 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw new Error(`Migration ${version} has unreadable metadata.json: ${error.message}`);
+  }
 };
 
 const ensureTrackingTable = async (client) => {
@@ -91,6 +122,15 @@ const applyMigration = async (client, version) => {
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
+  }
+};
+
+const withMigrationLock = async (client, fn) => {
+  await client.query('SELECT pg_advisory_lock(hashtext($1))', [MIGRATION_LOCK_KEY]);
+  try {
+    return await fn();
+  } finally {
+    await client.query('SELECT pg_advisory_unlock(hashtext($1))', [MIGRATION_LOCK_KEY]);
   }
 };
 
@@ -187,16 +227,18 @@ const revertMigration = async (client, row) => {
 
 const runUp = async () => {
   await withClient(async (client) => {
-    const migrations = await migrationDirs();
-    const applied = await loadAppliedMigrations(client);
-    const appliedMap = new Map(applied.map((row) => [row.version, row]));
+    await withMigrationLock(client, async () => {
+      const migrations = await migrationDirs();
+      const applied = await loadAppliedMigrations(client);
+      const appliedMap = new Map(applied.map((row) => [row.version, row]));
 
-    for (const version of migrations) {
+      for (const version of migrations) {
       const sql = await readMigration(version, 'up');
       const hash = checksum(sql);
-      const alreadyApplied = appliedMap.get(version);
+      const alreadyApplied = appliedMap.get(version)
+        || appliedMap.get(Object.entries(MIGRATION_COMPATIBILITY_ALIASES).find(([, canonical]) => canonical === version)?.[0]);
 
-      if (alreadyApplied) {
+        if (alreadyApplied) {
         if (alreadyApplied.checksum !== hash) {
           throw new Error(
             `Migration checksum drift detected for ${version}. `
@@ -205,40 +247,51 @@ const runUp = async () => {
             + 'Applied migrations are immutable; use the explicit reconcile-checksum command.'
           );
         }
-        continue;
-      }
+          continue;
+        }
 
       const disposition = LEGACY_MIGRATION_NAMES.has(version)
         ? await legacyDisposition(client, version)
         : { action: 'apply' };
 
-      if (disposition.action === 'supersede') {
-        await recordSupersededMigration(client, version, disposition.reason);
-      } else {
-        await applyMigration(client, version);
+        if (disposition.action === 'supersede') {
+          await recordSupersededMigration(client, version, disposition.reason);
+        } else {
+          await applyMigration(client, version);
+        }
       }
-    }
+    });
   });
 };
 
 const runDown = async (targetCount) => {
   await withClient(async (client) => {
-    const migrations = await migrationDirs();
-    const applied = await loadAppliedMigrations(client);
-    const rollbackPlan = buildRollbackPlan(applied, targetCount, migrations);
+    await withMigrationLock(client, async () => {
+      const migrations = await migrationDirs();
+      const applied = await loadAppliedMigrations(client);
+      const rollbackCatalog = [...migrations, ...Object.keys(MIGRATION_COMPATIBILITY_ALIASES)];
+      const rollbackPlan = buildRollbackPlan(applied, targetCount, rollbackCatalog);
 
-    rollbackPlan.superseded.forEach((row) => {
+      rollbackPlan.superseded.forEach((row) => {
       logger.info({ version: row.version }, 'Skipping superseded migration during rollback');
-    });
+      });
 
     // Validate every selected migration before executing the first down.sql.
-    await Promise.all(rollbackPlan.selected.map((row) => verifyAppliedMigrationChecksum(row)));
+      await Promise.all(rollbackPlan.selected.map((row) => verifyAppliedMigrationChecksum(row)));
 
-    for (const row of rollbackPlan.selected) {
-      await revertMigration(client, row);
-    }
+      for (const row of rollbackPlan.selected) {
+      const metadata = await readMigrationMetadata(row.version);
+      if (metadata?.reversible === false) {
+        throw new Error(
+          `Migration ${row.version} is explicitly irreversible; rollback stopped safely before executing down.sql.`
+        );
+      }
+      }
 
-    logger.info({ count: rollbackPlan.selected.length }, 'Rollback plan completed');
+      for (const row of rollbackPlan.selected) await revertMigration(client, row);
+
+      logger.info({ count: rollbackPlan.selected.length }, 'Rollback plan completed');
+    });
   });
 };
 

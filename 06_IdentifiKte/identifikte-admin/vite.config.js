@@ -4,9 +4,13 @@ import tailwindcss from '@tailwindcss/vite'
 
 // https://vite.dev/config/
 const assertProductionApiUrl = (mode) => {
-  if (mode !== 'production') return;
+  if (mode !== 'production' && mode !== 'staging') return;
 
-  const configuredApiUrl = String(loadEnv(mode, process.cwd(), '').VITE_API_URL || '').trim();
+  const env = loadEnv(mode, process.cwd(), '');
+  const configuredApiUrl = String(env.VITE_API_URL || '').trim();
+  if (mode === 'staging' && (env.VITE_APP_ENV !== 'staging' || !configuredApiUrl)) {
+    throw new Error('El build staging requiere VITE_APP_ENV=staging y VITE_API_URL');
+  }
   if (!configuredApiUrl) return;
 
   let parsed;
@@ -22,6 +26,10 @@ const assertProductionApiUrl = (mode) => {
 
   if (parsed.username || parsed.password) {
     throw new Error('VITE_API_URL no puede contener credenciales');
+  }
+
+  if (mode === 'staging' && /(^|\.)identifikte\.com$/.test(parsed.hostname) && !parsed.hostname.startsWith('api-staging.')) {
+    throw new Error('El build staging no puede apuntar a la API productiva');
   }
 };
 

@@ -124,7 +124,7 @@ const initiateTransfer = async (req, res, next) => {
         transferId: inserted.rows[0].id,
         type: 'TICKET_TRANSFER_INITIATED',
         fromEmail,
-        toEmail,
+        toEmail: normalizeEmail(to_email),
         actorType: 'ATTENDEE',
         actorId: attendeeId,
       });

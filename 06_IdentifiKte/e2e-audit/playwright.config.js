@@ -33,7 +33,10 @@ module.exports = defineConfig({
       url: process.env.E2E_ADMIN_URL || 'http://127.0.0.1:5175',
       reuseExistingServer: !process.env.CI,
       timeout: 120000,
-      env: { VITE_API_URL: process.env.E2E_API_URL || 'http://127.0.0.1:3000' },
+      env: {
+        VITE_API_URL: process.env.E2E_API_URL || 'http://127.0.0.1:3000',
+        VITE_SOCKET_URL: process.env.E2E_API_URL || 'http://127.0.0.1:3000',
+      },
     },
   ],
 });

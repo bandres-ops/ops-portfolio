@@ -1,5 +1,6 @@
 const { Pool } = require('pg');
-const pool = new Pool({ connectionString: process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/identifikte' });
+if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required; no database credentials are embedded in this script.');
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
 async function run() {
   const res = await pool.query(`UPDATE email_jobs SET status = 'pending', attempts = 0, available_at = NOW() WHERE status = 'failed'`);

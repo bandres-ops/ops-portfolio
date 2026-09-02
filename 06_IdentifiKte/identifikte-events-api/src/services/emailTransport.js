@@ -10,6 +10,7 @@ const {
 const { AppError } = require('../middleware/errorHandler');
 const { redactEmail } = require('../utils/redact');
 const { hasFeature } = require('./billing/featureEntitlementService');
+const { APP_ENV, STAGING_ALLOW_REAL_EMAILS, STAGING_EMAIL_ALLOWLIST } = require('../config/env');
 const { refreshDomain, toVerification, normalizeDomain } = require('./resendDomainService');
 
 const hasHeaderInjection = (value) => /[\r\n]/.test(String(value || ''));
@@ -107,10 +108,16 @@ const sendMail = async ({ to, subject, text, html, replyTo, fromName, fromEmail,
     throw new AppError('El reply-to del email no es válido', 400, 'EMAIL_REPLY_TO_INVALID');
   }
 
-  // STAGING PROTECTION: Prevent accidental emails to real users
-  if (process.env.NODE_ENV === 'staging' && process.env.STAGING_ALLOW_REAL_EMAILS !== 'true') {
-    if (!emailTo.endsWith('@identifikte.com')) {
-      console.log(`[STAGING] Intercepted email to ${emailTo}. Mocking success.`);
+  // STAGING PROTECTION: APP_ENV is authoritative because staging runs with NODE_ENV=production.
+  // Real delivery requires an explicit allowlist; a domain match is not sufficient.
+  if (APP_ENV === 'staging') {
+    const allowlist = String(STAGING_EMAIL_ALLOWLIST || '')
+      .split(',')
+      .map((value) => value.trim().toLowerCase())
+      .filter(Boolean);
+    const allowed = STAGING_ALLOW_REAL_EMAILS && allowlist.includes(emailTo.toLowerCase());
+    if (!allowed) {
+      console.log(`[STAGING] Intercepted email to ${redactEmail(emailTo)}. Mocking success.`);
       return `mocked_staging_id_${Date.now()}`;
     }
   }

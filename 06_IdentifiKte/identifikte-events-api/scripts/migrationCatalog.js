@@ -8,6 +8,11 @@ const LEGACY_MIGRATION_COMPATIBILITY = Object.freeze({
 });
 
 const LEGACY_MIGRATION_NAMES = Object.freeze(new Set(Object.keys(LEGACY_MIGRATION_COMPATIBILITY)));
+const MIGRATION_COMPATIBILITY_ALIASES = Object.freeze({
+  '0091_organization_scoped_automations_v1': '0091a_organization_scoped_automations_v1',
+});
+
+const canonicalMigrationVersion = (version) => MIGRATION_COMPATIBILITY_ALIASES[version] || version;
 
 const isMigrationDirectory = (name) => (
   /^\d{4}[a-z]?_[a-z0-9_]+$/i.test(name) || LEGACY_MIGRATION_NAMES.has(name)
@@ -20,6 +25,11 @@ const migrationSortKey = (name) => {
     suffix: (match?.[2] || '').toLowerCase(),
     name,
   };
+};
+
+const migrationId = (name) => {
+  const match = name.match(/^(\d{4}[a-z]?)_/i);
+  return match?.[1]?.toLowerCase() || null;
 };
 
 const sortMigrations = (left, right) => {
@@ -46,8 +56,26 @@ const isAllowedLegacyCollision = (names) => {
 
 const buildMigrationCatalog = (names) => {
   const discovered = [...names].sort(sortMigrations);
-  const bySequence = new Map();
+  const byId = new Map();
 
+  for (const name of discovered) {
+    const id = migrationId(name);
+    if (!id) continue;
+    const versions = byId.get(id) || [];
+    versions.push(name);
+    byId.set(id, versions);
+  }
+
+  for (const [id, versions] of byId) {
+    if (versions.length > 1) {
+      throw new Error(
+        `Duplicate migration ID ${id}: ${versions.join(', ')}. `
+          + 'Migration IDs must be unique; rename the newer migration before applying it.'
+      );
+    }
+  }
+
+  const bySequence = new Map();
   for (const name of discovered) {
     const sequence = migrationSequence(name);
     const versions = bySequence.get(sequence) || [];
@@ -68,11 +96,43 @@ const buildMigrationCatalog = (names) => {
   return discovered;
 };
 
+const validateMigrationStructure = (entries) => {
+  for (const entry of entries) {
+    const { name, hasUp, hasDown, metadata = null } = entry;
+    if (!isMigrationDirectory(name)) {
+      throw new Error(`Invalid migration directory name: ${name}`);
+    }
+    if (!hasUp) {
+      throw new Error(`Migration ${name} is missing up.sql`);
+    }
+    if (metadata !== null && (typeof metadata !== 'object' || Array.isArray(metadata))) {
+      throw new Error(`Migration ${name} has invalid metadata.json`);
+    }
+    if (metadata && typeof metadata.reversible !== 'boolean') {
+      throw new Error(`Migration ${name} metadata must declare reversible as a boolean`);
+    }
+    const reversible = metadata?.reversible !== false;
+    if (reversible && !hasDown) {
+      throw new Error(
+        `Migration ${name} is missing down.sql. Declare {"reversible":false,"reason":"..."} if irreversible.`
+      );
+    }
+    if (!reversible && (!metadata.reason || typeof metadata.reason !== 'string')) {
+      throw new Error(`Irreversible migration ${name} must document metadata.reason`);
+    }
+  }
+  return true;
+};
+
 module.exports = {
   LEGACY_MIGRATION_COMPATIBILITY,
   LEGACY_MIGRATION_NAMES,
+  MIGRATION_COMPATIBILITY_ALIASES,
+  canonicalMigrationVersion,
   isMigrationDirectory,
   migrationSequence,
+  migrationId,
   buildMigrationCatalog,
+  validateMigrationStructure,
   sortMigrations,
 };

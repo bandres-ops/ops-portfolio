@@ -18,7 +18,8 @@ process.env.MERCADOPAGO_API_BASE_URL = process.env.E2E_MP_URL || 'http://127.0.0
 process.env.MERCADOPAGO_WEBHOOK_URL = `${process.env.PUBLIC_API_URL}/api/public/payments/mercadopago/webhook`;
 process.env.AUTH_COOKIE_SECURE = 'false';
 process.env.AUTH_COOKIE_SAMESITE = 'lax';
-process.env.USE_REDIS = 'false';
+process.env.USE_REDIS = process.env.USE_REDIS || 'false';
+process.env.REDIS_URL = process.env.REDIS_URL || '';
 process.env.LOG_LEVEL = 'silent';
 process.env.EMAIL_PROVIDER = 'mock';
 

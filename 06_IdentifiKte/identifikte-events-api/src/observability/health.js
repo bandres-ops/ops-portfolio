@@ -1,7 +1,8 @@
 const db = require('../config/database');
-const { redisClient } = require('../config/redis');
+const { redisClient, USE_REDIS } = require('../config/redis');
 const { snapshotRuntime, setHealthCheck } = require('./metrics');
 const { runWithTenantContext } = require('../middleware/tenantContext');
+const { snapshotWorkers, getWorkerReadiness } = require('./workerHealth');
 
 const checkDatabase = async () => {
   const startedAt = Date.now();
@@ -15,8 +16,9 @@ const checkDatabase = async () => {
 
 const checkRedis = async () => {
   const startedAt = Date.now();
+  if (!USE_REDIS) return { name: 'redis', status: 'disabled', latencyMs: 0 };
   try {
-    if (process.env.NODE_ENV === 'test') {
+    if ((process.env.APP_ENV || process.env.NODE_ENV) === 'test') {
       return { name: 'redis', status: 'up', latencyMs: 0 };
     }
     if (redisClient.isReady) {
@@ -36,7 +38,8 @@ const buildHealthPayload = async () => {
   setHealthCheck('live', true);
   
   const [database, redis] = await Promise.all([checkDatabase(), checkRedis()]);
-  const ready = database.status === 'up' && redis.status === 'up';
+  const workerReadiness = getWorkerReadiness();
+  const ready = database.status === 'up' && (!USE_REDIS || redis.status === 'up') && workerReadiness.ready;
   setHealthCheck('database', database.status === 'up');
   setHealthCheck('redis', redis.status === 'up');
   setHealthCheck('ready', ready);
@@ -55,7 +58,9 @@ const buildHealthPayload = async () => {
       ready: ready ? { status: 'up' } : { status: 'down' },
       database,
       redis,
+      workers: workerReadiness,
     },
+    workers: snapshotWorkers(),
   };
 };
 

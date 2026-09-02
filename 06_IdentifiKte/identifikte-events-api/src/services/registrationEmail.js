@@ -97,7 +97,7 @@ const buildRegistrationQrEmailText = (payload) => {
 };
 
 const buildRegistrationQrEmailHtml = (payload) => {
-  const { registration, event } = payload;
+  const { registration, event, emailBrand } = payload;
   const eventName = escapeHtml(event?.name || registration?.event_name || 'Tu entrada');
   const fullName = escapeHtml(registration?.full_name || 'participante');
   const qrCode = escapeHtml(registration?.qr_code || '');

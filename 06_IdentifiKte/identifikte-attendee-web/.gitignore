@@ -11,6 +11,7 @@ node_modules
 dist
 dist-ssr
 *.local
+!.env.staging.example
 
 # Editor directories and files
 .vscode/*

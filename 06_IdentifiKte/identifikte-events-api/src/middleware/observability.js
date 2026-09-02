@@ -1,5 +1,8 @@
 const { observeRequest, getRouteLabel } = require('../observability/metrics');
+const { logger } = require('../config/logger');
 const { Sentry } = require('../config/sentry');
+
+const SLOW_REQUEST_MS = Number(process.env.SLOW_REQUEST_MS || 1000);
 
 const observabilityMiddleware = (req, res, next) => {
   const startedAt = process.hrtime.bigint();
@@ -17,6 +20,16 @@ const observabilityMiddleware = (req, res, next) => {
       durationMs,
       errorCode: res.locals?.observabilityErrorCode || null,
     });
+    if (durationMs >= SLOW_REQUEST_MS) {
+      logger.warn({
+        request_id: req.id,
+        correlation_id: req.correlationId,
+        method: req.method,
+        route: req.observabilityRouteLabel,
+        status_code: res.statusCode,
+        duration_ms: Math.round(durationMs),
+      }, 'Slow request observed');
+    }
   });
 
   next();

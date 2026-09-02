@@ -1,7 +1,9 @@
 import axios from 'axios';
+import { Platform } from 'react-native';
 import { getRefreshToken, saveTokens, clearTokens } from './secureStorage';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000'; // Default to local for testing if missing
+const isWeb = Platform.OS === 'web';
 
 const api = axios.create({
   baseURL: API_URL,
@@ -9,6 +11,7 @@ const api = axios.create({
     'Content-Type': 'application/json',
     'x-client-type': 'mobile',
   },
+  withCredentials: true,
 });
 
 let isRefreshing = false;
@@ -76,8 +79,8 @@ api.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        const refreshToken = await getRefreshToken();
-        if (!refreshToken) {
+        const refreshToken = isWeb ? null : await getRefreshToken();
+        if (!isWeb && !refreshToken) {
           throw new Error('No refresh token available');
         }
 
@@ -87,8 +90,9 @@ api.interceptors.response.use(
           {
             headers: {
               'x-client-type': 'mobile',
-              'x-refresh-token': refreshToken,
+              ...(refreshToken && { 'x-refresh-token': refreshToken }),
             },
+            withCredentials: true,
           }
         );
 

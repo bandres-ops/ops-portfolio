@@ -8,6 +8,7 @@ const { logger } = require('./config/logger');
 const { corsOptions } = require('./config/appConfig');
 const db = require('./config/database');
 const { recordUnhandledError } = require('./observability/metrics');
+const { declareWorker, registerWorker, heartbeatWorker, recordWorkerFailure, recordWorkerStopped } = require('./observability/workerHealth');
 const { resolveEventAccess, verifyAccessToken } = require('./middleware/auth');
 const { runWithTenantContext } = require('./middleware/tenantContext');
 const { createAdapter } = require('@socket.io/redis-adapter');
@@ -92,9 +93,13 @@ const shutdown = (signal, error = null) => {
   void (async () => {
     try {
       await emailWorkerHandle?.stop();
+      recordWorkerStopped('email');
       await automationWorkerHandle?.stop();
+      recordWorkerStopped('automation');
       await connectorExecutionWorkerHandle?.stop();
+      recordWorkerStopped('connector-execution');
       await postEventReportWorkerHandle?.stop();
+      recordWorkerStopped('post-event-report');
     } catch (workerError) {
       logger.error({ err: workerError }, 'Embedded email worker shutdown failed');
     }
@@ -392,6 +397,22 @@ if (require.main === module) {
   server.listen(PORT, () => {
     logger.info({ port: PORT }, 'IdentifiKte EVENTS API running');
 
+    if (shouldRunEmbeddedEmailWorker()) declareWorker('email', { critical: true });
+    declareWorker('automation', { critical: true });
+    if (!['false', '0', 'no'].includes(String(process.env.RUN_CONNECTOR_EXECUTION_WORKER ?? 'true').toLowerCase())) {
+      declareWorker('connector-execution', { critical: true });
+    }
+    if (!['false', '0', 'no'].includes(String(process.env.RUN_POST_EVENT_REPORT_WORKER ?? 'true').toLowerCase())) {
+      declareWorker('post-event-report');
+    }
+
+    setInterval(() => {
+      if (emailWorkerHandle) heartbeatWorker('email');
+      if (automationWorkerHandle) heartbeatWorker('automation');
+      if (connectorExecutionWorkerHandle) heartbeatWorker('connector-execution');
+      if (postEventReportWorkerHandle) heartbeatWorker('post-event-report');
+    }, 30 * 1000).unref();
+
     if (!shouldRunEmbeddedEmailWorker()) {
       logger.info({ runEmailWorker: false }, 'Embedded email worker disabled');
     } else {
@@ -400,7 +421,9 @@ if (require.main === module) {
       void startEmailWorker({ registerSignalHandlers: false })
         .then((worker) => {
           emailWorkerHandle = worker;
+          registerWorker('email', { critical: true });
           worker.done.catch((error) => {
+            recordWorkerFailure('email', error);
             logger.error({ err: error, workerId: worker.workerId }, 'Embedded email worker stopped unexpectedly');
           });
         })
@@ -412,7 +435,9 @@ if (require.main === module) {
     void startAutomationWorker({ registerSignalHandlers: false })
       .then((worker) => {
         automationWorkerHandle = worker;
+        registerWorker('automation', { critical: true });
         worker.done.catch((error) => {
+          recordWorkerFailure('automation', error);
           logger.error({ err: error, workerId: worker.workerId }, 'Automation worker stopped unexpectedly');
         });
       })
@@ -424,7 +449,8 @@ if (require.main === module) {
       void startConnectorExecutionWorker({ registerSignalHandlers: false })
         .then((worker) => {
           connectorExecutionWorkerHandle = worker;
-          worker.done.catch((error) => logger.error({ err: error, workerId: worker.workerId }, 'Connector execution worker stopped unexpectedly'));
+          registerWorker('connector-execution', { critical: true });
+          worker.done.catch((error) => { recordWorkerFailure('connector-execution', error); logger.error({ err: error, workerId: worker.workerId }, 'Connector execution worker stopped unexpectedly'); });
         })
         .catch((error) => logger.error({ err: error }, 'Connector execution worker failed to start'));
     }
@@ -433,7 +459,8 @@ if (require.main === module) {
       void startPostEventReportWorker({ registerSignalHandlers: false })
         .then((worker) => {
           postEventReportWorkerHandle = worker;
-          worker.done.catch((error) => logger.error({ err: error, workerId: worker.workerId }, 'Post-event report worker stopped unexpectedly'));
+          registerWorker('post-event-report');
+          worker.done.catch((error) => { recordWorkerFailure('post-event-report', error); logger.error({ err: error, workerId: worker.workerId }, 'Post-event report worker stopped unexpectedly'); });
         })
         .catch((error) => logger.error({ err: error }, 'Post-event report worker failed to start'));
     }

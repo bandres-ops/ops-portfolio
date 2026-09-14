@@ -1,0 +1,38 @@
+---
+import { Image } from 'astro:assets';
+import operation from '../assets/connected-operation.png';
+const steps = ['CREAR', 'GESTIONAR', 'VENDER', 'ACREDITAR', 'OPERAR', 'ANALIZAR'];
+---
+<section id="producto" class="connected-system" aria-labelledby="system-title">
+  <div class="system-shell">
+    <div class="system-layout">
+      <div class="system-copy">
+        <h2 id="system-title">NO ES SOLO UNA ENTRADA.<br /><span>ES TODA LA OPERACIÓN.</span></h2>
+        <p class="system-description">Entradas, pagos, accesos y equipos conectados para ver qué pasa y actuar a tiempo.</p>
+      </div>
+      <figure class="system-visual">
+        <Image src={operation} alt="Entrada QR conectada con personas, pagos, seguridad, acreditación y datos del evento." widths={[768, 1080, operation.width]} sizes="(max-width: 800px) 94vw, 57vw" format="webp" quality={95} loading="lazy" decoding="async" />
+      </figure>
+    </div>
+    <ol class="system-steps" aria-label="Etapas de una operación conectada">
+      {steps.map(step => <li>{step}</li>)}
+    </ol>
+  </div>
+</section>
+<style>
+  .connected-system { background-color:#050809; background-image:linear-gradient(#ffffff02 1px,transparent 1px),linear-gradient(90deg,#ffffff02 1px,transparent 1px); background-size:32px 32px; padding:64px 0 32px; font-family:Arial,Helvetica,sans-serif; }
+  .system-shell { width:83%; max-width:1440px; margin-inline:auto; }
+  .system-layout { display:grid; grid-template-columns: .9fr 1.65fr; gap:4%; align-items:center; }
+  .system-copy { min-width:0; }
+  .system-eyebrow { color:#00c88b; font-size:12px; font-weight:700; letter-spacing:.18em; margin-bottom:34px; line-height:1.6; }
+  h2 { font-size:clamp(38px,3.8vw,64px); line-height:1; letter-spacing:-.05em; font-weight:400; text-wrap:initial; color:#f5f5f5; }
+  h2 span { color:#18bb83; }
+  .system-description { margin-top:40px; max-width:440px; font-size:clamp(16px,1.08vw,18px); line-height:1.65; color:#b8bcbc; }
+  .system-visual { margin:0; min-width:0; background:transparent; border:0; box-shadow:none; }
+  .system-visual img { display:block; width:100%; height:auto; object-fit:contain; }
+  .system-steps { list-style:none; margin:38px 0 0; padding:0; display:flex; flex-wrap:wrap; gap:24px; color:#bcc0c1; font-size:12px; letter-spacing:.18em; line-height:1.6; }
+  .system-steps li { display:flex; align-items:center; gap:24px; }
+  .system-steps li:not(:last-child)::after { content:''; width:10px; height:1px; background:#00bd86; }
+  @media (max-width:1100px) { .system-shell { width:91.6%; } .system-layout { gap:3%; grid-template-columns: .9fr 1.4fr; } }
+  @media (max-width:800px) { .connected-system { padding:64px 0 28px; } .system-layout { grid-template-columns:1fr; gap:36px; } h2 { font-size:clamp(42px,8vw,64px); } .system-eyebrow { margin-bottom:24px; } .system-description { margin-top:28px; max-width:520px; } .system-steps { margin-top:32px; padding-top:0; gap:18px; font-size:10px; } .system-steps li { gap:18px; } }
+</style>

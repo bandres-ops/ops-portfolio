@@ -2,47 +2,57 @@
 import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
-
-const demoUrl = 'https://tally.so/r/EkV9lo';
-const loginUrl = 'https://admin.identifikte.app/login';
-const faqs = [
-  ['¿Necesito instalar algo para usar IdentifiKte?', 'No. La gestión se usa desde la web. El equipo de acceso puede operar el scanner desde el dispositivo que tenga disponible y el participante recibe su acceso digital.'],
-  ['¿Puedo usar IdentifiKte para eventos gratuitos?', 'Sí. Standard permite crear eventos y organizar registros sin mensualidad. La comisión aplicable depende de la modalidad comercial vigente y de las entradas vendidas.'],
-  ['¿Cómo funcionan las entradas y los QR?', 'Configurás tipos de entrada y formularios, publicás el registro y cada participante recibe un QR único. El staff lo valida al ingresar y queda un registro del acceso.'],
-  ['¿Puedo gestionar varios eventos?', 'Sí. La plataforma separa cada evento y su equipo para que puedas operar encuentros recurrentes desde la misma organización.'],
-  ['¿Qué pasa si necesito una solución personalizada?', 'Pro y Enterprise se adaptan a operaciones con más equipo, controles, integraciones o necesidades de marca. Coordinamos el alcance antes de proponerte una solución.'],
-];
-const plans = [
-  { name: 'Standard', audience: 'Para empezar a registrar y vender.', price: '$0 mensual', detail: 'Comisión sobre entradas vendidas.', features: ['Eventos y registros', 'Formularios básicos', 'Entradas, QR y scanner', 'Staff base', 'Métricas esenciales'] },
-  { name: 'Pro', audience: 'Para equipos que necesitan operar mejor.', price: 'A medida', detail: 'Suscripción configurada según la operación.', features: ['Todo Standard', 'Formularios y uploads avanzados', 'Live Operations y mapa', 'GPS, checkpoints y rutas', 'Incidentes y automatizaciones'], featured: true },
-  { name: 'Enterprise', audience: 'Para organizaciones y operaciones complejas.', price: 'A medida', detail: 'Alcance, límites e integraciones acordados.', features: ['Todo Pro', 'White label y dominio propio', 'API keys y webhooks', 'Integraciones personalizadas', 'Soporte y SLA'] },
-];
-const faqSchema = {
-  '@context': 'https://schema.org',
-  '@type': 'FAQPage',
-  mainEntity: faqs.map(([question, answer]) => ({
-    '@type': 'Question',
-    name: question,
-    acceptedAnswer: { '@type': 'Answer', text: answer },
-  })),
-};
+import Hero from '../components/Hero.astro';
+import ConnectedSystem from '../components/ConnectedSystem.astro';
+import EventLifecycle from '../components/EventLifecycle.astro';
+import LiveOperation from '../components/LiveOperation.astro';
+import IncidentFlow from '../components/IncidentFlow.astro';
+import TeamPermissions from '../components/TeamPermissions.astro';
+import EventAnalytics from '../components/EventAnalytics.astro';
+import EnterprisePlatform from '../components/EnterprisePlatform.astro';
+import PricingPlans from '../components/PricingPlans.astro';
+import ParticipantExperience from '../components/ParticipantExperience.astro';
+import EventTypes from '../components/EventTypes.astro';
+import ClearFaq from '../components/ClearFaq.astro';
+import { faqs, demoUrl } from '../data/site';
 ---
-
-<Layout title="Gestión y operación de eventos" description="IdentifiKte centraliza registros, entradas, QR, staff y operación en vivo para que cada evento se pueda organizar y controlar con claridad.">
-  <script type="application/ld+json" set:html={JSON.stringify(faqSchema)} />
+<Layout title="Eventos, accesos y operación en un mismo lugar" description="Registrá asistentes, vendé entradas y acreditá con QR. Coordiná staff, incidencias y operación en vivo con Identifikte. Conocé los planes y solicitá una demo.">
+  <script type="application/ld+json" set:html={JSON.stringify({'@context':'https://schema.org','@type':'FAQPage',mainEntity:faqs.map(([name,text])=>({'@type':'Question',name,acceptedAnswer:{'@type':'Answer',text}}))})}/>
   <Header />
-  <main>
-    <section class="hero" aria-labelledby="hero-title"><div class="hero-copy"><p class="eyebrow">PLATAFORMA OPERATIVA PARA EVENTOS</p><h1 id="hero-title">Gestioná eventos, accesos y operación desde un mismo lugar.</h1><p class="hero-lede">Registrá asistentes, gestioná entradas y QR, acreditá accesos y coordiná a tu equipo durante el evento, con información para revisar lo que pasó.</p><div class="hero-actions"><a class="button button-primary" data-analytics="lead_cta" href={demoUrl}>Solicitar una demo <span aria-hidden="true">→</span></a><a class="button button-outline" href="#como-funciona">Ver cómo funciona <span aria-hidden="true">↓</span></a></div><p class="hero-note">Contanos qué tipo de evento organizás. Te respondemos dentro de 1 día hábil.</p></div>
-      <div class="hero-visual hero-diagram" aria-label="Diagrama conceptual del flujo operativo de IdentifiKte"><div class="diagram-head"><span>FLUJO OPERATIVO</span><b>DE REGISTRO A OPERACIÓN</b></div><div class="diagram-canvas"><svg viewBox="0 0 640 300" aria-hidden="true"><path class="diagram-line" d="M55 230C150 230 135 72 238 84s105 156 205 94 87-78 142-78"/><path class="diagram-line-soft" d="M55 230V36M238 84V36M443 178V36M585 100V36"/><circle class="diagram-node" cx="55" cy="230" r="12"/><circle class="diagram-node" cx="238" cy="84" r="12"/><circle class="diagram-alert" cx="443" cy="178" r="16"/><circle class="diagram-node" cx="585" cy="100" r="12"/></svg><span class="diagram-label diagram-label-one">Registro</span><span class="diagram-label diagram-label-two">QR + acceso</span><span class="diagram-label diagram-label-three">Incidencia</span><span class="diagram-label diagram-label-four">Operación</span></div><div class="diagram-states"><div><small>ANTES</small><strong>Asistentes y entradas</strong><span>Configuración lista para abrir</span></div><div><small>DURANTE</small><strong>Staff y check-in</strong><span>Información para actuar</span></div><div><small>DESPUÉS</small><strong>Datos del evento</strong><span>Historial para revisar</span></div></div><p class="visual-caption">Diagrama conceptual basado en capacidades reales del producto.</p></div>
-    </section>
-    <section class="statement section-rule" aria-labelledby="statement-title"><p class="eyebrow">UN SISTEMA CONTINUO</p><div class="statement-grid"><h2 id="statement-title">El evento no empieza<br />cuando abre la puerta.</h2><p>Empieza cuando organizás el primer registro. IdentifiKte acompaña lo que pasa antes, durante y después, sin obligarte a cambiar de herramienta en cada etapa.</p></div></section>
-    <section class="how section-rule" id="como-funciona" aria-labelledby="how-title"><div class="section-intro"><p class="eyebrow">CÓMO FUNCIONA</p><h2 id="how-title">Una operación clara<br /><span>en tres movimientos.</span></h2><p>El equipo sabe qué preparar, qué mirar y qué revisar. La plataforma sostiene el flujo para que las decisiones no queden repartidas entre chats, archivos y memoria.</p></div><div class="steps"><article class="step"><div class="step-number">01</div><div><p class="step-label">ANTES</p><h3>Prepará todo en un solo flujo.</h3><p>Creá el evento, configurá formularios, entradas, pagos, permisos y equipo. Cada registro termina en un acceso listo para usar.</p><a class="text-link" href="#capacidades">Ver capacidades <span aria-hidden="true">→</span></a></div><div class="step-mark mark-check" aria-hidden="true">✓</div></article><article class="step"><div class="step-number">02</div><div><p class="step-label">DURANTE</p><h3>Operá con información real.</h3><p>El scanner valida accesos y el equipo sigue check-ins, incidencias, staff y checkpoints desde una misma vista operativa.</p><a class="text-link" href="#operacion">Conocer la operación <span aria-hidden="true">→</span></a></div><div class="step-mark mark-route" aria-hidden="true"><span></span><span></span><span></span></div></article><article class="step"><div class="step-number">03</div><div><p class="step-label">DESPUÉS</p><h3>Cerrá con datos que sirven.</h3><p>Revisá asistencia, ventas, actividad e incidentes. Exportá el historial y llevá aprendizajes concretos al próximo evento.</p><a class="text-link" href="#planes">Ver planes <span aria-hidden="true">→</span></a></div><div class="step-mark mark-chart" aria-hidden="true"><span></span><span></span><span></span><span></span></div></article></div></section>
-    <section class="capabilities section-rule" id="capacidades" aria-labelledby="cap-title"><div class="section-intro compact"><p class="eyebrow">LO QUE RECIBE TU EQUIPO</p><h2 id="cap-title">Una base sólida.<br /><span>Más control cuando hace falta.</span></h2></div><div class="capability-list"><article><span class="cap-index">01</span><div><h3>Crear y registrar</h3><p>Evento, formulario, invitaciones y asistentes ordenados desde el primer día.</p></div><span class="cap-scope">CORE</span></article><article><span class="cap-index">02</span><div><h3>Vender y acreditar</h3><p>Tipos de entrada, pagos, QR único y scanner para validar sin fricción.</p></div><span class="cap-scope">CORE</span></article><article><span class="cap-index">03</span><div><h3>Coordinar la operación</h3><p>Staff, permisos, checkpoints, alertas e información de campo en tiempo real.</p></div><span class="cap-scope">OPERACIÓN</span></article><article><span class="cap-index">04</span><div><h3>Entender lo ocurrido</h3><p>Asistencia, ventas, historial, exportaciones y reportes para cerrar mejor.</p></div><span class="cap-scope">DATOS</span></article><article><span class="cap-index">05</span><div><h3>Extender la plataforma</h3><p>Branding, integraciones, webhooks y automatizaciones para operaciones complejas.</p></div><span class="cap-scope">AVANZADO</span></article></div></section>
-    <section class="operation section-rule" id="operacion" aria-labelledby="operation-title"><div class="operation-copy"><p class="eyebrow">CUANDO HAY MOVIMIENTO</p><h2 id="operation-title">La operación<br /><span>se ve.</span></h2><p>Cuando sucede algo en el evento, el equipo necesita contexto, no otra notificación aislada. La vista operativa reúne accesos, personas y alertas para actuar.</p><a class="text-link" href={demoUrl}>Hablar sobre mi operación <span aria-hidden="true">→</span></a></div><div class="operation-view" aria-label="Ejemplo de operación en vivo"><header><span><i></i> EN VIVO</span><b>Festival Ciudad 2026</b><small>Actualizado hace 1 min</small></header><div class="op-layout"><div class="op-map"><svg viewBox="0 0 600 340" aria-hidden="true"><path d="M-10 254C87 231 63 106 180 124s132 112 215 59S494 84 620 48"/><path d="M26 38 200 321M164 0l128 340M350 0l61 340M504 0l55 340"/><path class="op-route" d="M33 255C115 228 71 143 178 137s124 96 216 48S496 116 574 72"/><circle cx="33" cy="255" r="9"/><circle cx="178" cy="137" r="9"/><circle cx="394" cy="185" r="9"/><circle cx="574" cy="72" r="9"/><circle class="op-alert" cx="394" cy="185" r="15"/></svg><span class="map-pin pin-a">Acceso Norte</span><span class="map-pin pin-b">Checkpoint 02</span></div><aside><div><small>STAFF</small><strong>Romina · Checkpoint 02</strong><p><i></i> Activa · hace 1 min</p></div><div class="alert"><small>ALERTA</small><strong>Acceso Norte</strong><p>Asignada hace 2 min <span>→</span></p></div><div class="offline"><small>SIN SEÑAL</small><strong>6 dispositivos</strong><p>Sincronizando</p></div></aside></div><footer><span>10:24 Checkpoint 02 completado</span><span>10:23 Check-in validado</span><span>10:22 Incidente asignado</span></footer></div></section>
-    <section class="audience section-rule" aria-labelledby="audience-title"><div class="section-intro"><p class="eyebrow">PARA OPERACIONES REALES</p><h2 id="audience-title">No todos los eventos<br /><span>tienen el mismo ritmo.</span></h2><p>IdentifiKte se adapta al contexto: un equipo chico que empieza, una operación que necesita más control o una organización con procesos propios.</p></div><div class="audience-list"><div><strong>Festivales y encuentros</strong><span>Accesos, staff y movimiento en campo.</span></div><div><strong>Congresos y corporativos</strong><span>Registros, acreditación y trazabilidad.</span></div><div><strong>Operaciones recurrentes</strong><span>Un sistema que aprende con cada evento.</span></div></div></section>
-    <section class="pricing section-rule" id="planes" aria-labelledby="pricing-title"><div class="section-intro"><p class="eyebrow">PLANES</p><h2 id="pricing-title">Elegí cuánto<br /><span>control necesitás.</span></h2><p>Los nombres y modalidades siguen el catálogo comercial vigente. Para una propuesta concreta, revisamos el tipo de evento y su operación.</p></div><div class="plans">{plans.map((plan) => <article class:list={['plan', plan.featured && 'plan-featured']}><div class="plan-head"><p>{plan.name}</p>{plan.featured && <span>Más elegido</span>}</div><h3>{plan.audience}</h3><strong>{plan.price}</strong><small>{plan.detail}</small><ul>{plan.features.map((feature) => <li><span>✓</span>{feature}</li>)}</ul><a data-analytics="plan_cta" class:list={['button', plan.featured ? 'button-primary' : 'button-outline']} href={plan.name === 'Standard' ? loginUrl : demoUrl}>{plan.name === 'Standard' ? 'Empezar' : 'Conversar'} <span aria-hidden="true">→</span></a></article>)}</div></section>
-    <section class="faq section-rule" id="faq" aria-labelledby="faq-title"><div class="section-intro compact"><p class="eyebrow">PREGUNTAS FRECUENTES</p><h2 id="faq-title">Lo importante,<br /><span>sin letra chica.</span></h2></div><div class="faq-list">{faqs.map(([question, answer]) => <details><summary>{question}<span aria-hidden="true">+</span></summary><p>{answer}</p></details>)}</div></section>
-    <section class="contact section-rule" id="contacto" aria-labelledby="contact-title"><div><p class="eyebrow">HABLEMOS DE TU EVENTO</p><h2 id="contact-title">Contanos qué<br /><span>necesitás coordinar.</span></h2></div><div class="contact-copy"><p>Compartinos una idea general de tu evento y te respondemos dentro de 1 día hábil con el próximo paso.</p><a class="button button-primary" data-analytics="contact_cta" href={demoUrl}>Solicitar una demo <span aria-hidden="true">→</span></a><p class="contact-note">No hace falta tener todo definido para empezar la conversación.</p></div></section>
+  <main id="contenido">
+    <Hero />
+
+    <ConnectedSystem />
+
+    <EventLifecycle />
+
+
+    <LiveOperation />
+    <IncidentFlow />
+    <TeamPermissions />
+    <EventAnalytics />
+    <EnterprisePlatform />
+
+
+    <EventTypes />
+
+    <PricingPlans />
+    <ParticipantExperience />
+
+    <ClearFaq />
   </main>
   <Footer />
+  <div class="mobile-cta"><a class="button button-green" href={demoUrl} data-analytics="mobile_demo_cta">Solicitar demo <span aria-hidden="true">↗</span></a></div>
+
 </Layout>
+<style>
+  /* One edge-to-edge divider per landing section. */
+  :global(#contenido > section) {
+    background: #050809;
+    border-top: 0;
+    border-bottom: 1px solid #2c3731;
+  }
+  :global(#contenido > section:nth-of-type(odd)) {
+    background: #0b100e;
+  }
+</style>

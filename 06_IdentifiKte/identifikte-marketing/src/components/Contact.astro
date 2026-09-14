@@ -1,0 +1,44 @@
+---
+import { demoUrl, formId } from '../data/site';
+---
+<section id="contacto" class="contact-section section">
+  <div class="shell contact-grid">
+    <div class="contact-intro"><p class="eyebrow">HABLEMOS DE TU PRÓXIMO EVENTO</p><h2>Contanos qué<br />necesitás organizar.</h2><p>Te mostramos cómo se aplica Identifikte a tu evento y qué plan tiene sentido para tu equipo.</p><p class="response-time"><span aria-hidden="true">↗</span> Te respondemos dentro de 1 día hábil.</p><p class="muted">No hace falta tener todo definido.</p></div>
+    <div class="contact-form">
+      <h3>Solicitar una demo</h3><p>Tu organización, el tipo de evento y los asistentes que esperás nos ayudan a preparar la conversación.</p>
+      <p class="form-fallback">Si el formulario no carga, <a href={demoUrl} target="_blank" rel="noopener" data-analytics="form_open">abrilo en otra pestaña ↗</a>.</p>
+      <p id="form-status" role="status" hidden></p>
+      <div id="form-embed"><iframe id="demo-form" data-tally-src={`https://tally.so/embed/${formId}?alignLeft=1&hideTitle=1&dynamicHeight=1`} width="100%" height="1100" title="Formulario de solicitud de demo de Identifikte" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+      <p class="form-privacy">Consultá nuestra <a href="/privacidad">política de privacidad</a>.</p>
+    </div>
+  </div>
+</section>
+<script is:inline async src="https://tally.so/widgets/embed.js"></script>
+<script>
+  import { readTallyEvent } from '../lib/tally-events.mjs';
+  const iframe = document.querySelector<HTMLIFrameElement>('#demo-form');
+  const embed = document.querySelector<HTMLElement>('#form-embed');
+  const status = document.querySelector<HTMLElement>('#form-status');
+  embed?.classList.add('form-loading');
+  if (status) { status.hidden = false; status.textContent = 'Cargando el formulario…'; }
+  let recorded = false;
+  const timeout = window.setTimeout(() => {
+    if (recorded) return;
+    if (embed) embed.hidden = true;
+    if (status) status.textContent = 'No pudimos cargar el formulario aquí. Podés continuar en Tally con el enlace de arriba.';
+  }, 15000);
+  window.addEventListener('message', event => {
+    const action = readTallyEvent(event, iframe?.contentWindow, 'EkV9lo');
+    if (action === 'loaded' && !recorded) {
+      window.clearTimeout(timeout);
+      if (embed) { embed.hidden = false; embed.classList.remove('form-loading'); }
+      if (status) status.hidden = true;
+      document.dispatchEvent(new CustomEvent('marketing:event', { detail: 'form_open' })); recorded = true;
+    }
+    if (action === 'submitted') {
+      try { sessionStorage.setItem('identifikte-demo-submitted', '1'); } catch { /* Storage restrictions must not block the confirmation page. */ }
+      document.dispatchEvent(new CustomEvent('marketing:event', { detail: 'form_submit' }));
+      window.location.assign('/gracias');
+    }
+  });
+</script>

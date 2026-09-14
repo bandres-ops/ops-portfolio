@@ -1,4 +1,12 @@
 ---
-const year = new Date().getFullYear();
+import { navigation, loginUrl, demoUrl } from '../data/site';
 ---
-<footer class="site-footer"><div class="footer-inner"><div class="footer-brand"><a href="/"><img src="/identifikte-logo-blanco.svg" alt="IdentifiKte" /></a><p>Gestión y operación de eventos con información clara para cada momento.</p></div><div><h2>EXPLORAR</h2><ul><li><a href="#capacidades">Producto</a></li><li><a href="#como-funciona">Cómo funciona</a></li><li><a href="#operacion">Operación</a></li><li><a href="#planes">Planes</a></li><li><a href="#faq">Preguntas frecuentes</a></li></ul></div><div><h2>CONTACTO Y LEGAL</h2><ul><li><a href="#contacto">Solicitar una demo</a></li><li><a href="https://admin.identifikte.app/login">Ingresar</a></li><li><a href="/privacidad">Política de privacidad</a></li><li><a href="/terminos">Términos de servicio</a></li></ul></div></div><div class="footer-bottom">© {year} IdentifiKte. Todos los derechos reservados.</div><div class="mobile-sticky-cta"><a href="https://tally.so/r/EkV9lo">Solicitar una demo <span aria-hidden="true">→</span></a></div></footer>
+<footer class="site-footer">
+  <div class="shell footer-top">
+    <div><a class="brand" href="/" aria-label="Identifikte, inicio"><img src="/identifikte-logo-blanco.svg" alt="Identifikte" width="1200" height="300" loading="lazy" /></a><p>El registro, el acceso y la operación.<br />Conectados a tu evento.</p></div>
+    <nav aria-label="Producto"><h2>Producto</h2>{navigation.map(([label, href]) => <a href={href}>{label}</a>)}</nav>
+    <nav aria-label="Identifikte"><h2>Identifikte</h2><a href={demoUrl}>Contacto</a><a href={loginUrl}>Iniciar sesión</a></nav>
+    <nav aria-label="Legal"><h2>Legal</h2><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a></nav>
+  </div>
+  <div class="shell footer-bottom"><span>© {new Date().getFullYear()} Identifikte</span><span>Gestión y operación de eventos.</span><a href="#contenido">Volver arriba ↑</a></div>
+</footer>

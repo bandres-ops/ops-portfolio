@@ -1,0 +1,33 @@
+---
+import { demoUrl } from '../data/site';
+import { Image } from 'astro:assets';
+import platform from '../assets/enterprise-platform.png';
+---
+<section id="enterprise" class="enterprise-platform" aria-labelledby="enterprise-title">
+  <div class="enterprise-layout">
+    <div class="enterprise-copy">
+      <h2 id="enterprise-title">LA OPERACIÓN CRECE.<br /><span>LA PLATAFORMA TAMBIÉN.</span></h2>
+      <p class="enterprise-description">Marca, datos e infraestructura propia para organizaciones complejas.</p>
+      <a class="enterprise-cta" href={demoUrl} data-analytics="demo_cta">HABLAR CON IDENTIFIKTE <span aria-hidden="true">→</span></a>
+    </div>
+    <figure class="enterprise-visual">
+      <Image src={platform} alt="Opciones Enterprise de Identifikte: white label, dominio propio, API keys, webhooks, integraciones, seguimiento de vehículos, automatizaciones y límites personalizados; seguridad, infraestructura aislada, datos propios y soporte con SLA." widths={[768,1080,platform.width]} sizes="(max-width: 800px) 94vw, 62vw" format="webp" quality={95} loading="lazy" decoding="async" />
+    </figure>
+  </div>
+</section>
+<style>
+  .enterprise-platform { background:#050809; padding:58px 0 64px; font-family:Arial,Helvetica,sans-serif; }
+  .enterprise-layout { width:92%; max-width:1680px; margin-inline:auto; display:grid; grid-template-columns:35% 62%; gap:3%; align-items:start; }
+  .enterprise-copy { min-width:0; }
+  .enterprise-eyebrow { color:#00c88b; font-size:13px; letter-spacing:.15em; font-weight:600; margin-bottom:24px; }
+  h2 { color:#f5f5f5; font-size:clamp(36px,3.6vw,60px); line-height:.99; font-weight:400; letter-spacing:-.05em; text-wrap:initial; }
+  h2 span { color:#00bc83; }
+  .enterprise-description { font-size:clamp(16px,1.25vw,20px); color:#b9bfc1; line-height:1.6; max-width:410px; margin-top:24px; }
+  .enterprise-cta { display:inline-flex; align-items:center; justify-content:space-between; gap:26px; margin-top:28px; min-height:54px; padding:14px 22px; border:1px solid #00b981; border-radius:4px; color:#00cc8c; font-size:13px; font-weight:600; letter-spacing:.07em; text-decoration:none; }
+  .enterprise-cta:hover { background:#073123; }
+  .enterprise-cta:focus-visible { outline:2px solid #78ffd1; outline-offset:5px; }
+  .enterprise-visual { margin:0; min-width:0; background:transparent; }
+  .enterprise-visual img { width:100%; height:auto; object-fit:contain; display:block; }
+  @media(max-width:1100px) and (min-width:801px) { h2 { font-size:clamp(36px,4.5vw,50px); } .enterprise-cta { font-size:11px; padding-inline:16px; gap:16px; } }
+  @media(max-width:800px) { .enterprise-platform { padding:40px 0; } .enterprise-layout { grid-template-columns:1fr; gap:30px; } h2 { font-size:clamp(40px,8vw,62px); } .enterprise-visual { margin:0; } }
+</style>

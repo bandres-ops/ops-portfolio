@@ -1,0 +1,41 @@
+---
+const uses = [
+  { title:'Productoras y festivales', text:'Venta de entradas, accesos y coordinación del equipo durante la jornada.', tag:'DEL ESCENARIO A CADA ACCESO', icon:'M4 20V8l8-4 8 4v12M8 20v-7h8v7M3 20h18M9 9h6' },
+  { title:'Congresos y empresas', text:'Formularios de inscripción, acreditación y datos de asistencia para cada encuentro.', tag:'CADA ENCUENTRO, CONECTADO', icon:'M5 4h14v16H5zM9 4V2m6 2V2M8 9h8M8 13h4M8 17h6' },
+  { title:'Deportes y recorridos', text:'Con Pro y Enterprise, checkpoints, rutas y ubicación para acompañar la operación en campo.', tag:'EL EQUIPO, EN MOVIMIENTO', icon:'M6 6h7a4 4 0 0 1 0 8H9a4 4 0 0 0 0 8M6 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6M18 17a3 3 0 1 0 0 6 3 3 0 0 0 0-6' },
+  { title:'Organizaciones recurrentes', text:'Varios eventos, equipos con permisos y un historial que permite revisar cada edición.', tag:'CADA EDICIÓN, MÁS CONTEXTO', icon:'M4 10a8 8 0 0 1 14-5l2 2M20 2v5h-5M20 14a8 8 0 0 1-14 5l-2-2M4 22v-5h5' },
+];
+---
+<section id="eventos" class="event-audiences" aria-labelledby="audiences-title">
+  <div class="audiences-layout">
+    <div class="audiences-copy">
+      <h2 id="audiences-title">DISTINTOS<br />EVENTOS.<br /><span>TRABAJO<br />EN COMÚN.</span></h2>
+      <p>De una acreditación en un congreso a un equipo distribuido a lo largo de un recorrido.</p>
+      <div class="audiences-note"><span aria-hidden="true"></span>Una misma plataforma. Tu forma de operar.</div>
+    </div>
+    <div class="audiences-cards">
+      {uses.map(({title,text,tag,icon}) => <article>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={icon}/></svg>
+        <h3>{title}</h3><p>{text}</p><div class="audiences-tag">{tag}</div>
+      </article>)}
+    </div>
+  </div>
+</section>
+<style>
+  .event-audiences { padding:60px 0; font-family:Arial,Helvetica,sans-serif; }
+  .audiences-layout { width:91.6%;max-width:1480px;margin:auto;display:grid;grid-template-columns:.85fr 1.4fr;gap:7%;align-items:center; }
+  h2 { margin:0;font-size:clamp(38px,3.6vw,60px);font-weight:400;line-height:.98;letter-spacing:-.05em;text-wrap:initial;color:#f5f5f5; }
+  h2 span { color:#00bb87; }
+  .audiences-copy > p { max-width:400px;margin:28px 0 0;color:#b8c1be;font-size:17px;line-height:1.65; }
+  .audiences-note { display:flex;align-items:center;gap:10px;margin-top:30px;font-size:12px;color:#8faaa0;line-height:1.6; }
+  .audiences-note span { width:6px;height:6px;border-radius:50%;background:#00c38b;flex-shrink:0; }
+  .audiences-cards { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px; }
+  article { padding:28px;border:1px solid #293b33;border-radius:9px;background:#08110ed9;display:flex;flex-direction:column;min-width:0; }
+  article svg { width:36px;height:36px;color:#00c990;margin-bottom:26px; }
+  h3 { margin:0;color:#f1f5f3;font-size:22px;line-height:1.2;letter-spacing:-.025em;font-weight:500; }
+  article p { margin:14px 0 25px;color:#aebbb5;font-size:15px;line-height:1.65; }
+  .audiences-tag { margin-top:auto;padding-top:18px;border-top:1px solid #24392f;font-size:9px;letter-spacing:.12em;line-height:1.6;color:#00bf89; }
+  @media(max-width:1000px) { .audiences-layout { gap:4%;grid-template-columns:.85fr 1.3fr; } article { padding:22px; } h3 { font-size:20px; } }
+  @media(max-width:760px) { .event-audiences { padding:52px 0; } .audiences-layout { grid-template-columns:1fr;gap:32px; } h2 { font-size:clamp(42px,8vw,60px); } .audiences-copy > p { max-width:520px; } }
+  @media(max-width:460px) { .audiences-cards { grid-template-columns:1fr; } article { padding:24px; } article svg { margin-bottom:20px; } }
+</style>

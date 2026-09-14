@@ -1,0 +1,46 @@
+---
+import { Image } from 'astro:assets';
+import team from '../assets/team-permissions.png';
+const benefits = [
+ {title:'Permisos', detail:'Granulares', path:'M12 2 3 6v6c0 5 9 10 9 10s9-5 9-10V6L12 2Zm-4 10 3 3 5-6'},
+ {title:'Contexto', detail:'Acorde al rol', path:'M17 7A5 5 0 1 1 7 7a5 5 0 0 1 10 0ZM3 22v-2c0-8 18-8 18 0v2H3Z'},
+ {title:'Accesos', detail:'Seguros', path:'M6 10V7a6 6 0 0 1 12 0v3M4 10h16v12H4zM12 15v3'},
+ {title:'Trazabilidad', detail:'En todo momento', path:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 5v7l5 3M2 4l3-3M19 1l3 3'},
+];
+---
+<section id="equipo" class="team-section" aria-labelledby="team-title">
+  <div class="team-layout">
+    <div class="team-copy">
+      <h2 id="team-title">CADA PERSONA.<br /><span>SOLO LO QUE NECESITA.</span></h2>
+      <p class="team-description">Definí qué puede ver y hacer cada integrante del staff.</p>
+      <ul class="team-benefits">
+        {benefits.map(benefit => <li>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={benefit.path}/></svg>
+          <div><span>{benefit.title}</span><small>{benefit.detail}</small></div>
+        </li>)}
+      </ul>
+    </div>
+    <figure class="team-visual">
+      <Image src={team} alt="Teléfono con los roles y permisos de Cinthia, Nacho, Romina y Julián, junto a la credencial QR de Nacho, coordinador de la ruta principal." widths={[768,1080,team.width]} sizes="(max-width: 850px) 94vw, 54vw" format="webp" quality={95} loading="lazy" decoding="async" />
+    </figure>
+  </div>
+</section>
+<style>
+  .team-section { background:#050809; padding:60px 0; font-family:Arial,Helvetica,sans-serif; }
+  .team-layout { width:93%; max-width:1680px; margin-inline:auto; display:grid; grid-template-columns:44% 54%; gap:2%; align-items:center; }
+  .team-copy { min-width:0; }
+  .team-eyebrow { color:#00c88b; font-size:13px; letter-spacing:.17em; font-weight:700; margin-bottom:30px; }
+  h2 { color:#f5f5f5; font-size:clamp(38px,3.8vw,62px); font-weight:400; letter-spacing:-.05em; line-height:.98; text-wrap:initial; }
+  h2 span { color:#00bc83; }
+  .team-description { font-size:18px; color:#b4bbbd; line-height:1.75; margin-top:24px; }
+  .team-visual { margin:0; min-width:0; background:transparent; }
+  .team-visual img { width:100%; height:auto; object-fit:contain; display:block; }
+  .team-benefits { list-style:none; margin:32px 0 0; padding:0; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+  .team-benefits li { display:flex; align-items:center; gap:12px; min-width:0; }
+  .team-benefits svg { width:38px; height:42px; flex-shrink:0; color:#b4c2c1; }
+  .team-benefits li:first-child svg { color:#78c8b2; }
+  .team-benefits span { display:block; color:#f1f3f2; font-size:15px; line-height:1.5; }
+  .team-benefits small { display:block; color:#a8b1b3; font-size:13px; line-height:1.5; }
+  @media(max-width:1300px) { .team-benefits { grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; margin-top:36px; } .desktop-break { display:none; } }
+  @media(max-width:850px) { .team-section { padding:58px 0; } .team-layout { grid-template-columns:1fr; gap:36px; width:92%; } h2 { font-size:clamp(42px,8vw,68px); } .team-description { max-width:580px; margin-top:28px; } .team-benefits { max-width:580px; } .team-eyebrow { font-size:11px; } }
+</style>

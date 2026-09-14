@@ -1,0 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import sharp from 'sharp';
+const logo = await readFile(new URL('../public/identifikte-logo-blanco.svg', import.meta.url));
+const canvas = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"><rect width="1200" height="630" fill="#0b100e"/><path d="M64 150h1072M64 554h1072" stroke="#2c3731"/><text x="64" y="235" font-family="Arial" font-size="16" fill="#22b982" letter-spacing="3">SOFTWARE PARA EVENTOS</text><g font-family="Arial" font-size="66" font-weight="bold" fill="#f0f2ec"><text x="60" y="335">Eventos, accesos</text><text x="60" y="415">y operación.</text></g><text x="64" y="497" font-family="Arial" font-size="26" fill="#b0bbb3">Desde un mismo lugar.</text><text x="934" y="589" font-family="Arial" font-size="18" fill="#22b982">identifikte.app</text></svg>';
+await sharp(Buffer.from(canvas)).composite([{input: await sharp(logo).resize(260,65).toBuffer(), left:64, top:48}]).png().toFile(new URL('../public/social-card.png', import.meta.url).pathname.replace(/^\/(?=[A-Za-z]:)/, ''));

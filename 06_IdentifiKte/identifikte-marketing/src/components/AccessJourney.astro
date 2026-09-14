@@ -1,0 +1,30 @@
+<figure class="access-journey">
+  <figcaption><span>UN ACCESO, DE PRINCIPIO A FIN</span><span>Ejemplo interactivo</span></figcaption>
+  <div class="ticket-demo">
+    <div class="ticket-top"><img src="/identifikte-isotipo.svg" width="34" height="42" alt="" /><span>ACCESO DIGITAL<br /><small>Muestra de funcionamiento</small></span><span class="ticket-index">01</span></div>
+    <div class="ticket-main">
+      <div><span class="mono">REGISTRO → ENTRADA</span><h2>Una persona.<br />Su acceso.</h2><p>Un QR vinculado al estado<br />de su inscripción.</p></div>
+      <svg class="qr-symbol" viewBox="0 0 120 120" role="img" aria-label="Símbolo de QR ilustrativo, no válido para ingresar">
+        <g fill="none" stroke="currentColor" stroke-width="6"><path d="M6 6h34v34H6zM80 6h34v34H80zM6 80h34v34H6z"/></g>
+        <g fill="currentColor"><path d="M16 16h14v14H16zM90 16h14v14H90zM16 90h14v14H16zM52 6h10v18H52zM52 34h18v10H52zM6 52h18v10H6zM34 52h10v22H34zM54 54h12v12H54zM78 52h12v12H78zM102 52h12v24h-12zM52 80h12v34H52zM74 76h18v12H74zM80 100h12v14H80zM102 90h12v24h-12z"/></g>
+      </svg>
+    </div>
+    <div class="ticket-perforation" aria-hidden="true"></div>
+    <div class="ticket-bottom"><span class="ticket-state" id="ticket-state" aria-live="polite">Listo para validar</span><span class="mono">QR / SCANNER / CHECK-IN</span></div>
+  </div>
+  <div class="access-control"><span>Probá el recorrido del acceso.</span><button id="scan-demo" type="button">Simular validación <span aria-hidden="true">→</span></button></div>
+  <ol class="journey-track" aria-label="Recorrido del acceso"><li class="complete">Registro</li><li class="complete">QR</li><li id="step-validation">Validación</li><li id="step-checkin">Check-in</li></ol>
+  <p class="demo-disclaimer">Diagrama demostrativo. No representa una entrada real.</p>
+</figure>
+<script>
+  const button = document.querySelector<HTMLButtonElement>('#scan-demo');
+  const state = document.querySelector('#ticket-state');
+  let validated = false;
+  button?.addEventListener('click', () => {
+    validated = !validated;
+    if (state) state.textContent = validated ? '✓ Acceso validado · check-in registrado' : 'Listo para validar';
+    document.querySelector('.ticket-demo')?.classList.toggle('validated', validated);
+    ['step-validation', 'step-checkin'].forEach(id => document.getElementById(id)?.classList.toggle('complete', validated));
+    if (button) button.innerHTML = validated ? 'Reiniciar ejemplo <span aria-hidden="true">↺</span>' : 'Simular validación <span aria-hidden="true">→</span>';
+  });
+</script>

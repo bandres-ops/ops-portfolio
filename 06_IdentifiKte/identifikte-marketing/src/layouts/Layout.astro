@@ -1,73 +1,76 @@
 ---
 import '../styles/global.css';
-
-interface Props {
-	title: string;
-	description?: string;
-	noindex?: boolean;
-}
-
-const {
-	title,
-	description = 'IdentifiKTe: plataforma operativa para crear, vender, acreditar, operar y analizar eventos.',
-	noindex = false,
-} = Astro.props;
+interface Props { title: string; description?: string; noindex?: boolean; }
+const { title, description = 'Gestioná eventos, asistentes, entradas QR y operación desde un mismo lugar con Identifikte.', noindex = false } = Astro.props;
 const siteUrl = 'https://www.identifikte.app';
-const canonical = new URL(Astro.url.pathname, siteUrl).toString();
+const canonical = new URL(Astro.url.pathname.replace(/\/$/, '') || '/', siteUrl).href;
 const gaId = import.meta.env.PUBLIC_GA_MEASUREMENT_ID;
-const organizationSchema = {
-	'@type': 'Organization',
-	name: 'IdentifiKTe',
-	url: siteUrl,
-	logo: `${siteUrl}/identifikte-logo-horizontal.svg`,
+const organization = { '@type':'Organization', '@id': siteUrl+'/#organization', name:'Identifikte', url:siteUrl, logo:siteUrl+'/identifikte-logo-horizontal.svg' };
+const schema = {
+  '@context':'https://schema.org',
+  '@graph': [organization, ...(Astro.url.pathname === '/' ? [
+    { '@type':'SoftwareApplication', name:'Identifikte', applicationCategory:'BusinessApplication', operatingSystem:'Web', description, url:siteUrl, publisher:{'@id':siteUrl+'/#organization'} },
+    { '@type':'Service', name:'Gestión y operación de eventos', serviceType:'Software para eventos, acreditación y operación en vivo', provider:{'@id':siteUrl+'/#organization'}, url:siteUrl }
+  ] : [])]
 };
-const structuredData = Astro.url.pathname === '/' ? {
-	'@context': 'https://schema.org',
-	'@graph': [
-		organizationSchema,
-		{
-			'@type': 'SoftwareApplication',
-			name: 'IdentifiKTe',
-			applicationCategory: 'BusinessApplication',
-			operatingSystem: 'Web',
-			description,
-			url: siteUrl,
-			offers: { '@type': 'Offer', price: '0', priceCurrency: 'ARS' },
-			publisher: organizationSchema,
-		},
-	],
-} : { '@context': 'https://schema.org', ...organizationSchema };
 ---
-
 <!doctype html>
-<html lang="es" class="scroll-smooth">
-	<head>
-		<meta charset="UTF-8" />
-		<meta name="description" content={description} />
-		<meta name="robots" content={noindex ? 'noindex,nofollow' : 'index,follow,max-image-preview:large'} />
-		<meta property="og:title" content={`${title} | IdentifiKTe`} />
-		<meta property="og:description" content={description} />
-		<meta property="og:type" content="website" />
-		<meta property="og:url" content={canonical} />
-		<meta property="og:site_name" content="IdentifiKTe" />
-		<meta property="og:image" content={`${siteUrl}/social-card.svg`} />
-		<meta name="twitter:title" content={`${title} | IdentifiKte`} />
-		<meta name="twitter:description" content={description} />
-		<meta name="twitter:image" content={`${siteUrl}/social-card.svg`} />
-		<meta name="twitter:card" content="summary" />
-		<meta name="viewport" content="width=device-width" />
-		<link rel="canonical" href={canonical} />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<meta name="generator" content={Astro.generator} />
-		<title>{title} | Identifikte</title>
-		<script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
-		{gaId && <><script async src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}></script><script is:inline define:vars={{ gaId }}>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}gtag('js',new Date());gtag('config',gaId);</script></>}
-		<script is:inline>document.addEventListener('click',(event)=>{const target=event.target.closest('[data-analytics]');if(target&&typeof window.gtag==='function')window.gtag('event',target.dataset.analytics)});</script>
-
-
-	</head>
-	<body>
-		<slot />
-		
-	</body>
+<html lang="es-AR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title} | Identifikte</title>
+    <meta name="description" content={description} />
+    <meta name="robots" content={noindex ? 'noindex,follow' : 'index,follow,max-image-preview:large'} />
+    <meta name="theme-color" content="#0b100e" />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preload" href="/fonts/manrope-bold.ttf" as="font" type="font/ttf" crossorigin />
+    <meta property="og:title" content={title+' | Identifikte'} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_AR" />
+    <meta property="og:site_name" content="Identifikte" />
+    <meta property="og:image" content={siteUrl+'/social-card.png'} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Identifikte. Eventos, accesos y operación desde un mismo lugar." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title+' | Identifikte'} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={siteUrl+'/social-card.png'} />
+    <script type="application/ld+json" set:html={JSON.stringify(schema)} />
+    {gaId && /^G-[A-Z0-9]+$/.test(gaId) && <>
+      <script async src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}></script>
+      <script is:inline define:vars={{gaId}}>
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = function(){ window.dataLayer.push(arguments); };
+        window.gtag('js', new Date());
+        window.gtag('config', gaId);
+      </script>
+    </>}
+  </head>
+  <body>
+    <a class="skip-link" href="#contenido">Saltar al contenido</a>
+    <slot />
+    <script>
+      const allowed = new Set(['demo_cta', 'mobile_demo_cta', 'view_plans', 'form_open', 'form_submit', 'generate_lead']);
+      function track(name: string) {
+        const analytics = (window as Window & { gtag?: (...args: unknown[]) => void }).gtag;
+        if (allowed.has(name) && analytics) analytics('event', name);
+      }
+      document.addEventListener('click', event => {
+        if (!(event.target instanceof Element)) return;
+        const element = event.target.closest<HTMLElement>('[data-analytics]');
+        if (element?.dataset.analytics) track(element.dataset.analytics);
+      });
+      document.addEventListener('marketing:event', event => track((event as CustomEvent<string>).detail));
+      try {
+        if (location.pathname.replace(/\/$/, '') === '/gracias' && sessionStorage.getItem('identifikte-demo-submitted') === '1') {
+          track('generate_lead'); sessionStorage.removeItem('identifikte-demo-submitted');
+        }
+      } catch { /* Browsers may disable session storage. Navigation still works. */ }
+    </script>
+  </body>
 </html>

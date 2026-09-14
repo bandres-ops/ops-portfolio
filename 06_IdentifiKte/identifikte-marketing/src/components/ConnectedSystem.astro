@@ -1,6 +1,6 @@
 ---
 import { Image } from 'astro:assets';
-import operation from '../assets/connected-operation.png';
+import operation from '../assets/connected-operation-app.png';
 const steps = ['CREAR', 'GESTIONAR', 'VENDER', 'ACREDITAR', 'OPERAR', 'ANALIZAR'];
 ---
 <section id="producto" class="connected-system" aria-labelledby="system-title">
@@ -11,7 +11,7 @@ const steps = ['CREAR', 'GESTIONAR', 'VENDER', 'ACREDITAR', 'OPERAR', 'ANALIZAR'
         <p class="system-description">Entradas, pagos, accesos y equipos conectados para ver qué pasa y actuar a tiempo.</p>
       </div>
       <figure class="system-visual">
-        <Image src={operation} alt="Entrada QR conectada con personas, pagos, seguridad, acreditación y datos del evento." widths={[768, 1080, operation.width]} sizes="(max-width: 800px) 94vw, 57vw" format="webp" quality={95} loading="lazy" decoding="async" />
+        <Image src={operation} alt="Aplicación de gestión del evento conectada con participantes, pagos, analítica, seguridad, staff y operación en vivo." widths={[768, 1080, operation.width]} sizes="(max-width: 800px) 92vw, 64vw" format="webp" quality={95} loading="lazy" decoding="async" />
       </figure>
     </div>
     <ol class="system-steps" aria-label="Etapas de una operación conectada">
@@ -21,15 +21,19 @@ const steps = ['CREAR', 'GESTIONAR', 'VENDER', 'ACREDITAR', 'OPERAR', 'ANALIZAR'
 </section>
 <style>
   .connected-system { background-color:#050809; background-image:linear-gradient(#ffffff02 1px,transparent 1px),linear-gradient(90deg,#ffffff02 1px,transparent 1px); background-size:32px 32px; padding:64px 0 32px; font-family:Arial,Helvetica,sans-serif; }
-  .system-shell { width:83%; max-width:1440px; margin-inline:auto; }
+  .system-shell { width:91.6%; max-width:1520px; margin-inline:auto; }
   .system-layout { display:grid; grid-template-columns: .9fr 1.65fr; gap:4%; align-items:center; }
   .system-copy { min-width:0; }
   .system-eyebrow { color:#00c88b; font-size:12px; font-weight:700; letter-spacing:.18em; margin-bottom:34px; line-height:1.6; }
   h2 { font-size:clamp(38px,3.8vw,64px); line-height:1; letter-spacing:-.05em; font-weight:400; text-wrap:initial; color:#f5f5f5; }
-  h2 span { color:#18bb83; }
+  h2 span { color:#00c994; text-shadow:0 0 28px #00c99410; }
   .system-description { margin-top:40px; max-width:440px; font-size:clamp(16px,1.08vw,18px); line-height:1.65; color:#b8bcbc; }
-  .system-visual { margin:0; min-width:0; background:transparent; border:0; box-shadow:none; }
-  .system-visual img { display:block; width:100%; height:auto; object-fit:contain; }
+  .system-visual { position:relative; isolation:isolate; margin:0; min-width:0; background:transparent; border:0; box-shadow:none; }
+  .system-visual::before,.system-visual::after { content:''; position:absolute; z-index:-1; pointer-events:none; }
+  .system-visual::before { inset:2% -3% 0; background:radial-gradient(ellipse at 51% 60%,#00b98420 0%,#00a6780d 42%,transparent 70%); }
+  .system-visual::after { left:10%; right:10%; bottom:-4%; height:29%; background:radial-gradient(ellipse at center,#00e6a542 0%,#00bf8c1c 35%,transparent 70%); filter:blur(12px); }
+  .system-visual img { display:block; width:112%; max-width:none; margin-left:-6%; height:auto; object-fit:contain; filter:drop-shadow(0 10px 20px #00b98412); }
+  @media (max-width:800px) { .system-visual img { width:100%; margin-left:0; } }
   .system-steps { list-style:none; margin:38px 0 0; padding:0; display:flex; flex-wrap:wrap; gap:24px; color:#bcc0c1; font-size:12px; letter-spacing:.18em; line-height:1.6; }
   .system-steps li { display:flex; align-items:center; gap:24px; }
   .system-steps li:not(:last-child)::after { content:''; width:10px; height:1px; background:#00bd86; }

@@ -219,7 +219,7 @@ router.get('/:eventId/scanner/cashless/profile', requireStaffAccess, checkPlanFe
 router.post('/:eventId/scanner/cashless/charge', requireStaffAccess, checkPlanFeature('OPERATION_GROUPS'), chargeWallet);
 
 router.patch(
-  '/:eventId/registrations/:id/cancel',
+  '/:eventId/registrations/:regId/cancel',
   requirePermission(PERMISSIONS.REGISTRATIONS_CANCEL),
   validateRequest(cancelRegistrationValidation),
   cancelRegistration

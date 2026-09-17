@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+const { validateRegistrationSubmission } = require('../../src/services/registrationFormSchema');
+
+describe('registration form persistence', () => {
+  it('keeps a submitted document number in additional_data for the registration insert', () => {
+    const schema = {
+      fields: [
+        { key: 'full_name', label: 'Nombre', type: 'text', required: true },
+        { key: 'email', label: 'Email', type: 'text', required: true },
+        { key: 'phone', label: 'Teléfono', type: 'text', required: true },
+        { key: 'ticket_type', label: 'Entrada', type: 'text', required: true },
+        { key: 'document_number', label: 'Documento / DNI', type: 'text', required: true },
+        { key: 'emergency_contact_name', label: 'Contacto de emergencia', type: 'text', required: false, system: true },
+        { key: 'emergency_contact_phone', label: 'Teléfono de emergencia', type: 'text', required: false, system: true },
+        { key: 'medical_allergies', label: 'Alergias', type: 'text', required: false, system: true },
+        { key: 'medical_medication', label: 'Medicación', type: 'text', required: false, system: true },
+        { key: 'medical_condition', label: 'Condición médica', type: 'text', required: false, system: true },
+      ],
+    };
+
+    const result = validateRegistrationSubmission(schema, {
+      full_name: 'Ana Pérez',
+      email: 'ana@example.com',
+      phone: '+54911',
+      ticket_type: 'General',
+      additional_data: { document_number: '12345678' },
+    });
+
+    expect(result.additionalData).toEqual({ document_number: '12345678' });
+  });
+});

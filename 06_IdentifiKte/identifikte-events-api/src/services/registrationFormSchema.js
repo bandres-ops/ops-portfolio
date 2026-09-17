@@ -375,7 +375,13 @@ const validateRegistrationSubmission = (schemaInput, body) => {
       phone: String(coreValues.phone || body.phone || '').trim(),
       ticket_type: String(coreValues.ticket_type || body.ticket_type || '').trim(),
     },
-    additionalData: customData,
+    // The registrations table stores dynamic form answers in additional_data.
+    // document_number is a validated core field, but has no dedicated column,
+    // so it must be retained here before the registration is inserted.
+    additionalData: {
+      ...customData,
+      ...(coreValues.document_number ? { document_number: String(coreValues.document_number).trim() } : {}),
+    },
   };
 };
 

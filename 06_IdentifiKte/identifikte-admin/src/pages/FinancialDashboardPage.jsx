@@ -94,7 +94,7 @@ function MetricBars({ items, labelKey, valueKey, noteKey, noteFormatter, colorCl
   );
 }
 
-function MonthlyBars({ items, currency = 'ARS', title = 'Evolución mensual', subtitle = 'Ingresos cobrados vs pendientes en el tiempo.' }) {
+function MonthlyBars({ items, currency = 'ARS', title = 'Evolución del saldo neto', subtitle = 'Cobros acumulados, menos reembolsos, a lo largo del tiempo.' }) {
   const [period, setPeriod] = useState(12);
 
   if (!items || items.length === 0) {
@@ -107,9 +107,19 @@ function MonthlyBars({ items, currency = 'ARS', title = 'Evolución mensual', su
     );
   }
 
-  let filteredItems = items;
+  const hasLedgerMovements = items.some((item) => Number(item.ledgerEntryCount || 0) > 0);
+  let runningBalance = Number(items[0]?.openingBalance || 0);
+  const cumulativeItems = items.map((item) => {
+    const movement = hasLedgerMovements
+      ? Number(item.netMovement || 0)
+      : Number(item.income || 0);
+    runningBalance += movement;
+    return { ...item, runningBalance };
+  });
+
+  let filteredItems = cumulativeItems;
   if (period !== 'all') {
-    filteredItems = items.slice(-period);
+    filteredItems = cumulativeItems.slice(-period);
   }
 
   const data = filteredItems.map(item => {
@@ -121,12 +131,13 @@ function MonthlyBars({ items, currency = 'ARS', title = 'Evolución mensual', su
     }
     return {
       name,
-      'Cobrado': Number(item.income || 0),
+      'Saldo neto': Number(item.runningBalance || 0),
       'Pendiente': Number(item.pendingCollection || 0),
+      'Reembolsado': Number(item.refundedAmount || 0),
     };
   });
 
-  const allZero = data.every(d => d.Cobrado === 0 && d.Pendiente === 0);
+  const allZero = data.every(d => d['Saldo neto'] === 0 && d.Pendiente === 0);
 
   if (allZero && data.length > 0) {
     return (
@@ -140,9 +151,9 @@ function MonthlyBars({ items, currency = 'ARS', title = 'Evolución mensual', su
 
   const CustomTooltip = ({ active, payload, label }) => {
     if (active && payload && payload.length) {
-      const cobrado = payload.find(p => p.dataKey === 'Cobrado')?.value || 0;
+      const saldoNeto = payload.find(p => p.dataKey === 'Saldo neto')?.value || 0;
       const pendiente = payload.find(p => p.dataKey === 'Pendiente')?.value || 0;
-      const total = cobrado + pendiente;
+      const reembolsado = payload[0]?.payload?.Reembolsado || 0;
 
       return (
         <div className="bg-input-background p-4 border border-[#3A4043] rounded-xl shadow-2xl min-w-[200px]">
@@ -151,9 +162,9 @@ function MonthlyBars({ items, currency = 'ARS', title = 'Evolución mensual', su
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-2">
                 <div className="w-2.5 h-2.5 rounded-sm bg-brand-primary" />
-                <span className="text-xs font-medium text-text-secondary">Cobrado</span>
+                <span className="text-xs font-medium text-text-secondary">Saldo neto</span>
               </div>
-              <span className="text-[13px] font-bold text-white">{formatMoney(cobrado, currency)}</span>
+              <span className="text-[13px] font-bold text-white">{formatMoney(saldoNeto, currency)}</span>
             </div>
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-2">
@@ -162,10 +173,10 @@ function MonthlyBars({ items, currency = 'ARS', title = 'Evolución mensual', su
               </div>
               <span className="text-[13px] font-bold text-white">{formatMoney(pendiente, currency)}</span>
             </div>
-            {total > 0 && (
+            {reembolsado > 0 && (
               <div className="flex items-center justify-between gap-4 pt-2 border-t border-border-subtle mt-1">
-                <span className="text-xs font-bold text-text-primary">Total</span>
-                <span className="text-[13px] font-bold text-white">{formatMoney(total, currency)}</span>
+                <span className="text-xs font-bold text-red-400">Reembolsado este mes</span>
+                <span className="text-[13px] font-bold text-red-400">−{formatMoney(reembolsado, currency)}</span>
               </div>
             )}
           </div>
@@ -181,7 +192,7 @@ function MonthlyBars({ items, currency = 'ARS', title = 'Evolución mensual', su
     <div className="flex items-center justify-end gap-5 text-[11px] font-semibold text-text-secondary mb-2 md:mb-0">
       <div className="flex items-center gap-2">
         <div className="w-2.5 h-2.5 rounded-sm bg-brand-primary" />
-        <span>Cobrado</span>
+        <span>Saldo neto</span>
       </div>
       {hasPending && <div className="flex items-center gap-2">
         <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: '#D99016' }} />
@@ -248,14 +259,14 @@ function MonthlyBars({ items, currency = 'ARS', title = 'Evolución mensual', su
             />
             <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(255,255,255,0.02)' }} />
             <Area
-              dataKey="Cobrado" 
+              dataKey="Saldo neto"
               fillOpacity={1}
               stroke="#00E887"
               strokeWidth={2.5}
               type="monotone"
               activeDot={{ r: 4, strokeWidth: 0, fill: '#00E887' }}
               dot={false}
-              name="Cobrado"
+              name="Saldo neto"
               fill="url(#incomeAreaGradient)"
             />
             {hasPending && <Line
@@ -680,8 +691,8 @@ export default function FinancialDashboardPage() {
                 <MonthlyBars 
                   items={monthlyCards} 
                   currency={report?.summary?.currency} 
-                  title={isEventView ? `Evolución de ingresos del evento` : 'Evolución consolidada'}
-                  subtitle={isEventView ? 'Ingresos cobrados vs pendientes en el tiempo para este evento.' : 'Ingresos cobrados vs pendientes consolidados de todos tus eventos.'}
+                  title={isEventView ? 'Evolución del saldo neto del evento' : 'Evolución del saldo neto consolidado'}
+                  subtitle={isEventView ? 'Cobros acumulados, menos reembolsos, a lo largo del tiempo.' : 'Cobros acumulados, menos reembolsos, de todos tus eventos.'}
                 />
               </section>
 

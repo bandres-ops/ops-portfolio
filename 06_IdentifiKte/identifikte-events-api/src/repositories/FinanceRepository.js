@@ -31,6 +31,16 @@ class FinanceRepository extends BaseRepository {
     return "WHERE r.payment_status IN ('paid', 'pending')";
   }
 
+  getLedgerMonthlyWhereClause(eventId, organizationId) {
+    if (eventId) {
+      return 'WHERE l.event_id = $1';
+    }
+    if (organizationId) {
+      return 'WHERE e.organization_id = $1';
+    }
+    return '';
+  }
+
   async getSummaryMetrics(eventId, organizationId, client = null) {
     const summaryScope = this.buildScopeClause(eventId, organizationId, 'e');
     const result = await this.query(
@@ -60,6 +70,7 @@ class FinanceRepository extends BaseRepository {
   async getMonthlyMetrics(eventId, organizationId, client = null) {
     const scopeParams = this.buildScopeClause(eventId, organizationId, 'r').params;
     const monthlyWhere = this.getMonthlyWhereClause(eventId, organizationId);
+    const ledgerMonthlyWhere = this.getLedgerMonthlyWhereClause(eventId, organizationId);
     
     const result = await this.query(
       `
@@ -84,15 +95,47 @@ class FinanceRepository extends BaseRepository {
           INNER JOIN events e ON e.id = r.event_id
           ${monthlyWhere}
           GROUP BY 1
+        ),
+        ledger_movements AS (
+          SELECT
+            date_trunc('month', l.occurred_at) AS month_start,
+            COALESCE(SUM(COALESCE(l.base_amount, l.amount, 0)) FILTER (
+              WHERE l.entry_type IN ('payment_approved', 'manual_payment_approval', 'refund', 'chargeback', 'cancellation')
+            ), 0) AS net_movement,
+            COALESCE(SUM(ABS(COALESCE(l.base_amount, l.amount, 0))) FILTER (
+              WHERE l.entry_type IN ('refund', 'chargeback', 'cancellation')
+            ), 0) AS refunded_amount,
+            COUNT(*) FILTER (
+              WHERE l.entry_type IN ('payment_approved', 'manual_payment_approval', 'refund', 'chargeback', 'cancellation')
+            ) AS entry_count
+          FROM financial_ledger_entries l
+          INNER JOIN events e ON e.id = l.event_id
+          ${ledgerMonthlyWhere}
+          GROUP BY 1
+        ),
+        ledger_opening AS (
+          SELECT COALESCE(SUM(COALESCE(l.base_amount, l.amount, 0)) FILTER (
+            WHERE l.entry_type IN ('payment_approved', 'manual_payment_approval', 'refund', 'chargeback', 'cancellation')
+              AND l.occurred_at < (SELECT MIN(month_start) FROM months)
+          ), 0) AS opening_balance
+          FROM financial_ledger_entries l
+          INNER JOIN events e ON e.id = l.event_id
+          ${ledgerMonthlyWhere}
         )
         SELECT
           m.month_start,
           COALESCE(d.income, 0) AS income,
           COALESCE(d.pending_collection, 0) AS pending_collection,
           COALESCE(d.tickets_sold, 0) AS tickets_sold,
-          COALESCE(d.tickets_pending, 0) AS tickets_pending
+          COALESCE(d.tickets_pending, 0) AS tickets_pending,
+          COALESCE(l.net_movement, 0) AS net_movement,
+          COALESCE(l.refunded_amount, 0) AS refunded_amount,
+          COALESCE(l.entry_count, 0) AS ledger_entry_count,
+          COALESCE(o.opening_balance, 0) AS opening_balance
         FROM months m
         LEFT JOIN monthly_data d ON d.month_start = m.month_start
+        LEFT JOIN ledger_movements l ON l.month_start = m.month_start
+        CROSS JOIN ledger_opening o
         ORDER BY m.month_start
       `,
       scopeParams,

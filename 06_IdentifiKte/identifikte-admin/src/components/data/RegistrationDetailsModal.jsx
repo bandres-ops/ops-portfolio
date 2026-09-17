@@ -70,6 +70,8 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
   const [auditError, setAuditError] = useState('');
   const [refundLoading, setRefundLoading] = useState(false);
   const [refundError, setRefundError] = useState('');
+  const [registrationDetails, setRegistrationDetails] = useState(null);
+  const [medicalDetails, setMedicalDetails] = useState(null);
   const { user } = useAuth();
 
   const isHighLevelAdmin = canUseEventSection(user, 'staff.read');
@@ -89,7 +91,16 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
     return `${str.substring(0, 2)}${'*'.repeat(str.length - 4)}${str.substring(str.length - 2)}`;
   };
 
-  const sourceLabel = getRegistrationPaymentOriginLabel(registration, event?.registration_form_schema);
+  const displayRegistration = {
+    ...registration,
+    ...(registrationDetails || {}),
+    additional_data: {
+      ...(registration?.additional_data || {}),
+      ...(registrationDetails?.additional_data || {}),
+      ...(medicalDetails?.medical || {}),
+    },
+  };
+  const sourceLabel = getRegistrationPaymentOriginLabel(displayRegistration, event?.registration_form_schema);
 
   // Lock body scroll when modal is open
   useEffect(() => {
@@ -130,6 +141,31 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
     };
 
     void loadAuditLogs();
+    return () => { cancelled = true; };
+  }, [event?.id, isOpen, registration?.id]);
+
+  useEffect(() => {
+    if (!isOpen || !registration?.id || !event?.id) return undefined;
+
+    let cancelled = false;
+    setRegistrationDetails(null);
+    setMedicalDetails(null);
+    api.get(`/api/events/${event.id}/registrations/${registration.id}/details`)
+      .then((response) => {
+        if (!cancelled) setRegistrationDetails(response.data?.data || null);
+      })
+      .catch(() => {
+        if (!cancelled) setRegistrationDetails(null);
+      });
+
+    api.post(`/api/events/${event.id}/scanner/${registration.id}/audit-medical`)
+      .then((response) => {
+        if (!cancelled) setMedicalDetails(response.data?.data || null);
+      })
+      .catch(() => {
+        if (!cancelled) setMedicalDetails(null);
+      });
+
     return () => { cancelled = true; };
   }, [event?.id, isOpen, registration?.id]);
 
@@ -210,7 +246,12 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
   };
 
   // Process additional data
-  const additionalData = registration.additional_data || {};
+  const additionalData = displayRegistration.additional_data || {};
+  const documentNumber = displayRegistration.document_number
+    || additionalData.document_number
+    || additionalData.dni
+    || additionalData.documento
+    || additionalData.document;
   const categories = {
     IDENTIDAD_Y_REGISTRO: [],
     CONTACTO_Y_UBICACION: [],
@@ -225,7 +266,7 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
   if (event?.registration_form_schema?.sections) {
     event.registration_form_schema.sections.forEach(section => {
       section.fields.forEach(f => {
-        if (f.type === 'paragraph' || f.type === 'title' || standardKeys.has(f.key)) return;
+        if (f.type === 'paragraph' || f.type === 'title' || standardKeys.has(f.key) || ['document_number', 'dni', 'documento', 'document'].includes(f.key)) return;
         
         const label = f.label || f.key;
         const category = getCategoryForLabel(label);
@@ -279,22 +320,22 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
   };
 
   const getSystemId = () => {
-    if (registration.qr_code) {
-      return registration.qr_code.split(':').pop().toUpperCase();
+    if (displayRegistration.qr_code) {
+      return displayRegistration.qr_code.split(':').pop().toUpperCase();
     }
-    return registration.id?.substring(0, 8).toUpperCase() || 'N/A';
+    return displayRegistration.id?.substring(0, 8).toUpperCase() || 'N/A';
   };
 
-  const createdDate = registration.created_at ? new Date(registration.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'numeric', year: 'numeric' }) : 'N/A';
-  const payStatusLabel = PAY_STATUS_LABELS[registration.payment_status] || registration.payment_status || 'DESCONOCIDO';
-  const payStatusColor = PAY_STATUS_COLORS[registration.payment_status] || 'bg-surface-elevated text-text-secondary border-border';
-  const qrInvalid = ['refunded', 'cancelled', 'charged_back', 'chargeback'].includes(registration.payment_status);
+  const createdDate = displayRegistration.created_at ? new Date(displayRegistration.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'numeric', year: 'numeric' }) : 'N/A';
+  const payStatusLabel = PAY_STATUS_LABELS[displayRegistration.payment_status] || displayRegistration.payment_status || 'DESCONOCIDO';
+  const payStatusColor = PAY_STATUS_COLORS[displayRegistration.payment_status] || 'bg-surface-elevated text-text-secondary border-border';
+  const qrInvalid = ['refunded', 'cancelled', 'charged_back', 'chargeback'].includes(displayRegistration.payment_status);
   const canRefund = ['admin', 'owner', 'superadmin'].includes(user?.accessScope);
   const canRequestRefund = canRefund
-    && registration.payment_status === 'paid'
-    && !registration.checked_in
-    && String(registration.payment_provider || 'mercadopago').toLowerCase() === 'mercadopago'
-    && Boolean(registration.provider_payment_id || registration.payment_id);
+    && displayRegistration.payment_status === 'paid'
+    && !displayRegistration.checked_in
+    && String(displayRegistration.payment_provider || 'mercadopago').toLowerCase() === 'mercadopago'
+    && Boolean(displayRegistration.provider_payment_id || displayRegistration.payment_id);
 
   const handleRefund = async () => {
     const reason = window.prompt('Motivo del reembolso (mínimo 5 caracteres):');
@@ -328,7 +369,7 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
       {/* Drawer */}
       <div 
         role="dialog"
-        aria-label={`Detalles de ${registration.full_name}`}
+        aria-label={`Detalles de ${displayRegistration.full_name}`}
         aria-modal="true"
         className="relative w-full sm:max-w-[480px] md:max-w-[520px] bg-background h-[100dvh] sm:h-[calc(100vh-1rem)] sm:rounded-2xl shadow-2xl flex flex-col animate-slide-left border-l-2 border-[#00E887]/30 mt-4 sm:mt-0 overflow-hidden"
       >
@@ -342,7 +383,7 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
               </div>
               <div className="min-w-0">
                 <h2 className="text-xl font-bold text-text-primary uppercase tracking-wide truncate">
-                  {registration.full_name}
+                  {displayRegistration.full_name}
                 </h2>
                 <div className="flex items-center gap-2 mt-1">
                   <div className="text-xs text-text-muted font-mono tracking-widest uppercase">
@@ -351,12 +392,15 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
                   <div className={`px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase border ${payStatusColor}`}>
                     {payStatusLabel}
                   </div>
-                  <span className="text-xs text-text-secondary">{sourceLabel}</span>
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center pt-1">
+            <div className="flex items-center gap-2 pt-1 text-xs text-text-secondary">
+              <span className="uppercase tracking-wider text-[10px] text-text-muted">Origen</span>
+              <span className="rounded-full border border-border-subtle bg-surface px-2 py-1 font-medium text-text-secondary">
+                {sourceLabel}
+              </span>
               {qrInvalid && <span className="rounded-md bg-semantic-error/10 px-2 py-1 text-xs font-semibold text-danger">QR invalidado</span>}
             </div>
             <button 
@@ -416,13 +460,13 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="col-span-1 sm:col-span-2">
                       <div className="text-[10px] text-text-secondary font-bold uppercase tracking-wider mb-1">Nombre Completo</div>
-                      <div className="text-text-primary text-sm font-medium">{registration.full_name}</div>
+                      <div className="text-text-primary text-sm font-medium">{displayRegistration.full_name}</div>
                     </div>
                     <div>
                       <div className="text-[10px] text-text-secondary font-bold uppercase tracking-wider mb-1">Documento / DNI</div>
                       <div className="text-text-primary text-sm font-medium">
-                        {registration.document_number
-                          ? (isHighLevelAdmin ? registration.document_number : maskDNI(registration.document_number))
+                        {documentNumber
+                          ? (isHighLevelAdmin ? documentNumber : maskDNI(documentNumber))
                           : 'No especificado'}
                       </div>
                     </div>
@@ -439,23 +483,23 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
                     <div className="col-span-1 sm:col-span-2">
                       <div className="text-[10px] text-text-secondary font-bold uppercase tracking-wider mb-1">Email de Contacto</div>
                       <div className="text-text-primary text-sm font-medium">
-                        {isHighLevelAdmin ? registration.email : maskEmail(registration.email)}
+                        {isHighLevelAdmin ? displayRegistration.email : maskEmail(displayRegistration.email)}
                       </div>
                     </div>
                     <div>
                       <div className="text-[10px] text-text-secondary font-bold uppercase tracking-wider mb-1">Fecha de Alta</div>
                       <div className="text-text-primary text-sm font-medium">{createdDate}</div>
                     </div>
-                    {registration.approved_by_name && (
+                    {displayRegistration.approved_by_name && (
                       <div className="col-span-1 sm:col-span-2 border-t border-border-default/30 pt-3 mt-1">
                         <div className="flex items-center gap-1.5 text-text-muted mb-1">
                           <Shield size={12} className="text-brand-primary" />
                           <span className="text-[10px] font-bold uppercase tracking-wider">Aprobación Manual</span>
                         </div>
                         <div className="text-text-primary text-sm font-medium flex items-center justify-between">
-                          <span>{registration.approved_by_name}</span>
+                          <span>{displayRegistration.approved_by_name}</span>
                           <span className="text-xs text-text-secondary">
-                            {new Date(registration.approved_at).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute:'2-digit' })}
+                            {new Date(displayRegistration.approved_at).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute:'2-digit' })}
                           </span>
                         </div>
                       </div>
@@ -474,7 +518,7 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <div className="text-[10px] text-text-secondary font-bold uppercase tracking-wider mb-1">Teléfono / Celular</div>
-                      <div className="text-text-primary text-sm font-medium">{registration.phone || 'N/A'}</div>
+                      <div className="text-text-primary text-sm font-medium">{displayRegistration.phone || 'N/A'}</div>
                     </div>
                     {categories.CONTACTO_Y_UBICACION.map(item => (
                       <div key={item.key} className={String(item.value).length > 30 ? 'col-span-1 sm:col-span-2' : ''}>

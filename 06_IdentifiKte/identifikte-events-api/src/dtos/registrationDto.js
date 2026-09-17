@@ -24,8 +24,27 @@ const toScannerRegistrationDTO = (registration) => pick(registration, [
 
 const MEDICAL_KEYS = [
   'medical', 'medical_info', 'medicalInfo', 'allergies', 'blood_type', 'bloodType',
-  'emergency_contact', 'emergencyContact',
+  'emergency_contact', 'emergencyContact', 'medical_allergies', 'medical_medication',
+  'medical_condition', 'emergency_contact_name', 'emergency_contact_phone',
 ];
+
+const toPrivilegedRegistrationDetailDTO = (registration) => {
+  const additionalData = registration.additional_data || {};
+  const nonMedicalData = Object.fromEntries(
+    Object.entries(additionalData).filter(([key]) => !MEDICAL_KEYS.includes(key))
+  );
+
+  return {
+    id: registration.id,
+    payment_method: registration.payment_method,
+    payment_provider: registration.payment_provider,
+    registration_source: registration.registration_source,
+    provider_payment_id: registration.provider_payment_id,
+    provider_preference_id: registration.provider_preference_id,
+    buyer_total: registration.buyer_total,
+    additional_data: nonMedicalData,
+  };
+};
 
 const toSensitiveMedicalDTO = (registration) => ({
   registrationId: registration.id,
@@ -37,4 +56,5 @@ module.exports = {
   toAdminRegistrationDTO,
   toScannerRegistrationDTO,
   toSensitiveMedicalDTO,
+  toPrivilegedRegistrationDetailDTO,
 };

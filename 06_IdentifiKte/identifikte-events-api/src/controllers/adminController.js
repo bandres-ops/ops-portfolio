@@ -11,6 +11,7 @@ const {
   toStaffRegistrationDTO,
   toScannerRegistrationDTO,
   toSensitiveMedicalDTO,
+  toPrivilegedRegistrationDetailDTO,
 } = require('../dtos/registrationDto');
 const {
   paidRegistration,
@@ -696,6 +697,26 @@ const getEventStats = async (req, res, next) => {
   }
 };
 
+const getRegistrationDetail = async (req, res, next) => {
+  try {
+    const { eventId, regId } = req.params;
+    const result = await db.query(
+      `SELECT r.id, r.additional_data, r.payment_method, r.payment_provider,
+              r.registration_source, r.provider_payment_id, r.provider_preference_id,
+              r.buyer_total
+       FROM registrations r
+       WHERE r.id = $1 AND r.event_id = $2
+       LIMIT 1`,
+      [regId, eventId]
+    );
+
+    if (!result.rows[0]) throw new AppError('Inscripción no encontrada', 404, 'NOT_FOUND');
+    return res.json({ success: true, data: toPrivilegedRegistrationDetailDTO(result.rows[0]) });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 // POST /api/events/:eventId/registrations/:regId/refund
 const refundRegistration = async (req, res, next) => {
   try {
@@ -1276,6 +1297,7 @@ module.exports = {
   rejectRegistration,
   updateRegistrationEmail,
   getRegistrations,
+  getRegistrationDetail,
   markPaid,
   resendRegistrationQr,
   scanRegistration,

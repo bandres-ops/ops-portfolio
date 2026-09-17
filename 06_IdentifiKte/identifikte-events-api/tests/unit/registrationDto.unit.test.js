@@ -4,6 +4,7 @@ import {
   toStaffRegistrationDTO,
   toScannerRegistrationDTO,
   toSensitiveMedicalDTO,
+  toPrivilegedRegistrationDetailDTO,
 } from '../../src/dtos/registrationDto';
 import { requireAttendeeContext } from '../../src/auth/identityContext';
 
@@ -55,6 +56,12 @@ describe('registration response DTOs', () => {
     expect(dto).toEqual({ registrationId: 'registration-1', medical: { allergies: 'nuts' } });
     expect(dto.medical).not.toHaveProperty('document');
     expect(dto.medical).not.toHaveProperty('custom');
+  });
+
+  it('restores non-medical form answers without returning medical data', () => {
+    const dto = toPrivilegedRegistrationDetailDTO(registration);
+    expect(dto.additional_data).toEqual({ document: 'secret-document', custom: 'private' });
+    expect(dto.additional_data).not.toHaveProperty('allergies');
   });
 });
 

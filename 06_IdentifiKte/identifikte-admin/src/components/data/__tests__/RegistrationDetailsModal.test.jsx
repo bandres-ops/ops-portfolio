@@ -7,7 +7,10 @@ vi.mock('../../../context/AuthContext', () => ({
 }));
 
 vi.mock('../../../services/api', () => ({
-  default: { get: vi.fn().mockResolvedValue({ data: { data: [] } }), post: vi.fn() },
+  default: {
+    get: vi.fn().mockResolvedValue({ data: { data: [] } }),
+    post: vi.fn().mockResolvedValue({ data: { data: { medical: {} } } }),
+  },
 }));
 
 describe('RegistrationDetailsModal', () => {

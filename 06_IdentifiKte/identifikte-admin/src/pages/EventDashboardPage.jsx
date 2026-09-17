@@ -825,6 +825,7 @@ export default function EventDashboardPage() {
 
         <ManualRegistrationModal
           eventId={eventId}
+          registrationFormSchema={event?.registration_form_schema}
           isOpen={isManualRegistrationOpen}
           onClose={() => setIsManualRegistrationOpen(false)}
           onCreated={() => { void fetchData({ silent: true }); }}

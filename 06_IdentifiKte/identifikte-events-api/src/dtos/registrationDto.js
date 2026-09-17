@@ -15,7 +15,7 @@ const toAdminRegistrationDTO = (registration) => pick(registration, [
   'payment_status', 'checked_in', 'checked_in_at', 'paid_at', 'created_at', 'updated_at',
   'approved_by', 'approved_at', 'approved_by_name', 'approved_by_email', 'qrCodeValue',
   'payment_id', 'payment_provider', 'registration_source', 'manual_reason',
-  'holder_profile_status', 'notes', 'document_number',
+  'notes', 'document_number',
 ]);
 
 const toScannerRegistrationDTO = (registration) => pick(registration, [

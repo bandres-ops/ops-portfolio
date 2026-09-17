@@ -71,8 +71,8 @@ jobs:
           cache: npm
           cache-dependency-path: 06_IdentifiKte/identifikte-marketing/package-lock.json
       - run: npm ci
-      - run: npm test
       - run: npm run build
+      - run: npm test
 
   frontend-tests:
     runs-on: ubuntu-latest

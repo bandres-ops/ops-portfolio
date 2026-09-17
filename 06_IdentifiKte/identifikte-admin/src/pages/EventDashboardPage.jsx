@@ -87,7 +87,12 @@ export default function EventDashboardPage() {
   const canUpdateRegistrations = hasPermission(user?.permissions, 'registrations.update');
   const canCancelRegistrations = hasPermission(user?.permissions, 'registrations.cancel');
   const canReadRegistrations = hasPermission(user?.permissions, 'registrations.read');
-  const canReadStats = hasPermission(user?.permissions, 'event.stats.read');
+  // Owners and administrators always have access to the event's operational
+  // summary. Do not hide the whole registration overview just because a
+  // cached client session did not include the explicit permission map.
+  const isEventAdministrator = ['owner', 'admin', 'superadmin', 'saas_owner'].includes(user?.role)
+    || ['owner', 'admin', 'superadmin'].includes(user?.accessScope);
+  const canReadStats = isEventAdministrator || hasPermission(user?.permissions, 'event.stats.read');
   const canManageForm = hasPermission(user?.permissions, 'event.form.manage');
   const canCreateManualRegistration = hasPermission(user?.permissions, 'registrations.manual_create');
   const { status: exportsEntitlementStatus, allowed: canAdvancedExports } = useFeatureEntitlement(eventId, 'ADVANCED_EXPORTS');
@@ -475,7 +480,7 @@ export default function EventDashboardPage() {
             
             {/* Status Tabs (Desktop) */}
             <div className="hidden md:flex bg-input-background p-1 rounded-lg border border-border overflow-x-auto">
-              {[['', 'Todos'], ...(stats && Number(stats.event_price) > 0 ? [['paid', 'Pagados'], ['pending', 'Pendientes'], ['failed', 'Fallidos'], ['refunded', 'Reembolsadas'], ['manual_approved', 'Aprobados manuales']] : [])].map(([val, lbl]) => (
+              {[['', 'Todos'], ...(stats ? [['paid', 'Pagados'], ['pending', 'Pendientes'], ['failed', 'Fallidos'], ['refunded', 'Reembolsadas'], ['manual_approved', 'Aprobados manuales']] : [])].map(([val, lbl]) => (
                 <button
                   key={val}
                   className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors duration-150 ${
@@ -564,7 +569,7 @@ export default function EventDashboardPage() {
                       <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap w-[40%] md:w-[20%]">Nombre</th>
                       <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden md:table-cell w-[20%]">Contacto</th>
                       {hasTicketType && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden lg:table-cell w-[12%]">Tipo</th>}
-                      {stats && Number(stats.event_price) > 0 && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden md:table-cell w-[10%]">Estado</th>}
+                      {stats && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden md:table-cell w-[10%]">Estado</th>}
                       <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden lg:table-cell w-[12%]">Origen</th>
                       <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap text-center hidden md:table-cell w-[8%]">Check-in</th>
                       <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden xl:table-cell w-[10%]">Fecha</th>
@@ -592,7 +597,7 @@ export default function EventDashboardPage() {
                             <div className="md:hidden mt-2 space-y-2">
                               <div className="text-xs font-mono text-text-secondary">{reg.email}</div>
                               <div className="flex items-center gap-2">
-                                {stats && Number(stats.event_price) > 0 && <Badge variant={badge.variant}>{badge.label}</Badge>}
+                                {stats && <Badge variant={badge.variant}>{badge.label}</Badge>}
                                 <Badge variant="neutral">{source}</Badge>
                                 {reg.checked_in && <Badge variant="success">Check-in</Badge>}
                               </div>
@@ -607,7 +612,7 @@ export default function EventDashboardPage() {
                               <span className="text-text-secondary">{reg.ticket_type || '-'}</span>
                             </td>
                           )}
-                          {stats && Number(stats.event_price) > 0 && (
+                          {stats && (
                             <td className="px-5 py-4 hidden md:table-cell">
                               <Badge variant={badge.variant}>{badge.label}</Badge>
                             </td>
@@ -724,7 +729,7 @@ export default function EventDashboardPage() {
           onClear={() => { setFilterStatus(''); setFilterAddon(''); }}
           title="Filtrar inscripciones"
         >
-          {stats && Number(stats.event_price) > 0 && (
+          {stats && (
             <div className="space-y-2">
               <label className="text-xs font-medium text-text-secondary uppercase tracking-wider">Estado de pago</label>
               <select

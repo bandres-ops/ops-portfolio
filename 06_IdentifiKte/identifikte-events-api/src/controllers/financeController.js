@@ -39,6 +39,7 @@ const normalizeExportQuery = (query = {}) => ({
 const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) => {
   const summaryResultRows = await financeRepository.getSummaryMetrics(eventId, organizationId);
   const monthlyResultRows = await financeRepository.getMonthlyMetrics(eventId, organizationId);
+  const dailyResultRows = await financeRepository.getDailyMetrics(eventId, organizationId);
   const eventsResultRows = await financeRepository.getEventMetrics(eventId, organizationId);
   const categoriesResultRows = await financeRepository.getCategoryMetrics(eventId, organizationId);
 
@@ -50,10 +51,6 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
     eventStatus: row.event_status,
     income: toNumber(row.income),
     pendingCollection: toNumber(row.pending_collection),
-    netMovement: toNumber(row.net_movement),
-    refundedAmount: toNumber(row.refunded_amount),
-    ledgerEntryCount: Number.parseInt(row.ledger_entry_count, 10) || 0,
-    openingBalance: toNumber(row.opening_balance),
     ticketsSold: Number.parseInt(row.tickets_sold, 10) || 0,
     ticketsPaid: Number.parseInt(row.tickets_paid, 10) || 0,
     providerTicketsSold: Number.parseInt(row.provider_tickets_sold, 10) || 0,
@@ -70,11 +67,24 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
     label: normalizeMonthLabel(row.month_start),
     income: toNumber(row.income),
     pendingCollection: toNumber(row.pending_collection),
+    netMovement: toNumber(row.net_movement),
+    refundedAmount: toNumber(row.refunded_amount),
+    ledgerEntryCount: Number.parseInt(row.ledger_entry_count, 10) || 0,
+    openingBalance: toNumber(row.opening_balance),
     ticketsSold: Number.parseInt(row.tickets_sold, 10) || 0,
     providerTicketsSold: Number.parseInt(row.provider_tickets_sold, 10) || 0,
     manualTicketsSold: Number.parseInt(row.manual_tickets_sold, 10) || 0,
     complimentaryTickets: Number.parseInt(row.complimentary_tickets, 10) || 0,
     ticketsPending: Number.parseInt(row.tickets_pending, 10) || 0,
+  }));
+
+  const daily = dailyResultRows.map((row) => ({
+    day: row.day_start,
+    income: toNumber(row.income),
+    netMovement: toNumber(row.net_movement),
+    refundedAmount: toNumber(row.refunded_amount),
+    ledgerEntryCount: Number.parseInt(row.ledger_entry_count, 10) || 0,
+    openingBalance: toNumber(row.opening_balance),
   }));
 
   const ticketCategories = categoriesResultRows.map((row) => ({
@@ -197,6 +207,7 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
     },
     topEvent,
     monthly,
+    daily,
     events,
     ticketCategories,
   };

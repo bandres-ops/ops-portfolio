@@ -144,6 +144,74 @@ class FinanceRepository extends BaseRepository {
     return result.rows;
   }
 
+  async getDailyMetrics(eventId, organizationId, client = null) {
+    const scopeParams = this.buildScopeClause(eventId, organizationId, 'r').params;
+    const dailyWhere = this.getMonthlyWhereClause(eventId, organizationId);
+    const ledgerWhere = this.getLedgerMonthlyWhereClause(eventId, organizationId);
+
+    const result = await this.query(
+      `
+        WITH days AS (
+          SELECT generate_series(
+            date_trunc('day', NOW()) - INTERVAL '364 days',
+            date_trunc('day', NOW()),
+            INTERVAL '1 day'
+          ) AS day_start
+        ),
+        daily_data AS (
+          SELECT
+            date_trunc('day', COALESCE(r.paid_at, r.created_at)) AS day_start,
+            COALESCE(SUM(${grossTicketValue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS income
+          FROM registrations r
+          INNER JOIN events e ON e.id = r.event_id
+          ${dailyWhere}
+          GROUP BY 1
+        ),
+        ledger_movements AS (
+          SELECT
+            date_trunc('day', l.occurred_at) AS day_start,
+            COALESCE(SUM(COALESCE(l.base_amount, l.amount, 0)) FILTER (
+              WHERE l.entry_type IN ('payment_approved', 'manual_payment_approval', 'refund', 'chargeback', 'cancellation')
+            ), 0) AS net_movement,
+            COALESCE(SUM(ABS(COALESCE(l.base_amount, l.amount, 0))) FILTER (
+              WHERE l.entry_type IN ('refund', 'chargeback', 'cancellation')
+            ), 0) AS refunded_amount,
+            COUNT(*) FILTER (
+              WHERE l.entry_type IN ('payment_approved', 'manual_payment_approval', 'refund', 'chargeback', 'cancellation')
+            ) AS entry_count
+          FROM financial_ledger_entries l
+          INNER JOIN events e ON e.id = l.event_id
+          ${ledgerWhere}
+          GROUP BY 1
+        ),
+        ledger_opening AS (
+          SELECT COALESCE(SUM(COALESCE(l.base_amount, l.amount, 0)) FILTER (
+            WHERE l.entry_type IN ('payment_approved', 'manual_payment_approval', 'refund', 'chargeback', 'cancellation')
+              AND l.occurred_at < (SELECT MIN(day_start) FROM days)
+          ), 0) AS opening_balance
+          FROM financial_ledger_entries l
+          INNER JOIN events e ON e.id = l.event_id
+          ${ledgerWhere}
+        )
+        SELECT
+          d.day_start,
+          COALESCE(dd.income, 0) AS income,
+          COALESCE(l.net_movement, 0) AS net_movement,
+          COALESCE(l.refunded_amount, 0) AS refunded_amount,
+          COALESCE(l.entry_count, 0) AS ledger_entry_count,
+          COALESCE(o.opening_balance, 0) AS opening_balance
+        FROM days d
+        LEFT JOIN daily_data dd ON dd.day_start = d.day_start
+        LEFT JOIN ledger_movements l ON l.day_start = d.day_start
+        CROSS JOIN ledger_opening o
+        ORDER BY d.day_start
+      `,
+      scopeParams,
+      client
+    );
+    return result.rows;
+  }
+
   async getEventMetrics(eventId, organizationId, client = null) {
     const scope = this.buildScopeClause(eventId, organizationId, 'e');
     const result = await this.query(

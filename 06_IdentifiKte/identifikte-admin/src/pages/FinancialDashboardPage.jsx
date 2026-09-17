@@ -32,7 +32,8 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  Legend
+  Legend,
+  ReferenceDot
 } from 'recharts';
 const numberFormatter = new Intl.NumberFormat('es-AR');
 
@@ -94,10 +95,11 @@ function MetricBars({ items, labelKey, valueKey, noteKey, noteFormatter, colorCl
   );
 }
 
-function MonthlyBars({ items, currency = 'ARS', title = 'Evolución del saldo neto', subtitle = 'Cobros acumulados, menos reembolsos, a lo largo del tiempo.' }) {
+function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evolución del saldo neto', subtitle = 'Cobros acumulados, menos reembolsos, a lo largo del tiempo.' }) {
   const [period, setPeriod] = useState(12);
+  const [granularity, setGranularity] = useState('monthly');
 
-  if (!items || items.length === 0) {
+  if ((!items || items.length === 0) && (!dailyItems || dailyItems.length === 0)) {
     return (
       <div className="flex flex-col items-center justify-center h-[300px] bg-background text-text-secondary text-sm rounded-xl">
         <TrendingUp size={32} className="mb-3 text-text-muted" />
@@ -107,9 +109,11 @@ function MonthlyBars({ items, currency = 'ARS', title = 'Evolución del saldo ne
     );
   }
 
-  const hasLedgerMovements = items.some((item) => Number(item.ledgerEntryCount || 0) > 0);
-  let runningBalance = Number(items[0]?.openingBalance || 0);
-  const cumulativeItems = items.map((item) => {
+  const isDaily = granularity === 'daily' && dailyItems.length > 0;
+  const sourceItems = isDaily ? dailyItems : (items || []);
+  const hasLedgerMovements = sourceItems.some((item) => Number(item.ledgerEntryCount || 0) > 0);
+  let runningBalance = Number(sourceItems[0]?.openingBalance || 0);
+  const cumulativeItems = sourceItems.map((item) => {
     const movement = hasLedgerMovements
       ? Number(item.netMovement || 0)
       : Number(item.income || 0);
@@ -119,20 +123,21 @@ function MonthlyBars({ items, currency = 'ARS', title = 'Evolución del saldo ne
 
   let filteredItems = cumulativeItems;
   if (period !== 'all') {
-    filteredItems = cumulativeItems.slice(-period);
+    filteredItems = cumulativeItems.slice(-(isDaily ? period * 31 : period));
   }
 
   const data = filteredItems.map(item => {
-    const d = new Date(item.month);
-    let name = item.label || formatMonthLabel(item.month);
+    const dateValue = isDaily ? item.day : item.month;
+    const d = new Date(dateValue);
+    let name = item.label || formatMonthLabel(dateValue);
     if (!Number.isNaN(d.getTime())) {
-      name = new Intl.DateTimeFormat('es-AR', { month: 'short', year: '2-digit' }).format(d).replace('.', '');
+      name = new Intl.DateTimeFormat('es-AR', isDaily ? { day: '2-digit', month: 'short' } : { month: 'short', year: '2-digit' }).format(d).replace('.', '');
       name = name.charAt(0).toUpperCase() + name.slice(1);
     }
     return {
       name,
       'Saldo neto': Number(item.runningBalance || 0),
-      'Pendiente': Number(item.pendingCollection || 0),
+      'Pendiente': isDaily ? 0 : Number(item.pendingCollection || 0),
       'Reembolsado': Number(item.refundedAmount || 0),
     };
   });
@@ -175,7 +180,7 @@ function MonthlyBars({ items, currency = 'ARS', title = 'Evolución del saldo ne
             </div>
             {reembolsado > 0 && (
               <div className="flex items-center justify-between gap-4 pt-2 border-t border-border-subtle mt-1">
-                <span className="text-xs font-bold text-red-400">Reembolsado este mes</span>
+                <span className="text-xs font-bold text-red-400">Reembolsado {isDaily ? 'ese día' : 'ese mes'}</span>
                 <span className="text-[13px] font-bold text-red-400">−{formatMoney(reembolsado, currency)}</span>
               </div>
             )}
@@ -210,6 +215,13 @@ function MonthlyBars({ items, currency = 'ARS', title = 'Evolución del saldo ne
           <p className="text-xs text-text-secondary mt-1">{subtitle}</p>
         </div>
         <div className="flex flex-col md:items-end gap-2 shrink-0">
+          {dailyItems.length > 0 && <div className="flex bg-background border border-border rounded-lg p-0.5 self-start md:self-auto">
+            {[['monthly', 'Mensual'], ['daily', 'Diario']].map(([value, label]) => (
+              <button key={value} onClick={() => setGranularity(value)} className={`px-3 py-1 text-[11px] font-bold rounded-md transition-colors ${granularity === value ? 'bg-surface-elevated text-white shadow-sm' : 'text-text-muted hover:text-text-secondary'}`}>
+                {label}
+              </button>
+            ))}
+          </div>}
           <div className="flex bg-background border border-border rounded-lg p-0.5 self-start md:self-auto">
             {[6, 12, 'all'].map(p => (
               <button
@@ -245,7 +257,7 @@ function MonthlyBars({ items, currency = 'ARS', title = 'Evolución del saldo ne
               tickLine={false} 
               tick={{ fill: '#929A9D', fontSize: 10, fontWeight: 600 }} 
               dy={15}
-              minTickGap={15}
+              minTickGap={isDaily ? 38 : 15}
             />
             <YAxis 
               axisLine={false} 
@@ -263,12 +275,15 @@ function MonthlyBars({ items, currency = 'ARS', title = 'Evolución del saldo ne
               fillOpacity={1}
               stroke="#00E887"
               strokeWidth={2.5}
-              type="monotone"
+              type={isDaily ? 'stepAfter' : 'monotone'}
               activeDot={{ r: 4, strokeWidth: 0, fill: '#00E887' }}
               dot={false}
               name="Saldo neto"
               fill="url(#incomeAreaGradient)"
             />
+            {data.filter((point) => point.Reembolsado > 0).map((point) => (
+              <ReferenceDot key={`refund-${point.name}`} x={point.name} y={point['Saldo neto']} r={4} fill="#FF5A5F" stroke="#171B1D" strokeWidth={2} />
+            ))}
             {hasPending && <Line
               type="monotone" 
               dataKey="Pendiente" 
@@ -328,7 +343,7 @@ function BasicEventReportSection({ tab, report, stats }) {
     return (
       <div className="space-y-6">
         <div className="grid gap-6 lg:grid-cols-2">
-          <section className="rounded-xl border border-border bg-surface p-6"><MonthlyBars items={report.monthly || []} currency={report.summary?.currency} title="Evolución de ventas" subtitle="Ingresos cobrados y pendientes del evento." /></section>
+          <section className="rounded-xl border border-border bg-surface p-6"><MonthlyBars items={report.monthly || []} dailyItems={report.daily || []} currency={report.summary?.currency} title="Evolución de ventas" subtitle="Ingresos cobrados y pendientes del evento." /></section>
           <section className="rounded-xl border border-border bg-surface p-6"><h2 className="mb-4 text-base font-semibold text-text-primary">Origen de entradas</h2><div className="grid gap-3 sm:grid-cols-3"><div className="rounded-lg bg-background p-4"><p className="text-xs text-text-muted">Mercado Pago</p><p className="mt-1 text-xl font-bold text-text-primary">{formatCount(report.summary?.providerTicketsSold)}</p></div><div className="rounded-lg bg-background p-4"><p className="text-xs text-text-muted">Manual</p><p className="mt-1 text-xl font-bold text-text-primary">{formatCount(report.summary?.manualTicketsSold)}</p></div><div className="rounded-lg bg-background p-4"><p className="text-xs text-text-muted">Cortesías</p><p className="mt-1 text-xl font-bold text-text-primary">{formatCount(report.summary?.complimentaryTickets)}</p></div></div></section>
         </div>
       </div>
@@ -351,7 +366,7 @@ function BasicOrganizationReportSection({ tab, report }) {
   if (tab === 'sales') {
     const sources = [['Mercado Pago', report.summary?.providerTicketsSold], ['Transferencia', report.summary?.bankTransferTicketsSold], ['Manual', report.summary?.manualTicketsSold], ['Cortesías', report.summary?.complimentaryTickets]];
     const totalSources = sources.reduce((total, [, value]) => total + Number(value || 0), 0);
-    return <div className="space-y-10"><section className="rounded-xl bg-surface/40 p-5 md:p-7"><MonthlyBars items={report.monthly || []} currency={report.summary?.currency} title="Evolución de ingresos" subtitle="Recaudación confirmada y pendientes por período." /></section><div className="grid gap-8 lg:grid-cols-[minmax(0,1.45fr)_minmax(280px,0.8fr)]"><section className="rounded-xl bg-surface/40 p-5 md:p-7"><div className="mb-5"><h2 className="text-base font-semibold text-text-primary">Tendencia de ventas e ingresos</h2><p className="mt-1 text-sm text-text-secondary">Compará volumen de entradas e ingresos a lo largo del tiempo.</p></div><OrganizationSalesTrend items={report.monthly || []} currency={report.summary?.currency} /></section><section className="rounded-xl bg-surface/40 p-5 md:p-7"><div className="mb-5"><h2 className="text-base font-semibold text-text-primary">Origen de entradas</h2><p className="mt-1 text-sm text-text-secondary">Distribución de entradas según su origen.</p></div><div className="space-y-4">{sources.map(([label, value]) => { const count = Number(value || 0); const percentage = totalSources > 0 ? Math.round((count / totalSources) * 100) : 0; return <div key={label} className={count ? '' : 'opacity-45'}><div className="mb-1.5 flex items-center justify-between gap-3"><span className="truncate text-sm text-text-secondary">{label}</span><span className="whitespace-nowrap text-xs font-semibold text-text-primary">{formatCount(count)} · {percentage}%</span></div><div className="h-2 overflow-hidden rounded-full bg-background" role="progressbar" aria-label={`${label}: ${percentage}%`} aria-valuenow={percentage} aria-valuemin="0" aria-valuemax="100"><div className="h-full rounded-full bg-brand-primary transition-all" style={{ width: `${percentage}%` }} /></div></div>; })}</div></section></div></div>;
+    return <div className="space-y-10"><section className="rounded-xl bg-surface/40 p-5 md:p-7"><MonthlyBars items={report.monthly || []} dailyItems={report.daily || []} currency={report.summary?.currency} title="Evolución de ingresos" subtitle="Recaudación confirmada y pendientes por período." /></section><div className="grid gap-8 lg:grid-cols-[minmax(0,1.45fr)_minmax(280px,0.8fr)]"><section className="rounded-xl bg-surface/40 p-5 md:p-7"><div className="mb-5"><h2 className="text-base font-semibold text-text-primary">Tendencia de ventas e ingresos</h2><p className="mt-1 text-sm text-text-secondary">Compará volumen de entradas e ingresos a lo largo del tiempo.</p></div><OrganizationSalesTrend items={report.monthly || []} currency={report.summary?.currency} /></section><section className="rounded-xl bg-surface/40 p-5 md:p-7"><div className="mb-5"><h2 className="text-base font-semibold text-text-primary">Origen de entradas</h2><p className="mt-1 text-sm text-text-secondary">Distribución de entradas según su origen.</p></div><div className="space-y-4">{sources.map(([label, value]) => { const count = Number(value || 0); const percentage = totalSources > 0 ? Math.round((count / totalSources) * 100) : 0; return <div key={label} className={count ? '' : 'opacity-45'}><div className="mb-1.5 flex items-center justify-between gap-3"><span className="truncate text-sm text-text-secondary">{label}</span><span className="whitespace-nowrap text-xs font-semibold text-text-primary">{formatCount(count)} · {percentage}%</span></div><div className="h-2 overflow-hidden rounded-full bg-background" role="progressbar" aria-label={`${label}: ${percentage}%`} aria-valuenow={percentage} aria-valuemin="0" aria-valuemax="100"><div className="h-full rounded-full bg-brand-primary transition-all" style={{ width: `${percentage}%` }} /></div></div>; })}</div></section></div></div>;
   }
 
   return <section className="rounded-xl border border-border bg-surface p-6"><h2 className="mb-1 text-base font-semibold text-text-primary">Asistencia básica</h2><p className="mb-5 text-xs text-text-secondary">Datos agregados disponibles para todos los planes.</p><div className="grid gap-4 sm:grid-cols-3"><div className="rounded-lg bg-background p-4"><p className="text-xs text-text-muted">Presentes</p><p className="mt-1 text-2xl font-bold text-text-primary">{formatCount(report.summary?.checkIns)}</p></div><div className="rounded-lg bg-background p-4"><p className="text-xs text-text-muted">Entradas emitidas</p><p className="mt-1 text-2xl font-bold text-text-primary">{formatCount(report.summary?.ticketsPaid)}</p></div><div className="rounded-lg bg-background p-4"><p className="text-xs text-text-muted">Tasa de asistencia</p><p className="mt-1 text-2xl font-bold text-text-primary">{report.summary?.attendanceRate == null ? '—' : `${Math.round(report.summary.attendanceRate * 100)}%`}</p></div></div></section>;
@@ -690,6 +705,7 @@ export default function FinancialDashboardPage() {
               <section className={`${(!isEventView || categoryCards.length === 0) ? 'lg:col-span-3' : 'lg:col-span-2'} border-y border-border-subtle bg-surface/20 px-1 py-7 md:px-3`}>
                 <MonthlyBars 
                   items={monthlyCards} 
+                  dailyItems={report?.daily || []}
                   currency={report?.summary?.currency} 
                   title={isEventView ? 'Evolución del saldo neto del evento' : 'Evolución del saldo neto consolidado'}
                   subtitle={isEventView ? 'Cobros acumulados, menos reembolsos, a lo largo del tiempo.' : 'Cobros acumulados, menos reembolsos, de todos tus eventos.'}

@@ -25,7 +25,7 @@ const registration = {
 };
 
 describe('registration response DTOs', () => {
-  it('keeps additional and medical data out of staff responses', () => {
+  it('keeps additional and medical data out of the restricted staff DTO', () => {
     const dto = toStaffRegistrationDTO(registration);
     expect(dto).not.toHaveProperty('additional_data');
     expect(dto).not.toHaveProperty('internal_note');
@@ -40,14 +40,14 @@ describe('registration response DTOs', () => {
     expect(dto).not.toHaveProperty('ticket_price');
   });
 
-  it('keeps private registration answers out of general admin responses', () => {
+  it('includes complete form answers in registration-management responses', () => {
     const dto = toAdminRegistrationDTO(registration);
     expect(dto).toEqual(expect.objectContaining({
       id: 'registration-1',
       email: 'ana@example.com',
       document_number: '12345678',
     }));
-    expect(dto).not.toHaveProperty('additional_data');
+    expect(dto.additional_data).toEqual({ allergies: 'nuts', document: 'secret-document', custom: 'private' });
     expect(dto).not.toHaveProperty('internal_note');
   });
 

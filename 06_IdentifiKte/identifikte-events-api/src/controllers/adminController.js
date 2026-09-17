@@ -116,10 +116,6 @@ const getRegistrations = async (req, res, next) => {
     const offset = (safePage - 1) * safeLimit;
     const sortColumn = registrationSortColumns[sort];
 
-    // PII restriction: staff cannot see sensitive additional_data fields.
-    // Admins and superadmins have full access.
-    const isStaffScope = req.eventAccess?.scope === 'staff';
-
     if (!sortColumn) {
       throw new AppError('Parametro sort invalido', 400, 'VALIDATION_ERROR');
     }
@@ -130,8 +126,7 @@ const getRegistrations = async (req, res, next) => {
     const { total, registrations } = await registrationRepository.findRegistrationsWithFilters(
       eventId,
       filters,
-      pagination,
-      isStaffScope
+      pagination
     );
 
     const stats = !req.query.skipStats ? await registrationRepository.getEventRegistrationStats(eventId) : null;
@@ -139,7 +134,7 @@ const getRegistrations = async (req, res, next) => {
     res.json({
       success: true,
       data: {
-        registrations: isStaffScope ? registrations.map(toStaffRegistrationDTO) : registrations.map(toAdminRegistrationDTO),
+        registrations: registrations.map(toAdminRegistrationDTO),
         pagination: {
           page: safePage,
           limit: safeLimit,

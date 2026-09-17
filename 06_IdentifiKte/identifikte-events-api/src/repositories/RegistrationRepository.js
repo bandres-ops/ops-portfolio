@@ -41,7 +41,7 @@ class RegistrationRepository extends BaseRepository {
     const selectColumns = `r.id, r.event_id, r.full_name, r.email, r.phone, r.ticket_type, r.ticket_price,
       r.payment_status, r.checked_in, r.checked_in_at, r.paid_at, r.created_at, r.updated_at,
       r.approved_by, r.approved_at, r.payment_id, r.payment_provider, r.registration_source,
-      r.manual_reason, r.notes,
+      r.manual_reason, r.notes, r.additional_data,
       COALESCE(
         r.additional_data->>'document_number',
         r.additional_data->>'dni',

@@ -6,7 +6,7 @@ const { getEventAdvancedAnalytics } = require('../../src/services/advancedAnalyt
 
 describe('advanced analytics', () => {
   it('uses one aggregate query and advertises only persisted data capabilities', async () => {
-    const client = { query: vi.fn().mockResolvedValue({ rows: [{ sales_by_hour: [], payment_status_by_hour: [], entry_throughput: [], scanner_performance: [], event_comparison: [] }] }) };
+    const client = { query: vi.fn().mockResolvedValue({ rows: [{ sales_by_hour: [], sales_by_ticket_type: [], entry_throughput: [], scanner_performance: [], event_comparison: [] }] }) };
 
     const result = await getEventAdvancedAnalytics('event-a', client);
 
@@ -16,7 +16,7 @@ describe('advanced analytics', () => {
     expect(client.query.mock.calls[0][0]).toContain('FROM registrations_base');
     expect(result.capabilities).toMatchObject({
       salesByHour: true,
-      paymentStatusByHour: true,
+      salesByTicketType: true,
       entryThroughput: true,
       scannerPerformance: true,
       checkpoints: false,
@@ -31,7 +31,7 @@ describe('advanced analytics', () => {
     const result = await getEventAdvancedAnalytics('event-empty', client);
 
     expect(result.sales_by_hour).toEqual([]);
-    expect(result.payment_status_by_hour).toEqual([]);
+    expect(result.sales_by_ticket_type).toEqual([]);
     expect(result.entry_throughput).toEqual([]);
     expect(result.scanner_performance).toEqual([]);
     expect(result.event_comparison).toEqual([]);

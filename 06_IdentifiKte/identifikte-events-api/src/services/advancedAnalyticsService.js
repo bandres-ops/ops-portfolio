@@ -20,12 +20,9 @@ const getEventAdvancedAnalytics = async (eventId, client = db) => {
       WHERE r.deleted_at IS NULL
       GROUP BY 1 ORDER BY 1
     ),
-    payment_status_by_hour AS (
-      SELECT date_trunc('hour', COALESCE(r.paid_at, r.created_at)) AS bucket,
-             COUNT(*) FILTER (WHERE r.payment_status = 'paid')::int AS paid,
-             COUNT(*) FILTER (WHERE r.payment_status = 'pending')::int AS pending,
-             COUNT(*) FILTER (WHERE r.payment_status = 'failed')::int AS failed,
-             COUNT(*) FILTER (WHERE r.payment_status = 'refunded')::int AS refunded
+    sales_by_ticket_type AS (
+      SELECT COALESCE(NULLIF(BTRIM(r.ticket_type), ''), 'Sin tipo') AS ticket_type,
+             COUNT(*) FILTER (WHERE ${soldTicket('r')})::int AS sold
       FROM registrations_base r
       JOIN event_scope e ON e.id = r.event_id
       WHERE r.deleted_at IS NULL
@@ -62,9 +59,8 @@ const getEventAdvancedAnalytics = async (eventId, client = db) => {
         'gross_ticket_value', gross_ticket_value, 'buyer_total', buyer_total
       )) FROM sales_by_hour), '[]'::jsonb) AS sales_by_hour,
       COALESCE((SELECT jsonb_agg(jsonb_build_object(
-        'bucket', bucket, 'paid', paid, 'pending', pending,
-        'failed', failed, 'refunded', refunded
-      )) FROM payment_status_by_hour), '[]'::jsonb) AS payment_status_by_hour,
+        'ticket_type', ticket_type, 'sold', sold
+      )) FROM sales_by_ticket_type), '[]'::jsonb) AS sales_by_ticket_type,
       COALESCE((SELECT jsonb_agg(jsonb_build_object('bucket', bucket, 'check_ins', check_ins)) FROM checkins_by_hour), '[]'::jsonb) AS entry_throughput,
       COALESCE((SELECT jsonb_agg(jsonb_build_object('staff_id', staff_id, 'check_ins', check_ins)) FROM scanner_performance), '[]'::jsonb) AS scanner_performance,
       COALESCE((SELECT jsonb_agg(jsonb_build_object(
@@ -76,7 +72,7 @@ const getEventAdvancedAnalytics = async (eventId, client = db) => {
   const row = result.rows[0] || {};
   return {
     sales_by_hour: Array.isArray(row.sales_by_hour) ? row.sales_by_hour : [],
-    payment_status_by_hour: Array.isArray(row.payment_status_by_hour) ? row.payment_status_by_hour : [],
+    sales_by_ticket_type: Array.isArray(row.sales_by_ticket_type) ? row.sales_by_ticket_type : [],
     entry_throughput: Array.isArray(row.entry_throughput) ? row.entry_throughput : [],
     scanner_performance: Array.isArray(row.scanner_performance) ? row.scanner_performance : [],
     event_comparison: Array.isArray(row.event_comparison) ? row.event_comparison : [],
@@ -84,7 +80,7 @@ const getEventAdvancedAnalytics = async (eventId, client = db) => {
       historical: true,
       eventComparison: true,
       salesByHour: true,
-      paymentStatusByHour: true,
+      salesByTicketType: true,
       entryThroughput: true,
       scannerPerformance: true,
       checkInTimes: true,

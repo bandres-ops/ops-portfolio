@@ -169,7 +169,7 @@ router.post('/:eventId/emergency-control/:controlId/revoke', requireRole('owner'
 
 // Inscripciones
 router.get('/:eventId/registrations', requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(getRegistrationsValidation), getRegistrations);
-router.get('/:eventId/registrations/:regId/details', requireRole('owner', 'admin', 'superadmin', 'saas_owner'), auditAction({ action: 'reveal_registration_details', entity: 'registration', getEntityId: (req) => req.params.regId, getEventId: (req) => req.params.eventId }), getRegistrationDetail);
+router.get('/:eventId/registrations/:regId/details', requirePermission(PERMISSIONS.REGISTRATIONS_READ), auditAction({ action: 'reveal_registration_details', entity: 'registration', getEntityId: (req) => req.params.regId, getEventId: (req) => req.params.eventId }), getRegistrationDetail);
 router.get('/:eventId/registrations/:regId/history', requirePermission(PERMISSIONS.REGISTRATIONS_READ), getRegistrationHistory);
 router.get('/:eventId/registrations/:regId/transfers', requirePermission(PERMISSIONS.REGISTRATIONS_READ), getRegistrationTransfersHistory);
 router.post('/:eventId/registrations/manual', requirePermission(PERMISSIONS.REGISTRATIONS_MANUAL_CREATE), validateRequest(createManualRegistrationValidation), auditAction({ action: 'create_manual_registration', entity: 'registration' }), createManualRegistrationController);

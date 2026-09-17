@@ -58,10 +58,9 @@ describe('registration response DTOs', () => {
     expect(dto.medical).not.toHaveProperty('custom');
   });
 
-  it('restores non-medical form answers without returning medical data', () => {
+  it('restores every form answer through the audited registration detail response', () => {
     const dto = toPrivilegedRegistrationDetailDTO(registration);
-    expect(dto.additional_data).toEqual({ document: 'secret-document', custom: 'private' });
-    expect(dto.additional_data).not.toHaveProperty('allergies');
+    expect(dto.additional_data).toEqual({ allergies: 'nuts', document: 'secret-document', custom: 'private' });
   });
 });
 

@@ -30,9 +30,6 @@ const MEDICAL_KEYS = [
 
 const toPrivilegedRegistrationDetailDTO = (registration) => {
   const additionalData = registration.additional_data || {};
-  const nonMedicalData = Object.fromEntries(
-    Object.entries(additionalData).filter(([key]) => !MEDICAL_KEYS.includes(key))
-  );
 
   return {
     id: registration.id,
@@ -42,7 +39,7 @@ const toPrivilegedRegistrationDetailDTO = (registration) => {
     provider_payment_id: registration.provider_payment_id,
     provider_preference_id: registration.provider_preference_id,
     buyer_total: registration.buyer_total,
-    additional_data: nonMedicalData,
+    additional_data: additionalData,
   };
 };
 

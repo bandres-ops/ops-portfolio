@@ -71,7 +71,6 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
   const [refundLoading, setRefundLoading] = useState(false);
   const [refundError, setRefundError] = useState('');
   const [registrationDetails, setRegistrationDetails] = useState(null);
-  const [medicalDetails, setMedicalDetails] = useState(null);
   const { user } = useAuth();
 
   const isHighLevelAdmin = canUseEventSection(user, 'staff.read');
@@ -97,7 +96,6 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
     additional_data: {
       ...(registration?.additional_data || {}),
       ...(registrationDetails?.additional_data || {}),
-      ...(medicalDetails?.medical || {}),
     },
   };
   const sourceLabel = getRegistrationPaymentOriginLabel(displayRegistration, event?.registration_form_schema);
@@ -149,21 +147,12 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
 
     let cancelled = false;
     setRegistrationDetails(null);
-    setMedicalDetails(null);
     api.get(`/api/events/${event.id}/registrations/${registration.id}/details`)
       .then((response) => {
         if (!cancelled) setRegistrationDetails(response.data?.data || null);
       })
       .catch(() => {
         if (!cancelled) setRegistrationDetails(null);
-      });
-
-    api.post(`/api/events/${event.id}/scanner/${registration.id}/audit-medical`)
-      .then((response) => {
-        if (!cancelled) setMedicalDetails(response.data?.data || null);
-      })
-      .catch(() => {
-        if (!cancelled) setMedicalDetails(null);
       });
 
     return () => { cancelled = true; };

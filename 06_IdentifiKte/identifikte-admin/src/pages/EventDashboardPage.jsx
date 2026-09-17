@@ -5,7 +5,7 @@ import api from '../services/api';
 import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
-import { AlertCircle, CheckCircle, Download, RefreshCw, Search, Users, Upload, FileText, FileSpreadsheet, ChevronLeft, ChevronRight, SlidersHorizontal, Eye, QrCode, MoreVertical, XCircle, Mail } from 'lucide-react';
+import { AlertCircle, CheckCircle, Download, RefreshCw, Search, Users, Upload, FileText, FileSpreadsheet, ChevronLeft, ChevronRight, SlidersHorizontal, Eye, QrCode, MoreVertical, XCircle, Mail, Undo2 } from 'lucide-react';
 import ConfirmDialog from '../components/staff/ConfirmDialog';
 import { hasPermission } from '../utils/access';
 import { Button } from '../components/ui/Button';
@@ -71,6 +71,8 @@ export default function EventDashboardPage() {
   const [rejectTarget, setRejectTarget] = useState(null);
   const [isRejecting, setIsRejecting] = useState(false);
   const [rejectNotes, setRejectNotes] = useState('');
+  const [refundTarget, setRefundTarget] = useState(null);
+  const [isMarkingRefunded, setIsMarkingRefunded] = useState(false);
 
   const [editEmailTarget, setEditEmailTarget] = useState(null);
   const [newEmail, setNewEmail] = useState('');
@@ -83,12 +85,13 @@ export default function EventDashboardPage() {
   const parentRef = useRef(null);
   
   const canUpdateRegistrations = hasPermission(user?.permissions, 'registrations.update');
+  const canCancelRegistrations = hasPermission(user?.permissions, 'registrations.cancel');
   const canReadRegistrations = hasPermission(user?.permissions, 'registrations.read');
   const canReadStats = hasPermission(user?.permissions, 'event.stats.read');
   const canManageForm = hasPermission(user?.permissions, 'event.form.manage');
   const canCreateManualRegistration = hasPermission(user?.permissions, 'registrations.manual_create');
   const { status: exportsEntitlementStatus, allowed: canAdvancedExports } = useFeatureEntitlement(eventId, 'ADVANCED_EXPORTS');
-  const showActions = canUpdateRegistrations;
+  const showActions = canUpdateRegistrations || canCancelRegistrations;
   
   const hasTicketType = useMemo(() => {
     return event?.registration_form_schema?.some?.(s => s?.fields?.some?.(f => f.key === 'ticket_type')) || false;
@@ -266,6 +269,22 @@ export default function EventDashboardPage() {
       toast.error(err.response?.data?.error?.message || 'Error al rechazar la inscripción');
     } finally {
       setIsRejecting(false);
+    }
+  };
+
+  const handleMarkRefunded = async () => {
+    if (!refundTarget) return;
+
+    try {
+      setIsMarkingRefunded(true);
+      await api.patch(`/api/events/${eventId}/registrations/${refundTarget.id}/cancel`);
+      toast.success('La entrada quedó marcada como reembolsada. No se envió dinero a ningún medio de pago.');
+      setRefundTarget(null);
+      await fetchData({ silent: true });
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'No pudimos marcar la entrada como reembolsada.'));
+    } finally {
+      setIsMarkingRefunded(false);
     }
   };
 
@@ -456,7 +475,7 @@ export default function EventDashboardPage() {
             
             {/* Status Tabs (Desktop) */}
             <div className="hidden md:flex bg-input-background p-1 rounded-lg border border-border overflow-x-auto">
-              {[['', 'Todos'], ...(stats && Number(stats.event_price) > 0 ? [['paid', 'Pagados'], ['pending', 'Pendientes'], ['failed', 'Fallidos'], ['manual_approved', 'Aprobados manuales']] : [])].map(([val, lbl]) => (
+              {[['', 'Todos'], ...(stats && Number(stats.event_price) > 0 ? [['paid', 'Pagados'], ['pending', 'Pendientes'], ['failed', 'Fallidos'], ['refunded', 'Reembolsadas'], ['manual_approved', 'Aprobados manuales']] : [])].map(([val, lbl]) => (
                 <button
                   key={val}
                   className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors duration-150 ${
@@ -616,7 +635,7 @@ export default function EventDashboardPage() {
                                   <Eye size={15} className="text-text-secondary" />
                                   <span className="hidden lg:inline text-[13px] font-semibold">Detalles</span>
                                 </Button>
-                                {reg.payment_status !== 'paid' && (
+                                {canUpdateRegistrations && reg.payment_status !== 'paid' && (
                                   <Button
                                     variant="primary"
                                     size="compact"
@@ -628,7 +647,7 @@ export default function EventDashboardPage() {
                                     <span className="hidden lg:inline text-[13px] font-semibold">Aprobar</span>
                                   </Button>
                                 )}
-                                {reg.payment_status === 'paid' && (
+                                {canUpdateRegistrations && reg.payment_status === 'paid' && (
                                   <Button
                                     variant="outline"
                                     size="compact"
@@ -650,9 +669,14 @@ export default function EventDashboardPage() {
                                   {user?.role === 'owner' && (
                                     <DropdownItem icon={<Mail size={16} />} onClick={() => setEditEmailTarget(reg)}>Editar Correo</DropdownItem>
                                   )}
-                                  {reg.payment_status !== 'failed' && (
+                                  {canUpdateRegistrations && reg.payment_status !== 'failed' && (
                                     <DropdownItem icon={<XCircle size={16} />} onClick={() => setRejectTarget(reg)}>
                                       <span className="text-danger">Rechazar</span>
+                                    </DropdownItem>
+                                  )}
+                                  {canCancelRegistrations && reg.payment_status === 'paid' && !reg.checked_in && (
+                                    <DropdownItem icon={<Undo2 size={16} />} onClick={() => setRefundTarget(reg)}>
+                                      Marcar como reembolsada
                                     </DropdownItem>
                                   )}
                                 </DropdownMenu>
@@ -712,6 +736,7 @@ export default function EventDashboardPage() {
                 <option value="paid">Pagados</option>
                 <option value="pending">Pendientes</option>
                 <option value="failed">Fallidos</option>
+                <option value="refunded">Reembolsadas</option>
                 <option value="manual_approved">Aprobados manuales</option>
               </select>
             </div>
@@ -771,6 +796,18 @@ export default function EventDashboardPage() {
             </div>
           </form>
         </Dialog>
+
+        {refundTarget && (
+          <ConfirmDialog
+            title="Marcar como reembolsada"
+            message={`Vas a registrar que la entrada de "${refundTarget.full_name}" fue reembolsada. Esto solo actualiza el estado interno: no envía dinero ni inicia un reembolso con Mercado Pago u otro medio de pago.`}
+            confirmLabel="Marcar como reembolsada"
+            confirmVariant="danger"
+            loading={isMarkingRefunded}
+            onConfirm={handleMarkRefunded}
+            onClose={() => setRefundTarget(null)}
+          />
+        )}
 
         <Dialog
           isOpen={!!editEmailTarget}

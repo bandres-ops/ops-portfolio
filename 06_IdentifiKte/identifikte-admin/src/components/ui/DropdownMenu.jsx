@@ -16,14 +16,14 @@ export const DropdownMenu = ({
       const rect = triggerRef.current.getBoundingClientRect();
       const dropdownWidth = 224; // w-56 is 224px
       
-      let left = rect.left + window.scrollX;
+      let left = rect.left;
       if (align === 'right') {
-        left = rect.right + window.scrollX - dropdownWidth;
+        left = rect.right - dropdownWidth;
       }
       
       setCoords({
-        left: Math.max(8, left), // Keep it somewhat on screen
-        top: rect.bottom + window.scrollY + 4
+        left: Math.min(Math.max(8, left), window.innerWidth - dropdownWidth - 8),
+        top: rect.bottom + 4
       });
     }
   }, [isOpen, align]);
@@ -61,7 +61,7 @@ export const DropdownMenu = ({
         <div 
           ref={dropdownRef}
           style={{ left: coords.left, top: coords.top }}
-          className="absolute z-[9999] w-56 rounded-xl border border-border shadow-premium bg-background focus:outline-none overflow-hidden transition-opacity duration-fast ease-entrance"
+          className="fixed z-[9999] w-56 rounded-xl border border-border shadow-premium bg-background focus:outline-none overflow-hidden transition-opacity duration-fast ease-entrance"
           role="menu"
           aria-orientation="vertical"
         >

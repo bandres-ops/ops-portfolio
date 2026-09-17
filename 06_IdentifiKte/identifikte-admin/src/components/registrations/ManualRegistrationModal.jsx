@@ -12,7 +12,7 @@ const initialForm = {
 };
 
 const complimentaryMethods = new Set(['complimentary', 'press', 'invitation']);
-const CORE_FIELD_KEYS = new Set(['full_name', 'email', 'phone', 'ticket_type', 'password']);
+const CORE_FIELD_KEYS = new Set(['full_name', 'email', 'phone', 'ticket_type', 'document_number', 'password']);
 const MANUAL_FIELD_TYPES = new Set(['text', 'textarea', 'select', 'checkbox', 'radio', 'date', 'number']);
 const complimentaryReasons = { complimentary: 'CORTESIA', press: 'PRENSA', invitation: 'INVITACION' };
 
@@ -84,6 +84,7 @@ export default function ManualRegistrationModal({ eventId, registrationFormSchem
             <Input label="Email" type="email" required value={form.email} onChange={(e) => update('email', e.target.value)} />
             <Input label="Teléfono" value={form.phone} onChange={(e) => update('phone', e.target.value)} />
             <Input label="Tipo de entrada" value={form.ticketType} onChange={(e) => update('ticketType', e.target.value)} />
+            <Input label="Documento / DNI" required value={form.additionalData.document_number || ''} onChange={(e) => updateAdditionalData('document_number', e.target.value)} />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm text-text-secondary">Tipo de emisión

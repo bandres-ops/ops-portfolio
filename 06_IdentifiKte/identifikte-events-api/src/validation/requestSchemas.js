@@ -442,6 +442,9 @@ const manualRegistrationBodySchema = z.object({
   if (value.classification === 'PAID_MANUAL' && (!['cash', 'bank_transfer', 'other'].includes(value.paymentMethod) || value.amount <= 0)) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['amount'], message: 'El pago manual requiere método válido y monto mayor a cero' });
   }
+  if (typeof value.additionalData?.document_number !== 'string' || value.additionalData.document_number.trim().length === 0) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['additionalData', 'document_number'], message: 'El Documento / DNI es obligatorio para una inscripción manual' });
+  }
 });
 
 const scannerBodySchema = z

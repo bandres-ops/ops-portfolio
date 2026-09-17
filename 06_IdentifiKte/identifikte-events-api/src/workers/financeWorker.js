@@ -10,6 +10,7 @@ const {
 const { getFinanceReport } = require('../controllers/financeController');
 const { buildFinanceExportBuffer } = require('../services/FinanceExportService');
 const StorageFactory = require('../services/storage/StorageFactory');
+const { recordWorkerPollSuccess } = require('../observability/workerHealth');
 const { CLASSIFICATIONS, createStoredFile } = require('../services/storedFileService');
 const { runWithGlobalContext } = require('../middleware/tenantContext');
 const { hasFeature } = require('../services/billing/featureEntitlementService');
@@ -120,6 +121,7 @@ const startFinanceWorker = async ({
     while (!stopping) {
       try {
         const processedCount = await pollOnce({ batchSize });
+        recordWorkerPollSuccess('finance');
 
         if (processedCount === 0) {
           await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));

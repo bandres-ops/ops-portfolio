@@ -1,21 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { enqueueLocation, removeLocation } from '../locationQueue';
+import { createLocationEnvelope, enqueueLocation, isValidLocationEnvelope, locationQueueKey } from '../locationQueue';
 
-const ping = { latitude: -34.6, longitude: -58.3, accuracy: 8, timestamp: '2026-08-24T20:00:00.000Z' };
+describe('scoped offline location queue', () => {
+  const identity = { organizationId: 'org-1', userId: 'staff-1', eventId: 'event-1' };
 
-describe('locationQueue', () => {
-  it('deduplicates the same location before retrying', () => {
-    const queue = enqueueLocation(enqueueLocation([], ping), { ...ping });
-    expect(queue).toHaveLength(1);
+  it('names queues by organization, user, and event', () => {
+    expect(locationQueueKey(identity)).toBe('identifikte:location:v1:org-1:staff-1:event-1');
+    expect(locationQueueKey({ ...identity, eventId: 'event-2' })).not.toBe(locationQueueKey(identity));
   });
 
-  it('removes only locations confirmed as sent', () => {
-    const next = { ...ping, timestamp: '2026-08-24T20:01:00.000Z' };
-    const queue = enqueueLocation(enqueueLocation([], ping), next);
-    expect(removeLocation(queue, ping)).toEqual([next]);
+  it('rejects expired or incomplete envelopes', () => {
+    const item = createLocationEnvelope({ ...identity, ping: { latitude: -34, longitude: -58, createdAt: Date.now() } });
+    expect(isValidLocationEnvelope(item)).toBe(true);
+    expect(isValidLocationEnvelope({ ...item, createdAt: Date.now() - (25 * 60 * 60 * 1000) })).toBe(false);
   });
 
-  it('keeps failed locations available for the next connectivity attempt', () => {
-    expect(removeLocation([ping], { ...ping, timestamp: 'other' })).toEqual([ping]);
+  it('deduplicates queued pings', () => {
+    const item = createLocationEnvelope({ ...identity, ping: { latitude: -34, longitude: -58, timestamp: 'now' } });
+    expect(enqueueLocation([item], item)).toHaveLength(1);
   });
 });

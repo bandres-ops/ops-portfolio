@@ -1,6 +1,7 @@
 const { logger } = require('../config/logger');
 const workflowService = require('../services/postEventReportWorkflowService');
 const deliveryService = require('../services/postEventReportDeliveryService');
+const { recordWorkerPollSuccess } = require('../observability/workerHealth');
 
 const DEFAULT_POLL_INTERVAL_MS = 60 * 1000;
 const DEFAULT_BATCH_SIZE = 10;
@@ -38,6 +39,7 @@ const startPostEventReportWorker = async ({
     while (!stopping) {
       try {
         await pollOnceFn({ workerId, batchSize });
+        recordWorkerPollSuccess('post-event-report');
       } catch (error) {
         logger.error({ err: error, workerId }, 'Post-event report worker poll failed');
       }

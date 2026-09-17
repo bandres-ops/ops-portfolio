@@ -24,10 +24,10 @@ const {
 
 const router = express.Router();
 
-const { tenantMiddleware } = require('../middleware/tenantContext');
+const { attendeePublicMiddleware } = require('../middleware/tenantContext');
 
 router.use(requireAttendeeAuth);
-router.use(tenantMiddleware);
+router.use(attendeePublicMiddleware);
 
 router.get('/me', getProfile);
 router.put('/me', validateRequest(attendeeUpdateProfileValidation), updateProfile);

@@ -3,6 +3,7 @@ const { logger } = require('../config/logger');
 const executionService = require('../services/connectorExecutionService');
 const credentialService = require('../services/connectorCredentialService');
 const adapterService = require('../services/connectorAdapterService');
+const { recordWorkerPollSuccess } = require('../observability/workerHealth');
 
 const DEFAULT_POLL_INTERVAL_MS = 5000;
 const DEFAULT_BATCH_SIZE = 10;
@@ -33,7 +34,7 @@ const startConnectorExecutionWorker = async ({ pollIntervalMs = DEFAULT_POLL_INT
   if (activeWorker) return activeWorker;
   let stopping = false; let timer; let resolveWait;
   const wait = () => new Promise((resolve) => { resolveWait = resolve; timer = setTimeout(() => { timer = null; resolveWait = null; resolve(); }, pollIntervalMs); });
-  const loop = async () => { while (!stopping) { try { const count = await pollOnceFn({ workerId, batchSize, leaseMs, adapter }); if (!count) await wait(); } catch (error) { logger.error({ err: error, workerId }, 'Connector execution worker poll failed'); await wait(); } } };
+  const loop = async () => { while (!stopping) { try { const count = await pollOnceFn({ workerId, batchSize, leaseMs, adapter }); recordWorkerPollSuccess('connector-execution'); if (!count) await wait(); } catch (error) { logger.error({ err: error, workerId }, 'Connector execution worker poll failed'); await wait(); } } };
   const done = loop().finally(() => { activeWorker = null; });
   const stop = async () => { stopping = true; if (timer) clearTimeout(timer); if (resolveWait) resolveWait(); await done; };
   activeWorker = { workerId, stop, done };

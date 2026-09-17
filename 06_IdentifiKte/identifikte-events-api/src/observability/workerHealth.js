@@ -15,6 +15,7 @@ const registerWorker = (name, { critical = false } = {}) => {
   current.status = 'running';
   current.startedAt = current.startedAt || new Date().toISOString();
   current.lastHeartbeatAt = new Date().toISOString();
+  current.lastSuccessfulPollAt = current.lastSuccessfulPollAt || null;
   workers.set(name, current);
 };
 
@@ -22,7 +23,15 @@ const heartbeatWorker = (name) => {
   const current = workers.get(name);
   if (!current || current.status === 'stopped') return;
   current.lastHeartbeatAt = new Date().toISOString();
+};
+
+const recordWorkerPollSuccess = (name, { backlog = null } = {}) => {
+  const current = workers.get(name);
+  if (!current || current.status === 'stopped') return;
   current.polls += 1;
+  current.lastSuccessfulPollAt = new Date().toISOString();
+  if (backlog !== null) current.backlog = Number(backlog);
+  if (current.status === 'degraded') current.status = 'running';
 };
 
 const recordWorkerFailure = (name, error) => {
@@ -41,8 +50,8 @@ const recordWorkerStopped = (name) => {
   current.stoppedAt = new Date().toISOString();
 };
 
-const snapshotWorkers = () => Array.from(workers.values()).map(({ name, critical, status, polls, failures, startedAt, lastHeartbeatAt, lastFailureAt, lastFailureCode, stoppedAt }) => ({
-  name, critical, status, polls, failures, startedAt, lastHeartbeatAt, lastFailureAt, lastFailureCode, stoppedAt,
+const snapshotWorkers = () => Array.from(workers.values()).map(({ name, critical, status, polls, failures, startedAt, lastHeartbeatAt, lastSuccessfulPollAt, backlog, lastFailureAt, lastFailureCode, stoppedAt }) => ({
+  name, critical, status, polls, failures, startedAt, lastHeartbeatAt, lastSuccessfulPollAt, backlog, lastFailureAt, lastFailureCode, stoppedAt,
 }));
 
 const getWorkerReadiness = (now = Date.now()) => {
@@ -52,14 +61,16 @@ const getWorkerReadiness = (now = Date.now()) => {
     ['stopped', 'degraded'].includes(worker.status)
     || (worker.status === 'starting' && (!worker.declaredAt || new Date(worker.declaredAt).getTime() + WORKER_STARTUP_GRACE_MS < now))
     || (worker.status === 'running' && (!worker.lastHeartbeatAt || new Date(worker.lastHeartbeatAt).getTime() < staleBefore))
+    || (worker.status === 'running' && worker.startedAt && new Date(worker.startedAt).getTime() + WORKER_STARTUP_GRACE_MS < now
+      && (!worker.lastSuccessfulPollAt || new Date(worker.lastSuccessfulPollAt).getTime() < staleBefore))
   ));
   return {
     ready: failed.length === 0,
-    critical: criticalWorkers.map(({ name, status, lastHeartbeatAt }) => ({ name, status, lastHeartbeatAt })),
-    failed: failed.map(({ name, status, lastHeartbeatAt }) => ({ name, status, lastHeartbeatAt })),
+    critical: criticalWorkers.map(({ name, status, lastHeartbeatAt, lastSuccessfulPollAt }) => ({ name, status, lastHeartbeatAt, lastSuccessfulPollAt })),
+    failed: failed.map(({ name, status, lastHeartbeatAt, lastSuccessfulPollAt }) => ({ name, status, lastHeartbeatAt, lastSuccessfulPollAt })),
   };
 };
 
 const resetWorkers = () => workers.clear();
 
-module.exports = { declareWorker, registerWorker, heartbeatWorker, recordWorkerFailure, recordWorkerStopped, snapshotWorkers, getWorkerReadiness, resetWorkers };
+module.exports = { declareWorker, registerWorker, heartbeatWorker, recordWorkerPollSuccess, recordWorkerFailure, recordWorkerStopped, snapshotWorkers, getWorkerReadiness, resetWorkers };

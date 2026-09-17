@@ -6,8 +6,8 @@ const db = require('../src/config/database');
 const { logger } = require('../src/config/logger');
 const {
   bootstrapInputSchema,
-  createFirstSaaS Owner,
-} = require('./saas_owner-bootstrap');
+  createFirstSaaSOwner,
+} = require('./saas-owner-bootstrap');
 
 const writeLine = (message = '') => {
   process.stdout.write(`${message}\n`);
@@ -84,7 +84,7 @@ const main = async () => {
     return;
   }
 
-  const user = await createFirstSaaS Owner(parsed.data);
+  const user = await createFirstSaaSOwner(parsed.data);
 
   writeLine();
   writeLine('SaaS Owner creado correctamente.');

@@ -7,6 +7,7 @@ const { hasFeature } = require('../services/billing/featureEntitlementService');
 const { scheduleCommunicationAutomations } = require('../services/automationCommunicationScheduler');
 const { getAction } = require('../services/automationRegistry');
 const { hasAdvancedTree } = require('../services/automationConditions');
+const { recordWorkerPollSuccess } = require('../observability/workerHealth');
 
 const DEFAULT_POLL_INTERVAL_MS = 5000;
 const DEFAULT_BATCH_SIZE = 10;
@@ -151,6 +152,7 @@ const startAutomationWorker = async ({ pollIntervalMs = DEFAULT_POLL_INTERVAL_MS
           await scheduleFn().catch((error) => logger.error({ err: error, workerId }, 'Automation communication scheduler failed'));
         }
         const count = await pollOnceFn({ workerId, batchSize, visibilityTimeoutMs, actionExecutor });
+        recordWorkerPollSuccess('automation');
         if (count === 0) await wait();
       } catch (error) {
         logger.error({ err: error, workerId }, 'Automation worker poll failed');

@@ -1,6 +1,7 @@
 require('dotenv').config();
 
 const { z } = require('zod');
+const { assertDistinctJwtSecrets } = require('./jwtSecrets');
 
 const ENVIRONMENTS = ['development', 'test', 'staging', 'production'];
 const DEFAULT_DEV_ALLOWED_ORIGINS = [
@@ -54,6 +55,14 @@ const requiredText = (label) =>
     (value) => (typeof value === 'string' ? value : ''),
     z.string().trim().min(1, `${label} es requerido`)
   );
+
+const strongSecret = (label) => requiredText(label).refine((value) => {
+  const environment = process.env.APP_ENV || process.env.NODE_ENV || 'development';
+  if (environment === 'development' || environment === 'test') return true;
+  const normalized = value.toLowerCase();
+  return value.length >= 32
+    && !['secret', 'changeme', 'change-me', 'password', 'jwt-secret', 'test-secret'].some((placeholder) => normalized.includes(placeholder));
+}, `${label} debe tener al menos 32 caracteres y no puede ser un valor predecible en staging/production`);
 
 const requiredAbsoluteUrl = (label) =>
   z.preprocess(
@@ -114,8 +123,8 @@ const envSchema = z.object({
   APP_ENV: z.enum(ENVIRONMENTS).optional(),
   PORT: portSchema,
   DATABASE_URL: requiredText('DATABASE_URL'),
-  JWT_SECRET: requiredText('JWT_SECRET'),
-  JWT_REFRESH_SECRET: requiredText('JWT_REFRESH_SECRET'),
+  JWT_SECRET: strongSecret('JWT_SECRET'),
+  JWT_REFRESH_SECRET: strongSecret('JWT_REFRESH_SECRET'),
   FRONTEND_URL: requiredText('FRONTEND_URL'),
   ADMIN_FRONTEND_URL: z.string().trim().optional(),
   MERCADOPAGO_ACCESS_TOKEN: requiredText('MERCADOPAGO_ACCESS_TOKEN'),
@@ -252,6 +261,15 @@ const isStaging = APP_ENV === 'staging';
 const isDevelopment = APP_ENV === 'development';
 const isTest = APP_ENV === 'test';
 const isDevelopmentLike = isDevelopment || isTest;
+
+if (!isDevelopmentLike) {
+  try {
+    assertDistinctJwtSecrets({ accessSecret: parsedEnv.JWT_SECRET, refreshSecret: parsedEnv.JWT_REFRESH_SECRET });
+  } catch (error) {
+    console.error(`[SECURITY] ${error.message}.`);
+    process.exit(1);
+  }
+}
 
 const isRedisEnabled = parsedEnv.USE_REDIS === 'true';
 

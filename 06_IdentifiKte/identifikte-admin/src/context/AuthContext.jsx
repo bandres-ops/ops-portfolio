@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, useMemo, useCallback, u
 import api, { beginLogout, refreshAuthSession } from '../services/api';
 import { clearAccessToken, setAccessToken } from '../services/authTokenStore';
 import { revokePushDevice, clearPushUser } from '../services/pushNotifications';
+import { clearLocationQueuesForUser } from '../utils/locationQueue';
 
 const AuthContext = createContext(null);
 
@@ -101,6 +102,7 @@ export function AuthProvider({ children }) {
     if (logoutPromiseRef.current) return logoutPromiseRef.current;
 
     logoutInProgressRef.current = true;
+    await clearLocationQueuesForUser({ organizationId: user?.organizationId, userId: user?.id }).catch(() => {});
     await revokePushDevice();
     beginLogout();
     setUser(null);

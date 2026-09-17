@@ -56,6 +56,12 @@ const runWithTenantContext = (context, fn) => {
   return tenantStore.run(context, fn);
 };
 
+// Attendee identity is global by design. This context is limited to
+// attendee-owned queries and must not be used by tenant/admin endpoints.
+const attendeePublicMiddleware = (req, res, next) => {
+  tenantStore.run({ scope: 'public', actor: { type: 'attendee', id: req.attendee?.id || null }, reason: 'attendee-owned-resource' }, () => next());
+};
+
 const runWithGlobalContext = ({ actor, reason } = {}, fn) => {
   if (!isAuthorizedGlobalActor(actor)) {
     throw createContextError('GLOBAL_CONTEXT_FORBIDDEN', 'Global database access requires an authorized actor');
@@ -75,6 +81,7 @@ const runWithGlobalContext = ({ actor, reason } = {}, fn) => {
 module.exports = {
   tenantStore,
   tenantMiddleware,
+  attendeePublicMiddleware,
   runWithTenantContext,
   runWithGlobalContext,
   isAuthorizedGlobalActor,

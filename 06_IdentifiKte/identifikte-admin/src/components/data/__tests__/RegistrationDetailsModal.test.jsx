@@ -31,4 +31,28 @@ describe('RegistrationDetailsModal', () => {
     )).not.toThrow();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
+
+  it('shows the explicit document projection without requiring additional_data', () => {
+    render(
+      <RegistrationDetailsModal
+        registration={{
+          id: 'registration-1',
+          full_name: 'Ana Pérez',
+          email: 'ana@example.com',
+          payment_status: 'paid',
+          payment_provider: 'mercadopago',
+          provider_payment_id: 'payment-1',
+          document_number: '12345678',
+          created_at: '2026-08-27T12:00:00.000Z',
+        }}
+        event={{ id: 'event-1', registration_form_schema: { sections: [] } }}
+        isOpen
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Documento / DNI')).toBeInTheDocument();
+    expect(screen.getByText('12345678')).toBeInTheDocument();
+    expect(screen.getByText('Mercado Pago')).toBeInTheDocument();
+  });
 });

@@ -282,6 +282,9 @@ const createVendor = async (req, res, next) => {
     if (!name || !email || !password) {
       throw new AppError('Todos los campos son obligatorios', 400);
     }
+    if (String(password).length < 8 || String(password).length > 128) {
+      throw new AppError('La contraseña debe tener entre 8 y 128 caracteres', 400, 'WEAK_PASSWORD');
+    }
 
     await client.query('BEGIN');
 
@@ -300,7 +303,14 @@ const createVendor = async (req, res, next) => {
         [email.toLowerCase(), hash, name, 'staff', orgId]
       )).rows[0];
     } else {
-      await client.query('UPDATE users SET password_hash = $1, full_name = COALESCE(full_name, $2) WHERE id = $3', [hash, name, user.id]);
+      const existingUser = (await client.query(
+        `SELECT organization_id, role, status FROM users WHERE id = $1 FOR UPDATE`,
+        [user.id]
+      )).rows[0];
+      if (!existingUser || String(existingUser.organization_id) !== String(orgId) || existingUser.role !== 'staff' || existingUser.status !== 'active') {
+        throw new AppError('El usuario existente no puede asociarse como comercio en este evento', 409, 'USER_ASSOCIATION_NOT_ALLOWED');
+      }
+      // Existing credentials, MFA state, role, email and token version remain immutable.
     }
 
     // Add to staff with kiosk role + scanner access

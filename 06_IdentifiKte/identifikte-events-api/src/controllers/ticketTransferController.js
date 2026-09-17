@@ -2,10 +2,10 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../config/database');
-const AttendeeRepository = require('../repositories/AttendeeRepository');
+const { requireAttendeeContext } = require('../auth/identityContext');
 const { logger } = require('../config/logger');
 const { AppError } = require('../middleware/errorHandler');
-const { JWT_SECRET, FRONTEND_URL } = require('../config/env');
+const { JWT_SECRET } = require('../config/env');
 const { enqueueEmailJob, EMAIL_JOB_TYPES } = require('../services/emailJobQueue');
 const { normalizeEmail, toOwnership, isCurrentHolder } = require('../services/registrationOwnershipService');
 const { rotateRegistrationQrCode } = require('../services/registrationQrCode');
@@ -23,7 +23,7 @@ const TRANSFER_TOKEN_EXPIRY = '48h';
  */
 const initiateTransfer = async (req, res, next) => {
   try {
-    const attendeeId = req.user.id;
+    const attendeeId = requireAttendeeContext(req).id;
     const { ticket_id, to_email } = req.body;
 
     if (!ticket_id || !to_email) {
@@ -366,7 +366,7 @@ const acceptTransfer = async (req, res, next) => {
  */
 const cancelTransfer = async (req, res, next) => {
   try {
-    const attendeeId = req.user.id;
+    const attendeeId = requireAttendeeContext(req).id;
     const { ticket_id } = req.body;
 
     if (!ticket_id) {

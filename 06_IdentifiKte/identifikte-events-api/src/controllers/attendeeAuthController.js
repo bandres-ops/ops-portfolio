@@ -1,8 +1,9 @@
 const bcrypt = require('bcryptjs');
 const db = require('../config/database');
-const AttendeeRepository = require('../repositories/AttendeeRepository');
 const { AppError } = require('../middleware/errorHandler');
 const { logger } = require('../config/logger');
+const { tenantStore } = require('../middleware/tenantContext');
+const { requireAttendeeContext } = require('../auth/identityContext');
 const { attendeeRefreshCookieOptions } = require('../config/refreshCookieOptions');
 const {
   loginSession,
@@ -13,7 +14,6 @@ const {
   REFRESH_TOKEN_TTL_SECONDS,
 } = require('../services/attendeeRefreshSessionStore');
 
-const BCRYPT_ROUNDS = 12;
 const REFRESH_COOKIE_NAME = 'identifikte_attendee_refresh_token';
 
 
@@ -54,7 +54,7 @@ const login = async (req, res, next) => {
       throw new AppError('Email y contraseña son requeridos', 400, 'MISSING_FIELDS');
     }
 
-    const result = await db.query(
+    const result = await db.withPublicQuery(
       `SELECT * FROM attendees WHERE email = $1 LIMIT 1`,
       [email.toLowerCase().trim()]
     );
@@ -111,7 +111,7 @@ const refresh = async (req, res, next) => {
       throw new AppError('Refresh token invalido o expirado', 401, 'INVALID_REFRESH_TOKEN');
     }
 
-    const result = await db.query(
+    const result = await db.withPublicQuery(
       `SELECT * FROM attendees WHERE id = $1 LIMIT 1`,
       [decoded.id]
     );
@@ -170,8 +170,8 @@ const logout = async (req, res, next) => {
 
 const getSessions = async (req, res, next) => {
   try {
-    const attendeeId = req.user.id;
-    const result = await db.query(
+    const attendeeId = requireAttendeeContext(req).id;
+    const result = await db.withPublicQuery(
       `SELECT id, created_ip, created_user_agent, last_used_at, last_ip, last_user_agent, expires_at, created_at, family_id
        FROM attendee_refresh_sessions
        WHERE attendee_id = $1 AND revoked_at IS NULL AND expires_at > NOW()
@@ -179,7 +179,7 @@ const getSessions = async (req, res, next) => {
       [attendeeId]
     );
 
-    const currentSessionFamily = req.user.familyId;
+    const currentSessionFamily = requireAttendeeContext(req).familyId;
 
     res.json({
       success: true,
@@ -197,7 +197,7 @@ const getSessions = async (req, res, next) => {
 
 const revokeSession = async (req, res, next) => {
   try {
-    const attendeeId = req.user.id;
+    const attendeeId = requireAttendeeContext(req).id;
     const { familyId } = req.params;
     
     if (!familyId) {
@@ -218,11 +218,11 @@ const revokeSession = async (req, res, next) => {
 
 const revokeAllSessions = async (req, res, next) => {
   try {
-    const attendeeId = req.user.id;
+    const attendeeId = requireAttendeeContext(req).id;
     await revokeAllSessionsForAttendee(db.pool, attendeeId, 'manual_revocation');
     
     // Also bump token_version so active accessTokens die immediately
-    await db.query(
+    await db.withPublicQuery(
       `UPDATE attendees SET token_version = token_version + 1 WHERE id = $1`,
       [attendeeId]
     );
@@ -243,7 +243,7 @@ const requestMagicLink = async (req, res, next) => {
     res.json({ success: true, message: 'Si el correo existe, recibirás un enlace mágico' });
 
     // Background processing
-    (async () => {
+    (async () => tenantStore.run({ scope: 'public' }, async () => {
       const client = await db.pool.connect();
       try {
         const result = await client.query(
@@ -270,19 +270,20 @@ const requestMagicLink = async (req, res, next) => {
           await sendMagicLinkEmail(attendee, token, { queueJob: true, client, correlationId: req.correlationId });
         }
       } catch (err) {
-        logger.error({ err, email }, 'Error background processing magic link request');
+        logger.error({ err }, 'Error background processing magic link request');
       } finally {
         client.release();
       }
-    })();
+    }))();
   } catch (err) {
     next(err);
   }
 };
 
 const magicLogin = async (req, res, next) => {
-  const client = await db.pool.connect();
-  try {
+  return tenantStore.run({ scope: 'public' }, async () => {
+    const client = await db.pool.connect();
+    try {
     const { token } = req.body;
     
     if (!token) {
@@ -360,7 +361,8 @@ const magicLogin = async (req, res, next) => {
     }
   } catch (err) {
     next(err);
-  }
+    }
+  });
 };
 
 module.exports = {

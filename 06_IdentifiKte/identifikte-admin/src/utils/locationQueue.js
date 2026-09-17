@@ -1,4 +1,35 @@
+import { Preferences } from '@capacitor/preferences';
+
 const MAX_QUEUED_LOCATIONS = 500;
+export const LOCATION_QUEUE_TTL_MS = 24 * 60 * 60 * 1000;
+export const locationQueueKey = ({ organizationId, userId, eventId } = {}) => {
+  const parts = [organizationId, userId, eventId].map((value) => String(value || '').replace(/[^a-zA-Z0-9_-]/g, ''));
+  return parts.every(Boolean) ? `identifikte:location:v1:${parts.join(':')}` : null;
+};
+
+export const createLocationEnvelope = ({ organizationId, userId, eventId, ping, createdAt = Date.now() } = {}) => ({
+  version: 1,
+  organizationId: String(organizationId),
+  userId: String(userId),
+  eventId: String(eventId),
+  createdAt,
+  ...ping,
+});
+
+export const isValidLocationEnvelope = (item, now = Date.now()) => Boolean(
+  item?.version === 1 && item.organizationId && item.userId && item.eventId
+  && Number.isFinite(Number(item.latitude)) && Number.isFinite(Number(item.longitude))
+  && now - Number(item.createdAt) <= LOCATION_QUEUE_TTL_MS
+);
+
+export const clearLocationQueuesForUser = async ({ organizationId, userId } = {}) => {
+  if (!organizationId || !userId) return;
+  const cleanOrg = String(organizationId).replace(/[^a-zA-Z0-9_-]/g, '');
+  const cleanUser = String(userId).replace(/[^a-zA-Z0-9_-]/g, '');
+  const prefix = `identifikte:location:v1:${cleanOrg}:${cleanUser}:`;
+  const { keys = [] } = await Preferences.keys();
+  await Promise.all(keys.filter((key) => key.startsWith(prefix)).map((key) => Preferences.remove({ key })));
+};
 
 export const locationKey = (ping = {}) => [
   ping.timestamp || '',

@@ -40,6 +40,7 @@ const wrapClient = (client) => {
   }
 
   const originalQuery = client.query.bind(client);
+  client.__originalQuery = originalQuery;
 
   client.query = async (...args) => {
     const text = typeof args[0] === 'string' ? args[0] : args[0]?.text;
@@ -71,16 +72,24 @@ const withTransaction = async (callback) => {
     throw createDatabaseError('TENANT_CONTEXT_REQUIRED', 'Database transaction requires an explicit tenant, public, or global context');
   }
   const client = await connect();
+  let clientDestroyed = false;
   try {
     await client.query('BEGIN');
     const result = await callback(client);
     await client.query('COMMIT');
     return result;
   } catch (err) {
-    await client.query('ROLLBACK');
+    try {
+      await client.__originalQuery('ROLLBACK');
+    } catch (rollbackError) {
+      logger.error({ err: rollbackError }, 'Failed to rollback database transaction; destroying client');
+      client.release(rollbackError);
+      clientDestroyed = true;
+      throw err;
+    }
     throw err;
   } finally {
-    client.release();
+    if (!clientDestroyed) client.release();
   }
 };
 
@@ -109,6 +118,7 @@ const withGlobalQuery = ({ actor, reason } = {}, text, params) => (
 );
 
 const withPublicTransaction = (callback) => tenantStore.run({ scope: 'public' }, () => withTransaction(callback));
+const withPublicQuery = (text, params) => withPublicTransaction((client) => client.query(text, params));
 
 const contextAwarePool = {
   connect,
@@ -128,4 +138,5 @@ module.exports = {
   withGlobalTransaction,
   withGlobalQuery,
   withPublicTransaction,
+  withPublicQuery,
 };

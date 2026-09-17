@@ -8,9 +8,10 @@
   "theme_color": "#121212",
   "icons": [
     {
-      "src": "/identifikte-favicon.svg",
+      "src": "/identifikte-favicon-512.png",
       "sizes": "192x192",
-      "type": "image/svg+xml"
+      "type": "image/png",
+      "purpose": "any maskable"
     },
     {
       "src": "/identifikte-favicon-512.png",

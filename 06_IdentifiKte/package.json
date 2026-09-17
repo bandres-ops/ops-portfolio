@@ -1,6 +1,10 @@
 {
   "name": "identifikte",
   "private": true,
+  "engines": {
+    "node": ">=22.12.0 <23",
+    "npm": ">=10"
+  },
   "scripts": {
     "dev": "concurrently \"npm run dev:api\" \"npm run dev:admin\" \"npm run dev:staff\" \"npm run dev:attendee\" \"npm run dev:email\"",
     "dev:api": "cd identifikte-events-api && npm run dev",

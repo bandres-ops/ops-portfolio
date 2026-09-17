@@ -1,6 +1,10 @@
 const { RedisStore } = require('rate-limit-redis');
 const { redisClient, USE_REDIS, connectRedis } = require('../config/redis');
 const rateLimit = require('express-rate-limit');
+const crypto = require('node:crypto');
+
+const requestIpKey = (req) => rateLimit.ipKeyGenerator(req.ip || req.socket?.remoteAddress || 'unknown');
+const opaqueIdentityKey = (value) => crypto.createHash('sha256').update(String(value)).digest('hex');
 
 const rateLimitHandler = (message, code = 'RATE_LIMIT_EXCEEDED') => (req, res, next, options) => {
   const retryAfter = options?.resetTime
@@ -55,16 +59,16 @@ const createIdentityLimiter = ({ windowMs, limit, message, prefix = 'rl:id:', id
     keyGenerator: (req, res) => {
       let identity = identityExtractor(req);
       if (identity) {
-        return `identity:${String(identity).trim().toLowerCase()}`;
+        return `identity:${opaqueIdentityKey(String(identity).trim().toLowerCase())}`;
       }
-      return rateLimit.ipKeyGenerator(req, res);
+      return requestIpKey(req);
     }
   });
 };
 
 const apiRateLimiter = createLimiter({
   windowMs: 60 * 1000,
-  limit: 100,
+  limit: 1200,
   message: 'Too many API requests. Please try again in a minute.',
   prefix: 'rl:api:',
 });
@@ -111,7 +115,8 @@ const passwordResetConfIdentityRateLimiter = createIdentityLimiter({
   limit: 10,
   message: 'Demasiados intentos con este token. Por favor, solicitá un nuevo enlace.',
   prefix: 'rl:pw_conf:id:',
-  identityExtractor: (req) => req.body?.token
+  // A reset token is a secret, not an identity. Use the IP bucket here.
+  identityExtractor: () => null
 });
 
 // Protects MercadoPago checkout creation against logical abuse (spam registrations).
@@ -142,7 +147,7 @@ const attendeeAuthIdentityRateLimiter = createIdentityLimiter({
   limit: 10,
   message: 'Demasiados intentos para esta cuenta. Por favor, intentá de nuevo en unos minutos.',
   prefix: 'rl:att_auth:id:',
-  identityExtractor: (req) => req.body?.email || req.body?.token
+  identityExtractor: (req) => req.body?.email
 });
 
 // Protects MercadoPago webhook from DoS attacks
@@ -168,7 +173,7 @@ const adminApiRateLimiter = (() => {
     keyGenerator: (req, res) => {
       // Use authenticated user ID to avoid blocking staff sharing a single IP (event venue)
       if (req.user?.id) return `user:${req.user.id}`;
-      return rateLimit.ipKeyGenerator(req, res);
+      return requestIpKey(req);
     },
     handler: rateLimitHandler('Too many requests. Please slow down.'),
   };
@@ -201,7 +206,7 @@ const publicApiInvalidAuthRateLimiter = createLimiter({
 const publicApiKeyRateLimiter = createLimiter({
   windowMs: 60 * 1000,
   limit: envLimit('PUBLIC_API_REQUESTS_PER_KEY_PER_MINUTE', 300),
-  keyGenerator: (req, res) => `api-key:${req.auth?.apiKeyId || rateLimit.ipKeyGenerator(req, res)}`,
+  keyGenerator: (req) => `api-key:${req.auth?.apiKeyId || requestIpKey(req)}`,
   prefix: 'rl:public-api:key:',
   message: 'Límite de solicitudes de esta API key alcanzado. Intentá nuevamente más tarde.',
   errorCode: 'rate_limited',
@@ -210,7 +215,7 @@ const publicApiKeyRateLimiter = createLimiter({
 const publicApiOrganizationRateLimiter = createLimiter({
   windowMs: 60 * 1000,
   limit: envLimit('PUBLIC_API_REQUESTS_PER_ORG_PER_MINUTE', 1000),
-  keyGenerator: (req, res) => `organization:${req.auth?.organizationId || rateLimit.ipKeyGenerator(req, res)}`,
+  keyGenerator: (req) => `organization:${req.auth?.organizationId || requestIpKey(req)}`,
   prefix: 'rl:public-api:organization:',
   message: 'Límite de solicitudes de la organización alcanzado. Intentá nuevamente más tarde.',
   errorCode: 'rate_limited',
@@ -219,7 +224,7 @@ const publicApiOrganizationRateLimiter = createLimiter({
 const integrationRequestRateLimiter = createLimiter({
   windowMs: 60 * 1000,
   limit: envLimit('INTEGRATION_REQUESTS_PER_USER_PER_MINUTE', 5),
-  keyGenerator: (req, res) => `user:${req.user?.id || rateLimit.ipKeyGenerator(req, res)}`,
+  keyGenerator: (req) => `user:${req.user?.id || requestIpKey(req)}`,
   prefix: 'rl:integration-request:',
   message: 'Demasiadas solicitudes de integración. Intentá nuevamente más tarde.',
 });

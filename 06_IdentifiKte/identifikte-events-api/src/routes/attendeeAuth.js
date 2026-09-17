@@ -22,10 +22,10 @@ router.post('/magic-login', attendeeAuthRateLimiter, attendeeAuthIdentityRateLim
 router.post('/refresh', attendeeAuthRateLimiter, refresh);
 router.post('/logout', attendeeAuthRateLimiter, logout);
 
-const { tenantMiddleware } = require('../middleware/tenantContext');
+const { attendeePublicMiddleware } = require('../middleware/tenantContext');
 
-router.get('/sessions', requireAttendeeAuth, tenantMiddleware, getSessions);
-router.delete('/sessions/all', requireAttendeeAuth, tenantMiddleware, revokeAllSessions);
-router.delete('/sessions/:familyId', requireAttendeeAuth, tenantMiddleware, revokeSession);
+router.get('/sessions', requireAttendeeAuth, attendeePublicMiddleware, getSessions);
+router.delete('/sessions/all', requireAttendeeAuth, attendeePublicMiddleware, revokeAllSessions);
+router.delete('/sessions/:familyId', requireAttendeeAuth, attendeePublicMiddleware, revokeSession);
 
 module.exports = router;

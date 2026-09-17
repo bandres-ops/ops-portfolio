@@ -2,7 +2,7 @@ const BaseRepository = require('./BaseRepository');
 const { paidRegistration, soldTicket } = require('../services/metricsDefinitions');
 
 class RegistrationRepository extends BaseRepository {
-  async findRegistrationsWithFilters(eventId, filters = {}, pagination = {}, isStaffScope = false) {
+  async findRegistrationsWithFilters(eventId, filters = {}, pagination = {}, _isStaffScope = false) {
     const { status, search, sortColumn } = filters;
     const { safeLimit = 50, offset = 0 } = pagination;
 
@@ -20,14 +20,15 @@ class RegistrationRepository extends BaseRepository {
     }
 
     if (search) {
-      conditions.push(`(
-        r.full_name ILIKE $${idx}
-        OR r.email ILIKE $${idx}
-        OR r.phone ILIKE $${idx}
-        OR r.ticket_type ILIKE $${idx}
-        OR r.qr_code ILIKE $${idx}
-        OR r.additional_data::text ILIKE $${idx}
-      )`);
+      const searchableColumns = [
+        'r.full_name',
+        'r.email',
+        'r.phone',
+        'r.ticket_type',
+        'r.qr_code',
+      ];
+
+      conditions.push(`(${searchableColumns.map((column) => `${column} ILIKE $${idx}`).join(' OR ')})`);
       params.push(`%${search}%`);
       idx++;
     }
@@ -37,11 +38,17 @@ class RegistrationRepository extends BaseRepository {
     const countResult = await this.query(`SELECT COUNT(*) FROM registrations r ${where}`, params);
     const totalCount = parseInt(countResult.rows[0].count, 10);
 
-    const selectColumns = isStaffScope
-      ? `r.id, r.event_id, r.full_name, r.email, r.phone, r.ticket_type, r.ticket_price,
-         r.payment_status, r.checked_in, r.checked_in_at, r.paid_at, r.created_at, r.updated_at,
-         r.additional_data, r.approved_by, r.approved_at, u.full_name AS approved_by_name, u.email AS approved_by_email, r.qr_code AS "qrCodeValue"`
-      : `r.*, u.full_name AS approved_by_name, u.email AS approved_by_email, r.qr_code AS "qrCodeValue"`;
+    const selectColumns = `r.id, r.event_id, r.full_name, r.email, r.phone, r.ticket_type, r.ticket_price,
+      r.payment_status, r.checked_in, r.checked_in_at, r.paid_at, r.created_at, r.updated_at,
+      r.approved_by, r.approved_at, r.payment_id, r.payment_provider, r.registration_source,
+      r.manual_reason, r.holder_profile_status, r.notes,
+      COALESCE(
+        r.additional_data->>'document_number',
+        r.additional_data->>'dni',
+        r.additional_data->>'documento',
+        r.additional_data->>'document'
+      ) AS document_number,
+      u.full_name AS approved_by_name, u.email AS approved_by_email, r.qr_code AS "qrCodeValue"`;
 
     const result = await this.query(
       `SELECT ${selectColumns}

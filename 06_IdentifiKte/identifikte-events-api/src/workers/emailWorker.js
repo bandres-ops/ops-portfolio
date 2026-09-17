@@ -10,6 +10,7 @@ const {
   markEmailJobSent,
 } = require('../services/emailJobQueue');
 const { sendPasswordResetEmail } = require('../services/passwordResetEmail');
+const { recordWorkerPollSuccess } = require('../observability/workerHealth');
 const { sendRegistrationQrEmail } = require('../services/registrationEmail');
 const { sendAdminWelcomeEmail } = require('../services/adminWelcomeEmail');
 const { sendPendingPaymentEmail } = require('../services/pendingPaymentEmail');
@@ -201,6 +202,7 @@ const startEmailWorker = async ({
           { actor: { type: 'worker', name: 'email-worker' }, reason: 'process-email-queue' },
           () => pollOnceFn({ workerId, batchSize, visibilityTimeoutMs })
         );
+        recordWorkerPollSuccess('email');
 
         if (processedCount === 0) {
           await waitForNextPoll();

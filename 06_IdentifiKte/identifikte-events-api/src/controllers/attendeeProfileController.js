@@ -1,12 +1,12 @@
 const bcrypt = require('bcryptjs');
 const db = require('../config/database');
-const AttendeeRepository = require('../repositories/AttendeeRepository');
 const { AppError } = require('../middleware/errorHandler');
+const { requireAttendeeContext } = require('../auth/identityContext');
 const { queuePasswordChangedEmail } = require('../services/passwordChangedEmail');
 
 const getProfile = async (req, res, next) => {
   try {
-    const attendeeId = req.user.id;
+    const attendeeId = requireAttendeeContext(req).id;
     const result = await db.query(
       `SELECT id, email, full_name, settings, created_at FROM attendees WHERE id = $1 LIMIT 1`,
       [attendeeId]
@@ -34,7 +34,7 @@ const getProfile = async (req, res, next) => {
 
 const updateProfile = async (req, res, next) => {
   try {
-    const attendeeId = req.user.id;
+    const attendeeId = requireAttendeeContext(req).id;
     const { fullName } = req.body;
 
     if (!fullName) {
@@ -62,7 +62,7 @@ const updateProfile = async (req, res, next) => {
 
 const updatePassword = async (req, res, next) => {
   try {
-    const attendeeId = req.user.id;
+    const attendeeId = requireAttendeeContext(req).id;
     const { currentPassword, newPassword } = req.body;
 
     if (!currentPassword || !newPassword) {
@@ -101,7 +101,7 @@ const updatePassword = async (req, res, next) => {
 
 const updatePreferences = async (req, res, next) => {
   try {
-    const attendeeId = req.user.id;
+    const attendeeId = requireAttendeeContext(req).id;
     const { settings } = req.body;
 
     if (!settings || typeof settings !== 'object') {
@@ -126,7 +126,7 @@ const updatePreferences = async (req, res, next) => {
 
 const getHistory = async (req, res, next) => {
   try {
-    const attendeeId = req.user.id;
+    const attendeeId = requireAttendeeContext(req).id;
     
     // First get the attendee email
     const attendeeResult = await db.query(`SELECT email FROM attendees WHERE id = $1 LIMIT 1`, [attendeeId]);
@@ -183,7 +183,7 @@ const getHistory = async (req, res, next) => {
 
 const deleteAccount = async (req, res, next) => {
   try {
-    const attendeeId = req.user.id;
+    const attendeeId = requireAttendeeContext(req).id;
     
     // Anonymize the attendee to keep purchase history intact
     // We update email to a deleted UUID format, and clear the full_name and password
@@ -209,7 +209,7 @@ const deleteAccount = async (req, res, next) => {
 
 const exportData = async (req, res, next) => {
   try {
-    const attendeeId = req.user.id;
+    const attendeeId = requireAttendeeContext(req).id;
     
     const attendeeResult = await db.query(`SELECT * FROM attendees WHERE id = $1 LIMIT 1`, [attendeeId]);
     const attendee = attendeeResult.rows[0];

@@ -206,12 +206,12 @@ router.get(
 );
 router.post('/:eventId/registrations/:regId/mark-paid', requirePermission(PERMISSIONS.REGISTRATIONS_MARK_PAID), validateRequest(markPaidValidation), auditAction({ action: 'mark_paid', entity: 'registration' }), markPaid);
 router.post('/:eventId/registrations/:regId/resend-qr', requirePermission(PERMISSIONS.REGISTRATIONS_MARK_PAID), validateRequest(resendRegistrationQrValidation), resendRegistrationQr);
-router.post('/:eventId/scanner/:regId/audit-medical', requireStaffAccess, auditAction({ action: 'reveal_medical_info', entity: 'registration', getEntityId: (req) => req.params.regId }), auditMedicalReveal);
+router.post('/:eventId/scanner/:regId/audit-medical', requirePermission(PERMISSIONS.MEDICAL_DATA_READ), auditAction({ action: 'reveal_medical_info', entity: 'registration', getEntityId: (req) => req.params.regId }), auditMedicalReveal);
 router.post('/:eventId/scanner/scan', requireStaffAccess, requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(scanRegistrationValidation), auditAction({ action: 'checkin_qr', entity: 'registration' }), scanRegistration);
 
 // Cashless (Admin & Scanner)
 router.get('/:eventId/cashless/vendors', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), checkPlanFeature('OPERATION_GROUPS'), getVendors);
-router.post('/:eventId/cashless/vendors', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), checkPlanFeature('OPERATION_GROUPS'), createVendor);
+router.post('/:eventId/cashless/vendors', requireRole('owner', 'admin'), checkPlanFeature('OPERATION_GROUPS'), createVendor);
 router.delete('/:eventId/cashless/vendors/:vendorId', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), checkPlanFeature('OPERATION_GROUPS'), deleteVendor);
 router.get('/:eventId/scanner/cashless/profile', requireStaffAccess, checkPlanFeature('OPERATION_GROUPS'), getVendorProfile);
 router.post('/:eventId/scanner/cashless/charge', requireStaffAccess, checkPlanFeature('OPERATION_GROUPS'), chargeWallet);

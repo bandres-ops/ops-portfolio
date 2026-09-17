@@ -397,21 +397,20 @@ const verifyMfaRecovery = async (req, res, next) => {
         throw new AppError('MFA no está habilitado para este usuario', 400, 'MFA_NOT_ENABLED');
       }
 
-      // Check recovery codes
+      // Consume the recovery code atomically. This prevents two concurrent
+      // requests from both authenticating with the same one-time code.
       const hashedCode = crypto.createHash('sha256').update(recoveryCode.trim()).digest('hex');
       const result = await db.query(
-        `SELECT id FROM user_mfa_recovery_codes WHERE user_id = $1 AND code_hash = $2 AND used = FALSE LIMIT 1`,
+        `UPDATE user_mfa_recovery_codes
+         SET used = TRUE
+         WHERE user_id = $1 AND code_hash = $2 AND used = FALSE
+         RETURNING id`,
         [user.id, hashedCode]
       );
 
       if (result.rows.length === 0) {
         throw new AppError('Código de recuperación inválido o ya utilizado', 401, 'INVALID_RECOVERY_CODE');
       }
-
-      const codeId = result.rows[0].id;
-      
-      // Mark as used
-      await db.query(`UPDATE user_mfa_recovery_codes SET used = TRUE WHERE id = $1`, [codeId]);
 
       // Update last login
       await db.query(`UPDATE users SET last_login = NOW() WHERE id = $1`, [user.id]);

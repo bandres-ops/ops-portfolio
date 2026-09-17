@@ -9,6 +9,9 @@ RUN apk add --no-cache python3 make g++
 COPY package.json package-lock.json ./
 RUN npm ci
 
+# Keep build tooling out of the runtime image while retaining native production modules.
+RUN npm prune --omit=dev
+
 COPY . .
 
 # Stage 2: Production Image

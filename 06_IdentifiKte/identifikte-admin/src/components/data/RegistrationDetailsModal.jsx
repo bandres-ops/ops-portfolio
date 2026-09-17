@@ -351,14 +351,13 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
                   <div className={`px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase border ${payStatusColor}`}>
                     {payStatusLabel}
                   </div>
+                  <span className="text-xs text-text-secondary">{sourceLabel}</span>
                 </div>
               </div>
             </div>
 
-            <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-text-secondary">
-              <span className="font-semibold uppercase tracking-wider">Origen</span>
-              <span className="rounded-md bg-input-background px-2 py-1">{sourceLabel}</span>
-              {qrInvalid && <span className="rounded-md bg-semantic-error/10 px-2 py-1 font-semibold text-danger">QR invalidado</span>}
+            <div className="flex items-center pt-1">
+              {qrInvalid && <span className="rounded-md bg-semantic-error/10 px-2 py-1 text-xs font-semibold text-danger">QR invalidado</span>}
             </div>
             <button 
               onClick={onClose}
@@ -418,6 +417,14 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
                     <div className="col-span-1 sm:col-span-2">
                       <div className="text-[10px] text-text-secondary font-bold uppercase tracking-wider mb-1">Nombre Completo</div>
                       <div className="text-text-primary text-sm font-medium">{registration.full_name}</div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-text-secondary font-bold uppercase tracking-wider mb-1">Documento / DNI</div>
+                      <div className="text-text-primary text-sm font-medium">
+                        {registration.document_number
+                          ? (isHighLevelAdmin ? registration.document_number : maskDNI(registration.document_number))
+                          : 'No especificado'}
+                      </div>
                     </div>
                     {categories.IDENTIDAD_Y_REGISTRO.map(item => (
                       <div key={item.key} className={String(item.value).length > 30 ? 'col-span-1 sm:col-span-2' : ''}>

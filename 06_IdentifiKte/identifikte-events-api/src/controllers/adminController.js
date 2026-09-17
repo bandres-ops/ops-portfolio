@@ -7,6 +7,12 @@ const { ensureRegistrationQrCode } = require('../services/registrationQrCode');
 const { queueRegistrationQrEmail } = require('../services/registrationEmail');
 const { verifyQrPayload } = require('../services/qrCrypto');
 const {
+  toAdminRegistrationDTO,
+  toStaffRegistrationDTO,
+  toScannerRegistrationDTO,
+  toSensitiveMedicalDTO,
+} = require('../dtos/registrationDto');
+const {
   paidRegistration,
   soldTicket,
   grossTicketValue,
@@ -17,7 +23,6 @@ const {
 const {
   recordManualPaymentApproval,
   recordCancellation,
-  recordProviderPaymentEvent,
 } = require('../services/financialLedgerService');
 const { createManualRegistration } = require('../services/manualRegistrationService');
 const { assertManualOperationsAllowed } = require('../services/emergencyControlService');
@@ -133,7 +138,7 @@ const getRegistrations = async (req, res, next) => {
     res.json({
       success: true,
       data: {
-        registrations,
+        registrations: isStaffScope ? registrations.map(toStaffRegistrationDTO) : registrations.map(toAdminRegistrationDTO),
         pagination: {
           page: safePage,
           limit: safeLimit,
@@ -426,7 +431,7 @@ const scanRegistration = async (req, res, next) => {
         AND qr_code = $3
         AND payment_status = 'paid'
         AND checked_in = FALSE
-      RETURNING id, full_name, email, ticket_type, ticket_price, payment_status, checked_in, checked_in_at, additional_data
+      RETURNING id, full_name, email, ticket_type, ticket_price, payment_status, checked_in, checked_in_at
     `;
 
     const registration = await db.withTransaction(async (client) => {
@@ -460,17 +465,7 @@ const scanRegistration = async (req, res, next) => {
           message: 'Ingreso validado correctamente',
           code: normalizedCode,
           checkedInAt: registration.checked_in_at,
-          registration: {
-            id: registration.id,
-            full_name: registration.full_name,
-            email: registration.email,
-            ticket_type: registration.ticket_type,
-            ticket_price: registration.ticket_price,
-            payment_status: registration.payment_status,
-            checked_in: true,
-            checked_in_at: registration.checked_in_at,
-            additional_data: registration.additional_data,
-          },
+          registration: toScannerRegistrationDTO(registration),
           event: {
             id: eventRow.id,
             name: eventRow.name,
@@ -489,7 +484,7 @@ const scanRegistration = async (req, res, next) => {
     }
 
     // 2. Si no se actualizó, averiguamos por qué (Fallbacks lentos pero poco frecuentes)
-      const getQuery = `SELECT id, full_name, email, ticket_type, ticket_price, payment_status, checked_in, checked_in_at, additional_data, qr_code FROM registrations WHERE event_id = $1 AND id = $2`;
+      const getQuery = `SELECT id, full_name, email, ticket_type, ticket_price, payment_status, checked_in, checked_in_at, qr_code FROM registrations WHERE event_id = $1 AND id = $2`;
         
       const checkResult = await db.pool.query(
         getQuery,
@@ -530,17 +525,7 @@ const scanRegistration = async (req, res, next) => {
           status: 'unpaid',
           message: statusMessage,
           code: normalizedCode,
-          registration: {
-            id: existingRegistration.id,
-            full_name: existingRegistration.full_name,
-            email: existingRegistration.email,
-            ticket_type: existingRegistration.ticket_type,
-            ticket_price: existingRegistration.ticket_price,
-            payment_status: existingRegistration.payment_status,
-            checked_in: existingRegistration.checked_in,
-            checked_in_at: existingRegistration.checked_in_at,
-            additional_data: existingRegistration.additional_data,
-          },
+          registration: toScannerRegistrationDTO(existingRegistration),
           event: {
             id: eventRow.id,
             name: eventRow.name,
@@ -565,17 +550,7 @@ const scanRegistration = async (req, res, next) => {
           status: 'already_used',
           message: 'El QR ya fue utilizado',
           code: normalizedCode,
-          registration: {
-            id: existingRegistration.id,
-            full_name: existingRegistration.full_name,
-            email: existingRegistration.email,
-            ticket_type: existingRegistration.ticket_type,
-            ticket_price: existingRegistration.ticket_price,
-            payment_status: existingRegistration.payment_status,
-            checked_in: true,
-            checked_in_at: existingRegistration.checked_in_at,
-            additional_data: existingRegistration.additional_data,
-          },
+          registration: toScannerRegistrationDTO(existingRegistration),
         },
       });
     }
@@ -590,8 +565,13 @@ const scanRegistration = async (req, res, next) => {
 // POST /api/events/:eventId/scanner/:regId/audit-medical
 const auditMedicalReveal = async (req, res, next) => {
   try {
-    // El middleware de auditAction ya registró la acción, sólo devolvemos éxito
-    res.json({ success: true, message: 'Acceso a información médica registrado correctamente.' });
+    const { eventId, regId } = req.params;
+    const result = await db.query(
+      `SELECT id, additional_data FROM registrations WHERE id = $1 AND event_id = $2 LIMIT 1`,
+      [regId, eventId]
+    );
+    if (!result.rows[0]) throw new AppError('Inscripción no encontrada', 404, 'NOT_FOUND');
+    res.json({ success: true, data: toSensitiveMedicalDTO(result.rows[0]) });
   } catch (err) {
     next(err);
   }

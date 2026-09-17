@@ -7,6 +7,8 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { getAccessToken } from '../services/authTokenStore';
 import { API_BASE_URL } from '../services/apiBaseUrl';
 import { enqueueLocation, removeLocation } from '../utils/locationQueue';
+import { locationQueueKey, createLocationEnvelope, isValidLocationEnvelope } from '../utils/locationQueue';
+import { useAuth } from '../context/AuthContext';
 
 // Importar el plugin nativo de segundo plano
 const BackgroundGeolocation = registerPlugin('BackgroundGeolocation');
@@ -14,6 +16,8 @@ const BackgroundGeolocation = registerPlugin('BackgroundGeolocation');
 const PING_INTERVAL = 30000; // 30 segundos entre pings
 
 export function useStaffLocation(eventId, isStaff) {
+  const { user } = useAuth();
+  const queueKey = locationQueueKey({ organizationId: user?.organizationId, userId: user?.id, eventId });
   const watchIdRef = useRef(null);
   const bgWatchIdRef = useRef(null);
   const lastPingTimeRef = useRef(0);
@@ -48,9 +52,11 @@ export function useStaffLocation(eventId, isStaff) {
 
   const savePingOffline = useCallback(async (ping) => {
     try {
-      const { value } = await Preferences.get({ key: 'offline_pings' });
+      if (!queueKey) return;
+      const { value } = await Preferences.get({ key: queueKey });
       const pings = value ? JSON.parse(value) : [];
-      await Preferences.set({ key: 'offline_pings', value: JSON.stringify(enqueueLocation(pings, ping)) });
+      const envelope = createLocationEnvelope({ organizationId: user.organizationId, userId: user.id, eventId, ping });
+      await Preferences.set({ key: queueKey, value: JSON.stringify(enqueueLocation(pings, envelope)) });
     } catch (e) {
       console.error('Mochila offline falló:', e);
     }
@@ -58,24 +64,26 @@ export function useStaffLocation(eventId, isStaff) {
 
   const syncOfflinePings = useCallback(async () => {
     try {
-      const { value } = await Preferences.get({ key: 'offline_pings' });
+      if (!queueKey) return;
+      const { value } = await Preferences.get({ key: queueKey });
       if (!value) return;
       let pings = JSON.parse(value);
       if (pings.length === 0) return;
-      for (const ping of [...pings]) {
+      for (const ping of [...pings].filter((item) => isValidLocationEnvelope(item) && item.eventId === String(eventId))) {
         try {
-          await postLocation(ping);
+          const { latitude, longitude, accuracy, timestamp } = ping;
+          await postLocation({ latitude, longitude, accuracy, timestamp });
           pings = removeLocation(pings, ping);
-          await Preferences.set({ key: 'offline_pings', value: JSON.stringify(pings) });
+          await Preferences.set({ key: queueKey, value: JSON.stringify(pings) });
         } catch {
           break;
         }
       }
-      if (pings.length === 0) await Preferences.remove({ key: 'offline_pings' });
+      if (pings.length === 0) await Preferences.remove({ key: queueKey });
     } catch (e) {
       console.error('Fallo al sincronizar mochila offline:', e);
     }
-  }, [postLocation]);
+  }, [postLocation, queueKey, eventId]);
 
   const sendPing = useCallback(async (latitude, longitude, accuracy) => {
     const now = Date.now();

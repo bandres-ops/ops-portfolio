@@ -34,8 +34,10 @@ self.addEventListener('fetch', (event) => {
   // Solo cachear peticiones GET
   if (event.request.method !== 'GET') return;
 
-  // No cachear la API (backend)
-  if (event.request.url.includes('/api/')) return;
+  // Never cache API/private responses. Only static assets are eligible below.
+  if (event.request.url.includes('/api/') ||
+      event.request.destination === '' ||
+      event.request.mode === 'navigate') return;
 
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
@@ -44,7 +46,8 @@ self.addEventListener('fetch', (event) => {
       }
       return fetch(event.request).then((networkResponse) => {
         // Cachear nuevos assets de la app al vuelo
-        if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+        const cacheableDestination = ['script', 'style', 'image', 'font'].includes(event.request.destination);
+        if (cacheableDestination && networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
           const responseToCache = networkResponse.clone();
           caches.open(CACHE_NAME).then((cache) => {
             cache.put(event.request, responseToCache);

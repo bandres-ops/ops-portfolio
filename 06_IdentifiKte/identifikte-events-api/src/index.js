@@ -9,7 +9,7 @@ const { corsOptions } = require('./config/appConfig');
 const db = require('./config/database');
 const { recordUnhandledError } = require('./observability/metrics');
 const { declareWorker, registerWorker, heartbeatWorker, recordWorkerFailure, recordWorkerStopped } = require('./observability/workerHealth');
-const { resolveEventAccess, verifyAccessToken } = require('./middleware/auth');
+const { resolveEventAccess, verifyAccessToken, hasPermission, PERMISSIONS } = require('./middleware/auth');
 const { runWithTenantContext } = require('./middleware/tenantContext');
 const { createAdapter } = require('@socket.io/redis-adapter');
 const { redisClient, USE_REDIS, connectRedis } = require('./config/redis');
@@ -37,6 +37,7 @@ let automationWorkerHandle = null;
 let connectorExecutionWorkerHandle = null;
 let postEventReportWorkerHandle = null;
 let shuttingDown = false;
+const SHUTDOWN_DEADLINE_MS = 15 * 1000;
 
 const shouldRunEmbeddedEmailWorker = () => {
   if (process.env.NODE_ENV === 'test') return false;
@@ -90,6 +91,12 @@ const shutdown = (signal, error = null) => {
     logger.warn({ signal }, 'Process shutdown requested');
   }
 
+  const forceExitTimer = setTimeout(() => {
+    logger.error({ signal, deadlineMs: SHUTDOWN_DEADLINE_MS }, 'Shutdown deadline exceeded; forcing process exit');
+    process.exit(1);
+  }, SHUTDOWN_DEADLINE_MS);
+  forceExitTimer.unref?.();
+
   void (async () => {
     try {
       await emailWorkerHandle?.stop();
@@ -104,8 +111,13 @@ const shutdown = (signal, error = null) => {
       logger.error({ err: workerError }, 'Embedded email worker shutdown failed');
     }
 
+    io.close();
     server.close(() => {
-      db.pool.end().finally(() => {
+      Promise.allSettled([
+        db.pool.end(),
+        USE_REDIS ? redisClient.quit().catch(() => {}) : Promise.resolve(),
+      ]).finally(() => {
+        clearTimeout(forceExitTimer);
         process.exit(error ? 1 : 0);
       });
     });
@@ -232,6 +244,28 @@ io.on('connection', (socket) => {
           socket.data.eventId = requestedEventId;
           socket.data.eventAccess = access;
           socket.join(`event:${requestedEventId}`);
+          if (hasPermission(access.permissions, PERMISSIONS.LOCATION_READ)) {
+            socket.join(`event:${requestedEventId}:locations`);
+            socket.data.locationRoom = true;
+          }
+          socket.data.authRevalidationTimer = setInterval(async () => {
+            try {
+              const freshUser = await verifyAccessToken(socket.handshake.auth?.token || socket.handshake.headers.authorization?.split(' ')[1]);
+              const freshAccess = await resolveEventAccess(freshUser, requestedEventId);
+              if (!freshAccess.allowed) throw new Error('EVENT_ACCESS_REVOKED');
+              socket.data.user = freshUser;
+              socket.data.eventAccess = freshAccess;
+              if (hasPermission(freshAccess.permissions, PERMISSIONS.LOCATION_READ)) {
+                socket.join(`event:${requestedEventId}:locations`);
+              } else {
+                socket.leave(`event:${requestedEventId}:locations`);
+              }
+            } catch (error) {
+              logger.warn({ socketId: socket.id, eventId: requestedEventId, code: error.code || error.message }, 'Socket authorization revalidation failed');
+              socket.disconnect(true);
+            }
+          }, 60 * 1000);
+          socket.data.authRevalidationTimer.unref?.();
 
           logger.info(
             { socketId: socket.id, userId: user.id, role: user.role, eventId: requestedEventId },
@@ -320,7 +354,7 @@ io.on('connection', (socket) => {
         timestamp: timestamp.toISOString(),
       };
 
-      io.to(`event:${eventId}`).emit('staff:locations-update', payload);
+      io.to(`event:${eventId}:locations`).emit('staff:locations-update', payload);
       try {
         await processVehicleLocation({ organizationId: socket.data.user.organizationId, eventId, staffId });
         const vehiclePositions = await getVehiclePositionsForStaff({ organizationId: socket.data.user.organizationId, eventId, staffId });
@@ -386,6 +420,10 @@ io.on('connection', (socket) => {
       if (typeof ack === 'function') ack({ success: false, error: 'SERVER_ERROR' });
     }
     });
+  });
+
+  socket.on('disconnect', () => {
+    if (socket.data.authRevalidationTimer) clearInterval(socket.data.authRevalidationTimer);
   });
 
   socket.on('disconnect', () => {

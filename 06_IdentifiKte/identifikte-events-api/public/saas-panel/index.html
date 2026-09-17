@@ -373,8 +373,10 @@
 
         createApp({
             setup() {
-                const token = ref(localStorage.getItem('saas_token') || null);
-                const user = ref(JSON.parse(localStorage.getItem('saas_user') || 'null'));
+                // Access tokens are intentionally memory-only. The renewable
+                // session is the HttpOnly refresh cookie issued by /api/auth.
+                const token = ref(null);
+                const user = ref(null);
                 const currentTab = ref('metrics');
                 const loading = ref(false);
                 const error = ref('');
@@ -386,9 +388,7 @@
                 const activity = ref({ logs: [] });
                 const system = ref({});
 
-                const api = axios.create({
-                    baseURL: '/api'
-                });
+                const api = axios.create({ baseURL: '/api', withCredentials: true });
 
                 api.interceptors.request.use(config => {
                     if (token.value) {
@@ -416,8 +416,6 @@
                             }
                             token.value = res.data.data.accessToken;
                             user.value = res.data.data.user;
-                            localStorage.setItem('saas_token', token.value);
-                            localStorage.setItem('saas_user', JSON.stringify(user.value));
                             fetchData();
                         }
                     } catch (err) {
@@ -427,11 +425,39 @@
                     }
                 };
 
-                const logout = () => {
-                    token.value = null;
-                    user.value = null;
+                const clearLegacySaaSStorage = () => {
+                    // Migration cleanup only: these values are never read.
                     localStorage.removeItem('saas_token');
                     localStorage.removeItem('saas_user');
+                    sessionStorage.removeItem('saas_token');
+                    sessionStorage.removeItem('saas_user');
+                };
+
+                const logout = async () => {
+                    try {
+                        await api.post('/auth/logout');
+                    } catch (_) {
+                        // The server clears the HttpOnly cookie even when its
+                        // durable revocation path reports an error.
+                    }
+                    token.value = null;
+                    user.value = null;
+                    clearLegacySaaSStorage();
+                };
+
+                const restoreSession = async () => {
+                    try {
+                        const res = await api.post('/auth/refresh');
+                        const sessionUser = res.data?.data?.user;
+                        if (sessionUser?.role === 'saas_owner' || sessionUser?.role === 'owner' || sessionUser?.role === 'superadmin') {
+                            token.value = res.data.data.accessToken;
+                            user.value = sessionUser;
+                            await fetchData();
+                        }
+                    } catch (_) {
+                        token.value = null;
+                        user.value = null;
+                    }
                 };
 
                 const fetchData = async () => {
@@ -466,9 +492,8 @@
                 };
 
                 onMounted(() => {
-                    if (token.value) {
-                        fetchData();
-                    }
+                    clearLegacySaaSStorage();
+                    restoreSession();
                 });
 
                 return {

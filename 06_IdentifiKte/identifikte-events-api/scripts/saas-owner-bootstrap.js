@@ -23,7 +23,7 @@ const normalizeInput = (input) => ({
   fullName: input.fullName.trim(),
 });
 
-const loadSaaS OwnerState = async (client, email) => {
+const loadSaaSOwnerState = async (client, email) => {
   const [saas_ownerResult, emailResult] = await Promise.all([
     client.query(
       `
@@ -46,14 +46,14 @@ const loadSaaS OwnerState = async (client, email) => {
   ]);
 
   return {
-    existingSaaS Owner: saas_ownerResult.rows[0] || null,
+    existingSaaSOwner: saas_ownerResult.rows[0] || null,
     existingUser: emailResult.rows[0] || null,
   };
 };
 
 const { runWithTenantContext } = require('../src/middleware/tenantContext');
 
-const createFirstSaaS Owner = async ({ email, password, fullName }) => {
+const createFirstSaaSOwner = async ({ email, password, fullName }) => {
   return runWithTenantContext({ bypassRLS: true }, async () => {
     const normalized = normalizeInput({ email, password, fullName });
     const parsed = bootstrapInputSchema.parse(normalized);
@@ -63,10 +63,10 @@ const createFirstSaaS Owner = async ({ email, password, fullName }) => {
       await client.query('BEGIN');
       await client.query('SELECT pg_advisory_xact_lock($1, $2)', SUPERADMIN_BOOTSTRAP_LOCK);
 
-      const { existingSaaS Owner, existingUser } = await loadSaaS OwnerState(client, parsed.email);
+      const { existingSaaSOwner, existingUser } = await loadSaaSOwnerState(client, parsed.email);
 
-      if (existingSaaS Owner) {
-        const reference = existingSaaS Owner.email ? ` (${existingSaaS Owner.email})` : '';
+      if (existingSaaSOwner) {
+        const reference = existingSaaSOwner.email ? ` (${existingSaaSOwner.email})` : '';
         throw new Error(`Ya existe un saas_owner${reference}. Este comando solo crea el primero.`);
       }
 
@@ -104,5 +104,5 @@ const createFirstSaaS Owner = async ({ email, password, fullName }) => {
 
 module.exports = {
   bootstrapInputSchema,
-  createFirstSaaS Owner,
+  createFirstSaaSOwner,
 };

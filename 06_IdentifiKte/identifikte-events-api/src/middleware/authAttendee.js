@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const db = require('../config/database');
 const { JWT_SECRET } = require('../config/env');
 const { Sentry } = require('../config/sentry');
+const { requireAttendeeContext } = require('../auth/identityContext');
 
 const createAuthError = (code, message) => {
   const error = new Error(message);
@@ -26,7 +27,7 @@ const verifyAttendeeAccessToken = async (token) => {
     throw createAuthError('INVALID_ROLE', 'Rol invalido');
   }
 
-  const result = await db.query(
+  const result = await db.withPublicQuery(
     `SELECT id, email, token_version FROM attendees WHERE id = $1 LIMIT 1`,
     [decoded.id]
   );
@@ -42,7 +43,7 @@ const verifyAttendeeAccessToken = async (token) => {
   }
 
   if (decoded.sid) {
-    const sessionResult = await db.query(
+    const sessionResult = await db.withPublicQuery(
       `SELECT attendee_id, revoked_at, expires_at FROM attendee_refresh_sessions WHERE jti = $1 LIMIT 1`,
       [decoded.sid]
     );
@@ -71,9 +72,9 @@ const requireAttendeeAuth = async (req, res, next) => {
   const token = authHeader && authHeader.split(' ')[1];
 
   try {
-    req.user = await verifyAttendeeAccessToken(token);
+    req.attendee = await verifyAttendeeAccessToken(token);
     if (Sentry && typeof Sentry.setUser === 'function') {
-      Sentry.setUser({ id: req.user.id, role: 'attendee' });
+      Sentry.setUser({ id: req.attendee.id, role: 'attendee' });
     }
     next();
   } catch (err) {
@@ -87,4 +88,5 @@ const requireAttendeeAuth = async (req, res, next) => {
 module.exports = {
   verifyAttendeeAccessToken,
   requireAttendeeAuth,
+  requireAttendeeContext,
 };

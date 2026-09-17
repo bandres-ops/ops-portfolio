@@ -32,6 +32,7 @@ const PERMISSIONS = {
   SUPERADMIN_EVENTS_UPDATE: 'superadmin.events.update',
   SUPERADMIN_EVENTS_ARCHIVE: 'superadmin.events.archive',
   SCANNER_ACCESS: 'scanner.access',
+  MEDICAL_DATA_READ: 'medical.data.read',
 };
 
 const ROLE_DEFAULT_PERMISSIONS = {
@@ -109,6 +110,7 @@ const EVENT_PERMISSION_KEYS = [
   PERMISSIONS.INCIDENT_ASSIGN,
   PERMISSIONS.INCIDENT_RESOLVE,
   PERMISSIONS.SCANNER_ACCESS,
+  PERMISSIONS.MEDICAL_DATA_READ,
 ];
 
 const mergePermissions = (...permissionSets) =>

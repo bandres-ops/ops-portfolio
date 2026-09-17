@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const db = require('../config/database');
+const { tenantStore } = require('../middleware/tenantContext');
 const { AppError } = require('../middleware/errorHandler');
 const { JWT_SECRET, JWT_REFRESH_SECRET } = require('../config/env');
 
@@ -15,12 +16,10 @@ const getRequestContext = (req = {}) => ({
 });
 
 const withClient = async (fn) => {
-  const client = await db.pool.connect();
-  try {
-    return await fn(client);
-  } finally {
-    client.release();
-  }
+  return tenantStore.run({ scope: 'public' }, async () => {
+    const client = await db.pool.connect();
+    try { return await fn(client); } finally { client.release(); }
+  });
 };
 
 const buildSessionClaims = (attendee, session) => ({

@@ -32,7 +32,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20.x
+          node-version: 22.x
           cache: npm
           cache-dependency-path: 06_IdentifiKte/identifikte-events-api/package-lock.json
 
@@ -66,7 +66,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20.x
+          node-version: 22.x
           cache: npm
           cache-dependency-path: 06_IdentifiKte/identifikte-events-api/package-lock.json
       - name: Install backend dependencies reproducibly
@@ -86,7 +86,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20.x
+          node-version: 22.x
           cache: npm
           cache-dependency-path: 06_IdentifiKte/identifikte-events-api/package-lock.json
       - name: Install backend dependencies reproducibly
@@ -138,7 +138,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20.x
+          node-version: 22.x
           cache: npm
           cache-dependency-path: 06_IdentifiKte/identifikte-events-api/package-lock.json
       - name: Install backend dependencies reproducibly
@@ -207,7 +207,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20.x
+          node-version: 22.x
           cache: npm
           cache-dependency-path: 06_IdentifiKte/identifikte-events-api/package-lock.json
       - name: Install backend dependencies reproducibly
@@ -236,7 +236,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20.x
+          node-version: 22.x
           cache: npm
           cache-dependency-path: 06_IdentifiKte/identifikte-admin/package-lock.json
       - name: Install admin dependencies reproducibly
@@ -265,7 +265,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20.x
+          node-version: 22.x
           cache: npm
           cache-dependency-path: 06_IdentifiKte/identifikte-attendee-web/package-lock.json
       - name: Install attendee web dependencies reproducibly
@@ -309,7 +309,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20.x
+          node-version: 22.x
           cache: npm
           cache-dependency-path: |
             06_IdentifiKte/identifikte-admin/package-lock.json
@@ -381,7 +381,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20.x
+          node-version: 22.x
           cache: npm
           cache-dependency-path: |
             06_IdentifiKte/identifikte-events-api/package-lock.json
@@ -435,7 +435,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20.x
+          node-version: 22.x
           cache: npm
           cache-dependency-path: ${{ matrix.directory }}/package-lock.json
       - name: Install dependencies reproducibly

@@ -27,6 +27,9 @@ export default defineConfig(({ mode }) => {
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'service-worker.js',
       includeAssets: ['identifikte-favicon.ico', 'identifikte-favicon.svg', 'identifikte-favicon-512.png'],
       manifest: {
         name: 'IdentifiKte',
@@ -54,24 +57,8 @@ export default defineConfig(({ mode }) => {
           }
         ]
       },
-      workbox: {
+      injectManifest: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,json}'],
-        runtimeCaching: [
-          {
-            urlPattern: /^\/api\/attendee\/profile\/history$/,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'wallet-history-cache',
-              expiration: {
-                maxEntries: 1,
-                maxAgeSeconds: 60 * 60 * 24 * 30, // 30 days
-              },
-              cacheableResponse: {
-                statuses: [0, 200],
-              },
-            },
-          }
-        ]
       }
     })
   ],

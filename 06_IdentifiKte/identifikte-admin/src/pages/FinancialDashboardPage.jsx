@@ -92,7 +92,7 @@ function MetricBars({ items, labelKey, valueKey, noteKey, noteFormatter, colorCl
   );
 }
 
-function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evolución del saldo neto', subtitle = 'Cobros acumulados, menos reembolsos, a lo largo del tiempo.' }) {
+function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evolución del saldo neto', subtitle = 'Cobros acumulados —incluidos los manuales con importe— menos reembolsos, a lo largo del tiempo.' }) {
   const [period, setPeriod] = useState(12);
   const [granularity, setGranularity] = useState('monthly');
 
@@ -207,14 +207,29 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
       {points.slice(1).map((point, index) => {
         const previous = points[index];
         if ([previous?.x, previous?.y, point?.x, point?.y].some((value) => value === null || value === undefined)) return null;
+
         const change = Number(point.payload?.Movimiento || 0);
         const color = change < 0 ? '#FF5A5F' : '#00E887';
-        return <line key={`${previous.x}-${point.x}`} x1={previous.x} y1={previous.y} x2={point.x} y2={point.y} stroke={color} strokeWidth={3} strokeLinecap="round" />;
+        const controlDistance = Math.min(Math.abs(point.x - previous.x) * 0.42, 120);
+        const path = `M ${previous.x},${previous.y} C ${previous.x + controlDistance},${previous.y} ${point.x - controlDistance},${point.y} ${point.x},${point.y}`;
+
+        return (
+          <g key={`${previous.x}-${point.x}`}>
+            <path d={path} fill="none" stroke={color} strokeOpacity={0.14} strokeWidth={9} strokeLinecap="round" />
+            <path d={path} fill="none" stroke={color} strokeWidth={3.25} strokeLinecap="round" strokeLinejoin="round" />
+          </g>
+        );
       })}
       {points.length > 0 && (() => {
         const last = points[points.length - 1];
         const lastChange = Number(last?.payload?.Movimiento || 0);
-        return last?.x != null && last?.y != null ? <circle cx={last.x} cy={last.y} r={5} fill={lastChange < 0 ? '#FF5A5F' : '#00E887'} stroke="#171B1D" strokeWidth={2} /> : null;
+        const color = lastChange < 0 ? '#FF5A5F' : '#00E887';
+        return last?.x != null && last?.y != null ? (
+          <g>
+            <circle cx={last.x} cy={last.y} r={8} fill={color} fillOpacity={0.14} />
+            <circle cx={last.x} cy={last.y} r={4.5} fill={color} stroke="#171B1D" strokeWidth={2} />
+          </g>
+        ) : null;
       })()}
     </g>
   );
@@ -257,7 +272,7 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
       <div className="h-[280px] md:h-[320px] w-full mt-2 relative">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 20, right: 25, left: 10, bottom: 20 }}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#25292B" strokeOpacity={0.7} />
+            <CartesianGrid vertical={false} stroke="#2D3437" strokeOpacity={0.42} />
             <XAxis 
               dataKey="name" 
               axisLine={false} 

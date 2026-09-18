@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
+import { CARTO_ATTRIBUTION, CARTO_VOYAGER_TILE_URL } from '../../services/cartoBasemaps';
 import 'leaflet/dist/leaflet.css';
 import { LocateFixed, MapPin } from 'lucide-react';
 import { Button } from '../ui/Button';
@@ -21,7 +22,7 @@ export default function IncidentLocationPicker({ open, value, defaultCenter, bus
     setLocationError('');
     const center = isValidLocation(value) ? [Number(value.latitude), Number(value.longitude)] : defaultCenter;
     const map = L.map(mapRef.current, { zoomControl: true, attributionControl: true }).setView(center, isValidLocation(value) ? 15 : 12);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { attribution: '&copy; OpenStreetMap contributors &copy; CARTO', maxZoom: 19 }).addTo(map);
+    L.tileLayer(CARTO_VOYAGER_TILE_URL, { attribution: CARTO_ATTRIBUTION, maxZoom: 19 }).addTo(map);
     const setMarker = (latitude, longitude) => {
       const next = { latitude, longitude };
       setSelection(next);

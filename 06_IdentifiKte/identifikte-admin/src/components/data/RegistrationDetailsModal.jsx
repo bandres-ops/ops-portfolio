@@ -385,13 +385,6 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
               </div>
             </div>
 
-            <div className="flex items-center gap-2 pt-1 text-xs text-text-secondary">
-              <span className="uppercase tracking-wider text-[10px] text-text-muted">Origen</span>
-              <span className="rounded-full border border-border-subtle bg-surface px-2 py-1 font-medium text-text-secondary">
-                {sourceLabel}
-              </span>
-              {qrInvalid && <span className="rounded-md bg-semantic-error/10 px-2 py-1 text-xs font-semibold text-danger">QR invalidado</span>}
-            </div>
             <button 
               onClick={onClose}
               className="w-10 h-10 rounded-full bg-surface hover:bg-white/5 flex items-center justify-center text-text-secondary transition-colors shrink-0"
@@ -399,6 +392,14 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
             >
               <X size={20} />
             </button>
+          </div>
+
+          <div className="mb-3 flex flex-wrap items-center gap-2 pl-16 text-xs text-text-secondary sm:pl-16">
+            <span className="uppercase tracking-wider text-[10px] text-text-muted">Origen</span>
+            <span className="rounded-full border border-border-subtle bg-surface px-2.5 py-1 font-medium text-text-secondary">
+              {sourceLabel}
+            </span>
+            {qrInvalid && <span className="rounded-md bg-semantic-error/10 px-2.5 py-1 text-xs font-semibold text-danger">QR invalidado</span>}
           </div>
 
           {/* Tabs */}

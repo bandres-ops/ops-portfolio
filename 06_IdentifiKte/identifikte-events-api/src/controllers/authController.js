@@ -8,6 +8,8 @@ const { refreshCookieOptions } = require('../config/refreshCookieOptions');
 const { JWT_REFRESH_SECRET } = require('../config/env');
 const { queuePasswordResetEmail } = require('../services/passwordResetEmail');
 const { queuePasswordChangedEmail } = require('../services/passwordChangedEmail');
+const { queueEmailVerificationEmail } = require('../services/emailVerificationEmail');
+const { queueEmailChangeNotification } = require('../services/emailChangeEmail');
 const { resolveEventAccess } = require('../middleware/auth');
 const {
   loginSession,
@@ -811,7 +813,7 @@ const verifyEmail = async (req, res, next) => {
     const tokenHash = sha256(token);
 
     const result = await db.query(
-      `SELECT id, pending_email FROM users WHERE email_verification_token_hash = $1 AND email_verification_expires_at > NOW() AND status = 'active'`,
+      `SELECT id FROM users WHERE email_verification_token_hash = $1 AND email_verification_expires_at > NOW() AND status = 'active'`,
       [tokenHash]
     );
 
@@ -819,12 +821,24 @@ const verifyEmail = async (req, res, next) => {
       throw new AppError('El enlace es inválido o ha expirado', 400, 'INVALID_TOKEN');
     }
 
-    const user = result.rows[0];
     let newEmail = null;
 
     const client = await db.pool.connect();
     try {
       await client.query('BEGIN');
+
+      const userResult = await client.query(
+        `SELECT id, full_name, email, pending_email, organization_id, role
+         FROM users
+         WHERE id = $1
+           AND email_verification_token_hash = $2
+           AND email_verification_expires_at > NOW()
+           AND status = 'active'
+         FOR UPDATE`,
+        [result.rows[0].id, tokenHash]
+      );
+      const user = userResult.rows[0];
+      if (!user) throw new AppError('El enlace es inválido o ha expirado', 400, 'INVALID_TOKEN');
 
       if (user.pending_email) {
         // Verificar que el pending_email no esté en uso
@@ -834,9 +848,34 @@ const verifyEmail = async (req, res, next) => {
         }
         newEmail = user.pending_email;
         await client.query(
-          `UPDATE users SET email = $1, pending_email = NULL, email_verified_at = NOW(), email_verification_token_hash = NULL, email_verification_expires_at = NULL WHERE id = $2`,
+          `UPDATE users
+           SET email = $1,
+               pending_email = NULL,
+               email_verified_at = NOW(),
+               email_verification_token_hash = NULL,
+               email_verification_expires_at = NULL,
+               email_change_cancel_token_hash = NULL,
+               email_change_cancel_expires_at = NULL,
+               email_change_requested_at = NULL,
+               token_version = token_version + 1
+           WHERE id = $2`,
           [newEmail, user.id]
         );
+        await revokeAllSessionsForUser(client, user.id, 'email_change');
+        await queueEmailChangeNotification({
+          to: user.email,
+          kind: 'completed',
+          fullName: user.full_name,
+          newEmail,
+          organizationId: user.organization_id,
+        }, { client, correlationId: req.correlationId });
+        await queueEmailChangeNotification({
+          to: newEmail,
+          kind: 'completed',
+          fullName: user.full_name,
+          newEmail,
+          organizationId: user.organization_id,
+        }, { client, correlationId: req.correlationId });
       } else {
         await client.query(
           `UPDATE users SET email_verified_at = NOW(), email_verification_token_hash = NULL, email_verification_expires_at = NULL WHERE id = $1`,
@@ -859,18 +898,14 @@ const verifyEmail = async (req, res, next) => {
 };
 
 const sendVerificationEmail = async (user, token) => {
-  const { queueEmailJob } = require('../services/emailJobQueue');
   const baseUrl = String(require('../config/env').ADMIN_FRONTEND_URL || '').replace(/\/$/, '');
   const verifyUrl = `${baseUrl}/verify-email?token=${token}`;
 
-  await queueEmailJob({
-    type: 'verification',
+  await queueEmailVerificationEmail({
     to: user.pending_email || user.email,
-    data: {
-      fullName: user.full_name,
-      verifyUrl
-    },
-    organizationId: user.organization_id
+    fullName: user.full_name,
+    verifyUrl,
+    organizationId: user.organization_id,
   });
 };
 
@@ -914,28 +949,124 @@ const resendVerification = async (req, res, next) => {
 const updateProfileEmail = async (req, res, next) => {
   try {
     const userId = req.user.id;
-    let { email } = req.body;
+    let { email, password, mfaCode } = req.body;
     if (!email) throw new AppError('Email requerido', 400);
     email = email.trim().toLowerCase();
+    if (!password) throw new AppError('Ingresá tu contraseña para cambiar el correo', 400, 'PASSWORD_REQUIRED');
 
-    const conflict = await db.query(`SELECT id FROM users WHERE email = $1 AND id != $2`, [email, userId]);
-    if (conflict.rows.length > 0) {
-      throw new AppError('El correo ya está en uso', 409, 'EMAIL_IN_USE');
+    const client = await db.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const userResult = await client.query(
+        `SELECT id, full_name, email, password_hash, mfa_enabled, mfa_secret, organization_id
+         FROM users WHERE id = $1 AND status = 'active' FOR UPDATE`,
+        [userId]
+      );
+      const user = userResult.rows[0];
+      if (!user) throw new AppError('Usuario no encontrado', 404);
+      if (email === user.email.toLowerCase()) throw new AppError('El nuevo correo debe ser diferente al actual', 400, 'EMAIL_UNCHANGED');
+
+      const passwordCheck = await verifyPassword(password, user.password_hash);
+      if (passwordCheck.needsPasswordReset) {
+        throw new AppError('Por seguridad, restablecé tu contraseña antes de cambiar el correo', 403, 'PASSWORD_RESET_REQUIRED');
+      }
+      if (!passwordCheck.valid) throw new AppError('Contraseña incorrecta', 401, 'INVALID_CREDENTIALS');
+
+      if (user.mfa_enabled) {
+        if (!mfaCode) throw new AppError('Ingresá el código de tu aplicación autenticadora', 400, 'MFA_CODE_REQUIRED');
+        const secret = decryptData(user.mfa_secret);
+        if (!verifySync({ token: mfaCode, secret, epochTolerance: 1 }).valid) {
+          throw new AppError('Código de autenticación incorrecto', 401, 'INVALID_MFA_CODE');
+        }
+      }
+
+      const conflict = await client.query(
+        `SELECT id FROM users WHERE (email = $1 OR pending_email = $1) AND id != $2`,
+        [email, userId]
+      );
+      if (conflict.rows.length > 0) throw new AppError('El correo ya está en uso', 409, 'EMAIL_IN_USE');
+
+      const verificationToken = crypto.randomBytes(32).toString('base64url');
+      const cancellationToken = crypto.randomBytes(32).toString('base64url');
+      await client.query(
+        `UPDATE users
+         SET pending_email = $1,
+             email_verification_token_hash = $2,
+             email_verification_expires_at = NOW() + INTERVAL '24 hours',
+             email_change_cancel_token_hash = $3,
+             email_change_cancel_expires_at = NOW() + INTERVAL '24 hours',
+             email_change_requested_at = NOW()
+         WHERE id = $4`,
+        [email, sha256(verificationToken), sha256(cancellationToken), userId]
+      );
+
+      const baseUrl = String(require('../config/env').ADMIN_FRONTEND_URL || '').replace(/\/$/, '');
+      await queueEmailVerificationEmail({
+        to: email,
+        fullName: user.full_name,
+        verifyUrl: `${baseUrl}/verify-email?token=${encodeURIComponent(verificationToken)}`,
+        organizationId: user.organization_id,
+      }, { client, correlationId: req.correlationId });
+      await queueEmailChangeNotification({
+        to: user.email,
+        kind: 'requested',
+        fullName: user.full_name,
+        newEmail: email,
+        cancelUrl: `${baseUrl}/cancel-email-change?token=${encodeURIComponent(cancellationToken)}`,
+        organizationId: user.organization_id,
+      }, { client, correlationId: req.correlationId });
+      await client.query('COMMIT');
+      req.auditActor = { id: user.id, role: user.role };
+      req.auditEntityId = user.id;
+      req.auditDetails = { email_change_completed: Boolean(newEmail) };
+      req.auditEntityId = userId;
+      req.auditDetails = { new_email_domain: email.split('@')[1] || null };
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
     }
 
-    const token = crypto.randomBytes(32).toString('base64url');
-    const tokenHash = sha256(token);
+    res.json({ success: true, message: 'Enviamos una confirmación a tu nuevo correo y una alerta a tu dirección actual.' });
+  } catch (err) {
+    next(err);
+  }
+};
 
-    const updated = await db.query(
-      `UPDATE users SET pending_email = $1, email_verification_token_hash = $2, email_verification_expires_at = NOW() + INTERVAL '24 hours' WHERE id = $3 RETURNING id, full_name, pending_email, email, organization_id`,
-      [email, tokenHash, userId]
-    );
+const cancelProfileEmailChange = async (req, res, next) => {
+  try {
+    const token = String(req.body?.token || '').trim();
+    if (!token) throw new AppError('El enlace de cancelación es inválido o expiró', 400, 'INVALID_EMAIL_CHANGE_TOKEN');
 
-    if (updated.rows.length === 0) throw new AppError('Usuario no encontrado', 404);
-
-    await sendVerificationEmail(updated.rows[0], token).catch(console.error);
-
-    res.json({ success: true, message: 'Se ha enviado un enlace de verificación a tu nuevo correo' });
+    const client = await db.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await client.query(
+        `UPDATE users
+         SET pending_email = NULL,
+             email_verification_token_hash = NULL,
+             email_verification_expires_at = NULL,
+             email_change_cancel_token_hash = NULL,
+             email_change_cancel_expires_at = NULL,
+             email_change_requested_at = NULL
+         WHERE email_change_cancel_token_hash = $1
+           AND email_change_cancel_expires_at > NOW()
+           AND pending_email IS NOT NULL
+         RETURNING id, role`,
+        [sha256(token)]
+      );
+      if (!result.rows[0]) throw new AppError('El enlace de cancelación es inválido, expiró o ya fue utilizado', 400, 'INVALID_EMAIL_CHANGE_TOKEN');
+      await client.query('COMMIT');
+      req.auditActor = { id: result.rows[0].id, role: result.rows[0].role };
+      req.auditEntityId = result.rows[0].id;
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+    res.json({ success: true, message: 'El cambio de correo fue cancelado. Tu dirección actual sigue protegida.' });
   } catch (err) {
     next(err);
   }
@@ -950,6 +1081,7 @@ module.exports = {
   verifyEmail,
   resendVerification,
   updateProfileEmail,
+  cancelProfileEmailChange,
   requestPasswordReset,
   confirmPasswordReset,
   createUser,

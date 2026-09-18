@@ -648,7 +648,7 @@ export default function EventDashboardPage() {
                                   <Eye size={15} className="text-text-secondary" />
                                   <span className="hidden lg:inline text-[13px] font-semibold">Detalles</span>
                                 </Button>
-                                {canUpdateRegistrations && reg.payment_status !== 'paid' && (
+                                {canUpdateRegistrations && !['paid', 'refunded', 'cancelled', 'canceled', 'charged_back', 'chargeback', 'failed'].includes(reg.payment_status) && (
                                   <Button
                                     variant="primary"
                                     size="compact"

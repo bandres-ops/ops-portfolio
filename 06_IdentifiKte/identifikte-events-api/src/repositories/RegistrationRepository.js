@@ -77,6 +77,8 @@ class RegistrationRepository extends BaseRepository {
         COALESCE(r.sold, 0)::int AS sold,
         COALESCE(r.pending, 0)::int AS pending,
         COALESCE(r.failed, 0)::int AS failed,
+        COALESCE(r.refunded, 0)::int AS refunded,
+        COALESCE(r.cancelled, 0)::int AS cancelled,
         COALESCE(r.manual_approved, 0)::int AS manual_approved,
         COALESCE(r.checked_in, 0)::int AS checked_in,
         COALESCE(r.pending_checkin, 0)::int AS pending_checkin
@@ -88,6 +90,8 @@ class RegistrationRepository extends BaseRepository {
            COUNT(id) FILTER (WHERE ${soldTicket()}) AS sold,
            COUNT(id) FILTER (WHERE payment_status = 'pending') AS pending,
            COUNT(id) FILTER (WHERE payment_status = 'failed') AS failed,
+           COUNT(id) FILTER (WHERE payment_status = 'refunded') AS refunded,
+           COUNT(id) FILTER (WHERE payment_status IN ('cancelled', 'canceled')) AS cancelled,
            COUNT(id) FILTER (WHERE approved_by IS NOT NULL) AS manual_approved,
            COUNT(id) FILTER (WHERE checked_in = true) AS checked_in,
            COUNT(id) FILTER (WHERE ${paidRegistration()} AND checked_in = false) AS pending_checkin

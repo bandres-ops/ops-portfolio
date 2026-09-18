@@ -11,6 +11,8 @@ const EMAIL_JOB_TYPES = {
   TICKET_TRANSFER: 'ticket_transfer',
   MAGIC_LINK: 'magic_link',
   POST_EVENT_REPORT: 'post_event_report',
+  EMAIL_VERIFICATION: 'email_verification',
+  EMAIL_CHANGE_NOTIFICATION: 'email_change_notification',
 };
 
 

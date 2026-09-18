@@ -22,6 +22,8 @@ const { sendTicketTransferEmail } = require('../services/ticketTransferEmail');
 const { redactEmail } = require('../utils/redact');
 const { resolveEmailBrandViewModel } = require('../services/emailBranding');
 const { sendRecipient } = require('../services/postEventReportDeliveryService');
+const { sendEmailVerificationEmail } = require('../services/emailVerificationEmail');
+const { sendEmailChangeNotification } = require('../services/emailChangeEmail');
 
 const DEFAULT_POLL_INTERVAL_MS = 5000;
 const DEFAULT_BATCH_SIZE = 10;
@@ -76,6 +78,14 @@ const dispatchEmailJob = async (job) => {
 
   if (job.job_type === EMAIL_JOB_TYPES.POST_EVENT_REPORT) {
     return sendRecipient({ organizationId: job.organization_id, deliveryId: payload.deliveryId, recipientId: payload.recipientId, job });
+  }
+
+  if (job.job_type === EMAIL_JOB_TYPES.EMAIL_VERIFICATION) {
+    return sendEmailVerificationEmail(payload);
+  }
+
+  if (job.job_type === EMAIL_JOB_TYPES.EMAIL_CHANGE_NOTIFICATION) {
+    return sendEmailChangeNotification(payload);
   }
 
   throw new Error(`Unsupported email job type: ${job.job_type}`);

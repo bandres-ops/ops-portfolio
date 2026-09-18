@@ -22,6 +22,8 @@ export default function SecurityProfilePage({ onClose }) {
 
   // Email update state
   const [newEmail, setNewEmail] = useState('');
+  const [emailChangePassword, setEmailChangePassword] = useState('');
+  const [emailChangeMfaCode, setEmailChangeMfaCode] = useState('');
   const [updatingEmail, setUpdatingEmail] = useState(false);
 
   // Re-sync with user context if it changes
@@ -89,9 +91,15 @@ export default function SecurityProfilePage({ onClose }) {
     if (!newEmail || newEmail === user?.email) return;
     try {
       setUpdatingEmail(true);
-      const { data } = await api.patch('/api/auth/profile/email', { email: newEmail });
-      toast.success(data.message || 'Se ha enviado un enlace de verificación a tu nuevo correo');
+      const { data } = await api.patch('/api/auth/profile/email', {
+        email: newEmail,
+        password: emailChangePassword,
+        ...(mfaEnabled ? { mfaCode: emailChangeMfaCode } : {}),
+      });
+      toast.success(data.message || 'Revisá ambos correos para confirmar o cancelar el cambio.');
       setNewEmail('');
+      setEmailChangePassword('');
+      setEmailChangeMfaCode('');
     } catch (err) {
       toast.error(err.response?.data?.error?.message || 'Error al actualizar el correo');
     } finally {
@@ -308,7 +316,7 @@ export default function SecurityProfilePage({ onClose }) {
               <h2 className="text-xl font-bold text-text-primary">Dirección de Correo</h2>
             </div>
             <p className="text-sm text-text-secondary max-w-2xl">
-              Cambia la dirección de correo asociada a tu cuenta. Se enviará un enlace de verificación al nuevo correo.
+              Para proteger tu cuenta, confirmá tu contraseña (y 2FA si lo tenés activo). Te avisaremos al correo actual y el nuevo correo deberá confirmarse antes de aplicar el cambio.
             </p>
           </div>
           
@@ -337,10 +345,39 @@ export default function SecurityProfilePage({ onClose }) {
                     required
                   />
                 </div>
+
+                <div>
+                  <label className="block text-[13px] font-semibold text-[#C5CCCE] mb-1">Contraseña actual</label>
+                  <input
+                    type="password"
+                    value={emailChangePassword}
+                    onChange={(e) => setEmailChangePassword(e.target.value)}
+                    autoComplete="current-password"
+                    className="w-full h-10 bg-input-background border border-border rounded-lg px-3 text-sm focus:outline-none focus:border-[#00E887]"
+                    required
+                  />
+                </div>
+
+                {mfaEnabled && (
+                  <div>
+                    <label className="block text-[13px] font-semibold text-[#C5CCCE] mb-1">Código de autenticación</label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={emailChangeMfaCode}
+                      onChange={(e) => setEmailChangeMfaCode(e.target.value.replace(/\s/g, ''))}
+                      placeholder="000000"
+                      className="w-full h-10 bg-input-background border border-border rounded-lg px-3 text-sm focus:outline-none focus:border-[#00E887]"
+                      required
+                    />
+                  </div>
+                )}
+
+                <p className="text-xs leading-5 text-text-muted">Si no fuiste vos, el aviso que llega a tu correo actual permite cancelar el cambio de inmediato.</p>
                 
                 <button
                   type="submit"
-                  disabled={updatingEmail || !newEmail || newEmail === user?.email}
+                  disabled={updatingEmail || !newEmail || !emailChangePassword || (mfaEnabled && !emailChangeMfaCode) || newEmail === user?.email}
                   className="px-4 py-2 bg-surface border border-border text-text-primary font-medium rounded-lg hover:bg-surface-hover transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {updatingEmail ? <Loader2 size={16} className="animate-spin" /> : null}

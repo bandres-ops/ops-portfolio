@@ -241,6 +241,12 @@ const markPaid = async (req, res, next) => {
       qrEmailQueued = true;
     }
 
+    // Un estado final nunca puede volver a habilitarse mediante una aprobación
+    // manual: preserva la invalidez del QR y evita revivir cupos liberados.
+    if (['refunded', 'cancelled', 'canceled', 'charged_back', 'chargeback', 'failed'].includes(currentRegistration.payment_status)) {
+      throw new AppError('No se puede aprobar una entrada cancelada, reembolsada, rechazada o con contracargo.', 409, 'TERMINAL_REGISTRATION_STATUS');
+    }
+
     await assertManualOperationsAllowed(client, {
       organizationId: currentRegistration.organization_id,
       eventId,

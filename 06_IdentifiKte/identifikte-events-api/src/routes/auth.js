@@ -11,6 +11,7 @@ const {
   verifyEmail,
   resendVerification,
   updateProfileEmail,
+  cancelProfileEmailChange,
 } = require('../controllers/authController');
 const { auditAction } = require('../middleware/audit');
 const { requireAuth } = require('../middleware/auth');
@@ -22,6 +23,8 @@ const {
   passwordResetReqIdentityRateLimiter,
   passwordResetConfirmRateLimiter,
   passwordResetConfIdentityRateLimiter,
+  emailChangeRequestRateLimiter,
+  emailChangeCancelRateLimiter,
 } = require('../middleware/rateLimiters');
 const {
   loginValidation,
@@ -52,9 +55,10 @@ router.post('/mfa/enable', requireAuth, enableMfa);
 router.post('/mfa/disable', requireAuth, disableMfa);
 
 // Email Verification
-router.post('/email/verify', loginRateLimiter, verifyEmail);
+router.post('/email/verify', loginRateLimiter, auditAction({ action: 'verify_email', entity: 'user' }), verifyEmail);
 router.post('/email/resend', passwordResetRequestRateLimiter, passwordResetReqIdentityRateLimiter, resendVerification);
-router.patch('/profile/email', requireAuth, updateProfileEmail);
+router.patch('/profile/email', requireAuth, emailChangeRequestRateLimiter, auditAction({ action: 'request_email_change', entity: 'user' }), updateProfileEmail);
+router.post('/profile/email/cancel', emailChangeCancelRateLimiter, auditAction({ action: 'cancel_email_change', entity: 'user' }), cancelProfileEmailChange);
 
 
 router.post('/login', loginRateLimiter, loginIdentityRateLimiter, validateRequest(loginValidation), auditAction({ action: 'login', entity: 'auth' }), login);

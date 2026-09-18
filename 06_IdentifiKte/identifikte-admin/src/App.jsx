@@ -14,6 +14,7 @@ const LoginPage = lazy(() => import('./pages/LoginPage'));
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
 const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage'));
+const CancelEmailChangePage = lazy(() => import('./pages/CancelEmailChangePage'));
 const SuperAdminPage = lazy(() => import('./pages/SuperAdminPage'));
 const AuditLogPage = lazy(() => import('./pages/AuditLogPage'));
 const AdminsPage = lazy(() => import('./pages/AdminsPage'));
@@ -185,6 +186,7 @@ function AppRoutes() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
+        <Route path="/cancel-email-change" element={<CancelEmailChangePage />} />
 
         <Route
           path="/profile/security"

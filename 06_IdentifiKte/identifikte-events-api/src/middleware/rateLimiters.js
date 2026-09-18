@@ -203,6 +203,21 @@ const publicApiInvalidAuthRateLimiter = createLimiter({
   errorCode: 'rate_limited',
 });
 
+const emailChangeRequestRateLimiter = createLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 3,
+  message: 'Se solicitaron demasiados cambios de correo. Intentá nuevamente más tarde.',
+  prefix: 'rl:email_change:req:',
+  keyGenerator: (req) => `user:${req.user?.id || requestIpKey(req)}`,
+});
+
+const emailChangeCancelRateLimiter = createLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  message: 'Demasiados intentos para cancelar el cambio de correo. Intentá nuevamente más tarde.',
+  prefix: 'rl:email_change:cancel:',
+});
+
 const publicApiKeyRateLimiter = createLimiter({
   windowMs: 60 * 1000,
   limit: envLimit('PUBLIC_API_REQUESTS_PER_KEY_PER_MINUTE', 300),
@@ -237,6 +252,8 @@ module.exports = {
   passwordResetReqIdentityRateLimiter,
   passwordResetConfirmRateLimiter,
   passwordResetConfIdentityRateLimiter,
+  emailChangeRequestRateLimiter,
+  emailChangeCancelRateLimiter,
   checkoutRateLimiter,
   uploadRateLimiter,
   webhookRateLimiter,

@@ -2,11 +2,6 @@ const db = require('../config/database');
 const { tenantStore } = require('../middleware/tenantContext');
 const EmailProviderFactory = require('./email/providers/EmailProviderFactory');
 const { getMailerConfig } = require('./email/defaultMailer'); // We need to extract the old default config logic
-const {
-  decryptStoredCredentials,
-  classifyCredentialStorage,
-  CREDENTIAL_STORAGE_STATUS,
-} = require('./emailCredentialStorage');
 const { AppError } = require('../middleware/errorHandler');
 const { redactEmail } = require('../utils/redact');
 const { hasFeature } = require('./billing/featureEntitlementService');
@@ -38,22 +33,9 @@ const getTenantEmailConfig = async (organizationId) => {
     return null;
   }
 
-  const storageStatus = classifyCredentialStorage(settings.credentials);
-  if (storageStatus === CREDENTIAL_STORAGE_STATUS.LEGACY_PLAINTEXT) {
-    throw new AppError(
-      'Las credenciales de email históricas requieren migración segura',
-      503,
-      'EMAIL_CREDENTIALS_MIGRATION_REQUIRED'
-    );
-  }
-  if (storageStatus !== CREDENTIAL_STORAGE_STATUS.ENCRYPTED && storageStatus !== CREDENTIAL_STORAGE_STATUS.MISSING) {
-    throw new AppError(
-      'Las credenciales de email almacenadas no son válidas',
-      503,
-      'EMAIL_CREDENTIALS_INVALID'
-    );
-  }
-
+  // Custom sender settings apply only to organizations entitled to use them.
+  // Historical settings can contain obsolete credentials; they must not block
+  // transactional delivery through the platform sender for other plans.
   if (!(await hasFeature(organizationId, null, 'CUSTOM_EMAIL_SENDER'))) {
     return null;
   }

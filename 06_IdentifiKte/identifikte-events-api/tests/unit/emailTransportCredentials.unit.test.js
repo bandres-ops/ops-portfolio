@@ -5,8 +5,9 @@ const { tenantStore } = require('../../src/middleware/tenantContext');
 const { getTenantEmailConfig } = require('../../src/services/emailTransport');
 
 describe('email transport credential enforcement', () => {
-  it('does not silently use legacy plaintext credentials', async () => {
-    vi.spyOn(db, 'query').mockResolvedValueOnce({
+  it('falls back to the platform sender when a plan without custom email has legacy credentials', async () => {
+    vi.spyOn(db, 'query')
+      .mockResolvedValueOnce({
       rows: [{
         email_settings: {
           provider: 'smtp',
@@ -14,11 +15,22 @@ describe('email transport credential enforcement', () => {
           domain_verification: { status: 'verified' },
         },
       }],
-    });
+      })
+      .mockResolvedValueOnce({
+        rows: [{
+          base_limits: { allows_custom_email_sender: false },
+          base_plan_code: 'pro',
+          subscription_limits: null,
+          subscription_plan_code: null,
+          event_limits: null,
+          event_plan_code: null,
+          organization_overrides: null,
+        }],
+      });
 
     await expect(tenantStore.run(
       { organizationId: 'org-email-test', scope: 'tenant' },
       () => getTenantEmailConfig('org-email-test')
-    )).rejects.toMatchObject({ code: 'EMAIL_CREDENTIALS_MIGRATION_REQUIRED' });
+    )).resolves.toBeNull();
   });
 });

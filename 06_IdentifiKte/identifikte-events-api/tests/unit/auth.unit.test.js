@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { 
+  buildEventPermissions,
+  requirePermission,
   hasPermission, 
   mergePermissions, 
   requireRole, 
@@ -7,6 +9,24 @@ import {
 } from '../../src/middleware/auth';
 
 describe('Auth Middleware', () => {
+  it('preserves independent staff permissions and explicit revocation', () => {
+    const permissions = buildEventPermissions({ 'event.form.manage': true }, { 'audit.read': true, 'cashless.access': true, 'event.form.manage': false });
+    expect(permissions['audit.read']).toBe(true);
+    expect(permissions['cashless.access']).toBe(true);
+    expect(permissions['event.form.manage']).toBe(false);
+    expect(buildEventPermissions({'staff.read': true})['audit.read']).toBe(false);
+  });
+  it('denies unrelated grants and accepts explicit section grants', () => {
+    for (const permission of [PERMISSIONS.AUDIT_READ, PERMISSIONS.CASHLESS_ACCESS]) {
+      const next = vi.fn();
+      const res = {status: vi.fn().mockReturnThis(), json: vi.fn()};
+      requirePermission(permission)({user: {role: 'staff'}, eventAccess: {scope: 'staff', permissions: {'staff.read': true, 'event.form.manage': true}}}, res, next);
+      expect(res.status).toHaveBeenCalledWith(403);
+      expect(next).not.toHaveBeenCalled();
+      requirePermission(permission)({user: {role: 'staff'}, eventAccess: {scope: 'staff', permissions: {[permission]: true}}}, res, next);
+      expect(next).toHaveBeenCalledOnce();
+    }
+  });
   describe('mergePermissions', () => {
     it('should merge objects and ensure boolean values', () => {
       const p1 = { 'registrations.read': true, 'staff.read': false };

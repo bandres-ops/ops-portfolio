@@ -212,9 +212,9 @@ router.post('/:eventId/scanner/:regId/audit-medical', requirePermission(PERMISSI
 router.post('/:eventId/scanner/scan', requireStaffAccess, requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(scanRegistrationValidation), auditAction({ action: 'checkin_qr', entity: 'registration' }), scanRegistration);
 
 // Cashless (Admin & Scanner)
-router.get('/:eventId/cashless/vendors', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), checkPlanFeature('OPERATION_GROUPS'), getVendors);
+router.get('/:eventId/cashless/vendors', requirePermission(PERMISSIONS.CASHLESS_ACCESS), checkPlanFeature('OPERATION_GROUPS'), getVendors);
 router.post('/:eventId/cashless/vendors', requireRole('owner', 'admin'), checkPlanFeature('OPERATION_GROUPS'), createVendor);
-router.delete('/:eventId/cashless/vendors/:vendorId', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), checkPlanFeature('OPERATION_GROUPS'), deleteVendor);
+router.delete('/:eventId/cashless/vendors/:vendorId', requirePermission(PERMISSIONS.CASHLESS_ACCESS), checkPlanFeature('OPERATION_GROUPS'), deleteVendor);
 router.get('/:eventId/scanner/cashless/profile', requireStaffAccess, checkPlanFeature('OPERATION_GROUPS'), getVendorProfile);
 router.post('/:eventId/scanner/cashless/charge', requireStaffAccess, checkPlanFeature('OPERATION_GROUPS'), chargeWallet);
 
@@ -260,7 +260,7 @@ router.patch(
 router.delete('/:eventId/registrations/:regId/delete', requirePermission(PERMISSIONS.REGISTRATIONS_CANCEL), validateRequest(cancelRegistrationValidation), deleteRegistration);
 router.get('/:eventId/form-schema', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), validateRequest(getEventFormSchemaValidation), getEventRegistrationFormSchema);
 router.put('/:eventId/form-schema', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), validateRequest(updateEventFormSchemaValidation), updateEventRegistrationFormSchema);
-router.get('/:eventId/audit-logs', requirePermission(PERMISSIONS.STAFF_READ), getEventAuditLogs);
+router.get('/:eventId/audit-logs', requirePermission(PERMISSIONS.AUDIT_READ), getEventAuditLogs);
 
 router.get('/:eventId/settings/checkpoints', requirePermission(PERMISSIONS.LOCATION_READ), checkPlanFeature('CHECKPOINTS'), getEventCheckpoints);
 router.patch('/:eventId/settings/checkpoints', requirePermission(PERMISSIONS.LOCATION_UPDATE), checkPlanFeature('CHECKPOINTS'), updateEventCheckpoints);

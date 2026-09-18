@@ -58,7 +58,7 @@ const eventNavTemplate = [
     to: (eventId) => `/event/${eventId}/audit`,
     label: 'Auditoría',
     icon: History,
-    show: (user) => canUseEventSection(user, 'staff.read'),
+    show: (user) => canUseEventSection(user, 'audit.read'),
   },
   {
     to: (eventId) => `/event/${eventId}`,
@@ -356,6 +356,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
         </div>
 
         {/* ── Help ── */}
+        {user?.role !== 'staff' && user?.accessScope !== 'staff' && (
         <div className={`p-2 border-t border-white/[0.06] ${isCollapsed ? 'flex justify-center' : ''}`}>
           <button
             onClick={() => setIsGuideOpen(true)}
@@ -366,6 +367,8 @@ export const Sidebar = ({ eventId, className = '' }) => {
             {!isCollapsed && <span>Guía de uso</span>}
           </button>
         </div>
+
+        )}
 
         {/* ── Logout ── */}
         <div className={`p-3 mt-auto border-t border-white/[0.06] ${isCollapsed ? 'flex justify-center' : ''}`}>
@@ -380,7 +383,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
         </div>
       </aside>
 
-      <GuideModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} scope={user?.accessScope} />
+      {user?.role !== 'staff' && user?.accessScope !== 'staff' && <GuideModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} scope={user?.accessScope} />}
     </>
   );
 };

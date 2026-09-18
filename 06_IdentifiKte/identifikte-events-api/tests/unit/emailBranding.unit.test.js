@@ -20,6 +20,8 @@ describe('white-label email shell', () => {
     });
 
     expect(html).toContain('https://events.example.com/logo.png');
+    expect(html).toContain('width:auto;max-width:180px;height:auto;max-height:72px');
+    expect(html).not.toContain('width="180"');
     expect(html).toContain('background-color:#123456');
     expect(html).toContain('Powered by IdentifiKTe');
     expect(html).toContain('<style>');

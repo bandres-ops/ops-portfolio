@@ -1,6 +1,8 @@
 // ─── Permisos disponibles ─────────────────────────────────────────────────────
 
 export const PERMISSION_METADATA = [
+  { key: 'audit.read', label: 'Ver Auditoría', desc: 'Permite consultar el historial de acciones del evento.', group: 'Evento' },
+  { key: 'event.form.manage', label: 'Ver y administrar Formulario', desc: 'Permite acceder al formulario de inscripción y modificar sus campos.', group: 'Evento' },
   {
     key: 'registrations.read',
     label: 'Ver Inscripciones',
@@ -121,6 +123,7 @@ export const DEFAULT_ROLE_PERMISSIONS = {
     'incident.update_own': true,
   },
   lead: {
+    'event.form.manage': true,
     'registrations.read': true,
     'registrations.mark_paid': true,
     'registrations.cancel': true,
@@ -134,6 +137,7 @@ export const DEFAULT_ROLE_PERMISSIONS = {
     'incident.resolve': true,
   },
   coordinator: {
+    'event.form.manage': true,
     'registrations.read': true,
     'registrations.mark_paid': true,
     'registrations.cancel': true,

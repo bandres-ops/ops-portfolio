@@ -68,6 +68,9 @@ export const getLandingRoute = (user) => {
       return `/event/${eventId}/forms`;
     }
 
+    if (hasPermission(permissions, 'audit.read')) return `/event/${eventId}/audit`;
+    if (canUseCashless(user)) return `/event/${eventId}/cashless`;
+
     if (hasPermission(permissions, 'location.read')) {
       return `/event/${eventId}/map`;
     }
@@ -88,7 +91,6 @@ export const canUseCashless = (user) => {
   if (user.accessScope === 'superadmin') return true;
   return (
     hasPermission(user.permissions, 'cashless.access') ||
-    hasPermission(user.permissions, 'event.form.manage') ||
     user.accessScope === 'admin' ||
     user.accessScope === 'owner'
   );

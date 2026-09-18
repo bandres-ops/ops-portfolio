@@ -320,7 +320,7 @@ function AppRoutes() {
         <Route
           path="/event/:eventId/cashless"
           element={(
-          <ProtectedRoute>
+          <ProtectedRoute requireCashless>
               <CashlessRoute />
             </ProtectedRoute>
           )}
@@ -328,7 +328,7 @@ function AppRoutes() {
         <Route
           path="/event/:eventId/audit"
           element={(
-            <ProtectedRoute permissions={['staff.read']}>
+            <ProtectedRoute permissions={['audit.read']}>
               <EventAuditLogsPage />
             </ProtectedRoute>
           )}

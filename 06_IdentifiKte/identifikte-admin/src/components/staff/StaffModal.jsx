@@ -25,7 +25,7 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
   const [fullName, setFullName] = useState(initialData?.full_name || '');
   const [email, setEmail] = useState(initialData?.email || '');
   const [role, setRole] = useState(initialData?.role || 'checker');
-  const [permissions, setPermissions] = useState(initialData?.permissions || DEFAULT_ROLE_PERMISSIONS['checker']);
+  const [permissions, setPermissions] = useState({ ...DEFAULT_ROLE_PERMISSIONS[initialData?.role || 'checker'], ...initialData?.permissions });
   const [status, setStatus] = useState(initialData?.status || 'active');
   
   const [loading, setLoading] = useState(false);
@@ -41,7 +41,7 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
       setFullName(initialData.full_name || '');
       setEmail(initialData.email || '');
       setRole(initialData.role || 'checker');
-      setPermissions(initialData.permissions || DEFAULT_ROLE_PERMISSIONS[initialData.role || 'checker'] || {});
+      setPermissions({ ...DEFAULT_ROLE_PERMISSIONS[initialData.role || 'checker'], ...initialData.permissions });
       setStatus(initialData.status || 'active');
       setErrors({});
       setSubmitError('');

@@ -1,3 +1,4 @@
+const { randomUUID } = require('crypto');
 const { FRONTEND_URL, APP_BASE_URL } = require('../config/env');
 const { redactEmail } = require('../utils/redact');
 const { logger } = require('../config/logger');
@@ -112,27 +113,20 @@ const buildRegistrationQrEmailHtml = (payload) => {
 
   const orgSettings = event?.settings || registration?.event_settings || {};
   const orgContactEmail = escapeHtml(orgSettings.email_sender || orgSettings.contact_email || 'hola@identifikte.app');
-  const orgName = escapeHtml(event?.organization_name || 'IdentifiKte');
-  const orgLogo = event?.organization_logo || null;
+  const platformLogoUrl = `${String(FRONTEND_URL || 'https://admin.identifikte.app').replace(/\/$/, '')}/identifikte-logo-transparente.png`;
 
   const content = `
-    <!-- Organizer Logo / Badge -->
+    <!-- Platform logo -->
     <div style="text-align:center; margin-bottom:24px;">
-      ${
-        orgLogo 
-        ? `<img src="${orgLogo}" alt="${orgName}" style="max-height:60px; max-width:150px; object-fit:contain; border-radius:8px;" />` 
-        : `<div style="display:inline-block; padding:6px 12px; background-color:#121416; border:1px solid #30383A; border-radius:16px; font-size:12px; font-weight:600; color:#A7AFAC; text-transform:uppercase; letter-spacing:1px;">
-             ${orgName}
-           </div>`
-      }
+      <img src="${escapeHtml(platformLogoUrl)}" alt="IdentifiKte" style="display:inline-block;width:auto;max-width:148px;height:auto;max-height:40px;border:0;outline:none;text-decoration:none;" />
     </div>
 
     <!-- Title & Intro -->
     <h2 style="margin:0 0 16px 0; font-size:24px; font-weight:700; color:#F5F7F6; letter-spacing:-0.5px; text-align:center;">
-      ¡${eventName} está confirmado! 🎉
+      ¡Tu lugar está confirmado! 🎉
     </h2>
     <p style="margin:0 0 32px 0; font-size:16px; line-height:24px; color:#A7AFAC; text-align:center;">
-      Hola, ${fullName}. Tenemos guardado tu lugar. Acá tenés tu entrada oficial para ingresar al evento.
+      Hola, ${fullName}. ¡Qué alegría tenerte con nosotros! Guardamos tu lugar y tu entrada ya está lista para acompañarte en el evento.
     </p>
 
     <!-- Event Info Box -->
@@ -234,9 +228,9 @@ const sendRegistrationQrEmail = async (payload) => {
     {
       registrationId: registration?.id,
       email: redactEmail(emailTo),
-      messageId: info.messageId,
-      accepted: info.accepted,
-      rejected: info.rejected,
+      messageId: typeof info === 'string' ? info : info?.messageId,
+      accepted: info?.accepted,
+      rejected: info?.rejected,
     },
     'QR email sent'
   );
@@ -272,8 +266,13 @@ const queueRegistrationQrEmail = async (payload, { client, correlationId, resetE
     payload,
     correlationId,
     organizationId,
-    idempotencyKey: registrationId ? `registration-qr:${registrationId}` : null,
-    resetOnConflict: resetExisting,
+    // A deliberate resend is a new delivery. Reopening the original job would
+    // reuse its provider idempotency key and Resend would replay the first result.
+    // Automatic retries retain the new job ID, preventing accidental duplicates.
+    idempotencyKey: registrationId
+      ? `registration-qr:${registrationId}${resetExisting ? `:resend:${correlationId || randomUUID()}` : ''}`
+      : null,
+    resetOnConflict: false,
   });
 
   logger.info(

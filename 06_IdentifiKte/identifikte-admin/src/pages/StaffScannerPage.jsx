@@ -123,6 +123,9 @@ export default function StaffScannerPage() {
   const [overlayState, setOverlayState] = useState(null); 
   const [undoConfirmOpen, setUndoConfirmOpen] = useState(false);
   const [showMedicalInfo, setShowMedicalInfo] = useState(false);
+  const [incidentDialogOpen, setIncidentDialogOpen] = useState(false);
+  const [incidentSaving, setIncidentSaving] = useState(false);
+  const [incidentForm, setIncidentForm] = useState({ type: 'OTHER', severity: 'MEDIUM', title: '', description: '', includeLocation: true });
 
   const maskEmail = (email) => {
     if (!email) return '';
@@ -158,6 +161,42 @@ export default function StaffScannerPage() {
       console.error("Error logging medical info access:", err);
     } finally {
       setShowMedicalInfo(true);
+    }
+  };
+
+  const getCurrentIncidentLocation = () => new Promise((resolve) => {
+    if (!incidentForm.includeLocation || !navigator.geolocation) return resolve(null);
+    navigator.geolocation.getCurrentPosition(
+      (position) => resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude }),
+      () => resolve(null),
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }
+    );
+  });
+
+  const submitIncident = async (event) => {
+    event.preventDefault();
+    const title = incidentForm.title.trim();
+    if (!title) {
+      toast.error('Ingresá un título breve para el incidente.');
+      return;
+    }
+    setIncidentSaving(true);
+    try {
+      const location = await getCurrentIncidentLocation();
+      await api.post(`/api/events/${eventId}/incidents`, {
+        type: incidentForm.type,
+        severity: incidentForm.severity,
+        title,
+        description: incidentForm.description.trim(),
+        ...(location || {}),
+      }, { headers: { 'Idempotency-Key': crypto.randomUUID() } });
+      toast.success('Incidente registrado. Administración recibió la alerta.');
+      setIncidentDialogOpen(false);
+      setIncidentForm({ type: 'OTHER', severity: 'MEDIUM', title: '', description: '', includeLocation: true });
+    } catch (error) {
+      toast.error(error?.response?.data?.error?.message || 'No pudimos registrar el incidente. Intentá nuevamente.');
+    } finally {
+      setIncidentSaving(false);
     }
   };
 
@@ -473,6 +512,15 @@ export default function StaffScannerPage() {
             </div>
 
           <div className="flex items-center gap-2">
+            <button
+              onClick={() => setIncidentDialogOpen(true)}
+              className="flex items-center gap-2 rounded-full border border-[#EF5B5B]/50 bg-[#EF5B5B]/15 px-3 py-2 text-sm font-bold text-[#FF7979] backdrop-blur-md transition-all hover:bg-[#EF5B5B]/25"
+              aria-label="Reportar incidente"
+              title="Reportar incidente"
+            >
+              <ShieldAlert size={17} />
+              <span className="hidden sm:inline">Incidente</span>
+            </button>
             {gpsEntitlementStatus === 'ready' && gpsAllowed && <button
               onClick={() => {
                 if (locationStatus !== 'success' && locationStatus !== 'loading') {
@@ -692,6 +740,31 @@ export default function StaffScannerPage() {
             </div>
           </div>
         </div>
+
+        <Dialog
+          isOpen={incidentDialogOpen}
+          onClose={() => !incidentSaving && setIncidentDialogOpen(false)}
+          className="w-full max-w-md !bg-[#1A1E1F] border border-[#30383A] rounded-3xl p-0 overflow-hidden"
+        >
+          <form onSubmit={submitIncident}>
+            <div className="border-b border-[#30383A] p-5">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#EF5B5B]/15 text-[#EF5B5B]"><ShieldAlert size={20} /></div>
+                <div><h2 className="text-lg font-bold text-[#F5F7F6]">Reportar incidente</h2><p className="text-sm text-[#A7AFAC]">Quedará registrado y se notificará a administración.</p></div>
+              </div>
+            </div>
+            <div className="space-y-4 p-5">
+              <div className="grid grid-cols-2 gap-3">
+                <label className="text-xs font-bold uppercase tracking-wide text-[#A7AFAC]">Tipo<select value={incidentForm.type} onChange={(e) => setIncidentForm((current) => ({ ...current, type: e.target.value }))} className="mt-2 w-full rounded-xl border border-[#30383A] bg-[#121416] px-3 py-3 text-sm text-[#F5F7F6]"><option value="MEDICAL">Médico</option><option value="SECURITY">Seguridad</option><option value="LOGISTICS">Logística</option><option value="LOST_PERSON">Persona perdida</option><option value="VEHICLE">Vehículo</option><option value="INFRASTRUCTURE">Infraestructura</option><option value="OTHER">Otro</option></select></label>
+                <label className="text-xs font-bold uppercase tracking-wide text-[#A7AFAC]">Gravedad<select value={incidentForm.severity} onChange={(e) => setIncidentForm((current) => ({ ...current, severity: e.target.value }))} className="mt-2 w-full rounded-xl border border-[#30383A] bg-[#121416] px-3 py-3 text-sm text-[#F5F7F6]"><option value="LOW">Baja</option><option value="MEDIUM">Media</option><option value="HIGH">Alta</option><option value="CRITICAL">Crítica</option></select></label>
+              </div>
+              <label className="block text-xs font-bold uppercase tracking-wide text-[#A7AFAC]">Título<input required maxLength="120" value={incidentForm.title} onChange={(e) => setIncidentForm((current) => ({ ...current, title: e.target.value }))} placeholder="Ej. Persona necesita asistencia" className="mt-2 w-full rounded-xl border border-[#30383A] bg-[#121416] px-3 py-3 text-sm text-[#F5F7F6] placeholder-[#747D79]" /></label>
+              <label className="block text-xs font-bold uppercase tracking-wide text-[#A7AFAC]">Nota opcional<textarea maxLength="2000" rows="3" value={incidentForm.description} onChange={(e) => setIncidentForm((current) => ({ ...current, description: e.target.value }))} placeholder="Qué pasó y cualquier dato útil" className="mt-2 w-full resize-none rounded-xl border border-[#30383A] bg-[#121416] px-3 py-3 text-sm text-[#F5F7F6] placeholder-[#747D79]" /></label>
+              <label className="flex items-center gap-3 rounded-xl border border-[#30383A] bg-[#121416] p-3 text-sm text-[#F5F7F6]"><input type="checkbox" checked={incidentForm.includeLocation} onChange={(e) => setIncidentForm((current) => ({ ...current, includeLocation: e.target.checked }))} className="h-4 w-4 accent-[#22B982]" /> Adjuntar mi ubicación si está disponible</label>
+            </div>
+            <div className="flex justify-end gap-3 border-t border-[#30383A] p-5"><Button type="button" variant="outline" disabled={incidentSaving} onClick={() => setIncidentDialogOpen(false)}>Cancelar</Button><Button type="submit" variant="primary" disabled={incidentSaving}>{incidentSaving ? 'Enviando…' : 'Registrar incidente'}</Button></div>
+          </form>
+        </Dialog>
 
         {/* PARTICIPANT DETAIL MODAL */}
         <Dialog

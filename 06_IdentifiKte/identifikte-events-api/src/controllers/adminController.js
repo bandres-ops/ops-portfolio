@@ -343,7 +343,7 @@ const resendRegistrationQr = async (req, res, next) => {
         event: req.event,
         qrKey: qrResult.qrKey,
       },
-      { client, correlationId: req.correlationId }
+      { client, correlationId: req.correlationId, resetExisting: true }
     );
 
     await client.query('COMMIT');

@@ -67,6 +67,7 @@ const enqueueEmailJob = async ({
   maxAttempts = DEFAULT_MAX_ATTEMPTS,
   organizationId = '00000000-0000-0000-0000-000000000001',
   idempotencyKey = null,
+  resetOnConflict = false,
 }) => {
   const executor = getQueryExecutor(client);
   const email = String(recipientEmail || '').trim().toLowerCase();
@@ -99,10 +100,23 @@ const enqueueEmailJob = async ({
       )
       VALUES ($1, $2, $3::jsonb, $4, 0, $5, $6, $7, $8)
       ON CONFLICT (organization_id, idempotency_key) WHERE idempotency_key IS NOT NULL
-      DO UPDATE SET updated_at = NOW()
+      DO UPDATE SET
+        recipient_email = CASE WHEN $9 THEN EXCLUDED.recipient_email ELSE email_jobs.recipient_email END,
+        payload = CASE WHEN $9 THEN EXCLUDED.payload ELSE email_jobs.payload END,
+        status = CASE WHEN $9 THEN $4 ELSE email_jobs.status END,
+        attempts = CASE WHEN $9 THEN 0 ELSE email_jobs.attempts END,
+        max_attempts = CASE WHEN $9 THEN EXCLUDED.max_attempts ELSE email_jobs.max_attempts END,
+        available_at = CASE WHEN $9 THEN NOW() ELSE email_jobs.available_at END,
+        sent_at = CASE WHEN $9 THEN NULL ELSE email_jobs.sent_at END,
+        failed_at = CASE WHEN $9 THEN NULL ELSE email_jobs.failed_at END,
+        last_error = CASE WHEN $9 THEN NULL ELSE email_jobs.last_error END,
+        last_error_code = CASE WHEN $9 THEN NULL ELSE email_jobs.last_error_code END,
+        locked_at = CASE WHEN $9 THEN NULL ELSE email_jobs.locked_at END,
+        locked_by = CASE WHEN $9 THEN NULL ELSE email_jobs.locked_by END,
+        updated_at = NOW()
       RETURNING *
     `,
-    [jobType, email, JSON.stringify(finalPayload), EMAIL_JOB_STATUSES.PENDING, maxAttempts, availableAt, organizationId, idempotencyKey]
+    [jobType, email, JSON.stringify(finalPayload), EMAIL_JOB_STATUSES.PENDING, maxAttempts, availableAt, organizationId, idempotencyKey, resetOnConflict]
   );
 
   return result.rows[0];

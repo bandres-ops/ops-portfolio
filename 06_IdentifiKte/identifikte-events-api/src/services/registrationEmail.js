@@ -244,7 +244,7 @@ const sendRegistrationQrEmail = async (payload) => {
   return info;
 };
 
-const queueRegistrationQrEmail = async (payload, { client, correlationId } = {}) => {
+const queueRegistrationQrEmail = async (payload, { client, correlationId, resetExisting = false } = {}) => {
   const emailTo = String(payload?.registration?.email || '').trim();
   const registrationId = payload?.registration?.id || null;
   const eventId = payload?.event?.id || payload?.registration?.event_id || null;
@@ -273,6 +273,7 @@ const queueRegistrationQrEmail = async (payload, { client, correlationId } = {})
     correlationId,
     organizationId,
     idempotencyKey: registrationId ? `registration-qr:${registrationId}` : null,
+    resetOnConflict: resetExisting,
   });
 
   logger.info(

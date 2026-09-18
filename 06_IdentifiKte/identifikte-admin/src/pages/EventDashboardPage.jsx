@@ -257,7 +257,7 @@ export default function EventDashboardPage() {
     setResendingId(resendTarget.id);
     try {
       await api.post(`/api/events/${eventId}/registrations/${resendTarget.id}/resend-qr`, {});
-      toast.success('QR reenviado correctamente.');
+      toast.success('QR puesto en cola para envío.');
       setResendTarget(null);
       await fetchData({ silent: true });
     } catch (err) {

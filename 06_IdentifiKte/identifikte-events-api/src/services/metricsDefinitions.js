@@ -32,6 +32,9 @@ const transferReceiptEvidence = (registrationAlias = 'r', eventAlias = null) => 
 
 const registrationSource = (alias = 'r', eventAlias = null) => `CASE
   WHEN ${alias}.payment_method = 'bank_transfer'
+    OR LOWER(COALESCE(${alias}.payment_method, '')) IN ('transfer', 'transferencia', 'bank transfer')
+    OR LOWER(COALESCE(${alias}.registration_source, '')) IN ('bank_transfer', 'transfer', 'transferencia')
+    OR LOWER(COALESCE(${alias}.payment_provider, '')) IN ('bank_transfer', 'transfer', 'transferencia')
     OR ${transferReceiptEvidence(alias, eventAlias)}
     THEN 'bank_transfer'
   WHEN ${alias}.registration_source = 'complimentary'
@@ -50,8 +53,11 @@ END`;
 // registration can be paid in the workflow but is not a sold ticket.
 const soldTicket = (alias = 'r') => `${paidRegistration(alias)} AND COALESCE(${alias}.buyer_total, ${alias}.ticket_price, 0) > 0`;
 const providerSale = (alias = 'r', eventAlias = null) => `${soldTicket(alias)} AND ${registrationSource(alias, eventAlias)} = 'provider'`;
-const manualSale = (alias = 'r', eventAlias = null) => `${soldTicket(alias)} AND ${registrationSource(alias, eventAlias)} = 'manual'`;
-const bankTransferSale = (alias = 'r', eventAlias = null) => `${soldTicket(alias)} AND ${registrationSource(alias, eventAlias)} = 'bank_transfer'`;
+// "Origen de entradas" counts valid issued entries, not just positive-price
+// sales. This keeps historical manual and transfer registrations visible even
+// when their legacy monetary fields were not populated.
+const manualSale = (alias = 'r', eventAlias = null) => `${paidRegistration(alias)} AND ${registrationSource(alias, eventAlias)} = 'manual'`;
+const bankTransferSale = (alias = 'r', eventAlias = null) => `${paidRegistration(alias)} AND ${registrationSource(alias, eventAlias)} = 'bank_transfer'`;
 const complimentaryRegistration = (alias = 'r', eventAlias = null) => `${paidRegistration(alias)} AND ${registrationSource(alias, eventAlias)} = 'complimentary'`;
 
 const grossTicketValue = (alias = 'r') => `COALESCE(${alias}.base_amount, ${alias}.ticket_price, 0)`;

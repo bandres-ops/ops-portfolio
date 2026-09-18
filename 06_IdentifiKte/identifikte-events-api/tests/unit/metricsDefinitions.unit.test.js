@@ -11,9 +11,17 @@ describe('canonical registration metric semantics', () => {
     expect(bankTransferSale()).toContain("= 'bank_transfer'");
     expect(complimentaryRegistration()).toContain("= 'complimentary'");
   });
+
+  it('counts paid manual and transfer registrations even when legacy amount fields are zero', () => {
+    expect(manualSale()).toContain("payment_status = 'paid'");
+    expect(manualSale()).not.toContain(' > 0');
+    expect(bankTransferSale()).toContain("payment_status = 'paid'");
+    expect(bankTransferSale()).not.toContain(' > 0');
+  });
   it('does not classify a manual transfer receipt as a payment provider', () => {
     const expression = registrationSource();
     expect(expression).toContain("payment_method = 'bank_transfer'");
+    expect(expression).toContain("registration_source, '')) IN ('bank_transfer', 'transfer', 'transferencia')");
     expect(expression).toContain("'bank_transfer'");
     expect(expression).toContain("ELSE 'unknown'");
   });

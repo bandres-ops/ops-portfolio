@@ -42,6 +42,24 @@ describe('durable asynchronous processing', () => {
     expect(params).toContain('registration-qr:r-1');
   });
 
+  it('reactivates a terminal email job when a manual resend is requested', async () => {
+    const client = { query: vi.fn(async () => ({ rows: [{ id: 'job-1', status: 'pending', attempts: 0 }] })) };
+
+    await enqueueEmailJob({
+      client,
+      jobType: 'registration_qr',
+      recipientEmail: 'a@test.com',
+      organizationId: 'org-1',
+      idempotencyKey: 'registration-qr:r-1',
+      resetOnConflict: true,
+    });
+
+    const [sql, params] = client.query.mock.calls[0];
+    expect(sql).toContain('attempts = CASE WHEN $9 THEN 0');
+    expect(sql).toContain('status = CASE WHEN $9 THEN $4');
+    expect(params.at(-1)).toBe(true);
+  });
+
   it('claims email and export jobs with leases and stale-job recovery', async () => {
     const emailClient = { query: vi.fn(async () => ({ rows: [] })) };
     await claimEmailJobs({ client: emailClient, workerId: 'email-test' });

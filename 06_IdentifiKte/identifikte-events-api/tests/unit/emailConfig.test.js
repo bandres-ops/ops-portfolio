@@ -36,6 +36,28 @@ describe('Email Configuration', () => {
     expect(config.from_email).not.toContain('notificaciones@identifikte.app');
   });
 
+  it('prioritizes the deployment Resend key over a stored global email configuration', async () => {
+    env.RESEND_API_KEY = 'active_render_resend_key';
+    vi.spyOn(db, 'query').mockResolvedValueOnce({
+      rows: [{
+        value: {
+          enabled: true,
+          provider: 'smtp',
+          from_email: 'old@example.com',
+          credentials: { ciphertext: 'legacy-config' },
+        },
+      }],
+    });
+
+    const config = await defaultMailer.getMailerConfig();
+
+    expect(config).toMatchObject({
+      provider: 'resend',
+    });
+    expect(config.credentials.api_key).toBeTruthy();
+    expect(db.query).not.toHaveBeenCalled();
+  });
+
   it('forces replyTo to soporte@identifikte.app when using system default', async () => {
     vi.spyOn(db, 'query').mockResolvedValue({ rows: [] }); // getTenantEmailConfig returns null, getMailerConfig returns null from db
     env.RESEND_API_KEY = 'fake_key'; // mock resend available

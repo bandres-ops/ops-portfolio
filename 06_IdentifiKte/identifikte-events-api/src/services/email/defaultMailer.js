@@ -8,7 +8,22 @@ const {
 } = require('../emailCredentialStorage');
 
 const getMailerConfig = async () => {
-  // Check DB First
+  // A deployment-level Resend key is the platform sender. It must take
+  // precedence over a legacy global configuration stored in the database:
+  // otherwise rotating RESEND_API_KEY in the hosting provider has no effect
+  // and jobs are dispatched through stale SMTP/API credentials.
+  if (RESEND_API_KEY) {
+    return {
+      provider: 'resend',
+      from_email: SMTP_FROM || 'IdentifiKte <hola@identifikte.app>',
+      credentials: {
+        api_key: RESEND_API_KEY
+      }
+    };
+  }
+
+  // Fallback to the database configuration only when no platform Resend key
+  // has been configured.
   try {
     const res = await db.query(`SELECT value FROM system_settings WHERE key = 'global_email'`);
     if (res.rows.length > 0) {
@@ -35,17 +50,6 @@ const getMailerConfig = async () => {
       throw err;
     }
     console.error('Failed to read global_email from DB, falling back to ENV', err);
-  }
-
-  // Fallback to ENV
-  if (RESEND_API_KEY) {
-    return {
-      provider: 'resend',
-      from_email: SMTP_FROM || 'IdentifiKte <hola@identifikte.app>',
-      credentials: {
-        api_key: RESEND_API_KEY
-      }
-    };
   }
 
   if (!SMTP_HOST || !SMTP_PORT || !SMTP_USER || !SMTP_PASS || !SMTP_FROM) {

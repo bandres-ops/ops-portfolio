@@ -186,9 +186,17 @@ export default function EventDashboardPage() {
       const eventRes = formSchemaIndex !== -1 ? results[formSchemaIndex] : null;
 
       if (regRes.status === 'fulfilled') {
-        setRegistrations(regRes.value.data.data.registrations);
-        if (regRes.value.data.data.pagination) {
-          setPaginationInfo(regRes.value.data.data.pagination);
+        const registrationData = regRes.value.data.data;
+        setRegistrations(registrationData.registrations);
+        // The registrations response already includes the event summary for
+        // everyone allowed to read registrations. Use it as the primary
+        // source so transfers/manual events do not lose their metric blocks
+        // when the dedicated stats permission is absent from a stale session.
+        if (registrationData.stats) {
+          setStats(registrationData.stats);
+        }
+        if (registrationData.pagination) {
+          setPaginationInfo(registrationData.pagination);
         }
       } else {
         const message = getErrorMessage(regRes.reason, 'No pudimos cargar las inscripciones.');

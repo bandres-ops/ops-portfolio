@@ -137,12 +137,13 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
     return {
       name,
       'Saldo neto': Number(item.runningBalance || 0),
-      'Pendiente': isDaily ? 0 : Number(item.pendingCollection || 0),
+      'Cobros': Math.max(Number(item.netMovement || item.income || 0) + Number(item.refundedAmount || 0), 0),
+      'Reembolsos': -Number(item.refundedAmount || 0),
       'Reembolsado': Number(item.refundedAmount || 0),
     };
   });
 
-  const allZero = data.every(d => d['Saldo neto'] === 0 && d.Pendiente === 0);
+  const allZero = data.every(d => d['Saldo neto'] === 0 && d.Cobros === 0 && d.Reembolsos === 0);
 
   if (allZero && data.length > 0) {
     return (
@@ -157,7 +158,7 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
   const CustomTooltip = ({ active, payload, label }) => {
     if (active && payload && payload.length) {
       const saldoNeto = payload.find(p => p.dataKey === 'Saldo neto')?.value || 0;
-      const pendiente = payload.find(p => p.dataKey === 'Pendiente')?.value || 0;
+      const cobros = payload.find(p => p.dataKey === 'Cobros')?.value || 0;
       const reembolsado = payload[0]?.payload?.Reembolsado || 0;
 
       return (
@@ -166,17 +167,14 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-2">
-                <div className="w-2.5 h-2.5 rounded-sm bg-brand-primary" />
-                <span className="text-xs font-medium text-text-secondary">Saldo neto</span>
+                <div className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: '#A7F3D0' }} />
+                <span className="text-xs font-medium text-text-secondary">Saldo acumulado</span>
               </div>
               <span className="text-[13px] font-bold text-white">{formatMoney(saldoNeto, currency)}</span>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-2">
-                <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: '#D99016' }} />
-                <span className="text-xs font-medium text-text-secondary">Pendiente</span>
-              </div>
-              <span className="text-[13px] font-bold text-white">{formatMoney(pendiente, currency)}</span>
+              <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-sm bg-brand-primary" /><span className="text-xs font-medium text-text-secondary">Cobrado</span></div>
+              <span className="text-[13px] font-bold text-brand-primary">+{formatMoney(cobros, currency)}</span>
             </div>
             {reembolsado > 0 && (
               <div className="flex items-center justify-between gap-4 pt-2 border-t border-border-subtle mt-1">
@@ -191,18 +189,14 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
     return null;
   };
 
-  const hasPending = data.some((point) => point.Pendiente > 0);
-
   const renderLegend = () => (
     <div className="flex items-center justify-end gap-5 text-[11px] font-semibold text-text-secondary mb-2 md:mb-0">
       <div className="flex items-center gap-2">
-        <div className="w-2.5 h-2.5 rounded-sm bg-brand-primary" />
-        <span>Saldo neto</span>
+        <div className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: '#A7F3D0' }} />
+        <span>Saldo acumulado</span>
       </div>
-      {hasPending && <div className="flex items-center gap-2">
-        <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: '#D99016' }} />
-        <span>Pendiente</span>
-      </div>}
+      <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-sm bg-brand-primary" /><span>Cobros</span></div>
+      <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-sm bg-[#FF5A5F]" /><span>Reembolsos</span></div>
     </div>
   );
 
@@ -243,7 +237,7 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
       {/* ── Gráfico ── */}
       <div className="h-[280px] md:h-[320px] w-full mt-2 relative">
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={data} margin={{ top: 20, right: 25, left: 10, bottom: 20 }}>
+          <ComposedChart data={data} margin={{ top: 20, right: 25, left: 10, bottom: 20 }}>
             <defs>
               <linearGradient id="incomeAreaGradient" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="#00E887" stopOpacity={0.18} />
@@ -270,13 +264,15 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
               scale="linear"
             />
             <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(255,255,255,0.02)' }} />
+            <Bar dataKey="Cobros" fill="#00E887" radius={[3, 3, 0, 0]} maxBarSize={isDaily ? 7 : 28} name="Cobros" />
+            <Bar dataKey="Reembolsos" fill="#FF5A5F" radius={[0, 0, 3, 3]} maxBarSize={isDaily ? 7 : 28} name="Reembolsos" />
             <Area
               dataKey="Saldo neto"
               fillOpacity={1}
-              stroke="#00E887"
+              stroke="#A7F3D0"
               strokeWidth={2.5}
               type={isDaily ? 'stepAfter' : 'monotone'}
-              activeDot={{ r: 4, strokeWidth: 0, fill: '#00E887' }}
+              activeDot={{ r: 4, strokeWidth: 0, fill: '#A7F3D0' }}
               dot={false}
               name="Saldo neto"
               fill="url(#incomeAreaGradient)"
@@ -284,17 +280,7 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
             {data.filter((point) => point.Reembolsado > 0).map((point) => (
               <ReferenceDot key={`refund-${point.name}`} x={point.name} y={point['Saldo neto']} r={4} fill="#FF5A5F" stroke="#171B1D" strokeWidth={2} />
             ))}
-            {hasPending && <Line
-              type="monotone" 
-              dataKey="Pendiente" 
-              stroke="#D99016" 
-              strokeWidth={2}
-              dot={false}
-              activeDot={{ r: 4, strokeWidth: 0, fill: '#D99016' }}
-              name="Pendiente"
-            />
-            }
-          </AreaChart>
+          </ComposedChart>
         </ResponsiveContainer>
       </div>
     </div>

@@ -84,6 +84,29 @@ const FEATURE_LIMIT_KEYS = Object.freeze({
 
 const BOOLEAN_LIMIT_KEYS = new Set(Object.values(FEATURE_LIMIT_KEYS).flat());
 
+// A plan bought for the organization must never lose capabilities because an
+// older event entitlement was created while the organization had a lower
+// tier.  Keep the highest commercial tier as the source of plan limits; the
+// organization overrides remain the deliberate final exception.
+const PLAN_TIER = Object.freeze({
+  standard: 1,
+  starter: 1,
+  pro: 2,
+  professional: 2,
+  legacy_pro: 2,
+  enterprise: 3,
+});
+
+const getPlanTier = (planCode) => PLAN_TIER[
+  String(planCode || '').trim().toLowerCase().replace(/[\s-]+/g, '_')
+] || 0;
+
+const selectHighestPlan = (plans) => plans.reduce((selected, candidate) => {
+  if (!candidate?.limits) return selected;
+  if (!selected || getPlanTier(candidate.planCode) > getPlanTier(selected.planCode)) return candidate;
+  return selected;
+}, null);
+
 // Boolean feature limits are tri-state at every override layer: true and
 // false are explicit decisions, while null/undefined means inherit. Numeric
 // and custom limits intentionally keep the existing shallow-merge semantics.
@@ -98,8 +121,11 @@ const mergePlanLimits = (...limitSets) => limitSets.reduce((merged, limits) => {
 const resolveLimits = async (organizationId, eventId = null, client = db) => {
   const result = await client.query(`
     SELECT base_plan.limits AS base_limits,
+           base_plan.plan_code AS base_plan_code,
            sub_plan.limits AS subscription_limits,
+           sub_plan.plan_code AS subscription_plan_code,
            event_plan.limits AS event_limits,
+           event_plan.plan_code AS event_plan_code,
            o.plan_overrides AS organization_overrides
     FROM organizations o
     JOIN plans base_plan ON o.active_plan_id = base_plan.id
@@ -119,10 +145,13 @@ const resolveLimits = async (organizationId, eventId = null, client = db) => {
     throw new AppError('Organización no encontrada o sin plan', 404);
   }
   const row = result.rows[0];
+  const effectivePlan = selectHighestPlan([
+    { planCode: row.base_plan_code, limits: row.base_limits },
+    { planCode: row.subscription_plan_code, limits: row.subscription_limits },
+    { planCode: row.event_plan_code, limits: row.event_limits },
+  ]);
   return mergePlanLimits(
-    row.base_limits,
-    row.subscription_limits,
-    row.event_limits,
+    effectivePlan?.limits,
     row.organization_overrides,
     row.limits
   );
@@ -171,6 +200,7 @@ module.exports = {
   FEATURE_NOT_AVAILABLE_CODE,
   createFeatureUnavailableError,
   mergePlanLimits,
+  selectHighestPlan,
   resolveLimits,
   hasFeature,
   hasFeatureFromLimits,

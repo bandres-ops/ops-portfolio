@@ -1,5 +1,5 @@
 const db = require('../../config/database');
-const { mergePlanLimits } = require('./featureEntitlementService');
+const { mergePlanLimits, selectHighestPlan } = require('./featureEntitlementService');
 
 const CANONICAL_PLAN_ALIASES = Object.freeze({
   standard: new Set(['standard', 'starter']),
@@ -16,10 +16,9 @@ const normalizePlanCode = (value) => {
 /**
  * Resuelve el contexto de facturación y plan para un evento específico.
  * 
- * Precedencia (de mayor a menor):
- * 1. event_entitlements (Ej: Pro Event o Enterprise Custom para ese evento)
- * 2. subscriptions (Suscripción activa de la organización)
- * 3. plans (Plan base asignado a la organización)
+ * Usa el plan comercial de mayor nivel entre el evento, la suscripción activa
+ * y el plan base. Así una suscripción Pro no queda degradada por un evento
+ * creado anteriormente bajo Standard.
  * 
  * @param {string} eventId - UUID del evento
  * @returns {Promise<Object>} Contexto comercial efectivo
@@ -67,26 +66,15 @@ async function resolveEventBillingContext(eventId) {
 
   const row = rows[0];
 
-  let effectivePlanCode = row.base_plan_code;
-  let effectiveBillingMode = row.base_billing_mode;
-  let effectiveAllowsFreeEvents = row.base_allows_free_events;
-  let effectiveLimits = mergePlanLimits(row.base_limits);
-
-  // Override con Suscripción (si existe)
-  if (row.sub_plan_code) {
-    effectivePlanCode = row.sub_plan_code;
-    effectiveBillingMode = row.sub_billing_mode;
-    effectiveAllowsFreeEvents = row.sub_allows_free_events;
-    effectiveLimits = mergePlanLimits(effectiveLimits, row.sub_limits);
-  }
-
-  // Override con Entitlement por Evento (si existe)
-  if (row.ent_plan_code) {
-    effectivePlanCode = row.ent_plan_code;
-    effectiveBillingMode = row.ent_billing_mode;
-    effectiveAllowsFreeEvents = row.ent_allows_free_events;
-    effectiveLimits = mergePlanLimits(effectiveLimits, row.ent_limits);
-  }
+  const selectedPlan = selectHighestPlan([
+    { planCode: row.base_plan_code, billingMode: row.base_billing_mode, allowsFreeEvents: row.base_allows_free_events, limits: row.base_limits },
+    { planCode: row.sub_plan_code, billingMode: row.sub_billing_mode, allowsFreeEvents: row.sub_allows_free_events, limits: row.sub_limits },
+    { planCode: row.ent_plan_code, billingMode: row.ent_billing_mode, allowsFreeEvents: row.ent_allows_free_events, limits: row.ent_limits },
+  ]);
+  let effectivePlanCode = selectedPlan?.planCode || row.base_plan_code;
+  let effectiveBillingMode = selectedPlan?.billingMode || row.base_billing_mode;
+  let effectiveAllowsFreeEvents = selectedPlan?.allowsFreeEvents ?? row.base_allows_free_events;
+  let effectiveLimits = mergePlanLimits(selectedPlan?.limits);
 
   // Fallbacks de seguridad
   effectiveLimits = mergePlanLimits(effectiveLimits, row.org_plan_overrides);
@@ -135,17 +123,14 @@ async function resolveOrganizationBillingContext(organizationId) {
 
   const row = rows[0];
 
-  let effectivePlanCode = row.base_plan_code;
-  let effectiveBillingMode = row.base_billing_mode;
-  let effectiveAllowsFreeEvents = row.base_allows_free_events;
-  let effectiveLimits = mergePlanLimits(row.base_limits);
-
-  if (row.sub_plan_code) {
-    effectivePlanCode = row.sub_plan_code;
-    effectiveBillingMode = row.sub_billing_mode;
-    effectiveAllowsFreeEvents = row.sub_allows_free_events;
-    effectiveLimits = mergePlanLimits(effectiveLimits, row.sub_limits);
-  }
+  const selectedPlan = selectHighestPlan([
+    { planCode: row.base_plan_code, billingMode: row.base_billing_mode, allowsFreeEvents: row.base_allows_free_events, limits: row.base_limits },
+    { planCode: row.sub_plan_code, billingMode: row.sub_billing_mode, allowsFreeEvents: row.sub_allows_free_events, limits: row.sub_limits },
+  ]);
+  let effectivePlanCode = selectedPlan?.planCode || row.base_plan_code;
+  let effectiveBillingMode = selectedPlan?.billingMode || row.base_billing_mode;
+  let effectiveAllowsFreeEvents = selectedPlan?.allowsFreeEvents ?? row.base_allows_free_events;
+  let effectiveLimits = mergePlanLimits(selectedPlan?.limits);
 
   effectiveLimits = mergePlanLimits(effectiveLimits, row.org_plan_overrides);
   effectiveAllowsFreeEvents = effectiveLimits.allows_free_events ?? effectiveAllowsFreeEvents;

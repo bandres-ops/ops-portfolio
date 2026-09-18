@@ -98,15 +98,27 @@ export default function StaffScannerPage() {
   const cooldownRef = useRef(0);
   const lastCodeRef = useRef('');
   const searchTimeoutRef = useRef(null);
+  const gpsAutoStartRef = useRef(false);
 
   const [cameraStatus, setCameraStatus] = useState('idle'); // idle, active, error
   const [torchEnabled, setTorchEnabled] = useState(false);
   const [torchSupported, setTorchSupported] = useState(false);
   const [facingMode, setFacingMode] = useState('environment'); // environment or user
   
-  // Use geolocation for staff tracking (manual trigger)
+  // GPS is optional for scanning staff, but enabled Pro/Enterprise teams are
+  // prompted as soon as they open the scanner so walking staff appear on map.
   const { locationStatus, locationError, startGPS } = useStaffLocation(eventId, true);
   const { status: gpsEntitlementStatus, allowed: gpsAllowed } = useFeatureEntitlement(eventId, FEATURE_CODES.GPS_TRACKING);
+
+  useEffect(() => {
+    gpsAutoStartRef.current = false;
+  }, [eventId]);
+
+  useEffect(() => {
+    if (gpsEntitlementStatus !== 'ready' || !gpsAllowed || gpsAutoStartRef.current) return;
+    gpsAutoStartRef.current = true;
+    startGPS().catch(() => {});
+  }, [gpsEntitlementStatus, gpsAllowed, startGPS]);
   
   // Search & History
   const [manualCode, setManualCode] = useState('');

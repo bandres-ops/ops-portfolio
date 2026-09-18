@@ -71,7 +71,7 @@ jobs:
       - name: Build production web bundle
         run: npm run build
         env:
-          VITE_API_URL: https://api.identifikte.com
+          VITE_API_URL: https://api.identifikte.app
 
       - name: Validate bundle output
         shell: bash

@@ -1,6 +1,6 @@
 const isDevelopmentBuild = import.meta.env.DEV === true;
 const configuredApiUrl = String(import.meta.env.VITE_API_URL || '').trim();
-const fallbackApiUrl = isDevelopmentBuild ? 'http://localhost:3000' : 'https://api.identifikte.com';
+const fallbackApiUrl = isDevelopmentBuild ? 'http://localhost:3000' : 'https://api.identifikte.app';
 const apiUrl = configuredApiUrl || fallbackApiUrl;
 
 let parsedApiUrl;

@@ -33,7 +33,7 @@ jobs:
       - name: Build Web App
         run: npm run build
         env:
-          VITE_API_URL: https://api.identifikte.com
+          VITE_API_URL: https://api.identifikte.app
 
       - name: Sync Capacitor
         run: npx cap sync android

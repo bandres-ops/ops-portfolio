@@ -44,6 +44,7 @@ export default function StaffManagementPage() {
     deactivateStaff,
     reactivateStaff,
     resetStaffPassword,
+    deleteStaffPermanently,
   } = useStaff(eventId);
 
   const [search, setSearch] = useState('');
@@ -54,6 +55,8 @@ export default function StaffManagementPage() {
   const [editTarget, setEditTarget] = useState(null);
   const [deactivateTarget, setDeactivateTarget] = useState(null);
   const [deactivating, setDeactivating] = useState(false);
+  const [permanentDeleteTarget, setPermanentDeleteTarget] = useState(null);
+  const [permanentDeleting, setPermanentDeleting] = useState(false);
   const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
@@ -120,6 +123,20 @@ export default function StaffManagementPage() {
       toast.success(`"${staff.full_name}" fue reactivado.`);
     } catch (err) {
       toast.error(err.response?.data?.error?.message || 'Error al reactivar el staff.');
+    }
+  };
+
+  const handleConfirmPermanentDelete = async () => {
+    if (!permanentDeleteTarget) return;
+    setPermanentDeleting(true);
+    try {
+      await deleteStaffPermanently(permanentDeleteTarget.id);
+      toast.success(`"${permanentDeleteTarget.full_name}" fue eliminado del equipo.`);
+      setPermanentDeleteTarget(null);
+    } catch (err) {
+      toast.error(err.response?.data?.error?.message || 'Error al eliminar el miembro.');
+    } finally {
+      setPermanentDeleting(false);
     }
   };
 
@@ -291,6 +308,7 @@ export default function StaffManagementPage() {
                 onEdit={canUpdateStaff ? (staff) => setEditTarget(staff) : undefined}
                 onDeactivate={canDeleteStaff ? (staff) => setDeactivateTarget(staff) : undefined}
                 onReactivate={canUpdateStaff ? handleReactivate : undefined}
+                onPermanentDelete={canDeleteStaff ? (staff) => setPermanentDeleteTarget(staff) : undefined}
                 canUpdateStaff={canUpdateStaff}
                 canDeleteStaff={canDeleteStaff}
               />
@@ -324,6 +342,18 @@ export default function StaffManagementPage() {
           loading={deactivating}
           onConfirm={handleConfirmDeactivate}
           onCancel={() => setDeactivateTarget(null)}
+        />
+      )}
+
+      {permanentDeleteTarget && (
+        <ConfirmDialog
+          title="Eliminar miembro permanentemente"
+          description={`¿Estás seguro que querés eliminar a ${permanentDeleteTarget.full_name} del equipo? Esta acción es irreversible: se borrarán todos sus datos de acceso y no podrá ser recuperado.`}
+          confirmText="Sí, eliminar permanentemente"
+          confirmVariant="danger"
+          loading={permanentDeleting}
+          onConfirm={handleConfirmPermanentDelete}
+          onCancel={() => setPermanentDeleteTarget(null)}
         />
       )}
     </div>

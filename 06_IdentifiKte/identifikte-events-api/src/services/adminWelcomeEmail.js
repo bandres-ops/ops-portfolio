@@ -17,7 +17,7 @@ const escapeHtml = (value) =>
 const buildLoginUrl = (token, verificationToken) => {
   const baseUrl = String(ADMIN_FRONTEND_URL || '').replace(/\/$/, '');
   if (verificationToken) return `${baseUrl}/verify-email?token=${verificationToken}`;
-  return `${baseUrl}/reset-password?token=${token}`;
+  return `${baseUrl}/reset-password/${token}`;
 };
 
 const buildAdminWelcomeText = ({ user, token, temporaryPassword, verificationToken }) => {

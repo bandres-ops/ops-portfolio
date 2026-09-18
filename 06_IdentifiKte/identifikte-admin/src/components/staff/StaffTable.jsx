@@ -1,5 +1,5 @@
 import React, { useMemo, memo, useState } from 'react';
-import { Shield, MoreHorizontal, Edit2, Eye, ShieldOff, ShieldCheck, Mail, Users, Search } from 'lucide-react';
+import { Shield, MoreHorizontal, Edit2, Eye, ShieldOff, ShieldCheck, Mail, Users, Search, Trash2 } from 'lucide-react';
 import { PERMISSION_METADATA, ROLE_LABELS, STATUS_LABELS } from './staffConstants';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../ui/EmptyState';
@@ -15,6 +15,7 @@ export default function StaffTable({
   onEdit,
   onDeactivate,
   onReactivate,
+  onPermanentDelete,
   canUpdateStaff = false,
   canDeleteStaff = false,
 }) {
@@ -85,6 +86,7 @@ export default function StaffTable({
                 onEdit={onEdit}
                 onDeactivate={onDeactivate}
                 onReactivate={onReactivate}
+                onPermanentDelete={onPermanentDelete}
                 canUpdateStaff={canUpdateStaff}
                 canDeleteStaff={canDeleteStaff}
               />
@@ -102,6 +104,7 @@ export default function StaffTable({
               onEdit={onEdit}
               onDeactivate={onDeactivate}
               onReactivate={onReactivate}
+              onPermanentDelete={onPermanentDelete}
               canUpdateStaff={canUpdateStaff}
               canDeleteStaff={canDeleteStaff}
             />
@@ -115,7 +118,7 @@ export default function StaffTable({
 }
 
 const StaffRowDesktop = memo(function StaffRowDesktop({ 
-  staff, onOpenDetails, onEdit, onDeactivate, onReactivate, canUpdateStaff, canDeleteStaff 
+  staff, onOpenDetails, onEdit, onDeactivate, onReactivate, onPermanentDelete, canUpdateStaff, canDeleteStaff 
 }) {
   const roleData = ROLE_LABELS[staff.role] || { label: staff.role };
   const statusData = STATUS_LABELS[staff.status] || { label: staff.status };
@@ -182,6 +185,7 @@ const StaffRowDesktop = memo(function StaffRowDesktop({
           onEdit={onEdit}
           onDeactivate={onDeactivate}
           onReactivate={onReactivate}
+          onPermanentDelete={onPermanentDelete}
           canUpdateStaff={canUpdateStaff}
           canDeleteStaff={canDeleteStaff}
           isActive={isActive}
@@ -192,7 +196,7 @@ const StaffRowDesktop = memo(function StaffRowDesktop({
 });
 
 const StaffRowMobile = memo(function StaffRowMobile({
-  staff, onOpenDetails, onEdit, onDeactivate, onReactivate, canUpdateStaff, canDeleteStaff
+  staff, onOpenDetails, onEdit, onDeactivate, onReactivate, onPermanentDelete, canUpdateStaff, canDeleteStaff
 }) {
   const roleData = ROLE_LABELS[staff.role] || { label: staff.role };
   const statusData = STATUS_LABELS[staff.status] || { label: staff.status };
@@ -219,6 +223,7 @@ const StaffRowMobile = memo(function StaffRowMobile({
           onEdit={onEdit}
           onDeactivate={onDeactivate}
           onReactivate={onReactivate}
+          onPermanentDelete={onPermanentDelete}
           canUpdateStaff={canUpdateStaff}
           canDeleteStaff={canDeleteStaff}
           isActive={isActive}
@@ -248,7 +253,7 @@ const StaffRowMobile = memo(function StaffRowMobile({
   );
 });
 
-function ActionMenu({ staff, onOpenDetails, onEdit, onDeactivate, onReactivate, canUpdateStaff, canDeleteStaff, isActive }) {
+function ActionMenu({ staff, onOpenDetails, onEdit, onDeactivate, onReactivate, onPermanentDelete, canUpdateStaff, canDeleteStaff, isActive }) {
   const showActions = canUpdateStaff || canDeleteStaff;
   
   if (!showActions) {
@@ -302,6 +307,18 @@ function ActionMenu({ staff, onOpenDetails, onEdit, onDeactivate, onReactivate, 
             className="text-success hover:bg-success/10 focus:bg-success/10"
           >
             Reactivar acceso
+          </DropdownItem>
+        </div>
+      )}
+
+      {canDeleteStaff && onPermanentDelete && (
+        <div className="pt-1 mt-1 border-t border-border">
+          <DropdownItem 
+            icon={<Trash2 size={14} />} 
+            onClick={() => onPermanentDelete(staff)}
+            className="text-danger hover:bg-danger/10 focus:bg-danger/10"
+          >
+            Eliminar miembro
           </DropdownItem>
         </div>
       )}

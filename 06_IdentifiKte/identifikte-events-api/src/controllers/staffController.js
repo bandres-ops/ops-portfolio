@@ -170,6 +170,51 @@ const removeStaff = async (req, res, next) => {
   }
 };
 
+// DELETE /api/events/:eventId/staff/:staffId/permanent
+const hardDeleteStaff = async (req, res, next) => {
+  try {
+    const { eventId, staffId } = req.params;
+
+    // Verify the staff member exists and belongs to this event before deleting
+    const check = await db.query(
+      `SELECT id, user_id FROM staff WHERE id = $1 AND event_id = $2`,
+      [staffId, eventId]
+    );
+    if (check.rows.length === 0) throw new AppError('Staff no encontrado', 404, 'NOT_FOUND');
+
+    const { user_id } = check.rows[0];
+
+    const client = await db.pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      // Clean up any pending password-reset / invite tokens for this user
+      await client.query(
+        `DELETE FROM password_reset_tokens WHERE user_id = $1 AND used_at IS NULL`,
+        [user_id]
+      );
+
+      // Permanently remove the staff row
+      await client.query(
+        `DELETE FROM staff WHERE id = $1 AND event_id = $2`,
+        [staffId, eventId]
+      );
+
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+
+    req.auditEntityId = staffId;
+    res.json({ success: true, message: 'Miembro del staff eliminado permanentemente' });
+  } catch (err) {
+    next(err);
+  }
+};
+
 // POST /api/events/:eventId/staff/:staffId/reset-password
 const resetStaffPassword = async (req, res, next) => {
   try {
@@ -222,5 +267,5 @@ const resetStaffPassword = async (req, res, next) => {
   }
 };
 
-module.exports = { getStaff, addStaff, updateStaff, removeStaff, resetStaffPassword };
+module.exports = { getStaff, addStaff, updateStaff, removeStaff, hardDeleteStaff, resetStaffPassword };
 

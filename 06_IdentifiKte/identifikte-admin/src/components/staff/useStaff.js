@@ -58,6 +58,11 @@ export function useStaff(eventId) {
     return response.data;
   }, [eventId]);
 
+  const deleteStaffPermanently = useCallback(async (staffId) => {
+    await api.delete(`/api/events/${eventId}/staff/${staffId}/permanent`);
+    await fetchStaff();
+  }, [eventId, fetchStaff]);
+
   return {
     staffList,
     loading,
@@ -68,5 +73,6 @@ export function useStaff(eventId) {
     deactivateStaff,
     reactivateStaff,
     resetStaffPassword,
+    deleteStaffPermanently,
   };
 }

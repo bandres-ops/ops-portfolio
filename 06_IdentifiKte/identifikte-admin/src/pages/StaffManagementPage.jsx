@@ -309,7 +309,7 @@ export default function StaffManagementPage() {
       <StaffModal
         isOpen={!!editTarget}
         onClose={() => setEditTarget(null)}
-        onSubmit={updateStaff}
+        onSubmit={(payload) => updateStaff(editTarget.id, payload)}
         onResetPassword={resetStaffPassword}
         initialData={editTarget}
         isEdit={true}

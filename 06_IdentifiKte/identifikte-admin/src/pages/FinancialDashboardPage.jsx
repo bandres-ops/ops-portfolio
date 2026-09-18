@@ -23,8 +23,6 @@ import PostEventReportSection from '../components/reports/PostEventReportSection
 import { useOrganizationFeatureEntitlement } from '../hooks/useOrganizationFeatureEntitlement';
 import {
   ComposedChart,
-  AreaChart,
-  Area,
   Bar,
   Line,
   XAxis,
@@ -32,8 +30,7 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  Legend,
-  ReferenceDot
+  Legend
 } from 'recharts';
 const numberFormatter = new Intl.NumberFormat('es-AR');
 
@@ -127,6 +124,9 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
   }
 
   const data = filteredItems.map(item => {
+    const movement = hasLedgerMovements
+      ? Number(item.netMovement || 0)
+      : Number(item.income || 0);
     const dateValue = isDaily ? item.day : item.month;
     const d = new Date(dateValue);
     let name = item.label || formatMonthLabel(dateValue);
@@ -137,13 +137,12 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
     return {
       name,
       'Saldo neto': Number(item.runningBalance || 0),
-      'Cobros': Math.max(Number(item.netMovement || item.income || 0) + Number(item.refundedAmount || 0), 0),
-      'Reembolsos': -Number(item.refundedAmount || 0),
+      'Movimiento': movement,
       'Reembolsado': Number(item.refundedAmount || 0),
     };
   });
 
-  const allZero = data.every(d => d['Saldo neto'] === 0 && d.Cobros === 0 && d.Reembolsos === 0);
+  const allZero = data.every(d => d['Saldo neto'] === 0 && d.Movimiento === 0);
 
   if (allZero && data.length > 0) {
     return (
@@ -158,7 +157,7 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
   const CustomTooltip = ({ active, payload, label }) => {
     if (active && payload && payload.length) {
       const saldoNeto = payload.find(p => p.dataKey === 'Saldo neto')?.value || 0;
-      const cobros = payload.find(p => p.dataKey === 'Cobros')?.value || 0;
+      const movement = payload[0]?.payload?.Movimiento || 0;
       const reembolsado = payload[0]?.payload?.Reembolsado || 0;
 
       return (
@@ -167,21 +166,18 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-2">
-                <div className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: '#A7F3D0' }} />
+                <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: '#C4F6DE' }} />
                 <span className="text-xs font-medium text-text-secondary">Saldo acumulado</span>
               </div>
               <span className="text-[13px] font-bold text-white">{formatMoney(saldoNeto, currency)}</span>
             </div>
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-sm bg-brand-primary" /><span className="text-xs font-medium text-text-secondary">Cobrado</span></div>
-              <span className="text-[13px] font-bold text-brand-primary">+{formatMoney(cobros, currency)}</span>
-            </div>
-            {reembolsado > 0 && (
+            {movement !== 0 && (
               <div className="flex items-center justify-between gap-4 pt-2 border-t border-border-subtle mt-1">
-                <span className="text-xs font-bold text-red-400">Reembolsado {isDaily ? 'ese día' : 'ese mes'}</span>
-                <span className="text-[13px] font-bold text-red-400">−{formatMoney(reembolsado, currency)}</span>
+                <span className={`text-xs font-bold ${movement > 0 ? 'text-brand-primary' : 'text-red-400'}`}>{movement > 0 ? 'Subió en el período' : 'Bajó en el período'}</span>
+                <span className={`text-[13px] font-bold ${movement > 0 ? 'text-brand-primary' : 'text-red-400'}`}>{movement > 0 ? '+' : '−'}{formatMoney(Math.abs(movement), currency)}</span>
               </div>
             )}
+            {reembolsado > 0 && <p className="text-[11px] font-medium text-red-400">Incluye {formatMoney(reembolsado, currency)} reembolsados</p>}
           </div>
         </div>
       );
@@ -192,12 +188,35 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
   const renderLegend = () => (
     <div className="flex items-center justify-end gap-5 text-[11px] font-semibold text-text-secondary mb-2 md:mb-0">
       <div className="flex items-center gap-2">
-        <div className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: '#A7F3D0' }} />
+        <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: '#00E887' }} />
+        <span>Sube</span>
+      </div>
+      <div className="flex items-center gap-2">
+        <div className="w-2.5 h-2.5 rounded-full bg-[#FF5A5F]" />
+        <span>Baja / reembolso</span>
+      </div>
+      <div className="flex items-center gap-2">
+        <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: '#C4F6DE' }} />
         <span>Saldo acumulado</span>
       </div>
-      <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-sm bg-brand-primary" /><span>Cobros</span></div>
-      <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-sm bg-[#FF5A5F]" /><span>Reembolsos</span></div>
     </div>
+  );
+
+  const renderBalanceSegments = ({ points = [] }) => (
+    <g aria-label="Evolución del saldo neto">
+      {points.slice(1).map((point, index) => {
+        const previous = points[index];
+        if ([previous?.x, previous?.y, point?.x, point?.y].some((value) => value === null || value === undefined)) return null;
+        const change = Number(point.payload?.Movimiento || 0);
+        const color = change < 0 ? '#FF5A5F' : '#00E887';
+        return <line key={`${previous.x}-${point.x}`} x1={previous.x} y1={previous.y} x2={point.x} y2={point.y} stroke={color} strokeWidth={3} strokeLinecap="round" />;
+      })}
+      {points.length > 0 && (() => {
+        const last = points[points.length - 1];
+        const lastChange = Number(last?.payload?.Movimiento || 0);
+        return last?.x != null && last?.y != null ? <circle cx={last.x} cy={last.y} r={5} fill={lastChange < 0 ? '#FF5A5F' : '#00E887'} stroke="#171B1D" strokeWidth={2} /> : null;
+      })()}
+    </g>
   );
 
   return (
@@ -238,12 +257,6 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
       <div className="h-[280px] md:h-[320px] w-full mt-2 relative">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 20, right: 25, left: 10, bottom: 20 }}>
-            <defs>
-              <linearGradient id="incomeAreaGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#00E887" stopOpacity={0.18} />
-                <stop offset="100%" stopColor="#00E887" stopOpacity={0.01} />
-              </linearGradient>
-            </defs>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#25292B" strokeOpacity={0.7} />
             <XAxis 
               dataKey="name" 
@@ -260,26 +273,20 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
               tickFormatter={(value) => formatMoney(value, currency, 0).replace(/\s/g, '')}
               dx={-10}
               width={55}
-              domain={[0, 'dataMax']}
+              domain={['auto', 'auto']}
               scale="linear"
             />
-            <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(255,255,255,0.02)' }} />
-            <Bar dataKey="Cobros" fill="#00E887" radius={[3, 3, 0, 0]} maxBarSize={isDaily ? 7 : 28} name="Cobros" />
-            <Bar dataKey="Reembolsos" fill="#FF5A5F" radius={[0, 0, 3, 3]} maxBarSize={isDaily ? 7 : 28} name="Reembolsos" />
-            <Area
+            <Tooltip content={<CustomTooltip />} cursor={{ stroke: 'rgba(255,255,255,0.28)', strokeWidth: 1 }} />
+            <Line
               dataKey="Saldo neto"
-              fillOpacity={1}
-              stroke="#A7F3D0"
-              strokeWidth={2.5}
-              type={isDaily ? 'stepAfter' : 'monotone'}
-              activeDot={{ r: 4, strokeWidth: 0, fill: '#A7F3D0' }}
+              stroke="transparent"
+              strokeWidth={0}
+              type="linear"
+              activeDot={{ r: 5, strokeWidth: 2, stroke: '#171B1D', fill: '#C4F6DE' }}
               dot={false}
               name="Saldo neto"
-              fill="url(#incomeAreaGradient)"
+              shape={renderBalanceSegments}
             />
-            {data.filter((point) => point.Reembolsado > 0).map((point) => (
-              <ReferenceDot key={`refund-${point.name}`} x={point.name} y={point['Saldo neto']} r={4} fill="#FF5A5F" stroke="#171B1D" strokeWidth={2} />
-            ))}
           </ComposedChart>
         </ResponsiveContainer>
       </div>

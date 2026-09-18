@@ -14,26 +14,38 @@ const sanitizeFilenamePart = (value) =>
     .replace(/^-|-$/g, '') || 'export';
 
 const formatDateTime = (value) => {
-  if (!value) return '';
+  if (!value) return '-';
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  
-  // Format to YYYY-MM-DD HH:mm for better readability in Excel
+  if (Number.isNaN(date.getTime())) return '-';
+
   const pad = (n) => String(n).padStart(2, '0');
-  const year = date.getFullYear();
-  const month = pad(date.getMonth() + 1);
   const day = pad(date.getDate());
+  const month = pad(date.getMonth() + 1);
+  const year = date.getFullYear();
   const hours = pad(date.getHours());
   const minutes = pad(date.getMinutes());
-  
-  return `${year}-${month}-${day} ${hours}:${minutes}`;
+
+  return `${day}/${month}/${year} ${hours}:${minutes}`;
 };
 
 const STATUS_TRANSLATIONS = {
   paid: 'Pagado',
   pending: 'Pendiente',
   refunded: 'Reembolsado',
-  cancelled: 'Cancelado'
+  cancelled: 'Cancelado',
+  failed: 'Fallido',
+  active: 'Activo',
+  inactive: 'Inactivo',
+  admin: 'Administrador',
+  staff: 'Staff',
+  organizer: 'Organizador',
+};
+
+const REPORT_TITLES = {
+  inscripciones: 'IdentifiKte  |  Reporte de Participantes e Inscripciones',
+  pagos: 'IdentifiKte  |  Reporte de Transacciones y Pagos',
+  staff: 'IdentifiKte  |  Reporte del Equipo de Staff',
+  checkins: 'IdentifiKte  |  Reporte de Asistencias y Check-In',
 };
 
 const formatValue = (value) => {
@@ -49,69 +61,176 @@ const sendDownloadStream = async (res, { fetchChunk, totalLimit, sheetName, file
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const filename = `${safeBase}-${stamp}.${format === 'xlsx' ? 'xlsx' : 'csv'}`;
 
-  if (format === 'xlsx') {
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-    
-    const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({ stream: res, useStyles: false, useSharedStrings: false });
-    const sheet = workbook.addWorksheet(sheetName.slice(0, 31));
-    let fetched = 0;
-    let headersSet = false;
-
-    while (fetched < totalLimit) {
-      const limit = Math.min(CHUNK_SIZE, totalLimit - fetched);
-      const rows = await fetchChunk(limit, fetched);
-      if (!rows || rows.length === 0) break;
-
-      if (!headersSet) {
-        sheet.columns = Object.keys(rows[0]).map(key => ({ header: key, key: key }));
-        headersSet = true;
-      }
-      
-      for (const row of rows) {
-        sheet.addRow(row).commit();
-      }
-
-      fetched += rows.length;
-      if (rows.length < limit) break;
-    }
-
-    sheet.commit();
-    await workbook.commit();
-    return res.end();
-  }
-
-  // CSV Streaming
-  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-  res.write('\ufeff');
-
+  // Fetch all rows
+  const allRows = [];
   let fetched = 0;
-  let headersWritten = false;
-
-  const escapeCell = (value) => {
-    const cell = formatValue(value);
-    const normalized = String(cell).replace(/\r?\n/g, ' ');
-    if (/[",;]/.test(normalized)) return `"${normalized.replace(/"/g, '""')}"`;
-    return normalized;
-  };
-
   while (fetched < totalLimit) {
     const limit = Math.min(CHUNK_SIZE, totalLimit - fetched);
     const rows = await fetchChunk(limit, fetched);
     if (!rows || rows.length === 0) break;
-
-    const headers = Object.keys(rows[0]);
-    if (!headersWritten) {
-      res.write(headers.join(',') + '\n');
-      headersWritten = true;
-    }
-
-    const lines = rows.map((row) => headers.map((header) => escapeCell(row[header])).join(','));
-    res.write(lines.join('\n') + '\n');
-
+    allRows.push(...rows);
     fetched += rows.length;
     if (rows.length < limit) break;
+  }
+
+  if (format === 'xlsx') {
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = 'IdentifiKte Events';
+    workbook.created = new Date();
+
+    const sheet = workbook.addWorksheet(sheetName.slice(0, 31), {
+      views: [{ state: 'frozen', xSplit: 0, ySplit: 4, showGridLines: true }],
+    });
+
+    const headers = allRows.length > 0 ? Object.keys(allRows[0]) : ['Información'];
+    const columnCount = Math.max(headers.length, 1);
+
+    // Row 1: Main Title Banner
+    const titleRow = sheet.getRow(1);
+    titleRow.height = 38;
+    titleRow.getCell(1).value = REPORT_TITLES[sheetName] || 'IdentifiKte  |  Reporte de Eventos';
+    titleRow.getCell(1).font = { name: 'Segoe UI', size: 15, bold: true, color: { argb: 'FFFFFFFF' } };
+    titleRow.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } }; // Dark Slate 900
+    titleRow.getCell(1).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+    sheet.mergeCells(1, 1, 1, columnCount);
+
+    // Row 2: Subtitle / Metadata Bar
+    const metaRow = sheet.getRow(2);
+    metaRow.height = 22;
+    metaRow.getCell(1).value = `📅 Generado el: ${formatDateTime(new Date())}   •   👥 Total de registros: ${allRows.length}   •   IdentifiKte Events`;
+    metaRow.getCell(1).font = { name: 'Segoe UI', size: 9.5, italic: true, color: { argb: 'FF475569' } };
+    metaRow.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } }; // Slate 100
+    metaRow.getCell(1).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+    sheet.mergeCells(2, 1, 2, columnCount);
+
+    // Row 3: Spacing Row
+    const spacerRow = sheet.getRow(3);
+    spacerRow.height = 10;
+
+    // Row 4: Column Headers
+    const headerRow = sheet.getRow(4);
+    headerRow.height = 30;
+    headers.forEach((header, index) => {
+      const cell = headerRow.getCell(index + 1);
+      cell.value = header;
+      cell.font = { name: 'Segoe UI', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2563EB' } }; // Royal Blue
+      cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+      cell.border = {
+        top: { style: 'thin', color: { argb: 'FF1D4ED8' } },
+        bottom: { style: 'medium', color: { argb: 'FF1E40AF' } },
+        left: { style: 'thin', color: { argb: 'FF3B82F6' } },
+        right: { style: 'thin', color: { argb: 'FF3B82F6' } },
+      };
+    });
+
+    // Rows 5+: Data Rows
+    allRows.forEach((rowObj, rowIndex) => {
+      const dataRow = sheet.getRow(5 + rowIndex);
+      dataRow.height = 24;
+      const isEven = rowIndex % 2 === 0;
+      const bgFill = isEven ? 'FFFFFFFF' : 'FFF8FAFC';
+
+      headers.forEach((header, colIndex) => {
+        const cell = dataRow.getCell(colIndex + 1);
+        const value = rowObj[header];
+        cell.value = value;
+        cell.font = { name: 'Segoe UI', size: 10, color: { argb: 'FF1E293B' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgFill } };
+        cell.border = {
+          top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+          bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+          left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+          right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        };
+
+        const stringValue = String(value || '').trim();
+
+        // Price formatting
+        if (typeof value === 'number' || header.toLowerCase().includes('precio') || header.toLowerCase().includes('monto')) {
+          if (typeof value === 'number') {
+            cell.numFmt = '$#,##0.00';
+            cell.alignment = { vertical: 'middle', horizontal: 'right' };
+          } else {
+            cell.alignment = { vertical: 'middle', horizontal: 'right' };
+          }
+        }
+        // Status pill highlight: Success (Pagado, Sí, Activo)
+        else if (['Pagado', 'Sí', 'Activo'].includes(stringValue)) {
+          cell.font = { name: 'Segoe UI', size: 10, bold: true, color: { argb: 'FF166534' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDCFCE7' } };
+          cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        }
+        // Status pill highlight: Warning (Pendiente)
+        else if (['Pendiente'].includes(stringValue)) {
+          cell.font = { name: 'Segoe UI', size: 10, bold: true, color: { argb: 'FF854D0E' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF9C3' } };
+          cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        }
+        // Status pill highlight: Danger (Cancelado, Reembolsado, Inactivo, No, Fallido)
+        else if (['Cancelado', 'Reembolsado', 'Inactivo', 'No', 'Fallido'].includes(stringValue)) {
+          cell.font = { name: 'Segoe UI', size: 10, bold: true, color: { argb: 'FF991B1B' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } };
+          cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        }
+        // Dates or short codes
+        else if (
+          header.toLowerCase().includes('fecha') ||
+          header.toLowerCase().includes('check-in') ||
+          header.toLowerCase().includes('actividad') ||
+          header.toLowerCase().includes('rol') ||
+          header.toLowerCase().includes('estado')
+        ) {
+          cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        }
+        // Regular text
+        else {
+          cell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+        }
+      });
+    });
+
+    // Auto-calculate column widths
+    headers.forEach((header, index) => {
+      let maxLen = header.length;
+      allRows.forEach((row) => {
+        const valStr = String(row[header] || '');
+        if (valStr.length > maxLen) maxLen = valStr.length;
+      });
+      sheet.getColumn(index + 1).width = Math.min(45, Math.max(16, maxLen + 4));
+    });
+
+    // Enable Excel auto-filters
+    if (columnCount > 0) {
+      sheet.autoFilter = {
+        from: { row: 4, column: 1 },
+        to: { row: 4, column: columnCount },
+      };
+    }
+
+    await workbook.xlsx.write(res);
+    return res.end();
+  }
+
+  // CSV Streaming Fallback
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.write('\ufeff');
+
+  if (allRows.length > 0) {
+    const headers = Object.keys(allRows[0]);
+    res.write(headers.join(',') + '\n');
+    const escapeCell = (value) => {
+      const cell = formatValue(value);
+      const normalized = String(cell).replace(/\r?\n/g, ' ');
+      if (/[",;]/.test(normalized)) return `"${normalized.replace(/"/g, '""')}"`;
+      return normalized;
+    };
+    const lines = allRows.map((row) => headers.map((header) => escapeCell(row[header])).join(','));
+    res.write(lines.join('\n') + '\n');
   }
 
   return res.end();
@@ -203,17 +322,17 @@ const exportRegistrations = async (req, res, next) => {
     const fetchChunk = async (chunkLimit, chunkOffset) => {
       const result = await db.query(baseQuery, [...params, chunkLimit, offset + chunkOffset]);
       return result.rows.map((row) => ({
-        nombre: row.full_name,
-        email: row.email,
-        telefono: row.phone || '',
-        tipo_entrada: row.ticket_type || '',
-        precio: row.ticket_price == null ? '' : Number(row.ticket_price),
-        estado_pago: STATUS_TRANSLATIONS[row.payment_status] || row.payment_status,
-        check_in: row.checked_in ? 'Sí' : 'No',
-        check_in_en: formatDateTime(row.checked_in_at),
-        creado_en: formatDateTime(row.created_at),
-        pagado_en: formatDateTime(row.paid_at),
-        notas: row.notes || '',
+        'Nombre Completo': row.full_name,
+        'Correo Electrónico': row.email,
+        'Teléfono': row.phone || '-',
+        'Tipo de Entrada': row.ticket_type || 'General',
+        'Precio': row.ticket_price == null ? 0 : Number(row.ticket_price),
+        'Estado de Pago': STATUS_TRANSLATIONS[row.payment_status] || row.payment_status || 'Pendiente',
+        'Check-in': row.checked_in ? 'Sí' : 'No',
+        'Fecha Check-in': formatDateTime(row.checked_in_at),
+        'Fecha Registro': formatDateTime(row.created_at),
+        'Fecha Pago': formatDateTime(row.paid_at),
+        'Notas': row.notes || '',
       }));
     };
 
@@ -290,17 +409,15 @@ const exportPayments = async (req, res, next) => {
     const fetchChunk = async (chunkLimit, chunkOffset) => {
       const result = await db.query(baseQuery, [...params, chunkLimit, offset + chunkOffset]);
       return result.rows.map((row) => ({
-        id: row.id,
-        nombre: row.full_name,
-        email: row.email,
-        telefono: row.phone || '',
-        tipo_entrada: row.ticket_type || '',
-        precio: row.ticket_price == null ? '' : Number(row.ticket_price),
-        estado_pago: row.payment_status,
-        payment_id: row.payment_id || '',
-        pagado_en: formatDateTime(row.paid_at),
-        creado_en: formatDateTime(row.created_at),
-        qr_code: row.qr_code || '',
+        'Nombre Completo': row.full_name,
+        'Correo Electrónico': row.email,
+        'Teléfono': row.phone || '-',
+        'Tipo de Entrada': row.ticket_type || 'General',
+        'Monto': row.ticket_price == null ? 0 : Number(row.ticket_price),
+        'Estado de Pago': STATUS_TRANSLATIONS[row.payment_status] || row.payment_status || 'Pagado',
+        'ID Transacción': row.payment_id || '-',
+        'Fecha de Pago': formatDateTime(row.paid_at),
+        'Fecha de Registro': formatDateTime(row.created_at),
       }));
     };
 
@@ -346,14 +463,7 @@ const exportStaff = async (req, res, next) => {
         s.status,
         s.last_active,
         s.created_at,
-        s.updated_at,
-        (SELECT row_to_json(loc) FROM (
-           SELECT latitude, longitude, accuracy, timestamp
-           FROM staff_locations sl
-           WHERE sl.staff_id = s.id
-           ORDER BY sl.timestamp DESC
-           LIMIT 1
-         ) loc) AS last_location
+        s.updated_at
       FROM staff s
       WHERE ${conditions.join(' AND ')}
       ORDER BY s.created_at ASC
@@ -363,16 +473,12 @@ const exportStaff = async (req, res, next) => {
     const fetchChunk = async (chunkLimit, chunkOffset) => {
       const result = await db.query(baseQuery, [...params, chunkLimit, offset + chunkOffset]);
       return result.rows.map((row) => ({
-        id: row.id,
-        nombre: row.full_name,
-        email: row.email,
-        rol: row.role,
-        estado: row.status,
-        permisos: formatValue(row.permissions),
-        ultima_actividad: formatDateTime(row.last_active),
-        creado_en: formatDateTime(row.created_at),
-        actualizado_en: formatDateTime(row.updated_at),
-        ultima_ubicacion: formatValue(row.last_location),
+        'Nombre Completo': row.full_name,
+        'Correo Electrónico': row.email,
+        'Rol': STATUS_TRANSLATIONS[row.role] || row.role || 'Staff',
+        'Estado': STATUS_TRANSLATIONS[row.status] || row.status || 'Activo',
+        'Última Actividad': formatDateTime(row.last_active),
+        'Fecha Creación': formatDateTime(row.created_at),
       }));
     };
 
@@ -413,7 +519,6 @@ const exportCheckins = async (req, res, next) => {
         'reg.email',
         'reg.phone',
         'reg.ticket_type',
-        'reg.qr_code',
         'staff.full_name',
         'staff.email',
       ],
@@ -441,8 +546,7 @@ const exportCheckins = async (req, res, next) => {
         reg.ticket_price,
         reg.payment_status,
         reg.checked_in,
-        reg.checked_in_at,
-        reg.qr_code
+        reg.checked_in_at
       FROM scans sc
       JOIN staff staff ON staff.id = sc.staff_id
       JOIN registrations reg ON reg.id = sc.registration_id
@@ -454,20 +558,15 @@ const exportCheckins = async (req, res, next) => {
     const fetchChunk = async (chunkLimit, chunkOffset) => {
       const result = await db.query(baseQuery, [...params, chunkLimit, offset + chunkOffset]);
       return result.rows.map((row) => ({
-        id: row.id,
-        escaneado_en: formatDateTime(row.scanned_at),
-        staff: row.staff_name,
-        staff_email: row.staff_email,
-        registration_id: row.registration_id,
-        asistente: row.attendee_name,
-        email: row.attendee_email,
-        telefono: row.attendee_phone || '',
-        tipo_entrada: row.ticket_type || '',
-        precio: row.ticket_price == null ? '' : Number(row.ticket_price),
-        estado_pago: row.payment_status,
-        checked_in: row.checked_in ? 'si' : 'no',
-        checked_in_at: formatDateTime(row.checked_in_at),
-        qr_code: row.qr_code || '',
+        'Asistente': row.attendee_name,
+        'Correo Electrónico': row.attendee_email,
+        'Teléfono': row.attendee_phone || '-',
+        'Tipo de Entrada': row.ticket_type || 'General',
+        'Precio': row.ticket_price == null ? 0 : Number(row.ticket_price),
+        'Estado de Pago': STATUS_TRANSLATIONS[row.payment_status] || row.payment_status,
+        'Escaneado Por (Staff)': row.staff_name,
+        'Email Staff': row.staff_email,
+        'Fecha y Hora Check-in': formatDateTime(row.scanned_at),
       }));
     };
 

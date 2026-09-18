@@ -4,7 +4,7 @@ import { EventEmitter } from 'node:events';
 const db = require('../../src/config/database');
 const { tenantStore } = require('../../src/middleware/tenantContext');
 const { auditAction } = require('../../src/middleware/audit');
-const { rejectRegistration, toRegistrationHistoryEvent } = require('../../src/controllers/adminController');
+const { rejectRegistration, getEventStats, toRegistrationHistoryEvent } = require('../../src/controllers/adminController');
 
 describe('registration history DTO', () => {
   it('returns only safe, user-facing fields', () => {
@@ -93,5 +93,20 @@ describe('reject registration audit flow', () => {
       status_code: 200,
     });
     expect(contexts.every((context) => context?.organizationId === 'org-a')).toBe(true);
+  });
+});
+
+describe('event statistics', () => {
+  it('groups registrations without a ticket type under a safe label', async () => {
+    const query = vi.spyOn(db, 'query').mockResolvedValue({ rows: [{}] });
+    const req = { params: { eventId: 'event-a' } };
+    const res = new TestResponse();
+    const next = vi.fn();
+
+    await getEventStats(req, res, next);
+
+    expect(next).not.toHaveBeenCalled();
+    expect(query.mock.calls[0][0]).toContain("COALESCE(NULLIF(BTRIM(ticket_type), ''), 'Sin tipo')");
+    expect(res.body).toEqual({ success: true, data: {} });
   });
 });

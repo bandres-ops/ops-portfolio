@@ -683,10 +683,10 @@ const getEventStats = async (req, res, next) => {
         (SELECT COALESCE(SUM(times_used), 0) FROM event_coupons WHERE event_id = $1) AS coupons_used,
         (SELECT COALESCE(jsonb_object_agg(ticket_type, sold_count), '{}'::jsonb)
            FROM (
-             SELECT ticket_type, COUNT(*) AS sold_count
+             SELECT COALESCE(NULLIF(BTRIM(ticket_type), ''), 'Sin tipo') AS ticket_type, COUNT(*) AS sold_count
              FROM registrations r
              WHERE event_id = $1 AND ${soldTicket()}
-             GROUP BY ticket_type
+             GROUP BY COALESCE(NULLIF(BTRIM(ticket_type), ''), 'Sin tipo')
            ) sales_by_type) AS sales_by_ticket_type,
         (SELECT (settings->>'price')::numeric FROM events WHERE id = $1) AS event_price
        FROM registrations r WHERE event_id = $1`,

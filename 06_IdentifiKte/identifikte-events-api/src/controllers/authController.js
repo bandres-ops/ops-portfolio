@@ -884,6 +884,9 @@ const verifyEmail = async (req, res, next) => {
       }
 
       await client.query('COMMIT');
+      req.auditActor = { id: user.id, role: user.role };
+      req.auditEntityId = user.id;
+      req.auditDetails = { email_change_completed: Boolean(newEmail) };
     } catch (err) {
       await client.query('ROLLBACK');
       throw err;
@@ -1017,8 +1020,6 @@ const updateProfileEmail = async (req, res, next) => {
       }, { client, correlationId: req.correlationId });
       await client.query('COMMIT');
       req.auditActor = { id: user.id, role: user.role };
-      req.auditEntityId = user.id;
-      req.auditDetails = { email_change_completed: Boolean(newEmail) };
       req.auditEntityId = userId;
       req.auditDetails = { new_email_domain: email.split('@')[1] || null };
     } catch (err) {

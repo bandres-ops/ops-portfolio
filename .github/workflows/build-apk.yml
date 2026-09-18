@@ -49,6 +49,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: IdentifiKte-Scanner-Debug
+          name: IdentifiKte-Scanner-Debug-${{ github.sha }}
           path: ./06_IdentifiKte/identifikte-admin/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 3

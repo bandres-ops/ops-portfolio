@@ -55,7 +55,9 @@ export default function LoginPage() {
       }
     } catch (err) {
       const errorCode = err.response?.data?.error?.code;
-      const msg = err.response?.data?.error?.message || 'Correo o contraseña incorrectos. Por favor, verificá tus datos.';
+      const msg = err.response?.data?.error?.message || (err.request
+        ? 'No pudimos conectarnos al servidor. Verificá tu conexión e intentá nuevamente.'
+        : 'Correo o contraseña incorrectos. Por favor, verificá tus datos.');
       
       if (errorCode === 'EMAIL_NOT_VERIFIED') {
         setError({ message: msg, canResend: true });

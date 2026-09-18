@@ -16,6 +16,12 @@ const DEFAULT_DEV_ALLOWED_ORIGINS = [
   'http://localhost:8081',
   'http://127.0.0.1:8081',
 ];
+// Capacitor Android serves the bundled app from a loopback origin. These are
+// fixed native-app origins, not user-configurable browser origins.
+const NATIVE_ANDROID_ALLOWED_ORIGINS = [
+  'http://localhost',
+  'https://localhost',
+];
 const LOOPBACK_HOSTNAMES = new Set(['localhost', '127.0.0.1', '::1']);
 
 const normalizeOrigin = (value, { label = 'Origin', allowPath = false } = {}) => {
@@ -328,6 +334,7 @@ const extraAllowedOrigins = parseOriginList(parsedEnv.CORS_ALLOWED_ORIGINS, {
 
 const allowedOrigins = new Set([
   ...(isDevelopmentLike ? DEFAULT_DEV_ALLOWED_ORIGINS : []),
+  ...NATIVE_ANDROID_ALLOWED_ORIGINS,
   FRONTEND_URL,
   ...extraAllowedOrigins,
 ]);

@@ -17,7 +17,23 @@ const formatDateTime = (value) => {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  return date.toISOString();
+  
+  // Format to YYYY-MM-DD HH:mm for better readability in Excel
+  const pad = (n) => String(n).padStart(2, '0');
+  const year = date.getFullYear();
+  const month = pad(date.getMonth() + 1);
+  const day = pad(date.getDate());
+  const hours = pad(date.getHours());
+  const minutes = pad(date.getMinutes());
+  
+  return `${year}-${month}-${day} ${hours}:${minutes}`;
+};
+
+const STATUS_TRANSLATIONS = {
+  paid: 'Pagado',
+  pending: 'Pendiente',
+  refunded: 'Reembolsado',
+  cancelled: 'Cancelado'
 };
 
 const formatValue = (value) => {
@@ -187,18 +203,16 @@ const exportRegistrations = async (req, res, next) => {
     const fetchChunk = async (chunkLimit, chunkOffset) => {
       const result = await db.query(baseQuery, [...params, chunkLimit, offset + chunkOffset]);
       return result.rows.map((row) => ({
-        id: row.id,
         nombre: row.full_name,
         email: row.email,
         telefono: row.phone || '',
         tipo_entrada: row.ticket_type || '',
         precio: row.ticket_price == null ? '' : Number(row.ticket_price),
-        estado_pago: row.payment_status,
-        check_in: row.checked_in ? 'si' : 'no',
+        estado_pago: STATUS_TRANSLATIONS[row.payment_status] || row.payment_status,
+        check_in: row.checked_in ? 'Sí' : 'No',
         check_in_en: formatDateTime(row.checked_in_at),
         creado_en: formatDateTime(row.created_at),
         pagado_en: formatDateTime(row.paid_at),
-        qr_code: row.qr_code || '',
         notas: row.notes || '',
       }));
     };

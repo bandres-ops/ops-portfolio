@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { clearAccessToken, getAccessToken, setAccessToken } from './authTokenStore';
 import { API_BASE_URL } from './apiBaseUrl';
+import { getNativeRefreshToken, isNativeMobileApp, setNativeRefreshToken } from './nativeAuthSession';
 
 const baseURL = API_BASE_URL;
 
@@ -12,6 +13,7 @@ const api = axios.create({
 api.interceptors.request.use((config) => {
   const token = getAccessToken();
   if (token) config.headers.Authorization = `Bearer ${token}`;
+  if (isNativeMobileApp()) config.headers['X-Client-Type'] = 'mobile';
   return config;
 });
 
@@ -19,6 +21,7 @@ const normalizeAuthPayload = (payload = {}) => {
   const data = payload?.data || {};
   return {
     accessToken: data.accessToken || data.tokens?.accessToken || null,
+    refreshToken: data.tokens?.refreshToken || null,
     user: data.user || null,
   };
 };
@@ -35,18 +38,21 @@ export const beginLogout = () => {
 const performRefresh = async () => {
   if (logoutInProgress) throw new Error('Logout in progress');
   const generation = authGeneration;
-  // The refresh token is stored exclusively in an HttpOnly cookie.
-  // withCredentials: true ensures the browser sends it automatically.
-  // No manual token handling needed on the frontend side.
+  const nativeRefreshToken = await getNativeRefreshToken();
   const { data } = await axios.post(
     `${baseURL}/api/auth/refresh`,
     {},
-    { withCredentials: true }
+    nativeRefreshToken
+      ? { headers: { 'X-Client-Type': 'mobile', 'X-Refresh-Token': nativeRefreshToken } }
+      : { withCredentials: true }
   );
 
   const session = normalizeAuthPayload(data);
   if (session.accessToken && !logoutInProgress && generation === authGeneration) {
     setAccessToken(session.accessToken);
+  }
+  if (session.refreshToken && !logoutInProgress && generation === authGeneration) {
+    await setNativeRefreshToken(session.refreshToken);
   }
   return session;
 };

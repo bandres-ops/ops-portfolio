@@ -72,6 +72,7 @@ jobs:
         run: npm run build
         env:
           VITE_API_URL: https://api.identifikte.app
+          VITE_PUSH_NOTIFICATIONS_ENABLED: 'true'
 
       - name: Validate bundle output
         shell: bash

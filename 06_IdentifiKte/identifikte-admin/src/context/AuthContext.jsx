@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import api, { beginLogout, refreshAuthSession } from '../services/api';
 import { clearAccessToken, setAccessToken } from '../services/authTokenStore';
+import { clearNativeRefreshToken, setNativeRefreshToken } from '../services/nativeAuthSession';
 import { revokePushDevice, clearPushUser } from '../services/pushNotifications';
 import { clearLocationQueuesForUser } from '../utils/locationQueue';
 
@@ -77,6 +78,7 @@ export function AuthProvider({ children }) {
     if (accessToken) {
       setAccessToken(accessToken);
     }
+    await setNativeRefreshToken(data.data.tokens?.refreshToken);
 
     setUser(nextUser);
     return nextUser;
@@ -93,6 +95,7 @@ export function AuthProvider({ children }) {
     if (accessToken) {
       setAccessToken(accessToken);
     }
+    await setNativeRefreshToken(data.data.tokens?.refreshToken);
 
     setUser(nextUser);
     return nextUser;
@@ -121,6 +124,7 @@ export function AuthProvider({ children }) {
         console.error('Logout request failed', error);
       } finally {
         clearAccessToken();
+        await clearNativeRefreshToken();
         clearPushUser();
         setUser(null);
         localStorage.clear();

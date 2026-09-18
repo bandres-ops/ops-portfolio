@@ -116,6 +116,9 @@ const parseCookies = (cookieHeader = '') =>
   }, {});
 
 const getRefreshTokenFromRequest = (req) => {
+  if (req.headers['x-client-type'] === 'mobile' && req.headers['x-refresh-token']) {
+    return req.headers['x-refresh-token'];
+  }
   const cookies = parseCookies(req.headers?.cookie || '');
   // Refresh token must come exclusively from the HttpOnly cookie.
   // Accepting it from req.body would defeat the cookie's XSS protection.
@@ -302,6 +305,7 @@ const login = async (req, res, next) => {
     };
 
     const tokens = await loginSession(user, req);
+    const isMobile = req.headers['x-client-type'] === 'mobile';
     setRefreshCookie(res, tokens.refreshToken);
 
     res.json({
@@ -311,6 +315,7 @@ const login = async (req, res, next) => {
         accessToken: tokens.accessToken,
         tokens: {
           accessToken: tokens.accessToken,
+          ...(isMobile && { refreshToken: tokens.refreshToken }),
         },
       },
     });
@@ -359,6 +364,7 @@ const verifyMfaLogin = async (req, res, next) => {
       req.auditActor = { id: user.id, role: user.role };
 
       const tokens = await loginSession(user, req);
+      const isMobile = req.headers['x-client-type'] === 'mobile';
       setRefreshCookie(res, tokens.refreshToken);
 
       res.json({
@@ -366,7 +372,7 @@ const verifyMfaLogin = async (req, res, next) => {
         data: {
           user: await buildSessionUser(user),
           accessToken: tokens.accessToken,
-          tokens: { accessToken: tokens.accessToken },
+          tokens: { accessToken: tokens.accessToken, ...(isMobile && { refreshToken: tokens.refreshToken }) },
         },
       });
     } catch (err) {
@@ -420,6 +426,7 @@ const verifyMfaRecovery = async (req, res, next) => {
       req.auditActor = { id: user.id, role: user.role };
 
       const tokens = await loginSession(user, req);
+      const isMobile = req.headers['x-client-type'] === 'mobile';
       setRefreshCookie(res, tokens.refreshToken);
 
       res.json({
@@ -427,7 +434,7 @@ const verifyMfaRecovery = async (req, res, next) => {
         data: {
           user: await buildSessionUser(user),
           accessToken: tokens.accessToken,
-          tokens: { accessToken: tokens.accessToken },
+          tokens: { accessToken: tokens.accessToken, ...(isMobile && { refreshToken: tokens.refreshToken }) },
         },
       });
     } catch (err) {
@@ -611,6 +618,7 @@ const refresh = async (req, res, next) => {
     if (!user) throw new AppError('Usuario no encontrado', 401, 'USER_NOT_FOUND');
 
     const tokens = await refreshSession({ user, refreshToken, decoded, req });
+    const isMobile = req.headers['x-client-type'] === 'mobile';
     setRefreshCookie(res, tokens.refreshToken);
 
     res.json({
@@ -622,6 +630,7 @@ const refresh = async (req, res, next) => {
         refreshExpiresIn: tokens.refreshExpiresIn,
         tokens: {
           accessToken: tokens.accessToken,
+          ...(isMobile && { refreshToken: tokens.refreshToken }),
         },
       },
     });

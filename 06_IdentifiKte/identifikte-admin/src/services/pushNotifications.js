@@ -9,6 +9,7 @@ let pendingNavigation = null;
 let listenerHandles = [];
 
 const isAndroidApp = () => Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
+const pushNotificationsEnabled = import.meta.env.VITE_PUSH_NOTIFICATIONS_ENABLED === 'true';
 const pushTarget = (data = {}) => {
   const eventId = String(data.eventId || '').trim();
   const incidentId = String(data.incidentId || '').trim();
@@ -27,7 +28,7 @@ export const setPushNavigationHandler = (handler) => {
 };
 
 export const registerPushNotifications = async (user) => {
-  if (!isAndroidApp() || !user?.id || initializedForUser === user.id) return;
+  if (!pushNotificationsEnabled || !isAndroidApp() || !user?.id || initializedForUser === user.id) return;
   initializedForUser = user.id;
   const permission = await PushNotifications.checkPermissions();
   const granted = permission.receive === 'granted' ? permission : await PushNotifications.requestPermissions();

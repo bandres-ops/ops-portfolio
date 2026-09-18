@@ -13,7 +13,7 @@ function validate({ fullName, email }, isEdit) {
   if (!isEdit) {
     if (!email.trim()) {
       errs.email = 'El correo electrónico es obligatorio.';
-    } else if (!/^[^s@]+@[^s@]+.[^s@]+$/.test(email)) {
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       errs.email = 'Debe ser un correo electrónico válido.';
     }
   }

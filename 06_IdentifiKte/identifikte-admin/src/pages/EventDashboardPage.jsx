@@ -484,25 +484,8 @@ export default function EventDashboardPage() {
 
         {/* ── Toolbar & Filters ── */}
         <div className="bg-surface border border-border rounded-xl overflow-hidden mb-8">
-          <div className="p-4 border-b border-border-subtle flex flex-col md:flex-row md:items-center gap-4 justify-between bg-surface-elevated">
+          <div className="p-4 border-b border-border-subtle flex flex-col md:flex-row md:items-center gap-4 justify-end bg-surface-elevated">
             
-            {/* Status Tabs (Desktop) */}
-            <div className="hidden md:flex bg-input-background p-1 rounded-lg border border-border overflow-x-auto">
-              {[['', 'Todos'], ...(stats ? [['paid', 'Pagados'], ['pending', 'Pendientes'], ['failed', 'Fallidos'], ['refunded', 'Reembolsadas'], ['manual_approved', 'Aprobados manuales']] : [])].map(([val, lbl]) => (
-                <button
-                  key={val}
-                  className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors duration-150 ${
-                    filterStatus === val 
-                      ? 'bg-surface text-text-primary shadow-sm border border-border' 
-                      : 'text-text-secondary hover:text-text-primary hover:bg-surface-overlay/50 border border-transparent'
-                  }`}
-                  onClick={() => setFilterStatus(val)}
-                >
-                  {lbl}
-                </button>
-              ))}
-            </div>
-
             <div className="flex items-center gap-4 w-full md:w-auto">
               <div className="flex-1 md:w-72">
                 <Input

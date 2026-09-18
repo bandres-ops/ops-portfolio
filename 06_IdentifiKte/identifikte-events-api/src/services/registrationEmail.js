@@ -1,4 +1,8 @@
 const { randomUUID } = require('crypto');
+const { readFileSync } = require('fs');
+const { join } = require('path');
+const PLATFORM_LOGO_CID = 'identifikte-platform-logo';
+const platformLogo = readFileSync(join(__dirname, '../assets/email/identifikte-logo.png'));
 const { FRONTEND_URL, APP_BASE_URL } = require('../config/env');
 const { redactEmail } = require('../utils/redact');
 const { logger } = require('../config/logger');
@@ -113,12 +117,12 @@ const buildRegistrationQrEmailHtml = (payload) => {
 
   const orgSettings = event?.settings || registration?.event_settings || {};
   const orgContactEmail = escapeHtml(orgSettings.email_sender || orgSettings.contact_email || 'hola@identifikte.app');
-  const platformLogoUrl = `${String(FRONTEND_URL || 'https://admin.identifikte.app').replace(/\/$/, '')}/identifikte-logo-transparente.png`;
+  const platformLogoUrl = `cid:${PLATFORM_LOGO_CID}`;
 
   const content = `
     <!-- Platform logo -->
     <div style="text-align:center; margin-bottom:24px;">
-      <img src="${escapeHtml(platformLogoUrl)}" alt="IdentifiKte" style="display:inline-block;width:auto;max-width:148px;height:auto;max-height:40px;border:0;outline:none;text-decoration:none;" />
+      <table role="presentation" align="center" cellspacing="0" cellpadding="0" border="0" style="margin:0 auto;"><tr><td bgcolor="#FFFFFF" style="background-color:#FFFFFF;padding:10px 16px;border-radius:12px;"><img src="${escapeHtml(platformLogoUrl)}" alt="IdentifiKTE" width="180" height="45" style="display:block;width:180px;height:45px;border:0;outline:none;text-decoration:none;color:#101713;font-size:18px;font-weight:700;" /></td></tr></table>
     </div>
 
     <!-- Title & Intro -->
@@ -214,6 +218,7 @@ const sendRegistrationQrEmail = async (payload) => {
     text,
     html,
     attachments: [
+      { filename: 'identifikte-logo.png', content: platformLogo, cid: PLATFORM_LOGO_CID, contentType: 'image/png', contentDisposition: 'inline' },
       {
         filename: qrImageFileName,
         content: qrBuffer,

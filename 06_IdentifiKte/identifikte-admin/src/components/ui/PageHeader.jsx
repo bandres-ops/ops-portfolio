@@ -10,14 +10,14 @@ import React from 'react';
  * @param {string} className - Extra classes
  */
 export const PageHeader = ({ badge, title, subtitle, actions, className = '' }) => (
-  <div className={`flex flex-col md:flex-row md:items-start justify-between gap-4 mb-8 ${className}`}>
+  <div className={`mb-8 flex flex-col justify-between gap-5 border-b border-border-subtle pb-6 md:flex-row md:items-start ${className}`}>
     <div className="min-w-0">
       {badge && (
-        <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold uppercase tracking-wider bg-header-background text-brand-primary mb-2">
+        <span className="mb-2 inline-flex items-center rounded-md border border-brand-primary/20 bg-brand-primary/10 px-2.5 py-1 text-[11px] font-semibold text-brand-primary">
           {badge}
         </span>
       )}
-      <h1 className="text-2xl font-bold tracking-tight text-text-primary">{title}</h1>
+      <h1 className="text-2xl font-bold tracking-tight text-text-primary md:text-3xl">{title}</h1>
       {subtitle && (
         <p className="text-sm text-text-secondary mt-1 max-w-xl">{subtitle}</p>
       )}

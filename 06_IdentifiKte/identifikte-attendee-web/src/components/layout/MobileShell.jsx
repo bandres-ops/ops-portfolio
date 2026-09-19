@@ -4,12 +4,12 @@ import { cn } from '../../utils/cn';
 
 export function MobileShell({ children }) {
   return (
-    <div className="flex flex-col min-h-screen pb-[90px] bg-background text-text-primary">
-      <main className="flex-1 p-6">
+    <div className="flex min-h-[100dvh] flex-col bg-background pb-[calc(env(safe-area-inset-bottom)+96px)] pt-[env(safe-area-inset-top)] text-text-primary">
+      <main className="flex-1 px-4 py-5 sm:px-6 sm:py-6">
         {children}
       </main>
       
-      <nav className="fixed bottom-[calc(env(safe-area-inset-bottom)+16px)] left-4 right-4 h-16 bg-surface-base/85 backdrop-blur-xl border border-border rounded-full flex justify-around items-center z-layout shadow-lg">
+      <nav aria-label="Navegación principal" className="fixed bottom-[calc(env(safe-area-inset-bottom)+12px)] left-3 right-3 flex h-16 items-center justify-around rounded-2xl border border-border bg-surface-base/95 shadow-lg backdrop-blur-xl z-layout sm:left-4 sm:right-4">
         <NavLink 
           to="/" 
           className={({ isActive }) => cn("flex flex-col items-center justify-center gap-1 text-[11px] transition-colors w-16", isActive ? "text-brand-primary font-medium" : "text-text-secondary hover:text-text-primary")}
@@ -28,12 +28,12 @@ export function MobileShell({ children }) {
           aria-label="Mis Entradas"
         >
           {({ isActive }) => (
-            <div className={`relative -top-3 w-14 h-14 rounded-full flex items-center justify-center shadow-[0_8px_16px_rgba(139,92,246,0.4)] transition-transform hover:scale-105 active:scale-95 ${
+            <div className={`relative -top-2 flex h-12 w-12 items-center justify-center rounded-xl border transition-[background-color,border-color,box-shadow,transform] active:scale-[0.98] ${
               isActive
-                ? 'bg-gradient-to-br from-brand-primary to-brand-secondary ring-2 ring-brand-primary ring-offset-2 ring-offset-surface-base'
-                : 'bg-gradient-to-br from-brand-primary to-brand-secondary'
+                ? 'border-brand-primary bg-brand-primary text-text-inverse shadow-md shadow-brand-primary/20'
+                : 'border-border bg-surface-elevated text-text-secondary'
             }`}>
-              <Wallet size={28} className="text-text-inverse" />
+              <Wallet size={24} />
             </div>
           )}
         </NavLink>

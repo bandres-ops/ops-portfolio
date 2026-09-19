@@ -16,7 +16,7 @@ export const Button = forwardRef(
     ref
   ) => {
     const baseClasses =
-      'inline-flex items-center justify-center rounded-md font-medium transition-all duration-fast ease-standard outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base active:scale-95 disabled:opacity-50 disabled:pointer-events-none';
+      'inline-flex items-center justify-center rounded-lg font-semibold transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-fast ease-standard outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none';
 
     const variantClasses = {
       primary:
@@ -32,13 +32,14 @@ export const Button = forwardRef(
     };
 
     const sizeClasses = {
-      compact: 'h-8 px-3 text-sm gap-2',
-      default: 'h-10 px-4 text-base gap-2',
+      compact: 'min-h-10 px-3 text-sm gap-2',
+      default: 'min-h-11 px-4 text-base gap-2',
     };
 
     const loadingSpinner = (
       <svg
-        className="animate-spinner w-4 h-4"
+        className="animate-spin w-4 h-4"
+        aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
         fill="none"
         viewBox="0 0 24 24"
@@ -63,6 +64,7 @@ export const Button = forwardRef(
       <button
         ref={ref}
         disabled={disabled || isLoading}
+        aria-busy={isLoading || undefined}
         className={`${baseClasses} ${variantClasses[variant] || variantClasses.primary} ${sizeClasses[size] || sizeClasses.default} ${className}`}
         {...props}
       >

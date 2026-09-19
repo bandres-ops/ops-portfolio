@@ -95,7 +95,8 @@ export const Dialog = ({ isOpen, onClose, title, description, children, classNam
         aria-modal="true"
         aria-labelledby={title ? "dialog-title" : undefined}
         tabIndex={-1}
-        className={"$relative z-10 w-full ${className || 'max-w-lg'} bg-background rounded-xl border border-border shadow-xl p-6 overflow-y-auto max-h-[90vh] transition-all duration-fast ease-entrance outline-none"}
+        aria-describedby={description ? 'dialog-description' : undefined}
+        className={`relative z-10 w-full ${className || 'max-w-lg'} max-h-[calc(100dvh-2rem)] overscroll-contain overflow-y-auto rounded-2xl border border-border bg-background p-5 shadow-2xl transition-[opacity,transform] duration-fast ease-standard outline-none sm:p-6`}
       >
         {title && (
           <h2 id="dialog-title" className="text-xl font-semibold mb-4 text-text-primary tracking-tight">
@@ -103,7 +104,7 @@ export const Dialog = ({ isOpen, onClose, title, description, children, classNam
           </h2>
         )}
         {description && (
-          <p className="text-sm text-text-secondary mb-4">
+          <p id="dialog-description" className="text-sm text-text-secondary mb-4">
             {description}
           </p>
         )}

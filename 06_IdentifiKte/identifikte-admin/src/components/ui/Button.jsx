@@ -16,7 +16,7 @@ export const Button = forwardRef(
     ref
   ) => {
     const baseClasses =
-      'inline-flex items-center justify-center font-semibold tracking-normal transition-all duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-brand-green focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base disabled:opacity-40 disabled:pointer-events-none disabled:cursor-not-allowed border border-transparent';
+      'inline-flex items-center justify-center font-semibold tracking-normal transition-[background-color,border-color,color,box-shadow,opacity] duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-brand-green focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base disabled:opacity-40 disabled:pointer-events-none disabled:cursor-not-allowed border border-transparent';
 
     const variantClasses = {
       primary:
@@ -34,8 +34,8 @@ export const Button = forwardRef(
     };
 
     const sizeClasses = {
-      compact: 'h-8 px-3 text-xs rounded-lg gap-1.5',
-      default: 'h-10 px-4 text-sm rounded-[10px] gap-2',
+      compact: 'min-h-10 px-3 text-xs rounded-lg gap-1.5',
+      default: 'min-h-11 px-4 text-sm rounded-[10px] gap-2',
       large: 'h-12 px-6 text-base rounded-xl gap-2.5',
     };
 
@@ -66,6 +66,7 @@ export const Button = forwardRef(
       <button
         ref={ref}
         disabled={disabled || isLoading}
+        aria-busy={isLoading || undefined}
         className={`${baseClasses} ${variantClasses[variant] || variantClasses.primary} ${sizeClasses[size] || sizeClasses.default} ${className}`}
         {...props}
       >

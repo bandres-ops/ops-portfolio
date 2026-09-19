@@ -14,8 +14,11 @@
   --color-header-background: #121416;
   --color-header-subtle: #151d19;
   --color-surface: #1a1e1f;
+  --color-surface-base: #1a1e1f;
   --color-surface-hover: #222729;
   --color-surface-elevated: #282e30;
+  --color-surface-overlay: #202526;
+  --color-surface-sunken: #0b0d0e;
   --color-input-background: #24292b;
 
   /* ── Text ── */
@@ -27,13 +30,26 @@
   /* ── Borders ── */
   --color-border: #30383a;
   --color-border-subtle: #252b2d;
+  --color-border-default: #30383a;
+  --color-border-strong: #4b5658;
+  --color-border-focus: #22b982;
 
   /* ── Semantic / Status ── */
   --color-success: #12c981;
   --color-info: #5b9cf6;
   --color-warning: #f0a51b;
   --color-danger: #ef5b5b;
+  --color-error: #ef5b5b;
+  --color-semantic-error: #ef5b5b;
+  --color-semantic-warning: #f0a51b;
+  --color-semantic-success: #12c981;
   --color-purple: #9b6df2;
+  --color-brand-green: #22b982;
+  --color-brand-secondary: #9fdbbf;
+  --color-brand-accent: #9fdbbf;
+  --color-text-tertiary: #8b9591;
+  --color-text-disabled: #67716d;
+  --color-text-inverse: #07110d;
 
   /* ── Motion ── */
   --default-transition-duration: 200ms;
@@ -47,6 +63,7 @@
    BASE LAYER
    ═══════════════════════════════════════════════════════ */
 @layer base {
+  :root { color-scheme: dark; }
   body {
     background-color: var(--color-background);
     color: var(--color-text-primary);
@@ -167,6 +184,15 @@
     10% { opacity: 1; }
     90% { opacity: 1; }
     95% { top: 100%; opacity: 0; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
   }
 }
 

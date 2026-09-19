@@ -217,7 +217,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
       {/* Mobile Toggle */}
       <button
         onClick={() => setIsMobileOpen(true)}
-        className="md:hidden fixed top-3 right-3 z-[60] p-2.5 bg-surface border border-border text-text-primary rounded-lg shadow-lg"
+        className="md:hidden fixed right-3 top-[calc(env(safe-area-inset-top)+12px)] z-[60] min-h-11 min-w-11 bg-surface border border-border text-text-primary rounded-lg shadow-lg"
         aria-label="Abrir menú"
       >
         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
@@ -225,18 +225,20 @@ export const Sidebar = ({ eventId, className = '' }) => {
 
       {/* Mobile Overlay */}
       {isMobileOpen && (
-        <div 
+        <button
+          type="button"
+          aria-label="Cerrar menú"
           className="md:hidden fixed inset-0 bg-black/60 z-[65] backdrop-blur-sm"
           onClick={() => setIsMobileOpen(false)}
         />
       )}
 
-      <aside className={`fixed inset-y-0 right-0 z-[70] flex h-[100dvh] flex-col self-start bg-sidebar shadow-2xl transition-all duration-200 md:sticky md:left-0 md:right-auto md:top-0 md:translate-x-0 md:shadow-none ${isMobileOpen ? 'translate-x-0' : 'translate-x-full'} ${isCollapsed ? 'w-[72px]' : 'w-60'} ${className}`}>
+      <aside className={`fixed inset-y-0 right-0 z-[70] flex h-[100dvh] flex-col self-start bg-sidebar shadow-2xl transition-[transform,width] duration-200 md:sticky md:left-0 md:right-auto md:top-0 md:translate-x-0 md:shadow-none ${isMobileOpen ? 'translate-x-0' : 'translate-x-full'} ${isCollapsed ? 'w-[72px]' : 'w-60'} ${className}`}>
         
         {/* Mobile Close */}
         <button
           onClick={() => setIsMobileOpen(false)}
-          className="md:hidden absolute top-4 right-4 p-2 text-text-muted hover:text-white rounded-lg hover:bg-white/10"
+          className="md:hidden absolute right-3 top-[calc(env(safe-area-inset-top)+12px)] min-h-11 min-w-11 text-text-muted hover:text-white rounded-lg hover:bg-white/10"
           aria-label="Cerrar menú"
         >
           <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -271,7 +273,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
         {/* ── Collapse toggle (Desktop only) ── */}
         <button 
           onClick={() => setIsCollapsed(!isCollapsed)}
-          className="hidden md:flex absolute top-1/2 -translate-y-1/2 -right-3 z-10 w-6 h-6 bg-surface hover:bg-surface-hover border border-border text-text-secondary hover:text-text-primary focus:border-brand-primary focus:outline-none items-center justify-center rounded-md transition-all duration-200 before:absolute before:-inset-3 shadow-sm"
+          className="hidden md:flex absolute top-1/2 -translate-y-1/2 -right-3 z-10 w-6 h-6 bg-surface hover:bg-surface-hover border border-border text-text-secondary hover:text-text-primary focus:border-brand-primary focus:outline-none items-center justify-center rounded-md transition-[background-color,border-color,color,transform] duration-200 before:absolute before:-inset-3 shadow-sm"
           title={isCollapsed ? "Expandir menú" : "Contraer menú"}
           aria-label={isCollapsed ? "Expandir menú" : "Contraer menú"}
         >
@@ -288,7 +290,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
                 end={!to.endsWith('/operations')}
                 title={isCollapsed ? label : undefined}
                 className={({ isActive }) =>
-                  `group flex items-center gap-3 rounded-lg text-[13px] font-medium transition-all duration-150 outline-none relative ${
+                  `group relative flex min-h-11 items-center gap-3 rounded-lg text-[13px] font-medium transition-[background-color,color] duration-150 outline-none ${
                     isActive 
                       ? 'bg-brand-primary/10 text-white' 
                       : 'text-text-secondary hover:text-white hover:bg-white/[0.04]'

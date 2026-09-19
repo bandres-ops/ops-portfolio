@@ -3,13 +3,13 @@ import { forwardRef, useId, useState } from 'react';
 export const Input = forwardRef(
   ({ className = '', error, helperText, leftIcon, disabled, label, onChange, onBlur, ...props }, ref) => {
     const defaultId = useId();
-    const inputId = props.id || "input-$defaultId";
+    const inputId = props.id || `input-${defaultId}`;
     
     const [isTouched, setIsTouched] = useState(false);
     const [localError, setLocalError] = useState('');
 
     const baseClasses =
-      'flex h-10 w-full rounded-md border bg-background hover:bg-surface-elevated focus:bg-surface-base px-3 py-2 text-base text-text-primary placeholder:text-text-tertiary transition-colors duration-fast ease-standard outline-none disabled:cursor-not-allowed disabled:opacity-50';
+      'flex h-11 w-full rounded-lg border bg-input-background px-3.5 py-2 text-base text-text-primary placeholder:text-text-tertiary transition-colors duration-fast ease-standard outline-none disabled:cursor-not-allowed disabled:opacity-50';
 
     const activeError = error || localError;
 
@@ -29,7 +29,7 @@ export const Input = forwardRef(
         )}
         <div className="relative w-full">
           {leftIcon && (
-            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted">
+            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" aria-hidden="true">
               {leftIcon}
             </div>
           )}
@@ -37,9 +37,9 @@ export const Input = forwardRef(
             ref={ref}
             id={inputId}
             disabled={disabled}
-            className={"$baseClasses $stateClasses $iconPadding $className"}
+            className={`${baseClasses} ${stateClasses} ${iconPadding} ${className}`}
             aria-invalid={!!activeError}
-            aria-describedby={activeError ? "$inputId-error" : (helperText ? "$inputId-helper" : undefined)}
+            aria-describedby={activeError ? `${inputId}-error` : (helperText ? `${inputId}-helper` : undefined)}
             onChange={(e) => {
               if (isTouched) {
                 setLocalError(e.target.validationMessage);
@@ -55,11 +55,11 @@ export const Input = forwardRef(
           />
         </div>
         {activeError ? (
-          <p id={"$inputId-error"} role="alert" className="mt-0.5 text-sm text-danger font-medium">
+          <p id={`${inputId}-error`} role="alert" className="mt-0.5 text-sm text-danger font-medium">
             {activeError}
           </p>
         ) : helperText ? (
-          <p id={"$inputId-helper"} className="mt-0.5 text-sm text-text-muted">
+          <p id={`${inputId}-helper`} className="mt-0.5 text-sm text-text-muted">
             {helperText}
           </p>
         ) : null}

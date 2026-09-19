@@ -3,7 +3,7 @@ const financeRepository = require('../repositories/FinanceRepository');
 const exportJobQueue = require('../services/exportJobQueue');
 const { AppError } = require('../middleware/errorHandler');
 const { getConsumedOptions } = require('../services/registrationCore');
-const { normalizeRegistrationFormSchema } = require('../services/registrationFormSchema');
+const { normalizeRegistrationFormSchema, calculateRegistrationTotal } = require('../services/registrationFormSchema');
 const { resolveEventBillingContext } = require('../services/billing/planResolutionService');
 const {
   paidRegistration,
@@ -27,21 +27,6 @@ const periodKey = (value, unit) => {
   const month = String(date.getUTCMonth() + 1).padStart(2, '0');
   const day = String(date.getUTCDate()).padStart(2, '0');
   return unit === 'month' ? `${year}-${month}-01` : `${year}-${month}-${day}`;
-};
-
-const getAddonAmount = (schema, additionalData = {}) => {
-  let amount = 0;
-  for (const field of schema.fields || []) {
-    const selected = additionalData[field.key];
-    if (['select', 'radio'].includes(field.type) && selected != null) {
-      const option = (field.options || []).find((item) => String(item.value) === String(selected));
-      amount += toNumber(option?.price);
-    }
-    if (field.type === 'checkbox' && (selected === true || selected === 'true' || selected === 1 || selected === '1')) {
-      amount += toNumber(field.price);
-    }
-  }
-  return amount;
 };
 
 const buildScopeClause = (eventId, organizationId, alias = 'e') => {
@@ -83,7 +68,9 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
         continue;
       }
     }
-    const amount = getAddonAmount(schema, row.additional_data || {});
+    const amount = row.addon_amount == null
+      ? toNumber(calculateRegistrationTotal(schema, { additional_data: row.additional_data || {} }))
+      : toNumber(row.addon_amount);
     if (amount <= 0) continue;
     const month = periodKey(row.occurred_at, 'month');
     const day = periodKey(row.occurred_at, 'day');

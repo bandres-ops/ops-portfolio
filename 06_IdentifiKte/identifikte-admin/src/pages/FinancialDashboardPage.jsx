@@ -25,7 +25,6 @@ import {
   ComposedChart,
   Bar,
   Area,
-  Brush,
   Line,
   XAxis,
   YAxis,
@@ -94,7 +93,7 @@ function MetricBars({ items, labelKey, valueKey, noteKey, noteFormatter, colorCl
   );
 }
 
-function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evolución del saldo neto', subtitle = 'Cobros acumulados —incluidos los manuales con importe— menos reembolsos, a lo largo del tiempo.' }) {
+function MonthlyBars({ items, dailyItems = [], addonsTotal = 0, currency = 'ARS', title = 'Evolución del saldo neto', subtitle = 'Cobros acumulados —incluidos los manuales con importe— menos reembolsos, a lo largo del tiempo.' }) {
   const [period, setPeriod] = useState(12);
   const [granularity, setGranularity] = useState('monthly');
 
@@ -148,11 +147,7 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
   });
 
   const allZero = data.every(d => d['Saldo neto'] === 0 && d.Movimiento === 0);
-  const firstActiveIndex = data.findIndex((item) => Number(item.Movimiento || 0) !== 0 || Number(item['Saldo neto'] || 0) !== 0);
-  const brushStartIndex = firstActiveIndex > 0
-    ? Math.max(0, firstActiveIndex - (isDaily ? 7 : 1))
-    : 0;
-  const showRangeNavigator = data.length > (isDaily ? 45 : 6) && firstActiveIndex > 0;
+  const hasAddons = Number(addonsTotal || 0) > 0 || data.some((item) => item.Adicionales > 0);
 
   if (allZero && data.length > 0) {
     return (
@@ -217,7 +212,7 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
         <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: '#C4F6DE' }} />
         <span>Saldo acumulado</span>
       </div>
-      {data.some((item) => item.Adicionales > 0) && <div className="flex items-center gap-2">
+      {hasAddons && <div className="flex items-center gap-2">
         <div className="h-px w-3 bg-[#5EA6FF]" />
         <span>Adicionales</span>
       </div>}
@@ -237,8 +232,8 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
 
         return (
           <g key={`${previous.x}-${point.x}`}>
-            <path d={path} fill="none" stroke={color} strokeOpacity={0.14} strokeWidth={9} strokeLinecap="round" />
-            <path d={path} fill="none" stroke={color} strokeWidth={3.25} strokeLinecap="round" strokeLinejoin="round" />
+            <path d={path} fill="none" stroke={color} strokeOpacity={0.12} strokeWidth={4} strokeLinecap="round" />
+            <path d={path} fill="none" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
           </g>
         );
       })}
@@ -290,7 +285,7 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
       {/* ── Gráfico ── */}
       <div className="relative mt-3 h-[300px] w-full overflow-hidden rounded-xl border border-border-subtle bg-[#101715] px-2 pt-1 md:h-[340px] md:px-3">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={data} margin={{ top: 24, right: 25, left: 28, bottom: 34 }}>
+          <ComposedChart data={data} margin={{ top: 24, right: 25, left: 28, bottom: 20 }}>
             <defs>
               <linearGradient id="balance-area" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="#00E887" stopOpacity={0.26} />
@@ -314,7 +309,8 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
               tickFormatter={(value) => formatMoney(value, currency, 0).replace(/\s/g, '')}
               dx={0}
               width={76}
-              domain={['auto', 'auto']}
+              domain={[0, 'auto']}
+              padding={{ top: 14, bottom: 14 }}
               scale="linear"
             />
             <Tooltip content={<CustomTooltip />} cursor={{ stroke: 'rgba(196,246,222,0.45)', strokeWidth: 1, strokeDasharray: '3 4' }} />
@@ -336,7 +332,7 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
               name="Saldo neto"
               shape={renderBalanceSegments}
             />
-            {data.some((item) => item.Adicionales > 0) && <Line
+            {hasAddons && <Line
               dataKey="Adicionales"
               type="monotone"
               stroke="#5EA6FF"
@@ -347,19 +343,6 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
               isAnimationActive={false}
               name="Adicionales"
             />}
-            {showRangeNavigator && (
-              <Brush
-                key={`${period}-${granularity}-${data.length}`}
-                dataKey="name"
-                height={26}
-                startIndex={brushStartIndex}
-                endIndex={data.length - 1}
-                travellerWidth={9}
-                fill="#101715"
-                stroke="#3A4A44"
-                tickFormatter={() => ''}
-              />
-            )}
           </ComposedChart>
         </ResponsiveContainer>
       </div>
@@ -772,6 +755,7 @@ export default function FinancialDashboardPage() {
                 <MonthlyBars 
                   items={monthlyCards} 
                   dailyItems={report?.daily || []}
+                  addonsTotal={report?.addons?.income || 0}
                   currency={report?.summary?.currency} 
                   title={isEventView ? 'Evolución del saldo neto del evento' : 'Evolución del saldo neto consolidado'}
                   subtitle={isEventView ? 'Cobros acumulados, menos reembolsos, a lo largo del tiempo.' : 'Cobros acumulados, menos reembolsos, de todos tus eventos.'}

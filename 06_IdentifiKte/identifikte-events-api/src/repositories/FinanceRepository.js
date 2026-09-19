@@ -268,6 +268,11 @@ class FinanceRepository extends BaseRepository {
           e.id AS event_id,
           e.registration_form_schema,
           r.additional_data,
+          CASE
+            WHEN COALESCE(r.additional_data->>'total_amount', '') ~ '^-?[0-9]+(\\.[0-9]+)?$'
+              THEN (r.additional_data->>'total_amount')::numeric
+            ELSE NULL
+          END AS addon_amount,
           COALESCE(r.paid_at, r.created_at) AS occurred_at
         FROM registrations r
         INNER JOIN events e ON e.id = r.event_id

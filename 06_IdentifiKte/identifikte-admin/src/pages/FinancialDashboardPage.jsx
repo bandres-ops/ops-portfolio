@@ -24,6 +24,7 @@ import { useOrganizationFeatureEntitlement } from '../hooks/useOrganizationFeatu
 import {
   ComposedChart,
   Bar,
+  Area,
   Line,
   XAxis,
   YAxis,
@@ -234,6 +235,18 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
     </g>
   );
 
+  const renderBalanceDot = ({ cx, cy, payload }) => {
+    if (cx == null || cy == null || !payload || Number(payload.Movimiento || 0) === 0) return null;
+    const isDrop = Number(payload.Movimiento) < 0;
+    const color = isDrop ? '#FF5A5F' : '#00E887';
+    return (
+      <g>
+        <circle cx={cx} cy={cy} r={isDrop ? 6 : 5} fill={color} fillOpacity={0.16} />
+        <circle cx={cx} cy={cy} r={isDrop ? 3.25 : 2.5} fill={color} stroke="#101514" strokeWidth={1.5} />
+      </g>
+    );
+  };
+
   return (
     <div className="flex flex-col w-full h-full">
       {/* ── Header Compartido ── */}
@@ -269,36 +282,51 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
       <div className="md:hidden">{renderLegend()}</div>
 
       {/* ── Gráfico ── */}
-      <div className="h-[280px] md:h-[320px] w-full mt-2 relative">
+      <div className="relative mt-3 h-[300px] w-full overflow-hidden rounded-xl border border-border-subtle bg-[#101715] px-1 pt-1 md:h-[340px] md:px-2">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={data} margin={{ top: 20, right: 25, left: 10, bottom: 20 }}>
-            <CartesianGrid vertical={false} stroke="#2D3437" strokeOpacity={0.42} />
+          <ComposedChart data={data} margin={{ top: 24, right: 25, left: 10, bottom: 20 }}>
+            <defs>
+              <linearGradient id="balance-area" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#00E887" stopOpacity={0.26} />
+                <stop offset="78%" stopColor="#00E887" stopOpacity={0.045} />
+                <stop offset="100%" stopColor="#00E887" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid stroke="#3A4A44" strokeOpacity={0.32} horizontal vertical />
             <XAxis 
               dataKey="name" 
               axisLine={false} 
               tickLine={false} 
-              tick={{ fill: '#929A9D', fontSize: 10, fontWeight: 600 }} 
+              tick={{ fill: '#9BA7A1', fontSize: 10, fontWeight: 600 }}
               dy={15}
               minTickGap={isDaily ? 38 : 15}
             />
             <YAxis 
               axisLine={false} 
               tickLine={false} 
-              tick={{ fill: '#929A9D', fontSize: 10, fontWeight: 600 }}
+              tick={{ fill: '#9BA7A1', fontSize: 10, fontWeight: 600 }}
               tickFormatter={(value) => formatMoney(value, currency, 0).replace(/\s/g, '')}
               dx={-10}
               width={55}
               domain={['auto', 'auto']}
               scale="linear"
             />
-            <Tooltip content={<CustomTooltip />} cursor={{ stroke: 'rgba(255,255,255,0.28)', strokeWidth: 1 }} />
+            <Tooltip content={<CustomTooltip />} cursor={{ stroke: 'rgba(196,246,222,0.45)', strokeWidth: 1, strokeDasharray: '3 4' }} />
+            <Area
+              dataKey="Saldo neto"
+              type="monotone"
+              stroke="none"
+              fill="url(#balance-area)"
+              isAnimationActive={false}
+              activeDot={false}
+            />
             <Line
               dataKey="Saldo neto"
               stroke="transparent"
               strokeWidth={0}
               type="linear"
               activeDot={{ r: 5, strokeWidth: 2, stroke: '#171B1D', fill: '#C4F6DE' }}
-              dot={false}
+              dot={renderBalanceDot}
               name="Saldo neto"
               shape={renderBalanceSegments}
             />

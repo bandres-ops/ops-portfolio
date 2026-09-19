@@ -1,0 +1,4 @@
+{
+  "reversible": false,
+  "reason": "Removes only stale false overrides that conflict with the paid-plan commercial matrix."
+}

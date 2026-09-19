@@ -466,19 +466,6 @@ export default function EventDashboardPage() {
               </div>
             </div>
 
-            {stats.paid_by_source && Object.keys(stats.paid_by_source).length > 0 && (
-              <details className="rounded-xl border border-border bg-surface px-4 py-3">
-                <summary className="cursor-pointer text-xs font-bold uppercase tracking-wider text-text-secondary">Medio de pago de entradas emitidas</summary>
-                <div className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-                  {Object.entries(stats.paid_by_source).map(([source, count]) => (
-                    <div key={source} className="rounded-lg border border-border-subtle bg-background px-3 py-2">
-                      <div className="text-xs text-text-muted">{{ provider: 'Mercado Pago', bank_transfer: 'Transferencia', manual: 'Manual', complimentary: 'Cortesía', unknown: 'Sin determinar' }[source] || 'Sin determinar'}</div>
-                      <div className="mt-1 font-bold text-text-primary">{count}</div>
-                    </div>
-                  ))}
-                </div>
-              </details>
-            )}
           </div>
         )}
 
@@ -643,18 +630,6 @@ export default function EventDashboardPage() {
                                     <span className="hidden lg:inline text-[13px] font-semibold">Aprobar</span>
                                   </Button>
                                 )}
-                                {canUpdateRegistrations && reg.payment_status === 'paid' && (
-                                  <Button
-                                    variant="outline"
-                                    size="compact"
-                                    className="gap-2 bg-input-background hover:bg-[#00E887]/10 border-border hover:border-[#00E887]/40 text-text-primary hover:text-[#00E887] transition-all shadow-sm rounded-[8px] h-9 px-3.5"
-                                    onClick={() => handleRequestResendQr(reg)}
-                                    isLoading={resendingId === reg.id}
-                                  >
-                                    <QrCode size={15} />
-                                    <span className="hidden lg:inline text-[13px] font-semibold">QR</span>
-                                  </Button>
-                                )}
                                 <DropdownMenu
                                   trigger={
                                     <Button variant="secondary" size="compact" className="h-9 w-9 p-0 rounded-[8px] bg-input-background hover:bg-[#303538] border-border text-text-secondary flex items-center justify-center">
@@ -662,6 +637,11 @@ export default function EventDashboardPage() {
                                     </Button>
                                   }
                                 >
+                                  {canUpdateRegistrations && reg.payment_status === 'paid' && (
+                                    <DropdownItem icon={<QrCode size={16} />} onClick={() => handleRequestResendQr(reg)} disabled={resendingId === reg.id}>
+                                      {resendingId === reg.id ? 'Reenviando QR…' : 'Reenviar QR'}
+                                    </DropdownItem>
+                                  )}
                                   {user?.role === 'owner' && (
                                     <DropdownItem icon={<Mail size={16} />} onClick={() => setEditEmailTarget(reg)}>Editar Correo</DropdownItem>
                                   )}

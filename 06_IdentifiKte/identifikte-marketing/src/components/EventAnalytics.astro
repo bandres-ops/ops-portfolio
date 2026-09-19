@@ -34,12 +34,10 @@ const benefits = [
   .analytics-benefits svg { width:25px; height:28px; flex-shrink:0; color:#00cf8d; }
   h3 { font-size:15px; font-weight:600; line-height:1.4; color:#f2f4f3; letter-spacing:0; text-wrap:initial; }
   .analytics-benefits p { font-size:13px; line-height:1.5; color:#adb6b8; margin-top:4px; }
-  .analytics-visual { position:relative; z-index:0; margin:0; min-width:0; width:100%; padding:30px 0; isolation:isolate; }
-  .analytics-visual::before { content:''; position:absolute; z-index:-1; top:8%; right:-11%; bottom:8%; left:4%; border-top:1px solid rgb(43 104 82 / .42); border-bottom:1px solid rgb(43 104 82 / .25); background:linear-gradient(90deg, transparent, rgb(14 71 52 / .38) 42%, transparent); box-shadow:0 0 90px rgb(0 188 131 / .12); }
-  .analytics-visual::after { content:''; position:absolute; z-index:-1; right:4%; bottom:11%; width:68%; height:1px; background:linear-gradient(90deg, transparent, rgb(0 207 141 / .6), transparent); }
+  .analytics-visual { position:relative; z-index:0; margin:0; min-width:0; width:100%; padding:16px 0; }
   .analytics-visual img { display:block; width:118%; max-width:none; height:auto; margin-left:-4%; object-fit:contain; filter:drop-shadow(0 26px 42px rgb(0 0 0 / .38)); }
   @media(max-width:1100px) and (min-width:851px) { .analytics-layout { grid-template-columns:minmax(230px,.62fr) minmax(0,1.38fr); gap:28px; } .analytics-visual img { width:112%; } h2 { font-size:38px; } }
-  @media(max-width:850px) { .analytics-section { padding:52px 0; } .analytics-layout { grid-template-columns:1fr; gap:26px; } .analytics-visual { padding:12px 0 22px; } .analytics-visual::before { left:-3%; right:-3%; } .analytics-visual img { width:106%; margin-left:-3%; } h2 { font-size:clamp(38px,7vw,54px); } .analytics-description,.analytics-benefits { max-width:550px; } }
+  @media(max-width:850px) { .analytics-section { padding:52px 0; } .analytics-layout { grid-template-columns:1fr; gap:26px; } .analytics-visual { padding:12px 0 22px; } .analytics-visual img { width:106%; margin-left:-3%; } h2 { font-size:clamp(38px,7vw,54px); } .analytics-description,.analytics-benefits { max-width:550px; } }
   @media(max-width:850px) {
     .analytics-copy { display:contents; }
     .analytics-layout { gap:18px; }

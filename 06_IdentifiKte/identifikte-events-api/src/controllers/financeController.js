@@ -20,6 +20,30 @@ const {
 
 const toNumber = (value) => Number.parseFloat(value || 0);
 
+const periodKey = (value, unit) => {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  return unit === 'month' ? `${year}-${month}-01` : `${year}-${month}-${day}`;
+};
+
+const getAddonAmount = (schema, additionalData = {}) => {
+  let amount = 0;
+  for (const field of schema.fields || []) {
+    const selected = additionalData[field.key];
+    if (['select', 'radio'].includes(field.type) && selected != null) {
+      const option = (field.options || []).find((item) => String(item.value) === String(selected));
+      amount += toNumber(option?.price);
+    }
+    if (field.type === 'checkbox' && (selected === true || selected === 'true' || selected === 1 || selected === '1')) {
+      amount += toNumber(field.price);
+    }
+  }
+  return amount;
+};
+
 const buildScopeClause = (eventId, organizationId, alias = 'e') => {
   if (eventId) {
     return { clause: `WHERE ${alias}.id = $1`, params: [eventId] };
@@ -40,10 +64,32 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
   const summaryResultRows = await financeRepository.getSummaryMetrics(eventId, organizationId);
   const monthlyResultRows = await financeRepository.getMonthlyMetrics(eventId, organizationId);
   const dailyResultRows = await financeRepository.getDailyMetrics(eventId, organizationId);
+  const addonTimelineRows = await financeRepository.getAddonTimelineRecords(eventId, organizationId);
   const eventsResultRows = await financeRepository.getEventMetrics(eventId, organizationId);
   const categoriesResultRows = await financeRepository.getCategoryMetrics(eventId, organizationId);
 
   const summary = summaryResultRows || {};
+  const addonsByMonth = new Map();
+  const addonsByDay = new Map();
+  const schemaByEvent = new Map();
+
+  for (const row of addonTimelineRows) {
+    let schema = schemaByEvent.get(row.event_id);
+    if (!schema) {
+      try {
+        schema = normalizeRegistrationFormSchema(row.registration_form_schema);
+        schemaByEvent.set(row.event_id, schema);
+      } catch {
+        continue;
+      }
+    }
+    const amount = getAddonAmount(schema, row.additional_data || {});
+    if (amount <= 0) continue;
+    const month = periodKey(row.occurred_at, 'month');
+    const day = periodKey(row.occurred_at, 'day');
+    if (month) addonsByMonth.set(month, toNumber(addonsByMonth.get(month)) + amount);
+    if (day) addonsByDay.set(day, toNumber(addonsByDay.get(day)) + amount);
+  }
   const events = eventsResultRows.map((row) => ({
     eventId: row.event_id,
     eventName: row.event_name,
@@ -69,6 +115,7 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
     pendingCollection: toNumber(row.pending_collection),
     netMovement: toNumber(row.net_movement),
     refundedAmount: toNumber(row.refunded_amount),
+    addonsIncome: toNumber(addonsByMonth.get(periodKey(row.month_start, 'month'))),
     ledgerEntryCount: Number.parseInt(row.ledger_entry_count, 10) || 0,
     openingBalance: toNumber(row.opening_balance),
     ticketsSold: Number.parseInt(row.tickets_sold, 10) || 0,
@@ -83,6 +130,7 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
     income: toNumber(row.income),
     netMovement: toNumber(row.net_movement),
     refundedAmount: toNumber(row.refunded_amount),
+    addonsIncome: toNumber(addonsByDay.get(periodKey(row.day_start, 'day'))),
     ledgerEntryCount: Number.parseInt(row.ledger_entry_count, 10) || 0,
     openingBalance: toNumber(row.opening_balance),
   }));

@@ -25,6 +25,7 @@ import {
   ComposedChart,
   Bar,
   Area,
+  Brush,
   Line,
   XAxis,
   YAxis,
@@ -111,12 +112,14 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
   const sourceItems = isDaily ? dailyItems : (items || []);
   const hasLedgerMovements = sourceItems.some((item) => Number(item.ledgerEntryCount || 0) > 0);
   let runningBalance = Number(sourceItems[0]?.openingBalance || 0);
+  let runningAddons = 0;
   const cumulativeItems = sourceItems.map((item) => {
     const movement = hasLedgerMovements
       ? Number(item.netMovement || 0)
       : Number(item.income || 0);
     runningBalance += movement;
-    return { ...item, runningBalance };
+    runningAddons += Number(item.addonsIncome || 0);
+    return { ...item, runningBalance, runningAddons };
   });
 
   let filteredItems = cumulativeItems;
@@ -140,10 +143,16 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
       'Saldo neto': Number(item.runningBalance || 0),
       'Movimiento': movement,
       'Reembolsado': Number(item.refundedAmount || 0),
+      'Adicionales': Number(item.runningAddons || 0),
     };
   });
 
   const allZero = data.every(d => d['Saldo neto'] === 0 && d.Movimiento === 0);
+  const firstActiveIndex = data.findIndex((item) => Number(item.Movimiento || 0) !== 0 || Number(item['Saldo neto'] || 0) !== 0);
+  const brushStartIndex = firstActiveIndex > 0
+    ? Math.max(0, firstActiveIndex - (isDaily ? 7 : 1))
+    : 0;
+  const showRangeNavigator = data.length > (isDaily ? 45 : 6) && firstActiveIndex > 0;
 
   if (allZero && data.length > 0) {
     return (
@@ -158,6 +167,7 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
   const CustomTooltip = ({ active, payload, label }) => {
     if (active && payload && payload.length) {
       const saldoNeto = payload.find(p => p.dataKey === 'Saldo neto')?.value || 0;
+      const adicionales = payload.find(p => p.dataKey === 'Adicionales')?.value || 0;
       const movement = payload[0]?.payload?.Movimiento || 0;
       const reembolsado = payload[0]?.payload?.Reembolsado || 0;
 
@@ -172,6 +182,13 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
               </div>
               <span className="text-[13px] font-bold text-white">{formatMoney(saldoNeto, currency)}</span>
             </div>
+            {adicionales > 0 && <div className="flex items-center justify-between gap-4 pt-2 border-t border-border-subtle mt-1">
+              <div className="flex items-center gap-2">
+                <div className="h-px w-3 bg-[#5EA6FF]" />
+                <span className="text-xs font-medium text-text-secondary">Adicionales acumulados</span>
+              </div>
+              <span className="text-[13px] font-bold text-[#8DBDFF]">{formatMoney(adicionales, currency)}</span>
+            </div>}
             {movement !== 0 && (
               <div className="flex items-center justify-between gap-4 pt-2 border-t border-border-subtle mt-1">
                 <span className={`text-xs font-bold ${movement > 0 ? 'text-brand-primary' : 'text-red-400'}`}>{movement > 0 ? 'Subió en el período' : 'Bajó en el período'}</span>
@@ -200,6 +217,10 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
         <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: '#C4F6DE' }} />
         <span>Saldo acumulado</span>
       </div>
+      {data.some((item) => item.Adicionales > 0) && <div className="flex items-center gap-2">
+        <div className="h-px w-3 bg-[#5EA6FF]" />
+        <span>Adicionales</span>
+      </div>}
     </div>
   );
 
@@ -221,31 +242,8 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
           </g>
         );
       })}
-      {points.length > 0 && (() => {
-        const last = points[points.length - 1];
-        const lastChange = Number(last?.payload?.Movimiento || 0);
-        const color = lastChange < 0 ? '#FF5A5F' : '#00E887';
-        return last?.x != null && last?.y != null ? (
-          <g>
-            <circle cx={last.x} cy={last.y} r={8} fill={color} fillOpacity={0.14} />
-            <circle cx={last.x} cy={last.y} r={4.5} fill={color} stroke="#171B1D" strokeWidth={2} />
-          </g>
-        ) : null;
-      })()}
     </g>
   );
-
-  const renderBalanceDot = ({ cx, cy, payload }) => {
-    if (cx == null || cy == null || !payload || Number(payload.Movimiento || 0) === 0) return null;
-    const isDrop = Number(payload.Movimiento) < 0;
-    const color = isDrop ? '#FF5A5F' : '#00E887';
-    return (
-      <g>
-        <circle cx={cx} cy={cy} r={isDrop ? 6 : 5} fill={color} fillOpacity={0.16} />
-        <circle cx={cx} cy={cy} r={isDrop ? 3.25 : 2.5} fill={color} stroke="#101514" strokeWidth={1.5} />
-      </g>
-    );
-  };
 
   return (
     <div className="flex flex-col w-full h-full">
@@ -255,26 +253,34 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
           <h2 className="text-base font-semibold text-text-primary">{title}</h2>
           <p className="text-xs text-text-secondary mt-1">{subtitle}</p>
         </div>
-        <div className="flex flex-col md:items-end gap-2 shrink-0">
-          {dailyItems.length > 0 && <div className="flex bg-background border border-border rounded-lg p-0.5 self-start md:self-auto">
-            {[['monthly', 'Mensual'], ['daily', 'Diario']].map(([value, label]) => (
-              <button key={value} onClick={() => setGranularity(value)} className={`px-3 py-1 text-[11px] font-bold rounded-md transition-colors ${granularity === value ? 'bg-surface-elevated text-white shadow-sm' : 'text-text-muted hover:text-text-secondary'}`}>
-                {label}
-              </button>
-            ))}
-          </div>}
-          <div className="flex bg-background border border-border rounded-lg p-0.5 self-start md:self-auto">
-            {[6, 12, 'all'].map(p => (
-              <button
-                key={p}
-                onClick={() => setPeriod(p)}
-                className={`px-3 py-1 text-[11px] font-bold rounded-md transition-colors ${
-                  period === p ? 'bg-surface-elevated text-white shadow-sm' : 'text-text-muted hover:text-text-secondary'
-                }`}
-              >
-                {p === 'all' ? 'Histórico' : `${p} meses`}
-              </button>
-            ))}
+        <div className="flex flex-col md:items-end gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3 self-start md:justify-end md:self-auto">
+            {dailyItems.length > 0 && <div className="flex items-center gap-2.5" aria-label="Granularidad del gráfico">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">Vista</span>
+              <div className="inline-flex bg-background border border-border rounded-lg p-1">
+                {[['monthly', 'Mensual'], ['daily', 'Diario']].map(([value, label]) => (
+                  <button key={value} onClick={() => setGranularity(value)} className={`min-h-8 px-3 text-xs font-semibold rounded-md transition-colors ${granularity === value ? 'bg-surface-elevated text-white shadow-sm' : 'text-text-muted hover:text-text-secondary'}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>}
+            <div className="flex items-center gap-2.5" aria-label="Período del gráfico">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">Período</span>
+              <div className="inline-flex bg-background border border-border rounded-lg p-1">
+                {[6, 12, 'all'].map(p => (
+                  <button
+                    key={p}
+                    onClick={() => setPeriod(p)}
+                    className={`min-h-8 px-3 text-xs font-semibold rounded-md transition-colors ${
+                      period === p ? 'bg-surface-elevated text-white shadow-sm' : 'text-text-muted hover:text-text-secondary'
+                    }`}
+                  >
+                    {p === 'all' ? 'Histórico' : `${p} meses`}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
           <div className="hidden md:block">{renderLegend()}</div>
         </div>
@@ -282,9 +288,9 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
       <div className="md:hidden">{renderLegend()}</div>
 
       {/* ── Gráfico ── */}
-      <div className="relative mt-3 h-[300px] w-full overflow-hidden rounded-xl border border-border-subtle bg-[#101715] px-1 pt-1 md:h-[340px] md:px-2">
+      <div className="relative mt-3 h-[300px] w-full overflow-hidden rounded-xl border border-border-subtle bg-[#101715] px-2 pt-1 md:h-[340px] md:px-3">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={data} margin={{ top: 24, right: 25, left: 10, bottom: 20 }}>
+          <ComposedChart data={data} margin={{ top: 24, right: 25, left: 28, bottom: 34 }}>
             <defs>
               <linearGradient id="balance-area" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="#00E887" stopOpacity={0.26} />
@@ -306,8 +312,8 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
               tickLine={false} 
               tick={{ fill: '#9BA7A1', fontSize: 10, fontWeight: 600 }}
               tickFormatter={(value) => formatMoney(value, currency, 0).replace(/\s/g, '')}
-              dx={-10}
-              width={55}
+              dx={0}
+              width={76}
               domain={['auto', 'auto']}
               scale="linear"
             />
@@ -325,11 +331,35 @@ function MonthlyBars({ items, dailyItems = [], currency = 'ARS', title = 'Evoluc
               stroke="transparent"
               strokeWidth={0}
               type="linear"
-              activeDot={{ r: 5, strokeWidth: 2, stroke: '#171B1D', fill: '#C4F6DE' }}
-              dot={renderBalanceDot}
+              activeDot={false}
+              dot={false}
               name="Saldo neto"
               shape={renderBalanceSegments}
             />
+            {data.some((item) => item.Adicionales > 0) && <Line
+              dataKey="Adicionales"
+              type="monotone"
+              stroke="#5EA6FF"
+              strokeWidth={1.5}
+              strokeDasharray="5 4"
+              dot={false}
+              activeDot={false}
+              isAnimationActive={false}
+              name="Adicionales"
+            />}
+            {showRangeNavigator && (
+              <Brush
+                key={`${period}-${granularity}-${data.length}`}
+                dataKey="name"
+                height={26}
+                startIndex={brushStartIndex}
+                endIndex={data.length - 1}
+                travellerWidth={9}
+                fill="#101715"
+                stroke="#3A4A44"
+                tickFormatter={() => ''}
+              />
+            )}
           </ComposedChart>
         </ResponsiveContainer>
       </div>

@@ -256,6 +256,30 @@ class FinanceRepository extends BaseRepository {
     return result.rows;
   }
 
+  async getAddonTimelineRecords(eventId, organizationId, client = null) {
+    const scope = this.buildScopeClause(eventId, organizationId, 'e');
+    const whereClause = scope.clause
+      ? `${scope.clause} AND r.payment_status NOT IN ('failed', 'rejected', 'cancelled', 'refunded', 'charged_back')`
+      : "WHERE r.payment_status NOT IN ('failed', 'rejected', 'cancelled', 'refunded', 'charged_back')";
+
+    const result = await this.query(
+      `
+        SELECT
+          e.id AS event_id,
+          e.registration_form_schema,
+          r.additional_data,
+          COALESCE(r.paid_at, r.created_at) AS occurred_at
+        FROM registrations r
+        INNER JOIN events e ON e.id = r.event_id
+        ${whereClause}
+          AND COALESCE(r.additional_data, '{}'::jsonb) <> '{}'::jsonb
+      `,
+      scope.params,
+      client
+    );
+    return result.rows;
+  }
+
   async getEventMetrics(eventId, organizationId, client = null) {
     const scope = this.buildScopeClause(eventId, organizationId, 'e');
     const result = await this.query(

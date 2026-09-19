@@ -1,6 +1,6 @@
 ---
 import { Image } from 'astro:assets';
-import dashboard from '../assets/event-analytics.png';
+import eventReplay from '../assets/event-replay.png';
 const benefits = [
  {title:'Ventas en tiempo real', text:'Ingresos, ventas y exportaciones en un lugar.', path:'M3 21h18M5 18v-4h3v4M11 18V9h3v9M17 18V5h3v13M3 10l5-4 4 1 7-5'},
  {title:'Asistencia inteligente', text:'Comparativas, tendencias y comportamiento.', path:'M15 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM3 21v-3c0-6 16-6 16 0v3H3ZM18 4c5 0 5 7 0 7M20 14c3 1 3 4 3 7'},
@@ -16,15 +16,15 @@ const benefits = [
         {benefits.map(benefit => <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={benefit.path}/></svg><div><h3>{benefit.title}</h3><p>{benefit.text}</p></div></li>)}
       </ul>
     </div>
-    <figure class="analytics-visual"><Image src={dashboard} alt="Resumen operativo ilustrativo del evento: asistencia, entradas, check-ins, staff, incidentes, ingresos, canales de venta y línea de tiempo." widths={[768,1080,dashboard.width]} sizes="(max-width: 850px) 94vw, 72vw" format="webp" quality={95} loading="lazy" decoding="async" /></figure>
+    <figure class="analytics-visual"><Image src={eventReplay} alt="Replay operativo ilustrativo: mapa del predio, asistencia, ingresos, incidentes y línea de tiempo de un evento." widths={[768,1080,eventReplay.width]} sizes="(max-width: 850px) 94vw, 68vw" format="webp" quality={95} loading="lazy" decoding="async" /></figure>
   </div>
 </section>
 <style>
-  .analytics-section { position:relative; overflow:hidden; background:#050809; padding:38px 0 48px; font-family:Arial,Helvetica,sans-serif; }
-  .analytics-layout { position:relative; width:94%; max-width:1680px; margin-inline:auto; display:grid; grid-template-columns:29% 69%; gap:2%; align-items:start; }
+  .analytics-section { position:relative; overflow:hidden; background:#050809; padding:72px 0; }
+  .analytics-layout { position:relative; width:94%; max-width:1520px; margin-inline:auto; display:grid; grid-template-columns:minmax(260px,.72fr) minmax(0,1.58fr); gap:clamp(36px,5vw,88px); align-items:center; }
   .analytics-copy { min-width:0; position:relative; z-index:1; }
   .analytics-eyebrow { color:#00c88b; font-size:12px; letter-spacing:.15em; font-weight:700; margin-bottom:18px; }
-  h2 { color:#f5f5f5; font-size:clamp(36px,3.4vw,56px); font-weight:400; line-height:.98; letter-spacing:-.05em; text-wrap:initial; }
+  h2 { color:#f5f5f5; font-size:clamp(36px,3.4vw,56px); font-weight:400; line-height:.98; letter-spacing:-.05em; text-wrap:balance; }
   h2 span { color:#00bc83; }
   .analytics-description { font-size:15px; line-height:1.5; color:#b9bfc1; margin-top:18px; max-width:405px; }
   .analytics-benefits { list-style:none; padding:0; margin:18px 0 16px; }
@@ -33,11 +33,10 @@ const benefits = [
   .analytics-benefits svg { width:25px; height:28px; flex-shrink:0; color:#00cf8d; }
   h3 { font-size:15px; font-weight:600; line-height:1.4; color:#f2f4f3; letter-spacing:0; text-wrap:initial; }
   .analytics-benefits p { font-size:13px; line-height:1.5; color:#adb6b8; margin-top:4px; }
-  .analytics-visual { margin:0; min-width:0; background:transparent; overflow:hidden; }
-  /* Use the asset's empty side margins to enlarge the dashboard, without clipping its panels. */
-  .analytics-visual img { display:block; width:120%; max-width:none; margin-left:-12%; height:auto; object-fit:contain; }
-  @media(max-width:1100px) and (min-width:851px) { .analytics-layout { grid-template-columns:34% 64%; } h2 { font-size:38px; } }
-  @media(max-width:850px) { .analytics-section { padding:36px 0; } .analytics-layout { grid-template-columns:1fr; gap:26px; } h2 { font-size:clamp(38px,7vw,54px); } .analytics-description,.analytics-benefits { max-width:550px; } }
+  .analytics-visual { margin:0; min-width:0; width:100%; }
+  .analytics-visual img { display:block; width:100%; height:auto; object-fit:contain; }
+  @media(max-width:1100px) and (min-width:851px) { .analytics-layout { grid-template-columns:minmax(230px,.65fr) minmax(0,1.35fr); gap:36px; } h2 { font-size:38px; } }
+  @media(max-width:850px) { .analytics-section { padding:52px 0; } .analytics-layout { grid-template-columns:1fr; gap:26px; } h2 { font-size:clamp(38px,7vw,54px); } .analytics-description,.analytics-benefits { max-width:550px; } }
   @media(max-width:850px) {
     .analytics-copy { display:contents; }
     .analytics-layout { gap:18px; }

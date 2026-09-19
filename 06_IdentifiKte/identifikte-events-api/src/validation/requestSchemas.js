@@ -450,6 +450,8 @@ const manualRegistrationBodySchema = z.object({
 const scannerBodySchema = z
   .object({
     code: z.string().trim().min(1, 'Codigo QR requerido').max(255, 'Codigo QR demasiado largo'),
+    clientScanId: z.string().uuid('Identificador de escaneo inválido').optional(),
+    offlineScannedAt: z.string().datetime({ offset: true }).optional(),
   })
   .strict();
 

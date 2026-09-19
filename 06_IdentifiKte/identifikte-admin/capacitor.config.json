@@ -5,5 +5,10 @@
   "bundledWebRuntime": false,
   "android": {
     "useLegacyBridge": true
+  },
+  "plugins": {
+    "CapacitorSQLite": {
+      "androidIsEncryption": true
+    }
   }
 }

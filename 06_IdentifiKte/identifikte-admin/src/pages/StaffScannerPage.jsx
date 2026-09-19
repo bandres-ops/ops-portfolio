@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useMemo } from 'react';
+import { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   CameraOff,
@@ -15,7 +15,9 @@ import {
   AlertCircle,
   Flashlight,
   FlashlightOff,
-  SwitchCamera
+  SwitchCamera,
+  WifiOff,
+  RefreshCw
 } from 'lucide-react';
 
 const logo = '/identifikte-isotipo-transparente.png';
@@ -31,6 +33,15 @@ import { Dialog } from '../components/ui/Dialog';
 import ConfirmDialog from '../components/staff/ConfirmDialog';
 import { useFeatureEntitlement } from '../hooks/useFeatureEntitlement';
 import { FEATURE_CODES } from '../services/featureEntitlementService';
+import {
+  getOfflineScannerStatus,
+  getPendingOfflineScans,
+  isOfflineScannerSupported,
+  markOfflineScannerCheckedIn,
+  replaceOfflineScannerCache,
+  settleOfflineScan,
+  validateOfflineScan,
+} from '../services/offlineScannerStore';
 
 const RESULT_META = {
   valid: {
@@ -99,6 +110,7 @@ export default function StaffScannerPage() {
   const lastCodeRef = useRef('');
   const searchTimeoutRef = useRef(null);
   const gpsAutoStartRef = useRef(false);
+  const offlineSyncingRef = useRef(false);
 
   const [cameraStatus, setCameraStatus] = useState('idle'); // idle, active, error
   const [torchEnabled, setTorchEnabled] = useState(false);
@@ -138,6 +150,8 @@ export default function StaffScannerPage() {
   const [incidentDialogOpen, setIncidentDialogOpen] = useState(false);
   const [incidentSaving, setIncidentSaving] = useState(false);
   const [incidentForm, setIncidentForm] = useState({ type: 'OTHER', severity: 'MEDIUM', title: '', description: '', includeLocation: true });
+  const [offlineScannerStatus, setOfflineScannerStatus] = useState(null);
+  const [offlineSyncing, setOfflineSyncing] = useState(false);
 
   const maskEmail = (email) => {
     if (!email) return '';
@@ -313,6 +327,81 @@ export default function StaffScannerPage() {
     }
   };
 
+  const refreshOfflineScannerStatus = useCallback(async () => {
+    if (!isOfflineScannerSupported()) return null;
+    const status = await getOfflineScannerStatus(eventId);
+    setOfflineScannerStatus(status);
+    return status;
+  }, [eventId]);
+
+  const downloadOfflineScannerCache = useCallback(async () => {
+    if (!isOfflineScannerSupported() || !navigator.onLine) return;
+    const records = [];
+    let offset = 0;
+    do {
+      const { data } = await api.get(`/api/events/${eventId}/scanner/offline-cache`, {
+        params: { offset, limit: 1000 },
+      });
+      const page = data?.data || {};
+      records.push(...(page.records || []));
+      offset = page.nextOffset;
+    } while (offset !== null && offset !== undefined);
+    const status = await replaceOfflineScannerCache(eventId, records);
+    setOfflineScannerStatus(status);
+  }, [eventId]);
+
+  const syncOfflineScans = useCallback(async () => {
+    if (!isOfflineScannerSupported() || !navigator.onLine || offlineSyncingRef.current) return;
+    offlineSyncingRef.current = true;
+    setOfflineSyncing(true);
+    try {
+      const pendingScans = await getPendingOfflineScans(eventId);
+      for (const scan of pendingScans) {
+        try {
+          const { data } = await api.post(`/api/events/${eventId}/scanner/scan`, {
+            code: scan.code,
+            clientScanId: scan.id,
+            offlineScannedAt: scan.scanned_at,
+          });
+          const result = data?.data || {};
+          await settleOfflineScan(
+            scan.id,
+            result.status === 'valid' ? 'synced' : 'conflict',
+            result.message || null,
+          );
+        } catch (error) {
+          if (!error?.response) break;
+          await settleOfflineScan(scan.id, 'conflict', error?.response?.data?.error?.message || 'No se pudo confirmar el ingreso.');
+        }
+      }
+      await refreshOfflineScannerStatus();
+    } finally {
+      offlineSyncingRef.current = false;
+      setOfflineSyncing(false);
+    }
+  }, [eventId, refreshOfflineScannerStatus]);
+
+  const prepareOfflineScanner = useCallback(async () => {
+    if (!isOfflineScannerSupported()) return;
+    try {
+      await refreshOfflineScannerStatus();
+      if (!navigator.onLine) return;
+      await syncOfflineScans();
+      await downloadOfflineScannerCache();
+    } catch (error) {
+      console.warn('No se pudo actualizar la caché cifrada del escáner.', error);
+      await refreshOfflineScannerStatus().catch(() => {});
+    }
+  }, [downloadOfflineScannerCache, refreshOfflineScannerStatus, syncOfflineScans]);
+
+  useEffect(() => {
+    if (!isOfflineScannerSupported()) return undefined;
+    void prepareOfflineScanner();
+    const handleOnline = () => { void prepareOfflineScanner(); };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [prepareOfflineScanner]);
+
   const submitCode = async (rawCode, method = 'camera') => {
     const normalizedCode = normalizeScannerCode(rawCode);
     if (!normalizedCode) return;
@@ -347,6 +436,7 @@ export default function StaffScannerPage() {
       });
 
       if (status === 'valid') {
+        void markOfflineScannerCheckedIn(eventId, normalizedCode, result.checkedInAt).catch(() => {});
         // Enforce cooldown after success so we don't scan it again immediately
         cooldownRef.current = Date.now() + 5000; 
         showOverlay('success', 'Acceso válido', 'Ingreso registrado correctamente.', result.registration?.full_name, result.registration?.ticket_type?.name || 'Entrada General');
@@ -361,6 +451,41 @@ export default function StaffScannerPage() {
       }
     } catch (err) {
       console.error(err);
+      const canUseOfflineCache = isOfflineScannerSupported() && (!navigator.onLine || !err?.response);
+      if (canUseOfflineCache) {
+        try {
+          const offlineResult = await validateOfflineScan(eventId, normalizedCode);
+          const registration = offlineResult.registration;
+          if (offlineResult.status === 'valid') {
+            setOfflineScannerStatus((current) => ({ ...(current || {}), supported: true, ready: true, pending: offlineResult.pending }));
+            setRecentScans((previous) => [{
+              id: offlineResult.id,
+              code: normalizedCode,
+              status: 'valid',
+              message: 'Ingreso guardado sin conexión',
+              registration: { ...registration, checked_in: true, checked_in_at: offlineResult.scannedAt },
+              scannedAt: offlineResult.scannedAt,
+            }, ...previous].slice(0, 20));
+            cooldownRef.current = Date.now() + 5000;
+            showOverlay('success', 'Acceso validado sin conexión', 'Quedó guardado de forma cifrada y se confirmará al recuperar señal.', registration?.full_name, registration?.ticket_type || 'Entrada General');
+            return;
+          }
+          if (offlineResult.status === 'already_used') {
+            showOverlay('warning', 'Este código ya fue utilizado', `Se registró el ingreso el ${formatDateTime(registration?.checked_in_at)}`, registration?.full_name);
+            return;
+          }
+          if (offlineResult.status === 'cache_expired') {
+            showOverlay('error', 'Caché vencida', 'Conectá este teléfono para actualizar las entradas antes de seguir escaneando.');
+            return;
+          }
+          if (offlineResult.status === 'invalid') {
+            showOverlay('error', 'No reconocemos este código', 'No está en las entradas descargadas para este evento.');
+            return;
+          }
+        } catch (offlineError) {
+          console.error('No se pudo validar el escaneo sin conexión.', offlineError);
+        }
+      }
       showOverlay('error', 'Error de conexión', 'No pudimos validar el código. Revisá tu conexión e intentá nuevamente.');
     } finally {
       processingRef.current = false;
@@ -524,6 +649,23 @@ export default function StaffScannerPage() {
             </div>
 
           <div className="flex items-center gap-2">
+            {offlineScannerStatus?.supported && (
+              <button
+                onClick={() => void prepareOfflineScanner()}
+                className={`flex h-10 items-center gap-2 rounded-full border px-3 text-xs font-bold backdrop-blur-md transition-all ${
+                  navigator.onLine
+                    ? 'border-[#22B982]/30 bg-[#22B982]/15 text-[#22B982]'
+                    : 'border-[#F0A51B]/40 bg-[#F0A51B]/15 text-[#F0A51B]'
+                }`}
+                aria-label="Actualizar escaneos sin conexión"
+                title={navigator.onLine
+                  ? `${offlineScannerStatus.recordsCount || 0} entradas descargadas${offlineScannerStatus.pending ? ` · ${offlineScannerStatus.pending} pendientes` : ''}`
+                  : `Sin conexión · ${offlineScannerStatus.pending || 0} ingresos pendientes de sincronización`}
+              >
+                {offlineSyncing ? <RefreshCw size={15} className="animate-spin" /> : <WifiOff size={15} />}
+                <span className="hidden sm:inline">{navigator.onLine ? 'Sin conexión listo' : `Pendientes: ${offlineScannerStatus.pending || 0}`}</span>
+              </button>
+            )}
             <button
               onClick={() => setIncidentDialogOpen(true)}
               className="flex items-center gap-2 rounded-full border border-[#EF5B5B]/50 bg-[#EF5B5B]/15 px-3 py-2 text-sm font-bold text-[#FF7979] backdrop-blur-md transition-all hover:bg-[#EF5B5B]/25"

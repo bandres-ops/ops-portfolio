@@ -10,6 +10,7 @@ const {
   markPaid,
   resendRegistrationQr,
   scanRegistration,
+  getOfflineScannerCache,
   cancelRegistration,
   refundRegistration,
   deleteRegistration,
@@ -209,6 +210,7 @@ router.get(
 router.post('/:eventId/registrations/:regId/mark-paid', requirePermission(PERMISSIONS.REGISTRATIONS_MARK_PAID), validateRequest(markPaidValidation), auditAction({ action: 'mark_paid', entity: 'registration' }), markPaid);
 router.post('/:eventId/registrations/:regId/resend-qr', requirePermission(PERMISSIONS.REGISTRATIONS_MARK_PAID), validateRequest(resendRegistrationQrValidation), resendRegistrationQr);
 router.post('/:eventId/scanner/:regId/audit-medical', requirePermission(PERMISSIONS.MEDICAL_DATA_READ), auditAction({ action: 'reveal_medical_info', entity: 'registration', getEntityId: (req) => req.params.regId }), auditMedicalReveal);
+router.get('/:eventId/scanner/offline-cache', requireStaffAccess, requirePermission(PERMISSIONS.REGISTRATIONS_READ), getOfflineScannerCache);
 router.post('/:eventId/scanner/scan', requireStaffAccess, requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(scanRegistrationValidation), auditAction({ action: 'checkin_qr', entity: 'registration' }), scanRegistration);
 
 // Cashless (Admin & Scanner)

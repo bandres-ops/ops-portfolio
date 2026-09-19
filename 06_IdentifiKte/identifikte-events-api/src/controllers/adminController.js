@@ -378,12 +378,19 @@ const scanRegistration = async (req, res, next) => {
 
   try {
     const { eventId } = req.params;
-    const { code } = req.body;
+    const { code, clientScanId, offlineScannedAt } = req.body;
     const staffId = req.eventAccess?.staffId;
     const normalizedCode = normalizeScannerCode(code);
+    const offlineScanTimestamp = offlineScannedAt ? new Date(offlineScannedAt) : null;
 
     if (!normalizedCode) {
       throw new AppError('Codigo QR requerido', 400, 'VALIDATION_ERROR');
+    }
+
+    if (offlineScanTimestamp && (Number.isNaN(offlineScanTimestamp.getTime())
+      || offlineScanTimestamp.getTime() > Date.now() + (5 * 60 * 1000)
+      || offlineScanTimestamp.getTime() < Date.now() - (48 * 60 * 60 * 1000))) {
+      throw new AppError('La fecha del escaneo sin conexión no es válida.', 400, 'INVALID_OFFLINE_SCAN_TIME');
     }
 
     // Require cryptographic verification for all QR codes
@@ -422,11 +429,28 @@ const scanRegistration = async (req, res, next) => {
     
     const targetRegistrationId = payload.registrationId;
 
+    if (clientScanId) {
+      const previousScan = await db.pool.query(
+        `SELECT s.scanned_at, r.id, r.full_name, r.email, r.ticket_type, r.payment_status,
+                r.checked_in, r.checked_in_at
+         FROM scans s INNER JOIN registrations r ON r.id = s.registration_id
+         WHERE s.event_id = $1 AND s.client_scan_id = $2 LIMIT 1`,
+        [eventId, clientScanId]
+      );
+      if (previousScan.rows[0]) {
+        const prior = previousScan.rows[0];
+        return res.json({ success: true, data: {
+          status: 'valid', message: 'Ingreso ya sincronizado correctamente', code: normalizedCode,
+          checkedInAt: prior.checked_in_at, idempotent: true, registration: toScannerRegistrationDTO(prior),
+        }});
+      }
+    }
+
     // 1. Intentar actualizar de forma atómica (Happy path)
     const updateQuery = `
       UPDATE registrations
       SET checked_in = TRUE,
-          checked_in_at = NOW(),
+          checked_in_at = COALESCE($4::timestamptz, NOW()),
           updated_at = NOW()
       WHERE event_id = $1
         AND id = $2
@@ -439,7 +463,7 @@ const scanRegistration = async (req, res, next) => {
     const registration = await db.withTransaction(async (client) => {
       const updateResult = await client.query(
         updateQuery,
-        [eventId, targetRegistrationId, normalizedCode]
+        [eventId, targetRegistrationId, normalizedCode, offlineScanTimestamp?.toISOString() || null]
       );
 
       if (updateResult.rows.length === 0) return null;
@@ -449,10 +473,10 @@ const scanRegistration = async (req, res, next) => {
       // El check-in y su scan log se confirman juntos; si falla el log, la transacción revierte ambos.
       await client.query(
         `
-          INSERT INTO scans (event_id, staff_id, registration_id, scanned_at)
-          VALUES ($1, $2, $3, NOW())
+          INSERT INTO scans (event_id, staff_id, registration_id, scanned_at, client_scan_id)
+          VALUES ($1, $2, $3, COALESCE($4::timestamptz, NOW()), $5)
         `,
-        [eventId, staffId, updatedRegistration.id]
+        [eventId, staffId, updatedRegistration.id, offlineScanTimestamp?.toISOString() || null, clientScanId || null]
       );
 
       return updatedRegistration;
@@ -559,6 +583,41 @@ const scanRegistration = async (req, res, next) => {
 
     // Esto nunca debería alcanzarse
     throw new AppError('Error desconocido al validar QR', 500);
+  } catch (err) {
+    next(err);
+  }
+};
+
+// GET /api/events/:eventId/scanner/offline-cache
+// Only the minimum data required for local QR validation is sent to the
+// encrypted mobile cache; contact and medical information are never included.
+const getOfflineScannerCache = async (req, res, next) => {
+  try {
+    const { eventId } = req.params;
+    const requestedOffset = Number.parseInt(req.query.offset, 10);
+    const requestedLimit = Number.parseInt(req.query.limit, 10);
+    const offset = Number.isFinite(requestedOffset) ? Math.max(0, requestedOffset) : 0;
+    const limit = Number.isFinite(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 1000) : 1000;
+    const result = await db.pool.query(
+      `SELECT id, qr_code, full_name, ticket_type, checked_in, checked_in_at
+       FROM registrations
+       WHERE event_id = $1 AND payment_status = 'paid' AND qr_code IS NOT NULL
+       ORDER BY id ASC
+       LIMIT $2 OFFSET $3`,
+      [eventId, limit + 1, offset]
+    );
+    const hasMore = result.rows.length > limit;
+    const records = result.rows.slice(0, limit).map((registration) => ({
+      registrationId: registration.id,
+      code: registration.qr_code,
+      fullName: registration.full_name,
+      ticketType: typeof registration.ticket_type === 'string'
+        ? registration.ticket_type
+        : registration.ticket_type?.name || registration.ticket_type?.label || null,
+      checkedIn: Boolean(registration.checked_in),
+      checkedInAt: registration.checked_in_at,
+    }));
+    res.json({ success: true, data: { records, nextOffset: hasMore ? offset + records.length : null } });
   } catch (err) {
     next(err);
   }
@@ -1302,6 +1361,7 @@ module.exports = {
   markPaid,
   resendRegistrationQr,
   scanRegistration,
+  getOfflineScannerCache,
   cancelRegistration,
   refundRegistration,
   deleteRegistration,

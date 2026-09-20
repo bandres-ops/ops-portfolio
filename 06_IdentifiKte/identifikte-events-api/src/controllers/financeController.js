@@ -50,6 +50,7 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
   const monthlyResultRows = await financeRepository.getMonthlyMetrics(eventId, organizationId);
   const dailyResultRows = await financeRepository.getDailyMetrics(eventId, organizationId);
   const addonTimelineRows = await financeRepository.getAddonTimelineRecords(eventId, organizationId);
+  const recentMovementRows = await financeRepository.getRecentMovements(eventId, organizationId);
   const eventsResultRows = await financeRepository.getEventMetrics(eventId, organizationId);
   const categoriesResultRows = await financeRepository.getCategoryMetrics(eventId, organizationId);
 
@@ -82,6 +83,7 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
     eventName: row.event_name,
     eventSlug: row.event_slug,
     eventStatus: row.event_status,
+    eventDate: row.event_date,
     income: toNumber(row.income),
     pendingCollection: toNumber(row.pending_collection),
     ticketsSold: Number.parseInt(row.tickets_sold, 10) || 0,
@@ -91,6 +93,7 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
     bankTransferTicketsSold: Number.parseInt(row.bank_transfer_tickets_sold, 10) || 0,
     complimentaryTickets: Number.parseInt(row.complimentary_tickets, 10) || 0,
       ticketsPending: Number.parseInt(row.tickets_pending, 10) || 0,
+    ticketsRefunded: Number.parseInt(row.tickets_refunded, 10) || 0,
     checkIns: Number.parseInt(row.check_ins, 10) || 0,
     averagePerRegistration: toNumber(row.average_per_registration),
   }));
@@ -228,6 +231,7 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
       bankTransferTicketsSold: Number.parseInt(summary.bank_transfer_tickets_sold, 10) || 0,
       complimentaryTickets: Number.parseInt(summary.complimentary_tickets, 10) || 0,
       ticketsPending: Number.parseInt(summary.tickets_pending, 10) || 0,
+      ticketsRefunded: Number.parseInt(summary.tickets_refunded, 10) || 0,
       checkIns: Number.parseInt(summary.check_ins, 10) || 0,
       averagePerRegistration: toNumber(summary.average_per_registration),
       attendanceRate: Number.parseInt(summary.tickets_paid, 10) > 0
@@ -245,6 +249,12 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
     daily,
     events,
     ticketCategories,
+    recentMovements: recentMovementRows.map((row) => ({
+      occurredAt: row.occurred_at,
+      type: row.entry_type,
+      provider: row.provider,
+      amount: toNumber(row.amount),
+    })),
   };
 };
 

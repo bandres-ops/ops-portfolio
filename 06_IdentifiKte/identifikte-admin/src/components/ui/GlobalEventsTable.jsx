@@ -1,196 +1,64 @@
-import { useState, useMemo } from 'react';
-import { CalendarDays, ArrowUpDown, ExternalLink, Search } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ArrowUpDown, BarChart3, CalendarDays, CheckSquare, ExternalLink, Search, Square } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { EmptyState } from './EmptyState';
 
 const numberFormatter = new Intl.NumberFormat('es-AR');
-
-const formatMoney = (value, currency = 'ARS', fractionDigits = 0) => {
-  const locales = { ARS: 'es-AR', MXN: 'es-MX', COP: 'es-CO', CLP: 'es-CL', USD: 'en-US', EUR: 'es-ES' };
-  return new Intl.NumberFormat(locales[currency] || 'es-AR', {
-    style: 'currency',
-    currency: currency || 'ARS',
-    maximumFractionDigits: fractionDigits,
-    minimumFractionDigits: fractionDigits,
-  }).format(Number(value || 0));
-};
-
 const formatCount = (value) => numberFormatter.format(Number(value || 0));
+const formatMoney = (value, currency = 'ARS') => new Intl.NumberFormat({ ARS: 'es-AR', MXN: 'es-MX', COP: 'es-CO', CLP: 'es-CL', USD: 'en-US', EUR: 'es-ES' }[currency] || 'es-AR', { style: 'currency', currency: currency || 'ARS', maximumFractionDigits: 0 }).format(Number(value || 0));
+const formatDate = (value) => value ? new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value)).replace('.', '') : 'Sin fecha';
+const isActive = (status) => ['published', 'active'].includes(status);
 
-export function GlobalEventsTable({ events = [], currency = 'ARS' }) {
+export function GlobalEventsTable({ events = [], currency = 'ARS', onCompare }) {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [sortField, setSortField] = useState('income');
-  const [sortDirection, setSortDirection] = useState('desc'); // 'asc' or 'desc'
+  const [sortDirection, setSortDirection] = useState('desc');
+  const [selectedIds, setSelectedIds] = useState([]);
 
   const handleSort = (field) => {
-    if (sortField === field) {
-      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSortField(field);
-      setSortDirection('desc');
-    }
+    if (sortField === field) setSortDirection((direction) => direction === 'asc' ? 'desc' : 'asc');
+    else { setSortField(field); setSortDirection('desc'); }
   };
-
-  const filteredAndSortedEvents = useMemo(() => {
-    let filtered = events;
-    
-    if (searchTerm) {
-      const term = searchTerm.toLowerCase();
-      filtered = filtered.filter(e => e.eventName?.toLowerCase().includes(term));
-    }
-
-    return filtered.sort((a, b) => {
-      let aVal = a[sortField];
-      let bVal = b[sortField];
-
-      // Handle missing values
-      if (aVal === undefined) aVal = 0;
-      if (bVal === undefined) bVal = 0;
-
-      if (typeof aVal === 'string') aVal = aVal.toLowerCase();
-      if (typeof bVal === 'string') bVal = bVal.toLowerCase();
-
-      if (aVal < bVal) return sortDirection === 'asc' ? -1 : 1;
-      if (aVal > bVal) return sortDirection === 'asc' ? 1 : -1;
+  const filteredEvents = useMemo(() => events
+    .filter((event) => !searchTerm || event.eventName?.toLowerCase().includes(searchTerm.toLowerCase()))
+    .filter((event) => statusFilter === 'all' || (statusFilter === 'active' ? isActive(event.eventStatus) : !isActive(event.eventStatus)))
+    .slice()
+    .sort((a, b) => {
+      const aValue = a[sortField] ?? 0; const bValue = b[sortField] ?? 0;
+      if (aValue < bValue) return sortDirection === 'asc' ? -1 : 1;
+      if (aValue > bValue) return sortDirection === 'asc' ? 1 : -1;
       return 0;
-    });
-  }, [events, searchTerm, sortField, sortDirection]);
+    }), [events, searchTerm, sortField, sortDirection, statusFilter]);
+  const toggleSelection = (eventId) => setSelectedIds((ids) => ids.includes(eventId) ? ids.filter((id) => id !== eventId) : ids.length < 2 ? [...ids, eventId] : [ids[1], eventId]);
+  const selectedCount = selectedIds.length;
 
-  if (events.length === 0) {
-    return (
-      <div className="mb-8 flex flex-col overflow-hidden rounded-xl border border-border bg-surface">
-        <div className="border-b border-border-subtle p-5">
-          <h2 className="text-base font-semibold text-text-primary">Rendimiento por evento</h2>
-          <p className="text-xs text-text-secondary mt-1">Compará ingresos, inscripciones y cobranzas de todos tus eventos.</p>
-        </div>
-        <EmptyState icon={CalendarDays} title="Todavía no hay eventos para analizar" message="Crea tu primer evento para comenzar a ver métricas globales." compact />
-      </div>
-    );
-  }
+  if (!events.length) return <section className="overflow-hidden rounded-xl border border-border bg-surface"><div className="border-b border-border-subtle p-5"><h2 className="text-xl font-semibold text-text-primary">Rendimiento por evento</h2><p className="mt-1 text-sm text-text-secondary">Compará resultados y abrí el detalle de cada evento.</p></div><EmptyState icon={CalendarDays} title="Todavía no hay eventos para analizar" message="Creá tu primer evento para comenzar a ver métricas globales." compact /></section>;
 
-  return (
-    <div className="mb-8 flex flex-col overflow-hidden rounded-xl border border-border bg-surface">
-      <div className="flex flex-col justify-between gap-4 border-b border-border-subtle p-5 sm:flex-row sm:items-center">
-        <div>
-          <h2 className="text-base font-semibold text-text-primary">Rendimiento por evento</h2>
-          <p className="text-xs text-text-secondary mt-1">Compará ingresos, inscripciones y cobranzas de todos tus eventos.</p>
-        </div>
-        
-        <div className="relative">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
-          <input 
-            type="text" 
-            placeholder="Buscar evento..." 
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full sm:w-64 pl-9 pr-4 py-2 bg-background border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand-primary transition-colors"
-          />
-        </div>
-      </div>
-
-      {events.length === 1 && (
-        <div className="flex items-center gap-2 border-b border-brand-primary/20 bg-brand-primary/5 px-5 py-3 text-sm font-medium text-brand-primary">
-          <div className="w-2 h-2 rounded-full bg-brand-primary"></div>
-          Actualmente estás viendo datos de 1 único evento en la organización.
-        </div>
-      )}
-
-      <div className="overflow-x-auto custom-scrollbar" style={{ maxHeight: '500px' }}>
-        <table className="w-full text-sm text-left">
-          <thead className="sticky top-0 z-10 border-b border-border bg-background">
-            <tr>
-              <th 
-                className="px-5 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider cursor-pointer hover:bg-surface-hover transition-colors"
-                onClick={() => handleSort('eventName')}
-              >
-                <div className="flex items-center gap-1">Evento <ArrowUpDown size={12} /></div>
-              </th>
-              <th 
-                className="px-5 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider text-right cursor-pointer hover:bg-surface-hover transition-colors"
-                onClick={() => handleSort('ticketsSold')}
-              >
-                <div className="flex items-center justify-end gap-1">Entradas pagadas <ArrowUpDown size={12} /></div>
-              </th>
-              <th 
-                className="px-5 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider text-right cursor-pointer hover:bg-surface-hover transition-colors"
-                onClick={() => handleSort('ticketsPending')}
-              >
-                <div className="flex items-center justify-end gap-1">Pendientes <ArrowUpDown size={12} /></div>
-              </th>
-              <th 
-                className="px-5 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider text-right cursor-pointer hover:bg-surface-hover transition-colors"
-                onClick={() => handleSort('projectedRevenue')}
-              >
-                <div className="flex items-center justify-end gap-1">Proyección <ArrowUpDown size={12} /></div>
-              </th>
-              <th 
-                className="px-5 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider text-right cursor-pointer hover:bg-surface-hover transition-colors"
-                onClick={() => handleSort('income')}
-              >
-                <div className="flex items-center justify-end gap-1">Recaudación <ArrowUpDown size={12} /></div>
-              </th>
-              <th className="px-5 py-3 text-[11px] font-semibold text-text-secondary uppercase tracking-wider text-right">
-                Acción
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border-subtle">
-            {filteredAndSortedEvents.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="px-5 py-8 text-center text-text-muted">
-                  No se encontraron eventos con ese nombre.
-                </td>
-              </tr>
-            ) : (
-              filteredAndSortedEvents.map((event, index) => {
-                const totalTickets = event.ticketsSold + event.ticketsPending;
-                const paymentRate = totalTickets > 0 ? Math.round((event.ticketsSold / totalTickets) * 100) : 0;
-                
-                return (
-                  <tr
-                    key={event.eventId || index}
-                    className="hover:bg-surface-hover transition-colors group"
-                  >
-                    <td className="px-5 py-4">
-                      <div className="font-semibold text-text-primary">{event.eventName}</div>
-                      <div className="text-xs text-text-muted flex items-center gap-2 mt-0.5">
-                        <span className={`inline-block w-2 h-2 rounded-full ${event.eventStatus === 'published' || event.eventStatus === 'active' ? 'bg-success' : 'bg-text-tertiary'}`}></span>
-                        {event.eventStatus === 'published' || event.eventStatus === 'active' ? 'Activo' : 'Borrador / Finalizado'}
-                      </div>
-                    </td>
-                    <td className="px-5 py-4 text-right">
-                      <div className="font-medium text-text-primary">{formatCount(event.ticketsPaid ?? event.ticketsSold)}</div>
-                      {totalTickets > 0 && <div className="text-[10px] text-text-muted mt-0.5">{paymentRate}% cobro monetario</div>}
-                    </td>
-                    <td className="px-5 py-4 text-right text-text-secondary">
-                      {formatCount(event.ticketsPending)}
-                    </td>
-                    <td className="px-5 py-4 text-right font-medium text-text-secondary">
-                      {formatMoney(event.projectedRevenue || 0, currency)}
-                    </td>
-                    <td className="px-5 py-4 text-right">
-                      <div className="font-bold text-success text-[15px]">
-                        {formatMoney(event.income, currency)}
-                      </div>
-                    </td>
-                    <td className="px-5 py-4 text-right">
-                      <button
-                        onClick={() => navigate(`/event/${event.eventId}/reports`)}
-                        className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-text-primary transition-colors hover:border-border-strong hover:bg-surface-elevated"
-                        title="Ir al reporte detallado del evento"
-                      >
-                        <ExternalLink size={14} />
-                        Gestionar
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
+  return <section className="overflow-hidden rounded-xl border border-border bg-surface">
+    <div className="flex flex-col gap-4 border-b border-border-subtle p-5 lg:flex-row lg:items-end lg:justify-between">
+      <div><h2 className="text-xl font-semibold text-text-primary">Rendimiento por evento</h2><p className="mt-1 text-sm text-text-secondary">Compará resultados y abrí el detalle de cada evento.</p></div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <label className="relative block"><Search size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" aria-hidden="true" /><span className="sr-only">Buscar eventos</span><input type="search" placeholder="Buscar eventos..." value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} className="min-h-11 w-full rounded-lg border border-border bg-background py-2 pl-10 pr-3 text-sm text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-brand-primary sm:w-64" /></label>
+        <button type="button" disabled={selectedCount !== 2} onClick={() => onCompare?.(selectedIds)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border px-4 text-sm font-semibold text-text-primary transition-colors hover:bg-surface-elevated disabled:cursor-not-allowed disabled:opacity-45"><BarChart3 size={17} aria-hidden="true" />Comparar</button>
+        <label className="relative"><span className="sr-only">Filtrar por estado</span><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="min-h-11 appearance-none rounded-lg border border-border bg-background py-2 pl-3 pr-8 text-sm font-medium text-text-primary outline-none focus:border-brand-primary"><option value="all">Todos los estados</option><option value="active">Activos</option><option value="other">Próximos o finalizados</option></select></label>
       </div>
     </div>
-  );
+    <div className="overflow-x-auto custom-scrollbar"><table className="w-full min-w-[820px] text-left text-sm"><thead className="border-b border-border bg-background text-xs font-semibold text-text-secondary"><tr><th className="w-12 px-5 py-4"><span className="sr-only">Seleccionar para comparar</span></th><SortHeader label="Evento" field="eventName" current={sortField} onSort={handleSort} /><SortHeader label="Fecha" field="eventDate" current={sortField} onSort={handleSort} /><SortHeader label="Recaudación" field="income" current={sortField} onSort={handleSort} align="right" /><SortHeader label="Cobranza" field="ticketsPaid" current={sortField} onSort={handleSort} align="right" /><th className="px-5 py-4 text-right">Estado</th><th className="px-5 py-4 text-right">Acción</th></tr></thead><tbody className="divide-y divide-border-subtle">
+      {filteredEvents.map((event) => {
+        const paid = Number(event.ticketsPaid || event.ticketsSold || 0);
+        const denominator = paid + Number(event.ticketsPending || 0) + Number(event.ticketsRefunded || 0);
+        const collectionRate = denominator ? Math.round((paid / denominator) * 1000) / 10 : 0;
+        const selected = selectedIds.includes(event.eventId); const active = isActive(event.eventStatus);
+        return <tr key={event.eventId} className="transition-colors hover:bg-surface-hover"><td className="px-5 py-4"><button type="button" onClick={() => toggleSelection(event.eventId)} aria-label={selected ? `Quitar ${event.eventName} de la comparación` : `Seleccionar ${event.eventName} para comparar`} aria-pressed={selected} className="grid h-9 w-9 place-items-center rounded-md text-text-secondary hover:bg-background hover:text-brand-primary">{selected ? <CheckSquare size={19} className="text-brand-primary" aria-hidden="true" /> : <Square size={19} aria-hidden="true" />}</button></td><td className="px-5 py-4 font-semibold text-text-primary">{event.eventName}</td><td className="px-5 py-4 text-text-secondary">{formatDate(event.eventDate)}</td><td className="px-5 py-4 text-right font-semibold text-text-primary">{formatMoney(event.income, currency)}</td><td className="px-5 py-4 text-right font-semibold text-text-primary">{collectionRate.toLocaleString('es-AR')}%</td><td className="px-5 py-4 text-right"><span className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ${active ? 'bg-brand-primary/10 text-brand-primary' : 'bg-surface-elevated text-text-secondary'}`}><span className={`h-2 w-2 rounded-full ${active ? 'bg-brand-primary' : 'bg-text-muted'}`} />{active ? 'Activo' : event.eventStatus === 'draft' ? 'Borrador' : 'Próximo'}</span></td><td className="px-5 py-4 text-right"><button type="button" onClick={() => navigate(`/event/${event.eventId}/reports`)} className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border px-4 text-sm font-semibold transition-colors ${active ? 'border-brand-primary bg-brand-primary text-background hover:brightness-110' : 'border-border text-text-primary hover:bg-surface-elevated'}`}><ExternalLink size={15} aria-hidden="true" />{active ? 'Gestionar' : 'Ver evento'}</button></td></tr>;
+      })}
+      {!filteredEvents.length && <tr><td colSpan={7} className="px-5 py-10 text-center text-text-secondary">No se encontraron eventos con esos filtros.</td></tr>}
+    </tbody></table></div>
+    <footer className="flex flex-col gap-2 border-t border-border-subtle px-5 py-3 text-sm text-text-secondary sm:flex-row sm:items-center sm:justify-between"><span>{selectedCount === 2 ? 'Listo para comparar los 2 eventos seleccionados.' : 'Seleccioná dos eventos para compararlos.'}</span><span>Mostrando {formatCount(filteredEvents.length)} {filteredEvents.length === 1 ? 'evento' : 'eventos'}</span></footer>
+  </section>;
+}
+
+function SortHeader({ label, field, current, onSort, align = 'left' }) {
+  return <th className={`px-5 py-4 ${align === 'right' ? 'text-right' : ''}`}><button type="button" onClick={() => onSort(field)} className={`inline-flex items-center gap-1.5 transition-colors hover:text-text-primary ${align === 'right' ? 'justify-end' : ''}`}>{label}<ArrowUpDown size={13} aria-hidden="true" /></button></th>;
 }

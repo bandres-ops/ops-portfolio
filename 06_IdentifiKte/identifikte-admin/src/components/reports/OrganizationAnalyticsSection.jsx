@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarDays, Lock, Ticket, UsersRound } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -39,51 +39,95 @@ function SourceBreakdown({ sources }) {
   return <div className="divide-y divide-border-subtle">{sources.map((source) => <div key={source.source} className="py-3"><div className="flex items-center justify-between gap-4"><span className="text-sm text-text-secondary">{SOURCE_LABELS[source.source] || source.source}</span><span className="text-right"><strong className="block text-sm text-text-primary">{formatNumber(source.entries)} entradas</strong><span className="text-xs text-text-muted">{formatMoney(source.revenue)}</span></span></div><div className="mt-2 h-1 overflow-hidden rounded-full bg-input-background"><div className="h-full rounded-full bg-brand-primary/70" style={{ width: `${Math.max((Number(source.entries || 0) / maxEntries) * 100, Number(source.entries || 0) > 0 ? 3 : 0)}%` }} /></div></div>)}</div>;
 }
 
-function EventComparison({ events }) {
+function EventComparison({ events, selectedEventIds = [] }) {
   const [firstId, setFirstId] = useState(events[0]?.eventId || '');
   const [secondId, setSecondId] = useState(events[1]?.eventId || '');
+  useEffect(() => {
+    const validIds = selectedEventIds.filter((id) => events.some((event) => event.eventId === id));
+    if (validIds.length === 2) { setFirstId(validIds[0]); setSecondId(validIds[1]); }
+  }, [events, selectedEventIds]);
   const selected = useMemo(() => events.filter((event) => [firstId, secondId].includes(event.eventId)), [events, firstId, secondId]);
   if (events.length < 2) return <EmptyPanel>Necesitás al menos dos eventos para comparar resultados.</EmptyPanel>;
   return <div className="space-y-5"><div className="grid gap-3 md:grid-cols-2"><label className="text-xs font-semibold uppercase tracking-wide text-text-muted">Evento A<select value={firstId} onChange={(event) => setFirstId(event.target.value)} className="mt-2 block w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-text-primary">{events.map((item) => <option key={item.eventId} value={item.eventId}>{item.eventName}</option>)}</select></label><label className="text-xs font-semibold uppercase tracking-wide text-text-muted">Evento B<select value={secondId} onChange={(event) => setSecondId(event.target.value)} className="mt-2 block w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-text-primary">{events.map((item) => <option key={item.eventId} value={item.eventId}>{item.eventName}</option>)}</select></label></div><div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead className="border-b border-border text-xs uppercase tracking-wide text-text-muted"><tr><th className="pb-3">Evento</th><th className="pb-3 text-right">Recaudación</th><th className="pb-3 text-right">Pagadas</th><th className="pb-3 text-right">Asistencia</th><th className="pb-3 text-right">Ticket promedio</th></tr></thead><tbody>{selected.map((event) => <tr key={event.eventId} className="border-b border-border-subtle"><td className="py-3 font-semibold text-text-primary">{event.eventName}</td><td className="py-3 text-right text-text-secondary">{formatMoney(event.revenue)}</td><td className="py-3 text-right text-text-secondary">{formatNumber(event.paidEntries)}</td><td className="py-3 text-right text-text-secondary">{event.attendanceRate == null ? '—' : `${Math.round(event.attendanceRate * 100)}%`}</td><td className="py-3 text-right font-semibold text-text-primary">{formatMoney(event.averageTicket)}</td></tr>)}</tbody></table></div></div>;
 }
 
-function AttendanceFilters({ events, filters, onChange }) {
-  const invalidRange = filters.from && filters.to && filters.from > filters.to;
-  return <div className="py-1">
-    <div className="flex flex-wrap items-end gap-3">
-      <label className="min-w-[220px] flex-1 text-xs font-semibold uppercase tracking-wide text-text-muted">Evento<select value={filters.eventId} onChange={(event) => onChange({ eventId: event.target.value })} className="mt-2 block h-10 w-full rounded-lg border border-border bg-background px-3 text-sm font-medium normal-case tracking-normal text-text-primary"><option value="">Todos los eventos</option>{events.map((event) => <option key={event.eventId} value={event.eventId}>{event.eventName}</option>)}</select></label>
-      <label className="text-xs font-semibold uppercase tracking-wide text-text-muted">Desde<input type="date" value={filters.from} onChange={(event) => onChange({ from: event.target.value })} className="mt-2 block h-10 rounded-lg border border-border bg-background px-3 text-sm font-medium normal-case tracking-normal text-text-primary" /></label>
-      <label className="text-xs font-semibold uppercase tracking-wide text-text-muted">Hasta<input type="date" value={filters.to} onChange={(event) => onChange({ to: event.target.value })} className="mt-2 block h-10 rounded-lg border border-border bg-background px-3 text-sm font-medium normal-case tracking-normal text-text-primary" /></label>
-      {(filters.eventId || filters.from || filters.to) && <button type="button" onClick={() => onChange({ eventId: '', from: '', to: '' })} className="h-10 rounded-lg px-3 text-xs font-semibold text-brand-primary hover:bg-brand-primary/10">Limpiar filtros</button>}
-    </div>
-    {invalidRange && <p className="mt-3 text-xs font-medium text-danger" role="alert">La fecha desde debe ser anterior o igual a la fecha hasta.</p>}
-  </div>;
+const formatEventDate = (value) => {
+  if (!value) return 'Sin fecha';
+  return new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value)).replace('.', '');
+};
+
+function AttendanceFilters({ events, filters, onChange, timeView, onTimeViewChange }) {
+  const currentYear = new Date().getFullYear();
+  const yearRange = { from: String(currentYear) + '-01-01', to: String(currentYear) + '-12-31' };
+  const didInitializePeriod = useRef(false);
+  useEffect(() => {
+    if (!didInitializePeriod.current && !filters.from && !filters.to) {
+      didInitializePeriod.current = true;
+      onChange(yearRange);
+    }
+  }, [filters.from, filters.to, onChange, yearRange.from, yearRange.to]);
+  const selectedPeriod = filters.from === yearRange.from && filters.to === yearRange.to ? 'year' : (!filters.from && !filters.to ? 'all' : 'custom');
+
+  return <section className="grid gap-2 rounded-xl border border-border bg-surface p-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:gap-0">
+    <label className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium text-text-primary md:border-r md:border-border-subtle">
+      <CalendarDays size={18} className="shrink-0 text-text-secondary" aria-hidden="true" />
+      <span className="sr-only">Evento</span>
+      <select aria-label="Filtrar por evento" value={filters.eventId} onChange={(event) => onChange({ eventId: event.target.value })} className="w-full appearance-none bg-transparent outline-none">
+        <option value="">Todos los eventos</option>
+        {events.map((event) => <option key={event.eventId} value={event.eventId}>{event.eventName}</option>)}
+      </select>
+    </label>
+    <label className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium text-text-primary md:border-r md:border-border-subtle">
+      <CalendarDays size={18} className="shrink-0 text-text-secondary" aria-hidden="true" />
+      <span className="sr-only">Período</span>
+      <select aria-label="Filtrar por período" value={selectedPeriod} onChange={(event) => {
+        const value = event.target.value;
+        if (value === 'year') onChange(yearRange);
+        if (value === 'all') onChange({ from: '', to: '' });
+      }} className="w-full appearance-none bg-transparent outline-none">
+        <option value="year">Este año</option>
+        <option value="all">Todos los períodos</option>
+        {selectedPeriod === 'custom' && <option value="custom">Período personalizado</option>}
+      </select>
+    </label>
+    <label className="flex min-h-11 items-center justify-between gap-3 rounded-lg px-3 text-sm font-medium text-text-primary">
+      <span className="flex items-center gap-3"><CalendarDays size={18} className="text-text-secondary" aria-hidden="true" /><span className="sr-only">Agrupación temporal</span></span>
+      <select aria-label="Agrupar asistencia" value={timeView} onChange={(event) => onTimeViewChange(event.target.value)} className="min-w-28 appearance-none bg-transparent text-right outline-none">
+        <option value="day">Ver por día</option>
+        <option value="month">Ver por mes</option>
+      </select>
+    </label>
+  </section>;
 }
 
 function AttendanceReport({ data, filters, onFilterChange }) {
+  const [timeView, setTimeView] = useState('day');
   const filteredEvents = data?.events || [];
   const summary = data?.summary || {};
   const attendanceRate = Number(summary.entriesIssued || 0) > 0 ? (Number(summary.checkIns || 0) / Number(summary.entriesIssued || 0)) * 100 : 0;
   const pendingCheckIns = Math.max(Number(summary.entriesIssued || 0) - Number(summary.checkIns || 0), 0);
-  const chartData = filteredEvents.map((event) => ({ name: event.eventName, attendance: Math.round(Number(event.attendanceRate || 0) * 100) }));
+  const trendData = (data?.trends || []).map((item) => ({
+    label: new Intl.DateTimeFormat('es-AR', { month: 'short', year: 'numeric' }).format(new Date(item.month)).replace('.', ''),
+    checkIns: Number(item.checkIns || 0),
+  }));
+  const attendanceRows = filteredEvents.map((event) => {
+    const rate = event.attendanceRate == null ? 0 : Math.round(Number(event.attendanceRate) * 100);
+    return { ...event, rate };
+  });
+
   return <div className="space-y-5">
-    <div className="rounded-xl border border-border bg-surface p-4 sm:p-5"><AttendanceFilters events={data?.events || []} filters={filters} onChange={onFilterChange} /></div>
+    <AttendanceFilters events={data?.events || []} filters={filters} onChange={onFilterChange} timeView={timeView} onTimeViewChange={setTimeView} />
     <section className="grid gap-3 sm:grid-cols-3" aria-label="Indicadores de asistencia">
-      {[[Ticket, 'Entradas emitidas', formatNumber(summary.entriesIssued)], [UsersRound, 'Presentes', formatNumber(summary.checkIns)], [CalendarDays, 'Tasa de asistencia', `${Math.round(attendanceRate)}%`]].map(([Icon, label, value]) => <div key={label} className="flex min-h-28 items-center gap-4 rounded-xl border border-border bg-surface px-5 py-4"><span className="grid h-[52px] w-[52px] place-items-center rounded-xl bg-brand-primary/10 text-brand-primary"><Icon size={24} strokeWidth={1.8} aria-hidden="true" /></span><div><p className="text-sm text-text-secondary">{label}</p><p className="mt-1 text-3xl font-bold tracking-[-0.035em] text-text-primary">{value}</p></div></div>)}
+      {[[Ticket, 'Entradas emitidas', formatNumber(summary.entriesIssued)], [UsersRound, 'Presentes', formatNumber(summary.checkIns)], [CalendarDays, 'Tasa de asistencia', String(Math.round(attendanceRate)) + '%']].map(([Icon, label, value]) => <div key={label} className="flex min-h-28 items-center gap-4 rounded-xl border border-border bg-surface px-5 py-4"><span className="grid h-[52px] w-[52px] place-items-center rounded-xl bg-brand-primary/10 text-brand-primary"><Icon size={24} strokeWidth={1.8} aria-hidden="true" /></span><div><p className="text-sm text-text-secondary">{label}</p><p className="mt-1 text-3xl font-bold tracking-[-0.035em] text-text-primary">{value}</p></div></div>)}
     </section>
     <section className="grid gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(300px,0.8fr)]">
-      <Panel title="Asistencia por evento" subtitle="Porcentaje de check-ins sobre las entradas emitidas.">
-        {chartData.length ? <div className="h-64"><ResponsiveContainer width="100%" height="100%"><BarChart data={chartData} margin={{ top: 12, right: 12, left: -16, bottom: 8 }}><CartesianGrid vertical={false} stroke="#25292B" strokeOpacity={0.55} /><XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#929A9D', fontSize: 10 }} interval={0} angle={chartData.length > 3 ? -18 : 0} textAnchor={chartData.length > 3 ? 'end' : 'middle'} height={chartData.length > 3 ? 46 : 28} /><YAxis domain={[0, 100]} tickFormatter={(value) => `${value}%`} axisLine={false} tickLine={false} tick={{ fill: '#929A9D', fontSize: 10 }} /><Tooltip contentStyle={{ background: '#171B1D', border: '1px solid #303638', borderRadius: 8, color: '#F4F6F5' }} formatter={(value) => [`${value}%`, 'Asistencia']} /><Bar dataKey="attendance" fill="#00E887" radius={[5, 5, 0, 0]} maxBarSize={52} /></BarChart></ResponsiveContainer></div> : <EmptyPanel>No hay eventos con datos de asistencia para los filtros seleccionados.</EmptyPanel>}
-      </Panel>
-      <aside className="rounded-xl border border-border bg-surface p-5 md:p-6"><h2 className="text-lg font-semibold text-text-primary">Atención</h2><p className="mt-1 text-sm text-text-secondary">Resumen del período seleccionado.</p><div className="mt-5 space-y-3"><div className="rounded-xl border border-border-subtle bg-background/60 p-4"><p className="text-3xl font-bold text-text-primary">{formatNumber(pendingCheckIns)}</p><p className="mt-1 text-sm text-text-secondary">personas aún no hicieron check-in</p></div><div className="rounded-xl border border-border-subtle bg-background/60 p-4"><p className="text-3xl font-bold text-text-primary">{Math.round(attendanceRate)}%</p><p className="mt-1 text-sm text-text-secondary">asistió a los eventos seleccionados</p></div></div></aside>
+      <div className="rounded-xl border border-border bg-surface p-5 md:p-6"><h2 className="text-lg font-semibold text-text-primary">Asistencia en el tiempo</h2><p className="mt-1 text-sm text-text-secondary">Check-ins registrados en el período seleccionado.</p>{trendData.length ? <div className="mt-5 h-64"><ResponsiveContainer width="100%" height="100%"><BarChart data={trendData} margin={{ top: 12, right: 12, left: -16, bottom: 8 }}><CartesianGrid vertical={false} stroke="#25292B" strokeOpacity={0.55} /><XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: '#929A9D', fontSize: 10 }} /><YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: '#929A9D', fontSize: 10 }} /><Tooltip contentStyle={{ background: '#171B1D', border: '1px solid #303638', borderRadius: 8, color: '#F4F6F5' }} formatter={(value) => [formatNumber(value), 'Check-ins']} /><Bar dataKey="checkIns" fill="#00E887" radius={[4, 4, 0, 0]} maxBarSize={38} /></BarChart></ResponsiveContainer></div> : <EmptyPanel>No hay check-ins registrados para el período seleccionado.</EmptyPanel>}</div>
+      <aside className="rounded-xl border border-border bg-surface p-5 md:p-6"><h2 className="text-lg font-semibold text-text-primary">Atención</h2><div className="mt-6 space-y-4"><div className="flex items-center gap-4 rounded-xl border border-border-subtle bg-background/60 p-4"><span className="grid h-12 w-12 place-items-center rounded-full bg-brand-primary/10 text-brand-primary"><UsersRound size={24} aria-hidden="true" /></span><div><p className="text-3xl font-bold text-text-primary">{formatNumber(pendingCheckIns)}</p><p className="mt-1 text-sm text-text-secondary">personas aún no hicieron check-in</p></div></div><div className="flex items-center gap-4 rounded-xl border border-border-subtle bg-background/60 p-4"><span className="grid h-12 w-12 place-items-center rounded-full bg-brand-primary/10 text-brand-primary"><CalendarDays size={24} aria-hidden="true" /></span><div><p className="text-3xl font-bold text-text-primary">{String(Math.round(attendanceRate)) + '%'}</p><p className="mt-1 text-sm text-text-secondary">asistió a los eventos seleccionados</p></div></div></div></aside>
     </section>
-    <Panel title="Detalle de asistencia" subtitle={`${formatNumber(summary.eventCount)} ${summary.eventCount === 1 ? 'evento analizado' : 'eventos analizados'} en el período seleccionado.`}>
-      {!filteredEvents.length ? <EmptyPanel>No hay eventos con datos de asistencia para los filtros seleccionados.</EmptyPanel> : <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead className="border-b border-border text-xs uppercase tracking-wide text-text-muted"><tr><th className="pb-3">Evento</th><th className="pb-3 text-right">Emitidas</th><th className="pb-3 text-right">Presentes</th><th className="pb-3 text-right">Asistencia</th></tr></thead><tbody>{filteredEvents.map((event) => <tr key={event.eventId} className="border-b border-border-subtle"><td className="py-3 font-semibold text-text-primary">{event.eventName}</td><td className="py-3 text-right text-text-secondary">{formatNumber(event.entriesIssued)}</td><td className="py-3 text-right text-text-secondary">{formatNumber(event.checkIns)}</td><td className="py-3 text-right font-semibold text-text-primary">{event.attendanceRate == null ? '0%' : `${Math.round(event.attendanceRate * 100)}%`}</td></tr>)}</tbody></table></div>}
-    </Panel>
+    <section className="overflow-hidden rounded-xl border border-border bg-surface"><div className="border-b border-border-subtle px-5 py-5 md:px-6"><h2 className="text-lg font-semibold text-text-primary">Asistencia por evento</h2></div>{!attendanceRows.length ? <EmptyPanel>No hay eventos con datos de asistencia para los filtros seleccionados.</EmptyPanel> : <div className="overflow-x-auto"><table className="w-full min-w-[800px] text-left text-sm"><thead className="border-b border-border-subtle bg-background/30 text-text-secondary"><tr><th className="px-5 py-3 font-medium md:px-6">Evento</th><th className="px-4 py-3 font-medium">Fecha</th><th className="px-4 py-3 text-right font-medium">Emitidas</th><th className="px-4 py-3 text-right font-medium">Presentes</th><th className="px-4 py-3 font-medium">Asistencia</th><th className="px-5 py-3 text-right font-medium md:px-6">Acción</th></tr></thead><tbody>{attendanceRows.map((event) => <tr key={event.eventId} className="border-b border-border-subtle last:border-0"><td className="px-5 py-4 font-semibold text-text-primary md:px-6">{event.eventName}</td><td className="px-4 py-4 text-text-secondary">{formatEventDate(event.eventStartDate)}</td><td className="px-4 py-4 text-right text-text-primary">{formatNumber(event.entriesIssued)}</td><td className="px-4 py-4 text-right text-text-primary">{formatNumber(event.checkIns)}</td><td className="px-4 py-4"><div className="flex items-center gap-3"><span className="w-10 font-medium text-text-primary">{event.entriesIssued ? String(event.rate) + '%' : '—'}</span><div className="h-3 min-w-28 flex-1 overflow-hidden rounded-full bg-input-background"><div className="h-full rounded-full bg-brand-primary" style={{ width: String(event.rate) + '%' }} /></div></div></td><td className="px-5 py-4 text-right md:px-6"><Link to={'/event/' + event.eventId} className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border px-4 text-sm font-semibold text-text-primary transition-colors hover:border-brand-primary hover:text-brand-primary">{event.entriesIssued ? 'Ver asistentes' : 'Ver evento'}</Link></td></tr>)}</tbody></table></div>}</section>
   </div>;
 }
-
-export default function OrganizationAnalyticsSection({ tab, report, filters = { eventId: '', from: '', to: '' }, onFilterChange = () => {} }) {
+export default function OrganizationAnalyticsSection({ tab, report, filters = { eventId: '', from: '', to: '' }, onFilterChange = () => {}, selectedEventIds = [] }) {
   const { status: entitlementStatus, allowed, retry } = useOrganizationFeatureEntitlement(FEATURE_CODES.ADVANCED_ANALYTICS);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -108,5 +152,5 @@ export default function OrganizationAnalyticsSection({ tab, report, filters = { 
 
   if (tab === 'sales') return <div className="grid gap-6 lg:grid-cols-2"><Panel title="Tendencia de ventas e ingresos" subtitle="Usa la fecha de venta registrada, no la fecha de creación del evento."><TrendsPanel trends={data.trends || []} /></Panel><Panel title="Origen de entradas" subtitle="Distribución basada en el origen persistido de cada registration."><SourceBreakdown sources={data.sources || []} /></Panel></div>;
   if (tab === 'checkin') return <AttendanceReport data={data} filters={filters} onFilterChange={onFilterChange} />;
-  return <Panel title="Comparativa entre eventos" subtitle="Elegí dos eventos para comparar rendimiento real."><EventComparison events={data.events || []} /></Panel>;
+  return <Panel title="Comparativa entre eventos" subtitle="Elegí dos eventos para comparar rendimiento real."><EventComparison events={data.events || []} selectedEventIds={selectedEventIds} /></Panel>;
 }

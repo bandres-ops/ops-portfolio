@@ -92,9 +92,11 @@ function MetricBars({ items, labelKey, valueKey, noteKey, noteFormatter, colorCl
   );
 }
 
-function MonthlyBars({ items, dailyItems = [], addonsTotal = 0, currency = 'ARS', title = 'Evolución del saldo neto', subtitle = 'Cobros acumulados —incluidos los manuales con importe— menos reembolsos, a lo largo del tiempo.' }) {
-  const [period, setPeriod] = useState(12);
-  const [granularity, setGranularity] = useState('monthly');
+function MonthlyBars({ items, dailyItems = [], addonsTotal = 0, currency = 'ARS', title = 'Evolución del saldo neto', subtitle = 'Cobros acumulados —incluidos los manuales con importe— menos reembolsos, a lo largo del tiempo.', chartRange: controlledChartRange, onChartRangeChange, hideControls = false }) {
+  const [internalChartRange, setInternalChartRange] = useState('monthly-12');
+  const chartRange = controlledChartRange || internalChartRange;
+  const setChartRange = onChartRangeChange || setInternalChartRange;
+  const [granularity, period] = chartRange.split('-');
 
   if ((!items || items.length === 0) && (!dailyItems || dailyItems.length === 0)) {
     return (
@@ -122,7 +124,8 @@ function MonthlyBars({ items, dailyItems = [], addonsTotal = 0, currency = 'ARS'
 
   let filteredItems = cumulativeItems;
   if (period !== 'all') {
-    filteredItems = cumulativeItems.slice(-(isDaily ? period * 31 : period));
+    const periodCount = Number(period);
+    filteredItems = cumulativeItems.slice(-(isDaily ? periodCount * 31 : periodCount));
   }
 
   const data = filteredItems.map(item => {
@@ -248,34 +251,16 @@ function MonthlyBars({ items, dailyItems = [], addonsTotal = 0, currency = 'ARS'
           <p className="text-xs text-text-secondary mt-1">{subtitle}</p>
         </div>
         <div className="flex flex-col md:items-end gap-3 shrink-0">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-3 self-start md:justify-end md:self-auto">
-            {dailyItems.length > 0 && <div className="flex items-center gap-2.5" aria-label="Granularidad del gráfico">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">Vista</span>
-              <div className="inline-flex bg-background border border-border rounded-lg p-1">
-                {[['monthly', 'Mensual'], ['daily', 'Diario']].map(([value, label]) => (
-                  <button key={value} onClick={() => setGranularity(value)} className={`min-h-8 px-3 text-xs font-semibold rounded-md transition-colors ${granularity === value ? 'bg-surface-elevated text-white shadow-sm' : 'text-text-muted hover:text-text-secondary'}`}>
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>}
-            <div className="flex items-center gap-2.5" aria-label="Período del gráfico">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">Período</span>
-              <div className="inline-flex bg-background border border-border rounded-lg p-1">
-                {[6, 12, 'all'].map(p => (
-                  <button
-                    key={p}
-                    onClick={() => setPeriod(p)}
-                    className={`min-h-8 px-3 text-xs font-semibold rounded-md transition-colors ${
-                      period === p ? 'bg-surface-elevated text-white shadow-sm' : 'text-text-muted hover:text-text-secondary'
-                    }`}
-                  >
-                    {p === 'all' ? 'Histórico' : `${p} meses`}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
+          {!hideControls && <label className="relative block">
+            <span className="sr-only">Vista y período del gráfico</span>
+            <select value={chartRange} onChange={(event) => setChartRange(event.target.value)} className="min-h-11 appearance-none rounded-lg border border-border bg-background py-2 pl-3 pr-10 text-sm font-medium text-text-primary outline-none transition-colors hover:border-border-strong focus:border-brand-primary">
+              <option value="monthly-6">Mensual · últimos 6 meses</option>
+              <option value="monthly-12">Mensual · últimos 12 meses</option>
+              <option value="monthly-all">Mensual · histórico</option>
+              {dailyItems.length > 0 && <><option value="daily-1">Diario · últimos 30 días</option><option value="daily-3">Diario · últimos 90 días</option><option value="daily-all">Diario · histórico</option></>}
+            </select>
+            <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
+          </label>}
           <div className="hidden md:block">{renderLegend()}</div>
         </div>
       </div>
@@ -354,7 +339,6 @@ const reportTabs = [
   { id: 'sales', label: 'Finanzas' },
   { id: 'checkin', label: 'Asistencia' },
   { id: 'operations', label: 'Operación' },
-  { id: 'comparison', label: 'Comparativas' },
   { id: 'post-event', label: 'Informe final' },
 ];
 const organizationReportTabs = reportTabs.filter((tab) => tab.id !== 'operations');
@@ -410,7 +394,48 @@ function BasicEventReportSection({ tab, report, stats }) {
   );
 }
 
+function OrganizationFinanceReport({ report }) {
+  const [chartRange, setChartRange] = useState('monthly-12');
+  const summary = report?.summary || {};
+  const currency = summary.currency;
+  const paidEntries = Number(summary.ticketsPaid ?? summary.ticketsSold ?? 0);
+  const pendingEntries = Number(summary.ticketsPending || 0);
+  const refundedEntries = Number(summary.ticketsRefunded || 0);
+  const totalSources = ['providerTicketsSold', 'bankTransferTicketsSold', 'manualTicketsSold', 'complimentaryTickets'].reduce((total, key) => total + Number(summary[key] || 0), 0);
+  const sources = [['Transferencia', summary.bankTransferTicketsSold], ['Cortesías', summary.complimentaryTickets], ['Mercado Pago', summary.providerTicketsSold], ['Manual', summary.manualTicketsSold]];
+  const projected = Number(summary.projectedRevenue || 0);
+  const actual = Number(summary.totalIncome || 0);
+  const projectionRate = projected > 0 ? Math.round((actual / projected) * 100) : 0;
+  const typeLabel = { payment_approved: 'Cobrado', manual_payment_approval: 'Cobrado', refund: 'Reembolso', chargeback: 'Contracargo', cancellation: 'Cancelación' };
+  const providerLabel = { bank_transfer: 'Transferencia', mercado_pago: 'Mercado Pago', manual: 'Manual' };
+  const financeCards = [
+    { label: 'Recaudación neta', value: formatMoney(actual, currency), icon: DollarSign },
+    { label: 'Cobros pendientes', value: formatMoney(summary.pendingCollection, currency), icon: Wallet },
+    { label: 'Adicionales cobrados', value: formatMoney(report?.addons?.income, currency), icon: PlusCircle },
+    { label: 'Ticket promedio', value: formatMoney(summary.averagePerRegistration, currency), icon: ReceiptText },
+  ];
+
+  return <div className="space-y-5">
+    <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-3 md:flex-row md:items-center">
+      <label className="flex min-h-11 flex-1 items-center gap-3 rounded-lg px-3 text-sm font-medium text-text-primary"><CalendarDays size={18} className="text-text-secondary" aria-hidden="true" /><span className="sr-only">Período</span><select value={chartRange} onChange={(event) => setChartRange(event.target.value)} className="w-full appearance-none bg-transparent outline-none"><option value="monthly-6">Últimos 6 meses</option><option value="monthly-12">Últimos 12 meses</option><option value="monthly-all">Histórico completo</option><option value="daily-1">Últimos 30 días</option><option value="daily-3">Últimos 90 días</option><option value="daily-all">Diario histórico</option></select></label>
+      <div className="hidden h-7 w-px bg-border-subtle md:block" />
+      <div className="flex min-h-11 flex-1 items-center gap-3 rounded-lg px-3 text-sm font-medium text-text-primary"><Ticket size={18} className="text-text-secondary" aria-hidden="true" /><span>Todos los eventos</span></div>
+      <div className="flex rounded-lg border border-border bg-background p-1"><span className="min-h-9 rounded-md bg-brand-primary/10 px-4 py-2 text-xs font-semibold text-brand-primary">{chartRange.startsWith('daily') ? 'Diario' : 'Mensual'}</span></div>
+    </section>
+    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{financeCards.map(({ label, value, icon: Icon }) => <div key={label} className="flex min-h-28 items-center gap-4 rounded-xl border border-border bg-surface px-5 py-4"><span className="grid h-[52px] w-[52px] place-items-center rounded-xl bg-brand-primary/10 text-brand-primary"><Icon size={24} strokeWidth={1.8} aria-hidden="true" /></span><div><p className="text-sm text-text-secondary">{label}</p><p className="mt-1 text-3xl font-bold tracking-[-0.035em] text-text-primary">{value}</p></div></div>)}</section>
+    <section className="grid gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(300px,0.8fr)]">
+      <div className="rounded-xl border border-border bg-surface p-5 md:p-6"><MonthlyBars items={report?.monthly || []} dailyItems={report?.daily || []} addonsTotal={report?.addons?.income || 0} currency={currency} chartRange={chartRange} onChartRangeChange={setChartRange} hideControls title="Ingresos y adicionales" subtitle="Recaudación acumulada y adicionales cobrados en el período." /></div>
+      <aside className="rounded-xl border border-border bg-surface p-5 md:p-6"><h2 className="text-lg font-semibold text-text-primary">Composición de cobros</h2><div className="mt-6 space-y-5">{sources.map(([label, value]) => { const count = Number(value || 0); const percentage = totalSources ? Math.round((count / totalSources) * 100) : 0; return <div key={label}><div className="mb-2 flex items-center justify-between gap-3 text-sm"><span className="text-text-secondary">{label}</span><span className="font-semibold text-text-primary">{percentage}%</span></div><div className="h-3 overflow-hidden rounded-full bg-input-background"><div className="h-full rounded-full bg-brand-primary" style={{ width: `${percentage}%` }} /></div></div>; })}</div><div className="mt-7 rounded-xl border border-border-subtle bg-background/60 p-4"><p className="text-xl font-bold text-brand-primary">{paidEntries + pendingEntries + refundedEntries > 0 ? `${(paidEntries / (paidEntries + pendingEntries + refundedEntries) * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })}% de cobranza` : 'Sin cobranza registrada'}</p><p className="mt-1 text-sm text-text-secondary">Del total generado en tus eventos.</p></div></aside>
+    </section>
+    <section className="grid gap-5 xl:grid-cols-2">
+      <div className="rounded-xl border border-border bg-surface p-5 md:p-6"><h2 className="text-lg font-semibold text-text-primary">Pendientes y movimientos recientes</h2><div className="mt-5 overflow-x-auto"><table className="w-full min-w-[460px] text-left text-sm"><thead className="border-b border-border-subtle text-text-secondary"><tr><th className="pb-3 font-medium">Fecha</th><th className="pb-3 font-medium">Estado</th><th className="pb-3 text-right font-medium">Monto</th><th className="pb-3 text-right font-medium">Fuente</th></tr></thead><tbody>{(report?.recentMovements || []).map((movement, index) => <tr key={`${movement.occurredAt}-${index}`} className="border-b border-border-subtle"><td className="py-3 text-text-secondary">{movement.occurredAt ? new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(movement.occurredAt)).replace('.', '') : '—'}</td><td className="py-3"><span className={`inline-flex items-center gap-2 ${movement.amount < 0 ? 'text-danger' : 'text-brand-primary'}`}><span className="h-2 w-2 rounded-full bg-current" />{typeLabel[movement.type] || movement.type}</span></td><td className="py-3 text-right font-semibold text-text-primary">{formatMoney(Math.abs(movement.amount), currency)}</td><td className="py-3 text-right text-text-secondary">{providerLabel[movement.provider] || movement.provider || '—'}</td></tr>)}{!(report?.recentMovements || []).length && <tr><td colSpan="4" className="py-8 text-center text-text-secondary">Todavía no hay movimientos financieros registrados.</td></tr>}</tbody></table></div></div>
+      <aside className="rounded-xl border border-border bg-surface p-5 md:p-6"><h2 className="text-lg font-semibold text-text-primary">Proyección</h2><div className="mt-6 grid grid-cols-2 divide-x divide-border-subtle"><div><p className="text-sm text-text-secondary">Recaudado</p><p className="mt-2 text-3xl font-bold text-text-primary">{formatMoney(actual, currency)}</p></div><div className="pl-5"><p className="text-sm text-text-secondary">Proyectado</p><p className="mt-2 text-3xl font-bold text-text-primary">{formatMoney(projected, currency)}</p></div></div><div className="mt-7 h-4 overflow-hidden rounded-full bg-input-background"><div className="h-full rounded-full bg-brand-primary" style={{ width: `${Math.min(projectionRate, 100)}%` }} /></div><p className="mt-3 text-sm text-text-secondary">{projected > 0 ? `${projectionRate}% de la proyección alcanzada para este período.` : 'Configurá una capacidad y un precio para ver la proyección.'}</p></aside>
+    </section>
+  </div>;
+}
+
 function BasicOrganizationReportSection({ tab, report }) {
+  if (tab === 'sales') return <OrganizationFinanceReport report={report} />;
   if (tab === 'sales') {
     const sources = [['Mercado Pago', report.summary?.providerTicketsSold], ['Transferencia', report.summary?.bankTransferTicketsSold], ['Manual', report.summary?.manualTicketsSold], ['Cortesías', report.summary?.complimentaryTickets]];
     const totalSources = sources.reduce((total, [, value]) => total + Number(value || 0), 0);
@@ -449,10 +474,11 @@ function OrganizationPostEventReportSection({ report }) {
   </div>;
 }
 
-function OrganizationSummary({ report, activeEventCount, collectionRate, formatMoney }) {
+function OrganizationSummary({ report, activeEventCount, collectionRate, formatMoney, onCompare }) {
   const paidEntries = Number(report?.summary?.ticketsPaid ?? report?.summary?.ticketsSold ?? 0);
   const pendingCollection = Number(report?.summary?.pendingCollection || 0);
   const pendingEntries = Number(report?.summary?.ticketsPending || 0);
+  const refundedEntries = Number(report?.summary?.ticketsRefunded || 0);
   const currency = report?.summary?.currency;
   const hasPendingCollection = pendingCollection > 0 || pendingEntries > 0;
 
@@ -490,7 +516,7 @@ function OrganizationSummary({ report, activeEventCount, collectionRate, formatM
           <div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-lg bg-brand-primary/10 text-brand-primary"><Bell size={21} aria-hidden="true" /></span><div><h2 id="organization-attention-title" className="text-lg font-semibold text-text-primary">Atención</h2><p className="text-sm text-text-secondary">Aspectos importantes para tu organización.</p></div></div>
           <div className="mt-5 space-y-3">
             <div className="rounded-xl border border-border-subtle bg-background/60 p-4">
-              <div className="flex gap-3"><span className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full ${hasPendingCollection ? 'bg-warning/10 text-warning' : 'bg-brand-primary/10 text-brand-primary'}`}>{hasPendingCollection ? <Wallet size={18} aria-hidden="true" /> : <CheckCircle2 size={18} aria-hidden="true" />}</span><div><p className="font-semibold text-text-primary">{hasPendingCollection ? 'Hay cobros pendientes' : 'Sin cobros pendientes'}</p><p className="mt-1 text-sm text-text-secondary">{hasPendingCollection ? `${formatCount(pendingEntries)} entradas por ${formatMoney(pendingCollection, currency)} esperan cobro.` : 'Todos los pagos se encuentran al día.'}</p></div></div>
+              <div className="flex gap-3"><span className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full ${hasPendingCollection ? 'bg-warning/10 text-warning' : 'bg-brand-primary/10 text-brand-primary'}`}>{hasPendingCollection ? <Wallet size={18} aria-hidden="true" /> : <CheckCircle2 size={18} aria-hidden="true" />}</span><div><p className="font-semibold text-text-primary">{hasPendingCollection ? 'Hay cobros pendientes' : 'Sin cobros pendientes'}</p><p className="mt-1 text-sm text-text-secondary">{hasPendingCollection ? `${formatCount(pendingEntries)} entradas por ${formatMoney(pendingCollection, currency)} esperan cobro.` : refundedEntries > 0 ? `${formatCount(refundedEntries)} entradas fueron reembolsadas o canceladas.` : 'Todos los pagos se encuentran al día.'}</p></div></div>
             </div>
             <div className="rounded-xl border border-border-subtle bg-background/60 p-4">
               <div className="flex gap-3"><span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-primary/10 text-brand-primary"><CalendarDays size={18} aria-hidden="true" /></span><div><p className="font-semibold text-text-primary">{formatCount(activeEventCount)} {activeEventCount === 1 ? 'evento activo' : 'eventos activos'}</p><p className="mt-1 text-sm text-text-secondary">Tu organización tiene {formatCount(activeEventCount)} {activeEventCount === 1 ? 'operación en curso' : 'operaciones en curso'}.</p></div></div>
@@ -499,7 +525,7 @@ function OrganizationSummary({ report, activeEventCount, collectionRate, formatM
         </aside>
       </section>
 
-      <GlobalEventsTable events={report?.events || []} currency={currency} />
+      <GlobalEventsTable events={report?.events || []} currency={currency} onCompare={onCompare} />
     </div>
   );
 }
@@ -573,7 +599,7 @@ export default function FinancialDashboardPage() {
   const categoryCards = useMemo(() => (report?.ticketCategories || []).slice(0, 8), [report]);
   const monthlyCards = report?.monthly || [];
   const activeEventCount = useMemo(() => (report?.events || []).filter((event) => ['active', 'published'].includes(event.eventStatus)).length, [report]);
-  const totalCollectionBase = Number(report?.summary?.ticketsPaid ?? report?.summary?.ticketsSold ?? 0) + Number(report?.summary?.ticketsPending || 0);
+  const totalCollectionBase = Number(report?.summary?.ticketsPaid ?? report?.summary?.ticketsSold ?? 0) + Number(report?.summary?.ticketsPending || 0) + Number(report?.summary?.ticketsRefunded || 0);
   const collectionRate = totalCollectionBase > 0
     ? Math.round((Number(report?.summary?.ticketsPaid ?? report?.summary?.ticketsSold ?? 0) / totalCollectionBase) * 1000) / 10
     : 0;
@@ -635,7 +661,7 @@ export default function FinancialDashboardPage() {
     <div className="relative flex h-screen bg-background page-transition-enter overflow-hidden">
       <Sidebar eventId={eventId} className="z-10" />
       <main className="relative z-10 min-w-0 flex-1 overflow-y-auto p-4 pt-[calc(env(safe-area-inset-top)+4.75rem)] custom-scrollbar sm:p-6 sm:pt-6 md:p-8">
-        <div className="mx-auto max-w-[1360px]">
+        <div className="w-full">
           <header className="mb-6 flex flex-col gap-5 border-b border-border-subtle pb-5 sm:flex-row sm:items-start sm:justify-between">
             <div>
               {!isEventView && <p className="text-sm font-medium text-brand-primary">Organización</p>}
@@ -710,6 +736,7 @@ export default function FinancialDashboardPage() {
                 tab={activeReportTab}
                 report={report}
                 filters={attendanceFilters}
+                selectedEventIds={(searchParams.get('compare') || '').split(',').filter(Boolean)}
                 onFilterChange={(changes) => {
                   const next = new URLSearchParams(searchParams);
                   next.set('tab', 'checkin');
@@ -729,6 +756,12 @@ export default function FinancialDashboardPage() {
               activeEventCount={activeEventCount}
               collectionRate={collectionRate}
               formatMoney={formatMoney}
+              onCompare={(eventIds) => {
+                const next = new URLSearchParams(searchParams);
+                next.set('tab', 'comparison');
+                next.set('compare', eventIds.join(','));
+                setSearchParams(next);
+              }}
             />
           ) : (
           <>

@@ -55,6 +55,7 @@ class FinanceRepository extends BaseRepository {
           COUNT(*) FILTER (WHERE ${bankTransferSale('r', 'e')}) AS bank_transfer_tickets_sold,
           COUNT(*) FILTER (WHERE ${complimentaryRegistration('r', 'e')}) AS complimentary_tickets,
           COUNT(*) FILTER (WHERE r.payment_status = 'pending' AND ${buyerTotal('r')} > 0) AS tickets_pending,
+          COUNT(*) FILTER (WHERE r.payment_status IN ('refunded', 'cancelled', 'canceled', 'charged_back', 'chargeback')) AS tickets_refunded,
           COUNT(*) FILTER (WHERE r.checked_in = TRUE) AS check_ins,
           COALESCE(AVG(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')} AND r.ticket_price IS NOT NULL), 0) AS average_per_registration
         FROM registrations r
@@ -285,6 +286,21 @@ class FinanceRepository extends BaseRepository {
     return result.rows;
   }
 
+  async getRecentMovements(eventId, organizationId, client = null) {
+    const scope = this.buildScopeClause(eventId, organizationId, 'e');
+    const result = await this.query(
+      `SELECT l.occurred_at, l.entry_type, l.provider, COALESCE(l.base_amount, l.amount, 0) AS amount
+       FROM financial_ledger_entries l
+       INNER JOIN events e ON e.id = l.event_id
+       ${scope.clause}
+       ORDER BY l.occurred_at DESC
+       LIMIT 5`,
+      scope.params,
+      client
+    );
+    return result.rows;
+  }
+
   async getEventMetrics(eventId, organizationId, client = null) {
     const scope = this.buildScopeClause(eventId, organizationId, 'e');
     const result = await this.query(
@@ -294,6 +310,7 @@ class FinanceRepository extends BaseRepository {
           e.name AS event_name,
           e.slug AS event_slug,
           e.status AS event_status,
+          e.start_date AS event_date,
           COALESCE(SUM(${grossTicketValue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS income,
           COALESCE(SUM(${buyerTotal('r')}) FILTER (WHERE r.payment_status = 'pending'), 0) AS pending_collection,
           COUNT(*) FILTER (WHERE ${soldTicket('r')}) AS tickets_sold,
@@ -303,12 +320,13 @@ class FinanceRepository extends BaseRepository {
           COUNT(*) FILTER (WHERE ${bankTransferSale('r', 'e')}) AS bank_transfer_tickets_sold,
           COUNT(*) FILTER (WHERE ${complimentaryRegistration('r', 'e')}) AS complimentary_tickets,
           COUNT(*) FILTER (WHERE r.payment_status = 'pending' AND ${buyerTotal('r')} > 0) AS tickets_pending,
+          COUNT(*) FILTER (WHERE r.payment_status IN ('refunded', 'cancelled', 'canceled', 'charged_back', 'chargeback')) AS tickets_refunded,
           COUNT(*) FILTER (WHERE r.checked_in = TRUE) AS check_ins,
           COALESCE(AVG(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')} AND r.ticket_price IS NOT NULL), 0) AS average_per_registration
         FROM events e
         LEFT JOIN registrations r ON r.event_id = e.id
         ${scope.clause}
-        GROUP BY e.id, e.name, e.slug, e.status
+        GROUP BY e.id, e.name, e.slug, e.status, e.start_date
         ORDER BY income DESC, e.name ASC
       `,
       scope.params,

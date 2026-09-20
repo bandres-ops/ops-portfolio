@@ -58,7 +58,7 @@ const loadOrganizationAnalyticsRows = async (organizationId, client, filters = {
 
   const trendResult = await client.query(`
       SELECT
-        date_trunc('month', COALESCE(r.paid_at, r.created_at)) AS month,
+        date_trunc('month', r.checked_in_at) AS month,
         COUNT(r.id) FILTER (WHERE ${paidRegistration('r')}) AS paid_entries,
         COUNT(r.id) FILTER (WHERE ${paidRegistration('r')} AND r.checked_in = TRUE) AS check_ins,
         COALESCE(SUM(${grossTicketValue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS revenue
@@ -69,6 +69,8 @@ const loadOrganizationAnalyticsRows = async (organizationId, client, filters = {
         AND r.organization_id = e.organization_id
         AND r.deleted_at IS NULL
         AND ${paidRegistration('r')}
+        AND r.checked_in = TRUE
+        AND r.checked_in_at IS NOT NULL
         ${trendFilters.sql}
       GROUP BY 1
       ORDER BY 1 ASC

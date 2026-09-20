@@ -253,6 +253,7 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
       occurredAt: row.occurred_at,
       type: row.entry_type,
       provider: row.provider,
+      source: row.source,
       amount: toNumber(row.amount),
     })),
   };

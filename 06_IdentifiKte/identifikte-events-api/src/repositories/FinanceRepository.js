@@ -6,6 +6,7 @@ const {
   manualSale,
   bankTransferSale,
   complimentaryRegistration,
+  registrationSource,
   grossTicketValue,
   buyerTotal,
 } = require('../services/metricsDefinitions');
@@ -289,9 +290,15 @@ class FinanceRepository extends BaseRepository {
   async getRecentMovements(eventId, organizationId, client = null) {
     const scope = this.buildScopeClause(eventId, organizationId, 'e');
     const result = await this.query(
-      `SELECT l.occurred_at, l.entry_type, l.provider, COALESCE(l.base_amount, l.amount, 0) AS amount
+      `SELECT l.occurred_at, l.entry_type, l.provider,
+              CASE
+                WHEN r.id IS NOT NULL THEN ${registrationSource('r', 'e')}
+                ELSE COALESCE(NULLIF(l.provider, ''), 'unknown')
+              END AS source,
+              COALESCE(l.base_amount, l.amount, 0) AS amount
        FROM financial_ledger_entries l
        INNER JOIN events e ON e.id = l.event_id
+       LEFT JOIN registrations r ON r.id = l.registration_id
        ${scope.clause}
        ORDER BY l.occurred_at DESC
        LIMIT 5`,

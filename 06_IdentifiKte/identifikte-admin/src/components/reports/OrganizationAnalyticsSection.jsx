@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarDays, Lock, Ticket, UsersRound } from 'lucide-react';
+import { BarChart3, CalendarDays, ChevronDown, Lock, Ticket, UsersRound } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import api from '../../services/api';
 import { FEATURE_CODES, getFeatureLabel } from '../../services/featureEntitlementService';
@@ -68,34 +68,37 @@ function AttendanceFilters({ events, filters, onChange, timeView, onTimeViewChan
   }, [filters.from, filters.to, onChange, yearRange.from, yearRange.to]);
   const selectedPeriod = filters.from === yearRange.from && filters.to === yearRange.to ? 'year' : (!filters.from && !filters.to ? 'all' : 'custom');
 
-  return <section className="grid gap-2 rounded-xl border border-border bg-surface p-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:gap-0">
-    <label className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium text-text-primary md:border-r md:border-border-subtle">
+  return <section className="grid gap-2 md:grid-cols-[minmax(16rem,26rem)_minmax(17rem,27rem)_1fr] md:gap-2">
+    <label className="relative flex min-h-11 items-center gap-3 rounded-xl border border-border bg-surface px-3 text-sm font-medium text-text-primary">
       <CalendarDays size={18} className="shrink-0 text-text-secondary" aria-hidden="true" />
       <span className="sr-only">Evento</span>
-      <select aria-label="Filtrar por evento" value={filters.eventId} onChange={(event) => onChange({ eventId: event.target.value })} className="w-full appearance-none bg-transparent outline-none">
+      <select aria-label="Filtrar por evento" value={filters.eventId} onChange={(event) => onChange({ eventId: event.target.value })} className="w-full appearance-none bg-transparent pr-7 outline-none">
         <option value="">Todos los eventos</option>
         {events.map((event) => <option key={event.eventId} value={event.eventId}>{event.eventName}</option>)}
       </select>
+      <ChevronDown size={16} className="pointer-events-none absolute right-3 text-text-secondary" aria-hidden="true" />
     </label>
-    <label className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium text-text-primary md:border-r md:border-border-subtle">
+    <label className="relative flex min-h-11 items-center gap-3 rounded-xl border border-border bg-surface px-3 text-sm font-medium text-text-primary">
       <CalendarDays size={18} className="shrink-0 text-text-secondary" aria-hidden="true" />
       <span className="sr-only">Período</span>
       <select aria-label="Filtrar por período" value={selectedPeriod} onChange={(event) => {
         const value = event.target.value;
         if (value === 'year') onChange(yearRange);
         if (value === 'all') onChange({ from: '', to: '' });
-      }} className="w-full appearance-none bg-transparent outline-none">
+      }} className="w-full appearance-none bg-transparent pr-7 outline-none">
         <option value="year">Este año</option>
         <option value="all">Todos los períodos</option>
         {selectedPeriod === 'custom' && <option value="custom">Período personalizado</option>}
       </select>
+      <ChevronDown size={16} className="pointer-events-none absolute right-3 text-text-secondary" aria-hidden="true" />
     </label>
-    <label className="flex min-h-11 items-center justify-between gap-3 rounded-lg px-3 text-sm font-medium text-text-primary">
-      <span className="flex items-center gap-3"><CalendarDays size={18} className="text-text-secondary" aria-hidden="true" /><span className="sr-only">Agrupación temporal</span></span>
-      <select aria-label="Agrupar asistencia" value={timeView} onChange={(event) => onTimeViewChange(event.target.value)} className="min-w-28 appearance-none bg-transparent text-right outline-none">
+    <label className="relative flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3 text-sm font-medium text-text-primary md:w-44 md:justify-self-end">
+      <span className="flex items-center gap-3"><BarChart3 size={18} className="text-text-secondary" aria-hidden="true" /><span className="sr-only">Agrupación temporal</span></span>
+      <select aria-label="Agrupar asistencia" value={timeView} onChange={(event) => onTimeViewChange(event.target.value)} className="min-w-24 appearance-none bg-transparent pr-6 text-right outline-none">
         <option value="day">Ver por día</option>
         <option value="month">Ver por mes</option>
       </select>
+      <ChevronDown size={16} className="pointer-events-none absolute right-3 text-text-secondary" aria-hidden="true" />
     </label>
   </section>;
 }
@@ -106,10 +109,21 @@ function AttendanceReport({ data, filters, onFilterChange }) {
   const summary = data?.summary || {};
   const attendanceRate = Number(summary.entriesIssued || 0) > 0 ? (Number(summary.checkIns || 0) / Number(summary.entriesIssued || 0)) * 100 : 0;
   const pendingCheckIns = Math.max(Number(summary.entriesIssued || 0) - Number(summary.checkIns || 0), 0);
-  const trendData = (data?.trends || []).map((item) => ({
-    label: new Intl.DateTimeFormat('es-AR', { month: 'short', year: 'numeric' }).format(new Date(item.month)).replace('.', ''),
-    checkIns: Number(item.checkIns || 0),
+  const checkInsByMonth = new Map((data?.trends || []).map((item) => {
+    const month = new Date(item.month);
+    return [String(month.getFullYear()) + '-' + String(month.getMonth()), Number(item.checkIns || 0)];
   }));
+  const defaultYear = new Date().getFullYear();
+  const rangeStart = filters.from ? new Date(filters.from + 'T00:00:00') : new Date(defaultYear, 0, 1);
+  const rangeEnd = filters.to ? new Date(filters.to + 'T23:59:59') : new Date(defaultYear, 11, 31);
+  const trendData = [];
+  for (let month = new Date(rangeStart.getFullYear(), rangeStart.getMonth(), 1); month <= rangeEnd; month = new Date(month.getFullYear(), month.getMonth() + 1, 1)) {
+    const key = String(month.getFullYear()) + '-' + String(month.getMonth());
+    trendData.push({
+      label: new Intl.DateTimeFormat('es-AR', { month: 'short', year: 'numeric' }).format(month).replace('.', ''),
+      checkIns: checkInsByMonth.get(key) || 0,
+    });
+  }
   const attendanceRows = filteredEvents.map((event) => {
     const rate = event.attendanceRate == null ? 0 : Math.round(Number(event.attendanceRate) * 100);
     return { ...event, rate };
@@ -121,7 +135,7 @@ function AttendanceReport({ data, filters, onFilterChange }) {
       {[[Ticket, 'Entradas emitidas', formatNumber(summary.entriesIssued)], [UsersRound, 'Presentes', formatNumber(summary.checkIns)], [CalendarDays, 'Tasa de asistencia', String(Math.round(attendanceRate)) + '%']].map(([Icon, label, value]) => <div key={label} className="flex min-h-28 items-center gap-4 rounded-xl border border-border bg-surface px-5 py-4"><span className="grid h-[52px] w-[52px] place-items-center rounded-xl bg-brand-primary/10 text-brand-primary"><Icon size={24} strokeWidth={1.8} aria-hidden="true" /></span><div><p className="text-sm text-text-secondary">{label}</p><p className="mt-1 text-3xl font-bold tracking-[-0.035em] text-text-primary">{value}</p></div></div>)}
     </section>
     <section className="grid gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(300px,0.8fr)]">
-      <div className="rounded-xl border border-border bg-surface p-5 md:p-6"><h2 className="text-lg font-semibold text-text-primary">Asistencia en el tiempo</h2><p className="mt-1 text-sm text-text-secondary">Check-ins registrados en el período seleccionado.</p>{trendData.length ? <div className="mt-5 h-64"><ResponsiveContainer width="100%" height="100%"><BarChart data={trendData} margin={{ top: 12, right: 12, left: -16, bottom: 8 }}><CartesianGrid vertical={false} stroke="#25292B" strokeOpacity={0.55} /><XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: '#929A9D', fontSize: 10 }} /><YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: '#929A9D', fontSize: 10 }} /><Tooltip contentStyle={{ background: '#171B1D', border: '1px solid #303638', borderRadius: 8, color: '#F4F6F5' }} formatter={(value) => [formatNumber(value), 'Check-ins']} /><Bar dataKey="checkIns" fill="#00E887" radius={[4, 4, 0, 0]} maxBarSize={38} /></BarChart></ResponsiveContainer></div> : <EmptyPanel>No hay check-ins registrados para el período seleccionado.</EmptyPanel>}</div>
+      <div className="rounded-xl border border-border bg-surface p-5 md:p-6"><h2 className="text-lg font-semibold text-text-primary">Asistencia en el tiempo</h2><p className="mt-1 text-sm text-text-secondary">Check-ins registrados en el período seleccionado.</p>{trendData.length ? <div className="mt-5 h-64"><ResponsiveContainer width="100%" height="100%"><BarChart data={trendData} margin={{ top: 12, right: 12, left: -16, bottom: 8 }} barCategoryGap="72%"><CartesianGrid vertical={false} stroke="#25292B" strokeOpacity={0.55} /><XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: '#929A9D', fontSize: 10 }} /><YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: '#929A9D', fontSize: 10 }} /><Tooltip contentStyle={{ background: '#171B1D', border: '1px solid #303638', borderRadius: 8, color: '#F4F6F5' }} formatter={(value) => [formatNumber(value), 'Check-ins']} /><Bar dataKey="checkIns" fill="#00E887" radius={[4, 4, 0, 0]} maxBarSize={24} /></BarChart></ResponsiveContainer></div> : <EmptyPanel>No hay check-ins registrados para el período seleccionado.</EmptyPanel>}</div>
       <aside className="rounded-xl border border-border bg-surface p-5 md:p-6"><h2 className="text-lg font-semibold text-text-primary">Atención</h2><div className="mt-6 space-y-4"><div className="flex items-center gap-4 rounded-xl border border-border-subtle bg-background/60 p-4"><span className="grid h-12 w-12 place-items-center rounded-full bg-brand-primary/10 text-brand-primary"><UsersRound size={24} aria-hidden="true" /></span><div><p className="text-3xl font-bold text-text-primary">{formatNumber(pendingCheckIns)}</p><p className="mt-1 text-sm text-text-secondary">personas aún no hicieron check-in</p></div></div><div className="flex items-center gap-4 rounded-xl border border-border-subtle bg-background/60 p-4"><span className="grid h-12 w-12 place-items-center rounded-full bg-brand-primary/10 text-brand-primary"><CalendarDays size={24} aria-hidden="true" /></span><div><p className="text-3xl font-bold text-text-primary">{String(Math.round(attendanceRate)) + '%'}</p><p className="mt-1 text-sm text-text-secondary">asistió a los eventos seleccionados</p></div></div></div></aside>
     </section>
     <section className="overflow-hidden rounded-xl border border-border bg-surface"><div className="border-b border-border-subtle px-5 py-5 md:px-6"><h2 className="text-lg font-semibold text-text-primary">Asistencia por evento</h2></div>{!attendanceRows.length ? <EmptyPanel>No hay eventos con datos de asistencia para los filtros seleccionados.</EmptyPanel> : <div className="overflow-x-auto"><table className="w-full min-w-[800px] text-left text-sm"><thead className="border-b border-border-subtle bg-background/30 text-text-secondary"><tr><th className="px-5 py-3 font-medium md:px-6">Evento</th><th className="px-4 py-3 font-medium">Fecha</th><th className="px-4 py-3 text-right font-medium">Emitidas</th><th className="px-4 py-3 text-right font-medium">Presentes</th><th className="px-4 py-3 font-medium">Asistencia</th><th className="px-5 py-3 text-right font-medium md:px-6">Acción</th></tr></thead><tbody>{attendanceRows.map((event) => <tr key={event.eventId} className="border-b border-border-subtle last:border-0"><td className="px-5 py-4 font-semibold text-text-primary md:px-6">{event.eventName}</td><td className="px-4 py-4 text-text-secondary">{formatEventDate(event.eventStartDate)}</td><td className="px-4 py-4 text-right text-text-primary">{formatNumber(event.entriesIssued)}</td><td className="px-4 py-4 text-right text-text-primary">{formatNumber(event.checkIns)}</td><td className="px-4 py-4"><div className="flex items-center gap-3"><span className="w-10 font-medium text-text-primary">{event.entriesIssued ? String(event.rate) + '%' : '—'}</span><div className="h-3 min-w-28 flex-1 overflow-hidden rounded-full bg-input-background"><div className="h-full rounded-full bg-brand-primary" style={{ width: String(event.rate) + '%' }} /></div></div></td><td className="px-5 py-4 text-right md:px-6"><Link to={'/event/' + event.eventId} className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border px-4 text-sm font-semibold text-text-primary transition-colors hover:border-brand-primary hover:text-brand-primary">{event.entriesIssued ? 'Ver asistentes' : 'Ver evento'}</Link></td></tr>)}</tbody></table></div>}</section>

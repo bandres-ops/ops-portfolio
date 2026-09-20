@@ -289,18 +289,44 @@ class FinanceRepository extends BaseRepository {
 
   async getRecentMovements(eventId, organizationId, client = null) {
     const scope = this.buildScopeClause(eventId, organizationId, 'e');
+    const registrationScope = scope.clause ? `${scope.clause} AND` : 'WHERE';
     const result = await this.query(
-      `SELECT l.occurred_at, l.entry_type, l.provider,
-              CASE
-                WHEN r.id IS NOT NULL THEN ${registrationSource('r', 'e')}
-                ELSE COALESCE(NULLIF(l.provider, ''), 'unknown')
-              END AS source,
-              COALESCE(l.base_amount, l.amount, 0) AS amount
-       FROM financial_ledger_entries l
-       INNER JOIN events e ON e.id = l.event_id
-       LEFT JOIN registrations r ON r.id = l.registration_id
-       ${scope.clause}
-       ORDER BY l.occurred_at DESC
+      `WITH ledger_movements AS (
+         SELECT l.occurred_at, l.entry_type, l.provider,
+                CASE
+                  WHEN r.id IS NOT NULL THEN ${registrationSource('r', 'e')}
+                  ELSE COALESCE(NULLIF(l.provider, ''), 'unknown')
+                END AS source,
+                COALESCE(l.base_amount, l.amount, 0) AS amount
+         FROM financial_ledger_entries l
+         INNER JOIN events e ON e.id = l.event_id
+         LEFT JOIN registrations r ON r.id = l.registration_id
+         ${scope.clause}
+       ),
+       historical_registration_movements AS (
+         SELECT COALESCE(r.paid_at, r.created_at) AS occurred_at,
+                'manual_payment_approval' AS entry_type,
+                COALESCE(NULLIF(r.payment_provider, ''), 'manual') AS provider,
+                ${registrationSource('r', 'e')} AS source,
+                ${grossTicketValue('r')} AS amount
+         FROM registrations r
+         INNER JOIN events e ON e.id = r.event_id
+         ${registrationScope} ${paidRegistration('r')}
+           AND ${buyerTotal('r')} > 0
+           AND NOT EXISTS (
+             SELECT 1
+             FROM financial_ledger_entries existing_ledger
+             WHERE existing_ledger.registration_id = r.id
+               AND existing_ledger.entry_type IN ('payment_approved', 'manual_payment_approval')
+           )
+       )
+       SELECT occurred_at, entry_type, provider, source, amount
+       FROM (
+         SELECT * FROM ledger_movements
+         UNION ALL
+         SELECT * FROM historical_registration_movements
+       ) movements
+       ORDER BY occurred_at DESC
        LIMIT 5`,
       scope.params,
       client

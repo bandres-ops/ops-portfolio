@@ -13,6 +13,7 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { StatStrip } from '../components/ui/StatStrip';
 import { GlobalEventsTable } from '../components/ui/GlobalEventsTable';
 import { Button } from '../components/ui/Button';
+import { ReportSelect } from '../components/ui/ReportSelect';
 import { FeatureGate } from '../components/entitlements/FeatureGate';
 import { FEATURE_CODES } from '../services/featureEntitlementService';
 import { AnalyticsContent } from './AdvancedAnalyticsPage';
@@ -253,7 +254,7 @@ function MonthlyBars({ items, dailyItems = [], addonsTotal = 0, currency = 'ARS'
         <div className="flex flex-col md:items-end gap-3 shrink-0">
           {!hideControls && <label className="relative block">
             <span className="sr-only">Vista y período del gráfico</span>
-            <select value={chartRange} onChange={(event) => setChartRange(event.target.value)} className="min-h-11 appearance-none rounded-lg border border-border bg-background py-2 pl-3 pr-10 text-sm font-medium text-text-primary outline-none transition-colors hover:border-border-strong focus:border-brand-primary">
+            <select value={chartRange} onChange={(event) => setChartRange(event.target.value)} className="report-select min-h-11 appearance-none rounded-lg border border-border bg-background py-2 pl-3 pr-10 text-sm font-medium text-text-primary outline-none transition-colors hover:border-border-strong focus:border-brand-primary">
               <option value="monthly-6">Mensual · últimos 6 meses</option>
               <option value="monthly-12">Mensual · últimos 12 meses</option>
               <option value="monthly-all">Mensual · histórico</option>
@@ -297,7 +298,7 @@ function MonthlyBars({ items, dailyItems = [], addonsTotal = 0, currency = 'ARS'
               padding={{ top: 14, bottom: 14 }}
               scale="linear"
             />
-            <Tooltip content={<CustomTooltip />} cursor={{ stroke: 'rgba(196,246,222,0.45)', strokeWidth: 1, strokeDasharray: '3 4' }} />
+            <Tooltip content={<CustomTooltip />} cursor={false} />
             <Area
               dataKey="Saldo neto"
               type="monotone"
@@ -434,11 +435,10 @@ function OrganizationFinanceReport({ report }) {
   };
 
   return <div className="space-y-5">
-    <section className="grid gap-2 rounded-xl border border-border bg-surface p-1.5 md:grid-cols-[minmax(14rem,0.8fr)_1px_minmax(14rem,1fr)_auto] md:items-center md:gap-0">
-      <label className="relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium text-text-primary"><CalendarDays size={18} className="shrink-0 text-text-secondary" aria-hidden="true" /><span className="sr-only">Período</span><select value={chartRange} onChange={(event) => setChartRange(event.target.value)} className="w-full appearance-none bg-transparent pr-7 outline-none"><option value="monthly-6">Últimos 6 meses</option><option value="monthly-12">Últimos 12 meses</option><option value="monthly-all">Histórico completo</option><option value="daily-1">Últimos 30 días</option><option value="daily-3">Últimos 90 días</option><option value="daily-all">Diario histórico</option></select><ChevronDown size={16} className="pointer-events-none absolute right-3 text-text-secondary" aria-hidden="true" /></label>
-      <div className="hidden h-7 w-px bg-border-subtle md:block" />
-      <label className="relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium text-text-primary"><Ticket size={18} className="shrink-0 text-text-secondary" aria-hidden="true" /><span className="sr-only">Evento</span><select value={selectedEventId} onChange={(event) => setSelectedEventId(event.target.value)} className="w-full appearance-none bg-transparent pr-7 outline-none"><option value="">Todos los eventos</option>{(report?.events || []).map((event) => <option key={event.eventId} value={event.eventId}>{event.eventName}</option>)}</select><ChevronDown size={16} className="pointer-events-none absolute right-3 text-text-secondary" aria-hidden="true" /></label>
-      <div className="flex rounded-lg border border-border bg-background p-1"><button type="button" onClick={() => changeGranularity(false)} aria-pressed={!isDaily} className={'min-h-9 rounded-md px-4 py-2 text-xs font-semibold transition-colors ' + (!isDaily ? 'bg-brand-primary/10 text-brand-primary' : 'text-text-secondary hover:text-text-primary')}>Mensual</button><button type="button" onClick={() => changeGranularity(true)} aria-pressed={isDaily} className={'min-h-9 rounded-md px-4 py-2 text-xs font-semibold transition-colors ' + (isDaily ? 'bg-brand-primary/10 text-brand-primary' : 'text-text-secondary hover:text-text-primary')}>Diario</button></div>
+    <section className="grid gap-2 md:grid-cols-[minmax(16rem,26rem)_minmax(17rem,27rem)_1fr] md:gap-2">
+      <ReportSelect label="Período financiero" icon={CalendarDays} value={chartRange} onChange={setChartRange} options={[{ value: 'monthly-6', label: 'Últimos 6 meses' }, { value: 'monthly-12', label: 'Últimos 12 meses' }, { value: 'monthly-all', label: 'Histórico completo' }, { value: 'daily-1', label: 'Últimos 30 días' }, { value: 'daily-3', label: 'Últimos 90 días' }, { value: 'daily-all', label: 'Diario histórico' }]} />
+      <ReportSelect label="Filtrar por evento" icon={Ticket} value={selectedEventId} onChange={setSelectedEventId} options={[{ value: '', label: 'Todos los eventos' }, ...(report?.events || []).map((event) => ({ value: event.eventId, label: event.eventName }))]} />
+      <div className="flex w-full rounded-xl border border-border bg-surface p-1 md:w-44 md:justify-self-end"><button type="button" onClick={() => changeGranularity(false)} aria-pressed={!isDaily} className={'min-h-9 flex-1 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ' + (!isDaily ? 'bg-brand-primary/10 text-brand-primary' : 'text-text-secondary hover:text-text-primary')}>Mensual</button><button type="button" onClick={() => changeGranularity(true)} aria-pressed={isDaily} className={'min-h-9 flex-1 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ' + (isDaily ? 'bg-brand-primary/10 text-brand-primary' : 'text-text-secondary hover:text-text-primary')}>Diario</button></div>
     </section>
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{financeCards.map(({ label, value, icon: Icon }) => <div key={label} className="flex min-h-28 items-center gap-4 rounded-xl border border-border bg-surface px-5 py-4"><span className="grid h-[52px] w-[52px] place-items-center rounded-xl bg-brand-primary/10 text-brand-primary"><Icon size={24} strokeWidth={1.8} aria-hidden="true" /></span><div><p className="text-sm text-text-secondary">{label}</p><p className="mt-1 text-3xl font-bold tracking-[-0.035em] text-text-primary">{value}</p></div></div>)}</section>
     <section className="grid gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(300px,0.8fr)]">

@@ -108,6 +108,21 @@
     outline-offset: 2px;
   }
 
+  /* Native select popups inherit the browser's light palette unless it is
+     explicitly set. Report filters must remain dark on Chromium and Android. */
+  .report-select {
+    color-scheme: dark;
+  }
+  .report-select option {
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+  }
+  .report-select option:checked,
+  .report-select option:hover {
+    background: var(--color-surface-elevated);
+    color: var(--color-text-primary);
+  }
+
   /* ── Scrollbar ── */
   ::-webkit-scrollbar { width: 6px; height: 6px; }
   ::-webkit-scrollbar-track { background: transparent; }

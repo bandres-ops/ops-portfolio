@@ -31,20 +31,19 @@ const transferReceiptEvidence = (registrationAlias = 'r', eventAlias = null) => 
 };
 
 const registrationSource = (alias = 'r', eventAlias = null) => `CASE
-  WHEN ${alias}.payment_method = 'bank_transfer'
-    OR LOWER(COALESCE(${alias}.payment_method, '')) IN ('transfer', 'transferencia', 'bank transfer')
+  WHEN LOWER(COALESCE(${alias}.payment_method, '')) IN ('bank_transfer', 'transfer', 'transferencia', 'bank transfer')
     OR LOWER(COALESCE(${alias}.registration_source, '')) IN ('bank_transfer', 'transfer', 'transferencia')
     OR LOWER(COALESCE(${alias}.payment_provider, '')) IN ('bank_transfer', 'transfer', 'transferencia')
     OR ${transferReceiptEvidence(alias, eventAlias)}
     THEN 'bank_transfer'
-  WHEN ${alias}.registration_source = 'complimentary'
-    OR ${alias}.payment_method IN ('complimentary', 'press', 'invitation')
-    OR (${alias}.payment_provider = 'manual' AND COALESCE(${alias}.buyer_total, ${alias}.ticket_price, 0) = 0)
+  WHEN LOWER(COALESCE(${alias}.registration_source, '')) = 'complimentary'
+    OR LOWER(COALESCE(${alias}.payment_method, '')) IN ('complimentary', 'press', 'invitation')
+    OR (LOWER(COALESCE(${alias}.payment_provider, '')) = 'manual' AND COALESCE(${alias}.buyer_total, ${alias}.ticket_price, 0) = 0)
     THEN 'complimentary'
-  WHEN ${alias}.registration_source = 'manual' OR ${alias}.payment_provider = 'manual'
+  WHEN LOWER(COALESCE(${alias}.registration_source, '')) = 'manual' OR LOWER(COALESCE(${alias}.payment_provider, '')) = 'manual'
     THEN 'manual'
-  WHEN ${alias}.registration_source = 'provider'
-    OR (${alias}.payment_provider = 'mercadopago' AND (${alias}.provider_payment_id IS NOT NULL OR ${alias}.provider_preference_id IS NOT NULL))
+  WHEN LOWER(COALESCE(${alias}.registration_source, '')) = 'provider'
+    OR (LOWER(COALESCE(${alias}.payment_provider, '')) = 'mercadopago' AND (${alias}.provider_payment_id IS NOT NULL OR ${alias}.provider_preference_id IS NOT NULL))
     THEN 'provider'
   ELSE 'unknown'
 END`;

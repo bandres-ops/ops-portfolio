@@ -1,8 +1,19 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  ArrowUpDown,
+  Calendar,
+  CalendarDays,
+  ChevronDown,
+  ChevronRight,
+  DollarSign,
+  Plus,
+  Search,
+  TrendingUp,
+  Users,
+} from 'lucide-react';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
-import { Calendar, CalendarDays, Users, DollarSign, TrendingUp, Plus, Search } from 'lucide-react';
 import CreateEventModal from '../components/superadmin/CreateEventModal';
 import EditEventModal from '../components/superadmin/EditEventModal';
 import { useToast } from '../context/ToastContext';
@@ -10,18 +21,118 @@ import { useAuth } from '../context/AuthContext';
 import PageErrorBanner from '../components/PageErrorBanner';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
-import { Badge } from '../components/ui/Badge';
 import { EmptyState } from '../components/ui/EmptyState';
 import { PageLoader } from '../components/ui/PageLoader';
-import { StatStrip } from '../components/ui/StatStrip';
-import { PageHeader } from '../components/ui/PageHeader';
 
-const STATUS_BADGE = {
-  active: { label: 'Activo', variant: 'success' },
-  draft: { label: 'Borrador', variant: 'warning' },
-  finished: { label: 'Finalizado', variant: 'info' },
-  archived: { label: 'Archivado', variant: 'default' },
+const STATUS_META = {
+  active: { label: 'Activo', className: 'border-brand-primary/25 bg-brand-primary/10 text-brand-primary', dot: 'bg-brand-primary' },
+  draft: { label: 'Borrador', className: 'border-warning/25 bg-warning/10 text-warning', dot: 'bg-warning' },
+  finished: { label: 'Finalizado', className: 'border-info/25 bg-info/10 text-info', dot: 'bg-info' },
+  archived: { label: 'Archivado', className: 'border-border bg-surface-hover text-text-secondary', dot: 'bg-text-muted' },
 };
+
+const FILTERS = [
+  { id: 'all', label: 'Todos' },
+  { id: 'active', label: 'Activos' },
+  { id: 'finished', label: 'Finalizados' },
+];
+
+const dateValue = (date) => {
+  const value = new Date(date).getTime();
+  return Number.isNaN(value) ? 0 : value;
+};
+
+const formatEventDate = (date) => {
+  if (!date) return 'Fecha a confirmar';
+  return new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(date));
+};
+
+function EventStatus({ status }) {
+  const meta = STATUS_META[status] || STATUS_META.draft;
+  return (
+    <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${meta.className}`}>
+      <span className={`h-2 w-2 rounded-full ${meta.dot}`} aria-hidden="true" />
+      {meta.label}
+    </span>
+  );
+}
+
+function EventMark({ event }) {
+  const logoUrl = event.settings?.logo_url || event.settings?.logoUrl;
+  const [imageFailed, setImageFailed] = useState(false);
+
+  if (logoUrl && !imageFailed) {
+    return (
+      <img
+        src={logoUrl}
+        alt={`Logo de ${event.name}`}
+        className="h-14 w-14 shrink-0 rounded-xl border border-white/10 bg-surface-hover object-cover"
+        onError={() => setImageFailed(true)}
+      />
+    );
+  }
+
+  return (
+    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-brand-primary/15 bg-brand-primary/10 text-brand-primary">
+      <CalendarDays size={26} strokeWidth={1.7} aria-hidden="true" />
+    </div>
+  );
+}
+
+function EventRow({ event, user, onEdit, onManage, onApprove }) {
+  const canApprove = user?.accessScope === 'superadmin' && event.status === 'draft';
+
+  return (
+    <tr className="border-b border-border-subtle last:border-b-0 transition-colors hover:bg-white/[0.018]">
+      <td className="px-5 py-4 md:px-6">
+        <div className="flex min-w-[240px] items-center gap-4">
+          <EventMark event={event} />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-text-primary md:text-[15px]">{event.name}</p>
+            <p className="mt-1 truncate text-xs text-text-secondary">{event.organization?.name || event.admin?.name || 'Organización'}</p>
+          </div>
+        </div>
+      </td>
+      <td className="whitespace-nowrap px-5 py-4 text-sm text-text-secondary md:px-6">{formatEventDate(event.dates?.startDate)}</td>
+      <td className="whitespace-nowrap px-5 py-4 md:px-6"><EventStatus status={event.status} /></td>
+      <td className="whitespace-nowrap px-5 py-4 text-sm font-medium text-text-primary md:px-6">{event.stats?.totalRegistrations || 0}</td>
+      <td className="px-5 py-4 text-right md:px-6">
+        <div className="flex justify-end gap-2">
+          {canApprove && <Button variant="outline" size="compact" onClick={() => onApprove(event.id)}>Aprobar</Button>}
+          <Button variant="ghost" size="compact" onClick={() => onEdit(event)}>Editar</Button>
+          <Button variant="primary" size="compact" rightIcon={<ChevronRight size={15} aria-hidden="true" />} onClick={() => onManage(event.id)}>
+            Gestionar
+          </Button>
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+function EventMobileCard({ event, user, onEdit, onManage, onApprove }) {
+  const canApprove = user?.accessScope === 'superadmin' && event.status === 'draft';
+  return (
+    <article className="border-b border-border-subtle p-4 last:border-b-0">
+      <div className="flex items-start gap-3">
+        <EventMark event={event} />
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-2 text-sm font-semibold text-text-primary">{event.name}</p>
+          <p className="mt-1 truncate text-xs text-text-secondary">{event.organization?.name || event.admin?.name || 'Organización'}</p>
+          <div className="mt-3"><EventStatus status={event.status} /></div>
+        </div>
+      </div>
+      <dl className="mt-4 grid grid-cols-2 gap-3 border-y border-border-subtle py-3 text-xs">
+        <div><dt className="text-text-muted">Fecha</dt><dd className="mt-1 font-medium text-text-primary">{formatEventDate(event.dates?.startDate)}</dd></div>
+        <div><dt className="text-text-muted">Inscriptos</dt><dd className="mt-1 font-medium text-text-primary">{event.stats?.totalRegistrations || 0}</dd></div>
+      </dl>
+      <div className="mt-4 flex gap-2">
+        {canApprove && <Button variant="outline" size="compact" className="flex-1" onClick={() => onApprove(event.id)}>Aprobar</Button>}
+        <Button variant="outline" size="compact" className="flex-1" onClick={() => onEdit(event)}>Editar</Button>
+        <Button variant="primary" size="compact" className="flex-1" onClick={() => onManage(event.id)}>Gestionar</Button>
+      </div>
+    </article>
+  );
+}
 
 export default function SuperAdminPage() {
   const { user } = useAuth();
@@ -31,24 +142,39 @@ export default function SuperAdminPage() {
   const [events, setEvents] = useState([]);
   const [stats, setStats] = useState(null);
   const [search, setSearch] = useState('');
-
-  const isAnyPaidEvent = events.some(e => Number(e.settings?.price || 0) > 0);
-  const topMetricLabel = isAnyPaidEvent ? 'Tasa de pago' : 'Tasa de asistencia';
-  const totalRegsForTop = events.reduce((sum, e) => sum + e.stats.totalRegistrations, 0);
-  const topMetricValue = totalRegsForTop > 0
-    ? isAnyPaidEvent
-      ? (events.reduce((sum, e) => sum + e.stats.totalPaid, 0) / totalRegsForTop) * 100
-      : (events.reduce((sum, e) => sum + e.stats.totalCheckIn, 0) / totalRegsForTop) * 100
-    : parseFloat(stats?.payment_rate || 0);
+  const [eventFilter, setEventFilter] = useState('all');
+  const [sortOrder, setSortOrder] = useState('recent');
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState('');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState(null);
 
+  const isAnyPaidEvent = events.some((event) => Number(event.settings?.price || 0) > 0);
+  const totalRegsForTop = events.reduce((sum, event) => sum + (event.stats?.totalRegistrations || 0), 0);
+  const topMetricLabel = isAnyPaidEvent ? 'Tasa de pago' : 'Tasa de asistencia';
+  const topMetricValue = totalRegsForTop > 0
+    ? isAnyPaidEvent
+      ? (events.reduce((sum, event) => sum + (event.stats?.totalPaid || 0), 0) / totalRegsForTop) * 100
+      : (events.reduce((sum, event) => sum + (event.stats?.totalCheckIn || 0), 0) / totalRegsForTop) * 100
+    : parseFloat(stats?.payment_rate || 0);
+
+  const displayedEvents = useMemo(() => {
+    const filtered = events.filter((event) => {
+      if (eventFilter === 'active') return event.status === 'active';
+      if (eventFilter === 'finished') return ['finished', 'archived'].includes(event.status);
+      return true;
+    });
+
+    return [...filtered].sort((first, second) => {
+      const firstDate = dateValue(first.dates?.startDate || first.createdAt);
+      const secondDate = dateValue(second.dates?.startDate || second.createdAt);
+      return sortOrder === 'recent' ? secondDate - firstDate : firstDate - secondDate;
+    });
+  }, [events, eventFilter, sortOrder]);
+
   useEffect(() => {
     if (searchParams.get('action') === 'create-event') {
       setIsCreateOpen(true);
-      // Clean up the URL so it doesn't stay open if they refresh later
       searchParams.delete('action');
       setSearchParams(searchParams, { replace: true });
     }
@@ -59,18 +185,13 @@ export default function SuperAdminPage() {
     setLoading(true);
     try {
       const [eventsRes, statsRes] = await Promise.all([
-        api.get('/api/superadmin/events', {
-          params: {
-            search: search.trim() || undefined,
-            limit: 20,
-          },
-        }),
+        api.get('/api/superadmin/events', { params: { search: search.trim() || undefined, limit: 20 } }),
         api.get('/api/superadmin/stats'),
       ]);
       setEvents(eventsRes.data.data.events);
       setStats(statsRes.data.data);
-    } catch (err) {
-      const message = err.response?.data?.error?.message || 'No se pudieron cargar los eventos.';
+    } catch (error) {
+      const message = error.response?.data?.error?.message || 'No se pudieron cargar los eventos.';
       setPageError(message);
       toast.error(message);
     } finally {
@@ -78,191 +199,120 @@ export default function SuperAdminPage() {
     }
   }, [search, toast]);
 
+  useEffect(() => { void loadData(); }, [loadData]);
+
   const handleApproveEvent = async (eventId) => {
     try {
       await api.patch(`/api/superadmin/events/${eventId}`, { status: 'active' });
       toast.success('Evento aprobado y activado correctamente.');
       loadData();
-    } catch (err) {
-      toast.error(err.response?.data?.error?.message || 'Error al aprobar el evento.');
+    } catch (error) {
+      toast.error(error.response?.data?.error?.message || 'Error al aprobar el evento.');
     }
   };
 
-  useEffect(() => {
-    void loadData();
-    
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('action') === 'create-event') {
-      setIsCreateOpen(true);
-      // Clean up URL without reloading
-      const newUrl = window.location.pathname;
-      window.history.replaceState({}, document.title, newUrl);
-    }
-  }, [loadData]);
-
-  const formatMoney = (n, currency = 'ARS') => {
+  const formatMoney = (amount, currency = 'ARS') => {
     const locales = { ARS: 'es-AR', MXN: 'es-MX', COP: 'es-CO', CLP: 'es-CL', USD: 'en-US', EUR: 'es-ES' };
-    return new Intl.NumberFormat(locales[currency] || 'es-AR', { style: 'currency', currency }).format(n || 0);
+    return new Intl.NumberFormat(locales[currency] || 'es-AR', { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount || 0);
   };
 
-  const refreshEvents = async () => {
-    await loadData();
-  };
+  const initials = (user?.fullName || user?.organizationName || 'I')
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase();
 
   return (
-    <div className="flex h-screen bg-background relative page-transition-enter overflow-hidden">
+    <div className="relative flex h-screen overflow-hidden bg-background page-transition-enter">
       <Sidebar />
-      <main className="flex-1 min-w-0 p-5 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
-
-        {/* ── Header ── */}
-        <PageHeader
-          title="Dashboard"
-          subtitle="Resumen global de todos los eventos"
-          actions={
-            <Button variant="primary" leftIcon={<Plus size={16} />} onClick={() => setIsCreateOpen(true)} data-tour="step-4">
-              Crear evento
-            </Button>
-          }
-        />
-
-        <PageErrorBanner message={pageError} onRetry={refreshEvents} />
-
-        {/* ── Stat Strip (replaces 4 individual cards) ── */}
-        {stats && (
-          <StatStrip
-            className="mb-8"
-            items={[
-              { label: 'Eventos activos', value: stats.active_events, icon: CalendarDays, color: 'success' },
-              { label: 'Total asistentes', value: parseInt(stats.total_registrations).toLocaleString('es-AR'), icon: Users, color: 'metric' },
-              { label: 'Ingresos este mes', value: formatMoney(stats.monthly_revenue), icon: DollarSign, color: 'success' },
-              { label: topMetricLabel, value: `${topMetricValue.toFixed(1)}%`, icon: TrendingUp, color: 'warning' },
-            ]}
-          />
-        )}
-
-        {/* ── Events Section (open surface, no wrapper card) ── */}
-        <div className="mb-8">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
-            <h2 className="text-lg font-semibold text-text-primary">Mis eventos</h2>
-            <div className="w-full md:w-72">
-              <Input
-                type="text"
-                placeholder="Buscar eventos..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                leftIcon={<Search size={16} />}
-              />
+      <main className="relative z-10 min-w-0 flex-1 overflow-y-auto p-4 pt-[calc(env(safe-area-inset-top)+4.75rem)] sm:p-6 sm:pt-6 md:p-8">
+        <div className="mx-auto max-w-[1332px]">
+          <header className="mb-8 flex flex-col gap-5 border-b border-border-subtle pb-6 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h1 className="text-3xl font-bold tracking-[-0.035em] text-text-primary sm:text-4xl">Mis eventos</h1>
+              <p className="mt-1.5 text-base text-text-secondary sm:text-lg">Gestioná tus eventos y entrá a cada operación.</p>
             </div>
-          </div>
-
-          {loading ? (
-            <PageLoader text="Cargando eventos..." />
-          ) : events.length === 0 ? (
-            <EmptyState
-              icon={Calendar}
-              title="Sin eventos"
-              message="Aún no se ha creado ningún evento. Creá uno con el botón de arriba."
-              action={
-                <Button variant="primary" leftIcon={<Plus size={16} />} onClick={() => setIsCreateOpen(true)} data-tour="step-4">
-                  Crear evento
-                </Button>
-              }
-            />
-          ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
-              {events.map((evt) => {
-                const badge = STATUS_BADGE[evt.status] || STATUS_BADGE.draft;
-                const isPaidEvent = Number(evt.settings?.price || 0) > 0;
-                const metricRate = evt.stats.totalRegistrations > 0
-                  ? isPaidEvent
-                    ? Math.round((evt.stats.totalPaid / evt.stats.totalRegistrations) * 100)
-                    : Math.round((evt.stats.totalCheckIn / evt.stats.totalRegistrations) * 100)
-                  : 0;
-                const metricLabel = isPaidEvent ? 'Pago' : 'Asistencia';
-
-                return (
-                  <div
-                    key={evt.id}
-                    className="group bg-surface border border-border rounded-xl p-5 hover:border-border-strong hover:bg-surface-hover transition-colors duration-150 flex flex-col"
-                  >
-                    {/* Top: name + badge */}
-                    <div className="flex items-start justify-between gap-3 mb-3">
-                      <div className="min-w-0 flex-1">
-                        <h3 className="text-[15px] font-semibold text-text-primary leading-snug line-clamp-2">{evt.name}</h3>
-                        <div className="flex items-center gap-1.5 mt-1 text-xs text-text-muted">
-                          <CalendarDays size={12} />
-                          <span>{new Date(evt.dates.startDate).toLocaleDateString('es-AR')}</span>
-                        </div>
-                      </div>
-                      <Badge variant={badge.variant}>{badge.label}</Badge>
-                    </div>
-
-                    {/* Org info */}
-                    <div className="flex items-center gap-2 text-xs text-text-secondary mb-4">
-                      <div className="w-5 h-5 rounded bg-input-background flex items-center justify-center shrink-0">
-                        <Users size={10} className="text-text-muted" />
-                      </div>
-                      <span className="truncate">{evt.admin.name}</span>
-                    </div>
-
-                    {/* Metrics row */}
-                    <div className="grid grid-cols-2 md:grid-cols-3 gap-x-3 gap-y-4 py-3 border-t border-border-subtle mb-4">
-                      <div className="order-1">
-                        <div className="text-[10px] font-medium uppercase tracking-wider text-text-muted mb-0.5">Inscriptos</div>
-                        <div className="text-lg font-bold text-text-primary">{evt.stats.totalRegistrations}</div>
-                      </div>
-                      <div className="order-3 md:order-2 col-span-2 md:col-span-1">
-                        <div className="text-[10px] font-medium uppercase tracking-wider text-text-muted mb-0.5">Ingresos</div>
-                        <div className="text-lg font-bold text-success">{formatMoney(evt.stats.revenue)}</div>
-                      </div>
-                      <div className="order-2 md:order-3">
-                        <div className="text-[10px] font-medium uppercase tracking-wider text-text-muted mb-0.5">{metricLabel}</div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-lg font-bold text-text-primary">{metricRate}%</span>
-                        </div>
-                        <div className="h-1 bg-input-background rounded-full overflow-hidden mt-1">
-                          <div className="h-full bg-brand-primary rounded-full transition-all duration-500" style={{ width: `${metricRate}%` }} />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Actions */}
-                    <div className="flex gap-2 mt-auto">
-                      {user?.accessScope === 'superadmin' && evt.status === 'draft' && (
-                        <Button variant="primary" size="compact" className="flex-1" onClick={() => handleApproveEvent(evt.id)}>
-                          Aprobar
-                        </Button>
-                      )}
-                      <Button variant="ghost" size="compact" className="flex-1" onClick={() => setEditingEvent(evt)}>
-                        Editar
-                      </Button>
-                      <Button variant="primary" size="compact" className="flex-1" onClick={() => navigate(`/event/${evt.id}`)}>
-                        Gestionar
-                      </Button>
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="flex items-center gap-3 self-end sm:self-auto">
+              <span className="grid h-11 w-11 place-items-center rounded-full bg-brand-primary/10 text-sm font-bold text-brand-primary" title={user?.fullName || 'Usuario'} aria-label={`Cuenta: ${user?.fullName || 'Usuario'}`}>
+                {initials}
+              </span>
+              <Button variant="primary" leftIcon={<Plus size={18} aria-hidden="true" />} onClick={() => setIsCreateOpen(true)} data-tour="step-4">
+                Crear evento
+              </Button>
             </div>
+          </header>
+
+          <PageErrorBanner message={pageError} onRetry={loadData} />
+
+          {stats && (
+            <section className="mb-10 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumen de eventos">
+              {[
+                { label: 'Eventos activos', value: stats.active_events, icon: CalendarDays, tone: 'text-brand-primary bg-brand-primary/10' },
+                { label: 'Total asistentes', value: totalRegsForTop.toLocaleString('es-AR'), icon: Users, tone: 'text-info bg-info/10' },
+                { label: 'Ingresos este mes', value: formatMoney(stats.monthly_revenue), icon: DollarSign, tone: 'text-brand-primary bg-brand-primary/10' },
+                { label: topMetricLabel, value: `${topMetricValue.toFixed(1)}%`, icon: TrendingUp, tone: 'text-warning bg-warning/10' },
+              ].map(({ label, value, icon: Icon, tone }) => (
+                <div key={label} className="flex min-h-32 items-center gap-5 rounded-xl border border-border bg-surface px-5 py-5">
+                  <div className={`grid h-16 w-16 place-items-center rounded-xl ${tone}`}><Icon size={29} strokeWidth={1.8} aria-hidden="true" /></div>
+                  <div className="min-w-0"><p className="text-3xl font-bold tracking-[-0.035em] text-text-primary">{value}</p><p className="mt-1 text-sm text-text-secondary">{label}</p></div>
+                </div>
+              ))}
+            </section>
           )}
+
+          <section aria-labelledby="events-list-title">
+            <div className="mb-5 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+              <h2 id="events-list-title" className="text-2xl font-bold tracking-[-0.025em] text-text-primary">Eventos</h2>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="inline-flex self-start rounded-xl border border-border bg-surface-sunken p-1" role="group" aria-label="Filtrar eventos">
+                  {FILTERS.map((filter) => (
+                    <button key={filter.id} type="button" onClick={() => setEventFilter(filter.id)} aria-pressed={eventFilter === filter.id} className={`min-h-10 rounded-lg px-3 text-sm font-medium transition-colors ${eventFilter === filter.id ? 'bg-brand-primary/15 text-brand-primary shadow-sm' : 'text-text-secondary hover:text-text-primary'}`}>
+                      {filter.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="w-full sm:w-72"><Input type="search" aria-label="Buscar eventos" placeholder="Buscar eventos..." value={search} onChange={(event) => setSearch(event.target.value)} leftIcon={<Search size={18} aria-hidden="true" />} /></div>
+                <button type="button" onClick={() => setSortOrder((value) => value === 'recent' ? 'upcoming' : 'recent')} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] border border-border bg-surface px-3.5 text-sm font-medium text-text-primary transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary" aria-label="Cambiar orden de eventos">
+                  <ArrowUpDown size={16} aria-hidden="true" />{sortOrder === 'recent' ? 'Más recientes' : 'Más próximos'}<ChevronDown size={15} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            {loading ? <PageLoader text="Cargando eventos..." /> : displayedEvents.length === 0 ? (
+              <EmptyState icon={Calendar} title="No hay eventos para mostrar" message={search ? 'Probá con otra búsqueda.' : 'Creá tu primer evento para empezar a gestionar inscripciones.'} action={<Button variant="primary" leftIcon={<Plus size={16} />} onClick={() => setIsCreateOpen(true)}>Crear evento</Button>} />
+            ) : (
+              <div className="overflow-hidden rounded-xl border border-border bg-surface">
+                <div className="hidden overflow-x-auto md:block">
+                  <table className="w-full min-w-[800px] border-collapse text-left">
+                    <thead className="border-b border-border-subtle bg-white/[0.018] text-xs font-semibold text-text-secondary">
+                      <tr>
+                        <th scope="col" className="px-6 py-4">Evento</th>
+                        <th scope="col" className="px-6 py-4">Fecha</th>
+                        <th scope="col" className="px-6 py-4">Estado</th>
+                        <th scope="col" className="px-6 py-4">Inscripciones</th>
+                        <th scope="col" className="px-6 py-4 text-right">Acción</th>
+                      </tr>
+                    </thead>
+                    <tbody>{displayedEvents.map((event) => <EventRow key={event.id} event={event} user={user} onEdit={setEditingEvent} onManage={(eventId) => navigate(`/event/${eventId}`)} onApprove={handleApproveEvent} />)}</tbody>
+                  </table>
+                </div>
+                <div className="md:hidden">{displayedEvents.map((event) => <EventMobileCard key={event.id} event={event} user={user} onEdit={setEditingEvent} onManage={(eventId) => navigate(`/event/${eventId}`)} onApprove={handleApproveEvent} />)}</div>
+              </div>
+            )}
+          </section>
+
+          {!loading && events.length > 0 && (
+            <button type="button" onClick={() => setIsCreateOpen(true)} className="mt-6 flex w-full items-center justify-between rounded-xl border border-dashed border-border px-5 py-5 text-left transition-colors hover:border-border-strong hover:bg-surface">
+              <span className="flex items-center gap-4"><span className="grid h-10 w-10 place-items-center rounded-full border border-border text-text-primary"><Plus size={20} aria-hidden="true" /></span><span><span className="block text-base font-semibold text-text-primary">¿Vas a crear otro evento?</span><span className="mt-0.5 block text-sm text-text-secondary">Empezá una nueva operación desde acá.</span></span></span>
+              <span className="hidden text-sm font-semibold text-text-primary sm:block">Crear evento</span>
+            </button>
+          )}
+
+          {isCreateOpen && <CreateEventModal open={isCreateOpen} onClose={() => setIsCreateOpen(false)} onCreated={loadData} />}
+          {editingEvent && <EditEventModal open={!!editingEvent} event={editingEvent} onClose={() => setEditingEvent(null)} onSaved={loadData} />}
         </div>
-
-        {isCreateOpen && (
-          <CreateEventModal
-            open={isCreateOpen}
-            onClose={() => setIsCreateOpen(false)}
-            onCreated={refreshEvents}
-          />
-        )}
-
-        {editingEvent && (
-          <EditEventModal
-            open={!!editingEvent}
-            event={editingEvent}
-            onClose={() => setEditingEvent(null)}
-            onSaved={refreshEvents}
-          />
-        )}
       </main>
     </div>
   );

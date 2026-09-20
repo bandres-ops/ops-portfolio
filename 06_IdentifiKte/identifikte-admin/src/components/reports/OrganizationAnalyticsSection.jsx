@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Lock } from 'lucide-react';
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { CalendarDays, Lock, Ticket, UsersRound } from 'lucide-react';
+import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import api from '../../services/api';
 import { FEATURE_CODES, getFeatureLabel } from '../../services/featureEntitlementService';
 import { useOrganizationFeatureEntitlement } from '../../hooks/useOrganizationFeatureEntitlement';
@@ -64,15 +64,20 @@ function AttendanceReport({ data, filters, onFilterChange }) {
   const filteredEvents = data?.events || [];
   const summary = data?.summary || {};
   const attendanceRate = Number(summary.entriesIssued || 0) > 0 ? (Number(summary.checkIns || 0) / Number(summary.entriesIssued || 0)) * 100 : 0;
+  const pendingCheckIns = Math.max(Number(summary.entriesIssued || 0) - Number(summary.checkIns || 0), 0);
+  const chartData = filteredEvents.map((event) => ({ name: event.eventName, attendance: Math.round(Number(event.attendanceRate || 0) * 100) }));
   return <div className="space-y-5">
-    <AttendanceFilters events={data?.events || []} filters={filters} onChange={onFilterChange} />
-    <div className="rounded-xl bg-surface/40 p-5 md:p-6">
-      <div className="grid gap-4 sm:grid-cols-3">
-        {[['Entradas emitidas', formatNumber(summary.entriesIssued)], ['Presentes', formatNumber(summary.checkIns)], ['Tasa de asistencia', `${Math.round(attendanceRate)}%`]].map(([label, value], index) => <div key={label} className={`min-w-0 ${index > 0 ? 'border-l border-border-subtle pl-4 sm:pl-5' : ''}`}><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">{label}</p><p className="mt-2 text-2xl font-bold text-text-primary">{value}</p></div>)}
-      </div>
-      <p className="mt-4 text-xs text-text-muted">{formatNumber(summary.eventCount)} {summary.eventCount === 1 ? 'evento analizado' : 'eventos analizados'}</p>
-    </div>
-    <Panel title="Asistencia por evento" subtitle="Los resultados respetan el evento y el rango de fechas seleccionados.">
+    <div className="rounded-xl border border-border bg-surface p-4 sm:p-5"><AttendanceFilters events={data?.events || []} filters={filters} onChange={onFilterChange} /></div>
+    <section className="grid gap-3 sm:grid-cols-3" aria-label="Indicadores de asistencia">
+      {[[Ticket, 'Entradas emitidas', formatNumber(summary.entriesIssued)], [UsersRound, 'Presentes', formatNumber(summary.checkIns)], [CalendarDays, 'Tasa de asistencia', `${Math.round(attendanceRate)}%`]].map(([Icon, label, value]) => <div key={label} className="flex min-h-28 items-center gap-4 rounded-xl border border-border bg-surface px-5 py-4"><span className="grid h-[52px] w-[52px] place-items-center rounded-xl bg-brand-primary/10 text-brand-primary"><Icon size={24} strokeWidth={1.8} aria-hidden="true" /></span><div><p className="text-sm text-text-secondary">{label}</p><p className="mt-1 text-3xl font-bold tracking-[-0.035em] text-text-primary">{value}</p></div></div>)}
+    </section>
+    <section className="grid gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(300px,0.8fr)]">
+      <Panel title="Asistencia por evento" subtitle="Porcentaje de check-ins sobre las entradas emitidas.">
+        {chartData.length ? <div className="h-64"><ResponsiveContainer width="100%" height="100%"><BarChart data={chartData} margin={{ top: 12, right: 12, left: -16, bottom: 8 }}><CartesianGrid vertical={false} stroke="#25292B" strokeOpacity={0.55} /><XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#929A9D', fontSize: 10 }} interval={0} angle={chartData.length > 3 ? -18 : 0} textAnchor={chartData.length > 3 ? 'end' : 'middle'} height={chartData.length > 3 ? 46 : 28} /><YAxis domain={[0, 100]} tickFormatter={(value) => `${value}%`} axisLine={false} tickLine={false} tick={{ fill: '#929A9D', fontSize: 10 }} /><Tooltip contentStyle={{ background: '#171B1D', border: '1px solid #303638', borderRadius: 8, color: '#F4F6F5' }} formatter={(value) => [`${value}%`, 'Asistencia']} /><Bar dataKey="attendance" fill="#00E887" radius={[5, 5, 0, 0]} maxBarSize={52} /></BarChart></ResponsiveContainer></div> : <EmptyPanel>No hay eventos con datos de asistencia para los filtros seleccionados.</EmptyPanel>}
+      </Panel>
+      <aside className="rounded-xl border border-border bg-surface p-5 md:p-6"><h2 className="text-lg font-semibold text-text-primary">Atención</h2><p className="mt-1 text-sm text-text-secondary">Resumen del período seleccionado.</p><div className="mt-5 space-y-3"><div className="rounded-xl border border-border-subtle bg-background/60 p-4"><p className="text-3xl font-bold text-text-primary">{formatNumber(pendingCheckIns)}</p><p className="mt-1 text-sm text-text-secondary">personas aún no hicieron check-in</p></div><div className="rounded-xl border border-border-subtle bg-background/60 p-4"><p className="text-3xl font-bold text-text-primary">{Math.round(attendanceRate)}%</p><p className="mt-1 text-sm text-text-secondary">asistió a los eventos seleccionados</p></div></div></aside>
+    </section>
+    <Panel title="Detalle de asistencia" subtitle={`${formatNumber(summary.eventCount)} ${summary.eventCount === 1 ? 'evento analizado' : 'eventos analizados'} en el período seleccionado.`}>
       {!filteredEvents.length ? <EmptyPanel>No hay eventos con datos de asistencia para los filtros seleccionados.</EmptyPanel> : <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead className="border-b border-border text-xs uppercase tracking-wide text-text-muted"><tr><th className="pb-3">Evento</th><th className="pb-3 text-right">Emitidas</th><th className="pb-3 text-right">Presentes</th><th className="pb-3 text-right">Asistencia</th></tr></thead><tbody>{filteredEvents.map((event) => <tr key={event.eventId} className="border-b border-border-subtle"><td className="py-3 font-semibold text-text-primary">{event.eventName}</td><td className="py-3 text-right text-text-secondary">{formatNumber(event.entriesIssued)}</td><td className="py-3 text-right text-text-secondary">{formatNumber(event.checkIns)}</td><td className="py-3 text-right font-semibold text-text-primary">{event.attendanceRate == null ? '0%' : `${Math.round(event.attendanceRate * 100)}%`}</td></tr>)}</tbody></table></div>}
     </Panel>
   </div>;

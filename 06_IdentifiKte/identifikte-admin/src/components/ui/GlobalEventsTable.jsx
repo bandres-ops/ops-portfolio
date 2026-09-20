@@ -59,8 +59,8 @@ export function GlobalEventsTable({ events = [], currency = 'ARS' }) {
 
   if (events.length === 0) {
     return (
-      <div className="mb-8 flex flex-col overflow-hidden border-y border-border-subtle">
-        <div className="border-b border-border-subtle py-6">
+      <div className="mb-8 flex flex-col overflow-hidden rounded-xl border border-border bg-surface">
+        <div className="border-b border-border-subtle p-5">
           <h2 className="text-base font-semibold text-text-primary">Rendimiento por evento</h2>
           <p className="text-xs text-text-secondary mt-1">Compará ingresos, inscripciones y cobranzas de todos tus eventos.</p>
         </div>
@@ -70,8 +70,8 @@ export function GlobalEventsTable({ events = [], currency = 'ARS' }) {
   }
 
   return (
-    <div className="mb-8 flex flex-col overflow-hidden border-y border-border-subtle">
-      <div className="flex flex-col justify-between gap-4 border-b border-border-subtle py-6 sm:flex-row sm:items-center">
+    <div className="mb-8 flex flex-col overflow-hidden rounded-xl border border-border bg-surface">
+      <div className="flex flex-col justify-between gap-4 border-b border-border-subtle p-5 sm:flex-row sm:items-center">
         <div>
           <h2 className="text-base font-semibold text-text-primary">Rendimiento por evento</h2>
           <p className="text-xs text-text-secondary mt-1">Compará ingresos, inscripciones y cobranzas de todos tus eventos.</p>
@@ -90,7 +90,7 @@ export function GlobalEventsTable({ events = [], currency = 'ARS' }) {
       </div>
 
       {events.length === 1 && (
-        <div className="flex items-center gap-2 border-b border-brand-primary/20 bg-brand-primary/5 py-3 text-sm font-medium text-brand-primary">
+        <div className="flex items-center gap-2 border-b border-brand-primary/20 bg-brand-primary/5 px-5 py-3 text-sm font-medium text-brand-primary">
           <div className="w-2 h-2 rounded-full bg-brand-primary"></div>
           Actualmente estás viendo datos de 1 único evento en la organización.
         </div>
@@ -177,11 +177,11 @@ export function GlobalEventsTable({ events = [], currency = 'ARS' }) {
                     <td className="px-5 py-4 text-right">
                       <button
                         onClick={() => navigate(`/event/${event.eventId}/reports`)}
-                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-background border border-border text-text-secondary text-xs font-medium hover:text-white hover:bg-surface-elevated hover:border-border-strong transition-all opacity-0 group-hover:opacity-100 focus:opacity-100"
+                        className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-text-primary transition-colors hover:border-border-strong hover:bg-surface-elevated"
                         title="Ir al reporte detallado del evento"
                       >
                         <ExternalLink size={14} />
-                        Detalle
+                        Gestionar
                       </button>
                     </td>
                   </tr>

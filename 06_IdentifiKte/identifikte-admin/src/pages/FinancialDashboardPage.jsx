@@ -6,9 +6,8 @@ import api from '../services/api';
 import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
 import PageErrorBanner from '../components/PageErrorBanner';
-import { DollarSign, Wallet, TrendingUp, Search, CalendarDays, Ticket, ReceiptText, PlusCircle, FileText, FileSpreadsheet, ChevronLeft } from 'lucide-react';
+import { Bell, CalendarDays, CheckCircle2, ChevronDown, DollarSign, Download, PlusCircle, ReceiptText, Search, Ticket, TrendingUp, Wallet } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { PageHeader } from '../components/ui/PageHeader';
 import { PageLoader } from '../components/ui/PageLoader';
 import { EmptyState } from '../components/ui/EmptyState';
 import { StatStrip } from '../components/ui/StatStrip';
@@ -352,7 +351,7 @@ function MonthlyBars({ items, dailyItems = [], addonsTotal = 0, currency = 'ARS'
 
 const reportTabs = [
   { id: 'summary', label: 'Resumen' },
-  { id: 'sales', label: 'Ventas' },
+  { id: 'sales', label: 'Finanzas' },
   { id: 'checkin', label: 'Asistencia' },
   { id: 'operations', label: 'Operación' },
   { id: 'comparison', label: 'Comparativas' },
@@ -415,7 +414,16 @@ function BasicOrganizationReportSection({ tab, report }) {
   if (tab === 'sales') {
     const sources = [['Mercado Pago', report.summary?.providerTicketsSold], ['Transferencia', report.summary?.bankTransferTicketsSold], ['Manual', report.summary?.manualTicketsSold], ['Cortesías', report.summary?.complimentaryTickets]];
     const totalSources = sources.reduce((total, [, value]) => total + Number(value || 0), 0);
-    return <div className="space-y-10"><section className="rounded-xl bg-surface/40 p-5 md:p-7"><MonthlyBars items={report.monthly || []} dailyItems={report.daily || []} currency={report.summary?.currency} title="Evolución de ingresos" subtitle="Recaudación confirmada y pendientes por período." /></section><div className="grid gap-8 lg:grid-cols-[minmax(0,1.45fr)_minmax(280px,0.8fr)]"><section className="rounded-xl bg-surface/40 p-5 md:p-7"><div className="mb-5"><h2 className="text-base font-semibold text-text-primary">Tendencia de ventas e ingresos</h2><p className="mt-1 text-sm text-text-secondary">Compará volumen de entradas e ingresos a lo largo del tiempo.</p></div><OrganizationSalesTrend items={report.monthly || []} currency={report.summary?.currency} /></section><section className="rounded-xl bg-surface/40 p-5 md:p-7"><div className="mb-5"><h2 className="text-base font-semibold text-text-primary">Origen de entradas</h2><p className="mt-1 text-sm text-text-secondary">Distribución de entradas según su origen.</p></div><div className="space-y-4">{sources.map(([label, value]) => { const count = Number(value || 0); const percentage = totalSources > 0 ? Math.round((count / totalSources) * 100) : 0; return <div key={label} className={count ? '' : 'opacity-45'}><div className="mb-1.5 flex items-center justify-between gap-3"><span className="truncate text-sm text-text-secondary">{label}</span><span className="whitespace-nowrap text-xs font-semibold text-text-primary">{formatCount(count)} · {percentage}%</span></div><div className="h-2 overflow-hidden rounded-full bg-background" role="progressbar" aria-label={`${label}: ${percentage}%`} aria-valuenow={percentage} aria-valuemin="0" aria-valuemax="100"><div className="h-full rounded-full bg-brand-primary transition-all" style={{ width: `${percentage}%` }} /></div></div>; })}</div></section></div></div>;
+    const paidEntries = Number(report.summary?.ticketsPaid ?? report.summary?.ticketsSold ?? 0);
+    const pendingEntries = Number(report.summary?.ticketsPending || 0);
+    const collectionRate = paidEntries + pendingEntries > 0 ? Math.round((paidEntries / (paidEntries + pendingEntries)) * 1000) / 10 : 0;
+    const financeCards = [
+      { label: 'Recaudación neta', value: formatMoney(report.summary?.totalIncome, report.summary?.currency), icon: DollarSign },
+      { label: 'Cobros pendientes', value: formatMoney(report.summary?.pendingCollection, report.summary?.currency), icon: Wallet },
+      { label: 'Adicionales cobrados', value: formatMoney(report.addons?.income, report.summary?.currency), icon: PlusCircle },
+      { label: 'Cobranza', value: `${collectionRate.toLocaleString('es-AR')}%`, icon: TrendingUp },
+    ];
+    return <div className="space-y-5"><section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicadores financieros">{financeCards.map(({ label, value, icon: Icon }) => <div key={label} className="flex min-h-28 items-center gap-4 rounded-xl border border-border bg-surface px-5 py-4"><span className="grid h-[52px] w-[52px] place-items-center rounded-xl bg-brand-primary/10 text-brand-primary"><Icon size={24} strokeWidth={1.8} aria-hidden="true" /></span><div><p className="text-sm text-text-secondary">{label}</p><p className="mt-1 text-2xl font-bold tracking-[-0.03em] text-text-primary">{value}</p></div></div>)}</section><section className="rounded-xl border border-border bg-surface p-5 md:p-7"><MonthlyBars items={report.monthly || []} dailyItems={report.daily || []} currency={report.summary?.currency} title="Ingresos y adicionales" subtitle="Recaudación confirmada, cobros pendientes y adicionales por período." /></section><div className="grid gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(280px,0.8fr)]"><section className="rounded-xl border border-border bg-surface p-5 md:p-7"><div className="mb-5"><h2 className="text-base font-semibold text-text-primary">Tendencia de ventas e ingresos</h2><p className="mt-1 text-sm text-text-secondary">Compará volumen de entradas e ingresos a lo largo del tiempo.</p></div><OrganizationSalesTrend items={report.monthly || []} currency={report.summary?.currency} /></section><section className="rounded-xl border border-border bg-surface p-5 md:p-7"><div className="mb-5"><h2 className="text-base font-semibold text-text-primary">Composición de cobros</h2><p className="mt-1 text-sm text-text-secondary">Distribución de entradas según su origen.</p></div><div className="space-y-4">{sources.map(([label, value]) => { const count = Number(value || 0); const percentage = totalSources > 0 ? Math.round((count / totalSources) * 100) : 0; return <div key={label} className={count ? '' : 'opacity-45'}><div className="mb-1.5 flex items-center justify-between gap-3"><span className="truncate text-sm text-text-secondary">{label}</span><span className="whitespace-nowrap text-xs font-semibold text-text-primary">{formatCount(count)} · {percentage}%</span></div><div className="h-2 overflow-hidden rounded-full bg-background" role="progressbar" aria-label={`${label}: ${percentage}%`} aria-valuenow={percentage} aria-valuemin="0" aria-valuemax="100"><div className="h-full rounded-full bg-brand-primary transition-all" style={{ width: `${percentage}%` }} /></div></div>; })}</div></section></div></div>;
   }
 
   return <section className="rounded-xl border border-border bg-surface p-6"><h2 className="mb-1 text-base font-semibold text-text-primary">Asistencia básica</h2><p className="mb-5 text-xs text-text-secondary">Datos agregados disponibles para todos los planes.</p><div className="grid gap-4 sm:grid-cols-3"><div className="rounded-lg bg-background p-4"><p className="text-xs text-text-muted">Presentes</p><p className="mt-1 text-2xl font-bold text-text-primary">{formatCount(report.summary?.checkIns)}</p></div><div className="rounded-lg bg-background p-4"><p className="text-xs text-text-muted">Entradas emitidas</p><p className="mt-1 text-2xl font-bold text-text-primary">{formatCount(report.summary?.ticketsPaid)}</p></div><div className="rounded-lg bg-background p-4"><p className="text-xs text-text-muted">Tasa de asistencia</p><p className="mt-1 text-2xl font-bold text-text-primary">{report.summary?.attendanceRate == null ? '—' : `${Math.round(report.summary.attendanceRate * 100)}%`}</p></div></div></section>;
@@ -441,6 +449,61 @@ function OrganizationPostEventReportSection({ report }) {
   </div>;
 }
 
+function OrganizationSummary({ report, activeEventCount, collectionRate, formatMoney }) {
+  const paidEntries = Number(report?.summary?.ticketsPaid ?? report?.summary?.ticketsSold ?? 0);
+  const pendingCollection = Number(report?.summary?.pendingCollection || 0);
+  const pendingEntries = Number(report?.summary?.ticketsPending || 0);
+  const currency = report?.summary?.currency;
+  const hasPendingCollection = pendingCollection > 0 || pendingEntries > 0;
+
+  const metrics = [
+    { label: 'Recaudación neta', value: formatMoney(report?.summary?.totalIncome, currency), icon: DollarSign },
+    { label: 'Entradas pagadas', value: formatCount(paidEntries), icon: Ticket },
+    { label: 'Cobranza', value: `${collectionRate.toLocaleString('es-AR')}%`, icon: TrendingUp },
+    { label: 'Eventos activos', value: formatCount(activeEventCount), icon: CalendarDays },
+  ];
+
+  return (
+    <div className="space-y-5">
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicadores principales">
+        {metrics.map(({ label, value, icon: Icon }) => (
+          <div key={label} className="flex min-h-28 items-center gap-4 rounded-xl border border-border bg-surface px-5 py-4">
+            <span className="grid h-[52px] w-[52px] place-items-center rounded-xl bg-brand-primary/10 text-brand-primary"><Icon size={25} strokeWidth={1.8} aria-hidden="true" /></span>
+            <div className="min-w-0"><p className="text-sm text-text-secondary">{label}</p><p className="mt-1 text-3xl font-bold tracking-[-0.035em] text-text-primary">{value}</p></div>
+          </div>
+        ))}
+      </section>
+
+      <section className="grid gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(320px,0.95fr)]">
+        <div className="rounded-xl border border-border bg-surface p-4 sm:p-5 md:p-6">
+          <MonthlyBars
+            items={report?.monthly || []}
+            dailyItems={report?.daily || []}
+            addonsTotal={report?.addons?.income || 0}
+            currency={currency}
+            title="Recaudación acumulada"
+            subtitle="Cobros confirmados y adicionales de todos tus eventos."
+          />
+        </div>
+
+        <aside className="rounded-xl border border-border bg-surface p-5 md:p-6" aria-labelledby="organization-attention-title">
+          <div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-lg bg-brand-primary/10 text-brand-primary"><Bell size={21} aria-hidden="true" /></span><div><h2 id="organization-attention-title" className="text-lg font-semibold text-text-primary">Atención</h2><p className="text-sm text-text-secondary">Aspectos importantes para tu organización.</p></div></div>
+          <div className="mt-5 space-y-3">
+            <div className="rounded-xl border border-border-subtle bg-background/60 p-4">
+              <div className="flex gap-3"><span className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full ${hasPendingCollection ? 'bg-warning/10 text-warning' : 'bg-brand-primary/10 text-brand-primary'}`}>{hasPendingCollection ? <Wallet size={18} aria-hidden="true" /> : <CheckCircle2 size={18} aria-hidden="true" />}</span><div><p className="font-semibold text-text-primary">{hasPendingCollection ? 'Hay cobros pendientes' : 'Sin cobros pendientes'}</p><p className="mt-1 text-sm text-text-secondary">{hasPendingCollection ? `${formatCount(pendingEntries)} entradas por ${formatMoney(pendingCollection, currency)} esperan cobro.` : 'Todos los pagos se encuentran al día.'}</p></div></div>
+            </div>
+            <div className="rounded-xl border border-border-subtle bg-background/60 p-4">
+              <div className="flex gap-3"><span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-primary/10 text-brand-primary"><CalendarDays size={18} aria-hidden="true" /></span><div><p className="font-semibold text-text-primary">{formatCount(activeEventCount)} {activeEventCount === 1 ? 'evento activo' : 'eventos activos'}</p><p className="mt-1 text-sm text-text-secondary">Tu organización tiene {formatCount(activeEventCount)} {activeEventCount === 1 ? 'operación en curso' : 'operaciones en curso'}.</p></div></div>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <GlobalEventsTable events={report?.events || []} currency={currency} />
+    </div>
+  );
+}
+
 export default function FinancialDashboardPage() {
   const { eventId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -459,6 +522,7 @@ export default function FinancialDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [exporting, setExporting] = useState('');
+  const [isExportOpen, setIsExportOpen] = useState(false);
   const parentRef = useRef(null);
 
   const rowVirtualizer = useVirtualizer({
@@ -504,13 +568,15 @@ export default function FinancialDashboardPage() {
   const scopeTitle = isEventView ? 'Reportes del evento' : 'Reportes de la organización';
   const scopeSubtitle = isEventView
     ? 'Resumen operativo y financiero exclusivo de este evento'
-    : 'Lectura consolidada de ingresos, cobranzas y entradas a nivel global';
+    : 'Seguimiento financiero y comercial de tus eventos.';
 
-  const topEvent = report?.topEvent || null;
   const categoryCards = useMemo(() => (report?.ticketCategories || []).slice(0, 8), [report]);
   const monthlyCards = report?.monthly || [];
   const activeEventCount = useMemo(() => (report?.events || []).filter((event) => ['active', 'published'].includes(event.eventStatus)).length, [report]);
-  const finishedEventCount = useMemo(() => (report?.events || []).filter((event) => event.eventStatus === 'finished').length, [report]);
+  const totalCollectionBase = Number(report?.summary?.ticketsPaid ?? report?.summary?.ticketsSold ?? 0) + Number(report?.summary?.ticketsPending || 0);
+  const collectionRate = totalCollectionBase > 0
+    ? Math.round((Number(report?.summary?.ticketsPaid ?? report?.summary?.ticketsSold ?? 0) / totalCollectionBase) * 1000) / 10
+    : 0;
 
   const handleExport = async (format) => {
     if (isEventView) return;
@@ -568,45 +634,36 @@ export default function FinancialDashboardPage() {
   return (
     <div className="relative flex h-screen bg-background page-transition-enter overflow-hidden">
       <Sidebar eventId={eventId} className="z-10" />
-      <main className="relative z-10 min-w-0 flex-1 overflow-y-auto p-5 custom-scrollbar md:p-10">
-        
-        {/* ── Header ── */}
-        <PageHeader
-          title={
-            <div className="flex items-center gap-3">
-              <span className="text-white">{scopeTitle}</span>
+      <main className="relative z-10 min-w-0 flex-1 overflow-y-auto p-4 pt-[calc(env(safe-area-inset-top)+4.75rem)] custom-scrollbar sm:p-6 sm:pt-6 md:p-8">
+        <div className="mx-auto max-w-[1360px]">
+          <header className="mb-6 flex flex-col gap-5 border-b border-border-subtle pb-5 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              {!isEventView && <p className="text-sm font-medium text-brand-primary">Organización</p>}
+              <h1 className="mt-1 text-3xl font-bold tracking-[-0.035em] text-text-primary sm:text-4xl">{isEventView ? scopeTitle : 'Reportes'}</h1>
+              <p className="mt-1.5 text-base text-text-secondary">{scopeSubtitle}</p>
             </div>
-          }
-          subtitle={<span className="text-white/70">{scopeSubtitle}</span>}
-          className="mb-7"
-          actions={
-            !isEventView && (
-              <div className="flex items-center gap-1 border-l border-border-subtle pl-3">
-                <Button 
-                  variant="ghost" 
-                  size="compact" 
-                  className="gap-2 rounded-lg px-3 text-text-secondary hover:bg-surface-elevated hover:text-white"
-                  onClick={() => handleExport('csv')} 
+            {!isEventView && (
+              <div className="relative self-end sm:self-auto">
+                <Button
+                  variant="outline"
+                  leftIcon={<Download size={18} aria-hidden="true" />}
+                  rightIcon={<ChevronDown size={16} aria-hidden="true" />}
+                  onClick={() => setIsExportOpen((open) => !open)}
+                  aria-expanded={isExportOpen}
+                  aria-haspopup="menu"
                   disabled={Boolean(exporting)}
                 >
-                  <FileText size={16} className="text-brand-primary" /> 
-                  <span className="font-semibold text-xs tracking-wide">CSV</span>
+                  {exporting ? 'Exportando…' : 'Exportar'}
                 </Button>
-                <div className="h-4 w-px bg-border-subtle"></div>
-                <Button 
-                  variant="ghost" 
-                  size="compact" 
-                  className="gap-2 rounded-lg px-3 text-text-secondary hover:bg-surface-elevated hover:text-white"
-                  onClick={() => handleExport('xlsx')} 
-                  disabled={Boolean(exporting)}
-                >
-                  <FileSpreadsheet size={16} className="text-brand-primary" /> 
-                  <span className="font-semibold text-xs tracking-wide">EXCEL</span>
-                </Button>
+                {isExportOpen && (
+                  <div role="menu" className="absolute right-0 z-dropdown mt-2 w-44 overflow-hidden rounded-xl border border-border bg-surface-elevated p-1 shadow-2xl">
+                    <button type="button" role="menuitem" className="flex min-h-11 w-full items-center rounded-lg px-3 text-left text-sm font-medium text-text-primary transition-colors hover:bg-surface-hover" onClick={() => { setIsExportOpen(false); handleExport('csv'); }}>Descargar CSV</button>
+                    <button type="button" role="menuitem" className="flex min-h-11 w-full items-center rounded-lg px-3 text-left text-sm font-medium text-text-primary transition-colors hover:bg-surface-hover" onClick={() => { setIsExportOpen(false); handleExport('xlsx'); }}>Descargar Excel</button>
+                  </div>
+                )}
               </div>
-            )
-          }
-        />
+            )}
+          </header>
 
         <ReportTabs
             tabs={availableReportTabs}
@@ -666,6 +723,14 @@ export default function FinancialDashboardPage() {
               />}
             </div>
           ) : (
+          !isEventView ? (
+            <OrganizationSummary
+              report={report}
+              activeEventCount={activeEventCount}
+              collectionRate={collectionRate}
+              formatMoney={formatMoney}
+            />
+          ) : (
           <>
             {/* ── Stat Strips ── */}
             <div className="mb-8 space-y-6">
@@ -675,7 +740,6 @@ export default function FinancialDashboardPage() {
                     <h2 id="real-metrics-title" className="text-xs font-bold uppercase tracking-[0.18em] text-text-secondary">REAL</h2>
                     <p className="mt-1 text-xs text-text-muted">Movimientos confirmados en entradas pagadas.</p>
                   </div>
-                  {!isEventView && <span className="text-xs text-text-muted">{activeEventCount} activos · {finishedEventCount} finalizados</span>}
                 </div>
                 <StatStrip compact items={[
                   { label: 'Recaudación confirmada', value: formatMoney(report.summary.totalIncome, report.summary.currency), meta: 'Valor base de entradas pagadas', icon: DollarSign, color: 'success', title: 'Valor base después de descuentos/add-ons y antes de la comisión de IdentifiKTe.' },
@@ -852,15 +916,13 @@ export default function FinancialDashboardPage() {
               </div>
             )}
 
-            {/* ── Global Events Breakdown (Superadmin) ── */}
-            {!isEventView && (
-              <GlobalEventsTable events={report.events} currency={report?.summary?.currency} />
-            )}
           </>
+          )
           )
         ) : (
           <EmptyState icon={TrendingUp} title="No hay datos" message="No se pudo cargar la información." />
         )}
+        </div>
       </main>
     </div>
   );

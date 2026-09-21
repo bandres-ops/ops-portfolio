@@ -2,19 +2,19 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
-import { Search, RefreshCw, ShieldAlert, History, SlidersHorizontal, ChevronRight } from 'lucide-react';
+import { CalendarDays, ChevronRight, CreditCard, Filter, Grid2X2, RefreshCw, Search, Settings2, ShieldAlert, ShieldCheck, UsersRound } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import PageErrorBanner from '../components/PageErrorBanner';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
-import { Badge } from '../components/ui/Badge';
 import { EmptyState } from '../components/ui/EmptyState';
 import { FilterDrawer, FilterChip } from '../components/ui/FilterDrawer';
 import { Dialog } from '../components/ui/Dialog';
 import { PageHeader } from '../components/ui/PageHeader';
 import { TableSkeleton } from '../components/ui/Skeleton';
+import { ReportSelect } from '../components/ui/ReportSelect';
 import { AuditDetailDrawer } from '../components/audit/AuditDetailDrawer';
-import { ACTION_LABELS, ENTITY_LABELS, getActionLabel, getEntityLabel, getBadgeVariant, getActionIcon, detailsSummary } from '../components/audit/auditConstants';
+import { ACTION_LABELS, getActionLabel, getEntityLabel, getBadgeVariant, getActionIcon, detailsSummary } from '../components/audit/auditConstants';
 
 const ACTION_OPTIONS = [
   { value: '', label: 'Todas las acciones' },
@@ -34,14 +34,35 @@ const ROLE_OPTIONS = [
   { value: 'staff', label: 'Staff' },
 ];
 
-const formatDateTime = (value) => {
+const todayISO = () => new Date().toISOString().slice(0, 10);
+
+const formatRelativeTime = (value) => {
   if (!value) return '—';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('es-AR', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(date);
+  const diffMinutes = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 60000));
+  if (diffMinutes < 1) return 'Ahora';
+  if (diffMinutes < 60) return `Hace ${diffMinutes} min`;
+  const hours = Math.round(diffMinutes / 60);
+  if (hours < 24) return `Hace ${hours} h`;
+  const days = Math.round(hours / 24);
+  return days === 1 ? 'Hace 1 día' : `Hace ${days} días`;
+};
+
+const getActivityCategory = (log) => {
+  const action = String(log.action || '').toLowerCase();
+  const entity = String(log.entity || '').toLowerCase();
+  if (action.includes('login') || action.includes('password') || action.includes('medical') || entity === 'auth') return 'access';
+  if (action.includes('paid') || action.includes('payment') || action.includes('refund') || action.includes('chargeback')) return 'payments';
+  if (action.includes('staff') || entity === 'staff') return 'team';
+  if (action.includes('event') || action.includes('route') || entity === 'event' || entity === 'organization') return 'settings';
+  return 'all';
+};
+
+const getActivitySentence = (log) => {
+  const actor = log.user_name || 'El sistema';
+  const label = getActionLabel(log.action);
+  if (String(log.action || '').toLowerCase() === 'checkin_qr') return `${actor} registró un check-in`;
+  if (String(log.action || '').toLowerCase() === 'mark_paid') return `${actor} aprobó un pago`;
+  return `${actor} realizó: ${label}`;
 };
 
 
@@ -57,13 +78,15 @@ export default function EventAuditLogsPage() {
   const [pagination, setPagination] = useState({ page: 1, limit: 50, total: 0, totalPages: 0 });
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
   const [selectedLog, setSelectedLog] = useState(null);
+  const [activityCategory, setActivityCategory] = useState('all');
+  const [datePreset, setDatePreset] = useState('today');
   
   const [filters, setFilters] = useState({
     search: '',
     action: '',
     role: '',
-    fromDate: '',
-    toDate: '',
+    fromDate: todayISO(),
+    toDate: todayISO(),
   });
 
   const toDateStart = (d) => d ? `${d}T00:00:00.000Z` : undefined;
@@ -81,10 +104,33 @@ export default function EventAuditLogsPage() {
 
   const resetFilters = () => {
     setFilters({ search: '', action: '', role: '', fromDate: '', toDate: '' });
+    setDatePreset('all');
     setPage(1);
   };
 
-  const hasActiveFilters = Object.values(filters).some(Boolean);
+  const hasActiveFilters = Boolean(filters.search || filters.action || filters.role || datePreset === 'all' && (filters.fromDate || filters.toDate));
+  const visibleLogs = useMemo(() => (
+    activityCategory === 'all'
+      ? logs
+      : activityCategory === 'important'
+        ? logs.filter((log) => ['payments', 'access', 'settings'].includes(getActivityCategory(log)))
+      : logs.filter((log) => getActivityCategory(log) === activityCategory)
+  ), [activityCategory, logs]);
+
+  const applyDatePreset = (preset) => {
+    setDatePreset(preset);
+    if (preset === 'all') {
+      setFilters((current) => ({ ...current, fromDate: '', toDate: '' }));
+    } else {
+      const date = new Date();
+      if (preset === 'week') date.setDate(date.getDate() - 6);
+      if (preset === 'month') date.setDate(date.getDate() - 29);
+      const fromDate = date.toISOString().slice(0, 10);
+      const toDate = todayISO();
+      setFilters((current) => ({ ...current, fromDate, toDate }));
+    }
+    setPage(1);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -116,46 +162,108 @@ export default function EventAuditLogsPage() {
 
         {/* Header */}
         <PageHeader
-          title="Auditoría del Evento"
-          subtitle="Historial de acciones de tu equipo en este evento. Cada escaneo, pago, y modificación queda registrado con usuario, rol e IP."
+          badge="Trazabilidad"
+          title="Actividad del evento"
+          subtitle="Revisá las acciones relevantes de tu equipo y del sistema."
           actions={
-            <Button 
-              variant="outline" 
-              className="border-border bg-background hover:bg-surface-hover text-text-primary transition-all shadow-sm rounded-lg"
+            <Button
+              variant="outline"
+              className="min-h-11 border-border bg-surface px-5 text-text-primary hover:bg-surface-hover"
               onClick={() => setRefreshKey((v) => v + 1)} 
               disabled={loading}
             >
-              <RefreshCw size={15} className={loading ? 'animate-spin' : 'text-text-secondary'} />
-              <span className="font-semibold text-[13px]">Actualizar</span>
+              <RefreshCw size={18} className={loading ? 'animate-spin' : 'text-text-secondary'} aria-hidden="true" />
+              <span>Actualizar</span>
             </Button>
           }
         />
 
         {error && <PageErrorBanner message={error} className="mb-8" />}
 
-        {/* Toolbar & Filters */}
-        <div className="bg-surface border border-border rounded-xl overflow-hidden mb-8">
-          <div className="p-4 border-b border-border-subtle flex flex-col md:flex-row md:items-center gap-4 justify-between bg-surface-elevated">
-            <div className="w-full md:w-80">
+        <section className="mb-5 rounded-xl border border-border bg-surface p-3 md:p-4">
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
+            <div className="w-full xl:max-w-[26rem]">
               <Input
                 type="text"
-                placeholder="Buscar por usuario o acción..."
+                placeholder="Buscar persona, acción o registro..."
                 value={filters.search}
                 onChange={(e) => { setFilters(f => ({ ...f, search: e.target.value })); setPage(1); }}
-                leftIcon={<Search size={16} />}
+                leftIcon={<Search size={18} />}
               />
             </div>
-            <div className="flex items-center gap-2 w-full md:w-auto">
-              <Button 
-                variant="outline" 
-                className="shrink-0 w-full md:w-auto"
-                leftIcon={<SlidersHorizontal size={16} />}
-                onClick={() => setIsFilterDrawerOpen(true)}
+            <Button
+              variant="outline"
+              className="min-h-11 shrink-0 justify-center px-4"
+              leftIcon={<Filter size={18} />}
+              onClick={() => setIsFilterDrawerOpen(true)}
+            >
+              Filtros
+              {(filters.action || filters.role || filters.fromDate || filters.toDate) ? ' ·' : ''}
+            </Button>
+            <ReportSelect
+              className="w-full sm:w-56"
+              label="Período de actividad"
+              icon={CalendarDays}
+              value={datePreset}
+              onChange={applyDatePreset}
+              options={[
+                { value: 'today', label: 'Hoy' },
+                { value: 'week', label: 'Últimos 7 días' },
+                { value: 'month', label: 'Últimos 30 días' },
+                { value: 'all', label: 'Todo el historial' },
+              ]}
+            />
+            <div className="flex min-h-11 w-full rounded-xl border border-border bg-background p-1 xl:ml-auto xl:w-auto">
+              <button
+                type="button"
+                onClick={() => setActivityCategory('all')}
+                aria-pressed={activityCategory === 'all'}
+                className={`min-h-9 flex-1 rounded-lg px-4 text-sm font-semibold transition-colors ${activityCategory === 'all' ? 'bg-brand-primary text-background' : 'text-text-secondary hover:text-text-primary'}`}
               >
-                Filtros avanzados {(filters.action || filters.role || filters.fromDate || filters.toDate) ? ' (Activos)' : ''}
-              </Button>
+                Todas
+              </button>
+              <button
+                type="button"
+                onClick={() => setActivityCategory('important')}
+                aria-pressed={activityCategory === 'important'}
+                className={`min-h-9 flex-1 rounded-lg px-4 text-sm font-semibold transition-colors ${activityCategory === 'important' ? 'bg-brand-primary text-background' : 'text-text-secondary hover:text-text-primary'}`}
+              >
+                Importantes
+              </button>
             </div>
           </div>
+        </section>
+
+        <div className="mb-4 flex flex-col gap-3">
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Categorías de actividad">
+            {[
+              { id: 'all', label: 'Todo', icon: Grid2X2 },
+              { id: 'access', label: 'Accesos', icon: ShieldCheck },
+              { id: 'payments', label: 'Cobros', icon: CreditCard },
+              { id: 'settings', label: 'Configuración', icon: Settings2 },
+              { id: 'team', label: 'Equipo', icon: UsersRound },
+            ].map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={activityCategory === id}
+                onClick={() => setActivityCategory(id)}
+                className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition-colors ${activityCategory === id ? 'border-brand-primary bg-brand-primary/10 text-brand-primary' : 'border-border bg-surface text-text-secondary hover:border-border-strong hover:text-text-primary'}`}
+              >
+                <Icon size={18} aria-hidden="true" />
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="text-sm text-text-secondary">
+            {pagination.total.toLocaleString('es-AR')} acciones registradas
+            <span className="px-2 text-text-muted" aria-hidden="true">·</span>
+            Última actualización: {loading ? 'actualizando…' : 'recién'}
+          </p>
+        </div>
+
+        <div className="mb-8 overflow-hidden rounded-xl border border-border bg-surface">
 
           {/* Active Filters Bar */}
           {hasActiveFilters && (
@@ -178,7 +286,7 @@ export default function EventAuditLogsPage() {
               <div className="p-6">
                 <TableSkeleton rows={8} columns={5} />
               </div>
-            ) : !loading && logs.length === 0 ? (
+            ) : !loading && visibleLogs.length === 0 ? (
               <EmptyState
                 icon={ShieldAlert}
                 title="Sin resultados"
@@ -186,59 +294,35 @@ export default function EventAuditLogsPage() {
                 compact={false}
               />
             ) : (
-              <div className="overflow-x-auto w-full custom-scrollbar" style={{ maxHeight: 'calc(100vh - 350px)' }}>
-                <table className="w-full text-sm text-left border-collapse">
-                  <thead className="sticky top-0 bg-surface shadow-sm z-10">
-                    <tr>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap">Fecha</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap">Usuario</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap">Acción</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden md:table-cell">Entidad</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden lg:table-cell">Detalles Rápidos</th>
-                      <th className="px-5 py-3 border-b border-border"></th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border-subtle">
-                    {logs.map((log) => (
-                      <tr 
-                        key={log.id} 
-                        className="group hover:bg-surface-hover transition-colors duration-150 cursor-pointer"
-                        onClick={() => setSelectedLog(log)}
-                      >
-                        <td className="px-5 py-4 whitespace-nowrap">
-                          <div className="font-mono text-xs text-text-secondary">{formatDateTime(log.timestamp)}</div>
-                        </td>
-                        <td className="px-5 py-4">
-                          <div className="font-semibold text-text-primary mb-0.5">{log.user_name || 'Usuario eliminado'}</div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs text-text-secondary">{log.user_email || log.user_id}</span>
-                            {log.role && (
-                              <span className="text-[10px] uppercase font-bold text-text-muted bg-input-background px-1.5 py-0.5 rounded">{log.role}</span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-5 py-4 whitespace-nowrap">
-                          <Badge variant={getBadgeVariant(log.action)} className="flex items-center gap-1.5 w-max">
-                            {(() => {
-                              const Icon = getActionIcon(log.action);
-                              return <Icon size={12} />;
-                            })()}
-                            {getActionLabel(log.action)}
-                          </Badge>
-                        </td>
-                        <td className="px-5 py-4 font-medium text-text-secondary hidden md:table-cell">
-                          {ENTITY_LABELS[log.entity] || log.entity}
-                        </td>
-                        <td className="px-5 py-4 text-xs text-text-muted hidden lg:table-cell max-w-[200px] truncate">
-                          {detailsSummary(log.details)}
-                        </td>
-                        <td className="px-5 py-4 text-right text-text-muted group-hover:text-text-primary transition-colors">
-                          <ChevronRight size={18} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="divide-y divide-border-subtle">
+                {visibleLogs.map((log) => {
+                  const Icon = getActionIcon(log.action);
+                  const actor = log.user_name || 'Sistema';
+                  const detail = detailsSummary(log.details);
+                  return (
+                    <button
+                      key={log.id}
+                      type="button"
+                      onClick={() => setSelectedLog(log)}
+                      className="group grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 text-left transition-colors hover:bg-surface-hover sm:grid-cols-[auto_minmax(12rem,1.35fr)_minmax(10rem,0.8fr)_minmax(7rem,0.55fr)_minmax(12rem,1fr)_auto] sm:gap-4 sm:px-5"
+                    >
+                      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${getBadgeVariant(log.action) === 'warning' ? 'bg-warning/15 text-warning' : getBadgeVariant(log.action) === 'success' ? 'bg-brand-primary/15 text-brand-primary' : 'bg-info/15 text-info'}`}>
+                        <Icon size={19} aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold text-text-primary">{getActivitySentence(log)}</span>
+                        <span className="mt-1 block text-xs text-text-secondary sm:hidden">{formatRelativeTime(log.timestamp)} · {detail}</span>
+                      </span>
+                      <span className="hidden min-w-0 items-center gap-2 sm:flex">
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-input-background text-xs font-bold text-text-secondary">{actor.slice(0, 2).toUpperCase()}</span>
+                        <span className="min-w-0"><span className="block truncate text-sm font-medium text-text-primary">{actor}</span><span className="block truncate text-xs text-text-secondary">{log.role || 'Sistema'}</span></span>
+                      </span>
+                      <span className="hidden text-sm text-text-secondary sm:block">{formatRelativeTime(log.timestamp)}</span>
+                      <span className="hidden min-w-0 border-l border-border-subtle pl-4 text-sm text-text-secondary sm:block"><span className="block truncate">{detail === '—' ? getEntityLabel(log.entity) : detail}</span></span>
+                      <ChevronRight size={19} className="text-text-muted transition-colors group-hover:text-text-primary" aria-hidden="true" />
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>

@@ -36,13 +36,14 @@ const flagLabels = [
 const formatDate = (value) => value ? new Date(value).toLocaleString('es-AR') : 'Registrado';
 const toSnakeCase = (value) => value.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 
-export default function EmergencyControlsSection({ eventId, scope = 'event', title, description }) {
+export default function EmergencyControlsSection({ eventId, scope = 'event', title, description, collapsed = false }) {
   const config = scopeConfig[scope] || scopeConfig.event;
   const [state, setState] = useState(null);
   const [flags, setFlags] = useState(initialFlags);
   const [reason, setReason] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [expanded, setExpanded] = useState(!collapsed);
 
   const load = useCallback(async () => {
     try {
@@ -94,17 +95,18 @@ export default function EmergencyControlsSection({ eventId, scope = 'event', tit
     }
   };
 
-  return <section className="mt-8 overflow-hidden rounded-2xl border border-semantic-warning/20 bg-surface/35 shadow-sm" aria-labelledby={`emergency-controls-${scope}`}>
-    <div className="flex items-start gap-4 border-b border-border-subtle/70 px-5 py-5 md:px-6">
+  return <section className="mt-8 overflow-hidden rounded-xl border border-semantic-warning/50 bg-semantic-warning/[0.035] shadow-sm" aria-labelledby={`emergency-controls-${scope}`}>
+    <div className={`flex gap-4 px-5 py-5 md:px-6 ${expanded ? 'items-start border-b border-border-subtle/70' : 'items-center'}`}>
       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-semantic-warning/10 text-warning"><AlertTriangle size={19} /></div>
-      <div className="min-w-0"><h2 id={`emergency-controls-${scope}`} className="text-base font-semibold text-text-primary">{title || `Controles de emergencia · ${config.label}`}</h2><p className="mt-1 max-w-2xl text-sm leading-6 text-text-secondary">{description || 'Pausá acciones concretas de la operación cuando sea necesario.'}</p></div>
+      <div className="min-w-0 flex-1"><h2 id={`emergency-controls-${scope}`} className="text-base font-semibold text-text-primary">{title || `Controles de emergencia · ${config.label}`}</h2><p className="mt-1 max-w-2xl text-sm leading-6 text-text-secondary">{description || 'Pausá acciones concretas de la operación cuando sea necesario.'}</p></div>
+      {collapsed && !expanded && <Button variant="secondary" onClick={() => setExpanded(true)}>Abrir controles</Button>}
     </div>
 
-    <div className="px-5 py-5 md:px-6 md:py-6">
+    {expanded && <div className="px-5 py-5 md:px-6 md:py-6">
     {effectiveControls.length > 0 && <div className="space-y-3">{effectiveControls.map((control) => <div key={control.id} className={`rounded-xl border p-4 text-sm ${control.scope === scope && control.active ? 'border-semantic-warning/30 bg-semantic-warning/10' : 'border-border-subtle bg-background/60'}`}><div className="flex flex-wrap items-center justify-between gap-3"><p className="font-semibold text-text-primary">{control.active ? 'Control activo' : 'Control finalizado'} · {control.scope}</p>{control.active && control.scope === scope && <Button variant="secondary" onClick={revoke} isLoading={loading}>Revertir</Button>}</div><p className="mt-1 text-text-secondary">{control.reason}</p><p className="mt-2 text-xs text-text-muted">Activado por {control.activated_by || 'usuario autorizado'} · {formatDate(control.activated_at)}{control.deactivated_at ? ` · Revertido ${formatDate(control.deactivated_at)}` : ''}</p><p className="mt-2 text-xs text-text-muted">{flagLabels.filter(([key]) => control[toSnakeCase(key)]).map(([, label]) => label).join(' · ') || 'Sin acciones registradas'}</p></div>)}</div>}
 
     {!active && <form onSubmit={submit} className="space-y-5"><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-text-muted">Acciones a pausar</p><div className="mt-3 grid gap-2 sm:grid-cols-2">{flagLabels.map(([key, label]) => <label key={key} className="flex min-h-11 items-center gap-3 rounded-xl border border-border-subtle bg-background/50 px-3.5 py-2.5 text-sm text-text-secondary transition-colors hover:border-semantic-warning/30 hover:text-text-primary"><input type="checkbox" checked={flags[key]} onChange={(event) => setFlags((current) => ({ ...current, [key]: event.target.checked }))} />{label}</label>)}</div></div><div><label htmlFor={`emergency-reason-${scope}`} className="mb-2 block text-xs font-bold uppercase tracking-wider text-text-muted">Motivo</label><textarea id={`emergency-reason-${scope}`} required minLength={5} maxLength={1000} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Motivo obligatorio" className="min-h-24 w-full resize-y rounded-xl border border-border-subtle bg-input-background p-3.5 text-sm text-text-primary outline-none transition-colors focus:border-brand-primary" /></div>{error && <p role="alert" className="text-sm text-danger">{error}</p>}<div className="flex justify-end"><Button type="submit" variant="secondary" isLoading={loading}>Activar control</Button></div></form>}
     {active && error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
-    </div>
+    </div>}
   </section>;
 }

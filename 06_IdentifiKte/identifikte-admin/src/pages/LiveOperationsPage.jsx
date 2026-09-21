@@ -310,7 +310,21 @@ export default function LiveOperationsPage() {
 
   useEffect(() => { void loadOverview(); }, [loadOverview]);
   useEffect(() => { if (needsIncidents) void loadIncidents(); }, [loadIncidents, needsIncidents]);
-  const loadRoutes = useCallback(async () => { try { const [routeResponse, checkpointResponse] = await Promise.all([api.get(`/api/events/${eventId}/operations/routes`), api.get(`/api/events/${eventId}/settings/checkpoints`)]); setRoutes(routeResponse.data.data?.items || []); setRouteCheckpoints(checkpointResponse.data.data?.checkpoints || []); } catch (requestError) { setRouteError(requestError.response?.data?.error?.message || 'No pudimos cargar las rutas.'); } }, [eventId]);
+  const loadRoutes = useCallback(async () => {
+    const [routesResult, checkpointsResult] = await Promise.allSettled([
+      api.get(`/api/events/${eventId}/operations/routes`),
+      api.get(`/api/events/${eventId}/settings/checkpoints`),
+    ]);
+    if (routesResult.status === 'fulfilled') {
+      setRoutes(routesResult.value.data.data?.items || []);
+      setRouteError('');
+    } else {
+      setRoutes([]);
+      setRouteError(routesResult.reason?.response?.data?.error?.message || 'No pudimos cargar las rutas.');
+    }
+    if (checkpointsResult.status === 'fulfilled') setRouteCheckpoints(checkpointsResult.value.data.data?.checkpoints || []);
+    else setRouteCheckpoints([]);
+  }, [eventId]);
   useEffect(() => { if (needsRoutes) void loadRoutes(); }, [loadRoutes, needsRoutes]);
 
   useEffect(() => {
@@ -464,7 +478,7 @@ export default function LiveOperationsPage() {
     if (activeView === 'staff') return <OperationsStaffView eventId={eventId} refreshKey={staffRefreshKey} routes={routes} />;
     if (activeView === 'incidents') return <IncidentPanel incidents={incidents} summary={incidentSummary} filters={incidentFilters} onFiltersChange={(change) => setIncidentFilters((current) => ({ ...current, ...change }))} onCreate={openIncidentCreator} onOpen={openIncidentDetail} loading={incidentsLoading} />;
     if (activeView === 'alerts') return <AlertCenter eventId={eventId} summary={alerts} refreshKey={alertRefreshKey} onOpenEntity={(alert) => { if (alert.entityRef?.type === 'incident') openIncidentDetail({ id: alert.entityRef.id }); else if (alert.entityRef?.type === 'vehicle') navigate(alert.vehicleDeviation?.routeId ? `${basePath}/map?focusType=vehicle&focusId=${alert.entityRef.id}&showRoute=${alert.vehicleDeviation.routeId}` : `${basePath}/vehicles?focusId=${alert.entityRef.id}`); }} />;
-    if (activeView === 'routes') return <FeatureGate eventId={eventId} feature={FEATURE_CODES.VEHICLE_TRACKING} title="Logística operacional" description="La gestión de rutas, checkpoints y vehículos operativos está disponible con Enterprise." icon={Truck}><RoutePanel eventId={eventId} routes={routes} checkpoints={routeCheckpoints} onCreate={() => { setRouteError(''); setRouteEditor(null); setRouteCreatorOpen(true); }} onEdit={(route) => { setRouteError(''); setRouteEditor(route); setRouteCreatorOpen(true); }} onCreateCheckpoint={() => navigate(`${basePath}/map?action=create-checkpoint`)} onSelect={(route) => navigate(`${basePath}/map?route=${route.id}`)} onCommand={commandRoute} onAssignmentsChanged={loadRoutes} /></FeatureGate>;
+    if (activeView === 'routes') return <FeatureGate eventId={eventId} feature={FEATURE_CODES.VEHICLE_TRACKING} title="Logística operacional" description="La gestión de rutas, checkpoints y vehículos operativos está disponible con Enterprise." icon={Truck} inline><RoutePanel eventId={eventId} routes={routes} checkpoints={routeCheckpoints} onCreate={() => { setRouteError(''); setRouteEditor(null); setRouteCreatorOpen(true); }} onEdit={(route) => { setRouteError(''); setRouteEditor(route); setRouteCreatorOpen(true); }} onCreateCheckpoint={() => navigate(`${basePath}/map?action=create-checkpoint`)} onSelect={(route) => navigate(`${basePath}/map?route=${route.id}`)} onCommand={commandRoute} onAssignmentsChanged={loadRoutes} /></FeatureGate>;
     if (activeView === 'vehicles') return renderVehicleView();
     return <OperationalTimeline eventId={eventId} refreshKey={timelineRefreshKey} onItemClick={(item) => item.subject?.type === 'incident' && openIncidentDetail({ id: item.subject.id })} />;
   };

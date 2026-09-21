@@ -5,7 +5,7 @@ import api from '../services/api';
 import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
-import { AlertCircle, Camera, CheckCircle, ChevronRight, CircleAlert, CreditCard, Download, Ellipsis, FileSpreadsheet, FileText, Globe2, Mail, QrCode, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Ticket, Undo2, Upload, UserPlus, Users, XCircle } from 'lucide-react';
+import { AlertCircle, Camera, CheckCircle, ChevronLeft, ChevronRight, CircleAlert, CreditCard, Download, Ellipsis, Eye, FileSpreadsheet, FileText, Globe2, Mail, QrCode, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Ticket, Undo2, Upload, UserPlus, Users, XCircle } from 'lucide-react';
 import ConfirmDialog from '../components/staff/ConfirmDialog';
 import { hasPermission } from '../utils/access';
 import { Button } from '../components/ui/Button';
@@ -120,7 +120,6 @@ export default function EventDashboardPage() {
   const canManageForm = hasPermission(user?.permissions, 'event.form.manage');
   const canCreateManualRegistration = hasPermission(user?.permissions, 'registrations.manual_create');
   const { status: exportsEntitlementStatus, allowed: canAdvancedExports } = useFeatureEntitlement(eventId, 'ADVANCED_EXPORTS');
-  const showActions = canUpdateRegistrations || canCancelRegistrations;
   
   // Extract filterable addon fields (select/radio with options, checkbox with price/limit)
   const addonFilterOptions = useMemo(() => {

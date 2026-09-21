@@ -3,7 +3,6 @@ import { EventEmitter } from 'node:events';
 
 const db = require('../../src/config/database');
 const { tenantStore } = require('../../src/middleware/tenantContext');
-const { auditAction } = require('../../src/middleware/audit');
 const { rejectRegistration, getEventStats, toRegistrationHistoryEvent } = require('../../src/controllers/adminController');
 
 describe('registration history DTO', () => {
@@ -43,13 +42,16 @@ describe('reject registration audit flow', () => {
       payment_status: 'failed',
     };
     const contexts = [];
-    vi.spyOn(db, 'query').mockImplementation(async (sql) => {
-      contexts.push(tenantStore.getStore());
-      if (String(sql).includes('UPDATE registrations')) {
-        return { rows: [registration], rowCount: 1 };
-      }
-      return { rows: [], rowCount: 1 };
-    });
+    const client = {
+      query: vi.fn(async (sql) => {
+        contexts.push(tenantStore.getStore());
+        if (String(sql).includes('UPDATE registrations')) {
+          return { rows: [registration], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 1 };
+      }),
+    };
+    vi.spyOn(db, 'withTransaction').mockImplementation(async (callback) => callback(client));
 
     const req = {
       params: { eventId: 'event-a', id: 'registration-a', regId: 'registration-a' },
@@ -58,26 +60,15 @@ describe('reject registration audit flow', () => {
     };
     const res = new TestResponse();
     const next = vi.fn();
-    let controllerPromise;
-
     await tenantStore.run({ organizationId: 'org-a', scope: 'tenant' }, async () => {
-      auditAction({
-        action: 'reject_registration',
-        entity: 'registration',
-        getEntityId: (request) => request.params.id,
-        getEventId: (request) => request.params.eventId,
-      })(req, res, () => {
-        controllerPromise = rejectRegistration(req, res, next);
-      });
-
-      await controllerPromise;
-      await new Promise((resolve) => setImmediate(resolve));
+      await rejectRegistration(req, res, next);
     });
 
     expect(next).not.toHaveBeenCalled();
     expect(res.body).toEqual({ success: true, data: registration });
-    expect(db.query).toHaveBeenCalledTimes(2);
-    expect(db.query.mock.calls[1][1].slice(0, 8)).toEqual([
+    expect(db.withTransaction).toHaveBeenCalledTimes(1);
+    expect(client.query).toHaveBeenCalledTimes(2);
+    expect(client.query.mock.calls[1][1].slice(0, 8)).toEqual([
       'actor-a',
       'admin',
       'reject_registration',
@@ -87,10 +78,9 @@ describe('reject registration audit flow', () => {
       null,
       null,
     ]);
-    expect(JSON.parse(db.query.mock.calls[1][1][8])).toEqual({
+    expect(JSON.parse(client.query.mock.calls[1][1][8])).toEqual({
       status: 'rejected',
-      duration_ms: expect.any(Number),
-      status_code: 200,
+      reason: 'operator note is not copied to audit metadata',
     });
     expect(contexts.every((context) => context?.organizationId === 'org-a')).toBe(true);
   });

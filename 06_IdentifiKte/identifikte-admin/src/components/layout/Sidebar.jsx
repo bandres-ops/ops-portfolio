@@ -58,7 +58,7 @@ const eventNavTemplate = [
     to: (eventId) => `/event/${eventId}/audit`,
     label: 'Auditoría',
     icon: History,
-    show: (user) => ['owner', 'superadmin'].includes(user?.accessScope) && canUseEventSection(user, 'audit.read'),
+    show: (user) => canUseEventSection(user, 'audit.read'),
   },
   {
     to: (eventId) => `/event/${eventId}`,

@@ -328,7 +328,7 @@ function AppRoutes() {
         <Route
           path="/event/:eventId/audit"
           element={(
-            <ProtectedRoute scope={['owner', 'superadmin']} permissions={['audit.read']}>
+            <ProtectedRoute permissions={['audit.read']}>
               <EventAuditLogsPage />
             </ProtectedRoute>
           )}

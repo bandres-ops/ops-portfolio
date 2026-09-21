@@ -55,9 +55,9 @@ function EventStatus({ status, onChange, disabled = false }) {
       label="Cambiar estado del evento"
       value={status}
       onChange={onChange}
-      options={Object.entries(STATUS_META).map(([value, item]) => ({ value, label: item.label }))}
-        className="min-w-32"
-        disabled={disabled}
+      options={Object.entries(STATUS_META).map(([value, item]) => ({ value, label: item.label, dotClassName: item.dot }))}
+      className="min-w-36"
+      disabled={disabled}
     />;
   }
   return (

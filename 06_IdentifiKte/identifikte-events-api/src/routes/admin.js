@@ -225,12 +225,6 @@ router.patch(
 router.patch(
   '/:eventId/registrations/:regId/reject',
   requirePermission(PERMISSIONS.REGISTRATIONS_UPDATE),
-  auditAction({
-    action: 'reject_registration',
-    entity: 'registration',
-    getEntityId: (req) => req.params.regId,
-    getEventId: (req) => req.params.eventId,
-  }),
   rejectRegistration
 );
 

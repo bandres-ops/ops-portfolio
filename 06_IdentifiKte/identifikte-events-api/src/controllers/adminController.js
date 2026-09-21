@@ -29,6 +29,11 @@ const { createManualRegistration } = require('../services/manualRegistrationServ
 const { assertManualOperationsAllowed } = require('../services/emergencyControlService');
 const { getEventAdvancedAnalytics } = require('../services/advancedAnalyticsService');
 const { getRegistrationTransfers } = require('../services/ticketTransferHistoryService');
+const {
+  recordAuditLog,
+  getRequestIp,
+  getRequestUserAgent,
+} = require('../services/auditLogger');
 const mercadoPagoService = require('../services/mercadoPagoService');
 const { observeCapacityThresholds } = require('../services/automationTriggerService');
 const {
@@ -1165,7 +1170,7 @@ const REGISTRATION_HISTORY_ACTION_LABELS = Object.freeze({
   mark_paid: 'Pago aprobado',
   checkin_qr: 'Check-in',
   refund_registration: 'Reembolso solicitado',
-  reject_registration: 'Inscripción rechazada',
+  reject_registration: 'Entrada rechazada',
   update_registration_email: 'Datos de contacto actualizados',
 });
 
@@ -1189,8 +1194,8 @@ const getRegistrationHistory = async (req, res, next) => {
   try {
     const { eventId, regId } = req.params;
     const registration = await db.query(
-      `SELECT id
-       FROM registrations_base
+      `SELECT id, payment_status, notes, updated_at
+       FROM registrations
        WHERE id = $1 AND event_id = $2
        LIMIT 1`,
       [regId, eventId]
@@ -1220,6 +1225,25 @@ const getRegistrationHistory = async (req, res, next) => {
     const auditEvents = auditOutcome.status === 'fulfilled'
       ? auditOutcome.value.rows.map(toRegistrationHistoryEvent)
       : [];
+    const currentRegistration = registration.rows[0];
+    const savedRejectionReason = typeof currentRegistration.notes === 'string'
+      ? currentRegistration.notes.trim()
+      : '';
+    // Rejections made before audit tracking was made synchronous still need a
+    // clear, useful record in the registration timeline. Limit this fallback
+    // to records with an explicit rejection reason so provider payment errors
+    // are never presented as an administrative rejection.
+    const rejectionFallback = currentRegistration.payment_status === 'failed'
+      && savedRejectionReason
+      && !auditEvents.some((event) => event.type === 'reject_registration')
+      ? [{
+        id: `rejection-${currentRegistration.id}`,
+        type: 'reject_registration',
+        label: REGISTRATION_HISTORY_ACTION_LABELS.reject_registration,
+        timestamp: currentRegistration.updated_at,
+        details: { reason: savedRejectionReason },
+      }]
+      : [];
     const transferHistory = transferOutcome.status === 'fulfilled' ? transferOutcome.value : [];
     const transferEvents = transferHistory.map((transfer) => ({
       id: `transfer-${transfer.id}`,
@@ -1235,7 +1259,7 @@ const getRegistrationHistory = async (req, res, next) => {
 
     res.json({
       success: true,
-      data: [...auditEvents, ...transferEvents].sort((left, right) => (
+      data: [...auditEvents, ...rejectionFallback, ...transferEvents].sort((left, right) => (
         new Date(left.timestamp) - new Date(right.timestamp)
       )),
       warnings: [
@@ -1275,25 +1299,43 @@ const rejectRegistration = async (req, res, next) => {
     const regId = routeRegistrationId || legacyRegistrationId;
     const { notes } = req.body;
 
-    const result = await db.query(
-      `UPDATE registrations
-       SET payment_status = 'failed', updated_at = NOW(), notes = COALESCE($1, notes)
-       WHERE id = $2 AND event_id = $3
-       RETURNING *`,
-      [notes, regId, eventId]
-    );
+    const result = await db.withTransaction(async (client) => {
+      const updated = await client.query(
+        `UPDATE registrations
+         SET payment_status = 'failed', updated_at = NOW(), notes = COALESCE($1, notes)
+         WHERE id = $2 AND event_id = $3
+         RETURNING *`,
+        [notes, regId, eventId]
+      );
 
-    if (result.rows.length === 0) {
-      throw new AppError('Inscripcion no encontrada', 404, 'NOT_FOUND');
-    }
+      if (updated.rows.length === 0) {
+        throw new AppError('Inscripcion no encontrada', 404, 'NOT_FOUND');
+      }
 
-    req.auditEntityId = result.rows[0].id;
-    req.auditDetails = {
-      status: 'rejected',
-      registration_name: result.rows[0].full_name,
-      ticket_type: result.rows[0].ticket_type,
-      reason: typeof notes === 'string' && notes.trim() ? notes.trim() : null,
-    };
+      const rejectionDetails = {
+        status: 'rejected',
+        registration_name: updated.rows[0].full_name,
+        ticket_type: updated.rows[0].ticket_type,
+        reason: typeof notes === 'string' && notes.trim() ? notes.trim() : null,
+      };
+
+      // A rejection and its reason belong to the same business operation. If
+      // either write fails, neither is persisted.
+      await recordAuditLog({
+        userId: req.user?.id || null,
+        role: req.user?.role || null,
+        action: 'reject_registration',
+        entity: 'registration',
+        entityId: updated.rows[0].id,
+        eventId,
+        ip: getRequestIp(req),
+        userAgent: getRequestUserAgent(req),
+        details: rejectionDetails,
+        client,
+      });
+
+      return updated;
+    });
 
     res.json({ success: true, data: result.rows[0] });
   } catch (err) {

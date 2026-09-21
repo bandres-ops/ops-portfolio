@@ -21,12 +21,14 @@ const recordAuditLog = async ({
   ip = null,
   userAgent = null,
   details = {},
+  client = null,
 }) => {
   if (!action || !entity) {
     return null;
   }
 
-  await db.query(
+  const executor = client || db;
+  await executor.query(
     `INSERT INTO audit_logs (
       user_id,
       role,

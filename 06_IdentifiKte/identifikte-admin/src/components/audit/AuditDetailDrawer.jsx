@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, Copy, Check, ChevronDown, ChevronUp, Clock, Info } from 'lucide-react';
+import { X, Copy, Check, ChevronDown, ChevronUp, Clock } from 'lucide-react';
 import { Badge } from '../ui/Badge';
 import { getActionLabel, getEntityLabel, getBadgeVariant } from './auditConstants';
 import { useToast } from '../../context/ToastContext';
@@ -36,7 +36,12 @@ export function AuditDetailDrawer({ log, onClose }) {
   };
 
   const changedFields = log.details?.changed_fields || [];
-  const hasChanges = Array.isArray(changedFields) && changedFields.length > 0;
+  const hasChanges = Array.isArray(changedFields) && changedFields.some((change) => change && typeof change === 'object' && ('before' in change || 'after' in change));
+  const details = log.details && typeof log.details === 'object' ? log.details : {};
+  const action = String(log.action || '').toLowerCase();
+  const isFinancialDecision = ['refund', 'cancel', 'reject', 'chargeback'].some((term) => action.includes(term));
+  const amount = details.amount ?? details.refund_amount ?? details.ticket_price ?? null;
+  const reason = details.reason || details.motive || details.refund_reason || details.manual_reason || null;
 
   return (
     <div className="absolute inset-0 z-50 flex justify-end bg-black/50 transition-opacity duration-300">
@@ -83,31 +88,25 @@ export function AuditDetailDrawer({ log, onClose }) {
                 <div className="text-sm font-medium text-text-primary">{getEntityLabel(log.entity)}</div>
               </div>
             </div>
-
-            <div className="pt-3 border-t border-border-subtle">
-              <label className="block text-[11px] font-bold text-text-muted uppercase tracking-wider mb-1.5">ID del Registro</label>
-              <div className="flex items-center justify-between bg-surface px-3 py-2 rounded-lg border border-border-subtle group">
-                <code className="text-xs text-text-secondary font-mono truncate mr-3">
-                  {log.entity_id || log.id || '—'}
-                </code>
-                <button 
-                  onClick={() => handleCopy(log.entity_id || log.id, 'id')}
-                  className="text-text-muted hover:text-brand-primary transition-colors p-1"
-                  title="Copiar ID"
-                >
-                  {copiedId ? <Check size={14} className="text-success" /> : <Copy size={14} />}
-                </button>
-              </div>
-            </div>
           </div>
 
-          {/* Changes */}
+          {isFinancialDecision && (amount !== null || reason) && (
+            <div className="rounded-xl border border-border bg-background p-5">
+              <h3 className="text-sm font-bold text-text-primary">Detalle de la decisión</h3>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                {amount !== null && <div><p className="text-xs text-text-secondary">Importe</p><p className="mt-1 text-base font-semibold text-text-primary">${Number(amount).toLocaleString('es-AR')}</p></div>}
+                {reason && <div><p className="text-xs text-text-secondary">Motivo</p><p className="mt-1 text-sm text-text-primary">{reason}</p></div>}
+              </div>
+            </div>
+          )}
+
+          {hasChanges && (
           <div>
             <h3 className="text-sm font-bold text-text-primary mb-3 flex items-center gap-2">
               Cambios Realizados
             </h3>
             
-            {hasChanges && typeof changedFields[0] === 'object' ? (
+            {typeof changedFields[0] === 'object' ? (
               <div className="bg-background border border-border rounded-xl overflow-hidden divide-y divide-border-subtle">
                 {changedFields.map((change, idx) => (
                   <div key={idx} className="p-3">
@@ -126,13 +125,9 @@ export function AuditDetailDrawer({ log, onClose }) {
                   </div>
                 ))}
               </div>
-            ) : (
-              <div className="bg-surface-elevated/50 border border-border rounded-xl p-4 flex items-center gap-3 text-text-secondary text-sm">
-                <Info size={16} className="text-text-muted" />
-                <span>No se registraron cambios detallados para esta acción.</span>
-              </div>
-            )}
+            ) : null}
           </div>
+          )}
 
           {/* Technical Info Accordion */}
           <div className="border border-border rounded-xl overflow-hidden bg-background">
@@ -145,6 +140,15 @@ export function AuditDetailDrawer({ log, onClose }) {
             </button>
             {showTechnical && (
               <div className="p-4 pt-2 grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-border-subtle">
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-bold text-text-muted uppercase tracking-wider mb-1">ID del registro</label>
+                  <div className="flex items-center justify-between rounded-lg border border-border-subtle bg-surface px-3 py-2">
+                    <code className="mr-3 truncate text-xs text-text-secondary font-mono">{log.entity_id || log.id || '—'}</code>
+                    <button onClick={() => handleCopy(log.entity_id || log.id, 'id')} className="shrink-0 p-1 text-text-muted hover:text-brand-primary" title="Copiar ID" aria-label="Copiar ID del registro">
+                      {copiedId ? <Check size={14} className="text-success" /> : <Copy size={14} />}
+                    </button>
+                  </div>
+                </div>
                 <div>
                   <label className="block text-[11px] font-bold text-text-muted uppercase tracking-wider mb-1">Dirección IP</label>
                   <code className="text-xs text-text-secondary font-mono">{log.ip || '—'}</code>

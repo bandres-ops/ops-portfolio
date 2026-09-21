@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
 import { CalendarDays, ChevronRight, Filter, RefreshCw, Search, ShieldAlert } from 'lucide-react';
@@ -126,10 +126,28 @@ const getActivitySentence = (log) => {
   return `${actor} realizó: ${label}`;
 };
 
+const needsAuditDetail = (log) => {
+  const action = String(log.action || '').toLowerCase();
+  const details = log.details && typeof log.details === 'object' ? log.details : {};
+  const changedFields = Array.isArray(details.changed_fields) ? details.changed_fields : [];
+  const hasComparison = changedFields.some((field) => field && typeof field === 'object' && ('before' in field || 'after' in field));
+  const isFinancialDecision = ['refund', 'cancel', 'reject', 'chargeback'].some((term) => action.includes(term));
+  const isAutomationFailure = action.includes('automation') && (action.includes('fail') || ['error', 'failed', 'failure'].includes(String(log.status || details.status || '').toLowerCase()));
+  const isSensitiveSecurityAction = ['login', 'logout', 'password', 'medical', 'emergency_control'].some((term) => action.includes(term));
+  return hasComparison || isFinancialDecision || isAutomationFailure || isSensitiveSecurityAction;
+};
+
+const getRelatedRecordPath = (eventId, log) => (
+  String(log.entity || '').toLowerCase() === 'registration' && log.entity_id
+    ? `/event/${eventId}?registration=${encodeURIComponent(log.entity_id)}`
+    : null
+);
+
 
 
 export default function EventAuditLogsPage() {
   const { eventId } = useParams();
+  const navigate = useNavigate();
   const toast = useToast();
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -339,12 +357,15 @@ export default function EventAuditLogsPage() {
                   const Icon = getActionIcon(log.action);
                   const actor = log.user_name || 'Sistema';
                   const detail = getActivityDetail(log);
+                  const hasDetail = needsAuditDetail(log);
+                  const relatedRecordPath = getRelatedRecordPath(eventId, log);
+                  const RowTag = hasDetail || relatedRecordPath ? 'button' : 'div';
                   return (
-                    <button
+                    <RowTag
                       key={log.id}
-                      type="button"
-                      onClick={() => setSelectedLog(log)}
-                      className="group grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 text-left transition-colors hover:bg-surface-hover sm:grid-cols-[auto_minmax(12rem,1.35fr)_minmax(10rem,0.8fr)_minmax(7rem,0.55fr)_minmax(12rem,1fr)_auto] sm:gap-4 sm:px-5"
+                      {...(RowTag === 'button' ? { type: 'button' } : {})}
+                      {...(hasDetail ? { onClick: () => setSelectedLog(log), 'aria-label': `Ver detalle de ${getActivitySentence(log)}` } : relatedRecordPath ? { onClick: () => navigate(relatedRecordPath), 'aria-label': `Ver inscripción relacionada con ${getActivitySentence(log)}` } : {})}
+                      className={`group grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 text-left transition-colors sm:grid-cols-[auto_minmax(12rem,1.35fr)_minmax(10rem,0.8fr)_minmax(7rem,0.55fr)_minmax(12rem,1fr)_auto] sm:gap-4 sm:px-5 ${hasDetail || relatedRecordPath ? 'hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-primary' : ''}`}
                     >
                       <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${getBadgeVariant(log.action) === 'warning' ? 'bg-warning/15 text-warning' : getBadgeVariant(log.action) === 'success' ? 'bg-brand-primary/15 text-brand-primary' : 'bg-info/15 text-info'}`}>
                         <Icon size={19} aria-hidden="true" />
@@ -359,8 +380,8 @@ export default function EventAuditLogsPage() {
                       </span>
                       <span className="hidden text-sm text-text-secondary sm:block">{formatRelativeTime(log.timestamp)}</span>
                       <span className="hidden min-w-0 border-l border-border-subtle pl-4 text-sm text-text-secondary sm:block"><span className="block truncate">{detail}</span></span>
-                      <ChevronRight size={19} className="text-text-muted transition-colors group-hover:text-text-primary" aria-hidden="true" />
-                    </button>
+                      {(hasDetail || relatedRecordPath) && <ChevronRight size={19} className="text-text-muted transition-colors group-hover:text-text-primary" aria-hidden="true" />}
+                    </RowTag>
                   );
                 })}
               </div>

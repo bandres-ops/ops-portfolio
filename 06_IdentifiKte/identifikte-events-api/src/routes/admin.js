@@ -183,11 +183,6 @@ router.get(
   getEventFinanceDashboard
 );
 router.get(
-  '/:eventId/audit-logs',
-  requirePermission(PERMISSIONS.STAFF_READ),
-  getEventAuditLogs
-);
-router.get(
   '/:eventId/exports/registrations',
   requirePermission(PERMISSIONS.REGISTRATIONS_READ),
   checkPlanFeature('ADVANCED_EXPORTS', { when: (req) => req.query.format === 'xlsx' }),
@@ -262,7 +257,7 @@ router.patch(
 router.delete('/:eventId/registrations/:regId/delete', requirePermission(PERMISSIONS.REGISTRATIONS_CANCEL), validateRequest(cancelRegistrationValidation), deleteRegistration);
 router.get('/:eventId/form-schema', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), validateRequest(getEventFormSchemaValidation), getEventRegistrationFormSchema);
 router.put('/:eventId/form-schema', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), validateRequest(updateEventFormSchemaValidation), updateEventRegistrationFormSchema);
-router.get('/:eventId/audit-logs', requirePermission(PERMISSIONS.AUDIT_READ), getEventAuditLogs);
+router.get('/:eventId/audit-logs', requireRole('owner', 'superadmin'), requirePermission(PERMISSIONS.AUDIT_READ), getEventAuditLogs);
 
 router.get('/:eventId/settings/checkpoints', requirePermission(PERMISSIONS.LOCATION_READ), checkPlanFeature('CHECKPOINTS'), getEventCheckpoints);
 router.patch('/:eventId/settings/checkpoints', requirePermission(PERMISSIONS.LOCATION_UPDATE), checkPlanFeature('CHECKPOINTS'), updateEventCheckpoints);

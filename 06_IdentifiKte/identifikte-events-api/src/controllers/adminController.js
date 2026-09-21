@@ -483,6 +483,12 @@ const scanRegistration = async (req, res, next) => {
     });
 
     if (registration) {
+      req.auditEntityId = registration.id;
+      req.auditDetails = {
+        registration_name: registration.full_name,
+        ticket_type: registration.ticket_type,
+        checkin_method: 'QR',
+      };
 
       return res.json({
         success: true,
@@ -1125,11 +1131,14 @@ const getEventAuditLogs = async (req, res, next) => {
          a.entity,
          a.entity_id,
          a.timestamp,
-         a.details,
-         u.full_name AS user_name,
-         u.email AS user_email
+      a.details,
+      u.full_name AS user_name,
+         u.email AS user_email,
+         r.full_name AS registration_name,
+         r.ticket_type AS registration_ticket_type
        FROM audit_logs a
        LEFT JOIN users u ON u.id = a.user_id
+       LEFT JOIN registrations r ON r.id = a.entity_id AND r.event_id = a.event_id AND a.entity = 'registration'
        ${where}
        ORDER BY a.timestamp DESC
        LIMIT $${idx} OFFSET $${idx + 1}`,

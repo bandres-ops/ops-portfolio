@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
-import { CalendarDays, ChevronRight, CreditCard, Filter, Grid2X2, RefreshCw, Search, Settings2, ShieldAlert, ShieldCheck, UsersRound } from 'lucide-react';
+import { CalendarDays, ChevronRight, Filter, RefreshCw, Search, ShieldAlert } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import PageErrorBanner from '../components/PageErrorBanner';
 import { Input } from '../components/ui/Input';
@@ -14,7 +14,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { TableSkeleton } from '../components/ui/Skeleton';
 import { ReportSelect } from '../components/ui/ReportSelect';
 import { AuditDetailDrawer } from '../components/audit/AuditDetailDrawer';
-import { ACTION_LABELS, getActionLabel, getEntityLabel, getBadgeVariant, getActionIcon, detailsSummary } from '../components/audit/auditConstants';
+import { ACTION_LABELS, getActionLabel, getEntityLabel, getBadgeVariant, getActionIcon } from '../components/audit/auditConstants';
 
 const ACTION_OPTIONS = [
   { value: '', label: 'Todas las acciones' },
@@ -34,6 +34,29 @@ const ROLE_OPTIONS = [
   { value: 'staff', label: 'Staff' },
 ];
 
+const ACTIVITY_CATEGORY_OPTIONS = [
+  { value: 'all', label: 'Todas las actividades' },
+  { value: 'access', label: 'Accesos y check-ins' },
+  { value: 'payments', label: 'Cobros y reembolsos' },
+  { value: 'settings', label: 'Configuración del evento' },
+  { value: 'team', label: 'Equipo' },
+];
+
+const DETAIL_FIELD_LABELS = {
+  name: 'nombre',
+  status: 'estado',
+  start_date: 'fecha de inicio',
+  end_date: 'fecha de finalización',
+  location: 'ubicación',
+  settings: 'configuración',
+  ticket_type: 'tipo de entrada',
+  ticket_price: 'importe de la entrada',
+  payment_status: 'estado del pago',
+  email: 'correo electrónico',
+  phone: 'teléfono',
+  capacity: 'capacidad',
+};
+
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
 const formatRelativeTime = (value) => {
@@ -50,11 +73,49 @@ const formatRelativeTime = (value) => {
 const getActivityCategory = (log) => {
   const action = String(log.action || '').toLowerCase();
   const entity = String(log.entity || '').toLowerCase();
-  if (action.includes('login') || action.includes('password') || action.includes('medical') || entity === 'auth') return 'access';
+  if (action.includes('login') || action.includes('password') || action.includes('medical') || action.includes('checkin') || entity === 'auth') return 'access';
   if (action.includes('paid') || action.includes('payment') || action.includes('refund') || action.includes('chargeback')) return 'payments';
   if (action.includes('staff') || entity === 'staff') return 'team';
   if (action.includes('event') || action.includes('route') || entity === 'event' || entity === 'organization') return 'settings';
   return 'all';
+};
+
+const getChangedFields = (changedFields) => {
+  if (!Array.isArray(changedFields)) return [];
+  return changedFields
+    .map((field) => {
+      if (typeof field === 'string') return DETAIL_FIELD_LABELS[field] || field.replaceAll('_', ' ');
+      return field?.label || DETAIL_FIELD_LABELS[field?.field] || field?.field;
+    })
+    .filter(Boolean)
+    .slice(0, 3);
+};
+
+const getActivityDetail = (log) => {
+  const details = log.details && typeof log.details === 'object' ? log.details : {};
+  const action = String(log.action || '').toLowerCase();
+  const registrationName = log.registration_name || details.registration_name || details.attendee_name || details.full_name;
+  const ticketType = log.registration_ticket_type || details.ticket_type;
+  const changedFields = getChangedFields(details.changed_fields);
+
+  if (action === 'checkin_qr') {
+    return registrationName
+      ? `${registrationName}${ticketType ? ` · ${ticketType}` : ''}`
+      : 'Se validó una entrada en el acceso';
+  }
+  if (action === 'mark_paid') {
+    return registrationName ? `Pago confirmado: ${registrationName}` : 'Pago confirmado para una inscripción';
+  }
+  if (action.includes('refund')) {
+    return registrationName ? `Reembolso de ${registrationName}` : 'Se registró un reembolso';
+  }
+  if (action.includes('route')) {
+    return details.name || details.route_name ? `Ruta: ${details.name || details.route_name}` : 'Se actualizó una ruta de acceso';
+  }
+  if (changedFields.length) return `Modificó: ${changedFields.join(', ')}`;
+  if (details.next_status) return `Nuevo estado: ${details.next_status}`;
+  if (details.name) return String(details.name);
+  return `Acción registrada en ${getEntityLabel(log.entity).toLowerCase()}`;
 };
 
 const getActivitySentence = (log) => {
@@ -79,6 +140,7 @@ export default function EventAuditLogsPage() {
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
   const [selectedLog, setSelectedLog] = useState(null);
   const [activityCategory, setActivityCategory] = useState('all');
+  const [activityImportance, setActivityImportance] = useState('all');
   const [datePreset, setDatePreset] = useState('today');
   
   const [filters, setFilters] = useState({
@@ -104,18 +166,16 @@ export default function EventAuditLogsPage() {
 
   const resetFilters = () => {
     setFilters({ search: '', action: '', role: '', fromDate: '', toDate: '' });
+    setActivityCategory('all');
+    setActivityImportance('all');
     setDatePreset('all');
     setPage(1);
   };
 
-  const hasActiveFilters = Boolean(filters.search || filters.action || filters.role || datePreset === 'all' && (filters.fromDate || filters.toDate));
-  const visibleLogs = useMemo(() => (
-    activityCategory === 'all'
-      ? logs
-      : activityCategory === 'important'
-        ? logs.filter((log) => ['payments', 'access', 'settings'].includes(getActivityCategory(log)))
-      : logs.filter((log) => getActivityCategory(log) === activityCategory)
-  ), [activityCategory, logs]);
+  const hasActiveFilters = Boolean(filters.search || filters.action || filters.role || activityCategory !== 'all' || activityImportance !== 'all' || datePreset === 'all' && (filters.fromDate || filters.toDate));
+  const visibleLogs = useMemo(() => logs
+    .filter((log) => activityCategory === 'all' || getActivityCategory(log) === activityCategory)
+    .filter((log) => activityImportance !== 'important' || ['payments', 'access', 'settings'].includes(getActivityCategory(log))), [activityCategory, activityImportance, logs]);
 
   const applyDatePreset = (preset) => {
     setDatePreset(preset);
@@ -198,7 +258,7 @@ export default function EventAuditLogsPage() {
               onClick={() => setIsFilterDrawerOpen(true)}
             >
               Filtros
-              {(filters.action || filters.role || filters.fromDate || filters.toDate) ? ' ·' : ''}
+              {(activityCategory !== 'all' || filters.action || filters.role || filters.fromDate || filters.toDate) ? ' ·' : ''}
             </Button>
             <ReportSelect
               className="w-full sm:w-56"
@@ -216,17 +276,17 @@ export default function EventAuditLogsPage() {
             <div className="flex min-h-11 w-full rounded-xl border border-border bg-background p-1 xl:ml-auto xl:w-auto">
               <button
                 type="button"
-                onClick={() => setActivityCategory('all')}
-                aria-pressed={activityCategory === 'all'}
-                className={`min-h-9 flex-1 rounded-lg px-4 text-sm font-semibold transition-colors ${activityCategory === 'all' ? 'bg-brand-primary text-background' : 'text-text-secondary hover:text-text-primary'}`}
+                onClick={() => setActivityImportance('all')}
+                aria-pressed={activityImportance === 'all'}
+                className={`min-h-9 flex-1 rounded-lg px-4 text-sm font-semibold transition-colors ${activityImportance === 'all' ? 'bg-brand-primary text-background' : 'text-text-secondary hover:text-text-primary'}`}
               >
                 Todas
               </button>
               <button
                 type="button"
-                onClick={() => setActivityCategory('important')}
-                aria-pressed={activityCategory === 'important'}
-                className={`min-h-9 flex-1 rounded-lg px-4 text-sm font-semibold transition-colors ${activityCategory === 'important' ? 'bg-brand-primary text-background' : 'text-text-secondary hover:text-text-primary'}`}
+                onClick={() => setActivityImportance('important')}
+                aria-pressed={activityImportance === 'important'}
+                className={`min-h-9 flex-1 rounded-lg px-4 text-sm font-semibold transition-colors ${activityImportance === 'important' ? 'bg-brand-primary text-background' : 'text-text-secondary hover:text-text-primary'}`}
               >
                 Importantes
               </button>
@@ -234,28 +294,7 @@ export default function EventAuditLogsPage() {
           </div>
         </section>
 
-        <div className="mb-4 flex flex-col gap-3">
-          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Categorías de actividad">
-            {[
-              { id: 'all', label: 'Todo', icon: Grid2X2 },
-              { id: 'access', label: 'Accesos', icon: ShieldCheck },
-              { id: 'payments', label: 'Cobros', icon: CreditCard },
-              { id: 'settings', label: 'Configuración', icon: Settings2 },
-              { id: 'team', label: 'Equipo', icon: UsersRound },
-            ].map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={activityCategory === id}
-                onClick={() => setActivityCategory(id)}
-                className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition-colors ${activityCategory === id ? 'border-brand-primary bg-brand-primary/10 text-brand-primary' : 'border-border bg-surface text-text-secondary hover:border-border-strong hover:text-text-primary'}`}
-              >
-                <Icon size={18} aria-hidden="true" />
-                {label}
-              </button>
-            ))}
-          </div>
+        <div className="mb-4">
           <p className="text-sm text-text-secondary">
             {pagination.total.toLocaleString('es-AR')} acciones registradas
             <span className="px-2 text-text-muted" aria-hidden="true">·</span>
@@ -272,6 +311,7 @@ export default function EventAuditLogsPage() {
               {filters.search && <FilterChip label="Búsqueda" value={filters.search} onRemove={() => setFilters(f => ({...f, search: ''}))} />}
               {filters.action && <FilterChip label="Acción" value={ACTION_LABELS[filters.action] || filters.action} onRemove={() => setFilters(f => ({...f, action: ''}))} />}
               {filters.role && <FilterChip label="Rol" value={filters.role} onRemove={() => setFilters(f => ({...f, role: ''}))} />}
+              {activityCategory !== 'all' && <FilterChip label="Tipo" value={ACTIVITY_CATEGORY_OPTIONS.find((option) => option.value === activityCategory)?.label || activityCategory} onRemove={() => setActivityCategory('all')} />}
               {filters.fromDate && <FilterChip label="Desde" value={filters.fromDate} onRemove={() => setFilters(f => ({...f, fromDate: ''}))} />}
               {filters.toDate && <FilterChip label="Hasta" value={filters.toDate} onRemove={() => setFilters(f => ({...f, toDate: ''}))} />}
               <button className="text-xs text-brand-primary hover:text-brand-green/80 font-medium ml-2" onClick={resetFilters}>
@@ -298,7 +338,7 @@ export default function EventAuditLogsPage() {
                 {visibleLogs.map((log) => {
                   const Icon = getActionIcon(log.action);
                   const actor = log.user_name || 'Sistema';
-                  const detail = detailsSummary(log.details);
+                  const detail = getActivityDetail(log);
                   return (
                     <button
                       key={log.id}
@@ -318,7 +358,7 @@ export default function EventAuditLogsPage() {
                         <span className="min-w-0"><span className="block truncate text-sm font-medium text-text-primary">{actor}</span><span className="block truncate text-xs text-text-secondary">{log.role || 'Sistema'}</span></span>
                       </span>
                       <span className="hidden text-sm text-text-secondary sm:block">{formatRelativeTime(log.timestamp)}</span>
-                      <span className="hidden min-w-0 border-l border-border-subtle pl-4 text-sm text-text-secondary sm:block"><span className="block truncate">{detail === '—' ? getEntityLabel(log.entity) : detail}</span></span>
+                      <span className="hidden min-w-0 border-l border-border-subtle pl-4 text-sm text-text-secondary sm:block"><span className="block truncate">{detail}</span></span>
                       <ChevronRight size={19} className="text-text-muted transition-colors group-hover:text-text-primary" aria-hidden="true" />
                     </button>
                   );
@@ -357,6 +397,16 @@ export default function EventAuditLogsPage() {
           title="Filtros de Auditoría"
         >
           <div className="space-y-4">
+            <div className="space-y-2">
+              <label className="text-xs font-medium text-text-secondary uppercase tracking-wider">Tipo de actividad</label>
+              <select
+                value={activityCategory}
+                onChange={(e) => { setActivityCategory(e.target.value); setPage(1); }}
+                className="w-full bg-input-background border border-border rounded-[10px] px-3.5 py-2.5 text-sm text-text-primary focus:outline-none focus:border-brand-green focus:ring-1 focus:ring-brand-green/30"
+              >
+                {ACTIVITY_CATEGORY_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </div>
             <div className="space-y-2">
               <label className="text-xs font-medium text-text-secondary uppercase tracking-wider">Acción</label>
               <select

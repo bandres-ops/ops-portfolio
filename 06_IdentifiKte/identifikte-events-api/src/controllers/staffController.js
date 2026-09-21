@@ -13,6 +13,18 @@ const getStaff = async (req, res, next) => {
     const result = await db.query(
       `SELECT
         s.id, s.email, s.full_name, s.role, s.permissions, s.status, s.last_active, s.created_at,
+        GREATEST(
+          s.last_active,
+          (SELECT MAX(sc.scanned_at)
+             FROM scans sc
+            WHERE sc.event_id = s.event_id AND sc.staff_id = s.id),
+          (SELECT MAX(al.timestamp)
+             FROM audit_logs al
+            WHERE al.event_id = s.event_id AND al.user_id = s.user_id),
+          (SELECT MAX(sl.timestamp)
+             FROM staff_locations sl
+            WHERE sl.event_id = s.event_id AND sl.staff_id = s.id)
+        ) AS last_activity_at,
         (SELECT COUNT(*) FROM scans sc WHERE sc.staff_id = s.id
           AND sc.scanned_at >= date_trunc('day', NOW())) AS scans_today,
         (SELECT row_to_json(loc) FROM (

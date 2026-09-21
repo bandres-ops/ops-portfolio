@@ -16,15 +16,11 @@ import {
   SortableContext,
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
-  useSortable,
 } from '@dnd-kit/sortable';
 import {
   AlertCircle,
-  Edit3,
-  Loader2,
   Lock,
   Plus,
-  Save,
   Trash2,
   X,
   Link,
@@ -32,7 +28,13 @@ import {
   Download,
   Upload,
   Settings,
-  MoreVertical,
+  ArrowLeft,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Monitor,
+  Smartphone,
 } from 'lucide-react';
 
 import { Sidebar } from '../components/layout/Sidebar';
@@ -43,7 +45,6 @@ import { API_BASE_URL } from '../services/apiBaseUrl';
 import { useToast } from '../context/ToastContext';
 import { Button } from '../components/ui/Button';
 import { DropdownMenu, DropdownItem } from '../components/ui/DropdownMenu';
-import { PageHeader } from '../components/ui/PageHeader';
 import { PageLoader } from '../components/ui/PageLoader';
 import { useOnboarding } from '../context/OnboardingContext';
 import { useFeatureEntitlement } from '../hooks/useFeatureEntitlement';
@@ -89,6 +90,8 @@ export default function EventFormBuilderPage() {
   const [showPaymentConfig, setShowPaymentConfig] = useState(false);
   const [showCouponsConfig, setShowCouponsConfig] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
+  const [previewDevice, setPreviewDevice] = useState('mobile');
+  const [collapsedSections, setCollapsedSections] = useState({});
   
   const fileInputRef = useRef(null);
   const { status: fileUploadsStatus, allowed: fileUploadsAllowed, error: fileUploadsError } = useFeatureEntitlement(eventId, FEATURE_CODES.FILE_UPLOADS);
@@ -278,6 +281,25 @@ export default function EventFormBuilderPage() {
     }
   };
 
+  const duplicateSection = (sectionIndex) => {
+    setSchema((prev) => {
+      setIsDirty(true);
+      const next = structuredClone(prev);
+      const source = next.sections[sectionIndex];
+      const copy = createSectionTemplate(next.sections.length);
+      copy.title = `${source.title || 'Sección'} (copia)`;
+      copy.description = source.description || '';
+      copy.fields = (source.fields || []).map((field, index) => ({
+        ...structuredClone(field),
+        id: `${field.id}-copy-${Date.now()}-${index}`,
+        key: `${field.key}_copia_${index + 1}`,
+        system: false,
+      }));
+      next.sections.splice(sectionIndex + 1, 0, copy);
+      return next;
+    });
+  };
+
   const updateSection = (sectionIndex, patch) => {
     setSchema((prev) => {
       setIsDirty(true);
@@ -419,18 +441,19 @@ export default function EventFormBuilderPage() {
         ) : (
           <>
         {/* Header */}
-        <PageHeader
-          badge="Constructor de Formularios"
-          title="Configurar Formulario"
-          subtitle="Modificá los campos, la lógica y la apariencia pública del formulario de inscripción."
-          actions={
-            <div className="flex items-center gap-2">
+        <header className="mb-6 flex flex-col gap-5 border-b border-border pb-5 lg:flex-row lg:items-start lg:justify-between">
+          <div>
+            <button type="button" onClick={() => navigate(`/event/${eventId}`)} className="mb-2 inline-flex items-center gap-2 text-sm text-text-secondary transition-colors hover:text-text-primary"><ArrowLeft size={16} /> Volver al evento</button>
+            <h1 className="text-3xl font-bold tracking-tight text-text-primary">Configurar Formulario</h1>
+            <p className="mt-1 text-sm text-text-secondary">Modificá los campos, la lógica y la apariencia pública del formulario de inscripción.</p>
+          </div>
+          <div className="flex items-center gap-3">
               <input type="file" ref={fileInputRef} className="hidden" accept=".json" onChange={handleImportSchema} />
               
               {/* Secondary Actions Menu */}
               <DropdownMenu
                 trigger={
-                  <Button variant="outline" size="compact" leftIcon={<MoreVertical size={16} />}>
+                  <Button variant="outline" size="compact" rightIcon={<ChevronDown size={15} />}>
                     Opciones
                   </Button>
                 }
@@ -450,17 +473,16 @@ export default function EventFormBuilderPage() {
                 onClick={handleSaveSchema} 
                 disabled={loading || saving || fileUploadsStatus === 'loading' || advancedFormsStatus === 'loading'} 
                 isLoading={saving}
-                leftIcon={<Save size={16} />}
+                leftIcon={<Check size={16} />}
               >
                 Publicar cambios
               </Button>
-            </div>
-          }
-        />
+          </div>
+        </header>
 
         {(fileUploadsError || advancedFormsError) && <div role="alert" className="mb-6 rounded-xl border border-semantic-error/30 bg-semantic-error/10 p-4 text-sm text-danger">No pudimos verificar los permisos premium del formulario. Podés seguir viendo la configuración, pero publicar cambios está temporalmente deshabilitado.</div>}
 
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_400px] xl:grid-cols-[1fr_450px] gap-8 items-start mb-12">
+        <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(390px,0.7fr)] xl:gap-10 items-start mb-12">
           
           {/* LEFT: Builder */}
           <div className="flex flex-col gap-6" data-tour="step-5">
@@ -468,46 +490,36 @@ export default function EventFormBuilderPage() {
               <div key={section.id} className="bg-surface-elevated border border-border rounded-xl overflow-hidden flex flex-col shadow-sm">
                 
                 {/* Section Header */}
-                <div className="flex items-start justify-between bg-surface border-b border-border p-4 sm:p-5 relative overflow-hidden group">
-                  <div className="absolute top-0 left-0 bottom-0 w-1.5 bg-brand-primary" />
-                  <div className="flex-1 flex flex-col pl-3">
-                    <input
-                      type="text"
-                      className="w-full bg-transparent border-none text-xl font-bold text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-0 p-0 mb-2"
-                      value={section.title}
-                      onChange={(e) => updateSection(sIndex, { title: e.target.value })}
-                      placeholder="Título de la sección"
-                    />
-                    <div className="bg-input-background border border-border rounded-lg overflow-hidden focus-within:ring-1 focus-within:ring-brand-primary focus-within:border-brand-primary transition-all">
-                      <ReactQuill
-                        theme="snow"
-                        value={section.description || ''}
-                        onChange={(content) => updateSection(sIndex, { description: content })}
-                        placeholder="Descripción opcional (añade formato, imágenes o bases y condiciones aquí)"
-                        className="text-sm border-none"
-                        modules={{
-                          toolbar: [
-                            [{ 'header': [1, 2, 3, false] }],
-                            ['bold', 'italic', 'underline', 'strike'],
-                            [{ 'list': 'ordered'}, { 'list': 'bullet' }],
-                            ['link', 'clean']
-                          ],
-                        }}
-                      />
-                    </div>
+                <div className="flex items-center gap-3 bg-surface border-b border-border px-4 py-3 sm:px-5">
+                  <GripVertical size={18} className="shrink-0 text-text-muted" aria-hidden="true" />
+                  <input
+                    type="text"
+                    className="min-w-0 flex-1 bg-transparent border-none text-lg font-bold text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-0 p-0"
+                    value={section.title}
+                    onChange={(e) => updateSection(sIndex, { title: e.target.value })}
+                    placeholder="Título de la sección"
+                  />
+                  <div className="flex shrink-0 items-center gap-1 text-text-muted">
+                    <button type="button" onClick={() => duplicateSection(sIndex)} className="grid h-9 w-9 place-items-center rounded-lg transition-colors hover:bg-surface-hover hover:text-text-primary" title="Duplicar sección"><Copy size={17} /></button>
+                    <button type="button" onClick={() => setCollapsedSections((current) => ({ ...current, [section.id]: !current[section.id] }))} className="grid h-9 w-9 place-items-center rounded-lg transition-colors hover:bg-surface-hover hover:text-text-primary" title={collapsedSections[section.id] ? 'Expandir sección' : 'Contraer sección'}>{collapsedSections[section.id] ? <ChevronDown size={18} /> : <ChevronUp size={18} />}</button>
+                    {schema.sections.length > 1 && (
+                      <button type="button" className="grid h-9 w-9 place-items-center rounded-lg transition-colors hover:bg-semantic-error/10 hover:text-semantic-error" onClick={() => { if (window.confirm('¿Estás seguro de eliminar esta sección por completo?')) removeSection(sIndex); }} title="Eliminar sección"><Trash2 size={18} /></button>
+                    )}
                   </div>
-                  {schema.sections.length > 1 && (
-                    <button
-                      type="button"
-                      className="p-2 ml-4 text-text-muted hover:text-semantic-error hover:bg-semantic-error/10 rounded-lg transition-colors opacity-0 group-hover:opacity-100 focus-within:opacity-100"
-                      onClick={() => {
-                        if (window.confirm('¿Estás seguro de eliminar esta sección por completo?')) removeSection(sIndex);
-                      }}
-                      title="Eliminar sección"
-                    >
-                      <Trash2 size={18} />
-                    </button>
-                  )}
+                </div>
+
+                {!collapsedSections[section.id] && <>
+                <div className="px-4 pt-4 sm:px-5 sm:pt-5 bg-background">
+                  <div className="bg-input-background border border-border rounded-lg overflow-hidden focus-within:ring-1 focus-within:ring-brand-primary focus-within:border-brand-primary transition-all">
+                    <ReactQuill
+                      theme="snow"
+                      value={section.description || ''}
+                      onChange={(content) => updateSection(sIndex, { description: content })}
+                      placeholder="Descripción opcional (añade formato, imágenes o bases y condiciones aquí)"
+                      className="text-sm border-none"
+                      modules={{ toolbar: [[{ 'header': [1, 2, 3, false] }], ['bold', 'italic', 'underline', 'strike'], [{ 'list': 'ordered'}, { 'list': 'bullet' }], ['link', 'clean']] }}
+                    />
+                  </div>
                 </div>
 
                 {/* Field List */}
@@ -551,6 +563,7 @@ export default function EventFormBuilderPage() {
                     onChange={(nav) => updateSection(sIndex, { navigation: nav })}
                   />
                 </div>
+                </>}
               </div>
             ))}
 
@@ -564,23 +577,21 @@ export default function EventFormBuilderPage() {
           </div>
 
           {/* RIGHT: Real-time Preview */}
-          <div className="lg:sticky lg:top-8 flex flex-col pb-12">
-            <div className="bg-surface-elevated border border-border rounded-xl overflow-hidden flex flex-col shadow-sm max-h-[calc(100vh-8rem)]">
-              
-              <div className="flex items-center justify-between p-4 bg-surface border-b border-border-subtle shrink-0">
-                <h3 className="font-semibold text-text-primary text-sm m-0">Vista previa pública</h3>
-                <span className="inline-flex items-center px-2 py-0.5 bg-brand-primary/10 text-brand-primary text-[10px] font-bold uppercase tracking-wider rounded">
-                  Sección {previewSectionIndex + 1} de {schema.sections.length}
-                </span>
+          <aside className="xl:sticky xl:top-8 flex flex-col pb-8">
+            <div className="mb-5 flex items-start justify-between">
+              <div><h2 className="text-lg font-bold text-text-primary">Vista previa pública</h2><p className="mt-1 text-sm text-text-secondary">Así verán el formulario los participantes.</p></div>
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => setPreviewDevice('mobile')} aria-label="Vista móvil" className={`grid h-10 w-10 place-items-center rounded-lg border ${previewDevice === 'mobile' ? 'border-brand-primary bg-brand-primary/10 text-brand-primary' : 'border-transparent text-text-muted hover:bg-surface-hover'}`}><Smartphone size={19} /></button>
+                <button type="button" onClick={() => setPreviewDevice('desktop')} aria-label="Vista de escritorio" className={`grid h-10 w-10 place-items-center rounded-lg border ${previewDevice === 'desktop' ? 'border-brand-primary bg-brand-primary/10 text-brand-primary' : 'border-transparent text-text-muted hover:bg-surface-hover'}`}><Monitor size={19} /></button>
               </div>
-              
-              {/* Encabezado Verde Simulado */}
+            </div>
+            <div className={`mx-auto flex w-full flex-col overflow-hidden bg-background shadow-2xl ${previewDevice === 'mobile' ? 'max-w-[360px] rounded-[38px] border-[7px] border-slate-700 ring-1 ring-slate-500/60' : 'rounded-xl border border-border'}`}>
+              {previewDevice === 'mobile' && <div className="flex h-10 items-center justify-between bg-surface px-5 text-xs font-semibold text-text-primary"><span>9:41</span><span className="h-4 w-20 rounded-full bg-background" /><span>▰ ▰ ▰</span></div>}
               <div className="bg-header-subtle p-3 flex justify-center border-b border-border-subtle items-center gap-2 shadow-sm shrink-0">
                 <img src="/identifikte-isotipo.svg" alt="Logo" className="w-4 h-4 brightness-0 invert" />
                 <span className="text-white font-black text-xs tracking-widest">IDENTIFIKTE</span>
               </div>
-              
-              <div className="p-6 overflow-y-auto flex-1 bg-background custom-scrollbar">
+              <div className={`overflow-y-auto flex-1 bg-background custom-scrollbar ${previewDevice === 'mobile' ? 'max-h-[calc(100vh-19rem)] px-5 py-7' : 'max-h-[calc(100vh-18rem)] p-6'}`}>
                 {previewSectionIndex === 0 && (
                   <div className="flex flex-col items-center mb-8">
                     {coverUrl && (
@@ -639,7 +650,7 @@ export default function EventFormBuilderPage() {
                 </div>
               </div>
             </div>
-          </div>
+          </aside>
         </div>
         </>
         )}

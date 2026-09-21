@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { AlertCircle, CheckCircle2, Search, Shield, Info, ChevronDown, ChevronRight, Crown, UserRoundCheck, ScanLine, Eye } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Search, Shield, Info, ChevronDown, ChevronRight, ChevronUp, Crown, UserRoundCheck, ScanLine, Eye, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { Dialog } from '../../components/ui/Dialog';
 import { Input } from '../../components/ui/Input';
@@ -34,6 +34,7 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
   
   const [searchTerm, setSearchTerm] = useState('');
   const [expandedGroups, setExpandedGroups] = useState({});
+  const [permissionsOpen, setPermissionsOpen] = useState(false);
   const [resetModalOpen, setResetModalOpen] = useState(false);
 
   useEffect(() => {
@@ -46,6 +47,7 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
       setErrors({});
       setSubmitError('');
       setResetModalOpen(false);
+      setPermissionsOpen(false);
     } else if (!initialData && isOpen) {
       setFullName('');
       setEmail('');
@@ -55,6 +57,7 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
       setErrors({});
       setSubmitError('');
       setResetModalOpen(false);
+      setPermissionsOpen(false);
     }
   }, [initialData, isOpen]);
 
@@ -65,7 +68,7 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
   // Open all accordions if there is a search term, else use state
   const isGroupExpanded = (group) => {
     if (searchTerm) return true;
-    return expandedGroups[group] !== false; // Default to open
+    return Boolean(expandedGroups[group]);
   };
 
   const toggleGroup = (group) => {
@@ -145,6 +148,16 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
     checker: { icon: ScanLine, title: 'Controlador', description: 'Puede validar accesos y gestionar asistentes.' },
     kiosk: { icon: Eye, title: 'Solo lectura', description: 'Solo puede consultar información del evento.' },
   };
+  const customPermissionCount = Object.keys({ ...defaultPerms, ...permissions })
+    .filter((key) => Boolean(permissions[key]) !== Boolean(defaultPerms[key])).length;
+  const groupDescriptions = {
+    Evento: 'Gestión general del evento, configuración y datos principales.',
+    Inscripciones: 'Gestión de inscripciones, datos de asistentes y pagos.',
+    'Operación en vivo · Incidentes': 'Acreditación, control de acceso y actividad en tiempo real.',
+    Staff: 'Gestión de miembros, roles y accesos del equipo.',
+    Comercios: 'Acceso a la operación comercial del evento.',
+  };
+  const resetPermissionsToRole = () => setPermissions({ ...(DEFAULT_ROLE_PERMISSIONS[role] || {}) });
 
   return (
     <>
@@ -160,7 +173,7 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
               {isEdit ? "Editar acceso" : "Agregar miembro"}
             </h2>
             <p className="text-sm text-text-secondary mt-1">
-              {isEdit ? `Modificá el acceso de ${fullName}.` : "Invita a una persona y define qué podrá hacer dentro de este evento."}
+              {isEdit ? `${fullName} · ${roleCards[role]?.title || 'Sin rol'}` : "Invita a una persona y define qué podrá hacer dentro de este evento."}
             </p>
           </div>
           <button
@@ -182,13 +195,23 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
             )}
 
             <div className="flex-1 overflow-y-auto p-5 md:p-6 custom-scrollbar">
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+              {isEdit && (
+                <section className="mb-7 flex flex-wrap items-center gap-4 rounded-xl border border-border bg-surface-elevated px-5 py-4">
+                  <div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-full bg-surface border border-border text-text-primary"><Shield size={20} aria-hidden="true" /></span><div><p className="font-semibold text-text-primary">{roleCards[role]?.title}</p><p className="text-xs text-text-secondary">Rol base</p></div></div>
+                  <div className="hidden h-9 w-px bg-border sm:block" />
+                  <div><p className="font-semibold text-text-primary">{activeCount} permisos activos</p><p className="text-xs text-text-secondary">Del rol base</p></div>
+                  <div className="hidden h-9 w-px bg-border sm:block" />
+                  <div className={customPermissionCount ? 'text-warning' : 'text-text-secondary'}><p className="font-semibold">{customPermissionCount} ajustes personalizados</p><p className="text-xs">Difieren del rol</p></div>
+                  <Button type="button" variant="secondary" size="sm" className="ml-auto" leftIcon={<RotateCcw size={15} />} onClick={resetPermissionsToRole} disabled={!customPermissionCount || loading}>Restablecer al rol</Button>
+                </section>
+              )}
+              <div className={`grid grid-cols-1 gap-8 ${isEdit ? '' : 'lg:grid-cols-3'}`}>
                 
                 {/* LEFT COLUMN: Data, Roles, Permissions */}
-                <div className="lg:col-span-2 space-y-8">
+                <div className={isEdit ? 'space-y-8' : 'lg:col-span-2 space-y-8'}>
                   
                   {/* A. DATOS DEL MIEMBRO */}
-                  <section>
+                  <section className={isEdit ? 'hidden' : ''}>
                     <h3 className="text-sm uppercase tracking-wider font-bold text-text-muted mb-3 flex items-center gap-2">
                       1. Datos del miembro
                     </h3>
@@ -245,10 +268,10 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
                     </div>
                   </section>
 
-                  <hr className="border-border/60" />
+                  <hr className={isEdit ? 'hidden' : 'border-border/60'} />
 
                   {/* B. ROL */}
-                  <section>
+                  <section className={isEdit ? 'hidden' : ''}>
                     <h3 className="text-lg font-bold text-text-primary mb-1">Rol en el evento</h3>
                     <p className="mb-5 text-sm text-text-secondary">Seleccioná el nivel de acceso que mejor se adapta a sus responsabilidades.</p>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -278,16 +301,28 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
                     </div>
                   </section>
 
-                  <hr className="border-border/60" />
+                  <hr className={isEdit ? 'hidden' : 'border-border/60'} />
 
                   {/* C. PERMISOS */}
                   <section>
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 gap-3">
-                      <h3 className="text-sm uppercase tracking-wider font-bold text-text-muted flex items-center gap-2">
-                        3. Permisos detallados
-                      </h3>
-                      
-                      <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setPermissionsOpen((open) => !open)}
+                      aria-expanded={permissionsOpen}
+                      className="flex w-full items-center gap-3 rounded-xl border border-border bg-surface-elevated px-4 py-4 text-left transition-colors hover:bg-surface-hover"
+                    >
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-brand-primary/10 text-brand-primary"><SlidersHorizontal size={20} /></span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-semibold text-text-primary">Permisos personalizados</span>
+                        <span className="mt-0.5 block text-sm text-text-secondary">Ajustá sólo lo necesario. Los cambios se aplican sobre los permisos del rol.</span>
+                      </span>
+                      <span className={`hidden rounded-full px-2.5 py-1 text-xs font-semibold sm:inline ${customPermissionCount ? 'bg-warning/10 text-warning' : 'bg-surface text-text-secondary'}`}>{customPermissionCount} ajustes</span>
+                      {permissionsOpen ? <ChevronUp size={20} className="text-text-muted" /> : <ChevronDown size={20} className="text-text-muted" />}
+                    </button>
+
+                    {permissionsOpen && (
+                      <div className="mt-4">
+                        <div className="relative mb-4">
                         <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
                         <input 
                           type="text" 
@@ -297,7 +332,6 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
                           className="w-full sm:w-64 pl-9 pr-3 py-1.5 text-sm bg-surface border border-border rounded-lg focus:outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary text-text-primary placeholder:text-text-muted"
                         />
                       </div>
-                    </div>
 
                     <div className="space-y-3">
                       {groups.map(group => {
@@ -319,9 +353,12 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
                               onClick={() => toggleGroup(group)}
                               className="w-full px-4 py-3 bg-surface-elevated flex justify-between items-center hover:bg-surface-hover transition-colors"
                             >
-                              <div className="flex items-center gap-3">
+                              <div className="flex items-center gap-3 text-left">
                                 {expanded ? <ChevronDown size={18} className="text-text-muted" /> : <ChevronRight size={18} className="text-text-muted" />}
-                                <h4 className="font-semibold text-text-primary text-sm">{group}</h4>
+                                <div>
+                                  <h4 className="font-semibold text-text-primary text-sm">{group}</h4>
+                                  <p className="mt-0.5 text-xs font-normal text-text-muted">{groupDescriptions[group] || 'Permisos de esta sección.'}</p>
+                                </div>
                               </div>
                               <div className="flex items-center gap-3">
                                 {groupActiveCount > 0 && (
@@ -343,17 +380,20 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
                                     <label
                                       key={perm.key}
                                       className={`flex items-start gap-3 p-4 transition-colors ${
+                                        isModified ? 'bg-warning/5' : ''
+                                      } ${
                                         loading ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:bg-surface-hover'
                                       }`}
                                     >
-                                      <div className="pt-0.5">
+                                      <div className="order-2 ml-auto flex items-center pt-0.5">
                                         <input
                                           type="checkbox"
-                                          className="w-4 h-4 text-brand-primary border-border rounded focus:ring-brand-primary focus:ring-offset-surface cursor-pointer"
+                                          className="peer sr-only"
                                           checked={isActive}
                                           onChange={() => !loading && handlePermissionToggle(perm.key)}
                                           disabled={loading}
                                         />
+                                        <span className="relative h-6 w-11 rounded-full bg-surface-hover transition-colors after:absolute after:left-1 after:top-1 after:h-4 after:w-4 after:rounded-full after:bg-text-secondary after:transition-transform peer-checked:bg-brand-primary peer-checked:after:translate-x-5 peer-checked:after:bg-background peer-focus-visible:ring-2 peer-focus-visible:ring-brand-primary" aria-hidden="true" />
                                       </div>
                                       <div className="flex flex-col gap-1 flex-1">
                                         <div className="flex items-center gap-2">
@@ -385,11 +425,13 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
                         </div>
                       )}
                     </div>
+                      </div>
+                    )}
                   </section>
                 </div>
 
                 {/* RIGHT COLUMN: Summary */}
-                <div className="lg:col-span-1 hidden md:block">
+                {!isEdit && <div className="lg:col-span-1 hidden md:block">
                   <div className="sticky top-0 space-y-4">
                     <div className="bg-surface-elevated border border-border rounded-xl p-5 shadow-sm">
                       <h3 className="font-bold text-text-primary text-base mb-5 flex items-center gap-2">
@@ -446,7 +488,7 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
                       </div>
                     </div>
                   </div>
-                </div>
+                </div>}
 
               </div>
             </div>

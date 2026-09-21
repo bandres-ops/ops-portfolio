@@ -1,10 +1,10 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Edit3, Lock, Trash2, GripVertical } from 'lucide-react';
+import { ChevronDown, GripVertical, Hash, Lock, Mail, MapPin, Phone, Type, UserRound } from 'lucide-react';
 import { getFieldKindLabel, DISPLAY_FIELD_TYPES } from '../../utils/registrationFormSchema';
 import DOMPurify from 'dompurify';
 
-export default function SortableFieldCard({ field, index, onEdit, onDelete }) {
+export default function SortableFieldCard({ field, index, onEdit }) {
   const {
     attributes,
     listeners,
@@ -23,61 +23,44 @@ export default function SortableFieldCard({ field, index, onEdit, onDelete }) {
   };
 
   const isDisplay = DISPLAY_FIELD_TYPES.includes(field.type);
+  const typeIcon = {
+    email: Mail,
+    phone: Phone,
+    number: Hash,
+    textarea: Type,
+    address: MapPin,
+    text: UserRound,
+  }[field.type] || Type;
+  const FieldIcon = typeIcon;
 
   return (
-    <div 
+    <button
+      type="button"
       ref={setNodeRef} 
       style={style} 
-      className={`flex bg-surface-white border rounded-xl overflow-hidden shadow-sm transition-all duration-base ${isDragging ? 'shadow-lg border-brand-primary scale-[1.01]' : 'border-border hover:border-border-dark'}`}
+      className={`flex w-full items-center overflow-hidden rounded-lg border bg-surface text-left transition-all duration-base ${isDragging ? 'scale-[1.01] border-brand-primary shadow-lg' : 'border-border hover:border-border-strong hover:bg-surface-hover'}`}
+      onClick={() => onEdit(field, index)}
     >
-      <div 
-        className="flex items-center justify-center w-10 bg-background text-text-muted cursor-grab active:cursor-grabbing border-r border-border hover:bg-surface-overlay hover:text-text-secondary transition-colors" 
+      <span
+        className="flex h-12 w-10 shrink-0 items-center justify-center border-r border-border bg-background text-text-muted cursor-grab active:cursor-grabbing hover:bg-surface-overlay hover:text-text-secondary transition-colors"
         {...attributes} 
         {...listeners}
+        onClick={(event) => event.stopPropagation()}
       >
         <GripVertical size={16} />
-      </div>
-      <div className="flex-1 p-4">
-        <div className="flex items-start justify-between gap-4 mb-3">
-          <div>
-            {isDisplay ? (
-              <div className="ql-render prose prose-sm max-w-none text-text-primary" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize((field.richText?.text || field.label || '').replace(/&nbsp;|\u00A0/g, ' ')) }} />
-            ) : (
-              <strong className="block mb-1 text-base font-bold text-text-primary">{field.label}</strong>
-            )}
-            {!isDisplay && <span className="text-xs text-text-secondary">{field.key} &middot; {getFieldKindLabel(field.type)}</span>}
-            {isDisplay && <span className="text-xs text-text-secondary">{getFieldKindLabel(field.type)}</span>}
-          </div>
-          <div className="flex flex-col items-end gap-1.5">
-            {field.system && <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-brand-primary/10 text-brand-primary"><Lock size={10} /> Sistema</span>}
-            {!isDisplay && <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-surface text-text-secondary border border-border">{field.required ? 'Requerido' : 'Opcional'}</span>}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <button 
-            type="button" 
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border bg-surface-white text-text-secondary text-xs font-bold hover:bg-surface-overlay hover:text-text-primary transition-colors" 
-            onClick={() => onEdit(field, index)}
-          >
-            <Edit3 size={14} /> Editar
-          </button>
-          <button
-            type="button"
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border bg-surface-white text-danger text-xs font-bold hover:bg-semantic-error/10 hover:border-semantic-error/30 transition-colors"
-            onClick={() => {
-              if (field.system) {
-                if (!window.confirm(`⚠️ ADVERTENCIA: Estás a punto de eliminar el campo de sistema "${field.label}".\n\nSi borras campos esenciales (como el Nombre o Email), el registro de participantes o las notificaciones automáticas podrían dejar de funcionar correctamente.\n\n¿Estás completamente seguro de continuar?`)) {
-                  return;
-                }
-              }
-              onDelete(index);
-            }}
-          >
-            <Trash2 size={14} /> Eliminar
-          </button>
-        </div>
-      </div>
-    </div>
+      </span>
+      <span className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5">
+        <FieldIcon size={18} className="shrink-0 text-text-secondary" aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          {isDisplay ? (
+            <span className="block truncate text-sm font-semibold text-text-primary" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize((field.richText?.text || field.label || '').replace(/&nbsp;|\u00A0/g, ' ')) }} />
+          ) : <strong className="block truncate text-sm font-semibold text-text-primary">{field.label}</strong>}
+          <span className="mt-0.5 block text-xs text-text-secondary">{getFieldKindLabel(field.type)}</span>
+        </span>
+        {field.system && <span className="hidden items-center gap-1 rounded-md bg-surface-hover px-2 py-1 text-[11px] font-medium text-text-secondary sm:inline-flex"><Lock size={11} /> Sistema</span>}
+        {!isDisplay && field.required && <span className="hidden rounded-md bg-brand-primary/10 px-2 py-1 text-[11px] font-medium text-brand-primary sm:inline-flex">Requerido</span>}
+        <ChevronDown size={18} className="shrink-0 text-text-muted" aria-hidden="true" />
+      </span>
+    </button>
   );
 }

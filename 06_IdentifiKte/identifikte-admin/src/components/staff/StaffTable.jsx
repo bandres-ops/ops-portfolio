@@ -1,10 +1,30 @@
-import React, { useMemo, memo, useState } from 'react';
-import { Shield, MoreHorizontal, Edit2, Eye, ShieldOff, ShieldCheck, Mail, Users, Search, Trash2 } from 'lucide-react';
-import { PERMISSION_METADATA, ROLE_LABELS, STATUS_LABELS } from './staffConstants';
+import React, { memo, useState } from 'react';
+import { Shield, MoreHorizontal, Edit2, Eye, ShieldOff, ShieldCheck, Mail, Users, Search, Trash2, Crown, ScanLine, UserRoundCheck, Eye as EyeIcon } from 'lucide-react';
+import { ROLE_LABELS, STATUS_LABELS } from './staffConstants';
 import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../ui/EmptyState';
 import { DropdownMenu, DropdownItem } from '../../components/ui/DropdownMenu';
 import StaffDetailDrawer from './StaffDetailDrawer';
+
+const ROLE_STYLES = {
+  coordinator: { icon: Crown, className: 'border-brand-primary/30 bg-brand-primary/10 text-brand-primary' },
+  lead: { icon: UserRoundCheck, className: 'border-blue-400/30 bg-blue-500/10 text-blue-300' },
+  checker: { icon: ScanLine, className: 'border-violet-400/30 bg-violet-500/10 text-violet-300' },
+  kiosk: { icon: EyeIcon, className: 'border-border bg-surface-elevated text-text-secondary' },
+};
+
+const getRelativeActivity = (value) => {
+  if (!value) return 'Sin actividad';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Sin actividad';
+  const minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000));
+  if (minutes < 1) return 'Recién';
+  if (minutes < 60) return `Hace ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `Hace ${hours} h`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? 'Ayer' : `Hace ${days} días`;
+};
 
 export default function StaffTable({
   staffList,
@@ -72,8 +92,8 @@ export default function StaffTable({
             <tr>
               <th className="px-6 py-4 font-semibold">Miembro</th>
               <th className="px-6 py-4 font-semibold">Rol</th>
-              <th className="px-6 py-4 font-semibold">Estado</th>
               <th className="px-6 py-4 font-semibold">Acceso</th>
+              <th className="px-6 py-4 font-semibold">Última actividad</th>
               <th className="px-6 py-4 font-semibold text-right w-24">Acciones</th>
             </tr>
           </thead>
@@ -122,14 +142,10 @@ const StaffRowDesktop = memo(function StaffRowDesktop({
 }) {
   const roleData = ROLE_LABELS[staff.role] || { label: staff.role };
   const statusData = STATUS_LABELS[staff.status] || { label: staff.status };
+  const roleStyle = ROLE_STYLES[staff.role] || ROLE_STYLES.kiosk;
+  const RoleIcon = roleStyle.icon;
   const isActive = staff.status === 'active';
   const isPending = staff.status === 'pending';
-
-  const activePermissions = useMemo(() => {
-    return Object.entries(staff.permissions || {})
-      .filter(([, v]) => v)
-      .map(([key]) => PERMISSION_METADATA.find(p => p.key === key) || { label: key });
-  }, [staff.permissions]);
 
   return (
     <tr className="hover:bg-surface-overlay transition-colors group">
@@ -150,31 +166,26 @@ const StaffRowDesktop = memo(function StaffRowDesktop({
 
       {/* Rol */}
       <td className="px-6 py-4">
-        <span className="inline-flex px-2.5 py-1 rounded-md text-xs font-semibold bg-surface border border-border text-text-primary shadow-sm">
-          {roleData.label}
-        </span>
-      </td>
-
-      {/* Estado */}
-      <td className="px-6 py-4">
-        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border ${
-          isActive ? 'bg-semantic-success/10 text-success border-success/20' :
-          isPending ? 'bg-warning/10 text-warning border-warning/20' :
-          'bg-danger/10 text-danger border-danger/20'
-        }`}>
-          {statusData.label}
+        <span className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium ${roleStyle.className}`}>
+          <RoleIcon size={16} aria-hidden="true" />{roleData.label}
         </span>
       </td>
 
       {/* Acceso */}
       <td className="px-6 py-4">
-        <div className="flex flex-col gap-1 cursor-pointer" onClick={onOpenDetails}>
-          <span className="text-xs font-bold text-text-primary">{activePermissions.length} permisos</span>
-          <div className="text-xs text-text-secondary truncate max-w-[200px]">
-            {activePermissions.slice(0, 2).map(p => p.label).join(', ')}
-            {activePermissions.length > 2 && <span className="text-brand-primary font-medium ml-1">+{activePermissions.length - 2} más</span>}
-          </div>
-        </div>
+        <span className={`inline-flex items-center gap-2 text-sm font-medium ${
+          isActive ? 'text-text-primary' : isPending ? 'text-warning' : 'text-danger'
+        }`}>
+          <span className={`h-2.5 w-2.5 rounded-full ${isActive ? 'bg-brand-primary' : isPending ? 'bg-blue-400' : 'bg-danger'}`} aria-hidden="true" />
+          {statusData.label}
+        </span>
+      </td>
+
+      {/* Última actividad */}
+      <td className="px-6 py-4">
+        <button type="button" onClick={onOpenDetails} className="text-left text-sm text-text-secondary hover:text-text-primary hover:underline">
+          {getRelativeActivity(staff.last_activity_at || staff.updated_at || staff.created_at)}
+        </button>
       </td>
 
       {/* Acciones */}

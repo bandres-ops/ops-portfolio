@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
-import { Plus, Search, Download, FileText, FileSpreadsheet, Users, ShieldAlert, CheckCircle2, UserX } from 'lucide-react';
+import { Plus, Search, Download, FileText, FileSpreadsheet, Users, ShieldAlert, KeyRound, Layers3, SlidersHorizontal } from 'lucide-react';
 
 import { Sidebar } from '../components/layout/Sidebar';
 import { useAuth } from '../context/AuthContext';
@@ -17,11 +17,10 @@ import ConfirmDialog from '../components/staff/ConfirmDialog';
 import PageErrorBanner from '../components/PageErrorBanner';
 
 import { Button } from '../components/ui/Button';
-import { Input } from '../components/ui/Input';
 import { DropdownMenu, DropdownItem } from '../components/ui/DropdownMenu';
 import { PageLoader } from '../components/ui/PageLoader';
 import { PageHeader } from '../components/ui/PageHeader';
-import { ROLE_OPTIONS, STATUS_OPTIONS } from '../components/staff/staffConstants';
+import { DEFAULT_ROLE_PERMISSIONS, ROLE_OPTIONS, STATUS_OPTIONS } from '../components/staff/staffConstants';
 
 export default function StaffManagementPage() {
   const { eventId } = useParams();
@@ -100,8 +99,9 @@ export default function StaffManagementPage() {
   // Metrics calculation
   const totalStaff = staffList.length;
   const activeStaff = staffList.filter(s => s.status === 'active').length;
-  const inactiveStaff = staffList.filter(s => s.status === 'inactive' || s.status === 'suspended').length;
-  const pendingInvitations = staffList.filter(s => s.status === 'pending').length;
+  const customAccessStaff = staffList.filter((staff) => (
+    JSON.stringify(staff.permissions || {}) !== JSON.stringify(DEFAULT_ROLE_PERMISSIONS[staff.role] || {})
+  )).length;
 
   const handleConfirmDeactivate = async () => {
     if (!deactivateTarget) return;
@@ -171,8 +171,8 @@ export default function StaffManagementPage() {
 
       <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto relative z-10 custom-scrollbar flex flex-col">
         <PageHeader
-          title="Gestión de Staff"
-          subtitle="Administra tu equipo, asigna roles específicos y controla sus permisos dentro del evento."
+          title="Equipo y accesos"
+          subtitle="Asigná roles y controlá el acceso al evento."
           actions={
             <div className="flex items-center gap-3">
               {canExportStaff && (
@@ -196,7 +196,7 @@ export default function StaffManagementPage() {
                   onClick={() => setIsAddOpen(true)}
                   className="px-6 shadow-brand-glow"
                 >
-                  Agregar Staff
+                  Agregar miembro
                 </Button>
               )}
             </div>
@@ -210,56 +210,21 @@ export default function StaffManagementPage() {
         ) : (
           <div className="space-y-6 max-w-7xl mx-auto w-full">
             
-            {/* Resumen Superior */}
+            {/* Resumen del equipo */}
             {staffList.length > 0 && (
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div className="bg-surface border border-border rounded-xl p-4 flex items-center gap-4">
-                  <div className="w-10 h-10 rounded-full bg-brand-primary/10 text-brand-primary flex items-center justify-center shrink-0">
-                    <Users size={20} />
-                  </div>
-                  <div>
-                    <p className="text-xs text-text-muted font-bold uppercase tracking-wider">Total</p>
-                    <p className="text-2xl font-bold text-text-primary">{totalStaff}</p>
-                  </div>
-                </div>
-                <div className="bg-surface border border-border rounded-xl p-4 flex items-center gap-4">
-                  <div className="w-10 h-10 rounded-full bg-semantic-success/10 text-success flex items-center justify-center shrink-0">
-                    <CheckCircle2 size={20} />
-                  </div>
-                  <div>
-                    <p className="text-xs text-text-muted font-bold uppercase tracking-wider">Activos</p>
-                    <p className="text-2xl font-bold text-text-primary">{activeStaff}</p>
-                  </div>
-                </div>
-                {pendingInvitations > 0 && (
-                  <div className="bg-surface border border-border rounded-xl p-4 flex items-center gap-4">
-                    <div className="w-10 h-10 rounded-full bg-warning/10 text-warning flex items-center justify-center shrink-0">
-                      <ShieldAlert size={20} />
-                    </div>
-                    <div>
-                      <p className="text-xs text-text-muted font-bold uppercase tracking-wider">Pendientes</p>
-                      <p className="text-2xl font-bold text-text-primary">{pendingInvitations}</p>
-                    </div>
-                  </div>
-                )}
-                {inactiveStaff > 0 && (
-                  <div className="bg-surface border border-border rounded-xl p-4 flex items-center gap-4">
-                    <div className="w-10 h-10 rounded-full bg-danger/10 text-danger flex items-center justify-center shrink-0">
-                      <UserX size={20} />
-                    </div>
-                    <div>
-                      <p className="text-xs text-text-muted font-bold uppercase tracking-wider">Inactivos</p>
-                      <p className="text-2xl font-bold text-text-primary">{inactiveStaff}</p>
-                    </div>
-                  </div>
-                )}
+              <div className="flex flex-wrap items-center gap-x-8 gap-y-4 border-y border-border py-4 text-sm">
+                <div className="flex items-center gap-3"><Users size={21} className="text-brand-primary" aria-hidden="true" /><span className="font-bold text-text-primary">{totalStaff} miembros</span></div>
+                <div className="hidden h-6 w-px bg-border md:block" />
+                <div className="flex items-center gap-3"><KeyRound size={21} className="text-brand-primary" aria-hidden="true" /><span className="font-bold text-text-primary">{activeStaff} con acceso</span></div>
+                <div className="hidden h-6 w-px bg-border md:block" />
+                <div className="flex items-center gap-3"><Layers3 size={21} className="text-brand-primary" aria-hidden="true" /><span className="font-bold text-text-primary">{customAccessStaff} permisos personalizados</span></div>
               </div>
             )}
 
             {/* Barra de Herramientas */}
             {staffList.length > 0 && (
-              <div className="bg-surface border border-border rounded-xl p-4 flex flex-col md:flex-row md:items-center gap-4 justify-between">
-                <div className="relative flex-1 max-w-md">
+              <div className="flex flex-col gap-3 border-b border-border pb-4 md:flex-row md:items-center">
+                <div className="relative w-full md:max-w-md">
                   <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
                   <input
                     type="text"
@@ -269,13 +234,13 @@ export default function StaffManagementPage() {
                     className="w-full pl-10 pr-4 py-2 bg-input-background border border-border rounded-lg text-sm focus:outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary text-text-primary"
                   />
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   <select 
                     value={roleFilter}
                     onChange={e => setRoleFilter(e.target.value)}
                     className="px-3 py-2 bg-input-background border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand-primary"
                   >
-                    <option value="all">Todos los roles</option>
+                    <option value="all">Rol</option>
                     {ROLE_OPTIONS.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
                   </select>
                   
@@ -284,7 +249,7 @@ export default function StaffManagementPage() {
                     onChange={e => setStatusFilter(e.target.value)}
                     className="px-3 py-2 bg-input-background border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand-primary"
                   >
-                    <option value="all">Todos los estados</option>
+                    <option value="all">Acceso</option>
                     {STATUS_OPTIONS.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
                   </select>
                   
@@ -293,7 +258,17 @@ export default function StaffManagementPage() {
                       Limpiar
                     </Button>
                   )}
+                  <Button variant="ghost" size="sm" className="ml-auto gap-2 text-text-secondary" leftIcon={<SlidersHorizontal size={16} aria-hidden="true" />}>
+                    Matriz de permisos
+                  </Button>
                 </div>
+              </div>
+            )}
+
+            {customAccessStaff > 0 && (
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning">
+                <span className="flex items-center gap-3"><ShieldAlert size={19} aria-hidden="true" />{customAccessStaff} {customAccessStaff === 1 ? 'miembro tiene' : 'miembros tienen'} permisos personalizados</span>
+                <button type="button" onClick={() => setRoleFilter('all')} className="font-semibold hover:underline">Ver equipo</button>
               </div>
             )}
 

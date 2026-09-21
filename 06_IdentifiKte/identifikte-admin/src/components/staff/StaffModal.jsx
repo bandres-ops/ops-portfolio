@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { AlertCircle, CheckCircle2, Copy, Search, Shield, Info, ChevronDown, ChevronRight } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Search, Shield, Info, ChevronDown, ChevronRight, Crown, UserRoundCheck, ScanLine, Eye } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { Dialog } from '../../components/ui/Dialog';
 import { Input } from '../../components/ui/Input';
@@ -139,6 +139,12 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
   const activeCategories = groups.filter(g => 
     availableMetadata.filter(p => p.group === g).some(p => permissions[p.key])
   );
+  const roleCards = {
+    coordinator: { icon: Crown, title: 'Coordinador', description: 'Acceso completo para la operación del evento.' },
+    lead: { icon: UserRoundCheck, title: 'Supervisor', description: 'Puede supervisar, resolver incidencias y ver reportes.' },
+    checker: { icon: ScanLine, title: 'Controlador', description: 'Puede validar accesos y gestionar asistentes.' },
+    kiosk: { icon: Eye, title: 'Solo lectura', description: 'Solo puede consultar información del evento.' },
+  };
 
   return (
     <>
@@ -151,7 +157,7 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
         <div className="flex items-start justify-between p-5 md:p-6 border-b border-border bg-background shrink-0 z-10 shadow-sm">
           <div>
             <h2 className="text-xl font-bold text-text-primary">
-              {isEdit ? "Editar miembro del staff" : "Agregar miembro del staff"}
+              {isEdit ? "Editar acceso" : "Agregar miembro"}
             </h2>
             <p className="text-sm text-text-secondary mt-1">
               {isEdit ? `Modificá el acceso de ${fullName}.` : "Invita a una persona y define qué podrá hacer dentro de este evento."}
@@ -243,25 +249,29 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
 
                   {/* B. ROL */}
                   <section>
-                    <h3 className="text-sm uppercase tracking-wider font-bold text-text-muted mb-3 flex items-center gap-2">
-                      2. Rol dentro del evento
-                    </h3>
-                    <div className="flex flex-wrap gap-2">
+                    <h3 className="text-lg font-bold text-text-primary mb-1">Rol en el evento</h3>
+                    <p className="mb-5 text-sm text-text-secondary">Seleccioná el nivel de acceso que mejor se adapta a sus responsabilidades.</p>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                       {ROLE_OPTIONS.map((opt) => {
                         const isSelected = role === opt.value;
+                        const card = roleCards[opt.value];
+                        const RoleIcon = card.icon;
                         return (
                           <button
                             key={opt.value}
                             type="button"
                             onClick={() => !loading && handleRoleChange(opt.value)}
                             disabled={loading}
-                            className={`flex items-center justify-center px-4 py-2.5 rounded-lg border text-sm font-semibold transition-all ${
+                            className={`relative min-h-40 rounded-xl border p-5 text-left transition-colors ${
                               isSelected 
-                                ? 'bg-brand-primary/10 border-brand-primary text-brand-primary' 
-                                : 'bg-surface border-border text-text-secondary hover:text-text-primary hover:border-border-subtle'
+                                ? 'border-brand-primary bg-brand-primary/10 text-brand-primary shadow-brand-glow'
+                                : 'bg-surface border-border text-text-secondary hover:border-border-strong hover:text-text-primary'
                             }`}
                           >
-                            {opt.label}
+                            <span className={`absolute right-4 top-4 h-4 w-4 rounded-full border-2 ${isSelected ? 'border-brand-primary bg-brand-primary shadow-[inset_0_0_0_3px_var(--color-surface)]' : 'border-text-muted'}`} aria-hidden="true" />
+                            <RoleIcon size={27} className="mb-5" aria-hidden="true" />
+                            <span className="block text-base font-bold">{card.title}</span>
+                            <span className="mt-2 block text-sm leading-5 text-text-secondary">{card.description}</span>
                           </button>
                         );
                       })}
@@ -382,20 +392,20 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
                 <div className="lg:col-span-1 hidden md:block">
                   <div className="sticky top-0 space-y-4">
                     <div className="bg-surface-elevated border border-border rounded-xl p-5 shadow-sm">
-                      <h3 className="font-bold text-text-primary text-sm uppercase tracking-wider mb-4 flex items-center gap-2">
+                      <h3 className="font-bold text-text-primary text-base mb-5 flex items-center gap-2">
                         <Shield size={16} className="text-brand-primary" />
-                        Resumen
+                        Acceso actual
                       </h3>
                       
                       <div className="space-y-4">
                         <div>
-                          <span className="text-xs text-text-muted font-semibold uppercase">Miembro</span>
+                          <span className="text-xs text-text-muted font-semibold">MIEMBRO</span>
                           <p className="font-semibold text-text-primary text-sm truncate mt-0.5">{fullName || 'Sin nombre'}</p>
                           <p className="text-xs text-text-secondary truncate">{email || 'Sin correo'}</p>
                         </div>
                         
                         <div className="pt-3 border-t border-border">
-                          <span className="text-xs text-text-muted font-semibold uppercase">Rol Base</span>
+                          <span className="text-xs text-text-muted font-semibold">ROL</span>
                           <div className="flex items-center gap-2 mt-1">
                             <span className="font-semibold text-text-primary text-sm">{ROLE_OPTIONS.find(o => o.value === role)?.label}</span>
                           </div>
@@ -417,6 +427,13 @@ export default function StaffModal({ isOpen, onClose, onSubmit, onResetPassword,
                             )}
                           </ul>
                         </div>
+
+                        {isEdit && (
+                          <div className="flex items-center gap-2 border-t border-border pt-3 text-sm text-text-secondary">
+                            <span className={`h-2.5 w-2.5 rounded-full ${status === 'active' ? 'bg-brand-primary' : status === 'suspended' ? 'bg-danger' : 'bg-blue-400'}`} aria-hidden="true" />
+                            {status === 'active' ? 'Activo' : status === 'suspended' ? 'Suspendido' : 'Inactivo'}
+                          </div>
+                        )}
                         
                         {isCustom && (
                           <div className="mt-4 p-3 bg-warning/10 border border-warning/20 rounded-lg flex gap-2 items-start text-xs text-warning">

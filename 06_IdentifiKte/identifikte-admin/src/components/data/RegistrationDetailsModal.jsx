@@ -35,7 +35,7 @@ const AUDIT_TIMELINE_LABELS = {
   charged_back: 'Contracargo',
   cancel_registration: 'Cancelación',
   cancelled: 'Cancelación',
-  reject_registration: 'Registro rechazado',
+  reject_registration: 'Inscripción rechazada',
   ticket_transfer_accepted: 'Transferencia de titular',
   transfer_ticket: 'Transferencia de titular',
 };
@@ -652,6 +652,11 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
                             {item.details?.from && item.details?.to && (
                               <p className="text-xs text-text-secondary">
                                 {item.details.from} → {item.details.to}
+                              </p>
+                            )}
+                            {item.details?.reason && (
+                              <p className="mt-1 text-xs text-text-secondary">
+                                Motivo: {item.details.reason}
                               </p>
                             )}
                             <p className="text-xs text-text-muted">

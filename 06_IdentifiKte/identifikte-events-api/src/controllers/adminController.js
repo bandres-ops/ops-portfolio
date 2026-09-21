@@ -1165,17 +1165,23 @@ const REGISTRATION_HISTORY_ACTION_LABELS = Object.freeze({
   mark_paid: 'Pago aprobado',
   checkin_qr: 'Check-in',
   refund_registration: 'Reembolso solicitado',
-  reject_registration: 'Registro rechazado',
+  reject_registration: 'Inscripción rechazada',
   update_registration_email: 'Datos de contacto actualizados',
 });
 
-const toRegistrationHistoryEvent = (row) => ({
-  id: row.id,
-  type: row.action,
-  label: REGISTRATION_HISTORY_ACTION_LABELS[row.action],
-  timestamp: row.timestamp,
-  actor: row.actor || null,
-});
+const toRegistrationHistoryEvent = (row) => {
+  const reason = row.action === 'reject_registration'
+    ? (row.details?.reason || row.registration_notes || null)
+    : null;
+  return {
+    id: row.id,
+    type: row.action,
+    label: REGISTRATION_HISTORY_ACTION_LABELS[row.action],
+    timestamp: row.timestamp,
+    actor: row.actor || null,
+    details: reason ? { reason } : undefined,
+  };
+};
 
 // Registration history is intentionally narrower than the event audit log.
 // It exposes only whitelisted, registration-relevant events and no raw details.
@@ -1197,9 +1203,10 @@ const getRegistrationHistory = async (req, res, next) => {
     const allowedActions = Object.keys(REGISTRATION_HISTORY_ACTION_LABELS);
     const [auditOutcome, transferOutcome] = await Promise.allSettled([
       db.query(
-      `SELECT a.id, a.action, a.timestamp, u.full_name AS actor
+      `SELECT a.id, a.action, a.timestamp, a.details, r.notes AS registration_notes, u.full_name AS actor
        FROM audit_logs a
        LEFT JOIN users u ON u.id = a.user_id
+       LEFT JOIN registrations r ON r.id = a.entity_id AND r.event_id = a.event_id
        WHERE a.event_id = $1
          AND a.entity = 'registration'
          AND a.entity_id = $2
@@ -1281,7 +1288,12 @@ const rejectRegistration = async (req, res, next) => {
     }
 
     req.auditEntityId = result.rows[0].id;
-    req.auditDetails = { status: 'rejected' };
+    req.auditDetails = {
+      status: 'rejected',
+      registration_name: result.rows[0].full_name,
+      ticket_type: result.rows[0].ticket_type,
+      reason: typeof notes === 'string' && notes.trim() ? notes.trim() : null,
+    };
 
     res.json({ success: true, data: result.rows[0] });
   } catch (err) {

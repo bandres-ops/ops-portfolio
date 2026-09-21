@@ -109,6 +109,9 @@ const getActivityDetail = (log) => {
   if (action.includes('refund')) {
     return registrationName ? `Reembolso de ${registrationName}` : 'Se registró un reembolso';
   }
+  if (action.includes('reject')) {
+    return registrationName ? `Inscripción rechazada: ${registrationName}` : 'Se rechazó una inscripción';
+  }
   if (action.includes('route')) {
     return details.name || details.route_name ? `Ruta: ${details.name || details.route_name}` : 'Se actualizó una ruta de acceso';
   }

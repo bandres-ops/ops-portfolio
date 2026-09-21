@@ -1255,7 +1255,8 @@ const getRegistrationTransfersHistory = async (req, res, next) => {
 // PATCH /api/events/:eventId/registrations/:regId/reject
 const rejectRegistration = async (req, res, next) => {
   try {
-    const { eventId, regId } = req.params;
+    const { eventId, regId: routeRegistrationId, id: legacyRegistrationId } = req.params;
+    const regId = routeRegistrationId || legacyRegistrationId;
     const { notes } = req.body;
 
     const result = await db.query(

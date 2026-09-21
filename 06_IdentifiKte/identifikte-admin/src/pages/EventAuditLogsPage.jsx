@@ -248,12 +248,12 @@ export default function EventAuditLogsPage() {
           subtitle="Revisá las acciones relevantes de tu equipo y del sistema."
           actions={
             <Button
-              variant="outline"
-              className="min-h-11 border-border bg-surface px-5 text-text-primary hover:bg-surface-hover"
+              variant="primary"
+              className="min-h-11 px-5"
               onClick={() => setRefreshKey((v) => v + 1)} 
               disabled={loading}
             >
-              <RefreshCw size={18} className={loading ? 'animate-spin' : 'text-text-secondary'} aria-hidden="true" />
+              <RefreshCw size={18} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
               <span>Actualizar</span>
             </Button>
           }

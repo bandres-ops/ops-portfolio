@@ -5,7 +5,7 @@ import api from '../services/api';
 import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
-import { AlertCircle, Camera, CheckCircle, CircleAlert, CreditCard, Download, Ellipsis, FileSpreadsheet, FileText, Globe2, Mail, QrCode, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Ticket, Undo2, Upload, UserPlus, Users, XCircle } from 'lucide-react';
+import { AlertCircle, Camera, CheckCircle, ChevronRight, CircleAlert, CreditCard, Download, Ellipsis, FileSpreadsheet, FileText, Globe2, Mail, QrCode, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Ticket, Undo2, Upload, UserPlus, Users, XCircle } from 'lucide-react';
 import ConfirmDialog from '../components/staff/ConfirmDialog';
 import { hasPermission } from '../utils/access';
 import { Button } from '../components/ui/Button';

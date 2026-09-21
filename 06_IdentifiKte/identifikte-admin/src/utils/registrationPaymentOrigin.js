@@ -43,9 +43,9 @@ export function resolveRegistrationPaymentOrigin(registration = {}, registration
   const explicitSource = normalizeSearchText(safeRegistration.registration_source);
   const amount = Number(safeRegistration.buyer_total ?? safeRegistration.ticket_price ?? 0);
 
-  if (paymentMethod === 'bank_transfer' || hasTransferReceipt(safeRegistration.additional_data, registrationFormSchema)) return 'bank_transfer';
   if (explicitSource === 'complimentary' || ['complimentary', 'press', 'invitation'].includes(paymentMethod) || (provider === 'manual' && amount === 0)) return 'complimentary';
   if (explicitSource === 'manual' || provider === 'manual') return 'manual';
+  if (paymentMethod === 'bank_transfer' || hasTransferReceipt(safeRegistration.additional_data, registrationFormSchema)) return 'bank_transfer';
   if (explicitSource === 'provider' || (provider === 'mercadopago' && (safeRegistration.provider_payment_id || safeRegistration.provider_preference_id))) return 'provider';
   return 'unknown';
 }

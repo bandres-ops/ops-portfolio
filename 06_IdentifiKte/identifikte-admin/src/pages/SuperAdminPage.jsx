@@ -23,6 +23,7 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { EmptyState } from '../components/ui/EmptyState';
 import { PageLoader } from '../components/ui/PageLoader';
+import { ReportSelect } from '../components/ui/ReportSelect';
 
 const STATUS_META = {
   active: { label: 'Activo', className: 'border-brand-primary/25 bg-brand-primary/10 text-brand-primary', dot: 'bg-brand-primary' },
@@ -47,8 +48,18 @@ const formatEventDate = (date) => {
   return new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(date));
 };
 
-function EventStatus({ status }) {
+function EventStatus({ status, onChange, disabled = false }) {
   const meta = STATUS_META[status] || STATUS_META.draft;
+  if (onChange) {
+    return <ReportSelect
+      label="Cambiar estado del evento"
+      value={status}
+      onChange={onChange}
+      options={Object.entries(STATUS_META).map(([value, item]) => ({ value, label: item.label }))}
+        className="min-w-32"
+        disabled={disabled}
+    />;
+  }
   return (
     <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${meta.className}`}>
       <span className={`h-2 w-2 rounded-full ${meta.dot}`} aria-hidden="true" />
@@ -79,7 +90,7 @@ function EventMark({ event }) {
   );
 }
 
-function EventRow({ event, user, onEdit, onManage, onApprove }) {
+function EventRow({ event, user, onEdit, onManage, onApprove, onStatusChange, statusSaving }) {
   const canApprove = user?.accessScope === 'superadmin' && event.status === 'draft';
 
   return (
@@ -94,7 +105,7 @@ function EventRow({ event, user, onEdit, onManage, onApprove }) {
         </div>
       </td>
       <td className="whitespace-nowrap px-5 py-4 text-sm text-text-secondary md:px-6">{formatEventDate(event.dates?.startDate)}</td>
-      <td className="whitespace-nowrap px-5 py-4 md:px-6"><EventStatus status={event.status} /></td>
+      <td className="whitespace-nowrap px-5 py-4 md:px-6"><EventStatus status={event.status} disabled={statusSaving} onChange={(status) => onStatusChange(event, status)} /></td>
       <td className="whitespace-nowrap px-5 py-4 text-sm font-medium text-text-primary md:px-6">{event.stats?.totalRegistrations || 0}</td>
       <td className="px-5 py-4 text-right md:px-6">
         <div className="flex justify-end gap-2">
@@ -109,7 +120,7 @@ function EventRow({ event, user, onEdit, onManage, onApprove }) {
   );
 }
 
-function EventMobileCard({ event, user, onEdit, onManage, onApprove }) {
+function EventMobileCard({ event, user, onEdit, onManage, onApprove, onStatusChange, statusSaving }) {
   const canApprove = user?.accessScope === 'superadmin' && event.status === 'draft';
   return (
     <article className="border-b border-border-subtle p-4 last:border-b-0">
@@ -118,7 +129,7 @@ function EventMobileCard({ event, user, onEdit, onManage, onApprove }) {
         <div className="min-w-0 flex-1">
           <p className="line-clamp-2 text-sm font-semibold text-text-primary">{event.name}</p>
           <p className="mt-1 truncate text-xs text-text-secondary">{event.organization?.name || event.admin?.name || 'Organización'}</p>
-          <div className="mt-3"><EventStatus status={event.status} /></div>
+          <div className="mt-3"><EventStatus status={event.status} disabled={statusSaving} onChange={(status) => onStatusChange(event, status)} /></div>
         </div>
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-3 border-y border-border-subtle py-3 text-xs">
@@ -148,6 +159,7 @@ export default function SuperAdminPage() {
   const [pageError, setPageError] = useState('');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState(null);
+  const [statusSavingId, setStatusSavingId] = useState('');
 
   const isAnyPaidEvent = events.some((event) => Number(event.settings?.price || 0) > 0);
   const totalRegsForTop = events.reduce((sum, event) => sum + (event.stats?.totalRegistrations || 0), 0);
@@ -211,33 +223,38 @@ export default function SuperAdminPage() {
     }
   };
 
+  const handleStatusChange = async (event, status) => {
+    if (!status || status === event.status) return;
+    setStatusSavingId(event.id);
+    try {
+      await api.patch(`/api/superadmin/events/${event.id}`, { status });
+      const label = STATUS_META[status]?.label || status;
+      setEvents((current) => current.map((item) => item.id === event.id ? { ...item, status } : item));
+      toast.success(`Estado actualizado a ${label}.`);
+      void loadData();
+    } catch (error) {
+      toast.error(error.response?.data?.error?.message || 'No se pudo actualizar el estado del evento.');
+    } finally {
+      setStatusSavingId('');
+    }
+  };
+
   const formatMoney = (amount, currency = 'ARS') => {
     const locales = { ARS: 'es-AR', MXN: 'es-MX', COP: 'es-CO', CLP: 'es-CL', USD: 'en-US', EUR: 'es-ES' };
     return new Intl.NumberFormat(locales[currency] || 'es-AR', { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount || 0);
   };
 
-  const initials = (user?.fullName || user?.organizationName || 'I')
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase();
-
   return (
     <div className="relative flex h-screen overflow-hidden bg-background page-transition-enter">
       <Sidebar />
       <main className="relative z-10 min-w-0 flex-1 overflow-y-auto p-4 pt-[calc(env(safe-area-inset-top)+4.75rem)] sm:p-6 sm:pt-6 md:p-8">
-        <div className="mx-auto max-w-[1332px]">
+        <div className="w-full">
           <header className="mb-8 flex flex-col gap-5 border-b border-border-subtle pb-6 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <h1 className="text-3xl font-bold tracking-[-0.035em] text-text-primary sm:text-4xl">Mis eventos</h1>
               <p className="mt-1.5 text-base text-text-secondary sm:text-lg">Gestioná tus eventos y entrá a cada operación.</p>
             </div>
-            <div className="flex items-center gap-3 self-end sm:self-auto">
-              <span className="grid h-11 w-11 place-items-center rounded-full bg-brand-primary/10 text-sm font-bold text-brand-primary" title={user?.fullName || 'Usuario'} aria-label={`Cuenta: ${user?.fullName || 'Usuario'}`}>
-                {initials}
-              </span>
+            <div className="flex items-center self-end sm:self-auto">
               <Button variant="primary" leftIcon={<Plus size={18} aria-hidden="true" />} onClick={() => setIsCreateOpen(true)} data-tour="step-4">
                 Crear evento
               </Button>
@@ -295,10 +312,10 @@ export default function SuperAdminPage() {
                         <th scope="col" className="px-6 py-4 text-right">Acción</th>
                       </tr>
                     </thead>
-                    <tbody>{displayedEvents.map((event) => <EventRow key={event.id} event={event} user={user} onEdit={setEditingEvent} onManage={(eventId) => navigate(`/event/${eventId}`)} onApprove={handleApproveEvent} />)}</tbody>
+                    <tbody>{displayedEvents.map((event) => <EventRow key={event.id} event={event} user={user} onEdit={setEditingEvent} onManage={(eventId) => navigate(`/event/${eventId}`)} onApprove={handleApproveEvent} onStatusChange={handleStatusChange} statusSaving={statusSavingId === event.id} />)}</tbody>
                   </table>
                 </div>
-                <div className="md:hidden">{displayedEvents.map((event) => <EventMobileCard key={event.id} event={event} user={user} onEdit={setEditingEvent} onManage={(eventId) => navigate(`/event/${eventId}`)} onApprove={handleApproveEvent} />)}</div>
+                <div className="md:hidden">{displayedEvents.map((event) => <EventMobileCard key={event.id} event={event} user={user} onEdit={setEditingEvent} onManage={(eventId) => navigate(`/event/${eventId}`)} onApprove={handleApproveEvent} onStatusChange={handleStatusChange} statusSaving={statusSavingId === event.id} />)}</div>
               </div>
             )}
           </section>

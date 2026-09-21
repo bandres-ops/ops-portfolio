@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { calculateRegistrationMetrics, providerSale, manualSale, bankTransferSale, complimentaryRegistration, registrationSource, transferReceiptEvidence, METRIC_DEFINITIONS } = require('../../src/services/metricsDefinitions.js');
+const { calculateRegistrationMetrics, providerSale, manualSale, bankTransferSale, complimentaryRegistration, registrationSource, transferReceiptEvidence, reportableRegistrationValue, METRIC_DEFINITIONS } = require('../../src/services/metricsDefinitions.js');
 
 describe('canonical registration metric semantics', () => {
   it('exposes separate SQL predicates for provider, manual and complimentary sources', () => {
@@ -13,17 +13,22 @@ describe('canonical registration metric semantics', () => {
   });
 
   it('counts paid manual and transfer registrations even when legacy amount fields are zero', () => {
-    expect(manualSale()).toContain("payment_status = 'paid'");
+    expect(manualSale()).toContain("payment_status IN ('paid', 'manual_approved')");
     expect(manualSale()).not.toContain(' > 0');
-    expect(bankTransferSale()).toContain("payment_status = 'paid'");
+    expect(bankTransferSale()).toContain("payment_status IN ('paid', 'manual_approved')");
     expect(bankTransferSale()).not.toContain(' > 0');
   });
   it('does not classify a manual transfer receipt as a payment provider', () => {
     const expression = registrationSource();
-    expect(expression).toContain("payment_method = 'bank_transfer'");
+    expect(expression).toContain("payment_method, '')) IN ('bank_transfer'");
     expect(expression).toContain("registration_source, '')) IN ('bank_transfer', 'transfer', 'transferencia')");
     expect(expression).toContain("'bank_transfer'");
     expect(expression).toContain("ELSE 'unknown'");
+  });
+  it('keeps explicit manual registrations manual even if their data includes transfer wording', () => {
+    const expression = registrationSource('r', 'e');
+    expect(expression.indexOf("registration_source, '')) = 'manual'")).toBeLessThan(expression.indexOf("payment_method, '')) IN ('bank_transfer'"));
+    expect(reportableRegistrationValue('r', 'e')).toContain('THEN COALESCE(r.buyer_total, r.ticket_price, 0)');
   });
   it('detects uploaded payment evidence even when historical provider metadata differs', () => {
     const expression = registrationSource();
@@ -67,6 +72,14 @@ describe('canonical registration metric semantics', () => {
     expect(metrics.soldTicket).toBe(false);
     expect(metrics.checkIn).toBe(true);
     expect(metrics.grossTicketValue).toBe(0);
+  });
+
+  it('treats legacy manual approvals as paid registrations for financial reporting', () => {
+    expect(calculateRegistrationMetrics({ payment_status: 'manual_approved', ticket_price: 150 })).toMatchObject({
+      paidRegistration: true,
+      soldTicket: true,
+      buyerTotal: 150,
+    });
   });
 
   it('does not recognize pending or refunded registrations as paid sales', () => {

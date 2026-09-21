@@ -26,7 +26,8 @@ describe('organization advanced analytics', () => {
     expect(query.mock.calls[0][0]).toContain('r.organization_id = e.organization_id');
     expect(query.mock.calls[1][0]).toContain('r.organization_id = e.organization_id');
     expect(query.mock.calls[2][0]).toContain('r.organization_id = e.organization_id');
-    expect(query.mock.calls[0][0]).toContain("r.payment_status = 'paid' AND r.checked_in = TRUE");
+    expect(query.mock.calls[0][0]).toContain("r.payment_status IN ('paid', 'manual_approved')");
+    expect(query.mock.calls[0][0]).toContain('r.checked_in = TRUE');
   });
 
   it('returns empty aggregates for an organization without events', async () => {

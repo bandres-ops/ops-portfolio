@@ -7,7 +7,7 @@ const {
   bankTransferSale,
   complimentaryRegistration,
   registrationSource,
-  grossTicketValue,
+  reportableRegistrationValue,
   buyerTotal,
 } = require('../services/metricsDefinitions');
 
@@ -24,12 +24,12 @@ class FinanceRepository extends BaseRepository {
 
   getMonthlyWhereClause(eventId, organizationId) {
     if (eventId) {
-      return "WHERE e.id = $1 AND r.payment_status IN ('paid', 'pending')";
+      return "WHERE e.id = $1 AND r.payment_status IN ('paid', 'manual_approved', 'pending')";
     }
     if (organizationId) {
-      return "WHERE e.organization_id = $1 AND r.payment_status IN ('paid', 'pending')";
+      return "WHERE e.organization_id = $1 AND r.payment_status IN ('paid', 'manual_approved', 'pending')";
     }
-    return "WHERE r.payment_status IN ('paid', 'pending')";
+    return "WHERE r.payment_status IN ('paid', 'manual_approved', 'pending')";
   }
 
   getLedgerMonthlyWhereClause(eventId, organizationId) {
@@ -47,7 +47,7 @@ class FinanceRepository extends BaseRepository {
     const result = await this.query(
       `
         SELECT
-          COALESCE(SUM(${grossTicketValue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS total_income,
+          COALESCE(SUM(${reportableRegistrationValue('r', 'e')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS total_income,
           COALESCE(SUM(${buyerTotal('r')}) FILTER (WHERE r.payment_status = 'pending'), 0) AS pending_collection,
           COUNT(*) FILTER (WHERE ${soldTicket('r')}) AS tickets_sold,
           COUNT(*) FILTER (WHERE ${paidRegistration('r')}) AS tickets_paid,
@@ -86,7 +86,7 @@ class FinanceRepository extends BaseRepository {
         monthly_data AS (
           SELECT
             date_trunc('month', COALESCE(r.paid_at, r.created_at)) AS month_start,
-            COALESCE(SUM(${grossTicketValue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS income,
+            COALESCE(SUM(${reportableRegistrationValue('r', 'e')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS income,
             COALESCE(SUM(${buyerTotal('r')}) FILTER (WHERE r.payment_status = 'pending'), 0) AS pending_collection,
             COUNT(*) FILTER (WHERE ${soldTicket('r')}) AS tickets_sold,
           COUNT(*) FILTER (WHERE ${providerSale('r', 'e')}) AS provider_tickets_sold,
@@ -101,12 +101,12 @@ class FinanceRepository extends BaseRepository {
         legacy_paid_movements AS (
           SELECT
             date_trunc('month', COALESCE(r.paid_at, r.created_at)) AS month_start,
-            COALESCE(SUM(${grossTicketValue('r')}), 0) AS net_movement,
+            COALESCE(SUM(${reportableRegistrationValue('r', 'e')}), 0) AS net_movement,
             COUNT(*) AS entry_count
           FROM registrations r
           INNER JOIN events e ON e.id = r.event_id
           WHERE ${eventId ? 'e.id = $1' : organizationId ? 'e.organization_id = $1' : 'TRUE'}
-            AND r.payment_status IN ('paid', 'refunded', 'chargeback', 'cancelled', 'canceled')
+            AND r.payment_status IN ('paid', 'manual_approved', 'refunded', 'chargeback', 'cancelled', 'canceled')
             AND NOT EXISTS (
               SELECT 1
               FROM financial_ledger_entries existing_ledger
@@ -185,7 +185,7 @@ class FinanceRepository extends BaseRepository {
         daily_data AS (
           SELECT
             date_trunc('day', COALESCE(r.paid_at, r.created_at)) AS day_start,
-            COALESCE(SUM(${grossTicketValue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS income
+            COALESCE(SUM(${reportableRegistrationValue('r', 'e')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS income
           FROM registrations r
           INNER JOIN events e ON e.id = r.event_id
           ${dailyWhere}
@@ -194,12 +194,12 @@ class FinanceRepository extends BaseRepository {
         legacy_paid_movements AS (
           SELECT
             date_trunc('day', COALESCE(r.paid_at, r.created_at)) AS day_start,
-            COALESCE(SUM(${grossTicketValue('r')}), 0) AS net_movement,
+            COALESCE(SUM(${reportableRegistrationValue('r', 'e')}), 0) AS net_movement,
             COUNT(*) AS entry_count
           FROM registrations r
           INNER JOIN events e ON e.id = r.event_id
           WHERE ${eventId ? 'e.id = $1' : organizationId ? 'e.organization_id = $1' : 'TRUE'}
-            AND r.payment_status IN ('paid', 'refunded', 'chargeback', 'cancelled', 'canceled')
+            AND r.payment_status IN ('paid', 'manual_approved', 'refunded', 'chargeback', 'cancelled', 'canceled')
             AND NOT EXISTS (
               SELECT 1
               FROM financial_ledger_entries existing_ledger
@@ -308,7 +308,7 @@ class FinanceRepository extends BaseRepository {
                 'manual_payment_approval' AS entry_type,
                 COALESCE(NULLIF(r.payment_provider, ''), 'manual') AS provider,
                 ${registrationSource('r', 'e')} AS source,
-                ${grossTicketValue('r')} AS amount
+                ${reportableRegistrationValue('r', 'e')} AS amount
          FROM registrations r
          INNER JOIN events e ON e.id = r.event_id
          ${registrationScope} ${paidRegistration('r')}
@@ -344,7 +344,7 @@ class FinanceRepository extends BaseRepository {
           e.slug AS event_slug,
           e.status AS event_status,
           e.start_date AS event_date,
-          COALESCE(SUM(${grossTicketValue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS income,
+          COALESCE(SUM(${reportableRegistrationValue('r', 'e')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS income,
           COALESCE(SUM(${buyerTotal('r')}) FILTER (WHERE r.payment_status = 'pending'), 0) AS pending_collection,
           COUNT(*) FILTER (WHERE ${soldTicket('r')}) AS tickets_sold,
           COUNT(*) FILTER (WHERE ${paidRegistration('r')}) AS tickets_paid,
@@ -374,7 +374,7 @@ class FinanceRepository extends BaseRepository {
       `
         SELECT
           COALESCE(NULLIF(BTRIM(r.ticket_type), ''), 'Sin categoria') AS ticket_category,
-          COALESCE(SUM(${grossTicketValue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS income,
+          COALESCE(SUM(${reportableRegistrationValue('r', 'e')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS income,
           COUNT(*) FILTER (WHERE ${soldTicket('r')}) AS tickets_sold,
           COUNT(*) FILTER (WHERE ${paidRegistration('r')}) AS tickets_paid,
           COUNT(*) FILTER (WHERE ${providerSale('r', 'e')}) AS provider_tickets_sold,

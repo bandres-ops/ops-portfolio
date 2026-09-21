@@ -524,9 +524,9 @@ export default function EventDashboardPage() {
           </div>
           <div className="flex flex-wrap items-center gap-2 xl:ml-auto" role="tablist" aria-label="Estado de inscripciones">
             {[
-              { label: 'Todos', status: '', count: paginationInfo.total || stats?.paid || 0 },
+              { label: 'Todos', status: '', count: stats?.total ?? paginationInfo.total ?? 0 },
               { label: 'Pendientes', status: 'pending', count: stats?.pending || 0 },
-              { label: 'Con incidencia', status: 'failed', count: incidentCount },
+              { label: 'Con incidencia', status: 'incident', count: incidentCount },
             ].map((filter) => {
               const selected = filterStatus === filter.status;
               return (
@@ -712,6 +712,7 @@ export default function EventDashboardPage() {
                 <option value="">Todos los estados</option>
                 <option value="paid">Pagados</option>
                 <option value="pending">Pendientes</option>
+                <option value="incident">Con incidencia</option>
                 <option value="failed">Fallidos</option>
                 <option value="refunded">Reembolsadas</option>
                 <option value="manual_approved">Aprobados manuales</option>

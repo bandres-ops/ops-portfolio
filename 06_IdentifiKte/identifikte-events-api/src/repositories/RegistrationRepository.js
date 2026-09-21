@@ -13,6 +13,8 @@ class RegistrationRepository extends BaseRepository {
     if (status) {
       if (status === 'manual_approved') {
         conditions.push(`r.approved_by IS NOT NULL`);
+      } else if (status === 'incident') {
+        conditions.push(`r.payment_status IN ('failed', 'refunded', 'cancelled', 'canceled')`);
       } else {
         conditions.push(`r.payment_status = $${idx++}`);
         params.push(status);

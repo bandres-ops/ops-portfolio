@@ -54,6 +54,7 @@ export function getStatusLabel(value) {
   if (value === 'paid') return 'Pagados';
   if (value === 'pending') return 'Pendientes';
   if (value === 'failed') return 'Fallidos';
+  if (value === 'incident') return 'Con incidencia';
   if (value === 'manual_approved') return 'Aprobados manuales';
   if (value === 'refunded') return 'Reembolsadas';
   return 'Todos';

@@ -5,7 +5,7 @@ import api from '../services/api';
 import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
-import { AlertCircle, CheckCircle, Download, RefreshCw, Search, Users, Upload, FileText, FileSpreadsheet, ChevronLeft, ChevronRight, SlidersHorizontal, Eye, QrCode, MoreVertical, XCircle, Mail, Undo2 } from 'lucide-react';
+import { AlertCircle, Camera, CheckCircle, CircleAlert, CreditCard, Download, Ellipsis, FileSpreadsheet, FileText, Globe2, Mail, QrCode, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Ticket, Undo2, Upload, UserPlus, Users, XCircle } from 'lucide-react';
 import ConfirmDialog from '../components/staff/ConfirmDialog';
 import { hasPermission } from '../utils/access';
 import { Button } from '../components/ui/Button';
@@ -21,7 +21,6 @@ import RegistrationDetailsModal from '../components/data/RegistrationDetailsModa
 import PaymentConfirmationModal from '../components/data/PaymentConfirmationModal';
 import ManualRegistrationModal from '../components/registrations/ManualRegistrationModal';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { StatStrip } from '../components/ui/StatStrip';
 import { PageHeader } from '../components/ui/PageHeader';
 import { FilterDrawer, FilterChip } from '../components/ui/FilterDrawer';
 import {
@@ -45,6 +44,30 @@ const PAY_STATUS = {
 const getErrorMessage = (err, fallback) =>
   err?.response?.data?.error?.message || fallback;
 
+const getInitials = (name = '') => name
+  .split(/\s+/)
+  .filter(Boolean)
+  .slice(0, 2)
+  .map((part) => part[0])
+  .join('')
+  .toUpperCase() || '—';
+
+const avatarTones = [
+  'bg-brand-primary/20 text-brand-primary',
+  'bg-blue-500/15 text-blue-300',
+  'bg-violet-500/15 text-violet-300',
+  'bg-amber-500/15 text-amber-200',
+];
+
+const getOriginIcon = (source) => {
+  const value = String(source || '').toLowerCase();
+  if (value.includes('instagram')) return Camera;
+  if (value.includes('web') || value.includes('mercado')) return Globe2;
+  if (value.includes('transfer')) return CreditCard;
+  if (value.includes('manual') || value.includes('staff')) return UserPlus;
+  return Ticket;
+};
+
 export default function EventDashboardPage() {
   const { eventId } = useParams();
   const navigate = useNavigate();
@@ -57,6 +80,7 @@ export default function EventDashboardPage() {
   const debouncedSearch = useDebounce(search, 400);
   const [filterStatus, setFilterStatus] = useState('');
   const [filterAddon, setFilterAddon] = useState('');
+  const [selectedRegistrationIds, setSelectedRegistrationIds] = useState([]);
   const [page, setPage] = useState(1);
   const [paginationInfo, setPaginationInfo] = useState({ total: 0, pages: 1 });
   const [loading, setLoading] = useState(true);
@@ -98,10 +122,6 @@ export default function EventDashboardPage() {
   const { status: exportsEntitlementStatus, allowed: canAdvancedExports } = useFeatureEntitlement(eventId, 'ADVANCED_EXPORTS');
   const showActions = canUpdateRegistrations || canCancelRegistrations;
   
-  const hasTicketType = useMemo(() => {
-    return event?.registration_form_schema?.some?.(s => s?.fields?.some?.(f => f.key === 'ticket_type')) || false;
-  }, [event]);
-
   // Extract filterable addon fields (select/radio with options, checkbox with price/limit)
   const addonFilterOptions = useMemo(() => {
     return getAddonFilterOptions(event?.registration_form_schema);
@@ -370,6 +390,26 @@ export default function EventDashboardPage() {
   const payRate = getPaymentRate(stats);
 
   const activeAddonLabel = addonFilterOptions.find(o => o.filterKey === filterAddon)?.label;
+  const incidentCount = Number(stats?.failed || 0) + Number(stats?.refunded || 0) + Number(stats?.cancelled || 0);
+  const availablePlaces = Math.max(Number(stats?.capacity || 0) - Number(stats?.paid || 0), 0);
+  const allVisibleSelected = filteredRegistrations.length > 0
+    && filteredRegistrations.every((registration) => selectedRegistrationIds.includes(registration.id));
+
+  const toggleRegistrationSelection = (registrationId) => {
+    setSelectedRegistrationIds((current) => (
+      current.includes(registrationId)
+        ? current.filter((id) => id !== registrationId)
+        : [...current, registrationId]
+    ));
+  };
+
+  const toggleVisibleSelection = () => {
+    setSelectedRegistrationIds((current) => (
+      allVisibleSelected
+        ? current.filter((id) => !filteredRegistrations.some((registration) => registration.id === id))
+        : [...new Set([...current, ...filteredRegistrations.map((registration) => registration.id)])]
+    ));
+  };
 
   return (
     <div className="flex h-screen bg-background relative page-transition-enter overflow-hidden">
@@ -380,16 +420,16 @@ export default function EventDashboardPage() {
         <div data-tour="step-7">
           <PageHeader
             title="Inscripciones"
-          subtitle="Gestión de asistentes del evento"
+            subtitle="Gestioná asistentes, cobros y acreditaciones del evento."
           actions={
             <div className="flex items-center gap-3">
               {canCreateManualRegistration && (
                 <Button
                   variant="primary"
-                  className="h-11 px-4 gap-2 bg-[#00E887] text-[#063C2D] hover:bg-[#00E887]/90 border-none transition-all rounded-lg font-semibold shadow-none"
+                  className="h-12 px-5"
                   onClick={() => setIsManualRegistrationOpen(true)}
                 >
-                  <Users size={18} /> <span className="hidden sm:inline">Registrar asistente</span><span className="sm:hidden">Registrar</span>
+                  <UserPlus size={18} aria-hidden="true" /> <span className="hidden sm:inline">Registrar asistente</span><span className="sm:hidden">Registrar</span>
                 </Button>
               )}
               {canUpdateRegistrations && (
@@ -402,9 +442,9 @@ export default function EventDashboardPage() {
                     onChange={handleImport}
                   />
                   <Button
-                    variant="secondary"
-                    className="h-11 px-4 gap-2 bg-input-background border-border text-text-primary hover:bg-[#303538] transition-all rounded-lg font-medium border"
-                    leftIcon={<Upload size={18} className="text-text-secondary" />}
+                    variant="outline"
+                    className="h-12 px-5"
+                    leftIcon={<Upload size={18} aria-hidden="true" />}
                     onClick={() => fileInputRef.current?.click()}
                     isLoading={isUploading}
                     disabled={isUploading || Boolean(exportingKey)}
@@ -417,9 +457,10 @@ export default function EventDashboardPage() {
                 <DropdownMenu
                   trigger={
                     <Button
-                      variant="primary"
-                      className="h-11 px-4 gap-2 bg-[#00E887] text-[#063C2D] hover:bg-[#00E887]/90 border-none transition-all rounded-lg font-semibold shadow-none"
-                      leftIcon={<Download size={18} />}
+                      variant="outline"
+                      className="h-12 px-5"
+                      leftIcon={<Download size={18} aria-hidden="true" />}
+                      rightIcon={<ChevronRight size={16} aria-hidden="true" />}
                       isLoading={Boolean(exportingKey)}
                       disabled={isUploading || Boolean(exportingKey)}
                     >
@@ -441,64 +482,86 @@ export default function EventDashboardPage() {
         />
         </div>
 
-        {/* ── Metrics ── */}
         {stats && (
-          <div className="mb-6 space-y-3">
-            <StatStrip
-              compact
-              items={[
-                { label: 'Entradas emitidas', value: stats.paid ?? 0, meta: 'Ventas, manuales y cortesías válidas', icon: Users, color: 'default' },
-                { label: 'Pagadas con importe', value: stats.sold ?? 0, meta: 'Ventas con monto registrado', icon: CheckCircle, color: 'success' },
-                { label: 'Presentes', value: stats.checked_in ?? 0, meta: `${stats.pending_checkin ?? Math.max(Number(stats.paid || 0) - Number(stats.checked_in || 0), 0)} pendientes de ingreso`, icon: CheckCircle, color: 'info' },
-                ...(Number(stats.capacity) > 0 ? [{ label: 'Capacidad', value: `${stats.paid ?? 0}/${stats.capacity}`, meta: `${Math.round((Number(stats.paid || 0) / Number(stats.capacity)) * 100)}% utilizada`, icon: Users, color: 'default' }] : []),
-              ]}
-            />
-
-            <div className="rounded-xl border border-border bg-background px-4 py-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-text-secondary">Estado de cobros</h2>
-                <span className="text-xs text-text-muted" title="Entradas pagadas sobre el total de registros del evento">Tasa de pago: {payRate}%</span>
-              </div>
-              <div className="mt-2 grid grid-cols-1 divide-y divide-border-subtle text-sm sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-                <div className="py-1 sm:px-4 sm:py-0"><span className="text-xs text-text-muted">Pendientes</span><strong className={`ml-2 font-semibold ${Number(stats.pending || 0) > 0 ? 'text-warning' : 'text-text-muted'}`}>{stats.pending ?? 0}</strong></div>
-                <div className="py-1 sm:px-4 sm:py-0"><span className="text-xs text-text-muted">Fallidas</span><strong className={`ml-2 font-semibold ${Number(stats.failed || 0) > 0 ? 'text-danger' : 'text-text-muted'}`}>{stats.failed ?? 0}</strong></div>
-                <div className="py-1 sm:px-4 sm:py-0"><span className="text-xs text-text-muted">Reembolsadas / canceladas</span><strong className="ml-2 font-semibold text-text-muted">{Number(stats.refunded || 0) + Number(stats.cancelled || 0)}</strong></div>
-              </div>
+          <section className="mb-7 overflow-hidden rounded-xl border border-border bg-surface" aria-label="Resumen de inscripciones">
+            <div className="grid divide-y divide-border-subtle sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-4">
+              {[
+                { label: 'inscriptos', value: stats.paid ?? 0, icon: Users, tone: 'text-text-secondary' },
+                { label: 'acreditados', value: stats.checked_in ?? 0, icon: ShieldCheck, tone: 'text-brand-primary' },
+                { label: 'cobrados', value: `${payRate}%`, icon: CreditCard, tone: 'text-brand-primary' },
+                { label: 'cupos disponibles', value: Number(stats.capacity) > 0 ? availablePlaces : '—', icon: Ticket, tone: 'text-text-secondary' },
+              ].map(({ label, value, icon: Icon, tone }) => (
+                <div key={label} className="flex min-h-24 items-center gap-4 px-6 py-5">
+                  <Icon size={32} strokeWidth={1.8} className={tone} aria-hidden="true" />
+                  <div>
+                    <p className="text-3xl font-bold tracking-[-0.04em] text-text-primary">{value}</p>
+                    <p className="mt-0.5 text-sm text-text-secondary">{label}</p>
+                  </div>
+                </div>
+              ))}
             </div>
-
-          </div>
+          </section>
         )}
 
-        {/* ── Toolbar & Filters ── */}
-        <div className="bg-surface border border-border rounded-xl overflow-hidden mb-8">
-          <div className="p-4 border-b border-border-subtle flex flex-col md:flex-row md:items-center gap-4 justify-end bg-surface-elevated">
-            
-            <div className="flex items-center gap-4 w-full md:w-auto">
-              <div className="flex-1 md:w-72">
-                <Input
-                  type="text"
-                  placeholder="Buscar por nombre o email..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  leftIcon={<Search size={18} className="text-text-secondary" />}
-                  className="bg-background border-border focus:border-[#00E887] text-text-primary h-11"
-                />
-              </div>
-              <Button 
-                variant="secondary" 
-                className={`shrink-0 h-11 px-4 gap-2 transition-all rounded-[10px] font-medium border ${isFilterDrawerOpen ? 'bg-[#303538] border-border text-white shadow-inner' : 'bg-input-background border-border text-text-primary hover:bg-[#303538]'}`}
-                leftIcon={<SlidersHorizontal size={18} className={isFilterDrawerOpen ? "text-brand-primary" : "text-text-secondary"} />}
-                onClick={() => setIsFilterDrawerOpen(true)}
-              >
-                Filtros {((filterStatus ? 1 : 0) + (filterAddon ? 1 : 0)) > 0 ? `(${((filterStatus ? 1 : 0) + (filterAddon ? 1 : 0))})` : ''}
-              </Button>
-            </div>
+        {/* ── Toolbar & filters ── */}
+        <div className="mb-5 flex flex-col gap-3 xl:flex-row xl:items-center">
+          <div className="flex w-full flex-col gap-3 sm:flex-row xl:w-auto">
+            <Input
+              type="text"
+              placeholder="Buscar por nombre, email o DNI..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              leftIcon={<Search size={19} className="text-text-secondary" aria-hidden="true" />}
+              className="h-12 bg-input-background sm:w-[29rem]"
+            />
+            <Button
+              variant="secondary"
+              className={`h-12 shrink-0 px-5 ${isFilterDrawerOpen ? 'border-brand-primary bg-brand-primary/10 text-brand-primary' : ''}`}
+              leftIcon={<SlidersHorizontal size={18} aria-hidden="true" />}
+              onClick={() => setIsFilterDrawerOpen(true)}
+            >
+              Filtros {((filterStatus ? 1 : 0) + (filterAddon ? 1 : 0)) > 0 ? `(${((filterStatus ? 1 : 0) + (filterAddon ? 1 : 0))})` : ''}
+            </Button>
           </div>
+          <div className="flex flex-wrap items-center gap-2 xl:ml-auto" role="tablist" aria-label="Estado de inscripciones">
+            {[
+              { label: 'Todos', status: '', count: paginationInfo.total || stats?.paid || 0 },
+              { label: 'Pendientes', status: 'pending', count: stats?.pending || 0 },
+              { label: 'Con incidencia', status: 'failed', count: incidentCount },
+            ].map((filter) => {
+              const selected = filterStatus === filter.status;
+              return (
+                <button
+                  key={filter.label}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => setFilterStatus(filter.status)}
+                  className={`inline-flex min-h-12 items-center gap-3 rounded-lg border px-4 text-sm font-semibold transition-colors ${selected ? 'border-brand-primary bg-brand-primary/10 text-brand-primary' : 'border-border bg-surface text-text-secondary hover:border-border-strong hover:text-text-primary'}`}
+                >
+                  {filter.label}
+                  <span className={`grid min-w-6 place-items-center rounded-full px-1.5 py-0.5 text-xs ${selected ? 'bg-brand-primary/20' : 'bg-input-background text-text-muted'}`}>{filter.count}</span>
+                </button>
+              );
+            })}
+          </div>
+          {Number(stats?.failed || 0) > 0 && (
+            <button
+              type="button"
+              onClick={() => setFilterStatus('failed')}
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-danger/60 px-4 text-sm font-semibold text-danger transition-colors hover:bg-danger/10"
+            >
+              <CircleAlert size={18} aria-hidden="true" />
+              {stats.failed} pago{Number(stats.failed) === 1 ? '' : 's'} fallido{Number(stats.failed) === 1 ? '' : 's'}
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>
+          )}
+        </div>
 
-          {/* Active Filters Bar (if any) */}
+        <div className="mb-8 overflow-hidden rounded-xl border border-border bg-surface">
           {(filterStatus || filterAddon) && (
-            <div className="px-5 py-3 border-b border-border-subtle bg-background flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium text-text-muted uppercase tracking-wider mr-2">Filtros activos:</span>
+            <div className="flex flex-wrap items-center gap-2 border-b border-border-subtle bg-background px-5 py-3">
+              <span className="mr-2 text-xs font-medium text-text-muted">Filtros activos:</span>
               {filterStatus && (
                 <FilterChip label="Estado" value={getStatusLabel(filterStatus)} onRemove={() => setFilterStatus('')} />
               )}
@@ -518,7 +581,7 @@ export default function EventDashboardPage() {
           <div className="p-0 overflow-x-auto bg-background" style={{ minHeight: '400px' }}>
             {loading && filteredRegistrations.length === 0 ? (
               <div className="p-6">
-                <TableSkeleton rows={6} columns={hasTicketType ? 8 : 7} />
+                <TableSkeleton rows={6} columns={7} />
               </div>
             ) : loadError ? (
               <div className="flex flex-col items-center justify-center h-64 text-danger">
@@ -536,22 +599,17 @@ export default function EventDashboardPage() {
                 compact={false}
               />
             ) : (
-              <div
-                ref={parentRef}
-                className="w-full overflow-auto custom-scrollbar"
-                style={{ height: 'calc(100vh - 350px)' }}
-              >
-                <table className="w-full text-sm text-left border-collapse table-fixed">
-                  <thead className="sticky top-0 bg-surface z-10 shadow-sm">
+              <div ref={parentRef} className="w-full overflow-auto custom-scrollbar" style={{ height: 'calc(100vh - 450px)', minHeight: '370px' }}>
+                <table className="w-full min-w-[920px] border-collapse text-left text-sm">
+                  <thead className="sticky top-0 z-10 bg-surface shadow-sm">
                     <tr>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap w-[40%] md:w-[20%]">Nombre</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden md:table-cell w-[20%]">Contacto</th>
-                      {hasTicketType && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden lg:table-cell w-[12%]">Tipo</th>}
-                      {stats && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden md:table-cell w-[10%]">Estado</th>}
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden lg:table-cell w-[12%]">Origen</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap text-center hidden md:table-cell w-[8%]">Check-in</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden xl:table-cell w-[10%]">Fecha</th>
-                      {showActions && <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap text-right w-[60%] md:w-[20%] md:min-w-[200px]">Acciones</th>}
+                      <th className="w-14 border-b border-border px-5 py-3"><input type="checkbox" aria-label="Seleccionar todas las inscripciones visibles" checked={allVisibleSelected} onChange={toggleVisibleSelection} className="h-5 w-5 rounded border-border bg-input-background accent-brand-primary" /></th>
+                      <th className="w-[30%] border-b border-border px-5 py-3 text-xs font-semibold text-text-secondary">Persona</th>
+                      <th className="w-[18%] border-b border-border px-5 py-3 text-xs font-semibold text-text-secondary">Estado de pago</th>
+                      <th className="w-[17%] border-b border-border px-5 py-3 text-xs font-semibold text-text-secondary">Acreditación</th>
+                      <th className="w-[16%] border-b border-border px-5 py-3 text-xs font-semibold text-text-secondary">Origen</th>
+                      <th className="w-[16%] border-b border-border px-5 py-3 text-xs font-semibold text-text-secondary">Fecha</th>
+                      <th className="w-16 border-b border-border px-5 py-3"><span className="sr-only">Acciones</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -562,81 +620,27 @@ export default function EventDashboardPage() {
                       const reg = filteredRegistrations[virtualRow.index];
                       const badge = PAY_STATUS[reg.payment_status] || PAY_STATUS.pending;
                       const source = getRegistrationPaymentOriginLabel(reg, event?.registration_form_schema);
+                      const OriginIcon = getOriginIcon(source);
+                      const isSelected = selectedRegistrationIds.includes(reg.id);
                       return (
                         <tr
                           key={virtualRow.index}
                           ref={rowVirtualizer.measureElement}
                           data-index={virtualRow.index}
-                          className="group hover:bg-surface-hover transition-colors duration-150 border-b border-border-subtle last:border-b-0"
+                          className={`group border-b border-border-subtle transition-colors duration-150 last:border-b-0 ${isSelected ? 'bg-brand-primary/5' : 'hover:bg-surface-hover'}`}
                         >
-                          <td className="px-5 py-4">
-                            <div className="font-semibold text-text-primary mb-0.5">{reg.full_name}</div>
-                            {/* Mobile only elements */}
-                            <div className="md:hidden mt-2 space-y-2">
-                              <div className="text-xs font-mono text-text-secondary">{reg.email}</div>
-                              <div className="flex items-center gap-2">
-                                {stats && <Badge variant={badge.variant}>{badge.label}</Badge>}
-                                <Badge variant="neutral">{source}</Badge>
-                                {reg.checked_in && <Badge variant="success">Check-in</Badge>}
-                              </div>
-                            </div>
-                          </td>
-                          <td className="px-5 py-4 hidden md:table-cell">
-                            <div className="text-sm text-text-primary">{reg.email}</div>
-                            {reg.phone && <div className="text-xs text-text-muted mt-0.5">{reg.phone}</div>}
-                          </td>
-                          {hasTicketType && (
-                            <td className="px-5 py-4 hidden lg:table-cell">
-                              <span className="text-text-secondary">{reg.ticket_type || '-'}</span>
-                            </td>
-                          )}
-                          {stats && (
-                            <td className="px-5 py-4 hidden md:table-cell">
-                              <Badge variant={badge.variant}>{badge.label}</Badge>
-                            </td>
-                          )}
-                          <td className="px-5 py-4 hidden lg:table-cell">
-                            <Badge variant="neutral">{source}</Badge>
-                          </td>
-                          <td className="px-5 py-4 text-center hidden md:table-cell">
-                            {reg.checked_in
-                              ? <div className="inline-flex bg-semantic-success/10 text-success p-1 rounded-full"><CheckCircle size={16} /></div>
-                              : <span className="text-text-muted text-xs font-medium">-</span>}
-                          </td>
-                          <td className="px-5 py-4 text-text-secondary hidden xl:table-cell">
-                            {new Date(reg.created_at).toLocaleDateString('es-AR')}
-                          </td>
-                          {showActions && (
-                            <td className="px-5 py-4 text-right">
-                              <div className="flex justify-end items-center gap-3 md:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-fast pr-1">
-                                <Button
-                                  variant="secondary"
-                                  size="compact"
-                                  className="gap-2 bg-input-background hover:bg-[#303538] border-border text-text-primary shadow-sm transition-all rounded-[8px] h-9 px-3.5"
-                                  onClick={() => setDetailsTarget(reg)}
-                                >
-                                  <Eye size={15} className="text-text-secondary" />
-                                  <span className="hidden lg:inline text-[13px] font-semibold">Detalles</span>
-                                </Button>
-                                {canUpdateRegistrations && !['paid', 'refunded', 'cancelled', 'canceled', 'charged_back', 'chargeback', 'failed'].includes(reg.payment_status) && (
-                                  <Button
-                                    variant="primary"
-                                    size="compact"
-                                    className="gap-2 bg-[#00E887] hover:bg-[#00E887]/80 text-[#063C2D] shadow-sm transition-all border-none rounded-[8px] h-9 px-3.5"
-                                    onClick={() => setConfirmPaymentTarget(reg)}
-                                    isLoading={markingId === reg.id}
-                                  >
-                                    <CheckCircle size={15} />
-                                    <span className="hidden lg:inline text-[13px] font-semibold">Aprobar</span>
-                                  </Button>
-                                )}
-                                <DropdownMenu
-                                  trigger={
-                                    <Button variant="secondary" size="compact" className="h-9 w-9 p-0 rounded-[8px] bg-input-background hover:bg-[#303538] border-border text-text-secondary flex items-center justify-center">
-                                      <MoreVertical size={16} />
-                                    </Button>
-                                  }
-                                >
+                          <td className="px-5 py-3"><input type="checkbox" aria-label={`Seleccionar a ${reg.full_name}`} checked={isSelected} onChange={() => toggleRegistrationSelection(reg.id)} className="h-5 w-5 rounded border-border bg-input-background accent-brand-primary" /></td>
+                          <td className="px-5 py-3"><div className="flex items-center gap-3"><span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-xs font-bold ${avatarTones[virtualRow.index % avatarTones.length]}`}>{getInitials(reg.full_name)}</span><div className="min-w-0"><p className="truncate font-semibold text-text-primary">{reg.full_name}</p><p className="mt-0.5 truncate text-xs text-text-secondary">{reg.email}</p></div></div></td>
+                          <td className="px-5 py-3"><Badge variant={badge.variant} className="gap-1.5 px-3 py-1"><ShieldCheck size={14} aria-hidden="true" />{badge.label}</Badge></td>
+                          <td className="px-5 py-3">{reg.checked_in ? <Badge variant="success" className="gap-1.5 px-3 py-1"><CheckCircle size={14} aria-hidden="true" />Acreditado</Badge> : <Badge variant="neutral" className="gap-1.5 px-3 py-1"><AlertCircle size={14} aria-hidden="true" />Pendiente</Badge>}</td>
+                          <td className="px-5 py-3"><span className="inline-flex items-center gap-2 text-sm text-text-secondary"><OriginIcon size={16} aria-hidden="true" />{source}</span></td>
+                          <td className="px-5 py-3 text-sm text-text-secondary">{new Date(reg.created_at).toLocaleString('es-AR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</td>
+                          <td className="px-5 py-3 text-right">
+                            <DropdownMenu
+                              trigger={<Button variant="ghost" size="compact" className="h-10 w-10 p-0" aria-label={`Acciones para ${reg.full_name}`}><Ellipsis size={20} aria-hidden="true" /></Button>}
+                            >
+                                <DropdownItem icon={<Eye size={16} />} onClick={() => setDetailsTarget(reg)}>Ver detalles</DropdownItem>
+                                {canUpdateRegistrations && !['paid', 'refunded', 'cancelled', 'canceled', 'charged_back', 'chargeback', 'failed'].includes(reg.payment_status) && <DropdownItem icon={<CheckCircle size={16} />} onClick={() => setConfirmPaymentTarget(reg)}>Aprobar pago</DropdownItem>}
                                   {canUpdateRegistrations && reg.payment_status === 'paid' && (
                                     <DropdownItem icon={<QrCode size={16} />} onClick={() => handleRequestResendQr(reg)} disabled={resendingId === reg.id}>
                                       {resendingId === reg.id ? 'Reenviando QR…' : 'Reenviar QR'}
@@ -655,10 +659,8 @@ export default function EventDashboardPage() {
                                       Marcar como reembolsada
                                     </DropdownItem>
                                   )}
-                                </DropdownMenu>
-                              </div>
-                            </td>
-                          )}
+                            </DropdownMenu>
+                          </td>
                         </tr>
                       );
                     })}

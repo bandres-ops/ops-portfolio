@@ -57,7 +57,7 @@ const formatEventDate = (value) => {
   return new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value)).replace('.', '');
 };
 
-function AttendanceFilters({ events, filters, onChange, timeView, onTimeViewChange }) {
+function AttendanceFilters({ events, filters, onChange, timeView, onTimeViewChange, fixedEventId = '', fixedEventName = '' }) {
   const currentYear = new Date().getFullYear();
   const yearRange = { from: String(currentYear) + '-01-01', to: String(currentYear) + '-12-31' };
   const didInitializePeriod = useRef(false);
@@ -70,7 +70,7 @@ function AttendanceFilters({ events, filters, onChange, timeView, onTimeViewChan
   const selectedPeriod = filters.from === yearRange.from && filters.to === yearRange.to ? 'year' : (!filters.from && !filters.to ? 'all' : 'custom');
 
   return <section className="grid gap-2 md:grid-cols-[minmax(16rem,26rem)_minmax(17rem,27rem)_1fr] md:gap-2">
-    <ReportSelect label="Filtrar por evento" icon={CalendarDays} value={filters.eventId} onChange={(value) => onChange({ eventId: value })} options={[{ value: '', label: 'Todos los eventos' }, ...events.map((event) => ({ value: event.eventId, label: event.eventName }))]} />
+    {fixedEventId ? <div className="flex min-h-11 items-center gap-3 rounded-xl border border-border bg-surface px-3 text-sm font-medium text-text-primary"><CalendarDays size={18} className="shrink-0 text-text-secondary" aria-hidden="true" /><span className="truncate">{fixedEventName || 'Evento actual'}</span></div> : <ReportSelect label="Filtrar por evento" icon={CalendarDays} value={filters.eventId} onChange={(value) => onChange({ eventId: value })} options={[{ value: '', label: 'Todos los eventos' }, ...events.map((event) => ({ value: event.eventId, label: event.eventName }))]} />}
     <ReportSelect label="Filtrar por período" icon={CalendarDays} value={selectedPeriod} onChange={(value) => {
         if (value === 'year') onChange(yearRange);
         if (value === 'all') onChange({ from: '', to: '' });
@@ -79,7 +79,7 @@ function AttendanceFilters({ events, filters, onChange, timeView, onTimeViewChan
   </section>;
 }
 
-function AttendanceReport({ data, filters, onFilterChange }) {
+function AttendanceReport({ data, filters, onFilterChange, fixedEventId = '', fixedEventName = '' }) {
   const [timeView, setTimeView] = useState('day');
   const filteredEvents = data?.events || [];
   const summary = data?.summary || {};
@@ -106,7 +106,7 @@ function AttendanceReport({ data, filters, onFilterChange }) {
   });
 
   return <div className="space-y-5">
-    <AttendanceFilters events={data?.events || []} filters={filters} onChange={onFilterChange} timeView={timeView} onTimeViewChange={setTimeView} />
+    <AttendanceFilters events={data?.events || []} filters={filters} onChange={onFilterChange} timeView={timeView} onTimeViewChange={setTimeView} fixedEventId={fixedEventId} fixedEventName={fixedEventName} />
     <section className="grid gap-3 sm:grid-cols-3" aria-label="Indicadores de asistencia">
       {[[Ticket, 'Entradas emitidas', formatNumber(summary.entriesIssued)], [UsersRound, 'Presentes', formatNumber(summary.checkIns)], [PieChart, 'Tasa de asistencia', String(Math.round(attendanceRate)) + '%']].map(([Icon, label, value]) => <div key={label} className="flex min-h-28 items-center gap-4 rounded-xl border border-border bg-surface px-5 py-4"><span className="grid h-[52px] w-[52px] place-items-center rounded-xl bg-brand-primary/10 text-brand-primary"><Icon size={24} strokeWidth={1.8} aria-hidden="true" /></span><div><p className="text-sm text-text-secondary">{label}</p><p className="mt-1 text-3xl font-bold tracking-[-0.035em] text-text-primary">{value}</p></div></div>)}
     </section>
@@ -117,7 +117,7 @@ function AttendanceReport({ data, filters, onFilterChange }) {
     <section className="overflow-hidden rounded-xl border border-border bg-surface"><div className="border-b border-border-subtle px-5 py-5 md:px-6"><h2 className="text-lg font-semibold text-text-primary">Asistencia por evento</h2></div>{!attendanceRows.length ? <EmptyPanel>No hay eventos con datos de asistencia para los filtros seleccionados.</EmptyPanel> : <div className="overflow-x-auto"><table className="w-full min-w-[800px] text-left text-sm"><thead className="border-b border-border-subtle bg-background/30 text-text-secondary"><tr><th className="px-5 py-3 font-medium md:px-6">Evento</th><th className="px-4 py-3 font-medium">Fecha</th><th className="px-4 py-3 text-right font-medium">Emitidas</th><th className="px-4 py-3 text-right font-medium">Presentes</th><th className="px-4 py-3 font-medium">Asistencia</th><th className="px-5 py-3 text-right font-medium md:px-6">Acción</th></tr></thead><tbody>{attendanceRows.map((event) => <tr key={event.eventId} className="border-b border-border-subtle last:border-0"><td className="px-5 py-4 font-semibold text-text-primary md:px-6">{event.eventName}</td><td className="px-4 py-4 text-text-secondary">{formatEventDate(event.eventStartDate)}</td><td className="px-4 py-4 text-right text-text-primary">{formatNumber(event.entriesIssued)}</td><td className="px-4 py-4 text-right text-text-primary">{formatNumber(event.checkIns)}</td><td className="px-4 py-4"><div className="flex items-center gap-3"><span className="w-10 font-medium text-text-primary">{event.entriesIssued ? String(event.rate) + '%' : '—'}</span><div className="h-3 min-w-28 flex-1 overflow-hidden rounded-full bg-input-background"><div className="h-full rounded-full bg-brand-primary" style={{ width: String(event.rate) + '%' }} /></div></div></td><td className="px-5 py-4 text-right md:px-6"><Link to={'/event/' + event.eventId} className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border px-4 text-sm font-semibold text-text-primary transition-colors hover:border-brand-primary hover:text-brand-primary">{event.entriesIssued ? 'Ver asistentes' : 'Ver evento'}</Link></td></tr>)}</tbody></table></div>}</section>
   </div>;
 }
-export default function OrganizationAnalyticsSection({ tab, report, filters = { eventId: '', from: '', to: '' }, onFilterChange = () => {}, selectedEventIds = [] }) {
+export default function OrganizationAnalyticsSection({ tab, report, filters = { eventId: '', from: '', to: '' }, onFilterChange = () => {}, selectedEventIds = [], fixedEventId = '', fixedEventName = '' }) {
   const { status: entitlementStatus, allowed, retry } = useOrganizationFeatureEntitlement(FEATURE_CODES.ADVANCED_ANALYTICS);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -127,12 +127,12 @@ export default function OrganizationAnalyticsSection({ tab, report, filters = { 
     if (entitlementStatus !== 'ready' || !allowed) return undefined;
     let cancelled = false;
     setError('');
-    const params = tab === 'checkin' ? Object.fromEntries(Object.entries(filters).filter(([, value]) => value)) : {};
+    const params = tab === 'checkin' ? Object.fromEntries(Object.entries({ ...filters, eventId: fixedEventId || filters.eventId }).filter(([, value]) => value)) : {};
     api.get('/api/organization/reports/analytics', { params })
       .then((response) => { if (!cancelled) setData(response.data?.data || null); })
       .catch((requestError) => { if (!cancelled) setError(requestError?.response?.data?.error?.message || 'No pudimos cargar esta sección de reportes.'); });
     return () => { cancelled = true; };
-  }, [entitlementStatus, allowed, retryKey, tab, filters.eventId, filters.from, filters.to]);
+  }, [entitlementStatus, allowed, retryKey, tab, filters.eventId, filters.from, filters.to, fixedEventId]);
 
   if (entitlementStatus === 'loading') return <div className="flex min-h-64 items-center justify-center rounded-xl border border-border bg-surface"><PageLoader text="Verificando acceso..." /></div>;
   if (entitlementStatus === 'error') return <PageErrorBanner message="No pudimos verificar el acceso a esta función." onRetry={retry} />;
@@ -141,6 +141,6 @@ export default function OrganizationAnalyticsSection({ tab, report, filters = { 
   if (!data) return <PageLoader text="Cargando analytics de la organización..." />;
 
   if (tab === 'sales') return <div className="grid gap-6 lg:grid-cols-2"><Panel title="Tendencia de ventas e ingresos" subtitle="Usa la fecha de venta registrada, no la fecha de creación del evento."><TrendsPanel trends={data.trends || []} /></Panel><Panel title="Origen de entradas" subtitle="Distribución basada en el origen persistido de cada registration."><SourceBreakdown sources={data.sources || []} /></Panel></div>;
-  if (tab === 'checkin') return <AttendanceReport data={data} filters={filters} onFilterChange={onFilterChange} />;
+  if (tab === 'checkin') return <AttendanceReport data={data} filters={fixedEventId ? { ...filters, eventId: fixedEventId } : filters} onFilterChange={onFilterChange} fixedEventId={fixedEventId} fixedEventName={fixedEventName} />;
   return <Panel title="Comparativa entre eventos" subtitle="Elegí dos eventos para comparar rendimiento real."><EventComparison events={data.events || []} selectedEventIds={selectedEventIds} /></Panel>;
 }

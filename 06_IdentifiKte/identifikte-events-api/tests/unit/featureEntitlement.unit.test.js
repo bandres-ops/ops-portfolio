@@ -98,7 +98,7 @@ describe('Feature entitlements', () => {
   it('covers the canonical Standard, Pro and Enterprise entitlement model', () => {
     const featureCodes = [
       'FREE_EVENTS', 'FORMS', 'FILE_UPLOADS', 'ADVANCED_FORMS', 'LIVE_MAP',
-      'GPS_TRACKING', 'OPERATION_GROUPS', 'VEHICLE_TRACKING', 'CHECKPOINTS',
+      'GPS_TRACKING', 'CASHLESS', 'OPERATION_GROUPS', 'VEHICLE_TRACKING', 'CHECKPOINTS',
       'LIVE_OPERATIONS', 'ADVANCED_ANALYTICS', 'ADVANCED_EXPORTS',
       'ADVANCED_BRANDING', 'AUTOMATIONS', 'WHITE_LABEL', 'CUSTOM_INTEGRATIONS',
       'ADVANCED_AUTOMATIONS', 'TICKET_TRANSFERS',
@@ -107,7 +107,7 @@ describe('Feature entitlements', () => {
       allows_ticket_sales: true, allows_qr: true, allows_scanner: true,
       allows_basic_reports: true, allows_forms: true, allows_file_uploads: false,
       allows_live_map: false, allows_gps_tracking: false, allows_free_events: false,
-      allows_advanced_forms: false, allows_operation_groups: false,
+      allows_advanced_forms: false, allows_cashless: false, allows_operation_groups: false,
       allows_vehicle_tracking: false, allows_checkpoints: false,
       allows_live_operations: false, allows_advanced_analytics: false,
       allows_advanced_exports: false, allows_advanced_branding: false,
@@ -118,18 +118,18 @@ describe('Feature entitlements', () => {
     const pro = {
       ...standard,
       allows_file_uploads: true, allows_live_map: true, allows_gps_tracking: true,
-      allows_free_events: true, allows_advanced_forms: true, allows_operation_groups: true,
+      allows_free_events: true, allows_advanced_forms: true, allows_cashless: false, allows_operation_groups: true,
       allows_vehicle_tracking: false, allows_checkpoints: true, allows_live_operations: true,
       allows_advanced_analytics: true, allows_advanced_exports: true, allows_advanced_branding: true,
       allows_automations: true,
       allows_advanced_automations: false,
     };
-    const enterprise = { ...pro, allows_vehicle_tracking: true, allows_advanced_automations: true, allows_white_label: true, allows_custom_integrations: true };
+    const enterprise = { ...pro, allows_cashless: true, allows_vehicle_tracking: true, allows_advanced_automations: true, allows_white_label: true, allows_custom_integrations: true };
 
     const expectedStandard = Object.fromEntries(featureCodes.map((code) => [code,
       ['FORMS', 'TICKET_TRANSFERS'].includes(code) ? true : false]));
     const expectedPro = Object.fromEntries(featureCodes.map((code) => [code,
-      !['WHITE_LABEL', 'CUSTOM_INTEGRATIONS', 'VEHICLE_TRACKING', 'ADVANCED_AUTOMATIONS'].includes(code)]));
+      !['CASHLESS', 'WHITE_LABEL', 'CUSTOM_INTEGRATIONS', 'VEHICLE_TRACKING', 'ADVANCED_AUTOMATIONS'].includes(code)]));
     const expectedEnterprise = Object.fromEntries(featureCodes.map((code) => [code, true]));
 
     for (const code of featureCodes) {

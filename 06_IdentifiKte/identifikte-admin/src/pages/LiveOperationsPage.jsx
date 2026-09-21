@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Activity, AlertTriangle, CheckCircle2, Map, MapPin, Plus, RefreshCw, Search, ShieldAlert, UserRound, Users, Route as RouteIcon, ArrowUp, ArrowDown, FileText, Upload, Trash2, Truck } from 'lucide-react';
+import { Activity, AlertTriangle, CheckCircle2, Map, MapPin, Plus, Search, ShieldAlert, UserRound, Users, Route as RouteIcon, ArrowUp, ArrowDown, FileText, Upload, Trash2, Truck } from 'lucide-react';
 import api from '../services/api';
 import { Sidebar } from '../components/layout/Sidebar';
 import { PageLoader } from '../components/ui/PageLoader';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
-import { StatStrip } from '../components/ui/StatStrip';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Dialog } from '../components/ui/Dialog';
 import { Input } from '../components/ui/Input';
@@ -23,26 +22,7 @@ import { useFeatureEntitlement } from '../hooks/useFeatureEntitlement';
 import { useAuth } from '../context/AuthContext';
 import { LiveOperationsLayout } from '../components/operations/LiveOperationsLayout';
 import { OperationsStaffView } from '../components/operations/OperationsStaffView';
-import CheckpointRouteGuardDialog from '../components/checkpoints/CheckpointRouteGuardDialog';
 import { DEFAULT_CENTER } from '../utils/mapUtils';
-
-const EVENT_STATUS_LABELS = {
-  draft: 'Borrador',
-  scheduled: 'Próximo',
-  active: 'En curso',
-  finished: 'Finalizado',
-  completed: 'Finalizado',
-  cancelled: 'Cancelado',
-  canceled: 'Cancelado',
-};
-
-const EVENT_STATUS_VARIANTS = {
-  active: 'success',
-  finished: 'default',
-  completed: 'default',
-  cancelled: 'error',
-  canceled: 'error',
-};
 
 const ACTIVITY_LABELS = {
   CHECKPOINT_REACHED: 'alcanzó un checkpoint',
@@ -384,20 +364,10 @@ export default function LiveOperationsPage() {
     return Number.isFinite(latitude) && Number.isFinite(longitude) ? [latitude, longitude] : DEFAULT_CENTER;
   }, [overview?.event?.location]);
   const staff = overview?.staff || {};
-  const checkpoints = overview?.checkpoints || {};
   const alerts = overview?.alerts || {};
   const incidentSummary = overview?.incidents || { open: 0, in_progress: 0, critical: 0 };
   const activity = overview?.recentActivity || [];
-  const status = String(event?.status || '').toLowerCase();
-  const statusLabel = EVENT_STATUS_LABELS[status] || 'Estado del evento';
   const lastActivity = activity[0]?.occurred_at;
-
-  const stats = useMemo(() => [
-    { label: 'Staff activos', value: `${staff.live || 0} / ${staff.total || 0}`, icon: Users, color: staff.lost ? 'warning' : 'success', meta: `${staff.stale || 0} sin señal reciente` },
-    { label: 'Checkpoints', value: `${checkpoints.visited || 0} / ${checkpoints.total || 0}`, icon: CheckCircle2, color: 'info', meta: `${checkpoints.visits || 0} visitas registradas` },
-    { label: 'Alertas abiertas', value: alerts.open || 0, icon: ShieldAlert, color: alerts.critical ? 'error' : 'default', meta: alerts.critical ? `${alerts.critical} críticas` : 'Sin alertas críticas' },
-    { label: 'Incidentes activos', value: (incidentSummary.open || 0) + (incidentSummary.in_progress || 0), icon: AlertTriangle, color: incidentSummary.critical ? 'error' : 'default', meta: incidentSummary.critical ? `${incidentSummary.critical} críticos` : 'Sin críticos' },
-  ], [staff, checkpoints, alerts, incidentSummary]);
 
   const openIncidentDetail = async (incident) => {
     try {
@@ -466,18 +436,28 @@ export default function LiveOperationsPage() {
   const query = new URLSearchParams(location.search);
   const selectedRouteId = query.get('route');
 
-  const renderOverview = () => <div className="space-y-4">
-    <StatStrip items={stats} compact />
-    <section className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
-      <div className="flex items-center justify-between gap-3 border-b border-border-subtle px-4 py-3 sm:px-5">
-        <div><h2 className="flex items-center gap-2 text-sm font-bold text-text-primary"><Activity size={17} className="text-brand-primary" />Actividad reciente</h2><p className="mt-0.5 text-xs text-text-muted">Los últimos hechos operativos del evento.</p></div>
-        <Link to={`${basePath}/activity`} className="text-xs font-semibold text-brand-primary hover:underline">Ver actividad completa</Link>
+  const renderOverview = () => {
+    const activeIncidents = (incidentSummary.open || 0) + (incidentSummary.in_progress || 0);
+    const staffWithoutSignal = Math.max(0, (staff.total || 0) - (staff.live || 0));
+    return <div className="space-y-5">
+      <section className="grid overflow-hidden rounded-2xl border border-border bg-surface md:grid-cols-3">
+        <div className="flex items-center gap-4 px-5 py-5"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-primary/10 text-brand-primary"><ShieldAlert size={25} /></span><div><p className="text-3xl font-black text-text-primary">{activeIncidents}</p><p className="text-sm font-semibold text-text-primary">incidentes abiertos</p><p className="mt-1 text-xs text-text-secondary">{activeIncidents ? 'Requieren seguimiento' : 'Todo bajo control'}</p></div></div>
+        <div className="flex items-center gap-4 border-t border-border-subtle px-5 py-5 md:border-l md:border-t-0"><span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${alerts.critical ? 'bg-semantic-error/10 text-danger' : 'bg-input-background text-text-secondary'}`}><AlertTriangle size={25} /></span><div><p className="text-3xl font-black text-text-primary">{alerts.critical || 0}</p><p className="text-sm font-semibold text-text-primary">alertas críticas</p><p className="mt-1 text-xs text-text-secondary">{alerts.critical ? 'Acción requerida' : 'Sin alertas críticas'}</p></div></div>
+        <Link to={`${basePath}/staff`} className="flex items-center gap-4 border-t border-border-subtle px-5 py-5 transition hover:bg-surface-hover md:border-l md:border-t-0"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-primary/10 text-brand-primary"><Users size={25} /></span><div className="min-w-0"><p className="text-3xl font-black text-text-primary">{staff.live || 0}/{staff.total || 0}</p><p className="text-sm font-semibold text-text-primary">staff con señal</p><p className="mt-1 text-xs text-text-secondary">{staffWithoutSignal} sin señal</p></div><span className="ml-auto text-text-muted">›</span></Link>
+      </section>
+
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,0.9fr)]">
+        <div className="space-y-5">
+          <section className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+            <div className="flex items-center justify-between gap-3 border-b border-border-subtle px-5 py-4"><div><h2 className="flex items-center gap-2 text-lg font-bold text-text-primary"><Activity size={19} className="text-brand-primary" />Actividad reciente</h2><p className="mt-0.5 text-sm text-text-secondary">Eventos en tiempo real del operativo.</p></div><Link to={`${basePath}/activity`} className="text-sm font-semibold text-brand-primary hover:underline">Ver todo</Link></div>
+            <div className="p-3 sm:p-4">{activity.length ? <div className="divide-y divide-border-subtle">{activity.slice(0, 5).map((item, index) => <div key={item.id || `${item.type}-${index}`} className="flex items-center gap-3 px-2 py-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-primary/10 text-brand-primary"><Activity size={17} /></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-text-primary">{item.title || item.message || ACTIVITY_LABELS[item.type] || 'Actividad operacional'}</p><p className="mt-1 text-xs text-text-secondary">{item.actor_name || item.description || 'Actividad registrada en el operativo'}</p></div><span className="shrink-0 text-xs text-text-muted">{formatRelative(item.occurredAt || item.occurred_at)}</span></div>)}</div> : <EmptyState icon={Activity} title="Sin actividad todavía" message="Los hechos operativos aparecerán aquí." compact />}</div>
+          </section>
+          <section className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm"><div className="flex items-center justify-between gap-3 border-b border-border-subtle px-5 py-4"><div><h2 className="flex items-center gap-2 text-lg font-bold text-text-primary"><CheckCircle2 size={19} className="text-brand-primary" />Próximos checkpoints</h2><p className="mt-0.5 text-sm text-text-secondary">Siguientes puntos de control del recorrido.</p></div><Link to={`${basePath}/map?panel=checkpoints`} className="text-sm font-semibold text-brand-primary hover:underline">Ver todos</Link></div><div className="p-3">{routeCheckpoints.length ? routeCheckpoints.slice(0, 3).map((checkpoint) => <Link key={checkpoint.id} to={`${basePath}/map?panel=checkpoints&checkpoint=${checkpoint.id}`} className="flex items-center gap-3 rounded-xl px-3 py-3 transition hover:bg-surface-hover"><span className="h-2.5 w-2.5 rounded-full bg-text-muted" /><p className="min-w-0 flex-1 truncate text-sm font-medium text-text-primary">{checkpoint.name}</p><MapPin size={16} className="text-brand-primary" /></Link>) : <p className="px-3 py-5 text-center text-sm text-text-muted">No hay checkpoints configurados.</p>}</div></section>
+        </div>
+        <div className="space-y-5"><OperationsSidePanel eventId={eventId} staffSnapshot={{ locations: overview?.staffLocations || [], onlineCount: staff.live || 0, activeCount: staff.total || 0 }} alerts={alerts} alertRefreshKey={alertRefreshKey} incidents={incidents} incidentSummary={incidentSummary} incidentFilters={incidentFilters} setIncidentFilters={setIncidentFilters} onCreateIncident={openIncidentCreator} onOpenIncident={openIncidentDetail} incidentsLoading={incidentsLoading} onStaffAction={(staffId) => navigate(`${basePath}/staff?staffId=${staffId}`)} /><section className="rounded-2xl border border-border bg-surface px-5 py-4"><p className="text-sm font-bold text-text-primary">Atención requerida</p><p className="mt-1 text-sm text-text-secondary">{alerts.open || activeIncidents ? 'Revisá las alertas y los incidentes pendientes.' : 'Todo en orden. No hay acciones pendientes.'}</p><Link to={`${basePath}/alerts`} className="mt-3 inline-flex text-sm font-semibold text-brand-primary hover:underline">Ver alertas</Link></section></div>
       </div>
-      <div className="p-3 sm:p-4">
-        {activity.length ? <div className="divide-y divide-border-subtle">{activity.slice(0, 5).map((item, index) => <div key={item.id || `${item.type}-${index}`} className="flex items-center gap-3 px-2 py-3"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-primary/10 text-brand-primary"><Activity size={14} /></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-text-primary">{item.title || item.message || ACTIVITY_LABELS[item.type] || 'Actividad operacional'}</p><p className="mt-0.5 text-[11px] text-text-muted">{formatRelative(item.occurredAt || item.occurred_at)}</p></div></div>)}</div> : <EmptyState icon={Activity} title="Sin actividad todavía" message="Los hechos operativos aparecerán aquí." compact />}
-      </div>
-    </section>
-  </div>;
+    </div>;
+  };
 
   const renderVehicleView = () => {
     if (vehicleEntitlement.status === 'loading') return <PageLoader text="Verificando acceso a Vehículos..." />;
@@ -501,7 +481,7 @@ export default function LiveOperationsPage() {
     <div className="relative flex h-[100dvh] overflow-hidden bg-background page-transition-enter">
       <Sidebar eventId={eventId} />
       <main className="min-w-0 flex-1 overflow-y-auto custom-scrollbar">
-        <LiveOperationsLayout eventId={eventId} event={event} statusLabel={statusLabel} statusVariant={EVENT_STATUS_VARIANTS[status] || 'default'} connectionState={connectionState} lastActivityLabel={lastActivity ? formatRelative(lastActivity) : 'Sin actividad'} formatDate={formatDate} refreshing={refreshing} onRefresh={() => loadOverview(false)} vehiclesLocked={vehicleEntitlement.status === 'ready' && !vehicleEntitlement.allowed}>
+        <LiveOperationsLayout eventId={eventId} event={event} connectionState={connectionState} lastActivityLabel={lastActivity ? formatRelative(lastActivity) : 'Sin actividad'} formatDate={formatDate} refreshing={refreshing} onRefresh={() => loadOverview(false)}>
           {loading ? <PageLoader text="Cargando operación..." /> : error ? (
             <section className="rounded-2xl border border-semantic-error/30 bg-semantic-error/5 p-6"><div className="flex items-start gap-3"><AlertTriangle className="mt-0.5 text-danger" size={20} /><div><h2 className="font-bold text-text-primary">No pudimos cargar la operación</h2><p className="mt-1 text-sm text-text-secondary">{error}</p><Button className="mt-4" variant="secondary" size="compact" onClick={() => loadOverview()}>Reintentar</Button></div></div></section>
           ) : renderActiveView()}

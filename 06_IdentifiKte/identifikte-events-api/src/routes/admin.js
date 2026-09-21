@@ -209,11 +209,11 @@ router.get('/:eventId/scanner/offline-cache', requireStaffAccess, requirePermiss
 router.post('/:eventId/scanner/scan', requireStaffAccess, requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(scanRegistrationValidation), auditAction({ action: 'checkin_qr', entity: 'registration' }), scanRegistration);
 
 // Cashless (Admin & Scanner)
-router.get('/:eventId/cashless/vendors', requirePermission(PERMISSIONS.CASHLESS_ACCESS), checkPlanFeature('OPERATION_GROUPS'), getVendors);
-router.post('/:eventId/cashless/vendors', requireRole('owner', 'admin'), checkPlanFeature('OPERATION_GROUPS'), createVendor);
-router.delete('/:eventId/cashless/vendors/:vendorId', requirePermission(PERMISSIONS.CASHLESS_ACCESS), checkPlanFeature('OPERATION_GROUPS'), deleteVendor);
-router.get('/:eventId/scanner/cashless/profile', requireStaffAccess, checkPlanFeature('OPERATION_GROUPS'), getVendorProfile);
-router.post('/:eventId/scanner/cashless/charge', requireStaffAccess, checkPlanFeature('OPERATION_GROUPS'), chargeWallet);
+router.get('/:eventId/cashless/vendors', requirePermission(PERMISSIONS.CASHLESS_ACCESS), checkPlanFeature('CASHLESS'), getVendors);
+router.post('/:eventId/cashless/vendors', requireRole('owner', 'admin'), checkPlanFeature('CASHLESS'), createVendor);
+router.delete('/:eventId/cashless/vendors/:vendorId', requirePermission(PERMISSIONS.CASHLESS_ACCESS), checkPlanFeature('CASHLESS'), deleteVendor);
+router.get('/:eventId/scanner/cashless/profile', requireStaffAccess, checkPlanFeature('CASHLESS'), getVendorProfile);
+router.post('/:eventId/scanner/cashless/charge', requireStaffAccess, checkPlanFeature('CASHLESS'), chargeWallet);
 
 router.patch(
   '/:eventId/registrations/:regId/cancel',

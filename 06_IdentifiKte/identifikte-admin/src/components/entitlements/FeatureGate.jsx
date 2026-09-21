@@ -29,7 +29,7 @@ function LockedFeatureCard({ title, description, Icon }) {
   );
 }
 
-export function FeatureGate({ eventId, feature, title, description, icon: Icon = Lock, children, inline = false }) {
+export function FeatureGate({ eventId, feature, title, description, icon: Icon = Lock, children, inline = false, lockedContent = null }) {
   const routeParams = useParams();
   const resolvedEventId = eventId || routeParams.eventId;
   const { status, allowed, retry } = useFeatureEntitlement(resolvedEventId, feature);
@@ -46,7 +46,7 @@ export function FeatureGate({ eventId, feature, title, description, icon: Icon =
 
   if (allowed) return children;
 
-  if (inline) return <div className="flex min-h-64 items-center justify-center py-6"><LockedFeatureCard title={title} description={description} Icon={Icon} /></div>;
+  if (inline) return <div className="flex min-h-64 items-center justify-center py-6">{lockedContent || <LockedFeatureCard title={title} description={description} Icon={Icon} />}</div>;
 
-  return <GateShell eventId={resolvedEventId}><div className="min-h-full flex items-center justify-center py-10"><div className="w-full max-w-lg"><LockedFeatureCard title={title} description={description} Icon={Icon} /></div></div></GateShell>;
+  return <GateShell eventId={resolvedEventId}><div className="min-h-full flex items-center justify-center py-8">{lockedContent || <div className="w-full max-w-lg"><LockedFeatureCard title={title} description={description} Icon={Icon} /></div>}</div></GateShell>;
 }

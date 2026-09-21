@@ -15,7 +15,7 @@ const COMMERCIAL_MATRIX = Object.freeze({
     TICKET_SALES: true, QR: true, SCANNER: true, ESSENTIAL_ANALYTICS: true,
     BASIC_FORMS: true, FORMS: true, TICKET_TRANSFERS: true,
     FILE_UPLOADS: false, ADVANCED_FORMS: false, FREE_EVENTS: false, LIVE_MAP: false,
-    GPS_TRACKING: false, OPERATION_GROUPS: false, CHECKPOINTS: false, LIVE_OPERATIONS: false,
+    GPS_TRACKING: false, CASHLESS: false, OPERATION_GROUPS: false, CHECKPOINTS: false, LIVE_OPERATIONS: false,
     VEHICLE_TRACKING: false, ADVANCED_ANALYTICS: false, OPERATIONAL_ANALYTICS: false,
     ADVANCED_EXPORTS: false, ADVANCED_BRANDING: false, AUTOMATIONS: false,
     ADVANCED_AUTOMATIONS: false, WHITE_LABEL: false, CUSTOM_INTEGRATIONS: false,
@@ -25,7 +25,7 @@ const COMMERCIAL_MATRIX = Object.freeze({
     TICKET_SALES: true, QR: true, SCANNER: true, ESSENTIAL_ANALYTICS: true,
     BASIC_FORMS: true, FORMS: true, FILE_UPLOADS: true, ADVANCED_FORMS: true,
     FREE_EVENTS: true, LIVE_MAP: true, GPS_TRACKING: true, CHECKPOINTS: true,
-    OPERATION_GROUPS: true,
+    CASHLESS: false, OPERATION_GROUPS: true,
     LIVE_OPERATIONS: true, ADVANCED_ANALYTICS: true, OPERATIONAL_ANALYTICS: true,
     ADVANCED_EXPORTS: true, ADVANCED_BRANDING: true, AUTOMATIONS: true,
     TICKET_TRANSFERS: true,
@@ -36,7 +36,7 @@ const COMMERCIAL_MATRIX = Object.freeze({
     TICKET_SALES: true, QR: true, SCANNER: true, ESSENTIAL_ANALYTICS: true,
     BASIC_FORMS: true, FORMS: true, FILE_UPLOADS: true, ADVANCED_FORMS: true,
     FREE_EVENTS: true, LIVE_MAP: true, GPS_TRACKING: true, CHECKPOINTS: true,
-    LIVE_OPERATIONS: true, OPERATION_GROUPS: true, VEHICLE_TRACKING: true, ADVANCED_ANALYTICS: true,
+    LIVE_OPERATIONS: true, CASHLESS: true, OPERATION_GROUPS: true, VEHICLE_TRACKING: true, ADVANCED_ANALYTICS: true,
     OPERATIONAL_ANALYTICS: true, ADVANCED_EXPORTS: true, ADVANCED_BRANDING: true,
     AUTOMATIONS: true, ADVANCED_AUTOMATIONS: true, WHITE_LABEL: true,
     CUSTOM_INTEGRATIONS: true, OUTBOUND_WEBHOOKS: true, CUSTOM_EMAIL_SENDER: true,
@@ -55,7 +55,7 @@ const limitsFor = (plan) => {
       ESSENTIAL_ANALYTICS: 'allows_basic_reports', OPERATIONAL_ANALYTICS: 'allows_operational_analytics',
       BASIC_FORMS: 'allows_basic_forms', FORMS: 'allows_forms', FILE_UPLOADS: 'allows_file_uploads',
       ADVANCED_FORMS: 'allows_advanced_forms', FREE_EVENTS: 'allows_free_events', LIVE_MAP: 'allows_live_map',
-      GPS_TRACKING: 'allows_gps_tracking', CHECKPOINTS: 'allows_checkpoints', LIVE_OPERATIONS: 'allows_live_operations',
+      GPS_TRACKING: 'allows_gps_tracking', CASHLESS: 'allows_cashless', CHECKPOINTS: 'allows_checkpoints', LIVE_OPERATIONS: 'allows_live_operations',
       OPERATION_GROUPS: 'allows_operation_groups',
       VEHICLE_TRACKING: 'allows_vehicle_tracking', ADVANCED_ANALYTICS: 'allows_advanced_analytics',
       ADVANCED_EXPORTS: 'allows_advanced_exports', ADVANCED_BRANDING: 'allows_advanced_branding',
@@ -85,6 +85,8 @@ describe('automated commercial entitlement matrix', () => {
 
   it('keeps the permanent independence cases', () => {
     expect(hasFeatureFromLimits(limitsFor('PRO'), 'LIVE_OPERATIONS')).toBe(true);
+    expect(hasFeatureFromLimits(limitsFor('PRO'), 'CASHLESS')).toBe(false);
+    expect(hasFeatureFromLimits(limitsFor('ENTERPRISE'), 'CASHLESS')).toBe(true);
     expect(hasFeatureFromLimits(limitsFor('PRO'), 'VEHICLE_TRACKING')).toBe(false);
     expect(hasFeatureFromLimits(limitsFor('PRO'), 'ADVANCED_BRANDING')).toBe(true);
     expect(hasFeatureFromLimits(limitsFor('PRO'), 'WHITE_LABEL')).toBe(false);

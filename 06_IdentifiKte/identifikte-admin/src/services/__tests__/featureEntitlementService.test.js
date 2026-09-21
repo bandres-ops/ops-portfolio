@@ -11,6 +11,7 @@ describe('feature entitlements', () => {
       'ADVANCED_FORMS',
       'AUTOMATIONS',
       'BASIC_FORMS',
+      'CASHLESS',
       'CHECKPOINTS',
       'CUSTOM_EMAIL_SENDER',
       'CUSTOM_INTEGRATIONS',
@@ -65,6 +66,11 @@ describe('feature entitlements', () => {
   it('keeps Live Operations independent from Vehicle Tracking', () => {
     expect(hasFeatureFromLimits({ allows_live_operations: true, allows_vehicle_tracking: false }, FEATURE_CODES.LIVE_OPERATIONS)).toBe(true);
     expect(hasFeatureFromLimits({ allows_live_operations: true, allows_vehicle_tracking: false }, FEATURE_CODES.VEHICLE_TRACKING)).toBe(false);
+  });
+
+  it('keeps Cashless Enterprise-only and independent from Live Operations', () => {
+    expect(hasFeatureFromLimits({ allows_live_operations: true, allows_cashless: false }, FEATURE_CODES.CASHLESS)).toBe(false);
+    expect(hasFeatureFromLimits({ allows_live_operations: false, allows_cashless: true }, FEATURE_CODES.CASHLESS)).toBe(true);
   });
 
   it('keeps Operational Analytics independently addressable', () => {

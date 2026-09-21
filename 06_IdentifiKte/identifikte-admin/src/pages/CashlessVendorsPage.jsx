@@ -2,13 +2,11 @@ import { useState, useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import { useToast } from '../context/ToastContext';
-import { Plus, Search, Store, Trash2 } from 'lucide-react';
+import { CircleDollarSign, MoreHorizontal, Plus, Search, Store, UsersRound } from 'lucide-react';
 import { useCashlessVendors } from '../hooks/useCashlessVendors';
 import PageErrorBanner from '../components/PageErrorBanner';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
-import { PageLoader } from '../components/ui/PageLoader';
-import { EmptyState } from '../components/ui/EmptyState';
 import { TableSkeleton } from '../components/ui/Skeleton';
 import ConfirmDialog from '../components/staff/ConfirmDialog';
 import { Dialog } from '../components/ui/Dialog';
@@ -46,6 +44,7 @@ export default function CashlessVendorsPage() {
         v.email.toLowerCase().includes(term)
     );
   }, [vendors, search]);
+  const totalSales = useMemo(() => vendors.reduce((total, vendor) => total + Number(vendor.total_sales_amount || 0), 0), [vendors]);
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
@@ -93,8 +92,8 @@ export default function CashlessVendorsPage() {
         
         {/* Header */}
         <PageHeader
-          title="Comercios (Cashless)"
-          subtitle="Administra los foodtrucks y tiendas. Crea cuentas para que puedan iniciar sesión en la App Scanner y cobrar."
+          title="Comercios y cobros cashless"
+          subtitle="Administrá los puntos de venta del evento y sus accesos."
           actions={
             <Button variant="primary" onClick={() => setIsAddOpen(true)} leftIcon={<Plus size={16} />}>
               Nuevo Comercio
@@ -102,13 +101,23 @@ export default function CashlessVendorsPage() {
           }
         />
 
-        <PageErrorBanner error={error} className="mb-8" />
+        <PageErrorBanner error={error} className="mb-6" />
 
-        {/* Toolbar & Table */}
-        <div className="bg-surface border border-border rounded-xl overflow-hidden mb-8">
+        {!loading && !error && (
+          <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text-secondary">
+            <span><strong className="font-semibold text-text-primary">{vendors.length}</strong> {vendors.length === 1 ? 'comercio registrado' : 'comercios registrados'}</span>
+            <span className="hidden text-border-strong sm:inline" aria-hidden="true">•</span>
+            <span><strong className="font-semibold text-text-primary">{vendors.length}</strong> {vendors.length === 1 ? 'cuenta de cobro' : 'cuentas de cobro'}</span>
+            <span className="hidden text-border-strong sm:inline" aria-hidden="true">•</span>
+            <span>Cashless habilitado para este evento</span>
+          </div>
+        )}
+
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_264px]">
+          <section className="bg-surface border border-border rounded-xl overflow-hidden">
           
           <div className="p-4 border-b border-border-subtle bg-surface-elevated">
-            <div className="w-full md:w-80">
+            <div className="w-full max-w-xl">
               <Input
                 type="text"
                 placeholder="Buscar por nombre o email..."
@@ -119,25 +128,27 @@ export default function CashlessVendorsPage() {
             </div>
           </div>
 
-          <div className="bg-background min-h-[400px]">
+          <div className="bg-background min-h-[440px]">
             {loading ? (
               <div className="p-6">
                 <TableSkeleton rows={5} columns={4} />
               </div>
             ) : filteredVendors.length === 0 ? (
-              <EmptyState 
-                icon={Store} 
-                title="No hay comercios" 
-                message={search ? 'No hay resultados que coincidan con la búsqueda.' : 'Crea el primer comercio para empezar a cobrar en el evento.'} 
-              />
+              <div className="flex min-h-[440px] flex-col items-center justify-center px-6 text-center">
+                <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-xl bg-input-background text-text-muted"><Store size={27} strokeWidth={1.5} /></div>
+                <h2 className="text-lg font-bold text-text-primary">{search ? 'No encontramos comercios' : 'Todavía no hay comercios'}</h2>
+                <p className="mt-2 max-w-sm text-sm leading-6 text-text-secondary">{search ? 'Probá con otro nombre o responsable.' : 'Creá el primer punto de venta para habilitar sus cobros desde Scanner.'}</p>
+                {!search && <Button variant="primary" className="mt-6" onClick={() => setIsAddOpen(true)} leftIcon={<Plus size={16} />}>Crear comercio</Button>}
+              </div>
             ) : (
               <div className="overflow-x-auto w-full custom-scrollbar" style={{ maxHeight: 'calc(100vh - 350px)' }}>
                 <table className="w-full text-sm text-left border-collapse">
                   <thead className="sticky top-0 bg-surface shadow-sm z-10">
                     <tr>
                       <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap">Comercio</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden sm:table-cell">Usuario (Email)</th>
-                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap text-right">Ventas Totales</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden md:table-cell">Cuenta de acceso</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap text-right">Cobros acumulados</th>
+                      <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap hidden lg:table-cell">Estado</th>
                       <th className="px-5 py-3 text-xs font-semibold text-text-secondary uppercase tracking-wider border-b border-border whitespace-nowrap text-right">Acciones</th>
                     </tr>
                   </thead>
@@ -151,29 +162,29 @@ export default function CashlessVendorsPage() {
                             </div>
                             <div>
                               <div className="font-semibold text-text-primary mb-0.5">{vendor.name}</div>
-                              <div className="text-xs text-text-muted sm:hidden font-mono">{vendor.email}</div>
+                              <div className="text-xs text-text-muted md:hidden">{vendor.email}</div>
                             </div>
                           </div>
                         </td>
-                        <td className="px-5 py-4 hidden sm:table-cell">
-                          <div className="text-xs text-text-secondary font-mono bg-input-background px-2 py-1 rounded-md inline-block">
-                            {vendor.email}
-                          </div>
+                        <td className="px-5 py-4 hidden md:table-cell">
+                          <div className="text-sm text-text-secondary">{vendor.email}</div>
                         </td>
-                        <td className="px-5 py-4 text-right">
+                        <td className="px-5 py-4 text-right font-semibold text-success">
                           <span className="font-bold text-success text-base">
                             ${Number(vendor.total_sales_amount || 0).toLocaleString('es-AR')}
                           </span>
                         </td>
+                        <td className="hidden px-5 py-4 lg:table-cell"><span className="inline-flex items-center gap-2 rounded-full border border-brand-primary/25 bg-brand-primary/10 px-2.5 py-1 text-xs font-semibold text-brand-primary"><span className="h-2 w-2 rounded-full bg-brand-primary" />Activo</span></td>
                         <td className="px-5 py-4 text-right">
-                          <div className="flex justify-end opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                          <div className="flex justify-end">
                             <Button 
                               variant="ghost" 
                               size="compact" 
                               onClick={() => setDeleteTarget(vendor)}
-                              className="text-danger hover:bg-semantic-error/10 hover:border-semantic-error/20"
+                              className="text-text-secondary hover:bg-semantic-error/10 hover:text-danger"
+                              aria-label={`Eliminar ${vendor.name}`}
                             >
-                              Eliminar
+                              <MoreHorizontal size={19} aria-hidden="true" />
                             </Button>
                           </div>
                         </td>
@@ -186,12 +197,22 @@ export default function CashlessVendorsPage() {
           </div>
           
           {!loading && filteredVendors.length > 0 && (
-            <div className="px-5 py-3 border-t border-border bg-surface-elevated">
+            <div className="flex items-center justify-between gap-4 px-5 py-3 border-t border-border bg-surface-elevated">
               <span className="text-xs text-text-secondary">
-                Mostrando <span className="font-semibold text-text-primary">{filteredVendors.length}</span> comercios
+                Mostrando <span className="font-semibold text-text-primary">{filteredVendors.length}</span> de {vendors.length} comercios
               </span>
+              <span className="text-xs font-semibold text-text-primary">${totalSales.toLocaleString('es-AR')} cobrados</span>
             </div>
           )}
+          </section>
+
+          <aside className="rounded-xl border border-border bg-surface p-6">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-input-background text-text-primary"><CircleDollarSign size={24} /></div>
+            <h2 className="mt-6 text-xl font-bold text-text-primary">Accesos de cobro</h2>
+            <p className="mt-2 text-sm leading-6 text-text-secondary">Los comercios inician sesión desde Scanner con la cuenta que creás para cada punto de venta.</p>
+            <div className="my-6 border-t border-border-subtle" />
+            <div className="flex items-center gap-3 text-sm text-text-secondary"><UsersRound size={18} className="text-brand-primary" /><span>Cada cuenta cobra sólo para su comercio.</span></div>
+          </aside>
         </div>
       </main>
 

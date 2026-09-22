@@ -22,6 +22,9 @@ import {
 } from 'lucide-react';
 
 const INITIAL_COMPLETED = ['basics', 'form', 'staff'];
+const SUPPORT_WHATSAPP_NUMBER = String(import.meta.env.VITE_SUPPORT_WHATSAPP_NUMBER || '').replace(/\D/g, '');
+const SUPPORT_WHATSAPP_MESSAGE = 'Hola, necesito ayuda con IDENTIFIKTE.';
+const SUPPORT_WHATSAPP_URL = `https://wa.me/${SUPPORT_WHATSAPP_NUMBER}?text=${encodeURIComponent(SUPPORT_WHATSAPP_MESSAGE)}`;
 
 const buildStages = (eventId) => {
   const eventBase = eventId ? `/event/${eventId}` : null;
@@ -212,7 +215,7 @@ export function GuideModal({ isOpen, onClose, eventId }) {
       </div>
 
       <footer className="flex shrink-0 flex-col gap-4 border-t border-border px-6 py-5 sm:flex-row sm:items-center sm:justify-between md:px-10">
-        <button type="button" onClick={() => { onClose(); navigate('/help/organizer-guide'); }} className="inline-flex min-h-11 items-center gap-3 text-left text-sm text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"><HelpCircle size={26} className="text-text-secondary" /><span>¿Necesitás ayuda? <span className="font-semibold text-brand-primary underline underline-offset-4">Contactar soporte</span></span></button>
+        <a href={SUPPORT_WHATSAPP_URL} target="_blank" rel="noreferrer" onClick={onClose} className="inline-flex min-h-11 items-center gap-3 rounded-lg text-left text-sm text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"><HelpCircle size={26} className="text-text-secondary" aria-hidden="true" /><span>¿Necesitás ayuda? <span className="font-semibold text-brand-primary underline underline-offset-4">Contactar soporte</span></span></a>
         <button type="button" onClick={() => activeStage < stages.length - 1 ? selectStage(activeStage + 1) : onClose()} className="inline-flex min-h-13 items-center justify-center gap-4 rounded-lg bg-brand-primary px-7 text-base font-bold text-text-on-brand hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background">{activeStage < stages.length - 1 ? 'Continuar con la guía' : 'Finalizar guía'}{activeStage < stages.length - 1 && <ArrowRight size={20} />}</button>
       </footer>
     </div>

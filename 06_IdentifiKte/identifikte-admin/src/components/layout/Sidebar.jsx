@@ -3,9 +3,7 @@ import { useMemo, useState, useEffect } from 'react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useOnboarding } from '../../context/OnboardingContext';
-import { BrandLogo } from '../ui/BrandLogo';
 import { GuideModal } from '../ui/GuideModal';
-const logo = '/identifikte-isotipo.svg';
 import {
   LayoutDashboard,
   Users,
@@ -362,11 +360,11 @@ export const Sidebar = ({ eventId, className = '' }) => {
         <div className={`p-2 border-t border-white/[0.06] ${isCollapsed ? 'flex justify-center' : ''}`}>
           <button
             onClick={() => setIsGuideOpen(true)}
-            title={isCollapsed ? "Guía de uso" : undefined}
+            title={isCollapsed ? "Centro de ayuda" : undefined}
             className={`flex items-center gap-3 rounded-lg text-[13px] font-medium transition-colors duration-150 text-text-muted hover:text-white hover:bg-white/[0.04] ${isCollapsed ? 'p-2.5' : 'w-full px-3 py-2'}`}
           >
             <BookOpen size={16} />
-            {!isCollapsed && <span>Guía de uso</span>}
+            {!isCollapsed && <span>Centro de ayuda</span>}
           </button>
         </div>
 
@@ -385,7 +383,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
         </div>
       </aside>
 
-      {user?.role !== 'staff' && user?.accessScope !== 'staff' && <GuideModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} scope={user?.accessScope} />}
+      {user?.role !== 'staff' && user?.accessScope !== 'staff' && <GuideModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} eventId={eventId} />}
     </>
   );
 };

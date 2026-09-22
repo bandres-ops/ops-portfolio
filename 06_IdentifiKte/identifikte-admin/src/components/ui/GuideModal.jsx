@@ -1,179 +1,220 @@
-import React from 'react';
-import { BookOpen, Smartphone, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  ArrowRight,
+  BarChart3,
+  BookOpen,
+  Check,
+  CheckCircle2,
+  ChevronRight,
+  Circle,
+  CreditCard,
+  FileText,
+  HelpCircle,
+  Info,
+  Monitor,
+  RadioTower,
+  ScanLine,
+  Share2,
+  UserPlus,
+  UsersRound,
+  X,
+} from 'lucide-react';
 
-export function GuideModal({ isOpen, onClose, scope }) {
+const INITIAL_COMPLETED = ['basics', 'form', 'staff'];
+
+const buildStages = (eventId) => {
+  const eventBase = eventId ? `/event/${eventId}` : null;
+  const eventRoute = (path = '') => eventBase ? `${eventBase}${path}` : '/dashboard';
+  return [
+    {
+      id: 'prepare',
+      title: 'Prepará tu evento',
+      description: 'Dejá todo listo antes de abrir las inscripciones.',
+      tasks: [
+        { id: 'basics', title: 'Datos básicos', description: 'Fecha, lugar, capacidad y estado.', icon: FileText, action: 'Ver', route: eventRoute('/settings?tab=general') },
+        { id: 'form', title: 'Formulario de inscripción', description: 'Campos y preguntas para asistentes.', icon: UsersRound, action: 'Configurar', route: eventRoute('/forms') },
+        { id: 'payments', title: 'Cobros', description: 'Precio y medios de pago.', icon: CreditCard, action: 'Continuar', route: eventRoute('/settings?tab=billing'), initialStatus: 'progress' },
+        { id: 'public', title: 'Experiencia pública', description: 'Logo, colores y mensaje de confirmación.', icon: Monitor, action: 'Configurar', route: eventRoute('/settings?tab=identity') },
+      ],
+    },
+    {
+      id: 'publish',
+      title: 'Publicá y organizá',
+      description: 'Abrí tu evento y dejá preparado al equipo.',
+      tasks: [
+        { id: 'publish-event', title: 'Activar y compartir', description: 'Publicá el evento y compartí el enlace de inscripción.', icon: Share2, action: 'Activar', route: eventRoute('/settings?tab=general') },
+        { id: 'registrations', title: 'Gestionar inscripciones', description: 'Revisá pagos, reenvíos y registros.', icon: UsersRound, action: 'Ver', route: eventRoute() },
+        { id: 'staff', title: 'Invitar a tu staff', description: 'Sumá personas y asigná roles.', icon: UserPlus, action: 'Ver', route: eventRoute('/staff') },
+        { id: 'scanner', title: 'Probar Scanner y check-in', description: 'Validá un QR antes del día del evento.', icon: ScanLine, action: 'Probar', route: eventRoute('/scanner') },
+      ],
+    },
+    {
+      id: 'day',
+      title: 'El día y después',
+      description: 'Operá el evento y revisá los resultados al terminar.',
+      tasks: [
+        { id: 'operations', title: 'Operar el día del evento', description: 'Usá Scanner para acreditar y seguí la operación en vivo.', icon: RadioTower, action: 'Abrir operación', route: eventRoute('/operations') },
+        { id: 'reports', title: 'Revisar el cierre', description: 'Consultá reportes, auditoría y el resumen final.', icon: BarChart3, action: 'Ver reportes', route: eventRoute('/reports') },
+      ],
+      note: 'Si tu plan incluye Operación en vivo, podés usar mapa, incidentes y logística desde el evento.',
+    },
+  ];
+};
+
+function StatusPill({ status, onToggle, title }) {
+  const completed = status === 'completed';
+  const inProgress = status === 'progress';
+  return <button
+    type="button"
+    onClick={onToggle}
+    title={completed ? `Marcar “${title}” como pendiente` : `Marcar “${title}” como completado`}
+    className={`inline-flex min-h-8 shrink-0 items-center gap-2 rounded-full px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${completed ? 'bg-brand-primary/10 text-brand-primary' : inProgress ? 'bg-warning/15 text-warning' : 'bg-surface-elevated text-text-secondary'}`}
+  >
+    {completed ? <CheckCircle2 size={16} fill="currentColor" className="text-brand-primary" /> : inProgress ? <span className="flex h-4 w-4 items-center justify-center rounded-full bg-warning text-background">◷</span> : <Circle size={16} className="text-text-muted" />}
+    {completed ? 'Completado' : inProgress ? 'En progreso' : 'Pendiente'}
+  </button>;
+}
+
+export function GuideModal({ isOpen, onClose, eventId }) {
+  const navigate = useNavigate();
+  const modalRef = useRef(null);
+  const closeRef = useRef(onClose);
+  const stages = useMemo(() => buildStages(eventId), [eventId]);
+  const storageKey = `identifikte_help_progress_${eventId || 'workspace'}`;
+  const [activeStage, setActiveStage] = useState(0);
+  const [completed, setCompleted] = useState(() => new Set(INITIAL_COMPLETED));
+  const [inProgress, setInProgress] = useState(() => new Set(['payments']));
+
+  useEffect(() => { closeRef.current = onClose; }, [onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
+      if (Array.isArray(saved?.completed)) setCompleted(new Set(saved.completed));
+      if (Array.isArray(saved?.inProgress)) setInProgress(new Set(saved.inProgress));
+      if (Number.isInteger(saved?.activeStage)) setActiveStage(Math.min(2, Math.max(0, saved.activeStage)));
+    } catch {
+      setCompleted(new Set(INITIAL_COMPLETED));
+      setInProgress(new Set(['payments']));
+    }
+  }, [isOpen, storageKey]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const previousFocus = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    modalRef.current?.focus();
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') { event.preventDefault(); closeRef.current(); return; }
+      if (event.key !== 'Tab' || !modalRef.current) return;
+      const focusable = [...modalRef.current.querySelectorAll('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')];
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === modalRef.current)) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+      previousFocus?.focus?.();
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
-  const isStaff = scope === 'staff';
+  const saveProgress = (nextCompleted, nextInProgress = inProgress, nextStage = activeStage) => {
+    localStorage.setItem(storageKey, JSON.stringify({ completed: [...nextCompleted], inProgress: [...nextInProgress], activeStage: nextStage }));
+  };
 
-  return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-background border border-white/10 rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
-        
-        {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-white/10 shrink-0">
-          <div className="flex items-center gap-3">
-            {isStaff ? (
-              <Smartphone className="text-brand-primary" size={32} />
-            ) : (
-              <BookOpen className="text-brand-primary" size={32} />
-            )}
-            <h2 className="text-2xl sm:text-3xl font-black text-text-primary tracking-tight">
-              {isStaff ? 'Guía Operativa: Control de Accesos' : 'Guía de Inicio Rápido'}
-            </h2>
+  const toggleTask = (taskId) => {
+    const nextCompleted = new Set(completed);
+    const nextInProgress = new Set(inProgress);
+    if (nextCompleted.has(taskId)) nextCompleted.delete(taskId);
+    else { nextCompleted.add(taskId); nextInProgress.delete(taskId); }
+    setCompleted(nextCompleted);
+    setInProgress(nextInProgress);
+    saveProgress(nextCompleted, nextInProgress);
+  };
+
+  const selectStage = (index) => {
+    setActiveStage(index);
+    saveProgress(completed, inProgress, index);
+  };
+
+  const openTask = (task) => {
+    if (!completed.has(task.id)) {
+      const next = new Set(inProgress);
+      next.add(task.id);
+      setInProgress(next);
+      saveProgress(completed, next);
+    }
+    onClose();
+    navigate(task.route);
+  };
+
+  const stage = stages[activeStage];
+  const totalTasks = stages.reduce((total, item) => total + item.tasks.length, 0);
+  const completedCount = [...completed].filter((id) => stages.some((item) => item.tasks.some((task) => task.id === id))).length;
+  const progress = Math.round((completedCount / totalTasks) * 100);
+
+  return <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-3 backdrop-blur-[2px] sm:p-5">
+    <div ref={modalRef} role="dialog" aria-modal="true" aria-labelledby="organizer-guide-title" tabIndex={-1} className="relative flex h-[min(820px,calc(100dvh-2rem))] w-full max-w-[1280px] flex-col overflow-hidden rounded-2xl border border-border-strong bg-background shadow-2xl outline-none">
+      <header className="grid shrink-0 gap-6 border-b border-border px-6 py-6 md:grid-cols-[minmax(0,1fr)_330px] md:items-center md:px-10 md:py-8">
+        <div className="flex items-center gap-5">
+          <BookOpen size={60} strokeWidth={1.7} className="shrink-0 text-brand-primary" aria-hidden="true" />
+          <div><h2 id="organizer-guide-title" className="text-2xl font-bold tracking-tight text-text-primary sm:text-3xl">Guía para organizar tu evento</h2><p className="mt-1 text-base text-text-secondary sm:text-xl">Completá estos pasos para tener todo listo.</p></div>
+        </div>
+        <div className="pr-10">
+          <p className="mb-2 text-sm font-medium text-text-primary sm:text-base">{completedCount} de {totalTasks} pasos completados</p>
+          <div className="h-3 overflow-hidden rounded-full bg-input-background" role="progressbar" aria-label="Progreso de la guía" aria-valuemin={0} aria-valuemax={totalTasks} aria-valuenow={completedCount}><div className="h-full rounded-full bg-brand-primary transition-[width] duration-300" style={{ width: `${progress}%` }} /></div>
+        </div>
+        <button type="button" onClick={onClose} aria-label="Cerrar centro de ayuda" className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-lg text-text-muted hover:bg-surface-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary md:right-6 md:top-6"><X size={25} /></button>
+      </header>
+
+      <div className="grid min-h-0 flex-1 md:grid-cols-[390px_minmax(0,1fr)]">
+        <nav aria-label="Etapas de la guía" className="border-b border-border p-3 md:border-b-0 md:border-r md:p-5">
+          <div className="grid gap-2 sm:grid-cols-3 md:block md:space-y-1">
+            {stages.map((item, index) => {
+              const count = item.tasks.filter((task) => completed.has(task.id)).length;
+              const selected = index === activeStage;
+              const stageComplete = count === item.tasks.length;
+              return <button key={item.id} type="button" onClick={() => selectStage(index)} className={`relative flex min-h-20 w-full items-center gap-4 rounded-xl px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary md:min-h-[108px] md:px-5 ${selected ? 'bg-brand-primary/10 ring-1 ring-inset ring-brand-primary/40' : 'hover:bg-surface-hover'}`} aria-current={selected ? 'step' : undefined}>
+                {index < stages.length - 1 && <span aria-hidden="true" className="absolute left-[39px] top-[75px] hidden h-[54px] w-px bg-border-strong md:block" />}
+                <span className={`relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-full border text-lg font-semibold ${selected ? 'border-brand-primary bg-brand-primary text-text-on-brand' : stageComplete ? 'border-brand-primary bg-brand-primary text-text-on-brand' : 'border-border-strong bg-surface-elevated text-text-primary'}`}>{stageComplete ? <Check size={23} /> : index + 1}</span>
+                <span className="min-w-0"><span className="block text-sm font-bold text-text-primary md:text-base">{item.title}</span><span className="mt-1 block text-xs text-text-secondary md:text-sm">{count} de {item.tasks.length} completados</span></span>
+              </button>;
+            })}
           </div>
-          <button 
-            onClick={onClose}
-            className="p-2 text-gray-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
-          >
-            <X size={24} />
-          </button>
-        </div>
+        </nav>
 
-        {/* Scrollable Content */}
-        <div className="p-6 overflow-y-auto flex-1 custom-scrollbar">
-          <div className="prose prose-invert max-w-none text-text-secondary">
-            {isStaff ? (
-              // STAFF CONTENT
-              <>
-                <div className="bg-semantic-info/10 border border-semantic-info/30 p-6 rounded-xl mb-8">
-                  <p className="text-sm text-info font-semibold">
-                    Regla de Oro: Durante el evento, la prioridad es NO DETENER LA FILA.
-                  </p>
-                </div>
-
-                <h3 className="text-xl font-bold text-text-primary mt-8 mb-4">1. Inicio de Sesión</h3>
-                <ul className="list-disc pl-6 space-y-2">
-                  <li>Abre el enlace que te envió el organizador en el navegador de tu teléfono celular (Safari o Chrome).</li>
-                  <li>Inicia sesión con el correo y contraseña que registraste o te asignaron.</li>
-                  <li>Verás automáticamente el panel de Escáner. Otorga los permisos de cámara cuando el navegador te lo solicite.</li>
-                </ul>
-
-                <h3 className="text-xl font-bold text-text-primary mt-8 mb-4">2. Cómo Escanear un QR</h3>
-                <ul className="list-disc pl-6 space-y-2">
-                  <li>Apunta la cámara de tu celular hacia el código QR (en pantalla o impreso) del asistente.</li>
-                  <li>El sistema vibrará o emitirá un sonido y te mostrará el resultado en pantalla gigante.</li>
-                  <li><strong>Pantalla Verde (ÉXITO):</strong> La entrada es válida. Deja pasar al asistente.</li>
-                  <li><strong>Pantalla Roja (ERROR / YA USADA):</strong> La entrada no sirve o ya fue escaneada anteriormente. <strong>No discutas con la persona.</strong> Pídele que se acerque a la mesa de "Resolución de Problemas" o llama a tu supervisor para no detener la fila principal.</li>
-                </ul>
-
-                <h3 className="text-xl font-bold text-text-primary mt-8 mb-4">3. Búsqueda y Validación Manual</h3>
-                <p>¿El asistente no encuentra su código QR o tiene la pantalla rota?</p>
-                <ul className="list-disc pl-6 space-y-2">
-                  <li>Usa la barra de búsqueda en la parte superior del escáner.</li>
-                  <li>Ingresa el nombre, apellido o DNI de la persona.</li>
-                  <li>Selecciona su entrada en los resultados y presiona el botón "Marcar como Ingresado".</li>
-                </ul>
-
-                <h3 className="text-xl font-bold text-text-primary mt-8 mb-4">4. Fallas Técnicas Comunes</h3>
-                <ul className="list-disc pl-6 space-y-2">
-                  <li><strong>No hay buena conexión a internet:</strong> El sistema puede ponerse más lento. Busca un lugar con mejor señal o solicita conectarte a la red Wi-Fi exclusiva del staff.</li>
-                  <li><strong>La cámara no enfoca o no lee:</strong> Pídele al asistente que suba el brillo de la pantalla de su celular al máximo y que evite reflejos del sol directo sobre el código.</li>
-                  <li><strong>El navegador cerró la sesión:</strong> Vuelve a ingresar tus datos rápidamente. Es normal si estuviste inactivo por mucho tiempo por seguridad.</li>
-                </ul>
-              </>
-            ) : (
-              // ORGANIZER CONTENT
-              <>
-                <div className="mb-8 p-6 bg-brand-green/10 border border-[#00E887]/20 rounded-xl">
-                  <h2 className="text-xl font-bold text-brand-primary mb-2">¡Hola de nuevo! 👋</h2>
-                  <p className="text-text-primary m-0">
-                    Esta es tu guía rápida de referencia. Ya pasaste por la configuración global, así que aquí nos centraremos en cómo lanzar y administrar tus eventos exitosamente. ¡Manos a la obra!
-                  </p>
-                </div>
-
-                <div className="space-y-10">
-                  {/* Sección 1 */}
-                  <section>
-                    <div className="flex items-center gap-3 mb-4">
-                      <div className="w-8 h-8 rounded-full bg-[#063C2D] text-brand-primary flex items-center justify-center font-bold">1</div>
-                      <h3 className="text-xl font-bold text-text-primary m-0">Dale vida a tu evento</h3>
-                    </div>
-                    <p>Ve a <strong>Dashboard → Crear evento</strong> y define lo esencial: nombre, ubicación, capacidad total y si tendrá algún costo de inscripción. Al guardarlo, el sistema te llevará directo a su configuración interna.</p>
-                  </section>
-
-                  {/* Sección 2 */}
-                  <section>
-                    <div className="flex items-center gap-3 mb-4">
-                      <div className="w-8 h-8 rounded-full bg-[#063C2D] text-brand-primary flex items-center justify-center font-bold">2</div>
-                      <h3 className="text-xl font-bold text-text-primary m-0">¿Qué datos necesitas? (Formulario)</h3>
-                    </div>
-                    <p>En el menú de tu evento, entra a <strong>Formulario</strong>. Identifikte pedirá lo básico (DNI, Nombre, Email), pero tú puedes agregar preguntas clave: <em>"¿Tienes alguna alergia?", "¿Talla de remera?" o "¿Vienes con qué grupo?"</em>.</p>
-                  </section>
-
-                  {/* Sección 3 */}
-                  <section>
-                    <div className="flex items-center gap-3 mb-4">
-                      <div className="w-8 h-8 rounded-full bg-[#063C2D] text-brand-primary flex items-center justify-center font-bold">3</div>
-                      <h3 className="text-xl font-bold text-text-primary m-0">Activa y comparte</h3>
-                    </div>
-                    <p>Cuando todo se vea bien, ve al <strong>Dashboard del Evento</strong>, cambia el estado a "Activo" y ¡listo! Ya puedes compartir el enlace público en tus redes sociales, grupos de WhatsApp o campañas.</p>
-                  </section>
-
-                  {/* Sección 4 */}
-                  <section>
-                    <div className="flex items-center gap-3 mb-4">
-                      <div className="w-8 h-8 rounded-full bg-[#063C2D] text-brand-primary flex items-center justify-center font-bold">4</div>
-                      <h3 className="text-xl font-bold text-text-primary m-0">Gestiona las inscripciones</h3>
-                    </div>
-                    <p>En <strong>Inscripciones</strong> verás caer a tus asistentes en tiempo real. Si alguien necesita ayuda, desde aquí puedes reenviarle su entrada (que llega con un código QR único al email) o cancelar su registro si es necesario.</p>
-                  </section>
-
-                  {/* Sección 5 */}
-                  <section>
-                    <div className="flex items-center gap-3 mb-4">
-                      <div className="w-8 h-8 rounded-full bg-[#063C2D] text-brand-primary flex items-center justify-center font-bold">5</div>
-                      <h3 className="text-xl font-bold text-text-primary m-0">Arma tu equipo (Staff)</h3>
-                    </div>
-                    <p>No tienes que hacer todo solo. Ve a <strong>Staff</strong> e invita a tus colaboradores. Dales permisos solo de "Scanner" para acreditar en la puerta, o de "Coordinador" para que te ayuden a gestionar el evento completo.</p>
-                  </section>
-
-                  {/* Sección 6 */}
-                  <section>
-                    <div className="flex items-center gap-3 mb-4">
-                      <div className="w-8 h-8 rounded-full bg-[#063C2D] text-brand-primary flex items-center justify-center font-bold">6</div>
-                      <h3 className="text-xl font-bold text-text-primary m-0">El día del evento 🚀</h3>
-                    </div>
-                    <p>Usa cualquier celular o tablet. Tú y tu Staff solo deben entrar a Identifikte, ir a <strong>Auditoría / Scanner</strong> y apuntar a los códigos QR de los asistentes. El ingreso se marca en un instante. ¡La fila no se detiene!</p>
-                  </section>
-                </div>
-
-                <div className="bg-header-background p-6 rounded-xl mt-10 border border-[#00E887]/20 shadow-inner">
-                  <h4 className="text-brand-primary font-bold text-lg mb-4 flex items-center gap-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-                    Checklist rápido para organizadores
-                  </h4>
-                  <ul className="space-y-3 mb-0">
-                    <li className="flex items-start gap-2">
-                      <input type="checkbox" className="mt-1 shrink-0 accent-[#00E887]" readOnly /> 
-                      <span><strong>Revisar el formulario:</strong> ¿Estoy pidiendo los datos correctos?</span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <input type="checkbox" className="mt-1 shrink-0 accent-[#00E887]" readOnly /> 
-                      <span><strong>Verificar accesos:</strong> ¿Todo mi Staff recibió su invitación y puede entrar?</span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <input type="checkbox" className="mt-1 shrink-0 accent-[#00E887]" readOnly /> 
-                      <span><strong>Dispositivos cargados:</strong> El día del evento, asegúrate de que haya baterías externas y conexión a internet para escanear rápido.</span>
-                    </li>
-                  </ul>
-                </div>
-              </>
-            )}
+        <main className="min-h-0 overflow-y-auto p-5 custom-scrollbar sm:p-7 md:p-9">
+          <h3 className="text-3xl font-bold tracking-tight text-text-primary">{stage.title}</h3>
+          <p className="mt-1 text-lg text-text-secondary">{stage.description}</p>
+          <div className="mt-6 space-y-3">
+            {stage.tasks.map((task) => {
+              const Icon = task.icon;
+              const status = completed.has(task.id) ? 'completed' : inProgress.has(task.id) || task.initialStatus === 'progress' ? 'progress' : 'pending';
+              return <article key={task.id} className="grid items-center gap-4 rounded-xl border border-border bg-surface/40 p-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:px-5">
+                <div className="flex min-w-0 items-center gap-4"><span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-surface-elevated text-text-primary"><Icon size={28} strokeWidth={1.8} /></span><div className="min-w-0"><h4 className="text-base font-bold text-text-primary sm:text-lg">{task.title}</h4><p className="mt-0.5 text-sm text-text-secondary sm:text-base">{task.description}</p></div></div>
+                <StatusPill status={status} onToggle={() => toggleTask(task.id)} title={task.title} />
+                <div className="flex items-center gap-3"><button type="button" onClick={() => openTask(task)} className={`min-h-11 min-w-32 rounded-lg border px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${status === 'completed' ? 'border-border-strong text-text-primary hover:bg-surface-hover' : 'border-brand-primary bg-brand-primary text-text-on-brand hover:brightness-110'}`}>{task.action}</button><ChevronRight size={23} className="text-text-muted" aria-hidden="true" /></div>
+              </article>;
+            })}
           </div>
-        </div>
-
-        {/* Footer */}
-        <div className="p-6 border-t border-white/10 shrink-0 bg-[#1A1D20]">
-          <button
-            onClick={onClose}
-            className="w-full sm:w-auto px-8 py-3 bg-[#00E887] hover:bg-[#00c572] text-text-on-brand font-bold rounded-lg transition-colors flex items-center justify-center mx-auto"
-          >
-            Entendido
-          </button>
-        </div>
-
+          {stage.note && <div className="mt-7 flex items-start gap-3 text-sm text-text-secondary sm:text-base"><Info size={24} className="shrink-0 text-text-primary" /><p>{stage.note}</p></div>}
+        </main>
       </div>
+
+      <footer className="flex shrink-0 flex-col gap-4 border-t border-border px-6 py-5 sm:flex-row sm:items-center sm:justify-between md:px-10">
+        <button type="button" onClick={() => { onClose(); navigate('/help/organizer-guide'); }} className="inline-flex min-h-11 items-center gap-3 text-left text-sm text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"><HelpCircle size={26} className="text-text-secondary" /><span>¿Necesitás ayuda? <span className="font-semibold text-brand-primary underline underline-offset-4">Contactar soporte</span></span></button>
+        <button type="button" onClick={() => activeStage < stages.length - 1 ? selectStage(activeStage + 1) : onClose()} className="inline-flex min-h-13 items-center justify-center gap-4 rounded-lg bg-brand-primary px-7 text-base font-bold text-text-on-brand hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background">{activeStage < stages.length - 1 ? 'Continuar con la guía' : 'Finalizar guía'}{activeStage < stages.length - 1 && <ArrowRight size={20} />}</button>
+      </footer>
     </div>
-  );
+  </div>;
 }

@@ -1,6 +1,6 @@
-import React, { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { Clock } from 'lucide-react';
+import { Clock3, LockKeyhole, ShieldCheck, X } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 
 // Constantes de tiempo
@@ -16,6 +16,8 @@ export function SessionTimeout() {
   const intervalRef = useRef(null);
   const countdownIntervalRef = useRef(null);
   const channelRef = useRef(null);
+  const modalRef = useRef(null);
+  const continueButtonRef = useRef(null);
 
   // Inicializar BroadcastChannel para sincronizar entre pestañas
   useEffect(() => {
@@ -114,6 +116,43 @@ export function SessionTimeout() {
     logout();
   };
 
+  // Mantener la interacción dentro del aviso mientras la sesión está por vencer.
+  useEffect(() => {
+    if (!showModal) return;
+
+    const previousFocus = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const focusTimer = window.setTimeout(() => continueButtonRef.current?.focus(), 0);
+    const handleKeyDown = (event) => {
+      if (event.key !== 'Tab' || !modalRef.current) return;
+
+      const focusable = Array.from(modalRef.current.querySelectorAll(
+        'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      ));
+      if (!focusable.length) return;
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !modalRef.current.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !modalRef.current.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+      previousFocus?.focus?.();
+    };
+  }, [showModal]);
+
   if (!user || !showModal) return null;
 
   // Formatear tiempo mm:ss
@@ -123,50 +162,88 @@ export function SessionTimeout() {
     return `${m}:${s}`;
   };
 
+  const progress = Math.max(0, Math.min(100, (timeLeft / MODAL_COUNTDOWN) * 100));
+  const urgent = timeLeft <= 10;
+
   return (
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-[rgba(5,10,9,0.64)] backdrop-blur-[4px]" />
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 sm:p-6">
+      <div className="absolute inset-0 bg-[rgba(3,9,8,0.82)] backdrop-blur-[2px]" aria-hidden="true" />
       
       <div 
+        ref={modalRef}
         role="dialog" 
         aria-modal="true"
-        className="relative bg-surface border border-border rounded-[20px] p-7 md:p-9 w-[calc(100%-32px)] max-w-[440px] shadow-2xl font-sans"
+        aria-labelledby="session-timeout-title"
+        aria-describedby="session-timeout-description"
+        tabIndex={-1}
+        className="relative w-full max-w-[600px] overflow-hidden rounded-xl border border-border-strong bg-surface px-6 pb-7 pt-8 shadow-2xl outline-none sm:px-10 sm:pb-9 sm:pt-9"
       >
-        <div className="w-12 h-12 bg-[#063C2D] rounded-full flex items-center justify-center mx-auto mb-5">
-          <Clock className="text-brand-primary w-6 h-6" />
+        <button
+          type="button"
+          onClick={handleContinue}
+          aria-label="Cerrar y seguir trabajando"
+          className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary sm:right-5 sm:top-5"
+        >
+          <X size={22} aria-hidden="true" />
+        </button>
+
+        <div className="relative mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full border border-brand-primary/10 bg-brand-primary/10 text-brand-primary">
+          <Clock3 className="h-10 w-10" strokeWidth={1.8} aria-hidden="true" />
+          <span className="absolute bottom-[15px] right-[13px] flex h-6 w-6 items-center justify-center rounded-full bg-brand-primary text-text-on-brand ring-2 ring-surface">
+            <ShieldCheck size={14} strokeWidth={2.5} aria-hidden="true" />
+          </span>
         </div>
         
-        <h2 className="text-text-primary font-bold text-xl text-center mb-2">
-          Tu sesión está por expirar
+        <h2 id="session-timeout-title" className="text-center text-2xl font-bold tracking-tight text-text-primary">
+          Tu sesión vence pronto
         </h2>
         
-        <p className="text-text-secondary text-sm text-center mb-6">
-          Detectamos que no hubo actividad durante un tiempo.
+        <p id="session-timeout-description" className="mt-2 text-center text-base leading-6 text-text-secondary">
+          Por seguridad, vamos a cerrar la sesión por inactividad.
         </p>
 
-        <div className="flex justify-center mb-6">
-          <div className={`font-mono text-5xl font-semibold transition-colors duration-300 ${timeLeft <= 10 ? 'text-danger' : timeLeft <= 20 ? 'text-warning' : 'text-text-primary'}`}>
-            {formatTime(timeLeft)}
+        <div className="mt-8">
+          <div className="mb-2.5 flex items-center justify-between gap-4 text-sm sm:text-base">
+            <span className="font-medium text-text-secondary">Tiempo restante</span>
+            <span className={`font-semibold tabular-nums ${urgent ? 'text-danger' : 'text-text-primary'}`} aria-label={`${timeLeft} segundos restantes`}>
+              {formatTime(timeLeft)}
+            </span>
+          </div>
+          <div
+            role="progressbar"
+            aria-label="Tiempo restante de la sesión"
+            aria-valuemin={0}
+            aria-valuemax={MODAL_COUNTDOWN}
+            aria-valuenow={timeLeft}
+            className="h-3 overflow-hidden rounded-full bg-input-background ring-1 ring-border-subtle"
+          >
+            <div
+              className={`h-full rounded-full transition-[width,background-color] duration-500 ease-linear ${urgent ? 'bg-danger' : 'bg-brand-primary'}`}
+              style={{ width: `${progress}%` }}
+            />
           </div>
         </div>
 
-        <p className="text-text-primary font-medium text-center mb-8">
-          ¿Querés mantener tu sesión abierta?
-        </p>
+        <div className="mt-6 flex items-center justify-center gap-2.5 text-sm text-text-secondary">
+          <LockKeyhole size={18} className="shrink-0 text-text-primary" aria-hidden="true" />
+          <p>Guardamos tus cambios antes de cerrar sesión.</p>
+        </div>
 
-        <div className="flex flex-col-reverse md:flex-row gap-3 md:gap-4 w-full">
+        <div className="mt-8 grid gap-3 sm:grid-cols-2">
           <button 
+            type="button"
             onClick={handleLogout}
-            className="flex-1 h-[44px] rounded-[10px] bg-transparent hover:bg-[#25292B] border border-[#3A4043] text-[#C8D0D2] transition-colors text-sm font-semibold flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-[#00E887]"
+            className="flex min-h-12 items-center justify-center rounded-lg border border-border-strong bg-transparent px-5 text-sm font-semibold text-text-primary transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
           >
-            Cerrar sesión
+            Cerrar sesión ahora
           </button>
           <button 
+            ref={continueButtonRef}
+            type="button"
             onClick={handleContinue}
-            autoFocus
-            className="flex-1 h-[44px] rounded-[10px] bg-[#00E887] hover:bg-[#00D079] text-text-on-brand transition-colors text-sm font-semibold flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[#1D2022] focus:ring-[#00E887]"
+            className="flex min-h-12 items-center justify-center rounded-lg border border-brand-primary bg-brand-primary px-5 text-sm font-bold text-text-on-brand transition-[filter,box-shadow] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
           >
-            Continuar trabajando
+            Seguir trabajando
           </button>
         </div>
       </div>

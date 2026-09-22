@@ -146,6 +146,14 @@
    UTILITIES
    ═══════════════════════════════════════════════════════ */
 @layer utilities {
+  /* Event workspaces use the entire content area after the persistent sidebar.
+     Individual cards can still constrain their own reading width when needed. */
+  .page-transition-enter main > div.mx-auto {
+    max-width: none !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+
   /* ── Page transitions ── */
   .page-transition-enter {
     animation: fade-in-up 350ms var(--ease-entrance) forwards;

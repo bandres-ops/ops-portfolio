@@ -596,7 +596,7 @@ export default function EventAutomationsPage() {
   if (!allowed)
     return (
       <EventAutomationsShell eventId={eventId}>
-        <div className="mx-auto w-full max-w-4xl">
+        <div className="w-full">
           <UpgradeCard
             title="Automatizaciones"
             description="Automatizá tareas operativas del evento usando triggers y acciones controladas."
@@ -618,7 +618,7 @@ export default function EventAutomationsPage() {
   if (typeof tab === "string")
     return (
       <EventAutomationsShell eventId={eventId}>
-        <div className="mx-auto max-w-[1320px] space-y-7">
+        <div className="w-full space-y-7">
           <header className="flex flex-wrap items-start justify-between gap-5">
             <div>
               <h1 className="text-3xl font-bold tracking-tight text-text-primary">
@@ -808,7 +808,7 @@ export default function EventAutomationsPage() {
               <Button className="mt-6" onClick={() => setEditor(emptyRule())}>
                 Crear regla
               </Button>
-              <div className="mx-auto mt-10 max-w-5xl text-left">
+              <div className="mt-10 w-full text-left">
                 <div className="mb-4 flex items-center gap-4">
                   <h3 className="font-semibold text-text-primary">
                     Empezá con una plantilla

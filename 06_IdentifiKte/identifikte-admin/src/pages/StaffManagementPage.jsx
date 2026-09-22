@@ -255,7 +255,7 @@ export default function StaffManagementPage() {
         {loading && staffList.length === 0 ? (
           <PageLoader />
         ) : (
-          <div className="space-y-6 max-w-7xl mx-auto w-full">
+          <div className="w-full space-y-6">
             {/* Resumen del equipo */}
             {staffList.length > 0 && (
               <div className="flex flex-wrap items-center gap-x-9 gap-y-4 border-b border-border pb-5 text-base">

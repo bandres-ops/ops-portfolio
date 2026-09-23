@@ -230,6 +230,21 @@ const revokeAllSessionsForUser = async (client, userId, reason = 'logout') => {
   );
 };
 
+const revokeOtherSessionsForUser = async (client, userId, currentFamilyId, reason = 'user_revoked_other_sessions') => {
+  const result = await client.query(
+    `
+      UPDATE auth_refresh_sessions
+      SET revoked_at = NOW(),
+          revoked_reason = COALESCE(revoked_reason, $3)
+      WHERE user_id = $1
+        AND family_id <> $2
+        AND revoked_at IS NULL
+    `,
+    [userId, currentFamilyId, reason]
+  );
+  return result.rowCount;
+};
+
 const fetchAccessTokenSession = async (client, sessionId) => {
   const result = await client.query(
     `SELECT * FROM auth_refresh_sessions WHERE jti = $1 LIMIT 1`,
@@ -415,6 +430,7 @@ module.exports = {
   refreshSession,
   logoutSession,
   revokeAllSessionsForUser,
+  revokeOtherSessionsForUser,
   revokeSessionFamily,
   fetchSessionByRefreshToken,
   fetchAccessTokenSession,

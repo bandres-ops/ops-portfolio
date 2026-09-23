@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 const db = require('../../src/config/database');
-const { logoutSession, signTokenPair } = require('../../src/services/refreshSessionStore');
+const { logoutSession, revokeOtherSessionsForUser, signTokenPair } = require('../../src/services/refreshSessionStore');
 
 describe('admin logout session revocation', () => {
   it('revokes only the current refresh-token family and commits before responding', async () => {
@@ -31,5 +31,17 @@ describe('admin logout session revocation', () => {
     expect(client.query).not.toHaveBeenCalledWith(expect.stringContaining('UPDATE users'), expect.anything());
     expect(client.query).toHaveBeenLastCalledWith('COMMIT');
     expect(client.release).toHaveBeenCalledOnce();
+  });
+
+  it('revokes every other session family while preserving the current one', async () => {
+    const client = { query: vi.fn().mockResolvedValue({ rowCount: 2 }) };
+
+    const revokedCount = await revokeOtherSessionsForUser(client, 'user-a', 'family-current');
+
+    expect(revokedCount).toBe(2);
+    expect(client.query).toHaveBeenCalledWith(
+      expect.stringContaining('family_id <> $2'),
+      ['user-a', 'family-current', 'user_revoked_other_sessions']
+    );
   });
 });

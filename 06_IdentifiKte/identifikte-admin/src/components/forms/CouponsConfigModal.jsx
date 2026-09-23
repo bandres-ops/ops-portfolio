@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
-import { X, Trash2, Plus, Loader2, Tag, Calendar, Percent, DollarSign } from 'lucide-react';
+import { X, Trash2, Plus, Tag, Calendar, Percent, DollarSign } from 'lucide-react';
 import api from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { TableSkeleton } from '../ui/Skeleton';
@@ -199,7 +199,7 @@ export default function CouponsConfigModal({ eventId, onClose }) {
             </div>
 
             <div className="flex justify-end mt-2">
-              <Button type="submit" disabled={creating} leftIcon={creating ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}>
+              <Button type="submit" isLoading={creating} loadingLabel="Creando…" leftIcon={<Plus size={16} />}>
                 Crear Cupón
               </Button>
             </div>

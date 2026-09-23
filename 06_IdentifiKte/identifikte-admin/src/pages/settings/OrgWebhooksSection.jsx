@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Copy, Edit3, Eye, Loader2, Plus, RefreshCw, RotateCw, Send, Webhook } from 'lucide-react';
+import { Copy, Edit3, Eye, Plus, RefreshCw, RotateCw, Send, Webhook } from 'lucide-react';
+import { Loader as Loader2 } from '../../components/ui/Loader';
 import api from '../../services/api';
 import UpgradeCard from '../../components/entitlements/UpgradeCard';
 import { FEATURE_CODES } from '../../services/featureEntitlementService';

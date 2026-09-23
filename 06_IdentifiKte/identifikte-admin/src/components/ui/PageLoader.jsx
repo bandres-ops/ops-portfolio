@@ -1,22 +1,11 @@
-import React from 'react';
-const logo = '/identifikte-isotipo.svg';
+import { LoadingState } from './Loader';
+import { ChartSkeleton, MapSkeleton, PageSkeleton } from './Skeleton';
 
-export const PageLoader = ({ text = "Cargando..." }) => {
-  return (
-    <div className="flex flex-col items-center justify-center min-h-[400px] h-full w-full p-8 bg-background">
-      <div className="relative flex items-center justify-center w-20 h-20 mb-6">
-        {/* Anillo exterior animado */}
-        <div className="absolute inset-0 rounded-full border-t-2 border-brand-green animate-spin opacity-80" style={{ animationDuration: '1.5s' }}></div>
-        <div className="absolute inset-2 rounded-full border-b-2 border-l-2 border-brand-green/40 animate-spin opacity-60" style={{ animationDuration: '2s', animationDirection: 'reverse' }}></div>
-        
-        {/* Logo pulsando en el centro (SVG Transparente) */}
-        <img 
-          src={logo} 
-          alt="IDENTIFIKTE Loading" 
-          className="w-14 h-14 object-contain animate-pulse z-10 drop-shadow-lg" 
-        />
-      </div>
-      <p className="text-xs font-bold text-text-secondary tracking-widest uppercase animate-pulse">{text}</p>
-    </div>
-  );
-};
+export const PageLoader = ({ text = 'Cargando…', detail = 'Estamos preparando esta vista.', showSkeleton = true, variant = 'page', className = '' }) => (
+  <section className={`flex min-h-[400px] w-full flex-col justify-center px-5 py-10 ${className}`} aria-label={text}>
+    <LoadingState message={text} detail={detail} size="lg" className="relative z-10" />
+    {showSkeleton && variant === 'chart' ? <ChartSkeleton className="mx-auto mt-4 w-full max-w-5xl opacity-75" /> : null}
+    {showSkeleton && variant === 'map' ? <MapSkeleton className="mx-auto mt-4 w-full max-w-5xl opacity-75" /> : null}
+    {showSkeleton && variant === 'page' ? <PageSkeleton className="mt-4 opacity-75" /> : null}
+  </section>
+);

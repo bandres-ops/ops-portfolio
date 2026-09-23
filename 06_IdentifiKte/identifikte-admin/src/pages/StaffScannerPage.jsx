@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Clock3,
   Keyboard,
-  Loader2,
   ShieldAlert,
   XCircle,
   ChevronRight,
@@ -29,6 +28,7 @@ import api from '../services/api';
 import { API_BASE_URL } from '../services/apiBaseUrl';
 import { useToast } from '../context/ToastContext';
 import { Button } from '../components/ui/Button';
+import { Loader } from '../components/ui/Loader';
 import { Dialog } from '../components/ui/Dialog';
 import ConfirmDialog from '../components/staff/ConfirmDialog';
 import { useFeatureEntitlement } from '../hooks/useFeatureEntitlement';
@@ -755,7 +755,7 @@ export default function StaffScannerPage() {
               {/* Laser / Loading */}
               {processingRef.current ? (
                 <div className="absolute inset-0 flex items-center justify-center bg-[#22B982]/10 rounded-3xl">
-                  <Loader2 size={40} className="text-[#22B982] animate-spin" />
+                  <Loader size={40} className="text-[#22B982]" decorative />
                 </div>
               ) : (
                 <div className="absolute top-0 left-4 right-4 h-0.5 bg-[#22B982]/80 shadow-[0_0_8px_#22B982] animate-[scan_2.5s_ease-in-out_infinite]" />
@@ -849,7 +849,7 @@ export default function StaffScannerPage() {
                 <div className="flex flex-col gap-1.5">
                   <div className="text-xs font-bold text-[#A7AFAC] uppercase tracking-wider mb-2 px-1 flex justify-between">
                     Resultados
-                    {isSearching && <Loader2 size={14} className="animate-spin text-[#22B982]" />}
+                    {isSearching && <Loader size={14} className="text-[#22B982]" decorative />}
                   </div>
                   {searchResults.length > 0 ? searchResults.map(reg => (
                     <div key={reg.id} onClick={() => openParticipantModal(reg)} className="flex items-center justify-between py-3 border-b border-[#30383A] active:bg-[#121416] transition-colors cursor-pointer">

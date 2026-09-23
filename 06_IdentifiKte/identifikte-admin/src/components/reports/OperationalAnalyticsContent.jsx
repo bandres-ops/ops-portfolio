@@ -144,7 +144,7 @@ export default function OperationalAnalyticsContent({ eventId }) {
   const changeTab = (tab) => { const next = new URLSearchParams(searchParams); if (tab === 'summary') next.delete('operationsTab'); else next.set('operationsTab', tab); setSearchParams(next); };
   const event = summary?.event;
 
-  if (loading) return <PageLoader text="Cargando analítica operacional..." />;
+  if (loading) return <PageLoader text="Actualizando reporte…" detail="Procesando la actividad operacional." variant="chart" />;
   if (error && !summary) return <PageErrorBanner message={error} onRetry={loadSummary} />;
   if (!summary) return null;
 

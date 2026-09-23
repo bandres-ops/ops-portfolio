@@ -49,9 +49,9 @@ const OrgBillingSection = lazy(() => import('./pages/settings/OrgBillingSection'
 const WorkspaceOverviewPage = lazy(() => import('./pages/settings/WorkspaceOverviewPage'));
 const OrgIdentitySection = lazy(() => import('./pages/settings/OrgIdentitySection'));
 const OrgDomainSection = lazy(() => import('./pages/settings/OrgDomainSection'));
-const EmergencyControlsSection = lazy(() => import('./components/settings/EmergencyControlsSection'));
 const OrgIntegrationsSection = lazy(() => import('./pages/settings/OrgIntegrationsSection'));
 const OrganizationAutomationsSection = lazy(() => import('./pages/settings/OrganizationAutomationsSection'));
+const WorkspaceSecurityPage = lazy(() => import('./pages/settings/WorkspaceSecurityPage'));
 const MercadoPagoCallbackPage = lazy(() => import('./pages/settings/MercadoPagoCallbackPage'));
 const SecurityProfilePage = lazy(() => import('./pages/settings/SecurityProfilePage'));
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
@@ -223,7 +223,8 @@ function AppRoutes() {
           <Route path="billing" element={<OrgBillingSection />} />
           <Route path="identity" element={<OrgIdentitySection />} />
           <Route path="domain" element={<OrgDomainSection />} />
-          <Route path="emergency" element={<EmergencyControlsSection scope="organization" title="Controles de emergencia · Organización" description="Estas acciones afectan las operaciones de toda tu organización." />} />
+          <Route path="security" element={<WorkspaceSecurityPage />} />
+          <Route path="emergency" element={<WorkspaceSecurityPage />} />
           <Route path="integrations" element={<OrgIntegrationsSection />} />
           <Route path="automations" element={<OrganizationAutomationsSection />} />
         </Route>

@@ -6,7 +6,6 @@ import {
   ArrowLeft,
   CalendarDays,
   CheckCircle2,
-  Loader2,
   MapPin,
   Sparkles,
   Ticket,
@@ -35,6 +34,7 @@ import {
 } from '../utils/registrationFormSchema';
 import { useApi } from '../hooks/useApi';
 import { PageLoader } from '../components/ui/PageLoader';
+import { Loader } from '../components/ui/Loader';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { SEO } from '../components/ui/SEO';
@@ -738,7 +738,7 @@ export default function PublicEventPage() {
                 config = {
                   title: 'Pago en Proceso',
                   message: 'Estamos procesando tu pago. Puede demorar unos minutos.',
-                  icon: <Loader2 size={56} className="animate-spin text-[#22B982] mb-6" />,
+                  icon: <Loader size={56} className="mb-6 text-[#22B982]" decorative />,
                   alertClass: 'bg-[#22B982]/5 border-[#22B982]/20 text-[#22B982]',
                   alertText: 'Te enviaremos tu entrada por correo una vez finalizado.',
                   showWallet: false
@@ -895,7 +895,7 @@ export default function PublicEventPage() {
                         disabled={validatingCoupon || !couponCode}
                         className="px-8 py-3.5 bg-[#30383A] hover:bg-[#30383A]/80 text-[#F5F7F6] font-bold rounded-xl transition-colors disabled:opacity-50 text-sm uppercase tracking-widest"
                       >
-                        {validatingCoupon ? <Loader2 size={16} className="animate-spin" /> : 'Aplicar'}
+                        {validatingCoupon ? <><Loader size={16} decorative /> Validando…</> : 'Aplicar'}
                       </button>
                     </div>
                     {couponError && <span className="text-xs font-semibold text-[#EF5B5B] mt-1">{couponError}</span>}
@@ -937,7 +937,7 @@ export default function PublicEventPage() {
                   >
                     {submitting ? (
                       <>
-                        <Loader2 size={18} className="animate-spin" />
+                        <Loader size={18} decorative />
                         Procesando
                       </>
                     ) : isLastStep ? (

@@ -1,37 +1,75 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
+import { useNavigate } from 'react-router-dom';
+import { AlertTriangle, CheckCircle2, KeyRound, Lock, Mail, Monitor, ShieldCheck, X } from 'lucide-react';
+import { Loader } from '../../components/ui/Loader';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import api from '../../services/api';
-import { Shield, KeyRound, AlertTriangle, Loader2, CheckCircle2, Lock, Mail, Info, X } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
 import { getLandingRoute } from '../../utils/access';
+
+const fieldClass = 'h-11 w-full rounded-lg border border-border bg-input-background px-3.5 text-sm text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20';
+const secondaryButtonClass = 'inline-flex min-h-11 items-center justify-center rounded-lg border border-border-strong px-5 text-sm font-semibold text-text-primary transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary disabled:cursor-not-allowed disabled:opacity-50';
+const primaryButtonClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand-primary px-5 text-sm font-bold text-text-on-brand transition-[filter] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50';
 
 export default function SecurityProfilePage({ onClose }) {
   const { user } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
-  const closeSecurity = onClose || (() => navigate(getLandingRoute(user)));
+  const modalRef = useRef(null);
+  const closeSecurity = useCallback(() => {
+    if (onClose) onClose();
+    else navigate(getLandingRoute(user));
+  }, [navigate, onClose, user]);
   const [loading, setLoading] = useState(false);
-  
+  const [closingSessions, setClosingSessions] = useState(false);
   const [mfaEnabled, setMfaEnabled] = useState(user?.mfa_enabled || false);
   const [setupData, setSetupData] = useState(null);
+  const [showDisableMfa, setShowDisableMfa] = useState(false);
   const [mfaCode, setMfaCode] = useState('');
   const [password, setPassword] = useState('');
   const [recoveryCodes, setRecoveryCodes] = useState(null);
-
-  // Email update state
+  const [emailEditing, setEmailEditing] = useState(false);
   const [newEmail, setNewEmail] = useState('');
   const [emailChangePassword, setEmailChangePassword] = useState('');
   const [emailChangeMfaCode, setEmailChangeMfaCode] = useState('');
   const [updatingEmail, setUpdatingEmail] = useState(false);
 
-  // Re-sync with user context if it changes
   useEffect(() => {
-    if (user && user.mfa_enabled !== undefined) {
-      setMfaEnabled(user.mfa_enabled);
-    }
+    if (user?.mfa_enabled !== undefined) setMfaEnabled(user.mfa_enabled);
   }, [user]);
+
+  useEffect(() => {
+    const previousFocus = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    modalRef.current?.focus();
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeSecurity();
+        return;
+      }
+      if (event.key !== 'Tab' || !modalRef.current) return;
+      const focusable = [...modalRef.current.querySelectorAll('button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')];
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === modalRef.current)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+      previousFocus?.focus?.();
+    };
+  }, [closeSecurity]);
 
   const startSetup = async () => {
     try {
@@ -40,26 +78,23 @@ export default function SecurityProfilePage({ onClose }) {
       setSetupData(data.data);
       setRecoveryCodes(null);
     } catch (err) {
-      toast.error(err.response?.data?.error?.message || 'Error al iniciar la configuración de MFA');
+      toast.error(err.response?.data?.error?.message || 'Error al iniciar la configuración de 2FA');
     } finally {
       setLoading(false);
     }
   };
 
-  const enableMfa = async (e) => {
-    e.preventDefault();
+  const enableMfa = async (event) => {
+    event.preventDefault();
     if (!setupData || !mfaCode) return;
     try {
       setLoading(true);
-      const { data } = await api.post('/api/auth/mfa/enable', {
-        setupToken: setupData.setupToken,
-        code: mfaCode
-      });
+      const { data } = await api.post('/api/auth/mfa/enable', { setupToken: setupData.setupToken, code: mfaCode });
       setMfaEnabled(true);
       setSetupData(null);
       setMfaCode('');
       setRecoveryCodes(data.data.recoveryCodes);
-      toast.success('Autenticación de dos factores habilitada correctamente.');
+      toast.success('Autenticación en dos pasos activada.');
     } catch (err) {
       toast.error(err.response?.data?.error?.message || 'Código incorrecto');
     } finally {
@@ -67,18 +102,16 @@ export default function SecurityProfilePage({ onClose }) {
     }
   };
 
-  const disableMfa = async (e) => {
-    e.preventDefault();
+  const disableMfa = async (event) => {
+    event.preventDefault();
     try {
       setLoading(true);
-      await api.post('/api/auth/mfa/disable', {
-        password,
-        code: mfaCode
-      });
+      await api.post('/api/auth/mfa/disable', { password, code: mfaCode });
       setMfaEnabled(false);
+      setShowDisableMfa(false);
       setPassword('');
       setMfaCode('');
-      toast.success('Autenticación de dos factores deshabilitada.');
+      toast.success('Autenticación en dos pasos desactivada.');
     } catch (err) {
       toast.error(err.response?.data?.error?.message || 'Error al deshabilitar 2FA');
     } finally {
@@ -86,8 +119,8 @@ export default function SecurityProfilePage({ onClose }) {
     }
   };
 
-  const updateEmail = async (e) => {
-    e.preventDefault();
+  const updateEmail = async (event) => {
+    event.preventDefault();
     if (!newEmail || newEmail === user?.email) return;
     try {
       setUpdatingEmail(true);
@@ -100,6 +133,7 @@ export default function SecurityProfilePage({ onClose }) {
       setNewEmail('');
       setEmailChangePassword('');
       setEmailChangeMfaCode('');
+      setEmailEditing(false);
     } catch (err) {
       toast.error(err.response?.data?.error?.message || 'Error al actualizar el correo');
     } finally {
@@ -107,289 +141,80 @@ export default function SecurityProfilePage({ onClose }) {
     }
   };
 
+  const closeOtherSessions = async () => {
+    try {
+      setClosingSessions(true);
+      const { data } = await api.delete('/api/auth/sessions/others');
+      toast.success(data.message || 'Las demás sesiones fueron cerradas.');
+    } catch (err) {
+      toast.error(err.response?.data?.error?.message || 'No se pudieron cerrar las otras sesiones');
+    } finally {
+      setClosingSessions(false);
+    }
+  };
+
+  const canSaveEmail = emailEditing && newEmail && emailChangePassword && (!mfaEnabled || emailChangeMfaCode) && newEmail !== user?.email;
+
   return (
-    <div className="fixed inset-0 z-50 flex min-h-screen items-center justify-center bg-background/80 p-3 font-sans text-text-primary backdrop-blur-sm sm:p-6">
-      <div
-        className="relative flex max-h-[calc(100vh-1.5rem)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl sm:max-h-[calc(100vh-3rem)]"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="security-profile-title"
-      >
-        <div className="flex shrink-0 items-center justify-end border-b border-border bg-surface/80 p-3 sm:p-4">
-          <div className="flex items-center gap-3">
-            <img src="/identifikte-logo-blanco.svg" alt="IdentifiKTe" className="hidden h-5 opacity-70 sm:block" />
-            <button
-              onClick={closeSecurity}
-              className="rounded-lg p-2 text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
-              aria-label="Cerrar seguridad de la cuenta"
-            >
-              <X size={18} />
-            </button>
+    <div className="fixed inset-0 z-[100] flex min-h-screen items-center justify-center bg-black/80 p-3 font-sans text-text-primary backdrop-blur-[3px] sm:p-6">
+      <div ref={modalRef} role="dialog" aria-modal="true" aria-labelledby="security-profile-title" tabIndex={-1} className="relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-[920px] flex-col overflow-hidden rounded-2xl border border-border-strong bg-background shadow-2xl outline-none sm:max-h-[calc(100dvh-3rem)]">
+        <button type="button" onClick={closeSecurity} aria-label="Cerrar seguridad de la cuenta" className="absolute right-5 top-5 z-10 flex h-11 w-11 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"><X size={23} aria-hidden="true" /></button>
+
+        <div className="min-h-0 overflow-y-auto px-5 pb-6 pt-7 custom-scrollbar sm:px-8 sm:pb-8 sm:pt-9">
+          <header className="flex items-start gap-4 pr-12">
+            <ShieldCheck size={52} strokeWidth={1.8} className="shrink-0 text-brand-primary" aria-hidden="true" />
+            <div><h1 id="security-profile-title" className="text-2xl font-bold tracking-tight sm:text-3xl">Seguridad de la cuenta</h1><p className="mt-1 text-sm text-text-secondary sm:text-base">Protegé el acceso y mantené tus datos actualizados.</p></div>
+          </header>
+
+          <div className="mt-6 flex min-h-12 flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-border bg-surface/55 px-5 py-3 text-sm">
+            <span className="inline-flex items-center gap-2 font-medium text-brand-primary"><span className="h-3 w-3 rounded-full bg-brand-primary" aria-hidden="true" />Cuenta protegida</span><span className="hidden h-6 w-px bg-border sm:block" aria-hidden="true" /><span className="text-text-secondary">Última revisión: hoy</span>
           </div>
-        </div>
 
-        <div className="min-h-0 overflow-y-auto p-4 md:p-8">
-      <div className="mb-8">
-        <h1 id="security-profile-title" className="text-2xl font-bold text-text-primary flex items-center gap-2">
-          <Shield className="text-[#00E887]" size={28} />
-          Seguridad de la Cuenta
-        </h1>
-        <p className="text-text-secondary mt-1">
-          Gestiona las opciones de seguridad y la autenticación de dos factores (2FA).
-        </p>
-      </div>
+          <div className="mt-6 grid gap-4 md:grid-cols-2">
+            <section className="rounded-xl border border-border bg-surface/45 p-5 sm:p-6">
+              <div className="flex items-start gap-4"><div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-brand-primary/10 text-brand-primary"><KeyRound size={30} aria-hidden="true" /></div><div className="min-w-0"><h2 className="text-lg font-bold">Autenticación en dos pasos</h2><span className={`mt-2 inline-flex rounded-full px-3 py-1 text-xs font-medium ${mfaEnabled ? 'bg-brand-primary/10 text-brand-primary' : 'bg-surface-elevated text-text-secondary'}`}>{mfaEnabled ? 'Configurada' : 'No configurada'}</span></div></div>
+              <p className="mt-5 text-sm leading-6 text-text-secondary">Sumá una verificación al iniciar sesión.</p>
+              {!mfaEnabled && !setupData && <button type="button" onClick={startSetup} disabled={loading} className={`${primaryButtonClass} mt-7 w-full`}>{loading ? <Loader size={17} decorative /> : null}{loading ? 'Preparando…' : 'Configurar 2FA'}</button>}
+              {mfaEnabled && !showDisableMfa && !recoveryCodes && <button type="button" onClick={() => setShowDisableMfa(true)} className={`${secondaryButtonClass} mt-7 w-full`}>Administrar 2FA</button>}
+            </section>
 
-      <div className="bg-surface border border-border rounded-xl p-6 mb-8">
-        <div className="flex items-start gap-4">
-          <div className={`p-3 rounded-xl ${mfaEnabled ? 'bg-[#00E887]/10 text-[#00E887]' : 'bg-surface-hover text-text-muted'}`}>
-            <Lock size={24} />
+            <section className="rounded-xl border border-border bg-surface/45 p-5 sm:p-6">
+              <div className="flex items-start gap-4"><Mail size={42} strokeWidth={1.7} className="shrink-0 text-brand-primary" aria-hidden="true" /><div className="min-w-0 flex-1"><h2 className="text-lg font-bold">Correo de acceso</h2><div className="mt-3 min-h-11 truncate rounded-lg border border-border bg-input-background px-4 py-3 text-sm font-medium">{user?.email}</div><p className="mt-3 text-sm leading-5 text-text-secondary">Usamos este correo para confirmar cambios importantes.</p></div></div>
+              {!emailEditing && <button type="button" onClick={() => setEmailEditing(true)} className={`${secondaryButtonClass} mt-6 w-full`}>Cambiar correo</button>}
+            </section>
           </div>
-          <div className="flex-1">
-            <h3 className="text-lg font-semibold text-text-primary">
-              Autenticación de Dos Factores (2FA)
-            </h3>
-            <p className="text-sm text-text-secondary mt-1 max-w-2xl">
-              Agrega una capa adicional de seguridad a tu cuenta. Cuando inicies sesión, deberás proporcionar un código generado por tu aplicación autenticadora.
-            </p>
 
-            <div className="mt-6">
-              {!mfaEnabled && !setupData && (
-                <button
-                  onClick={startSetup}
-                  disabled={loading}
-                  className="px-4 py-2 bg-[#00E887] text-[#151719] font-semibold rounded-lg hover:bg-[#1ee690] hover:shadow-[0_0_15px_rgba(0,232,135,0.2)] transition-all flex items-center gap-2"
-                >
-                  {loading ? <Loader2 size={16} className="animate-spin" /> : <KeyRound size={16} />}
-                  Configurar 2FA
-                </button>
-              )}
-
-              {mfaEnabled && !recoveryCodes && (
-                <div className="space-y-6">
-                  <div className="flex items-center gap-2 text-[#00E887] font-medium bg-[#00E887]/10 border border-[#00E887]/20 px-4 py-3 rounded-lg inline-flex">
-                    <CheckCircle2 size={18} />
-                    La autenticación de dos factores está habilitada
-                  </div>
-
-                  <form onSubmit={disableMfa} className="p-5 border border-border rounded-xl max-w-md space-y-4">
-                    <h4 className="font-semibold text-text-primary">Deshabilitar 2FA</h4>
-                    <p className="text-xs text-text-muted">Para deshabilitar 2FA, por favor ingresa tu contraseña y un código de autenticación válido.</p>
-                    
-                    <div>
-                      <label className="block text-[13px] font-semibold text-[#C5CCCE] mb-1">Contraseña</label>
-                      <input
-                        type="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        className="w-full h-10 bg-input-background border border-border rounded-lg px-3 text-sm focus:outline-none focus:border-semantic-error"
-                        required
-                      />
-                    </div>
-                    
-                    <div>
-                      <label className="block text-[13px] font-semibold text-[#C5CCCE] mb-1">Código de Autenticación</label>
-                      <input
-                        type="text"
-                        value={mfaCode}
-                        onChange={(e) => setMfaCode(e.target.value)}
-                        placeholder="000000"
-                        className="w-full h-10 bg-input-background border border-border rounded-lg px-3 text-sm focus:outline-none focus:border-semantic-error"
-                        required
-                      />
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={loading}
-                      className="px-4 py-2 bg-semantic-error/10 text-semantic-error border border-semantic-error/20 font-medium rounded-lg hover:bg-semantic-error/20 transition-colors flex items-center gap-2"
-                    >
-                      {loading && <Loader2 size={16} className="animate-spin" />}
-                      Deshabilitar 2FA
-                    </button>
-                  </form>
-                </div>
-              )}
-
-              {setupData && !mfaEnabled && (
-                <div className="border border-border rounded-xl p-5 md:p-8 max-w-2xl bg-surface-hover/30">
-                  <h4 className="text-lg font-semibold text-text-primary mb-4">Configuración de 2FA</h4>
-                  
-                  <div className="grid md:grid-cols-2 gap-8">
-                    <div className="space-y-4">
-                      <p className="text-sm text-text-secondary">
-                        1. Instala una aplicación autenticadora (como Google Authenticator, Aegis o Authy) en tu teléfono móvil.
-                      </p>
-                      <p className="text-sm text-text-secondary">
-                        2. Escanea este código QR con la aplicación.
-                      </p>
-                      
-                      <div className="bg-white p-4 rounded-lg inline-block mx-auto border-4 border-white">
-                        <QRCodeSVG value={setupData.otpauthUrl} size={160} />
-                      </div>
-                      
-                      <div>
-                        <p className="text-xs text-text-muted mb-1">¿No puedes escanear el QR?</p>
-                        <p className="text-xs font-mono bg-background p-2 border border-border rounded text-text-primary break-all">
-                          {setupData.secret}
-                        </p>
-                      </div>
-                    </div>
-                    
-                    <div>
-                      <p className="text-sm text-text-secondary mb-4">
-                        3. Ingresa el código de 6 dígitos generado por tu aplicación para verificar la configuración.
-                      </p>
-                      <form onSubmit={enableMfa} className="space-y-4">
-                        <div>
-                          <label className="block text-[13px] font-semibold text-[#C5CCCE] mb-1">
-                            Código de Autenticación
-                          </label>
-                          <input
-                            type="text"
-                            value={mfaCode}
-                            onChange={(e) => setMfaCode(e.target.value)}
-                            placeholder="000 000"
-                            className="w-full h-12 bg-input-background border border-border hover:border-[#3A4043] rounded-[10px] px-4 text-center text-xl tracking-widest font-mono text-text-primary focus:outline-none focus:border-[#00E887] transition-all"
-                            required
-                          />
-                        </div>
-                        <button
-                          type="submit"
-                          disabled={loading}
-                          className="w-full h-10 bg-[#00E887] text-[#151719] font-bold rounded-lg hover:bg-[#1ee690] transition-colors flex items-center justify-center gap-2"
-                        >
-                          {loading && <Loader2 size={16} className="animate-spin" />}
-                          Verificar y Activar
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setSetupData(null)}
-                          className="w-full h-10 text-text-muted hover:text-text-primary transition-colors text-sm font-medium"
-                        >
-                          Cancelar
-                        </button>
-                      </form>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {recoveryCodes && (
-                <div className="border border-semantic-warning/30 bg-semantic-warning/5 rounded-xl p-6 max-w-2xl mt-6">
-                  <div className="flex items-start gap-3 mb-4">
-                    <AlertTriangle className="text-semantic-warning mt-1" size={20} />
-                    <div>
-                      <h4 className="text-lg font-semibold text-text-primary">Códigos de Recuperación</h4>
-                      <p className="text-sm text-text-secondary mt-1">
-                        Guarda estos códigos en un lugar seguro (como un gestor de contraseñas). Son la única forma de acceder a tu cuenta si pierdes tu dispositivo autenticador. <strong>No se volverán a mostrar.</strong>
-                      </p>
-                    </div>
-                  </div>
-                  
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 my-6">
-                    {recoveryCodes.map((code, idx) => (
-                      <div key={idx} className="bg-background border border-border rounded font-mono text-center py-2 text-sm text-text-primary select-all">
-                        {code}
-                      </div>
-                    ))}
-                  </div>
-                  
-                  <button
-                    onClick={() => setRecoveryCodes(null)}
-                    className="px-4 py-2 bg-surface border border-border text-text-primary font-medium rounded-lg hover:bg-surface-hover transition-colors w-full"
-                  >
-                    Ya guardé mis códigos de recuperación
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* --- Email Update Section --- */}
-        <div className="bg-bg-card border border-border rounded-2xl overflow-hidden mt-6">
-          <div className="p-6 md:p-8 border-b border-border bg-surface/30">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="w-10 h-10 rounded-full bg-surface border border-border flex items-center justify-center text-text-primary">
-                <Mail size={20} />
+          {setupData && !mfaEnabled && (
+            <section className="mt-4 rounded-xl border border-brand-primary/30 bg-surface/45 p-5 sm:p-6">
+              <h2 className="text-lg font-bold">Configuración de 2FA</h2>
+              <div className="mt-5 grid gap-7 md:grid-cols-[220px_minmax(0,1fr)]">
+                <div><p className="text-sm leading-5 text-text-secondary">Escaneá este código con Google Authenticator, Aegis o Authy.</p><div className="mt-4 inline-flex rounded-xl bg-white p-3"><QRCodeSVG value={setupData.otpauthUrl} size={170} /></div><p className="mt-3 break-all rounded-lg border border-border bg-background p-2 font-mono text-xs text-text-secondary">{setupData.secret}</p></div>
+                <form onSubmit={enableMfa} className="space-y-4"><p className="text-sm leading-6 text-text-secondary">Ingresá el código de 6 dígitos generado por tu aplicación para completar la configuración.</p><label className="block text-sm font-semibold">Código de autenticación<input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, ''))} placeholder="000000" className={`${fieldClass} mt-2 text-center font-mono text-lg tracking-[0.35em]`} required /></label><div className="flex flex-col gap-2 sm:flex-row"><button type="submit" disabled={loading || mfaCode.length !== 6} className={`${primaryButtonClass} flex-1`}>{loading ? <Loader size={17} decorative /> : null}{loading ? 'Verificando…' : 'Verificar y activar'}</button><button type="button" onClick={() => { setSetupData(null); setMfaCode(''); }} className={secondaryButtonClass}>Cancelar</button></div></form>
               </div>
-              <h2 className="text-xl font-bold text-text-primary">Dirección de Correo</h2>
-            </div>
-            <p className="text-sm text-text-secondary max-w-2xl">
-              Para proteger tu cuenta, confirmá tu contraseña (y 2FA si lo tenés activo). Te avisaremos al correo actual y el nuevo correo deberá confirmarse antes de aplicar el cambio.
-            </p>
-          </div>
-          
-          <div className="p-6 md:p-8">
-            <div className="max-w-md">
-              <div className="mb-6 p-4 bg-surface/50 border border-border rounded-xl">
-                <p className="text-xs text-text-muted mb-1 font-semibold uppercase tracking-wider">Correo Actual</p>
-                <p className="text-text-primary font-medium">{user?.email}</p>
-                {user?.pending_email && (
-                  <div className="mt-3 flex items-start gap-2 text-sm text-semantic-warning bg-semantic-warning/10 p-2 rounded border border-semantic-warning/20">
-                    <Info size={16} className="mt-0.5 flex-shrink-0" />
-                    <p>Tienes un cambio de correo pendiente a <strong>{user.pending_email}</strong>. Revisa la bandeja de entrada de ese correo para confirmar.</p>
-                  </div>
-                )}
-              </div>
+            </section>
+          )}
 
-              <form onSubmit={updateEmail} className="space-y-4">
-                <div>
-                  <label className="block text-[13px] font-semibold text-[#C5CCCE] mb-1">Nuevo Correo Electrónico</label>
-                  <input
-                    type="email"
-                    value={newEmail}
-                    onChange={(e) => setNewEmail(e.target.value)}
-                    placeholder="nuevo@correo.com"
-                    className="w-full h-10 bg-input-background border border-border rounded-lg px-3 text-sm focus:outline-none focus:border-[#00E887]"
-                    required
-                  />
-                </div>
+          {showDisableMfa && mfaEnabled && !recoveryCodes && (
+            <form onSubmit={disableMfa} className="mt-4 rounded-xl border border-border bg-surface/45 p-5 sm:p-6"><h2 className="text-lg font-bold">Administrar autenticación en dos pasos</h2><p className="mt-1 text-sm text-text-secondary">Confirmá tu identidad para desactivarla.</p><div className="mt-5 grid gap-4 sm:grid-cols-2"><label className="text-sm font-semibold">Contraseña<input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} className={`${fieldClass} mt-2`} required /></label><label className="text-sm font-semibold">Código de autenticación<input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/\D/g, ''))} className={`${fieldClass} mt-2`} required /></label></div><div className="mt-5 flex justify-end gap-2"><button type="button" onClick={() => setShowDisableMfa(false)} className={secondaryButtonClass}>Cancelar</button><button type="submit" disabled={loading} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-danger/40 bg-danger/10 px-5 text-sm font-semibold text-danger hover:bg-danger/20 disabled:opacity-50">{loading ? <Loader size={17} decorative /> : null}{loading ? 'Deshabilitando…' : 'Deshabilitar 2FA'}</button></div></form>
+          )}
 
-                <div>
-                  <label className="block text-[13px] font-semibold text-[#C5CCCE] mb-1">Contraseña actual</label>
-                  <input
-                    type="password"
-                    value={emailChangePassword}
-                    onChange={(e) => setEmailChangePassword(e.target.value)}
-                    autoComplete="current-password"
-                    className="w-full h-10 bg-input-background border border-border rounded-lg px-3 text-sm focus:outline-none focus:border-[#00E887]"
-                    required
-                  />
-                </div>
+          {recoveryCodes && (
+            <section className="mt-4 rounded-xl border border-warning/40 bg-warning/5 p-5 sm:p-6"><div className="flex items-start gap-3"><AlertTriangle size={24} className="shrink-0 text-warning" aria-hidden="true" /><div><h2 className="text-lg font-bold">Códigos de recuperación</h2><p className="mt-1 text-sm text-text-secondary">Guardalos en un lugar seguro. No volverán a mostrarse.</p></div></div><div className="my-5 grid grid-cols-2 gap-2 sm:grid-cols-3">{recoveryCodes.map((code) => <div key={code} className="select-all rounded-lg border border-border bg-background px-3 py-2 text-center font-mono text-sm">{code}</div>)}</div><button type="button" onClick={() => setRecoveryCodes(null)} className={`${secondaryButtonClass} w-full`}><CheckCircle2 size={17} className="mr-2" />Ya guardé mis códigos</button></section>
+          )}
 
-                {mfaEnabled && (
-                  <div>
-                    <label className="block text-[13px] font-semibold text-[#C5CCCE] mb-1">Código de autenticación</label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={emailChangeMfaCode}
-                      onChange={(e) => setEmailChangeMfaCode(e.target.value.replace(/\s/g, ''))}
-                      placeholder="000000"
-                      className="w-full h-10 bg-input-background border border-border rounded-lg px-3 text-sm focus:outline-none focus:border-[#00E887]"
-                      required
-                    />
-                  </div>
-                )}
+          {emailEditing && (
+            <form id="email-change-form" onSubmit={updateEmail} className="mt-4 rounded-xl border border-border bg-surface/45 p-5 sm:p-6"><h2 className="text-lg font-bold">Cambiar correo de acceso</h2><p className="mt-1 text-sm leading-5 text-text-secondary">Confirmaremos el cambio en la dirección nueva y avisaremos al correo actual.</p>{user?.pending_email && <p className="mt-4 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning">Hay un cambio pendiente a <strong>{user.pending_email}</strong>.</p>}<div className="mt-5 grid gap-4 sm:grid-cols-2"><label className="text-sm font-semibold">Nuevo correo electrónico<input type="email" autoComplete="email" value={newEmail} onChange={(event) => setNewEmail(event.target.value)} placeholder="nuevo@correo.com" className={`${fieldClass} mt-2`} required /></label><label className="text-sm font-semibold">Contraseña actual<input type="password" autoComplete="current-password" value={emailChangePassword} onChange={(event) => setEmailChangePassword(event.target.value)} className={`${fieldClass} mt-2`} required /></label>{mfaEnabled && <label className="text-sm font-semibold sm:col-span-2">Código de autenticación<input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={emailChangeMfaCode} onChange={(event) => setEmailChangeMfaCode(event.target.value.replace(/\D/g, ''))} placeholder="000000" className={`${fieldClass} mt-2`} required /></label>}</div></form>
+          )}
 
-                <p className="text-xs leading-5 text-text-muted">Si no fuiste vos, el aviso que llega a tu correo actual permite cancelar el cambio de inmediato.</p>
-                
-                <button
-                  type="submit"
-                  disabled={updatingEmail || !newEmail || !emailChangePassword || (mfaEnabled && !emailChangeMfaCode) || newEmail === user?.email}
-                  className="px-4 py-2 bg-surface border border-border text-text-primary font-medium rounded-lg hover:bg-surface-hover transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {updatingEmail ? <Loader2 size={16} className="animate-spin" /> : null}
-                  Solicitar Cambio de Correo
-                </button>
-              </form>
-            </div>
-          </div>
+          <section className="mt-4 flex flex-col gap-5 rounded-xl border border-border bg-surface/45 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+            <div className="flex items-center gap-4"><Monitor size={48} strokeWidth={1.7} className="shrink-0 text-brand-primary" aria-hidden="true" /><div><h2 className="text-lg font-bold">Sesiones activas</h2><p className="mt-1 text-sm text-text-secondary">Este navegador <span aria-hidden="true">·</span> <span className="inline-flex items-center gap-2 text-brand-primary"><span className="h-2.5 w-2.5 rounded-full bg-brand-primary" />Activa ahora</span></p></div></div><button type="button" onClick={closeOtherSessions} disabled={closingSessions} className={`${secondaryButtonClass} shrink-0`}>{closingSessions ? <Loader size={17} className="mr-2" decorative /> : null}{closingSessions ? 'Cerrando…' : 'Cerrar otras sesiones'}</button>
+          </section>
         </div>
 
-      </div>
-        </div>
+        <footer className="flex shrink-0 flex-col gap-4 border-t border-border bg-background px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+          <div className="flex items-center gap-2 text-xs text-text-secondary sm:text-sm"><Lock size={17} className="shrink-0" aria-hidden="true" /><span>Los cambios sensibles requieren tu contraseña y, si está activo, tu segundo factor.</span></div>
+          <div className="flex shrink-0 gap-2"><button type="button" onClick={emailEditing ? () => { setEmailEditing(false); setNewEmail(''); setEmailChangePassword(''); setEmailChangeMfaCode(''); } : closeSecurity} className={secondaryButtonClass}>Cancelar</button><button type="submit" form="email-change-form" disabled={!canSaveEmail || updatingEmail} className={primaryButtonClass}>{updatingEmail ? <Loader size={17} decorative /> : null}{updatingEmail ? 'Guardando…' : 'Guardar cambios'}</button></div>
+        </footer>
       </div>
     </div>
   );

@@ -874,7 +874,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
             </div>
 
             {loading || checkpointsStatus === 'loading' ? (
-              <div className="p-8 flex justify-center"><PageLoader /></div>
+              <div className="p-8 flex justify-center"><PageLoader text="Preparando mapa…" detail="Ubicando puntos operativos y actividad reciente." variant="map" /></div>
             ) : checkpointsStatus === 'error' ? (
               <div className="p-4"><PageErrorBanner message="No pudimos verificar el acceso a checkpoints." onRetry={retryCheckpoints} /></div>
             ) : !checkpointsAllowed && activeTab === 'checkpoints' ? (

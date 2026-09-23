@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
 import { useToast } from '../context/ToastContext';
-import { Loader2, Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
+import { Loader } from '../components/ui/Loader';
 import { SEO } from '../components/ui/SEO';
 import { BrandLogo } from '../components/ui/BrandLogo';
 import LegalModal from '../components/legal/LegalModal';
@@ -270,7 +271,7 @@ export default function LoginPage() {
               disabled={loading}
               className="w-full h-12 mt-4 bg-[#00E887] text-[#151719] font-bold text-[15px] rounded-[10px] hover:bg-[#1ee690] hover:shadow-[0_0_15px_rgba(0,232,135,0.2)] active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100 disabled:hover:shadow-none"
             >
-              {loading ? <Loader2 size={18} className="animate-spin text-[#151719]" /> : null}
+              {loading ? <Loader size={18} decorative className="text-[#151719]" /> : null}
               {mfaChallengeToken ? 'Verificar' : 'Iniciar sesión'}
             </button>
           </form>

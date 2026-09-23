@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
-import { Loader2, CheckCircle2 } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
+import { Loader } from '../components/ui/Loader';
 import { SEO } from '../components/ui/SEO';
 import { BrandLogo } from '../components/ui/BrandLogo';
 
@@ -157,7 +158,7 @@ export default function ForgotPasswordPage() {
                 disabled={loading}
                 className="w-full h-12 mt-2 bg-brand-primary text-on-brand font-semibold text-[15px] rounded-[10px] hover:bg-[#1ee690] active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100"
               >
-                {loading ? <Loader2 size={18} className="animate-spin" /> : null}
+                {loading ? <Loader size={18} decorative /> : null}
                 Enviar enlace
               </button>
 

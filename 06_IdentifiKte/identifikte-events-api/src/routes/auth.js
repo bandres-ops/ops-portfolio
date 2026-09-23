@@ -4,6 +4,7 @@ const {
   login,
   refresh,
   logout,
+  revokeOtherSessions,
   requestPasswordReset,
   confirmPasswordReset,
   acceptTerms,
@@ -78,6 +79,7 @@ router.post(
 );
 router.post('/refresh', validateRequest(refreshValidation), refresh);
 router.post('/logout', validateRequest(logoutValidation), auditAction({ action: 'logout', entity: 'auth' }), logout);
+router.delete('/sessions/others', requireAuth, auditAction({ action: 'revoke_other_sessions', entity: 'auth' }), revokeOtherSessions);
 router.post('/accept-terms', requireAuth, auditAction({ action: 'accept_terms', entity: 'auth' }), acceptTerms);
 router.patch('/onboarding', requireAuth, auditAction({ action: 'update_onboarding', entity: 'auth' }), updateOnboardingState);
 

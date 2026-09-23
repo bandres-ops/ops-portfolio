@@ -103,7 +103,7 @@ export function AnalyticsContent({ eventId, section = null }) {
   }, [data]);
 
   if (error) return <PageErrorBanner message={error} onRetry={() => window.location.reload()} />;
-  if (!data) return <PageLoader text="Cargando analytics avanzados..." />;
+  if (!data) return <PageLoader text="Actualizando reporte…" detail="Calculando métricas y tendencias." variant="chart" />;
 
   const totalSold = derived.sales.reduce((sum, item) => sum + item.sold, 0);
   const totalRevenue = derived.sales.reduce((sum, item) => sum + item.revenue, 0);

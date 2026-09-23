@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, memo } from 'react';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
-import { Plus, Search, Pencil, Power, Loader2, AlertCircle, Users } from 'lucide-react';
+import { Plus, Search, Pencil, Power, AlertCircle, Users } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import PageErrorBanner from '../components/PageErrorBanner';
 import { Button } from '../components/ui/Button';

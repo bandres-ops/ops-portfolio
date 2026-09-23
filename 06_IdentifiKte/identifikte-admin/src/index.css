@@ -146,6 +146,16 @@
    UTILITIES
    ═══════════════════════════════════════════════════════ */
 @layer utilities {
+  /* ── IdentifiKte loading language ── */
+  .identifikte-loader-mark { filter: drop-shadow(0 0 12px color-mix(in srgb, var(--color-brand-primary) 28%, transparent)); }
+  .identifikte-loader-fill { transform-origin: center; animation: identifikte-loader-pulse 2.8s ease-in-out infinite; }
+  .identifikte-loader-trace { fill: none; opacity: 0.92; stroke-dasharray: 0.18 0.82; stroke-dashoffset: 1; animation: identifikte-loader-trace 3.4s linear infinite; }
+  .identifikte-skeleton { position: relative; overflow: hidden; background: color-mix(in srgb, var(--color-surface-elevated) 82%, var(--color-background)); }
+  .identifikte-skeleton::after { position: absolute; inset: 0; content: ''; background: linear-gradient(100deg, transparent 24%, color-mix(in srgb, var(--color-brand-primary) 8%, transparent) 46%, color-mix(in srgb, white 5%, transparent) 52%, transparent 76%); transform: translateX(-110%); animation: identifikte-skeleton-sweep 2.6s ease-in-out infinite; }
+  @keyframes identifikte-loader-pulse { 0%, 100% { opacity: 0.38; transform: scale(0.96); } 50% { opacity: 0.88; transform: scale(1); } }
+  @keyframes identifikte-loader-trace { to { stroke-dashoffset: 0; } }
+  @keyframes identifikte-skeleton-sweep { 0%, 18% { transform: translateX(-110%); } 78%, 100% { transform: translateX(110%); } }
+
   /* Event workspaces use the entire content area after the persistent sidebar.
      Individual cards can still constrain their own reading width when needed. */
   .page-transition-enter main > div.mx-auto {

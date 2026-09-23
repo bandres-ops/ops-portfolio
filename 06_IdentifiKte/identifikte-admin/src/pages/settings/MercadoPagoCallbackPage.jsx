@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../../services/api';
 import { useToast } from '../../context/ToastContext';
-import { Loader2 } from 'lucide-react';
+import { LoadingState } from '../../components/ui/Loader';
 
 export default function MercadoPagoCallbackPage() {
   const [searchParams] = useSearchParams();
@@ -37,9 +37,7 @@ export default function MercadoPagoCallbackPage() {
 
   return (
     <div className="flex flex-col items-center justify-center p-12 bg-background border border-border rounded-xl">
-      <Loader2 className="w-12 h-12 text-brand-primary animate-spin mb-4" />
-      <h2 className="text-xl font-black">{status}</h2>
-      <p className="text-text-secondary mt-2 text-sm">Por favor espera un momento, serás redirigido en breve.</p>
+      <LoadingState message={status} detail="Te redirigiremos automáticamente cuando la cuenta esté lista." />
     </div>
   );
 }

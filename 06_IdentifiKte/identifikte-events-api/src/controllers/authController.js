@@ -16,6 +16,7 @@ const {
   refreshSession,
   logoutSession,
   revokeAllSessionsForUser,
+  revokeOtherSessionsForUser,
   REFRESH_TOKEN_TTL_SECONDS,
 } = require('../services/refreshSessionStore');
 const { runWithGlobalContext } = require('../middleware/tenantContext');
@@ -674,6 +675,34 @@ const logout = async (req, res, next) => {
   }
 };
 
+const revokeOtherSessions = async (req, res, next) => {
+  let client;
+  try {
+    client = await db.pool.connect();
+    if (!req.user?.id || !req.user?.familyId) {
+      throw new AppError('No se pudo identificar la sesión actual', 400, 'SESSION_NOT_IDENTIFIED');
+    }
+
+    await client.query('BEGIN');
+    const revokedCount = await revokeOtherSessionsForUser(client, req.user.id, req.user.familyId);
+    await client.query('COMMIT');
+
+    req.auditActor = { id: req.user.id, role: req.user.role };
+    req.auditEntityId = req.user.id;
+    req.auditDetails = { revoked_sessions: revokedCount };
+    res.json({
+      success: true,
+      message: revokedCount === 1 ? 'Se cerró otra sesión.' : `Se cerraron ${revokedCount} sesiones.`,
+      data: { revokedCount },
+    });
+  } catch (err) {
+    await client?.query('ROLLBACK').catch(() => {});
+    next(err);
+  } finally {
+    client?.release();
+  }
+};
+
 // Utility for creating the first superadmin (CLI / migration helper)
 const createUser = async ({ email, password, fullName, role }) => {
   const passwordHash = await hashPassword(password);
@@ -1088,6 +1117,7 @@ module.exports = {
   verifyMfaRecovery,
   refresh,
   logout,
+  revokeOtherSessions,
   verifyEmail,
   resendVerification,
   updateProfileEmail,

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { CalendarDays, CreditCard, FileText, Receipt, Users } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { CalendarDays, CreditCard, FileText, Link2, Users } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 import { useToast } from '../../context/ToastContext';
@@ -7,6 +8,7 @@ import api from '../../services/api';
 import PageErrorBanner from '../../components/PageErrorBanner';
 import { Skeleton } from '../../components/ui/Skeleton';
 import PlanCards from './PlanCards';
+import OrgMercadoPagoSection from './OrgMercadoPagoSection';
 
 const dateFormatter = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -30,6 +32,7 @@ function UsageRow({ icon: Icon, label, value, progress = 0 }) {
 
 export default function OrgBillingPage() {
   const toast = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -37,6 +40,15 @@ export default function OrgBillingPage() {
   const [plans, setPlans] = useState([]);
   const [invoices, setInvoices] = useState([]);
   const [plansOpen, setPlansOpen] = useState(false);
+  const [invoicesOpen, setInvoicesOpen] = useState(false);
+  const [mercadoPagoOpen, setMercadoPagoOpen] = useState(false);
+
+  useEffect(() => {
+    if (searchParams.get('plans') === 'true') {
+      setPlansOpen(true);
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const loadData = async () => {
     try {
@@ -104,7 +116,7 @@ export default function OrgBillingPage() {
   if (loading) return <div className="space-y-4"><Skeleton className="h-32 w-full rounded-2xl" /><Skeleton className="h-56 w-full rounded-2xl" /><Skeleton className="h-48 w-full rounded-2xl" /></div>;
 
   return (
-    <div className="max-w-5xl space-y-4">
+    <div className="w-full space-y-4">
       <PageErrorBanner message={error} onRetry={loadData} />
 
       <section className="rounded-2xl border border-border bg-surface p-5 md:p-6">
@@ -133,18 +145,24 @@ export default function OrgBillingPage() {
       <section className="rounded-2xl border border-border bg-surface p-5 md:p-6">
         <h3 className="text-base font-bold text-text-primary">Facturación</h3>
         <div className="mt-5 divide-y divide-border-subtle rounded-xl border border-border-subtle">
-          <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-3"><CreditCard size={19} className="text-text-secondary" /><div><p className="text-sm font-medium text-text-primary">Método de pago</p><p className="mt-0.5 text-sm text-text-secondary">{paymentMethod}</p></div></div><Button variant="outline" size="compact" onClick={() => setPlansOpen(true)}>Gestionar plan</Button></div>
-          <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-3"><FileText size={19} className="text-text-secondary" /><div><p className="text-sm font-medium text-text-primary">Historial de facturación</p><p className="mt-0.5 text-sm text-text-secondary">{invoices.length ? `${invoices.length} comprobante${invoices.length === 1 ? '' : 's'} disponible${invoices.length === 1 ? '' : 's'}` : 'Todavía no hay comprobantes.'}</p></div></div><Button variant="outline" size="compact" onClick={() => document.getElementById('billing-history')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Ver comprobantes</Button></div>
+          <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-3"><CreditCard size={19} className="text-text-secondary" /><div><p className="text-sm font-medium text-text-primary">Método de pago</p><p className="mt-0.5 text-sm text-text-secondary">{paymentMethod}</p></div></div></div>
+          <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-3"><Link2 size={19} className="text-text-secondary" /><div><p className="text-sm font-medium text-text-primary">Cobros de eventos</p><p className="mt-0.5 text-sm text-text-secondary">Configurá Mercado Pago para acreditar las ventas de entradas.</p></div></div><Button variant="outline" size="compact" onClick={() => setMercadoPagoOpen(true)}>Configurar Mercado Pago</Button></div>
+          <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-3"><FileText size={19} className="text-text-secondary" /><div><p className="text-sm font-medium text-text-primary">Historial de facturación</p><p className="mt-0.5 text-sm text-text-secondary">{invoices.length ? `${invoices.length} comprobante${invoices.length === 1 ? '' : 's'} disponible${invoices.length === 1 ? '' : 's'}` : 'Todavía no hay comprobantes.'}</p></div></div><Button variant="outline" size="compact" onClick={() => setInvoicesOpen(true)} disabled={invoices.length === 0}>Ver comprobantes</Button></div>
         </div>
       </section>
 
-      <section id="billing-history" className="rounded-2xl border border-border bg-surface p-5 md:p-6">
-        <div className="flex items-center gap-2"><Receipt size={18} className="text-brand-primary" /><h3 className="text-base font-bold text-text-primary">Comprobantes</h3></div>
-        {invoices.length === 0 ? <p className="mt-4 text-sm text-text-secondary">Todavía no hay comprobantes para esta organización.</p> : <div className="mt-4 divide-y divide-border-subtle rounded-xl border border-border-subtle">{invoices.map((invoice) => <div key={invoice.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"><span className="text-text-secondary">{dateFormatter.format(new Date(invoice.created_at))}</span><span className="font-semibold text-text-primary">${invoice.amount}</span><span className="rounded-md bg-brand-primary/10 px-2 py-1 text-xs font-bold text-brand-primary">{invoice.status}</span></div>)}</div>}
-      </section>
-
-      <Dialog isOpen={plansOpen} onClose={() => setPlansOpen(false)} title="Planes" description="Compará los planes y elegí el que mejor se adapte a tu organización." size="drawer" className="max-w-xl">
+      <Dialog isOpen={plansOpen} onClose={() => setPlansOpen(false)} title="Planes" description="Compará los planes y elegí el que mejor se adapte a tu organización." size="full" className="max-w-6xl">
         <PlanCards plans={plans} subscription={subscription} actionLoading={actionLoading} onChangePlan={handleChangePlan} onContactSales={handleContactSales} />
+      </Dialog>
+
+      <Dialog isOpen={invoicesOpen} onClose={() => setInvoicesOpen(false)} title="Comprobantes" description="Historial de la suscripción y sus cargos." size="wide">
+        <div className="divide-y divide-border-subtle rounded-xl border border-border-subtle">
+          {invoices.map((invoice) => <div key={invoice.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"><span className="text-text-secondary">{dateFormatter.format(new Date(invoice.created_at))}</span><span className="font-semibold text-text-primary">${invoice.amount}</span><span className="rounded-md bg-brand-primary/10 px-2 py-1 text-xs font-bold text-brand-primary">{invoice.status}</span></div>)}
+        </div>
+      </Dialog>
+
+      <Dialog isOpen={mercadoPagoOpen} onClose={() => setMercadoPagoOpen(false)} title="Cobros de eventos" description="Vinculá Mercado Pago para cobrar las entradas de tus eventos." size="wide">
+        <OrgMercadoPagoSection />
       </Dialog>
     </div>
   );

@@ -19,7 +19,8 @@ export default function SecurityProfilePage({ onClose }) {
   const modalRef = useRef(null);
   const closeSecurity = useCallback(() => {
     if (onClose) onClose();
-    else navigate(getLandingRoute(user));
+    else if (['admin', 'owner', 'saas_owner'].includes(user?.accessScope)) navigate('/settings/security', { replace: true });
+    else navigate(getLandingRoute(user), { replace: true });
   }, [navigate, onClose, user]);
   const [loading, setLoading] = useState(false);
   const [closingSessions, setClosingSessions] = useState(false);

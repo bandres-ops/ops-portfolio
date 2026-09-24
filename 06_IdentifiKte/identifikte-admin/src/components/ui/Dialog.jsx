@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { X } from 'lucide-react';
 
 export const Dialog = ({ isOpen, onClose, title, description, children, className = '', size = 'default' }) => {
   const dialogRef = useRef(null);
@@ -11,8 +12,10 @@ export const Dialog = ({ isOpen, onClose, title, description, children, classNam
 
   useEffect(() => {
     if (!isOpen) return;
-    
+
     previousFocusRef.current = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
 
     const getFocusableElements = () => {
       if (!dialogRef.current) return [];
@@ -61,6 +64,7 @@ export const Dialog = ({ isOpen, onClose, title, description, children, classNam
     });
 
     return () => {
+      document.body.style.overflow = previousOverflow;
       document.removeEventListener('keydown', handleKeyDown);
       if (previousFocusRef.current && typeof previousFocusRef.current.focus === 'function') {
         setTimeout(() => {
@@ -129,23 +133,24 @@ export const Dialog = ({ isOpen, onClose, title, description, children, classNam
         aria-hidden="true"
       />
       
-      <div 
+      <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? "dialog-title" : undefined}
         tabIndex={-1}
-        className={`relative z-modal w-full ${sizeClasses[size] || sizeClasses.default} bg-background rounded-xl border border-border shadow-2xl p-6 overflow-y-auto max-h-[90vh] outline-none ${className}`}
+        className={`relative z-modal w-full ${sizeClasses[size] || sizeClasses.default} overflow-y-auto rounded-2xl border border-border-strong bg-background shadow-[0_28px_90px_rgba(0,0,0,0.52)] max-h-[90vh] outline-none ${className}`}
       >
-        {title && (
-          <h2 id="dialog-title" className="text-lg font-semibold mb-4 text-text-primary tracking-tight">
-            {title}
-          </h2>
-        )}
-        {description && (
-          <p className="text-sm text-text-secondary mb-4">{description}</p>
-        )}
-        {children}
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-5 border-b border-border-subtle bg-background/95 px-6 py-5 backdrop-blur-md">
+          <div className="min-w-0">
+            {title && <h2 id="dialog-title" className="text-xl font-bold tracking-tight text-text-primary">{title}</h2>}
+            {description && <p className="mt-1.5 max-w-3xl text-sm leading-6 text-text-secondary">{description}</p>}
+          </div>
+          <button type="button" onClick={onClose} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-transparent text-text-secondary transition-colors hover:border-border hover:bg-surface-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary" aria-label="Cerrar">
+            <X size={21} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="p-6">{children}</div>
       </div>
     </div>
   );

@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import api from '../services/api';
-import { useToast } from '../context/ToastContext';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, LockKeyhole, Mail } from 'lucide-react';
+import AuthShell from '../components/auth/AuthShell';
 import { Loader } from '../components/ui/Loader';
 import { SEO } from '../components/ui/SEO';
-import { BrandLogo } from '../components/ui/BrandLogo';
+import { useToast } from '../context/ToastContext';
+import api from '../services/api';
 
 export default function ForgotPasswordPage() {
   const toast = useToast();
@@ -14,173 +14,30 @@ export default function ForgotPasswordPage() {
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (event) => {
+    event.preventDefault();
     setLoading(true);
     setError('');
-
     try {
       await api.post('/api/auth/password-reset/request', { email });
       setSubmitted(true);
-      toast.success('Si el email existe, te enviamos un enlace de recuperación.');
-    } catch (err) {
-      const msg = err.response?.data?.error?.message || 'No pudimos procesar tu solicitud.';
-      setError(msg);
-      toast.error(msg);
+      toast.success('Si el correo existe, te enviamos un enlace de recuperación.');
+    } catch (requestError) {
+      const message = requestError.response?.data?.error?.message || 'No pudimos procesar tu solicitud.';
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex bg-background font-sans selection:bg-brand-primary/30 text-text-primary">
-      <SEO 
-        title="Recuperar Contraseña | IDENTIFIKTE" 
-        description="Recupera el acceso a tu espacio de trabajo de IDENTIFIKTE" 
-        url={window.location.href} 
-      />
-
-      {/* Panel Izquierdo (Branding - Oculto en Mobile) */}
-      <div className="hidden lg:flex lg:w-5/12 xl:w-1/2 flex-col justify-between relative overflow-hidden p-10 xl:p-16 z-0">
-        {/* Fondo Decorativo Sutil (Datos/Eventos) */}
-        <div className="absolute inset-0 z-[-1] pointer-events-none overflow-hidden bg-header-background">
-          {/* Trama abstracta de red/nodos */}
-          <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" className="absolute inset-0 opacity-[0.04]">
-            <defs>
-              <pattern id="data-mesh" x="0" y="0" width="120" height="120" patternUnits="userSpaceOnUse">
-                <circle cx="30" cy="30" r="1.5" fill="#00E887" />
-                <circle cx="90" cy="20" r="1" fill="#007BFF" />
-                <circle cx="10" cy="90" r="1.5" fill="#007BFF" />
-                <circle cx="80" cy="100" r="2" fill="#00E887" />
-                <circle cx="50" cy="60" r="1" fill="#00E887" />
-                <path d="M30,30 L90,20 L50,60 Z" fill="none" stroke="#00E887" strokeWidth="0.5" />
-                <path d="M30,30 L10,90 L50,60 Z" fill="none" stroke="#007BFF" strokeWidth="0.3" />
-                <path d="M90,20 L80,100 L50,60 Z" fill="none" stroke="#00E887" strokeWidth="0.4" />
-                <path d="M10,90 L80,100 Z" fill="none" stroke="#007BFF" strokeWidth="0.3" />
-              </pattern>
-            </defs>
-            <rect width="100%" height="100%" fill="url(#data-mesh)" />
-          </svg>
-          
-          {/* Máscaras para desvanecer la trama sutilmente */}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#102A25] via-[#102A25]/60 to-transparent" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#102A25] via-[#102A25]/50 to-transparent" />
-          
-          {/* Profundidad visual: Luces desenfocadas */}
-          <div className="absolute -top-[10%] -left-[10%] w-[60%] h-[60%] rounded-full bg-[#063C2D] blur-[120px] opacity-40" />
-          <div className="absolute top-[60%] -right-[10%] w-[60%] h-[60%] rounded-full bg-[#00E887] blur-[150px] opacity-[0.06]" />
-        </div>
-
-        {/* Contenido principal del panel (Logo + Mensaje) */}
-        <div className="relative z-10 flex flex-col justify-start pt-[15%] 2xl:pt-[20%] h-full">
-          <img 
-            src="/identifikte-logo-blanco.svg" 
-            alt="IdentifiKTe Logo" 
-            className="w-[220px] md:w-[280px] h-auto object-contain origin-left relative z-0 pointer-events-none mb-6"
-            style={{ filter: 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.24))' }}
-          />
-          <h2 className="relative z-10 text-[30px] xl:text-[34px] font-[700] tracking-tight text-text-primary leading-snug mb-4 max-w-[430px]">
-            Gestioná tus eventos y operaciones desde un solo lugar.
-          </h2>
-          <p className="text-[15px] xl:text-[16px] text-text-secondary max-w-[430px] leading-relaxed">
-            Una plataforma integral para controlar accesos, asistentes, métricas y finanzas.
-          </p>
-        </div>
-
-        <div className="relative z-10 text-sm font-medium text-text-muted">
-          © {new Date().getFullYear()} IdentifiKte. Todos los derechos reservados.
-        </div>
-      </div>
-
-      {/* Panel Derecho (Formulario) */}
-      <div className="flex-1 flex flex-col items-center justify-center p-6 sm:p-12 lg:p-16 relative">
-        <div className="w-full max-w-[420px] flex flex-col page-transition-enter">
-          
-          <div className="lg:hidden flex justify-center mb-10">
-            <img 
-              src="/identifikte-logo-blanco.svg" 
-              alt="IdentifiKTe Logo" 
-              className="w-[200px] sm:w-[240px] h-auto object-contain relative z-0 pointer-events-none"
-              style={{ filter: 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.24))' }}
-            />
-          </div>
-
-          <div className="mb-8">
-            <h1 className="text-2xl sm:text-[28px] font-bold text-text-primary tracking-tight mb-2">
-              Recuperar contraseña
-            </h1>
-            <p className="text-[15px] font-medium text-text-secondary">
-              Te enviaremos un enlace temporal.
-            </p>
-          </div>
-
-          {submitted ? (
-            <div className="flex flex-col items-center text-center mt-2 space-y-4">
-              <div className="w-16 h-16 bg-semantic-success/10 text-success rounded-full flex items-center justify-center mb-2">
-                <CheckCircle2 size={32} />
-              </div>
-              <h3 className="text-lg font-bold text-text-primary">Revisá tu correo</h3>
-              <p className="text-[15px] text-text-secondary">
-                Si el email ingresado existe en el sistema, recibirás un enlace temporal para crear una nueva contraseña.
-              </p>
-              <Link to="/login" className="w-full mt-6">
-                <button className="w-full h-12 bg-brand-primary text-on-brand font-semibold text-[15px] rounded-[10px] hover:bg-[#1ee690] active:scale-[0.98] transition-all flex items-center justify-center">
-                  Volver al inicio de sesión
-                </button>
-              </Link>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-5">
-              <div className="space-y-1.5">
-                <label htmlFor="email" className="block text-[13px] font-semibold text-text-secondary">
-                  Correo electrónico
-                </label>
-                <input
-                  id="email"
-                  type="email"
-                  placeholder="tu@correo.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full h-12 bg-input-background border border-border rounded-[10px] px-4 text-[15px] text-text-primary placeholder:text-text-tertiary focus:outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary transition-colors"
-                  required
-                  autoFocus
-                />
-              </div>
-
-              {error && (
-                <div className="p-3 text-[13px] text-danger bg-semantic-error/10 border border-semantic-error/20 rounded-lg mt-2 font-medium">
-                  {error}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full h-12 mt-2 bg-brand-primary text-on-brand font-semibold text-[15px] rounded-[10px] hover:bg-[#1ee690] active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100"
-              >
-                {loading ? <Loader size={18} decorative /> : null}
-                Enviar enlace
-              </button>
-
-              <div className="mt-8 flex flex-col items-center gap-6">
-                <Link 
-                  to="/login" 
-                  className="text-[14px] font-medium text-text-secondary hover:text-text-primary transition-colors focus-visible:outline-brand-primary rounded px-2 py-1"
-                >
-                  Volver al inicio de sesión
-                </Link>
-              </div>
-            </form>
-          )}
-
-          <div className="mt-12 lg:hidden text-center">
-            <p className="text-[12px] text-text-muted font-medium">
-              <BrandLogo /> · Gestión inteligente de eventos
-            </p>
-          </div>
-
-        </div>
-      </div>
-    </div>
+    <>
+      <SEO title="Recuperar contraseña | Identifikte" description="Recuperá el acceso a tu espacio de trabajo de Identifikte" url={window.location.href} />
+      <AuthShell title={submitted ? 'Revisá tu correo' : 'Recuperar contraseña'} description={submitted ? 'Te enviamos las instrucciones para continuar.' : 'Te enviaremos un enlace temporal y seguro.'}>
+        {submitted ? <div className="text-center"><span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-brand-primary/10 text-brand-primary"><CheckCircle2 size={32} aria-hidden="true" /></span><p className="mx-auto mt-5 max-w-md text-base leading-7 text-text-secondary">Si <strong className="text-text-primary">{email}</strong> está registrado, vas a recibir un enlace para crear una nueva contraseña.</p><Link to="/login" className="mt-7 inline-flex h-14 w-full items-center justify-center rounded-xl bg-brand-primary text-base font-bold text-text-on-brand hover:brightness-110">Volver al inicio de sesión</Link></div> : <form onSubmit={handleSubmit} className="space-y-6"><label htmlFor="email" className="block text-base font-semibold text-text-primary">Correo electrónico</label><div className="relative -mt-3"><Mail size={22} className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-text-secondary" aria-hidden="true" /><input id="email" type="email" placeholder="tu@correo.com" value={email} onChange={(event) => setEmail(event.target.value)} className="h-16 w-full rounded-xl border border-border-strong bg-[#14191a] pl-16 pr-5 text-base text-text-primary outline-none placeholder:text-text-muted hover:border-text-muted focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20" required autoFocus autoComplete="email" /></div>{error && <div role="alert" className="rounded-xl border border-danger/25 bg-danger/10 p-4 text-sm font-medium text-danger">{error}</div>}<button type="submit" disabled={loading} className="flex h-16 w-full items-center justify-center gap-2 rounded-xl bg-brand-primary text-lg font-bold text-text-on-brand hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-55">{loading && <Loader size={20} decorative />}{loading ? 'Enviando…' : 'Enviar enlace'}</button><Link to="/login" className="mx-auto flex min-h-11 w-fit items-center rounded-lg px-3 text-sm font-medium text-brand-primary hover:underline">Volver al inicio de sesión</Link></form>}
+        <div className="mt-8 flex items-center gap-5 text-sm text-text-secondary"><span className="h-px flex-1 bg-border-strong" /><LockKeyhole size={18} aria-hidden="true" /><span>Enlace protegido y de un solo uso</span><span className="h-px flex-1 bg-border-strong" /></div>
+      </AuthShell>
+    </>
   );
 }

@@ -4,6 +4,7 @@ import { API_BASE_URL } from './apiBaseUrl';
 import { getNativeRefreshToken, isNativeMobileApp, setNativeRefreshToken } from './nativeAuthSession';
 
 const baseURL = API_BASE_URL;
+const AUTH_REFRESH_TIMEOUT_MS = 12_000;
 
 const api = axios.create({
   baseURL,
@@ -43,8 +44,8 @@ const performRefresh = async () => {
     `${baseURL}/api/auth/refresh`,
     {},
     nativeRefreshToken
-      ? { headers: { 'X-Client-Type': 'mobile', 'X-Refresh-Token': nativeRefreshToken } }
-      : { withCredentials: true }
+      ? { timeout: AUTH_REFRESH_TIMEOUT_MS, headers: { 'X-Client-Type': 'mobile', 'X-Refresh-Token': nativeRefreshToken } }
+      : { timeout: AUTH_REFRESH_TIMEOUT_MS, withCredentials: true }
   );
 
   const session = normalizeAuthPayload(data);
@@ -57,7 +58,7 @@ const performRefresh = async () => {
   return session;
 };
 
-export const refreshAuthSession = async (_options = {}) => {
+export const refreshAuthSession = async () => {
   if (logoutInProgress) throw new Error('Logout in progress');
   if (!refreshPromise) {
     refreshPromise = performRefresh()

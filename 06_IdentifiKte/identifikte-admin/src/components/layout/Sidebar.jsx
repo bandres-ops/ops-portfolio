@@ -16,6 +16,7 @@ import {
   UserCog,
   Settings,
   Calendar,
+  Building2,
   Store,
   ChevronLeft,
   BookOpen,
@@ -34,7 +35,8 @@ import { useNotifications } from '../../context/NotificationContext';
 
 const superadminNav = [
   { to: '/superadmin/saas', label: 'Panel SaaS', icon: LayoutDashboard },
-  { to: '/dashboard', label: 'Todos los Eventos', icon: Calendar },
+  { to: '/superadmin/saas#organizations', label: 'Organizaciones', icon: Building2 },
+  { to: '/superadmin/events', label: 'Todos los eventos', icon: Calendar },
   { to: '/superadmin/users', label: 'Administradores', icon: UserCog },
   { to: '/superadmin/reports', label: 'Reportes', icon: BarChart3 },
   { to: '/superadmin/audit', label: 'Auditoría', icon: History },
@@ -281,15 +283,20 @@ export const Sidebar = ({ eventId, className = '' }) => {
         {/* ── Navigation ── */}
         <nav className={`flex-1 overflow-y-auto py-1 ${isCollapsed ? 'px-2' : 'px-3'}`}>
           <div className="space-y-0.5">
-            {nav.map(({ to, label, icon: Icon, premium }) => (
-              <NavLink
+            {nav.map(({ to, label, icon: Icon, premium }) => {
+              const resolveActive = (routerIsActive) => to.includes('#')
+                ? `${location.pathname}${location.hash}` === to
+                : routerIsActive && !(to === '/superadmin/saas' && location.hash);
+
+              return (
+                <NavLink
                 key={to}
                 to={to}
                 end={!to.endsWith('/operations')}
                 title={isCollapsed ? label : undefined}
                 className={({ isActive }) =>
                   `group relative flex min-h-11 items-center gap-3 rounded-lg text-[13px] font-medium transition-[background-color,color] duration-150 outline-none ${
-                    isActive 
+                    resolveActive(isActive)
                       ? 'bg-brand-primary/10 text-white' 
                       : 'text-text-secondary hover:text-white hover:bg-white/[0.04]'
                   } ${isCollapsed ? 'justify-center p-2.5' : 'py-2 px-3'}`
@@ -298,18 +305,19 @@ export const Sidebar = ({ eventId, className = '' }) => {
                 {({ isActive }) => (
                   <>
                     {/* Active indicator bar */}
-                    {isActive && !isCollapsed && (
+                    {resolveActive(isActive) && !isCollapsed && (
                       <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 bg-brand-primary rounded-r-full" />
                     )}
-                    <Icon className={`w-[18px] h-[18px] shrink-0 ${isActive ? 'text-brand-primary' : 'text-text-muted group-hover:text-text-secondary'}`} aria-hidden="true" />
+                    <Icon className={`w-[18px] h-[18px] shrink-0 ${resolveActive(isActive) ? 'text-brand-primary' : 'text-text-muted group-hover:text-text-secondary'}`} aria-hidden="true" />
                     {!isCollapsed && <span className="flex min-w-0 items-center gap-2"><span className="truncate">{label}</span>{premium && <span className="rounded border border-brand-primary/30 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-brand-primary">PRO</span>}</span>}
-                    {isActive && isCollapsed && (
+                    {resolveActive(isActive) && isCollapsed && (
                       <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 bg-brand-primary rounded-full" />
                     )}
                   </>
                 )}
               </NavLink>
-            ))}
+              );
+            })}
           </div>
         </nav>
 

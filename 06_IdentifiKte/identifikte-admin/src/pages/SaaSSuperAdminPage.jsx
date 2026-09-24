@@ -1,31 +1,107 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Card } from '../components/ui/Card';
+import { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
 import { Dialog } from '../components/ui/Dialog';
 import { Input } from '../components/ui/Input';
 import { DropdownMenu, DropdownItem } from '../components/ui/DropdownMenu';
 import { EmptyState } from '../components/ui/EmptyState';
-import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import api from '../services/api';
 import { Sidebar } from '../components/layout/Sidebar';
-import { DollarSign, Activity, Users, Edit, Pause, Trash, Plus, Search, MoreHorizontal, ShieldCheck, Mail, Calendar, Play, Percent } from 'lucide-react';
+import {
+  Activity,
+  AlertTriangle,
+  Bell,
+  Building2,
+  ChevronRight,
+  CircleDollarSign,
+  Code2,
+  CreditCard,
+  Edit,
+  Mail,
+  MoreHorizontal,
+  Pause,
+  Play,
+  Plus,
+  Search,
+  Server,
+  Trash,
+  Users,
+} from 'lucide-react';
 import PageErrorBanner from '../components/PageErrorBanner';
 import { PageLoader } from '../components/ui/PageLoader';
 import { PageHeader } from '../components/ui/PageHeader';
 import {
   filterOrganizations,
-  formatLimit,
   formatMoney,
   planMonthlyLabel,
   sortPlans,
 } from '../utils/saasSuperAdminSelectors';
 
+const iconToneClasses = {
+  green: 'border-brand-primary/15 bg-brand-primary/10 text-brand-primary',
+  neutral: 'border-border bg-surface-elevated text-text-secondary',
+  red: 'border-danger/15 bg-danger/10 text-danger',
+  amber: 'border-warning/15 bg-warning/10 text-warning',
+  blue: 'border-blue-400/15 bg-blue-400/10 text-blue-400',
+  purple: 'border-purple-400/15 bg-purple-400/10 text-purple-400',
+};
+
+function ControlMetric({ icon: Icon, label, value, tone = 'neutral' }) {
+  return (
+    <div className="flex min-h-[96px] items-center gap-4 rounded-xl border border-border bg-surface px-4 py-4 md:px-5">
+      <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border ${iconToneClasses[tone]}`}>
+        <Icon size={26} strokeWidth={1.8} aria-hidden="true" />
+      </div>
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-text-secondary">{label}</p>
+        <p className="mt-0.5 text-[28px] font-bold leading-none tracking-tight text-text-primary">{value}</p>
+      </div>
+    </div>
+  );
+}
+
+function AttentionRow({ icon: Icon, title, detail, tone, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group flex min-h-[70px] w-full items-center gap-4 border-t border-border-subtle px-1 text-left first:border-t-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/60"
+    >
+      <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border ${iconToneClasses[tone]}`}>
+        <Icon size={22} strokeWidth={1.8} aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold text-text-primary">{title}</span>
+        <span className="mt-0.5 block text-sm text-text-secondary">{detail}</span>
+      </span>
+      <ChevronRight size={20} className="shrink-0 text-text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-text-primary" aria-hidden="true" />
+    </button>
+  );
+}
+
+function HealthRow({ icon: Icon, label, detail, isOperational = true }) {
+  return (
+    <div className="grid min-h-[58px] grid-cols-[auto_100px_1fr_auto] items-center gap-3 border-t border-border-subtle first:border-t-0 max-sm:grid-cols-[auto_1fr_auto]">
+      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-primary/10 text-brand-primary">
+        <Icon size={20} strokeWidth={1.8} aria-hidden="true" />
+      </span>
+      <span className="font-semibold text-text-primary">{label}</span>
+      <span className="text-sm text-text-secondary max-sm:col-span-3 max-sm:pb-3 max-sm:pl-[52px]">{detail}</span>
+      <span className={`inline-flex items-center gap-2 whitespace-nowrap text-sm font-medium ${isOperational ? 'text-brand-primary' : 'text-warning'}`}>
+        <span className={`h-2.5 w-2.5 rounded-full ${isOperational ? 'bg-brand-primary shadow-[0_0_10px_rgba(0,232,135,0.5)]' : 'bg-warning'}`} />
+        {isOperational ? 'Operativa' : 'Con incidencias'}
+      </span>
+    </div>
+  );
+}
+
 export default function SaaSSuperAdminPage() {
-  const { user } = useAuth();
+  const navigate = useNavigate();
   const [metrics, setMetrics] = useState(null);
   const [organizations, setOrganizations] = useState([]);
   const [plans, setPlans] = useState([]);
+  const [platformHealth, setPlatformHealth] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   
@@ -55,15 +131,17 @@ export default function SaaSSuperAdminPage() {
       setLoading(true);
       setError(null);
       
-      const [metricsRes, orgsRes, plansRes] = await Promise.all([
+      const [metricsRes, orgsRes, plansRes, healthRes] = await Promise.all([
         api.get('/api/superadmin/saas/billing/metrics'),
         api.get('/api/superadmin/organizations'),
-        api.get('/api/superadmin/saas/plans')
+        api.get('/api/superadmin/saas/plans'),
+        api.get('/health').catch(() => null),
       ]);
 
       setMetrics(metricsRes.data.data);
       setOrganizations(orgsRes.data.data.organizations || orgsRes.data.data || []);
       setPlans(plansRes.data.data);
+      setPlatformHealth(healthRes?.data || null);
     } catch (err) {
       console.error(err);
       setError('Error al cargar datos del SaaS. Verifica tu conexión y tus permisos de superadmin.');
@@ -181,21 +259,48 @@ export default function SaaSSuperAdminPage() {
     return sortPlans(plans);
   }, [plans]);
 
-  const hasActiveFilters = search || planFilter !== 'all' || statusFilter !== 'all';
+  const planCounts = useMemo(() => {
+    return sortedPlans.map((plan) => ({
+      ...plan,
+      organizationCount: organizations.filter((organization) => organization.active_plan_id === plan.id).length,
+    }));
+  }, [organizations, sortedPlans]);
+
+  const incidentCount = Number(metrics?.open_incidents ?? metrics?.openIncidents ?? 0);
+  const failedNotifications = Number(metrics?.failed_notifications ?? metrics?.failedNotifications ?? 0);
+  const overduePayments = Number(metrics?.overdue_payments ?? metrics?.overduePayments ?? 0);
+  const platformIsOperational = platformHealth?.status === 'ok';
+  const recentOrganizationActivity = organizations.filter((organization) => {
+    const activityDate = new Date(organization.updated_at || organization.created_at);
+    return Number.isFinite(activityDate.getTime()) && Date.now() - activityDate.getTime() <= 24 * 60 * 60 * 1000;
+  }).length;
+
+  const formatRelativeActivity = (organization) => {
+    const activityDate = new Date(organization.last_activity_at || organization.updated_at || organization.created_at);
+    if (!Number.isFinite(activityDate.getTime())) return 'Sin actividad reciente';
+    const minutes = Math.max(0, Math.floor((Date.now() - activityDate.getTime()) / 60000));
+    if (minutes < 1) return 'Última actividad ahora';
+    if (minutes < 60) return `Última actividad hace ${minutes} min`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `Última actividad hace ${hours} h`;
+    const days = Math.floor(hours / 24);
+    return `Última actividad hace ${days} d`;
+  };
 
   return (
     <div className="flex h-screen bg-background relative page-transition-enter overflow-hidden">
       <Sidebar />
-      <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto relative z-10 custom-scrollbar flex flex-col">
+      <main className="relative z-10 flex min-w-0 flex-1 flex-col overflow-y-auto p-4 custom-scrollbar md:p-7 lg:p-8">
         <PageHeader
-          title="Panel SaaS"
-          subtitle="Gestión global de la plataforma, organizaciones y facturación."
+          title="Centro de control"
+          subtitle="Visión operativa de Identifikte y sus organizaciones."
+          className="!mb-4 !border-b-0 !pb-0"
           actions={
             <Button 
               variant="primary" 
               leftIcon={<Plus size={16} />}
               onClick={() => setIsCreateOrgOpen(true)}
-              className="px-6 shadow-brand-glow"
+              className="min-h-11 px-6 shadow-brand-glow"
             >
               Nueva organización
             </Button>
@@ -207,96 +312,108 @@ export default function SaaSSuperAdminPage() {
         {loading && organizations.length === 0 ? (
           <PageLoader text="Cargando métricas y organizaciones..." />
         ) : (
-          <div className="space-y-8 max-w-[1600px] w-full mx-auto 2xl:mx-0">
+          <div className="mx-auto w-full max-w-[1500px] space-y-4 2xl:mx-0">
             
             {/* KPI Metrics */}
             {metrics && (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="bg-surface border border-border rounded-xl p-5 flex items-center gap-4 shadow-sm hover:border-border-default transition-colors">
-                  <div className="w-12 h-12 rounded-full bg-semantic-success/10 text-success flex items-center justify-center shrink-0">
-                    <DollarSign size={24} />
-                  </div>
-                  <div>
-                    <p className="text-xs text-text-muted font-bold uppercase tracking-wider">MRR Actual</p>
-                    <p className="text-3xl font-black text-text-primary">{formatMoney(metrics.mrr)}</p>
-                  </div>
-                </div>
-                
-                <div className="bg-surface border border-border rounded-xl p-5 flex items-center gap-4 shadow-sm hover:border-border-default transition-colors">
-                  <div className="w-12 h-12 rounded-full bg-brand-primary/10 text-brand-primary flex items-center justify-center shrink-0">
-                    <Activity size={24} />
-                  </div>
-                  <div>
-                    <p className="text-xs text-text-muted font-bold uppercase tracking-wider">Suscripciones Activas</p>
-                    <p className="text-3xl font-black text-text-primary">{metrics.active_subscriptions}</p>
-                  </div>
-                </div>
-
-                <div className="bg-surface border border-border rounded-xl p-5 flex items-center gap-4 shadow-sm hover:border-border-default transition-colors">
-                  <div className="w-12 h-12 rounded-full bg-surface-elevated border border-border text-text-secondary flex items-center justify-center shrink-0">
-                    <Users size={24} />
-                  </div>
-                  <div>
-                    <p className="text-xs text-text-muted font-bold uppercase tracking-wider">Organizaciones</p>
-                    <p className="text-3xl font-black text-text-primary">{organizations.length}</p>
-                  </div>
-                </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <ControlMetric icon={CircleDollarSign} label="MRR mensual" value={formatMoney(metrics.mrr)} tone="green" />
+                <ControlMetric icon={Building2} label="Organizaciones" value={organizations.length} />
+                <ControlMetric icon={Users} label="Suscripciones activas" value={metrics.active_subscriptions} />
+                <ControlMetric icon={AlertTriangle} label="Incidencias abiertas" value={incidentCount} tone="red" />
               </div>
             )}
 
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+              <section className="rounded-xl border border-border bg-surface px-5 py-4 md:px-6" aria-labelledby="attention-title">
+                <div className="flex items-center justify-between pb-2">
+                  <h2 id="attention-title" className="text-xl font-bold text-text-primary">Atención requerida</h2>
+                  <ChevronRight size={20} className="text-text-secondary" aria-hidden="true" />
+                </div>
+                <AttentionRow
+                  icon={CreditCard}
+                  title="Pagos y facturación"
+                  detail={overduePayments > 0 ? `${overduePayments} ${overduePayments === 1 ? 'pago vencido' : 'pagos vencidos'}` : '0 pagos vencidos · Todo al día'}
+                  tone="amber"
+                  onClick={() => navigate('/superadmin/reports')}
+                />
+                <AttentionRow
+                  icon={Bell}
+                  title="Notificaciones fallidas"
+                  detail={`${failedNotifications} correos con error en las últimas 24 horas`}
+                  tone="red"
+                  onClick={() => navigate('/superadmin/audit')}
+                />
+                <AttentionRow
+                  icon={Activity}
+                  title="Actividad reciente en organizaciones"
+                  detail={`${recentOrganizationActivity} ${recentOrganizationActivity === 1 ? 'actividad' : 'actividades'} en las últimas 24 horas`}
+                  tone="blue"
+                  onClick={() => navigate('/superadmin/audit')}
+                />
+              </section>
+
+              <section className="rounded-xl border border-border bg-surface px-5 py-4 md:px-6" aria-labelledby="health-title">
+                <div className="flex items-center justify-between border-b border-border-subtle pb-3">
+                  <h2 id="health-title" className="text-xl font-bold text-text-primary">Salud de la plataforma</h2>
+                  <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium ${platformIsOperational ? 'bg-brand-primary/10 text-brand-primary' : 'bg-warning/10 text-warning'}`}>
+                    <span className={`h-2.5 w-2.5 rounded-full ${platformIsOperational ? 'bg-brand-primary shadow-[0_0_10px_rgba(0,232,135,0.5)]' : 'bg-warning'}`} />
+                    {platformIsOperational ? 'Operativa' : 'Con incidencias'}
+                  </span>
+                </div>
+                <HealthRow icon={Server} label="Plataforma" detail={platformIsOperational ? 'Todos los servicios operativos' : 'Hay servicios que requieren revisión'} isOperational={platformIsOperational} />
+                <HealthRow icon={Code2} label="API" detail={platformIsOperational ? 'Tiempo de respuesta normal' : 'Disponibilidad degradada'} isOperational={platformIsOperational} />
+                <HealthRow icon={Mail} label="Correos" detail="Envío de notificaciones funcionando" isOperational={platformIsOperational} />
+                <HealthRow icon={CreditCard} label="Pagos" detail="Procesamiento de pagos operativo" isOperational={platformIsOperational} />
+              </section>
+            </div>
+
             {/* Organizations Section */}
-            <section className="flex flex-col">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
-                <h2 className="text-lg font-bold text-text-primary flex items-center gap-2">
-                  <Users size={18} className="text-text-muted" />
-                  Organizaciones
-                </h2>
+            <section id="organizations" className="flex scroll-mt-4 flex-col rounded-xl border border-border bg-surface p-4 md:p-5">
+              <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <h2 className="text-xl font-bold text-text-primary">Organizaciones</h2>
                 
                 {/* Tools Bar */}
                 {organizations.length > 0 && (
-                  <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
-                    <div className="relative w-full sm:w-64">
+                  <div className="flex w-full flex-col items-stretch gap-2 sm:flex-row lg:w-auto">
+                    <div className="relative w-full sm:w-72">
                       <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
                       <input
                         type="text"
-                        placeholder="Buscar por nombre..."
+                        placeholder="Buscar organizaciones..."
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
-                        className="w-full pl-9 pr-4 py-2 bg-surface border border-border rounded-lg text-sm focus:outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary text-text-primary"
+                        className="min-h-11 w-full rounded-lg border border-border bg-background py-2 pl-9 pr-4 text-sm text-text-primary focus:border-brand-primary focus:outline-none focus:ring-1 focus:ring-brand-primary"
                       />
                     </div>
-                    
-                    <select 
-                      value={planFilter}
-                      onChange={e => setPlanFilter(e.target.value)}
-                      className="w-full sm:w-auto px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand-primary"
-                    >
-                      <option value="all">Todos los planes</option>
-                      <option value="none">Sin plan activo</option>
-                      {plans.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                    </select>
-                    
-                    <select 
-                      value={statusFilter}
-                      onChange={e => setStatusFilter(e.target.value)}
-                      className="w-full sm:w-auto px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand-primary"
-                    >
-                      <option value="all">Todos los estados</option>
-                      <option value="active">Activas</option>
-                      <option value="suspended">Suspendidas</option>
-                    </select>
-                    
-                    {hasActiveFilters && (
-                      <Button variant="ghost" size="sm" onClick={() => { setSearch(''); setPlanFilter('all'); setStatusFilter('all'); }} className="text-text-muted w-full sm:w-auto">
-                        Limpiar
-                      </Button>
-                    )}
+                    <div className="grid grid-cols-2 gap-2 sm:flex" role="group" aria-label="Filtrar organizaciones por estado">
+                      {[
+                        ['all', 'Todas'],
+                        ['active', 'Activas'],
+                        ['suspended', 'Suspendidas'],
+                        ['canceled', 'Canceladas'],
+                      ].map(([value, label]) => (
+                        <button
+                          key={value}
+                          type="button"
+                          onClick={() => setStatusFilter(value)}
+                          aria-pressed={statusFilter === value}
+                          className={`min-h-11 rounded-lg border px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/60 ${
+                            statusFilter === value
+                              ? 'border-brand-primary bg-brand-primary/10 text-brand-primary'
+                              : 'border-border bg-background text-text-secondary hover:border-border-default hover:text-text-primary'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>
 
               {/* Table */}
-              <div className="bg-surface border border-border rounded-xl overflow-hidden flex flex-col">
+              <div className="flex flex-col overflow-hidden rounded-lg border border-border bg-background">
                 {organizations.length === 0 ? (
                   <div className="py-16">
                     <EmptyState 
@@ -317,14 +434,14 @@ export default function SaaSSuperAdminPage() {
                 ) : (
                   <div className="overflow-x-auto max-h-[600px] custom-scrollbar">
                     <table className="w-full text-sm text-left">
-                      <thead className="text-xs text-text-muted uppercase tracking-wider bg-surface-elevated border-b border-border sticky top-0 z-10">
+                      <thead className="sticky top-0 z-10 border-b border-border bg-surface-elevated text-sm text-text-secondary">
                         <tr>
-                          <th className="px-6 py-4 font-semibold">Organización</th>
-                          <th className="px-6 py-4 font-semibold">Estado</th>
-                          <th className="px-6 py-4 font-semibold">Plan</th>
-                          <th className="px-6 py-4 font-semibold">Límites del Plan</th>
-                          <th className="px-6 py-4 font-semibold">Creación</th>
-                          <th className="px-6 py-4 font-semibold text-right">Acciones</th>
+                          <th className="px-5 py-3.5 font-medium">Organización</th>
+                          <th className="px-5 py-3.5 font-medium">Plan</th>
+                          <th className="px-5 py-3.5 font-medium">Estado de salud</th>
+                          <th className="px-5 py-3.5 font-medium">Actividad</th>
+                          <th className="px-5 py-3.5 font-medium">Estado de pago</th>
+                          <th className="px-5 py-3.5 text-right font-medium">Acciones</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border-subtle bg-background">
@@ -334,46 +451,42 @@ export default function SaaSSuperAdminPage() {
                           
                           return (
                             <tr key={org.id} className="hover:bg-surface-overlay transition-colors group">
-                              <td className="px-6 py-4">
+                              <td className="px-5 py-3">
                                 <div className="flex items-center gap-3">
-                                  <div className="w-10 h-10 rounded-full bg-surface-elevated border border-border flex items-center justify-center text-text-muted font-bold uppercase shrink-0">
-                                    {org.name ? org.name.charAt(0) : '?'}
+                                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border bg-surface-elevated font-semibold uppercase text-text-secondary">
+                                    {org.name ? org.name.slice(0, 2) : '?'}
                                   </div>
                                   <div>
-                                    <span className="font-semibold text-text-primary text-base block">{org.name}</span>
+                                    <span className="block font-semibold text-text-primary">{org.name}</span>
                                     {org.custom_domain && <span className="text-xs text-text-secondary block mt-0.5">{org.custom_domain}</span>}
                                   </div>
                                 </div>
                               </td>
-                              <td className="px-6 py-4">
-                                <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-medium border ${
-                                  isActive ? 'bg-semantic-success/10 text-success border-success/20' : 'bg-danger/10 text-danger border-danger/20'
-                                }`}>
-                                  {isActive ? 'Activo' : 'Suspendido'}
-                                </span>
-                              </td>
-                              <td className="px-6 py-4">
+                              <td className="px-5 py-3">
                                 {plan ? (
-                                  <span className="inline-flex px-2.5 py-1 rounded-md text-xs font-semibold bg-surface border border-border text-text-primary shadow-sm">
+                                  <span className="inline-flex rounded-full border border-blue-400/15 bg-blue-400/10 px-3 py-1 text-xs font-medium text-blue-300">
                                     {plan.name}
                                   </span>
                                 ) : (
                                   <span className="text-xs text-text-muted">Sin plan asignado</span>
                                 )}
                               </td>
-                              <td className="px-6 py-4">
-                                {plan ? (
-                                  <div className="flex flex-col gap-0.5 text-[11px] text-text-secondary">
-                                    <span>Eventos: <strong className="text-text-primary">{formatLimit(plan.limits?.events)}</strong></span>
-                                    <span>Staff: <strong className="text-text-primary">{formatLimit(plan.limits?.staff)}</strong></span>
-                                    <span>Emails: <strong className="text-text-primary">{formatLimit(plan.limits?.emails)}</strong></span>
-                                  </div>
-                                ) : <span className="text-text-muted">-</span>}
+                              <td className="px-5 py-3">
+                                <span className={`inline-flex items-center gap-2 text-sm font-medium ${isActive ? 'text-brand-primary' : 'text-danger'}`}>
+                                  <span className={`h-2.5 w-2.5 rounded-full ${isActive ? 'bg-brand-primary' : 'bg-danger'}`} />
+                                  {isActive ? 'Activa' : 'Suspendida'}
+                                </span>
                               </td>
-                              <td className="px-6 py-4 text-text-secondary">
-                                {new Date(org.created_at).toLocaleDateString('es-AR', { year: 'numeric', month: 'short', day: 'numeric' })}
+                              <td className="whitespace-nowrap px-5 py-3 text-sm text-text-secondary">
+                                {formatRelativeActivity(org)}
                               </td>
-                              <td className="px-6 py-4 text-right">
+                              <td className="px-5 py-3">
+                                <span className={`inline-flex items-center gap-2 text-sm font-medium ${org.payment_status === 'overdue' ? 'text-warning' : 'text-brand-primary'}`}>
+                                  <span className={`h-2.5 w-2.5 rounded-full ${org.payment_status === 'overdue' ? 'bg-warning' : 'bg-brand-primary'}`} />
+                                  {org.payment_status === 'overdue' ? 'Pago pendiente' : 'Al día'}
+                                </span>
+                              </td>
+                              <td className="px-5 py-3 text-right">
                                 <DropdownMenu
                                   trigger={
                                     <Button variant="ghost" size="sm" className="px-2">
@@ -408,26 +521,18 @@ export default function SaaSSuperAdminPage() {
                     </table>
                   </div>
                 )}
-                {filteredOrgs.length > 0 && (
-                  <div className="p-4 border-t border-border bg-surface-elevated/50 text-xs text-text-muted text-center">
-                    Mostrando {filteredOrgs.length} organización(es)
-                  </div>
-                )}
               </div>
             </section>
 
             {/* Plans Section */}
-            <section className="pt-8 border-t border-border">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+            <section className="rounded-xl border border-border bg-surface p-4 md:p-5">
+              <div className="mb-3 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                 <div>
-                  <h2 className="text-lg font-bold text-text-primary flex items-center gap-2">
-                    <ShieldCheck size={18} className="text-brand-primary" />
-                    Catálogo de Planes
-                  </h2>
-                  <p className="text-sm text-text-secondary mt-1">Define los niveles de servicio y límites para los tenants.</p>
+                  <h2 className="text-xl font-bold text-text-primary">Planes</h2>
+                  <p className="mt-1 text-sm text-text-secondary">Resumen de organizaciones por plan.</p>
                 </div>
                 <Button size="sm" variant="secondary" leftIcon={<Plus size={16} />} onClick={() => setIsCreatePlanOpen(true)}>
-                  Crear Plan
+                  Crear plan
                 </Button>
               </div>
 
@@ -436,77 +541,28 @@ export default function SaaSSuperAdminPage() {
                   No existen planes creados.
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                  {sortedPlans.map(plan => {
-                    const isFree = plan.plan_code === 'standard';
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                  {planCounts.map((plan) => {
+                    const isPro = plan.plan_code === 'pro' || plan.name?.toLowerCase().includes('pro');
                     const isEnterprise = plan.plan_code === 'enterprise' || plan.billing_mode === 'custom';
-                    
+                    const tone = isEnterprise ? 'purple' : isPro ? 'green' : 'neutral';
                     return (
-                      <div 
-                        key={plan.id} 
-                        className={`rounded-xl p-5 flex flex-col transition-all shadow-sm ${
-                          isEnterprise 
-                            ? 'bg-[#202827] border-2 border-brand-primary relative' 
-                            : 'bg-surface border border-border hover:border-border-default'
-                        }`}
+                      <div
+                        key={plan.id}
+                        className="flex min-h-[82px] items-center gap-4 rounded-xl border border-border bg-background px-4"
                       >
-                        <div className="flex justify-between items-start mb-4">
-                          <div>
-                            <h3 className={`font-bold ${isEnterprise ? 'text-lg text-brand-primary' : 'text-base text-text-primary'}`}>
-                              {plan.name}
-                            </h3>
-                            {isEnterprise && (
-                              <span className="text-xs text-brand-primary/80 font-medium block mt-1">
-                                Para grandes organizaciones
-                              </span>
-                            )}
-                          </div>
-                          <span className={`inline-flex px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider border ${
-                            isEnterprise 
-                              ? 'bg-brand-primary/10 text-brand-primary border-brand-primary/20'
-                              : 'bg-surface-elevated text-text-secondary border-border'
-                          }`}>
-                            Activo
-                          </span>
-                        </div>
-                        
-                        <div className="mb-6 mt-auto">
-                          <div className="flex items-end gap-1">
-                            <span className="text-2xl font-black text-brand-primary">
-                              {planMonthlyLabel(plan)}
+                        <span className={`flex h-13 w-13 shrink-0 items-center justify-center rounded-xl border ${iconToneClasses[tone]}`}>
+                          <Users size={24} strokeWidth={1.8} aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block font-semibold text-text-primary">{plan.name}</span>
+                          <span className="mt-1 flex items-baseline gap-2">
+                            <strong className="text-2xl leading-none text-text-primary">{plan.organizationCount}</strong>
+                            <span className="text-sm text-text-secondary">
+                              {plan.organizationCount === 1 ? 'organización' : 'organizaciones'}
                             </span>
-                            {!isFree && !isEnterprise && plan.monthly_price !== null && plan.monthly_price !== undefined && <span className="text-sm text-text-muted font-medium mb-1">/mes</span>}
-                          </div>
-                        </div>
-
-                        <div className="space-y-3 pt-4 border-t border-border-subtle">
-                          <div className="flex items-center gap-2 text-sm text-text-secondary">
-                            <Calendar size={14} className={isEnterprise ? 'text-brand-primary' : 'text-text-muted'} />
-                            <span className="flex-1">Eventos:</span>
-                            <strong className="text-text-primary">{isEnterprise ? 'A medida' : formatLimit(plan.limits?.events)}</strong>
-                          </div>
-                          <div className="flex items-center gap-2 text-sm text-text-secondary">
-                            <Users size={14} className={isEnterprise ? 'text-brand-primary' : 'text-text-muted'} />
-                            <span className="flex-1">Staff por evento:</span>
-                            <strong className="text-text-primary">{isEnterprise ? 'A medida' : formatLimit(plan.limits?.staff)}</strong>
-                          </div>
-                          <div className="flex items-center gap-2 text-sm text-text-secondary">
-                            <Mail size={14} className={isEnterprise ? 'text-brand-primary' : 'text-text-muted'} />
-                            <span className="flex-1">Emails por mes:</span>
-                            <strong className="text-text-primary">{isEnterprise ? 'A medida' : formatLimit(plan.limits?.emails)}</strong>
-                          </div>
-                          <div className="flex items-center gap-2 text-sm text-text-secondary">
-                            <Percent size={14} className={isEnterprise ? 'text-brand-primary' : 'text-text-muted'} />
-                            <span className="flex-1">Comisión:</span>
-                            <strong className="text-text-primary">{isEnterprise ? 'A medida' : `${plan.limits?.marketplace_fee_percent ?? 8}%`}</strong>
-                          </div>
-                          <div className="flex items-center gap-2 text-sm text-text-secondary">
-                            <Activity size={14} className={isEnterprise ? 'text-brand-primary' : 'text-text-muted'} />
-                            <span className="flex-1">Eventos gratuitos:</span>
-                            <strong className="text-text-primary">{isEnterprise ? 'A medida' : (plan.limits?.allows_free_events ? 'Sí' : 'No')}</strong>
-                          </div>
-                        </div>
-                        
+                          </span>
+                        </span>
                       </div>
                     );
                   })}

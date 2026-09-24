@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { FRONTEND_URL } = require('../config/appConfig');
 const { queueAdminWelcomeEmail } = require('../services/adminWelcomeEmail');
+const { queuePasswordResetEmail } = require('../services/passwordResetEmail');
 const { resolveOrganizationBillingContext, resolveEventBillingContext } = require('../services/billing/planResolutionService');
 const { hasFeature, createFeatureUnavailableError } = require('../services/billing/featureEntitlementService');
 const { paidRegistration, grossTicketValue } = require('../services/metricsDefinitions');
@@ -26,22 +27,47 @@ const getSuperadminAdmins = async (req, res, next) => {
   try {
     const page = parseInt(req.query.page ?? '1', 10) || 1;
     const limit = parseInt(req.query.limit ?? '20', 10) || 20;
-    const { search, status } = req.query;
+    const { search, status, organizationId, role, securityRisk } = req.query;
     const offset = (page - 1) * limit;
 
     const conditions = [`u.role IN ('admin', 'owner')`];
     const params = [];
     let idx = 1;
 
-    if (status) {
+    if (organizationId) {
+      conditions.push(`u.organization_id = $${idx++}`);
+      params.push(organizationId);
+    }
+
+    if (role) {
+      conditions.push(`u.role = $${idx++}`);
+      params.push(role);
+    }
+
+    if (status === 'pending') {
+      conditions.push('u.email_verified_at IS NULL');
+    } else if (status) {
       conditions.push(`u.status = $${idx++}`);
       params.push(status);
+    }
+
+    if (securityRisk === 'pending_invitation') {
+      conditions.push('u.email_verified_at IS NULL');
+    } else if (securityRisk === 'no_2fa') {
+      conditions.push('u.mfa_enabled = false');
+    } else if (securityRisk === 'inactive_30') {
+      conditions.push(`GREATEST(
+        COALESCE(u.last_login, u.created_at),
+        COALESCE((SELECT MAX(COALESCE(s.last_used_at, s.created_at)) FROM auth_refresh_sessions s WHERE s.user_id = u.id), u.created_at),
+        COALESCE((SELECT MAX(a.timestamp) FROM audit_logs a WHERE a.user_id = u.id), u.created_at)
+      ) < NOW() - INTERVAL '30 days'`);
     }
 
     if (search) {
       conditions.push(`(
         u.full_name ILIKE $${idx}
         OR u.email ILIKE $${idx}
+        OR COALESCE(o.name, '') ILIKE $${idx}
       )`);
       params.push(`%${search}%`);
       idx++;
@@ -52,6 +78,23 @@ const getSuperadminAdmins = async (req, res, next) => {
     const countResult = await db.query(
       `SELECT COUNT(*)
        FROM users u
+       LEFT JOIN organizations o ON o.id = u.organization_id
+       ${where}`,
+      params
+    );
+
+    const summaryResult = await db.query(
+      `SELECT
+         COUNT(*) FILTER (WHERE u.status = 'active')::int AS active,
+         COUNT(*) FILTER (WHERE u.email_verified_at IS NULL)::int AS pending,
+         COUNT(*) FILTER (WHERE u.mfa_enabled = false)::int AS no_2fa,
+         COUNT(*) FILTER (WHERE GREATEST(
+           COALESCE(u.last_login, u.created_at),
+           COALESCE((SELECT MAX(COALESCE(s.last_used_at, s.created_at)) FROM auth_refresh_sessions s WHERE s.user_id = u.id), u.created_at),
+           COALESCE((SELECT MAX(a.timestamp) FROM audit_logs a WHERE a.user_id = u.id), u.created_at)
+         ) < NOW() - INTERVAL '30 days')::int AS inactive_30
+       FROM users u
+       LEFT JOIN organizations o ON o.id = u.organization_id
        ${where}`,
       params
     );
@@ -63,8 +106,41 @@ const getSuperadminAdmins = async (req, res, next) => {
          u.email,
          u.role,
          u.status,
-         u.created_at
+         u.mfa_enabled,
+         u.email_verified_at,
+         u.last_login,
+         u.created_at,
+         o.id AS organization_id,
+         o.name AS organization_name,
+         p.name AS plan_name,
+         GREATEST(
+           COALESCE(u.last_login, u.created_at),
+           COALESCE(session_info.last_activity_at, u.created_at),
+           COALESCE(activity.last_activity_at, u.created_at)
+         ) AS last_activity_at,
+         COALESCE(session_info.active_sessions, 0)::int AS active_sessions,
+         COALESCE(linked_events.total, 0)::int AS linked_events,
+         invitation.expires_at AS invitation_expires_at
        FROM users u
+       LEFT JOIN organizations o ON o.id = u.organization_id
+       LEFT JOIN plans p ON p.id = o.active_plan_id
+       LEFT JOIN LATERAL (
+         SELECT MAX(COALESCE(s.last_used_at, s.created_at)) AS last_activity_at,
+                COUNT(*) FILTER (WHERE s.revoked_at IS NULL AND s.expires_at > NOW()) AS active_sessions
+         FROM auth_refresh_sessions s WHERE s.user_id = u.id
+       ) session_info ON true
+       LEFT JOIN LATERAL (
+         SELECT MAX(a.timestamp) AS last_activity_at FROM audit_logs a WHERE a.user_id = u.id
+       ) activity ON true
+       LEFT JOIN LATERAL (
+         SELECT COUNT(*) AS total FROM events e
+         WHERE e.organization_id = u.organization_id AND e.deleted_at IS NULL
+       ) linked_events ON true
+       LEFT JOIN LATERAL (
+         SELECT prt.expires_at FROM password_reset_tokens prt
+         WHERE prt.user_id = u.id AND prt.used_at IS NULL
+         ORDER BY prt.requested_at DESC LIMIT 1
+       ) invitation ON true
        ${where}
        ORDER BY u.full_name ASC, u.email ASC
        LIMIT $${idx++} OFFSET $${idx++}`,
@@ -82,8 +158,26 @@ const getSuperadminAdmins = async (req, res, next) => {
           email: admin.email,
           role: admin.role,
           status: admin.status,
+          mfaEnabled: admin.mfa_enabled,
+          invitationStatus: admin.email_verified_at
+            ? 'accepted'
+            : (admin.invitation_expires_at && new Date(admin.invitation_expires_at) > new Date() ? 'pending' : 'expired'),
+          lastActivityAt: admin.last_activity_at,
+          activeSessions: admin.active_sessions,
+          linkedEvents: admin.linked_events,
+          organization: admin.organization_id ? {
+            id: admin.organization_id,
+            name: admin.organization_name,
+            plan: admin.plan_name,
+          } : null,
           createdAt: admin.created_at,
         })),
+        summary: {
+          active: summaryResult.rows[0].active,
+          pending: summaryResult.rows[0].pending,
+          no2fa: summaryResult.rows[0].no_2fa,
+          inactive30: summaryResult.rows[0].inactive_30,
+        },
         pagination: {
           page,
           limit,
@@ -97,10 +191,217 @@ const getSuperadminAdmins = async (req, res, next) => {
   }
 };
 
+// GET /api/superadmin/admins/:id/account
+const getAdminAccount = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const accountResult = await db.query(
+      `SELECT u.id, u.full_name, u.email, u.role, u.status, u.mfa_enabled,
+              u.email_verified_at, u.last_login, u.created_at,
+              o.id AS organization_id, o.name AS organization_name, p.name AS plan_name
+       FROM users u
+       LEFT JOIN organizations o ON o.id = u.organization_id
+       LEFT JOIN plans p ON p.id = o.active_plan_id
+       WHERE u.id = $1 AND u.role IN ('admin', 'owner')`,
+      [id]
+    );
+    if (!accountResult.rows.length) {
+      throw new AppError('Administrador no encontrado', 404, 'ADMIN_NOT_FOUND');
+    }
+
+    const [sessionsResult, eventsResult, activityResult] = await Promise.all([
+      db.query(
+        `SELECT id, created_at, last_used_at, expires_at, revoked_at, revoked_reason,
+                COALESCE(last_ip, created_ip)::text AS ip,
+                COALESCE(last_user_agent, created_user_agent) AS user_agent
+         FROM auth_refresh_sessions
+         WHERE user_id = $1
+         ORDER BY COALESCE(last_used_at, created_at) DESC
+         LIMIT 12`,
+        [id]
+      ),
+      db.query(
+        `SELECT e.id, e.name, e.status, e.start_date, e.end_date,
+                (e.admin_id = $1) AS is_responsible
+         FROM events e
+         WHERE e.organization_id = $2 AND e.deleted_at IS NULL
+         ORDER BY e.start_date DESC
+         LIMIT 20`,
+        [id, accountResult.rows[0].organization_id]
+      ),
+      db.query(
+        `SELECT a.id, a.action, a.entity, a.entity_id, a.event_id, a.details,
+                a.ip::text AS ip, a.timestamp
+         FROM audit_logs a
+         WHERE a.user_id = $1 OR a.entity_id = $1
+         ORDER BY a.timestamp DESC
+         LIMIT 30`,
+        [id]
+      ),
+    ]);
+
+    const account = accountResult.rows[0];
+    res.json({
+      success: true,
+      data: {
+        account: {
+          id: account.id,
+          name: account.full_name,
+          email: account.email,
+          role: account.role,
+          status: account.status,
+          mfaEnabled: account.mfa_enabled,
+          invitationStatus: account.email_verified_at ? 'accepted' : 'pending',
+          lastActivityAt: account.last_login,
+          createdAt: account.created_at,
+          organization: account.organization_id ? {
+            id: account.organization_id,
+            name: account.organization_name,
+            plan: account.plan_name,
+          } : null,
+        },
+        permissions: account.role === 'owner'
+          ? ['Administración total de la organización', 'Gestión de administradores', 'Eventos, cobros y reportes', 'Configuración y seguridad']
+          : ['Gestión operativa de eventos', 'Inscripciones y acreditación', 'Reportes de la organización', 'Configuración asignada'],
+        sessions: sessionsResult.rows.map((session) => ({
+          id: session.id,
+          createdAt: session.created_at,
+          lastUsedAt: session.last_used_at,
+          expiresAt: session.expires_at,
+          revokedAt: session.revoked_at,
+          revokedReason: session.revoked_reason,
+          ip: session.ip,
+          userAgent: session.user_agent,
+          active: !session.revoked_at && new Date(session.expires_at) > new Date(),
+        })),
+        events: eventsResult.rows.map((event) => ({
+          id: event.id,
+          name: event.name,
+          status: event.status,
+          startDate: event.start_date,
+          endDate: event.end_date,
+          isResponsible: event.is_responsible,
+        })),
+        activity: activityResult.rows.map((item) => ({
+          id: item.id,
+          action: item.action,
+          entity: item.entity,
+          entityId: item.entity_id,
+          eventId: item.event_id,
+          details: item.details,
+          ip: item.ip,
+          timestamp: item.timestamp,
+        })),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// POST /api/superadmin/admins/:id/actions
+const runAdminAccountAction = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { action } = req.body;
+    let emailJob = null;
+
+    const result = await db.withTransaction(async (client) => {
+      const targetResult = await client.query(
+        `SELECT id, full_name, email, role, status, organization_id
+         FROM users WHERE id = $1 AND role IN ('admin', 'owner') FOR UPDATE`,
+        [id]
+      );
+      if (!targetResult.rows.length) {
+        throw new AppError('Administrador no encontrado', 404, 'ADMIN_NOT_FOUND');
+      }
+      const target = targetResult.rows[0];
+
+      if (action === 'resend_invitation') {
+        const token = crypto.randomBytes(32).toString('base64url');
+        const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+        await client.query('DELETE FROM password_reset_tokens WHERE user_id = $1 AND used_at IS NULL', [id]);
+        await client.query(
+          `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at, organization_id)
+           VALUES ($1, $2, NOW() + INTERVAL '7 days', $3)`,
+          [id, tokenHash, target.organization_id]
+        );
+        emailJob = { type: 'welcome', user: target, token };
+      } else if (action === 'force_password_change') {
+        const token = crypto.randomBytes(32).toString('base64url');
+        const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+        const lockedPassword = await bcrypt.hash(crypto.randomBytes(48).toString('base64url'), BCRYPT_ROUNDS);
+        await client.query(
+          `UPDATE users SET password_hash = $1, token_version = token_version + 1, updated_at = NOW() WHERE id = $2`,
+          [lockedPassword, id]
+        );
+        await client.query(
+          `UPDATE auth_refresh_sessions SET revoked_at = NOW(), revoked_reason = 'manual_revocation'
+           WHERE user_id = $1 AND revoked_at IS NULL`,
+          [id]
+        );
+        await client.query('DELETE FROM password_reset_tokens WHERE user_id = $1 AND used_at IS NULL', [id]);
+        await client.query(
+          `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at, organization_id)
+           VALUES ($1, $2, NOW() + INTERVAL '30 minutes', $3)`,
+          [id, tokenHash, target.organization_id]
+        );
+        emailJob = { type: 'password', user: target, token };
+      } else if (action === 'suspend') {
+        await client.query(
+          `UPDATE users SET status = 'suspended', token_version = token_version + 1, updated_at = NOW() WHERE id = $1`,
+          [id]
+        );
+        await client.query(
+          `UPDATE auth_refresh_sessions SET revoked_at = NOW(), revoked_reason = 'manual_revocation'
+           WHERE user_id = $1 AND revoked_at IS NULL`,
+          [id]
+        );
+      } else if (action === 'reactivate') {
+        await client.query(`UPDATE users SET status = 'active', updated_at = NOW() WHERE id = $1`, [id]);
+      } else if (action === 'revoke_sessions') {
+        await client.query(`UPDATE users SET token_version = token_version + 1, updated_at = NOW() WHERE id = $1`, [id]);
+        await client.query(
+          `UPDATE auth_refresh_sessions SET revoked_at = NOW(), revoked_reason = 'manual_revocation'
+           WHERE user_id = $1 AND revoked_at IS NULL`,
+          [id]
+        );
+      }
+
+      return { target, action };
+    });
+
+    if (emailJob?.type === 'welcome') {
+      await queueAdminWelcomeEmail(
+        { user: emailJob.user, token: emailJob.token },
+        { correlationId: req.correlationId }
+      );
+    } else if (emailJob?.type === 'password') {
+      await queuePasswordResetEmail(
+        { user: emailJob.user, token: emailJob.token },
+        { correlationId: req.correlationId }
+      );
+    }
+
+    req.auditEntityId = id;
+    req.auditDetails = { account_action: action, target_email: result.target.email };
+    const messages = {
+      resend_invitation: 'Invitación reenviada',
+      force_password_change: 'Cambio de contraseña solicitado y sesiones revocadas',
+      suspend: 'Cuenta suspendida y sesiones revocadas',
+      reactivate: 'Cuenta reactivada',
+      revoke_sessions: 'Sesiones revocadas',
+    };
+    res.json({ success: true, message: messages[action] });
+  } catch (err) {
+    next(err);
+  }
+};
+
 // GET /api/superadmin/events
 const getAllEvents = async (req, res, next) => {
   try {
-    const { page = 1, limit = 50, search, status } = req.query;
+    const { page = 1, limit = 50, search, status, organizationId, dateFrom, dateTo } = req.query;
     const offset = (page - 1) * limit;
 
     const conditions = ['e.deleted_at IS NULL'];
@@ -112,8 +413,26 @@ const getAllEvents = async (req, res, next) => {
       params.push(status);
     }
     if (search) {
-      conditions.push(`e.name ILIKE $${idx++}`);
+      conditions.push(`(
+        e.name ILIKE $${idx}
+        OR COALESCE(o.name, '') ILIKE $${idx}
+        OR COALESCE(u.full_name, '') ILIKE $${idx}
+        OR COALESCE(u.email, '') ILIKE $${idx}
+      )`);
       params.push(`%${search}%`);
+      idx++;
+    }
+    if (organizationId) {
+      conditions.push(`e.organization_id = $${idx++}`);
+      params.push(organizationId);
+    }
+    if (dateFrom) {
+      conditions.push(`e.start_date >= $${idx++}::date`);
+      params.push(dateFrom);
+    }
+    if (dateTo) {
+      conditions.push(`e.start_date < ($${idx++}::date + INTERVAL '1 day')`);
+      params.push(dateTo);
     }
 
     if (['admin', 'owner'].includes(req.user.role)) {
@@ -124,14 +443,49 @@ const getAllEvents = async (req, res, next) => {
     const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
 
     const countResult = await db.query(
-      `SELECT COUNT(*) FROM events e ${where}`,
+      `SELECT COUNT(DISTINCT e.id)
+       FROM events e
+       JOIN users u ON e.admin_id = u.id
+       LEFT JOIN organizations o ON e.organization_id = o.id
+       ${where}`,
+      params
+    );
+
+    const summaryResult = await db.query(
+      `WITH filtered_events AS (
+         SELECT e.id, e.status, e.start_date
+         FROM events e
+         JOIN users u ON e.admin_id = u.id
+         LEFT JOIN organizations o ON e.organization_id = o.id
+         ${where}
+       ), registration_totals AS (
+         SELECT r.event_id,
+           COUNT(r.id)::int AS total_registrations,
+           COALESCE(SUM(${grossTicketValue()}) FILTER (WHERE ${paidRegistration()}), 0) AS confirmed_revenue
+         FROM registrations r
+         JOIN filtered_events fe ON fe.id = r.event_id
+         GROUP BY r.event_id
+       )
+       SELECT
+         COUNT(*) FILTER (WHERE fe.status = 'active')::int AS active_events,
+         COUNT(*) FILTER (
+           WHERE fe.start_date >= NOW()
+             AND fe.start_date < NOW() + INTERVAL '30 days'
+             AND fe.status IN ('draft', 'active')
+         )::int AS upcoming_30_days,
+         COALESCE(SUM(rt.total_registrations), 0)::bigint AS total_registrations,
+         COALESCE(SUM(rt.confirmed_revenue), 0) AS confirmed_revenue
+       FROM filtered_events fe
+       LEFT JOIN registration_totals rt ON rt.event_id = fe.id`,
       params
     );
 
     const result = await db.query(
       `WITH paginated_events AS (
-         SELECT e.id, e.name, e.slug, e.status, e.start_date, e.end_date, e.location, e.settings, e.registration_form_schema, e.registration_mode, e.created_at, e.admin_id, e.organization_id
+       SELECT e.id, e.name, e.slug, e.status, e.start_date, e.end_date, e.location, e.settings, e.registration_form_schema, e.registration_mode, e.created_at, e.admin_id, e.organization_id
          FROM events e
+         JOIN users u ON e.admin_id = u.id
+         LEFT JOIN organizations o ON e.organization_id = o.id
          ${where}
          ORDER BY e.created_at DESC
          LIMIT $${idx++} OFFSET $${idx++}
@@ -140,13 +494,18 @@ const getAllEvents = async (req, res, next) => {
         pe.id, pe.name, pe.slug, pe.status, pe.start_date, pe.end_date, pe.location, pe.settings, pe.registration_form_schema, pe.registration_mode, pe.created_at,
         u.id AS admin_id, u.full_name AS admin_name, u.email AS admin_email,
         o.id AS organization_id, o.name AS organization_name, o.currency AS organization_currency,
+        p.id AS plan_id, p.name AS plan_name,
         COALESCE(r.total_registrations, 0)::int AS total_registrations,
         COALESCE(r.total_paid, 0)::int AS total_paid,
         COALESCE(r.total_checkin, 0)::int AS total_checkin,
-        COALESCE(r.revenue, 0) AS revenue
+        COALESCE(r.revenue, 0) AS revenue,
+        COALESCE(i.open_incidents, 0)::int AS open_incidents,
+        activity.action AS last_activity_action,
+        activity.timestamp AS last_activity_at
        FROM paginated_events pe
        JOIN users u ON pe.admin_id = u.id
        LEFT JOIN organizations o ON pe.organization_id = o.id
+       LEFT JOIN plans p ON o.active_plan_id = p.id
        LEFT JOIN (
          SELECT event_id,
            COUNT(id) AS total_registrations,
@@ -157,6 +516,19 @@ const getAllEvents = async (req, res, next) => {
          WHERE event_id IN (SELECT id FROM paginated_events)
          GROUP BY event_id
        ) r ON r.event_id = pe.id
+       LEFT JOIN (
+         SELECT event_id, COUNT(*) FILTER (WHERE status IN ('OPEN', 'IN_PROGRESS'))::int AS open_incidents
+         FROM incidents
+         WHERE event_id IN (SELECT id FROM paginated_events)
+         GROUP BY event_id
+       ) i ON i.event_id = pe.id
+       LEFT JOIN LATERAL (
+         SELECT a.action, a.timestamp
+         FROM audit_logs a
+         WHERE a.event_id = pe.id
+         ORDER BY a.timestamp DESC
+         LIMIT 1
+       ) activity ON TRUE
        ORDER BY pe.created_at DESC`,
       [...params, limit, offset]
     );
@@ -177,15 +549,28 @@ const getAllEvents = async (req, res, next) => {
           registrationFormSchema: e.registration_form_schema,
           registrationMode: e.registration_mode || 'custom',
           admin: { id: e.admin_id, name: e.admin_name, email: e.admin_email },
-          organization: { id: e.organization_id, name: e.organization_name, currency: e.organization_currency || 'ARS' },
+          organization: {
+            id: e.organization_id,
+            name: e.organization_name,
+            currency: e.organization_currency || 'ARS',
+            plan: e.plan_id ? { id: e.plan_id, name: e.plan_name } : null,
+          },
           stats: {
             totalRegistrations: parseInt(e.total_registrations),
             totalPaid: parseInt(e.total_paid),
             totalCheckIn: parseInt(e.total_checkin),
             revenue: parseFloat(e.revenue),
+            openIncidents: parseInt(e.open_incidents, 10),
           },
+          activity: e.last_activity_at ? { action: e.last_activity_action, at: e.last_activity_at } : null,
           createdAt: e.created_at,
         })),
+        metrics: {
+          activeEvents: Number(summaryResult.rows[0]?.active_events || 0),
+          upcoming30Days: Number(summaryResult.rows[0]?.upcoming_30_days || 0),
+          totalRegistrations: Number(summaryResult.rows[0]?.total_registrations || 0),
+          confirmedRevenue: Number(summaryResult.rows[0]?.confirmed_revenue || 0),
+        },
         pagination: {
           page,
           limit,
@@ -196,6 +581,38 @@ const getAllEvents = async (req, res, next) => {
     };
 
     res.json(payload);
+  } catch (err) {
+    next(err);
+  }
+};
+
+// POST /api/superadmin/events/:eventId/open-operation
+const openEventOperation = async (req, res, next) => {
+  try {
+    const { eventId } = req.params;
+    const result = await db.query(
+      `SELECT e.id, e.name, e.organization_id, o.name AS organization_name
+       FROM events e
+       LEFT JOIN organizations o ON o.id = e.organization_id
+       WHERE e.id = $1 AND e.deleted_at IS NULL
+       LIMIT 1`,
+      [eventId]
+    );
+
+    if (result.rows.length === 0) {
+      throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
+    }
+
+    const event = result.rows[0];
+    req.auditEntityId = event.id;
+    req.auditDetails = {
+      event_name: event.name,
+      target_organization_id: event.organization_id,
+      target_organization_name: event.organization_name,
+      access_mode: 'support_read_only_entry',
+    };
+
+    res.json({ success: true, data: { eventId: event.id } });
   } catch (err) {
     next(err);
   }
@@ -488,7 +905,7 @@ const getStats = async (req, res, next) => {
 // POST /api/superadmin/admins
 const createAdmin = async (req, res, next) => {
   try {
-    const { fullName, email, password } = req.body;
+    const { fullName, email, password, organizationId, role = 'admin' } = req.body;
     const normalizedEmail = email.toLowerCase();
     const token = crypto.randomBytes(32).toString('base64url');
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
@@ -506,15 +923,15 @@ const createAdmin = async (req, res, next) => {
 
     const result = await db.query(
       `INSERT INTO users (full_name, email, password_hash, role, status, organization_id)
-       VALUES ($1, $2, $3, 'admin', 'active', $4)
+       VALUES ($1, $2, $3, $4, 'active', $5)
        RETURNING id, full_name, email, role, status, created_at`,
-      [fullName.trim(), normalizedEmail, passwordHash, req.user.organizationId]
+      [fullName.trim(), normalizedEmail, passwordHash, role, organizationId]
     );
     
     await db.query(
       `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at, organization_id)
        VALUES ($1, $2, $3, $4)`,
-      [result.rows[0].id, tokenHash, expiresAt, req.user.organizationId]
+      [result.rows[0].id, tokenHash, expiresAt, organizationId]
     );
 
     const newAdmin = result.rows[0];
@@ -954,7 +1371,10 @@ const deleteOrganization = async (req, res, next) => {
 
 module.exports = {
   getSuperadminAdmins,
+  getAdminAccount,
+  runAdminAccountAction,
   getAllEvents,
+  openEventOperation,
   createEvent,
   updateEvent,
   deleteEvent,

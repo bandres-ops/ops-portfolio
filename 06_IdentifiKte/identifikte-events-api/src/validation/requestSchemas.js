@@ -274,11 +274,17 @@ const updateSystemSettingsBodySchema = z
 const eventListQuerySchema = paginationQuerySchema(20, 100).extend({
   status: z.enum(eventStatusFields).optional(),
   search: optionalSearchQuerySchema,
+  organizationId: uuidSchema.optional(),
+  dateFrom: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha desde inválida').optional(),
+  dateTo: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha hasta inválida').optional(),
 });
 
 const superadminAdminsQuerySchema = paginationQuerySchema(20, 100).extend({
   search: optionalSearchQuerySchema,
-  status: z.enum(['active', 'inactive']).optional(),
+  organizationId: uuidSchema.optional(),
+  role: z.enum(['admin', 'owner']).optional(),
+  status: z.enum(['active', 'inactive', 'suspended', 'pending']).optional(),
+  securityRisk: z.enum(['pending_invitation', 'no_2fa', 'inactive_30']).optional(),
 });
 
 const adminIdParamsSchema = z
@@ -292,6 +298,14 @@ const createAdminBodySchema = z
     fullName: z.string().trim().min(2, 'El nombre debe tener al menos 2 caracteres').max(120, 'El nombre es demasiado largo'),
     email: z.string().trim().min(1, 'Email requerido').email('Email inválido'),
     password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres').max(128, 'La contraseña es demasiado larga'),
+    organizationId: uuidSchema,
+    role: z.enum(['admin', 'owner']).optional(),
+  })
+  .strict();
+
+const adminAccountActionBodySchema = z
+  .object({
+    action: z.enum(['resend_invitation', 'force_password_change', 'suspend', 'reactivate', 'revoke_sessions']),
   })
   .strict();
 
@@ -590,6 +604,8 @@ module.exports = {
   getAllEventsValidation: { query: eventListQuerySchema },
   getSuperadminAdminsValidation: { query: superadminAdminsQuerySchema },
   createAdminValidation: { body: createAdminBodySchema },
+  getAdminAccountValidation: { params: adminIdParamsSchema },
+  adminAccountActionValidation: { params: adminIdParamsSchema, body: adminAccountActionBodySchema },
   createOrganizationValidation: { body: createOrganizationBodySchema },
   createOwnerValidation: { body: createOwnerBodySchema },
   updateAdminValidation: { params: adminIdParamsSchema, body: updateAdminBodySchema },

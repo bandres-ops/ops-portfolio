@@ -9,7 +9,10 @@ const cache = apicache.middleware;
 const { checkLimits } = require('../middleware/checkLimits');
 const {
   getSuperadminAdmins,
+  getAdminAccount,
+  runAdminAccountAction,
   getAllEvents,
+  openEventOperation,
   createEvent,
   updateEvent,
   deleteEvent,
@@ -31,6 +34,8 @@ const { validateRequest } = require('../middleware/validateRequest');
 const {
   getAllEventsValidation,
   getSuperadminAdminsValidation,
+  getAdminAccountValidation,
+  adminAccountActionValidation,
   createEventValidation,
   updateEventValidation,
   deleteEventValidation,
@@ -62,6 +67,8 @@ router.get('/finance-export/status/:jobId', requireRole('superadmin', 'admin', '
 router.get('/finance-dashboard/export', onlySuperadmin, validateRequest(exportFinanceDashboardValidation), exportSuperadminFinanceDashboard);
 router.get('/admins', onlySuperadmin, validateRequest(getSuperadminAdminsValidation), getSuperadminAdmins);
 router.post('/admins', onlySuperadmin, validateRequest(createAdminValidation), auditAction({ action: 'create_admin', entity: 'admin', getEntityId: (req, res) => res.locals?.adminId }), createAdmin);
+router.get('/admins/:id/account', onlySuperadmin, validateRequest(getAdminAccountValidation), getAdminAccount);
+router.post('/admins/:id/actions', onlySuperadmin, validateRequest(adminAccountActionValidation), auditAction({ action: 'superadmin_admin_account_action', entity: 'admin', getEntityId: (req) => req.params.id }), runAdminAccountAction);
 router.patch('/admins/:id', onlySuperadmin, validateRequest(updateAdminValidation), auditAction({ action: 'edit_admin', entity: 'admin', getEntityId: (req) => req.params.id }), updateAdmin);
 router.delete('/admins/:id', onlySuperadmin, validateRequest(toggleAdminStatusValidation), auditAction({ action: 'toggle_admin_status', entity: 'admin', getEntityId: (req) => req.params.id }), toggleAdminStatus);
 
@@ -84,6 +91,12 @@ router.post('/saas/organizations/:organizationId/plan', onlySuperadmin, assignPl
 router.get('/saas/billing/metrics', onlySuperadmin, getSaaSBillingMetrics);
 
 router.get('/events', requireRole('superadmin', 'admin', 'owner'), validateRequest(getAllEventsValidation), getAllEvents);
+router.post('/events/:eventId/open-operation', onlySuperadmin, validateRequest(deleteEventValidation), auditAction({
+  action: 'superadmin_open_event_operation',
+  entity: 'event',
+  getEntityId: (req) => req.params.eventId,
+  getEventId: (req) => req.params.eventId,
+}), openEventOperation);
 router.get('/audit-logs', onlySuperadmin, validateRequest(getAuditLogsValidation), getAuditLogs);
 router.post('/events', requireRole('superadmin', 'admin', 'owner'), checkLimits('events'), validateRequest(createEventValidation), auditAction({ action: 'create_event', entity: 'event' }), createEvent);
 router.patch('/events/:eventId', requireRole('superadmin', 'admin', 'owner'), validateRequest(updateEventValidation), auditAction({ action: 'edit_event', entity: 'event', getEntityId: (req) => req.params.eventId }), updateEvent);

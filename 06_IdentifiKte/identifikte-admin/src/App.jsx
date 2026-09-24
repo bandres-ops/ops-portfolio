@@ -65,7 +65,7 @@ const StaffGuidePage = lazy(() => import('./pages/help/StaffGuidePage'));
 import { TermsAcceptanceModal } from './components/TermsAcceptanceModal';
 
 function LoadingScreen() {
-  return <PageLoader text="Verificando sesión..." />;
+  return <PageLoader text="Verificando sesión…" detail="Estamos preparando tu espacio de trabajo." fullScreen />;
 }
 
 function ProtectedRoute({ children, scope, permissions = [], requireStaffSession = false, requireCashless = false }) {
@@ -176,7 +176,7 @@ function AppRoutes() {
   }
 
   return (
-    <Suspense fallback={<PageLoader text="Cargando vista..." />}>
+    <Suspense fallback={<PageLoader text="Cargando vista…" detail="Estamos preparando esta pantalla." fullScreen />}>
       <TermsAcceptanceModal />
       <Routes location={backgroundLocation || location}>
         <Route path="/public/event/:slug" element={<PublicEventPage />} />

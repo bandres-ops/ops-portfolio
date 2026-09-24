@@ -1,6 +1,6 @@
 import { forwardRef } from 'react';
 
-const SIZE_CLASSES = { xs: 'h-4 w-4', sm: 'h-6 w-6', md: 'h-10 w-10', lg: 'h-16 w-16', xl: 'h-20 w-20' };
+const SIZE_CLASSES = { xs: 'h-4 w-4', sm: 'h-6 w-6', md: 'h-10 w-10', lg: 'h-16 w-16', xl: 'h-28 w-28' };
 
 export const IdentifikteLoaderMark = forwardRef(({ className = '', size = 'md', label = 'Cargando', decorative = false, ...props }, ref) => {
   const sizeClass = SIZE_CLASSES[size] || (typeof size === 'number' ? '' : SIZE_CLASSES.md);
@@ -16,9 +16,9 @@ export const IdentifikteLoaderMark = forwardRef(({ className = '', size = 'md', 
 IdentifikteLoaderMark.displayName = 'IdentifikteLoaderMark';
 export const Loader = IdentifikteLoaderMark;
 
-export const LoadingState = ({ message = 'Cargando…', detail, size = 'lg', compact = false, className = '' }) => (
+export const LoadingState = ({ message = 'Cargando…', detail, size = 'lg', compact = false, prominent = false, className = '' }) => (
   <div className={`flex flex-col items-center justify-center text-center ${compact ? 'gap-2 py-4' : 'gap-4 py-8'} ${className}`} role="status" aria-live="polite" aria-busy="true">
     <IdentifikteLoaderMark size={size} decorative />
-    <div><p className={`${compact ? 'text-xs' : 'text-sm'} font-semibold tracking-[-0.01em] text-text-primary`}>{message}</p>{detail ? <p className="mt-1 text-xs text-text-muted">{detail}</p> : null}</div>
+    <div><p className={`${compact ? 'text-xs' : prominent ? 'text-lg' : 'text-sm'} font-semibold tracking-[-0.01em] text-text-primary`}>{message}</p>{detail ? <p className={`${prominent ? 'mt-2 text-sm' : 'mt-1 text-xs'} text-text-muted`}>{detail}</p> : null}</div>
   </div>
 );

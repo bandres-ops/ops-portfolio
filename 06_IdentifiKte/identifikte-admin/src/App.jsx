@@ -28,7 +28,6 @@ const StaffScannerPage = lazy(() => import('./pages/StaffScannerPage'));
 const PublicEventPage = lazy(() => import('./pages/PublicEventPage'));
 const ConfigurationPage = lazy(() => import('./pages/ConfigurationPage'));
 const SuperadminPlatformDashboardPage = lazy(() => import('./pages/SuperadminPlatformDashboardPage'));
-const SuperAdminEventsPage = lazy(() => import('./pages/SuperAdminEventsPage'));
 const CashlessRoute = lazy(() => import('./components/entitlements/CashlessRoute'));
 const EventAuditLogsPage = lazy(() => import('./pages/EventAuditLogsPage'));
 const EventAutomationsPage = lazy(() => import('./pages/EventAutomationsPage'));
@@ -46,7 +45,6 @@ function LegacyLiveMapRedirect() {
 
 const SaaSSettingsLayout = lazy(() => import('./components/layout/SaaSSettingsLayout'));
 const OrgBillingSection = lazy(() => import('./pages/settings/OrgBillingSection'));
-const WorkspaceOverviewPage = lazy(() => import('./pages/settings/WorkspaceOverviewPage'));
 const OrgIdentitySection = lazy(() => import('./pages/settings/OrgIdentitySection'));
 const OrgDomainSection = lazy(() => import('./pages/settings/OrgDomainSection'));
 const OrgIntegrationsSection = lazy(() => import('./pages/settings/OrgIntegrationsSection'));
@@ -218,7 +216,7 @@ function AppRoutes() {
             </ProtectedRoute>
           )}
         >
-          <Route index element={<WorkspaceOverviewPage />} />
+          <Route index element={<Navigate to="billing" replace />} />
           <Route path="billing/mp-callback" element={<MercadoPagoCallbackPage />} />
           <Route path="billing" element={<OrgBillingSection />} />
           <Route path="identity" element={<OrgIdentitySection />} />

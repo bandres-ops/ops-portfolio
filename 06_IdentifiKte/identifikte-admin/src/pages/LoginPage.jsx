@@ -1,12 +1,30 @@
 import { useState } from 'react';
-import { useAuth } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
+import { CalendarDays, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck, UsersRound } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { Eye, EyeOff } from 'lucide-react';
 import { Loader } from '../components/ui/Loader';
 import { SEO } from '../components/ui/SEO';
-import { BrandLogo } from '../components/ui/BrandLogo';
 import LegalModal from '../components/legal/LegalModal';
+
+const BrandLockup = ({ className = '' }) => (
+  <div className={`inline-flex items-center gap-3 ${className}`} aria-label="Identifikte">
+    <img src="/identifikte-isotipo.svg" alt="" aria-hidden="true" className="h-14 w-14 object-contain" />
+    <span className="text-[34px] font-bold tracking-[-0.045em] text-text-primary">Identifikte</span>
+  </div>
+);
+
+const Benefit = ({ icon: Icon, title, children }) => (
+  <div className="flex items-center gap-5">
+    <span className="grid h-[78px] w-[78px] shrink-0 place-items-center rounded-xl border border-brand-primary/35 bg-background/20 text-brand-primary shadow-[inset_0_0_28px_rgba(18,201,129,0.04)]">
+      <Icon size={34} strokeWidth={1.7} aria-hidden="true" />
+    </span>
+    <div>
+      <h3 className="text-[20px] font-semibold tracking-[-0.02em] text-text-primary">{title}</h3>
+      <p className="mt-1 max-w-[300px] text-[16px] leading-6 text-text-secondary">{children}</p>
+    </div>
+  </div>
+);
 
 export default function LoginPage() {
   const { login, verifyMfa } = useAuth();
@@ -17,55 +35,32 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [legalModal, setLegalModal] = useState({ isOpen: false, tab: 'terms' });
-  
-  // MFA states
   const [mfaChallengeToken, setMfaChallengeToken] = useState(null);
   const [mfaCode, setMfaCode] = useState('');
   const [isRecoveryMode, setIsRecoveryMode] = useState(false);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (event) => {
+    event.preventDefault();
     setError('');
     setLoading(true);
     try {
       if (mfaChallengeToken) {
-        // MFA verification
         const user = await verifyMfa(mfaChallengeToken, mfaCode, isRecoveryMode);
-        if (user.role === 'staff') {
-          toast.info('Ingresaste como Staff. Redirigiendo al escáner...');
-        } else {
-          toast.success('Sesión iniciada correctamente.');
-        }
+        toast[user.role === 'staff' ? 'info' : 'success'](user.role === 'staff' ? 'Ingresaste como Staff. Redirigiendo al escáner...' : 'Sesión iniciada correctamente.');
         return;
       }
-
-      // Initial login
       const result = await login(email, password);
-      
       if (result.mfaRequired) {
         setMfaChallengeToken(result.challengeToken);
-        toast.info('Ingresa tu código de autenticación.');
+        toast.info('Ingresá tu código de autenticación.');
         return;
       }
-
-      const user = result;
-      if (user.role === 'staff') {
-        toast.info('Ingresaste como Staff. Redirigiendo al escáner...');
-      } else {
-        toast.success('Sesión iniciada correctamente.');
-      }
-    } catch (err) {
-      const errorCode = err.response?.data?.error?.code;
-      const msg = err.response?.data?.error?.message || (err.request
-        ? 'No pudimos conectarnos al servidor. Verificá tu conexión e intentá nuevamente.'
-        : 'Correo o contraseña incorrectos. Por favor, verificá tus datos.');
-      
-      if (errorCode === 'EMAIL_NOT_VERIFIED') {
-        setError({ message: msg, canResend: true });
-      } else {
-        setError({ message: msg, canResend: false });
-      }
-      toast.error(msg);
+      toast[result.role === 'staff' ? 'info' : 'success'](result.role === 'staff' ? 'Ingresaste como Staff. Redirigiendo al escáner...' : 'Sesión iniciada correctamente.');
+    } catch (requestError) {
+      const errorCode = requestError.response?.data?.error?.code;
+      const message = requestError.response?.data?.error?.message || (requestError.request ? 'No pudimos conectarnos al servidor. Verificá tu conexión e intentá nuevamente.' : 'Correo o contraseña incorrectos. Verificá tus datos.');
+      setError({ message, canResend: errorCode === 'EMAIL_NOT_VERIFIED' });
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -76,241 +71,89 @@ export default function LoginPage() {
       setLoading(true);
       const api = (await import('../services/api')).default;
       await api.post('/api/auth/email/resend', { email });
-      toast.success('Se ha reenviado el enlace de verificación.');
-      setError({ message: 'Revisa tu bandeja de entrada para verificar tu correo.', canResend: false });
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Error al reenviar el correo.');
+      toast.success('Se reenvió el enlace de verificación.');
+      setError({ message: 'Revisá tu bandeja de entrada para verificar tu correo.', canResend: false });
+    } catch (requestError) {
+      toast.error(requestError.response?.data?.message || 'No pudimos reenviar el correo.');
     } finally {
       setLoading(false);
     }
   };
 
+  const inputClass = 'h-16 w-full rounded-xl border border-border-strong bg-[#14191a] pl-16 pr-5 text-base text-text-primary outline-none transition-colors placeholder:text-text-muted hover:border-text-muted focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20';
+
   return (
-    <div className="min-h-screen flex bg-background font-sans selection:bg-[#00E887]/30 text-text-primary">
-      <SEO 
-        title="Iniciar Sesión | IDENTIFIKTE" 
-        description="Ingresá a tu espacio de trabajo de IDENTIFIKTE" 
-        url={window.location.href} 
-      />
+    <main className="min-h-[100dvh] bg-[#0d1112] font-sans text-text-primary selection:bg-brand-primary/30 lg:grid lg:grid-cols-[minmax(540px,39%)_1fr]">
+      <SEO title="Iniciar sesión | Identifikte" description="Ingresá a tu espacio de trabajo de Identifikte" url={window.location.href} />
 
-      {/* Panel Izquierdo (Branding - Oculto en Mobile) */}
-      <div className="hidden lg:flex lg:w-5/12 xl:w-1/2 flex-col justify-between bg-header-background border-r border-border relative overflow-hidden px-16 xl:px-24 py-12 z-0">
-        
-        {/* Fondo abstracto (Patrón de nodos/conexiones sutil) */}
-        {/* Fondo Decorativo Sutil (Datos/Eventos) */}
-        <div className="absolute inset-0 z-[-1] pointer-events-none overflow-hidden bg-header-background">
-          {/* Trama abstracta de red/nodos */}
-          <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" className="absolute inset-0 opacity-[0.04]">
-            <defs>
-              <pattern id="data-mesh" x="0" y="0" width="120" height="120" patternUnits="userSpaceOnUse">
-                <circle cx="30" cy="30" r="1.5" fill="#00E887" />
-                <circle cx="90" cy="20" r="1" fill="#007BFF" />
-                <circle cx="10" cy="90" r="1.5" fill="#007BFF" />
-                <circle cx="80" cy="100" r="2" fill="#00E887" />
-                <circle cx="50" cy="60" r="1" fill="#00E887" />
-                <path d="M30,30 L90,20 L50,60 Z" fill="none" stroke="#00E887" strokeWidth="0.5" />
-                <path d="M30,30 L10,90 L50,60 Z" fill="none" stroke="#007BFF" strokeWidth="0.3" />
-                <path d="M90,20 L80,100 L50,60 Z" fill="none" stroke="#00E887" strokeWidth="0.4" />
-                <path d="M10,90 L80,100 Z" fill="none" stroke="#007BFF" strokeWidth="0.3" />
-              </pattern>
-            </defs>
-            <rect width="100%" height="100%" fill="url(#data-mesh)" />
+      <aside className="relative hidden min-h-[100dvh] overflow-hidden border-r border-brand-primary/10 bg-[#073128] px-[clamp(52px,5.4vw,92px)] py-[clamp(54px,7vh,92px)] lg:flex lg:flex-col">
+        <div className="absolute inset-0 opacity-55" aria-hidden="true">
+          <svg viewBox="0 0 660 960" className="h-full w-full" preserveAspectRatio="xMidYMid slice">
+            <g fill="none" stroke="#1f8f72" strokeWidth="2" opacity=".28">
+              <path d="M-40 64 164 134 350 94 548 156 710 114M-42 184 128 222 296 194 488 256 700 226M-20 340 164 292 334 354 520 308 690 370M-36 486 118 446 284 510 472 452 702 518M-10 626 174 574 342 646 514 588 684 646M-28 784 130 724 312 796 498 730 694 806" />
+              <path d="M56-20 18 176 86 352 38 548 102 718 54 980M198-20 154 162 214 342 172 512 230 700 190 980M372-20 314 144 390 322 338 510 404 690 356 980M548-20 492 172 566 338 512 548 580 732 532 980" />
+            </g>
+            <g fill="none" stroke="#12c981" strokeLinecap="round">
+              <path d="M-24 910C112 800 86 674 214 586S384 438 342 314 410 132 542-18" strokeWidth="4" opacity=".22" />
+              <path d="M664 786C544 734 522 612 458 546S402 394 486 320 578 168 548 58" strokeWidth="3" opacity=".23" />
+              <path d="M-20 180C106 216 208 174 286 108S420 34 520 74" strokeWidth="3" opacity=".17" />
+            </g>
+            <g fill="#12c981"><circle cx="214" cy="586" r="7" /><circle cx="342" cy="314" r="6" /><circle cx="486" cy="320" r="6" /><circle cx="458" cy="546" r="7" /><circle cx="548" cy="58" r="6" /></g>
           </svg>
-          
-          {/* Máscaras para desvanecer la trama sutilmente */}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#102A25] via-[#102A25]/60 to-transparent" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#102A25] via-[#102A25]/50 to-transparent" />
-          
-          {/* Profundidad visual: Luces desenfocadas */}
-          <div className="absolute -top-[10%] -left-[10%] w-[60%] h-[60%] rounded-full bg-[#063C2D] blur-[120px] opacity-40" />
-          <div className="absolute top-[60%] -right-[10%] w-[60%] h-[60%] rounded-full bg-[#00E887] blur-[150px] opacity-[0.06]" />
         </div>
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_14%_28%,rgba(18,201,129,0.14),transparent_34%),linear-gradient(180deg,rgba(4,31,26,0.05),rgba(3,26,22,0.42))]" aria-hidden="true" />
 
-        {/* Contenido principal del panel (Logo + Mensaje) */}
-        <div className="relative z-10 flex flex-col justify-start pt-[15%] 2xl:pt-[20%] h-full">
-          <img 
-            src="/identifikte-logo-blanco.svg" 
-            alt="IdentifiKTe Logo" 
-            className="w-[220px] md:w-[280px] h-auto object-contain origin-left relative z-0 pointer-events-none mb-6"
-            style={{ filter: 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.24))' }}
-          />
-          <h2 className="relative z-10 text-[30px] xl:text-[34px] font-[700] tracking-tight text-text-primary leading-snug mb-4 max-w-[430px]">
-            Gestioná tus eventos y operaciones desde un solo lugar.
-          </h2>
-          <p className="text-[15px] xl:text-[16px] text-text-secondary max-w-[430px] leading-relaxed">
-            Una plataforma integral para controlar accesos, asistentes, métricas y finanzas.
-          </p>
+        <div className="relative z-10">
+          <BrandLockup />
         </div>
-
-      </div>
-
-      {/* Panel Derecho (Formulario) */}
-      <div className="flex-1 flex flex-col items-center p-6 pb-28 sm:p-12 sm:pb-28 lg:p-16 lg:pb-28 relative bg-background overflow-y-auto overflow-x-hidden">
-        
-        <div className="w-full max-w-[440px] flex flex-col my-auto page-transition-enter px-2 sm:px-0">
-          
-          {/* Logo en Mobile */}
-          <div className="lg:hidden flex justify-center mb-8">
-            <img 
-              src="/identifikte-logo-blanco.svg" 
-              alt="IdentifiKTe Logo" 
-              className="w-[200px] sm:w-[240px] h-auto object-contain relative z-0 pointer-events-none"
-              style={{ filter: 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.24))' }}
-            />
+        <div className="relative z-10 my-auto py-12">
+          <h1 className="max-w-[470px] text-[clamp(40px,3.2vw,54px)] font-bold leading-[1.08] tracking-[-0.045em]">Tu operación,<br />en un solo lugar.</h1>
+          <p className="mt-7 max-w-[450px] text-[21px] leading-8 text-text-secondary">Gestioná eventos, asistentes y accesos con claridad.</p>
+          <div className="mt-10 space-y-8">
+            <Benefit icon={CalendarDays} title="Eventos bajo control">Organizá, configurá y supervisá tus eventos en tiempo real.</Benefit>
+            <Benefit icon={UsersRound} title="Asistentes siempre al día">Gestioná registros, acreditaciones y comunicaciones.</Benefit>
+            <Benefit icon={ShieldCheck} title="Accesos más seguros">Controlá ingresos con trazabilidad y confianza.</Benefit>
           </div>
+        </div>
+        <div className="relative z-10 flex items-center gap-4 text-[11px] font-medium tracking-[0.34em] text-text-secondary"><span className="h-px w-9 bg-brand-primary" />EVENTOS QUE CONECTAN</div>
+      </aside>
 
-          <div className="mb-10 text-center lg:text-left">
-            <h1 className="text-3xl font-bold text-text-primary tracking-tight mb-2">
-              Iniciar sesión
-            </h1>
-            <p className="text-[15px] font-medium text-text-secondary">
-              Ingresá a tu espacio de trabajo
-            </p>
-          </div>
+      <section className="flex min-h-[100dvh] items-center justify-center px-5 py-10 sm:px-10 lg:px-16">
+        <div className="w-full max-w-[640px] rounded-[22px] border border-border-strong bg-[#101617]/92 px-6 py-9 shadow-[0_28px_90px_rgba(0,0,0,0.34)] sm:px-12 sm:py-12 lg:px-14">
+          <BrandLockup className="mb-10 justify-center lg:mb-11" />
+          <header className="text-center">
+            <h2 className="text-[38px] font-bold tracking-[-0.04em] sm:text-[42px]">Iniciar sesión</h2>
+            <p className="mt-2 text-lg text-text-secondary">Ingresá a tu espacio de trabajo</p>
+          </header>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {!mfaChallengeToken ? (
-              <>
-                <div className="space-y-2">
-                  <label htmlFor="email" className="block text-[13px] font-semibold text-[#C5CCCE]">
-                    Correo electrónico
-                  </label>
-                  <input
-                    id="email"
-                    type="email"
-                    placeholder="tu@correo.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full h-12 bg-input-background border border-border hover:border-[#3A4043] rounded-[10px] px-4 text-[15px] text-text-primary placeholder:text-[#7F898D] focus:outline-none focus:border-[#00E887] focus:ring-1 focus:ring-[#00E887]/50 transition-all shadow-sm"
-                    required
-                    autoComplete="email"
-                  />
-                </div>
+          <form onSubmit={handleSubmit} className="mt-9 space-y-6">
+            {!mfaChallengeToken ? <>
+              <label htmlFor="email" className="block text-base font-semibold text-text-primary">Correo electrónico</label>
+              <div className="relative -mt-3"><Mail size={22} aria-hidden="true" className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-text-secondary" /><input id="email" type="email" placeholder="tu@correo.com" value={email} onChange={(event) => setEmail(event.target.value)} className={inputClass} required autoComplete="email" /></div>
+              <label htmlFor="password" className="block text-base font-semibold text-text-primary">Contraseña</label>
+              <div className="relative -mt-3"><LockKeyhole size={22} aria-hidden="true" className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-text-secondary" /><input id="password" type={showPassword ? 'text' : 'password'} placeholder="••••••••" value={password} onChange={(event) => setPassword(event.target.value)} className={`${inputClass} pr-16`} required autoComplete="current-password" /><button type="button" onClick={() => setShowPassword((visible) => !visible)} className="absolute right-2 top-1/2 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-lg text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary" aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>{showPassword ? <EyeOff size={24} /> : <Eye size={24} />}</button></div>
+            </> : <div className="rounded-xl border border-border bg-surface/45 p-5">
+              <p className="text-center text-sm leading-6 text-text-secondary">{isRecoveryMode ? 'Ingresá un código de recuperación válido.' : 'Abrí tu aplicación de autenticación e ingresá el código de 6 dígitos.'}</p>
+              <label htmlFor="mfaCode" className="mt-5 block text-center text-sm font-semibold text-text-primary">{isRecoveryMode ? 'Código de recuperación' : 'Código de autenticación'}</label>
+              <input id="mfaCode" type="text" placeholder={isRecoveryMode ? 'Ej. a1b2c3d4' : '000000'} value={mfaCode} onChange={(event) => setMfaCode(event.target.value)} className="mt-2 h-16 w-full rounded-xl border border-border-strong bg-[#14191a] px-5 text-center font-mono text-xl tracking-[0.24em] outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20" required autoComplete="one-time-code" />
+              <button type="button" onClick={() => setIsRecoveryMode((recovery) => !recovery)} className="mt-4 w-full text-sm text-brand-primary hover:underline">{isRecoveryMode ? 'Usar código de autenticación' : 'Usar código de recuperación'}</button>
+            </div>}
 
-                <div className="space-y-2">
-                  <label htmlFor="password" className="block text-[13px] font-semibold text-[#C5CCCE]">
-                    Contraseña
-                  </label>
-                  <div className="relative">
-                    <input
-                      id="password"
-                      type={showPassword ? "text" : "password"}
-                      placeholder="••••••••"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="w-full h-12 bg-input-background border border-border hover:border-[#3A4043] rounded-[10px] px-4 pr-12 text-[15px] text-text-primary placeholder:text-[#7F898D] focus:outline-none focus:border-[#00E887] focus:ring-1 focus:ring-[#00E887]/50 transition-all shadow-sm"
-                      required
-                      autoComplete="current-password"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute inset-y-0 right-0 flex items-center pr-4 text-[#7F898D] hover:text-[#F4F6F5] transition-colors focus:outline-none focus-visible:text-[#00E887]"
-                      aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
-                    >
-                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                    </button>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div className="space-y-4">
-                <div className="p-4 bg-surface/50 border border-border rounded-xl">
-                  <p className="text-sm text-text-secondary mb-4 text-center">
-                    {isRecoveryMode 
-                      ? "Ingresa un código de recuperación válido."
-                      : "Abre tu aplicación de autenticación e ingresa el código de 6 dígitos."}
-                  </p>
-                  <div className="space-y-2">
-                    <label htmlFor="mfaCode" className="block text-[13px] font-semibold text-[#C5CCCE] text-center">
-                      {isRecoveryMode ? "Código de Recuperación" : "Código de Autenticación"}
-                    </label>
-                    <input
-                      id="mfaCode"
-                      type="text"
-                      placeholder={isRecoveryMode ? "Ej. a1b2c3d4" : "000000"}
-                      value={mfaCode}
-                      onChange={(e) => setMfaCode(e.target.value)}
-                      className="w-full h-12 bg-input-background border border-border hover:border-[#3A4043] rounded-[10px] px-4 text-center text-xl tracking-[0.2em] font-mono text-text-primary focus:outline-none focus:border-[#00E887] focus:ring-1 focus:ring-[#00E887]/50 transition-all shadow-sm"
-                      required
-                      autoComplete="off"
-                    />
-                  </div>
-                </div>
-                
-                <div className="flex justify-center mt-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsRecoveryMode(!isRecoveryMode)}
-                    className="text-[13px] font-medium text-text-secondary hover:text-[#00E887] transition-colors"
-                  >
-                    {isRecoveryMode ? "Usar código de autenticación normal" : "¿No tienes acceso a tu app? Usar código de recuperación"}
-                  </button>
-                </div>
-              </div>
-            )}
+            {error ? <div role="alert" className="rounded-xl border border-danger/25 bg-danger/10 p-4 text-sm font-medium text-danger"><p>{typeof error === 'string' ? error : error.message}</p>{typeof error === 'object' && error.canResend ? <button type="button" onClick={handleResendVerification} disabled={loading} className="mt-2 font-bold text-brand-primary hover:underline">Reenviar correo de verificación</button> : null}</div> : null}
 
-            {error && (
-              <div className="p-3 text-[14px] text-danger bg-semantic-error/10 border border-semantic-error/20 rounded-[8px] mt-2 font-medium flex flex-col gap-2">
-                <span>{typeof error === 'string' ? error : error.message}</span>
-                {typeof error === 'object' && error.canResend && (
-                  <button
-                    type="button"
-                    onClick={handleResendVerification}
-                    disabled={loading}
-                    className="text-[13px] font-bold text-[#00E887] hover:text-[#1ee690] self-start"
-                  >
-                    Reenviar correo de verificación
-                  </button>
-                )}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full h-12 mt-4 bg-[#00E887] text-[#151719] font-bold text-[15px] rounded-[10px] hover:bg-[#1ee690] hover:shadow-[0_0_15px_rgba(0,232,135,0.2)] active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100 disabled:hover:shadow-none"
-            >
-              {loading ? <Loader size={18} decorative className="text-[#151719]" /> : null}
-              {mfaChallengeToken ? 'Verificar' : 'Iniciar sesión'}
+            <button type="submit" disabled={loading} className="flex h-16 w-full items-center justify-center gap-2 rounded-xl bg-brand-primary text-lg font-bold text-text-on-brand transition-[filter,box-shadow] hover:brightness-110 hover:shadow-[0_0_22px_rgba(18,201,129,0.18)] disabled:cursor-not-allowed disabled:opacity-55">
+              {loading ? <><Loader size={20} decorative className="text-text-on-brand" />{mfaChallengeToken ? 'Verificando…' : 'Ingresando…'}</> : (mfaChallengeToken ? 'Verificar' : 'Iniciar sesión')}
             </button>
           </form>
 
-          <div className="mt-8 flex justify-center">
-            <Link 
-              to="/forgot-password" 
-              className="text-[14px] font-medium text-text-secondary hover:text-[#00E887] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#00E887] rounded px-2 py-1"
-            >
-              ¿Olvidaste tu contraseña?
-            </Link>
-          </div>
-          
-          <div className="mt-10 lg:hidden text-center">
-            <p className="text-[12px] text-text-muted font-medium">
-              Gestioná tus eventos y operaciones desde un solo lugar.
-            </p>
-          </div>
+          <div className="mt-7 text-center"><Link to="/forgot-password" className="inline-flex min-h-11 items-center rounded-lg px-3 text-base font-medium text-brand-primary hover:underline">¿Olvidaste tu contraseña?</Link></div>
+          <div className="mt-8 flex items-center gap-5 text-sm text-text-secondary" aria-label="Acceso seguro"><span className="h-px flex-1 bg-border-strong" /><LockKeyhole size={18} aria-hidden="true" /><span>Acceso seguro para equipos de eventos</span><span className="h-px flex-1 bg-border-strong" /></div>
 
+          <footer className="mt-9 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-text-muted lg:hidden"><button onClick={() => setLegalModal({ isOpen: true, tab: 'terms' })} className="hover:text-brand-primary">Términos y condiciones</button><button onClick={() => setLegalModal({ isOpen: true, tab: 'privacy' })} className="hover:text-brand-primary">Política de privacidad</button></footer>
         </div>
+      </section>
 
-        {/* Footer global anclado al bottom del lado derecho */}
-        <div className="absolute bottom-6 w-full px-6 text-center lg:text-right lg:right-12 lg:px-0 space-y-2">
-          <div className="flex items-center justify-center lg:justify-end gap-4 text-[12px] font-medium text-text-secondary">
-            <button onClick={() => setLegalModal({ isOpen: true, tab: 'terms' })} className="hover:text-[#00E887] transition-colors">Términos y Condiciones</button>
-            <span>•</span>
-            <button onClick={() => setLegalModal({ isOpen: true, tab: 'privacy' })} className="hover:text-[#00E887] transition-colors">Política de Privacidad</button>
-          </div>
-          <p className="text-[12px] font-medium text-text-muted">
-            © {new Date().getFullYear()} IdentifiKte. Todos los derechos reservados.
-          </p>
-        </div>
-      </div>
-
-      <LegalModal 
-        isOpen={legalModal.isOpen} 
-        onClose={() => setLegalModal({ ...legalModal, isOpen: false })} 
-        defaultTab={legalModal.tab}
-      />
-    </div>
+      <LegalModal isOpen={legalModal.isOpen} onClose={() => setLegalModal((current) => ({ ...current, isOpen: false }))} defaultTab={legalModal.tab} />
+    </main>
   );
 }

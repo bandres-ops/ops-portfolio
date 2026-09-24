@@ -1,11 +1,9 @@
-import React from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Settings, CreditCard, Palette, Shield, Webhook, Zap } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { useAuth } from '../../context/AuthContext';
 
 const SECTIONS = [
-  { id: 'general', label: 'General', icon: Settings, path: '/settings' },
   { id: 'billing', label: 'Plan y facturación', icon: CreditCard, path: '/settings/billing' },
   { id: 'brand', label: 'Marca y comunicaciones', icon: Palette, path: '/settings/identity' },
   { id: 'security', label: 'Seguridad', icon: Shield, path: '/settings/security' },
@@ -14,7 +12,6 @@ const SECTIONS = [
 ];
 
 const SECTION_META = {
-  general: ['General', 'Estado y datos principales de tu organización.'],
   billing: ['Plan y facturación', 'Gestioná tu suscripción y la información de cobro.'],
   brand: ['Marca y comunicaciones', 'Definí cómo se ve y cómo se comunica tu organización.'],
   security: ['Seguridad', 'Protegé el acceso a tu organización y controlá situaciones excepcionales.'],
@@ -25,8 +22,8 @@ const SECTION_META = {
 function getSection(pathname) {
   if (pathname.startsWith('/settings/domain') || pathname.startsWith('/settings/identity')) return 'brand';
   if (pathname.startsWith('/settings/emergency') || pathname.startsWith('/settings/security')) return 'security';
-  const match = SECTIONS.find((section) => section.id !== 'general' && pathname.startsWith(section.path));
-  return match?.id || 'general';
+  const match = SECTIONS.find((section) => pathname.startsWith(section.path));
+  return match?.id || 'billing';
 }
 
 export default function SaaSSettingsLayout() {
@@ -69,7 +66,7 @@ export default function SaaSSettingsLayout() {
                 <NavLink
                   key={id}
                   to={path}
-                  end={id === 'general'}
+                  end
                   aria-current={activeId === id ? 'page' : undefined}
                   className={() => `group mb-1 flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors last:mb-0 ${activeId === id ? 'bg-brand-primary/15 text-brand-primary shadow-[inset_3px_0_0_0_var(--color-brand-primary)]' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'}`}
                 >

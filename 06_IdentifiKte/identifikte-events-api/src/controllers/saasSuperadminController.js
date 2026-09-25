@@ -83,36 +83,62 @@ const assignPlanToOrg = async (req, res, next) => {
  */
 const getSaaSBillingMetrics = async (req, res, next) => {
   try {
-    // Calcular MRR sumando el precio de los planes de las suscripciones activas
-    const mrrResult = await db.query(`
-      SELECT COALESCE(SUM(p.price), 0) as mrr
-      FROM subscriptions s
-      JOIN plans p ON s.plan_id = p.id
-      JOIN organizations o ON s.organization_id = o.id
-      WHERE s.status = 'active' AND o.name != 'Default Organization'
+    const result = await db.query(`
+      WITH cutoff AS (
+        SELECT NOW() - interval '1 month' AS previous_at
+      ), current_metrics AS (
+        SELECT
+          COALESCE(SUM(p.price) FILTER (WHERE s.status = 'active'), 0) AS mrr,
+          COUNT(*) FILTER (WHERE s.status = 'active') AS active_subscriptions
+        FROM subscriptions s
+        JOIN plans p ON p.id = s.plan_id
+        JOIN organizations o ON o.id = s.organization_id
+        WHERE o.name != 'Default Organization' AND o.deleted_at IS NULL
+      ), previous_metrics AS (
+        SELECT
+          COALESCE(SUM(p.price), 0) AS mrr,
+          COUNT(*) AS active_subscriptions
+        FROM subscriptions s
+        JOIN plans p ON p.id = s.plan_id
+        JOIN organizations o ON o.id = s.organization_id
+        CROSS JOIN cutoff c
+        WHERE o.name != 'Default Organization'
+          AND o.created_at <= c.previous_at
+          AND s.created_at <= c.previous_at
+          AND s.current_period_start <= c.previous_at
+          AND s.current_period_end >= c.previous_at
+      )
+      SELECT
+        cm.mrr,
+        cm.active_subscriptions,
+        pm.mrr AS previous_mrr,
+        pm.active_subscriptions AS previous_active_subscriptions,
+        (SELECT COUNT(*) FROM organizations o WHERE o.name != 'Default Organization' AND o.deleted_at IS NULL) AS organizations,
+        (SELECT COUNT(*) FROM organizations o CROSS JOIN cutoff c WHERE o.name != 'Default Organization' AND o.created_at <= c.previous_at) AS previous_organizations,
+        (SELECT COUNT(*) FROM incidents WHERE status IN ('OPEN', 'IN_PROGRESS')) AS open_incidents,
+        (SELECT COUNT(*) FROM incidents i CROSS JOIN cutoff c WHERE i.occurred_at <= c.previous_at AND (i.resolved_at IS NULL OR i.resolved_at > c.previous_at) AND (i.cancelled_at IS NULL OR i.cancelled_at > c.previous_at)) AS previous_open_incidents,
+        (SELECT COUNT(*) FROM invoices i JOIN organizations o ON o.id = i.organization_id WHERE i.status = 'overdue' AND o.name != 'Default Organization') AS overdue_payments,
+        (SELECT COALESCE(SUM(i.amount), 0) FROM invoices i JOIN organizations o ON o.id = i.organization_id WHERE i.status = 'paid' AND o.name != 'Default Organization') AS total_revenue
+      FROM current_metrics cm CROSS JOIN previous_metrics pm
     `);
 
-    // Contar suscripciones activas
-    const subsResult = await db.query(`
-      SELECT COUNT(*) as total_active
-      FROM subscriptions s
-      JOIN organizations o ON s.organization_id = o.id
-      WHERE s.status = 'active' AND o.name != 'Default Organization'
-    `);
-
-    // Facturación total histórica
-    const revenueResult = await db.query(`
-      SELECT COALESCE(SUM(amount), 0) as total_revenue
-      FROM invoices i
-      JOIN organizations o ON i.organization_id = o.id
-      WHERE i.status = 'paid' AND o.name != 'Default Organization'
-    `);
+    const row = result.rows[0] || {};
 
     res.json({
       data: {
-        mrr: parseFloat(mrrResult.rows[0].mrr),
-        active_subscriptions: parseInt(subsResult.rows[0].total_active, 10),
-        total_revenue: parseFloat(revenueResult.rows[0].total_revenue)
+        mrr: Number(row.mrr || 0),
+        active_subscriptions: Number(row.active_subscriptions || 0),
+        organizations: Number(row.organizations || 0),
+        open_incidents: Number(row.open_incidents || 0),
+        overdue_payments: Number(row.overdue_payments || 0),
+        total_revenue: Number(row.total_revenue || 0),
+        previous: {
+          mrr: Number(row.previous_mrr || 0),
+          active_subscriptions: Number(row.previous_active_subscriptions || 0),
+          organizations: Number(row.previous_organizations || 0),
+          open_incidents: Number(row.previous_open_incidents || 0),
+        },
+        comparison_period: 'Últimos 30 días frente a los 30 días anteriores',
       }
     });
   } catch (error) {

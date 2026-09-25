@@ -768,6 +768,53 @@ const deleteEvent = async (req, res, next) => {
   }
 };
 
+const auditFailureSql = `(
+  COALESCE(NULLIF(a.details->>'status_code', '')::int, 200) >= 400
+  OR LOWER(COALESCE(a.details->>'success', 'true')) = 'false'
+  OR COALESCE(a.details->>'error', '') <> ''
+  OR LOWER(COALESCE(a.details->>'result', a.details->>'outcome', '')) ~ '(failed|error)'
+)`;
+const normalizedAuditActionSql = `LOWER(REPLACE(COALESCE(a.action, ''), ' ', '_'))`;
+const auditAttentionSql = `(
+  ${auditFailureSql}
+  OR ${normalizedAuditActionSql} IN (
+    'hard_delete_staff', 'delete_organization', 'activate_emergency_control',
+    'revoke_emergency_control', 'superadmin_open_event_operation'
+  )
+  OR (
+    ${normalizedAuditActionSql} = 'superadmin_admin_account_action'
+    AND LOWER(COALESCE(a.details->>'action', '')) IN ('suspend', 'force_password_change', 'revoke_sessions')
+  )
+)`;
+
+const isAuditFailure = (details = {}) => Number(details.status_code || 200) >= 400
+  || details.success === false
+  || Boolean(details.error)
+  || /(failed|error)/i.test(String(details.result || details.outcome || ''));
+
+const getAuditAttentionReason = (row) => {
+  const details = row.details || {};
+  if (isAuditFailure(details)) return 'La acción no terminó correctamente y necesita seguimiento.';
+  const action = String(row.action || '').trim().toLowerCase().replaceAll(' ', '_');
+  if (action === 'hard_delete_staff') return 'Eliminación irreversible de una cuenta de staff. Conviene confirmar que fue autorizada.';
+  if (action === 'delete_organization') return 'Eliminación irreversible de una organización y sus datos asociados.';
+  if (action === 'superadmin_open_event_operation') return 'Acceso de soporte a la operación de un evento. Debe tener una justificación válida.';
+  if (action.includes('emergency_control')) return 'Cambio de un control de contingencia que puede afectar ventas u operaciones.';
+  if (action === 'superadmin_admin_account_action') {
+    const accountAction = String(details.action || '').toLowerCase();
+    if (accountAction === 'suspend') return 'Suspensión de una cuenta administrativa.';
+    if (accountAction === 'force_password_change') return 'Cambio de contraseña obligatorio aplicado por un superadmin.';
+    if (accountAction === 'revoke_sessions') return 'Revocación de sesiones activas de una cuenta administrativa.';
+  }
+  return null;
+};
+
+const decorateAuditLog = (row) => ({
+  ...row,
+  attention_reason: getAuditAttentionReason(row),
+  execution_status: isAuditFailure(row.details || {}) ? 'failed' : 'success',
+});
+
 // GET /api/superadmin/audit-logs
 const getAuditLogs = async (req, res, next) => {
   try {
@@ -858,7 +905,7 @@ const getAuditLogs = async (req, res, next) => {
          COUNT(*) AS events_today,
          COUNT(*) FILTER (WHERE ${sensitiveActionSql}) AS sensitive_actions,
          COUNT(DISTINCT a.organization_id) AS active_organizations,
-         COUNT(*) FILTER (WHERE ${sensitiveActionSql}) AS attention_events
+         COUNT(*) FILTER (WHERE ${auditAttentionSql}) AS attention_events
        FROM audit_logs a
        LEFT JOIN users u ON u.id = a.user_id
        LEFT JOIN organizations o ON o.id = a.organization_id
@@ -884,7 +931,7 @@ const getAuditLogs = async (req, res, next) => {
           comparisonParams.push(`%${search}%`);
         }
         const comparisonResult = await db.query(
-          `SELECT COUNT(*) AS events, COUNT(*) FILTER (WHERE ${sensitiveActionSql}) AS sensitive_actions, COUNT(DISTINCT a.organization_id) AS active_organizations, COUNT(*) FILTER (WHERE ${sensitiveActionSql}) AS attention_events
+          `SELECT COUNT(*) AS events, COUNT(*) FILTER (WHERE ${sensitiveActionSql}) AS sensitive_actions, COUNT(DISTINCT a.organization_id) AS active_organizations, COUNT(*) FILTER (WHERE ${auditAttentionSql}) AS attention_events
            FROM audit_logs a LEFT JOIN users u ON u.id = a.user_id LEFT JOIN organizations o ON o.id = a.organization_id
            WHERE ${comparisonConditions.join(' AND ')}`,
           comparisonParams
@@ -904,7 +951,7 @@ const getAuditLogs = async (req, res, next) => {
        LEFT JOIN users u ON u.id = a.user_id
        LEFT JOIN organizations o ON o.id = a.organization_id
        LEFT JOIN events e ON e.id = a.event_id
-       ${where ? `${where} AND` : 'WHERE'} ${sensitiveActionSql}
+       ${where ? `${where} AND` : 'WHERE'} ${auditAttentionSql}
        ORDER BY a.timestamp DESC, a.id DESC
        LIMIT 4`,
       params
@@ -943,7 +990,7 @@ const getAuditLogs = async (req, res, next) => {
     res.json({
       success: true,
       data: {
-        logs: result.rows,
+        logs: result.rows.map(decorateAuditLog),
         summary: {
           eventsToday: Number(summaryResult.rows[0]?.events_today || 0),
           sensitiveActions: Number(summaryResult.rows[0]?.sensitive_actions || 0),
@@ -956,7 +1003,7 @@ const getAuditLogs = async (req, res, next) => {
             attentionEvents: Number(comparison.attention_events || 0),
           } : null,
         },
-        attention: attentionResult.rows,
+        attention: attentionResult.rows.map(decorateAuditLog),
         facets: {
           actions: facetsResult.rows[0]?.actions || [],
           entities: facetsResult.rows[0]?.entities || [],
@@ -1238,7 +1285,7 @@ const getOrganizations = async (req, res, next) => {
 const getPlatformHealth = async (req, res, next) => {
   try {
     const startedAt = Date.now();
-    const [databaseResult, emailResult, paymentResult] = await Promise.all([
+    const [databaseCheck, emailCheck, paymentCheck] = await Promise.allSettled([
       db.query('SELECT 1'),
       db.query(`
         SELECT
@@ -1252,28 +1299,41 @@ const getPlatformHealth = async (req, res, next) => {
       `),
     ]);
 
-    const email = emailResult.rows[0] || {};
-    const payments = paymentResult.rows[0] || {};
+    const databaseAvailable = databaseCheck.status === 'fulfilled' && databaseCheck.value.rowCount === 1;
+    const emailAvailable = emailCheck.status === 'fulfilled';
+    const paymentsAvailable = paymentCheck.status === 'fulfilled';
+    const email = emailAvailable ? (emailCheck.value.rows[0] || {}) : {};
+    const payments = paymentsAvailable ? (paymentCheck.value.rows[0] || {}) : {};
     const emailFailures = Number(email.failed_last_24h || 0);
     const paymentFailures = Number(payments.failed_last_24h || 0);
     const responseTimeMs = Date.now() - startedAt;
     const services = {
-      platform: { operational: databaseResult.rowCount === 1, detail: 'Servicios centrales disponibles' },
-      api: { operational: responseTimeMs < 2000, detail: `${responseTimeMs} ms de respuesta` },
+      platform: {
+        operational: databaseAvailable,
+        observable: true,
+        detail: databaseAvailable ? 'Servicios centrales disponibles' : 'No se pudo validar la base de datos',
+      },
+      api: {
+        operational: databaseAvailable && responseTimeMs < 2000,
+        observable: true,
+        detail: databaseAvailable ? `${responseTimeMs} ms de respuesta` : 'Respuesta parcial: base de datos no disponible',
+      },
       email: {
-        operational: emailFailures === 0,
-        detail: emailFailures ? `${emailFailures} correo${emailFailures === 1 ? '' : 's'} fallido${emailFailures === 1 ? '' : 's'} en 24 h` : 'Sin errores de envío en las últimas 24 h',
+        operational: emailAvailable && emailFailures === 0,
+        observable: emailAvailable,
+        detail: !emailAvailable ? 'No se pudo consultar el registro de entregas' : emailFailures ? `${emailFailures} correo${emailFailures === 1 ? '' : 's'} fallido${emailFailures === 1 ? '' : 's'} en 24 h` : 'Sin errores de envío en las últimas 24 h',
         failedLast24h: emailFailures,
         lastSentAt: email.last_sent_at || null,
       },
       payments: {
-        operational: paymentFailures === 0,
-        detail: paymentFailures ? `${paymentFailures} pago${paymentFailures === 1 ? '' : 's'} fallido${paymentFailures === 1 ? '' : 's'} en 24 h` : 'Sin fallos de cobro en las últimas 24 h',
+        operational: paymentsAvailable && paymentFailures === 0,
+        observable: paymentsAvailable,
+        detail: !paymentsAvailable ? 'No se pudo consultar el registro de cobros' : paymentFailures ? `${paymentFailures} pago${paymentFailures === 1 ? '' : 's'} fallido${paymentFailures === 1 ? '' : 's'} en 24 h` : 'Sin fallos de cobro en las últimas 24 h',
         failedLast24h: paymentFailures,
       },
     };
 
-    const failedNotifications = await db.query(`
+    const failedNotificationsResult = await Promise.allSettled([db.query(`
       SELECT el.id, el.to_email, el.subject, el.provider, el.error_message, el.created_at,
         o.name AS organization_name
       FROM email_logs el
@@ -1281,7 +1341,10 @@ const getPlatformHealth = async (req, res, next) => {
       WHERE el.status = 'failed' AND el.created_at >= NOW() - interval '24 hours'
       ORDER BY el.created_at DESC
       LIMIT 50
-    `);
+    `)]);
+    const failedNotifications = failedNotificationsResult[0].status === 'fulfilled'
+      ? failedNotificationsResult[0].value.rows
+      : [];
 
     const operational = Object.values(services).every((service) => service.operational);
     res.json({
@@ -1290,7 +1353,7 @@ const getPlatformHealth = async (req, res, next) => {
         status: operational ? 'operational' : 'degraded',
         checkedAt: new Date().toISOString(),
         services,
-        failedNotifications: failedNotifications.rows,
+        failedNotifications,
       },
     });
   } catch (err) {

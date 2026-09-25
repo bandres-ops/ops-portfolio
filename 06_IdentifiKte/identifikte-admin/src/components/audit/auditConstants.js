@@ -6,6 +6,7 @@ export const ACTION_LABELS = {
   archive_event: 'Archivar evento',
   create_staff: 'Crear staff',
   edit_staff: 'Editar staff',
+  hard_delete_staff: 'Eliminar staff definitivamente',
   deactivate_staff: 'Desactivar staff',
   mark_paid: 'Marcar pago',
   checkin_qr: 'Check-in QR',
@@ -26,6 +27,7 @@ export const ACTION_LABELS = {
   revoke_emergency_control: 'Revocar control de emergencia',
   update_registration_email: 'Actualizar correo de inscripción',
   reject_registration: 'Rechazar inscripción',
+  route_created: 'Crear recorrido',
   UPDATE_ONBOARDING: 'Actualizar Onboarding',
   EDIT_EVENT: 'Editar Evento',
 };
@@ -89,22 +91,40 @@ export const getActionIcon = (action) => {
 
 export const detailsSummary = (details) => {
   if (!details || typeof details !== 'object') return '—';
-  
+
   const summaries = [];
-  
-  if (details.next_payment_status) summaries.push(`Estado: ${details.next_payment_status === 'paid' ? 'Aprobado' : details.next_payment_status}`);
-  if (details.amount) summaries.push(`Monto: $${details.amount}`);
+  const status = details.next_payment_status || details.next_status || details.status;
+  const reason = details.reason || details.motive || details.manual_reason || details.cancel_reason;
+  const count = details.count ?? details.total ?? details.records_count;
+
+  if (status) summaries.push(`Estado: ${status === 'paid' ? 'Aprobado' : String(status).replaceAll('_', ' ')}`);
+  if (details.amount != null) summaries.push(`Monto: $${Number(details.amount).toLocaleString('es-AR')}`);
   if (details.method) summaries.push(`Vía: ${details.method}`);
-  if (details.status) summaries.push(`Estado: ${details.status}`);
   if (details.checkin_method) summaries.push(`Vía: ${details.checkin_method}`);
-  
-  if (summaries.length > 0) return summaries.join(' · ');
-  
-  const values = Object.values(details)
-    .filter(val => typeof val === 'string' || typeof val === 'number')
-    .filter(val => String(val).length < 25);
-    
-  if (values.length > 0) return values.slice(0, 2).join(' · ');
-  
-  return 'Ver registro completo';
+  if (reason) summaries.push(`Motivo: ${reason}`);
+  if (count != null) summaries.push(`${Number(count).toLocaleString('es-AR')} registros`);
+  if (Array.isArray(details.changed_fields) && details.changed_fields.length) {
+    summaries.push(`${details.changed_fields.length} ${details.changed_fields.length === 1 ? 'campo modificado' : 'campos modificados'}`);
+  }
+
+  return summaries.length > 0 ? summaries.slice(0, 2).join(' · ') : 'Acción registrada correctamente';
+};
+
+export const auditActionExplanation = (action, details = {}) => {
+  const normalized = String(action || '').trim().toLowerCase().replaceAll(' ', '_');
+  const explanations = {
+    hard_delete_staff: 'Se eliminó definitivamente una cuenta de staff del evento.',
+    create_staff: 'Se creó una nueva cuenta de staff para la operación.',
+    edit_staff: 'Se actualizaron los datos o permisos de una cuenta de staff.',
+    reject_registration: 'Se rechazó una inscripción y se actualizó su estado.',
+    change_plan: 'Se modificó el plan comercial asignado a la organización.',
+    superadmin_open_event_operation: 'Un superadmin abrió la operación del evento en modo soporte.',
+    activate_emergency_control: 'Se activó un control de contingencia de la plataforma.',
+    revoke_emergency_control: 'Se desactivó un control de contingencia de la plataforma.',
+    reset_staff_password: 'Se inició un restablecimiento de contraseña para una cuenta de staff.',
+  };
+  if (normalized === 'superadmin_admin_account_action' && details.action) {
+    return `Se ejecutó la acción “${String(details.action).replaceAll('_', ' ')}” sobre una cuenta administrativa.`;
+  }
+  return explanations[normalized] || `Se registró la acción “${getActionLabel(action)}” sobre el recurso indicado.`;
 };

@@ -238,7 +238,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
         />
       )}
 
-      <aside className={`fixed inset-y-0 left-0 z-[70] flex h-[100dvh] flex-col self-start border-r border-white/[0.09] bg-[radial-gradient(ellipse_at_12%_2%,rgba(24,119,96,0.24),transparent_34%),linear-gradient(180deg,#10191a_0%,#0b1113_54%,#090d0f_100%)] shadow-2xl transition-[transform,width] duration-200 md:sticky md:top-0 md:translate-x-0 md:shadow-none ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'} ${isCollapsed ? 'w-[76px]' : 'w-[264px]'} ${className}`}>
+      <aside className={`fixed inset-y-0 left-0 z-[70] flex h-[100dvh] flex-col self-start border-r border-white/[0.09] bg-[radial-gradient(ellipse_at_12%_2%,rgba(24,119,96,0.24),transparent_34%),linear-gradient(180deg,#10191a_0%,#0b1113_54%,#090d0f_100%)] shadow-2xl transition-[transform,width] duration-200 md:sticky md:top-0 md:translate-x-0 md:shadow-none ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'} ${isCollapsed ? 'w-[88px]' : 'w-[264px]'} ${className}`}>
         
         {/* Mobile Close */}
         <button
@@ -250,11 +250,11 @@ export const Sidebar = ({ eventId, className = '' }) => {
         </button>
 
         {/* ── Brand ── */}
-        <div className={`flex items-center px-5 pb-4 pt-6 ${isCollapsed ? 'justify-center px-3' : 'gap-2'}`}>
+        <div className={`relative flex items-center px-5 pb-4 pt-6 ${isCollapsed ? 'justify-center px-3' : 'gap-2'}`}>
           <img 
             src={isCollapsed ? "/identifikte-isotipo.svg" : "/identifikte-logo-blanco.svg"} 
-            alt="IdentifiKTe" 
-            className={isCollapsed ? "h-10 w-10 shrink-0 drop-shadow-md" : "h-7 w-auto shrink-0 drop-shadow-md"}
+            alt="Identifikte"
+            className={isCollapsed ? "h-8 w-8 shrink-0 drop-shadow-[0_0_14px_rgba(37,230,179,0.22)]" : "h-7 w-auto shrink-0 drop-shadow-md"}
           />
           {!isCollapsed && (
             <button
@@ -267,10 +267,11 @@ export const Sidebar = ({ eventId, className = '' }) => {
               <PanelLeftClose size={18} aria-hidden="true" />
             </button>
           )}
+          {isCollapsed && <button type="button" onClick={() => setIsCollapsed(false)} className="absolute -right-3 top-7 z-10 grid h-7 w-7 place-items-center rounded-full border border-white/[0.12] bg-[#10191a] text-text-muted shadow-lg transition hover:border-brand-primary/50 hover:text-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/60" title="Expandir menú" aria-label="Expandir menú"><PanelLeftOpen size={14} aria-hidden="true" /></button>}
         </div>
 
         {/* ── Workspace / User ── */}
-        <div className={`mx-4 mb-5 rounded-xl border border-white/[0.1] bg-black/10 p-3 transition ${isCollapsed ? 'flex justify-center' : 'flex items-center gap-3'}`}>
+        <div className={`${isCollapsed ? 'mx-auto mb-5 flex h-12 w-12 justify-center rounded-2xl border border-brand-primary/20 bg-brand-primary/[.055] p-1' : 'mx-4 mb-5 flex items-center gap-3 rounded-xl border border-white/[0.1] bg-black/10 p-3'} transition`} title={isCollapsed ? `${user?.fullName || 'Usuario'} · ${user?.role || user?.accessScope}` : undefined}>
           {branding?.logo_url && !imgError ? (
             <img src={branding.logo_url} alt="Org" className="h-10 w-10 shrink-0 rounded-xl border border-white/10 object-cover" onError={() => setImgError(true)} />
           ) : (
@@ -286,22 +287,8 @@ export const Sidebar = ({ eventId, className = '' }) => {
           )}
         </div>
 
-        {isCollapsed && (
-          <div className="hidden px-2 pb-2 md:block">
-            <button
-              type="button"
-              onClick={() => setIsCollapsed(false)}
-              className="group grid h-11 w-full place-items-center rounded-lg border border-transparent text-text-muted transition hover:border-border hover:bg-white/[0.05] hover:text-text-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/60"
-              title="Expandir menú"
-              aria-label="Expandir menú"
-            >
-              <PanelLeftOpen size={18} aria-hidden="true" />
-            </button>
-          </div>
-        )}
-
         {/* ── Navigation ── */}
-        <nav className={`flex-1 overflow-y-auto ${isCollapsed ? 'px-2 py-1' : 'px-4 py-1'}`}>
+        <nav className={`flex-1 overflow-y-auto ${isCollapsed ? 'px-4 py-1' : 'px-4 py-1'}`}>
           {!isCollapsed && <p className="mb-2 px-2 text-[10px] font-bold tracking-[0.13em] text-text-muted">NAVEGACIÓN</p>}
           <div className="space-y-1">
             {nav.map(({ to, label, icon: Icon, premium }) => {
@@ -318,20 +305,17 @@ export const Sidebar = ({ eventId, className = '' }) => {
                     resolveActive(isActive)
                       ? 'bg-[linear-gradient(90deg,rgba(0,232,135,0.18),rgba(0,232,135,0.06))] text-white shadow-[inset_0_0_0_1px_rgba(37,230,179,0.10)]'
                       : 'text-text-secondary hover:bg-white/[0.045] hover:text-white'
-                  } ${isCollapsed ? 'justify-center p-2.5' : 'px-3 py-2.5'}`
+                  } ${isCollapsed ? 'h-12 w-12 justify-center p-0' : 'px-3 py-2.5'}`
                 }
               >
                 {({ isActive }) => (
                   <>
                     {/* Active indicator bar */}
-                    {resolveActive(isActive) && !isCollapsed && (
+                    {resolveActive(isActive) && (
                       <span className="absolute -left-4 top-1/2 h-7 w-[3px] -translate-y-1/2 rounded-r-full bg-brand-primary shadow-[0_0_14px_rgba(37,230,179,0.85)]" />
                     )}
                     <Icon className={`h-[19px] w-[19px] shrink-0 ${resolveActive(isActive) ? 'text-brand-primary' : 'text-text-muted group-hover:text-text-secondary'}`} aria-hidden="true" />
                     {!isCollapsed && <span className="flex min-w-0 items-center gap-2"><span className="truncate">{label}</span>{premium && <span className="rounded border border-brand-primary/30 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-brand-primary">PRO</span>}</span>}
-                    {resolveActive(isActive) && isCollapsed && (
-                      <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 bg-brand-primary rounded-full" />
-                    )}
                   </>
                 )}
               </NavLink>

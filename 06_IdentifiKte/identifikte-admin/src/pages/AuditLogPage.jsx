@@ -17,8 +17,6 @@ import {
   getActionLabel, getBadgeVariant, getEntityLabel,
 } from '../components/audit/auditConstants';
 
-const SENSITIVE_ACTION = /(password|plan|support|emergency|delete|suspend|revoke|archive|toggle|reset|refund|chargeback)/i;
-
 const formatDateTime = (value) => {
   if (!value) return '—';
   const date = new Date(value);
@@ -31,9 +29,8 @@ const initials = (value = '') => value.split(/\s+/).filter(Boolean).slice(0, 2).
 const csvCell = (value) => `"${String(value ?? '').replaceAll('"', '""')}"`;
 
 const resultFor = (log) => {
-  const failed = log.details?.success === false || log.details?.error || /failed|error|reject/i.test(String(log.details?.result || log.details?.outcome || ''));
-  if (failed) return { label: 'Fallido', dot: 'bg-red-400', text: 'text-red-300' };
-  if (SENSITIVE_ACTION.test(String(log.action || ''))) return { label: 'Requiere revisión', dot: 'bg-amber-400', text: 'text-amber-300' };
+  if (log.execution_status === 'failed') return { label: 'Fallido', dot: 'bg-red-400', text: 'text-red-300' };
+  if (log.attention_reason) return { label: 'Requiere revisión', dot: 'bg-amber-400', text: 'text-amber-300' };
   return { label: 'Registrado', dot: 'bg-emerald-400', text: 'text-emerald-300' };
 };
 
@@ -44,11 +41,12 @@ function MetricCard({ icon: Icon, label, value, previous, tone = 'green' }) {
     cyan: 'border-cyan-400/20 bg-cyan-400/[.055] text-cyan-300',
     red: 'border-red-400/20 bg-red-400/[.055] text-red-300',
   };
+  const hasPrevious = previous !== null && previous !== undefined;
   const change = Number(previous) > 0 ? ((Number(value || 0) - Number(previous)) / Number(previous)) * 100 : null;
   return <article className={`flex min-h-24 items-center gap-4 rounded-xl border p-4 ${tones[tone]}`}>
     <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-current/10"><Icon size={23} aria-hidden="true" /></span>
     <div className="min-w-0 flex-1"><p className="text-xs font-medium text-text-secondary">{label}</p><strong className="mt-1 block text-3xl font-black tabular-nums text-text-primary">{Number(value || 0).toLocaleString('es-AR')}</strong></div>
-    {change !== null && <span className={`rounded-full px-2 py-1 text-[11px] font-black ${change > 0 ? 'bg-brand-primary/10 text-brand-primary' : change < 0 ? 'bg-red-400/10 text-red-300' : 'bg-surface-elevated text-text-secondary'}`}>{change > 0 ? '↑' : change < 0 ? '↓' : '→'} {Math.abs(change).toFixed(0)}%</span>}
+    {change !== null ? <span className={`rounded-full px-2 py-1 text-[11px] font-black ${change > 0 ? 'bg-brand-primary/10 text-brand-primary' : change < 0 ? 'bg-red-400/10 text-red-300' : 'bg-surface-elevated text-text-secondary'}`}>{change > 0 ? '↑' : change < 0 ? '↓' : '→'} {Math.abs(change).toFixed(0)}%</span> : hasPrevious && Number(value || 0) > 0 ? <span className="rounded-full bg-brand-primary/10 px-2 py-1 text-[11px] font-black text-brand-primary">Nuevo</span> : null}
   </article>;
 }
 
@@ -230,7 +228,7 @@ export default function AuditLogPage() {
           {!loading && logs.length > 0 && <footer className="flex flex-col items-center justify-between gap-3 border-t border-border-subtle px-4 py-3 text-xs text-text-secondary sm:flex-row"><span>Mostrando {logs.length.toLocaleString('es-AR')} de {pagination.total.toLocaleString('es-AR')} registros</span><div className="flex items-center gap-3"><button type="button" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page <= 1} className="min-h-9 rounded-lg border border-border px-3 font-bold text-text-primary hover:border-brand-primary disabled:cursor-not-allowed disabled:opacity-40">Anterior</button><span className="font-bold text-text-primary">{page} / {Math.max(1, pagination.pages)}</span><button type="button" onClick={() => setPage((current) => current + 1)} disabled={page >= pagination.pages} className="min-h-9 rounded-lg border border-border px-3 font-bold text-text-primary hover:border-brand-primary disabled:cursor-not-allowed disabled:opacity-40">Siguiente</button></div></footer>}
         </article>
 
-        <aside className="rounded-xl border border-border bg-surface/70 p-3.5 2xl:sticky 2xl:top-5"><div className="mb-3 flex items-center justify-between"><h2 className="text-base font-bold text-text-primary">Actividad que requiere atención</h2><span className="rounded-full bg-red-400/10 px-2 py-1 text-[10px] font-black text-red-300">{summary.attentionEvents || 0}</span></div><div className="space-y-3">{attention.slice(0, 3).map((log) => <article key={log.id} className="rounded-xl border border-border bg-background/50 p-3.5"><div className="flex gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-amber-400/10 text-amber-300"><AlertTriangle size={20} aria-hidden="true" /></span><div className="min-w-0"><strong className="block text-sm text-text-primary">{getActionLabel(log.action)}</strong><p className="mt-1 truncate text-xs text-text-secondary">{log.user_name || 'Sistema'} · {log.organization_name || 'Plataforma'}</p><p className="mt-0.5 text-[10px] text-text-muted">{formatDateTime(log.timestamp)}</p></div></div><p className="mt-3 line-clamp-2 text-xs leading-5 text-text-secondary">{detailsSummary(log.details)}</p><button type="button" onClick={() => setSelectedLog(log)} className="mt-3 flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-brand-primary/50 text-xs font-bold text-text-primary transition hover:bg-brand-primary/10">Ver detalle <ChevronRight size={14} aria-hidden="true" /></button></article>)}{!attention.length && <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/[.05] px-4 py-8 text-center"><ShieldCheck className="mx-auto text-emerald-300" size={28} /><p className="mt-3 text-sm font-bold text-emerald-300">Sin acciones sensibles</p><p className="mt-1 text-xs text-text-secondary">No hay actividad que requiera revisión en este período.</p></div>}</div></aside>
+        <aside className="rounded-xl border border-border bg-surface/70 p-3.5 2xl:sticky 2xl:top-5"><div className="mb-3 flex items-center justify-between"><h2 className="text-base font-bold text-text-primary">Actividad que requiere atención</h2><span className="rounded-full bg-red-400/10 px-2 py-1 text-[10px] font-black text-red-300">{summary.attentionEvents || 0}</span></div><p className="mb-3 text-xs leading-5 text-text-muted">Solo incluye fallos o acciones de alto impacto que conviene validar.</p><div className="space-y-3">{attention.slice(0, 3).map((log) => <article key={log.id} className="rounded-xl border border-border bg-background/50 p-3.5"><div className="flex gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-amber-400/10 text-amber-300"><AlertTriangle size={20} aria-hidden="true" /></span><div className="min-w-0"><strong className="block text-sm text-text-primary">{getActionLabel(log.action)}</strong><p className="mt-1 truncate text-xs text-text-secondary">{log.user_name || 'Sistema'} · {log.organization_name || 'Plataforma'}</p><p className="mt-0.5 text-[10px] text-text-muted">{formatDateTime(log.timestamp)}</p></div></div><p className="mt-3 text-xs font-semibold leading-5 text-amber-200">{log.attention_reason}</p><button type="button" onClick={() => setSelectedLog(log)} className="mt-3 flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-brand-primary/50 text-xs font-bold text-text-primary transition hover:bg-brand-primary/10">Ver detalle <ChevronRight size={14} aria-hidden="true" /></button></article>)}{!attention.length && <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/[.05] px-4 py-8 text-center"><ShieldCheck className="mx-auto text-emerald-300" size={28} /><p className="mt-3 text-sm font-bold text-emerald-300">Sin alertas pendientes</p><p className="mt-1 text-xs text-text-secondary">No hay fallos ni acciones de alto impacto en este período.</p></div>}</div></aside>
       </section>
 
       <footer className="mt-4 flex flex-col justify-between gap-2 border-t border-border-subtle py-4 text-xs text-text-muted sm:flex-row"><span className="flex items-center gap-2"><ShieldCheck size={16} className="text-brand-primary" aria-hidden="true" />Los registros se conservan y no pueden modificarse.</span><span>Identifikte · Transparencia para una operación confiable.</span></footer>

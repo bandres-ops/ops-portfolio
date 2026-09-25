@@ -1,4 +1,8 @@
 const db = require('../config/database');
+const ExcelJS = require('exceljs');
+const fs = require('fs');
+const path = require('path');
+const zlib = require('zlib');
 const financeRepository = require('../repositories/FinanceRepository');
 const exportJobQueue = require('../services/exportJobQueue');
 const { AppError } = require('../middleware/errorHandler');
@@ -19,6 +23,39 @@ const {
 } = require('../services/FinanceExportService');
 
 const toNumber = (value) => Number.parseFloat(value || 0);
+const PLATFORM_LOGO_PATH = path.join(__dirname, '../assets/identifikte-logo-fondo-oscuro.png');
+const XLSX_COLORS = { background: 'FF07131A', surface: 'FF10232F', border: 'FF29404C', primary: 'FF29E0B4', secondary: 'FF8B6DFF', text: 'FFF4F8FA', muted: 'FF9CB0BA', warning: 'FFE8B74A', danger: 'FFFF7070' };
+const xlsxCurrency = (currency) => currency === 'USD' ? 'US$ #,##0' : 'AR$ #,##0';
+const xlsxDate = (value) => value ? new Intl.DateTimeFormat('es-AR', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value)) : 'Sin actividad';
+const xlsxMonth = (value) => new Intl.DateTimeFormat('es-AR', { month: 'short', year: 'numeric' }).format(new Date(value)).replace('.', '');
+
+const crc32 = (buffer) => {
+  let crc = 0xffffffff;
+  for (const byte of buffer) {
+    crc ^= byte;
+    for (let i = 0; i < 8; i += 1) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+};
+const pngChunk = (type, data) => {
+  const typeBuffer = Buffer.from(type);
+  const length = Buffer.alloc(4); length.writeUInt32BE(data.length);
+  const checksum = Buffer.alloc(4); checksum.writeUInt32BE(crc32(Buffer.concat([typeBuffer, data])));
+  return Buffer.concat([length, typeBuffer, data, checksum]);
+};
+const platformTrendPng = (rows) => {
+  const width = 1160; const height = 300; const pixels = Buffer.alloc(width * height * 4);
+  const put = (x, y, color) => { if (x < 0 || y < 0 || x >= width || y >= height) return; const at = (y * width + x) * 4; pixels[at] = color[0]; pixels[at + 1] = color[1]; pixels[at + 2] = color[2]; pixels[at + 3] = color[3]; };
+  const line = (x0, y0, x1, y1, color) => { let dx = Math.abs(x1 - x0); let sx = x0 < x1 ? 1 : -1; let dy = -Math.abs(y1 - y0); let sy = y0 < y1 ? 1 : -1; let err = dx + dy; while (true) { for (let ox = -1; ox <= 1; ox += 1) for (let oy = -1; oy <= 1; oy += 1) put(x0 + ox, y0 + oy, color); if (x0 === x1 && y0 === y1) break; const e2 = 2 * err; if (e2 >= dy) { err += dy; x0 += sx; } if (e2 <= dx) { err += dx; y0 += sy; } } };
+  const left = 52; const right = width - 24; const top = 18; const bottom = height - 36;
+  for (let row = 0; row < 5; row += 1) { const y = Math.round(top + ((bottom - top) * row / 4)); for (let x = left; x <= right; x += 1) put(x, y, [44, 66, 77, 185]); }
+  const max = Math.max(1, ...rows.flatMap((row) => [Number(row.volume || 0), Number(row.commissions || 0)]));
+  const point = (row, index, key) => [Math.round(left + ((right - left) * index / Math.max(1, rows.length - 1))), Math.round(bottom - ((Number(row[key] || 0) / max) * (bottom - top)))];
+  [['volume', [41, 224, 180, 255]], ['commissions', [139, 109, 255, 255]]].forEach(([key, color]) => rows.forEach((row, index) => { const [x, y] = point(row, index, key); if (index) { const previous = point(rows[index - 1], index - 1, key); line(previous[0], previous[1], x, y, color); } for (let ox = -3; ox <= 3; ox += 1) for (let oy = -3; oy <= 3; oy += 1) if (ox * ox + oy * oy <= 9) put(x + ox, y + oy, color); }));
+  const scanlines = Buffer.alloc((width * 4 + 1) * height);
+  for (let y = 0; y < height; y += 1) { const target = y * (width * 4 + 1); scanlines[target] = 0; pixels.copy(scanlines, target + 1, y * width * 4, (y + 1) * width * 4); }
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), pngChunk('IHDR', Buffer.from([0, 0, 4, 136, 0, 0, 1, 44, 8, 6, 0, 0, 0])), pngChunk('IDAT', zlib.deflateSync(scanlines)), pngChunk('IEND', Buffer.alloc(0))]);
+};
 
 const periodKey = (value, unit) => {
   const date = value instanceof Date ? value : new Date(value);
@@ -297,10 +334,8 @@ const getSuperadminFinanceDashboard = async (req, res, next) => {
   }
 };
 
-// GET /api/superadmin/platform-dashboard
-const getSuperadminPlatformDashboard = async (req, res, next) => {
-  try {
-    const periodMonths = Number(req.query.period || 12);
+const buildSuperadminPlatformDashboard = async (query = {}) => {
+    const periodMonths = Number(query.period || 12);
     const periodEnd = new Date();
     const periodStart = new Date(Date.UTC(periodEnd.getUTCFullYear(), periodEnd.getUTCMonth() - (periodMonths - 1), 1));
     const previousStart = new Date(periodStart);
@@ -314,12 +349,12 @@ const getSuperadminPlatformDashboard = async (req, res, next) => {
       '$2::timestamp IS NOT NULL',
       '$3::timestamp IS NOT NULL',
     ];
-    if (req.query.organizationId) {
-      params.push(req.query.organizationId);
+    if (query.organizationId) {
+      params.push(query.organizationId);
       organizationConditions.push(`o.id = $${params.length}`);
     }
-    if (req.query.search) {
-      params.push(`%${req.query.search}%`);
+    if (query.search) {
+      params.push(`%${query.search}%`);
       organizationConditions.push(`o.name ILIKE $${params.length}`);
     }
     const organizationWhere = organizationConditions.join(' AND ');
@@ -450,9 +485,9 @@ const getSuperadminPlatformDashboard = async (req, res, next) => {
           GROUP BY o.id, o.name, o.status, o.updated_at, p.name, p.limits
         )
         SELECT * FROM performance
-        ${req.query.billingStatus ? `WHERE billing_status = $${params.length + 1}` : ''}
+        ${query.billingStatus ? `WHERE billing_status = $${params.length + 1}` : ''}
         ORDER BY total_volume DESC, org_name ASC
-      `, req.query.billingStatus ? [...params, req.query.billingStatus] : params),
+      `, query.billingStatus ? [...params, query.billingStatus] : params),
       db.query(`
         SELECT * FROM (
           SELECT
@@ -541,9 +576,7 @@ const getSuperadminPlatformDashboard = async (req, res, next) => {
     const ticketsSold = parseInt(finance.tickets_sold, 10) || 0;
     const ticketsPending = parseInt(finance.tickets_pending, 10) || 0;
 
-    res.json({
-      success: true,
-      data: {
+    return {
         period: { months: periodMonths, start: periodStart, end: periodEnd, comparisonStart: previousStart },
         metrics: {
           mrr: { current: toNumber(mrr.current_mrr), currency: 'USD', source: 'Suscripciones activas · corte actual' },
@@ -599,8 +632,79 @@ const getSuperadminPlatformDashboard = async (req, res, next) => {
           organizationStatus: row.org_status,
           lastActivity: row.last_activity,
         })),
-      },
-    });
+    };
+};
+
+// GET /api/superadmin/platform-dashboard
+const getSuperadminPlatformDashboard = async (req, res, next) => {
+  try {
+    res.json({ success: true, data: await buildSuperadminPlatformDashboard(req.query) });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const styleWorkbookSheet = (sheet) => {
+  sheet.views = [{ showGridLines: false, state: 'frozen', ySplit: 1 }];
+  sheet.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.25, right: 0.25, top: 0.35, bottom: 0.35, header: 0.15, footer: 0.15 } };
+  sheet.properties.defaultRowHeight = 20;
+};
+const fillRange = (sheet, range, color) => sheet.getCell(range).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: color } };
+const styleCell = (cell, options = {}) => {
+  cell.font = { name: 'Aptos', size: 10, color: { argb: XLSX_COLORS.text }, ...(options.font || {}) };
+  cell.alignment = { vertical: 'middle', ...(options.alignment || {}) };
+  cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: options.fill || XLSX_COLORS.surface } };
+  cell.border = options.border || { top: { style: 'thin', color: { argb: XLSX_COLORS.border } }, left: { style: 'thin', color: { argb: XLSX_COLORS.border } }, bottom: { style: 'thin', color: { argb: XLSX_COLORS.border } }, right: { style: 'thin', color: { argb: XLSX_COLORS.border } } };
+};
+const billingLabel = (status) => ({ current: 'Al día', pending: 'Pendiente', overdue: 'Vencido', failed: 'Con fallos' }[status] || status || '-');
+
+const buildPlatformReportWorkbook = (report) => {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'IdentifiKte'; workbook.company = 'IdentifiKte'; workbook.subject = 'Reporte operativo y comercial de plataforma'; workbook.created = new Date();
+  const summary = workbook.addWorksheet('Resumen');
+  styleWorkbookSheet(summary);
+  summary.columns = Array.from({ length: 14 }, (_, index) => ({ width: index === 0 ? 4 : index === 13 ? 4 : 15 }));
+  for (let row = 1; row <= 38; row += 1) for (let col = 1; col <= 14; col += 1) fillRange(summary, `${String.fromCharCode(64 + col)}${row}`, XLSX_COLORS.background);
+  if (fs.existsSync(PLATFORM_LOGO_PATH)) { const logoId = workbook.addImage({ filename: PLATFORM_LOGO_PATH, extension: 'png' }); summary.addImage(logoId, { tl: { col: 1.1, row: 1.1 }, ext: { width: 216, height: 54 } }); }
+  summary.mergeCells('E2:M3'); summary.getCell('E2').value = 'Reporte de plataforma'; styleCell(summary.getCell('E2'), { fill: XLSX_COLORS.background, font: { size: 28, bold: true }, alignment: { vertical: 'bottom' } });
+  summary.mergeCells('E4:M4'); summary.getCell('E4').value = `Últimos ${report.period.months} meses · actualizado el ${xlsxDate(new Date())}`; styleCell(summary.getCell('E4'), { fill: XLSX_COLORS.background, font: { size: 12, color: { argb: XLSX_COLORS.muted } } });
+  summary.mergeCells('E5:M5'); summary.getCell('E5').value = 'Preparado para: Superadministración'; styleCell(summary.getCell('E5'), { fill: XLSX_COLORS.background, font: { size: 12, bold: true, color: { argb: XLSX_COLORS.primary } } });
+  const metricCards = [
+    ['B8:D11', 'MRR', report.metrics.mrr.current, 'USD', 'Suscripciones activas'],
+    ['E8:G11', 'Volumen procesado', report.metrics.processedVolume.current, 'ARS', 'Pagos confirmados'],
+    ['H8:J11', 'Comisiones cobradas', report.metrics.commissionsCollected.current, 'ARS', 'Ingresos de plataforma'],
+    ['K8:M11', 'Organizaciones activas', report.platform.activeOrganizations, null, 'Cuentas con actividad'],
+  ];
+  metricCards.forEach(([range, label, value, currency, source]) => { const [start, end] = range.split(':'); const startCell = summary.getCell(start); summary.mergeCells(range); startCell.value = { richText: [{ text: `${label}\n`, font: { size: 11, color: { argb: XLSX_COLORS.muted }, bold: true } }, { text: currency ? new Intl.NumberFormat(currency === 'USD' ? 'en-US' : 'es-AR', { style: 'currency', currency, maximumFractionDigits: 0 }).format(value || 0) : String(value || 0), font: { size: 21, bold: true, color: { argb: XLSX_COLORS.primary } } }, { text: `\n${source}`, font: { size: 9, color: { argb: XLSX_COLORS.muted } } }] }; styleCell(startCell, { fill: XLSX_COLORS.surface, alignment: { wrapText: true, indent: 1 } }); const [, startRow] = start.match(/([A-Z]+)(\d+)/); const [, endRow] = end.match(/([A-Z]+)(\d+)/); for (let row = Number(startRow); row <= Number(endRow); row += 1) summary.getRow(row).height = 22; });
+  summary.mergeCells('B13:M13'); summary.getCell('B13').value = 'Ingresos y comisiones'; styleCell(summary.getCell('B13'), { fill: XLSX_COLORS.surface, font: { size: 16, bold: true } });
+  summary.mergeCells('B14:M14'); summary.getCell('B14').value = 'Volumen procesado (ARS)  ●  Comisiones cobradas (ARS)'; styleCell(summary.getCell('B14'), { fill: XLSX_COLORS.surface, font: { size: 10, color: { argb: XLSX_COLORS.muted } } });
+  const trendId = workbook.addImage({ buffer: platformTrendPng(report.monthly || []), extension: 'png' }); summary.addImage(trendId, { tl: { col: 1.05, row: 14.15 }, ext: { width: 1130, height: 292 } });
+  summary.mergeCells('B29:M29'); summary.getCell('B29').value = 'El detalle completo y los datos fuente se incluyen en las pestañas Organizaciones, Mensual y Atención.'; styleCell(summary.getCell('B29'), { fill: XLSX_COLORS.background, font: { italic: true, color: { argb: XLSX_COLORS.muted } } });
+  summary.mergeCells('B32:M32'); summary.getCell('B32').value = 'IdentifiKte · Datos que conectan oportunidades'; styleCell(summary.getCell('B32'), { fill: XLSX_COLORS.background, font: { size: 10, bold: true, color: { argb: XLSX_COLORS.primary } }, alignment: { horizontal: 'right' } });
+
+  const organizations = workbook.addWorksheet('Organizaciones'); styleWorkbookSheet(organizations);
+  organizations.columns = [{ width: 28 }, { width: 17 }, { width: 12 }, { width: 20 }, { width: 18 }, { width: 18 }, { width: 16 }, { width: 21 }];
+  organizations.mergeCells('A1:H2'); organizations.getCell('A1').value = 'Rendimiento por organización'; styleCell(organizations.getCell('A1'), { fill: XLSX_COLORS.background, font: { size: 20, bold: true, color: { argb: XLSX_COLORS.primary } } });
+  organizations.getCell('A3').value = `Período: últimos ${report.period.months} meses`; styleCell(organizations.getCell('A3'), { fill: XLSX_COLORS.background, font: { color: { argb: XLSX_COLORS.muted } } });
+  const orgHeaders = ['Organización', 'Plan', 'Eventos', 'Volumen procesado (ARS)', 'Comisión (ARS)', 'Estado de cobro', 'Estado', 'Última actividad']; const orgHeader = organizations.addRow(orgHeaders); orgHeader.height = 26; orgHeader.eachCell((cell) => styleCell(cell, { fill: 'FF173447', font: { bold: true }, alignment: { horizontal: 'center', wrapText: true } }));
+  (report.organizations || []).forEach((organization, index) => { const row = organizations.addRow([organization.orgName, organization.planName, organization.eventCount, organization.totalVolume, organization.platformRevenue, billingLabel(organization.billingStatus), organization.organizationStatus === 'active' ? 'Activa' : organization.organizationStatus, xlsxDate(organization.lastActivity)]); row.height = 22; row.eachCell((cell) => styleCell(cell, { fill: index % 2 ? 'FF0B1A23' : XLSX_COLORS.surface })); row.getCell(3).alignment = { vertical: 'middle', horizontal: 'center' }; row.getCell(4).numFmt = xlsxCurrency('ARS'); row.getCell(5).numFmt = xlsxCurrency('ARS'); const billing = row.getCell(6); billing.font = { name: 'Aptos', bold: true, color: { argb: organization.billingStatus === 'current' ? XLSX_COLORS.primary : organization.billingStatus === 'pending' ? XLSX_COLORS.warning : XLSX_COLORS.danger } }; });
+  if (organizations.rowCount > orgHeader.number) organizations.autoFilter = { from: `A${orgHeader.number}`, to: `H${organizations.rowCount}` };
+
+  const monthly = workbook.addWorksheet('Mensual'); styleWorkbookSheet(monthly); monthly.columns = [{ width: 20 }, { width: 24 }, { width: 24 }]; monthly.mergeCells('A1:C2'); monthly.getCell('A1').value = 'Evolución mensual'; styleCell(monthly.getCell('A1'), { fill: XLSX_COLORS.background, font: { size: 20, bold: true, color: { argb: XLSX_COLORS.primary } } }); monthly.addRow(['Mes', 'Volumen procesado (ARS)', 'Comisiones cobradas (ARS)']); monthly.getRow(3).eachCell((cell) => styleCell(cell, { fill: 'FF173447', font: { bold: true }, alignment: { horizontal: 'center' } })); (report.monthly || []).forEach((item, index) => { const row = monthly.addRow([xlsxMonth(item.month), item.volume, item.commissions]); row.eachCell((cell) => styleCell(cell, { fill: index % 2 ? 'FF0B1A23' : XLSX_COLORS.surface })); row.getCell(2).numFmt = xlsxCurrency('ARS'); row.getCell(3).numFmt = xlsxCurrency('ARS'); }); if (monthly.rowCount > 3) monthly.autoFilter = { from: 'A3', to: `C${monthly.rowCount}` };
+
+  const attention = workbook.addWorksheet('Atención'); styleWorkbookSheet(attention); attention.columns = [{ width: 18 }, { width: 28 }, { width: 18 }, { width: 19 }, { width: 18 }, { width: 18 }]; attention.mergeCells('A1:F2'); attention.getCell('A1').value = 'Atención financiera'; styleCell(attention.getCell('A1'), { fill: XLSX_COLORS.background, font: { size: 20, bold: true, color: { argb: XLSX_COLORS.warning } } }); attention.addRow(['Tipo', 'Organización', 'Plan', 'Monto', 'Estado', 'Fecha']); attention.getRow(3).eachCell((cell) => styleCell(cell, { fill: 'FF173447', font: { bold: true }, alignment: { horizontal: 'center' } })); (report.alertDetails || []).forEach((item, index) => { const row = attention.addRow([item.type, item.orgName, item.planName, item.amount, item.status, xlsxDate(item.effectiveAt)]); row.eachCell((cell) => styleCell(cell, { fill: index % 2 ? 'FF0B1A23' : XLSX_COLORS.surface })); row.getCell(4).numFmt = xlsxCurrency(item.currency || 'ARS'); }); if (attention.rowCount > 3) attention.autoFilter = { from: 'A3', to: `F${attention.rowCount}` };
+  return workbook;
+};
+
+const exportSuperadminPlatformDashboard = async (req, res, next) => {
+  try {
+    const report = await buildSuperadminPlatformDashboard(req.query);
+    const workbook = buildPlatformReportWorkbook(report);
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="identifikte-reporte-plataforma-${stamp}.xlsx"`);
+    await workbook.xlsx.write(res);
+    res.end();
   } catch (err) {
     next(err);
   }
@@ -699,6 +803,7 @@ module.exports = {
   getSuperadminFinanceDashboard,
   exportSuperadminFinanceDashboard,
   getSuperadminPlatformDashboard,
+  exportSuperadminPlatformDashboard,
   getOwnerFinanceDashboard,
   exportOwnerFinanceDashboard,
   getFinanceExportStatus,

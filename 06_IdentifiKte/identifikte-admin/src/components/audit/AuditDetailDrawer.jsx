@@ -1,17 +1,27 @@
 import { useEffect, useState } from 'react';
-import { X, Copy, Check, ChevronDown, ChevronUp, Clock } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, ChevronUp, Clock, Copy, Info, X } from 'lucide-react';
 import { Badge } from '../ui/Badge';
-import { getActionLabel, getEntityLabel, getBadgeVariant } from './auditConstants';
+import { auditActionExplanation, detailsSummary, getActionLabel, getBadgeVariant, getEntityLabel } from './auditConstants';
 import { useToast } from '../../context/ToastContext';
 
 const formatDateTime = (value) => {
   if (!value) return '—';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('es-AR', {
-    dateStyle: 'medium',
-    timeStyle: 'medium',
-  }).format(date);
+  return new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium', timeStyle: 'medium' }).format(date);
+};
+
+const DETAIL_LABELS = {
+  next_payment_status: 'Estado de pago', next_status: 'Nuevo estado', status: 'Estado',
+  amount: 'Monto', method: 'Método', checkin_method: 'Método de ingreso', reason: 'Motivo',
+  motive: 'Motivo', manual_reason: 'Justificación', cancel_reason: 'Motivo de cancelación',
+  count: 'Cantidad', total: 'Total', records_count: 'Registros', action: 'Acción aplicada',
+};
+const formatDetailValue = (key, value) => {
+  if (value == null || value === '') return 'Sin dato';
+  if (typeof value === 'boolean') return value ? 'Sí' : 'No';
+  if (key === 'amount') return `$${Number(value).toLocaleString('es-AR')}`;
+  return String(value).replaceAll('_', ' ');
 };
 
 export function AuditDetailDrawer({ log, onClose }) {
@@ -28,184 +38,73 @@ export function AuditDetailDrawer({ log, onClose }) {
     return () => document.removeEventListener('keydown', handleEscape);
   }, [log, onClose]);
 
+  const details = log?.details && typeof log.details === 'object' ? log.details : {};
+  const detailRows = Object.entries(details)
+    .filter(([key, value]) => DETAIL_LABELS[key] && value != null && value !== '')
+    .map(([key, value]) => ({ label: DETAIL_LABELS[key], value: formatDetailValue(key, value) }));
+
   if (!log) return null;
 
-  const handleCopy = (text, type) => {
-    navigator.clipboard.writeText(text);
+  const handleCopy = async (value, type) => {
+    await navigator.clipboard.writeText(String(value));
     if (type === 'id') {
       setCopiedId(true);
-      setTimeout(() => setCopiedId(false), 2000);
+      window.setTimeout(() => setCopiedId(false), 2000);
     } else {
       setCopiedJson(true);
-      setTimeout(() => setCopiedJson(false), 2000);
+      window.setTimeout(() => setCopiedJson(false), 2000);
       toast.success('JSON copiado al portapapeles');
     }
   };
 
-  const changedFields = log.details?.changed_fields || [];
-  const hasChanges = Array.isArray(changedFields) && changedFields.some((change) => change && typeof change === 'object' && ('before' in change || 'after' in change));
-  const details = log.details && typeof log.details === 'object' ? log.details : {};
-  const action = String(log.action || '').toLowerCase();
-  const isFinancialDecision = ['refund', 'cancel', 'reject', 'chargeback'].some((term) => action.includes(term));
-  const amount = details.amount ?? details.refund_amount ?? details.ticket_price ?? null;
-  const reason = details.reason || details.motive || details.refund_reason || details.manual_reason || null;
-  const failed = details.success === false || details.error || /failed|error|reject/i.test(String(details.result || details.outcome || ''));
-  const requiresReview = /(password|plan|support|emergency|delete|suspend|revoke|archive|toggle|reset|refund|chargeback)/i.test(action);
+  const changedFields = Array.isArray(details.changed_fields) ? details.changed_fields : [];
+  const structuredChanges = changedFields.filter((change) => change && typeof change === 'object' && ('before' in change || 'after' in change));
+  const failed = log.execution_status === 'failed';
+  const requiresReview = Boolean(log.attention_reason);
 
-  return (
-    <div className="fixed inset-0 z-[9999] flex justify-end bg-black/60 backdrop-blur-sm transition-opacity duration-300" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <div 
-        className="w-full max-w-[520px] bg-surface border-l border-border h-full shadow-2xl flex flex-col slide-in-from-right-full"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="detail-title"
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-border bg-surface-elevated/30">
-          <div className="flex items-center gap-3">
-            <div className={`w-2 h-10 rounded-full ${log.status === 'error' ? 'bg-danger' : log.status === 'warning' ? 'bg-warning' : 'bg-success'}`} />
-            <div>
-              <h2 id="detail-title" className="text-lg font-bold text-text-primary flex items-center gap-2">
-                {getActionLabel(log.action)}
-                <Badge variant={getBadgeVariant(log.action)} className="ml-2 scale-90 origin-left">
-                  {failed ? 'Fallido' : requiresReview ? 'Requiere revisión' : 'Registrado'}
-                </Badge>
-              </h2>
-              <div className="flex items-center gap-1.5 text-xs text-text-secondary mt-1">
-                <Clock size={12} />
-                {formatDateTime(log.timestamp)}
-              </div>
-            </div>
-          </div>
-          <button onClick={onClose} className="grid h-11 w-11 place-items-center rounded-lg text-text-secondary transition-colors hover:bg-surface-overlay hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary" aria-label="Cerrar detalle">
-            <X size={20} />
-          </button>
-        </div>
-        
-        <div className="p-6 flex-1 overflow-y-auto space-y-6 custom-scrollbar">
-          
-          {/* Main Summary */}
-          <div className="bg-background rounded-xl border border-border p-5 space-y-4 shadow-sm">
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-[11px] font-bold text-text-muted uppercase tracking-wider mb-1">Usuario</label>
-                <div className="text-sm font-medium text-text-primary">{log.user_name || log.user_email || 'Sistema'}</div>
-                {log.role && <div className="text-[11px] text-text-secondary mt-0.5 uppercase">{log.role}</div>}
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-text-muted uppercase tracking-wider mb-1">Entidad Afectada</label>
-                <div className="text-sm font-medium text-text-primary">{getEntityLabel(log.entity)}</div>
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-text-muted">Organización</label>
-                <div className="text-sm font-medium text-text-primary">{log.organization_name || 'Plataforma'}</div>
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-text-muted">Evento</label>
-                <div className="text-sm font-medium text-text-primary">{log.event_name || 'Sin evento vinculado'}</div>
-              </div>
-            </div>
-          </div>
-
-          {isFinancialDecision && (amount !== null || reason) && (
-            <div className="rounded-xl border border-border bg-background p-5">
-              <h3 className="text-sm font-bold text-text-primary">Detalle de la decisión</h3>
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                {amount !== null && <div><p className="text-xs text-text-secondary">Importe</p><p className="mt-1 text-base font-semibold text-text-primary">${Number(amount).toLocaleString('es-AR')}</p></div>}
-                {reason && <div><p className="text-xs text-text-secondary">Motivo</p><p className="mt-1 text-sm text-text-primary">{reason}</p></div>}
-              </div>
-            </div>
-          )}
-
-          {hasChanges && (
-          <div>
-            <h3 className="text-sm font-bold text-text-primary mb-3 flex items-center gap-2">
-              Cambios Realizados
-            </h3>
-            
-            {typeof changedFields[0] === 'object' ? (
-              <div className="bg-background border border-border rounded-xl overflow-hidden divide-y divide-border-subtle">
-                {changedFields.map((change, idx) => (
-                  <div key={idx} className="p-3">
-                    <div className="text-xs font-bold text-text-primary mb-2 bg-surface-elevated px-2 py-1 inline-block rounded">
-                      {change.label || change.field}
-                    </div>
-                    <div className="grid grid-cols-[1fr_auto_1fr] gap-3 items-center text-sm">
-                      <div className="bg-danger/5 border border-danger/10 text-text-secondary p-2 rounded truncate break-all">
-                        {change.before !== undefined ? String(change.before) : 'Sin valor'}
-                      </div>
-                      <div className="text-text-muted">→</div>
-                      <div className="bg-success/5 border border-success/10 text-text-primary font-medium p-2 rounded truncate break-all">
-                        {change.after !== undefined ? String(change.after) : 'Sin valor'}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : null}
-          </div>
-          )}
-
-          {/* Technical Info Accordion */}
-          <div className="border border-border rounded-xl overflow-hidden bg-background">
-            <button 
-              className="w-full p-4 flex items-center justify-between bg-surface-elevated/30 hover:bg-surface-overlay transition-colors text-sm font-bold text-text-primary"
-              onClick={() => setShowTechnical(!showTechnical)}
-            >
-              <span>Información Técnica</span>
-              {showTechnical ? <ChevronUp size={16} className="text-text-muted" /> : <ChevronDown size={16} className="text-text-muted" />}
-            </button>
-            {showTechnical && (
-              <div className="p-4 pt-2 grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-border-subtle">
-                <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-bold text-text-muted uppercase tracking-wider mb-1">ID del registro</label>
-                  <div className="flex items-center justify-between rounded-lg border border-border-subtle bg-surface px-3 py-2">
-                    <code className="mr-3 truncate text-xs text-text-secondary font-mono">{log.entity_id || log.id || '—'}</code>
-                    <button onClick={() => handleCopy(log.entity_id || log.id, 'id')} className="shrink-0 p-1 text-text-muted hover:text-brand-primary" title="Copiar ID" aria-label="Copiar ID del registro">
-                      {copiedId ? <Check size={14} className="text-success" /> : <Copy size={14} />}
-                    </button>
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-text-muted uppercase tracking-wider mb-1">Dirección IP</label>
-                  <code className="text-xs text-text-secondary font-mono">{log.ip || '—'}</code>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-text-muted uppercase tracking-wider mb-1">Navegador / Dispositivo</label>
-                  <p className="text-xs text-text-secondary line-clamp-2" title={log.user_agent}>{log.user_agent || '—'}</p>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Payload Accordion */}
-          <div className="border border-border rounded-xl overflow-hidden bg-background">
-            <button 
-              className="w-full p-4 flex items-center justify-between bg-surface-elevated/30 hover:bg-surface-overlay transition-colors text-sm font-bold text-text-primary"
-              onClick={() => setShowPayload(!showPayload)}
-            >
-              <span>Payload Original (JSON)</span>
-              {showPayload ? <ChevronUp size={16} className="text-text-muted" /> : <ChevronDown size={16} className="text-text-muted" />}
-            </button>
-            {showPayload && (
-              <div className="relative border-t border-border-subtle">
-                <div className="absolute top-2 right-2">
-                  <button 
-                    onClick={() => handleCopy(JSON.stringify(log.details || {}, null, 2), 'json')}
-                    className="flex items-center gap-1.5 px-2.5 py-1.5 bg-surface border border-border rounded-lg text-xs font-medium text-text-primary hover:bg-surface-elevated transition-colors"
-                  >
-                    {copiedJson ? <Check size={14} className="text-success" /> : <Copy size={14} />}
-                    {copiedJson ? 'Copiado' : 'Copiar'}
-                  </button>
-                </div>
-                <pre className="p-4 max-h-[300px] overflow-y-auto bg-[#0F1115] text-[#A7AFAC] text-[11px] font-mono whitespace-pre-wrap break-words custom-scrollbar">
-                  {JSON.stringify(log.details || {}, null, 2)}
-                </pre>
-              </div>
-            )}
+  return <div className="fixed inset-0 z-[9999] flex justify-end bg-black/65 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <div className="flex h-full w-full max-w-[560px] flex-col border-l border-border bg-surface shadow-2xl slide-in-from-right-full" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+      <header className="flex items-center justify-between border-b border-border bg-surface-elevated/30 p-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className={`h-11 w-1.5 shrink-0 rounded-full ${failed ? 'bg-danger' : requiresReview ? 'bg-warning' : 'bg-success'}`} />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2"><h2 id="detail-title" className="text-lg font-bold text-text-primary">{getActionLabel(log.action)}</h2><Badge variant={getBadgeVariant(log.action)}>{failed ? 'Fallido' : requiresReview ? 'Requiere revisión' : 'Registrado'}</Badge></div>
+            <p className="mt-1 flex items-center gap-1.5 text-xs text-text-secondary"><Clock size={12} />{formatDateTime(log.timestamp)}</p>
           </div>
         </div>
+        <button onClick={onClose} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-text-secondary hover:bg-surface-overlay hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary" aria-label="Cerrar detalle"><X size={20} /></button>
+      </header>
+
+      <div className="custom-scrollbar flex-1 space-y-4 overflow-y-auto p-5">
+        <section className="rounded-xl border border-brand-primary/20 bg-brand-primary/[.045] p-4"><div className="flex gap-3"><Info size={20} className="mt-0.5 shrink-0 text-brand-primary" /><div><h3 className="text-sm font-bold text-text-primary">Qué ocurrió</h3><p className="mt-1 text-sm leading-6 text-text-secondary">{auditActionExplanation(log.action, details)}</p></div></div></section>
+
+        {requiresReview && <section className="rounded-xl border border-warning/30 bg-warning/[.06] p-4"><div className="flex gap-3"><AlertTriangle size={20} className="mt-0.5 shrink-0 text-warning" /><div><h3 className="text-sm font-bold text-warning">Por qué requiere atención</h3><p className="mt-1 text-sm leading-6 text-text-secondary">{log.attention_reason}</p></div></div></section>}
+
+        <section className="rounded-xl border border-border bg-background p-4">
+          <h3 className="mb-4 text-sm font-bold text-text-primary">Contexto de la acción</h3>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-4">{[
+            ['Actor', log.user_name || log.user_email || 'Sistema'], ['Rol', log.role || 'Sistema'],
+            ['Organización', log.organization_name || 'Plataforma'], ['Recurso', log.event_name || getEntityLabel(log.entity)],
+          ].map(([label, value]) => <div key={label}><dt className="text-[10px] font-bold uppercase tracking-wider text-text-muted">{label}</dt><dd className="mt-1 text-sm font-medium text-text-primary">{value}</dd></div>)}</dl>
+        </section>
+
+        <section className="rounded-xl border border-border bg-background p-4">
+          <h3 className="text-sm font-bold text-text-primary">Detalle comprensible</h3><p className="mt-1 text-xs text-text-secondary">{detailsSummary(details)}</p>
+          {detailRows.length > 0 ? <dl className="mt-4 divide-y divide-border-subtle rounded-lg border border-border-subtle">{detailRows.map((row) => <div key={row.label} className="grid grid-cols-[140px_1fr] gap-3 px-3 py-2.5 text-sm"><dt className="text-text-muted">{row.label}</dt><dd className="font-medium capitalize text-text-primary">{row.value}</dd></div>)}</dl> : <p className="mt-3 rounded-lg bg-surface-elevated/40 px-3 py-3 text-xs text-text-secondary">No se registraron datos descriptivos adicionales. Los identificadores técnicos están disponibles debajo.</p>}
+        </section>
+
+        {structuredChanges.length > 0 && <section><h3 className="mb-3 text-sm font-bold text-text-primary">Cambios realizados</h3><div className="divide-y divide-border-subtle overflow-hidden rounded-xl border border-border bg-background">{structuredChanges.map((change, index) => <div key={`${change.field || 'change'}-${index}`} className="p-3"><p className="mb-2 text-xs font-bold text-text-primary">{change.label || change.field}</p><div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-xs"><span className="rounded bg-danger/5 p-2 text-text-secondary">{String(change.before ?? 'Sin valor')}</span><span className="text-text-muted">→</span><span className="rounded bg-success/5 p-2 font-medium text-text-primary">{String(change.after ?? 'Sin valor')}</span></div></div>)}</div></section>}
+
+        <section className="overflow-hidden rounded-xl border border-border bg-background">
+          <button type="button" className="flex w-full items-center justify-between p-4 text-sm font-bold text-text-primary hover:bg-surface-overlay" onClick={() => setShowTechnical((value) => !value)}><span>Información técnica</span>{showTechnical ? <ChevronUp size={16} /> : <ChevronDown size={16} />}</button>
+          {showTechnical && <div className="grid gap-4 border-t border-border-subtle p-4 sm:grid-cols-2"><div className="sm:col-span-2"><p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">ID del registro</p><div className="flex items-center justify-between rounded-lg border border-border-subtle bg-surface px-3 py-2"><code className="mr-3 truncate text-xs text-text-secondary">{log.entity_id || log.id || '—'}</code><button onClick={() => handleCopy(log.entity_id || log.id, 'id')} className="p-1 text-text-muted hover:text-brand-primary" aria-label="Copiar ID">{copiedId ? <Check size={14} className="text-success" /> : <Copy size={14} />}</button></div></div><div><p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">Duración</p><p className="text-xs text-text-secondary">{details.duration_ms != null ? `${details.duration_ms} ms` : 'No registrada'}</p></div><div><p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">Código HTTP</p><p className="text-xs text-text-secondary">{details.status_code || 'No registrado'}</p></div><div><p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">Dirección IP</p><code className="text-xs text-text-secondary">{log.ip || '—'}</code></div><div><p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">Dispositivo</p><p className="line-clamp-2 text-xs text-text-secondary" title={log.user_agent}>{log.user_agent || '—'}</p></div></div>}
+        </section>
+
+        <section className="overflow-hidden rounded-xl border border-border bg-background">
+          <button type="button" className="flex w-full items-center justify-between p-4 text-sm font-bold text-text-primary hover:bg-surface-overlay" onClick={() => setShowPayload((value) => !value)}><span>Payload original (JSON)</span>{showPayload ? <ChevronUp size={16} /> : <ChevronDown size={16} />}</button>
+          {showPayload && <div className="relative border-t border-border-subtle"><button onClick={() => handleCopy(JSON.stringify(details, null, 2), 'json')} className="absolute right-2 top-2 flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-text-primary">{copiedJson ? <Check size={14} className="text-success" /> : <Copy size={14} />}{copiedJson ? 'Copiado' : 'Copiar'}</button><pre className="custom-scrollbar max-h-[300px] overflow-y-auto whitespace-pre-wrap break-words bg-[#0F1115] p-4 pt-12 font-mono text-[11px] text-[#A7AFAC]">{JSON.stringify(details, null, 2)}</pre></div>}
+        </section>
       </div>
     </div>
-  );
+  </div>;
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle, AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight,
-  Clock3, Download, KeyRound, Laptop, Mail, MoreHorizontal, Plus, Search,
+  Clock3, Download, Eye, EyeOff, KeyRound, Laptop, Mail, MoreHorizontal, Plus, Search,
   ShieldCheck, ShieldOff, UserCog, Users, XCircle,
 } from 'lucide-react';
 import { Sidebar } from '../components/layout/Sidebar';
@@ -25,6 +25,10 @@ const ACTION_COPY = {
   revoke_sessions: { title: 'Revocar sesiones', description: 'Se cerrarán todas las sesiones activas de esta cuenta en todos sus dispositivos.', confirm: 'Revocar sesiones', danger: true },
 };
 const ROLE_LABEL = { owner: 'Propietario', admin: 'Administrador' };
+const ROLE_ACCESS = {
+  owner: 'Gestiona la organización, su facturación y el equipo.',
+  admin: 'Gestiona eventos, asistentes y reportes.',
+};
 const STATUS_LABEL = { active: 'Activa', inactive: 'Inactiva', suspended: 'Suspendida', pending: 'Pendiente' };
 const formatNumber = (value) => new Intl.NumberFormat('es-AR').format(Number(value || 0));
 const formatDate = (value) => value ? new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value)) : 'Nunca';
@@ -71,7 +75,19 @@ function CreateAdminModal({ organizations, onClose, onSaved }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const update = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
+  const selectedOrganization = organizations.find((organization) => organization.id === form.organizationId);
+  const passwordStrength = form.password.length >= 12 ? 3 : form.password.length >= 10 ? 2 : form.password.length >= 8 ? 1 : 0;
+  const generatePassword = () => {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%*?';
+    const values = new Uint32Array(16);
+    window.crypto.getRandomValues(values);
+    setForm((current) => ({ ...current, password: Array.from(values, (value) => alphabet[value % alphabet.length]).join('') }));
+    setShowPassword(true);
+    setError('');
+    toast.success('Contraseña segura generada. Guardala antes de crear la cuenta.');
+  };
   const submit = async (event) => {
     event.preventDefault();
     if (!form.fullName.trim() || !form.email.trim() || form.password.length < 8 || !form.organizationId) {
@@ -86,15 +102,33 @@ function CreateAdminModal({ organizations, onClose, onSaved }) {
     } catch (requestError) { setError(requestError.response?.data?.error?.message || 'No se pudo crear el administrador.'); }
     finally { setSaving(false); }
   };
-  return <Dialog isOpen onClose={() => !saving && onClose()} title="Crear administrador" description="Asigná la cuenta a una organización y definí su nivel de acceso." size="wide">
-    <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
-      {error && <div className="sm:col-span-2 flex gap-2 rounded-xl border border-danger/25 bg-danger/10 p-3 text-sm text-danger"><AlertCircle size={18} />{error}</div>}
-      <label className="space-y-2"><span className="text-sm font-semibold">Nombre completo</span><input value={form.fullName} onChange={update('fullName')} className="h-12 w-full rounded-xl border border-border bg-surface px-4 outline-none focus:border-brand-primary" /></label>
-      <label className="space-y-2"><span className="text-sm font-semibold">Correo electrónico</span><input type="email" value={form.email} onChange={update('email')} className="h-12 w-full rounded-xl border border-border bg-surface px-4 outline-none focus:border-brand-primary" /></label>
-      <label className="space-y-2"><span className="text-sm font-semibold">Organización</span><select value={form.organizationId} onChange={update('organizationId')} className="h-12 w-full rounded-xl border border-border bg-surface px-4 outline-none focus:border-brand-primary"><option value="">Seleccionar organización</option>{organizations.map((org) => <option key={org.id} value={org.id}>{org.name}</option>)}</select></label>
-      <label className="space-y-2"><span className="text-sm font-semibold">Rol</span><select value={form.role} onChange={update('role')} className="h-12 w-full rounded-xl border border-border bg-surface px-4 outline-none focus:border-brand-primary"><option value="admin">Administrador</option><option value="owner">Propietario</option></select></label>
-      <label className="space-y-2 sm:col-span-2"><span className="text-sm font-semibold">Contraseña temporal</span><input type="password" value={form.password} onChange={update('password')} autoComplete="new-password" className="h-12 w-full rounded-xl border border-border bg-surface px-4 outline-none focus:border-brand-primary" /><span className="block text-xs text-text-muted">La persona recibirá un enlace para establecer su acceso de forma segura.</span></label>
-      <div className="sm:col-span-2 mt-2 flex justify-end gap-3"><Button type="button" variant="outline" onClick={onClose} disabled={saving}>Cancelar</Button><Button type="submit" isLoading={saving} loadingLabel="Creando…">Crear administrador</Button></div>
+  const Step = ({ number, title, children, last = false }) => <section className="relative pl-14"><span className="absolute left-0 top-0 grid h-10 w-10 place-items-center rounded-full border-2 border-brand-primary bg-brand-primary/10 text-lg font-black text-brand-primary">{number}</span>{!last && <span className="absolute left-[19px] top-10 h-[calc(100%+1rem)] w-px bg-brand-primary/55" />}<h3 className="pt-1 text-lg font-bold">{title}</h3><div className="mt-4">{children}</div></section>;
+  return <Dialog isOpen onClose={() => !saving && onClose()} title={<span className="flex items-center gap-3"><Users className="text-brand-primary" size={29} />Crear administrador</span>} description="Asigná una cuenta a una organización y definí su nivel de acceso." size="full">
+    <form onSubmit={submit} className="overflow-hidden rounded-2xl border border-border bg-background/35">
+      {error && <div className="m-5 flex items-center gap-2 rounded-xl border border-danger/25 bg-danger/10 p-3 text-sm text-danger"><AlertCircle size={18} />{error}</div>}
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_310px]">
+        <div className="space-y-7 p-5 sm:p-7">
+          <Step number="1" title="Cuenta">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="space-y-2"><span className="text-sm font-semibold">Nombre completo</span><input required value={form.fullName} onChange={update('fullName')} placeholder="Ingresá el nombre completo" className="h-11 w-full rounded-xl border border-border bg-surface px-4 text-sm outline-none transition focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15" /></label>
+              <label className="space-y-2"><span className="text-sm font-semibold">Correo electrónico</span><input required type="email" value={form.email} onChange={update('email')} placeholder="usuario@ejemplo.com" className="h-11 w-full rounded-xl border border-border bg-surface px-4 text-sm outline-none transition focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15" /></label>
+            </div>
+          </Step>
+          <Step number="2" title="Alcance">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="space-y-2"><span className="text-sm font-semibold">Organización</span><select required value={form.organizationId} onChange={update('organizationId')} className="h-11 w-full rounded-xl border border-border bg-surface px-4 text-sm outline-none transition focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15"><option value="">Seleccionar organización</option>{organizations.map((org) => <option key={org.id} value={org.id}>{org.name}</option>)}</select></label>
+              <label className="space-y-2"><span className="text-sm font-semibold">Rol</span><select value={form.role} onChange={update('role')} className="h-11 w-full rounded-xl border border-border bg-surface px-4 text-sm outline-none transition focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15"><option value="admin">Administrador</option><option value="owner">Propietario</option></select></label>
+            </div>
+          </Step>
+          <Step number="3" title="Acceso seguro" last>
+            <label className="block max-w-md space-y-2"><span className="text-sm font-semibold">Contraseña temporal</span><span className="relative block"><input required minLength={8} type={showPassword ? 'text' : 'password'} value={form.password} onChange={update('password')} autoComplete="new-password" className="h-11 w-full rounded-xl border border-border bg-surface px-4 pr-12 text-sm outline-none transition focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15" /><button type="button" aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'} onClick={() => setShowPassword((value) => !value)} className="absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary transition hover:text-brand-primary">{showPassword ? <EyeOff size={19} /> : <Eye size={19} />}</button></span></label>
+            <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-3"><button type="button" onClick={generatePassword} className="text-sm font-bold text-brand-primary transition hover:text-brand-primary/75">Generar contraseña segura</button><div className="flex w-56 gap-2" aria-label={`Fortaleza de contraseña: ${passwordStrength} de 3`}><span className={`h-1.5 flex-1 rounded-full ${passwordStrength >= 1 ? 'bg-brand-primary' : 'bg-border'}`} /><span className={`h-1.5 flex-1 rounded-full ${passwordStrength >= 2 ? 'bg-brand-primary' : 'bg-border'}`} /><span className={`h-1.5 flex-1 rounded-full ${passwordStrength >= 3 ? 'bg-brand-primary' : 'bg-border'}`} /></div></div>
+            <p className="mt-3 text-xs text-text-muted">La persona deberá cambiar esta contraseña en su primer inicio de sesión.</p>
+          </Step>
+        </div>
+        <aside className="m-5 rounded-2xl border border-border bg-surface/50 p-5 lg:my-7 lg:ml-0 lg:mr-7"><div className="flex items-center gap-3 border-b border-border pb-4"><Users className="text-brand-primary" size={23} /><h3 className="text-lg font-bold">Resumen de acceso</h3></div><dl className="space-y-5 py-6"><div><dt className="text-sm text-text-muted">Organización</dt><dd className="mt-1 font-bold">{selectedOrganization?.name || 'Sin organización'}</dd></div><div><dt className="text-sm text-text-muted">Rol</dt><dd className="mt-1 font-bold">{ROLE_LABEL[form.role]}</dd></div><div><dt className="text-sm text-text-muted">Permisos</dt><dd className="mt-1 font-bold leading-6">{ROLE_ACCESS[form.role]}</dd></div></dl><div className="rounded-xl border border-brand-primary/50 bg-brand-primary/[.07] p-4 text-sm font-medium text-brand-primary">Podrás cambiar o revocar este acceso en cualquier momento.</div></aside>
+      </div>
+      <footer className="flex justify-end gap-3 border-t border-border px-5 py-5 sm:px-7"><Button type="button" variant="ghost" onClick={onClose} disabled={saving}>Cancelar</Button><Button type="submit" isLoading={saving} loadingLabel="Creando…">Crear administrador</Button></footer>
     </form>
   </Dialog>;
 }

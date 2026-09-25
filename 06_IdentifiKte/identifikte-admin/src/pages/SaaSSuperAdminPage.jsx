@@ -18,6 +18,8 @@ import {
   Code2,
   CreditCard,
   Edit,
+  Eye,
+  EyeOff,
   Mail,
   MoreHorizontal,
   Pause,
@@ -27,6 +29,7 @@ import {
   Server,
   Trash,
   Users,
+  RefreshCw,
 } from 'lucide-react';
 import PageErrorBanner from '../components/PageErrorBanner';
 import { PageLoader } from '../components/ui/PageLoader';
@@ -47,15 +50,23 @@ const iconToneClasses = {
   purple: 'border-purple-400/15 bg-purple-400/10 text-purple-400',
 };
 
-function ControlMetric({ icon: Icon, label, value, tone = 'neutral' }) {
+function Step({ number, title, description, active = false }) {
+  return <><span className={`absolute left-0 top-0 grid h-9 w-9 place-items-center rounded-full border text-sm font-black ${active ? 'border-brand-primary bg-brand-primary text-black' : 'border-border bg-surface text-text-primary'}`}>{number}</span><h3 className="text-base font-bold text-text-primary">{title}</h3><p className="mt-1 text-sm text-text-secondary">{description}</p></>;
+}
+
+function ControlMetric({ icon: Icon, label, value, trendValue = value, previous, tone = 'neutral', inverseTrend = false }) {
+  const hasPrevious = previous !== null && previous !== undefined;
+  const change = Number(previous) > 0 ? ((Number(trendValue || 0) - Number(previous)) / Number(previous)) * 100 : null;
+  const improved = change === null ? true : inverseTrend ? change <= 0 : change >= 0;
   return (
     <div className="flex min-h-[96px] items-center gap-4 rounded-xl border border-border bg-surface px-4 py-4 md:px-5">
       <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border ${iconToneClasses[tone]}`}>
         <Icon size={26} strokeWidth={1.8} aria-hidden="true" />
       </div>
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-text-secondary">{label}</p>
         <p className="mt-0.5 text-[28px] font-bold leading-none tracking-tight text-text-primary">{value}</p>
+        {hasPrevious && <p className={`mt-2 text-[11px] font-bold ${improved ? 'text-brand-primary' : 'text-danger'}`}>{change === null ? (Number(trendValue || 0) > 0 ? 'Nuevo este mes' : 'Sin variación') : `${change > 0 ? '↑' : change < 0 ? '↓' : '→'} ${Math.abs(change).toFixed(0)}% vs. mes anterior`}</p>}
       </div>
     </div>
   );
@@ -80,7 +91,9 @@ function AttentionRow({ icon: Icon, title, detail, tone, onClick }) {
   );
 }
 
-function HealthRow({ icon: Icon, label, detail, isOperational = true }) {
+function HealthRow({ icon: Icon, label, detail, status = 'loading' }) {
+  const isOperational = status === 'operational';
+  const isLoading = status === 'loading';
   return (
     <div className="grid min-h-[58px] grid-cols-[auto_100px_1fr_auto] items-center gap-3 border-t border-border-subtle first:border-t-0 max-sm:grid-cols-[auto_1fr_auto]">
       <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-primary/10 text-brand-primary">
@@ -88,9 +101,9 @@ function HealthRow({ icon: Icon, label, detail, isOperational = true }) {
       </span>
       <span className="font-semibold text-text-primary">{label}</span>
       <span className="text-sm text-text-secondary max-sm:col-span-3 max-sm:pb-3 max-sm:pl-[52px]">{detail}</span>
-      <span className={`inline-flex items-center gap-2 whitespace-nowrap text-sm font-medium ${isOperational ? 'text-brand-primary' : 'text-warning'}`}>
-        <span className={`h-2.5 w-2.5 rounded-full ${isOperational ? 'animate-pulse bg-brand-primary shadow-[0_0_10px_rgba(0,232,135,0.5)] motion-reduce:animate-none' : 'bg-warning'}`} />
-        {isOperational ? 'Operativa' : 'Con incidencias'}
+      <span className={`inline-flex items-center gap-2 whitespace-nowrap text-sm font-medium ${isLoading ? 'text-text-muted' : isOperational ? 'text-brand-primary' : 'text-warning'}`}>
+        <span className={`h-2.5 w-2.5 rounded-full ${isLoading ? 'animate-pulse bg-text-muted motion-reduce:animate-none' : isOperational ? 'bg-brand-primary shadow-[0_0_10px_rgba(0,232,135,0.5)]' : 'bg-warning'}`} />
+        {isLoading ? 'Verificando' : isOperational ? 'Operativa' : 'Revisar'}
       </span>
     </div>
   );
@@ -103,7 +116,10 @@ export default function SaaSSuperAdminPage({ view = 'dashboard' }) {
   const [organizations, setOrganizations] = useState([]);
   const [plans, setPlans] = useState([]);
   const [platformHealth, setPlatformHealth] = useState(null);
+  const [healthLoading, setHealthLoading] = useState(!organizationsOnly);
+  const [healthError, setHealthError] = useState('');
   const [isFailedNotificationsOpen, setIsFailedNotificationsOpen] = useState(false);
+  const [showOwnerPassword, setShowOwnerPassword] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   
@@ -133,17 +149,15 @@ export default function SaaSSuperAdminPage({ view = 'dashboard' }) {
       setLoading(true);
       setError(null);
       
-      const [metricsRes, orgsRes, plansRes, healthRes] = await Promise.all([
+      const [metricsRes, orgsRes, plansRes] = await Promise.all([
         organizationsOnly ? Promise.resolve(null) : api.get('/api/superadmin/saas/billing/metrics'),
         api.get('/api/superadmin/organizations'),
         api.get('/api/superadmin/saas/plans'),
-        organizationsOnly ? Promise.resolve(null) : api.get('/api/superadmin/platform-health'),
       ]);
 
       setMetrics(metricsRes?.data?.data || null);
       setOrganizations(orgsRes.data.data.organizations || orgsRes.data.data || []);
       setPlans(plansRes.data.data);
-      setPlatformHealth(healthRes?.data?.data || null);
     } catch (err) {
       console.error(err);
       setError(organizationsOnly
@@ -154,11 +168,28 @@ export default function SaaSSuperAdminPage({ view = 'dashboard' }) {
     }
   };
 
+  const loadPlatformHealth = async () => {
+    if (organizationsOnly) return;
+    setHealthLoading(true);
+    setHealthError('');
+    try {
+      const response = await api.get('/api/superadmin/platform-health', { timeout: 10000 });
+      setPlatformHealth(response.data?.data || null);
+    } catch (requestError) {
+      setPlatformHealth(null);
+      setHealthError(requestError.response?.data?.error?.message || 'No se pudo comprobar el estado de los servicios.');
+    } finally {
+      setHealthLoading(false);
+    }
+  };
+
   useEffect(() => {
     void loadData();
     if (organizationsOnly) return undefined;
-    const refreshId = window.setInterval(() => void loadData(), 30000);
-    return () => window.clearInterval(refreshId);
+    void loadPlatformHealth();
+    const dataRefreshId = window.setInterval(() => void loadData(), 30000);
+    const healthRefreshId = window.setInterval(() => void loadPlatformHealth(), 30000);
+    return () => { window.clearInterval(dataRefreshId); window.clearInterval(healthRefreshId); };
   }, []);
 
   const handleCreatePlan = async (e) => {
@@ -203,6 +234,7 @@ export default function SaaSSuperAdminPage({ view = 'dashboard' }) {
       toast.success('Organización creada exitosamente');
       setIsCreateOrgOpen(false);
       setNewOrg({ name: '', ownerName: '', ownerEmail: '', ownerPassword: '', planId: '', currency: 'ARS' });
+      setShowOwnerPassword(false);
       loadData();
     } catch (err) {
       toast.error(err.response?.data?.error?.message || err.response?.data?.message || 'Error al crear la organización');
@@ -277,6 +309,7 @@ export default function SaaSSuperAdminPage({ view = 'dashboard' }) {
   const failedNotifications = Number(platformHealth?.services?.email?.failedLast24h ?? metrics?.failed_notifications ?? metrics?.failedNotifications ?? 0);
   const overduePayments = Number(metrics?.overdue_payments ?? metrics?.overduePayments ?? 0);
   const platformIsOperational = platformHealth?.status === 'operational';
+  const healthStatusFor = (service) => healthLoading ? 'loading' : service?.operational ? 'operational' : 'degraded';
   const recentOrganizationActivity = organizations.filter((organization) => {
     const activityDate = new Date(organization.last_activity_at || organization.updated_at || organization.created_at);
     return Number.isFinite(activityDate.getTime()) && Date.now() - activityDate.getTime() <= 24 * 60 * 60 * 1000;
@@ -295,6 +328,15 @@ export default function SaaSSuperAdminPage({ view = 'dashboard' }) {
     if (hours < 24) return `Última actividad hace ${hours} h`;
     const days = Math.floor(hours / 24);
     return `Última actividad hace ${days} d`;
+  };
+
+  const generateOwnerPassword = () => {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%*?';
+    const values = new Uint32Array(16);
+    window.crypto.getRandomValues(values);
+    setNewOrg((current) => ({ ...current, ownerPassword: Array.from(values, (value) => alphabet[value % alphabet.length]).join('') }));
+    setShowOwnerPassword(true);
+    toast.success('Se generó una contraseña segura. Guardala antes de crear la cuenta.');
   };
 
   return (
@@ -337,10 +379,10 @@ export default function SaaSSuperAdminPage({ view = 'dashboard' }) {
               </div>
             ) : metrics && (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <ControlMetric icon={CircleDollarSign} label="MRR mensual" value={formatMoney(metrics.mrr)} tone="green" />
-                <ControlMetric icon={Building2} label="Organizaciones" value={organizations.length} />
-                <ControlMetric icon={Users} label="Suscripciones activas" value={metrics.active_subscriptions} />
-                <ControlMetric icon={AlertTriangle} label="Incidencias abiertas" value={incidentCount} tone="red" />
+                <ControlMetric icon={CircleDollarSign} label="MRR mensual" value={formatMoney(metrics.mrr)} trendValue={metrics.mrr} previous={metrics.previous?.mrr} tone="green" />
+                <ControlMetric icon={Building2} label="Organizaciones" value={metrics.organizations ?? organizations.length} previous={metrics.previous?.organizations} />
+                <ControlMetric icon={Users} label="Suscripciones activas" value={metrics.active_subscriptions} previous={metrics.previous?.active_subscriptions} />
+                <ControlMetric icon={AlertTriangle} label="Incidencias abiertas" value={incidentCount} previous={metrics.previous?.open_incidents} tone="red" inverseTrend />
               </div>
             )}
 
@@ -375,16 +417,20 @@ export default function SaaSSuperAdminPage({ view = 'dashboard' }) {
 
               <section className="rounded-xl border border-border bg-surface px-5 py-4 md:px-6" aria-labelledby="health-title">
                 <div className="flex items-center justify-between border-b border-border-subtle pb-3">
-                  <h2 id="health-title" className="text-xl font-bold text-text-primary">Salud de la plataforma</h2>
-                  <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium ${platformIsOperational ? 'bg-brand-primary/10 text-brand-primary' : 'bg-warning/10 text-warning'}`}>
-                    <span className={`h-2.5 w-2.5 rounded-full ${platformIsOperational ? 'animate-pulse bg-brand-primary shadow-[0_0_10px_rgba(0,232,135,0.5)] motion-reduce:animate-none' : 'bg-warning'}`} />
-                    {platformIsOperational ? 'Operativa' : 'Con incidencias'}
-                  </span>
+                  <div><h2 id="health-title" className="text-xl font-bold text-text-primary">Salud de la plataforma</h2><p className="mt-1 text-[11px] text-text-muted">{healthLoading ? 'Comprobando servicios…' : platformHealth?.checkedAt ? `Actualizado ${new Date(platformHealth.checkedAt).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}` : 'Sin comprobación reciente'}</p></div>
+                  <div className="flex items-center gap-2">
+                    {healthError && <button type="button" onClick={loadPlatformHealth} className="grid h-8 w-8 place-items-center rounded-lg text-text-muted hover:bg-background hover:text-brand-primary" aria-label="Volver a comprobar la salud"><RefreshCw size={15} /></button>}
+                    <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium ${healthLoading ? 'bg-surface-elevated text-text-muted' : platformIsOperational ? 'bg-brand-primary/10 text-brand-primary' : 'bg-warning/10 text-warning'}`}>
+                      <span className={`h-2.5 w-2.5 rounded-full ${healthLoading ? 'animate-pulse bg-text-muted motion-reduce:animate-none' : platformIsOperational ? 'bg-brand-primary shadow-[0_0_10px_rgba(0,232,135,0.5)]' : 'bg-warning'}`} />
+                      {healthLoading ? 'Verificando' : healthError ? 'No disponible' : platformIsOperational ? 'Operativa' : 'Con incidencias'}
+                    </span>
+                  </div>
                 </div>
-                <HealthRow icon={Server} label="Plataforma" detail={platformHealth?.services?.platform?.detail || 'Verificando servicios centrales…'} isOperational={platformHealth?.services?.platform?.operational} />
-                <HealthRow icon={Code2} label="API" detail={platformHealth?.services?.api?.detail || 'Verificando respuesta…'} isOperational={platformHealth?.services?.api?.operational} />
-                <HealthRow icon={Mail} label="Correos" detail={platformHealth?.services?.email?.detail || 'Verificando entregas…'} isOperational={platformHealth?.services?.email?.operational} />
-                <HealthRow icon={CreditCard} label="Pagos" detail={platformHealth?.services?.payments?.detail || 'Verificando cobros…'} isOperational={platformHealth?.services?.payments?.operational} />
+                {healthError && <p className="border-b border-border-subtle py-3 text-xs text-warning">{healthError} Se volverá a intentar automáticamente.</p>}
+                <HealthRow icon={Server} label="Plataforma" detail={platformHealth?.services?.platform?.detail || (healthError ? 'Comprobación no disponible' : 'Verificando servicios centrales…')} status={healthStatusFor(platformHealth?.services?.platform)} />
+                <HealthRow icon={Code2} label="API" detail={platformHealth?.services?.api?.detail || (healthError ? 'Comprobación no disponible' : 'Verificando respuesta…')} status={healthStatusFor(platformHealth?.services?.api)} />
+                <HealthRow icon={Mail} label="Correos" detail={platformHealth?.services?.email?.detail || (healthError ? 'Comprobación no disponible' : 'Verificando entregas…')} status={healthStatusFor(platformHealth?.services?.email)} />
+                <HealthRow icon={CreditCard} label="Pagos" detail={platformHealth?.services?.payments?.detail || (healthError ? 'Comprobación no disponible' : 'Verificando cobros…')} status={healthStatusFor(platformHealth?.services?.payments)} />
               </section>
             </div>}
 
@@ -676,54 +722,17 @@ export default function SaaSSuperAdminPage({ view = 'dashboard' }) {
         </form>
       </Dialog>
 
-      {/* Organization Creation Dialog */}
-      <Dialog isOpen={isCreateOrgOpen} onClose={() => setIsCreateOrgOpen(false)} title="Nueva Organización" description="Crea un nuevo tenant y asigna una cuenta de dueño inicial.">
-        <form onSubmit={handleCreateOrg} className="space-y-4">
-          <div>
-            <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Nombre de la Organización</label>
-            <Input required placeholder="Ej: Acme Corp" value={newOrg.name} onChange={e => setNewOrg({...newOrg, name: e.target.value})} disabled={creating} />
-          </div>
-          <div className="pt-2 border-t border-border mt-4">
-            <h3 className="text-sm font-bold text-text-secondary mb-3 uppercase tracking-wider">Cuenta del Dueño</h3>
-            <div className="space-y-3">
-              <Input required placeholder="Nombre Completo" value={newOrg.ownerName} onChange={e => setNewOrg({...newOrg, ownerName: e.target.value})} disabled={creating} />
-              <Input type="email" required placeholder="admin@empresa.com" value={newOrg.ownerEmail} onChange={e => setNewOrg({...newOrg, ownerEmail: e.target.value})} disabled={creating} />
-              <Input type="password" required placeholder="Contraseña (Mínimo 8 caracteres)" minLength={8} value={newOrg.ownerPassword} onChange={e => setNewOrg({...newOrg, ownerPassword: e.target.value})} disabled={creating} />
+      <Dialog isOpen={isCreateOrgOpen} onClose={() => { setIsCreateOrgOpen(false); setShowOwnerPassword(false); }} title={<span className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-primary/10 text-brand-primary"><Building2 size={22} /></span>Nueva organización</span>} description="Creá el espacio de trabajo y su cuenta propietaria." size="full">
+        <form onSubmit={handleCreateOrg} className="overflow-hidden rounded-xl border border-border bg-background/40">
+          <div className="grid lg:grid-cols-[minmax(0,1fr)_300px]">
+            <div className="space-y-0 p-5 sm:p-6">
+              <section className="relative border-b border-border-subtle pb-5 pl-14"><Step number="1" active title="Organización" description="Definí el nombre con el que se identificará este workspace." /><label className="mt-4 block text-xs font-bold text-text-secondary">Nombre de la organización<Input required placeholder="Ej: La Lujaneta Eventos" value={newOrg.name} onChange={(e) => setNewOrg({ ...newOrg, name: e.target.value })} disabled={creating} className="mt-2 h-11" /></label></section>
+              <section className="relative border-b border-border-subtle py-5 pl-14"><Step number="2" title="Responsable" description="Esta persona administrará inicialmente la organización." /><div className="mt-4 grid gap-3 sm:grid-cols-2"><label className="block text-xs font-bold text-text-secondary">Nombre completo<Input required placeholder="Ej: María González" value={newOrg.ownerName} onChange={(e) => setNewOrg({ ...newOrg, ownerName: e.target.value })} disabled={creating} className="mt-2 h-11" /></label><label className="block text-xs font-bold text-text-secondary">Correo de acceso<Input type="email" required placeholder="ejemplo@empresa.com" value={newOrg.ownerEmail} onChange={(e) => setNewOrg({ ...newOrg, ownerEmail: e.target.value })} disabled={creating} className="mt-2 h-11" /></label></div><label className="mt-3 block text-xs font-bold text-text-secondary">Contraseña<div className="relative mt-2"><Input type={showOwnerPassword ? 'text' : 'password'} required minLength={8} placeholder="Mínimo 8 caracteres" value={newOrg.ownerPassword} onChange={(e) => setNewOrg({ ...newOrg, ownerPassword: e.target.value })} disabled={creating} className="h-11 pr-12" /><button type="button" onClick={() => setShowOwnerPassword((value) => !value)} className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-brand-primary" aria-label={showOwnerPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>{showOwnerPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></div></label><div className="mt-2 flex flex-wrap items-center justify-between gap-2"><div className="flex gap-1" aria-label="Indicador de seguridad de contraseña"><span className={`h-1.5 w-10 rounded-full ${newOrg.ownerPassword.length >= 8 ? 'bg-brand-primary' : 'bg-surface-elevated'}`} /><span className={`h-1.5 w-10 rounded-full ${newOrg.ownerPassword.length >= 10 ? 'bg-brand-primary' : 'bg-surface-elevated'}`} /><span className={`h-1.5 w-10 rounded-full ${newOrg.ownerPassword.length >= 12 ? 'bg-brand-primary' : 'bg-surface-elevated'}`} /></div><button type="button" onClick={generateOwnerPassword} disabled={creating} className="text-xs font-bold text-brand-primary hover:underline disabled:opacity-50">Generar contraseña segura</button></div></section>
+              <section className="relative pt-5 pl-14"><Step number="3" title="Plan y moneda" description="Seleccioná la configuración comercial inicial." /><div className="mt-4 grid gap-3 sm:grid-cols-2"><label className="block text-xs font-bold text-text-secondary">Plan inicial<select required value={newOrg.planId} onChange={(e) => setNewOrg({ ...newOrg, planId: e.target.value })} disabled={creating} className="mt-2 h-11 w-full rounded-[10px] border border-border bg-input-background px-3 text-sm text-text-primary outline-none focus:border-brand-primary"><option value="">Seleccioná un plan</option>{plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} ({planMonthlyLabel(plan)})</option>)}</select></label><label className="block text-xs font-bold text-text-secondary">Moneda<select value={newOrg.currency} onChange={(e) => setNewOrg({ ...newOrg, currency: e.target.value })} disabled={creating} className="mt-2 h-11 w-full rounded-[10px] border border-border bg-input-background px-3 text-sm text-text-primary outline-none focus:border-brand-primary"><option value="ARS">ARS · Pesos argentinos</option><option value="MXN">MXN · Pesos mexicanos</option><option value="COP">COP · Pesos colombianos</option><option value="CLP">CLP · Pesos chilenos</option><option value="USD">USD · Dólares</option><option value="EUR">EUR · Euros</option></select></label></div></section>
             </div>
+            <aside className="border-t border-border-subtle bg-surface/[.55] p-5 lg:border-l lg:border-t-0 lg:p-6"><div className="rounded-xl border border-border bg-background/55 p-4"><h3 className="flex items-center gap-2 text-base font-bold text-text-primary"><Building2 size={18} className="text-brand-primary" />Resumen de alta</h3><dl className="mt-4 space-y-4 text-sm"><div className="border-t border-border-subtle pt-4"><dt className="text-xs text-text-muted">Organización</dt><dd className="mt-1 font-bold text-text-primary">{newOrg.name || 'Sin definir'}</dd></div><div className="border-t border-border-subtle pt-4"><dt className="text-xs text-text-muted">Responsable</dt><dd className="mt-1 font-bold text-text-primary">{newOrg.ownerName || 'Sin definir'}</dd><dd className="mt-0.5 truncate text-xs text-text-secondary">{newOrg.ownerEmail || 'Sin correo asignado'}</dd></div><div className="border-t border-border-subtle pt-4"><dt className="text-xs text-text-muted">Plan y moneda</dt><dd className="mt-1 font-bold text-text-primary">{plans.find((plan) => plan.id === newOrg.planId)?.name || 'Sin plan'}</dd><dd className="mt-0.5 text-xs text-text-secondary">{newOrg.currency} · {newOrg.currency === 'ARS' ? 'Pesos argentinos' : 'Facturación de la organización'}</dd></div></dl><p className="mt-5 rounded-lg border border-brand-primary/25 bg-brand-primary/[.06] p-3 text-xs leading-5 text-text-secondary">Podrás ajustar límites y facturación después.</p></div></aside>
           </div>
-          <div className="pt-2 border-t border-border mt-4">
-            <h3 className="text-sm font-bold text-text-secondary mb-3 uppercase tracking-wider">Configuración</h3>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Plan Inicial</label>
-                <select 
-                  className="w-full h-11 bg-input-background border border-border rounded-xl px-4 text-sm text-text-primary focus:outline-none focus:border-brand-primary"
-                  required value={newOrg.planId} onChange={e => setNewOrg({...newOrg, planId: e.target.value})} disabled={creating}
-                >
-                  <option value="">-- Selecciona un plan --</option>
-                  {plans.map(p => <option key={p.id} value={p.id}>{p.name} ({planMonthlyLabel(p)})</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="block text-[13px] font-bold text-text-secondary mb-1.5 uppercase tracking-wider">Moneda</label>
-                <select
-                  className="w-full h-11 bg-input-background border border-border rounded-xl px-4 text-sm text-text-primary focus:outline-none focus:border-brand-primary"
-                  required value={newOrg.currency} onChange={e => setNewOrg({...newOrg, currency: e.target.value})} disabled={creating}
-                >
-                  <option value="ARS">ARS - Pesos Argentinos</option>
-                  <option value="MXN">MXN - Pesos Mexicanos</option>
-                  <option value="COP">COP - Pesos Colombianos</option>
-                  <option value="CLP">CLP - Pesos Chilenos</option>
-                  <option value="USD">USD - Dólares</option>
-                  <option value="EUR">EUR - Euros</option>
-                </select>
-              </div>
-            </div>
-          </div>
-          <div className="flex justify-end gap-3 mt-6">
-            <Button type="button" variant="ghost" onClick={() => setIsCreateOrgOpen(false)} disabled={creating}>Cancelar</Button>
-            <Button type="submit" variant="primary" disabled={creating}>{creating ? 'Creando...' : 'Crear Organización'}</Button>
-          </div>
+          <footer className="flex items-center justify-end gap-3 border-t border-border-subtle bg-background/65 px-5 py-4 sm:px-6"><Button type="button" variant="ghost" onClick={() => setIsCreateOrgOpen(false)} disabled={creating}>Cancelar</Button><Button type="submit" variant="primary" disabled={creating}>{creating ? 'Creando organización…' : 'Crear organización'}</Button></footer>
         </form>
       </Dialog>
 

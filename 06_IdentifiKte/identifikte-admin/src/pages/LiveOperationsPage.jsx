@@ -252,8 +252,8 @@ export default function LiveOperationsPage() {
   const basePath = `/event/${eventId}/operations`;
   const activeView = location.pathname.slice(basePath.length).replace(/^\/+|\/+$/g, '') || 'overview';
   const validViews = ['overview', 'map', 'staff', 'incidents', 'alerts', 'routes', 'vehicles', 'activity'];
-  const needsIncidents = ['overview', 'incidents', 'map'].includes(activeView);
-  const needsRoutes = ['overview', 'map', 'staff', 'routes'].includes(activeView);
+  const needsIncidents = ['incidents', 'map'].includes(activeView);
+  const needsRoutes = ['map', 'staff', 'routes'].includes(activeView);
   const vehicleEntitlement = useFeatureEntitlement(eventId, FEATURE_CODES.VEHICLE_TRACKING);
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);

@@ -5,7 +5,7 @@ import { CARTO_ATTRIBUTION, CARTO_VOYAGER_TILE_URL } from '../services/cartoBase
 import 'leaflet.markercluster';
 import 'leaflet.markercluster/dist/MarkerCluster.css';
 import 'leaflet.markercluster/dist/MarkerCluster.Default.css';
-import { MapPin, RefreshCw, Wifi, WifiOff, Clock3, Users, Navigation, Route, Flag, Trash2, Edit3, Maximize, Plus, X, Layers, ChevronDown, AlertTriangle, Search, PanelRightClose, PanelRightOpen } from 'lucide-react';
+import { MapPin, RefreshCw, Wifi, WifiOff, Clock3, Users, Navigation, Route, Flag, Trash2, Edit3, Maximize, Plus, X, Layers, ChevronDown, AlertTriangle, Search, PanelRightClose, PanelRightOpen, LockKeyhole } from 'lucide-react';
 
 import { EmptyState } from '../components/ui/EmptyState';
 import { Sidebar } from '../components/layout/Sidebar';
@@ -44,7 +44,7 @@ import {
   escapeHtml,
 } from '../utils/mapUtils';
 
-export default function OperationalMapPage({ embedded = false, incidents = [], routes = [], selectedRouteId = null, onIncidentSelect, onRouteSelect, onSnapshotChange, staffCommand, navigatorMode }) {
+export default function OperationalMapPage({ embedded = false, incidents = [], routes = [], selectedRouteId = null, onIncidentSelect, onRouteSelect, onCreateRoute, onSnapshotChange, staffCommand, navigatorMode }) {
   const { eventId } = useParams();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -54,9 +54,10 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   const toast = useToast();
   const { user } = useAuth();
   const { status: checkpointsStatus, allowed: checkpointsAllowed, retry: retryCheckpoints } = useFeatureEntitlement(eventId, FEATURE_CODES.CHECKPOINTS);
-  const { allowed: vehiclesAllowed } = useFeatureEntitlement(eventId, FEATURE_CODES.VEHICLE_TRACKING);
+  const { status: vehiclesStatus, allowed: vehiclesAllowed } = useFeatureEntitlement(eventId, FEATURE_CODES.VEHICLE_TRACKING);
   const canUpdateCheckpoints = hasPermission(user?.permissions, 'location.update');
   const canReadLocations = hasPermission(user?.permissions, 'location.read');
+  const canManageRoutes = ['owner', 'admin'].includes(user?.accessScope || user?.role);
   
   const mapRef = useRef(null);
   const mapInstanceRef = useRef(null);
@@ -523,6 +524,15 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
     setVisibleLayers((current) => ({ ...current, [layer]: !current[layer] }));
   };
 
+  const createRoute = () => {
+    if (!vehiclesAllowed) {
+      navigate(`/event/${eventId}/operations/routes`);
+      return;
+    }
+    if (onCreateRoute) onCreateRoute();
+    else navigate(`/event/${eventId}/operations/routes?action=create`);
+  };
+
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return undefined;
@@ -852,6 +862,8 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
               )}
               <div className="pointer-events-auto flex flex-col items-end gap-1.5">
                 <div className="flex gap-1.5">
+                  {canUpdateCheckpoints && <button type="button" onClick={checkpointsAllowed ? startNewCheckpoint : () => selectTab('checkpoints')} disabled={checkpointsStatus === 'loading'} className="flex h-9 items-center gap-1.5 rounded-lg border border-brand-primary/50 bg-brand-primary px-2.5 text-xs font-bold text-text-on-brand shadow-sm transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60"><Plus size={14}/>Checkpoint</button>}
+                  {canManageRoutes && <button type="button" onClick={createRoute} disabled={vehiclesStatus === 'loading'} title={vehiclesStatus === 'ready' && !vehiclesAllowed ? 'Disponible con Enterprise' : 'Crear una ruta'} className={`flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold shadow-sm backdrop-blur transition disabled:cursor-wait disabled:opacity-60 ${vehiclesAllowed ? 'border-brand-primary/50 bg-surface-base/95 text-brand-primary hover:bg-brand-primary/10' : 'border-border bg-surface-base/90 text-text-secondary hover:bg-surface-elevated hover:text-text-primary'}`}>{vehiclesAllowed ? <Plus size={14}/> : <LockKeyhole size={13}/>}Ruta</button>}
                   {showNavigator && !navigatorVisible && <button type="button" onClick={() => setNavigatorCollapsed(false)} className="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface-base/90 px-2.5 text-xs font-bold text-text-secondary shadow-sm backdrop-blur transition-colors hover:bg-surface-elevated hover:text-text-primary" aria-label="Mostrar equipo en mapa"><PanelRightOpen size={14}/>Equipo</button>}
                   <button type="button" onClick={toggleFullscreen} className="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface-base/90 px-2.5 text-xs font-bold text-text-secondary shadow-sm backdrop-blur transition-colors hover:bg-surface-elevated hover:text-text-primary">
                     <Maximize size={14}/> Pantalla completa

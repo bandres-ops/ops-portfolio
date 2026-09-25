@@ -844,6 +844,14 @@ const getAuditLogs = async (req, res, next) => {
       params
     );
 
+    const facetsResult = await db.query(`
+      SELECT
+        ARRAY_AGG(DISTINCT action ORDER BY action) FILTER (WHERE action IS NOT NULL) AS actions,
+        ARRAY_AGG(DISTINCT entity ORDER BY entity) FILTER (WHERE entity IS NOT NULL) AS entities
+      FROM audit_logs
+      WHERE role IS DISTINCT FROM 'staff'
+    `);
+
     const sensitiveActionSql = `(LOWER(a.action) ~ '(password|plan|support|emergency|delete|suspend|revoke|archive|toggle|reset|refund|chargeback)')`;
     const summaryResult = await db.query(
       `SELECT
@@ -916,6 +924,10 @@ const getAuditLogs = async (req, res, next) => {
           attentionEvents: Number(summaryResult.rows[0]?.attention_events || 0),
         },
         attention: attentionResult.rows,
+        facets: {
+          actions: facetsResult.rows[0]?.actions || [],
+          entities: facetsResult.rows[0]?.entities || [],
+        },
         pagination: {
           page,
           limit,

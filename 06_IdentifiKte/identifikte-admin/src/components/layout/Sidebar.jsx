@@ -140,6 +140,10 @@ export const Sidebar = ({ eventId, className = '' }) => {
   const [isGuideOpen, setIsGuideOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+  const canAccessHelp = user?.role !== 'staff'
+    && user?.accessScope !== 'staff'
+    && user?.role !== 'superadmin'
+    && user?.accessScope !== 'superadmin';
 
   useEffect(() => {
     if (user?.accessScope === 'admin') {
@@ -362,7 +366,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
         </div>
 
         {/* ── Help ── */}
-        {user?.role !== 'staff' && user?.accessScope !== 'staff' && (
+        {canAccessHelp && (
         <div className={`p-2 border-t border-white/[0.06] ${isCollapsed ? 'flex justify-center' : ''}`}>
           <button
             onClick={() => setIsGuideOpen(true)}
@@ -389,7 +393,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
         </div>
       </aside>
 
-      {user?.role !== 'staff' && user?.accessScope !== 'staff' && <GuideModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} eventId={eventId} />}
+      {canAccessHelp && <GuideModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} eventId={eventId} />}
     </>
   );
 };

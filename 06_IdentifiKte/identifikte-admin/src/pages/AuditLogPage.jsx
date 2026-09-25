@@ -17,8 +17,6 @@ import {
   getActionLabel, getBadgeVariant, getEntityLabel,
 } from '../components/audit/auditConstants';
 
-const ACTION_OPTIONS = ['', ...Object.keys(ACTION_LABELS)];
-const ENTITY_OPTIONS = ['', ...Object.keys(ENTITY_LABELS)];
 const SENSITIVE_ACTION = /(password|plan|support|emergency|delete|suspend|revoke|archive|toggle|reset|refund|chargeback)/i;
 
 const formatDateTime = (value) => {
@@ -58,6 +56,7 @@ export default function AuditLogPage() {
   const [summary, setSummary] = useState({ eventsToday: 0, sensitiveActions: 0, activeOrganizations: 0, attentionEvents: 0 });
   const [attention, setAttention] = useState([]);
   const [organizations, setOrganizations] = useState([]);
+  const [facets, setFacets] = useState({ actions: [], entities: [] });
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState('');
@@ -113,6 +112,7 @@ export default function AuditLogPage() {
         setLogs(data.logs || []);
         setSummary(data.summary || {});
         setAttention(data.attention || []);
+        setFacets(data.facets || { actions: [], entities: [] });
         setPagination(data.pagination || { page: 1, limit: 50, total: 0, pages: 0 });
       } catch (requestError) {
         if (cancelled) return;
@@ -176,8 +176,11 @@ export default function AuditLogPage() {
 
   const activeFilters = [filters.organizationId, filters.action, filters.entity, filters.eventId, filters.period === 'custom' ? filters.fromDate : '', filters.period === 'custom' ? filters.toDate : ''].filter(Boolean).length;
   const periodLabel = filters.period === 'all' ? 'Todo el historial' : filters.period === 'custom' ? 'Período personalizado' : `Últimos ${filters.period} días`;
+  const actionOptions = [...new Set([...Object.keys(ACTION_LABELS), ...(facets.actions || [])])].sort((left, right) => getActionLabel(left).localeCompare(getActionLabel(right), 'es'));
+  const entityOptions = [...new Set([...Object.keys(ENTITY_LABELS), ...(facets.entities || [])])].sort((left, right) => getEntityLabel(left).localeCompare(getEntityLabel(right), 'es'));
 
   return <div className="relative flex h-screen overflow-hidden bg-background page-transition-enter">
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_86%_0%,rgba(0,232,135,0.09),transparent_32%),radial-gradient(circle_at_12%_100%,rgba(0,196,140,0.06),transparent_28%)]" />
     <Sidebar />
     <main className="custom-scrollbar relative z-10 min-w-0 flex-1 overflow-y-auto p-4 md:p-6 xl:p-7">
       <header className="mb-5 flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
@@ -233,8 +236,8 @@ export default function AuditLogPage() {
 
     <Dialog isOpen={isFiltersOpen} onClose={() => setIsFiltersOpen(false)} title="Más filtros" description="Refiná el registro por acción, recurso, evento o fechas." size="drawer">
       <div className="space-y-5">
-        <label className="block space-y-2"><span className="text-xs font-bold uppercase tracking-wide text-text-secondary">Acción</span><select value={filters.action} onChange={handleFilterChange('action')} className="h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm text-text-primary outline-none focus:border-brand-primary"><option value="">Todas las acciones</option>{ACTION_OPTIONS.filter(Boolean).map((action) => <option key={action} value={action}>{getActionLabel(action)}</option>)}</select></label>
-        <label className="block space-y-2"><span className="text-xs font-bold uppercase tracking-wide text-text-secondary">Recurso</span><select value={filters.entity} onChange={handleFilterChange('entity')} className="h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm text-text-primary outline-none focus:border-brand-primary"><option value="">Todos los recursos</option>{ENTITY_OPTIONS.filter(Boolean).map((entity) => <option key={entity} value={entity}>{getEntityLabel(entity)}</option>)}</select></label>
+        <label className="block space-y-2"><span className="text-xs font-bold uppercase tracking-wide text-text-secondary">Acción</span><select value={filters.action} onChange={handleFilterChange('action')} className="h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm text-text-primary outline-none focus:border-brand-primary"><option value="">Todas las acciones</option>{actionOptions.map((action) => <option key={action} value={action}>{getActionLabel(action)}</option>)}</select></label>
+        <label className="block space-y-2"><span className="text-xs font-bold uppercase tracking-wide text-text-secondary">Recurso</span><select value={filters.entity} onChange={handleFilterChange('entity')} className="h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm text-text-primary outline-none focus:border-brand-primary"><option value="">Todos los recursos</option>{entityOptions.map((entity) => <option key={entity} value={entity}>{getEntityLabel(entity)}</option>)}</select></label>
         <label className="block space-y-2"><span className="text-xs font-bold uppercase tracking-wide text-text-secondary">ID del evento</span><input value={filters.eventId} onChange={handleFilterChange('eventId')} placeholder="UUID del evento" className="h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm text-text-primary outline-none placeholder:text-text-muted focus:border-brand-primary" /></label>
         <div className="grid grid-cols-2 gap-3"><label className="block space-y-2"><span className="text-xs font-bold uppercase tracking-wide text-text-secondary">Desde</span><input type="date" value={filters.fromDate} onChange={(event) => { setPage(1); setFilters((current) => ({ ...current, period: 'custom', fromDate: event.target.value })); }} className="h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm text-text-primary outline-none focus:border-brand-primary" /></label><label className="block space-y-2"><span className="text-xs font-bold uppercase tracking-wide text-text-secondary">Hasta</span><input type="date" value={filters.toDate} onChange={(event) => { setPage(1); setFilters((current) => ({ ...current, period: 'custom', toDate: event.target.value })); }} className="h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm text-text-primary outline-none focus:border-brand-primary" /></label></div>
         <div className="grid grid-cols-2 gap-2 border-t border-border-subtle pt-5"><button type="button" onClick={resetFilters} className="min-h-11 rounded-lg border border-border text-sm font-bold text-text-primary hover:border-brand-primary">Limpiar</button><button type="button" onClick={() => setIsFiltersOpen(false)} className="min-h-11 rounded-lg bg-brand-primary text-sm font-black text-black hover:brightness-110">Aplicar filtros</button></div>

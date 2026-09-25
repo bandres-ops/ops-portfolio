@@ -797,11 +797,16 @@ const exportOwnerFinanceDashboard = async (req, res, next) => {
 
     const report = await getFinanceReport({ organizationId: req.user.organizationId });
     const organizationResult = await db.query(
-      'SELECT name, currency FROM organizations WHERE id = $1',
+      `SELECT o.name, o.currency,
+        COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 8) AS fee_percent
+       FROM organizations o
+       LEFT JOIN plans p ON p.id = o.active_plan_id
+       WHERE o.id = $1`,
       [req.user.organizationId]
     );
     const organization = organizationResult.rows[0] || {};
     report.summary.currency = organization.currency || 'ARS';
+    report.summary.feePercent = toNumber(organization.fee_percent || 8);
 
     return await sendFinanceExport(res, {
       report,
@@ -813,6 +818,7 @@ const exportOwnerFinanceDashboard = async (req, res, next) => {
         organizationName: organization.name || 'Tu organización',
         currency: report.summary.currency,
         logoPath: PLATFORM_LOGO_PATH,
+        feePercent: report.summary.feePercent,
       },
     });
   } catch (err) {

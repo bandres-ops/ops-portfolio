@@ -5,7 +5,7 @@ import api from '../services/api';
 import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
-import { AlertCircle, Camera, CheckCircle, ChevronLeft, ChevronRight, CircleAlert, CreditCard, Download, Ellipsis, Eye, FileSpreadsheet, FileText, Globe2, Mail, QrCode, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Ticket, Undo2, Upload, UserPlus, Users, XCircle } from 'lucide-react';
+import { AlertCircle, Camera, CheckCircle, ChevronLeft, ChevronRight, CircleAlert, CreditCard, Download, Ellipsis, Eye, Globe2, Mail, QrCode, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Ticket, Undo2, Upload, UserPlus, Users, XCircle } from 'lucide-react';
 import ConfirmDialog from '../components/staff/ConfirmDialog';
 import { hasPermission } from '../utils/access';
 import { Button } from '../components/ui/Button';
@@ -16,7 +16,6 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { TableSkeleton } from '../components/ui/Skeleton';
 import { DropdownMenu, DropdownItem } from '../components/ui/DropdownMenu';
 import { useDebounce } from '../hooks/useDebounce';
-import { useFeatureEntitlement } from '../hooks/useFeatureEntitlement';
 import RegistrationDetailsModal from '../components/data/RegistrationDetailsModal';
 import PaymentConfirmationModal from '../components/data/PaymentConfirmationModal';
 import ManualRegistrationModal from '../components/registrations/ManualRegistrationModal';
@@ -119,7 +118,6 @@ export default function EventDashboardPage() {
   const canReadStats = isEventAdministrator || hasPermission(user?.permissions, 'event.stats.read');
   const canManageForm = hasPermission(user?.permissions, 'event.form.manage');
   const canCreateManualRegistration = hasPermission(user?.permissions, 'registrations.manual_create');
-  const { status: exportsEntitlementStatus, allowed: canAdvancedExports } = useFeatureEntitlement(eventId, 'ADVANCED_EXPORTS');
   
   // Extract filterable addon fields (select/radio with options, checkbox with price/limit)
   const addonFilterOptions = useMemo(() => {
@@ -340,21 +338,19 @@ export default function EventDashboardPage() {
     }
   };
 
-  const handleExport = async (resource, format, extraParams = {}) => {
-    const key = `${resource}-${format}`;
-    setExportingKey(key);
+  const handleExportParticipants = async () => {
+    setExportingKey('participants-xlsx');
     try {
-      const response = await api.get(`/api/events/${eventId}/exports/${resource}`, {
+      const response = await api.get(`/api/events/${eventId}/exports/registrations`, {
         params: {
           search: search || undefined,
           status: filterStatus || undefined,
-          format,
-          ...extraParams,
+          format: 'xlsx',
         },
         responseType: 'blob',
       });
-      downloadResponseFile(response, `${resource}-${eventId}.${format}`);
-      toast.success(`Exportación de ${resource} generada.`);
+      downloadResponseFile(response, `participantes-${eventId}.xlsx`);
+      toast.success('Participantes exportados correctamente.');
     } catch (err) {
       console.error(err);
       toast.error(getErrorMessage(err, 'No se pudo exportar el reporte.'));
@@ -453,28 +449,16 @@ export default function EventDashboardPage() {
                 </>
               )}
               {canReadRegistrations && (
-                <DropdownMenu
-                  trigger={
-                    <Button
-                      variant="outline"
-                      className="h-12 px-5"
-                      leftIcon={<Download size={18} aria-hidden="true" />}
-                      rightIcon={<ChevronRight size={16} aria-hidden="true" />}
-                      isLoading={Boolean(exportingKey)}
-                      disabled={isUploading || Boolean(exportingKey)}
-                    >
-                      Exportar
-                    </Button>
-                  }
+                <Button
+                  variant="outline"
+                  className="h-12 px-5"
+                  leftIcon={<Download size={18} aria-hidden="true" />}
+                  onClick={handleExportParticipants}
+                  isLoading={Boolean(exportingKey)}
+                  disabled={isUploading || Boolean(exportingKey)}
                 >
-                  <div className="px-3 py-2 text-xs font-bold text-text-muted uppercase tracking-wider">Inscripciones</div>
-                  <DropdownItem icon={<FileText size={16} />} onClick={() => handleExport('registrations', 'csv')}>Exportar CSV</DropdownItem>
-                  <DropdownItem icon={<FileSpreadsheet size={16} />} onClick={() => exportsEntitlementStatus === 'ready' && !canAdvancedExports ? navigate('/settings/billing') : handleExport('registrations', 'xlsx')}>Exportar XLSX {exportsEntitlementStatus === 'ready' && !canAdvancedExports ? '· PRO' : ''}</DropdownItem>
-                  <div className="h-px bg-border-subtle my-1"></div>
-                  <div className="px-3 py-2 text-xs font-bold text-text-muted uppercase tracking-wider">Pagos Completados</div>
-                  <DropdownItem icon={<FileText size={16} />} onClick={() => handleExport('payments', 'csv', { status: 'paid' })}>Exportar CSV</DropdownItem>
-                  <DropdownItem icon={<FileSpreadsheet size={16} />} onClick={() => exportsEntitlementStatus === 'ready' && !canAdvancedExports ? navigate('/settings/billing') : handleExport('payments', 'xlsx', { status: 'paid' })}>Exportar XLSX {exportsEntitlementStatus === 'ready' && !canAdvancedExports ? '· PRO' : ''}</DropdownItem>
-                </DropdownMenu>
+                  {exportingKey ? 'Exportando…' : 'Exportar participantes'}
+                </Button>
               )}
             </div>
           }

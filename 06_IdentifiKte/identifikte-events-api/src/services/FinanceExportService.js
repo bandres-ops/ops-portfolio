@@ -26,16 +26,11 @@ const REPORT_COLORS = {
 };
 
 const moneyFormat = (currency = 'ARS') => `"${currency}" #,##0`;
-
-const activeEventCount = (events = []) => events.filter((event) =>
-  ['active', 'published'].includes(String(event.eventStatus || '').toLowerCase())
-).length;
-
-const collectionRate = (summary = {}) => {
-  const paid = Number(summary.ticketsPaid ?? summary.ticketsSold ?? 0);
-  const base = paid + Number(summary.ticketsPending || 0) + Number(summary.ticketsRefunded || 0);
-  return base > 0 ? paid / base : 0;
-};
+const formatCurrencyForLabel = (value, currency = 'ARS') => new Intl.NumberFormat('es-AR', {
+  style: 'currency',
+  currency,
+  maximumFractionDigits: 0,
+}).format(toNumber(value));
 
 const addBorder = (cell) => {
   cell.border = {
@@ -50,6 +45,7 @@ const buildOrganizationFinanceWorkbook = async (report, {
   organizationName = 'Tu organización',
   currency = 'ARS',
   logoPath = null,
+  feePercent = 0,
 } = {}) => {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'IdentifiKte';
@@ -61,71 +57,83 @@ const buildOrganizationFinanceWorkbook = async (report, {
   });
   sheet.properties.defaultRowHeight = 20;
   sheet.columns = [
-    { width: 6 }, { width: 28 }, { width: 18 }, { width: 18 },
-    { width: 18 }, { width: 18 }, { width: 20 }, { width: 22 },
+    { width: 22 }, { width: 19 }, { width: 20 }, { width: 20 },
+    { width: 20 }, { width: 19 }, { width: 20 }, { width: 25 },
   ];
 
-  for (let row = 1; row <= 5; row += 1) {
+  for (let row = 1; row <= 6; row += 1) {
     for (let column = 1; column <= 8; column += 1) {
       sheet.getCell(row, column).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: REPORT_COLORS.navy } };
     }
   }
-  sheet.mergeCells('B1:H2');
-  sheet.mergeCells('B3:H3');
-  sheet.mergeCells('B4:H4');
-  sheet.getCell('B1').value = 'Reporte financiero';
-  sheet.getCell('B1').font = { name: 'Aptos Display', size: 24, bold: true, color: { argb: REPORT_COLORS.text } };
-  sheet.getCell('B1').alignment = { vertical: 'bottom' };
-  sheet.getCell('B3').value = organizationName;
-  sheet.getCell('B3').font = { name: 'Aptos', size: 13, bold: true, color: { argb: REPORT_COLORS.teal } };
-  sheet.getCell('B4').value = `Datos reales de la organización · Generado el ${new Intl.DateTimeFormat('es-AR', { dateStyle: 'long', timeStyle: 'short' }).format(new Date())}`;
-  sheet.getCell('B4').font = { name: 'Aptos', size: 10, color: { argb: REPORT_COLORS.muted } };
+  sheet.mergeCells('A1:F2');
+  sheet.mergeCells('A3:H3');
+  sheet.mergeCells('A4:H4');
+  sheet.getCell('A1').value = 'Reporte financiero';
+  sheet.getCell('A1').font = { name: 'Aptos Display', size: 25, bold: true, color: { argb: REPORT_COLORS.text } };
+  sheet.getCell('A1').alignment = { vertical: 'bottom' };
+  sheet.getCell('A3').value = organizationName;
+  sheet.getCell('A3').font = { name: 'Aptos', size: 13, bold: true, color: { argb: REPORT_COLORS.teal } };
+  sheet.getCell('A4').value = `Datos reales de la organización · Generado el ${new Intl.DateTimeFormat('es-AR', { dateStyle: 'long', timeStyle: 'short' }).format(new Date())}`;
+  sheet.getCell('A4').font = { name: 'Aptos', size: 10, color: { argb: REPORT_COLORS.muted } };
   sheet.getRow(1).height = 28;
-  sheet.getRow(2).height = 20;
+  sheet.getRow(2).height = 18;
 
   if (logoPath && fs.existsSync(logoPath)) {
     const logoId = workbook.addImage({ buffer: fs.readFileSync(logoPath), extension: 'png' });
-    sheet.addImage(logoId, { tl: { col: 0.35, row: 1.1 }, ext: { width: 46, height: 46 } });
+    sheet.addImage(logoId, { tl: { col: 6.15, row: 0.55 }, ext: { width: 152, height: 38 } });
   }
 
   const summary = report.summary || {};
+  const effectiveFeePercent = Math.max(0, toNumber(feePercent));
+  const grossIncome = toNumber(summary.totalIncome);
+  const platformDeduction = grossIncome * (effectiveFeePercent / 100);
+  const organizerNetIncome = grossIncome - platformDeduction;
   const metrics = [
-    { label: 'Recaudación neta', value: toNumber(summary.totalIncome), format: moneyFormat(currency), note: 'Cobros confirmados' },
+    { label: 'Recaudación bruta', value: grossIncome, format: moneyFormat(currency), note: 'Cobros confirmados' },
+    { label: `Deducción IdentifiKte (${effectiveFeePercent.toLocaleString('es-AR')}%)`, value: platformDeduction, format: moneyFormat(currency), note: 'Comisión del plan actual' },
+    { label: 'Neto para la organización', value: organizerNetIncome, format: moneyFormat(currency), note: 'Bruto menos comisión' },
     { label: 'Entradas pagadas', value: Number(summary.ticketsPaid ?? summary.ticketsSold ?? 0), format: '#,##0', note: 'Inscripciones cobradas' },
-    { label: 'Cobranza', value: collectionRate(summary), format: '0.0%', note: 'Sobre el total emitido' },
-    { label: 'Eventos activos', value: activeEventCount(report.events), format: '#,##0', note: 'Operaciones en curso' },
   ];
   metrics.forEach((metric, index) => {
     const startColumn = 1 + index * 2;
-    for (let row = 7; row <= 10; row += 1) {
+    for (let row = 8; row <= 11; row += 1) {
       for (let column = startColumn; column <= startColumn + 1; column += 1) {
         const cell = sheet.getCell(row, column);
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: REPORT_COLORS.navySoft } };
         addBorder(cell);
       }
     }
-    sheet.mergeCells(7, startColumn, 7, startColumn + 1);
-    sheet.mergeCells(8, startColumn, 9, startColumn + 1);
-    sheet.mergeCells(10, startColumn, 10, startColumn + 1);
-    const labelCell = sheet.getCell(7, startColumn);
+    sheet.mergeCells(8, startColumn, 8, startColumn + 1);
+    sheet.mergeCells(9, startColumn, 10, startColumn + 1);
+    sheet.mergeCells(11, startColumn, 11, startColumn + 1);
+    const labelCell = sheet.getCell(8, startColumn);
     labelCell.value = metric.label;
     labelCell.font = { name: 'Aptos', size: 11, color: { argb: REPORT_COLORS.text }, bold: true };
     labelCell.alignment = { vertical: 'middle', horizontal: 'left' };
-    const valueCell = sheet.getCell(8, startColumn);
+    const valueCell = sheet.getCell(9, startColumn);
     valueCell.value = metric.value;
     valueCell.numFmt = metric.format;
     valueCell.font = { name: 'Aptos Display', size: 18, bold: true, color: { argb: REPORT_COLORS.teal } };
     valueCell.alignment = { vertical: 'middle' };
-    const noteCell = sheet.getCell(10, startColumn);
+    const noteCell = sheet.getCell(11, startColumn);
     noteCell.value = metric.note;
     noteCell.font = { name: 'Aptos', size: 9, color: { argb: REPORT_COLORS.muted } };
   });
-  [7, 8, 9, 10].forEach((row, index) => { sheet.getRow(row).height = index === 2 ? 28 : 18; });
+  [8, 9, 10, 11].forEach((row, index) => { sheet.getRow(row).height = index === 2 ? 28 : 18; });
 
-  sheet.mergeCells('A12:H12');
-  sheet.getCell('A12').value = 'Evolución mensual';
-  sheet.getCell('A12').font = { name: 'Aptos Display', size: 15, bold: true, color: { argb: REPORT_COLORS.navy } };
-  const monthlyHeader = sheet.getRow(13);
+  sheet.mergeCells('A13:H13');
+  sheet.getCell('A13').value = `Liquidación estimada · Recaudación bruta ${formatCurrencyForLabel(grossIncome, currency)} − comisión IdentifiKte (${effectiveFeePercent.toLocaleString('es-AR')}%) ${formatCurrencyForLabel(platformDeduction, currency)} = neto ${formatCurrencyForLabel(organizerNetIncome, currency)}`;
+  sheet.getCell('A13').font = { name: 'Aptos', size: 10, bold: true, color: { argb: REPORT_COLORS.success } };
+  sheet.getCell('A13').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'E7F8F2' } };
+  sheet.getCell('A13').alignment = { vertical: 'middle' };
+  addBorder(sheet.getCell('A13'));
+  sheet.getRow(13).height = 24;
+
+  sheet.mergeCells('A15:H15');
+  sheet.getCell('A15').value = 'Evolución mensual';
+  sheet.getCell('A15').font = { name: 'Aptos Display', size: 15, bold: true, color: { argb: REPORT_COLORS.navy } };
+  const monthlyHeader = sheet.getRow(16);
   ['Mes', 'Recaudación', 'Pendiente de cobro', 'Entradas vendidas', 'Entradas pendientes', 'Reembolsos', 'Adicionales', 'Saldo acumulado'].forEach((label, index) => {
     const cell = monthlyHeader.getCell(index + 1);
     cell.value = label;
@@ -137,7 +145,7 @@ const buildOrganizationFinanceWorkbook = async (report, {
   monthlyHeader.height = 24;
   const monthlyRows = (report.monthly || []).slice(-12);
   monthlyRows.forEach((row, index) => {
-    const excelRow = sheet.getRow(14 + index);
+    const excelRow = sheet.getRow(17 + index);
     const values = [
       row.label || normalizeMonthLabel(row.month), toNumber(row.income), toNumber(row.pendingCollection),
       Number(row.ticketsSold || 0), Number(row.ticketsPending || 0), toNumber(row.refundedAmount),
@@ -155,7 +163,7 @@ const buildOrganizationFinanceWorkbook = async (report, {
     });
   });
 
-  const eventsStart = 16 + monthlyRows.length;
+  const eventsStart = 19 + monthlyRows.length;
   sheet.mergeCells(`A${eventsStart}:H${eventsStart}`);
   sheet.getCell(`A${eventsStart}`).value = 'Rendimiento por evento';
   sheet.getCell(`A${eventsStart}`).font = { name: 'Aptos Display', size: 15, bold: true, color: { argb: REPORT_COLORS.navy } };

@@ -74,51 +74,39 @@ const xlsxBorder = (color = XLSX_COLORS.border) => ({
 
 const xlsxCurrency = (currency = 'ARS') => `${currency} #,##0;[Red]-${currency} #,##0`;
 
-const addSummaryMetric = (sheet, startColumn, label, value, detail, color = XLSX_COLORS.primary) => {
-  sheet.mergeCells(8, startColumn, 8, startColumn + 2);
-  sheet.mergeCells(9, startColumn, 10, startColumn + 2);
-  sheet.mergeCells(11, startColumn, 11, startColumn + 2);
-  for (let row = 8; row <= 11; row += 1) {
-    for (let column = startColumn; column <= startColumn + 2; column += 1) {
-      const cell = sheet.getCell(row, column);
-      cell.fill = xlsxFill(XLSX_COLORS.surfaceAlt);
-      cell.border = xlsxBorder();
-    }
+const buildEventRegistrationsWorkbook = async ({ rows, event }) => {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'IdentifiKte';
+  workbook.company = 'IdentifiKte';
+  workbook.created = new Date();
+  workbook.subject = `Participantes e inscripciones · ${event.name}`;
+  workbook.title = `Participantes · ${event.name}`;
+
+  const participants = workbook.addWorksheet('Participantes', { views: [{ state: 'frozen', ySplit: 4, showGridLines: false }] });
+  participants.properties.defaultRowHeight = 21;
+  [31, 37, 20, 18, 18, 16, 19, 16, 23, 23, 31].forEach((width, index) => { participants.getColumn(index + 1).width = width; });
+  for (let row = 1; row <= 2; row += 1) {
+    for (let column = 1; column <= 11; column += 1) participants.getCell(row, column).fill = xlsxFill(XLSX_COLORS.ink);
   }
-  const labelCell = sheet.getCell(8, startColumn);
-  labelCell.value = label;
-  labelCell.font = { name: 'Aptos', size: 10, bold: true, color: { argb: XLSX_COLORS.muted } };
-  labelCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
-  const valueCell = sheet.getCell(9, startColumn);
-  valueCell.value = value;
-  valueCell.font = { name: 'Aptos Display', size: 22, bold: true, color: { argb: color } };
-  valueCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
-  const detailCell = sheet.getCell(11, startColumn);
-  detailCell.value = detail;
-  detailCell.font = { name: 'Aptos', size: 9, color: { argb: XLSX_COLORS.muted } };
-  detailCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
-};
-
-const styleDetailSheet = (sheet, rows) => {
-  const headers = rows.length > 0 ? Object.keys(rows[0]) : ['Información'];
-  sheet.views = [{ state: 'frozen', xSplit: 0, ySplit: 5, showGridLines: false }];
-  sheet.mergeCells(1, 1, 1, headers.length);
-  const title = sheet.getCell('A1');
-  title.value = `IdentifiKte  |  ${REPORT_TITLES.inscripciones.replace('IdentifiKte  |  ', '')}`;
-  title.font = { name: 'Aptos Display', size: 18, bold: true, color: { argb: XLSX_COLORS.text } };
-  title.fill = xlsxFill(XLSX_COLORS.ink);
-  title.alignment = { vertical: 'middle', indent: 1 };
-  sheet.getRow(1).height = 34;
-  sheet.mergeCells(2, 1, 2, headers.length);
-  const metadata = sheet.getCell('A2');
-  metadata.value = `Listado operativo · ${rows.length.toLocaleString('es-AR')} registros · Generado el ${formatDateTime(new Date())}`;
-  metadata.font = { name: 'Aptos', size: 10, color: { argb: XLSX_COLORS.muted } };
-  metadata.fill = xlsxFill(XLSX_COLORS.surface);
+  participants.mergeCells('C1:K1');
+  participants.getCell('C1').value = 'Participantes e inscripciones';
+  participants.getCell('C1').font = { name: 'Aptos Display', size: 18, bold: true, color: { argb: XLSX_COLORS.text } };
+  participants.getCell('C1').alignment = { vertical: 'middle' };
+  participants.mergeCells('A2:K2');
+  const metadata = participants.getCell('A2');
+  metadata.value = `${event.name} · ${rows.length.toLocaleString('es-AR')} registros · Exportado el ${formatDateTime(new Date())}`;
+  metadata.font = { name: 'Aptos', size: 10, color: { argb: 'FFD5E7EC' } };
   metadata.alignment = { vertical: 'middle', indent: 1 };
-  sheet.getRow(2).height = 22;
-  sheet.getRow(3).height = 9;
+  try {
+    const logoId = workbook.addImage({ filename: XLSX_LOGO_PATH, extension: 'png' });
+    participants.addImage(logoId, { tl: { col: 0.35, row: 0.18 }, ext: { width: 145, height: 41 } });
+  } catch (_) { /* The workbook remains valid if the optional logo asset is unavailable. */ }
+  participants.getRow(1).height = 38;
+  participants.getRow(2).height = 24;
+  participants.getRow(3).height = 10;
 
-  const headerRow = sheet.getRow(4);
+  const headers = rows.length > 0 ? Object.keys(rows[0]) : ['Nombre completo'];
+  const headerRow = participants.getRow(4);
   headerRow.height = 28;
   headers.forEach((header, index) => {
     const cell = headerRow.getCell(index + 1);
@@ -130,7 +118,7 @@ const styleDetailSheet = (sheet, rows) => {
   });
 
   rows.forEach((rowObj, rowIndex) => {
-    const row = sheet.getRow(5 + rowIndex);
+    const row = participants.getRow(5 + rowIndex);
     row.height = 22;
     headers.forEach((header, columnIndex) => {
       const cell = row.getCell(columnIndex + 1);
@@ -138,118 +126,30 @@ const styleDetailSheet = (sheet, rows) => {
       const normalized = String(value || '').trim();
       cell.value = value;
       cell.font = { name: 'Aptos', size: 10, color: { argb: 'FF15232B' } };
-      cell.fill = xlsxFill(rowIndex % 2 ? 'FFF4F8F9' : 'FFFFFFFF');
+      cell.fill = xlsxFill(rowIndex % 2 ? 'FFF3F7F8' : 'FFFFFFFF');
       cell.border = xlsxBorder('FFD8E2E6');
       cell.alignment = { vertical: 'middle', horizontal: 'left' };
-      if (typeof value === 'number') {
-        cell.numFmt = xlsxCurrency('ARS');
+      if (header === 'Importe') {
+        cell.numFmt = xlsxCurrency(event.currency || 'ARS');
         cell.alignment = { vertical: 'middle', horizontal: 'right' };
-      } else if (['Pagado', 'Sí', 'Activo'].includes(normalized)) {
+      } else if (['Pagado', 'Sí'].includes(normalized)) {
         cell.font = { name: 'Aptos', size: 10, bold: true, color: { argb: 'FF087A55' } };
         cell.fill = xlsxFill('FFDDF8EB');
         cell.alignment = { vertical: 'middle', horizontal: 'center' };
-      } else if (['Pendiente'].includes(normalized)) {
+      } else if (normalized === 'Pendiente') {
         cell.font = { name: 'Aptos', size: 10, bold: true, color: { argb: 'FF8B5A00' } };
         cell.fill = xlsxFill('FFFFF1CC');
         cell.alignment = { vertical: 'middle', horizontal: 'center' };
-      } else if (['Cancelado', 'Reembolsado', 'Inactivo', 'No', 'Fallido'].includes(normalized)) {
+      } else if (['Cancelado', 'Reembolsado', 'No', 'Fallido'].includes(normalized)) {
         cell.font = { name: 'Aptos', size: 10, bold: true, color: { argb: 'FFB42318' } };
         cell.fill = xlsxFill('FFFFE4E1');
         cell.alignment = { vertical: 'middle', horizontal: 'center' };
-      } else if (header.toLowerCase().includes('fecha') || header === 'Check-in') {
+      } else if (header.includes('Fecha')) {
         cell.alignment = { vertical: 'middle', horizontal: 'center' };
       }
     });
   });
-  headers.forEach((header, index) => {
-    const longest = Math.max(header.length, ...rows.map((row) => String(row[header] || '').length));
-    sheet.getColumn(index + 1).width = Math.min(42, Math.max(14, longest + 3));
-  });
-  sheet.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4, column: headers.length } };
-};
-
-const buildEventRegistrationsWorkbook = async ({ rows, event }) => {
-  const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'IdentifiKte';
-  workbook.company = 'IdentifiKte';
-  workbook.created = new Date();
-  workbook.subject = `Reporte del evento ${event.name}`;
-  workbook.title = `Reporte del evento · ${event.name}`;
-
-  const summary = workbook.addWorksheet('Resumen', { views: [{ showGridLines: false }] });
-  summary.properties.defaultRowHeight = 19;
-  [5, 16, 16, 5, 16, 16, 5, 16, 16, 5, 16, 16].forEach((width, index) => { summary.getColumn(index + 1).width = width; });
-  for (let row = 1; row <= 5; row += 1) for (let column = 1; column <= 12; column += 1) summary.getCell(row, column).fill = xlsxFill(XLSX_COLORS.ink);
-  summary.mergeCells('A1:L1');
-  summary.mergeCells('B2:L2');
-  summary.mergeCells('B3:L3');
-  summary.mergeCells('B4:L4');
-  const title = summary.getCell('B2');
-  title.value = 'Reporte del evento';
-  title.font = { name: 'Aptos Display', size: 28, bold: true, color: { argb: XLSX_COLORS.text } };
-  const subtitle = summary.getCell('B3');
-  subtitle.value = event.name;
-  subtitle.font = { name: 'Aptos Display', size: 15, bold: true, color: { argb: XLSX_COLORS.primary } };
-  const meta = summary.getCell('B4');
-  meta.value = `${event.organizationName || 'IdentifiKte'} · ${event.startDate ? formatDateTime(event.startDate).slice(0, 10) : 'Fecha a confirmar'} · Generado el ${formatDateTime(new Date())}`;
-  meta.font = { name: 'Aptos', size: 10, color: { argb: XLSX_COLORS.muted } };
-  try {
-    const logoId = workbook.addImage({ filename: XLSX_LOGO_PATH, extension: 'png' });
-    summary.addImage(logoId, { tl: { col: 0.35, row: 0.35 }, ext: { width: 160, height: 45 } });
-  } catch (_) { /* The workbook remains valid if the optional logo asset is unavailable. */ }
-  summary.getRow(1).height = 24;
-  summary.getRow(2).height = 30;
-  summary.getRow(3).height = 24;
-
-  const paidRows = rows.filter((row) => row['Estado de Pago'] === 'Pagado');
-  const checkedInRows = rows.filter((row) => row['Check-in'] === 'Sí');
-  const processedVolume = paidRows.reduce((total, row) => total + Number(row.Precio || 0), 0);
-  addSummaryMetric(summary, 1, 'INSCRIPCIONES', rows.length, 'Personas registradas');
-  addSummaryMetric(summary, 4, 'ENTRADAS PAGADAS', paidRows.length, `${rows.length ? ((paidRows.length / rows.length) * 100).toFixed(1) : '0.0'}% del total`, XLSX_COLORS.primary);
-  addSummaryMetric(summary, 7, 'CHECK-INS', checkedInRows.length, `${rows.length ? ((checkedInRows.length / rows.length) * 100).toFixed(1) : '0.0'}% de las inscripciones`, XLSX_COLORS.violet);
-  addSummaryMetric(summary, 10, 'VOLUMEN PROCESADO', processedVolume, 'Pagos confirmados', XLSX_COLORS.primary);
-  summary.getCell('J9').numFmt = xlsxCurrency(event.currency || 'ARS');
-
-  summary.mergeCells('A14:F14');
-  summary.getCell('A14').value = 'Resumen por tipo de entrada';
-  summary.getCell('A14').font = { name: 'Aptos Display', size: 15, bold: true, color: { argb: XLSX_COLORS.text } };
-  summary.getCell('A14').fill = xlsxFill(XLSX_COLORS.surface);
-  summary.mergeCells('A15:F15');
-  summary.getCell('A15').value = 'Desglose calculado a partir de las inscripciones incluidas en esta exportación.';
-  summary.getCell('A15').font = { name: 'Aptos', size: 9, color: { argb: XLSX_COLORS.muted } };
-  summary.getCell('A15').fill = xlsxFill(XLSX_COLORS.surface);
-  const ticketGroups = new Map();
-  rows.forEach((row) => {
-    const key = row['Tipo de Entrada'] || 'General';
-    const current = ticketGroups.get(key) || { type: key, issued: 0, paid: 0, checkedIn: 0, revenue: 0 };
-    current.issued += 1;
-    if (row['Estado de Pago'] === 'Pagado') { current.paid += 1; current.revenue += Number(row.Precio || 0); }
-    if (row['Check-in'] === 'Sí') current.checkedIn += 1;
-    ticketGroups.set(key, current);
-  });
-  const ticketHeaders = ['Tipo', 'Emitidas', 'Pagadas', 'Check-in', 'Ingresos'];
-  ticketHeaders.forEach((header, index) => {
-    const cell = summary.getCell(17, index + 1);
-    cell.value = header; cell.font = { name: 'Aptos', size: 10, bold: true, color: { argb: XLSX_COLORS.text } }; cell.fill = xlsxFill('FF0E5B68'); cell.alignment = { vertical: 'middle', horizontal: index ? 'center' : 'left' }; cell.border = xlsxBorder();
-  });
-  [...ticketGroups.values()].forEach((group, index) => {
-    const row = summary.getRow(18 + index);
-    [group.type, group.issued, group.paid, group.checkedIn, group.revenue].forEach((value, column) => {
-      const cell = row.getCell(column + 1); cell.value = value; cell.font = { name: 'Aptos', size: 10, color: { argb: XLSX_COLORS.text } }; cell.fill = xlsxFill(index % 2 ? 'FF102F3D' : XLSX_COLORS.surface); cell.border = xlsxBorder(); cell.alignment = { vertical: 'middle', horizontal: column ? 'center' : 'left' };
-      if (column === 4) cell.numFmt = xlsxCurrency(event.currency || 'ARS');
-    });
-  });
-  const totalRow = summary.getRow(18 + ticketGroups.size);
-  ['Total', rows.length, paidRows.length, checkedInRows.length, processedVolume].forEach((value, column) => {
-    const cell = totalRow.getCell(column + 1); cell.value = value; cell.font = { name: 'Aptos', size: 11, bold: true, color: { argb: XLSX_COLORS.primary } }; cell.fill = xlsxFill('FF123C49'); cell.border = xlsxBorder(XLSX_COLORS.primary); cell.alignment = { vertical: 'middle', horizontal: column ? 'center' : 'left' }; if (column === 4) cell.numFmt = xlsxCurrency(event.currency || 'ARS');
-  });
-  summary.getColumn(1).width = 25; summary.getColumn(2).width = 14; summary.getColumn(3).width = 14; summary.getColumn(4).width = 14; summary.getColumn(5).width = 22;
-  summary.mergeCells('A25:L25');
-  summary.getCell('A25').value = 'IdentifiKte · Reporte operativo generado con datos reales del evento.';
-  summary.getCell('A25').font = { name: 'Aptos', size: 9, italic: true, color: { argb: XLSX_COLORS.muted } };
-
-  const registrations = workbook.addWorksheet('Inscripciones');
-  styleDetailSheet(registrations, rows);
+  participants.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4, column: headers.length } };
   return workbook;
 };
 
@@ -515,6 +415,12 @@ const exportRegistrations = async (req, res, next) => {
         r.full_name,
         r.email,
         r.phone,
+        COALESCE(
+          r.additional_data->>'document_number',
+          r.additional_data->>'dni',
+          r.additional_data->>'documento',
+          r.additional_data->>'document'
+        ) AS document_number,
         r.ticket_type,
         r.ticket_price,
         r.payment_status,
@@ -543,16 +449,16 @@ const exportRegistrations = async (req, res, next) => {
     const fetchChunk = async (chunkLimit, chunkOffset) => {
       const result = await db.query(baseQuery, [...params, chunkLimit, offset + chunkOffset]);
       return result.rows.map((row) => ({
-        'Nombre Completo': row.full_name,
-        'Correo Electrónico': row.email,
+        'Nombre completo': row.full_name,
+        'Correo electrónico': row.email,
         'Teléfono': row.phone || '-',
-        'Tipo de Entrada': row.ticket_type || 'General',
-        'Precio': row.ticket_price == null ? 0 : Number(row.ticket_price),
-        'Estado de Pago': STATUS_TRANSLATIONS[row.payment_status] || row.payment_status || 'Pendiente',
+        'Documento': row.document_number || '-',
+        'Tipo de entrada': row.ticket_type || 'General',
+        'Importe': row.ticket_price == null ? 0 : Number(row.ticket_price),
+        'Estado de pago': STATUS_TRANSLATIONS[row.payment_status] || row.payment_status || 'Pendiente',
         'Check-in': row.checked_in ? 'Sí' : 'No',
-        'Fecha Check-in': formatDateTime(row.checked_in_at),
-        'Fecha Registro': formatDateTime(row.created_at),
-        'Fecha Pago': formatDateTime(row.paid_at),
+        'Fecha de check-in': formatDateTime(row.checked_in_at),
+        'Fecha de registro': formatDateTime(row.created_at),
         'Notas': row.notes || '',
       }));
     };

@@ -793,16 +793,27 @@ const getFinanceExportStatus = async (req, res, next) => {
 
 const exportOwnerFinanceDashboard = async (req, res, next) => {
   try {
-    const { format, page, limit } = normalizeExportQuery(req.query);
+    const { page, limit } = normalizeExportQuery(req.query);
 
     const report = await getFinanceReport({ organizationId: req.user.organizationId });
+    const organizationResult = await db.query(
+      'SELECT name, currency FROM organizations WHERE id = $1',
+      [req.user.organizationId]
+    );
+    const organization = organizationResult.rows[0] || {};
+    report.summary.currency = organization.currency || 'ARS';
 
     return await sendFinanceExport(res, {
       report,
-      format,
+      format: 'xlsx',
       filenameBase: 'reporte-financiero',
       eventPage: page,
       eventLimit: limit,
+      branding: {
+        organizationName: organization.name || 'Tu organización',
+        currency: report.summary.currency,
+        logoPath: PLATFORM_LOGO_PATH,
+      },
     });
   } catch (err) {
     next(err);

@@ -1717,13 +1717,13 @@ export default function FinancialDashboardPage() {
   )
     ? requestedReportTab
     : "summary";
+  const isOperationReport = isEventView && activeReportTab === "operations";
   const toast = useToast();
   const [report, setReport] = useState(null);
   const [eventStats, setEventStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState("");
-  const [isExportOpen, setIsExportOpen] = useState(false);
   const parentRef = useRef(null);
 
   const rowVirtualizer = useVirtualizer({
@@ -1806,22 +1806,22 @@ export default function FinancialDashboardPage() {
         ) / 10
       : 0;
 
-  const handleExport = async (format) => {
+  const handleExport = async () => {
     if (isEventView) return;
 
-    setExporting(format);
+    setExporting("xlsx");
     try {
       const exportUrl = "/api/superadmin/owner-finance-dashboard/export";
 
       const response = await api.get(exportUrl, {
-        params: { page: 1, limit: 100, format },
+        params: { page: 1, limit: 100 },
         responseType: "blob",
       });
 
       const blob = new Blob([response.data]);
       const url = window.URL.createObjectURL(blob);
 
-      let filename = `reporte-financiero-${new Date().getTime()}.${format}`;
+      let filename = `reporte-financiero-${new Date().getTime()}.xlsx`;
       const contentDisposition = response.headers["content-disposition"];
       if (contentDisposition && contentDisposition.includes('filename="')) {
         const matches = /filename="([^"]+)"/.exec(contentDisposition);
@@ -1864,7 +1864,7 @@ export default function FinancialDashboardPage() {
       <Sidebar eventId={eventId} className="z-10" />
       <main className="relative z-10 min-w-0 flex-1 overflow-y-auto p-4 pt-[calc(env(safe-area-inset-top)+4.75rem)] custom-scrollbar sm:p-6 sm:pt-6 md:p-8">
         <div className="w-full">
-          <header className="mb-6 flex flex-col gap-5 border-b border-border-subtle pb-5 sm:flex-row sm:items-start sm:justify-between">
+          {!isOperationReport && <header className="mb-6 flex flex-col gap-5 border-b border-border-subtle pb-5 sm:flex-row sm:items-start sm:justify-between">
             <div>
               {!isEventView && (
                 <p className="text-sm font-medium text-brand-primary">
@@ -1879,58 +1879,26 @@ export default function FinancialDashboardPage() {
               </p>
             </div>
             {!isEventView && (
-              <div className="relative self-end sm:self-auto">
+              <div className="self-end sm:self-auto">
                 <Button
                   variant="outline"
                   leftIcon={<Download size={18} aria-hidden="true" />}
-                  rightIcon={<ChevronDown size={16} aria-hidden="true" />}
-                  onClick={() => setIsExportOpen((open) => !open)}
-                  aria-expanded={isExportOpen}
-                  aria-haspopup="menu"
+                  onClick={handleExport}
                   disabled={Boolean(exporting)}
                 >
-                  {exporting ? "Exportando…" : "Exportar"}
+                  {exporting ? "Exportando…" : "Exportar reporte"}
                 </Button>
-                {isExportOpen && (
-                  <div
-                    role="menu"
-                    className="absolute right-0 z-dropdown mt-2 w-44 overflow-hidden rounded-xl border border-border bg-surface-elevated p-1 shadow-2xl"
-                  >
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="flex min-h-11 w-full items-center rounded-lg px-3 text-left text-sm font-medium text-text-primary transition-colors hover:bg-surface-hover"
-                      onClick={() => {
-                        setIsExportOpen(false);
-                        handleExport("csv");
-                      }}
-                    >
-                      Descargar CSV
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="flex min-h-11 w-full items-center rounded-lg px-3 text-left text-sm font-medium text-text-primary transition-colors hover:bg-surface-hover"
-                      onClick={() => {
-                        setIsExportOpen(false);
-                        handleExport("xlsx");
-                      }}
-                    >
-                      Descargar Excel
-                    </button>
-                  </div>
-                )}
               </div>
             )}
-          </header>
+          </header>}
 
-          <ReportTabs
+          {!isOperationReport && <ReportTabs
             tabs={availableReportTabs}
             activeTab={activeReportTab}
             onChange={(tab) =>
               setSearchParams(tab === "summary" ? {} : { tab })
             }
-          />
+          />}
 
           <PageErrorBanner
             message={error}
@@ -1971,7 +1939,10 @@ export default function FinancialDashboardPage() {
                     description="Entendé disponibilidad, cumplimiento y respuesta operativa con datos reales de tu evento."
                     inline
                   >
-                    <OperationalAnalyticsContent eventId={eventId} />
+                    <OperationalAnalyticsContent
+                      eventId={eventId}
+                      onReportTabChange={(tab) => setSearchParams(tab === "summary" ? {} : { tab })}
+                    />
                   </FeatureGate>
                 ) : isEventView && activeReportTab === "checkin" ? (
                   <OrganizationAnalyticsSection

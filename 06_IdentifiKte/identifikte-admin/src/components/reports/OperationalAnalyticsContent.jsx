@@ -1,177 +1,87 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, AlertTriangle, CheckCircle2, Clock3, RefreshCw, Route, ShieldAlert, Users, Zap } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, ClipboardList, Download, FileText, Map, MapPin, MessageSquare, RadioTower, RefreshCw, Route, Settings2, Users, UsersRound } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import { Button } from '../ui/Button';
-import { EmptyState } from '../ui/EmptyState';
-import PageErrorBanner from '../PageErrorBanner';
 import { PageLoader } from '../ui/PageLoader';
+import PageErrorBanner from '../PageErrorBanner';
 
-const TABS = [
-  { id: 'summary', label: 'Resumen' },
-  { id: 'staff', label: 'Staff' },
-  { id: 'checkpoints', label: 'Checkpoints' },
-  { id: 'routes', label: 'Rutas' },
-  { id: 'vehicles', label: 'Vehículos' },
-  { id: 'incidents', label: 'Incidentes' },
-];
-const DETAIL_ENDPOINTS = { staff: 'staff', checkpoints: 'checkpoints', routes: 'routes', vehicles: 'vehicles', incidents: 'incidents' };
 const numberFormat = new Intl.NumberFormat('es-AR');
-const dateFormat = new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium', timeStyle: 'short' });
+const reportTabs = [{ id: 'summary', label: 'Resumen', icon: FileText }, { id: 'sales', label: 'Finanzas', icon: ClipboardList }, { id: 'checkin', label: 'Asistencia', icon: UsersRound }, { id: 'operations', label: 'Operación', icon: Map }, { id: 'post-event', label: 'Cierre', icon: CheckCircle2 }];
+const count = (value) => numberFormat.format(Number(value || 0));
+const eventDate = (value) => value ? new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium' }).format(new Date(value)) : 'fecha a confirmar';
 
-const formatCount = (value) => value == null ? 'N/A' : numberFormat.format(value);
-const formatPercent = (value) => value == null ? 'N/A' : `${Math.round(value * 100)}%`;
-const formatDuration = (value) => {
-  if (value == null) return 'N/A';
-  const seconds = Math.max(0, Number(value));
-  if (seconds < 60) return `${Math.round(seconds)} s`;
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes} min`;
-  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
-};
-const formatDate = (value) => value ? dateFormat.format(new Date(value)) : 'N/A';
-const labelFor = (value) => String(value || '').replaceAll('_', ' ').toLowerCase().replace(/^./, (letter) => letter.toUpperCase());
-
-const qualityWarnings = (summary) => Object.values(summary || {}).flatMap((section) => {
-  if (!section || typeof section !== 'object' || !Array.isArray(section.warnings)) return [];
-  return section.warnings.map((warning) => typeof warning === 'string' ? { code: warning, message: labelFor(warning) } : warning);
-});
-
-function StatusBadge({ state }) {
-  const config = {
-    UPCOMING: ['Preparación', 'border-sky-400/20 bg-sky-400/10 text-sky-200'],
-    PROVISIONAL: ['Datos provisionales', 'border-amber-400/20 bg-amber-400/10 text-amber-200'],
-    FINAL: ['Datos finales', 'border-emerald-400/20 bg-emerald-400/10 text-emerald-200'],
-    FINALIZING: ['Consolidando', 'border-sky-400/20 bg-sky-400/10 text-sky-200'],
-    FINALIZATION_FAILED: ['Consolidación fallida', 'border-red-400/20 bg-red-400/10 text-red-200'],
-    READY_TO_FINALIZE: ['Listo para consolidar', 'border-amber-400/20 bg-amber-400/10 text-amber-200'],
-  }[state] || ['Sin estado', 'border-border bg-input-background text-text-secondary'];
-  return <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold ${config[1]}`}>{config[0]}</span>;
+function StatusPill({ upcoming }) {
+  return <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${upcoming ? 'border-sky-400/30 bg-sky-400/10 text-sky-200' : 'border-brand-primary/30 bg-brand-primary/10 text-brand-primary'}`}><span className={`h-1.5 w-1.5 rounded-full ${upcoming ? 'bg-sky-300' : 'bg-brand-primary'}`} />{upcoming ? 'Preparación' : 'En curso'}</span>;
 }
 
-function Explainability({ definition, context }) {
-  return <details className="mt-3 text-xs text-text-secondary">
-    <summary className="cursor-pointer select-none text-text-muted hover:text-text-primary">¿Qué mide?</summary>
-    <p className="mt-2 leading-relaxed">{definition}</p>
-    {context && <p className="mt-1 text-text-muted">Contexto: {context}</p>}
-  </details>;
+function MetricCard({ icon: Icon, label, value, detail, tone = 'brand', onClick }) {
+  const tones = { brand: 'bg-brand-primary/10 text-brand-primary', cyan: 'bg-cyan-400/10 text-cyan-300', danger: 'bg-danger/10 text-danger' };
+  return <button type="button" onClick={onClick} className="group min-h-[114px] rounded-xl border border-border bg-surface p-4 text-left transition hover:border-brand-primary/50 hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-brand-primary/60"><div className="flex items-start gap-3"><span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${tones[tone]}`}><Icon size={22} /></span><div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold text-text-secondary">{label}</p><ChevronRight size={17} className="text-text-muted transition-transform group-hover:translate-x-0.5" /></div><p className="mt-1 text-3xl font-bold leading-none text-text-primary">{value}</p><p className="mt-2 text-xs text-text-secondary">{detail}</p></div></div></button>;
 }
 
-function Metric({ icon: Icon, label, value, context, definition, tone = 'text-text-primary' }) {
-  return <article className="min-w-0 border-r border-border px-4 py-4 first:pl-0 last:border-r-0 last:pr-0 sm:px-5">
-    <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted"><Icon size={14} />{label}</div>
-    <div className={`mt-2 text-2xl font-bold ${tone}`}>{value}</div>
-    {context && <p className="mt-1 text-xs text-text-secondary">{context}</p>}
-    <Explainability definition={definition} context={context} />
-  </article>;
+function PreparationRow({ icon: Icon, title, value, tone = 'success', onClick }) {
+  const color = tone === 'warning' ? 'bg-warning/15 text-warning' : 'bg-brand-primary/15 text-brand-primary';
+  return <button type="button" onClick={onClick} className="grid w-full grid-cols-[28px_minmax(0,1fr)_auto_20px] items-center gap-3 border-t border-border-subtle px-1 py-3 text-left transition first:border-t-0 hover:bg-surface-hover/60"><span className={`flex h-7 w-7 items-center justify-center rounded-full ${color}`}><Icon size={16} /></span><span className="text-sm font-medium text-text-primary">{title}</span><span className={tone === 'warning' ? 'text-sm font-semibold text-warning' : 'text-sm font-semibold text-brand-primary'}>{value}</span><ChevronRight size={16} className="text-text-muted" /></button>;
 }
 
-function DataQuality({ warnings }) {
-  if (!warnings.length) return null;
-  return <div className="flex gap-3 border-l-2 border-amber-400 bg-amber-400/10 px-4 py-3 text-sm text-amber-100" role="status">
-    <AlertTriangle size={18} className="mt-0.5 shrink-0" />
-    <div><p className="font-semibold">Algunas métricas tienen cobertura parcial</p><ul className="mt-1 space-y-1 text-xs text-amber-100/80">{warnings.slice(0, 3).map((warning, index) => <li key={`${warning.code}-${index}`}>{warning.message || labelFor(warning.code)}</li>)}</ul></div>
-  </div>;
+function DetailRow({ icon: Icon, label, value, tone = 'default', onClick }) {
+  return <button type="button" onClick={onClick} className="grid w-full grid-cols-[28px_minmax(0,1fr)_auto_20px] items-center gap-3 border-t border-border-subtle px-4 py-3 text-left transition first:border-t-0 hover:bg-surface-hover"><Icon size={18} className={tone === 'danger' ? 'text-danger' : 'text-brand-primary'} /><span className="text-sm font-medium text-text-primary">{label}</span><span className="text-sm text-text-secondary">{value}</span><ChevronRight size={17} className="text-text-muted" /></button>;
 }
 
-const tableShell = 'overflow-hidden border-y border-border';
-const tableClass = 'min-w-full text-left text-sm';
-const thClass = 'whitespace-nowrap px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-text-muted';
-const tdClass = 'whitespace-nowrap px-4 py-3 text-text-secondary';
-
-function DetailTable({ tab, payload }) {
-  const collection = payload?.[tab] || {};
-  const items = collection.items || [];
-  if (!items.length) return <EmptyState compact icon={Activity} title="Sin datos para mostrar" message="Todavía no hay registros suficientes para esta vista." />;
-  const columns = {
-    staff: { headers: ['Staff', 'Disponibilidad', 'Actividad'], row: (item) => <><td className="px-4 py-3"><p className="font-semibold text-text-primary">{item.displayName || 'Staff'}</p><p className="text-xs text-text-muted">{item.role || 'Sin rol'}</p></td><td className={tdClass}>{formatPercent(item.availabilityRatio)}<span className="ml-2 text-xs text-text-muted">{formatDuration(item.onlineSeconds)} / {formatDuration(item.expectedSeconds)}</span></td><td className={tdClass}>{formatCount(item.onlineSessions)} sesiones</td></> },
-    checkpoints: { headers: ['Checkpoint', 'Estado', 'Planificado', 'Llegada'], row: (item) => <><td className="px-4 py-3 font-semibold text-text-primary">{item.name || 'Checkpoint'}</td><td className={tdClass}>{labelFor(item.classification)}</td><td className={tdClass}>{formatDate(item.plannedAt)}</td><td className={tdClass}>{item.reachedAt ? formatDate(item.reachedAt) : 'N/A'}{item.delaySeconds != null && <span className="ml-2 text-xs text-text-muted">{formatDuration(Math.abs(item.delaySeconds))}</span>}</td></> },
-    routes: { headers: ['Ruta', 'Progreso', 'Estado', 'Duración'], row: (item) => <><td className="px-4 py-3 font-semibold text-text-primary">{item.name || 'Ruta'}</td><td className={tdClass}>{formatPercent(item.progress)}</td><td className={tdClass}>{item.timingStatus ? labelFor(item.timingStatus) : item.completed ? 'Completada' : 'En curso'}</td><td className={tdClass}>{formatDuration(item.durationSeconds)}</td></> },
-    vehicles: { headers: ['Vehículo', 'Disponibilidad', 'Offline', 'Detenciones'], row: (item) => <><td className="px-4 py-3 font-semibold text-text-primary">{item.label || 'Vehículo'}</td><td className={tdClass}>{formatPercent(item.uptimeRatio)}</td><td className={tdClass}>{formatCount(item.offlineEpisodes)} · {formatDuration(item.longestOfflineSeconds)}</td><td className={tdClass}>{formatCount(item.stoppedEpisodes)} · {formatDuration(item.stoppedSeconds)}</td></> },
-    incidents: { headers: ['Incidente', 'Severidad', 'Estado', 'Resolución'], row: (item) => <><td className="px-4 py-3 font-semibold text-text-primary">{item.title || 'Incidente'}</td><td className={tdClass}>{labelFor(item.severity)}</td><td className={tdClass}>{labelFor(item.status)}</td><td className={tdClass}>{item.resolutionSeconds == null ? 'N/A' : formatDuration(item.resolutionSeconds)}</td></> },
-  }[tab];
-  return <div className={tableShell}><div className="overflow-x-auto"><table className={tableClass}><thead className="bg-input-background/60"><tr>{columns.headers.map((header) => <th key={header} className={thClass}>{header}</th>)}</tr></thead><tbody className="divide-y divide-border">{items.map((item, index) => <tr key={item.id || item.staffId || item.checkpointId || item.routeId || item.vehicleId || index} className="hover:bg-input-background/30">{columns.row(item)}</tr>)}</tbody></table></div></div>;
-}
-
-export default function OperationalAnalyticsContent({ eventId }) {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const requestedTab = searchParams.get('operationsTab');
-  const activeTab = TABS.some((tab) => tab.id === requestedTab) ? requestedTab : 'summary';
+export default function OperationalAnalyticsContent({ eventId, onReportTabChange }) {
+  const navigate = useNavigate();
   const [summary, setSummary] = useState(null);
-  const [details, setDetails] = useState({});
+  const [overview, setOverview] = useState(null);
+  const [routes, setRoutes] = useState([]);
+  const [vehicles, setVehicles] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState('');
   const [lastUpdated, setLastUpdated] = useState(null);
-  const [page, setPage] = useState(0);
-  const [finalization, setFinalization] = useState(null);
 
-  const loadSummary = useCallback(async () => {
+  const load = useCallback(async () => {
     setLoading(true); setError('');
     try {
-      const response = await api.get(`/api/events/${eventId}/operational-summary`);
-      const data = response.data?.data || {};
-      if (data.mode === 'SNAPSHOT') {
-        const payload = data.snapshot?.payload || {};
-        setSummary({ state: 'FINAL', event: payload.event || data.event, window: payload.window, ...payload.summary, finalizationStatus: 'FINALIZED' });
-        setDetails(Object.fromEntries(Object.entries(payload.details || {}).map(([key, items]) => [key, { items, hasMore: false, total: items.length, offset: 0, limit: items.length }])));
-        setFinalization(null);
-      } else if (data.mode === 'FINALIZATION') {
-        setSummary({ state: data.status, event: data.event });
-        setFinalization(data);
-      } else {
-        setSummary(data.live || null);
-        setFinalization(null);
-      }
+      const [summaryResult, overviewResult, routesResult, vehiclesResult] = await Promise.allSettled([api.get(`/api/events/${eventId}/operational-summary`), api.get(`/api/events/${eventId}/operations/overview`), api.get(`/api/events/${eventId}/operations/routes`), api.get(`/api/events/${eventId}/operations/vehicles`)]);
+      if (summaryResult.status !== 'fulfilled') throw summaryResult.reason;
+      const payload = summaryResult.value.data?.data || {};
+      const resolvedSummary = payload.mode === 'SNAPSHOT' ? { state: 'FINAL', event: payload.snapshot?.payload?.event || payload.event, ...(payload.snapshot?.payload?.summary || {}) } : payload.mode === 'LIVE' ? payload.live : payload;
+      setSummary(resolvedSummary);
+      setOverview(overviewResult.status === 'fulfilled' ? overviewResult.value.data?.data || null : null);
+      setRoutes(routesResult.status === 'fulfilled' ? routesResult.value.data?.data?.items || [] : []);
+      setVehicles(vehiclesResult.status === 'fulfilled' ? vehiclesResult.value.data?.data?.items || [] : []);
       setLastUpdated(new Date());
-    }
-    catch (requestError) { setError(requestError.response?.data?.error?.message || requestError.response?.data?.message || 'No pudimos cargar la analítica operacional.'); }
+    } catch (requestError) { setError(requestError.response?.data?.error?.message || requestError.response?.data?.message || 'No pudimos cargar la operación del evento.'); }
     finally { setLoading(false); }
   }, [eventId]);
 
-  const loadDetail = useCallback(async (tab, offset = 0) => {
-    if (!DETAIL_ENDPOINTS[tab] || summary?.state === 'UPCOMING' || summary?.finalizationStatus === 'FINALIZED') return;
-    setDetailLoading(true); setError('');
-    try { const response = await api.get(`/api/events/${eventId}/operational-analytics/${DETAIL_ENDPOINTS[tab]}`, { params: { limit: 50, offset } }); setDetails((current) => ({ ...current, [tab]: response.data?.data || null })); setPage(offset); }
-    catch (requestError) { setError(requestError.response?.data?.error?.message || requestError.response?.data?.message || 'No pudimos cargar esta sección.'); }
-    finally { setDetailLoading(false); }
-  }, [eventId, summary?.state]);
+  useEffect(() => { void load(); }, [load]);
+  const metrics = useMemo(() => {
+    const current = summary || {}; const live = overview || {};
+    const staff = Number(live.staff?.total ?? current.staff?.staffCountExpected ?? 0);
+    const checkpoints = Number(live.checkpoints?.total ?? current.checkpoints?.requiredTotal ?? 0);
+    const activeRoutes = routes.filter((item) => ['ACTIVE', 'DRAFT'].includes(item.status)).length || Number(current.routes?.total || 0);
+    const unresolved = (Number(live.incidents?.open || 0) + Number(live.incidents?.in_progress || 0)) || Number(current.incidents?.unresolved || 0);
+    return { staff, checkpoints, activeRoutes, unresolved };
+  }, [overview, routes, summary]);
 
-  useEffect(() => { loadSummary(); }, [loadSummary]);
-  useEffect(() => { setPage(0); if (activeTab !== 'summary') loadDetail(activeTab, 0); }, [activeTab, loadDetail]);
+  if (loading) return <PageLoader text="Cargando operación…" detail="Consultando el estado real del evento." variant="chart" />;
+  if (error && !summary) return <PageErrorBanner message={error} onRetry={load} />;
+  const event = summary?.event || overview?.event || {};
+  const upcoming = summary?.state === 'UPCOMING' || event?.status === 'draft' || event?.status === 'published';
+  const currentIncidents = overview?.incidents?.recent || [];
+  const staffReady = metrics.staff > 0; const checkpointsReady = metrics.checkpoints > 0; const routesReady = metrics.activeRoutes > 0;
+  const message = upcoming ? `El evento comienza el ${eventDate(event.startDate || event.start_date)} · la operación estará disponible al iniciar.` : 'La información se actualiza con la actividad registrada durante el evento.';
 
-  const warnings = useMemo(() => qualityWarnings(summary), [summary]);
-  const changeTab = (tab) => { const next = new URLSearchParams(searchParams); if (tab === 'summary') next.delete('operationsTab'); else next.set('operationsTab', tab); setSearchParams(next); };
-  const event = summary?.event;
-
-  if (loading) return <PageLoader text="Actualizando reporte…" detail="Procesando la actividad operacional." variant="chart" />;
-  if (error && !summary) return <PageErrorBanner message={error} onRetry={loadSummary} />;
-  if (!summary) return null;
-
-  const isUpcoming = summary.state === 'UPCOMING';
-  const isFinalizationState = Boolean(finalization);
-  const isFinalized = summary.finalizationStatus === 'FINALIZED';
-  const currentDetail = details[activeTab];
-  const collection = currentDetail?.[activeTab];
-  const hasMore = Boolean(collection?.hasMore);
-  return <section className="space-y-6" aria-labelledby="operational-analytics-title">
-    <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-5">
-      <div><p className="text-[11px] font-bold uppercase tracking-[0.2em] text-brand-primary">Reportes operativos</p><h1 id="operational-analytics-title" className="mt-2 text-2xl font-bold text-text-primary">Analítica operacional</h1><p className="mt-1 max-w-2xl text-sm text-text-secondary">Disponibilidad, cumplimiento y respuesta operativa de {event?.name || 'este evento'}.</p><div className="mt-3 flex flex-wrap items-center gap-2"><StatusBadge state={summary.state} />{event?.status && <span className="text-xs text-text-muted">{labelFor(event.status)}</span>}{lastUpdated && <span className="text-xs text-text-muted">Actualizado {lastUpdated.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</span>}</div></div>
-      <div className="flex flex-wrap items-center justify-end gap-2"><Link className="rounded-lg px-3 py-2 text-xs font-semibold text-text-secondary hover:bg-input-background hover:text-text-primary" to={`/event/${eventId}/operations`}>Ver operación en vivo</Link>{isFinalized && <a className="rounded-lg border border-border bg-input-background px-3 py-2 text-xs font-semibold text-text-primary hover:bg-surface-hover" href={`/api/events/${eventId}/operational-summary/export`}>Exportar CSV</a>}<Button variant="secondary" size="sm" onClick={() => { loadSummary(); if (activeTab !== 'summary') loadDetail(activeTab, page); }}><RefreshCw size={15} />Actualizar</Button></div>
-    </header>
-    <nav className="flex gap-1 overflow-x-auto border-b border-border" aria-label="Secciones de analítica operacional">{TABS.map((tab) => <button key={tab.id} type="button" onClick={() => changeTab(tab.id)} className={`shrink-0 border-b-2 px-3 py-3 text-sm font-semibold transition-colors ${activeTab === tab.id ? 'border-brand-primary text-brand-primary' : 'border-transparent text-text-secondary hover:text-text-primary'}`}>{tab.label}</button>)}</nav>
-    {error && <PageErrorBanner message={error} onRetry={() => activeTab === 'summary' ? loadSummary() : loadDetail(activeTab, page)} />}
-    {isUpcoming ? <EmptyState compact icon={Clock3} title="El evento todavía no comenzó" message={summary.message || 'Las métricas operativas estarán disponibles cuando comience la operación del evento.'} /> : isFinalizationState ? <EmptyState compact icon={finalization.status === 'FINALIZATION_FAILED' ? AlertTriangle : Clock3} title={finalization.status === 'FINALIZATION_FAILED' ? 'No pudimos consolidar el resumen operacional' : finalization.status === 'FINALIZING' ? 'Estamos consolidando las métricas operativas' : 'El resumen está listo para consolidarse'} message={finalization.snapshot?.errorMessage || (finalization.status === 'READY_TO_FINALIZE' ? 'El evento terminó. La consolidación final se ejecuta de forma segura para preservar este resultado.' : 'No se muestran números finales hasta completar la consolidación.')} action={['READY_TO_FINALIZE', 'FINALIZATION_FAILED'].includes(finalization.status) ? <Button size="sm" onClick={async () => { await api.post(`/api/events/${eventId}/operational-summary/finalize`); await loadSummary(); }}>{finalization.status === 'FINALIZATION_FAILED' ? 'Reintentar consolidación' : 'Consolidar resumen'}</Button> : null} /> : activeTab === 'summary' ? <>
-      <DataQuality warnings={warnings} />
-      <div className="grid grid-cols-1 divide-y divide-border rounded-xl border border-border bg-surface sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-3 xl:grid-cols-6">
-        <Metric icon={Users} label="Disponibilidad staff" value={formatPercent(summary.staff?.availabilityRatio)} context={`${formatDuration(summary.staff?.onlineSeconds)} / ${formatDuration(summary.staff?.expectedSeconds)}`} definition="Proporción del tiempo esperado en que el staff reportó actividad operacional válida." />
-        <Metric icon={Zap} label="Disponibilidad GPS" value={formatPercent(summary.gps?.gpsUptimeRatio)} context={`${formatDuration(summary.gps?.gpsAvailableSeconds)} / ${formatDuration(summary.gps?.gpsExpectedSeconds)}`} definition="Proporción del tiempo esperado con señal GPS válida, según el historial canónico." />
-        <Metric icon={CheckCircle2} label="Checkpoints" value={formatPercent(summary.checkpoints?.completionRatio)} context={`${formatCount(summary.checkpoints?.requiredReached)} / ${formatCount(summary.checkpoints?.requiredTotal)} alcanzados`} definition="Porcentaje de checkpoints requeridos que fueron alcanzados." />
-        <Metric icon={Route} label="Rutas" value={formatPercent(summary.routes?.completionRatio)} context={`${formatCount(summary.routes?.completed)} / ${formatCount(summary.routes?.total)} completas`} definition="Porcentaje de rutas completadas; el progreso ponderado por checkpoints se informa por separado en Rutas." />
-        <Metric icon={ShieldAlert} label="Incidentes" value={formatCount(summary.incidents?.total)} context={`${formatCount(summary.incidents?.unresolved)} sin resolver`} definition="Cantidad de incidentes operativos registrados durante la ventana del evento." />
-        <Metric icon={Clock3} label="Resolución" value={formatDuration(summary.incidents?.averageResolutionSeconds)} context="Promedio de incidentes resueltos" definition="Tiempo promedio de resolución únicamente para incidentes que tienen una resolución válida." />
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2"><section className="border-y border-border py-5"><h2 className="text-base font-semibold text-text-primary">Lectura rápida</h2><p className="mt-1 text-sm text-text-secondary">Los valores se calculan en backend sobre la ventana operacional del evento. Los datos en curso pueden cambiar.</p><div className="mt-4 grid gap-3 sm:grid-cols-2"><div className="rounded-lg bg-input-background/60 p-4"><p className="text-xs text-text-muted">Staff con actividad</p><p className="mt-1 text-xl font-bold text-text-primary">{formatCount(summary.staff?.staffCountWithActivity)} / {formatCount(summary.staff?.staffCountExpected)}</p></div><div className="rounded-lg bg-input-background/60 p-4"><p className="text-xs text-text-muted">Vehículos disponibles</p><p className="mt-1 text-xl font-bold text-text-primary">{formatCount(summary.vehicles?.expectedCount)}</p></div></div></section><section className="border-y border-border py-5"><h2 className="text-base font-semibold text-text-primary">Cómo leer estos datos</h2><p className="mt-1 text-sm leading-relaxed text-text-secondary">Un valor <strong className="text-text-primary">N/A</strong> significa que la métrica no aplica o todavía no tiene base suficiente. Un cero representa una medición válida igual a cero.</p><p className="mt-3 text-xs text-text-muted">Ventana: {formatDate(summary.window?.start)} — {formatDate(summary.window?.end)}</p></section></div>
-    </> : <section className="space-y-4"><div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-lg font-semibold text-text-primary">{TABS.find((tab) => tab.id === activeTab)?.label}</h2><p className="mt-1 text-sm text-text-secondary">Detalle acotado del evento, sin datos personales innecesarios.</p></div>{detailLoading && <span className="text-xs text-text-muted">Cargando…</span>}</div><DataQuality warnings={qualityWarnings(currentDetail?.summary)} /><DetailTable tab={activeTab} payload={currentDetail} /><div className="flex justify-end gap-2"><Button variant="secondary" size="sm" disabled={page === 0 || detailLoading} onClick={() => loadDetail(activeTab, Math.max(0, page - 50))}>Anterior</Button><Button variant="secondary" size="sm" disabled={!hasMore || detailLoading} onClick={() => loadDetail(activeTab, page + 50)}>Siguiente</Button></div></section>}
+  return <section className="mx-auto max-w-[1400px] space-y-4 pb-8" aria-labelledby="event-report-title">
+    <header className="flex flex-col gap-5 border-b border-border pb-4 lg:flex-row lg:items-start lg:justify-between"><div><h1 id="event-report-title" className="text-3xl font-bold tracking-[-0.035em] text-text-primary sm:text-4xl">Reporte del evento</h1><p className="mt-1 text-base text-text-secondary">Seguimiento operativo y financiero de {event.name || 'este evento'}.</p></div><div className="flex flex-wrap items-center gap-2"><label className="relative"><CalendarDays size={16} className="pointer-events-none absolute left-3 top-3 text-text-secondary" /><select aria-label="Período del reporte" className="h-11 appearance-none rounded-lg border border-border bg-surface pl-9 pr-9 text-sm font-semibold text-text-primary outline-none focus:border-brand-primary"><option>Todo el evento</option></select><ChevronDown size={15} className="pointer-events-none absolute right-3 top-3.5 text-text-secondary" /></label><a href={`/api/events/${eventId}/operational-summary/export`} className="inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-surface px-4 text-sm font-semibold text-text-primary transition hover:border-brand-primary"><Download size={17} />Exportar</a><Button onClick={load} className="h-11"><RefreshCw size={17} className={loading ? 'animate-spin' : ''} />Actualizar</Button></div></header>
+    <nav className="flex gap-1 overflow-x-auto border-b border-border" aria-label="Secciones de reporte del evento">{reportTabs.map(({ id, label, icon: Icon }) => <button key={id} type="button" onClick={() => onReportTabChange?.(id)} className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold transition ${id === 'operations' ? 'border-brand-primary text-brand-primary' : 'border-transparent text-text-secondary hover:text-text-primary'}`}><Icon size={18} />{label}</button>)}</nav>
+    {error && <PageErrorBanner message={error} onRetry={load} />}
+    <section className="flex flex-col gap-4 rounded-xl border border-border bg-surface px-5 py-4 lg:flex-row lg:items-center lg:justify-between"><div className="flex items-center gap-4"><span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-brand-primary/10 text-brand-primary"><Settings2 size={28} /></span><div><div className="flex flex-wrap items-center gap-2"><h2 className="text-xl font-bold text-text-primary">Operación del evento</h2><StatusPill upcoming={upcoming} /></div><p className="mt-1 text-sm text-text-secondary">{message}</p></div></div><button type="button" onClick={() => navigate(`/event/${eventId}/operations`)} className="inline-flex items-center justify-center gap-2 border-l border-border pl-4 text-sm font-semibold text-brand-primary hover:underline"><RadioTower size={18} />Abrir operación en vivo<ChevronRight size={17} /></button></section>
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><MetricCard icon={Users} label="Staff asignado" value={count(metrics.staff)} detail={staffReady ? 'Personas configuradas' : 'Sin equipo asignado'} onClick={() => navigate(`/event/${eventId}/staff`)} /><MetricCard icon={MapPin} label="Checkpoints" value={count(metrics.checkpoints)} detail={checkpointsReady ? 'Puntos configurados' : 'Sin puntos configurados'} tone="cyan" onClick={() => navigate(`/event/${eventId}/operations/map?panel=checkpoints`)} /><MetricCard icon={Route} label="Rutas activas" value={count(metrics.activeRoutes)} detail={routesReady ? 'Recorridos listos' : 'Sin recorridos configurados'} onClick={() => navigate(`/event/${eventId}/operations/routes`)} /><MetricCard icon={AlertTriangle} label="Incidencias abiertas" value={count(metrics.unresolved)} detail={metrics.unresolved ? 'Requieren seguimiento' : 'Sin incidencias'} tone="danger" onClick={() => navigate(`/event/${eventId}/operations/incidents`)} /></div>
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(320px,1fr)]"><section className="rounded-xl border border-border bg-surface p-4"><div className="flex items-start gap-3 border-b border-border-subtle pb-4"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-400/10 text-cyan-300"><ClipboardList size={20} /></span><div><h2 className="text-lg font-bold text-text-primary">Preparación operativa</h2><p className="mt-0.5 text-sm text-text-secondary">Revisá los componentes clave para el inicio del evento.</p></div></div><div className="mt-1"><PreparationRow icon={CheckCircle2} title="Equipo asignado" value={staffReady ? `${count(metrics.staff)} personas asignadas` : 'Pendiente de asignación'} tone={staffReady ? 'success' : 'warning'} onClick={() => navigate(`/event/${eventId}/staff`)} /><PreparationRow icon={CheckCircle2} title="Checkpoints configurados" value={checkpointsReady ? `${count(metrics.checkpoints)} puntos listos` : 'Pendiente de configuración'} tone={checkpointsReady ? 'success' : 'warning'} onClick={() => navigate(`/event/${eventId}/operations/map?panel=checkpoints`)} /><PreparationRow icon={CheckCircle2} title="Rutas verificadas" value={routesReady ? `${count(metrics.activeRoutes)} recorridos listos` : 'Pendiente de configuración'} tone={routesReady ? 'success' : 'warning'} onClick={() => navigate(`/event/${eventId}/operations/routes`)} /><PreparationRow icon={metrics.unresolved ? AlertTriangle : CheckCircle2} title="Alertas e incidencias" value={metrics.unresolved ? `${count(metrics.unresolved)} pendientes` : 'Sin pendientes'} tone={metrics.unresolved ? 'warning' : 'success'} onClick={() => navigate(`/event/${eventId}/operations/incidents`)} /></div></section>
+      <section className="rounded-xl border border-border bg-surface p-4"><div className="flex items-start gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-400/10 text-cyan-300"><MessageSquare size={20} /></span><div><h2 className="text-lg font-bold text-text-primary">Atención operativa</h2><p className="mt-0.5 text-sm text-text-secondary">Incidencias y novedades registradas en la operación.</p></div></div>{currentIncidents.length ? <div className="mt-5 space-y-2">{currentIncidents.slice(0, 3).map((incident) => <button type="button" key={incident.id} onClick={() => navigate(`/event/${eventId}/operations/incidents?incidentId=${incident.id}`)} className="flex w-full items-center gap-3 rounded-lg border border-border-subtle p-3 text-left hover:bg-surface-hover"><AlertTriangle size={18} className={incident.severity === 'CRITICAL' ? 'text-danger' : 'text-warning'} /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-text-primary">{incident.title || 'Incidencia operativa'}</span><span className="block truncate text-xs text-text-secondary">{incident.assigned_staff_name || 'Sin asignar'}</span></span><ChevronRight size={16} className="text-text-muted" /></button>)}</div> : <div className="flex min-h-48 flex-col items-center justify-center px-5 text-center"><span className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-text-muted/50 text-text-muted"><MessageSquare size={22} /></span><p className="mt-4 font-bold text-text-primary">Aún no hay novedades</p><p className="mt-1 max-w-xs text-sm text-text-secondary">Las incidencias reportadas durante el evento aparecerán aquí.</p></div>}</section></div>
+    <section className="overflow-hidden rounded-xl border border-border bg-surface"><div className="flex items-start gap-3 px-5 py-4"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-primary/10 text-brand-primary"><ClipboardList size={20} /></span><div><h2 className="text-lg font-bold text-text-primary">Detalle operativo</h2><p className="mt-0.5 text-sm text-text-secondary">Accedé a la información detallada de cada componente de la operación.</p></div></div><DetailRow icon={Users} label="Personal" value={`${count(metrics.staff)} asignados`} onClick={() => navigate(`/event/${eventId}/staff`)} /><DetailRow icon={Route} label="Recorridos y vehículos" value={`${count(metrics.activeRoutes)} rutas · ${count(vehicles.length)} vehículos`} onClick={() => navigate(`/event/${eventId}/operations/routes`)} /><DetailRow icon={AlertTriangle} label="Incidencias" value={`${count(metrics.unresolved)} abiertas`} tone="danger" onClick={() => navigate(`/event/${eventId}/operations/incidents`)} /></section>
+    {lastUpdated && <p className="text-right text-xs text-text-muted">Actualizado {lastUpdated.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</p>}
   </section>;
 }

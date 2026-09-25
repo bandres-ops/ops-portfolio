@@ -1,4 +1,5 @@
 const ExcelJS = require('exceljs');
+const fs = require('fs');
 
 const MAX_EXPORT_ROWS = 100;
 const DEFAULT_EXPORT_ROWS = 50;
@@ -9,6 +10,188 @@ const monthLabelFormatter = new Intl.DateTimeFormat('es-AR', {
 });
 
 const toNumber = (value) => Number.parseFloat(value || 0);
+
+const REPORT_COLORS = {
+  navy: '071D2A',
+  navySoft: '0C2D3E',
+  teal: '10D7B2',
+  cyan: '3DE9E1',
+  text: 'F5FBFF',
+  muted: 'A8BBC8',
+  border: '214555',
+  surface: 'EAF3F6',
+  surfaceAlt: 'F6FAFB',
+  success: '0B7D61',
+  warning: '9A6500',
+};
+
+const moneyFormat = (currency = 'ARS') => `"${currency}" #,##0`;
+
+const activeEventCount = (events = []) => events.filter((event) =>
+  ['active', 'published'].includes(String(event.eventStatus || '').toLowerCase())
+).length;
+
+const collectionRate = (summary = {}) => {
+  const paid = Number(summary.ticketsPaid ?? summary.ticketsSold ?? 0);
+  const base = paid + Number(summary.ticketsPending || 0) + Number(summary.ticketsRefunded || 0);
+  return base > 0 ? paid / base : 0;
+};
+
+const addBorder = (cell) => {
+  cell.border = {
+    top: { style: 'thin', color: { argb: REPORT_COLORS.border } },
+    left: { style: 'thin', color: { argb: REPORT_COLORS.border } },
+    bottom: { style: 'thin', color: { argb: REPORT_COLORS.border } },
+    right: { style: 'thin', color: { argb: REPORT_COLORS.border } },
+  };
+};
+
+const buildOrganizationFinanceWorkbook = async (report, {
+  organizationName = 'Tu organización',
+  currency = 'ARS',
+  logoPath = null,
+} = {}) => {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'IdentifiKte';
+  workbook.created = new Date();
+
+  const sheet = workbook.addWorksheet('Reporte financiero', {
+    views: [{ showGridLines: false, state: 'frozen', ySplit: 14 }],
+    pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+  });
+  sheet.properties.defaultRowHeight = 20;
+  sheet.columns = [
+    { width: 6 }, { width: 28 }, { width: 18 }, { width: 18 },
+    { width: 18 }, { width: 18 }, { width: 20 }, { width: 22 },
+  ];
+
+  for (let row = 1; row <= 5; row += 1) {
+    for (let column = 1; column <= 8; column += 1) {
+      sheet.getCell(row, column).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: REPORT_COLORS.navy } };
+    }
+  }
+  sheet.mergeCells('B1:H2');
+  sheet.mergeCells('B3:H3');
+  sheet.mergeCells('B4:H4');
+  sheet.getCell('B1').value = 'Reporte financiero';
+  sheet.getCell('B1').font = { name: 'Aptos Display', size: 24, bold: true, color: { argb: REPORT_COLORS.text } };
+  sheet.getCell('B1').alignment = { vertical: 'bottom' };
+  sheet.getCell('B3').value = organizationName;
+  sheet.getCell('B3').font = { name: 'Aptos', size: 13, bold: true, color: { argb: REPORT_COLORS.teal } };
+  sheet.getCell('B4').value = `Datos reales de la organización · Generado el ${new Intl.DateTimeFormat('es-AR', { dateStyle: 'long', timeStyle: 'short' }).format(new Date())}`;
+  sheet.getCell('B4').font = { name: 'Aptos', size: 10, color: { argb: REPORT_COLORS.muted } };
+  sheet.getRow(1).height = 28;
+  sheet.getRow(2).height = 20;
+
+  if (logoPath && fs.existsSync(logoPath)) {
+    const logoId = workbook.addImage({ buffer: fs.readFileSync(logoPath), extension: 'png' });
+    sheet.addImage(logoId, { tl: { col: 0.35, row: 1.1 }, ext: { width: 46, height: 46 } });
+  }
+
+  const summary = report.summary || {};
+  const metrics = [
+    { label: 'Recaudación neta', value: toNumber(summary.totalIncome), format: moneyFormat(currency), note: 'Cobros confirmados' },
+    { label: 'Entradas pagadas', value: Number(summary.ticketsPaid ?? summary.ticketsSold ?? 0), format: '#,##0', note: 'Inscripciones cobradas' },
+    { label: 'Cobranza', value: collectionRate(summary), format: '0.0%', note: 'Sobre el total emitido' },
+    { label: 'Eventos activos', value: activeEventCount(report.events), format: '#,##0', note: 'Operaciones en curso' },
+  ];
+  metrics.forEach((metric, index) => {
+    const startColumn = 1 + index * 2;
+    for (let row = 7; row <= 10; row += 1) {
+      for (let column = startColumn; column <= startColumn + 1; column += 1) {
+        const cell = sheet.getCell(row, column);
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: REPORT_COLORS.navySoft } };
+        addBorder(cell);
+      }
+    }
+    sheet.mergeCells(7, startColumn, 7, startColumn + 1);
+    sheet.mergeCells(8, startColumn, 9, startColumn + 1);
+    sheet.mergeCells(10, startColumn, 10, startColumn + 1);
+    const labelCell = sheet.getCell(7, startColumn);
+    labelCell.value = metric.label;
+    labelCell.font = { name: 'Aptos', size: 11, color: { argb: REPORT_COLORS.text }, bold: true };
+    labelCell.alignment = { vertical: 'middle', horizontal: 'left' };
+    const valueCell = sheet.getCell(8, startColumn);
+    valueCell.value = metric.value;
+    valueCell.numFmt = metric.format;
+    valueCell.font = { name: 'Aptos Display', size: 18, bold: true, color: { argb: REPORT_COLORS.teal } };
+    valueCell.alignment = { vertical: 'middle' };
+    const noteCell = sheet.getCell(10, startColumn);
+    noteCell.value = metric.note;
+    noteCell.font = { name: 'Aptos', size: 9, color: { argb: REPORT_COLORS.muted } };
+  });
+  [7, 8, 9, 10].forEach((row, index) => { sheet.getRow(row).height = index === 2 ? 28 : 18; });
+
+  sheet.mergeCells('A12:H12');
+  sheet.getCell('A12').value = 'Evolución mensual';
+  sheet.getCell('A12').font = { name: 'Aptos Display', size: 15, bold: true, color: { argb: REPORT_COLORS.navy } };
+  const monthlyHeader = sheet.getRow(13);
+  ['Mes', 'Recaudación', 'Pendiente de cobro', 'Entradas vendidas', 'Entradas pendientes', 'Reembolsos', 'Adicionales', 'Saldo acumulado'].forEach((label, index) => {
+    const cell = monthlyHeader.getCell(index + 1);
+    cell.value = label;
+    cell.font = { name: 'Aptos', size: 10, bold: true, color: { argb: REPORT_COLORS.text } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: REPORT_COLORS.navySoft } };
+    cell.alignment = { vertical: 'middle' };
+    addBorder(cell);
+  });
+  monthlyHeader.height = 24;
+  const monthlyRows = (report.monthly || []).slice(-12);
+  monthlyRows.forEach((row, index) => {
+    const excelRow = sheet.getRow(14 + index);
+    const values = [
+      row.label || normalizeMonthLabel(row.month), toNumber(row.income), toNumber(row.pendingCollection),
+      Number(row.ticketsSold || 0), Number(row.ticketsPending || 0), toNumber(row.refundedAmount),
+      toNumber(row.addonsIncome), toNumber(row.netMovement),
+    ];
+    values.forEach((value, col) => {
+      const cell = excelRow.getCell(col + 1);
+      cell.value = value;
+      cell.font = { name: 'Aptos', size: 10, color: { argb: '173547' } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: index % 2 ? REPORT_COLORS.surfaceAlt : REPORT_COLORS.surface } };
+      cell.alignment = { vertical: 'middle', horizontal: col === 0 ? 'left' : 'right' };
+      if ([1, 2, 5, 6, 7].includes(col)) cell.numFmt = moneyFormat(currency);
+      if ([3, 4].includes(col)) cell.numFmt = '#,##0';
+      addBorder(cell);
+    });
+  });
+
+  const eventsStart = 16 + monthlyRows.length;
+  sheet.mergeCells(`A${eventsStart}:H${eventsStart}`);
+  sheet.getCell(`A${eventsStart}`).value = 'Rendimiento por evento';
+  sheet.getCell(`A${eventsStart}`).font = { name: 'Aptos Display', size: 15, bold: true, color: { argb: REPORT_COLORS.navy } };
+  const eventHeader = sheet.getRow(eventsStart + 1);
+  ['Evento', 'Estado', 'Fecha', 'Entradas pagadas', 'Pendientes', 'Check-ins', 'Recaudación', 'Promedio por inscripción'].forEach((label, index) => {
+    const cell = eventHeader.getCell(index + 1);
+    cell.value = label;
+    cell.font = { name: 'Aptos', size: 10, bold: true, color: { argb: REPORT_COLORS.text } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: REPORT_COLORS.navySoft } };
+    addBorder(cell);
+  });
+  eventHeader.height = 24;
+  (report.events || []).forEach((event, index) => {
+    const row = sheet.getRow(eventsStart + 2 + index);
+    const values = [
+      safeSpreadsheetText(event.eventName), String(event.eventStatus || 'Sin estado'),
+      event.eventDate ? new Date(event.eventDate) : '', Number(event.ticketsPaid ?? event.ticketsSold ?? 0),
+      Number(event.ticketsPending || 0), Number(event.checkIns || 0), toNumber(event.income), toNumber(event.averagePerRegistration),
+    ];
+    values.forEach((value, col) => {
+      const cell = row.getCell(col + 1);
+      cell.value = value;
+      cell.font = { name: 'Aptos', size: 10, color: { argb: '173547' } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: index % 2 ? REPORT_COLORS.surfaceAlt : REPORT_COLORS.surface } };
+      cell.alignment = { vertical: 'middle', horizontal: col >= 3 ? 'right' : 'left' };
+      if (col === 2 && value) cell.numFmt = 'dd mmm yyyy';
+      if ([6, 7].includes(col)) cell.numFmt = moneyFormat(currency);
+      if ([3, 4, 5].includes(col)) cell.numFmt = '#,##0';
+      addBorder(cell);
+    });
+  });
+  sheet.autoFilter = { from: { row: eventsStart + 1, column: 1 }, to: { row: eventsStart + 1, column: 8 } };
+  sheet.pageMargins = { left: 0.25, right: 0.25, top: 0.35, bottom: 0.35, header: 0.15, footer: 0.15 };
+  sheet.headerFooter.oddFooter = '&LIdentifiKte · Datos reales de la organización&RPágina &P de &N';
+  return workbook;
+};
 
 const normalizeMonthLabel = (value) => {
   const date = new Date(value);
@@ -113,13 +296,15 @@ const buildFinanceCsv = async (report, eventRows = []) => {
   return `\ufeff${buffer.toString('utf-8')}`;
 };
 
-const sendFinanceExport = async (res, { report, format, filenameBase, eventPage, eventLimit }) => {
+const sendFinanceExport = async (res, { report, format, filenameBase, eventPage, eventLimit, branding }) => {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const safeBase = sanitizeFilenamePart(filenameBase);
   const filename = `${safeBase}-${stamp}.${format === 'xlsx' ? 'xlsx' : 'csv'}`;
   
   if (format === 'xlsx') {
-    const { workbook } = await buildFinanceWorkbook(report, { eventPage, eventLimit });
+    const workbook = branding
+      ? await buildOrganizationFinanceWorkbook(report, branding)
+      : (await buildFinanceWorkbook(report, { eventPage, eventLimit })).workbook;
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     const buffer = await workbook.xlsx.writeBuffer();
@@ -148,4 +333,5 @@ module.exports = {
   normalizeMonthLabel,
   sendFinanceExport,
   buildFinanceExportBuffer,
+  buildOrganizationFinanceWorkbook,
 };

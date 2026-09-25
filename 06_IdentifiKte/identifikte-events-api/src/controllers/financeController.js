@@ -392,8 +392,14 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
             WHERE ${soldTicket('r')} AND COALESCE(r.paid_at, r.created_at) >= $1 AND COALESCE(r.paid_at, r.created_at) < $2
           ) AS tickets_sold,
           COUNT(*) FILTER (
+            WHERE ${soldTicket('r')} AND COALESCE(r.paid_at, r.created_at) >= $3 AND COALESCE(r.paid_at, r.created_at) < $1
+          ) AS previous_tickets_sold,
+          COUNT(*) FILTER (
             WHERE r.payment_status = 'pending' AND ${buyerTotal('r')} > 0 AND r.created_at >= $1 AND r.created_at < $2
-          ) AS tickets_pending
+          ) AS tickets_pending,
+          COUNT(*) FILTER (
+            WHERE r.payment_status = 'pending' AND ${buyerTotal('r')} > 0 AND r.created_at >= $3 AND r.created_at < $1
+          ) AS previous_tickets_pending
         FROM registrations r
         INNER JOIN events e ON e.id = r.event_id
         INNER JOIN organizations o ON o.id = e.organization_id
@@ -402,8 +408,18 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
       `, params),
       db.query(`
         SELECT
-          COUNT(DISTINCT o.id) FILTER (WHERE COALESCE(o.status, 'active') = 'active') AS active_organizations,
-          COUNT(DISTINCT e.id) FILTER (WHERE e.status = 'active') AS active_events,
+          COUNT(DISTINCT o.id) FILTER (
+            WHERE COALESCE(o.status, 'active') = 'active' AND o.created_at < $2
+          ) AS active_organizations,
+          COUNT(DISTINCT o.id) FILTER (
+            WHERE COALESCE(o.status, 'active') = 'active' AND o.created_at < $1
+          ) AS previous_active_organizations,
+          COUNT(DISTINCT e.id) FILTER (
+            WHERE e.status = 'active' AND e.created_at < $2
+          ) AS active_events,
+          COUNT(DISTINCT e.id) FILTER (
+            WHERE e.status = 'active' AND e.created_at < $1
+          ) AS previous_active_events,
           COUNT(DISTINCT e.id) AS total_events
         FROM organizations o
         LEFT JOIN events e ON e.organization_id = o.id
@@ -434,7 +450,7 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
       db.query(`
         SELECT p.name AS plan_name,
           COUNT(DISTINCT o.id) AS organizations,
-          COALESCE(SUM(p.price), 0) AS mrr
+          COALESCE(SUM(p.price) FILTER (WHERE o.id IS NOT NULL), 0) AS mrr
         FROM plans p
         LEFT JOIN organizations o ON o.active_plan_id = p.id
           AND ${organizationWhere}
@@ -575,6 +591,8 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
     const alerts = alertsResult.rows[0] || {};
     const ticketsSold = parseInt(finance.tickets_sold, 10) || 0;
     const ticketsPending = parseInt(finance.tickets_pending, 10) || 0;
+    const previousTicketsSold = parseInt(finance.previous_tickets_sold, 10) || 0;
+    const previousTicketsPending = parseInt(finance.previous_tickets_pending, 10) || 0;
 
     return {
         period: { months: periodMonths, start: periodStart, end: periodEnd, comparisonStart: previousStart },
@@ -586,11 +604,17 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
         },
         platform: {
           activeOrganizations: parseInt(counts.active_organizations, 10) || 0,
+          previousActiveOrganizations: parseInt(counts.previous_active_organizations, 10) || 0,
           activeEvents: parseInt(counts.active_events, 10) || 0,
+          previousActiveEvents: parseInt(counts.previous_active_events, 10) || 0,
           totalEvents: parseInt(counts.total_events, 10) || 0,
           ticketsSold,
+          previousTicketsSold,
           ticketsPending,
           paymentRate: ticketsSold + ticketsPending > 0 ? (ticketsSold / (ticketsSold + ticketsPending)) * 100 : 0,
+          previousPaymentRate: previousTicketsSold + previousTicketsPending > 0
+            ? (previousTicketsSold / (previousTicketsSold + previousTicketsPending)) * 100
+            : null,
         },
         alerts: {
           overdueInvoices: parseInt(alerts.overdue_invoices, 10) || 0,

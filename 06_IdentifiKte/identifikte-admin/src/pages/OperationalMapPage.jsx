@@ -5,7 +5,7 @@ import { CARTO_ATTRIBUTION, CARTO_VOYAGER_TILE_URL } from '../services/cartoBase
 import 'leaflet.markercluster';
 import 'leaflet.markercluster/dist/MarkerCluster.css';
 import 'leaflet.markercluster/dist/MarkerCluster.Default.css';
-import { MapPin, RefreshCw, Wifi, WifiOff, Clock3, Users, Navigation, Route, Flag, Trash2, Edit3, Maximize, Plus, X, Layers, ChevronDown, AlertTriangle, Search, PanelRightClose, PanelRightOpen, LockKeyhole } from 'lucide-react';
+import { MapPin, RefreshCw, Wifi, WifiOff, Clock3, Users, Navigation, Route, Flag, Trash2, Edit3, Plus, X, Layers, ChevronDown, ChevronUp, PanelRightClose, PanelRightOpen, LockKeyhole, BellRing } from 'lucide-react';
 
 import { EmptyState } from '../components/ui/EmptyState';
 import { Sidebar } from '../components/layout/Sidebar';
@@ -32,19 +32,20 @@ import {
   DEFAULT_CENTER,
   normalizeLocation,
   formatTime,
-  formatCoords,
+  formatReverseGeocodeResult,
   buildLatestLocations,
   groupHistoryByStaff,
   buildPopupHtml,
   buildCheckpointPopupHtml,
   buildViewLocations,
   getLatestLocationTimestamp,
-  LOCATION_STATUS_LABELS,
   getStaffInsideCheckpoint as getStaffInsideCheckpointData,
   escapeHtml,
 } from '../utils/mapUtils';
 
-export default function OperationalMapPage({ embedded = false, incidents = [], routes = [], selectedRouteId = null, onIncidentSelect, onRouteSelect, onCreateRoute, onSnapshotChange, staffCommand, navigatorMode }) {
+const reverseGeocodeCache = new Map();
+
+export default function OperationalMapPage({ embedded = false, incidents = [], routes = [], selectedRouteId = null, onIncidentSelect, onRouteSelect, onCreateRoute, onAlertStaff, onSnapshotChange, staffCommand, navigatorMode }) {
   const { eventId } = useParams();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -94,11 +95,11 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   const [connected, setConnected] = useState(false);
   const [historyEnabled, setHistoryEnabled] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
-  const [staffQuery, setStaffQuery] = useState('');
-  const [onlyOffline, setOnlyOffline] = useState(false);
   const [navigatorCollapsed, setNavigatorCollapsed] = useState(false);
   const [layersOpen, setLayersOpen] = useState(false);
   const [visibleLayers, setVisibleLayers] = useState({ staff: true, checkpoints: true, routes: true, incidents: true, vehicles: true });
+  const [staffAddresses, setStaffAddresses] = useState({});
+  const [selectionCursor, setSelectionCursor] = useState(null);
   const navigatorVisible = showNavigator && !navigatorCollapsed;
 
   useEffect(() => {
@@ -401,27 +402,59 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
     }
   };
 
-  const toggleFullscreen = () => {
-    const elem = mapRef.current;
-    if (!document.fullscreenElement) {
-      elem.requestFullscreen().catch(err => toast.error('Error al entrar a pantalla completa'));
-    } else {
-      document.exitFullscreen();
-    }
-  };
-
   const viewLocations = useMemo(() => {
-    return buildViewLocations(locations, nowTick);
-  }, [locations, nowTick]);
-  const visibleStaff = useMemo(() => viewLocations.filter((location) => {
-    const query = staffQuery.trim().toLowerCase();
-    const matchesQuery = !query || [location.full_name, location.role].some((value) => String(value || '').toLowerCase().includes(query));
-    return matchesQuery && (!onlyOffline || location.location_status !== 'active');
-  }), [onlyOffline, staffQuery, viewLocations]);
-  const mappedStaff = useMemo(
-    () => (onlyOffline ? viewLocations.filter((location) => location.location_status !== 'active') : viewLocations),
-    [onlyOffline, viewLocations],
-  );
+    return buildViewLocations(locations, nowTick).map((location) => {
+      const key = location.latitude == null || location.longitude == null ? null : `${Number(location.latitude).toFixed(5)},${Number(location.longitude).toFixed(5)}`;
+      const resolved = staffAddresses[location.staff_id];
+      return { ...location, address_label: resolved?.key === key ? resolved.label : null };
+    });
+  }, [locations, nowTick, staffAddresses]);
+
+  useEffect(() => {
+    const pending = locations.filter((location) => {
+      if (location.latitude == null || location.longitude == null) return false;
+      const key = `${Number(location.latitude).toFixed(5)},${Number(location.longitude).toFixed(5)}`;
+      return staffAddresses[location.staff_id]?.key !== key;
+    });
+    if (!pending.length) return undefined;
+    const controller = new AbortController();
+    let cancelled = false;
+
+    const resolveAddresses = async () => {
+      for (const location of pending) {
+        if (cancelled) return;
+        const key = `${Number(location.latitude).toFixed(5)},${Number(location.longitude).toFixed(5)}`;
+        let address = reverseGeocodeCache.get(key);
+        if (!address) {
+          try {
+            const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(location.latitude)}&lon=${encodeURIComponent(location.longitude)}&zoom=18&addressdetails=1`, {
+              headers: { 'Accept-Language': 'es' },
+              signal: controller.signal,
+            });
+            if (response.ok) address = formatReverseGeocodeResult(await response.json());
+          } catch (requestError) {
+            if (requestError.name === 'AbortError') return;
+          }
+          address = address || 'Dirección no disponible';
+          reverseGeocodeCache.set(key, address);
+          await new Promise((resolve) => window.setTimeout(resolve, 1050));
+        }
+        if (!cancelled) setStaffAddresses((current) => ({ ...current, [location.staff_id]: { key, label: address } }));
+      }
+    };
+
+    void resolveAddresses();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [locations, staffAddresses]);
+  const visibleStaff = viewLocations;
+  const mappedStaff = viewLocations;
+
+  useEffect(() => {
+    if (!selectedStaffId && viewLocations.length) setSelectedStaffId(viewLocations[0].staff_id);
+  }, [selectedStaffId, viewLocations]);
 
   const routeGroups = useMemo(() => {
     if (!historyEnabled) return [];
@@ -566,8 +599,18 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       setEditor(nextEditor);
     };
 
+    const handleMouseMove = (event) => setSelectionCursor(map.latLngToContainerPoint(event.latlng));
+    const clearCursor = () => setSelectionCursor(null);
+
     map.on('click', handleMapClick);
-    return () => map.off('click', handleMapClick);
+    map.on('mousemove', handleMouseMove);
+    map.on('mouseout', clearCursor);
+    return () => {
+      map.off('click', handleMapClick);
+      map.off('mousemove', handleMouseMove);
+      map.off('mouseout', clearCursor);
+      setSelectionCursor(null);
+    };
   }, [locationSelectionMode, selectionDraft]);
 
   useEffect(() => {
@@ -835,59 +878,36 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
         )}
 
         {/* Map Layout */}
-        <div className={navigatorVisible ? 'grid min-h-0 flex-1 grid-cols-1 overflow-hidden rounded-2xl border border-border bg-surface shadow-sm xl:grid-cols-[minmax(0,1fr)_25rem]' : 'min-h-0 flex-1 overflow-hidden rounded-2xl border border-border bg-surface shadow-sm'}>
+        <div className={`relative min-h-0 flex-1 overflow-hidden bg-surface ${embedded ? '' : 'rounded-2xl border border-border shadow-sm'}`}>
           
           {/* Map Canvas */}
           <div className={`relative z-0 flex min-w-0 flex-col overflow-hidden bg-surface ${embedded ? 'h-full' : 'h-full rounded-xl border border-border shadow-sm'}`}>
             {/* Map Action Bar */}
-            <div className="pointer-events-none absolute left-3 right-3 top-3 z-[400] flex flex-wrap items-start justify-between gap-2">
-              <div className="pointer-events-auto flex flex-wrap gap-2">
+            <div className={`pointer-events-auto absolute left-5 top-5 z-[400] flex min-h-14 items-center gap-2 overflow-x-auto rounded-2xl border border-white/10 bg-[#07110D]/95 p-2 shadow-[0_18px_45px_rgba(0,0,0,.34)] backdrop-blur-xl custom-scrollbar ${navigatorVisible ? 'right-5 xl:right-[25rem]' : 'right-5'}`}>
+              <div className="flex min-w-max flex-1 items-center gap-2 xl:min-w-0">
                 <div className="relative">
-                  <button type="button" aria-expanded={layersOpen} onClick={() => setLayersOpen((value) => !value)} className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-surface-base/95 px-3 text-xs font-semibold text-text-primary shadow-md backdrop-blur transition hover:border-brand-green"><Layers size={15} />Capas<ChevronDown size={13} /></button>
+                  <button type="button" aria-expanded={layersOpen} onClick={() => setLayersOpen((value) => !value)} className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[.035] px-3 text-xs font-semibold text-white transition hover:border-brand-primary/60 hover:bg-white/[.07]"><Layers size={15} />Capas<ChevronDown size={13} /></button>
                   {layersOpen && <div role="menu" aria-label="Capas visibles" className="absolute left-0 top-11 w-44 overflow-hidden rounded-lg border border-border bg-surface-base/95 p-1.5 shadow-xl backdrop-blur">{[['staff', 'Staff'], ['checkpoints', 'Checkpoints'], ['routes', 'Rutas'], ['incidents', 'Incidentes'], ['vehicles', 'Vehículos']].map(([id, label]) => <button key={id} type="button" role="menuitemcheckbox" aria-checked={visibleLayers[id]} onClick={() => toggleLayer(id)} className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-surface-hover hover:text-text-primary"><span>{label}</span><span className={`h-2.5 w-2.5 rounded-full ${visibleLayers[id] ? 'bg-brand-primary shadow-[0_0_8px_rgba(0,232,135,.55)]' : 'bg-text-muted/40'}`} /></button>)}</div>}
                 </div>
-                <button type="button" onClick={() => selectTab('checkpoints')} className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold shadow-md backdrop-blur transition ${activeTab === 'checkpoints' ? 'border-brand-green bg-brand-primary/15 text-brand-primary' : 'border-border bg-surface-base/95 text-text-primary hover:border-brand-green'}`}><MapPin size={15} />Checkpoints<ChevronDown size={13} /></button>
-                <button type="button" onClick={() => { setHistoryEnabled((value) => !value); if (historyEnabled) setSelectedStaffId(null); }} className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold shadow-md backdrop-blur transition ${historyEnabled ? 'border-brand-green bg-brand-primary/15 text-brand-primary' : 'border-border bg-surface-base/95 text-text-primary hover:border-brand-green'}`}><Route size={15} />Rutas<ChevronDown size={13} /></button>
-                <div className="w-[min(20rem,calc(100vw-2.5rem))]"><MapSearch onSelectLocation={handleMapSearch} /></div>
+                <button type="button" onClick={() => selectTab('checkpoints')} className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${activeTab === 'checkpoints' ? 'border-brand-primary/60 bg-brand-primary/15 text-brand-primary' : 'border-white/15 bg-white/[.035] text-white hover:border-brand-primary/60 hover:bg-white/[.07]'}`}><MapPin size={15} />Checkpoints<ChevronDown size={13} /></button>
+                <button type="button" onClick={() => { setHistoryEnabled((value) => !value); if (historyEnabled) setSelectedStaffId(null); }} className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${historyEnabled ? 'border-brand-primary/60 bg-brand-primary/15 text-brand-primary' : 'border-white/15 bg-white/[.035] text-white hover:border-brand-primary/60 hover:bg-white/[.07]'}`}><Route size={15} />Rutas<ChevronDown size={13} /></button>
+                <div className="min-w-[12rem] flex-1"><MapSearch onSelectLocation={handleMapSearch} /></div>
               </div>
-              {historyEnabled && (
-                <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-border bg-surface-base/95 px-3 py-2 text-xs shadow-sm backdrop-blur">
-                  <Route size={14} className="text-brand-primary" />
-                  <label htmlFor="history-staff" className="text-text-secondary">Recorrido</label>
-                  <select id="history-staff" value={selectedStaffId || ''} onChange={(event) => setSelectedStaffId(event.target.value || null)} className="max-w-[150px] rounded-lg border border-border bg-input-background px-2 py-1.5 text-text-primary outline-none">
-                    <option value="">Todo el staff</option>
-                    {viewLocations.map((location) => <option key={location.staff_id} value={location.staff_id}>{location.full_name || 'Staff'}</option>)}
-                  </select>
-                </div>
-              )}
-              <div className="pointer-events-auto flex flex-col items-end gap-1.5">
-                <div className="flex gap-1.5">
-                  {canUpdateCheckpoints && <button type="button" onClick={checkpointsAllowed ? startNewCheckpoint : () => selectTab('checkpoints')} disabled={checkpointsStatus === 'loading'} className="flex h-9 items-center gap-1.5 rounded-lg border border-brand-primary/50 bg-brand-primary px-2.5 text-xs font-bold text-text-on-brand shadow-sm transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60"><Plus size={14}/>Checkpoint</button>}
-                  {canManageRoutes && <button type="button" onClick={createRoute} disabled={vehiclesStatus === 'loading'} title={vehiclesStatus === 'ready' && !vehiclesAllowed ? 'Disponible con Enterprise' : 'Crear una ruta'} className={`flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold shadow-sm backdrop-blur transition disabled:cursor-wait disabled:opacity-60 ${vehiclesAllowed ? 'border-brand-primary/50 bg-surface-base/95 text-brand-primary hover:bg-brand-primary/10' : 'border-border bg-surface-base/90 text-text-secondary hover:bg-surface-elevated hover:text-text-primary'}`}>{vehiclesAllowed ? <Plus size={14}/> : <LockKeyhole size={13}/>}Ruta</button>}
-                  {showNavigator && !navigatorVisible && <button type="button" onClick={() => setNavigatorCollapsed(false)} className="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface-base/90 px-2.5 text-xs font-bold text-text-secondary shadow-sm backdrop-blur transition-colors hover:bg-surface-elevated hover:text-text-primary" aria-label="Mostrar equipo en mapa"><PanelRightOpen size={14}/>Equipo</button>}
-                  <button type="button" onClick={toggleFullscreen} className="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface-base/90 px-2.5 text-xs font-bold text-text-secondary shadow-sm backdrop-blur transition-colors hover:bg-surface-elevated hover:text-text-primary">
-                    <Maximize size={14}/> Pantalla completa
-                  </button>
-                </div>
-                <div className="space-y-1 rounded-lg border border-border bg-surface-base/90 px-2 py-1.5 text-[9px] font-bold uppercase tracking-wider text-text-secondary shadow-sm backdrop-blur">
-                  <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-full bg-brand-primary ring-2 ring-brand-green/20" /> Online</div>
-                  <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-full bg-text-tertiary ring-2 ring-text-tertiary/20" /> Offline</div>
-                  {historyEnabled && <div className="flex items-center gap-2"><div className="w-4 h-0 border-t-[3px] border-brand-green rounded-full" /> Trayectoria</div>}
-                </div>
+              <div className="flex shrink-0 items-center gap-2">
+                {canUpdateCheckpoints && <button type="button" onClick={checkpointsAllowed ? startNewCheckpoint : () => selectTab('checkpoints')} disabled={checkpointsStatus === 'loading'} className="flex h-10 items-center gap-1.5 rounded-xl border border-brand-primary bg-brand-primary px-3.5 text-xs font-bold text-[#07110D] shadow-[0_0_18px_rgba(0,232,135,.22)] transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60"><Plus size={15}/>Nuevo checkpoint</button>}
+                {canManageRoutes && <button type="button" onClick={createRoute} disabled={vehiclesStatus === 'loading'} title={vehiclesStatus === 'ready' && !vehiclesAllowed ? 'Disponible con Enterprise' : 'Crear una ruta'} className={`flex h-10 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold transition disabled:cursor-wait disabled:opacity-60 ${vehiclesAllowed ? 'border-brand-primary/70 bg-white/[.035] text-white hover:bg-brand-primary/10' : 'border-white/15 bg-white/[.035] text-text-secondary hover:border-brand-primary/40'}`}>{vehiclesAllowed ? <Plus size={15}/> : <LockKeyhole size={14}/>}Nueva ruta</button>}
+                {showNavigator && !navigatorVisible && <button type="button" onClick={() => setNavigatorCollapsed(false)} className="flex h-10 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[.035] px-3 text-xs font-bold text-white hover:border-brand-primary/60" aria-label="Mostrar equipo en campo"><PanelRightOpen size={15}/>Equipo</button>}
               </div>
             </div>
 
             <div className={`relative min-h-[420px] w-full flex-1 z-0 ${embedded ? '' : 'h-[clamp(500px,64vh,680px)]'}`}>
               {locationSelectionMode && (
-                <div role="status" aria-live="polite" className="absolute top-16 left-1/2 z-[401] flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-3 rounded-xl border border-brand-green/50 bg-surface-elevated px-4 py-3 text-sm shadow-xl">
-                  <MapPin size={18} className="shrink-0 text-brand-primary" />
-                  <span className="font-medium text-text-primary">Hacé click en el mapa para ubicar el checkpoint</span>
-                  <Button type="button" variant="secondary" size="compact" onClick={cancelLocationSelection}>Cancelar</Button>
-                </div>
+                <div role="status" aria-live="polite" className="absolute bottom-5 left-1/2 z-[401] -translate-x-1/2"><Button type="button" variant="secondary" size="compact" onClick={cancelLocationSelection}>Cancelar checkpoint</Button><span className="sr-only">Mové el cursor y hacé click para ubicar el checkpoint</span></div>
               )}
-              <div ref={mapRef} className="absolute inset-0 z-0" style={{ cursor: locationSelectionMode ? 'crosshair' : 'grab' }} />
+              <div ref={mapRef} className="absolute inset-0 z-0" style={{ cursor: locationSelectionMode ? 'none' : 'grab' }} />
+              {locationSelectionMode && selectionCursor && <div aria-hidden="true" className="pointer-events-none absolute z-[402] -translate-x-1/2 -translate-y-1/2" style={{ left: selectionCursor.x, top: selectionCursor.y }}><span className="relative grid h-11 w-11 place-items-center rounded-full border-2 border-white bg-brand-primary shadow-[0_0_0_7px_rgba(0,232,135,.22),0_0_0_14px_rgba(0,232,135,.10),0_10px_28px_rgba(0,0,0,.45)]"><span className="h-3.5 w-3.5 rounded-full bg-[#07110D]" /><span className="absolute -bottom-7 whitespace-nowrap rounded-lg border border-brand-primary/30 bg-[#07110D]/95 px-2.5 py-1 text-[10px] font-bold text-brand-primary shadow-lg">Crear checkpoint aquí</span></span></div>}
             </div>
-            {embedded && <div className="absolute bottom-4 left-4 z-[400] w-[min(24rem,calc(100%-2rem))] rounded-xl border border-border bg-surface-base/95 px-3 py-2.5 shadow-lg backdrop-blur"><div className="flex items-center gap-3"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand-primary/10"><AlertTriangle size={16} className={(incidents || []).some((item) => item.severity === 'CRITICAL') ? 'text-danger' : 'text-brand-primary'} /></span><div className="min-w-0 flex-1"><p className="truncate text-xs font-bold text-text-primary">Incidentes y alertas</p><p className="mt-0.5 text-[11px] text-text-secondary"><strong className="text-text-primary">{(incidents || []).filter((item) => ['OPEN', 'IN_PROGRESS'].includes(item.status)).length}</strong> abiertos <span className="mx-1 text-text-muted">·</span> <strong className="text-text-primary">{(incidents || []).filter((item) => item.severity === 'CRITICAL').length}</strong> críticas</p></div><button type="button" onClick={() => navigate(`/event/${eventId}/operations/incidents`)} className="shrink-0 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-brand-primary hover:bg-brand-primary/10">Ver</button></div></div>}
+            {embedded && <button type="button" onClick={() => navigate(`/event/${eventId}/operations/incidents`)} className="absolute bottom-5 left-5 z-[400] inline-flex h-11 items-center gap-2.5 rounded-xl border border-white/10 bg-[#07110D]/95 px-4 text-xs font-semibold text-white shadow-[0_14px_35px_rgba(0,0,0,.32)] backdrop-blur-xl transition hover:border-brand-primary/50"><span className={`h-2.5 w-2.5 rounded-full ${(incidents || []).some((item) => item.severity === 'CRITICAL') ? 'bg-danger' : 'bg-brand-primary'}`} />{(incidents || []).some((item) => item.severity === 'CRITICAL') ? `${(incidents || []).filter((item) => item.severity === 'CRITICAL').length} incidentes críticos` : 'Sin incidentes críticos'}<ChevronUp size={14} className="ml-1 text-text-muted" /></button>}
             
             {historyEnabled && (
               <div className="p-3 bg-background border-t border-border text-xs font-medium text-text-secondary">
@@ -897,10 +917,9 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
           </div>
 
           {/* Sidebar Tabs */}
-          {navigatorVisible && <div className={`${embedded ? 'h-full' : 'h-[clamp(500px,64vh,680px)]'} flex min-h-[420px] flex-col overflow-hidden border-l border-border-subtle bg-surface`}>
-            <div className="shrink-0 border-b border-border-subtle px-4 py-4">
-              <div className="flex items-center justify-between gap-3"><div className="min-w-0"><h2 className="flex items-center gap-2 text-base font-bold text-text-primary"><Users size={18} />{activeTab === 'checkpoints' ? 'Checkpoints' : 'Equipo en mapa'}</h2>{activeTab === 'staff' && <p className="mt-1 text-[11px] text-text-muted">Mostrando {visibleStaff.length} de {viewLocations.length}</p>}</div><div className="flex shrink-0 items-center gap-1">{activeTab === 'staff' && <label className="mr-1 flex items-center gap-1.5 text-[11px] text-text-secondary">Sólo sin señal<button type="button" role="switch" aria-label="Mostrar sólo staff sin señal" aria-checked={onlyOffline} onClick={() => setOnlyOffline((value) => !value)} className={`relative h-5 w-9 rounded-full border transition ${onlyOffline ? 'border-brand-primary bg-brand-primary' : 'border-border bg-input-background'}`}><span className={`absolute top-0.5 h-3.5 w-3.5 rounded-full bg-white shadow transition-all ${onlyOffline ? 'left-[18px]' : 'left-0.5'}`} /></button></label>}<button type="button" onClick={() => activeTab === 'checkpoints' ? closeCheckpointPanel() : setNavigatorCollapsed(true)} className="rounded-lg p-2 text-text-secondary hover:bg-surface-hover hover:text-text-primary" aria-label={activeTab === 'checkpoints' ? 'Cerrar checkpoints' : 'Replegar equipo'}>{activeTab === 'checkpoints' ? <X size={17} /> : <PanelRightClose size={17} />}</button></div></div>
-              {activeTab === 'staff' && <label className="relative mt-4 block"><Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" /><input value={staffQuery} onChange={(event) => setStaffQuery(event.target.value)} placeholder="Buscar por nombre, rol o checkpoint..." className="h-12 w-full rounded-xl border border-border bg-input-background pl-10 pr-3 text-sm text-text-primary outline-none focus:border-brand-green" /></label>}
+          {navigatorVisible && <div className="absolute bottom-auto right-5 top-5 z-[410] flex max-h-[calc(100%-2.5rem)] w-[min(23rem,calc(100%-2.5rem))] min-h-0 flex-col overflow-hidden rounded-[1.4rem] border border-white/10 bg-[#07110D]/95 shadow-[0_24px_70px_rgba(0,0,0,.42)] backdrop-blur-xl">
+            <div className="shrink-0 border-b border-white/10 px-5 py-4">
+              <div className="flex items-center justify-between gap-3"><h2 className="flex items-center gap-2 text-base font-bold text-white"><Users size={18} className="text-brand-primary" />{activeTab === 'checkpoints' ? `Checkpoints (${checkpoints.length})` : `Equipo en campo (${viewLocations.length})`}</h2><button type="button" onClick={() => activeTab === 'checkpoints' ? closeCheckpointPanel() : setNavigatorCollapsed(true)} className="rounded-lg border border-white/10 p-2 text-text-secondary hover:border-brand-primary/50 hover:text-white" aria-label={activeTab === 'checkpoints' ? 'Cerrar checkpoints' : 'Replegar equipo'}>{activeTab === 'checkpoints' ? <X size={17} /> : <PanelRightClose size={17} />}</button></div>
             </div>
 
             {loading || checkpointsStatus === 'loading' ? (
@@ -910,22 +929,30 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
             ) : !checkpointsAllowed && activeTab === 'checkpoints' ? (
               <div className="p-4"><UpgradeCard compact title="Checkpoints" description="Definí puntos de control geográficos para supervisar la operación de tu evento." icon={Flag} /></div>
             ) : (
-              <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
+              <div className="flex-1 overflow-y-auto p-3 custom-scrollbar">
                 {checkpointError && activeTab === 'checkpoints' && <PageErrorBanner message={checkpointError} onRetry={() => fetchLocations(false, historyEnabled)} className="mb-3" />}
                 <div className="flex flex-col gap-3">
                   {activeTab === 'staff' && visibleStaff.map((location) => {
                     const hasCoords = location.latitude != null && location.longitude != null;
+                    const selected = selectedStaffId === location.staff_id;
+                    const initials = (location.full_name || 'ST').split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase();
                     return (
                     <div 
                       key={location.staff_id} 
                       onClick={() => focusStaff(location)}
-                      className={`border-b border-border-subtle px-5 py-4 transition-colors last:border-b-0 ${selectedStaffId === location.staff_id ? 'bg-brand-primary/5' : 'bg-surface'} ${hasCoords ? 'cursor-pointer hover:bg-surface-hover' : ''}`}
+                      className={`rounded-2xl border p-3.5 transition ${selected ? 'border-brand-primary/70 bg-brand-primary/[.055] shadow-[0_0_0_1px_rgba(0,232,135,.08)]' : 'border-white/10 bg-white/[.025] hover:border-white/20'} ${hasCoords ? 'cursor-pointer' : ''}`}
                     >
-                      <div className="flex items-start justify-between gap-3 mb-2">
-                        <div className="min-w-0"><div className="font-semibold text-text-primary truncate" title={location.full_name}>{location.full_name || 'Staff'}</div><div className="mt-0.5 text-xs text-text-secondary truncate">{location.role || 'Staff operativo'}</div></div>
-                        <div className={`shrink-0 text-xs font-semibold ${location.location_status === 'active' ? 'text-brand-primary' : location.location_status === 'stale' ? 'text-warning' : 'text-text-secondary'}`}>{LOCATION_STATUS_LABELS[location.location_status] || 'Sin señal'}</div>
+                      <div className="flex items-center gap-3">
+                        <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border text-sm font-bold ${selected ? 'border-brand-primary text-brand-primary' : 'border-text-muted text-text-primary'}`}>{initials}</span>
+                        <div className="min-w-0 flex-1"><div className="truncate font-semibold text-white" title={location.full_name}>{location.full_name || 'Staff'}</div><div className="mt-0.5 truncate text-xs text-text-secondary">{location.role || 'Staff operativo'}</div></div>
+                        <div className={`flex shrink-0 items-center gap-1.5 text-xs font-medium ${location.location_status === 'active' ? 'text-brand-primary' : location.location_status === 'stale' ? 'text-warning' : 'text-text-secondary'}`}><span className={`h-2 w-2 rounded-full ${location.location_status === 'active' ? 'bg-brand-primary' : location.location_status === 'stale' ? 'bg-warning' : 'bg-text-muted'}`} />{location.location_status === 'active' ? 'Online' : location.location_status === 'stale' ? 'Sin señal' : 'Offline'}{selected ? <ChevronUp size={14} className="ml-1 text-text-muted" /> : <ChevronDown size={14} className="ml-1 text-text-muted" />}</div>
                       </div>
-                        <div className="mt-3 flex items-center justify-between gap-2 text-xs text-text-secondary"><span className="truncate"><MapPin size={13} className="mr-1 inline text-brand-primary" />{hasCoords ? formatCoords(location) : 'Sin ubicación registrada'}</span><div className="flex shrink-0 gap-1"><button type="button" aria-label={`Ver ${location.full_name || 'staff'} en mapa`} onClick={(event) => { event.stopPropagation(); focusStaff(location); }} disabled={!hasCoords} className="rounded-lg border border-border p-2 text-text-secondary hover:border-brand-green hover:text-brand-primary disabled:opacity-40"><Navigation size={15} /></button>{canReadLocations && <button type="button" aria-label={`Ver historial de ${location.full_name || 'staff'}`} onClick={(event) => { event.stopPropagation(); setSelectedStaffId(location.staff_id); setHistoryEnabled(true); focusStaff(location); }} className="rounded-lg border border-border p-2 text-text-secondary hover:border-brand-green hover:text-brand-primary"><Route size={15} /></button>}</div></div>
+                      <div className="mt-3 flex min-w-0 items-start gap-2 text-xs leading-5 text-text-secondary"><MapPin size={14} className="mt-0.5 shrink-0 text-text-primary" /><span className="line-clamp-2" title={location.address_label || ''}>{hasCoords ? location.address_label || 'Buscando dirección…' : 'Sin ubicación registrada'}</span></div>
+                      <div className={`mt-3 grid gap-2 ${selected ? 'grid-cols-3' : 'grid-cols-[repeat(3,2.4rem)] justify-end'}`}>
+                        <button type="button" aria-label={`Ubicar ${location.full_name || 'staff'}`} onClick={(event) => { event.stopPropagation(); focusStaff(location); }} disabled={!hasCoords} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-white/15 px-2 text-xs font-semibold text-text-secondary transition hover:border-brand-primary/60 hover:text-white disabled:opacity-35"><Navigation size={15} />{selected && 'Ubicar'}</button>
+                        {canReadLocations && <button type="button" aria-label={`Ver historial de ${location.full_name || 'staff'}`} onClick={(event) => { event.stopPropagation(); setSelectedStaffId(location.staff_id); setHistoryEnabled(true); focusStaff(location); }} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-white/15 px-2 text-xs font-semibold text-text-secondary transition hover:border-brand-primary/60 hover:text-white"><Clock3 size={15} />{selected && 'Historial'}</button>}
+                        {onAlertStaff && <button type="button" aria-label={`Enviar alerta a ${location.full_name || 'staff'}`} onClick={(event) => { event.stopPropagation(); onAlertStaff(location); }} className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-semibold transition ${selected ? 'border-warning/70 bg-warning/10 text-warning hover:bg-warning/15' : 'border-white/15 text-text-secondary hover:border-warning/60 hover:text-warning'}`}><BellRing size={15} />{selected && 'Enviar alerta'}</button>}
+                      </div>
                       </div>
                   )})}
 

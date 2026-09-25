@@ -110,11 +110,11 @@ function TeamStatusPanel({ eventId, refreshKey, onViewAll, onViewMap }) {
   </section>;
 }
 
-function IncidentForm({ open, onClose, onSubmit, staff, loading, error, defaultCenter }) {
+function IncidentForm({ open, onClose, onSubmit, staff, loading, error, defaultCenter, targetStaff }) {
   const [form, setForm] = useState({ type: 'OTHER', severity: 'MEDIUM', title: '', description: '', latitude: '', longitude: '', assignedStaffId: '', evidence: null });
   const [locationPickerOpen, setLocationPickerOpen] = useState(false);
   const [previewUrl, setPreviewUrl] = useState('');
-  useEffect(() => { if (open) setForm({ type: 'OTHER', severity: 'MEDIUM', title: '', description: '', latitude: '', longitude: '', assignedStaffId: '', evidence: null }); }, [open]);
+  useEffect(() => { if (open) setForm({ type: 'OTHER', severity: 'MEDIUM', title: '', description: '', latitude: '', longitude: '', assignedStaffId: targetStaff?.staff_id || targetStaff?.id || '', evidence: null }); }, [open, targetStaff]);
   useEffect(() => { if (!form.evidence) { setPreviewUrl(''); return undefined; } const url = URL.createObjectURL(form.evidence); setPreviewUrl(url); return () => URL.revokeObjectURL(url); }, [form.evidence]);
   const update = (key, value) => setForm((current) => ({ ...current, [key]: value }));
   const setEvidence = (event) => update('evidence', event.target.files?.[0] || null);
@@ -265,6 +265,7 @@ export default function LiveOperationsPage() {
   const [incidentsLoading, setIncidentsLoading] = useState(false);
   const [incidentError, setIncidentError] = useState('');
   const [incidentFormOpen, setIncidentFormOpen] = useState(false);
+  const [incidentTargetStaff, setIncidentTargetStaff] = useState(null);
   const [incidentDetail, setIncidentDetail] = useState(null);
   const [incidentEvidenceRetry, setIncidentEvidenceRetry] = useState(null);
   const [incidentActionLoading, setIncidentActionLoading] = useState(false);
@@ -398,6 +399,7 @@ export default function LiveOperationsPage() {
       const response = await api.post(`/api/events/${eventId}/incidents`, { ...incidentInput, assignedStaffId: form.assignedStaffId || null, latitude: form.latitude || null, longitude: form.longitude || null }, { headers: { 'Idempotency-Key': createIncidentKeyRef.current } });
       const createdIncident = response.data.data?.incident;
       setIncidentFormOpen(false);
+      setIncidentTargetStaff(null);
       let evidenceUploadFailed = false;
       if (evidence && createdIncident?.id) {
         const body = new FormData(); body.append('file', evidence);
@@ -432,6 +434,15 @@ export default function LiveOperationsPage() {
   const openIncidentCreator = useCallback(() => {
     setIncidentError('');
     setStaffLoaded(false);
+    setIncidentTargetStaff(null);
+    createIncidentKeyRef.current = window.crypto?.randomUUID?.() || `incident-${Date.now()}`;
+    setIncidentFormOpen(true);
+  }, []);
+
+  const openStaffAlert = useCallback((member) => {
+    setIncidentError('');
+    setStaffLoaded(false);
+    setIncidentTargetStaff(member);
     createIncidentKeyRef.current = window.crypto?.randomUUID?.() || `incident-${Date.now()}`;
     setIncidentFormOpen(true);
   }, []);
@@ -474,7 +485,7 @@ export default function LiveOperationsPage() {
 
   const renderActiveView = () => {
     if (activeView === 'overview') return renderOverview();
-    if (activeView === 'map') return <section className="h-[calc(100dvh-230px)] min-h-[520px] overflow-hidden rounded-2xl border border-border bg-surface shadow-sm"><FeatureGate eventId={eventId} feature={FEATURE_CODES.LIVE_MAP} title="Mapa en vivo" description="Visualizá la operación geográfica del evento." icon={Map} inline><OperationalMapPage embedded incidents={incidents} routes={routes} selectedRouteId={selectedRouteId} onRouteSelect={(route) => navigate(`${basePath}/map?route=${route.id}`)} onCreateRoute={() => { setRouteError(''); setRouteEditor(null); setRouteCreatorOpen(true); }} onIncidentSelect={openIncidentDetail} /></FeatureGate></section>;
+    if (activeView === 'map') return <section className="h-[calc(100dvh-108px)] min-h-[520px] overflow-hidden bg-surface"><FeatureGate eventId={eventId} feature={FEATURE_CODES.LIVE_MAP} title="Mapa en vivo" description="Visualizá la operación geográfica del evento." icon={Map} inline><OperationalMapPage embedded incidents={incidents} routes={routes} selectedRouteId={selectedRouteId} onRouteSelect={(route) => navigate(`${basePath}/map?route=${route.id}`)} onCreateRoute={() => { setRouteError(''); setRouteEditor(null); setRouteCreatorOpen(true); }} onAlertStaff={openStaffAlert} onIncidentSelect={openIncidentDetail} /></FeatureGate></section>;
     if (activeView === 'staff') return <OperationsStaffView eventId={eventId} refreshKey={staffRefreshKey} routes={routes} />;
     if (activeView === 'incidents') return <IncidentPanel incidents={incidents} summary={incidentSummary} filters={incidentFilters} onFiltersChange={(change) => setIncidentFilters((current) => ({ ...current, ...change }))} onCreate={openIncidentCreator} onOpen={openIncidentDetail} loading={incidentsLoading} />;
     if (activeView === 'alerts') return <AlertCenter eventId={eventId} summary={alerts} refreshKey={alertRefreshKey} onOpenEntity={(alert) => { if (alert.entityRef?.type === 'incident') openIncidentDetail({ id: alert.entityRef.id }); else if (alert.entityRef?.type === 'vehicle') navigate(alert.vehicleDeviation?.routeId ? `${basePath}/map?focusType=vehicle&focusId=${alert.entityRef.id}&showRoute=${alert.vehicleDeviation.routeId}` : `${basePath}/vehicles?focusId=${alert.entityRef.id}`); }} />;
@@ -487,12 +498,12 @@ export default function LiveOperationsPage() {
     <div className="relative flex h-[100dvh] overflow-hidden bg-background page-transition-enter">
       <Sidebar eventId={eventId} />
       <main className="min-w-0 flex-1 overflow-y-auto custom-scrollbar">
-        <LiveOperationsLayout eventId={eventId} event={event} connectionState={connectionState} lastActivityLabel={lastActivity ? formatRelative(lastActivity) : 'Sin actividad'} formatDate={formatDate} refreshing={refreshing} onRefresh={() => loadOverview(false)}>
+        <LiveOperationsLayout eventId={eventId} event={event} connectionState={connectionState} lastActivityLabel={lastActivity ? formatRelative(lastActivity) : 'Sin actividad'} formatDate={formatDate} refreshing={refreshing} onRefresh={() => loadOverview(false)} immersive={activeView === 'map'}>
           {loading ? <PageLoader text="Cargando operación..." /> : error ? (
             <section className="rounded-2xl border border-semantic-error/30 bg-semantic-error/5 p-6"><div className="flex items-start gap-3"><AlertTriangle className="mt-0.5 text-danger" size={20} /><div><h2 className="font-bold text-text-primary">No pudimos cargar la operación</h2><p className="mt-1 text-sm text-text-secondary">{error}</p><Button className="mt-4" variant="secondary" size="compact" onClick={() => loadOverview()}>Reintentar</Button></div></div></section>
           ) : renderActiveView()}
           {incidentError && !incidentDetail && <p className="mt-4 text-sm text-danger" role="alert">{incidentError}</p>}
-          <IncidentForm open={incidentFormOpen} onClose={() => setIncidentFormOpen(false)} onSubmit={createNewIncident} staff={staffList} loading={incidentActionLoading} error={incidentError} defaultCenter={incidentMapCenter} />
+          <IncidentForm open={incidentFormOpen} onClose={() => { setIncidentFormOpen(false); setIncidentTargetStaff(null); }} onSubmit={createNewIncident} staff={staffList} loading={incidentActionLoading} error={incidentError} defaultCenter={incidentMapCenter} targetStaff={incidentTargetStaff} />
           <IncidentDetail detail={incidentDetail} staff={staffList} loading={incidentActionLoading} onClose={() => { setIncidentDetail(null); setIncidentEvidenceRetry(null); }} onUpdate={updateIncident} eventId={eventId} initialFile={incidentEvidenceRetry} onEvidenceChanged={() => setIncidentEvidenceRetry(null)} />
           <RouteCreator open={routeCreatorOpen} route={routeEditor} onClose={() => { setRouteCreatorOpen(false); setRouteEditor(null); }} checkpoints={routeCheckpoints} loading={routeLoading} error={routeError} onSubmit={saveRoute} />
         </LiveOperationsLayout>

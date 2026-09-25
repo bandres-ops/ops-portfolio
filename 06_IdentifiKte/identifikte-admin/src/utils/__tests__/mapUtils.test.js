@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildViewLocations,
+  formatReverseGeocodeResult,
   getLocationStatus,
   getLatestLocationTimestamp,
   getStaffInsideCheckpoint,
@@ -41,5 +42,11 @@ describe('mapUtils operational projections', () => {
     const outside = { staff_id: 'outside', latitude: -34.6049, longitude: -58.3816 };
 
     expect(getStaffInsideCheckpoint([inside, outside], checkpoint).map(({ staff_id }) => staff_id)).toEqual(['inside']);
+  });
+
+  it('formats reverse geocoding as a readable address without coordinates', () => {
+    expect(formatReverseGeocodeResult({
+      address: { road: 'Av. Rivadavia', house_number: '1234', suburb: 'Caballito', city: 'Buenos Aires' },
+    })).toBe('Av. Rivadavia 1234, Caballito, Buenos Aires');
   });
 });

@@ -31,6 +31,7 @@ export const normalizeLocation = (item) => {
     full_name: item.full_name,
     email: item.email,
     role: item.role,
+    address_label: item.address_label || null,
     staff_status: item.staff_status || 'active',
     latitude,
     longitude,
@@ -55,6 +56,16 @@ export const formatTime = (value) => {
 export const formatCoords = (location) => {
   if (location.latitude == null || location.longitude == null) return 'Sin coordenadas';
   return `${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`;
+};
+
+export const formatReverseGeocodeResult = (place) => {
+  if (!place) return '';
+  const address = place.address || {};
+  const street = [address.road || address.pedestrian || address.footway, address.house_number].filter(Boolean).join(' ');
+  const locality = address.suburb || address.neighbourhood || address.city_district || address.city || address.town || address.village;
+  const region = address.city || address.town || address.state;
+  const parts = [...new Set([street, locality, region].filter(Boolean))];
+  return parts.slice(0, 3).join(', ') || String(place.display_name || '').split(',').slice(0, 3).join(', ').trim();
 };
 
 export const parseTimestamp = (value) => {
@@ -103,7 +114,7 @@ export const escapeHtml = (value) =>
 export const buildPopupHtml = (location) => {
   const positionText = location.latitude == null || location.longitude == null
     ? 'Sin posición todavía'
-    : `${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`;
+    : location.address_label || 'Buscando dirección…';
 
   return `
     <div style="min-width: 180px">

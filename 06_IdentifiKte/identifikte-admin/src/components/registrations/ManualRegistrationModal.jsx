@@ -1,118 +1,65 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle, QrCode } from 'lucide-react';
+import { ArrowRight, Banknote, CheckCircle, CheckCircle2, CircleDollarSign, FileText, Gift, Landmark, QrCode, ShieldCheck, Ticket, UserRound } from 'lucide-react';
 import { Dialog } from '../ui/Dialog';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import api from '../../services/api';
 import { evaluateFieldLogic, getAllInputFields } from '../../utils/registrationFormSchema';
 
-const initialForm = {
-  fullName: '', email: '', phone: '', ticketType: '', classification: 'PAID_MANUAL',
-  paymentMethod: 'cash', amount: '', notes: '', additionalData: {},
-};
-
+const initialForm = { fullName: '', email: '', phone: '', ticketType: 'General', classification: 'PAID_MANUAL', paymentMethod: 'cash', amount: '', notes: '', additionalData: {} };
 const complimentaryMethods = new Set(['complimentary', 'press', 'invitation']);
 const CORE_FIELD_KEYS = new Set(['full_name', 'email', 'phone', 'ticket_type', 'document_number', 'password']);
 const MANUAL_FIELD_TYPES = new Set(['text', 'textarea', 'select', 'checkbox', 'radio', 'date', 'number']);
 const complimentaryReasons = { complimentary: 'CORTESIA', press: 'PRENSA', invitation: 'INVITACION' };
+const getOptions = (field) => (Array.isArray(field.options) ? field.options : []).map((option) => typeof option === 'string' ? { value: option, label: option } : { value: String(option?.value || ''), label: String(option?.label || option?.value || '') }).filter((option) => option.value);
+const money = (value) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(Number(value || 0));
 
-const getOptions = (field) => (Array.isArray(field.options) ? field.options : [])
-  .map((option) => typeof option === 'string' ? { value: option, label: option } : { value: String(option?.value || ''), label: String(option?.label || option?.value || '') })
-  .filter((option) => option.value);
+function Step({ number, label, active, complete }) {
+  return <div className="flex min-w-0 items-center gap-2 text-xs font-semibold"><span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border ${active ? 'border-brand-primary bg-brand-primary text-black' : complete ? 'border-brand-primary/50 bg-brand-primary/10 text-brand-primary' : 'border-border bg-surface text-text-secondary'}`}>{complete ? <CheckCircle2 size={16} /> : number}</span><span className={active ? 'text-brand-primary' : 'text-text-secondary'}>{label}</span></div>;
+}
 
-export default function ManualRegistrationModal({ eventId, registrationFormSchema, isOpen, onClose, onCreated }) {
+function PaymentMethod({ active, icon: Icon, children, onClick }) {
+  return <button type="button" onClick={onClick} className={`flex h-11 items-center justify-center gap-2 rounded-lg border px-3 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${active ? 'border-brand-primary bg-brand-primary/10 text-brand-primary' : 'border-border bg-background text-text-secondary hover:border-brand-primary/50 hover:text-text-primary'}`}><Icon size={16} />{children}</button>;
+}
+
+export default function ManualRegistrationModal({ eventId, registrationFormSchema, eventName = 'Este evento', eventPrice = 0, isOpen, onClose, onCreated }) {
   const [form, setForm] = useState(initialForm);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [created, setCreated] = useState(null);
-
+  const [stage, setStage] = useState(1);
   const isComplimentary = form.classification === 'COMPLIMENTARY';
-  const paymentOptions = useMemo(() => (isComplimentary
-    ? [['complimentary', 'Cortesía'], ['press', 'Prensa'], ['invitation', 'Invitación']]
-    : [['cash', 'Efectivo'], ['bank_transfer', 'Transferencia'], ['other', 'Otro autorizado']]), [isComplimentary]);
-  const formFields = useMemo(() => getAllInputFields(registrationFormSchema)
-    .filter((field) => !CORE_FIELD_KEYS.has(field.key) && MANUAL_FIELD_TYPES.has(field.type)), [registrationFormSchema]);
-
+  const amount = Number(form.amount || 0);
+  const formFields = useMemo(() => getAllInputFields(registrationFormSchema).filter((field) => !CORE_FIELD_KEYS.has(field.key) && MANUAL_FIELD_TYPES.has(field.type)), [registrationFormSchema]);
   const update = (key, value) => setForm((current) => ({ ...current, [key]: value }));
   const updateAdditionalData = (key, value) => setForm((current) => ({ ...current, additionalData: { ...current.additionalData, [key]: value } }));
-
-  const close = () => {
-    if (saving) return;
-    setForm(initialForm);
-    setCreated(null);
-    setError('');
-    onClose();
+  const close = () => { if (saving) return; setForm(initialForm); setCreated(null); setError(''); setStage(1); onClose(); };
+  const continueToDetails = () => {
+    if (!form.fullName.trim() || !form.email.trim() || !String(form.additionalData.document_number || '').trim()) { setError('Completá nombre, correo y documento para continuar.'); return; }
+    if (!isComplimentary && amount <= 0) { setError('Indicá un importe válido para el pago manual.'); return; }
+    setError(''); setStage(3);
   };
-
   const submit = async (event) => {
-    event.preventDefault();
-    setSaving(true);
-    setError('');
+    event.preventDefault(); setSaving(true); setError('');
     try {
-      const response = await api.post(`/api/events/${eventId}/registrations/manual`, {
-        ...form,
-        amount: isComplimentary ? 0 : Number(form.amount || 0),
-        paymentMethod: isComplimentary && !complimentaryMethods.has(form.paymentMethod) ? 'complimentary' : form.paymentMethod,
-        reason: isComplimentary ? (complimentaryReasons[form.paymentMethod] || 'CORTESIA') : 'OTRO',
-      });
-      const result = response.data.data;
-      setCreated(result.registration);
-      onCreated?.(result.registration);
-    } catch (err) {
-      setError(err?.response?.data?.error?.message || 'No pudimos registrar al asistente.');
-    } finally {
-      setSaving(false);
-    }
+      const response = await api.post(`/api/events/${eventId}/registrations/manual`, { ...form, amount: isComplimentary ? 0 : amount, paymentMethod: isComplimentary && !complimentaryMethods.has(form.paymentMethod) ? 'complimentary' : form.paymentMethod, reason: isComplimentary ? (complimentaryReasons[form.paymentMethod] || 'CORTESIA') : 'OTRO' });
+      setCreated(response.data.data.registration); onCreated?.(response.data.data.registration);
+    } catch (err) { setError(err?.response?.data?.error?.message || 'No pudimos registrar al asistente.'); } finally { setSaving(false); }
   };
+  const shownFields = formFields.filter((field) => evaluateFieldLogic(field.logic, { full_name: form.fullName, email: form.email, phone: form.phone, ticket_type: form.ticketType, ...form.additionalData }));
+  const total = isComplimentary ? 0 : amount || Number(eventPrice || 0);
 
-  return (
-    <Dialog isOpen={isOpen} onClose={close} title={created ? 'Asistente registrado' : 'Registrar asistente'} description={created ? 'La inscripción quedó creada y su QR oficial está disponible.' : 'Creá una inscripción sin simular una venta del proveedor de pagos.'} size="wide">
-      {created ? (
-        <div className="space-y-5">
-          <div className="flex items-center gap-3 rounded-xl border border-semantic-success/30 bg-semantic-success/10 p-4 text-success">
-            <CheckCircle size={22} />
-            <div><p className="font-semibold">{created.full_name}</p><p className="text-sm">La lista y las métricas se actualizaron.</p></div>
-          </div>
-          {created.qr_image_url ? <img src={created.qr_image_url} alt="QR oficial de la inscripción" className="mx-auto h-56 w-56 rounded-lg bg-white p-3" /> : <div className="flex items-center justify-center gap-2 rounded-lg border border-border p-8 text-text-secondary"><QrCode size={20} /> QR generado correctamente</div>}
-          <Button type="button" variant="primary" className="w-full" onClick={close}>Cerrar</Button>
-        </div>
-      ) : (
-        <form onSubmit={submit} className="space-y-4">
-          {error && <div role="alert" className="rounded-lg border border-semantic-error/30 bg-semantic-error/10 p-3 text-sm text-danger">{error}</div>}
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Input label="Nombre completo" required value={form.fullName} onChange={(e) => update('fullName', e.target.value)} />
-            <Input label="Email" type="email" required value={form.email} onChange={(e) => update('email', e.target.value)} />
-            <Input label="Teléfono" value={form.phone} onChange={(e) => update('phone', e.target.value)} />
-            <Input label="Tipo de entrada" value={form.ticketType} onChange={(e) => update('ticketType', e.target.value)} />
-            <Input label="Documento / DNI" required value={form.additionalData.document_number || ''} onChange={(e) => updateAdditionalData('document_number', e.target.value)} />
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block text-sm text-text-secondary">Tipo de emisión
-              <select className="mt-1 h-11 w-full rounded-lg border border-border bg-input-background px-3 text-text-primary" value={form.classification} onChange={(e) => { const classification = e.target.value; update('classification', classification); update('paymentMethod', classification === 'COMPLIMENTARY' ? 'complimentary' : 'cash'); }}>
-                <option value="PAID_MANUAL">Pago manual</option><option value="COMPLIMENTARY">Entrada sin cargo</option>
-              </select>
-            </label>
-            <label className="block text-sm text-text-secondary">{isComplimentary ? 'Origen de la cortesía' : 'Medio de cobro'}
-              <select className="mt-1 h-11 w-full rounded-lg border border-border bg-input-background px-3 text-text-primary" value={form.paymentMethod} onChange={(e) => update('paymentMethod', e.target.value)}>
-                {paymentOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select>
-            </label>
-            {!isComplimentary && <Input label="Importe" type="number" min="0.01" step="0.01" required value={form.amount} onChange={(e) => update('amount', e.target.value)} />}
-            {isComplimentary && <div className="rounded-lg border border-border-subtle bg-surface px-3 py-2 text-sm text-text-secondary">Esta entrada no genera un cobro monetario.</div>}
-          </div>
-          {formFields.length > 0 && <fieldset className="border-t border-border-subtle pt-5"><legend className="pr-2 text-sm font-semibold text-text-primary">Datos del formulario</legend><p className="mt-1 text-xs text-text-secondary">Completá los mismos datos que se solicitan al asistente al inscribirse.</p><div className="mt-4 grid gap-4 sm:grid-cols-2">{formFields.filter((field) => evaluateFieldLogic(field.logic, { full_name: form.fullName, email: form.email, phone: form.phone, ticket_type: form.ticketType, ...form.additionalData })).map((field) => {
-            const value = form.additionalData[field.key] ?? (field.type === 'checkbox' ? false : '');
-            const options = getOptions(field);
-            if (field.type === 'textarea') return <label key={field.key} className="block text-sm text-text-secondary sm:col-span-2">{field.label}{field.required ? ' *' : ''}<textarea required={field.required} placeholder={field.placeholder || ''} className="mt-1 min-h-20 w-full rounded-lg border border-border bg-input-background p-3 text-text-primary" value={value} onChange={(e) => updateAdditionalData(field.key, e.target.value)} /></label>;
-            if (field.type === 'select') return <label key={field.key} className="block text-sm text-text-secondary">{field.label}{field.required ? ' *' : ''}<select required={field.required} className="mt-1 h-11 w-full rounded-lg border border-border bg-input-background px-3 text-text-primary" value={value} onChange={(e) => updateAdditionalData(field.key, e.target.value)}><option value="">Seleccionar</option>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>;
-            if (field.type === 'radio') return <fieldset key={field.key} className="text-sm text-text-secondary"><legend>{field.label}{field.required ? ' *' : ''}</legend><div className="mt-2 flex flex-wrap gap-3">{options.map((option) => <label key={option.value} className="flex items-center gap-2"><input type="radio" name={field.key} required={field.required} checked={value === option.value} onChange={() => updateAdditionalData(field.key, option.value)} />{option.label}</label>)}</div></fieldset>;
-            if (field.type === 'checkbox') return <label key={field.key} className="flex items-center gap-2 self-end rounded-lg border border-border bg-input-background px-3 py-3 text-sm text-text-primary"><input type="checkbox" checked={Boolean(value)} onChange={(e) => updateAdditionalData(field.key, e.target.checked)} />{field.label}{field.required ? ' *' : ''}</label>;
-            return <Input key={field.key} label={field.label} type={field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text'} required={field.required} min={field.min ?? undefined} max={field.max ?? undefined} step={field.step ?? undefined} placeholder={field.placeholder || ''} value={value} onChange={(e) => updateAdditionalData(field.key, e.target.value)} />;
-          })}</div></fieldset>}
-          <label className="block text-sm text-text-secondary">Nota <textarea className="mt-1 min-h-20 w-full rounded-lg border border-border bg-input-background p-3 text-text-primary" value={form.notes} onChange={(e) => update('notes', e.target.value)} maxLength={1000} /></label>
-          <div className="flex justify-end gap-3 pt-2"><Button type="button" variant="ghost" onClick={close}>Cancelar</Button><Button type="submit" variant="primary" isLoading={saving}>Crear inscripción</Button></div>
-        </form>
-      )}
-    </Dialog>
-  );
+  return <Dialog isOpen={isOpen} onClose={close} title={created ? 'Asistente registrado' : 'Registrar asistente'} description={created ? 'La inscripción quedó creada y su QR oficial está disponible.' : 'Creá una inscripción manual para este evento.'} size="full" className="max-w-5xl">
+    {created ? <div className="space-y-5"><div className="flex items-center gap-3 rounded-xl border border-semantic-success/30 bg-semantic-success/10 p-4 text-success"><CheckCircle size={22} /><div><p className="font-semibold">{created.full_name}</p><p className="text-sm">La lista y las métricas se actualizaron.</p></div></div>{created.qr_image_url ? <img src={created.qr_image_url} alt="QR oficial de la inscripción" className="mx-auto h-56 w-56 rounded-lg bg-white p-3" /> : <div className="flex items-center justify-center gap-2 rounded-lg border border-border p-8 text-text-secondary"><QrCode size={20} /> QR generado correctamente</div>}<Button type="button" variant="primary" className="w-full" onClick={close}>Cerrar</Button></div> : <form onSubmit={submit}>
+      <div className="mb-6 grid grid-cols-[auto_1fr_auto_1fr_auto] items-center gap-3 px-1"><Step number="1" label="Persona" active={stage === 1} complete={stage === 3} /><span className="h-px bg-border" /><Step number="2" label="Entrada y cobro" complete={stage === 3} /><span className="h-px bg-border" /><Step number="3" label="Datos del formulario" active={stage === 3} /></div>
+      {error && <div role="alert" className="mb-4 rounded-lg border border-semantic-error/30 bg-semantic-error/10 p-3 text-sm text-danger">{error}</div>}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(280px,.9fr)]">
+        <section className="rounded-xl border border-border bg-surface/45 p-4 sm:p-5">
+          {stage === 1 ? <><div className="mb-5 flex gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-primary/10 text-brand-primary"><UserRound size={20} /></span><div><h3 className="font-bold text-text-primary">Datos de la persona</h3><p className="mt-0.5 text-xs text-text-secondary">Completá la información principal del asistente.</p></div></div><div className="grid gap-4 sm:grid-cols-2"><Input label="Nombre completo" required placeholder="Ej: María Pérez" value={form.fullName} onChange={(event) => update('fullName', event.target.value)} /><Input label="Correo electrónico" type="email" required placeholder="Ej: maria@ejemplo.com" value={form.email} onChange={(event) => update('email', event.target.value)} /><Input label="Teléfono" placeholder="Ej: +54 9 11 1234 5678" value={form.phone} onChange={(event) => update('phone', event.target.value)} /><Input label="Documento / DNI" required placeholder="Ej: 12345678" value={form.additionalData.document_number || ''} onChange={(event) => updateAdditionalData('document_number', event.target.value)} /></div><div className="my-5 border-t border-border-subtle" /><div className="mb-5 flex gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-primary/10 text-brand-primary"><Ticket size={20} /></span><div><h3 className="font-bold text-text-primary">Entrada y cobro</h3><p className="mt-0.5 text-xs text-text-secondary">Definí la entrada y cómo se registra el pago.</p></div></div><div className="grid gap-4 sm:grid-cols-2"><Input label="Tipo de entrada" required value={form.ticketType} onChange={(event) => update('ticketType', event.target.value)} /><label className="block text-sm font-medium text-text-secondary">Tipo de emisión<select className="mt-1.5 h-11 w-full rounded-lg border border-border bg-input-background px-3 text-sm text-text-primary outline-none focus:border-brand-primary" value={form.classification} onChange={(event) => { const classification = event.target.value; update('classification', classification); update('paymentMethod', classification === 'COMPLIMENTARY' ? 'complimentary' : 'cash'); }}><option value="PAID_MANUAL">Pago manual</option><option value="COMPLIMENTARY">Entrada sin cargo</option></select></label></div><div className="mt-4"><p className="text-sm font-medium text-text-secondary">{isComplimentary ? 'Origen de la cortesía' : 'Medio de cobro'}</p><div className="mt-2 grid grid-cols-3 gap-2"><PaymentMethod active={form.paymentMethod === 'cash'} icon={Banknote} onClick={() => { update('classification', 'PAID_MANUAL'); update('paymentMethod', 'cash'); }}>Efectivo</PaymentMethod><PaymentMethod active={form.paymentMethod === 'bank_transfer'} icon={Landmark} onClick={() => { update('classification', 'PAID_MANUAL'); update('paymentMethod', 'bank_transfer'); }}>Transferencia</PaymentMethod><PaymentMethod active={isComplimentary} icon={Gift} onClick={() => { update('classification', 'COMPLIMENTARY'); update('paymentMethod', 'complimentary'); }}>Cortesía</PaymentMethod></div></div>{!isComplimentary ? <Input label="Importe" type="number" min="0.01" step="0.01" required className="mt-4" value={form.amount} onChange={(event) => update('amount', event.target.value)} /> : <div className="mt-4 rounded-lg border border-brand-primary/30 bg-brand-primary/[.06] p-3 text-sm text-brand-primary">Esta entrada se registrará sin cargo.</div>}<div className="mt-4 flex items-center gap-2 rounded-lg border border-brand-primary/35 bg-brand-primary/[.06] px-3 py-2.5 text-xs text-brand-primary"><CircleDollarSign size={17} />{isComplimentary ? 'La inscripción se registrará como cortesía.' : 'La inscripción se registrará como pagada manualmente.'}</div></> : <><div className="mb-5 flex gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-primary/10 text-brand-primary"><FileText size={20} /></span><div><h3 className="font-bold text-text-primary">Datos del formulario</h3><p className="mt-0.5 text-xs text-text-secondary">Completá solo los campos configurados para este evento.</p></div></div><div className="grid gap-4 sm:grid-cols-2">{shownFields.map((field) => { const value = form.additionalData[field.key] ?? (field.type === 'checkbox' ? false : ''); const options = getOptions(field); if (field.type === 'textarea') return <label key={field.key} className="block text-sm text-text-secondary sm:col-span-2">{field.label}{field.required ? ' *' : ''}<textarea required={field.required} placeholder={field.placeholder || ''} className="mt-1.5 min-h-24 w-full rounded-lg border border-border bg-input-background p-3 text-text-primary outline-none focus:border-brand-primary" value={value} onChange={(event) => updateAdditionalData(field.key, event.target.value)} /></label>; if (field.type === 'select') return <label key={field.key} className="block text-sm text-text-secondary">{field.label}{field.required ? ' *' : ''}<select required={field.required} className="mt-1.5 h-11 w-full rounded-lg border border-border bg-input-background px-3 text-text-primary outline-none focus:border-brand-primary" value={value} onChange={(event) => updateAdditionalData(field.key, event.target.value)}><option value="">Seleccionar</option>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>; if (field.type === 'checkbox') return <label key={field.key} className="flex items-center gap-2 self-end rounded-lg border border-border bg-input-background px-3 py-3 text-sm text-text-primary"><input type="checkbox" checked={Boolean(value)} onChange={(event) => updateAdditionalData(field.key, event.target.checked)} />{field.label}{field.required ? ' *' : ''}</label>; if (field.type === 'radio') return <fieldset key={field.key} className="sm:col-span-2"><legend className="text-sm text-text-secondary">{field.label}{field.required ? ' *' : ''}</legend><div className="mt-2 flex flex-wrap gap-2">{options.map((option) => <label key={option.value} className={`cursor-pointer rounded-lg border px-3 py-2 text-sm ${value === option.value ? 'border-brand-primary bg-brand-primary/10 text-brand-primary' : 'border-border bg-input-background text-text-secondary'}`}><input className="sr-only" type="radio" name={field.key} required={field.required} value={option.value} checked={value === option.value} onChange={(event) => updateAdditionalData(field.key, event.target.value)} />{option.label}</label>)}</div></fieldset>; return <Input key={field.key} label={field.label} type={field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text'} required={field.required} min={field.min ?? undefined} max={field.max ?? undefined} step={field.step ?? undefined} placeholder={field.placeholder || ''} value={value} onChange={(event) => updateAdditionalData(field.key, event.target.value)} />; })}</div><label className="mt-4 block text-sm text-text-secondary">Nota<textarea className="mt-1.5 min-h-20 w-full rounded-lg border border-border bg-input-background p-3 text-text-primary outline-none focus:border-brand-primary" value={form.notes} onChange={(event) => update('notes', event.target.value)} maxLength={1000} /></label></>}
+        </section>
+        <aside className="space-y-4"><section className="rounded-xl border border-border bg-surface/45 p-4"><div className="flex gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-primary/10 text-brand-primary"><FileText size={20} /></span><div><h3 className="font-bold text-text-primary">Resumen de inscripción</h3><p className="mt-0.5 text-xs text-text-secondary">Revisá los detalles antes de continuar.</p></div></div><div className="mt-4 rounded-lg border border-border bg-background/40 p-3"><p className="font-semibold text-text-primary">{eventName}</p><p className="mt-1 text-xs text-text-muted">Inscripción manual · acceso individual</p></div><dl className="mt-4 space-y-3 text-sm"><div className="flex justify-between gap-4 border-b border-border-subtle pb-3"><dt className="text-text-secondary">Entrada seleccionada</dt><dd className="text-right font-semibold text-text-primary">{form.ticketType || 'General'}</dd></div><div className="flex justify-between gap-4 border-b border-border-subtle pb-3"><dt className="text-text-secondary">Precio</dt><dd className="font-semibold text-text-primary">{money(total)}</dd></div><div className="flex justify-between gap-4 border-b border-border-subtle pb-3"><dt className="text-text-secondary">Comisión</dt><dd className="font-semibold text-text-primary">Sin comisión</dd></div><div className="flex justify-between gap-4 rounded-lg border border-brand-primary/35 bg-brand-primary/[.06] px-3 py-2"><dt className="font-bold text-text-primary">Total</dt><dd className="font-black text-brand-primary">{money(total)}</dd></div></dl></section><section className="rounded-xl border border-border bg-surface/45 p-4"><div className="flex items-center gap-3"><span className="grid h-9 w-9 place-items-center rounded-full bg-brand-primary text-black"><CheckCircle2 size={20} /></span><div><h3 className="font-bold text-text-primary">Datos adicionales</h3><p className="mt-0.5 text-xs text-text-secondary">{stage === 1 ? 'Se completan en el siguiente paso.' : 'Verificá los campos antes de crear.'}</p></div></div><div className="mt-4 flex gap-2 border-t border-border-subtle pt-4 text-xs leading-5 text-text-secondary"><ShieldCheck size={18} className="shrink-0 text-text-muted" />Los datos se guardan de forma segura y solo se usan para la operación del evento.</div></section></aside>
+      </div>
+      <footer className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4"><span className="flex items-center gap-2 text-xs text-text-secondary"><ShieldCheck size={17} className="text-brand-primary" />Los datos se guardan de forma segura.</span><div className="flex gap-3">{stage === 3 && <Button type="button" variant="ghost" onClick={() => setStage(1)}>Volver</Button>}<Button type="button" variant="ghost" onClick={close}>Cancelar</Button>{stage === 1 ? <Button type="button" variant="primary" onClick={continueToDetails}>Continuar a datos adicionales <ArrowRight size={17} /></Button> : <Button type="submit" variant="primary" isLoading={saving}>Crear inscripción <ArrowRight size={17} /></Button>}</div></footer>
+    </form>}
+  </Dialog>;
 }

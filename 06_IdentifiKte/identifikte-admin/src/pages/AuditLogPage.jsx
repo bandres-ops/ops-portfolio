@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
 import {
-  AlertTriangle, Building2, CalendarDays, ChevronRight, Download,
+  AlertTriangle, ArrowDownRight, ArrowUpRight, Building2, CalendarDays, ChevronRight, Download,
   Filter, RefreshCw, Search, ShieldCheck, Users,
 } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
@@ -43,10 +43,19 @@ function MetricCard({ icon: Icon, label, value, previous, tone = 'green' }) {
   };
   const hasPrevious = previous !== null && previous !== undefined;
   const change = Number(previous) > 0 ? ((Number(value || 0) - Number(previous)) / Number(previous)) * 100 : null;
+  const current = Number(value || 0);
+  const previousValue = hasPrevious ? Number(previous || 0) : null;
+  const comparison = !hasPrevious
+    ? null
+    : change !== null
+      ? { label: `${change > 0 ? '+' : ''}${change.toFixed(0)}%`, className: change > 0 ? 'bg-brand-primary/10 text-brand-primary' : change < 0 ? 'bg-red-400/10 text-red-300' : 'bg-surface-elevated text-text-secondary', Icon: change > 0 ? ArrowUpRight : change < 0 ? ArrowDownRight : null }
+      : current > 0
+        ? { label: 'Nuevo', className: 'bg-brand-primary/10 text-brand-primary', Icon: ArrowUpRight }
+        : { label: 'Sin cambios', className: 'bg-surface-elevated text-text-secondary', Icon: null };
   return <article className={`flex min-h-24 items-center gap-4 rounded-xl border p-4 ${tones[tone]}`}>
     <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-current/10"><Icon size={23} aria-hidden="true" /></span>
-    <div className="min-w-0 flex-1"><p className="text-xs font-medium text-text-secondary">{label}</p><strong className="mt-1 block text-3xl font-black tabular-nums text-text-primary">{Number(value || 0).toLocaleString('es-AR')}</strong></div>
-    {change !== null ? <span className={`rounded-full px-2 py-1 text-[11px] font-black ${change > 0 ? 'bg-brand-primary/10 text-brand-primary' : change < 0 ? 'bg-red-400/10 text-red-300' : 'bg-surface-elevated text-text-secondary'}`}>{change > 0 ? '↑' : change < 0 ? '↓' : '→'} {Math.abs(change).toFixed(0)}%</span> : hasPrevious && Number(value || 0) > 0 ? <span className="rounded-full bg-brand-primary/10 px-2 py-1 text-[11px] font-black text-brand-primary">Nuevo</span> : null}
+    <div className="min-w-0 flex-1"><p className="text-xs font-medium text-text-secondary">{label}</p><strong className="mt-1 block text-3xl font-black tabular-nums text-text-primary">{current.toLocaleString('es-AR')}</strong><p className="mt-1 text-[10px] text-text-muted">{hasPrevious ? `vs. período anterior (${previousValue.toLocaleString('es-AR')})` : 'Sin período anterior comparable'}</p></div>
+    {comparison && <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-black ${comparison.className}`}>{comparison.Icon && <comparison.Icon size={12} aria-hidden="true" />}{comparison.label}</span>}
   </article>;
 }
 
@@ -78,6 +87,13 @@ export default function AuditLogPage() {
     api.get('/api/superadmin/organizations', { params: { page: 1, limit: 100 } })
       .then((response) => setOrganizations(response.data.data?.organizations || []))
       .catch(() => setOrganizations([]));
+  }, []);
+
+  useEffect(() => {
+    const refresh = window.setInterval(() => {
+      if (document.visibilityState === 'visible') setRefreshKey((value) => value + 1);
+    }, 60_000);
+    return () => window.clearInterval(refresh);
   }, []);
 
   const dateRange = useMemo(() => {

@@ -362,7 +362,12 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
     const [mrrResult, financeResult, countsResult, monthlyResult, planResult, alertsResult, organizationsResult, alertDetailsResult] = await Promise.all([
       db.query(`
         SELECT
-          COALESCE(SUM(p.price) FILTER (WHERE s.status = 'active'), 0) AS current_mrr
+          COALESCE(SUM(p.price) FILTER (WHERE s.status = 'active'), 0) AS current_mrr,
+          COALESCE(SUM(p.price) FILTER (
+            WHERE s.created_at < $1
+              AND s.current_period_start <= $1
+              AND s.current_period_end >= $1
+          ), 0) AS previous_mrr
         FROM organizations o
         LEFT JOIN subscriptions s ON s.organization_id = o.id
         LEFT JOIN plans p ON p.id = s.plan_id
@@ -597,7 +602,7 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
     return {
         period: { months: periodMonths, start: periodStart, end: periodEnd, comparisonStart: previousStart },
         metrics: {
-          mrr: { current: toNumber(mrr.current_mrr), currency: 'USD', source: 'Suscripciones activas · corte actual' },
+          mrr: { current: toNumber(mrr.current_mrr), previous: toNumber(mrr.previous_mrr), currency: 'USD', source: 'Suscripciones activas · corte actual' },
           commissionsCollected: { current: toNumber(finance.commissions_collected), previous: toNumber(finance.previous_commissions_collected), currency: 'ARS', source: 'Inscripciones cobradas' },
           commissionsReceivable: { current: toNumber(finance.commissions_pending), previous: toNumber(finance.previous_commissions_pending), currency: 'ARS', source: 'Inscripciones pendientes' },
           processedVolume: { current: toNumber(finance.total_volume_paid), previous: toNumber(finance.previous_volume_paid), currency: 'ARS', source: 'Pagos confirmados' },

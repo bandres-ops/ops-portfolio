@@ -919,7 +919,7 @@ const getAuditLogs = async (req, res, next) => {
       const currentTo = new Date(to);
       const duration = currentTo.getTime() - currentFrom.getTime();
       if (Number.isFinite(duration) && duration > 0) {
-        const comparisonConditions = ["a.role IS DISTINCT FROM 'staff'", 'a.timestamp >= $1', 'a.timestamp <= $2'];
+        const comparisonConditions = ["a.role IS DISTINCT FROM 'staff'", 'a.timestamp >= $1', 'a.timestamp < $2'];
         const comparisonParams = [new Date(currentFrom.getTime() - duration).toISOString(), currentFrom.toISOString()];
         let comparisonIdx = 3;
         if (action) { comparisonConditions.push(`a.action = $${comparisonIdx++}`); comparisonParams.push(action); }

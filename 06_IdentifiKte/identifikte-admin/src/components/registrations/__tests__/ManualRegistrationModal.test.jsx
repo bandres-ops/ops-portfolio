@@ -29,11 +29,12 @@ describe('ManualRegistrationModal', () => {
 
     expect(screen.getByText('Registrar asistente')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Nombre completo/), { target: { value: 'Ana Pérez' } });
-    fireEvent.change(screen.getByLabelText(/Email/), { target: { value: 'ana@example.com' } });
+    fireEvent.change(screen.getByLabelText(/Correo electrónico/), { target: { value: 'ana@example.com' } });
     fireEvent.change(screen.getByLabelText(/Documento \/ DNI/), { target: { value: '12345678' } });
-    fireEvent.change(screen.getByLabelText(/Dirección/), { target: { value: 'Calle 123' } });
     fireEvent.change(screen.getByLabelText(/Importe/), { target: { value: '1500' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Crear inscripción' }));
+    fireEvent.click(screen.getByRole('button', { name: /Continuar a datos adicionales/ }));
+    fireEvent.change(screen.getByLabelText(/Dirección/), { target: { value: 'Calle 123' } });
+    fireEvent.click(screen.getByRole('button', { name: /Crear inscripción/ }));
 
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/events/event-1/registrations/manual', expect.objectContaining({
       fullName: 'Ana Pérez', email: 'ana@example.com', classification: 'PAID_MANUAL', paymentMethod: 'cash', amount: 1500,

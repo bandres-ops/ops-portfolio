@@ -5,7 +5,7 @@ import { useToast } from '../context/ToastContext';
 import PageErrorBanner from '../components/PageErrorBanner';
 import { Loader } from '../components/ui/Loader';
 import { Dialog } from '../components/ui/Dialog';
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, BarChart3, Building2, CalendarDays, ChevronRight, CircleDollarSign, Clock3, Download, RefreshCw, Search, Ticket, TrendingUp, WalletCards } from 'lucide-react';
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, BarChart3, Building2, CalendarDays, ChevronRight, CircleDollarSign, Clock3, Download, Minus, RefreshCw, Search, Ticket, TrendingUp, WalletCards } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 const money = (value, currency = 'ARS', compact = false) => new Intl.NumberFormat(currency === 'USD' ? 'en-US' : 'es-AR', {
@@ -16,15 +16,26 @@ const dateLabel = (value) => value ? new Intl.DateTimeFormat('es-AR', { day: '2-
 const changePercent = (current, previous) => Number(previous || 0) > 0 ? ((Number(current || 0) - Number(previous)) / Number(previous)) * 100 : null;
 
 function MetricCard({ icon: Icon, label, metric, color = 'emerald' }) {
-  const change = changePercent(metric.current, metric.previous);
+  const hasPrevious = metric.previous !== null && metric.previous !== undefined;
+  const current = Number(metric.current || 0);
+  const previous = hasPrevious ? Number(metric.previous || 0) : null;
+  const change = hasPrevious ? changePercent(current, previous) : null;
+  const comparison = !hasPrevious
+    ? { label: 'Sin historial', tone: 'border-border bg-white/[.04] text-text-secondary', icon: Minus }
+    : change !== null
+      ? { label: `${change >= 0 ? '+' : ''}${change.toFixed(1)}%`, tone: change >= 0 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400' : 'border-red-500/30 bg-red-500/10 text-red-400', icon: change >= 0 ? ArrowUpRight : ArrowDownRight }
+      : current > 0
+        ? { label: 'Nuevo', tone: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400', icon: ArrowUpRight }
+        : { label: 'Sin cambios', tone: 'border-border bg-white/[.04] text-text-secondary', icon: Minus };
+  const ComparisonIcon = comparison.icon;
   const tones = { emerald: 'bg-emerald-500/10 text-emerald-400 border-emerald-400/10', cyan: 'bg-cyan-500/10 text-cyan-400 border-cyan-400/10', violet: 'bg-violet-500/10 text-violet-400 border-violet-400/10', amber: 'bg-amber-500/10 text-amber-400 border-amber-400/10' };
   return <article className="min-w-0 rounded-xl border border-border bg-surface/75 p-4 shadow-sm">
     <div className="flex items-start gap-3">
       <div className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border ${tones[color]}`}><Icon size={22} strokeWidth={1.8} /></div>
       <div className="min-w-0 flex-1"><p className="text-xs font-medium text-text-secondary">{label}</p>
-        <div className="mt-1 flex flex-wrap items-center gap-2"><p className="text-2xl font-black tracking-tight text-text-primary">{money(metric.current, metric.currency)}</p>
-          {change !== null && <span className={`rounded-full border px-2 py-0.5 text-[11px] font-bold ${change >= 0 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400' : 'border-red-500/30 bg-red-500/10 text-red-400'}`}>{change >= 0 ? '↗' : '↘'} {change >= 0 ? '+' : ''}{change.toFixed(1)}%</span>}
-        </div><p className="mt-1 truncate text-[10px] text-text-muted">{metric.previous === undefined ? metric.source : `vs. período anterior · ${metric.source}`}</p>
+        <div className="mt-1 flex flex-wrap items-center gap-2"><p className="text-2xl font-black tracking-tight text-text-primary">{money(current, metric.currency)}</p>
+          <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${comparison.tone}`}><ComparisonIcon size={12} aria-hidden="true" />{comparison.label}</span>
+        </div><p className="mt-1 truncate text-[10px] text-text-muted">{hasPrevious ? `vs. período anterior · ${money(previous, metric.currency)}` : metric.source}</p>
       </div>
     </div>
   </article>;
@@ -127,6 +138,12 @@ export default function SuperadminPlatformDashboardPage() {
     } finally { setLoading(false); }
   }, [period, searchQuery, organizationId, billingStatus, toast]);
   useEffect(() => { void loadData(); }, [loadData]);
+  useEffect(() => {
+    const refresh = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void loadData();
+    }, 60_000);
+    return () => window.clearInterval(refresh);
+  }, [loadData]);
 
   const maxPlanOrganizations = useMemo(() => Math.max(1, ...(data?.planDistribution || []).map((item) => item.organizations)), [data]);
   const exportReport = async () => {

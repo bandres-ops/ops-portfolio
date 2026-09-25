@@ -14,7 +14,6 @@ const money = (value, currency = 'ARS', compact = false) => new Intl.NumberForma
 const integer = (value) => new Intl.NumberFormat('es-AR').format(Number(value || 0));
 const dateLabel = (value) => value ? new Intl.DateTimeFormat('es-AR', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value)) : 'Sin actividad';
 const changePercent = (current, previous) => Number(previous || 0) > 0 ? ((Number(current || 0) - Number(previous)) / Number(previous)) * 100 : null;
-const escapeCsv = (value) => `"${String(value ?? '').replaceAll('"', '""')}"`;
 
 function MetricCard({ icon: Icon, label, metric, color = 'emerald' }) {
   const change = changePercent(metric.current, metric.previous);
@@ -97,12 +96,15 @@ export default function SuperadminPlatformDashboardPage() {
   useEffect(() => { void loadData(); }, [loadData]);
 
   const maxPlanOrganizations = useMemo(() => Math.max(1, ...(data?.planDistribution || []).map((item) => item.organizations)), [data]);
-  const exportReport = () => {
-    if (!data?.organizations?.length) { toast.error('No hay resultados filtrados para exportar.'); return; }
-    const header = ['Organización', 'Plan', 'Eventos', 'Volumen procesado (ARS)', 'Comisión (ARS)', 'Estado de cobro', 'Última actividad'];
-    const rows = data.organizations.map((org) => [org.orgName, org.planName, org.eventCount, org.totalVolume, org.platformRevenue, billingLabels[org.billingStatus]?.[0] || org.billingStatus, dateLabel(org.lastActivity)]);
-    const csv = `\uFEFF${[header, ...rows].map((row) => row.map(escapeCsv).join(';')).join('\n')}`;
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); const anchor = document.createElement('a'); anchor.href = url; anchor.download = `reporte-superadmin-${period}-meses.csv`; anchor.click(); URL.revokeObjectURL(url); toast.success('Reporte exportado con los filtros actuales.');
+  const exportReport = async () => {
+    try {
+      const response = await api.get('/api/superadmin/platform-dashboard/export', { params: { period, ...(searchQuery ? { search: searchQuery } : {}), ...(organizationId ? { organizationId } : {}), ...(billingStatus ? { billingStatus } : {}) }, responseType: 'blob' });
+      const url = URL.createObjectURL(new Blob([response.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      const anchor = document.createElement('a'); anchor.href = url; anchor.download = `identifikte-reporte-plataforma-${new Date().toISOString().slice(0, 10)}.xlsx`; document.body.appendChild(anchor); anchor.click(); anchor.remove(); URL.revokeObjectURL(url);
+      toast.success('Reporte Excel preparado con los datos y filtros actuales.');
+    } catch (requestError) {
+      toast.error(requestError.response?.data?.error?.message || 'No se pudo preparar el reporte Excel.');
+    }
   };
   const reviewBilling = (status) => { setBillingStatus(status); window.setTimeout(() => tableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100); };
   const focusAttentionOrganization = (item) => {

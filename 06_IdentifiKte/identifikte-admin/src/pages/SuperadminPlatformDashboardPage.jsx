@@ -1,368 +1,107 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
 import { useToast } from '../context/ToastContext';
 import PageErrorBanner from '../components/PageErrorBanner';
 import { Loader } from '../components/ui/Loader';
-import {
-  DollarSign,
-  TrendingUp,
-  Building2,
-  Calendar,
-  Ticket,
-  PercentCircle,
-} from 'lucide-react';
-import {
-  ComposedChart,
-  Bar,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-} from 'recharts';
+import { AlertTriangle, BarChart3, Building2, CalendarDays, ChevronRight, CircleDollarSign, Clock3, Download, RefreshCw, Search, Ticket, TrendingUp, WalletCards } from 'lucide-react';
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
-const formatMoney = (value) =>
-  new Intl.NumberFormat('es-AR', {
-    style: 'currency',
-    currency: 'ARS',
-    maximumFractionDigits: 0,
-  }).format(Number(value || 0));
+const money = (value, currency = 'ARS', compact = false) => new Intl.NumberFormat(currency === 'USD' ? 'en-US' : 'es-AR', {
+  style: 'currency', currency, maximumFractionDigits: 0, notation: compact ? 'compact' : 'standard',
+}).format(Number(value || 0));
+const integer = (value) => new Intl.NumberFormat('es-AR').format(Number(value || 0));
+const dateLabel = (value) => value ? new Intl.DateTimeFormat('es-AR', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value)) : 'Sin actividad';
+const changePercent = (current, previous) => Number(previous || 0) > 0 ? ((Number(current || 0) - Number(previous)) / Number(previous)) * 100 : null;
+const escapeCsv = (value) => `"${String(value ?? '').replaceAll('"', '""')}"`;
 
-const formatMoneyUSD = (value) =>
-  new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 0,
-  }).format(Number(value || 0));
-
-function CommissionsChart({ items }) {
-  const [period, setPeriod] = useState(12);
-
-  if (!items || items.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center h-[300px] bg-background text-text-secondary text-sm rounded-xl">
-        <TrendingUp size={32} className="mb-3 text-text-muted" />
-        <p className="font-semibold text-text-primary">Todavía no hay datos suficientes</p>
-        <p className="text-xs text-text-muted mt-1">El gráfico se generará al procesar pagos.</p>
-      </div>
-    );
-  }
-
-  let filteredItems = items;
-  if (period !== 'all') {
-    filteredItems = items.slice(-period);
-  }
-
-  const data = filteredItems.map(item => {
-    const d = new Date(item.label);
-    let name = item.label;
-    if (!Number.isNaN(d.getTime())) {
-      name = new Intl.DateTimeFormat('es-AR', { month: 'short', year: '2-digit' }).format(d).replace('.', '');
-      name = name.charAt(0).toUpperCase() + name.slice(1);
-    }
-    return {
-      name,
-      'Cobradas': Number(item.commissions || 0),
-      'Pendientes': Number(item.commissionsPending || 0),
-    };
-  });
-
-  const allZero = data.every(d => d.Cobradas === 0 && d.Pendientes === 0);
-
-  if (allZero && data.length > 0) {
-    return (
-      <div className="flex flex-col items-center justify-center h-[300px] bg-background text-text-secondary text-sm rounded-xl">
-        <TrendingUp size={32} className="mb-3 text-text-muted" />
-        <p className="font-semibold text-text-primary">Sin comisiones generadas</p>
-        <p className="text-xs text-text-muted mt-1">Aún no hay comisiones en este período.</p>
-      </div>
-    );
-  }
-
-  const CustomTooltip = ({ active, payload, label }) => {
-    if (active && payload && payload.length) {
-      const cobradas = payload.find(p => p.dataKey === 'Cobradas')?.value || 0;
-      const pendientes = payload.find(p => p.dataKey === 'Pendientes')?.value || 0;
-      const total = cobradas + pendientes;
-
-      return (
-        <div className="bg-surface-elevated/90 backdrop-blur-md p-4 border border-border-subtle rounded-xl shadow-2xl min-w-[200px]">
-          <p className="font-bold text-text-primary mb-3 capitalize text-[13px] border-b border-border-subtle pb-2">{label}</p>
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-2">
-                <div className="w-2.5 h-2.5 rounded-sm bg-[#00E887]" />
-                <span className="text-xs font-medium text-text-secondary">Cobradas</span>
-              </div>
-              <span className="text-[13px] font-bold text-white">{formatMoney(cobradas)}</span>
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-2">
-                <div className="w-2.5 h-2.5 rounded-full bg-[#9B5CFF]" />
-                <span className="text-xs font-medium text-text-secondary">Pendientes</span>
-              </div>
-              <span className="text-[13px] font-bold text-white">{formatMoney(pendientes)}</span>
-            </div>
-            {total > 0 && (
-              <div className="flex items-center justify-between gap-4 pt-2 border-t border-border-subtle mt-1">
-                <span className="text-xs font-bold text-text-primary">Total</span>
-                <span className="text-[13px] font-bold text-white">{formatMoney(total)}</span>
-              </div>
-            )}
-          </div>
-        </div>
-      );
-    }
-    return null;
-  };
-
-  const renderLegend = () => (
-    <div className="flex items-center justify-end gap-5 text-[11px] font-semibold text-text-secondary mb-2 md:mb-0">
-      <div className="flex items-center gap-2">
-        <div className="w-2.5 h-2.5 rounded-sm bg-[#00E887]" />
-        <span>Cobradas</span>
-      </div>
-      <div className="flex items-center gap-2">
-        <div className="w-2.5 h-2.5 rounded-full bg-[#9B5CFF]" />
-        <span>Pendientes</span>
+function MetricCard({ icon: Icon, label, metric, color = 'emerald' }) {
+  const change = changePercent(metric.current, metric.previous);
+  const tones = { emerald: 'bg-emerald-500/10 text-emerald-400 border-emerald-400/10', cyan: 'bg-cyan-500/10 text-cyan-400 border-cyan-400/10', violet: 'bg-violet-500/10 text-violet-400 border-violet-400/10', amber: 'bg-amber-500/10 text-amber-400 border-amber-400/10' };
+  return <article className="min-w-0 rounded-xl border border-border bg-surface/75 p-4 shadow-sm">
+    <div className="flex items-start gap-3">
+      <div className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border ${tones[color]}`}><Icon size={22} strokeWidth={1.8} /></div>
+      <div className="min-w-0 flex-1"><p className="text-xs font-medium text-text-secondary">{label}</p>
+        <div className="mt-1 flex flex-wrap items-center gap-2"><p className="text-2xl font-black tracking-tight text-text-primary">{money(metric.current, metric.currency)}</p>
+          {change !== null && <span className={`rounded-full border px-2 py-0.5 text-[11px] font-bold ${change >= 0 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400' : 'border-red-500/30 bg-red-500/10 text-red-400'}`}>{change >= 0 ? '↗' : '↘'} {change >= 0 ? '+' : ''}{change.toFixed(1)}%</span>}
+        </div><p className="mt-1 truncate text-[10px] text-text-muted">{metric.previous === undefined ? metric.source : `vs. período anterior · ${metric.source}`}</p>
       </div>
     </div>
-  );
-
-  return (
-    <div className="flex flex-col w-full h-full">
-      {/* ── Header Compartido ── */}
-      <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-6">
-        <div>
-          <h2 className="text-lg font-bold text-text-primary">Evolución mensual</h2>
-          <p className="text-sm text-text-secondary mt-1">Comisiones cobradas vs pendientes en el tiempo.</p>
-        </div>
-        <div className="flex flex-col md:items-end gap-2 shrink-0">
-          <div className="flex bg-surface-elevated/50 border border-border-subtle rounded-lg p-0.5 self-start md:self-auto">
-            {[6, 12, 'all'].map(p => (
-              <button
-                key={p}
-                onClick={() => setPeriod(p)}
-                className={`px-3 py-1.5 text-[11px] font-bold rounded-md transition-colors ${
-                  period === p ? 'bg-background text-text-primary shadow-sm border border-border' : 'text-text-muted hover:text-text-secondary border border-transparent'
-                }`}
-              >
-                {p === 'all' ? 'Histórico' : `${p} meses`}
-              </button>
-            ))}
-          </div>
-          <div className="hidden md:block">{renderLegend()}</div>
-        </div>
-      </div>
-      <div className="md:hidden mb-4">{renderLegend()}</div>
-
-      {/* ── Gráfico ── */}
-      <div className="h-[280px] md:h-[320px] w-full relative">
-        <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={data} margin={{ top: 20, right: 25, left: 10, bottom: 20 }}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
-            <XAxis 
-              dataKey="name" 
-              axisLine={false} 
-              tickLine={false} 
-              tick={{ fill: '#929A9D', fontSize: 11, fontWeight: 500 }} 
-              dy={15}
-              minTickGap={15}
-            />
-            <YAxis 
-              axisLine={false} 
-              tickLine={false} 
-              tick={{ fill: '#929A9D', fontSize: 11, fontWeight: 500 }}
-              tickFormatter={(value) => `$${value >= 1000000 ? (value/1000000).toFixed(value % 1000000 === 0 ? 0 : 1).replace('.', ',') + 'M' : value >= 1000 ? (value/1000).toFixed(0) + 'k' : value}`}
-              dx={-10}
-              width={55}
-              domain={[0, 'dataMax']}
-              scale="linear"
-            />
-            <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(255,255,255,0.02)' }} />
-            <Bar 
-              dataKey="Cobradas" 
-              fill="#00E887" 
-              radius={[6, 6, 0, 0]}
-              maxBarSize={40}
-            />
-            <Line 
-              type="monotone" 
-              dataKey="Pendientes" 
-              stroke="#9B5CFF" 
-              strokeWidth={3}
-              dot={{ r: 4, strokeWidth: 0, fill: '#9B5CFF' }}
-              activeDot={{ r: 6, strokeWidth: 0, fill: '#9B5CFF' }}
-            />
-          </ComposedChart>
-        </ResponsiveContainer>
-      </div>
-    </div>
-  );
+  </article>;
 }
+
+function FinancialTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null;
+  return <div className="min-w-52 rounded-xl border border-border bg-surface-elevated/95 p-3 shadow-2xl backdrop-blur-xl">
+    <p className="mb-2 border-b border-border-subtle pb-2 text-xs font-bold capitalize text-text-primary">{label}</p>
+    {payload.map((item) => <div key={item.dataKey} className="flex items-center justify-between gap-5 py-1 text-xs"><span className="flex items-center gap-2 text-text-secondary"><span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.color }} />{item.name}</span><strong className="text-text-primary">{money(item.value)}</strong></div>)}
+  </div>;
+}
+
+function RevenueChart({ data }) {
+  const chartData = data.map((item) => ({ ...item, name: new Intl.DateTimeFormat('es-AR', { month: 'short', year: 'numeric' }).format(new Date(item.month)).replace('.', '') }));
+  const hasData = chartData.some((item) => item.volume > 0 || item.commissions > 0);
+  return <section className="rounded-xl border border-border bg-surface/70 p-4 lg:p-5">
+    <div className="mb-5 flex flex-wrap items-start justify-between gap-3"><div><h2 className="flex items-center gap-2 text-base font-bold text-text-primary"><BarChart3 size={20} className="text-brand-primary" />Volumen procesado y comisiones</h2><p className="mt-1 text-xs text-text-muted">Pagos confirmados · ARS · evolución mensual</p></div><div className="flex items-center gap-4 text-[11px] font-semibold text-text-secondary"><span className="flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full bg-emerald-400" />Volumen</span><span className="flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full bg-violet-400" />Comisiones</span></div></div>
+    {!hasData ? <div className="grid h-[285px] place-items-center rounded-lg border border-dashed border-border-subtle bg-background/25 text-center"><div><TrendingUp className="mx-auto mb-3 text-text-muted" size={30} /><p className="text-sm font-semibold text-text-primary">Sin movimientos en este período</p><p className="mt-1 text-xs text-text-muted">El gráfico aparecerá cuando existan pagos confirmados.</p></div></div> :
+      <div className="h-[285px] w-full"><ResponsiveContainer width="100%" height="100%"><AreaChart data={chartData} margin={{ top: 8, right: 10, left: 4, bottom: 0 }}>
+        <defs><linearGradient id="volumeFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#26e5a4" stopOpacity={0.32} /><stop offset="100%" stopColor="#26e5a4" stopOpacity={0.01} /></linearGradient><linearGradient id="commissionFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#9b73ff" stopOpacity={0.3} /><stop offset="100%" stopColor="#9b73ff" stopOpacity={0.01} /></linearGradient></defs>
+        <CartesianGrid stroke="rgba(148,163,184,.12)" vertical /><XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#8b989d', fontSize: 10 }} minTickGap={24} /><YAxis axisLine={false} tickLine={false} tick={{ fill: '#8b989d', fontSize: 10 }} width={68} tickFormatter={(value) => money(value, 'ARS', true)} /><Tooltip content={<FinancialTooltip />} /><Area type="monotone" dataKey="volume" name="Volumen" stroke="#26e5a4" strokeWidth={2.5} fill="url(#volumeFill)" dot={{ r: 3, fill: '#26e5a4', strokeWidth: 0 }} activeDot={{ r: 5 }} /><Area type="monotone" dataKey="commissions" name="Comisiones" stroke="#9b73ff" strokeWidth={2.5} fill="url(#commissionFill)" dot={{ r: 3, fill: '#9b73ff', strokeWidth: 0 }} activeDot={{ r: 5 }} />
+      </AreaChart></ResponsiveContainer></div>}
+  </section>;
+}
+
+const billingLabels = { current: ['Al día', 'text-emerald-400', 'bg-emerald-400'], pending: ['Por cobrar', 'text-amber-400', 'bg-amber-400'], overdue: ['Vencido', 'text-red-400', 'bg-red-400'], failed: ['Con fallos', 'text-red-400', 'bg-red-400'] };
 
 export default function SuperadminPlatformDashboardPage() {
   const toast = useToast();
+  const tableRef = useRef(null);
   const [data, setData] = useState(null);
+  const [organizations, setOrganizations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [period, setPeriod] = useState('12');
+  const [search, setSearch] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [organizationId, setOrganizationId] = useState('');
+  const [billingStatus, setBillingStatus] = useState('');
 
-  const loadData = async () => {
-    setLoading(true);
-    setError('');
+  useEffect(() => { const timeout = window.setTimeout(() => setSearchQuery(search.trim()), 350); return () => window.clearTimeout(timeout); }, [search]);
+  useEffect(() => { api.get('/api/superadmin/organizations', { params: { page: 1, limit: 100 } }).then((response) => setOrganizations(response.data.data?.organizations || [])).catch(() => setOrganizations([])); }, []);
+
+  const loadData = useCallback(async () => {
+    setLoading(true); setError('');
     try {
-      const res = await api.get('/api/superadmin/platform-dashboard');
-      setData(res.data.data);
+      const response = await api.get('/api/superadmin/platform-dashboard', { params: { period, ...(searchQuery ? { search: searchQuery } : {}), ...(organizationId ? { organizationId } : {}), ...(billingStatus ? { billingStatus } : {}) } });
+      setData(response.data.data);
     } catch (err) {
-      const message = err.response?.data?.error?.message || 'No se pudo cargar el dashboard de plataforma.';
-      setError(message);
-      toast.error(message);
-    } finally {
-      setLoading(false);
-    }
+      const message = err.response?.data?.error?.message || 'No se pudieron cargar los reportes globales.'; setError(message); toast.error(message);
+    } finally { setLoading(false); }
+  }, [period, searchQuery, organizationId, billingStatus, toast]);
+  useEffect(() => { void loadData(); }, [loadData]);
+
+  const maxPlanOrganizations = useMemo(() => Math.max(1, ...(data?.planDistribution || []).map((item) => item.organizations)), [data]);
+  const exportReport = () => {
+    if (!data?.organizations?.length) { toast.error('No hay resultados filtrados para exportar.'); return; }
+    const header = ['Organización', 'Plan', 'Eventos', 'Volumen procesado (ARS)', 'Comisión (ARS)', 'Estado de cobro', 'Última actividad'];
+    const rows = data.organizations.map((org) => [org.orgName, org.planName, org.eventCount, org.totalVolume, org.platformRevenue, billingLabels[org.billingStatus]?.[0] || org.billingStatus, dateLabel(org.lastActivity)]);
+    const csv = `\uFEFF${[header, ...rows].map((row) => row.map(escapeCsv).join(';')).join('\n')}`;
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); const anchor = document.createElement('a'); anchor.href = url; anchor.download = `reporte-superadmin-${period}-meses.csv`; anchor.click(); URL.revokeObjectURL(url); toast.success('Reporte exportado con los filtros actuales.');
   };
+  const reviewBilling = (status) => { setBillingStatus(status); window.setTimeout(() => tableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100); };
 
-  useEffect(() => {
-    void loadData();
-  }, []);
-
-  return (
-    <div className="flex h-screen bg-background relative page-transition-enter overflow-hidden">
-      <Sidebar />
-      <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
-        <div className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-6">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-text-primary">Dashboard del SaaS</h1>
-            <p className="text-text-secondary mt-1 font-medium">
-              Reporte global de ingresos, comisiones y suscripciones
-            </p>
-          </div>
-        </div>
-
-        <PageErrorBanner message={error} onRetry={loadData} />
-
-        {loading ? (
-          <div className="flex flex-col items-center justify-center h-64 text-text-muted">
-            <Loader className="w-8 h-8 mb-4" />
-            <p className="text-sm font-medium">Cargando métricas de plataforma...</p>
-          </div>
-        ) : data && (
-          <>
-            {/* KPI Strip 1 - Ingresos Monetarios */}
-            <div className="flex flex-col lg:flex-row items-center justify-between bg-surface border border-border shadow-sm rounded-xl p-4 lg:p-6 mb-6 gap-6 lg:gap-0 lg:divide-x divide-border-subtle">
-              <div className="flex-1 px-4 text-center lg:text-left w-full">
-                <p className="text-[12px] font-bold text-text-muted uppercase tracking-wider mb-1 flex items-center justify-center lg:justify-start gap-2">
-                  <DollarSign size={14} className="text-brand-primary" />
-                  MRR (USD)
-                </p>
-                <p className="text-2xl font-black text-text-primary">{formatMoneyUSD(data.mrr)}</p>
-                <p className="text-[11px] font-semibold text-text-muted mt-1">Ingreso mensual recurrente</p>
-              </div>
-              <div className="flex-1 px-4 text-center lg:text-left w-full pt-4 lg:pt-0 border-t border-border-subtle lg:border-t-0">
-                <p className="text-[12px] font-bold text-text-muted uppercase tracking-wider mb-1 flex items-center justify-center lg:justify-start gap-2">
-                  <TrendingUp size={14} className="text-brand-primary" />
-                  Comisiones Cobradas
-                </p>
-                <p className="text-2xl font-black text-text-primary">{formatMoney(data.commissions.collected)}</p>
-                <p className="text-[11px] font-semibold text-text-muted mt-1">Volumen: {formatMoney(data.commissions.totalVolumePaid)}</p>
-              </div>
-              <div className="flex-1 px-4 text-center lg:text-left w-full pt-4 lg:pt-0 border-t border-border-subtle lg:border-t-0">
-                <p className="text-[12px] font-bold text-text-muted uppercase tracking-wider mb-1 flex items-center justify-center lg:justify-start gap-2">
-                  <TrendingUp size={14} className="text-[#9B5CFF]" />
-                  Comisión Proyectada
-                </p>
-                <p className="text-2xl font-black text-text-primary">{formatMoney(data.commissions.projected)}</p>
-                <p className="text-[11px] font-semibold text-text-muted mt-1">Ganancia potencial</p>
-              </div>
-              <div className="flex-1 px-4 text-center lg:text-left w-full pt-4 lg:pt-0 border-t border-border-subtle lg:border-t-0">
-                <p className="text-[12px] font-bold text-text-muted uppercase tracking-wider mb-1 flex items-center justify-center lg:justify-start gap-2">
-                  <PercentCircle size={14} className="text-warning" />
-                  Comisiones Pendientes
-                </p>
-                <p className="text-2xl font-black text-text-primary">{formatMoney(data.commissions.pending)}</p>
-                <p className="text-[11px] font-semibold text-text-muted mt-1">Volumen: {formatMoney(data.commissions.totalVolumePending)}</p>
-              </div>
-            </div>
-
-            {/* KPI Strip 2 - Volúmenes */}
-            <div className="flex flex-col lg:flex-row items-center justify-between bg-surface border border-border shadow-sm rounded-xl p-4 lg:p-6 mb-8 gap-6 lg:gap-0 lg:divide-x divide-border-subtle">
-              <div className="flex-1 px-4 text-center lg:text-left w-full">
-                <p className="text-[12px] font-bold text-text-muted uppercase tracking-wider mb-1 flex items-center justify-center lg:justify-start gap-2">
-                  <Building2 size={14} className="text-[#9B5CFF]" />
-                  Organizaciones
-                </p>
-                <p className="text-2xl font-black text-text-primary">{data.counts.organizations}</p>
-              </div>
-              <div className="flex-1 px-4 text-center lg:text-left w-full pt-4 lg:pt-0 border-t border-border-subtle lg:border-t-0">
-                <p className="text-[12px] font-bold text-text-muted uppercase tracking-wider mb-1 flex items-center justify-center lg:justify-start gap-2">
-                  <Calendar size={14} className="text-brand-primary" />
-                  Eventos activos
-                </p>
-                <p className="text-2xl font-black text-text-primary">{data.counts.activeEvents}</p>
-                <p className="text-[11px] font-semibold text-text-muted mt-1">{data.counts.totalEvents} históricos</p>
-              </div>
-              <div className="flex-1 px-4 text-center lg:text-left w-full pt-4 lg:pt-0 border-t border-border-subtle lg:border-t-0">
-                <p className="text-[12px] font-bold text-text-muted uppercase tracking-wider mb-1 flex items-center justify-center lg:justify-start gap-2">
-                  <Ticket size={14} className="text-cyan-500" />
-                  Entradas vendidas
-                </p>
-                <p className="text-2xl font-black text-text-primary">{data.commissions.totalTicketsSold.toLocaleString('es-AR')}</p>
-                <p className="text-[11px] font-semibold text-text-muted mt-1">{data.commissions.totalTicketsPending} en proceso</p>
-              </div>
-            </div>
-
-            {/* Main Chart */}
-            <div className="bg-background border border-border-subtle rounded-xl p-6 mb-8">
-              <CommissionsChart items={data.monthly} />
-            </div>
-
-            {/* Organization ranking */}
-            <div className="bg-background border border-border-subtle rounded-xl p-6 lg:p-8">
-              <h2 className="text-lg font-bold text-text-primary mb-1">Ranking de Organizaciones</h2>
-              <p className="text-sm text-text-secondary mb-6">Ingresos generados para la plataforma por cada organización.</p>
-
-              {data.organizationRanking.length === 0 ? (
-                <div className="flex items-center justify-center h-32 border-2 border-dashed border-border-subtle rounded-xl bg-surface-elevated/30 text-text-muted text-sm font-medium">
-                  Sin organizaciones registradas
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="bg-surface-elevated/50 text-[11px] font-bold uppercase tracking-wider text-text-muted">
-                      <tr>
-                        <th className="px-5 py-3 whitespace-nowrap rounded-l-lg">#</th>
-                        <th className="px-5 py-3 whitespace-nowrap">Organización</th>
-                        <th className="px-5 py-3 whitespace-nowrap">Plan</th>
-                        <th className="px-5 py-3 whitespace-nowrap text-center">% Fee</th>
-                        <th className="px-5 py-3 whitespace-nowrap text-center">Eventos</th>
-                        <th className="px-5 py-3 whitespace-nowrap text-right">Volumen (ARS)</th>
-                        <th className="px-5 py-3 whitespace-nowrap text-right rounded-r-lg">Comisiones (ARS)</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border-subtle">
-                      {data.organizationRanking.map((org, i) => (
-                        <tr key={org.orgId} className="hover:bg-surface-elevated transition-colors group">
-                          <td className="px-5 py-4 font-bold text-text-muted">{i + 1}</td>
-                          <td className="px-5 py-4 font-bold text-text-primary">{org.orgName}</td>
-                          <td className="px-5 py-4">
-                            <span className="px-2 py-0.5 bg-surface-elevated border border-border rounded-md text-[11px] font-bold text-text-secondary">{org.planName}</span>
-                          </td>
-                          <td className="px-5 py-4 text-center font-semibold text-text-secondary">{org.feePercent}%</td>
-                          <td className="px-5 py-4 text-center font-semibold text-text-secondary">{org.eventCount}</td>
-                          <td className="px-5 py-4 text-right font-bold text-text-secondary">{formatMoney(org.totalVolume)}</td>
-                          <td className="px-5 py-4 text-right font-black text-brand-primary">{formatMoney(org.platformRevenue)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          </>
-        )}
-      </main>
-    </div>
-  );
+  return <div className="flex h-screen overflow-hidden bg-background page-transition-enter"><Sidebar /><main className="custom-scrollbar min-w-0 flex-1 overflow-y-auto p-4 md:p-6 xl:p-7">
+    <header className="mb-5 flex flex-col justify-between gap-4 lg:flex-row lg:items-end"><div><p className="mb-1 text-[11px] font-black uppercase tracking-[0.18em] text-brand-primary">Superadmin</p><h1 className="text-3xl font-black tracking-tight text-text-primary">Reportes</h1><p className="mt-1 text-sm text-text-secondary">Ingresos, comisiones y salud comercial de toda la plataforma.</p></div><div className="flex flex-wrap gap-2"><label className="relative"><CalendarDays className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" size={17} /><select value={period} onChange={(event) => setPeriod(event.target.value)} className="h-10 min-w-44 appearance-none rounded-lg border border-border bg-surface pl-10 pr-8 text-xs font-semibold text-text-primary outline-none transition focus:border-brand-primary"><option value="3">Últimos 3 meses</option><option value="6">Últimos 6 meses</option><option value="12">Últimos 12 meses</option><option value="24">Últimos 24 meses</option></select></label><button type="button" onClick={exportReport} disabled={loading} className="inline-flex h-10 items-center gap-2 rounded-lg border border-brand-primary bg-brand-primary/10 px-4 text-xs font-bold text-brand-primary transition hover:bg-brand-primary hover:text-black disabled:opacity-50"><Download size={17} /> Exportar reporte</button></div></header>
+    <PageErrorBanner message={error} onRetry={loadData} />
+    {loading ? <div className="grid min-h-[65vh] place-items-center"><div className="text-center"><Loader className="mx-auto mb-4 h-14 w-14" /><p className="text-sm font-bold text-text-primary">Actualizando reporte…</p><p className="mt-1 text-xs text-text-muted">Consolidando métricas financieras y operativas.</p></div></div> : data && <div className="space-y-4">
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><MetricCard icon={CircleDollarSign} label="MRR" metric={data.metrics.mrr} /><MetricCard icon={WalletCards} label="Comisiones cobradas" metric={data.metrics.commissionsCollected} color="cyan" /><MetricCard icon={Clock3} label="Comisiones por cobrar" metric={data.metrics.commissionsReceivable} color="violet" /><MetricCard icon={BarChart3} label="Volumen procesado" metric={data.metrics.processedVolume} color="amber" /></section>
+      <section className="grid gap-4 xl:grid-cols-[minmax(0,2.15fr)_minmax(320px,.85fr)]"><RevenueChart data={data.monthly || []} /><aside className="overflow-hidden rounded-xl border border-border bg-surface/70"><div className="flex items-center justify-between border-b border-border-subtle px-4 py-3.5"><h2 className="flex items-center gap-2 text-base font-bold text-text-primary"><AlertTriangle size={19} className="text-amber-400" />Atención financiera</h2><button type="button" onClick={() => reviewBilling('pending')} className="text-[11px] font-bold text-brand-primary hover:underline">Ver todas</button></div><div className="divide-y divide-border-subtle px-4">
+        {[{ label: 'Cobros vencidos', detail: 'Requieren seguimiento', value: data.alerts.overdueInvoices, status: 'overdue', tone: 'text-red-400' }, { label: 'Renovaciones próximas', detail: 'Dentro de los próximos 30 días', value: data.alerts.upcomingRenewals, status: 'pending', tone: 'text-amber-400' }, { label: 'Conciliaciones pendientes', detail: 'Requieren revisión manual', value: data.alerts.pendingReconciliations, status: 'pending', tone: 'text-amber-400' }, { label: 'Fallos de cobro', detail: `Durante los últimos ${period} meses`, value: data.alerts.failedPayments, status: 'failed', tone: 'text-red-400' }].map((alert) => <button key={alert.label} type="button" onClick={() => reviewBilling(alert.status)} className="flex w-full items-center gap-3 py-3 text-left hover:bg-white/[.02]"><span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/[.04] text-sm font-black ${alert.value ? alert.tone : 'text-emerald-400'}`}>{alert.value}</span><span className="min-w-0 flex-1"><strong className="block text-xs text-text-primary">{alert.label}</strong><small className="text-[10px] text-text-muted">{alert.value ? alert.detail : 'Todo en orden'}</small></span><ChevronRight size={15} className="text-text-muted" /></button>)}
+      </div><div className="grid grid-cols-2 gap-2 border-t border-border-subtle p-3"><button type="button" onClick={() => reviewBilling('overdue')} className="rounded-lg bg-brand-primary px-3 py-2 text-xs font-black text-black hover:brightness-110">Revisar cobros</button><button type="button" onClick={() => reviewBilling('pending')} className="rounded-lg border border-border px-3 py-2 text-xs font-bold text-text-primary hover:border-brand-primary">Ver conciliaciones</button></div></aside></section>
+      <section className="grid gap-4 xl:grid-cols-[1.05fr_1fr]"><article className="rounded-xl border border-border bg-surface/70 p-4"><div className="mb-4 flex items-center justify-between"><div><h2 className="flex items-center gap-2 text-base font-bold text-text-primary"><CircleDollarSign size={20} className="text-brand-primary" />Distribución por plan</h2><p className="mt-1 text-[10px] text-text-muted">Organizaciones y MRR mensual · USD</p></div><div className="grid grid-cols-2 gap-5 text-right text-[10px] uppercase tracking-wide text-text-muted"><span>Organizaciones</span><span>MRR</span></div></div><div className="space-y-3">{(data.planDistribution || []).map((plan) => <div key={plan.planName} className="grid grid-cols-[92px_1fr_60px_75px] items-center gap-3 text-xs"><strong className="truncate text-text-primary">{plan.planName}</strong><div className="h-2 overflow-hidden rounded-full bg-white/[.06]"><div className="h-full rounded-full bg-brand-primary" style={{ width: `${Math.max(5, (plan.organizations / maxPlanOrganizations) * 100)}%` }} /></div><span className="text-right font-bold text-text-secondary">{integer(plan.organizations)}</span><span className="text-right font-bold text-text-primary">{money(plan.mrr, 'USD')}</span></div>)}{!data.planDistribution?.length && <p className="py-8 text-center text-xs text-text-muted">Sin planes activos para mostrar.</p>}</div></article>
+        <article className="rounded-xl border border-border bg-surface/70 p-4"><div className="mb-5"><h2 className="flex items-center gap-2 text-base font-bold text-text-primary"><TrendingUp size={20} className="text-brand-primary" />Actividad de la plataforma</h2><p className="mt-1 text-[10px] text-text-muted">Estado operativo global · fuente transaccional</p></div><div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[[Building2, 'Organizaciones activas', data.platform.activeOrganizations], [CalendarDays, 'Eventos activos', data.platform.activeEvents], [Ticket, 'Entradas vendidas', data.platform.ticketsSold], [TrendingUp, 'Tasa de pago', `${data.platform.paymentRate.toFixed(1)}%`]].map(([Icon, label, value]) => <div key={label} className="border-l border-border-subtle pl-3 first:border-l-0 first:pl-0"><p className="flex items-center gap-1.5 text-[10px] text-text-muted"><Icon size={14} />{label}</p><strong className="mt-2 block text-xl text-text-primary">{typeof value === 'number' ? integer(value) : value}</strong><small className="mt-1 block text-[9px] text-text-muted">Período seleccionado</small></div>)}</div></article>
+      </section>
+      <section ref={tableRef} className="scroll-mt-5 overflow-hidden rounded-xl border border-border bg-surface/70"><div className="flex flex-col gap-3 border-b border-border-subtle p-4 lg:flex-row lg:items-center lg:justify-between"><div><h2 className="flex items-center gap-2 text-base font-bold text-text-primary"><Building2 size={19} className="text-brand-primary" />Rendimiento por organización</h2><p className="mt-1 text-[10px] text-text-muted">Volumen y comisión en ARS · última actividad registrada</p></div><div className="grid gap-2 sm:grid-cols-3"><label className="relative sm:min-w-56"><Search className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" size={15} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar organización…" className="h-9 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-xs text-text-primary outline-none focus:border-brand-primary" /></label><select value={organizationId} onChange={(event) => setOrganizationId(event.target.value)} className="h-9 rounded-lg border border-border bg-background px-3 text-xs text-text-primary outline-none focus:border-brand-primary"><option value="">Todas las organizaciones</option>{organizations.map((org) => <option key={org.id} value={org.id}>{org.name}</option>)}</select><select value={billingStatus} onChange={(event) => setBillingStatus(event.target.value)} className="h-9 rounded-lg border border-border bg-background px-3 text-xs text-text-primary outline-none focus:border-brand-primary"><option value="">Todos los estados</option><option value="current">Al día</option><option value="pending">Por cobrar</option><option value="overdue">Vencido</option><option value="failed">Con fallos</option></select></div></div><div className="overflow-x-auto"><table className="w-full min-w-[980px] text-left text-xs"><thead className="border-b border-border-subtle bg-background/35 text-[10px] uppercase tracking-wide text-text-muted"><tr><th className="px-4 py-3">Organización</th><th className="px-4 py-3">Plan</th><th className="px-4 py-3 text-center">Eventos</th><th className="px-4 py-3 text-right">Volumen procesado</th><th className="px-4 py-3 text-right">Comisión</th><th className="px-4 py-3">Estado de cobro</th><th className="px-4 py-3">Última actividad</th></tr></thead><tbody className="divide-y divide-border-subtle">{data.organizations.map((org) => { const state = billingLabels[org.billingStatus] || billingLabels.pending; return <tr key={org.orgId} className="hover:bg-white/[.025]"><td className="px-4 py-3 font-bold text-text-primary">{org.orgName}</td><td className="px-4 py-3"><span className="rounded-full border border-border bg-white/[.04] px-2 py-1 font-semibold text-text-secondary">{org.planName}</span></td><td className="px-4 py-3 text-center text-text-secondary">{integer(org.eventCount)}</td><td className="px-4 py-3 text-right font-semibold text-text-primary">{money(org.totalVolume)}</td><td className="px-4 py-3 text-right font-semibold text-text-primary">{money(org.platformRevenue)}</td><td className={`px-4 py-3 font-semibold ${state[1]}`}><span className={`mr-2 inline-block h-2 w-2 rounded-full ${state[2]}`} />{state[0]}</td><td className="px-4 py-3 text-text-secondary">{dateLabel(org.lastActivity)}</td></tr>; })}</tbody></table></div>{!data.organizations.length && <div className="grid min-h-36 place-items-center text-center"><div><Building2 className="mx-auto mb-2 text-text-muted" size={27} /><p className="text-sm font-semibold text-text-primary">No hay organizaciones con estos filtros</p><button type="button" onClick={() => { setSearch(''); setOrganizationId(''); setBillingStatus(''); }} className="mt-2 text-xs font-bold text-brand-primary hover:underline">Limpiar filtros</button></div></div>}<footer className="flex items-center justify-between border-t border-border-subtle px-4 py-2.5 text-[10px] text-text-muted"><span>{integer(data.organizations.length)} organizaciones</span><button type="button" onClick={loadData} className="flex items-center gap-1.5 font-semibold hover:text-text-primary"><RefreshCw size={12} />Actualizar</button></footer></section>
+    </div>}
+  </main></div>;
 }

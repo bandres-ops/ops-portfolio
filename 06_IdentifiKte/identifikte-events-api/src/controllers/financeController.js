@@ -300,131 +300,194 @@ const getSuperadminFinanceDashboard = async (req, res, next) => {
 // GET /api/superadmin/platform-dashboard
 const getSuperadminPlatformDashboard = async (req, res, next) => {
   try {
-    // 1. MRR from active subscriptions
-    const mrrResult = await db.query(`
-      SELECT COALESCE(SUM(p.price), 0) AS mrr
-      FROM subscriptions s
-      INNER JOIN plans p ON s.plan_id = p.id
-      WHERE s.status = 'active'
-    `);
+    const periodMonths = Number(req.query.period || 12);
+    const periodEnd = new Date();
+    const periodStart = new Date(Date.UTC(periodEnd.getUTCFullYear(), periodEnd.getUTCMonth() - (periodMonths - 1), 1));
+    const previousStart = new Date(periodStart);
+    previousStart.setUTCMonth(previousStart.getUTCMonth() - periodMonths);
 
-    // 2. Commission revenue (marketplace fee) across ALL organizations
-    const commissionResult = await db.query(`
-      SELECT
-        COALESCE(SUM(${identifiKteRevenue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS commissions_collected,
-        COALESCE(SUM(${identifiKteRevenue('r')}) FILTER (WHERE r.payment_status = 'pending'), 0) AS commissions_pending,
-        COALESCE(SUM(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS total_volume_paid,
-        COALESCE(SUM(${buyerTotal('r')}) FILTER (WHERE r.payment_status = 'pending'), 0) AS total_volume_pending,
-        COUNT(*) FILTER (WHERE ${soldTicket('r')}) AS total_tickets_sold,
-        COUNT(*) FILTER (WHERE r.payment_status = 'pending' AND ${buyerTotal('r')} > 0) AS total_tickets_pending
-      FROM registrations r
-      INNER JOIN events e ON e.id = r.event_id
-      LEFT JOIN organizations o ON e.organization_id = o.id
-      LEFT JOIN plans p ON o.active_plan_id = p.id
-    `);
+    const params = [periodStart, periodEnd, previousStart];
+    const organizationConditions = [
+      "o.deleted_at IS NULL",
+      "o.name <> 'Default Organization'",
+      '$1::timestamp IS NOT NULL',
+      '$2::timestamp IS NOT NULL',
+      '$3::timestamp IS NOT NULL',
+    ];
+    if (req.query.organizationId) {
+      params.push(req.query.organizationId);
+      organizationConditions.push(`o.id = $${params.length}`);
+    }
+    if (req.query.search) {
+      params.push(`%${req.query.search}%`);
+      organizationConditions.push(`o.name ILIKE $${params.length}`);
+    }
+    const organizationWhere = organizationConditions.join(' AND ');
 
-    // 2.5 Projected Commission from all active events
-    const projectedCommissionResult = await db.query(`
-      SELECT
-        COALESCE(SUM(
-          COALESCE((e.settings->>'capacity')::numeric, 0) * 
-          COALESCE((e.settings->>'price')::numeric, 0) * 
-          COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 8) / 100
-        ), 0) AS projected_commission
-      FROM events e
-      LEFT JOIN organizations o ON e.organization_id = o.id
-      LEFT JOIN plans p ON o.active_plan_id = p.id
-      WHERE e.status = 'active'
-    `);
-
-    // 3. Platform counts
-    const countsResult = await db.query(`
-      SELECT
-        (SELECT COUNT(*) FROM organizations WHERE deleted_at IS NULL AND name != 'Default Organization') AS total_organizations,
-        (SELECT COUNT(*) FROM events WHERE status = 'active') AS total_active_events,
-        (SELECT COUNT(*) FROM events) AS total_events
-    `);
-
-    // 4. Monthly commissions (last 12 months)
-    const monthlyResult = await db.query(`
-      WITH months AS (
-        SELECT generate_series(
-          date_trunc('month', NOW()) - INTERVAL '11 months',
-          date_trunc('month', NOW()),
-          INTERVAL '1 month'
-        ) AS month_start
-      ),
-      monthly_data AS (
+    const [mrrResult, financeResult, countsResult, monthlyResult, planResult, alertsResult, organizationsResult] = await Promise.all([
+      db.query(`
         SELECT
-          date_trunc('month', COALESCE(r.paid_at, r.created_at)) AS month_start,
-          COALESCE(SUM(${identifiKteRevenue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS commissions,
-          COALESCE(SUM(${identifiKteRevenue('r')}) FILTER (WHERE r.payment_status = 'pending'), 0) AS commissions_pending,
-          COALESCE(SUM(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS volume
+          COALESCE(SUM(p.price) FILTER (WHERE s.status = 'active'), 0) AS current_mrr
+        FROM organizations o
+        LEFT JOIN subscriptions s ON s.organization_id = o.id
+        LEFT JOIN plans p ON p.id = s.plan_id
+        WHERE ${organizationWhere}
+      `, params),
+      db.query(`
+        SELECT
+          COALESCE(SUM(${identifiKteRevenue('r')}) FILTER (
+            WHERE ${paidRegistration('r')} AND COALESCE(r.paid_at, r.created_at) >= $1 AND COALESCE(r.paid_at, r.created_at) < $2
+          ), 0) AS commissions_collected,
+          COALESCE(SUM(${identifiKteRevenue('r')}) FILTER (
+            WHERE ${paidRegistration('r')} AND COALESCE(r.paid_at, r.created_at) >= $3 AND COALESCE(r.paid_at, r.created_at) < $1
+          ), 0) AS previous_commissions_collected,
+          COALESCE(SUM(${identifiKteRevenue('r')}) FILTER (
+            WHERE r.payment_status = 'pending' AND r.created_at >= $1 AND r.created_at < $2
+          ), 0) AS commissions_pending,
+          COALESCE(SUM(${buyerTotal('r')}) FILTER (
+            WHERE ${paidRegistration('r')} AND COALESCE(r.paid_at, r.created_at) >= $1 AND COALESCE(r.paid_at, r.created_at) < $2
+          ), 0) AS total_volume_paid,
+          COALESCE(SUM(${buyerTotal('r')}) FILTER (
+            WHERE ${paidRegistration('r')} AND COALESCE(r.paid_at, r.created_at) >= $3 AND COALESCE(r.paid_at, r.created_at) < $1
+          ), 0) AS previous_volume_paid,
+          COUNT(*) FILTER (
+            WHERE ${soldTicket('r')} AND COALESCE(r.paid_at, r.created_at) >= $1 AND COALESCE(r.paid_at, r.created_at) < $2
+          ) AS tickets_sold,
+          COUNT(*) FILTER (
+            WHERE r.payment_status = 'pending' AND ${buyerTotal('r')} > 0 AND r.created_at >= $1 AND r.created_at < $2
+          ) AS tickets_pending
         FROM registrations r
         INNER JOIN events e ON e.id = r.event_id
-        LEFT JOIN organizations o ON e.organization_id = o.id
-        LEFT JOIN plans p ON o.active_plan_id = p.id
-        WHERE r.payment_status IN ('paid', 'pending')
-        GROUP BY 1
-      )
-      SELECT
-        m.month_start,
-        COALESCE(d.commissions, 0) AS commissions,
-        COALESCE(d.commissions_pending, 0) AS commissions_pending,
-        COALESCE(d.volume, 0) AS volume
-      FROM months m
-      LEFT JOIN monthly_data d ON d.month_start = m.month_start
-      ORDER BY m.month_start
-    `);
+        INNER JOIN organizations o ON o.id = e.organization_id
+        LEFT JOIN plans p ON p.id = o.active_plan_id
+        WHERE ${organizationWhere}
+      `, params),
+      db.query(`
+        SELECT
+          COUNT(DISTINCT o.id) FILTER (WHERE COALESCE(o.status, 'active') = 'active') AS active_organizations,
+          COUNT(DISTINCT e.id) FILTER (WHERE e.status = 'active') AS active_events,
+          COUNT(DISTINCT e.id) AS total_events
+        FROM organizations o
+        LEFT JOIN events e ON e.organization_id = o.id
+        WHERE ${organizationWhere}
+      `, params),
+      db.query(`
+        WITH months AS (
+          SELECT generate_series(date_trunc('month', $1::timestamp), date_trunc('month', $2::timestamp), interval '1 month') AS month_start
+        ), monthly_data AS (
+          SELECT
+            date_trunc('month', COALESCE(r.paid_at, r.created_at)) AS month_start,
+            COALESCE(SUM(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS volume,
+            COALESCE(SUM(${identifiKteRevenue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS commissions
+          FROM registrations r
+          INNER JOIN events e ON e.id = r.event_id
+          INNER JOIN organizations o ON o.id = e.organization_id
+          LEFT JOIN plans p ON p.id = o.active_plan_id
+          WHERE ${organizationWhere}
+            AND COALESCE(r.paid_at, r.created_at) >= $1
+            AND COALESCE(r.paid_at, r.created_at) < $2
+          GROUP BY 1
+        )
+        SELECT m.month_start, COALESCE(d.volume, 0) AS volume, COALESCE(d.commissions, 0) AS commissions
+        FROM months m
+        LEFT JOIN monthly_data d ON d.month_start = m.month_start
+        ORDER BY m.month_start
+      `, params),
+      db.query(`
+        SELECT COALESCE(p.name, 'Sin plan') AS plan_name,
+          COUNT(DISTINCT o.id) AS organizations,
+          COALESCE(SUM(COALESCE(p.price, 0)), 0) AS mrr
+        FROM organizations o
+        LEFT JOIN plans p ON p.id = o.active_plan_id
+        WHERE ${organizationWhere}
+        GROUP BY p.id, p.name
+        ORDER BY organizations DESC, plan_name
+      `, params),
+      db.query(`
+        SELECT
+          COUNT(DISTINCT i.id) FILTER (WHERE i.status <> 'paid' AND COALESCE(i.billing_period_end, i.created_at + interval '30 days') < NOW()) AS overdue_invoices,
+          COUNT(DISTINCT s.id) FILTER (WHERE s.status = 'active' AND s.current_period_end BETWEEN NOW() AND NOW() + interval '30 days') AS upcoming_renewals,
+          COUNT(DISTINCT pay.id) FILTER (WHERE pay.metadata->>'checkout_state' = 'reconciliation_required') AS pending_reconciliations,
+          COUNT(DISTINCT pay.id) FILTER (WHERE pay.status = 'failed' AND pay.created_at >= $1 AND pay.created_at < $2) AS failed_payments
+        FROM organizations o
+        LEFT JOIN subscriptions s ON s.organization_id = o.id
+        LEFT JOIN invoices i ON i.organization_id = o.id
+        LEFT JOIN payments pay ON pay.organization_id = o.id
+        WHERE ${organizationWhere}
+      `, params),
+      db.query(`
+        WITH performance AS (
+          SELECT
+            o.id AS org_id, o.name AS org_name, COALESCE(o.status, 'active') AS org_status,
+            COALESCE(p.name, 'Sin plan') AS plan_name,
+            COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 0) AS fee_percent,
+            COUNT(DISTINCT e.id) AS event_count,
+            COALESCE(SUM(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS total_volume,
+            COALESCE(SUM(${identifiKteRevenue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS platform_revenue,
+            GREATEST(o.updated_at, MAX(e.updated_at), MAX(r.updated_at)) AS last_activity,
+            CASE
+              WHEN EXISTS (SELECT 1 FROM invoices i WHERE i.organization_id = o.id AND i.status <> 'paid' AND COALESCE(i.billing_period_end, i.created_at + interval '30 days') < NOW()) THEN 'overdue'
+              WHEN EXISTS (SELECT 1 FROM payments pay WHERE pay.organization_id = o.id AND pay.status = 'failed' AND pay.created_at >= $1) THEN 'failed'
+              WHEN EXISTS (SELECT 1 FROM invoices i WHERE i.organization_id = o.id AND i.status <> 'paid') THEN 'pending'
+              ELSE 'current'
+            END AS billing_status
+          FROM organizations o
+          LEFT JOIN plans p ON p.id = o.active_plan_id
+          LEFT JOIN events e ON e.organization_id = o.id
+          LEFT JOIN registrations r ON r.event_id = e.id
+            AND COALESCE(r.paid_at, r.created_at) >= $1 AND COALESCE(r.paid_at, r.created_at) < $2
+          WHERE ${organizationWhere}
+          GROUP BY o.id, o.name, o.status, o.updated_at, p.name, p.limits
+        )
+        SELECT * FROM performance
+        ${req.query.billingStatus ? `WHERE billing_status = $${params.length + 1}` : ''}
+        ORDER BY total_volume DESC, org_name ASC
+      `, req.query.billingStatus ? [...params, req.query.billingStatus] : params),
+    ]);
 
-    // 5. Organization ranking by revenue generated for platform
-    const orgRankingResult = await db.query(`
-      SELECT
-        o.id AS org_id,
-        o.name AS org_name,
-        COALESCE(p.name, 'Sin plan') AS plan_name,
-        COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 8) AS fee_percent,
-        COUNT(DISTINCT e.id) AS event_count,
-        COALESCE(SUM(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS total_volume,
-        COALESCE(SUM(${identifiKteRevenue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS platform_revenue
-      FROM organizations o
-      LEFT JOIN plans p ON o.active_plan_id = p.id
-      LEFT JOIN events e ON e.organization_id = o.id
-      LEFT JOIN registrations r ON r.event_id = e.id
-      WHERE o.deleted_at IS NULL AND o.name != 'Default Organization'
-      GROUP BY o.id, o.name, p.name, p.limits
-      ORDER BY platform_revenue DESC
-    `);
-
-    const commission = commissionResult.rows[0] || {};
+    const mrr = mrrResult.rows[0] || {};
+    const finance = financeResult.rows[0] || {};
     const counts = countsResult.rows[0] || {};
+    const alerts = alertsResult.rows[0] || {};
+    const ticketsSold = parseInt(finance.tickets_sold, 10) || 0;
+    const ticketsPending = parseInt(finance.tickets_pending, 10) || 0;
 
     res.json({
       success: true,
       data: {
-        mrr: toNumber(mrrResult.rows[0]?.mrr),
-        commissions: {
-          collected: toNumber(commission.commissions_collected),
-          pending: toNumber(commission.commissions_pending),
-          projected: toNumber(projectedCommissionResult.rows[0]?.projected_commission),
-          totalVolumePaid: toNumber(commission.total_volume_paid),
-          totalVolumePending: toNumber(commission.total_volume_pending),
-          totalTicketsSold: parseInt(commission.total_tickets_sold, 10) || 0,
-          totalTicketsPending: parseInt(commission.total_tickets_pending, 10) || 0,
+        period: { months: periodMonths, start: periodStart, end: periodEnd, comparisonStart: previousStart },
+        metrics: {
+          mrr: { current: toNumber(mrr.current_mrr), currency: 'USD', source: 'Suscripciones activas · corte actual' },
+          commissionsCollected: { current: toNumber(finance.commissions_collected), previous: toNumber(finance.previous_commissions_collected), currency: 'ARS', source: 'Inscripciones cobradas' },
+          commissionsReceivable: { current: toNumber(finance.commissions_pending), currency: 'ARS', source: 'Inscripciones pendientes' },
+          processedVolume: { current: toNumber(finance.total_volume_paid), previous: toNumber(finance.previous_volume_paid), currency: 'ARS', source: 'Pagos confirmados' },
         },
-        counts: {
-          organizations: parseInt(counts.total_organizations, 10) || 0,
-          activeEvents: parseInt(counts.total_active_events, 10) || 0,
+        platform: {
+          activeOrganizations: parseInt(counts.active_organizations, 10) || 0,
+          activeEvents: parseInt(counts.active_events, 10) || 0,
           totalEvents: parseInt(counts.total_events, 10) || 0,
+          ticketsSold,
+          ticketsPending,
+          paymentRate: ticketsSold + ticketsPending > 0 ? (ticketsSold / (ticketsSold + ticketsPending)) * 100 : 0,
+        },
+        alerts: {
+          overdueInvoices: parseInt(alerts.overdue_invoices, 10) || 0,
+          upcomingRenewals: parseInt(alerts.upcoming_renewals, 10) || 0,
+          pendingReconciliations: parseInt(alerts.pending_reconciliations, 10) || 0,
+          failedPayments: parseInt(alerts.failed_payments, 10) || 0,
         },
         monthly: monthlyResult.rows.map(row => ({
           month: row.month_start,
           label: normalizeMonthLabel(row.month_start),
           commissions: toNumber(row.commissions),
-          commissionsPending: toNumber(row.commissions_pending),
           volume: toNumber(row.volume),
         })),
-        organizationRanking: orgRankingResult.rows.map(row => ({
+        planDistribution: planResult.rows.map(row => ({
+          planName: row.plan_name,
+          organizations: parseInt(row.organizations, 10) || 0,
+          mrr: toNumber(row.mrr),
+        })),
+        organizations: organizationsResult.rows.map(row => ({
           orgId: row.org_id,
           orgName: row.org_name,
           planName: row.plan_name,
@@ -432,6 +495,9 @@ const getSuperadminPlatformDashboard = async (req, res, next) => {
           eventCount: parseInt(row.event_count, 10) || 0,
           totalVolume: toNumber(row.total_volume),
           platformRevenue: toNumber(row.platform_revenue),
+          billingStatus: row.billing_status,
+          organizationStatus: row.org_status,
+          lastActivity: row.last_activity,
         })),
       },
     });

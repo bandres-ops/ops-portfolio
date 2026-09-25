@@ -287,6 +287,15 @@ const superadminAdminsQuerySchema = paginationQuerySchema(20, 100).extend({
   securityRisk: z.enum(['pending_invitation', 'no_2fa', 'inactive_30']).optional(),
 });
 
+const superadminPlatformDashboardQuerySchema = z
+  .object({
+    period: z.enum(['3', '6', '12', '24']).default('12'),
+    organizationId: uuidSchema.optional(),
+    billingStatus: z.enum(['current', 'pending', 'overdue', 'failed']).optional(),
+    search: optionalSearchQuerySchema,
+  })
+  .strict();
+
 const adminIdParamsSchema = z
   .object({
     id: uuidSchema,
@@ -603,6 +612,7 @@ module.exports = {
   attendeeUpdatePreferencesValidation: { body: attendeeUpdatePreferencesBodySchema },
   getAllEventsValidation: { query: eventListQuerySchema },
   getSuperadminAdminsValidation: { query: superadminAdminsQuerySchema },
+  getSuperadminPlatformDashboardValidation: { query: superadminPlatformDashboardQuerySchema },
   createAdminValidation: { body: createAdminBodySchema },
   getAdminAccountValidation: { params: adminIdParamsSchema },
   adminAccountActionValidation: { params: adminIdParamsSchema, body: adminAccountActionBodySchema },

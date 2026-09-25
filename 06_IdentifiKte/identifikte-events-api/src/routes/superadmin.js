@@ -34,6 +34,7 @@ const { validateRequest } = require('../middleware/validateRequest');
 const {
   getAllEventsValidation,
   getSuperadminAdminsValidation,
+  getSuperadminPlatformDashboardValidation,
   getAdminAccountValidation,
   adminAccountActionValidation,
   createEventValidation,
@@ -60,7 +61,7 @@ router.post('/emergency-controls/:controlId/revoke', onlySuperadmin, validateReq
 
 router.get('/stats', requireRole('superadmin', 'admin', 'owner'), getStats);
 router.get('/finance-dashboard', onlySuperadmin, getSuperadminFinanceDashboard);
-router.get('/platform-dashboard', onlySuperadmin, getSuperadminPlatformDashboard);
+router.get('/platform-dashboard', onlySuperadmin, validateRequest(getSuperadminPlatformDashboardValidation), getSuperadminPlatformDashboard);
 router.get('/owner-finance-dashboard', requireRole('superadmin', 'admin', 'owner'), getOwnerFinanceDashboard);
 router.get('/owner-finance-dashboard/export', requireRole('superadmin', 'admin', 'owner'), validateRequest(exportFinanceDashboardValidation), exportOwnerFinanceDashboard);
 router.get('/finance-export/status/:jobId', requireRole('superadmin', 'admin', 'owner'), getFinanceExportStatus);

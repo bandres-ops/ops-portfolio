@@ -57,8 +57,8 @@ const buildOrganizationFinanceWorkbook = async (report, {
   });
   sheet.properties.defaultRowHeight = 20;
   sheet.columns = [
-    { width: 22 }, { width: 19 }, { width: 20 }, { width: 20 },
-    { width: 20 }, { width: 19 }, { width: 20 }, { width: 25 },
+    { width: 32 }, { width: 30 }, { width: 30 }, { width: 30 },
+    { width: 30 }, { width: 30 }, { width: 30 }, { width: 35 },
   ];
 
   for (let row = 1; row <= 6; row += 1) {

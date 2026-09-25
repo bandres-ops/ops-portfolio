@@ -89,7 +89,7 @@ function HealthRow({ icon: Icon, label, detail, isOperational = true }) {
       <span className="font-semibold text-text-primary">{label}</span>
       <span className="text-sm text-text-secondary max-sm:col-span-3 max-sm:pb-3 max-sm:pl-[52px]">{detail}</span>
       <span className={`inline-flex items-center gap-2 whitespace-nowrap text-sm font-medium ${isOperational ? 'text-brand-primary' : 'text-warning'}`}>
-        <span className={`h-2.5 w-2.5 rounded-full ${isOperational ? 'bg-brand-primary shadow-[0_0_10px_rgba(0,232,135,0.5)]' : 'bg-warning'}`} />
+        <span className={`h-2.5 w-2.5 rounded-full ${isOperational ? 'animate-pulse bg-brand-primary shadow-[0_0_10px_rgba(0,232,135,0.5)] motion-reduce:animate-none' : 'bg-warning'}`} />
         {isOperational ? 'Operativa' : 'Con incidencias'}
       </span>
     </div>
@@ -103,6 +103,7 @@ export default function SaaSSuperAdminPage({ view = 'dashboard' }) {
   const [organizations, setOrganizations] = useState([]);
   const [plans, setPlans] = useState([]);
   const [platformHealth, setPlatformHealth] = useState(null);
+  const [isFailedNotificationsOpen, setIsFailedNotificationsOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   
@@ -136,13 +137,13 @@ export default function SaaSSuperAdminPage({ view = 'dashboard' }) {
         organizationsOnly ? Promise.resolve(null) : api.get('/api/superadmin/saas/billing/metrics'),
         api.get('/api/superadmin/organizations'),
         api.get('/api/superadmin/saas/plans'),
-        organizationsOnly ? Promise.resolve(null) : api.get('/health').catch(() => null),
+        organizationsOnly ? Promise.resolve(null) : api.get('/api/superadmin/platform-health'),
       ]);
 
       setMetrics(metricsRes?.data?.data || null);
       setOrganizations(orgsRes.data.data.organizations || orgsRes.data.data || []);
       setPlans(plansRes.data.data);
-      setPlatformHealth(healthRes?.data || null);
+      setPlatformHealth(healthRes?.data?.data || null);
     } catch (err) {
       console.error(err);
       setError(organizationsOnly
@@ -155,6 +156,9 @@ export default function SaaSSuperAdminPage({ view = 'dashboard' }) {
 
   useEffect(() => {
     void loadData();
+    if (organizationsOnly) return undefined;
+    const refreshId = window.setInterval(() => void loadData(), 30000);
+    return () => window.clearInterval(refreshId);
   }, []);
 
   const handleCreatePlan = async (e) => {
@@ -270,11 +274,11 @@ export default function SaaSSuperAdminPage({ view = 'dashboard' }) {
   }, [organizations, sortedPlans]);
 
   const incidentCount = Number(metrics?.open_incidents ?? metrics?.openIncidents ?? 0);
-  const failedNotifications = Number(metrics?.failed_notifications ?? metrics?.failedNotifications ?? 0);
+  const failedNotifications = Number(platformHealth?.services?.email?.failedLast24h ?? metrics?.failed_notifications ?? metrics?.failedNotifications ?? 0);
   const overduePayments = Number(metrics?.overdue_payments ?? metrics?.overduePayments ?? 0);
-  const platformIsOperational = platformHealth?.status === 'ok';
+  const platformIsOperational = platformHealth?.status === 'operational';
   const recentOrganizationActivity = organizations.filter((organization) => {
-    const activityDate = new Date(organization.updated_at || organization.created_at);
+    const activityDate = new Date(organization.last_activity_at || organization.updated_at || organization.created_at);
     return Number.isFinite(activityDate.getTime()) && Date.now() - activityDate.getTime() <= 24 * 60 * 60 * 1000;
   }).length;
   const activeOrganizations = organizations.filter((organization) => !['suspended', 'canceled'].includes(organization.status)).length;
@@ -358,7 +362,7 @@ export default function SaaSSuperAdminPage({ view = 'dashboard' }) {
                   title="Notificaciones fallidas"
                   detail={`${failedNotifications} correos con error en las últimas 24 horas`}
                   tone="red"
-                  onClick={() => navigate('/superadmin/audit')}
+                  onClick={() => setIsFailedNotificationsOpen(true)}
                 />
                 <AttentionRow
                   icon={Activity}
@@ -373,14 +377,14 @@ export default function SaaSSuperAdminPage({ view = 'dashboard' }) {
                 <div className="flex items-center justify-between border-b border-border-subtle pb-3">
                   <h2 id="health-title" className="text-xl font-bold text-text-primary">Salud de la plataforma</h2>
                   <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium ${platformIsOperational ? 'bg-brand-primary/10 text-brand-primary' : 'bg-warning/10 text-warning'}`}>
-                    <span className={`h-2.5 w-2.5 rounded-full ${platformIsOperational ? 'bg-brand-primary shadow-[0_0_10px_rgba(0,232,135,0.5)]' : 'bg-warning'}`} />
+                    <span className={`h-2.5 w-2.5 rounded-full ${platformIsOperational ? 'animate-pulse bg-brand-primary shadow-[0_0_10px_rgba(0,232,135,0.5)] motion-reduce:animate-none' : 'bg-warning'}`} />
                     {platformIsOperational ? 'Operativa' : 'Con incidencias'}
                   </span>
                 </div>
-                <HealthRow icon={Server} label="Plataforma" detail={platformIsOperational ? 'Todos los servicios operativos' : 'Hay servicios que requieren revisión'} isOperational={platformIsOperational} />
-                <HealthRow icon={Code2} label="API" detail={platformIsOperational ? 'Tiempo de respuesta normal' : 'Disponibilidad degradada'} isOperational={platformIsOperational} />
-                <HealthRow icon={Mail} label="Correos" detail="Envío de notificaciones funcionando" isOperational={platformIsOperational} />
-                <HealthRow icon={CreditCard} label="Pagos" detail="Procesamiento de pagos operativo" isOperational={platformIsOperational} />
+                <HealthRow icon={Server} label="Plataforma" detail={platformHealth?.services?.platform?.detail || 'Verificando servicios centrales…'} isOperational={platformHealth?.services?.platform?.operational} />
+                <HealthRow icon={Code2} label="API" detail={platformHealth?.services?.api?.detail || 'Verificando respuesta…'} isOperational={platformHealth?.services?.api?.operational} />
+                <HealthRow icon={Mail} label="Correos" detail={platformHealth?.services?.email?.detail || 'Verificando entregas…'} isOperational={platformHealth?.services?.email?.operational} />
+                <HealthRow icon={CreditCard} label="Pagos" detail={platformHealth?.services?.payments?.detail || 'Verificando cobros…'} isOperational={platformHealth?.services?.payments?.operational} />
               </section>
             </div>}
 
@@ -602,6 +606,24 @@ export default function SaaSSuperAdminPage({ view = 'dashboard' }) {
           </div>
         )}
       </main>
+
+      <Dialog
+        isOpen={isFailedNotificationsOpen}
+        onClose={() => setIsFailedNotificationsOpen(false)}
+        title="Notificaciones fallidas"
+        description="Correos que el proveedor no pudo entregar durante las últimas 24 horas. La lista se actualiza automáticamente."
+        size="wide"
+      >
+        <div className="space-y-3">
+          {(platformHealth?.failedNotifications || []).map((notification) => (
+            <article key={notification.id} className="rounded-xl border border-danger/20 bg-danger/[.04] p-4">
+              <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-bold text-text-primary">{notification.subject || 'Correo sin asunto'}</p><p className="mt-1 text-xs text-text-secondary">{notification.organization_name || 'Organización no disponible'} · {notification.to_email}</p></div><span className="shrink-0 text-[11px] text-text-muted">{new Date(notification.created_at).toLocaleString('es-AR')}</span></div>
+              <p className="mt-3 rounded-lg bg-background/60 px-3 py-2 text-xs text-text-secondary">{notification.error_message || 'El proveedor no informó el motivo.'}</p>
+            </article>
+          ))}
+          {!(platformHealth?.failedNotifications || []).length && <div className="rounded-xl border border-brand-primary/20 bg-brand-primary/[.05] px-4 py-10 text-center"><Mail className="mx-auto text-brand-primary" size={28} /><p className="mt-3 text-sm font-bold text-text-primary">No hay entregas fallidas</p><p className="mt-1 text-xs text-text-secondary">No se registraron errores de correo durante las últimas 24 horas.</p></div>}
+        </div>
+      </Dialog>
 
       {/* Plan Creation Dialog */}
       <Dialog isOpen={isCreatePlanOpen} onClose={() => setIsCreatePlanOpen(false)} title="Crear Nuevo Plan">

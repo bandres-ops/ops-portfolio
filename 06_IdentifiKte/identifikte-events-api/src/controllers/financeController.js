@@ -344,6 +344,9 @@ const getSuperadminPlatformDashboard = async (req, res, next) => {
           COALESCE(SUM(${identifiKteRevenue('r')}) FILTER (
             WHERE r.payment_status = 'pending' AND r.created_at >= $1 AND r.created_at < $2
           ), 0) AS commissions_pending,
+          COALESCE(SUM(${identifiKteRevenue('r')}) FILTER (
+            WHERE r.payment_status = 'pending' AND r.created_at >= $3 AND r.created_at < $1
+          ), 0) AS previous_commissions_pending,
           COALESCE(SUM(${buyerTotal('r')}) FILTER (
             WHERE ${paidRegistration('r')} AND COALESCE(r.paid_at, r.created_at) >= $1 AND COALESCE(r.paid_at, r.created_at) < $2
           ), 0) AS total_volume_paid,
@@ -394,14 +397,14 @@ const getSuperadminPlatformDashboard = async (req, res, next) => {
         ORDER BY m.month_start
       `, params),
       db.query(`
-        SELECT COALESCE(p.name, 'Sin plan') AS plan_name,
+        SELECT p.name AS plan_name,
           COUNT(DISTINCT o.id) AS organizations,
-          COALESCE(SUM(COALESCE(p.price, 0)), 0) AS mrr
-        FROM organizations o
-        LEFT JOIN plans p ON p.id = o.active_plan_id
-        WHERE ${organizationWhere}
+          COALESCE(SUM(p.price), 0) AS mrr
+        FROM plans p
+        LEFT JOIN organizations o ON o.active_plan_id = p.id
+          AND ${organizationWhere}
         GROUP BY p.id, p.name
-        ORDER BY organizations DESC, plan_name
+        ORDER BY CASE p.name WHEN 'Standard' THEN 1 WHEN 'Starter' THEN 1 WHEN 'Pro' THEN 2 WHEN 'Enterprise' THEN 3 ELSE 4 END, p.name
       `, params),
       db.query(`
         SELECT
@@ -424,7 +427,14 @@ const getSuperadminPlatformDashboard = async (req, res, next) => {
             COUNT(DISTINCT e.id) AS event_count,
             COALESCE(SUM(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS total_volume,
             COALESCE(SUM(${identifiKteRevenue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS platform_revenue,
-            GREATEST(o.updated_at, MAX(e.updated_at), MAX(r.updated_at)) AS last_activity,
+            GREATEST(
+              o.updated_at,
+              COALESCE(MAX(e.updated_at), o.updated_at),
+              COALESCE(MAX(r.updated_at), o.updated_at),
+              COALESCE((SELECT MAX(a.timestamp) FROM audit_logs a WHERE a.organization_id = o.id), o.updated_at),
+              COALESCE((SELECT MAX(el.created_at) FROM email_logs el WHERE el.organization_id = o.id), o.updated_at),
+              COALESCE((SELECT MAX(pay.created_at) FROM payments pay WHERE pay.organization_id = o.id), o.updated_at)
+            ) AS last_activity,
             CASE
               WHEN EXISTS (SELECT 1 FROM invoices i WHERE i.organization_id = o.id AND i.status <> 'paid' AND COALESCE(i.billing_period_end, i.created_at + interval '30 days') < NOW()) THEN 'overdue'
               WHEN EXISTS (SELECT 1 FROM payments pay WHERE pay.organization_id = o.id AND pay.status = 'failed' AND pay.created_at >= $1) THEN 'failed'
@@ -538,7 +548,7 @@ const getSuperadminPlatformDashboard = async (req, res, next) => {
         metrics: {
           mrr: { current: toNumber(mrr.current_mrr), currency: 'USD', source: 'Suscripciones activas · corte actual' },
           commissionsCollected: { current: toNumber(finance.commissions_collected), previous: toNumber(finance.previous_commissions_collected), currency: 'ARS', source: 'Inscripciones cobradas' },
-          commissionsReceivable: { current: toNumber(finance.commissions_pending), currency: 'ARS', source: 'Inscripciones pendientes' },
+          commissionsReceivable: { current: toNumber(finance.commissions_pending), previous: toNumber(finance.previous_commissions_pending), currency: 'ARS', source: 'Inscripciones pendientes' },
           processedVolume: { current: toNumber(finance.total_volume_paid), previous: toNumber(finance.previous_volume_paid), currency: 'ARS', source: 'Pagos confirmados' },
         },
         platform: {

@@ -22,6 +22,7 @@ const {
   updateAdmin,
   toggleAdminStatus,
   getOrganizations,
+  getPlatformHealth,
   createOrganization,
   updateOrganization,
   toggleOrganizationStatus,
@@ -75,6 +76,7 @@ router.delete('/admins/:id', onlySuperadmin, validateRequest(toggleAdminStatusVa
 
 // Organization endpoints
 router.get('/organizations', onlySuperadmin, getOrganizations);
+router.get('/platform-health', onlySuperadmin, getPlatformHealth);
 router.post('/organizations', onlySuperadmin, validateRequest(createOrganizationValidation), auditAction({ action: 'create_organization', entity: 'organization' }), createOrganization);
 router.patch('/organizations/:id', onlySuperadmin, auditAction({ action: 'edit_organization', entity: 'organization', getEntityId: (req) => req.params.id }), updateOrganization);
 router.patch('/organizations/:id/status', onlySuperadmin, auditAction({ action: 'toggle_organization_status', entity: 'organization', getEntityId: (req) => req.params.id }), toggleOrganizationStatus);

@@ -18,7 +18,8 @@ import {
   Calendar,
   Building2,
   Store,
-  ChevronLeft,
+  PanelLeftClose,
+  PanelLeftOpen,
   BookOpen,
   Rocket,
   Shield,
@@ -221,7 +222,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
       {/* Mobile Toggle */}
       <button
         onClick={() => setIsMobileOpen(true)}
-        className="md:hidden fixed right-3 top-[calc(env(safe-area-inset-top)+12px)] z-[60] min-h-11 min-w-11 bg-surface border border-border text-text-primary rounded-lg shadow-lg"
+        className="md:hidden fixed left-3 top-[calc(env(safe-area-inset-top)+12px)] z-[60] grid min-h-11 min-w-11 place-items-center rounded-xl border border-border bg-surface text-text-primary shadow-xl"
         aria-label="Abrir menú"
       >
         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
@@ -237,7 +238,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
         />
       )}
 
-      <aside className={`fixed inset-y-0 right-0 z-[70] flex h-[100dvh] flex-col self-start bg-sidebar shadow-2xl transition-[transform,width] duration-200 md:sticky md:left-0 md:right-auto md:top-0 md:translate-x-0 md:shadow-none ${isMobileOpen ? 'translate-x-0' : 'translate-x-full'} ${isCollapsed ? 'w-[72px]' : 'w-60'} ${className}`}>
+      <aside className={`fixed inset-y-0 left-0 z-[70] flex h-[100dvh] flex-col self-start border-r border-white/[0.09] bg-[radial-gradient(ellipse_at_12%_2%,rgba(24,119,96,0.24),transparent_34%),linear-gradient(180deg,#10191a_0%,#0b1113_54%,#090d0f_100%)] shadow-2xl transition-[transform,width] duration-200 md:sticky md:top-0 md:translate-x-0 md:shadow-none ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'} ${isCollapsed ? 'w-[76px]' : 'w-[264px]'} ${className}`}>
         
         {/* Mobile Close */}
         <button
@@ -249,44 +250,60 @@ export const Sidebar = ({ eventId, className = '' }) => {
         </button>
 
         {/* ── Brand ── */}
-        <div className={`flex items-center p-5 pb-4 ${isCollapsed ? 'justify-center px-3' : 'gap-3'}`}>
+        <div className={`flex items-center px-5 pb-4 pt-6 ${isCollapsed ? 'justify-center px-3' : 'gap-2'}`}>
           <img 
             src={isCollapsed ? "/identifikte-isotipo.svg" : "/identifikte-logo-blanco.svg"} 
             alt="IdentifiKTe" 
-            className={isCollapsed ? "w-10 h-10 shrink-0 drop-shadow-md" : "h-6 w-auto shrink-0 drop-shadow-md"} 
+            className={isCollapsed ? "h-10 w-10 shrink-0 drop-shadow-md" : "h-7 w-auto shrink-0 drop-shadow-md"}
           />
+          {!isCollapsed && (
+            <button
+              type="button"
+              onClick={() => setIsCollapsed(true)}
+              className="ml-auto grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-white/[0.08] bg-white/[0.025] text-text-muted transition hover:border-brand-primary/35 hover:bg-brand-primary/10 hover:text-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/60"
+              title="Contraer menú"
+              aria-label="Contraer menú"
+            >
+              <PanelLeftClose size={18} aria-hidden="true" />
+            </button>
+          )}
         </div>
 
         {/* ── Workspace / User ── */}
-        <div className={`mx-3 mb-3 p-3 rounded-lg bg-white/[0.03] ${isCollapsed ? 'flex justify-center' : 'flex items-center gap-3'}`}>
+        <div className={`mx-4 mb-5 rounded-xl border border-white/[0.1] bg-black/10 p-3 transition ${isCollapsed ? 'flex justify-center' : 'flex items-center gap-3'}`}>
           {branding?.logo_url && !imgError ? (
-            <img src={branding.logo_url} alt="Org" className="w-8 h-8 rounded-lg object-cover border border-white/10 shrink-0" onError={() => setImgError(true)} />
+            <img src={branding.logo_url} alt="Org" className="h-10 w-10 shrink-0 rounded-xl border border-white/10 object-cover" onError={() => setImgError(true)} />
           ) : (
-            <div className="w-8 h-8 rounded-lg bg-brand-green/20 text-brand-primary flex items-center justify-center font-bold text-sm shrink-0">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-brand-primary bg-brand-primary/10 text-base font-bold text-brand-primary shadow-[0_0_22px_rgba(37,230,179,0.12)]">
               {orgName[0]?.toUpperCase()}
             </div>
           )}
           {!isCollapsed && (
             <div className="min-w-0">
-              <div className="font-medium text-sm text-white truncate">{user?.fullName || 'Usuario'}</div>
-              <div className="text-[11px] text-text-muted capitalize truncate">{user?.role || user?.accessScope}</div>
+              <div className="truncate text-sm font-semibold text-white">{user?.fullName || 'Usuario'}</div>
+              <div className="mt-0.5 truncate text-[11px] text-text-muted capitalize">{user?.role || user?.accessScope}</div>
             </div>
           )}
         </div>
 
-        {/* ── Collapse toggle (Desktop only) ── */}
-        <button 
-          onClick={() => setIsCollapsed(!isCollapsed)}
-          className="hidden md:flex absolute top-1/2 -translate-y-1/2 -right-3 z-10 w-6 h-6 bg-surface hover:bg-surface-hover border border-border text-text-secondary hover:text-text-primary focus:border-brand-primary focus:outline-none items-center justify-center rounded-md transition-[background-color,border-color,color,transform] duration-200 before:absolute before:-inset-3 shadow-sm"
-          title={isCollapsed ? "Expandir menú" : "Contraer menú"}
-          aria-label={isCollapsed ? "Expandir menú" : "Contraer menú"}
-        >
-          <ChevronLeft size={14} className={`transform transition-transform duration-200 ${isCollapsed ? 'rotate-180' : ''}`} />
-        </button>
+        {isCollapsed && (
+          <div className="hidden px-2 pb-2 md:block">
+            <button
+              type="button"
+              onClick={() => setIsCollapsed(false)}
+              className="group grid h-11 w-full place-items-center rounded-lg border border-transparent text-text-muted transition hover:border-border hover:bg-white/[0.05] hover:text-text-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/60"
+              title="Expandir menú"
+              aria-label="Expandir menú"
+            >
+              <PanelLeftOpen size={18} aria-hidden="true" />
+            </button>
+          </div>
+        )}
 
         {/* ── Navigation ── */}
-        <nav className={`flex-1 overflow-y-auto py-1 ${isCollapsed ? 'px-2' : 'px-3'}`}>
-          <div className="space-y-0.5">
+        <nav className={`flex-1 overflow-y-auto ${isCollapsed ? 'px-2 py-1' : 'px-4 py-1'}`}>
+          {!isCollapsed && <p className="mb-2 px-2 text-[10px] font-bold tracking-[0.13em] text-text-muted">NAVEGACIÓN</p>}
+          <div className="space-y-1">
             {nav.map(({ to, label, icon: Icon, premium }) => {
               const resolveActive = (routerIsActive) => routerIsActive;
 
@@ -297,20 +314,20 @@ export const Sidebar = ({ eventId, className = '' }) => {
                 end={!to.endsWith('/operations')}
                 title={isCollapsed ? label : undefined}
                 className={({ isActive }) =>
-                  `group relative flex min-h-11 items-center gap-3 rounded-lg text-[13px] font-medium transition-[background-color,color] duration-150 outline-none ${
+                  `group relative flex min-h-11 items-center gap-3 rounded-xl text-[13px] font-medium transition-[background-color,color] duration-150 outline-none ${
                     resolveActive(isActive)
-                      ? 'bg-brand-primary/10 text-white' 
-                      : 'text-text-secondary hover:text-white hover:bg-white/[0.04]'
-                  } ${isCollapsed ? 'justify-center p-2.5' : 'py-2 px-3'}`
+                      ? 'bg-[linear-gradient(90deg,rgba(0,232,135,0.18),rgba(0,232,135,0.06))] text-white shadow-[inset_0_0_0_1px_rgba(37,230,179,0.10)]'
+                      : 'text-text-secondary hover:bg-white/[0.045] hover:text-white'
+                  } ${isCollapsed ? 'justify-center p-2.5' : 'px-3 py-2.5'}`
                 }
               >
                 {({ isActive }) => (
                   <>
                     {/* Active indicator bar */}
                     {resolveActive(isActive) && !isCollapsed && (
-                      <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 bg-brand-primary rounded-r-full" />
+                      <span className="absolute -left-4 top-1/2 h-7 w-[3px] -translate-y-1/2 rounded-r-full bg-brand-primary shadow-[0_0_14px_rgba(37,230,179,0.85)]" />
                     )}
-                    <Icon className={`w-[18px] h-[18px] shrink-0 ${resolveActive(isActive) ? 'text-brand-primary' : 'text-text-muted group-hover:text-text-secondary'}`} aria-hidden="true" />
+                    <Icon className={`h-[19px] w-[19px] shrink-0 ${resolveActive(isActive) ? 'text-brand-primary' : 'text-text-muted group-hover:text-text-secondary'}`} aria-hidden="true" />
                     {!isCollapsed && <span className="flex min-w-0 items-center gap-2"><span className="truncate">{label}</span>{premium && <span className="rounded border border-brand-primary/30 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-brand-primary">PRO</span>}</span>}
                     {resolveActive(isActive) && isCollapsed && (
                       <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 bg-brand-primary rounded-full" />
@@ -344,7 +361,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
         )}
 
         {/* ── Security Profile ── */}
-        <div className={`p-2 mt-auto border-t border-white/[0.06] ${isCollapsed ? 'flex justify-center' : ''}`}>
+        <div className={`mt-auto border-t border-white/[0.08] px-4 pb-2 pt-3 ${isCollapsed ? 'flex justify-center px-2' : ''}`}>
           <NavLink
             to="/profile/security"
             onClick={(event) => {
@@ -353,7 +370,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
             }}
             title={isCollapsed ? "Seguridad de la cuenta" : undefined}
             className={({ isActive }) =>
-              `flex items-center gap-3 rounded-lg text-[13px] font-medium transition-colors duration-150 ${
+              `flex items-center gap-3 rounded-xl text-[13px] font-medium transition-colors duration-150 ${
                 isActive
                   ? 'bg-[#00E887]/10 text-[#00E887]'
                   : 'text-text-muted hover:text-white hover:bg-white/[0.04]'
@@ -367,11 +384,11 @@ export const Sidebar = ({ eventId, className = '' }) => {
 
         {/* ── Help ── */}
         {canAccessHelp && (
-        <div className={`p-2 border-t border-white/[0.06] ${isCollapsed ? 'flex justify-center' : ''}`}>
+        <div className={`px-4 py-1 ${isCollapsed ? 'flex justify-center px-2' : ''}`}>
           <button
             onClick={() => setIsGuideOpen(true)}
             title={isCollapsed ? "Centro de ayuda" : undefined}
-            className={`flex items-center gap-3 rounded-lg text-[13px] font-medium transition-colors duration-150 text-text-muted hover:text-white hover:bg-white/[0.04] ${isCollapsed ? 'p-2.5' : 'w-full px-3 py-2'}`}
+            className={`flex items-center gap-3 rounded-xl text-[13px] font-medium transition-colors duration-150 text-text-muted hover:bg-white/[0.04] hover:text-white ${isCollapsed ? 'p-2.5' : 'w-full px-3 py-2'}`}
           >
             <BookOpen size={16} />
             {!isCollapsed && <span>Centro de ayuda</span>}
@@ -381,16 +398,23 @@ export const Sidebar = ({ eventId, className = '' }) => {
         )}
 
         {/* ── Logout ── */}
-        <div className={`p-3 mt-auto border-t border-white/[0.06] ${isCollapsed ? 'flex justify-center' : ''}`}>
+        <div className={`px-4 pb-4 pt-1 ${isCollapsed ? 'flex justify-center px-2' : ''}`}>
           <button 
             onClick={handleLogout}
             title={isCollapsed ? "Cerrar sesión" : undefined}
-            className={`flex items-center gap-2 rounded-lg text-[13px] font-medium text-text-muted hover:text-semantic-error hover:bg-semantic-error/10 transition-colors duration-150 ${isCollapsed ? 'p-2.5' : 'w-full px-3 py-2'}`}
+            className={`flex items-center gap-2 rounded-xl text-[13px] font-medium text-text-muted transition-colors duration-150 hover:bg-semantic-error/10 hover:text-semantic-error ${isCollapsed ? 'p-2.5' : 'w-full px-3 py-2'}`}
           >
             <LogOut size={16} />
             {!isCollapsed && <span>Cerrar sesión</span>}
           </button>
         </div>
+        {!isCollapsed && (
+          <div className="px-7 pb-7 pt-3">
+            <span className="block h-px w-5 bg-brand-primary" />
+            <p className="mt-3 text-[10px] font-bold tracking-[0.18em] text-text-muted">IDENTIFIKTE</p>
+            <p className="mt-1 text-xs leading-4 text-text-muted">Eventos que conectan personas.</p>
+          </div>
+        )}
       </aside>
 
       {canAccessHelp && <GuideModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} eventId={eventId} />}

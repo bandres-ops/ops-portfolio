@@ -37,16 +37,18 @@ const resultFor = (log) => {
   return { label: 'Registrado', dot: 'bg-emerald-400', text: 'text-emerald-300' };
 };
 
-function MetricCard({ icon: Icon, label, value, tone = 'green' }) {
+function MetricCard({ icon: Icon, label, value, previous, tone = 'green' }) {
   const tones = {
     green: 'border-emerald-400/20 bg-emerald-400/[.055] text-emerald-300',
     amber: 'border-amber-400/20 bg-amber-400/[.055] text-amber-300',
     cyan: 'border-cyan-400/20 bg-cyan-400/[.055] text-cyan-300',
     red: 'border-red-400/20 bg-red-400/[.055] text-red-300',
   };
+  const change = Number(previous) > 0 ? ((Number(value || 0) - Number(previous)) / Number(previous)) * 100 : null;
   return <article className={`flex min-h-24 items-center gap-4 rounded-xl border p-4 ${tones[tone]}`}>
     <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-current/10"><Icon size={23} aria-hidden="true" /></span>
-    <div><p className="text-xs font-medium text-text-secondary">{label}</p><strong className="mt-1 block text-3xl font-black tabular-nums text-text-primary">{Number(value || 0).toLocaleString('es-AR')}</strong></div>
+    <div className="min-w-0 flex-1"><p className="text-xs font-medium text-text-secondary">{label}</p><strong className="mt-1 block text-3xl font-black tabular-nums text-text-primary">{Number(value || 0).toLocaleString('es-AR')}</strong></div>
+    {change !== null && <span className={`rounded-full px-2 py-1 text-[11px] font-black ${change > 0 ? 'bg-brand-primary/10 text-brand-primary' : change < 0 ? 'bg-red-400/10 text-red-300' : 'bg-surface-elevated text-text-secondary'}`}>{change > 0 ? '↑' : change < 0 ? '↓' : '→'} {Math.abs(change).toFixed(0)}%</span>}
   </article>;
 }
 
@@ -194,10 +196,10 @@ export default function AuditLogPage() {
       <PageErrorBanner message={error} onRetry={() => setRefreshKey((value) => value + 1)} />
 
       <section className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumen de auditoría">
-        <MetricCard icon={CalendarDays} label="Eventos hoy" value={summary.eventsToday} />
-        <MetricCard icon={AlertTriangle} label="Acciones sensibles" value={summary.sensitiveActions} tone="amber" />
-        <MetricCard icon={Users} label="Organizaciones con actividad" value={summary.activeOrganizations} tone="cyan" />
-        <MetricCard icon={ShieldCheck} label="Alertas detectadas" value={summary.attentionEvents} tone="red" />
+        <MetricCard icon={CalendarDays} label="Eventos del período" value={summary.eventsToday} previous={summary.previous?.eventsToday} />
+        <MetricCard icon={AlertTriangle} label="Acciones sensibles" value={summary.sensitiveActions} previous={summary.previous?.sensitiveActions} tone="amber" />
+        <MetricCard icon={Users} label="Organizaciones con actividad" value={summary.activeOrganizations} previous={summary.previous?.activeOrganizations} tone="cyan" />
+        <MetricCard icon={ShieldCheck} label="Alertas detectadas" value={summary.attentionEvents} previous={summary.previous?.attentionEvents} tone="red" />
       </section>
 
       <section className="mb-4 rounded-xl border border-border bg-surface/70 p-3">

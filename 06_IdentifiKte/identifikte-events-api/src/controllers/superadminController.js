@@ -855,7 +855,7 @@ const getAuditLogs = async (req, res, next) => {
     const sensitiveActionSql = `(LOWER(a.action) ~ '(password|plan|support|emergency|delete|suspend|revoke|archive|toggle|reset|refund|chargeback)')`;
     const summaryResult = await db.query(
       `SELECT
-         COUNT(*) FILTER (WHERE a.timestamp >= CURRENT_DATE) AS events_today,
+         COUNT(*) AS events_today,
          COUNT(*) FILTER (WHERE ${sensitiveActionSql}) AS sensitive_actions,
          COUNT(DISTINCT a.organization_id) AS active_organizations,
          COUNT(*) FILTER (WHERE ${sensitiveActionSql}) AS attention_events
@@ -865,6 +865,33 @@ const getAuditLogs = async (req, res, next) => {
        ${where}`,
       params
     );
+
+    let comparison = null;
+    if (from && to) {
+      const currentFrom = new Date(from);
+      const currentTo = new Date(to);
+      const duration = currentTo.getTime() - currentFrom.getTime();
+      if (Number.isFinite(duration) && duration > 0) {
+        const comparisonConditions = ["a.role IS DISTINCT FROM 'staff'", 'a.timestamp >= $1', 'a.timestamp <= $2'];
+        const comparisonParams = [new Date(currentFrom.getTime() - duration).toISOString(), currentFrom.toISOString()];
+        let comparisonIdx = 3;
+        if (action) { comparisonConditions.push(`a.action = $${comparisonIdx++}`); comparisonParams.push(action); }
+        if (entity) { comparisonConditions.push(`a.entity = $${comparisonIdx++}`); comparisonParams.push(entity); }
+        if (organizationId) { comparisonConditions.push(`a.organization_id = $${comparisonIdx++}`); comparisonParams.push(organizationId); }
+        if (eventId) { comparisonConditions.push(`a.event_id = $${comparisonIdx++}`); comparisonParams.push(eventId); }
+        if (search) {
+          comparisonConditions.push(`(u.full_name ILIKE $${comparisonIdx} OR u.email ILIKE $${comparisonIdx} OR o.name ILIKE $${comparisonIdx} OR a.action ILIKE $${comparisonIdx} OR a.entity ILIKE $${comparisonIdx} OR COALESCE(a.ip::text, '') ILIKE $${comparisonIdx} OR COALESCE(a.user_agent, '') ILIKE $${comparisonIdx})`);
+          comparisonParams.push(`%${search}%`);
+        }
+        const comparisonResult = await db.query(
+          `SELECT COUNT(*) AS events, COUNT(*) FILTER (WHERE ${sensitiveActionSql}) AS sensitive_actions, COUNT(DISTINCT a.organization_id) AS active_organizations, COUNT(*) FILTER (WHERE ${sensitiveActionSql}) AS attention_events
+           FROM audit_logs a LEFT JOIN users u ON u.id = a.user_id LEFT JOIN organizations o ON o.id = a.organization_id
+           WHERE ${comparisonConditions.join(' AND ')}`,
+          comparisonParams
+        );
+        comparison = comparisonResult.rows[0] || null;
+      }
+    }
 
     const attentionResult = await db.query(
       `SELECT
@@ -922,6 +949,12 @@ const getAuditLogs = async (req, res, next) => {
           sensitiveActions: Number(summaryResult.rows[0]?.sensitive_actions || 0),
           activeOrganizations: Number(summaryResult.rows[0]?.active_organizations || 0),
           attentionEvents: Number(summaryResult.rows[0]?.attention_events || 0),
+          previous: comparison ? {
+            eventsToday: Number(comparison.events || 0),
+            sensitiveActions: Number(comparison.sensitive_actions || 0),
+            activeOrganizations: Number(comparison.active_organizations || 0),
+            attentionEvents: Number(comparison.attention_events || 0),
+          } : null,
         },
         attention: attentionResult.rows,
         facets: {
@@ -1148,27 +1181,35 @@ const getOrganizations = async (req, res, next) => {
     const { search } = req.query;
     const offset = (page - 1) * limit;
 
-    const conditions = ['deleted_at IS NULL', `name != 'Default Organization'`];
+    const conditions = ['o.deleted_at IS NULL', `o.name != 'Default Organization'`];
     const params = [];
     let idx = 1;
 
     if (search) {
-      conditions.push(`name ILIKE $${idx++}`);
+      conditions.push(`o.name ILIKE $${idx++}`);
       params.push(`%${search}%`);
     }
 
     const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
 
     const countResult = await db.query(
-      `SELECT COUNT(*) FROM organizations ${where}`,
+      `SELECT COUNT(*) FROM organizations o ${where}`,
       params
     );
 
     const result = await db.query(
-      `SELECT *
-       FROM organizations
+      `SELECT o.*,
+        GREATEST(
+          o.updated_at,
+          COALESCE((SELECT MAX(a.timestamp) FROM audit_logs a WHERE a.organization_id = o.id), o.updated_at),
+          COALESCE((SELECT MAX(e.updated_at) FROM events e WHERE e.organization_id = o.id), o.updated_at),
+          COALESCE((SELECT MAX(r.updated_at) FROM registrations r INNER JOIN events e ON e.id = r.event_id WHERE e.organization_id = o.id), o.updated_at),
+          COALESCE((SELECT MAX(el.created_at) FROM email_logs el WHERE el.organization_id = o.id), o.updated_at),
+          COALESCE((SELECT MAX(pay.created_at) FROM payments pay WHERE pay.organization_id = o.id), o.updated_at)
+        ) AS last_activity_at
+       FROM organizations o
        ${where}
-       ORDER BY name ASC
+       ORDER BY o.name ASC
        LIMIT $${idx++} OFFSET $${idx++}`,
       [...params, limit, offset]
     );
@@ -1185,6 +1226,71 @@ const getOrganizations = async (req, res, next) => {
           total,
           pages: Math.ceil(total / limit),
         },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// GET /api/superadmin/platform-health
+// Reports the current state of the services this application can observe directly.
+const getPlatformHealth = async (req, res, next) => {
+  try {
+    const startedAt = Date.now();
+    const [databaseResult, emailResult, paymentResult] = await Promise.all([
+      db.query('SELECT 1'),
+      db.query(`
+        SELECT
+          COUNT(*) FILTER (WHERE status = 'failed' AND created_at >= NOW() - interval '24 hours') AS failed_last_24h,
+          MAX(created_at) FILTER (WHERE status = 'sent') AS last_sent_at
+        FROM email_logs
+      `),
+      db.query(`
+        SELECT COUNT(*) FILTER (WHERE status = 'failed' AND created_at >= NOW() - interval '24 hours') AS failed_last_24h
+        FROM payments
+      `),
+    ]);
+
+    const email = emailResult.rows[0] || {};
+    const payments = paymentResult.rows[0] || {};
+    const emailFailures = Number(email.failed_last_24h || 0);
+    const paymentFailures = Number(payments.failed_last_24h || 0);
+    const responseTimeMs = Date.now() - startedAt;
+    const services = {
+      platform: { operational: databaseResult.rowCount === 1, detail: 'Servicios centrales disponibles' },
+      api: { operational: responseTimeMs < 2000, detail: `${responseTimeMs} ms de respuesta` },
+      email: {
+        operational: emailFailures === 0,
+        detail: emailFailures ? `${emailFailures} correo${emailFailures === 1 ? '' : 's'} fallido${emailFailures === 1 ? '' : 's'} en 24 h` : 'Sin errores de envío en las últimas 24 h',
+        failedLast24h: emailFailures,
+        lastSentAt: email.last_sent_at || null,
+      },
+      payments: {
+        operational: paymentFailures === 0,
+        detail: paymentFailures ? `${paymentFailures} pago${paymentFailures === 1 ? '' : 's'} fallido${paymentFailures === 1 ? '' : 's'} en 24 h` : 'Sin fallos de cobro en las últimas 24 h',
+        failedLast24h: paymentFailures,
+      },
+    };
+
+    const failedNotifications = await db.query(`
+      SELECT el.id, el.to_email, el.subject, el.provider, el.error_message, el.created_at,
+        o.name AS organization_name
+      FROM email_logs el
+      LEFT JOIN organizations o ON o.id = el.organization_id
+      WHERE el.status = 'failed' AND el.created_at >= NOW() - interval '24 hours'
+      ORDER BY el.created_at DESC
+      LIMIT 50
+    `);
+
+    const operational = Object.values(services).every((service) => service.operational);
+    res.json({
+      success: true,
+      data: {
+        status: operational ? 'operational' : 'degraded',
+        checkedAt: new Date().toISOString(),
+        services,
+        failedNotifications: failedNotifications.rows,
       },
     });
   } catch (err) {
@@ -1445,6 +1551,7 @@ module.exports = {
   updateAdmin,
   toggleAdminStatus,
   getOrganizations,
+  getPlatformHealth,
   createOrganization,
   updateOrganization,
   toggleOrganizationStatus,

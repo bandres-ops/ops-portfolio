@@ -5,7 +5,7 @@ import { CARTO_ATTRIBUTION, CARTO_VOYAGER_TILE_URL } from '../services/cartoBase
 import 'leaflet.markercluster';
 import 'leaflet.markercluster/dist/MarkerCluster.css';
 import 'leaflet.markercluster/dist/MarkerCluster.Default.css';
-import { MapPin, RefreshCw, Wifi, WifiOff, Clock3, Users, Navigation, Route, Flag, Trash2, Edit3, Maximize, Plus, X, Layers, ChevronDown, AlertTriangle, Search } from 'lucide-react';
+import { MapPin, RefreshCw, Wifi, WifiOff, Clock3, Users, Navigation, Route, Flag, Trash2, Edit3, Maximize, Plus, X, Layers, ChevronDown, AlertTriangle, Search, PanelRightClose, PanelRightOpen } from 'lucide-react';
 
 import { EmptyState } from '../components/ui/EmptyState';
 import { Sidebar } from '../components/layout/Sidebar';
@@ -18,7 +18,6 @@ import { useFeatureEntitlement } from '../hooks/useFeatureEntitlement';
 import { FEATURE_CODES } from '../services/featureEntitlementService';
 import PageErrorBanner from '../components/PageErrorBanner';
 import { Button } from '../components/ui/Button';
-import { Badge } from '../components/ui/Badge';
 import { PageLoader } from '../components/ui/PageLoader';
 import { MapSearch } from '../components/ui/MapSearch';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -96,6 +95,10 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [staffQuery, setStaffQuery] = useState('');
   const [onlyOffline, setOnlyOffline] = useState(false);
+  const [navigatorCollapsed, setNavigatorCollapsed] = useState(false);
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [visibleLayers, setVisibleLayers] = useState({ staff: true, checkpoints: true, routes: true, incidents: true, vehicles: true });
+  const navigatorVisible = showNavigator && !navigatorCollapsed;
 
   useEffect(() => {
     setActiveTab(resolvedNavigatorMode === 'checkpoints' || requestedPanel === 'checkpoints' ? 'checkpoints' : 'staff');
@@ -103,6 +106,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
 
   const selectTab = (tab) => {
     setActiveTab(tab);
+    setNavigatorCollapsed(false);
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
       if (tab === 'checkpoints') next.set('panel', 'checkpoints');
@@ -413,6 +417,10 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
     const matchesQuery = !query || [location.full_name, location.role].some((value) => String(value || '').toLowerCase().includes(query));
     return matchesQuery && (!onlyOffline || location.location_status !== 'active');
   }), [onlyOffline, staffQuery, viewLocations]);
+  const mappedStaff = useMemo(
+    () => (onlyOffline ? viewLocations.filter((location) => location.location_status !== 'active') : viewLocations),
+    [onlyOffline, viewLocations],
+  );
 
   const routeGroups = useMemo(() => {
     if (!historyEnabled) return [];
@@ -511,6 +519,10 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
     };
   }, []);
 
+  const toggleLayer = (layer) => {
+    setVisibleLayers((current) => ({ ...current, [layer]: !current[layer] }));
+  };
+
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return undefined;
@@ -523,7 +535,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       window.clearTimeout(timer);
       window.removeEventListener('resize', invalidate);
     };
-  }, [showNavigator]);
+  }, [navigatorVisible]);
 
   useEffect(() => {
     const map = mapInstanceRef.current;
@@ -584,7 +596,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       }).addTo(checkpointLayer).bindTooltip('Ubicación seleccionada', { direction: 'top', offset: [0, -12] });
     }
 
-    checkpoints.forEach((c) => {
+    if (visibleLayers.checkpoints) checkpoints.forEach((c) => {
       const activityCount = getCheckpointActivity(c);
       const selected = selectedCheckpointId === c.id;
       const active = activityCount > 0;
@@ -611,7 +623,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
         .bindTooltip(c.name, { direction: 'top', offset: [0, -16] });
     });
 
-    incidents
+    if (visibleLayers.incidents) incidents
       .filter((incident) => incident.status === 'OPEN' || incident.status === 'IN_PROGRESS')
       .filter((incident) => incident.latitude != null && incident.longitude != null)
       .forEach((incident) => {
@@ -629,7 +641,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
         incidentLayer.addLayer(marker);
       });
 
-    vehiclePositions
+    if (visibleLayers.vehicles) vehiclePositions
       .filter((vehicle) => vehicle.status !== 'INACTIVE' && vehicle.tracking?.position && ['LIVE', 'STALE', 'OFFLINE'].includes(vehicle.tracking.state))
       .forEach((vehicle) => {
         const current = vehicle.tracking.position;
@@ -650,13 +662,13 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
         vehicleLayer.addLayer(marker);
       });
 
-    if (vehicleTrail.length > 1) {
+    if (visibleLayers.routes && vehicleTrail.length > 1) {
       const trailPath = vehicleTrail.map((point) => [point.lat, point.lng]);
       L.polyline(trailPath, { color: '#111827', weight: 7, opacity: 0.42, lineCap: 'round', lineJoin: 'round' }).addTo(routeLayer);
       L.polyline(trailPath, { color: '#F97316', weight: 4, opacity: 0.95, dashArray: '2 7', lineCap: 'round', lineJoin: 'round' }).addTo(routeLayer).bindTooltip('Recorrido real del vehículo', { sticky: true });
     }
 
-    routes.filter((route) => route.geometry?.type === 'LineString' && route.geometry.coordinates?.length > 1).forEach((route) => {
+    if (visibleLayers.routes) routes.filter((route) => route.geometry?.type === 'LineString' && route.geometry.coordinates?.length > 1).forEach((route) => {
       const selected = route.id === selectedRouteId;
       const palette = ['#6B8CFF', '#00B8A9', '#D99016', '#A56BFF', '#E55353'];
       const color = palette[Math.abs(String(route.id).split('').reduce((sum, char) => sum + char.charCodeAt(0), 0)) % palette.length];
@@ -666,9 +678,9 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       line.on('click', () => onRouteSelect?.(route));
     });
 
-    const points = viewLocations.filter((location) => location.latitude != null && location.longitude != null);
+    const points = mappedStaff.filter((location) => location.latitude != null && location.longitude != null);
 
-    if (historyEnabled) {
+    if (visibleLayers.routes && historyEnabled) {
       routeGroups.forEach((group) => {
         const routeColor = group.latest?.is_online ? '#00E887' : '#6B8CFF';
         const routePath = group.points.map((point) => [point.latitude, point.longitude]);
@@ -693,7 +705,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       });
     }
 
-    points.forEach((location) => {
+    if (visibleLayers.staff) points.forEach((location) => {
       if (location.accuracy && location.accuracy <= 500) { 
         L.circle([location.latitude, location.longitude], {
           radius: location.accuracy,
@@ -730,7 +742,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       else map.fitBounds(bounds.pad(0.18), { animate: true });
       didFitRef.current = true;
     }
-  }, [historyEnabled, routeGroups, viewLocations, vehiclePositions, vehicleTrail, checkpoints, incidents, routes, selectedRouteId, pendingLocation, selectedCheckpointId, selectedStaffId, onIncidentSelect, onRouteSelect]);
+  }, [historyEnabled, routeGroups, mappedStaff, vehiclePositions, vehicleTrail, checkpoints, incidents, routes, selectedRouteId, pendingLocation, selectedCheckpointId, selectedStaffId, visibleLayers, onIncidentSelect, onRouteSelect]);
 
   const getStaffInsideCheckpoint = (checkpoint) => {
     return getStaffInsideCheckpointData(viewLocations, checkpoint);
@@ -813,17 +825,20 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
         )}
 
         {/* Map Layout */}
-        <div className={showNavigator ? 'grid min-h-0 flex-1 grid-cols-1 overflow-hidden rounded-2xl border border-border bg-surface shadow-sm xl:grid-cols-[minmax(0,1fr)_28rem]' : 'min-h-0 flex-1'}>
+        <div className={navigatorVisible ? 'grid min-h-0 flex-1 grid-cols-1 overflow-hidden rounded-2xl border border-border bg-surface shadow-sm xl:grid-cols-[minmax(0,1fr)_25rem]' : 'min-h-0 flex-1 overflow-hidden rounded-2xl border border-border bg-surface shadow-sm'}>
           
           {/* Map Canvas */}
           <div className={`relative z-0 flex min-w-0 flex-col overflow-hidden bg-surface ${embedded ? 'h-full' : 'h-full rounded-xl border border-border shadow-sm'}`}>
             {/* Map Action Bar */}
-            <div className="absolute top-4 left-4 right-4 z-[400] flex flex-wrap items-start justify-between gap-2 pointer-events-none">
+            <div className="pointer-events-none absolute left-3 right-3 top-3 z-[400] flex flex-wrap items-start justify-between gap-2">
               <div className="pointer-events-auto flex flex-wrap gap-2">
-                <button type="button" className="inline-flex h-12 items-center gap-2 rounded-xl border border-border bg-surface-base/95 px-4 text-sm font-semibold text-text-primary shadow-lg backdrop-blur transition hover:border-brand-green"><Layers size={18} />Capas<ChevronDown size={15} /></button>
-                <button type="button" onClick={() => selectTab('checkpoints')} className={`inline-flex h-12 items-center gap-2 rounded-xl border px-4 text-sm font-semibold shadow-lg backdrop-blur transition ${activeTab === 'checkpoints' ? 'border-brand-green bg-brand-primary/15 text-brand-primary' : 'border-border bg-surface-base/95 text-text-primary hover:border-brand-green'}`}><MapPin size={18} />Checkpoints<ChevronDown size={15} /></button>
-                <button type="button" onClick={() => { setHistoryEnabled((value) => !value); if (historyEnabled) setSelectedStaffId(null); }} className={`inline-flex h-12 items-center gap-2 rounded-xl border px-4 text-sm font-semibold shadow-lg backdrop-blur transition ${historyEnabled ? 'border-brand-green bg-brand-primary/15 text-brand-primary' : 'border-border bg-surface-base/95 text-text-primary hover:border-brand-green'}`}><Route size={18} />Rutas<ChevronDown size={15} /></button>
-                {!embedded && <div className="w-64"><MapSearch onSelectLocation={handleMapSearch} /></div>}
+                <div className="relative">
+                  <button type="button" aria-expanded={layersOpen} onClick={() => setLayersOpen((value) => !value)} className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-surface-base/95 px-3 text-xs font-semibold text-text-primary shadow-md backdrop-blur transition hover:border-brand-green"><Layers size={15} />Capas<ChevronDown size={13} /></button>
+                  {layersOpen && <div role="menu" aria-label="Capas visibles" className="absolute left-0 top-11 w-44 overflow-hidden rounded-lg border border-border bg-surface-base/95 p-1.5 shadow-xl backdrop-blur">{[['staff', 'Staff'], ['checkpoints', 'Checkpoints'], ['routes', 'Rutas'], ['incidents', 'Incidentes'], ['vehicles', 'Vehículos']].map(([id, label]) => <button key={id} type="button" role="menuitemcheckbox" aria-checked={visibleLayers[id]} onClick={() => toggleLayer(id)} className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-xs font-medium text-text-secondary hover:bg-surface-hover hover:text-text-primary"><span>{label}</span><span className={`h-2.5 w-2.5 rounded-full ${visibleLayers[id] ? 'bg-brand-primary shadow-[0_0_8px_rgba(0,232,135,.55)]' : 'bg-text-muted/40'}`} /></button>)}</div>}
+                </div>
+                <button type="button" onClick={() => selectTab('checkpoints')} className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold shadow-md backdrop-blur transition ${activeTab === 'checkpoints' ? 'border-brand-green bg-brand-primary/15 text-brand-primary' : 'border-border bg-surface-base/95 text-text-primary hover:border-brand-green'}`}><MapPin size={15} />Checkpoints<ChevronDown size={13} /></button>
+                <button type="button" onClick={() => { setHistoryEnabled((value) => !value); if (historyEnabled) setSelectedStaffId(null); }} className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold shadow-md backdrop-blur transition ${historyEnabled ? 'border-brand-green bg-brand-primary/15 text-brand-primary' : 'border-border bg-surface-base/95 text-text-primary hover:border-brand-green'}`}><Route size={15} />Rutas<ChevronDown size={13} /></button>
+                <div className="w-[min(20rem,calc(100vw-2.5rem))]"><MapSearch onSelectLocation={handleMapSearch} /></div>
               </div>
               {historyEnabled && (
                 <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-border bg-surface-base/95 px-3 py-2 text-xs shadow-sm backdrop-blur">
@@ -835,11 +850,14 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
                   </select>
                 </div>
               )}
-              <div className="flex flex-col gap-2 pointer-events-auto">
-                <button onClick={toggleFullscreen} className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-base/90 backdrop-blur shadow-sm border border-border text-xs font-bold text-text-secondary hover:text-text-primary hover:bg-surface-elevated transition-colors">
-                  <Maximize size={14}/> Fullscreen
-                </button>
-                <div className="bg-surface-base/90 backdrop-blur shadow-sm border border-border rounded-xl p-2 space-y-1.5 text-[11px] font-bold uppercase tracking-wider text-text-secondary">
+              <div className="pointer-events-auto flex flex-col items-end gap-1.5">
+                <div className="flex gap-1.5">
+                  {showNavigator && !navigatorVisible && <button type="button" onClick={() => setNavigatorCollapsed(false)} className="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface-base/90 px-2.5 text-xs font-bold text-text-secondary shadow-sm backdrop-blur transition-colors hover:bg-surface-elevated hover:text-text-primary" aria-label="Mostrar equipo en mapa"><PanelRightOpen size={14}/>Equipo</button>}
+                  <button type="button" onClick={toggleFullscreen} className="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface-base/90 px-2.5 text-xs font-bold text-text-secondary shadow-sm backdrop-blur transition-colors hover:bg-surface-elevated hover:text-text-primary">
+                    <Maximize size={14}/> Pantalla completa
+                  </button>
+                </div>
+                <div className="space-y-1 rounded-lg border border-border bg-surface-base/90 px-2 py-1.5 text-[9px] font-bold uppercase tracking-wider text-text-secondary shadow-sm backdrop-blur">
                   <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-full bg-brand-primary ring-2 ring-brand-green/20" /> Online</div>
                   <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-full bg-text-tertiary ring-2 ring-text-tertiary/20" /> Offline</div>
                   {historyEnabled && <div className="flex items-center gap-2"><div className="w-4 h-0 border-t-[3px] border-brand-green rounded-full" /> Trayectoria</div>}
@@ -857,7 +875,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
               )}
               <div ref={mapRef} className="absolute inset-0 z-0" style={{ cursor: locationSelectionMode ? 'crosshair' : 'grab' }} />
             </div>
-            {embedded && <div className="absolute bottom-5 left-5 z-[400] w-[min(34rem,calc(100%-2.5rem))] rounded-2xl border border-border bg-surface-base/95 p-5 shadow-xl backdrop-blur"><div className="flex items-start justify-between gap-4"><div><p className="flex items-center gap-2 text-base font-bold text-text-primary"><AlertTriangle size={19} className={(incidents || []).some((item) => item.severity === 'CRITICAL') ? 'text-danger' : 'text-brand-primary'} />Incidentes y alertas</p><p className="mt-3 text-lg font-bold text-text-primary">{(incidents || []).filter((item) => ['OPEN', 'IN_PROGRESS'].includes(item.status)).length} abiertos <span className="mx-1 text-text-muted">·</span> {(incidents || []).filter((item) => item.severity === 'CRITICAL').length} críticas</p><p className="mt-2 text-sm text-text-secondary">{(incidents || []).some((item) => ['OPEN', 'IN_PROGRESS'].includes(item.status)) ? 'Revisá las incidencias que requieren seguimiento.' : 'Todo en normalidad en el operativo.'}</p></div><button type="button" onClick={() => navigate(`/event/${eventId}/operations/incidents`)} className="shrink-0 text-sm font-semibold text-brand-primary hover:underline">Ver incidentes</button></div></div>}
+            {embedded && <div className="absolute bottom-4 left-4 z-[400] w-[min(24rem,calc(100%-2rem))] rounded-xl border border-border bg-surface-base/95 px-3 py-2.5 shadow-lg backdrop-blur"><div className="flex items-center gap-3"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand-primary/10"><AlertTriangle size={16} className={(incidents || []).some((item) => item.severity === 'CRITICAL') ? 'text-danger' : 'text-brand-primary'} /></span><div className="min-w-0 flex-1"><p className="truncate text-xs font-bold text-text-primary">Incidentes y alertas</p><p className="mt-0.5 text-[11px] text-text-secondary"><strong className="text-text-primary">{(incidents || []).filter((item) => ['OPEN', 'IN_PROGRESS'].includes(item.status)).length}</strong> abiertos <span className="mx-1 text-text-muted">·</span> <strong className="text-text-primary">{(incidents || []).filter((item) => item.severity === 'CRITICAL').length}</strong> críticas</p></div><button type="button" onClick={() => navigate(`/event/${eventId}/operations/incidents`)} className="shrink-0 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-brand-primary hover:bg-brand-primary/10">Ver</button></div></div>}
             
             {historyEnabled && (
               <div className="p-3 bg-background border-t border-border text-xs font-medium text-text-secondary">
@@ -867,9 +885,9 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
           </div>
 
           {/* Sidebar Tabs */}
-          {showNavigator && <div className={`${embedded ? 'h-full' : 'h-[clamp(500px,64vh,680px)]'} flex min-h-[420px] flex-col overflow-hidden border-l border-border-subtle bg-surface`}>
-            <div className="shrink-0 border-b border-border-subtle px-5 py-5">
-              <div className="flex items-center justify-between gap-3"><h2 className="flex items-center gap-3 text-lg font-bold text-text-primary"><Users size={21} />{activeTab === 'checkpoints' ? 'Checkpoints' : 'Equipo en mapa'}</h2>{activeTab === 'checkpoints' ? <button type="button" onClick={closeCheckpointPanel} className="rounded-lg p-2 text-text-secondary hover:bg-surface-hover"><X size={18} /></button> : <label className="flex items-center gap-2 text-xs text-text-secondary">Ver sólo sin señal<button type="button" role="switch" aria-checked={onlyOffline} onClick={() => setOnlyOffline((value) => !value)} className={`relative h-6 w-11 rounded-full transition ${onlyOffline ? 'bg-brand-primary' : 'bg-input-background'}`}><span className={`absolute top-1 h-4 w-4 rounded-full bg-white transition ${onlyOffline ? 'left-6' : 'left-1'}`} /></button></label>}</div>
+          {navigatorVisible && <div className={`${embedded ? 'h-full' : 'h-[clamp(500px,64vh,680px)]'} flex min-h-[420px] flex-col overflow-hidden border-l border-border-subtle bg-surface`}>
+            <div className="shrink-0 border-b border-border-subtle px-4 py-4">
+              <div className="flex items-center justify-between gap-3"><div className="min-w-0"><h2 className="flex items-center gap-2 text-base font-bold text-text-primary"><Users size={18} />{activeTab === 'checkpoints' ? 'Checkpoints' : 'Equipo en mapa'}</h2>{activeTab === 'staff' && <p className="mt-1 text-[11px] text-text-muted">Mostrando {visibleStaff.length} de {viewLocations.length}</p>}</div><div className="flex shrink-0 items-center gap-1">{activeTab === 'staff' && <label className="mr-1 flex items-center gap-1.5 text-[11px] text-text-secondary">Sólo sin señal<button type="button" role="switch" aria-label="Mostrar sólo staff sin señal" aria-checked={onlyOffline} onClick={() => setOnlyOffline((value) => !value)} className={`relative h-5 w-9 rounded-full border transition ${onlyOffline ? 'border-brand-primary bg-brand-primary' : 'border-border bg-input-background'}`}><span className={`absolute top-0.5 h-3.5 w-3.5 rounded-full bg-white shadow transition-all ${onlyOffline ? 'left-[18px]' : 'left-0.5'}`} /></button></label>}<button type="button" onClick={() => activeTab === 'checkpoints' ? closeCheckpointPanel() : setNavigatorCollapsed(true)} className="rounded-lg p-2 text-text-secondary hover:bg-surface-hover hover:text-text-primary" aria-label={activeTab === 'checkpoints' ? 'Cerrar checkpoints' : 'Replegar equipo'}>{activeTab === 'checkpoints' ? <X size={17} /> : <PanelRightClose size={17} />}</button></div></div>
               {activeTab === 'staff' && <label className="relative mt-4 block"><Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" /><input value={staffQuery} onChange={(event) => setStaffQuery(event.target.value)} placeholder="Buscar por nombre, rol o checkpoint..." className="h-12 w-full rounded-xl border border-border bg-input-background pl-10 pr-3 text-sm text-text-primary outline-none focus:border-brand-green" /></label>}
             </div>
 

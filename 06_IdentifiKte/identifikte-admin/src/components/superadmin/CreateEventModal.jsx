@@ -178,7 +178,7 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
     setSubmitError('');
   };
 
-  const handleSubmit = async (event, saveAsDraft = false) => {
+  const handleSubmit = async (event, saveAsDraft = false, continueToTicketSetup = false) => {
     event.preventDefault();
     setSubmitError('');
     const nextErrors = validate(form);
@@ -215,7 +215,9 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
       onClose();
       
       if (createdEvent?.id) {
-        if (isActive && currentStep === 4 && markStepComplete && nextStep) {
+        if (continueToTicketSetup) {
+          navigate(`/event/${createdEvent.id}/forms`);
+        } else if (isActive && currentStep === 4 && markStepComplete && nextStep) {
           await markStepComplete(4);
           await nextStep();
           navigate(`/event/${createdEvent.id}/forms`);
@@ -241,7 +243,7 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
   const previewDate = form.startDate ? new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(form.startDate)) : 'Elegí fecha y hora';
   return <Dialog isOpen={true} onClose={() => !loading && onClose()} title="Crear evento" description="Configurá los detalles esenciales para empezar a vender entradas." size="full" className="max-w-5xl">
     {submitError && <div role="alert" className="mb-4 flex items-center gap-2 rounded-lg border border-semantic-error/30 bg-semantic-error/10 p-3 text-sm text-danger"><AlertCircle size={16}/>{submitError}</div>}
-    <form onSubmit={handleSubmit} noValidate>
+    <form onSubmit={(event) => handleSubmit(event, false, true)} noValidate>
       <div className="mb-6 grid grid-cols-[auto_1fr_auto_1fr_auto] items-center gap-3"><Step n="1" label="Información básica" active/><span className="h-px bg-brand-primary/70"/><Step n="2" label="Entradas y capacidad"/><span className="h-px bg-border"/><Step n="3" label="Publicación"/></div>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(280px,.95fr)]"><div className="space-y-4">
         <section className="rounded-xl border border-border bg-surface/45 p-5"><Title icon={FileText} title="Información básica" text="Contá sobre tu evento. Esta información será visible para tus asistentes."/><div className="mt-5 space-y-4"><FormField label="Nombre del evento" error={errors.name}><Input id="event-name" value={form.name} onChange={handleChange('name')} placeholder="Ej: Conferencia de Innovación 2026" error={!!errors.name}/></FormField><FormField label="Descripción"><textarea id="event-description" className="min-h-24 w-full rounded-[10px] border border-border bg-input-background px-3.5 py-2.5 text-sm text-text-primary outline-none focus:border-brand-primary" value={form.description} onChange={handleChange('description')} placeholder="Contá brevemente de qué se trata tu evento…" maxLength={500}/><p className="mt-1 text-right text-[11px] text-text-muted">{form.description.length}/500</p></FormField><div className="grid gap-4 sm:grid-cols-2"><FormField label="Fecha y hora de inicio" error={errors.startDate}><DateTimeInput id="event-start" value={form.startDate} onChange={handleChange('startDate')} error={!!errors.startDate}/></FormField><FormField label="Fecha y hora de fin" error={errors.endDate}><DateTimeInput id="event-end" value={form.endDate} onChange={handleChange('endDate')} error={!!errors.endDate}/></FormField></div><FormField label="Ubicación" error={errors.location}><Input id="event-location" value={form.location} onChange={handleChange('location')} placeholder="Dirección, ciudad o lugar del evento" leftIcon={<MapPin size={16}/>} error={!!errors.location}/></FormField></div></section>

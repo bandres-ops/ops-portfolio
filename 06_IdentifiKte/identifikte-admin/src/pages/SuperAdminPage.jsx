@@ -10,6 +10,7 @@ import {
   Plus,
   Search,
   TrendingUp,
+  Trash2,
   Users,
 } from 'lucide-react';
 import { Sidebar } from '../components/layout/Sidebar';
@@ -24,6 +25,7 @@ import { Input } from '../components/ui/Input';
 import { EmptyState } from '../components/ui/EmptyState';
 import { PageLoader } from '../components/ui/PageLoader';
 import { ReportSelect } from '../components/ui/ReportSelect';
+import ConfirmDialog from '../components/staff/ConfirmDialog';
 
 const STATUS_META = {
   active: { label: 'Activo', className: 'border-brand-primary/25 bg-brand-primary/10 text-brand-primary', dot: 'bg-brand-primary' },
@@ -90,7 +92,7 @@ function EventMark({ event }) {
   );
 }
 
-function EventRow({ event, user, onEdit, onManage, onApprove, onStatusChange, statusSaving }) {
+function EventRow({ event, user, onEdit, onManage, onApprove, onDelete, onStatusChange, statusSaving }) {
   const canApprove = user?.accessScope === 'superadmin' && event.status === 'draft';
 
   return (
@@ -111,6 +113,7 @@ function EventRow({ event, user, onEdit, onManage, onApprove, onStatusChange, st
         <div className="flex justify-end gap-2">
           {canApprove && <Button variant="outline" size="compact" onClick={() => onApprove(event.id)}>Aprobar</Button>}
           <Button variant="ghost" size="compact" onClick={() => onEdit(event)}>Editar</Button>
+          <Button variant="ghost" size="compact" className="text-danger hover:bg-semantic-error/10 hover:text-danger" onClick={() => onDelete(event)} aria-label={`Eliminar ${event.name}`}><Trash2 size={16} /></Button>
           <Button variant="primary" size="compact" rightIcon={<ChevronRight size={15} aria-hidden="true" />} onClick={() => onManage(event.id)}>
             Gestionar
           </Button>
@@ -120,7 +123,7 @@ function EventRow({ event, user, onEdit, onManage, onApprove, onStatusChange, st
   );
 }
 
-function EventMobileCard({ event, user, onEdit, onManage, onApprove, onStatusChange, statusSaving }) {
+function EventMobileCard({ event, user, onEdit, onManage, onApprove, onDelete, onStatusChange, statusSaving }) {
   const canApprove = user?.accessScope === 'superadmin' && event.status === 'draft';
   return (
     <article className="border-b border-border-subtle p-4 last:border-b-0">
@@ -139,6 +142,7 @@ function EventMobileCard({ event, user, onEdit, onManage, onApprove, onStatusCha
       <div className="mt-4 flex gap-2">
         {canApprove && <Button variant="outline" size="compact" className="flex-1" onClick={() => onApprove(event.id)}>Aprobar</Button>}
         <Button variant="outline" size="compact" className="flex-1" onClick={() => onEdit(event)}>Editar</Button>
+        <Button variant="outline" size="compact" className="text-danger" onClick={() => onDelete(event)} aria-label={`Eliminar ${event.name}`}><Trash2 size={16} /></Button>
         <Button variant="primary" size="compact" className="flex-1" onClick={() => onManage(event.id)}>Gestionar</Button>
       </div>
     </article>
@@ -160,6 +164,8 @@ export default function SuperAdminPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState(null);
   const [statusSavingId, setStatusSavingId] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deletingEvent, setDeletingEvent] = useState(false);
 
   const isAnyPaidEvent = events.some((event) => Number(event.settings?.price || 0) > 0);
   const totalRegsForTop = events.reduce((sum, event) => sum + (event.stats?.totalRegistrations || 0), 0);
@@ -239,6 +245,21 @@ export default function SuperAdminPage() {
     }
   };
 
+  const handleDeleteEvent = async () => {
+    if (!deleteTarget) return;
+    setDeletingEvent(true);
+    try {
+      await api.delete(`/api/superadmin/events/${deleteTarget.id}`);
+      toast.success(`Evento “${deleteTarget.name}” eliminado.`);
+      setDeleteTarget(null);
+      await loadData();
+    } catch (error) {
+      toast.error(error.response?.data?.error?.message || 'No se pudo eliminar el evento.');
+    } finally {
+      setDeletingEvent(false);
+    }
+  };
+
   const formatMoney = (amount, currency = 'ARS') => {
     const locales = { ARS: 'es-AR', MXN: 'es-MX', COP: 'es-CO', CLP: 'es-CL', USD: 'en-US', EUR: 'es-ES' };
     return new Intl.NumberFormat(locales[currency] || 'es-AR', { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount || 0);
@@ -312,10 +333,10 @@ export default function SuperAdminPage() {
                         <th scope="col" className="px-6 py-4 text-right">Acción</th>
                       </tr>
                     </thead>
-                    <tbody>{displayedEvents.map((event) => <EventRow key={event.id} event={event} user={user} onEdit={setEditingEvent} onManage={(eventId) => navigate(`/event/${eventId}`)} onApprove={handleApproveEvent} onStatusChange={handleStatusChange} statusSaving={statusSavingId === event.id} />)}</tbody>
+                    <tbody>{displayedEvents.map((event) => <EventRow key={event.id} event={event} user={user} onEdit={setEditingEvent} onManage={(eventId) => navigate(`/event/${eventId}`)} onApprove={handleApproveEvent} onDelete={setDeleteTarget} onStatusChange={handleStatusChange} statusSaving={statusSavingId === event.id} />)}</tbody>
                   </table>
                 </div>
-                <div className="md:hidden">{displayedEvents.map((event) => <EventMobileCard key={event.id} event={event} user={user} onEdit={setEditingEvent} onManage={(eventId) => navigate(`/event/${eventId}`)} onApprove={handleApproveEvent} onStatusChange={handleStatusChange} statusSaving={statusSavingId === event.id} />)}</div>
+                <div className="md:hidden">{displayedEvents.map((event) => <EventMobileCard key={event.id} event={event} user={user} onEdit={setEditingEvent} onManage={(eventId) => navigate(`/event/${eventId}`)} onApprove={handleApproveEvent} onDelete={setDeleteTarget} onStatusChange={handleStatusChange} statusSaving={statusSavingId === event.id} />)}</div>
               </div>
             )}
           </section>
@@ -329,6 +350,7 @@ export default function SuperAdminPage() {
 
           {isCreateOpen && <CreateEventModal open={isCreateOpen} onClose={() => setIsCreateOpen(false)} onCreated={loadData} />}
           {editingEvent && <EditEventModal open={!!editingEvent} event={editingEvent} onClose={() => setEditingEvent(null)} onSaved={loadData} />}
+          {deleteTarget && <ConfirmDialog title="Eliminar evento" message={`Vas a eliminar “${deleteTarget.name}”. El evento dejará de estar disponible para la operación.`} confirmLabel="Eliminar evento" loading={deletingEvent} onConfirm={handleDeleteEvent} onClose={() => setDeleteTarget(null)} />}
         </div>
       </main>
     </div>

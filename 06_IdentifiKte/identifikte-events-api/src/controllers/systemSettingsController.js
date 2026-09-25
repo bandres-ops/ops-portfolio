@@ -1,114 +1,78 @@
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
-const {
-  CREDENTIAL_STORAGE_STATUS,
-  classifyCredentialStorage,
-  decryptStoredCredentials,
-  encryptCredentials,
-  readLegacyCredentialsForMigration,
-  sanitizeCredentialMetadata,
-} = require('../services/emailCredentialStorage');
+const { encrypt } = require('../services/cryptoService');
+const { sanitizeCredentialMetadata, encryptCredentials } = require('../services/emailCredentialStorage');
 
-const getSettings = async (req, res, next) => {
-  try {
-    const result = await db.query(`SELECT key, value FROM system_settings`);
-    const settings = {};
-    
-    result.rows.forEach(row => {
-      let val = row.value;
-      
-      // Mask sensitive data and decrypt if necessary
-      if (row.key === 'global_email' && val.credentials) {
-        val.credentials = sanitizeCredentialMetadata(val.credentials);
-      }
-      if (row.key === 'global_billing' && val.mercadopago_token) {
-        val.mercadopago_token = '********';
-      }
-      
-      settings[row.key] = val;
-    });
+const DEFAULTS = {
+  global_billing: { enabled: false, currency: 'ARS', marketplace_fee: 0, mercadopago_token: '' },
+  global_email: { enabled: false, provider: 'smtp', from_email: '', credentials: {} },
+  platform_access: { require_superadmin_mfa: false, session_duration_hours: 12, password_reset_ttl_minutes: 30 },
+  platform_data: { audit_retention_days: 365, export_retention_hours: 48, privacy_contact: '' },
+  platform_maintenance: { maintenance_mode: false, maintenance_message: '' },
+  platform_features: { beta_features_enabled: false, release_channel: 'stable' },
+};
 
-    res.json({
-      success: true,
-      data: settings
-    });
-  } catch (err) {
-    next(err);
+const ensureDefaults = async (client = db) => {
+  for (const [key, value] of Object.entries(DEFAULTS)) {
+    await client.query('INSERT INTO system_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING', [key, value]);
   }
+};
+
+const publicValue = (key, value = {}) => {
+  if (key === 'global_billing') return { ...DEFAULTS.global_billing, ...value, mercadopago_token: undefined, credential: { configured: Boolean(value.mercadopago_token), masked: value.mercadopago_token ? '•••• configurado' : null } };
+  if (key === 'global_email') return { ...DEFAULTS.global_email, ...value, credentials: undefined, credential: sanitizeCredentialMetadata(value.credentials) };
+  return { ...(DEFAULTS[key] || {}), ...value };
+};
+
+const getSettings = async (_req, res, next) => {
+  try {
+    await ensureDefaults();
+    const { rows } = await db.query('SELECT key, value, updated_at FROM system_settings WHERE key = ANY($1::text[])', [Object.keys(DEFAULTS)]);
+    res.json({ success: true, data: Object.fromEntries(rows.map((row) => [row.key, { ...publicValue(row.key, row.value), updated_at: row.updated_at }])) });
+  } catch (err) { next(err); }
 };
 
 const updateSettings = async (req, res, next) => {
   const client = await db.pool.connect();
   try {
-    await client.query('BEGIN');
-    const updates = req.body;
-
-    const currentRes = await client.query(`SELECT key, value FROM system_settings`);
-    const current = {};
-    currentRes.rows.forEach(r => current[r.key] = r.value);
-
-    if (updates.global_email) {
-      let emailVal = updates.global_email;
-      let currentEmail = current.global_email || {};
-      let currentCreds = currentEmail.credentials || {};
-      const currentStorageStatus = classifyCredentialStorage(currentCreds);
-      let currentPass = '';
-      if (currentStorageStatus === CREDENTIAL_STORAGE_STATUS.ENCRYPTED) {
-        currentPass = decryptStoredCredentials(currentCreds)?.pass || '';
-      } else if (currentStorageStatus === CREDENTIAL_STORAGE_STATUS.LEGACY_PLAINTEXT) {
-        currentPass = readLegacyCredentialsForMigration(currentCreds)?.pass || '';
-      }
-
-      // Ignore any password submitted via this endpoint for security reasons.
-      // Secrets must be managed via ENV or a separate secure interface.
-      if (emailVal.credentials) {
-        if (currentStorageStatus === CREDENTIAL_STORAGE_STATUS.LEGACY_PLAINTEXT
-          && !emailVal.credentials.pass) {
-          throw new AppError(
-            'Las credenciales globales históricas requieren una contraseña nueva para migrarse de forma segura',
-            503,
-            'EMAIL_CREDENTIALS_MIGRATION_REQUIRED'
-          );
-        }
-        emailVal.credentials.pass = currentPass || '';
-      }
-      
-      // Always re-encrypt the credentials object before saving
-      if (emailVal.credentials && (emailVal.credentials.host || emailVal.credentials.user)) {
-         emailVal.credentials = encryptCredentials(emailVal.credentials);
-      }
-      
-      await client.query(
-        `UPDATE system_settings SET value = $1, updated_at = NOW() WHERE key = 'global_email'`,
-        [emailVal]
-      );
+    await client.query('BEGIN'); await ensureDefaults(client);
+    for (const [key, value] of Object.entries(req.body)) {
+      if (!Object.hasOwn(DEFAULTS, key)) continue;
+      const clean = { ...value }; delete clean.credentials; delete clean.mercadopago_token;
+      await client.query('UPDATE system_settings SET value = value || $2::jsonb, updated_at = NOW() WHERE key = $1', [key, JSON.stringify(clean)]);
     }
-
-    if (updates.global_billing) {
-      let billVal = updates.global_billing;
-      // Ignore any token submitted via this endpoint for security reasons.
-      billVal.mercadopago_token = current.global_billing?.mercadopago_token || '';
-      
-      await client.query(
-        `UPDATE system_settings SET value = $1, updated_at = NOW() WHERE key = 'global_billing'`,
-        [billVal]
-      );
-    }
-
-    await client.query('COMMIT');
-    res.json({
-      success: true,
-      message: 'Configuración actualizada exitosamente'
-    });
-  } catch (err) {
-    await client.query('ROLLBACK');
-    next(err);
-  } finally {
-    client.release();
-  }
+    await client.query('COMMIT'); req.auditDetails = { sections: Object.keys(req.body) };
+    res.json({ success: true, message: 'Configuración de plataforma actualizada' });
+  } catch (err) { await client.query('ROLLBACK'); next(err); } finally { client.release(); }
 };
 
-module.exports = {
-  getSettings,
-  updateSettings
+const updateCredential = async (req, res, next) => {
+  const client = await db.pool.connect();
+  try {
+    const { provider, secret, credentials = {} } = req.body;
+    if (!secret || String(secret).trim().length < 8) throw new AppError('Ingresá una credencial válida.', 400, 'CREDENTIAL_REQUIRED');
+    await client.query('BEGIN'); await ensureDefaults(client);
+    if (provider === 'mercadopago') {
+      await client.query("UPDATE system_settings SET value = jsonb_set(value, '{mercadopago_token}', to_jsonb($1::text)), updated_at = NOW() WHERE key = 'global_billing'", [encrypt(String(secret).trim())]);
+    } else if (provider === 'email') {
+      await client.query("UPDATE system_settings SET value = jsonb_set(value, '{credentials}', $1::jsonb), updated_at = NOW() WHERE key = 'global_email'", [JSON.stringify(encryptCredentials({ ...credentials, pass: String(secret) }))]);
+    } else throw new AppError('Proveedor no válido.', 400, 'INVALID_PROVIDER');
+    await client.query('COMMIT'); req.auditDetails = { provider, credential_rotated: true };
+    res.json({ success: true, message: 'Credencial actualizada de forma segura' });
+  } catch (err) { await client.query('ROLLBACK'); next(err); } finally { client.release(); }
 };
+
+const validateCredential = async (req, res, next) => {
+  try {
+    const { provider } = req.body;
+    const key = provider === 'mercadopago' ? 'global_billing' : provider === 'email' ? 'global_email' : null;
+    if (!key) throw new AppError('Proveedor no válido.', 400, 'INVALID_PROVIDER');
+    const { rows } = await db.query('SELECT value FROM system_settings WHERE key = $1', [key]);
+    const configured = provider === 'mercadopago' ? Boolean(rows[0]?.value?.mercadopago_token) : Boolean(sanitizeCredentialMetadata(rows[0]?.value?.credentials)?.configured);
+    if (!configured) throw new AppError('No hay una credencial configurada.', 400, 'CREDENTIAL_NOT_CONFIGURED');
+    req.auditDetails = { provider, credential_validated: true };
+    res.json({ success: true, data: { configured: true, checkedAt: new Date().toISOString() } });
+  } catch (err) { next(err); }
+};
+
+module.exports = { getSettings, updateSettings, updateCredential, validateCredential };

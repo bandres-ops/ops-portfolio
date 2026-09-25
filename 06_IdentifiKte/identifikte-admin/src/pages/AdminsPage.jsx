@@ -183,9 +183,9 @@ export default function AdminsPage() {
   const actionCopy = pendingAction ? ACTION_COPY[pendingAction.action] : null;
   return <div className="flex h-screen overflow-hidden bg-background text-text-primary">
     <Sidebar />
-    <main className="relative min-w-0 flex-1 overflow-y-auto p-4 custom-scrollbar md:p-8">
+    <main className="relative min-w-0 flex-1 overflow-y-auto p-4 custom-scrollbar md:p-6 xl:p-7">
       <div className="pointer-events-none absolute right-0 top-0 h-72 w-[42rem] bg-[radial-gradient(circle_at_top_right,rgba(0,232,135,.14),transparent_66%)]" />
-      <div className="relative mx-auto max-w-[1600px]">
+      <div className="relative w-full">
         <header className="mb-6 flex flex-col justify-between gap-5 md:flex-row md:items-center"><div><p className="text-xs font-black uppercase tracking-[.14em] text-brand-primary">Superadmin</p><h1 className="mt-1 text-3xl font-black tracking-tight md:text-4xl">Administradores</h1><p className="mt-1 text-text-secondary">Gestioná el acceso y la relación operativa de cada organización.</p></div><Button onClick={() => setCreateOpen(true)} leftIcon={<Plus size={18} />}>Crear administrador</Button></header>
         <PageErrorBanner message={error} onRetry={loadAdmins} />
         <section className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><MetricCard icon={Users} label="Administradores activos" value={summary.active} onClick={() => setFilter('status', 'active')} /><MetricCard icon={Mail} label="Invitaciones pendientes" value={summary.pending} tone="blue" onClick={() => applyRisk('pending_invitation')} /><MetricCard icon={ShieldOff} label="Sin 2FA" value={summary.no2fa} onClick={() => applyRisk('no_2fa')} /><MetricCard icon={Clock3} label="Sin actividad 30 días" value={summary.inactive30} tone="amber" onClick={() => applyRisk('inactive_30')} /></section>

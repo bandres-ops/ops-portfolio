@@ -250,6 +250,9 @@ const passwordResetConfirmBodySchema = z
 const updateSystemSettingsBodySchema = z
   .object({
     global_email: z.object({
+      enabled: z.boolean().optional(),
+      provider: z.enum(['smtp', 'resend']).optional(),
+      from_email: z.string().trim().optional(),
       from: z.string().trim().email().optional(),
       credentials: z.object({
         host: z.string().trim().optional(),
@@ -260,11 +263,16 @@ const updateSystemSettingsBodySchema = z
       }).optional()
     }).optional(),
     global_billing: z.object({
+      enabled: z.boolean().optional(),
       currency: z.string().trim().optional(),
+      marketplace_fee: z.coerce.number().min(0).max(100).optional(),
       tax_rate: z.coerce.number().optional(),
       mercadopago_token: z.string().optional()
     }).optional(),
-    platform_name: z.string().trim().optional(),
+    platform_access: z.object({ require_superadmin_mfa: z.boolean().optional(), session_duration_hours: z.coerce.number().int().min(1).max(168).optional(), password_reset_ttl_minutes: z.coerce.number().int().min(5).max(1440).optional() }).optional(),
+    platform_data: z.object({ audit_retention_days: z.coerce.number().int().min(30).max(3650).optional(), export_retention_hours: z.coerce.number().int().min(1).max(720).optional(), privacy_contact: z.string().trim().optional() }).optional(),
+    platform_maintenance: z.object({ maintenance_mode: z.boolean().optional(), maintenance_message: z.string().trim().max(500).optional() }).optional(),
+    platform_features: z.object({ beta_features_enabled: z.boolean().optional(), release_channel: z.enum(['stable', 'beta']).optional() }).optional(),
   })
   .strict()
   .refine((data) => Object.keys(data).length > 0, {
@@ -532,8 +540,9 @@ const getLocationsQuerySchema = z
   .strict();
 
 const getAuditLogsQuerySchema = paginationQuerySchema(50, 100).extend({
-  action: z.enum(auditActionFields).optional(),
-  entity: z.enum(auditEntityFields).optional(),
+  action: z.string().trim().min(1).max(100).optional(),
+  entity: z.string().trim().min(1).max(100).optional(),
+  organizationId: uuidSchema.optional(),
   eventId: uuidSchema.optional(),
   search: optionalSearchQuerySchema,
   from: z.string().datetime({ message: 'from debe ser ISO 8601' }).optional(),

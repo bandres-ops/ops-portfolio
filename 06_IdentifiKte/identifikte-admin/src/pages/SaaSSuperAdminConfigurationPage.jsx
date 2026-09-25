@@ -1,259 +1,37 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { BadgeDollarSign, Database, Flag, Gauge, Mail, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import { Sidebar } from '../components/layout/Sidebar';
-import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
+import { Dialog } from '../components/ui/Dialog';
+import EmergencyControlsSection from '../components/settings/EmergencyControlsSection';
 import PageErrorBanner from '../components/PageErrorBanner';
 import { useToast } from '../context/ToastContext';
 import api from '../services/api';
-import { Skeleton } from '../components/ui/Skeleton';
-import { CreditCard, Mail, Settings } from 'lucide-react';
-import { BrandLogo } from '../components/ui/BrandLogo';
-import EmergencyControlsSection from '../components/settings/EmergencyControlsSection';
+
+const SECTIONS = [
+  { id: 'billing', label: 'Cobros de plataforma', description: 'Mercado Pago marketplace, comisiones y liquidaciones.', icon: BadgeDollarSign, key: 'global_billing' },
+  { id: 'email', label: 'Entrega de correos', description: 'Proveedor transaccional, remitente global y reputación.', icon: Mail, key: 'global_email' },
+  { id: 'access', label: 'Políticas de acceso', description: '2FA de superadmin, sesiones y recuperación.', icon: ShieldCheck, key: 'platform_access' },
+  { id: 'data', label: 'Datos y cumplimiento', description: 'Retención de auditoría, exportaciones y privacidad.', icon: Database, key: 'platform_data' },
+  { id: 'maintenance', label: 'Mantenimiento y versiones', description: 'Estado de despliegue y comunicación operativa.', icon: Gauge, key: 'platform_maintenance' },
+  { id: 'features', label: 'Funciones de plataforma', description: 'Canal de lanzamiento y pilotos internos.', icon: Flag, key: 'platform_features' },
+];
+const blank = { global_billing: { enabled: false, currency: 'ARS', marketplace_fee: 0 }, global_email: { enabled: false, provider: 'smtp', from_email: '' }, platform_access: { require_superadmin_mfa: false, session_duration_hours: 12, password_reset_ttl_minutes: 30 }, platform_data: { audit_retention_days: 365, export_retention_hours: 48, privacy_contact: '' }, platform_maintenance: { maintenance_mode: false, maintenance_message: '' }, platform_features: { beta_features_enabled: false, release_channel: 'stable' } };
+const Toggle = ({ checked, onChange, label, hint }) => <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border-subtle bg-background/45 p-4"><input className="mt-1 h-4 w-4 accent-brand-primary" type="checkbox" checked={Boolean(checked)} onChange={(e) => onChange(e.target.checked)} /><span><span className="block font-medium text-text-primary">{label}</span>{hint && <span className="mt-1 block text-sm text-text-secondary">{hint}</span>}</span></label>;
+const Field = ({ label, ...props }) => <label className="block"><span className="mb-2 block text-xs font-bold uppercase tracking-wider text-text-muted">{label}</span><input {...props} className="w-full rounded-xl border border-border-subtle bg-input-background px-3.5 py-3 text-sm text-text-primary outline-none focus:border-brand-primary" /></label>;
 
 export default function SaaSSuperAdminConfigurationPage() {
-  const toast = useToast();
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(null);
-
-  const [form, setForm] = useState({
-    global_billing: { enabled: false, mercadopago_token: '', marketplace_fee: 0 },
-    global_email: { enabled: false, provider: 'smtp', credentials: { host: '', port: '', user: '', pass: '' }, from_email: '' }
-  });
-
-  const loadSettings = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const res = await api.get('/api/superadmin/settings');
-      const data = res.data.data;
-      
-      setForm({
-        global_billing: {
-          enabled: data.global_billing?.enabled || false,
-          mercadopago_token: data.global_billing?.mercadopago_token || '',
-          marketplace_fee: data.global_billing?.marketplace_fee || 0
-        },
-        global_email: {
-          enabled: data.global_email?.enabled || false,
-          provider: data.global_email?.provider || 'smtp',
-          credentials: {
-            host: data.global_email?.credentials?.host || '',
-            port: data.global_email?.credentials?.port || '',
-            user: data.global_email?.credentials?.user || '',
-            pass: data.global_email?.credentials?.pass || ''
-          },
-          from_email: data.global_email?.from_email || ''
-        }
-      });
-    } catch (err) {
-      console.error(err);
-      setError('Error al cargar la configuración global');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadSettings();
-  }, []);
-
-  const handleSave = async (e) => {
-    e.preventDefault();
-    try {
-      setSaving(true);
-      setError(null);
-      await api.put('/api/superadmin/settings', form);
-      toast.success('Configuración guardada exitosamente');
-    } catch (err) {
-      console.error(err);
-      toast.error('Error al guardar la configuración');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="flex h-screen bg-surface overflow-hidden">
-        <Sidebar />
-        <main className="flex-1 min-w-0 p-4 md:p-8 flex items-center justify-center">
-          <div className="space-y-4 w-full max-w-4xl"><Skeleton className="h-10 w-full" /><Skeleton className="h-64 w-full" /></div>
-        </main>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex h-screen bg-background relative page-transition-enter overflow-hidden">
-      <Sidebar />
-      <main className="flex-1 min-w-0 p-4 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
-        <div className="max-w-4xl mx-auto">
-          {error && <PageErrorBanner title="Error" message={error} />}
-
-          <div className="mb-10">
-            <h1 className="text-2xl font-bold tracking-tight text-text-primary">Configuración Global</h1>
-            <p className="text-text-secondary mt-1 font-medium">Administra las credenciales maestras y parámetros core de <span className="text-text-primary">IdentifiKTe</span>.</p>
-          </div>
-
-          <form onSubmit={handleSave} className="space-y-8">
-            
-            {/* Facturación */}
-            <div className="bg-surface shadow-sm border border-border rounded-xl overflow-hidden">
-              <div className="p-6 border-b border-border-subtle bg-surface flex items-start gap-4">
-                <div className="w-10 h-10 rounded-lg bg-brand-primary/10 text-brand-primary flex items-center justify-center shrink-0">
-                  <CreditCard size={20} />
-                </div>
-                <div>
-                  <h2 className="text-lg font-bold text-text-primary">Facturación SaaS (Mercado Pago)</h2>
-                  <p className="text-sm text-text-secondary mt-1">Credenciales para procesar cobros, marketplace fee y split payments.</p>
-                </div>
-              </div>
-              
-              <div className="p-6 space-y-6">
-                <div className="flex items-center gap-3">
-                  <div className="relative flex items-start">
-                    <div className="flex items-center h-5">
-                      <input 
-                        type="checkbox"
-                        id="billing-enabled"
-                        checked={form.global_billing.enabled}
-                        onChange={(e) => setForm(f => ({ ...f, global_billing: { ...f.global_billing, enabled: e.target.checked } }))}
-                        className="w-4 h-4 rounded text-brand-primary border-border bg-surface-elevated focus:ring-brand-primary focus:ring-offset-surface-base"
-                      />
-                    </div>
-                    <div className="ml-3 text-sm">
-                      <label htmlFor="billing-enabled" className="font-medium text-text-primary">Habilitar Facturación Global</label>
-                      <p className="text-text-muted">Activa el motor de pagos para toda la plataforma.</p>
-                    </div>
-                  </div>
-                </div>
-
-                {form.global_billing.enabled && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-border-subtle">
-                    <div className="space-y-2">
-                      <label className="text-[13px] font-bold text-text-secondary uppercase tracking-wider">Mercado Pago Access Token</label>
-                      <Input 
-                        type="password"
-                        placeholder="APP_USR-..."
-                        value={form.global_billing.mercadopago_token}
-                        onChange={(e) => setForm(f => ({ ...f, global_billing: { ...f.global_billing, mercadopago_token: e.target.value } }))}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <label className="text-[13px] font-bold text-text-secondary uppercase tracking-wider">Marketplace Fee (%)</label>
-                      <Input 
-                        type="number"
-                        min="0"
-                        max="100"
-                        step="0.01"
-                        placeholder="Ej. 5"
-                        value={form.global_billing.marketplace_fee}
-                        onChange={(e) => setForm(f => ({ ...f, global_billing: { ...f.global_billing, marketplace_fee: Number(e.target.value) } }))}
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Email */}
-            <div className="bg-surface shadow-sm border border-border rounded-xl overflow-hidden">
-              <div className="p-6 border-b border-border-subtle bg-surface flex items-start gap-4">
-                <div className="w-10 h-10 rounded-lg bg-[#9B5CFF]/10 text-[#9B5CFF] flex items-center justify-center shrink-0">
-                  <Mail size={20} />
-                </div>
-                <div>
-                  <h2 className="text-lg font-bold text-text-primary">Servidor de Correos (SMTP)</h2>
-                  <p className="text-sm text-text-secondary mt-1">Servidor transaccional base para enviar tickets, recuperaciones y notificaciones.</p>
-                </div>
-              </div>
-              
-              <div className="p-6 space-y-6">
-                <div className="flex items-center gap-3">
-                  <div className="relative flex items-start">
-                    <div className="flex items-center h-5">
-                      <input 
-                        type="checkbox"
-                        id="email-enabled"
-                        checked={form.global_email.enabled}
-                        onChange={(e) => setForm(f => ({ ...f, global_email: { ...f.global_email, enabled: e.target.checked } }))}
-                        className="w-4 h-4 rounded text-brand-primary border-border bg-surface-elevated focus:ring-brand-primary focus:ring-offset-surface-base"
-                      />
-                    </div>
-                    <div className="ml-3 text-sm">
-                      <label htmlFor="email-enabled" className="font-medium text-text-primary">Habilitar SMTP Global</label>
-                      <p className="text-text-muted">Si se desactiva, no se enviarán correos desde el sistema central.</p>
-                    </div>
-                  </div>
-                </div>
-
-                {form.global_email.enabled && (
-                  <div className="pt-4 border-t border-border-subtle">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                      <div className="space-y-2">
-                        <label className="text-[13px] font-bold text-text-secondary uppercase tracking-wider">Host (Servidor)</label>
-                        <Input 
-                          placeholder="Ej. smtp.mailgun.org"
-                          value={form.global_email.credentials.host}
-                          onChange={(e) => setForm(f => ({ ...f, global_email: { ...f.global_email, credentials: { ...f.global_email.credentials, host: e.target.value } } }))}
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <label className="text-[13px] font-bold text-text-secondary uppercase tracking-wider">Puerto</label>
-                        <Input 
-                          type="number"
-                          placeholder="587 o 465"
-                          value={form.global_email.credentials.port}
-                          onChange={(e) => setForm(f => ({ ...f, global_email: { ...f.global_email, credentials: { ...f.global_email.credentials, port: e.target.value } } }))}
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <label className="text-[13px] font-bold text-text-secondary uppercase tracking-wider">Usuario SMTP</label>
-                        <Input 
-                          placeholder="Usuario"
-                          value={form.global_email.credentials.user}
-                          onChange={(e) => setForm(f => ({ ...f, global_email: { ...f.global_email, credentials: { ...f.global_email.credentials, user: e.target.value } } }))}
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <label className="text-[13px] font-bold text-text-secondary uppercase tracking-wider">Contraseña SMTP</label>
-                        <Input 
-                          type="password"
-                          placeholder="********"
-                          value={form.global_email.credentials.pass}
-                          onChange={(e) => setForm(f => ({ ...f, global_email: { ...f.global_email, credentials: { ...f.global_email.credentials, pass: e.target.value } } }))}
-                        />
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <label className="text-[13px] font-bold text-text-secondary uppercase tracking-wider">Email de Origen (From)</label>
-                      <Input 
-                        placeholder="IDENTIFIKTE <hola@identifikte.com>"
-                        value={form.global_email.from_email}
-                        onChange={(e) => setForm(f => ({ ...f, global_email: { ...f.global_email, from_email: e.target.value } }))}
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="flex justify-end pt-4 pb-10">
-              <Button type="submit" variant="primary" isLoading={saving} leftIcon={<Settings size={18} />}>
-                Guardar Configuración
-              </Button>
-            </div>
-          </form>
-
-          <EmergencyControlsSection
-            scope="global"
-            title="Controles de emergencia · Global"
-            description="Pausá acciones concretas de la plataforma. Estos controles no eliminan datos ni detienen el API."
-          />
-
-        </div>
-      </main>
-    </div>
-  );
+  const toast = useToast(); const [settings, setSettings] = useState(blank); const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [selected, setSelected] = useState(null); const [saving, setSaving] = useState(false); const [credential, setCredential] = useState(null); const [secret, setSecret] = useState(''); const [emailCredential, setEmailCredential] = useState({ host: '', port: 587, user: '' });
+  const load = async () => { try { setLoading(true); setError(''); const { data } = await api.get('/api/superadmin/settings'); setSettings((current) => ({ ...current, ...data.data })); } catch { setError('No pudimos cargar la configuración de plataforma.'); } finally { setLoading(false); } };
+  useEffect(() => { void load(); }, []);
+  const section = useMemo(() => SECTIONS.find((item) => item.id === selected), [selected]);
+  const update = (key, field, value) => setSettings((current) => ({ ...current, [key]: { ...current[key], [field]: value } }));
+  const save = async () => { if (!section) return; try { setSaving(true); await api.put('/api/superadmin/settings', { [section.key]: settings[section.key] }); toast.success('Configuración guardada'); setSelected(null); await load(); } catch (e) { toast.error(e?.response?.data?.error?.message || 'No pudimos guardar los cambios.'); } finally { setSaving(false); } };
+  const openCredential = (provider) => { setSecret(''); if (provider === 'email') { const current = settings.global_email?.credential || {}; setEmailCredential({ host: current.host || '', port: current.port || 587, user: current.user || '' }); } setCredential(provider); };
+  const rotateCredential = async () => { if (!secret.trim()) return toast.error('Ingresá la credencial nueva.'); if (credential === 'email' && (!emailCredential.host.trim() || !emailCredential.user.trim())) return toast.error('Ingresá el servidor y el usuario de correo.'); try { setSaving(true); const payload = credential === 'mercadopago' ? { provider: credential, secret } : { provider: credential, secret, credentials: emailCredential }; await api.post('/api/superadmin/settings/credentials', payload); toast.success('Credencial actualizada de forma segura'); setSecret(''); setCredential(null); await load(); } catch (e) { toast.error(e?.response?.data?.error?.message || 'No pudimos actualizar la credencial.'); } finally { setSaving(false); } };
+  const validateCredential = async (provider) => { try { await api.post('/api/superadmin/settings/credentials/validate', { provider }); toast.success('La credencial está configurada correctamente.'); } catch (e) { toast.error(e?.response?.data?.error?.message || 'No hay una credencial disponible para validar.'); } };
+  const status = (item) => item.id === 'billing' ? (settings.global_billing?.enabled ? 'Activo' : 'Sin configurar') : item.id === 'email' ? (settings.global_email?.enabled ? 'Operativo' : 'Sin configurar') : item.id === 'maintenance' ? (settings.platform_maintenance?.maintenance_mode ? 'Mantenimiento activo' : 'Sin tareas pendientes') : item.id === 'access' && !settings.platform_access?.require_superadmin_mfa ? 'Revisión recomendada' : 'Configurado';
+  const renderEditor = () => { const value = settings[section?.key] || {}; if (!section) return null; if (section.id === 'billing') return <div className="space-y-5"><Toggle checked={value.enabled} onChange={(v) => update(section.key, 'enabled', v)} label="Habilitar cobros de plataforma" hint="Activa el motor global de facturación SaaS." /><Field label="Comisión marketplace (%)" type="number" min="0" max="100" step="0.01" value={value.marketplace_fee ?? 0} onChange={(e) => update(section.key, 'marketplace_fee', Number(e.target.value))} /><div className="rounded-xl border border-border-subtle p-4 text-sm"><p className="font-medium">Credencial de Mercado Pago</p><p className="mt-1 text-text-secondary">{value.credential?.configured ? 'Configurada · nunca se muestra completa.' : 'Todavía no configurada.'}</p><div className="mt-3 flex gap-2"><Button variant="outline" onClick={() => openCredential('mercadopago')}>Actualizar credencial</Button><Button variant="ghost" onClick={() => validateCredential('mercadopago')}>Validar</Button></div></div></div>; if (section.id === 'email') return <div className="space-y-5"><Toggle checked={value.enabled} onChange={(v) => update(section.key, 'enabled', v)} label="Habilitar correo transaccional" hint="Envía tickets, recuperaciones y notificaciones centrales." /><Field label="Remitente global" type="email" value={value.from_email || ''} placeholder="IdentifiKte <hola@identifikte.app>" onChange={(e) => update(section.key, 'from_email', e.target.value)} /><div className="rounded-xl border border-border-subtle p-4 text-sm"><p className="font-medium">Credencial de correo</p><p className="mt-1 text-text-secondary">{value.credential?.configured ? 'Configurada · protegida y no recuperable.' : 'Todavía no configurada.'}</p><div className="mt-3 flex gap-2"><Button variant="outline" onClick={() => openCredential('email')}>Actualizar credencial</Button><Button variant="ghost" onClick={() => validateCredential('email')}>Validar</Button></div></div></div>; if (section.id === 'access') return <div className="space-y-4"><Toggle checked={value.require_superadmin_mfa} onChange={(v) => update(section.key, 'require_superadmin_mfa', v)} label="Exigir 2FA para superadmins" hint="Política global de acceso privilegiado." /><Field label="Duración máxima de sesión (horas)" type="number" min="1" max="168" value={value.session_duration_hours} onChange={(e) => update(section.key, 'session_duration_hours', Number(e.target.value))} /><Field label="Vencimiento de recuperación (minutos)" type="number" min="5" value={value.password_reset_ttl_minutes} onChange={(e) => update(section.key, 'password_reset_ttl_minutes', Number(e.target.value))} /></div>; if (section.id === 'data') return <div className="space-y-4"><Field label="Retención de auditoría (días)" type="number" min="30" value={value.audit_retention_days} onChange={(e) => update(section.key, 'audit_retention_days', Number(e.target.value))} /><Field label="Retención de exportaciones (horas)" type="number" min="1" value={value.export_retention_hours} onChange={(e) => update(section.key, 'export_retention_hours', Number(e.target.value))} /><Field label="Contacto de privacidad" type="email" value={value.privacy_contact || ''} onChange={(e) => update(section.key, 'privacy_contact', e.target.value)} /></div>; if (section.id === 'maintenance') return <div className="space-y-4"><Toggle checked={value.maintenance_mode} onChange={(v) => update(section.key, 'maintenance_mode', v)} label="Informar mantenimiento de plataforma" hint="Comunica una intervención a los equipos. No detiene pagos ni API." /><label className="block"><span className="mb-2 block text-xs font-bold uppercase tracking-wider text-text-muted">Mensaje operativo</span><textarea value={value.maintenance_message || ''} onChange={(e) => update(section.key, 'maintenance_message', e.target.value)} className="min-h-28 w-full rounded-xl border border-border-subtle bg-input-background p-3 text-sm text-text-primary" placeholder="Ej.: mantenimiento programado..." /></label></div>; return <div className="space-y-4"><Toggle checked={value.beta_features_enabled} onChange={(v) => update(section.key, 'beta_features_enabled', v)} label="Habilitar pilotos internos" hint="Marca las funciones beta para su activación gradual." /><label className="block"><span className="mb-2 block text-xs font-bold uppercase tracking-wider text-text-muted">Canal de lanzamiento</span><select value={value.release_channel || 'stable'} onChange={(e) => update(section.key, 'release_channel', e.target.value)} className="w-full rounded-xl border border-border-subtle bg-input-background px-3 py-3 text-sm"><option value="stable">Estable</option><option value="beta">Beta</option></select></label></div>; };
+  if (loading) return <div className="flex min-h-screen bg-background"><Sidebar /><main className="flex-1 p-8 text-text-secondary">Cargando configuración…</main></div>;
+  return <div className="flex min-h-screen bg-background"><Sidebar /><main className="min-w-0 flex-1 overflow-y-auto p-5 md:p-8"><div className="mx-auto max-w-7xl">{error && <PageErrorBanner title="Configuración" message={error} />}<div className="mb-8"><p className="text-xs font-bold tracking-[.2em] text-brand-primary">PROPIETARIO DE PLATAFORMA</p><h1 className="mt-2 text-3xl font-bold tracking-tight">Configuración de IdentifiKte</h1><p className="mt-2 text-text-secondary">Servicios centrales, políticas globales y controles de plataforma.</p></div><div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_330px]"><section className="space-y-2">{SECTIONS.map((item) => { const Icon = item.icon; const warning = status(item).includes('Revisión') || status(item).includes('Mantenimiento'); return <button key={item.id} onClick={() => setSelected(item.id)} className="flex w-full items-center gap-4 rounded-xl border border-border bg-surface/70 p-4 text-left transition hover:border-brand-primary/50 hover:bg-surface"><span className="grid h-12 w-12 place-items-center rounded-xl bg-brand-primary/10 text-brand-primary"><Icon size={22} /></span><span className="min-w-0 flex-1"><span className="block font-semibold text-text-primary">{item.label}</span><span className="mt-1 block text-sm text-text-secondary">{item.description}</span></span><span className={`hidden rounded-full px-3 py-1 text-xs font-semibold sm:block ${warning ? 'bg-warning/10 text-warning' : 'bg-brand-primary/10 text-brand-primary'}`}>{status(item)}</span><span className="text-xl text-text-muted">›</span></button>; })}</section><aside className="space-y-5"><section className="rounded-xl border border-brand-primary/25 bg-brand-primary/[.035] p-5"><div className="flex items-center gap-2 font-semibold"><SlidersHorizontal size={18} className="text-brand-primary" />Responsabilidad del propietario</div><p className="mt-3 text-sm leading-6 text-text-secondary">Estos cambios se aplican a toda IdentifiKte: organizaciones, eventos y personas. Las acciones sensibles quedan en Auditoría.</p></section><section className="rounded-xl border border-border bg-surface/60 p-5"><h2 className="font-semibold">Actividad reciente</h2><p className="mt-3 text-sm text-text-secondary">Los cambios de configuración y de credenciales quedan registrados en la auditoría global.</p><a href="/superadmin/audit" className="mt-4 inline-block text-sm font-semibold text-brand-primary">Ver auditoría completa →</a></section></aside></div><div className="mt-7"><EmergencyControlsSection scope="global" collapsed title="Contingencia de plataforma" description="Pausá ventas, checkouts o inscripciones solo ante una incidencia real. El acceso queda auditado." /></div></div></main><Dialog isOpen={Boolean(section)} onClose={() => !saving && setSelected(null)} title={section?.label} description={section?.description} size="wide">{renderEditor()}<div className="mt-6 flex justify-end gap-3"><Button variant="outline" onClick={() => setSelected(null)} disabled={saving}>Cancelar</Button><Button onClick={save} isLoading={saving}>Guardar cambios</Button></div></Dialog><Dialog isOpen={Boolean(credential)} onClose={() => !saving && setCredential(null)} title={credential === 'mercadopago' ? 'Actualizar credencial de Mercado Pago' : 'Actualizar credencial de correo'} description="La credencial se cifra al guardarse y no podrá volver a visualizarse.">{credential === 'email' && <div className="mb-4 grid gap-4 sm:grid-cols-2"><Field label="Servidor SMTP" value={emailCredential.host} placeholder="smtp.ejemplo.com" onChange={(e) => setEmailCredential((current) => ({ ...current, host: e.target.value }))} /><Field label="Puerto" type="number" min="1" max="65535" value={emailCredential.port} onChange={(e) => setEmailCredential((current) => ({ ...current, port: Number(e.target.value) }))} /><Field label="Usuario SMTP" value={emailCredential.user} placeholder="usuario@ejemplo.com" onChange={(e) => setEmailCredential((current) => ({ ...current, user: e.target.value }))} /></div>}<Field label={credential === 'mercadopago' ? 'Access token nuevo' : 'Contraseña o API key nueva'} type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="new-password" /><div className="mt-6 flex justify-end gap-3"><Button variant="outline" onClick={() => setCredential(null)} disabled={saving}>Cancelar</Button><Button onClick={rotateCredential} isLoading={saving}>Actualizar credencial</Button></div></Dialog></div>;
 }

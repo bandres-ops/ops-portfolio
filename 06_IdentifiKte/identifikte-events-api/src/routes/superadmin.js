@@ -105,6 +105,8 @@ router.delete('/events/:eventId', requireRole('superadmin', 'admin', 'owner'), v
 
 // Settings routes
 router.get('/settings', onlySuperadmin, systemSettingsController.getSettings);
-router.put('/settings', onlySuperadmin, validateRequest(updateSystemSettingsValidation), systemSettingsController.updateSettings);
+router.put('/settings', onlySuperadmin, validateRequest(updateSystemSettingsValidation), auditAction({ action: 'update_platform_settings', entity: 'platform_settings' }), systemSettingsController.updateSettings);
+router.post('/settings/credentials', onlySuperadmin, auditAction({ action: 'rotate_platform_credential', entity: 'platform_settings' }), systemSettingsController.updateCredential);
+router.post('/settings/credentials/validate', onlySuperadmin, auditAction({ action: 'validate_platform_credential', entity: 'platform_settings' }), systemSettingsController.validateCredential);
 
 module.exports = router;

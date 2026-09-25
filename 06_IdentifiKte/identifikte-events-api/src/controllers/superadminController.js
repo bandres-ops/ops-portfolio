@@ -776,6 +776,7 @@ const getAuditLogs = async (req, res, next) => {
       limit = 50,
       action,
       entity,
+      organizationId,
       eventId,
       search,
       from,
@@ -783,8 +784,8 @@ const getAuditLogs = async (req, res, next) => {
     } = req.query;
 
     const offset = (page - 1) * limit;
-    // SuperAdmin audit: solo acciones a nivel organización (sin event_id) y nunca del staff
-    const conditions = ["a.role IS DISTINCT FROM 'staff'", "a.event_id IS NULL"];
+    // La auditoría global incluye acciones administrativas y operativas de todos los tenants.
+    const conditions = ["a.role IS DISTINCT FROM 'staff'"];
     const params = [];
     let idx = 1;
 
@@ -796,6 +797,11 @@ const getAuditLogs = async (req, res, next) => {
     if (entity) {
       conditions.push(`a.entity = $${idx++}`);
       params.push(entity);
+    }
+
+    if (organizationId) {
+      conditions.push(`a.organization_id = $${idx++}`);
+      params.push(organizationId);
     }
 
     if (eventId) {
@@ -817,6 +823,7 @@ const getAuditLogs = async (req, res, next) => {
       conditions.push(`(
         u.full_name ILIKE $${idx}
         OR u.email ILIKE $${idx}
+        OR o.name ILIKE $${idx}
         OR a.action ILIKE $${idx}
         OR a.entity ILIKE $${idx}
         OR COALESCE(a.ip::text, '') ILIKE $${idx}
@@ -832,7 +839,39 @@ const getAuditLogs = async (req, res, next) => {
       `SELECT COUNT(*)
        FROM audit_logs a
        LEFT JOIN users u ON u.id = a.user_id
+       LEFT JOIN organizations o ON o.id = a.organization_id
        ${where}`,
+      params
+    );
+
+    const sensitiveActionSql = `(LOWER(a.action) ~ '(password|plan|support|emergency|delete|suspend|revoke|archive|toggle|reset|refund|chargeback)')`;
+    const summaryResult = await db.query(
+      `SELECT
+         COUNT(*) FILTER (WHERE a.timestamp >= CURRENT_DATE) AS events_today,
+         COUNT(*) FILTER (WHERE ${sensitiveActionSql}) AS sensitive_actions,
+         COUNT(DISTINCT a.organization_id) AS active_organizations,
+         COUNT(*) FILTER (WHERE ${sensitiveActionSql}) AS attention_events
+       FROM audit_logs a
+       LEFT JOIN users u ON u.id = a.user_id
+       LEFT JOIN organizations o ON o.id = a.organization_id
+       ${where}`,
+      params
+    );
+
+    const attentionResult = await db.query(
+      `SELECT
+         a.id, a.user_id, a.role, a.action, a.entity, a.entity_id, a.event_id,
+         a.ip::text AS ip, a.user_agent, a.details, a.timestamp,
+         u.full_name AS user_name, u.email AS user_email,
+         o.id AS organization_id, o.name AS organization_name,
+         e.name AS event_name
+       FROM audit_logs a
+       LEFT JOIN users u ON u.id = a.user_id
+       LEFT JOIN organizations o ON o.id = a.organization_id
+       LEFT JOIN events e ON e.id = a.event_id
+       ${where ? `${where} AND` : 'WHERE'} ${sensitiveActionSql}
+       ORDER BY a.timestamp DESC, a.id DESC
+       LIMIT 4`,
       params
     );
 
@@ -851,9 +890,12 @@ const getAuditLogs = async (req, res, next) => {
          a.timestamp,
          u.full_name AS user_name,
          u.email AS user_email,
+         o.id AS organization_id,
+         o.name AS organization_name,
          e.name AS event_name
        FROM audit_logs a
        LEFT JOIN users u ON u.id = a.user_id
+       LEFT JOIN organizations o ON o.id = a.organization_id
        LEFT JOIN events e ON e.id = a.event_id
        ${where}
        ORDER BY a.timestamp DESC, a.id DESC
@@ -867,6 +909,13 @@ const getAuditLogs = async (req, res, next) => {
       success: true,
       data: {
         logs: result.rows,
+        summary: {
+          eventsToday: Number(summaryResult.rows[0]?.events_today || 0),
+          sensitiveActions: Number(summaryResult.rows[0]?.sensitive_actions || 0),
+          activeOrganizations: Number(summaryResult.rows[0]?.active_organizations || 0),
+          attentionEvents: Number(summaryResult.rows[0]?.attention_events || 0),
+        },
+        attention: attentionResult.rows,
         pagination: {
           page,
           limit,

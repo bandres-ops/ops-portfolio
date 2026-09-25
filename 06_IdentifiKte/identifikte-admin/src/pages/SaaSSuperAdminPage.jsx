@@ -96,7 +96,8 @@ function HealthRow({ icon: Icon, label, detail, isOperational = true }) {
   );
 }
 
-export default function SaaSSuperAdminPage() {
+export default function SaaSSuperAdminPage({ view = 'dashboard' }) {
+  const organizationsOnly = view === 'organizations';
   const navigate = useNavigate();
   const [metrics, setMetrics] = useState(null);
   const [organizations, setOrganizations] = useState([]);
@@ -132,19 +133,21 @@ export default function SaaSSuperAdminPage() {
       setError(null);
       
       const [metricsRes, orgsRes, plansRes, healthRes] = await Promise.all([
-        api.get('/api/superadmin/saas/billing/metrics'),
+        organizationsOnly ? Promise.resolve(null) : api.get('/api/superadmin/saas/billing/metrics'),
         api.get('/api/superadmin/organizations'),
         api.get('/api/superadmin/saas/plans'),
-        api.get('/health').catch(() => null),
+        organizationsOnly ? Promise.resolve(null) : api.get('/health').catch(() => null),
       ]);
 
-      setMetrics(metricsRes.data.data);
+      setMetrics(metricsRes?.data?.data || null);
       setOrganizations(orgsRes.data.data.organizations || orgsRes.data.data || []);
       setPlans(plansRes.data.data);
       setPlatformHealth(healthRes?.data || null);
     } catch (err) {
       console.error(err);
-      setError('Error al cargar datos del SaaS. Verifica tu conexión y tus permisos de superadmin.');
+      setError(organizationsOnly
+        ? 'No pudimos cargar las organizaciones. Verifica tu conexión y vuelve a intentar.'
+        : 'Error al cargar datos del SaaS. Verifica tu conexión y tus permisos de superadmin.');
     } finally {
       setLoading(false);
     }
@@ -274,6 +277,9 @@ export default function SaaSSuperAdminPage() {
     const activityDate = new Date(organization.updated_at || organization.created_at);
     return Number.isFinite(activityDate.getTime()) && Date.now() - activityDate.getTime() <= 24 * 60 * 60 * 1000;
   }).length;
+  const activeOrganizations = organizations.filter((organization) => !['suspended', 'canceled'].includes(organization.status)).length;
+  const suspendedOrganizations = organizations.filter((organization) => organization.status === 'suspended').length;
+  const overdueOrganizations = organizations.filter((organization) => organization.payment_status === 'overdue').length;
 
   const formatRelativeActivity = (organization) => {
     const activityDate = new Date(organization.last_activity_at || organization.updated_at || organization.created_at);
@@ -292,8 +298,11 @@ export default function SaaSSuperAdminPage() {
       <Sidebar />
       <main className="relative z-10 flex min-w-0 flex-1 flex-col overflow-y-auto p-4 custom-scrollbar md:p-7 lg:p-8">
         <PageHeader
-          title="Centro de control"
-          subtitle="Visión operativa de Identifikte y sus organizaciones."
+          badge={organizationsOnly ? 'SUPERADMIN' : undefined}
+          title={organizationsOnly ? 'Organizaciones' : 'Centro de control'}
+          subtitle={organizationsOnly
+            ? 'Gestioná las organizaciones, sus planes y el estado de cada cuenta.'
+            : 'Visión operativa de Identifikte y sus organizaciones.'}
           className="!mb-4 !border-b-0 !pb-0"
           actions={
             <Button 
@@ -310,12 +319,19 @@ export default function SaaSSuperAdminPage() {
         <PageErrorBanner message={error} onRetry={loadData} />
 
         {loading && organizations.length === 0 ? (
-          <PageLoader text="Cargando métricas y organizaciones..." />
+          <PageLoader text={organizationsOnly ? 'Cargando organizaciones…' : 'Cargando métricas y organizaciones…'} />
         ) : (
-          <div className="mx-auto w-full max-w-[1500px] space-y-4 2xl:mx-0">
+          <div className="w-full space-y-4">
             
             {/* KPI Metrics */}
-            {metrics && (
+            {organizationsOnly ? (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <ControlMetric icon={Building2} label="Organizaciones" value={organizations.length} tone="green" />
+                <ControlMetric icon={Activity} label="Activas" value={activeOrganizations} />
+                <ControlMetric icon={Pause} label="Suspendidas" value={suspendedOrganizations} tone="red" />
+                <ControlMetric icon={CreditCard} label="Pagos pendientes" value={overdueOrganizations} tone="amber" />
+              </div>
+            ) : metrics && (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <ControlMetric icon={CircleDollarSign} label="MRR mensual" value={formatMoney(metrics.mrr)} tone="green" />
                 <ControlMetric icon={Building2} label="Organizaciones" value={organizations.length} />
@@ -324,7 +340,7 @@ export default function SaaSSuperAdminPage() {
               </div>
             )}
 
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            {!organizationsOnly && <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               <section className="rounded-xl border border-border bg-surface px-5 py-4 md:px-6" aria-labelledby="attention-title">
                 <div className="flex items-center justify-between pb-2">
                   <h2 id="attention-title" className="text-xl font-bold text-text-primary">Atención requerida</h2>
@@ -366,12 +382,15 @@ export default function SaaSSuperAdminPage() {
                 <HealthRow icon={Mail} label="Correos" detail="Envío de notificaciones funcionando" isOperational={platformIsOperational} />
                 <HealthRow icon={CreditCard} label="Pagos" detail="Procesamiento de pagos operativo" isOperational={platformIsOperational} />
               </section>
-            </div>
+            </div>}
 
             {/* Organizations Section */}
             <section id="organizations" className="flex scroll-mt-4 flex-col rounded-xl border border-border bg-surface p-4 md:p-5">
               <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                <h2 className="text-xl font-bold text-text-primary">Organizaciones</h2>
+                  <div>
+                    <h2 className="text-xl font-bold text-text-primary">{organizationsOnly ? 'Directorio de organizaciones' : 'Organizaciones'}</h2>
+                    {organizationsOnly && <p className="mt-1 text-sm text-text-secondary">Administrá el acceso, plan y estado comercial de cada organización.</p>}
+                  </div>
                 
                 {/* Tools Bar */}
                 {organizations.length > 0 && (
@@ -386,6 +405,17 @@ export default function SaaSSuperAdminPage() {
                         className="min-h-11 w-full rounded-lg border border-border bg-background py-2 pl-9 pr-4 text-sm text-text-primary focus:border-brand-primary focus:outline-none focus:ring-1 focus:ring-brand-primary"
                       />
                     </div>
+                    {organizationsOnly && (
+                      <select
+                        value={planFilter}
+                        onChange={(event) => setPlanFilter(event.target.value)}
+                        aria-label="Filtrar por plan"
+                        className="min-h-11 rounded-lg border border-border bg-background px-3 text-sm text-text-secondary outline-none focus:border-brand-primary focus:ring-1 focus:ring-brand-primary"
+                      >
+                        <option value="all">Todos los planes</option>
+                        {sortedPlans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name}</option>)}
+                      </select>
+                    )}
                     <div className="grid grid-cols-2 gap-2 sm:flex" role="group" aria-label="Filtrar organizaciones por estado">
                       {[
                         ['all', 'Todas'],
@@ -525,7 +555,7 @@ export default function SaaSSuperAdminPage() {
             </section>
 
             {/* Plans Section */}
-            <section className="rounded-xl border border-border bg-surface p-4 md:p-5">
+            {!organizationsOnly && <section className="rounded-xl border border-border bg-surface p-4 md:p-5">
               <div className="mb-3 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                 <div>
                   <h2 className="text-xl font-bold text-text-primary">Planes</h2>
@@ -568,7 +598,7 @@ export default function SaaSSuperAdminPage() {
                   })}
                 </div>
               )}
-            </section>
+            </section>}
           </div>
         )}
       </main>

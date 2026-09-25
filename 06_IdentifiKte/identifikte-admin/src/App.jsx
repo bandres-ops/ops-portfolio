@@ -262,6 +262,14 @@ function AppRoutes() {
           )}
         />
         <Route
+          path="/superadmin/organizations"
+          element={(
+            <ProtectedRoute scope="superadmin">
+              <SaaSSuperAdminPage view="organizations" />
+            </ProtectedRoute>
+          )}
+        />
+        <Route
           path="/superadmin/configuration"
           element={(
             <ProtectedRoute scope={['superadmin', 'saas_owner']}>

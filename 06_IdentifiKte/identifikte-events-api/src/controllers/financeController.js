@@ -324,7 +324,7 @@ const getSuperadminPlatformDashboard = async (req, res, next) => {
     }
     const organizationWhere = organizationConditions.join(' AND ');
 
-    const [mrrResult, financeResult, countsResult, monthlyResult, planResult, alertsResult, organizationsResult] = await Promise.all([
+    const [mrrResult, financeResult, countsResult, monthlyResult, planResult, alertsResult, organizationsResult, alertDetailsResult] = await Promise.all([
       db.query(`
         SELECT
           COALESCE(SUM(p.price) FILTER (WHERE s.status = 'active'), 0) AS current_mrr
@@ -443,6 +443,85 @@ const getSuperadminPlatformDashboard = async (req, res, next) => {
         ${req.query.billingStatus ? `WHERE billing_status = $${params.length + 1}` : ''}
         ORDER BY total_volume DESC, org_name ASC
       `, req.query.billingStatus ? [...params, req.query.billingStatus] : params),
+      db.query(`
+        SELECT * FROM (
+          SELECT
+            'overdue'::text AS type,
+            i.id,
+            o.id AS org_id,
+            o.name AS org_name,
+            COALESCE(p.name, 'Sin plan') AS plan_name,
+            i.amount,
+            COALESCE(o.currency, 'USD') AS currency,
+            COALESCE(i.billing_period_end, i.created_at + interval '30 days') AS effective_at,
+            i.status
+          FROM invoices i
+          INNER JOIN organizations o ON o.id = i.organization_id
+          LEFT JOIN plans p ON p.id = o.active_plan_id
+          WHERE ${organizationWhere}
+            AND i.status <> 'paid'
+            AND COALESCE(i.billing_period_end, i.created_at + interval '30 days') < NOW()
+
+          UNION ALL
+
+          SELECT
+            'renewal'::text AS type,
+            s.id,
+            o.id AS org_id,
+            o.name AS org_name,
+            COALESCE(p.name, 'Sin plan') AS plan_name,
+            COALESCE(p.price, 0) AS amount,
+            'USD'::text AS currency,
+            s.current_period_end AS effective_at,
+            s.status
+          FROM subscriptions s
+          INNER JOIN organizations o ON o.id = s.organization_id
+          LEFT JOIN plans p ON p.id = s.plan_id
+          WHERE ${organizationWhere}
+            AND s.status = 'active'
+            AND s.current_period_end BETWEEN NOW() AND NOW() + interval '30 days'
+
+          UNION ALL
+
+          SELECT
+            'reconciliation'::text AS type,
+            pay.id,
+            o.id AS org_id,
+            o.name AS org_name,
+            COALESCE(p.name, 'Sin plan') AS plan_name,
+            pay.amount,
+            pay.currency,
+            pay.created_at AS effective_at,
+            pay.status
+          FROM payments pay
+          INNER JOIN organizations o ON o.id = pay.organization_id
+          LEFT JOIN plans p ON p.id = o.active_plan_id
+          WHERE ${organizationWhere}
+            AND pay.metadata->>'checkout_state' = 'reconciliation_required'
+
+          UNION ALL
+
+          SELECT
+            'failed'::text AS type,
+            pay.id,
+            o.id AS org_id,
+            o.name AS org_name,
+            COALESCE(p.name, 'Sin plan') AS plan_name,
+            pay.amount,
+            pay.currency,
+            pay.created_at AS effective_at,
+            pay.status
+          FROM payments pay
+          INNER JOIN organizations o ON o.id = pay.organization_id
+          LEFT JOIN plans p ON p.id = o.active_plan_id
+          WHERE ${organizationWhere}
+            AND pay.status = 'failed'
+            AND pay.created_at >= $1
+            AND pay.created_at < $2
+        ) AS financial_attention
+        ORDER BY effective_at ASC
+        LIMIT 100
+      `, params),
     ]);
 
     const mrr = mrrResult.rows[0] || {};
@@ -476,6 +555,17 @@ const getSuperadminPlatformDashboard = async (req, res, next) => {
           pendingReconciliations: parseInt(alerts.pending_reconciliations, 10) || 0,
           failedPayments: parseInt(alerts.failed_payments, 10) || 0,
         },
+        alertDetails: alertDetailsResult.rows.map(row => ({
+          type: row.type,
+          id: row.id,
+          orgId: row.org_id,
+          orgName: row.org_name,
+          planName: row.plan_name,
+          amount: toNumber(row.amount),
+          currency: row.currency || 'USD',
+          effectiveAt: row.effective_at,
+          status: row.status,
+        })),
         monthly: monthlyResult.rows.map(row => ({
           month: row.month_start,
           label: normalizeMonthLabel(row.month_start),

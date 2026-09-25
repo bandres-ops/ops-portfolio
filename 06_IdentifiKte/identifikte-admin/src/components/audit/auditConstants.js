@@ -11,6 +11,21 @@ export const ACTION_LABELS = {
   checkin_qr: 'Check-in QR',
   reveal_medical_info: 'Ver info médica',
   reset_staff_password: 'Reset contraseña',
+  change_plan: 'Cambio de plan',
+  create_admin: 'Crear administrador',
+  edit_admin: 'Editar administrador',
+  toggle_admin_status: 'Cambiar estado de administrador',
+  create_organization: 'Crear organización',
+  edit_organization: 'Editar organización',
+  toggle_organization_status: 'Cambiar estado de organización',
+  delete_organization: 'Eliminar organización',
+  create_owner: 'Crear propietario',
+  superadmin_admin_account_action: 'Acción sobre cuenta',
+  superadmin_open_event_operation: 'Acceso de soporte',
+  activate_emergency_control: 'Activar control de emergencia',
+  revoke_emergency_control: 'Revocar control de emergencia',
+  update_registration_email: 'Actualizar correo de inscripción',
+  reject_registration: 'Rechazar inscripción',
   UPDATE_ONBOARDING: 'Actualizar Onboarding',
   EDIT_EVENT: 'Editar Evento',
 };
@@ -20,7 +35,12 @@ export const ENTITY_LABELS = {
   event: 'Evento',
   staff: 'Staff',
   registration: 'Inscripción',
-  organization: 'Organización'
+  organization: 'Organización',
+  admin: 'Administrador',
+  subscription: 'Suscripción',
+  emergency_control: 'Control de emergencia',
+  user: 'Usuario',
+  payment: 'Pago',
 };
 
 export const getBadgeVariant = (action) => {
@@ -33,12 +53,17 @@ export const getBadgeVariant = (action) => {
 
 export const getActionLabel = (action) => {
   if (!action) return '—';
-  return ACTION_LABELS[action] || ACTION_LABELS[action.toLowerCase()] || action;
+  return ACTION_LABELS[action] || ACTION_LABELS[action.toLowerCase()] || String(action)
+    .replaceAll('.', ' ')
+    .replaceAll('_', ' ')
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
 };
 
 export const getEntityLabel = (entity) => {
   if (!entity) return '—';
-  return ENTITY_LABELS[entity] || ENTITY_LABELS[entity.toLowerCase()] || entity;
+  return ENTITY_LABELS[entity] || ENTITY_LABELS[entity.toLowerCase()] || String(entity)
+    .replaceAll('_', ' ')
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
 };
 
 import { LogIn, LogOut, Plus, Edit, Archive, UserPlus, UserMinus, DollarSign, QrCode, Stethoscope, Key, Activity } from 'lucide-react';

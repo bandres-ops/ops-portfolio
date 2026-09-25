@@ -35,7 +35,7 @@ import { useNotifications } from '../../context/NotificationContext';
 
 const superadminNav = [
   { to: '/superadmin/saas', label: 'Panel SaaS', icon: LayoutDashboard },
-  { to: '/superadmin/saas#organizations', label: 'Organizaciones', icon: Building2 },
+  { to: '/superadmin/organizations', label: 'Organizaciones', icon: Building2 },
   { to: '/superadmin/events', label: 'Todos los eventos', icon: Calendar },
   { to: '/superadmin/users', label: 'Administradores', icon: UserCog },
   { to: '/superadmin/reports', label: 'Reportes', icon: BarChart3 },
@@ -284,9 +284,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
         <nav className={`flex-1 overflow-y-auto py-1 ${isCollapsed ? 'px-2' : 'px-3'}`}>
           <div className="space-y-0.5">
             {nav.map(({ to, label, icon: Icon, premium }) => {
-              const resolveActive = (routerIsActive) => to.includes('#')
-                ? `${location.pathname}${location.hash}` === to
-                : routerIsActive && !(to === '/superadmin/saas' && location.hash);
+              const resolveActive = (routerIsActive) => routerIsActive;
 
               return (
                 <NavLink

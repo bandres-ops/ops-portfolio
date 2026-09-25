@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { X, Copy, Check, ChevronDown, ChevronUp, Clock } from 'lucide-react';
 import { Badge } from '../ui/Badge';
 import { getActionLabel, getEntityLabel, getBadgeVariant } from './auditConstants';
@@ -21,6 +21,13 @@ export function AuditDetailDrawer({ log, onClose }) {
   const [showTechnical, setShowTechnical] = useState(false);
   const [showPayload, setShowPayload] = useState(false);
 
+  useEffect(() => {
+    if (!log) return undefined;
+    const handleEscape = (event) => { if (event.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [log, onClose]);
+
   if (!log) return null;
 
   const handleCopy = (text, type) => {
@@ -42,9 +49,11 @@ export function AuditDetailDrawer({ log, onClose }) {
   const isFinancialDecision = ['refund', 'cancel', 'reject', 'chargeback'].some((term) => action.includes(term));
   const amount = details.amount ?? details.refund_amount ?? details.ticket_price ?? null;
   const reason = details.reason || details.motive || details.refund_reason || details.manual_reason || null;
+  const failed = details.success === false || details.error || /failed|error|reject/i.test(String(details.result || details.outcome || ''));
+  const requiresReview = /(password|plan|support|emergency|delete|suspend|revoke|archive|toggle|reset|refund|chargeback)/i.test(action);
 
   return (
-    <div className="absolute inset-0 z-50 flex justify-end bg-black/50 transition-opacity duration-300">
+    <div className="fixed inset-0 z-[9999] flex justify-end bg-black/60 backdrop-blur-sm transition-opacity duration-300" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <div 
         className="w-full max-w-[520px] bg-surface border-l border-border h-full shadow-2xl flex flex-col slide-in-from-right-full"
         role="dialog"
@@ -59,7 +68,7 @@ export function AuditDetailDrawer({ log, onClose }) {
               <h2 id="detail-title" className="text-lg font-bold text-text-primary flex items-center gap-2">
                 {getActionLabel(log.action)}
                 <Badge variant={getBadgeVariant(log.action)} className="ml-2 scale-90 origin-left">
-                  {log.status === 'error' ? 'Fallido' : 'Exitoso'}
+                  {failed ? 'Fallido' : requiresReview ? 'Requiere revisión' : 'Registrado'}
                 </Badge>
               </h2>
               <div className="flex items-center gap-1.5 text-xs text-text-secondary mt-1">
@@ -68,7 +77,7 @@ export function AuditDetailDrawer({ log, onClose }) {
               </div>
             </div>
           </div>
-          <button onClick={onClose} className="p-2 text-text-secondary hover:text-text-primary rounded-lg hover:bg-surface-overlay transition-colors focus:outline-none">
+          <button onClick={onClose} className="grid h-11 w-11 place-items-center rounded-lg text-text-secondary transition-colors hover:bg-surface-overlay hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary" aria-label="Cerrar detalle">
             <X size={20} />
           </button>
         </div>
@@ -86,6 +95,14 @@ export function AuditDetailDrawer({ log, onClose }) {
               <div>
                 <label className="block text-[11px] font-bold text-text-muted uppercase tracking-wider mb-1">Entidad Afectada</label>
                 <div className="text-sm font-medium text-text-primary">{getEntityLabel(log.entity)}</div>
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-text-muted">Organización</label>
+                <div className="text-sm font-medium text-text-primary">{log.organization_name || 'Plataforma'}</div>
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-text-muted">Evento</label>
+                <div className="text-sm font-medium text-text-primary">{log.event_name || 'Sin evento vinculado'}</div>
               </div>
             </div>
           </div>

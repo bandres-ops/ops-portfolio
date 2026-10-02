@@ -17,7 +17,7 @@ const {
 } = helpers;
 
 let fixtures;
-const WEBHOOK_SECRET = 'test-secret';
+const WEBHOOK_SECRET = 'integration-test-webhook-secret';
 
 vi.mock('../../src/config/appConfig.js', async (importOriginal) => {
   const actual = await importOriginal();

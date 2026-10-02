@@ -723,14 +723,14 @@ const mercadoPagoWebhook = async (req, res, next) => {
         UPDATE registrations_base
         SET payment_id = $1,
             provider_payment_id = $1,
-            payment_status = $2,
-            paid_at = $3,
-            payment_approved_at = $3,
+            payment_status = $2::varchar(50),
+            paid_at = $3::timestamp without time zone,
+            payment_approved_at = $3::timestamp with time zone,
             ticket_price = COALESCE(ticket_price, $4),
             buyer_total = COALESCE(buyer_total, $4),
             additional_data = jsonb_set(
               CASE
-                WHEN $2 = 'refunded' AND COALESCE(additional_data, '{}'::jsonb) ? 'refund_request'
+                WHEN $2::varchar(50) = 'refunded' AND COALESCE(additional_data, '{}'::jsonb) ? 'refund_request'
                   THEN jsonb_set(COALESCE(additional_data, '{}'::jsonb), '{refund_request,status}', to_jsonb('completed'::text), true)
                 ELSE COALESCE(additional_data, '{}'::jsonb)
               END,
@@ -739,8 +739,8 @@ const mercadoPagoWebhook = async (req, res, next) => {
             processor_fee = COALESCE(processor_fee, $7),
             money_release_date = COALESCE(money_release_date, $8),
             updated_at = NOW(),
-            qr_code = CASE WHEN $2 IN ('refunded', 'cancelled', 'charged_back') THEN NULL ELSE qr_code END,
-            qr_image_url = CASE WHEN $2 IN ('refunded', 'cancelled', 'charged_back') THEN NULL ELSE qr_image_url END
+            qr_code = CASE WHEN $2::varchar(50) IN ('refunded', 'cancelled', 'charged_back') THEN NULL ELSE qr_code END,
+            qr_image_url = CASE WHEN $2::varchar(50) IN ('refunded', 'cancelled', 'charged_back') THEN NULL ELSE qr_image_url END
         WHERE id = $5
         RETURNING *
       `,

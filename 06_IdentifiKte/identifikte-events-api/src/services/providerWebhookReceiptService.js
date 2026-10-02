@@ -78,8 +78,8 @@ const finishWebhookReceipt = async (receiptId, status, error = null, { client = 
   if (!receiptId) return;
   const update = (executor) => executor.query(
     `UPDATE provider_webhook_receipts
-     SET processing_status = $2,
-         processed_at = CASE WHEN $2 IN ('processed', 'ignored') THEN NOW() ELSE NULL END,
+     SET processing_status = $2::varchar(20),
+         processed_at = CASE WHEN $2::varchar(20) IN ('processed', 'ignored') THEN NOW() ELSE NULL END,
          last_error = $3,
          updated_at = NOW()
      WHERE id = $1`,

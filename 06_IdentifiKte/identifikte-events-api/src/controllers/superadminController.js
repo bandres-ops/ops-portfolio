@@ -13,6 +13,7 @@ const { paidRegistration, grossTicketValue } = require('../services/metricsDefin
 const { toAdminEventSettings, toAdminEventDto } = require('../dtos/eventSettingsDto');
 const { sanitizeIntegrationSettings } = require('../services/eventSettingsService');
 const { isDeepStrictEqual } = require('node:util');
+const { revokeAllSessionsForUser } = require('../services/refreshSessionStore');
 
 const BCRYPT_ROUNDS = 12;
 
@@ -338,11 +339,7 @@ const runAdminAccountAction = async (req, res, next) => {
           `UPDATE users SET password_hash = $1, token_version = token_version + 1, updated_at = NOW() WHERE id = $2`,
           [lockedPassword, id]
         );
-        await client.query(
-          `UPDATE auth_refresh_sessions SET revoked_at = NOW(), revoked_reason = 'manual_revocation'
-           WHERE user_id = $1 AND revoked_at IS NULL`,
-          [id]
-        );
+        await revokeAllSessionsForUser(client, id, 'manual_revocation');
         await client.query('DELETE FROM password_reset_tokens WHERE user_id = $1 AND used_at IS NULL', [id]);
         await client.query(
           `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at, organization_id)
@@ -355,20 +352,12 @@ const runAdminAccountAction = async (req, res, next) => {
           `UPDATE users SET status = 'suspended', token_version = token_version + 1, updated_at = NOW() WHERE id = $1`,
           [id]
         );
-        await client.query(
-          `UPDATE auth_refresh_sessions SET revoked_at = NOW(), revoked_reason = 'manual_revocation'
-           WHERE user_id = $1 AND revoked_at IS NULL`,
-          [id]
-        );
+        await revokeAllSessionsForUser(client, id, 'manual_revocation');
       } else if (action === 'reactivate') {
         await client.query(`UPDATE users SET status = 'active', updated_at = NOW() WHERE id = $1`, [id]);
       } else if (action === 'revoke_sessions') {
         await client.query(`UPDATE users SET token_version = token_version + 1, updated_at = NOW() WHERE id = $1`, [id]);
-        await client.query(
-          `UPDATE auth_refresh_sessions SET revoked_at = NOW(), revoked_reason = 'manual_revocation'
-           WHERE user_id = $1 AND revoked_at IS NULL`,
-          [id]
-        );
+        await revokeAllSessionsForUser(client, id, 'manual_revocation');
       }
 
       return { target, action };
@@ -1675,4 +1664,3 @@ module.exports = {
   deleteOrganization,
   createOwner,
 };
-

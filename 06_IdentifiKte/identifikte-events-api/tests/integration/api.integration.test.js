@@ -68,6 +68,124 @@ afterAll(async () => {
 });
 
 describe('Auth flow', () => {
+  const synchronizeRefreshLocks = (scope, { pauseJti, pauseLockKey, watchLockKey, watchAfter = 1, synchronize = false } = {}) => {
+    const originalConnect = appDb.pool.connect.bind(appDb.pool);
+    let arrivals = 0;
+    let callsIntoPostgres = 0;
+    let releaseStart;
+    const startBarrier = new Promise((resolve) => { releaseStart = resolve; });
+    let signalLockHeld;
+    const lockHeld = new Promise((resolve) => { signalLockHeld = resolve; });
+    let releaseHeldLock;
+    const heldLockBarrier = new Promise((resolve) => { releaseHeldLock = resolve; });
+    let signalWatchedLock;
+    const watchedLock = new Promise((resolve) => { signalWatchedLock = resolve; });
+    let watchedLockArrivals = 0;
+    let paused = false;
+    const connectSpy = vi.spyOn(appDb.pool, 'connect').mockImplementation(async () => {
+      const client = await originalConnect();
+      const query = client.query.bind(client);
+      client.query = async (...args) => {
+        const sql = typeof args[0] === 'string' ? args[0] : args[0]?.text || '';
+        const params = Array.isArray(args[1]) ? args[1] : [];
+        if (/pg_advisory_xact_lock/i.test(sql) && String(params[0] || '').includes(`identifikte:refresh:${scope}:`)) {
+          if (watchLockKey && String(params[0] || '').includes(watchLockKey)) {
+            watchedLockArrivals += 1;
+            if (watchedLockArrivals === watchAfter) signalWatchedLock?.();
+          }
+          if (synchronize) {
+            arrivals += 1;
+            if (arrivals === 2) releaseStart();
+            await startBarrier;
+            callsIntoPostgres += 1;
+            if (callsIntoPostgres === 2) signalWatchedLock?.();
+          }
+        }
+
+        const result = await query(...args);
+        if (pauseLockKey && !paused
+          && /pg_advisory_xact_lock/i.test(sql)
+          && String(params[0] || '').includes(pauseLockKey)) {
+          paused = true;
+          signalLockHeld();
+          await heldLockBarrier;
+        }
+        if (pauseJti && !paused
+          && new RegExp(`SELECT \\* FROM ${scope === 'admin' ? 'auth_refresh_sessions' : 'attendee_refresh_sessions'} WHERE jti`, 'i').test(sql)
+          && /FOR UPDATE/i.test(sql)
+          && params[0] === pauseJti) {
+          paused = true;
+          signalLockHeld();
+          await heldLockBarrier;
+        }
+        return result;
+      };
+      return client;
+    });
+    return {
+      connectSpy,
+      getArrivals: () => arrivals,
+      waitForLockHeld: () => lockHeld,
+      releaseHeldLock,
+      waitForWatchedLock: () => watchedLock,
+    };
+  };
+
+  const expectFamilyFullyRevoked = async (tableName, familyId, initialJti, expectedCount) => {
+    const result = await db.query(
+      `SELECT id, jti, family_id, revoked_at, replaced_by_jti
+       FROM ${tableName} WHERE family_id = $1`,
+      [familyId]
+    );
+    expect(result.rows).toHaveLength(expectedCount);
+    const sessions = new Map(result.rows.map((session) => [session.jti, session]));
+    let current = sessions.get(initialJti);
+    expect(current).toBeTruthy();
+    const traversed = [current];
+    while (current.replaced_by_jti) {
+      current = sessions.get(current.replaced_by_jti);
+      expect(current).toBeTruthy();
+      expect(current.family_id).toBe(familyId);
+      traversed.push(current);
+    }
+    expect(traversed).toHaveLength(expectedCount);
+    expect(traversed.at(-1).replaced_by_jti).toBeNull();
+    expect(traversed.every((session) => session.revoked_at)).toBe(true);
+    expect(traversed.filter((session) => session.replaced_by_jti)).toHaveLength(expectedCount - 1);
+    const active = await db.query(
+      `SELECT count(*)::int AS count FROM ${tableName} WHERE family_id = $1 AND revoked_at IS NULL AND expires_at > NOW()`,
+      [familyId]
+    );
+    expect(active.rows[0].count).toBe(0);
+    return traversed;
+  };
+
+  const reportRefreshRaceState = async ({ scenario, tableName, familyId, originalJti, statuses }) => {
+    if (process.env.SEC003_REPORT_STATE !== '1') return;
+    const sessions = await db.query(
+      `SELECT id, jti, family_id, revoked_at, replaced_by_jti
+       FROM ${tableName} WHERE family_id = $1 ORDER BY created_at, id`,
+      [familyId]
+    );
+    const active = await db.query(
+      `SELECT count(*)::int AS count FROM ${tableName}
+       WHERE family_id = $1 AND revoked_at IS NULL AND expires_at > NOW()`,
+      [familyId]
+    );
+    console.info('SEC003_POSTGRES_STATE', JSON.stringify({
+      scenario,
+      statuses,
+      family_id: familyId,
+      original_jti: originalJti,
+      rows: sessions.rows,
+      successors_created: sessions.rows.filter((row) => row.jti !== originalJti).length,
+      active_sessions: active.rows[0].count,
+    }));
+  };
+
+  const refreshCookie = (response) => response.headers['set-cookie'][0].split(';')[0];
+  const rawCookieValue = (cookie) => cookie.slice(cookie.indexOf('=') + 1);
+
   it('logs in and sets a refresh cookie', async () => {
     const response = await request(app).post('/api/auth/login').send({
       email: fixtures.admin.email,
@@ -88,7 +206,7 @@ describe('Auth flow', () => {
       password: fixtures.password,
     });
 
-    const refresh = await agent.post('/api/auth/refresh').send({});
+    const refresh = await agent.post('/api/auth/refresh').set('Origin', 'http://localhost:5173').send({});
 
     expect(refresh.status).toBe(200);
     expect(refresh.body.success).toBe(true);
@@ -96,6 +214,133 @@ describe('Auth flow', () => {
     expect(refresh.body.data.accessToken).not.toBe(login.body.data.accessToken);
     expect(refresh.headers['set-cookie'][0]).toContain('identifikte_refresh_token=');
     expect(refresh.headers['set-cookie'][0]).not.toBe(login.headers['set-cookie'][0]);
+  });
+
+  it('allows at most one simultaneous admin refresh and preserves replay revocation', async () => {
+    const login = await request(app).post('/api/auth/login').send({
+      email: fixtures.admin.email,
+      password: fixtures.password,
+    });
+    const cookie = login.headers['set-cookie'][0].split(';')[0];
+    const barrier = synchronizeRefreshLocks('admin', { synchronize: true });
+    try {
+      const responses = await Promise.all([
+        request(app).post('/api/auth/refresh').set('Origin', 'http://localhost:5173').set('Cookie', cookie).send({}),
+        request(app).post('/api/auth/refresh').set('Origin', 'http://localhost:5173').set('Cookie', cookie).send({}),
+      ]);
+      expect(responses.map((response) => response.status).sort()).toEqual([200, 401]);
+      const replay = responses.find((response) => response.status === 401);
+      expect(replay.body.error.code).toBe('REFRESH_TOKEN_REUSED');
+      const parentJti = jwt.decode(rawCookieValue(cookie)).jti;
+      const parent = await db.query('SELECT family_id, replaced_by_jti FROM auth_refresh_sessions WHERE jti = $1', [parentJti]);
+      expect(parent.rows[0].replaced_by_jti).toBeTruthy();
+      await expectFamilyFullyRevoked('auth_refresh_sessions', parent.rows[0].family_id, parentJti, 2);
+      await reportRefreshRaceState({ scenario: 'A admin modern same-token', tableName: 'auth_refresh_sessions', familyId: parent.rows[0].family_id, originalJti: parentJti, statuses: responses.map((response) => response.status) });
+    } finally {
+      barrier.connectSpy.mockRestore();
+    }
+  });
+
+  it('allows at most one simultaneous attendee refresh and preserves replay revocation', async () => {
+    const password = 'AttendeePassword123!';
+    const passwordHash = await bcrypt.hash(password, 4);
+    const inserted = await db.query(
+      `INSERT INTO attendees (email, full_name, password_hash)
+       VALUES ($1, $2, $3) RETURNING id, email`,
+      ['refresh-race@example.test', 'Refresh Race', passwordHash]
+    );
+    const login = await request(app).post('/api/attendee/auth/login').send({
+      email: inserted.rows[0].email,
+      password,
+    });
+    const cookie = login.headers['set-cookie'][0].split(';')[0];
+    const barrier = synchronizeRefreshLocks('attendee', { synchronize: true });
+    try {
+      const responses = await Promise.all([
+        request(app).post('/api/attendee/auth/refresh').set('Origin', 'http://localhost:5173').set('Cookie', cookie).send({}),
+        request(app).post('/api/attendee/auth/refresh').set('Origin', 'http://localhost:5173').set('Cookie', cookie).send({}),
+      ]);
+      expect(responses.map((response) => response.status).sort()).toEqual([200, 401]);
+      const replay = responses.find((response) => response.status === 401);
+      expect(replay.body.error.code).toBe('REFRESH_TOKEN_REUSED');
+      const parentJti = jwt.decode(rawCookieValue(cookie)).jti;
+      const parent = await db.query('SELECT family_id, replaced_by_jti FROM attendee_refresh_sessions WHERE jti = $1', [parentJti]);
+      expect(parent.rows[0].replaced_by_jti).toBeTruthy();
+      await expectFamilyFullyRevoked('attendee_refresh_sessions', parent.rows[0].family_id, parentJti, 2);
+      await reportRefreshRaceState({ scenario: 'B attendee modern same-token', tableName: 'attendee_refresh_sessions', familyId: parent.rows[0].family_id, originalJti: parentJti, statuses: responses.map((response) => response.status) });
+    } finally {
+      barrier.connectSpy.mockRestore();
+    }
+  });
+
+  it('serializes simultaneous admin legacy refreshes without leaking a database error', async () => {
+    const token = jwt.sign({ id: fixtures.admin.id }, process.env.JWT_REFRESH_SECRET, {
+      expiresIn: '1h', algorithm: 'HS256', issuer: 'identifikte-api', audience: 'identifikte-admin',
+    });
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    const cookie = `identifikte_refresh_token=${token}`;
+    const barrier = synchronizeRefreshLocks('admin', { synchronize: true });
+    try {
+      const responses = await Promise.all([
+        request(app).post('/api/auth/refresh').set('Origin', 'http://localhost:5173').set('Cookie', cookie).send({}),
+        request(app).post('/api/auth/refresh').set('Origin', 'http://localhost:5173').set('Cookie', cookie).send({}),
+      ]);
+      expect(responses.map((response) => response.status).sort()).toEqual([200, 401]);
+      expect(responses.find((response) => response.status === 401).body.error.code).toBe('REFRESH_TOKEN_REUSED');
+      const parent = await db.query('SELECT jti, family_id, replaced_by_jti FROM auth_refresh_sessions WHERE token_hash = $1', [tokenHash]);
+      expect(parent.rows).toHaveLength(1);
+      expect(parent.rows[0].replaced_by_jti).toBeTruthy();
+      await expectFamilyFullyRevoked('auth_refresh_sessions', parent.rows[0].family_id, parent.rows[0].jti, 2);
+      await reportRefreshRaceState({ scenario: 'C admin legacy without jti', tableName: 'auth_refresh_sessions', familyId: parent.rows[0].family_id, originalJti: parent.rows[0].jti, statuses: responses.map((response) => response.status) });
+    } finally {
+      barrier.connectSpy.mockRestore();
+    }
+  });
+
+  it('revokes a concurrently refreshed descendant when its ancestor is replayed', async () => {
+    const login = await request(app).post('/api/auth/login').send({
+      email: fixtures.admin.email, password: fixtures.password,
+    });
+    const ancestorCookie = refreshCookie(login);
+    const ancestorJti = jwt.decode(rawCookieValue(ancestorCookie)).jti;
+    const firstRotation = await request(app).post('/api/auth/refresh').set('Origin', 'http://localhost:5173').set('Cookie', ancestorCookie).send({});
+    expect(firstRotation.status).toBe(200);
+    const descendantCookie = refreshCookie(firstRotation);
+    const descendantJti = jwt.decode(rawCookieValue(descendantCookie)).jti;
+    const parent = await db.query('SELECT family_id, replaced_by_jti FROM auth_refresh_sessions WHERE jti = $1', [ancestorJti]);
+    expect(parent.rows[0].replaced_by_jti).toBe(descendantJti);
+
+    const barrier = synchronizeRefreshLocks('admin', {
+      pauseLockKey: parent.rows[0].family_id,
+      watchLockKey: parent.rows[0].family_id,
+      watchAfter: 2,
+    });
+    try {
+      const descendantRefresh = request(app)
+        .post('/api/auth/refresh')
+        .set('Origin', 'http://localhost:5173')
+        .set('Cookie', descendantCookie)
+        .send({})
+        .then((response) => response);
+      await barrier.waitForLockHeld();
+      const ancestorReplay = request(app)
+        .post('/api/auth/refresh')
+        .set('Origin', 'http://localhost:5173')
+        .set('Cookie', ancestorCookie)
+        .send({})
+        .then((response) => response);
+      await barrier.waitForWatchedLock();
+      barrier.releaseHeldLock();
+      const [successor, replay] = await Promise.all([descendantRefresh, ancestorReplay]);
+      expect(successor.status).toBe(200);
+      expect(replay.status).toBe(401);
+      expect(replay.body.error.code).toBe('REFRESH_TOKEN_REUSED');
+      await expectFamilyFullyRevoked('auth_refresh_sessions', parent.rows[0].family_id, ancestorJti, 3);
+      await reportRefreshRaceState({ scenario: 'D ancestor replay vs descendant refresh', tableName: 'auth_refresh_sessions', familyId: parent.rows[0].family_id, originalJti: ancestorJti, statuses: [successor.status, replay.status] });
+    } finally {
+      barrier.releaseHeldLock();
+      barrier.connectSpy.mockRestore();
+    }
   });
 
   it('logs out and revokes the session', async () => {

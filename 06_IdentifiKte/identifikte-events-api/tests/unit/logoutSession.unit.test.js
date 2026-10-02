@@ -8,6 +8,7 @@ describe('admin logout session revocation', () => {
     const client = {
       query: vi.fn()
         .mockResolvedValueOnce({})
+        .mockResolvedValueOnce({ rows: [] })
         .mockResolvedValueOnce({ rows: [{ id: 'session-row', user_id: 'user-a', family_id: 'family-a' }] })
         .mockResolvedValueOnce({})
         .mockResolvedValueOnce({})
@@ -34,7 +35,12 @@ describe('admin logout session revocation', () => {
   });
 
   it('revokes every other session family while preserving the current one', async () => {
-    const client = { query: vi.fn().mockResolvedValue({ rowCount: 2 }) };
+    const client = {
+      query: vi.fn()
+        .mockResolvedValueOnce({ rows: [{ family_id: 'family-old' }] })
+        .mockResolvedValueOnce({})
+        .mockResolvedValueOnce({ rowCount: 2 }),
+    };
 
     const revokedCount = await revokeOtherSessionsForUser(client, 'user-a', 'family-current');
 

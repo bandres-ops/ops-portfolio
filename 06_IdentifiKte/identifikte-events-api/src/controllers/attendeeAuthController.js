@@ -204,7 +204,9 @@ const revokeSession = async (req, res, next) => {
        throw new AppError('Se requiere ID de sesion', 400, 'BAD_REQUEST');
     }
 
-    const rowCount = await revokeSessionFamily(db.pool, familyId, 'manual_revocation', attendeeId);
+    const rowCount = await db.withPublicTransaction((client) =>
+      revokeSessionFamily(client, familyId, 'manual_revocation', attendeeId)
+    );
     
     if (rowCount === 0) {
       throw new AppError('Sesión no encontrada o ya revocada', 404, 'NOT_FOUND');
@@ -219,13 +221,14 @@ const revokeSession = async (req, res, next) => {
 const revokeAllSessions = async (req, res, next) => {
   try {
     const attendeeId = requireAttendeeContext(req).id;
-    await revokeAllSessionsForAttendee(db.pool, attendeeId, 'manual_revocation');
-    
-    // Also bump token_version so active accessTokens die immediately
-    await db.withPublicQuery(
-      `UPDATE attendees SET token_version = token_version + 1 WHERE id = $1`,
-      [attendeeId]
-    );
+    await db.withPublicTransaction(async (client) => {
+      await revokeAllSessionsForAttendee(client, attendeeId, 'manual_revocation');
+      // Also bump token_version so active accessTokens die immediately.
+      await client.query(
+        `UPDATE attendees SET token_version = token_version + 1 WHERE id = $1`,
+        [attendeeId]
+      );
+    });
     
     clearRefreshCookie(res);
 
@@ -375,5 +378,4 @@ module.exports = {
   magicLogin,
   requestMagicLink
 };
-
 

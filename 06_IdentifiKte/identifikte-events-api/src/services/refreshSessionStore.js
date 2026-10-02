@@ -3,6 +3,11 @@ const jwt = require('jsonwebtoken');
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
 const { JWT_SECRET, JWT_REFRESH_SECRET } = require('../config/env');
+const {
+  lockRefreshFamily,
+  lockLegacyRefreshToken,
+  lockRefreshFamiliesForUser,
+} = require('./refreshSessionLockService');
 
 const ACCESS_TOKEN_TTL_SECONDS = 60 * 60;
 const REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
@@ -107,10 +112,11 @@ const insertRefreshSession = async (
   return result.rows[0];
 };
 
-const fetchSessionByRefreshToken = async (client, decoded, refreshToken) => {
+const fetchSessionByRefreshToken = async (client, decoded, refreshToken, { forUpdate = true } = {}) => {
+  const lockClause = forUpdate ? ' FOR UPDATE' : '';
   if (decoded?.jti) {
     const byJti = await client.query(
-      `SELECT * FROM auth_refresh_sessions WHERE jti = $1 LIMIT 1`,
+      `SELECT * FROM auth_refresh_sessions WHERE jti = $1 LIMIT 1${lockClause}`,
       [decoded.jti]
     );
 
@@ -123,16 +129,42 @@ const fetchSessionByRefreshToken = async (client, decoded, refreshToken) => {
 
   const tokenHash = sha256(refreshToken);
   const byHash = await client.query(
-    `SELECT * FROM auth_refresh_sessions WHERE token_hash = $1 LIMIT 1`,
+    `SELECT * FROM auth_refresh_sessions WHERE token_hash = $1 LIMIT 1${lockClause}`,
     [tokenHash]
   );
 
   return byHash.rows[0] || null;
 };
 
+const lockAndFetchSessionByRefreshToken = async (client, decoded, refreshToken) => {
+  const tokenHash = sha256(refreshToken);
+  let session;
+
+  if (decoded?.familyId) {
+    await lockRefreshFamily(client, 'admin', decoded.familyId);
+    session = await fetchSessionByRefreshToken(client, decoded, refreshToken);
+    if (session && session.family_id !== decoded.familyId) {
+      throw new AppError('Refresh token invalido o expirado', 401, 'INVALID_REFRESH_TOKEN');
+    }
+    return session;
+  }
+
+  if (!decoded?.jti) {
+    // A legacy token may have no row yet, so serialize the gap before lookup.
+    await lockLegacyRefreshToken(client, 'admin', tokenHash);
+  }
+
+  session = await fetchSessionByRefreshToken(client, decoded, refreshToken, { forUpdate: false });
+  if (!session) return null;
+
+  await lockRefreshFamily(client, 'admin', session.family_id);
+  return fetchSessionByRefreshToken(client, decoded, refreshToken);
+};
+
 const createLegacyRefreshSession = async (client, userId, organizationId, refreshToken, decoded, requestContext) => {
   const sessionId = crypto.randomUUID();
-  const familyId = crypto.randomUUID();
+  const familyId = decoded?.familyId || crypto.randomUUID();
+  await lockRefreshFamily(client, 'admin', familyId);
   const expiresAt = new Date(decoded.exp * 1000);
 
   const result = await client.query(
@@ -178,6 +210,25 @@ const rotateRefreshSession = async (client, currentSession, user, requestContext
   const tokens = signTokenPair(user, nextSession);
   const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_SECONDS * 1000);
 
+  const claimed = await client.query(
+    `
+      UPDATE auth_refresh_sessions
+      SET revoked_at = NOW(),
+          revoked_reason = 'rotated',
+          replaced_by_jti = $1,
+          last_used_at = NOW(),
+          last_ip = $2,
+          last_user_agent = $3
+      WHERE id = $4
+        AND revoked_at IS NULL
+        AND replaced_by_jti IS NULL
+      RETURNING id
+    `,
+    [nextSessionId, requestContext.ipAddress, requestContext.userAgent, currentSession.id]
+  );
+
+  if (claimed.rowCount !== 1) return null;
+
   await insertRefreshSession(client, {
     userId: user.id,
     organizationId: user.organization_id || null,
@@ -189,24 +240,11 @@ const rotateRefreshSession = async (client, currentSession, user, requestContext
     userAgent: requestContext.userAgent,
   });
 
-  await client.query(
-    `
-      UPDATE auth_refresh_sessions
-      SET revoked_at = NOW(),
-          revoked_reason = 'rotated',
-          replaced_by_jti = $1,
-          last_used_at = NOW(),
-          last_ip = $2,
-          last_user_agent = $3
-      WHERE id = $4
-    `,
-    [nextSessionId, requestContext.ipAddress, requestContext.userAgent, currentSession.id]
-  );
-
   return tokens;
 };
 
 const revokeSessionFamily = async (client, familyId, reason = 'logout') => {
+  await lockRefreshFamily(client, 'admin', familyId);
   await client.query(
     `
       UPDATE auth_refresh_sessions
@@ -219,6 +257,7 @@ const revokeSessionFamily = async (client, familyId, reason = 'logout') => {
 };
 
 const revokeAllSessionsForUser = async (client, userId, reason = 'logout') => {
+  await lockRefreshFamiliesForUser(client, 'admin', userId);
   await client.query(
     `
       UPDATE auth_refresh_sessions
@@ -231,6 +270,10 @@ const revokeAllSessionsForUser = async (client, userId, reason = 'logout') => {
 };
 
 const revokeOtherSessionsForUser = async (client, userId, currentFamilyId, reason = 'user_revoked_other_sessions') => {
+  // Lock every family in the same stable order, even though the current family
+  // is excluded from the UPDATE. Excluding it from lock acquisition could let
+  // two concurrent "revoke other sessions" requests form a lock cycle.
+  await lockRefreshFamiliesForUser(client, 'admin', userId);
   const result = await client.query(
     `
       UPDATE auth_refresh_sessions
@@ -284,7 +327,7 @@ const refreshSession = async ({ user, refreshToken, decoded, req }) =>
 
     await client.query('BEGIN');
     try {
-      let session = await fetchSessionByRefreshToken(client, decoded, refreshToken);
+      let session = await lockAndFetchSessionByRefreshToken(client, decoded, refreshToken);
 
       if (!session && decoded?.jti) {
         throw new AppError('Refresh token invalido o expirado', 401, 'INVALID_REFRESH_TOKEN');
@@ -314,6 +357,12 @@ const refreshSession = async ({ user, refreshToken, decoded, req }) =>
       }
 
       const tokens = await rotateRefreshSession(client, session, user, requestContext);
+      if (!tokens) {
+        await revokeSessionFamily(client, session.family_id, 'reuse_detected');
+        await client.query('COMMIT');
+        committed = true;
+        throw new AppError('Refresh token reutilizado o revocado', 401, 'REFRESH_TOKEN_REUSED');
+      }
       await client.query('COMMIT');
       committed = true;
       return tokens;
@@ -345,7 +394,7 @@ const logoutSession = async ({ accessToken, refreshToken, req }) =>
 
         if (decodedRefresh) {
           targetUserId = decodedRefresh.id || null;
-          const session = await fetchSessionByRefreshToken(client, decodedRefresh, refreshToken);
+          const session = await lockAndFetchSessionByRefreshToken(client, decodedRefresh, refreshToken);
 
           if (session) {
             targetUserId = session.user_id;
@@ -364,8 +413,14 @@ const logoutSession = async ({ accessToken, refreshToken, req }) =>
           targetUserId = targetUserId || decodedAccess.id || null;
 
           if (decodedAccess.sid) {
-            const session = await fetchAccessTokenSession(client, decodedAccess.sid);
+            let session = await fetchAccessTokenSession(client, decodedAccess.sid);
             if (session) {
+              await lockRefreshFamily(client, 'admin', session.family_id);
+              session = await client.query(
+                `SELECT * FROM auth_refresh_sessions WHERE jti = $1 LIMIT 1 FOR UPDATE`,
+                [decodedAccess.sid]
+              ).then((result) => result.rows[0] || null);
+              if (!session) throw new AppError('Token inválido o expirado', 401, 'INVALID_TOKEN');
               if (targetUserId && session.user_id && targetUserId !== session.user_id) {
                 throw new AppError('Token inválido o expirado', 401, 'INVALID_TOKEN');
               }
@@ -410,8 +465,9 @@ const logoutSession = async ({ accessToken, refreshToken, req }) =>
               last_ip = COALESCE($2, last_ip),
               last_user_agent = COALESCE($3, last_user_agent)
           WHERE user_id = $1
+            AND ($4::uuid IS NULL OR family_id = $4)
         `,
-        [targetUserId, requestContext.ipAddress, requestContext.userAgent]
+        [targetUserId, requestContext.ipAddress, requestContext.userAgent, familyId]
       );
 
       await client.query('COMMIT');
@@ -433,6 +489,7 @@ module.exports = {
   revokeOtherSessionsForUser,
   revokeSessionFamily,
   fetchSessionByRefreshToken,
+  lockAndFetchSessionByRefreshToken,
   fetchAccessTokenSession,
   signTokenPair,
   sha256,

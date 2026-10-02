@@ -1145,14 +1145,50 @@ describe('QR generation and check-in', () => {
 
     await expect(fs.access(getQrImagePath(qrCode))).resolves.toBeUndefined();
 
-    const scanResponse = await request(app)
-      .post(`/api/events/${fixtures.paidEvent.id}/scanner/scan`)
-      .set(authHeaders(staffLogin.body.data.accessToken))
-      .send({ code: qrCode });
+    const auditWriteError = vi.spyOn(logger, 'error').mockImplementation(() => logger);
+    let checkinAudit;
+    try {
+      const scanResponse = await request(app)
+        .post(`/api/events/${fixtures.paidEvent.id}/scanner/scan`)
+        .set(authHeaders(staffLogin.body.data.accessToken))
+        .send({ code: qrCode });
 
-    expect(scanResponse.status).toBe(200);
-    expect(scanResponse.body.data.status).toBe('valid');
-    expect(scanResponse.body.data.registration.checked_in).toBe(true);
+      expect(scanResponse.status).toBe(200);
+      expect(scanResponse.body.data.status).toBe('valid');
+      expect(scanResponse.body.data.registration.checked_in).toBe(true);
+
+      await vi.waitFor(async () => {
+        const auditResult = await db.pool.query(
+          `SELECT action, entity, entity_id, event_id, user_id, role,
+                  organization_id, timestamp, details
+           FROM audit_logs
+           WHERE action = 'checkin_qr' AND entity_id = $1
+           ORDER BY timestamp DESC
+           LIMIT 1`,
+          [fixtures.pendingRegistration.id]
+        );
+        checkinAudit = auditResult.rows[0];
+        if (!checkinAudit) throw new Error('QR check-in audit row is not persisted yet');
+      }, { timeout: 1500, interval: 20 });
+
+      expect(checkinAudit).toMatchObject({
+        action: 'checkin_qr',
+        entity: 'registration',
+        entity_id: fixtures.pendingRegistration.id,
+        event_id: fixtures.paidEvent.id,
+        user_id: fixtures.staffUser.id,
+        role: 'staff',
+        organization_id: fixtures.paidEvent.organization_id,
+      });
+      expect(checkinAudit.timestamp).toBeInstanceOf(Date);
+      expect(checkinAudit.details).toMatchObject({ checkin_method: 'QR' });
+      expect(JSON.stringify(checkinAudit)).not.toContain(qrCode);
+      expect(auditWriteError.mock.calls.flat().some((entry) =>
+        entry?.action === 'checkin_qr' && entry?.errorCode === 'AUDIT_WRITE_FAILED'
+      )).toBe(false);
+    } finally {
+      auditWriteError.mockRestore();
+    }
 
     const scanResult = await db.query(
       `

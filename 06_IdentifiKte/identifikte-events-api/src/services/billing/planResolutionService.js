@@ -23,7 +23,7 @@ const normalizePlanCode = (value) => {
  * @param {string} eventId - UUID del evento
  * @returns {Promise<Object>} Contexto comercial efectivo
  */
-async function resolveEventBillingContext(eventId) {
+async function resolveEventBillingContext(eventId, client = db) {
   // 1. Obtener datos del evento, la org y el plan base / suscripción
   // Combinamos la consulta para obtener todo en una ida a DB
   const query = `
@@ -59,7 +59,7 @@ async function resolveEventBillingContext(eventId) {
     LIMIT 1;
   `;
 
-  const { rows } = await db.query(query, [eventId]);
+  const { rows } = await client.query(query, [eventId]);
   if (!rows || rows.length === 0) {
     throw new Error('Event or Organization not found for billing resolution');
   }

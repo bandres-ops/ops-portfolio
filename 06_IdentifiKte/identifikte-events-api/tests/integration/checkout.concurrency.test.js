@@ -88,6 +88,19 @@ describe('Checkout Concurrency and Idempotency (Financial Grade)', () => {
     expect(successful.length).toBe(5);
     // Exactly 15 should receive SOLD_OUT
     expect(soldOut.length).toBe(15);
+
+    const successfulRegistrationIds = successful.map((response) => response.body.data.registration.id);
+    const checkoutLedger = await db.pool.query(
+      `SELECT registration_id, organization_id, entry_type
+       FROM financial_ledger_entries
+       WHERE registration_id = ANY($1::uuid[])
+       ORDER BY registration_id`,
+      [successfulRegistrationIds]
+    );
+    expect(checkoutLedger.rows).toHaveLength(successfulRegistrationIds.length);
+    expect(checkoutLedger.rows.every((row) =>
+      row.organization_id === organizationId && row.entry_type === 'checkout_created'
+    )).toBe(true);
   });
 
   it('should be idempotent: allow retrying a pending checkout without consuming double capacity or throwing unique violation', async () => {

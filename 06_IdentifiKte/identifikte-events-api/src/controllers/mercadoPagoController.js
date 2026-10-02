@@ -71,7 +71,9 @@ const createRegistrationCheckout = async (req, res, next) => {
     const capacity = Number(event.capacity || 0);
     const occupiedSpots = Number(event.occupied_spots || 0);
 
-    let normalizedSchema = projectSchemaByMode(event.registration_form_schema, event.registration_mode);
+    const normalizedSchema = normalizeRegistrationFormSchema(
+      projectSchemaByMode(event.registration_form_schema, event.registration_mode)
+    );
     
     const email = (req.body.email || '').toLowerCase().trim();
     const existingAttendeeResult = await client.query(
@@ -183,8 +185,8 @@ const createRegistrationCheckout = async (req, res, next) => {
       WHERE o.id = $1
     `, [event.organization_id]);
     
-    const billingContext = await resolveEventBillingContext(event.id);
-    const allowsFreeEvents = await hasFeature(event.organization_id, event.id, 'FREE_EVENTS');
+    const billingContext = await resolveEventBillingContext(event.id, client);
+    const allowsFreeEvents = await hasFeature(event.organization_id, event.id, 'FREE_EVENTS', client);
     if (baseAmount === 0 && !allowsFreeEvents) {
       throw createFeatureUnavailableError('FREE_EVENTS');
     }
@@ -323,6 +325,13 @@ const createRegistrationCheckout = async (req, res, next) => {
       paidRegistration = paidRegistrationResult.rows[0];
     }
 
+    await recordCheckoutCreated({
+      registration,
+      event,
+      provider: paymentProvider,
+      client,
+    });
+
     // Commit early to release pessimistic lock on 'events'
     await client.query('COMMIT');
     client.release();
@@ -352,13 +361,6 @@ const createRegistrationCheckout = async (req, res, next) => {
         );
       }
     }
-
-    await recordCheckoutCreated({
-      registration,
-      event,
-      provider: paymentProvider,
-      client,
-    });
 
     // Make external HTTP call outside the transaction
     if (paymentProvider === 'manual') {

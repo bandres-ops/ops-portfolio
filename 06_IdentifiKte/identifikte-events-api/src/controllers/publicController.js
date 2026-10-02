@@ -7,13 +7,11 @@ const { hasFeature } = require('../services/billing/featureEntitlementService');
 const { CLASSIFICATIONS, createStoredFile } = require('../services/storedFileService');
 const { runWithTenantContext } = require('../middleware/tenantContext');
 const { resolveEffectiveBranding } = require('../services/brandingResolver');
+const { toPublicEventSettings, toPublicBranding } = require('../dtos/eventSettingsDto');
 
 const mapPublicEvent = (event) => {
   const capacity = Number(event.capacity || 0);
   const occupiedSpots = Number(event.occupied_spots || 0);
-
-  const safeSettings = { ...(event.settings || {}) };
-  delete safeSettings.qr_secret;
 
   return {
     id: event.id,
@@ -24,7 +22,7 @@ const mapPublicEvent = (event) => {
     startDate: event.start_date,
     endDate: event.end_date,
     location: event.location,
-    settings: safeSettings,
+    settings: toPublicEventSettings(event.settings || {}),
     registrationFormSchema: projectSchemaByMode(event.registration_form_schema, event.registration_mode),
     status: event.status,
     capacity,
@@ -90,7 +88,7 @@ const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
   };
   mappedEvent.organization = {
     name: row.org_name,
-    branding: row.org_branding || {},
+    branding: toPublicBranding(row.org_branding || {}),
     currency: row.org_currency || 'ARS',
     customDomain: whiteLabel && row.custom_domain_status === 'ACTIVE' && row.custom_domain_verified_at
       ? { domain: row.custom_domain, status: row.custom_domain_status }

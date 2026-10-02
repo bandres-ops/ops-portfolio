@@ -1,10 +1,11 @@
 const eventSettingsRepository = require('../repositories/EventSettingsRepository');
 const { AppError } = require('../middleware/errorHandler');
 const { validateBrandThemeInput } = require('../utils/brandTheme');
+const { isDeepStrictEqual } = require('node:util');
 
 const ALLOWED_SETTINGS_KEYS = [
   'capacity',
-  'qr_secret',
+  'price',
   'email_sender',
   'coverUrl',
   'payment_methods',
@@ -34,11 +35,60 @@ const normalizeCheckpoints = (checkpoints) => {
   }));
 };
 
-const sanitizeSettings = (settings = {}) => Object.fromEntries(
-  ALLOWED_SETTINGS_KEYS
-    .filter((key) => settings[key] !== undefined)
-    .map((key) => [key, key === 'branding' ? { ...(settings[key] || {}), ...(settings[key]?.theme !== undefined ? { theme: validateBrandThemeInput(settings[key].theme) } : {}) } : settings[key]])
-);
+const sanitizePaymentMethods = (incoming = {}, existing = {}) => {
+  const paymentMethods = {};
+  const allowedFields = {
+    mercado_pago: ['enabled', 'public_key'],
+    manual: ['enabled', 'alias', 'cbu', 'owner', 'instructions'],
+  };
+
+  for (const [provider, fields] of Object.entries(allowedFields)) {
+    const incomingProvider = incoming?.[provider];
+    const existingProvider = existing?.[provider];
+    if (!incomingProvider && !existingProvider) continue;
+
+    // Preserve legacy provider data already stored in settings. Incoming clients
+    // can only change the named non-secret fields and the write-only access token.
+    const value = { ...(existingProvider || {}) };
+    for (const field of fields) {
+      if (incomingProvider?.[field] !== undefined) value[field] = incomingProvider[field];
+      else if (existingProvider?.[field] !== undefined) value[field] = existingProvider[field];
+    }
+
+    if (provider === 'mercado_pago') {
+      const suppliedToken = typeof incomingProvider?.access_token === 'string'
+        ? incomingProvider.access_token.trim()
+        : '';
+      const accessToken = suppliedToken || existingProvider?.access_token;
+      if (accessToken) value.access_token = accessToken;
+    }
+    paymentMethods[provider] = value;
+  }
+
+  return paymentMethods;
+};
+
+const sanitizeSettings = (settings = {}, existingSettings = {}) => {
+  const sanitized = Object.fromEntries(
+    ALLOWED_SETTINGS_KEYS
+      .filter((key) => key !== 'payment_methods' && settings[key] !== undefined)
+      .map((key) => [key, key === 'branding' ? { ...(settings[key] || {}), ...(settings[key]?.theme !== undefined ? { theme: validateBrandThemeInput(settings[key].theme) } : {}) } : settings[key]])
+  );
+
+  const integrationSettings = sanitizeIntegrationSettings(settings, existingSettings);
+  if (integrationSettings.payment_methods !== undefined) {
+    sanitized.payment_methods = integrationSettings.payment_methods;
+  }
+  return sanitized;
+};
+
+const sanitizeIntegrationSettings = (settings = {}, existingSettings = {}) => {
+  const sanitized = { ...settings };
+  if (settings.payment_methods !== undefined) {
+    sanitized.payment_methods = sanitizePaymentMethods(settings.payment_methods, existingSettings.payment_methods);
+  }
+  return sanitized;
+};
 
 const getCheckpoints = (db, eventId) =>
   eventSettingsRepository.getCheckpoints(db, eventId).then(requireEvent);
@@ -55,10 +105,17 @@ const updateCheckpoints = async (db, eventId, checkpoints) => {
 const getSettings = (db, eventId) =>
   eventSettingsRepository.getSettings(db, eventId).then(requireEvent);
 
-const updateSettings = async (db, eventId, settings) => {
+const updateSettings = async (db, eventId, settings, { canManagePayments = false } = {}) => {
   const existingEvent = requireEvent(await eventSettingsRepository.getEvent(db, eventId));
+  const sanitizedSettings = sanitizeSettings(settings, existingEvent.settings || {});
+  if (sanitizedSettings.payment_methods !== undefined && !canManagePayments) {
+    if (!isDeepStrictEqual(sanitizedSettings.payment_methods, existingEvent.settings?.payment_methods || {})) {
+      throw new AppError('No tenes permisos para modificar la configuración de cobros', 403, 'FORBIDDEN');
+    }
+    delete sanitizedSettings.payment_methods;
+  }
   const event = requireEvent(
-    await eventSettingsRepository.updateSettings(db, eventId, sanitizeSettings(settings))
+    await eventSettingsRepository.updateSettings(db, eventId, sanitizedSettings)
   );
   return { existingEvent, event };
 };
@@ -67,6 +124,8 @@ module.exports = {
   ALLOWED_SETTINGS_KEYS,
   normalizeCheckpoints,
   sanitizeSettings,
+  sanitizeIntegrationSettings,
+  sanitizePaymentMethods,
   getCheckpoints,
   updateCheckpoints,
   getSettings,

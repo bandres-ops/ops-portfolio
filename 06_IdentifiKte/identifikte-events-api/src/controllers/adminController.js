@@ -35,6 +35,7 @@ const {
   getRequestUserAgent,
 } = require('../services/auditLogger');
 const mercadoPagoService = require('../services/mercadoPagoService');
+const { toAdminEventDto } = require('../dtos/eventSettingsDto');
 const { observeCapacityThresholds } = require('../services/automationTriggerService');
 const {
   REFUND_STATUSES,
@@ -1008,10 +1009,11 @@ const getEventSettings = async (req, res, next) => {
   try {
     const { eventId } = req.params;
     const event = await getEventSettingsData(db, eventId);
+    const canManagePayments = ['owner', 'superadmin', 'saas_owner'].includes(req.user?.role);
     res.json({
       success: true,
       data: {
-        event,
+        event: toAdminEventDto(event, { canManagePayments }),
       }
     });
   } catch (err) {
@@ -1022,10 +1024,12 @@ const getEventSettings = async (req, res, next) => {
 const updateEventSettings = async (req, res, next) => {
   try {
     const { eventId } = req.params;
+    const canManagePayments = ['owner', 'superadmin', 'saas_owner'].includes(req.user?.role);
     const { existingEvent, event } = await updateEventSettingsData(
       db,
       eventId,
-      req.body.settings || {}
+      req.body.settings || {},
+      { canManagePayments }
     );
 
     const { calculateDiff } = require('../utils/auditUtils');
@@ -1034,7 +1038,11 @@ const updateEventSettings = async (req, res, next) => {
     ];
 
     req.auditDetails = {
-      changed_fields: calculateDiff(existingEvent, event, diffConfig),
+      changed_fields: calculateDiff(
+        toAdminEventDto(existingEvent, { canManagePayments }),
+        toAdminEventDto(event, { canManagePayments }),
+        diffConfig
+      ),
     };
     if (Object.prototype.hasOwnProperty.call(req.body.settings || {}, 'capacity')) {
       void observeCapacityThresholds({ organizationId: event.organization_id, eventId }).catch((error) => logger.warn({ event: 'capacity_automation_observation_failed', eventId, organizationId: event.organization_id, errorCode: error.code }));
@@ -1042,7 +1050,7 @@ const updateEventSettings = async (req, res, next) => {
 
     res.json({
       success: true,
-      data: event,
+      data: toAdminEventDto(event, { canManagePayments }),
     });
   } catch (err) {
     next(err);
@@ -1328,6 +1336,7 @@ const rejectRegistration = async (req, res, next) => {
         entity: 'registration',
         entityId: updated.rows[0].id,
         eventId,
+        organizationId: req.user?.organizationId || null,
         ip: getRequestIp(req),
         userAgent: getRequestUserAgent(req),
         details: rejectionDetails,

@@ -18,6 +18,7 @@ const recordAuditLog = async ({
   entity,
   entityId = null,
   eventId = null,
+  organizationId = null,
   ip = null,
   userAgent = null,
   details = {},
@@ -28,30 +29,23 @@ const recordAuditLog = async ({
   }
 
   const executor = client || db;
-  await executor.query(
-    `INSERT INTO audit_logs (
-      user_id,
-      role,
-      action,
-      entity,
-      entity_id,
-      event_id,
-      ip,
-      user_agent,
-      details
-    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-    [
-      userId,
-      role,
-      action,
-      entity,
-      entityId,
-      eventId,
-      ip,
-      userAgent,
-      JSON.stringify(details || {}),
-    ]
-  );
+  const columns = `user_id, role, action, entity, entity_id, event_id, ip, user_agent, details`;
+  const values = [userId, role, action, entity, entityId, eventId, ip, userAgent, JSON.stringify(details || {})];
+  if (organizationId) {
+    await executor.query(
+      `INSERT INTO audit_logs (${columns}, organization_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [...values, organizationId]
+    );
+  } else {
+    // Transactional callers retain the tenant default from their explicit
+    // database context, preserving the existing service contract.
+    await executor.query(
+      `INSERT INTO audit_logs (${columns})
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      values
+    );
+  }
 
   return true;
 };

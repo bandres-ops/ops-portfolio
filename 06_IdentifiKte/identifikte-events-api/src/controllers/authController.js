@@ -303,6 +303,7 @@ const login = async (req, res, next) => {
     req.auditActor = {
       id: user.id,
       role: user.role,
+      organizationId: user.organization_id,
     };
 
     const tokens = await loginSession(user, req);
@@ -362,7 +363,7 @@ const verifyMfaLogin = async (req, res, next) => {
       // Update last login
       await db.query(`UPDATE users SET last_login = NOW() WHERE id = $1`, [user.id]);
 
-      req.auditActor = { id: user.id, role: user.role };
+      req.auditActor = { id: user.id, role: user.role, organizationId: user.organization_id };
 
       const tokens = await loginSession(user, req);
       const isMobile = req.headers['x-client-type'] === 'mobile';
@@ -424,7 +425,7 @@ const verifyMfaRecovery = async (req, res, next) => {
       // Update last login
       await db.query(`UPDATE users SET last_login = NOW() WHERE id = $1`, [user.id]);
 
-      req.auditActor = { id: user.id, role: user.role };
+      req.auditActor = { id: user.id, role: user.role, organizationId: user.organization_id };
 
       const tokens = await loginSession(user, req);
       const isMobile = req.headers['x-client-type'] === 'mobile';
@@ -653,6 +654,7 @@ const logout = async (req, res, next) => {
   req.auditActor = {
     id: req.user?.id,
     role: req.user?.role,
+    organizationId: req.user?.organizationId,
   };
 
   // Logout is idempotent and must clear the browser credential even when the
@@ -687,7 +689,7 @@ const revokeOtherSessions = async (req, res, next) => {
     const revokedCount = await revokeOtherSessionsForUser(client, req.user.id, req.user.familyId);
     await client.query('COMMIT');
 
-    req.auditActor = { id: req.user.id, role: req.user.role };
+    req.auditActor = { id: req.user.id, role: req.user.role, organizationId: req.user.organizationId };
     req.auditEntityId = req.user.id;
     req.auditDetails = { revoked_sessions: revokedCount };
     res.json({
@@ -922,7 +924,7 @@ const verifyEmail = async (req, res, next) => {
       }
 
       await client.query('COMMIT');
-      req.auditActor = { id: user.id, role: user.role };
+      req.auditActor = { id: user.id, role: user.role, organizationId: user.organization_id };
       req.auditEntityId = user.id;
       req.auditDetails = { email_change_completed: Boolean(newEmail) };
     } catch (err) {
@@ -1057,7 +1059,7 @@ const updateProfileEmail = async (req, res, next) => {
         organizationId: user.organization_id,
       }, { client, correlationId: req.correlationId });
       await client.query('COMMIT');
-      req.auditActor = { id: user.id, role: user.role };
+      req.auditActor = { id: user.id, role: user.role, organizationId: user.organization_id };
       req.auditEntityId = userId;
       req.auditDetails = { new_email_domain: email.split('@')[1] || null };
     } catch (err) {
@@ -1092,12 +1094,12 @@ const cancelProfileEmailChange = async (req, res, next) => {
          WHERE email_change_cancel_token_hash = $1
            AND email_change_cancel_expires_at > NOW()
            AND pending_email IS NOT NULL
-         RETURNING id, role`,
+         RETURNING id, role, organization_id`,
         [sha256(token)]
       );
       if (!result.rows[0]) throw new AppError('El enlace de cancelación es inválido, expiró o ya fue utilizado', 400, 'INVALID_EMAIL_CHANGE_TOKEN');
       await client.query('COMMIT');
-      req.auditActor = { id: result.rows[0].id, role: result.rows[0].role };
+      req.auditActor = { id: result.rows[0].id, role: result.rows[0].role, organizationId: result.rows[0].organization_id };
       req.auditEntityId = result.rows[0].id;
     } catch (err) {
       await client.query('ROLLBACK');
@@ -1131,5 +1133,4 @@ module.exports = {
   updateOnboardingState,
   verifyPassword,
 };
-
 

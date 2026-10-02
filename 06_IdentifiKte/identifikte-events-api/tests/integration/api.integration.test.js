@@ -11,6 +11,11 @@ import helpers from './helpers.js';
 
 const require = createRequire(import.meta.url);
 const mercadoPagoService = require('../../src/services/mercadoPagoService.js');
+const appDb = require('../../src/config/database.js');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const crypto = require('node:crypto');
+const { containsCanary, findSecretPropertyPaths } = require('../helpers/secretResponseAssertions');
 
 const {
   prepareDatabase,
@@ -332,6 +337,150 @@ describe('RBAC', () => {
 });
 
 describe('Public registration', () => {
+  it('never returns Mercado Pago secrets in public, event-settings, or superadmin responses', async () => {
+    const tokenA = `SEC002_MP_ACCESS_TOKEN_A_${crypto.randomBytes(32).toString('hex')}`;
+    const tokenB = `SEC002_MP_ACCESS_TOKEN_B_${crypto.randomBytes(32).toString('hex')}`;
+    const expectSanitized = (response) => {
+      expect(findSecretPropertyPaths(response.body)).toEqual([]);
+      expect(containsCanary(response.body, tokenA)).toBe(false);
+      expect(containsCanary(response.body, tokenB)).toBe(false);
+    };
+
+    const uncachedPublicSlug = `sec002-${crypto.randomBytes(12).toString('hex')}`;
+    await db.query(
+      `UPDATE events SET slug = $2, settings = settings || $3::jsonb WHERE id = $1`,
+      [fixtures.freeEvent.id, uncachedPublicSlug, JSON.stringify({
+        payment_methods: {
+          mercado_pago: { enabled: true, access_token: tokenA, public_key: 'public-fixture' },
+          manual: { enabled: true, alias: 'fixture.alias' },
+        },
+      })]
+    );
+
+    const publicResponse = await request(app).get(`/api/public/events/${uncachedPublicSlug}`);
+    expect(publicResponse.status).toBe(200);
+    expectSanitized(publicResponse);
+    expect(publicResponse.body.data.event.settings.payment_methods.mercado_pago).toEqual({
+      enabled: true,
+      public_key: 'public-fixture',
+    });
+
+    const adminLogin = await request(app).post('/api/auth/login').send({
+      email: fixtures.admin.email,
+      password: fixtures.password,
+    });
+    const adminSettingsResponse = await request(app)
+      .get(`/api/events/${fixtures.freeEvent.id}/settings`)
+      .set(authHeaders(adminLogin.body.data.accessToken));
+    expect(adminSettingsResponse.status).toBe(200);
+    expectSanitized(adminSettingsResponse);
+    expect(adminSettingsResponse.body.data.event.settings).not.toHaveProperty('payment_methods');
+    const adminEventList = await request(app)
+      .get('/api/superadmin/events')
+      .query({ page: 1, limit: 20 })
+      .set(authHeaders(adminLogin.body.data.accessToken));
+    expect(adminEventList.status).toBe(200);
+    expectSanitized(adminEventList);
+    for (const listedEvent of adminEventList.body.data.events) {
+      expect(listedEvent.settings).not.toHaveProperty('payment_methods');
+    }
+
+    await createUser({
+      email: 'owner@example.test',
+      password: fixtures.password,
+      fullName: 'Organization Owner',
+      role: 'owner',
+    });
+    const ownerLogin = await request(app).post('/api/auth/login').send({
+      email: 'owner@example.test',
+      password: fixtures.password,
+    });
+    const ownerSettingsResponse = await request(app)
+      .get(`/api/events/${fixtures.freeEvent.id}/settings`)
+      .set(authHeaders(ownerLogin.body.data.accessToken));
+    expect(ownerSettingsResponse.status).toBe(200);
+    expectSanitized(ownerSettingsResponse);
+    expect(ownerSettingsResponse.body.data.event.settings.payment_methods.mercado_pago.access_token_configured).toBe(true);
+
+    const superadminLogin = await request(app).post('/api/auth/login').send({
+      email: fixtures.superadmin.email,
+      password: fixtures.password,
+    });
+    const superadminEventsResponse = await request(app)
+      .get('/api/superadmin/events')
+      .query({ page: 1, limit: 20 })
+      .set(authHeaders(superadminLogin.body.data.accessToken));
+    expect(superadminEventsResponse.status).toBe(200);
+    expectSanitized(superadminEventsResponse);
+    expect(superadminEventsResponse.body.data.events.some((event) => (
+      event.settings.payment_methods?.mercado_pago?.access_token_configured === true
+    ))).toBe(true);
+
+    const createdEvent = await request(app)
+      .post('/api/superadmin/events')
+      .set(authHeaders(superadminLogin.body.data.accessToken))
+      .send({
+        name: 'Credential Isolation Event',
+        description: 'Unique event fixture for a write-only credential security regression.',
+        dates: {
+          startDate: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+          endDate: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
+        },
+        location: { name: 'Test venue' },
+        settings: {
+          capacity: 50,
+          price: 1500,
+          payment_methods: { mercado_pago: { enabled: true, access_token: tokenA, public_key: 'public-fixture' } },
+        },
+        adminId: fixtures.admin.id,
+      });
+    expect(createdEvent.status).toBe(201);
+    expectSanitized(createdEvent);
+    expect(createdEvent.body.data.event.settings.payment_methods.mercado_pago.access_token_configured).toBe(true);
+
+    const updatedEvent = await request(app)
+      .patch(`/api/superadmin/events/${createdEvent.body.data.event.id}`)
+      .set(authHeaders(superadminLogin.body.data.accessToken))
+      .send({ settings: { payment_methods: { mercado_pago: { enabled: true, access_token: '', public_key: 'public-updated' } } } });
+    expect(updatedEvent.status).toBe(200);
+    expectSanitized(updatedEvent);
+    expect(updatedEvent.body.data.event.settings.payment_methods.mercado_pago.access_token_configured).toBe(true);
+
+    const replacementEvent = await request(app)
+      .patch(`/api/superadmin/events/${createdEvent.body.data.event.id}`)
+      .set(authHeaders(superadminLogin.body.data.accessToken))
+      .send({ settings: { payment_methods: { mercado_pago: { enabled: true, access_token: tokenB, public_key: 'public-replaced' } } } });
+    expect(replacementEvent.status).toBe(200);
+    expectSanitized(replacementEvent);
+    expect(replacementEvent.body.data.event.settings.payment_methods.mercado_pago.access_token_configured).toBe(true);
+    const storedReplacement = await db.query('SELECT settings FROM events WHERE id = $1', [createdEvent.body.data.event.id]);
+    expect(storedReplacement.rows[0].settings.payment_methods.mercado_pago.access_token).toBe(tokenB);
+
+    const eventId = createdEvent.body.data.event.id;
+    const eventOrganization = await db.query('SELECT organization_id FROM events WHERE id = $1', [eventId]);
+    let auditRows = { rows: [] };
+    const auditDeadline = Date.now() + 2000;
+    while (auditRows.rows.length < 3 && Date.now() < auditDeadline) {
+      auditRows = await db.query(
+        `SELECT * FROM audit_logs WHERE entity = 'event' AND entity_id = $1 ORDER BY timestamp`,
+        [eventId]
+      );
+      if (auditRows.rows.length < 3) await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    expect(auditRows.rows.map((row) => row.action)).toEqual(['create_event', 'edit_event', 'edit_event']);
+    for (const row of auditRows.rows) {
+      expect(row.user_id).toBe(fixtures.superadmin.id);
+      expect(row.role).toBe('superadmin');
+      expect(row.entity).toBe('event');
+      expect(row.entity_id).toBe(eventId);
+      expect(row.event_id).toBe(eventId);
+      expect(row.organization_id).toBe(eventOrganization.rows[0].organization_id);
+      expect(findSecretPropertyPaths(row.details)).toEqual([]);
+    }
+    expect(containsCanary(auditRows.rows, tokenA)).toBe(false);
+    expect(containsCanary(auditRows.rows, tokenB)).toBe(false);
+  });
+
   const waitForCondition = async (condition, timeoutMs = 2000) => {
     const startedAt = Date.now();
 

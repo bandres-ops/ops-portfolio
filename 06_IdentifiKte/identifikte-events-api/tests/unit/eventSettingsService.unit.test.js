@@ -24,11 +24,30 @@ describe('eventSettingsService', () => {
     expect(() => normalizeCheckpoints({})).toThrowError('Checkpoints debe ser un array');
   });
 
-  it('keeps only the existing allow-listed settings', () => {
+  it('keeps only non-secret allow-listed settings and drops QR and injected secrets', () => {
     expect(sanitizeSettings({ capacity: 100, qr_secret: 'secret', injected: true })).toEqual({
       capacity: 100,
-      qr_secret: 'secret',
     });
+  });
+
+  it('accepts write-only Mercado Pago credentials and preserves the stored token when input is blank', () => {
+    const current = { payment_methods: { mercado_pago: { enabled: true, access_token: 'stored-fixture', public_key: 'public-old', refresh_token: 'legacy-refresh-fixture', webhook_secret: 'legacy-webhook-fixture' } } };
+    expect(sanitizeSettings({
+      payment_methods: { mercado_pago: { enabled: true, access_token: '', access_token_configured: true, public_key: 'public-new', refresh_token: 'attacker-value' } },
+    }, current)).toEqual({
+      payment_methods: { mercado_pago: { enabled: true, access_token: 'stored-fixture', public_key: 'public-new', refresh_token: 'legacy-refresh-fixture', webhook_secret: 'legacy-webhook-fixture' } },
+    });
+  });
+
+  it('rejects payment configuration changes by roles without payment-management permission', async () => {
+    const db = {
+      query: async (sql) => {
+        if (sql.startsWith('SELECT * FROM events')) return { rows: [{ id: 'event-1', settings: { payment_methods: { mercado_pago: { enabled: false } } } }] };
+        throw new Error('payment update should not be executed');
+      },
+    };
+    await expect(updateSettings(db, 'event-1', { payment_methods: { mercado_pago: { enabled: true } } }))
+      .rejects.toMatchObject({ statusCode: 403, code: 'FORBIDDEN' });
   });
 
   it('maps missing checkpoint events to the existing not-found error', async () => {

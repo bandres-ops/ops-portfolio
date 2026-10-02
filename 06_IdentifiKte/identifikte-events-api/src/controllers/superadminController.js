@@ -10,6 +10,9 @@ const { queuePasswordResetEmail } = require('../services/passwordResetEmail');
 const { resolveOrganizationBillingContext, resolveEventBillingContext } = require('../services/billing/planResolutionService');
 const { hasFeature, createFeatureUnavailableError } = require('../services/billing/featureEntitlementService');
 const { paidRegistration, grossTicketValue } = require('../services/metricsDefinitions');
+const { toAdminEventSettings, toAdminEventDto } = require('../dtos/eventSettingsDto');
+const { sanitizeIntegrationSettings } = require('../services/eventSettingsService');
+const { isDeepStrictEqual } = require('node:util');
 
 const BCRYPT_ROUNDS = 12;
 
@@ -384,6 +387,7 @@ const runAdminAccountAction = async (req, res, next) => {
     }
 
     req.auditEntityId = id;
+    req.auditOrganizationId = result.target.organization_id;
     req.auditDetails = { account_action: action, target_email: result.target.email };
     const messages = {
       resend_invitation: 'Invitación reenviada',
@@ -545,7 +549,9 @@ const getAllEvents = async (req, res, next) => {
           status: e.status,
           dates: { startDate: e.start_date, endDate: e.end_date },
           location: e.location,
-          settings: e.settings,
+          settings: toAdminEventSettings(e.settings, {
+            canManagePayments: ['owner', 'superadmin', 'saas_owner'].includes(req.user?.role),
+          }),
           registrationFormSchema: e.registration_form_schema,
           registrationMode: e.registration_mode || 'custom',
           admin: { id: e.admin_id, name: e.admin_name, email: e.admin_email },
@@ -605,6 +611,8 @@ const openEventOperation = async (req, res, next) => {
 
     const event = result.rows[0];
     req.auditEntityId = event.id;
+    req.auditEventId = event.id;
+    req.auditOrganizationId = event.organization_id;
     req.auditDetails = {
       event_name: event.name,
       target_organization_id: event.organization_id,
@@ -622,6 +630,11 @@ const openEventOperation = async (req, res, next) => {
 const createEvent = async (req, res, next) => {
   try {
     let { name, description, dates, location, settings, adminId, status, registration_mode } = req.body;
+    const canManagePayments = ['owner', 'superadmin', 'saas_owner'].includes(req.user?.role);
+    settings = sanitizeIntegrationSettings(settings || {});
+    if (settings.payment_methods !== undefined && !canManagePayments) {
+      throw new AppError('No tenes permisos para configurar cobros', 403, 'FORBIDDEN');
+    }
 
     if (['admin', 'owner'].includes(req.user.role)) {
       adminId = req.user.id;
@@ -655,6 +668,8 @@ const createEvent = async (req, res, next) => {
     );
 
     req.auditEntityId = result.rows[0].id;
+    req.auditEventId = result.rows[0].id;
+    req.auditOrganizationId = result.rows[0].organization_id;
     req.auditDetails = {
       admin_id: adminId,
       name,
@@ -663,7 +678,7 @@ const createEvent = async (req, res, next) => {
     res.status(201).json({
       success: true,
       data: {
-        event: result.rows[0],
+        event: toAdminEventDto(result.rows[0], { canManagePayments }),
         adminAccess: {
           baseUrl: `${FRONTEND_URL}/event/${result.rows[0].id}`,
           credentialsEmail: 'Credenciales enviadas al admin',
@@ -679,7 +694,9 @@ const createEvent = async (req, res, next) => {
 const updateEvent = async (req, res, next) => {
   try {
     const { eventId } = req.params;
-    const { name, description, dates, location, settings, status, registration_mode } = req.body;
+    const { name, description, dates, location, status, registration_mode } = req.body;
+    let { settings } = req.body;
+    const canManagePayments = ['owner', 'superadmin', 'saas_owner'].includes(req.user?.role);
 
     let query = `SELECT * FROM events WHERE id = $1`;
     let queryParams = [eventId];
@@ -691,6 +708,23 @@ const updateEvent = async (req, res, next) => {
     const existing = await db.query(query, queryParams);
     if (existing.rows.length === 0) throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
     const existingEvent = existing.rows[0];
+    if (settings !== undefined) {
+      const submittedSettings = settings;
+      const submittedPaymentMethods = Object.prototype.hasOwnProperty.call(submittedSettings, 'payment_methods');
+      const sanitizedSettings = sanitizeIntegrationSettings(
+        { ...(existingEvent.settings || {}), ...submittedSettings },
+        existingEvent.settings || {}
+      );
+      if (submittedPaymentMethods) {
+        const currentPaymentMethods = sanitizeIntegrationSettings(
+          { payment_methods: existingEvent.settings?.payment_methods || {} }, existingEvent.settings || {}
+        ).payment_methods || {};
+        if (!canManagePayments && !isDeepStrictEqual(sanitizedSettings.payment_methods, currentPaymentMethods)) {
+          throw new AppError('No tenes permisos para modificar la configuración de cobros', 403, 'FORBIDDEN');
+        }
+      }
+      settings = sanitizedSettings;
+    }
 
     // Check plan limits for free events
     const billingContext = await resolveEventBillingContext(existingEvent.id);
@@ -735,11 +769,17 @@ const updateEvent = async (req, res, next) => {
     ];
 
     req.auditEntityId = result.rows[0].id;
+    req.auditEventId = result.rows[0].id;
+    req.auditOrganizationId = result.rows[0].organization_id;
     req.auditDetails = {
-      changed_fields: calculateDiff(existingEvent, result.rows[0], diffConfig),
+      changed_fields: calculateDiff(
+        toAdminEventDto(existingEvent, { canManagePayments }),
+        toAdminEventDto(result.rows[0], { canManagePayments }),
+        diffConfig
+      ),
     };
 
-    res.json({ success: true, data: { event: result.rows[0] } });
+    res.json({ success: true, data: { event: toAdminEventDto(result.rows[0], { canManagePayments }) } });
   } catch (err) {
     next(err);
   }
@@ -755,9 +795,11 @@ const deleteEvent = async (req, res, next) => {
       query += ` AND organization_id = $2`;
       queryParams.push(req.user.organizationId);
     }
-    const result = await db.query(query, queryParams);
+    const result = await db.query(`${query} RETURNING organization_id`, queryParams);
     if (result.rowCount === 0) throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
     req.auditEntityId = eventId;
+    req.auditEventId = eventId;
+    req.auditOrganizationId = result.rows[0].organization_id;
     req.auditDetails = {
       changed_fields: ['status'],
       next_status: 'archived',
@@ -1078,6 +1120,7 @@ const createAdmin = async (req, res, next) => {
     const newAdmin = result.rows[0];
 
     req.auditEntityId = newAdmin.id;
+    req.auditOrganizationId = organizationId;
     req.auditDetails = { email: newAdmin.email, full_name: newAdmin.full_name };
 
     // Encolar email de bienvenida (no bloquea la respuesta)
@@ -1113,7 +1156,7 @@ const updateAdmin = async (req, res, next) => {
     const { fullName, email, password } = req.body;
 
     const existing = await db.query(
-      `SELECT id, email FROM users WHERE id = $1 AND role IN ('admin', 'owner')`,
+      `SELECT id, email, organization_id FROM users WHERE id = $1 AND role IN ('admin', 'owner')`,
       [id]
     );
     if (existing.rows.length === 0) {
@@ -1154,6 +1197,7 @@ const updateAdmin = async (req, res, next) => {
 
     const updated = result.rows[0];
     req.auditEntityId = updated.id;
+    req.auditOrganizationId = existing.rows[0].organization_id;
     req.auditDetails = { changed_fields: Object.keys(req.body) };
 
     res.json({
@@ -1181,7 +1225,7 @@ const toggleAdminStatus = async (req, res, next) => {
     const { id } = req.params;
 
     const existing = await db.query(
-      `SELECT id, status FROM users WHERE id = $1 AND role IN ('admin', 'owner')`,
+      `SELECT id, status, organization_id FROM users WHERE id = $1 AND role IN ('admin', 'owner')`,
       [id]
     );
     if (existing.rows.length === 0) {
@@ -1200,6 +1244,7 @@ const toggleAdminStatus = async (req, res, next) => {
 
     const updated = result.rows[0];
     req.auditEntityId = updated.id;
+    req.auditOrganizationId = current.organization_id;
     req.auditDetails = { previous_status: current.status, next_status: nextStatus };
 
     res.json({
@@ -1416,6 +1461,7 @@ const createOrganization = async (req, res, next) => {
     }
 
     req.auditEntityId = newOrg.id;
+    req.auditOrganizationId = newOrg.id;
     req.auditDetails = { name: newOrg.name };
 
     res.status(201).json({
@@ -1471,6 +1517,7 @@ const createOwner = async (req, res, next) => {
     const newOwner = result.rows[0];
 
     req.auditEntityId = newOwner.id;
+    req.auditOrganizationId = organizationId;
     req.auditDetails = { email: newOwner.email, full_name: newOwner.full_name, organization_id: organizationId };
 
     queueAdminWelcomeEmail(
@@ -1551,6 +1598,7 @@ const updateOrganization = async (req, res, next) => {
     req.auditDetails = {
       changed_fields: calculateDiff(org.rows[0], result.rows[0], diffConfig),
     };
+    req.auditOrganizationId = id;
 
     res.json({ success: true, data: result.rows[0] });
   } catch (error) {
@@ -1572,6 +1620,9 @@ const toggleOrganizationStatus = async (req, res, next) => {
       'UPDATE organizations SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *',
       [newStatus, id]
     );
+    req.auditOrganizationId = id;
+    req.auditEntityId = id;
+    req.auditDetails = { previous_status: org.rows[0].status, next_status: newStatus };
 
     res.json({ success: true, data: result.rows[0] });
   } catch (error) {
@@ -1592,6 +1643,9 @@ const deleteOrganization = async (req, res, next) => {
     if (result.rows.length === 0) {
       throw new AppError('Organización no encontrada', 404);
     }
+
+    req.auditOrganizationId = id;
+    req.auditEntityId = id;
 
     res.json({ success: true, message: 'Organización eliminada (soft-delete)' });
   } catch (error) {

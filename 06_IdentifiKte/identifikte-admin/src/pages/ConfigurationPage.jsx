@@ -84,7 +84,7 @@ function SettingsNav({ activeTab, onTabChange }) {
 }
 const empty = {
   payment_methods: {
-    mercado_pago: { enabled: false, access_token: "", public_key: "" },
+    mercado_pago: { enabled: false, access_token: "", access_token_configured: false, public_key: "" },
     manual: { enabled: false, alias: "", cbu: "", owner: "", instructions: "" },
   },
   sender_name: "",
@@ -221,8 +221,24 @@ export default function ConfigurationPage() {
     const next = { ...settings, ...partial };
     try {
       setSaving(true);
-      await api.patch(`/api/events/${eventId}/settings`, { settings: next });
-      setSettings(next);
+      const response = await api.patch(`/api/events/${eventId}/settings`, { settings: partial });
+      const saved = response.data?.data?.settings || {};
+      const configured = saved.payment_methods?.mercado_pago?.access_token_configured
+        ?? next.payment_methods.mercado_pago.access_token_configured;
+      setSettings({
+        ...next,
+        ...saved,
+        payment_methods: {
+          ...next.payment_methods,
+          ...(saved.payment_methods || {}),
+          mercado_pago: {
+            ...next.payment_methods.mercado_pago,
+            ...(saved.payment_methods?.mercado_pago || {}),
+            access_token: "",
+            access_token_configured: configured,
+          },
+        },
+      });
       toast.success("Cambios guardados correctamente.");
     } catch {
       toast.error("No pudimos guardar los cambios.");
@@ -255,7 +271,7 @@ export default function ConfigurationPage() {
         body
       );
       const next = { ...settings, logo_url: r.data.data.url };
-      await api.patch(`/api/events/${eventId}/settings`, { settings: next });
+      await api.patch(`/api/events/${eventId}/settings`, { settings: { logo_url: next.logo_url } });
       setSettings(next);
       toast.success("Logo actualizado.");
     } catch (error) {
@@ -470,10 +486,12 @@ export default function ConfigurationPage() {
                       {settings.payment_methods.mercado_pago.enabled && (
                         <div className="mt-5 grid gap-4 border-t border-border-subtle pt-5 md:grid-cols-2">
                           <Input
-                            placeholder="Access token"
-                            value={
-                              settings.payment_methods.mercado_pago.access_token
-                            }
+                            placeholder={settings.payment_methods.mercado_pago.access_token_configured
+                              ? "Token configurado; dejalo vacío para conservarlo"
+                              : "Access token (secreto, solo escritura)"}
+                            type="password"
+                            autoComplete="new-password"
+                            value={settings.payment_methods.mercado_pago.access_token || ""}
                             onChange={(e) =>
                               updatePayment("mercado_pago", {
                                 access_token: e.target.value,

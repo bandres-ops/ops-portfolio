@@ -34,6 +34,8 @@ const createEmergencyControl = async (req, res, next) => {
       actorId: req.user.id,
     });
     req.auditEntityId = control.id;
+    req.auditEventId = eventId;
+    req.auditOrganizationId = organizationId;
     req.auditDetails = { scope, reason: control.reason, activated_at: control.activated_at };
     return res.status(201).json({ success: true, data: control });
   } catch (error) { return next(error); } finally { client.release(); }
@@ -63,6 +65,8 @@ const revokeEmergencyControl = async (req, res, next) => {
       eventId: scope === SCOPES.EVENT ? req.params.eventId : null,
     });
     req.auditEntityId = control.id;
+    req.auditEventId = control.event_id || req.params.eventId || null;
+    req.auditOrganizationId = control.organization_id || null;
     req.auditDetails = { scope: control.scope, deactivation_reason: control.deactivation_reason };
     return res.json({ success: true, data: control });
   } catch (error) { return next(error); } finally { client.release(); }

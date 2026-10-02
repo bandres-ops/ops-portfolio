@@ -26,6 +26,7 @@ const {
 const { WEBHOOK_RECEIPT_DOMAINS } = require('../services/paymentContexts');
 const { observeCapacityThresholds } = require('../services/automationTriggerService');
 const { PAYMENT_TRANSITIONS, recordPaymentAutomationEvent } = require('../services/paymentAutomationService');
+const { getMercadoPagoAccessToken } = require('../services/eventIntegrationSecretService');
 
 const resolveWebhookPaymentId = (req) =>
   req.body?.data?.id ||
@@ -188,9 +189,7 @@ const createRegistrationCheckout = async (req, res, next) => {
       throw createFeatureUnavailableError('FREE_EVENTS');
     }
     
-    const eventOverrideToken = event.settings?.payment_methods?.mercado_pago?.enabled === true 
-      ? event.settings?.payment_methods?.mercado_pago?.access_token 
-      : null;
+    const eventOverrideToken = getMercadoPagoAccessToken(event.settings);
       
     const tenantToken = eventOverrideToken || orgQuery.rows[0]?.mp_access_token;
     const feePercent = billingContext.feePercent;
@@ -877,4 +876,3 @@ module.exports = {
   createRegistrationCheckout,
   mercadoPagoWebhook,
 };
-

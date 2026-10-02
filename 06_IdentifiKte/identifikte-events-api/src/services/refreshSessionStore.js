@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
 const { JWT_SECRET, JWT_REFRESH_SECRET } = require('../config/env');
+const { runWithGlobalContext } = require('../middleware/tenantContext');
 const {
   lockRefreshFamily,
   lockLegacyRefreshToken,
@@ -375,7 +376,9 @@ const refreshSession = async ({ user, refreshToken, decoded, req }) =>
   });
 
 const logoutSession = async ({ accessToken, refreshToken, req }) =>
-  withClient(async (client) => {
+  runWithGlobalContext(
+    { actor: { type: 'system_auth' }, reason: 'revoke-admin-refresh-session' },
+    () => withClient(async (client) => {
     const requestContext = getRequestContext(req);
     let committed = false;
 
@@ -479,7 +482,8 @@ const logoutSession = async ({ accessToken, refreshToken, req }) =>
       }
       throw err;
     }
-  });
+    })
+  );
 
 module.exports = {
   loginSession,

@@ -298,7 +298,9 @@ const refreshSession = async ({ attendee, refreshToken, decoded, req }) =>
   });
 
 const logoutSession = async ({ accessToken, refreshToken, req }) =>
-  withClient(async (client) => {
+  tenantStore.run(
+    { scope: 'public', actor: { type: 'attendee' }, reason: 'revoke-attendee-refresh-session' },
+    () => withClient(async (client) => {
     const requestContext = getRequestContext(req);
     let committed = false;
 
@@ -402,7 +404,8 @@ const logoutSession = async ({ accessToken, refreshToken, req }) =>
       }
       throw err;
     }
-  });
+    })
+  );
 
 module.exports = {
   loginSession,

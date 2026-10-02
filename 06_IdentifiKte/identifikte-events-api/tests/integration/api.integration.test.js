@@ -343,27 +343,127 @@ describe('Auth flow', () => {
     }
   });
 
-  it('logs out and revokes the session', async () => {
-    const agent = request.agent(app);
-
-    const login = await agent.post('/api/auth/login').send({
+  it('logs out idempotently, revokes only the current tenant session, and clears the cookie', async () => {
+    const login = await request(app).post('/api/auth/login').send({
       email: fixtures.admin.email,
       password: fixtures.password,
     });
+    const refreshCookie = login.headers['set-cookie'][0].split(';')[0];
+    const sessionJti = jwt.decode(rawCookieValue(refreshCookie)).jti;
+    const otherOrganization = await db.query(
+      `INSERT INTO organizations (name, active_plan_id)
+       SELECT 'Logout isolation organization', id FROM plans WHERE plan_code = 'standard'
+       RETURNING id`
+    );
+    const otherUser = await createUser({
+      email: 'logout-other-tenant@example.test',
+      password: fixtures.password,
+      fullName: 'Other Tenant User',
+      role: 'admin',
+      organizationId: otherOrganization.rows[0].id,
+    });
+    const otherLogin = await request(app).post('/api/auth/login').send({
+      email: otherUser.email,
+      password: fixtures.password,
+    });
+    expect(otherLogin.status).toBe(200);
+    const otherCookie = otherLogin.headers['set-cookie'][0].split(';')[0];
+    const otherSessionJti = jwt.decode(rawCookieValue(otherCookie)).jti;
 
-    const logout = await agent
+    const logout = await request(app)
       .post('/api/auth/logout')
+      .set('Origin', 'http://localhost:5173')
       .set(authHeaders(login.body.data.accessToken))
+      .set('Cookie', refreshCookie)
       .send({});
 
     expect(logout.status).toBe(200);
     expect(logout.body.success).toBe(true);
     expect(logout.headers['set-cookie'][0]).toContain('identifikte_refresh_token=;');
+    const revokedSession = await db.query(
+      'SELECT user_id, organization_id, family_id, revoked_at FROM auth_refresh_sessions WHERE jti = $1',
+      [sessionJti]
+    );
+    expect(revokedSession.rows[0]).toMatchObject({
+      user_id: fixtures.admin.id,
+      organization_id: fixtures.admin.organization_id,
+    });
+    expect(revokedSession.rows[0].revoked_at).toBeTruthy();
+    const otherSession = await db.query(
+      'SELECT user_id, organization_id, revoked_at FROM auth_refresh_sessions WHERE jti = $1',
+      [otherSessionJti]
+    );
+    expect(otherSession.rows[0]).toMatchObject({ user_id: otherUser.id, organization_id: otherOrganization.rows[0].id, revoked_at: null });
 
-    const refreshAfterLogout = await agent.post('/api/auth/refresh').send({});
+    const repeatedLogout = await request(app)
+      .post('/api/auth/logout')
+      .set('Origin', 'http://localhost:5173')
+      .set(authHeaders(login.body.data.accessToken))
+      .set('Cookie', refreshCookie)
+      .send({});
+    expect(repeatedLogout.status).toBe(200);
+    expect(repeatedLogout.headers['set-cookie'][0]).toContain('identifikte_refresh_token=;');
+    const stillRevoked = await db.query('SELECT revoked_at FROM auth_refresh_sessions WHERE jti = $1', [sessionJti]);
+    expect(stillRevoked.rows[0].revoked_at).toBeTruthy();
+    const stillIsolated = await db.query('SELECT revoked_at FROM auth_refresh_sessions WHERE jti = $1', [otherSessionJti]);
+    expect(stillIsolated.rows[0].revoked_at).toBeNull();
 
-    expect(refreshAfterLogout.status).toBe(400);
-    expect(refreshAfterLogout.body.error.code).toBe('MISSING_TOKEN');
+    const refreshAfterLogout = await request(app)
+      .post('/api/auth/refresh')
+      .set('Origin', 'http://localhost:5173')
+      .set('Cookie', refreshCookie)
+      .send({});
+
+    expect(refreshAfterLogout.status).toBe(401);
+    expect(refreshAfterLogout.body.error.code).toBe('REFRESH_TOKEN_REUSED');
+  });
+
+  it('clears cookies and leaves all sessions untouched when logout credentials are invalid', async () => {
+    const login = await request(app).post('/api/auth/login').send({
+      email: fixtures.admin.email,
+      password: fixtures.password,
+    });
+    const cookie = login.headers['set-cookie'][0].split(';')[0];
+    const jti = jwt.decode(rawCookieValue(cookie)).jti;
+    const response = await request(app)
+      .post('/api/auth/logout')
+      .set('Origin', 'http://localhost:5173')
+      .set('Authorization', 'Bearer malformed-access-token')
+      .set('Cookie', 'identifikte_refresh_token=malformed-refresh-token')
+      .send({});
+    expect(response.status).toBe(401);
+    expect(response.headers['set-cookie'][0]).toContain('identifikte_refresh_token=;');
+    const session = await db.query('SELECT revoked_at FROM auth_refresh_sessions WHERE jti = $1', [jti]);
+    expect(session.rows[0].revoked_at).toBeNull();
+  });
+
+  it('revokes an attendee session and clears its cookie on logout', async () => {
+    const password = 'AttendeePassword123!';
+    const passwordHash = await bcrypt.hash(password, 4);
+    const attendee = await db.query(
+      `INSERT INTO attendees (email, full_name, password_hash)
+       VALUES ($1, $2, $3) RETURNING id, email`,
+      ['attendee-logout@example.test', 'Logout Attendee', passwordHash]
+    );
+    const login = await request(app).post('/api/attendee/auth/login').send({
+      email: attendee.rows[0].email,
+      password,
+    });
+    const cookie = login.headers['set-cookie'][0].split(';')[0];
+    const jti = jwt.decode(rawCookieValue(cookie)).jti;
+    const response = await request(app)
+      .post('/api/attendee/auth/logout')
+      .set('Origin', 'http://localhost:5173')
+      .set('Cookie', cookie)
+      .send({});
+    expect(response.status).toBe(200);
+    expect(response.headers['set-cookie'][0]).toContain('identifikte_attendee_refresh_token=;');
+    const session = await db.query(
+      'SELECT attendee_id, revoked_at FROM attendee_refresh_sessions WHERE jti = $1',
+      [jti]
+    );
+    expect(session.rows[0].attendee_id).toBe(attendee.rows[0].id);
+    expect(session.rows[0].revoked_at).toBeTruthy();
   });
 
   it('queues a password reset email job instead of sending inline', async () => {

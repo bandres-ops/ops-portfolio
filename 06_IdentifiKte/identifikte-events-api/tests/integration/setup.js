@@ -1,4 +1,4 @@
-import { afterEach, vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 import dotenv from 'dotenv';
 dotenv.config();
 
@@ -27,33 +27,35 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const mercadoPagoService = require('../../src/services/mercadoPagoService.js');
 
-vi.spyOn(mercadoPagoService, 'createCheckoutPreference').mockImplementation(async () => ({
-  preferenceId: 'pref_test',
-  checkoutUrl: 'https://example.com/checkout',
-  sandboxCheckoutUrl: 'https://example.com/sandbox',
-}));
+beforeEach(() => {
+  vi.spyOn(mercadoPagoService, 'createCheckoutPreference').mockImplementation(async () => ({
+    preferenceId: 'pref_test',
+    checkoutUrl: 'https://example.com/checkout',
+    sandboxCheckoutUrl: 'https://example.com/sandbox',
+  }));
 
-vi.spyOn(mercadoPagoService, 'fetchPayment').mockImplementation(async () => {
-  throw new Error('fetchPayment mock not configured for this test');
+  vi.spyOn(mercadoPagoService, 'fetchPayment').mockImplementation(async () => {
+    throw new Error('fetchPayment mock not configured for this test');
+  });
+
+  vi.spyOn(mercadoPagoService, 'mapMercadoPagoStatus').mockImplementation((status) => {
+    switch (String(status || '').toLowerCase()) {
+      case 'approved': return 'paid';
+      case 'pending': return 'pending';
+      case 'in_process': return 'pending';
+      case 'refunded': return 'refunded';
+      case 'charged_back': return 'charged_back';
+      case 'cancelled': return 'cancelled';
+      default: return 'failed';
+    }
+  });
+
+  vi.spyOn(mercadoPagoService, 'getPaymentReferenceId').mockImplementation((payment) =>
+    payment?.external_reference || payment?.metadata?.registration_id || ''
+  );
+
+  vi.spyOn(mercadoPagoService, 'normalizeAmount').mockImplementation((val) => Number(val).toFixed(2));
 });
-
-vi.spyOn(mercadoPagoService, 'mapMercadoPagoStatus').mockImplementation((status) => {
-  switch (String(status || '').toLowerCase()) {
-    case 'approved': return 'paid';
-    case 'pending': return 'pending';
-    case 'in_process': return 'pending';
-    case 'refunded': return 'refunded';
-    case 'charged_back': return 'charged_back';
-    case 'cancelled': return 'cancelled';
-    default: return 'failed';
-  }
-});
-
-vi.spyOn(mercadoPagoService, 'getPaymentReferenceId').mockImplementation((payment) => 
-  payment?.external_reference || payment?.metadata?.registration_id || ''
-);
-
-vi.spyOn(mercadoPagoService, 'normalizeAmount').mockImplementation((val) => Number(val).toFixed(2));
 
 afterEach(() => {
   vi.clearAllMocks();

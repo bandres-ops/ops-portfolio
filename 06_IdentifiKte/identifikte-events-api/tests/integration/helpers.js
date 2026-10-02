@@ -11,6 +11,25 @@ const uploadsDir = path.join(testStorageDir, 'qr-codes');
 const SYSTEM_ORGANIZATION_ID = '00000000-0000-0000-0000-000000000001';
 let fixtureOrganizationId = null;
 
+const assertTestDatabaseTarget = () => {
+  const databaseUrl = process.env.DATABASE_URL;
+  const testDatabaseUrl = process.env.TEST_DATABASE_URL;
+  let parsed;
+  try {
+    parsed = new URL(databaseUrl);
+  } catch {
+    throw new Error('Integration database URL is missing or invalid');
+  }
+  const isLocalTestDatabase = process.env.NODE_ENV === 'test'
+    && ['127.0.0.1', 'localhost'].includes(parsed.hostname)
+    && parsed.port === '5433'
+    && parsed.pathname === '/identifikte_test'
+    && (!testDatabaseUrl || testDatabaseUrl === databaseUrl);
+  if (!isLocalTestDatabase) {
+    throw new Error('Refusing integration DB operation outside NODE_ENV=test localhost:5433/identifikte_test');
+  }
+};
+
 const truncateSql = `
   TRUNCATE TABLE
     emergency_controls,
@@ -34,6 +53,7 @@ const truncateSql = `
 `;
 
 const prepareDatabase = () => {
+  assertTestDatabaseTarget();
   execFileSync(process.execPath, [path.join(projectRoot, 'scripts', 'migrate.js'), 'up'], {
     cwd: projectRoot,
     env: process.env,
@@ -42,6 +62,7 @@ const prepareDatabase = () => {
 };
 
 const resetDatabase = async () => {
+  assertTestDatabaseTarget();
   await db.query(truncateSql);
   if (fixtureOrganizationId) {
     await db.query('DELETE FROM organizations WHERE id = $1', [fixtureOrganizationId]);
@@ -274,6 +295,7 @@ const getQrImagePath = (qrCode) => path.join(testStorageDir, getQrKey(qrCode));
 
 module.exports = {
   prepareDatabase,
+  assertTestDatabaseTarget,
   resetDatabase,
   seedBaseFixtures,
   createUser,

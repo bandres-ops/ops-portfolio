@@ -20,6 +20,7 @@ process.env.MERCADOPAGO_WEBHOOK_URL =
 process.env.AUTH_COOKIE_SECURE = process.env.TEST_AUTH_COOKIE_SECURE || 'false';
 process.env.AUTH_COOKIE_SAMESITE = process.env.TEST_AUTH_COOKIE_SAMESITE || 'lax';
 process.env.MERCADOPAGO_CURRENCY_ID = process.env.TEST_MERCADOPAGO_CURRENCY_ID || 'ARS';
+process.env.MERCADOPAGO_WEBHOOK_SECRET = process.env.TEST_MERCADOPAGO_WEBHOOK_SECRET || 'integration-test-webhook-secret';
 process.env.LOG_LEVEL = 'info';
 
 import { createRequire } from 'node:module';
@@ -54,7 +55,6 @@ beforeEach(() => {
     payment?.external_reference || payment?.metadata?.registration_id || ''
   );
 
-  vi.spyOn(mercadoPagoService, 'normalizeAmount').mockImplementation((val) => Number(val).toFixed(2));
 });
 
 afterEach(() => {

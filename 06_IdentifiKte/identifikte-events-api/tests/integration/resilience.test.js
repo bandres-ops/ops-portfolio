@@ -2,10 +2,11 @@ import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } 
 const supertest = require('supertest');
 const app = require('../../src/app');
 const db = require('./testDatabase');
+const appDb = require('../../src/config/database');
 const { redisClient } = require('../../src/config/redis');
 const emailTransport = require('../../src/services/emailTransport');
 const mercadoPagoService = require('../../src/services/mercadoPagoService');
-const jwt = require('jsonwebtoken');
+const { generateQrPayload } = require('../../src/services/qrCrypto');
 const {
   prepareDatabase,
   resetDatabase,
@@ -23,6 +24,17 @@ describe('Resilience and Chaos Testing', () => {
   beforeEach(async () => {
     await resetDatabase();
     fixtures = await seedBaseFixtures();
+    await db.pool.query(
+      `UPDATE events
+       SET settings = jsonb_set(
+         settings,
+         '{payment_methods}',
+         COALESCE(settings->'payment_methods', '{}'::jsonb) || jsonb_build_object('mercado_pago', $1::jsonb),
+         true
+       )
+       WHERE id = $2`,
+      [JSON.stringify({ enabled: true, access_token: 'test-fixture-mp-token' }), fixtures.paidEvent.id]
+    );
     vi.restoreAllMocks();
   });
 
@@ -35,12 +47,13 @@ describe('Resilience and Chaos Testing', () => {
   });
 
   it('should gracefully handle PostgreSQL query connection drops (ECONNREFUSED) with a 500 without crashing', async () => {
-    const originalConnect = db.pool.connect.bind(db.pool);
-    vi.spyOn(db.pool, 'connect').mockImplementation(async () => {
+    const originalConnect = appDb.pool.connect.bind(appDb.pool);
+    vi.spyOn(appDb.pool, 'connect').mockImplementation(async () => {
       const client = await originalConnect();
       const originalQuery = client.query.bind(client);
       vi.spyOn(client, 'query').mockImplementation(async (text, params) => {
-        if (typeof text === 'string' && text.toLowerCase().includes('insert')) {
+        const sql = typeof text === 'string' ? text : text?.text;
+        if (typeof sql === 'string' && sql.toLowerCase().includes('insert')) {
           const error = new Error('connect ECONNREFUSED 127.0.0.1:5432');
           error.code = 'ECONNREFUSED';
           throw error;
@@ -57,7 +70,12 @@ describe('Resilience and Chaos Testing', () => {
         full_name: 'Resilience Test DB',
         email: 'resilience_db@test.com',
         ticket_type: 'General',
-        phone: '+54 11 1111 2222'
+        phone: '+54 11 1111 2222',
+        additional_data: {
+          document_number: '12345678', emergency_contact_name: 'Test Contact',
+          emergency_contact_phone: '+54 11 5555 0000', medical_allergies: 'Ninguna',
+          medical_medication: 'Ninguna', medical_condition: 'Ninguna', password: 'TestPassword123!',
+        },
       })
       .expect(500);
 
@@ -105,6 +123,11 @@ describe('Resilience and Chaos Testing', () => {
         email: 'resilience@test.com',
         ticket_type: 'General',
         phone: '+54 11 1111 2222',
+        additional_data: {
+          document_number: '12345678', emergency_contact_name: 'Test Contact',
+          emergency_contact_phone: '+54 11 5555 0000', medical_allergies: 'Ninguna',
+          medical_medication: 'Ninguna', medical_condition: 'Ninguna', password: 'TestPassword123!',
+        },
       })
       .expect(502);
 
@@ -148,14 +171,19 @@ describe('Resilience and Chaos Testing', () => {
       return { emit: () => { throw new Error('Socket.IO emit failed'); } };
     });
 
-    const token = jwt.sign(
-      { id: fixtures.staffUser.id, role: 'staff' },
-      process.env.JWT_SECRET || 'test_secret',
-      { expiresIn: '1h' }
-    );
+    const login = await supertest(app)
+      .post('/api/auth/login')
+      .send({ email: fixtures.staffUser.email, password: fixtures.password })
+      .expect(200);
+    const token = login.body.data.accessToken;
 
     // We need a valid QR code in the DB to trigger the successful scan and Socket.IO emit
-    const qrCode = 'socket-resilience-qr';
+    const qrSecret = 'socket-resilience-test-secret';
+    await db.pool.query(
+      `UPDATE events SET settings = jsonb_set(settings, '{qr_secret}', to_jsonb($1::text), true) WHERE id = $2`,
+      [qrSecret, fixtures.paidEvent.id]
+    );
+    const qrCode = generateQrPayload(fixtures.paidEvent.id, fixtures.pendingRegistration.id, qrSecret);
     await db.pool.query(
       `UPDATE registrations SET qr_code = $1, payment_status = 'paid' WHERE id = $2`,
       [qrCode, fixtures.pendingRegistration.id]

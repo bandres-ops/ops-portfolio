@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import request from 'supertest';
@@ -12,10 +13,20 @@ import helpers from './helpers.js';
 const require = createRequire(import.meta.url);
 const mercadoPagoService = require('../../src/services/mercadoPagoService.js');
 const appDb = require('../../src/config/database.js');
+const { logger } = require('../../src/config/logger.js');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('node:crypto');
 const { containsCanary, findSecretPropertyPaths } = require('../helpers/secretResponseAssertions');
+const registrationDetails = {
+  document_number: '12345678',
+  emergency_contact_name: 'Test Contact',
+  emergency_contact_phone: '+54 11 5555 0000',
+  medical_allergies: 'Ninguna',
+  medical_medication: 'Ninguna',
+  medical_condition: 'Ninguna',
+  password: 'TestPassword123!',
+};
 
 const {
   prepareDatabase,
@@ -550,7 +561,7 @@ describe('Boot hardening', () => {
     delete env.MERCADOPAGO_WEBHOOK_URL;
 
     const result = spawnSync(process.execPath, ['-e', `require(${JSON.stringify(indexPath)})`], {
-      cwd: process.env.TEMP || 'C:\\tmp',
+      cwd: os.tmpdir(),
       env,
       encoding: 'utf8',
     });
@@ -671,13 +682,68 @@ describe('RBAC', () => {
           endDate: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
         },
         location: { address: 'Test venue' },
-        settings: { capacity: 100, price: 0 },
+        settings: { capacity: 100, price: 100 },
         adminId,
       });
 
     expect(createResponse.status).toBe(201);
     expect(createResponse.body.data.event.id).toBeTruthy();
     expect(createResponse.body.data.event.admin_id).toBe(adminId);
+  });
+
+  it('keeps FREE_EVENTS denied on Standard and enabled on Pro', async () => {
+    const standardSuperadmin = await createUser({
+      email: 'standard-free-event@example.test',
+      password: fixtures.password,
+      fullName: 'Standard Plan Operator',
+      role: 'superadmin',
+      organizationId: fixtures.admin.organization_id,
+    });
+    const standardLogin = await request(app).post('/api/auth/login').send({
+      email: standardSuperadmin.email,
+      password: fixtures.password,
+    });
+    const freeEventBody = (name) => ({
+      name,
+      description: 'Explicit free event entitlement fixture',
+      dates: {
+        startDate: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        endDate: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
+      },
+      location: { address: 'Test venue' },
+      settings: { capacity: 100, price: 0 },
+      adminId: fixtures.admin.id,
+    });
+    const denied = await request(app)
+      .post('/api/superadmin/events')
+      .set(authHeaders(standardLogin.body.data.accessToken))
+      .send(freeEventBody('Standard Free Event Denied'));
+    expect(denied.status).toBe(403);
+    expect(denied.body.error.code).toBe('FEATURE_NOT_AVAILABLE');
+    expect(denied.body.error.feature).toBe('FREE_EVENTS');
+
+    const proOrganization = await db.query(
+      `INSERT INTO organizations (name, active_plan_id)
+       SELECT 'Pro free event fixture', id FROM plans WHERE plan_code = 'pro'
+       RETURNING id`
+    );
+    const proSuperadmin = await createUser({
+      email: 'pro-free-event@example.test',
+      password: fixtures.password,
+      fullName: 'Pro Plan Operator',
+      role: 'superadmin',
+      organizationId: proOrganization.rows[0].id,
+    });
+    const proLogin = await request(app).post('/api/auth/login').send({
+      email: proSuperadmin.email,
+      password: fixtures.password,
+    });
+    const allowed = await request(app)
+      .post('/api/superadmin/events')
+      .set(authHeaders(proLogin.body.data.accessToken))
+      .send(freeEventBody('Pro Free Event Allowed'));
+    expect(allowed.status).toBe(201);
+    expect(allowed.body.data.event.settings.price).toBe(0);
   });
 });
 
@@ -839,6 +905,10 @@ describe('Public registration', () => {
   };
 
   it('creates a free registration and generates a QR', async () => {
+    await db.query(
+      `UPDATE organizations SET active_plan_id = (SELECT id FROM plans WHERE plan_code = 'pro') WHERE id = $1`,
+      [fixtures.admin.organization_id]
+    );
     const eventResponse = await request(app).get(`/api/public/events/${fixtures.freeEvent.slug}`);
 
     if (eventResponse.status !== 200) {
@@ -854,16 +924,14 @@ describe('Public registration', () => {
         email: 'guest@example.test',
         phone: '+54 11 5555 1234',
         ticket_type: 'General',
-        additional_data: {},
+        additional_data: registrationDetails,
       });
 
     expect(registrationResponse.status).toBe(201);
     expect(registrationResponse.body.success).toBe(true);
     expect(registrationResponse.body.data.registration.payment_status).toBe('paid');
     expect(registrationResponse.body.data.registration.qr_code).toBeTruthy();
-    expect(registrationResponse.body.data.registration.qr_image_url).toContain(
-      registrationResponse.body.data.registration.qr_code
-    );
+    expect(registrationResponse.body.data.registration.qr_image_url).toMatch(/\/uploads\/qr-codes\/[^/]+\.png$/);
 
     await expect(
       fs.access(getQrImagePath(registrationResponse.body.data.registration.qr_code))
@@ -910,7 +978,7 @@ describe('Public registration', () => {
         email: 'late-guest@example.test',
         phone: '+54 11 5555 7777',
         ticket_type: 'General',
-        additional_data: {},
+        additional_data: registrationDetails,
       });
 
     expect(registrationResponse.status).toBe(410);
@@ -927,6 +995,17 @@ describe('Public registration', () => {
       price: 1500,
       capacity: 1,
     });
+    await db.query(
+      `UPDATE events SET settings = jsonb_set(
+         settings,
+         '{payment_methods}',
+         COALESCE(settings->'payment_methods', '{}'::jsonb) || jsonb_build_object(
+           'mercado_pago', '{"enabled":true,"access_token":"test-fixture-mp-token"}'::jsonb
+         ),
+         true
+       ) WHERE id = $1`,
+      [limitedEvent.id]
+    );
 
     const checkoutGate = {};
     checkoutGate.promise = new Promise((resolve) => {
@@ -950,7 +1029,7 @@ describe('Public registration', () => {
         email: 'concurrent-1@example.test',
         phone: '+54 11 5555 0001',
         ticket_type: 'General',
-        additional_data: {},
+        additional_data: registrationDetails,
       })
       .then((response) => response);
 
@@ -963,7 +1042,7 @@ describe('Public registration', () => {
         email: 'concurrent-2@example.test',
         phone: '+54 11 5555 0002',
         ticket_type: 'General',
-        additional_data: {},
+        additional_data: registrationDetails,
       })
       .then((response) => response);
 
@@ -1005,14 +1084,23 @@ describe('Mercado Pago webhook', () => {
       total_amount: 1500,
     });
 
+    const webhookTimestamp = Math.floor(Date.now() / 1000);
+    const webhookRequestId = 'api-integration-webhook';
+    const webhookManifest = `id:payment-123;request-id:${webhookRequestId};ts:${webhookTimestamp};`;
+    const webhookSignature = crypto
+      .createHmac('sha256', process.env.MERCADOPAGO_WEBHOOK_SECRET)
+      .update(webhookManifest)
+      .digest('hex');
     const webhookResponse = await request(app)
       .post('/api/public/payments/mercadopago/webhook')
+      .set('x-signature', `ts=${webhookTimestamp},v1=${webhookSignature}`)
+      .set('x-request-id', webhookRequestId)
       .send({ data: { id: 'payment-123' } });
 
-    expect(webhookResponse.status).toBe(200);
+    expect(webhookResponse.status, JSON.stringify(webhookResponse.body)).toBe(200);
     expect(webhookResponse.body.success).toBe(true);
     expect(webhookResponse.body.data.paymentStatus).toBe('paid');
-    expect(mercadoPagoService.fetchPayment).toHaveBeenCalledWith('payment-123');
+    expect(mercadoPagoService.fetchPayment).toHaveBeenCalledWith('payment-123', null);
 
     const result = await db.query(
       `
@@ -1027,7 +1115,7 @@ describe('Mercado Pago webhook', () => {
     expect(result.rows[0].payment_status).toBe('paid');
     expect(result.rows[0].payment_id).toBe('payment-123');
     expect(result.rows[0].qr_code).toBeTruthy();
-    expect(result.rows[0].qr_image_url).toContain(result.rows[0].qr_code);
+    expect(result.rows[0].qr_image_url).toMatch(/\/uploads\/qr-codes\/[^/]+\.png$/);
   });
 });
 

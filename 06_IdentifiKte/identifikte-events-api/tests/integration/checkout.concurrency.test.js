@@ -5,21 +5,38 @@ import db from './testDatabase.js';
 import crypto from 'crypto';
 import helpers from './helpers.js';
 
-const { prepareDatabase } = helpers;
+const { prepareDatabase, resetDatabase } = helpers;
+const registrationDetails = {
+  document_number: '12345678',
+  emergency_contact_name: 'Test Contact',
+  emergency_contact_phone: '+54 11 5555 0000',
+  medical_allergies: 'Ninguna',
+  medical_medication: 'Ninguna',
+  medical_condition: 'Ninguna',
+  password: 'TestPassword123!',
+};
 
 describe('Checkout Concurrency and Idempotency (Financial Grade)', () => {
   let eventId;
   let eventSlug;
+  let organizationId;
   const adminId = 'a1b2c3d4-e5f6-7890-1234-56789abcdef0';
 
   beforeAll(async () => {
     prepareDatabase();
+    await resetDatabase();
+    const organization = await db.pool.query(
+      `INSERT INTO organizations (name, active_plan_id)
+       SELECT 'Checkout Concurrency Test', id FROM plans WHERE plan_code = 'pro'
+       RETURNING id`
+    );
+    organizationId = organization.rows[0].id;
     // Insert mock admin user
     await db.pool.query(
-      `INSERT INTO users (id, full_name, email, password_hash, role, status)
-       VALUES ($1, 'Admin Test', 'admin_checkout@test.com', 'hash', 'admin', 'active')
+      `INSERT INTO users (id, full_name, email, password_hash, role, status, organization_id, email_verified_at)
+       VALUES ($1, 'Admin Test', 'admin_checkout@test.com', 'hash', 'admin', 'active', $2, NOW())
        ON CONFLICT DO NOTHING`,
-      [adminId]
+      [adminId, organizationId]
     );
 
     const slugSuffix = crypto.randomUUID().slice(0, 8);
@@ -36,9 +53,10 @@ describe('Checkout Concurrency and Idempotency (Financial Grade)', () => {
           start_date,
           end_date,
           settings,
-          registration_form_schema
+          registration_form_schema,
+          organization_id
         )
-        VALUES ($1, $1, $2, $3, 'active', NOW(), NOW() + INTERVAL '1 day', $4::jsonb, $5::jsonb)
+        VALUES ($1, $1, $2, $3, 'active', NOW(), NOW() + INTERVAL '1 day', $4::jsonb, $5::jsonb, $6)
         RETURNING id
       `,
       [
@@ -53,7 +71,8 @@ describe('Checkout Concurrency and Idempotency (Financial Grade)', () => {
             { id: 'phone', key: 'phone', type: 'text', required: false },
             { id: 'ticket_type', key: 'ticket_type', type: 'text', required: false }
           ]
-        })
+        }),
+        organizationId
       ]
     );
 
@@ -61,8 +80,8 @@ describe('Checkout Concurrency and Idempotency (Financial Grade)', () => {
   });
 
   afterAll(async () => {
-    await db.pool.query('DELETE FROM events_base WHERE admin_id = $1', [adminId]);
-    await db.pool.query('DELETE FROM users WHERE id = $1', [adminId]);
+    await resetDatabase();
+    await db.pool.query('DELETE FROM organizations WHERE id = $1', [organizationId]);
   });
 
   it('should prevent overselling and pool exhaustion under high concurrency', async () => {
@@ -75,7 +94,8 @@ describe('Checkout Concurrency and Idempotency (Financial Grade)', () => {
           full_name: `User ${i}`,
           email: `user${i}@test.com`,
           phone: '1234567890',
-          ticket_type: 'General'
+          ticket_type: 'General',
+          additional_data: registrationDetails
         });
     });
 
@@ -113,7 +133,8 @@ describe('Checkout Concurrency and Idempotency (Financial Grade)', () => {
         full_name: 'Idempotent User',
         email,
         phone: '1234567890',
-        ticket_type: 'General'
+        ticket_type: 'General',
+        additional_data: registrationDetails
       });
 
     // We expect this to fail with SOLD_OUT because the previous test consumed all 5 spots!
@@ -130,7 +151,8 @@ describe('Checkout Concurrency and Idempotency (Financial Grade)', () => {
         full_name: 'Idempotent User',
         email,
         phone: '1234567890',
-        ticket_type: 'General'
+        ticket_type: 'General',
+        additional_data: registrationDetails
       });
 
     expect(res2.status).toBe(201);
@@ -147,7 +169,8 @@ describe('Checkout Concurrency and Idempotency (Financial Grade)', () => {
         full_name: 'Idempotent User',
         email,
         phone: '1234567890',
-        ticket_type: 'General'
+        ticket_type: 'General',
+        additional_data: registrationDetails
       });
 
     expect(res3.status).toBe(409);
@@ -170,16 +193,21 @@ describe('Checkout Concurrency and Idempotency (Financial Grade)', () => {
           start_date,
           end_date,
           settings,
-          registration_form_schema
+          registration_form_schema,
+          organization_id
         )
-        VALUES ($1, $1, $2, $3, 'active', NOW(), NOW() + INTERVAL '1 day', $4::jsonb, $5::jsonb)
+        VALUES ($1, $1, $2, $3, 'active', NOW(), NOW() + INTERVAL '1 day', $4::jsonb, $5::jsonb, $6)
         RETURNING id
       `,
       [
         adminId,
         'Paid Event',
         paidEventSlug,
-        JSON.stringify({ capacity: 10, price: 1000 }), 
+        JSON.stringify({
+          capacity: 10,
+          price: 1000,
+          payment_methods: { mercado_pago: { enabled: true, access_token: 'test-fixture-mp-token' } },
+        }),
         JSON.stringify({
           fields: [
             { id: 'full_name', key: 'full_name', type: 'text', required: true },
@@ -187,7 +215,8 @@ describe('Checkout Concurrency and Idempotency (Financial Grade)', () => {
             { id: 'phone', key: 'phone', type: 'text', required: false },
             { id: 'ticket_type', key: 'ticket_type', type: 'text', required: false }
           ]
-        })
+        }),
+        organizationId
       ]
     );
 
@@ -197,9 +226,9 @@ describe('Checkout Concurrency and Idempotency (Financial Grade)', () => {
     // To mock MP failure, we can't easily do it here unless we mock mercadoPagoService.
     // Instead, we will simulate the DB state: insert a 'pending' registration.
     await db.pool.query(
-      `INSERT INTO registrations (event_id, full_name, email, payment_status, additional_data, ticket_price) 
-       VALUES ($1, 'Pending User', $2, 'pending', '{}'::jsonb, 1000)`,
-      [paidEventId, email]
+      `INSERT INTO registrations_base (event_id, full_name, email, payment_status, ticket_type, additional_data, ticket_price, organization_id, updated_at)
+       VALUES ($1, 'Pending User', $2, 'pending', 'General', '{}'::jsonb, 1000, $3, NOW() - INTERVAL '4 hours')`,
+      [paidEventId, email, organizationId]
     );
 
     // Attempt to checkout again with the same email
@@ -209,7 +238,8 @@ describe('Checkout Concurrency and Idempotency (Financial Grade)', () => {
         full_name: 'Updated User Name',
         email,
         phone: '1234567890',
-        ticket_type: 'VIP'
+        ticket_type: 'VIP',
+        additional_data: registrationDetails
       });
 
     // Should succeed because UPSERT handles it, returning 201 with the MP link
@@ -217,7 +247,5 @@ describe('Checkout Concurrency and Idempotency (Financial Grade)', () => {
     expect(res.body?.data?.registration?.full_name).toBe('Updated User Name');
     expect(res.body?.data?.registration?.payment_status).toBe('pending');
     
-    // Clean up
-    await db.pool.query('DELETE FROM events_base WHERE id = $1', [paidEventId]);
   });
 });

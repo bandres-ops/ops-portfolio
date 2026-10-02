@@ -213,6 +213,33 @@ describe('Boot hardening', () => {
 });
 
 describe('RBAC', () => {
+  it('stores the organization currency and exposes it as the public event default', async () => {
+    const superadminLogin = await request(app).post('/api/auth/login').send({
+      email: fixtures.superadmin.email,
+      password: fixtures.password,
+    });
+    const organizationResult = await db.query(
+      'SELECT organization_id FROM events WHERE id = $1',
+      [fixtures.freeEvent.id]
+    );
+    const organizationId = organizationResult.rows[0].organization_id;
+
+    const updateResponse = await request(app)
+      .patch(`/api/superadmin/organizations/${organizationId}`)
+      .set(authHeaders(superadminLogin.body.data.accessToken))
+      .send({ currency: 'MXN' });
+
+    expect(updateResponse.status).toBe(200);
+    expect(updateResponse.body.data.currency).toBe('MXN');
+
+    const publicEventResponse = await request(app).get(`/api/public/events/${fixtures.freeEvent.slug}`);
+    expect(publicEventResponse.status).toBe(200);
+    expect(publicEventResponse.body.data.event.organization.currency).toBe('MXN');
+
+    const organization = await db.query('SELECT currency FROM organizations WHERE id = $1', [organizationId]);
+    expect(organization.rows[0].currency).toBe('MXN');
+  });
+
   it('allows superadmin and denies admin on superadmin routes', async () => {
     const superadminLogin = await request(app).post('/api/auth/login').send({
       email: fixtures.superadmin.email,

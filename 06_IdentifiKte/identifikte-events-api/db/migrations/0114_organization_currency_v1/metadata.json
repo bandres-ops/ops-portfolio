@@ -1,0 +1,4 @@
+{
+  "reversible": false,
+  "reason": "Organization currency is durable configuration; automatically dropping it during rollback could destroy values preserved from a pre-existing compatible schema. Roll back application code while retaining the column."
+}

@@ -51,10 +51,10 @@ const loadOwnerState = async (client, email) => {
   };
 };
 
-const { runWithTenantContext } = require('../src/middleware/tenantContext');
+const { runWithGlobalContext } = require('../src/middleware/tenantContext');
 
 const createFirstOwner = async ({ email, password, fullName }) => {
-  return runWithTenantContext({ bypassRLS: true }, async () => {
+  return runWithGlobalContext({ actor: { type: 'system_auth' }, reason: 'first-owner-bootstrap' }, async () => {
     const normalized = normalizeInput({ email, password, fullName });
     const parsed = bootstrapInputSchema.parse(normalized);
     const client = await db.pool.connect();
@@ -77,9 +77,9 @@ const createFirstOwner = async ({ email, password, fullName }) => {
       const passwordHash = await hashPassword(parsed.password);
       const result = await client.query(
         `
-          INSERT INTO users (email, password_hash, full_name, role, status, organization_id)
-          VALUES ($1, $2, $3, 'owner', 'active', '00000000-0000-0000-0000-000000000001')
-          RETURNING id, email, full_name, role, status, created_at
+          INSERT INTO users (email, password_hash, full_name, role, status, organization_id, email_verified_at)
+          VALUES ($1, $2, $3, 'owner', 'active', '00000000-0000-0000-0000-000000000001', NOW())
+          RETURNING id, email, full_name, role, status, organization_id, email_verified_at, created_at
         `,
         [parsed.email, passwordHash, parsed.fullName]
       );

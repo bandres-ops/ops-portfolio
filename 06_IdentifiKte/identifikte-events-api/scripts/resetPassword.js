@@ -1,39 +1,53 @@
 require('dotenv').config();
-const db = require('../src/config/database');
+
 const bcrypt = require('bcryptjs');
+const db = require('../src/config/database');
+const { runWithGlobalContext } = require('../src/middleware/tenantContext');
 
-async function run() {
-  try {
-    const email = 'drex@krutt.org';
-    const rawPass = 'Arepill0#';
-    const hash = await bcrypt.hash(rawPass, 12);
-    
-    // Bypass RLS just in case
-    await db.pool.query("SET search_path TO public");
-    await db.pool.query("SET app.current_tenant = '00000000-0000-0000-0000-000000000001'");
-    await db.pool.query("SET app.bypass_rls = 'on'");
+const SYSTEM_ORGANIZATION_ID = '00000000-0000-0000-0000-000000000001';
 
-    // Make sure access_scope column exists? 
-    // Wait, let's just update password_hash, role, and status.
-    const result = await db.pool.query(
-      "UPDATE users SET password_hash = $1, role = 'superadmin', status = 'active' WHERE email = $2 RETURNING *",
-      [hash, email]
-    );
+const run = async () => {
+  const email = String(process.env.SUPERADMIN_BOOTSTRAP_EMAIL || '').trim().toLowerCase();
+  const rawPassword = process.env.SUPERADMIN_BOOTSTRAP_PASSWORD;
+  const fullName = String(process.env.SUPERADMIN_BOOTSTRAP_FULL_NAME || '').trim();
 
-    if (result.rows.length === 0) {
-      console.log('User not found. Creating user...');
-      const insertResult = await db.pool.query(
-        "INSERT INTO users (email, password_hash, full_name, role, status, organization_id) VALUES ($1, $2, 'Drex', 'superadmin', 'active', '00000000-0000-0000-0000-000000000001') RETURNING *",
-        [email, hash]
-      );
-      console.log('Created:', insertResult.rows[0].email);
-    } else {
-      console.log('Updated:', result.rows[0].email);
-    }
-  } catch (err) {
-    console.error(err);
-  } finally {
-    process.exit(0);
+  if (!email || !rawPassword || !fullName) {
+    throw new Error('Set SUPERADMIN_BOOTSTRAP_EMAIL, SUPERADMIN_BOOTSTRAP_PASSWORD, and SUPERADMIN_BOOTSTRAP_FULL_NAME.');
   }
-}
-run();
+
+  const passwordHash = await bcrypt.hash(rawPassword, 12);
+  return runWithGlobalContext(
+    { actor: { type: 'system_auth' }, reason: 'provision-superadmin-account' },
+    async () => {
+      const existing = await db.query(
+        `UPDATE users
+         SET password_hash = $1,
+             role = 'superadmin',
+             status = 'active',
+             email_verified_at = COALESCE(email_verified_at, NOW())
+         WHERE email = $2
+         RETURNING id, email`,
+        [passwordHash, email]
+      );
+
+      if (existing.rows[0]) return existing.rows[0];
+
+      const inserted = await db.query(
+        `INSERT INTO users (
+           email, password_hash, full_name, role, status, organization_id, email_verified_at
+         )
+         VALUES ($1, $2, $3, 'superadmin', 'active', $4, NOW())
+         RETURNING id, email`,
+        [email, passwordHash, fullName, SYSTEM_ORGANIZATION_ID]
+      );
+      return inserted.rows[0];
+    }
+  );
+};
+
+run()
+  .then((user) => console.log(`Provisioned superadmin account ${user.email}.`))
+  .catch((error) => {
+    console.error('Failed to provision superadmin account.', { code: error.code || 'UNKNOWN' });
+    process.exitCode = 1;
+  });

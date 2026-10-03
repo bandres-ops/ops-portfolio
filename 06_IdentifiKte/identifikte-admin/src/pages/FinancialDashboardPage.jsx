@@ -51,6 +51,7 @@ import {
 const numberFormatter = new Intl.NumberFormat("es-AR");
 
 const formatMoney = (value, currency = "ARS", fractionDigits = 0) => {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) return "—";
   const locales = {
     ARS: "es-AR",
     MXN: "es-MX",
@@ -65,6 +66,12 @@ const formatMoney = (value, currency = "ARS", fractionDigits = 0) => {
     maximumFractionDigits: fractionDigits,
     minimumFractionDigits: fractionDigits,
   }).format(Number(value || 0));
+};
+
+const formatCurrencyBreakdown = (value, currency, buckets = [], field) => {
+  const list = Array.isArray(buckets) ? buckets : [];
+  if (list.length > 1) return list.map((bucket) => `${formatMoney(bucket[field], bucket.currency)} ${bucket.currency}`).join(" · ");
+  return formatMoney(value, currency || list[0]?.currency || "ARS");
 };
 
 const formatCount = (value) => numberFormatter.format(Number(value || 0));
@@ -87,6 +94,11 @@ function MetricBars({
   emptyLabel = "Sin datos",
   currency = "ARS",
 }) {
+  const categoryCurrencies = new Set(items.flatMap((item) => (item.totalsByCurrency || []).map((bucket) => bucket.currency)));
+  const hasMixedCurrencyItems = categoryCurrencies.size > 1 || items.some((item) => item.mixedCurrencies || (item.totalsByCurrency || []).length > 1);
+  if (hasMixedCurrencyItems) {
+    return <div className="space-y-3">{items.map((item) => <div key={String(item[labelKey])} className="rounded-lg border border-border-subtle bg-background/50 p-3"><p className="text-sm font-semibold text-text-primary">{item[labelKey]}</p><div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">{(item.totalsByCurrency || []).map((bucket) => <span key={bucket.currency} className="text-xs text-text-secondary">{bucket.currency}: {formatMoney(bucket[valueKey], bucket.currency)}{noteKey && bucket[noteKey] != null ? ` · Promedio ${formatMoney(bucket[noteKey], bucket.currency, 2)}` : ''}</span>)}</div></div>)}</div>;
+  }
   const maxValue = Math.max(
     ...items.map((item) => Number(item[valueKey] || 0)),
     1
@@ -177,6 +189,21 @@ function MonthlyBars({
 
   const isDaily = granularity === "daily" && dailyItems.length > 0;
   const sourceItems = isDaily ? dailyItems : items || [];
+  const chartCurrencies = [...new Set(sourceItems.flatMap((item) => (item.totalsByCurrency || []).map((bucket) => bucket.currency)))].sort();
+  if (chartCurrencies.length > 1) {
+    return <div className="space-y-6">{chartCurrencies.map((chartCurrency) => {
+      let running = 0;
+      const currencyData = sourceItems.map((item) => {
+        const bucket = (item.totalsByCurrency || []).find((value) => value.currency === chartCurrency);
+        if (bucket && item === sourceItems[0]) running = Number(bucket.openingBalance || 0);
+        running += Number(bucket?.netMovement ?? bucket?.income ?? 0);
+        const dateValue = isDaily ? item.day : item.month;
+        return { label: item.label || formatMonthLabel(dateValue), balance: running, movement: Number(bucket?.netMovement ?? bucket?.income ?? 0), refunds: Number(bucket?.refundedAmount || 0) };
+      });
+      const visible = period === "all" ? currencyData : currencyData.slice(-Number(period) * (isDaily ? 31 : 1));
+      return <section key={chartCurrency}><h3 className="mb-2 text-sm font-semibold text-text-secondary">{chartCurrency}</h3><div className="h-56"><ResponsiveContainer width="100%" height="100%"><ComposedChart data={visible}><CartesianGrid stroke="#3A4A44" strokeOpacity={0.32} /><XAxis dataKey="label" tick={{ fill: "#9BA7A1", fontSize: 10 }} /><YAxis tickFormatter={(value) => formatMoney(value, chartCurrency, 0).replace(/\s/g, "")} tick={{ fill: "#9BA7A1", fontSize: 10 }} /><Tooltip formatter={(value, name) => [`${formatMoney(value, chartCurrency)} ${chartCurrency}`, name]} /><Area dataKey="balance" name="Saldo acumulado" fill="#00E88722" stroke="#00E887" /><Bar dataKey="movement" name="Movimiento" fill="#6B8CFF" /><Line dataKey="refunds" name="Reembolsos" stroke="#FF5A5F" /></ComposedChart></ResponsiveContainer></div></section>;
+    })}</div>;
+  }
   const hasLedgerMovements = sourceItems.some(
     (item) => Number(item.ledgerEntryCount || 0) > 0
   );
@@ -557,14 +584,16 @@ function OrganizationSalesTrend({ items, currency = "ARS" }) {
         Todavía no hay movimientos registrados.
       </div>
     );
-  const data = items.map((item) => ({
-    name: item.label || formatMonthLabel(item.month),
-    ventas: Number(item.ticketsSold || 0),
-    ingresos: Number(item.income || 0),
-  }));
-  return (
-    <div className="h-64 w-full">
-      <ResponsiveContainer width="100%" height="100%">
+  const currencies = [...new Set(items.flatMap((item) => (item.totalsByCurrency || []).map((bucket) => bucket.currency)))].sort();
+  const series = currencies.length ? currencies : [currency || "ARS"];
+  return <div className="space-y-5">{series.map((seriesCurrency) => {
+    const data = items.map((item) => ({
+      name: item.label || formatMonthLabel(item.month),
+      ventas: Number(item.ticketsSold || 0),
+      ingresos: Number((item.totalsByCurrency || []).find((bucket) => bucket.currency === seriesCurrency)?.income ?? (currencies.length ? 0 : item.income) ?? 0),
+    }));
+    return <section key={seriesCurrency} className="h-64 w-full"><h3 className="mb-1 text-xs font-semibold text-text-secondary">Ingresos · {seriesCurrency}</h3>
+    <ResponsiveContainer width="100%" height="90%">
         <ComposedChart
           data={data}
           margin={{ top: 12, right: 18, left: 0, bottom: 8 }}
@@ -597,7 +626,7 @@ function OrganizationSalesTrend({ items, currency = "ARS" }) {
             tick={{ fill: "#929A9D", fontSize: 10 }}
             width={56}
             tickFormatter={(value) =>
-              formatMoney(value, currency, 0).replace(/\s/g, "")
+              formatMoney(value, seriesCurrency, 0).replace(/\s/g, "")
             }
           />
           <Tooltip
@@ -610,7 +639,7 @@ function OrganizationSalesTrend({ items, currency = "ARS" }) {
             labelClassName="text-text-primary"
             formatter={(value, name) => [
               name === "Ingresos"
-                ? formatMoney(value, currency)
+                ? `${formatMoney(value, seriesCurrency)} ${seriesCurrency}`
                 : formatCount(value),
               name === "Ventas" ? "Entradas" : name,
             ]}
@@ -638,9 +667,8 @@ function OrganizationSalesTrend({ items, currency = "ARS" }) {
             activeDot={{ r: 4 }}
           />
         </ComposedChart>
-      </ResponsiveContainer>
-    </div>
-  );
+    </ResponsiveContainer></section>;
+  })}</div>;
 }
 
 function BasicEventReportSection({ tab, report, stats }) {
@@ -768,7 +796,7 @@ function OrganizationFinanceReport({ report, eventView = false }) {
   const [chartRange, setChartRange] = useState("monthly-12");
   const [selectedEventId, setSelectedEventId] = useState("");
   const summary = report?.summary || {};
-  const currency = summary.currency;
+  const currency = summary.currency || summary.defaultCurrency;
   const paidEntries = Number(summary.ticketsPaid ?? summary.ticketsSold ?? 0);
   const pendingEntries = Number(summary.ticketsPending || 0);
   const refundedEntries = Number(summary.ticketsRefunded || 0);
@@ -789,10 +817,9 @@ function OrganizationFinanceReport({ report, eventView = false }) {
     ["Mercado Pago", summary.providerTicketsSold],
     ["Manual", summary.manualTicketsSold],
   ];
-  const projected = Number(summary.projectedRevenue || 0);
-  const actual = Number(summary.totalIncome || 0);
-  const projectionRate =
-    projected > 0 ? Math.round((actual / projected) * 100) : 0;
+  const projected = summary.projectedRevenue == null ? null : Number(summary.projectedRevenue);
+  const actual = summary.totalIncome == null ? null : Number(summary.totalIncome);
+  const projectionRate = projected > 0 && actual != null ? Math.round((actual / projected) * 100) : 0;
   const typeLabel = {
     payment_approved: "Cobrado",
     manual_payment_approval: "Cobrado",
@@ -815,22 +842,22 @@ function OrganizationFinanceReport({ report, eventView = false }) {
   const financeCards = [
     {
       label: "Recaudación neta",
-      value: formatMoney(actual, currency),
+      value: formatCurrencyBreakdown(actual, currency, summary.totalsByCurrency, "totalIncome"),
       icon: DollarSign,
     },
     {
       label: "Cobros pendientes",
-      value: formatMoney(summary.pendingCollection, currency),
+      value: formatCurrencyBreakdown(summary.pendingCollection, currency, summary.totalsByCurrency, "pendingCollection"),
       icon: Wallet,
     },
     {
       label: "Adicionales cobrados",
-      value: formatMoney(report?.addons?.income, currency),
+      value: formatCurrencyBreakdown(report?.addons?.income, currency, report?.addons?.incomeTotalsByCurrency, "amount"),
       icon: PlusCircle,
     },
     {
       label: "Ticket promedio",
-      value: formatMoney(summary.averagePerRegistration, currency),
+      value: formatCurrencyBreakdown(summary.averagePerRegistration, currency, summary.totalsByCurrency, "averagePerRegistration"),
       icon: ReceiptText,
     },
   ];
@@ -1043,7 +1070,7 @@ function OrganizationFinanceReport({ report, eventView = false }) {
                       </span>
                     </td>
                     <td className="py-3 text-right font-semibold text-text-primary">
-                      {formatMoney(Math.abs(movement.amount), currency)}
+                      {formatMoney(Math.abs(movement.amount), movement.currency || currency)}
                     </td>
                     <td className="py-3 text-right text-text-secondary">
                       {sourceLabel[movement.source] ||
@@ -1076,13 +1103,13 @@ function OrganizationFinanceReport({ report, eventView = false }) {
             <div>
               <p className="text-sm text-text-secondary">Recaudado</p>
               <p className="mt-2 text-3xl font-bold text-text-primary">
-                {formatMoney(actual, currency)}
+                {formatCurrencyBreakdown(actual, currency, summary.totalsByCurrency, "totalIncome")}
               </p>
             </div>
             <div className="pl-5">
               <p className="text-sm text-text-secondary">Proyectado</p>
               <p className="mt-2 text-3xl font-bold text-text-primary">
-                {formatMoney(projected, currency)}
+                {formatCurrencyBreakdown(projected, currency, summary.projectedTotalsByCurrency, "amount")}
               </p>
             </div>
           </div>
@@ -1093,10 +1120,12 @@ function OrganizationFinanceReport({ report, eventView = false }) {
             />
           </div>
           <p className="mt-3 text-sm text-text-secondary">
-            {projected > 0
-              ? String(projectionRate) +
+              {projected > 0 && !summary.mixedCurrencies && !summary.projectedMixedCurrencies
+                ? String(projectionRate) +
                 "% de la proyección alcanzada para este período."
-              : "Configurá una capacidad y un precio para ver la proyección."}
+              : summary.mixedCurrencies || summary.projectedMixedCurrencies
+                ? "La proyección y los cobros se muestran por moneda."
+                : "Configurá una capacidad y un precio para ver la proyección."}
           </p>
         </aside>
       </section>
@@ -1128,23 +1157,17 @@ function BasicOrganizationReportSection({ tab, report }) {
     const financeCards = [
       {
         label: "Recaudación neta",
-        value: formatMoney(
-          report.summary?.totalIncome,
-          report.summary?.currency
-        ),
+        value: formatCurrencyBreakdown(report.summary?.totalIncome, report.summary?.currency, report.summary?.totalsByCurrency, "totalIncome"),
         icon: DollarSign,
       },
       {
         label: "Cobros pendientes",
-        value: formatMoney(
-          report.summary?.pendingCollection,
-          report.summary?.currency
-        ),
+        value: formatCurrencyBreakdown(report.summary?.pendingCollection, report.summary?.currency, report.summary?.totalsByCurrency, "pendingCollection"),
         icon: Wallet,
       },
       {
         label: "Adicionales cobrados",
-        value: formatMoney(report.addons?.income, report.summary?.currency),
+        value: formatCurrencyBreakdown(report.addons?.income, report.summary?.currency, report.addons?.incomeTotalsByCurrency, "amount"),
         icon: PlusCircle,
       },
       {
@@ -1442,7 +1465,7 @@ function EventReportSummary({ report, collectionRate }) {
   const metrics = [
     {
       label: "Recaudación neta",
-      value: formatMoney(summary.totalIncome, currency),
+      value: formatCurrencyBreakdown(summary.totalIncome, currency, summary.totalsByCurrency, "totalIncome"),
       icon: DollarSign,
     },
     {
@@ -1556,7 +1579,7 @@ function OrganizationSummary({
           icon: Wallet,
           tone: "bg-warning/10 text-warning",
           title: "Cobranza por resolver",
-          detail: `${formatCount(pendingEntries)} entradas por ${formatMoney(pendingCollection, currency)} esperan cobro en la organización.`,
+          detail: `${formatCount(pendingEntries)} entradas por ${formatCurrencyBreakdown(pendingCollection, currency, report?.summary?.totalsByCurrency, "pendingCollection")} esperan cobro en la organización.`,
         }
       : {
           icon: CheckCircle2,
@@ -1595,7 +1618,7 @@ function OrganizationSummary({
   const metrics = [
     {
       label: "Recaudación neta",
-      value: formatMoney(report?.summary?.totalIncome, currency),
+      value: formatCurrencyBreakdown(report?.summary?.totalIncome, currency, report?.summary?.totalsByCurrency, "totalIncome"),
       icon: DollarSign,
     },
     {

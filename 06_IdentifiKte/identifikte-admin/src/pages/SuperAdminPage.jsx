@@ -261,9 +261,13 @@ export default function SuperAdminPage() {
   };
 
   const formatMoney = (amount, currency = 'ARS') => {
+    if (amount == null) return '—';
     const locales = { ARS: 'es-AR', MXN: 'es-MX', COP: 'es-CO', CLP: 'es-CL', USD: 'en-US', EUR: 'es-ES' };
     return new Intl.NumberFormat(locales[currency] || 'es-AR', { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount || 0);
   };
+  const formatRevenueByCurrency = (amount, buckets = []) => buckets.length > 1
+    ? buckets.map((bucket) => `${formatMoney(bucket.amount, bucket.currency)} ${bucket.currency}`).join(' · ')
+    : formatMoney(amount, buckets[0]?.currency || 'ARS');
 
   return (
     <div className="relative flex h-screen overflow-hidden bg-background page-transition-enter">
@@ -289,7 +293,7 @@ export default function SuperAdminPage() {
               {[
                 { label: 'Eventos activos', value: stats.active_events, icon: CalendarDays, tone: 'text-brand-primary bg-brand-primary/10' },
                 { label: 'Total asistentes', value: totalRegsForTop.toLocaleString('es-AR'), icon: Users, tone: 'text-info bg-info/10' },
-                { label: 'Ingresos este mes', value: formatMoney(stats.monthly_revenue), icon: DollarSign, tone: 'text-brand-primary bg-brand-primary/10' },
+                { label: 'Ingresos por moneda', value: formatRevenueByCurrency(stats.monthly_revenue, stats.revenue_by_currency || []), icon: DollarSign, tone: 'text-brand-primary bg-brand-primary/10' },
                 { label: topMetricLabel, value: `${topMetricValue.toFixed(1)}%`, icon: TrendingUp, tone: 'text-warning bg-warning/10' },
               ].map(({ label, value, icon: Icon, tone }) => (
                 <div key={label} className="flex min-h-32 items-center gap-5 rounded-xl border border-border bg-surface px-5 py-5">

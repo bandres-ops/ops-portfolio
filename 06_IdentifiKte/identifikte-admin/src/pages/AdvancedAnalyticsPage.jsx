@@ -10,6 +10,7 @@ import { PageLoader } from '../components/ui/PageLoader';
 import PageErrorBanner from '../components/PageErrorBanner';
 import api from '../services/api';
 import { FEATURE_CODES } from '../services/featureEntitlementService';
+import { formatFinanceBuckets } from '../utils/financeMoney';
 
 const tabs = [
   { id: 'summary', label: 'Resumen', icon: BarChart3 },
@@ -20,9 +21,20 @@ const tabs = [
 ];
 
 const numberFormatter = new Intl.NumberFormat('es-AR');
-const moneyFormatter = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 });
 const formatNumber = (value) => numberFormatter.format(Number(value || 0));
-const formatMoney = (value) => moneyFormatter.format(Number(value || 0));
+const formatMoney = (value, currency = 'ARS') => new Intl.NumberFormat('es-AR', { style: 'currency', currency, maximumFractionDigits: 0 }).format(Number(value || 0));
+const currencyTotals = (rows, field) => {
+  const totals = new Map();
+  for (const row of rows) {
+    const currency = String(row.currency || 'ARS').toUpperCase();
+    totals.set(currency, Number(totals.get(currency) || 0) + Number(row[field] || 0));
+  }
+  return [...totals].sort(([left], [right]) => left.localeCompare(right)).map(([currency, amount]) => ({ currency, amount }));
+};
+function MoneyBreakdown({ rows }) {
+  if (!rows?.length) return formatMoney(0, 'ARS');
+  return <span className="block text-base leading-6">{formatFinanceBuckets(rows).map(({ currency, label }) => <span key={currency} className="block">{label}</span>)}</span>;
+}
 const formatHour = (value) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? String(value || '') : `${String(date.getHours()).padStart(2, '0')}:00`;
@@ -61,7 +73,7 @@ function ThroughputChart({ data, peak }) {
 
 function ComparisonTable({ data }) {
   if (!data.length) return <EmptyPanel>No hay otros eventos para comparar.</EmptyPanel>;
-  return <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead className="border-b border-border text-xs uppercase tracking-wide text-text-muted"><tr><th className="pb-3">Evento</th><th className="pb-3 text-right">Vendidas</th><th className="pb-3 text-right">Pagadas</th><th className="pb-3 text-right">Check-ins</th><th className="pb-3 text-right">Ingresos</th></tr></thead><tbody>{data.map((item) => <tr key={item.event_id} className="border-b border-border-subtle"><td className="py-3 font-semibold text-text-primary">{item.name}</td><td className="py-3 text-right text-text-secondary">{formatNumber(item.sold)}</td><td className="py-3 text-right text-text-secondary">{formatNumber(item.paid)}</td><td className="py-3 text-right text-text-secondary">{formatNumber(item.checkIns)}</td><td className="py-3 text-right font-semibold text-text-primary">{formatMoney(item.revenue)}</td></tr>)}</tbody></table></div>;
+  return <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead className="border-b border-border text-xs uppercase tracking-wide text-text-muted"><tr><th className="pb-3">Evento</th><th className="pb-3 text-right">Vendidas</th><th className="pb-3 text-right">Pagadas</th><th className="pb-3 text-right">Check-ins</th><th className="pb-3 text-right">Ingresos</th></tr></thead><tbody>{data.map((item) => <tr key={`${item.event_id}-${item.currency}`} className="border-b border-border-subtle"><td className="py-3 font-semibold text-text-primary">{item.name}<span className="ml-2 text-xs text-text-muted">{item.currency}</span></td><td className="py-3 text-right text-text-secondary">{formatNumber(item.sold)}</td><td className="py-3 text-right text-text-secondary">{formatNumber(item.paid)}</td><td className="py-3 text-right text-text-secondary">{formatNumber(item.checkIns)}</td><td className="py-3 text-right font-semibold text-text-primary">{formatMoney(item.revenue, item.currency)}</td></tr>)}</tbody></table></div>;
 }
 
 function ScannerTable({ data }) {
@@ -94,7 +106,14 @@ export function AnalyticsContent({ eventId, section = null }) {
     const comparison = data?.event_comparison || [];
     const scanners = data?.scanner_performance || [];
     return {
-      sales: sales.map((item) => ({ ...item, label: formatHour(item.bucket), sold: Number(item.sold || 0), revenue: Number(item.buyer_total || item.gross_ticket_value || 0) })),
+      sales: [...sales.reduce((groups, item) => {
+        const key = String(item.bucket);
+        const current = groups.get(key) || { bucket: item.bucket, label: formatHour(item.bucket), sold: 0 };
+        current.sold += Number(item.sold || 0);
+        groups.set(key, current);
+        return groups;
+      }, new Map()).values()],
+      revenueByCurrency: currencyTotals(sales, 'buyer_total'),
       ticketTypes: ticketTypes.map((item) => ({ ticketType: String(item.ticket_type || 'Sin tipo'), sold: Number(item.sold || 0) })),
       throughput: throughput.map((item) => ({ ...item, label: formatHour(item.bucket), checkIns: Number(item.check_ins || 0) })),
       comparison: comparison.map((item) => ({ ...item, sold: Number(item.sold || 0), paid: Number(item.paid || 0), checkIns: Number(item.check_ins || 0), revenue: Number(item.gross_ticket_value || 0) })),
@@ -106,7 +125,6 @@ export function AnalyticsContent({ eventId, section = null }) {
   if (!data) return <PageLoader text="Actualizando reporte…" detail="Calculando métricas y tendencias." variant="chart" />;
 
   const totalSold = derived.sales.reduce((sum, item) => sum + item.sold, 0);
-  const totalRevenue = derived.sales.reduce((sum, item) => sum + item.revenue, 0);
   const totalCheckIns = derived.throughput.reduce((sum, item) => sum + item.checkIns, 0);
   const peakCheckIn = derived.throughput.reduce((peak, item) => (item.checkIns > peak.checkIns ? item : peak), { checkIns: 0 });
   const attendanceRate = totalSold > 0 ? Math.round((totalCheckIns / totalSold) * 100) : 0;
@@ -114,9 +132,9 @@ export function AnalyticsContent({ eventId, section = null }) {
   return <div className="space-y-6">
     {!section && <PageHeader badge="PRO" title="Analytics avanzados" subtitle="Comparativas, ventas y operación basadas en datos reales de tu evento." />}
     {!section && <div className="flex gap-2 overflow-x-auto border-b border-border pb-1">{tabs.map(({ id, label, icon: Icon }) => <button key={id} type="button" onClick={() => setActiveTab(id)} className={`flex shrink-0 items-center gap-2 rounded-t-lg px-3 py-2 text-sm font-semibold transition-colors ${activeTab === id ? 'border-b-2 border-brand-primary text-brand-primary' : 'text-text-secondary hover:text-text-primary'}`}><Icon size={16} /> {label}</button>)}</div>}
-    {activeTab === 'summary' && <><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><MetricCard icon={Ticket} label="Entradas vendidas" value={formatNumber(totalSold)} detail="Ventas registradas" /><MetricCard icon={TrendingUp} label="Recaudación" value={formatMoney(totalRevenue)} detail="Ingresos registrados" /><MetricCard icon={UsersRound} label="Presentes" value={formatNumber(totalCheckIns)} detail="Check-ins confirmados" /><MetricCard icon={CalendarDays} label="Asistencia" value={`${attendanceRate}%`} detail="Sobre entradas vendidas" /></div><div className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(300px,0.8fr)]"><Panel title="Ventas por hora" subtitle="Entradas vendidas según el momento registrado.">{derived.sales.length ? <SalesChart data={derived.sales} /> : <EmptyPanel />}</Panel><Panel title="Distribución por tipo de entrada" subtitle="Cantidad de entradas vendidas por cada tipo configurado.">{derived.ticketTypes.length ? <TicketTypeChart data={derived.ticketTypes} /> : <EmptyPanel />}</Panel></div></>}
-    {activeTab === 'comparison' && <Panel title="Comparativa entre eventos" subtitle="Otros eventos de la misma organización, calculados por el backend."><ComparisonTable data={derived.comparison} /></Panel>}
-    {activeTab === 'sales' && <><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><MetricCard icon={Ticket} label="Entradas vendidas" value={formatNumber(totalSold)} /><MetricCard icon={TrendingUp} label="Recaudación" value={formatMoney(totalRevenue)} /><MetricCard icon={Clock3} label="Horas con ventas" value={formatNumber(derived.sales.length)} /><MetricCard icon={BarChart3} label="Tipos de entrada" value={formatNumber(derived.ticketTypes.length)} /></div><div className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(300px,0.8fr)]"><Panel title="Ventas por hora"><SalesChart data={derived.sales} /></Panel><Panel title="Composición de entradas" subtitle="Compará el peso de cada tipo de entrada en las ventas.">{derived.ticketTypes.length ? <TicketTypeChart data={derived.ticketTypes} /> : <EmptyPanel />}</Panel></div></>}
+    {activeTab === 'summary' && <><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><MetricCard icon={Ticket} label="Entradas vendidas" value={formatNumber(totalSold)} detail="Ventas registradas" /><MetricCard icon={TrendingUp} label="Recaudación por moneda" value={<MoneyBreakdown rows={derived.revenueByCurrency} />} detail="Ingresos registrados" /><MetricCard icon={UsersRound} label="Presentes" value={formatNumber(totalCheckIns)} detail="Check-ins confirmados" /><MetricCard icon={CalendarDays} label="Asistencia" value={`${attendanceRate}%`} detail="Sobre entradas vendidas" /></div><div className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(300px,0.8fr)]"><Panel title="Ventas por hora" subtitle="Entradas vendidas según el momento registrado.">{derived.sales.length ? <SalesChart data={derived.sales} /> : <EmptyPanel />}</Panel><Panel title="Distribución por tipo de entrada" subtitle="Cantidad de entradas vendidas por cada tipo configurado.">{derived.ticketTypes.length ? <TicketTypeChart data={derived.ticketTypes} /> : <EmptyPanel />}</Panel></div></>}
+    {activeTab === 'comparison' && <Panel title="Comparativa entre eventos" subtitle="Los importes de cada evento permanecen separados por moneda."><ComparisonTable data={derived.comparison} /></Panel>}
+    {activeTab === 'sales' && <><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><MetricCard icon={Ticket} label="Entradas vendidas" value={formatNumber(totalSold)} /><MetricCard icon={TrendingUp} label="Recaudación por moneda" value={<MoneyBreakdown rows={derived.revenueByCurrency} />} /><MetricCard icon={Clock3} label="Horas con ventas" value={formatNumber(derived.sales.length)} /><MetricCard icon={BarChart3} label="Tipos de entrada" value={formatNumber(derived.ticketTypes.length)} /></div><div className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(300px,0.8fr)]"><Panel title="Ventas por hora"><SalesChart data={derived.sales} /></Panel><Panel title="Composición de entradas" subtitle="Compará el peso de cada tipo de entrada en las ventas.">{derived.ticketTypes.length ? <TicketTypeChart data={derived.ticketTypes} /> : <EmptyPanel />}</Panel></div></>}
     {activeTab === 'checkin' && <><div className="grid gap-3 sm:grid-cols-3"><MetricCard icon={Ticket} label="Entradas vendidas" value={formatNumber(totalSold)} /><MetricCard icon={UsersRound} label="Presentes" value={formatNumber(totalCheckIns)} /><MetricCard icon={CalendarDays} label="Tasa de asistencia" value={`${attendanceRate}%`} /></div><div className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(300px,0.8fr)]"><Panel title="Asistencia en el tiempo" subtitle="Cantidad de ingresos registrados por hora.">{derived.throughput.length ? <ThroughputChart data={derived.throughput} peak={peakCheckIn} /> : <EmptyPanel>No hay check-ins registrados.</EmptyPanel>}</Panel><aside className="rounded-xl border border-border bg-surface p-5"><h2 className="text-lg font-semibold text-text-primary">Atención</h2><p className="mt-1 text-sm text-text-secondary">Lectura del evento actual.</p><div className="mt-5 space-y-3"><div className="rounded-xl border border-border-subtle bg-background/60 p-4"><p className="text-3xl font-bold text-text-primary">{formatNumber(Math.max(totalSold - totalCheckIns, 0))}</p><p className="mt-1 text-sm text-text-secondary">personas aún no hicieron check-in</p></div><div className="rounded-xl border border-border-subtle bg-background/60 p-4"><p className="text-3xl font-bold text-text-primary">{attendanceRate}%</p><p className="mt-1 text-sm text-text-secondary">asistió al evento</p></div></div></aside></div></>}
     {activeTab === 'operations' && <Panel title="Rendimiento de scanners" subtitle="Check-ins agrupados por staff según los scans persistidos."><ScannerTable data={derived.scanners} /></Panel>}
   </div>;

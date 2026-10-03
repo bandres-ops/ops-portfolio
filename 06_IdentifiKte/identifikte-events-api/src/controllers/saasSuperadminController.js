@@ -1,5 +1,66 @@
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
+const { recordAuditLog, getRequestIp, getRequestUserAgent } = require('../services/auditLogger');
+
+const { SUPPORTED_BILLING_CURRENCIES } = require('../services/billing/currencies');
+const BILLING_CURRENCIES = new Set(SUPPORTED_BILLING_CURRENCIES);
+
+const getInvoicesRequiringCurrency = async (_req, res, next) => {
+  try {
+    const result = await db.query(`
+      SELECT i.id, i.organization_id, o.name AS organization_name, i.amount, i.status, i.created_at
+      FROM invoices i
+      JOIN organizations o ON o.id = i.organization_id
+      WHERE i.currency IS NULL AND i.status IN ('draft', 'pending', 'overdue', 'failed')
+      ORDER BY i.created_at ASC
+    `);
+    res.json({ data: result.rows });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const assignHistoricalInvoiceCurrency = async (req, res, next) => {
+  try {
+    const currency = String(req.body?.currency || '').trim().toUpperCase();
+    if (!BILLING_CURRENCIES.has(currency)) {
+      throw new AppError('Moneda no soportada para billing SaaS', 400, 'INVOICE_CURRENCY_UNSUPPORTED');
+    }
+    const actor = req.user;
+    const invoice = await db.withGlobalTransaction({ actor, reason: 'assign-historical-saas-invoice-currency' }, async (client) => {
+      const locked = await client.query('SELECT id, organization_id, amount, status, currency FROM invoices WHERE id = $1 FOR UPDATE', [req.params.invoiceId]);
+      if (!locked.rows.length) throw new AppError('Factura no encontrada', 404, 'INVOICE_NOT_FOUND');
+      const current = locked.rows[0];
+      if (current.currency) throw new AppError('La moneda de la factura ya está registrada', 409, 'INVOICE_CURRENCY_ALREADY_SET');
+      if (!['draft', 'pending', 'overdue', 'failed'].includes(current.status)) {
+        throw new AppError('El estado de la factura no permite corregir su moneda', 409, 'INVOICE_CURRENCY_IMMUTABLE');
+      }
+      const updated = await client.query(
+        `UPDATE invoices SET currency = $2, updated_at = NOW()
+         WHERE id = $1 AND currency IS NULL AND status IN ('draft', 'pending', 'overdue', 'failed')
+         RETURNING id, organization_id, amount, currency, status`,
+        [current.id, currency]
+      );
+      if (!updated.rows.length) throw new AppError('La factura cambió durante la operación', 409, 'INVOICE_CURRENCY_CONFLICT');
+      await recordAuditLog({
+        client,
+        userId: actor.id,
+        role: actor.role,
+        action: 'invoice_currency_assigned',
+        entity: 'saas_invoice',
+        entityId: current.id,
+        organizationId: current.organization_id,
+        ip: getRequestIp(req),
+        userAgent: getRequestUserAgent(req),
+        details: { currency },
+      });
+      return updated.rows[0];
+    });
+    res.json({ data: invoice });
+  } catch (error) {
+    next(error);
+  }
+};
 
 const CUSTOMER_PLAN_CODES = Object.freeze(['standard', 'pro', 'enterprise']);
 
@@ -88,7 +149,7 @@ const getSaaSBillingMetrics = async (req, res, next) => {
         SELECT NOW() - interval '1 month' AS previous_at
       ), current_metrics AS (
         SELECT
-          COALESCE(SUM(p.price) FILTER (WHERE s.status = 'active'), 0) AS mrr,
+          NULL::numeric AS mrr,
           COUNT(*) FILTER (WHERE s.status = 'active') AS active_subscriptions
         FROM subscriptions s
         JOIN plans p ON p.id = s.plan_id
@@ -96,7 +157,7 @@ const getSaaSBillingMetrics = async (req, res, next) => {
         WHERE o.name != 'Default Organization' AND o.deleted_at IS NULL
       ), previous_metrics AS (
         SELECT
-          COALESCE(SUM(p.price), 0) AS mrr,
+          NULL::numeric AS mrr,
           COUNT(*) AS active_subscriptions
         FROM subscriptions s
         JOIN plans p ON p.id = s.plan_id
@@ -118,7 +179,7 @@ const getSaaSBillingMetrics = async (req, res, next) => {
         (SELECT COUNT(*) FROM incidents WHERE status IN ('OPEN', 'IN_PROGRESS')) AS open_incidents,
         (SELECT COUNT(*) FROM incidents i CROSS JOIN cutoff c WHERE i.occurred_at <= c.previous_at AND (i.resolved_at IS NULL OR i.resolved_at > c.previous_at) AND (i.cancelled_at IS NULL OR i.cancelled_at > c.previous_at)) AS previous_open_incidents,
         (SELECT COUNT(*) FROM invoices i JOIN organizations o ON o.id = i.organization_id WHERE i.status = 'overdue' AND o.name != 'Default Organization') AS overdue_payments,
-        (SELECT COALESCE(SUM(i.amount), 0) FROM invoices i JOIN organizations o ON o.id = i.organization_id WHERE i.status = 'paid' AND o.name != 'Default Organization') AS total_revenue
+        NULL::numeric AS total_revenue
       FROM current_metrics cm CROSS JOIN previous_metrics pm
     `);
 
@@ -126,14 +187,20 @@ const getSaaSBillingMetrics = async (req, res, next) => {
 
     res.json({
       data: {
-        mrr: Number(row.mrr || 0),
+        // plans.price has no currency column, so a monetary total cannot be
+        // safely labelled or bucketed from persisted data.
+        mrr: null,
+        mrr_currency_unavailable: true,
         active_subscriptions: Number(row.active_subscriptions || 0),
         organizations: Number(row.organizations || 0),
         open_incidents: Number(row.open_incidents || 0),
         overdue_payments: Number(row.overdue_payments || 0),
-        total_revenue: Number(row.total_revenue || 0),
+        // invoices.amount has no currency column. Preserve the field shape but
+        // do not expose an unqualified sum as if it had a known currency.
+        total_revenue: null,
+        total_revenue_currency_unavailable: true,
         previous: {
-          mrr: Number(row.previous_mrr || 0),
+          mrr: null,
           active_subscriptions: Number(row.previous_active_subscriptions || 0),
           organizations: Number(row.previous_organizations || 0),
           open_incidents: Number(row.previous_open_incidents || 0),
@@ -150,5 +217,7 @@ module.exports = {
   getPlans,
   createPlan,
   assignPlanToOrg,
-  getSaaSBillingMetrics
+  getSaaSBillingMetrics,
+  getInvoicesRequiringCurrency,
+  assignHistoricalInvoiceCurrency
 };

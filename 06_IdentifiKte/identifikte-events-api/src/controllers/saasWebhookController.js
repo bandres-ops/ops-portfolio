@@ -23,6 +23,8 @@ const fetchMpEntity = async (path) => {
 const handlePayment = async (client, paymentId) => {
   const payment = await fetchMpEntity(`/v1/payments/${paymentId}`);
   const status = mapMercadoPagoStatus(payment.status);
+  const providerCurrency = String(payment.currency_id || '').trim().toUpperCase();
+  if (!providerCurrency) throw new AppError('El pago de Mercado Pago no incluyó moneda.', 502, 'SAAS_PAYMENT_CURRENCY_MISSING');
 
   // ESCUDO DE IDEMPOTENCIA: Evitar registrar el mismo cobro dos veces
   const existingPaymentRes = await client.query(
@@ -42,6 +44,11 @@ const handlePayment = async (client, paymentId) => {
     const invoiceRes = await client.query(`SELECT * FROM invoices WHERE id = $1 FOR UPDATE`, [invoiceId]);
     if (invoiceRes.rows.length === 0) return;
     const invoice = invoiceRes.rows[0];
+
+    const transactionCurrency = providerCurrency;
+    if (invoice.currency && invoice.currency !== transactionCurrency) {
+      throw new AppError('La moneda del pago no coincide con la factura.', 409, 'SAAS_PAYMENT_CURRENCY_MISMATCH');
+    }
 
     if (payment.metadata.organization_id
       && String(payment.metadata.organization_id) !== String(invoice.organization_id)) {
@@ -75,7 +82,7 @@ const handlePayment = async (client, paymentId) => {
               metadata = COALESCE(metadata, '{}'::jsonb) || $5::jsonb, updated_at = NOW()
           WHERE id = $6
         `,
-        [payment.transaction_amount, 'ARS', String(payment.id), status, JSON.stringify(paymentMetadata), pendingPaymentRes.rows[0].id]
+        [payment.transaction_amount, transactionCurrency, String(payment.id), status, JSON.stringify(paymentMetadata), pendingPaymentRes.rows[0].id]
       );
     } else {
       await client.query(
@@ -83,7 +90,7 @@ const handlePayment = async (client, paymentId) => {
           INSERT INTO payments (organization_id, invoice_id, amount, currency, provider, provider_payment_id, status, metadata)
           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
         `,
-        [invoice.organization_id, invoice.id, payment.transaction_amount, 'ARS', 'mercadopago', payment.id, status, paymentMetadata]
+        [invoice.organization_id, invoice.id, payment.transaction_amount, transactionCurrency, 'mercadopago', payment.id, status, paymentMetadata]
       );
     }
 
@@ -94,8 +101,8 @@ const handlePayment = async (client, paymentId) => {
     }[status];
     if (invoiceStatus && invoice.status !== 'paid') {
       await client.query(
-        `UPDATE invoices SET status = $2, paid_at = CASE WHEN $2 = 'paid' THEN NOW() ELSE paid_at END, updated_at = NOW() WHERE id = $1`,
-        [invoice.id, invoiceStatus]
+        `UPDATE invoices SET currency = COALESCE(currency, $3), status = $2, paid_at = CASE WHEN $2 = 'paid' THEN NOW() ELSE paid_at END, updated_at = NOW() WHERE id = $1`,
+        [invoice.id, invoiceStatus, transactionCurrency]
       );
     }
   } else {
@@ -112,11 +119,11 @@ const handlePayment = async (client, paymentId) => {
     // It's a renewal! Create an invoice for this period
     const invoiceRes = await client.query(
       `
-        INSERT INTO invoices (organization_id, subscription_id, amount, status, description, paid_at)
-        VALUES ($1, $2, $3, $4, $5, NOW())
+        INSERT INTO invoices (organization_id, subscription_id, amount, currency, status, description, paid_at)
+        VALUES ($1, $2, $3, $4, $5, $6, NOW())
         RETURNING *
       `,
-      [subscription.organization_id, subscription.id, payment.transaction_amount, status === 'paid' ? 'paid' : 'draft', 'Renovación de Suscripción']
+      [subscription.organization_id, subscription.id, payment.transaction_amount, providerCurrency, status === 'paid' ? 'paid' : 'draft', 'Renovación de Suscripción']
     );
 
     const invoice = invoiceRes.rows[0];
@@ -126,7 +133,7 @@ const handlePayment = async (client, paymentId) => {
         INSERT INTO payments (organization_id, invoice_id, amount, currency, provider, provider_payment_id, status)
         VALUES ($1, $2, $3, $4, $5, $6, $7)
       `,
-      [subscription.organization_id, invoice.id, payment.transaction_amount, 'ARS', 'mercadopago', payment.id, status]
+      [subscription.organization_id, invoice.id, payment.transaction_amount, providerCurrency, 'mercadopago', payment.id, status]
     );
 
     if (status === 'paid') {
@@ -226,5 +233,6 @@ const saasWebhook = async (req, res, next) => {
 };
 
 module.exports = {
-  saasWebhook
+  saasWebhook,
+  handlePayment,
 };

@@ -1,6 +1,7 @@
 const db = require('../../config/database');
 const { AppError } = require('../../middleware/errorHandler');
 const MercadoPagoBillingAdapter = require('./mercadoPagoAdapter');
+const { SUPPORTED_BILLING_CURRENCIES } = require('./currencies');
 
 const ACTIVE_BILLING_PROVIDER = 'mercadopago';
 const activeAdapter = new MercadoPagoBillingAdapter();
@@ -53,17 +54,19 @@ const getOrganizationPayerEmail = async (organizationId, client = db) => {
 };
 
 /** Creates an invoice in the system. */
-const generateInvoice = async ({ organizationId, subscriptionId, amount, description, periodStart, periodEnd, status = 'draft', client = db }) => {
+const generateInvoice = async ({ organizationId, subscriptionId, amount, currency, description, periodStart, periodEnd, status = 'draft', client = db }) => {
+  const invoiceCurrency = String(currency || '').trim().toUpperCase();
+  if (!SUPPORTED_BILLING_CURRENCIES.includes(invoiceCurrency)) throw new AppError('La moneda de la factura es obligatoria y debe estar soportada', 400, 'INVOICE_CURRENCY_REQUIRED');
   const result = await client.query(
     `
       INSERT INTO invoices (
-        organization_id, subscription_id, amount, status,
+        organization_id, subscription_id, amount, currency, status,
         description, billing_period_start, billing_period_end
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
       RETURNING *
     `,
-    [organizationId, subscriptionId, amount, status, description, periodStart, periodEnd]
+    [organizationId, subscriptionId, amount, invoiceCurrency, status, description, periodStart, periodEnd]
   );
   return result.rows[0];
 };
@@ -94,7 +97,7 @@ const checkoutResponse = (payment, status = 'checkout_created') => ({
  * checkout reservation. No provider/network call is made in this callback.
  */
 const reserveCheckout = async ({ organizationId, invoiceId, provider, adapter = activeAdapter }) => {
-  resolveBillingProvider(provider);
+  const resolvedProvider = resolveBillingProvider(provider);
   if (typeof adapter.createCheckout !== 'function') {
     throw new AppError(`El proveedor ${provider} no soporta checkout de invoices`, 501, 'CHECKOUT_NOT_SUPPORTED');
   }
@@ -109,6 +112,9 @@ const reserveCheckout = async ({ organizationId, invoiceId, provider, adapter = 
     const invoice = invoiceResult.rows[0];
     if (invoice.status === 'paid') {
       throw new AppError('La factura ya se encuentra pagada', 400);
+    }
+    if (!invoice.currency) {
+      throw new AppError('No se puede iniciar el pago: la moneda histórica de esta factura no está registrada.', 409, 'INVOICE_CURRENCY_REQUIRED');
     }
 
     const attemptId = checkoutAttemptIdFor(invoice.id);
@@ -215,8 +221,8 @@ const reserveCheckout = async ({ organizationId, invoiceId, provider, adapter = 
         invoice.organization_id,
         invoice.id,
         invoice.amount,
-        'ARS',
-        provider,
+        invoice.currency,
+        resolvedProvider,
         null,
         'pending',
         {
@@ -454,7 +460,7 @@ const getInvoices = async (organizationId) => {
     `SELECT * FROM invoices WHERE organization_id = $1 ORDER BY created_at DESC`,
     [organizationId]
   );
-  return result.rows;
+  return result.rows.map((invoice) => ({ ...invoice, currencyUnavailable: !invoice.currency }));
 };
 
 const getPayments = async (organizationId) => {

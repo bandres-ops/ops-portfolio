@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 process.env.MERCADOPAGO_WEBHOOK_SECRET = 'test-saas-webhook-secret';
 
 const db = require('../../src/config/database');
-const { saasWebhook } = require('../../src/controllers/saasWebhookController');
+const { saasWebhook, handlePayment } = require('../../src/controllers/saasWebhookController');
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -45,6 +45,7 @@ const payment = {
   id: 'payment-saas-1',
   status: 'approved',
   transaction_amount: 1200,
+  currency_id: 'ARS',
   external_reference: 'subscription-1',
 };
 
@@ -84,6 +85,45 @@ const makeClient = ({ duplicate = false, paymentError = null } = {}) => {
 };
 
 describe('SaaS Mercado Pago webhook', () => {
+  it('confirms an explicitly remediated ARS invoice with the provider ARS currency', async () => {
+    const queries = [];
+    const client = { query: vi.fn(async (sql) => {
+      queries.push(String(sql));
+      if (String(sql).includes('SELECT id FROM payments')) return { rows: [] };
+      if (String(sql).includes('FROM invoices WHERE')) return { rows: [{ id: 'invoice-remediated', organization_id: 'org-saas-1', currency: 'ARS', status: 'pending' }] };
+      if (String(sql).includes('SELECT id FROM payments') && String(sql).includes('invoice_id')) return { rows: [] };
+      return { rows: [] };
+    }) };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({
+      ...payment,
+      currency_id: 'ARS',
+      metadata: { is_saas_billing: true, invoice_id: 'invoice-remediated', organization_id: 'org-saas-1' },
+    }) }));
+
+    await handlePayment(client, payment.id);
+
+    const paymentWrite = client.query.mock.calls.find(([sql]) => String(sql).includes('INSERT INTO payments'));
+    expect(paymentWrite[1]).toContain('ARS');
+    const invoiceWrite = client.query.mock.calls.find(([sql]) => String(sql).includes('UPDATE invoices SET currency'));
+    expect(invoiceWrite[1]).toContain('ARS');
+  });
+
+  it('rejects provider currency that differs from the remediated invoice before recording payment', async () => {
+    const client = { query: vi.fn(async (sql) => {
+      if (String(sql).includes('SELECT id FROM payments')) return { rows: [] };
+      if (String(sql).includes('FROM invoices WHERE')) return { rows: [{ id: 'invoice-remediated', organization_id: 'org-saas-1', currency: 'ARS', status: 'pending' }] };
+      return { rows: [] };
+    }) };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({
+      ...payment,
+      currency_id: 'USD',
+      metadata: { is_saas_billing: true, invoice_id: 'invoice-remediated', organization_id: 'org-saas-1' },
+    }) }));
+
+    await expect(handlePayment(client, payment.id)).rejects.toMatchObject({ code: 'SAAS_PAYMENT_CURRENCY_MISMATCH' });
+    expect(client.query.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO payments') || String(sql).includes('UPDATE invoices'))).toBe(false);
+  });
+
   it('claims, processes, finalizes the receipt and returns 2xx atomically', async () => {
     const client = makeClient();
     vi.spyOn(db.pool, 'connect').mockResolvedValue(client);

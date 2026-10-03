@@ -12,6 +12,7 @@ import helpers from './helpers.js';
 
 const require = createRequire(import.meta.url);
 const mercadoPagoService = require('../../src/services/mercadoPagoService.js');
+const billingService = require('../../src/services/billing/billingService.js');
 const appDb = require('../../src/config/database.js');
 const { logger } = require('../../src/config/logger.js');
 const bcrypt = require('bcryptjs');
@@ -574,6 +575,74 @@ describe('Boot hardening', () => {
 });
 
 describe('RBAC', () => {
+  it('allows only a superadmin to assign a historical pending invoice currency exactly once', async () => {
+    const superadminLogin = await request(app).post('/api/auth/login').send({ email: fixtures.superadmin.email, password: fixtures.password });
+    const adminLogin = await request(app).post('/api/auth/login').send({ email: fixtures.admin.email, password: fixtures.password });
+    const organizationId = (await db.query('SELECT organization_id FROM events WHERE id = $1', [fixtures.freeEvent.id])).rows[0].organization_id;
+    const invoice = (await db.query(`INSERT INTO invoices (organization_id, amount, currency, status) VALUES ($1, 42.50, NULL, 'pending') RETURNING id, amount`, [organizationId])).rows[0];
+    const endpoint = `/api/superadmin/saas/billing/invoices/${invoice.id}/currency`;
+
+    const forbidden = await request(app).patch(endpoint).set(authHeaders(adminLogin.body.data.accessToken)).send({ currency: 'ARS' });
+    expect(forbidden.status).toBe(403);
+    const checkoutBlocked = await billingService.processPayment({
+      organizationId, invoiceId: invoice.id,
+      adapter: { createCheckout: vi.fn() },
+    }).catch((error) => error);
+    expect(checkoutBlocked.code).toBe('INVOICE_CURRENCY_REQUIRED');
+    expect((await db.query('SELECT COUNT(*)::int AS count FROM payments WHERE invoice_id = $1', [invoice.id])).rows[0].count).toBe(0);
+
+    const assigned = await request(app).patch(endpoint).set(authHeaders(superadminLogin.body.data.accessToken)).send({ currency: 'ARS' });
+    expect(assigned.status).toBe(200);
+    const persisted = (await db.query('SELECT currency, amount, status FROM invoices WHERE id = $1', [invoice.id])).rows[0];
+    expect(persisted.currency).toBe('ARS');
+    expect(persisted.amount).toBe('42.50');
+    expect(persisted.status).toBe('pending');
+    const audit = await db.query("SELECT action, user_id, organization_id, details FROM audit_logs WHERE entity = 'saas_invoice' AND entity_id = $1 ORDER BY timestamp DESC LIMIT 1", [invoice.id]);
+    expect(audit.rows[0]).toMatchObject({ action: 'invoice_currency_assigned', user_id: fixtures.superadmin.id, organization_id: organizationId });
+    expect(audit.rows[0].details).toMatchObject({ currency: persisted.currency });
+
+    const changeAttempt = await request(app).patch(endpoint).set(authHeaders(superadminLogin.body.data.accessToken)).send({ currency: 'USD' });
+    expect(changeAttempt.status).toBe(409);
+    expect((await db.query('SELECT currency FROM invoices WHERE id = $1', [invoice.id])).rows[0].currency).toBe(persisted.currency);
+
+    const adapter = { createCheckout: vi.fn(async () => ({ preferenceId: 'mock-pref', checkoutUrl: 'https://mock.invalid/checkout' })) };
+    await billingService.processPayment({ organizationId, invoiceId: invoice.id, adapter });
+    expect(adapter.createCheckout).toHaveBeenCalledOnce();
+    expect(adapter.createCheckout.mock.calls[0][0]).toMatchObject({ currency: 'ARS', amount: '42.50' });
+  });
+
+  it('serializes concurrent historical invoice currency assignments without last-write-wins', async () => {
+    const login = await request(app).post('/api/auth/login').send({ email: fixtures.superadmin.email, password: fixtures.password });
+    const organizationId = (await db.query('SELECT organization_id FROM events WHERE id = $1', [fixtures.freeEvent.id])).rows[0].organization_id;
+    const invoice = (await db.query(`INSERT INTO invoices (organization_id, amount, currency, status) VALUES ($1, 55, NULL, 'pending') RETURNING id`, [organizationId])).rows[0];
+    const endpoint = `/api/superadmin/saas/billing/invoices/${invoice.id}/currency`;
+    const responses = await Promise.all(['ARS', 'USD'].map((currency) => request(app)
+      .patch(endpoint).set(authHeaders(login.body.data.accessToken)).send({ currency })));
+    expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
+    const persisted = (await db.query('SELECT currency FROM invoices WHERE id = $1', [invoice.id])).rows[0].currency;
+    expect(['ARS', 'USD']).toContain(persisted);
+    const audits = await db.query("SELECT details FROM audit_logs WHERE action = 'invoice_currency_assigned' AND entity_id = $1", [invoice.id]);
+    expect(audits.rows).toHaveLength(1);
+    expect(audits.rows[0].details).toMatchObject({ currency: persisted });
+  });
+
+  it('refuses currency remediation for paid or nonexistent invoices and unsupported currencies', async () => {
+    const login = await request(app).post('/api/auth/login').send({ email: fixtures.superadmin.email, password: fixtures.password });
+    const organizationId = (await db.query('SELECT organization_id FROM events WHERE id = $1', [fixtures.freeEvent.id])).rows[0].organization_id;
+    const paid = (await db.query(`INSERT INTO invoices (organization_id, amount, currency, status, paid_at) VALUES ($1, 10, NULL, 'paid', NOW()) RETURNING id`, [organizationId])).rows[0];
+    const overdue = (await db.query(`INSERT INTO invoices (organization_id, amount, currency, status, created_at) VALUES ($1, 27.25, NULL, 'overdue', NOW() - interval '60 days') RETURNING id`, [organizationId])).rows[0];
+    const paidResponse = await request(app).patch(`/api/superadmin/saas/billing/invoices/${paid.id}/currency`).set(authHeaders(login.body.data.accessToken)).send({ currency: 'ARS' });
+    expect(paidResponse.status).toBe(409);
+    const invalidCurrency = await request(app).patch(`/api/superadmin/saas/billing/invoices/${paid.id}/currency`).set(authHeaders(login.body.data.accessToken)).send({ currency: 'ZZZ' });
+    expect(invalidCurrency.status).toBe(400);
+    const missing = await request(app).patch('/api/superadmin/saas/billing/invoices/00000000-0000-4000-8000-000000000000/currency').set(authHeaders(login.body.data.accessToken)).send({ currency: 'ARS' });
+    expect(missing.status).toBe(404);
+    expect((await db.query('SELECT currency FROM invoices WHERE id = $1', [paid.id])).rows[0].currency).toBeNull();
+    const platform = await request(app).get('/api/superadmin/platform-dashboard').query({ period: '12' }).set(authHeaders(login.body.data.accessToken));
+    expect(platform.status).toBe(200);
+    expect(platform.body.data.alertDetails.find((item) => item.id === overdue.id)).toMatchObject({ amount: 27.25, currency: 'UNKNOWN', currencyUnavailable: true });
+  });
+
   it('stores the organization currency and exposes it as the public event default', async () => {
     const superadminLogin = await request(app).post('/api/auth/login').send({
       email: fixtures.superadmin.email,

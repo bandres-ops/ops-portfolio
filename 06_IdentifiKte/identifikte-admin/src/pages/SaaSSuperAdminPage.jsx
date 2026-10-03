@@ -115,6 +115,7 @@ export default function SaaSSuperAdminPage({ view = 'dashboard' }) {
   const [metrics, setMetrics] = useState(null);
   const [organizations, setOrganizations] = useState([]);
   const [plans, setPlans] = useState([]);
+  const [invoicesMissingCurrency, setInvoicesMissingCurrency] = useState([]);
   const [platformHealth, setPlatformHealth] = useState(null);
   const [healthLoading, setHealthLoading] = useState(!organizationsOnly);
   const [healthError, setHealthError] = useState('');
@@ -149,15 +150,17 @@ export default function SaaSSuperAdminPage({ view = 'dashboard' }) {
       setLoading(true);
       setError(null);
       
-      const [metricsRes, orgsRes, plansRes] = await Promise.all([
+      const [metricsRes, orgsRes, plansRes, unknownInvoicesRes] = await Promise.all([
         organizationsOnly ? Promise.resolve(null) : api.get('/api/superadmin/saas/billing/metrics'),
         api.get('/api/superadmin/organizations'),
         api.get('/api/superadmin/saas/plans'),
+        organizationsOnly ? Promise.resolve({ data: { data: [] } }) : api.get('/api/superadmin/saas/billing/invoices/unknown-currency'),
       ]);
 
       setMetrics(metricsRes?.data?.data || null);
       setOrganizations(orgsRes.data.data.organizations || orgsRes.data.data || []);
       setPlans(plansRes.data.data);
+      setInvoicesMissingCurrency(unknownInvoicesRes.data?.data || []);
     } catch (err) {
       console.error(err);
       setError(organizationsOnly
@@ -180,6 +183,18 @@ export default function SaaSSuperAdminPage({ view = 'dashboard' }) {
       setHealthError(requestError.response?.data?.error?.message || 'No se pudo comprobar el estado de los servicios.');
     } finally {
       setHealthLoading(false);
+    }
+  };
+
+  const assignInvoiceCurrency = async (invoice, currency) => {
+    const confirmed = window.confirm(`La factura ${invoice.id} registra ${invoice.amount} sin moneda. Esta acción no convierte el importe; solo identifica su denominación histórica correcta. ¿Asignar ${currency}?`);
+    if (!confirmed) return;
+    try {
+      await api.patch(`/api/superadmin/saas/billing/invoices/${invoice.id}/currency`, { currency });
+      toast.success(`Moneda ${currency} registrada`);
+      await loadData();
+    } catch (requestError) {
+      toast.error(requestError.response?.data?.error?.message || 'No se pudo registrar la moneda');
     }
   };
 
@@ -379,12 +394,23 @@ export default function SaaSSuperAdminPage({ view = 'dashboard' }) {
               </div>
             ) : metrics && (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <ControlMetric icon={CircleDollarSign} label="MRR mensual" value={formatMoney(metrics.mrr)} trendValue={metrics.mrr} previous={metrics.previous?.mrr} tone="green" />
+                <ControlMetric icon={CircleDollarSign} label="MRR mensual" value={metrics.mrr_currency_unavailable ? 'Moneda no registrada' : formatMoney(metrics.mrr)} trendValue={metrics.mrr} previous={metrics.previous?.mrr} tone="green" />
                 <ControlMetric icon={Building2} label="Organizaciones" value={metrics.organizations ?? organizations.length} previous={metrics.previous?.organizations} />
                 <ControlMetric icon={Users} label="Suscripciones activas" value={metrics.active_subscriptions} previous={metrics.previous?.active_subscriptions} />
                 <ControlMetric icon={AlertTriangle} label="Incidencias abiertas" value={incidentCount} previous={metrics.previous?.open_incidents} tone="red" inverseTrend />
               </div>
             )}
+
+            {!organizationsOnly && invoicesMissingCurrency.length > 0 && <section className="rounded-xl border border-warning/30 bg-surface px-5 py-4 md:px-6" aria-labelledby="unknown-invoice-currency-title">
+              <h2 id="unknown-invoice-currency-title" className="text-lg font-bold text-text-primary">Facturas pendientes · Moneda no registrada</h2>
+              <p className="mt-1 text-sm text-text-secondary">La asignación no convierte el importe. Confirma la denominación histórica correcta antes de continuar.</p>
+              <div className="mt-3 divide-y divide-border-subtle">{invoicesMissingCurrency.map((invoice) => <div key={invoice.id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
+                <span className="min-w-44 flex-1 text-text-primary">{invoice.organization_name} · {invoice.status} · {invoice.amount} · Moneda no registrada</span>
+                <select aria-label={`Moneda histórica para factura ${invoice.id}`} defaultValue="" className="min-h-10 rounded-lg border border-border bg-background px-3 text-text-primary" onChange={(event) => { if (event.target.value) void assignInvoiceCurrency(invoice, event.target.value); }}>
+                  <option value="" disabled>Seleccionar moneda</option><option value="ARS">ARS</option><option value="USD">USD</option><option value="EUR">EUR</option>
+                </select>
+              </div>)}</div>
+            </section>}
 
             {!organizationsOnly && <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               <section className="rounded-xl border border-border bg-surface px-5 py-4 md:px-6" aria-labelledby="attention-title">

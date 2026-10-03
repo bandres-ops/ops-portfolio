@@ -8,6 +8,7 @@ const invoice = {
   id: 'invoice-1',
   organization_id: 'org-1',
   amount: '1200.00',
+  currency: 'ARS',
   status: 'draft',
   description: 'Plan Pro',
   payer_email: 'owner@example.com',
@@ -29,7 +30,7 @@ const makePayment = (overrides = {}) => ({
   ...overrides,
 });
 
-const setupDatabase = ({ finalizeFailure = false, initialPayment = null } = {}) => {
+const setupDatabase = ({ finalizeFailure = false, initialPayment = null, invoiceCurrency = invoice.currency } = {}) => {
   let payment = initialPayment;
   let transactionActive = false;
   const transactionSnapshots = [];
@@ -39,7 +40,7 @@ const setupDatabase = ({ finalizeFailure = false, initialPayment = null } = {}) 
       const text = String(sql);
       transactionSnapshots.push({ text, transactionActive });
 
-      if (text.includes('FROM invoices WHERE')) return { rows: [invoice] };
+      if (text.includes('FROM invoices WHERE')) return { rows: [{ ...invoice, currency: invoiceCurrency }] };
       if (text.includes('FROM payments') && text.includes('metadata->>')) return { rows: payment ? [payment] : [] };
       if (text.includes('FROM payments WHERE id')) return { rows: payment ? [payment] : [] };
       if (text.includes('INSERT INTO payments')) {
@@ -90,6 +91,16 @@ afterEach(() => {
 });
 
 describe('SaaS billing checkout orchestration', () => {
+  it('refuses to charge a legacy invoice whose currency is unknown', async () => {
+    const state = setupDatabase({ invoiceCurrency: null });
+
+    await expect(processPayment({ organizationId: invoice.organization_id, invoiceId: invoice.id, adapter: { createCheckout: createCheckoutMock } }))
+      .rejects.toMatchObject({ code: 'INVOICE_CURRENCY_REQUIRED' });
+
+    expect(createCheckoutMock).not.toHaveBeenCalled();
+    expect(state.client.query).toHaveBeenCalledTimes(1);
+  });
+
   it('calls Mercado Pago after TX #1 has committed and finalizes in TX #2', async () => {
     const state = setupDatabase();
 

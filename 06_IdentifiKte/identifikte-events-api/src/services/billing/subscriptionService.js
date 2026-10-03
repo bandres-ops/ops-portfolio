@@ -159,6 +159,7 @@ const changePlan = async (organizationId, newPlanId) => {
           organizationId,
           subscriptionId: currentSub.id,
           amount: proratedAmount,
+          currency: 'ARS', // Mercado Pago SaaS checkout currently submits plan charges in ARS.
           description: invoiceDescription,
           periodStart: currentSub.current_period_start,
           periodEnd: currentSub.current_period_end,

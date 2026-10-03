@@ -157,7 +157,7 @@ export default function OrgBillingPage() {
 
       <Dialog isOpen={invoicesOpen} onClose={() => setInvoicesOpen(false)} title="Comprobantes" description="Historial de la suscripción y sus cargos." size="wide">
         <div className="divide-y divide-border-subtle rounded-xl border border-border-subtle">
-          {invoices.map((invoice) => <div key={invoice.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"><span className="text-text-secondary">{dateFormatter.format(new Date(invoice.created_at))}</span><span className="font-semibold text-text-primary">${invoice.amount}</span><span className="rounded-md bg-brand-primary/10 px-2 py-1 text-xs font-bold text-brand-primary">{invoice.status}</span></div>)}
+          {invoices.map((invoice) => <div key={invoice.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"><span className="text-text-secondary">{dateFormatter.format(new Date(invoice.created_at))}</span><span className="font-semibold text-text-primary">{invoice.currency ? new Intl.NumberFormat('es-AR', { style: 'currency', currency: invoice.currency, maximumFractionDigits: 2 }).format(Number(invoice.amount || 0)) : 'Moneda no registrada'}</span><span className="rounded-md bg-brand-primary/10 px-2 py-1 text-xs font-bold text-brand-primary">{invoice.status}</span></div>)}
         </div>
       </Dialog>
 

@@ -51,13 +51,15 @@ const saasMercadoPagoWebhook = async (req, res, next) => {
 
       // Update DB
       if (status === 'authorized') {
+        const invoiceCurrency = String(mpSub.auto_recurring?.currency_id || '').trim().toUpperCase();
+        if (!invoiceCurrency) throw new Error('SAAS_INVOICE_CURRENCY_REQUIRED');
         await db.query(`UPDATE subscriptions SET status = 'active', updated_at = NOW() WHERE id = $1`, [subId]);
         await db.query(`UPDATE organizations SET active_plan_id = $1 WHERE id = $2`, [planId, orgId]);
         // Also we would create an invoice record here for the successful payment
         await db.query(`
-          INSERT INTO invoices (organization_id, amount, status, paid_at) 
-          VALUES ($1, $2, 'paid', NOW())
-        `, [orgId, mpSub.auto_recurring.transaction_amount]);
+          INSERT INTO invoices (organization_id, amount, currency, status, paid_at)
+          VALUES ($1, $2, $3, 'paid', NOW())
+        `, [orgId, mpSub.auto_recurring.transaction_amount, invoiceCurrency]);
       } else if (status === 'cancelled' || status === 'paused') {
         await db.query(`UPDATE subscriptions SET status = $1, updated_at = NOW() WHERE id = $2`, [status, subId]);
       }

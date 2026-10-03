@@ -1,0 +1,4 @@
+{
+  "reversible": false,
+  "reason": "Invoice currency is transaction history. Keep the column on rollback so recorded invoice currency is not lost; legacy invoices remain NULL because their currency is not proven."
+}

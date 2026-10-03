@@ -155,6 +155,9 @@ class MercadoPagoBillingAdapter extends GatewayAdapter {
   }
 
   async createCheckout(invoice, context = {}) {
+    if (!invoice.currency) {
+      throw new AppError('No se puede iniciar el pago: la moneda histórica de esta factura no está registrada.', 409, 'INVOICE_CURRENCY_REQUIRED');
+    }
     const token = await this._getAccessToken();
     const description = context.description || invoice.description;
     const payerEmail = normalizePayerEmail(context.payerEmail || invoice.payer_email);
@@ -175,7 +178,7 @@ class MercadoPagoBillingAdapter extends GatewayAdapter {
           title: description || 'Pago de Prorrateo - IdentifiKte SaaS',
           quantity: 1,
           unit_price: Number(invoice.amount),
-          currency_id: 'ARS',
+          currency_id: invoice.currency,
         },
       ],
       payer: {

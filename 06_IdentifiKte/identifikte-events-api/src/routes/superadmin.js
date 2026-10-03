@@ -30,7 +30,7 @@ const {
   createOwner,
 } = require('../controllers/superadminController');
 const { getSuperadminFinanceDashboard, exportSuperadminFinanceDashboard, getSuperadminPlatformDashboard, exportSuperadminPlatformDashboard, getOwnerFinanceDashboard, exportOwnerFinanceDashboard, getFinanceExportStatus } = require('../controllers/financeController');
-const { getPlans, createPlan, assignPlanToOrg, getSaaSBillingMetrics } = require('../controllers/saasSuperadminController');
+const { getPlans, createPlan, assignPlanToOrg, getSaaSBillingMetrics, getInvoicesRequiringCurrency, assignHistoricalInvoiceCurrency } = require('../controllers/saasSuperadminController');
 const { validateRequest } = require('../middleware/validateRequest');
 const {
   getAllEventsValidation,
@@ -93,6 +93,8 @@ router.get('/saas/plans', onlySuperadmin, getPlans);
 router.post('/saas/plans', onlySuperadmin, createPlan);
 router.post('/saas/organizations/:organizationId/plan', onlySuperadmin, assignPlanToOrg);
 router.get('/saas/billing/metrics', onlySuperadmin, getSaaSBillingMetrics);
+router.get('/saas/billing/invoices/unknown-currency', onlySuperadmin, getInvoicesRequiringCurrency);
+router.patch('/saas/billing/invoices/:invoiceId/currency', onlySuperadmin, assignHistoricalInvoiceCurrency);
 
 router.get('/events', requireRole('superadmin', 'admin', 'owner'), validateRequest(getAllEventsValidation), getAllEvents);
 router.post('/events/:eventId/open-operation', onlySuperadmin, validateRequest(deleteEventValidation), auditAction({

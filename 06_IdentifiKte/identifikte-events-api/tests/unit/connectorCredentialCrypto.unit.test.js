@@ -33,7 +33,8 @@ describe('connector credential authenticated encryption', () => {
   it('rejects tampered ciphertext and invalid key material', () => {
     const context = { organizationId: 'org-a', connectorInstallationId: 'installation-a', authType: 'API_KEY' };
     const envelope = crypto.encryptCredentialPayload({ ...context, payload: { apiKey: 'secret' } });
-    envelope.ciphertext = `B${envelope.ciphertext.slice(1)}`;
+    const firstCiphertextCharacter = envelope.ciphertext[0];
+    envelope.ciphertext = `${firstCiphertextCharacter === 'A' ? 'B' : 'A'}${envelope.ciphertext.slice(1)}`;
     expect(() => crypto.decryptCredentialPayload({ ...context, envelope })).toThrowError(/reconectada/i);
     process.env.CONNECTOR_CREDENTIALS_ENCRYPTION_KEY = 'weak-key';
     expect(() => crypto.encryptCredentialPayload({ ...context, payload: { apiKey: 'secret' } })).toThrowError(/32 bytes/i);
@@ -50,8 +51,8 @@ describe('connector credential authenticated encryption', () => {
   });
 
   it.each([
-    ['authentication tag', (envelope) => ({ ...envelope, authTag: `B${envelope.authTag.slice(1)}` })],
-    ['IV', (envelope) => ({ ...envelope, iv: `B${envelope.iv.slice(1)}` })],
+    ['authentication tag', (envelope) => ({ ...envelope, authTag: `${envelope.authTag[0] === 'A' ? 'B' : 'A'}${envelope.authTag.slice(1)}` })],
+    ['IV', (envelope) => ({ ...envelope, iv: `${envelope.iv[0] === 'A' ? 'B' : 'A'}${envelope.iv.slice(1)}` })],
   ])('rejects tampered %s', (_label, mutate) => {
     const context = { organizationId: 'org-a', connectorInstallationId: 'installation-a', authType: 'OAUTH2' };
     const envelope = crypto.encryptCredentialPayload({ ...context, payload: { refreshToken: 'refresh-secret' } });

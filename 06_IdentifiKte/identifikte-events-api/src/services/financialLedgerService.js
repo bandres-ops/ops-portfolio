@@ -317,28 +317,46 @@ const reconcileLedgerAgainstProvider = async ({
 }) => {
   if (!organizationId || !providerPaymentId) throw new Error('Reconciliation identity is incomplete');
   const result = await client.query(
-    `SELECT
-       COALESCE(SUM(amount) FILTER (WHERE entry_type IN ('payment_approved', 'refund', 'chargeback', 'cancellation')), 0) AS internal_amount,
-       COALESCE(SUM(platform_fee) FILTER (WHERE entry_type IN ('payment_approved', 'refund', 'chargeback', 'cancellation')), 0) AS internal_platform_fee,
-       MAX(currency) AS internal_currency,
-       COUNT(*)::int AS entry_count
-     FROM financial_ledger_entries
-     WHERE organization_id = $1 AND provider = $2 AND provider_payment_id = $3`,
+    `WITH per_currency AS (
+       SELECT currency,
+         SUM(amount) FILTER (WHERE entry_type IN ('payment_approved', 'refund', 'chargeback', 'cancellation')) AS amount,
+         SUM(platform_fee) FILTER (WHERE entry_type IN ('payment_approved', 'refund', 'chargeback', 'cancellation')) AS platform_fee,
+         COUNT(*)::int AS entry_count
+       FROM financial_ledger_entries
+       WHERE organization_id = $1 AND provider = $2 AND provider_payment_id = $3
+       GROUP BY currency
+     )
+     SELECT CASE WHEN COUNT(*) > 1 THEN NULL ELSE COALESCE(MAX(amount), 0) END AS internal_amount,
+       CASE WHEN COUNT(*) > 1 THEN NULL ELSE COALESCE(MAX(platform_fee), 0) END AS internal_platform_fee,
+       CASE WHEN COUNT(*) > 1 THEN NULL ELSE MAX(currency) END AS internal_currency,
+       COUNT(*) > 1 AS internal_mixed_currencies,
+       COALESCE(jsonb_agg(jsonb_build_object('currency', currency, 'amount', COALESCE(amount, 0), 'platform_fee', COALESCE(platform_fee, 0)) ORDER BY currency), '[]'::jsonb) AS internal_amounts_by_currency,
+       COALESCE(SUM(entry_count), 0)::int AS entry_count
+     FROM per_currency`,
     [organizationId, provider, String(providerPaymentId)]
   );
   const row = result.rows[0] || {};
-  const internalAmount = normalizeAmount(row.internal_amount);
+  const internalMixedCurrencies = Boolean(row.internal_mixed_currencies);
+  const internalAmount = internalMixedCurrencies ? null : normalizeAmount(row.internal_amount);
   const externalAmount = normalizeAmount(providerAmount);
-  const internalCurrency = row.internal_currency ? String(row.internal_currency).toUpperCase() : null;
+  const internalCurrency = !internalMixedCurrencies && row.internal_currency ? String(row.internal_currency).toUpperCase() : null;
   const externalCurrency = providerCurrency ? String(providerCurrency).toUpperCase() : null;
   const mismatches = [];
-  if (internalAmount !== externalAmount) mismatches.push('amount');
+  if (internalMixedCurrencies) mismatches.push('currency');
+  else if (internalAmount !== externalAmount) mismatches.push('amount');
   if (externalCurrency && internalCurrency && externalCurrency !== internalCurrency) mismatches.push('currency');
   return {
     matched: mismatches.length === 0,
     mismatches,
     provider: { amount: externalAmount, currency: externalCurrency, paymentId: String(providerPaymentId) },
-    identifikte: { amount: internalAmount, currency: internalCurrency, platformFee: normalizeAmount(row.internal_platform_fee), entryCount: Number(row.entry_count || 0) },
+    identifikte: {
+      amount: internalAmount,
+      currency: internalCurrency,
+      mixedCurrencies: internalMixedCurrencies,
+      amountsByCurrency: row.internal_amounts_by_currency || [],
+      platformFee: internalMixedCurrencies ? null : normalizeAmount(row.internal_platform_fee),
+      entryCount: Number(row.entry_count || 0),
+    },
   };
 };
 

@@ -725,7 +725,16 @@ const getEventStats = async (req, res, next) => {
   try {
     const { eventId } = req.params;
     const result = await db.query(
-      `SELECT
+      `WITH revenue_by_currency AS (
+        SELECT COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency,
+          COALESCE(SUM(${grossTicketValue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS revenue,
+          COALESCE(SUM(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS buyer_total,
+          COALESCE(SUM(${identifiKteRevenue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS identifikte_revenue,
+          COALESCE(AVG(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')} AND r.ticket_price IS NOT NULL), 0) AS average_ticket
+        FROM registrations r JOIN events e ON e.id = r.event_id JOIN organizations o ON o.id = e.organization_id
+        WHERE r.event_id = $1 GROUP BY 1
+      )
+      SELECT
         COUNT(*) AS total,
         COUNT(*) FILTER (WHERE ${paidRegistration()}) AS paid,
         COUNT(*) FILTER (WHERE ${soldTicket()}) AS sold,
@@ -736,10 +745,14 @@ const getEventStats = async (req, res, next) => {
         COUNT(*) FILTER (WHERE payment_status IN ('chargeback', 'charged_back')) AS chargeback,
         COUNT(*) FILTER (WHERE checked_in = true) AS checked_in,
         COUNT(*) FILTER (WHERE payment_status = 'paid' AND checked_in = false) AS pending_checkin,
-        COALESCE(SUM(${grossTicketValue()}) FILTER (WHERE ${paidRegistration()}), 0) AS revenue,
-        COALESCE(SUM(${grossTicketValue()}) FILTER (WHERE ${paidRegistration()}), 0) AS gross_ticket_value,
-        COALESCE(SUM(${buyerTotal()}) FILTER (WHERE ${paidRegistration()}), 0) AS buyer_total,
-        COALESCE(SUM(${identifiKteRevenue()}) FILTER (WHERE ${paidRegistration()}), 0) AS identifikte_revenue,
+        CASE WHEN (SELECT COUNT(*) FROM revenue_by_currency) > 1 THEN NULL ELSE COALESCE((SELECT MAX(revenue) FROM revenue_by_currency), 0) END AS revenue,
+        CASE WHEN (SELECT COUNT(*) FROM revenue_by_currency) > 1 THEN NULL ELSE COALESCE((SELECT MAX(revenue) FROM revenue_by_currency), 0) END AS gross_ticket_value,
+        CASE WHEN (SELECT COUNT(*) FROM revenue_by_currency) > 1 THEN NULL ELSE COALESCE((SELECT MAX(buyer_total) FROM revenue_by_currency), 0) END AS buyer_total,
+        CASE WHEN (SELECT COUNT(*) FROM revenue_by_currency) > 1 THEN NULL ELSE COALESCE((SELECT MAX(identifikte_revenue) FROM revenue_by_currency), 0) END AS identifikte_revenue,
+        CASE WHEN (SELECT COUNT(*) FROM revenue_by_currency) = 1 THEN (SELECT currency FROM revenue_by_currency LIMIT 1) ELSE NULL END AS currency,
+        (SELECT COUNT(*) FROM revenue_by_currency) > 1 AS mixed_currencies,
+        (SELECT COALESCE(jsonb_agg(jsonb_build_object('currency', currency, 'revenue', revenue, 'buyer_total', buyer_total, 'identifikte_revenue', identifikte_revenue, 'average_ticket', average_ticket) ORDER BY currency), '[]'::jsonb) FROM revenue_by_currency) AS revenue_by_currency,
+        CASE WHEN (SELECT COUNT(*) FROM revenue_by_currency) > 1 THEN NULL ELSE COALESCE((SELECT MAX(average_ticket) FROM revenue_by_currency), 0) END AS average_ticket,
         COUNT(*) FILTER (WHERE ${paidRegistration()} AND checked_in = false) AS absent,
         (SELECT COALESCE(jsonb_object_agg(source, source_count), '{}'::jsonb)
            FROM (

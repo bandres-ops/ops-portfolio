@@ -87,10 +87,14 @@ describe('0114 organization currency migration', () => {
       );
       CREATE TABLE registrations_base (currency VARCHAR(10));
       CREATE TABLE financial_ledger_entries (currency VARCHAR(10));
+      CREATE TABLE payments (currency VARCHAR(10), amount NUMERIC);
+      CREATE TABLE wallets (currency VARCHAR(10), balance NUMERIC);
       INSERT INTO organizations (id, name, currency) VALUES
         (1, 'MX org', 'MXN'), (2, 'EUR org', 'EUR'), (3, 'Legacy null org', NULL);
       INSERT INTO registrations_base VALUES ('USD');
       INSERT INTO financial_ledger_entries VALUES ('CLP');
+      INSERT INTO payments VALUES ('ARS', 100), ('USD', 20);
+      INSERT INTO wallets VALUES ('ARS', 100), ('USD', 20);
     `);
 
     await client.query(migrationSql);
@@ -99,6 +103,16 @@ describe('0114 organization currency migration', () => {
     expect(organizations.rows.map((row) => row.currency)).toEqual(['MXN', 'EUR', 'ARS']);
     expect((await client.query('SELECT currency FROM registrations_base')).rows[0].currency).toBe('USD');
     expect((await client.query('SELECT currency FROM financial_ledger_entries')).rows[0].currency).toBe('CLP');
+
+    await client.query("UPDATE organizations SET currency = 'EUR' WHERE id = 1");
+    expect((await client.query('SELECT currency FROM registrations_base')).rows[0].currency).toBe('USD');
+    expect((await client.query('SELECT currency FROM financial_ledger_entries')).rows[0].currency).toBe('CLP');
+    expect((await client.query('SELECT currency, amount FROM payments ORDER BY currency')).rows).toEqual([
+      { currency: 'ARS', amount: '100' }, { currency: 'USD', amount: '20' },
+    ]);
+    expect((await client.query('SELECT currency, balance FROM wallets ORDER BY currency')).rows).toEqual([
+      { currency: 'ARS', balance: '100' }, { currency: 'USD', balance: '20' },
+    ]);
   });
 
   it('fails clearly on an incompatible existing column without changing its values', async () => {

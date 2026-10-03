@@ -36,4 +36,27 @@ describe('advanced analytics', () => {
     expect(result.scanner_performance).toEqual([]);
     expect(result.event_comparison).toEqual([]);
   });
+
+  it('groups monetary hourly sales and event comparisons by transaction currency', async () => {
+    const client = { query: vi.fn().mockResolvedValue({ rows: [{
+      sales_by_hour: [
+        { bucket: '2026-09-01T10:00:00Z', currency: 'ARS', sold: 1, buyer_total: 100 },
+        { bucket: '2026-09-01T10:00:00Z', currency: 'USD', sold: 1, buyer_total: 20 },
+      ],
+      sales_by_ticket_type: [], entry_throughput: [], scanner_performance: [],
+      event_comparison: [
+        { event_id: 'event-b', currency: 'ARS', gross_ticket_value: 100 },
+        { event_id: 'event-b', currency: 'USD', gross_ticket_value: 20 },
+      ],
+    }] }) };
+
+    const result = await getEventAdvancedAnalytics('event-a', client);
+    const sql = client.query.mock.calls[0][0];
+
+    expect(sql).toMatch(/GROUP BY 1, 2/);
+    expect(sql).toContain('r.currency');
+    expect(result.sales_by_hour).toHaveLength(2);
+    expect(result.sales_by_hour.map((row) => row.currency)).toEqual(['ARS', 'USD']);
+    expect(result.event_comparison.map((row) => row.currency)).toEqual(['ARS', 'USD']);
+  });
 });

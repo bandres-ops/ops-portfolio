@@ -747,6 +747,111 @@ describe('RBAC', () => {
   });
 });
 
+describe('Multi-currency financial reporting', () => {
+  it('keeps registration history in transaction currency after organization default changes', async () => {
+    const adminLogin = await request(app).post('/api/auth/login').send({
+      email: fixtures.admin.email,
+      password: fixtures.password,
+    });
+    expect(adminLogin.status).toBe(200);
+
+    await db.query(`
+      INSERT INTO registrations_base (
+        event_id, organization_id, full_name, email, phone, ticket_type,
+        ticket_price, payment_status, additional_data, currency, base_amount,
+        buyer_total, paid_at
+      ) VALUES
+        ($1, $2, 'ARS Buyer', 'ars-buyer@example.test', '+54 11 4000 0000', 'General', 100, 'paid', '{}'::jsonb, 'ARS', 100, 108, NOW()),
+        ($1, $2, 'USD Buyer', 'usd-buyer@example.test', '+54 11 4000 0001', 'General', 20, 'paid', '{}'::jsonb, 'USD', 20, 22, NOW())
+    `, [fixtures.paidEvent.id, fixtures.admin.organization_id]);
+    await db.query(`
+      INSERT INTO financial_ledger_entries (
+        organization_id, event_id, registration_id, provider, currency, amount,
+        platform_fee, entry_type, status, idempotency_key
+      )
+      SELECT r.organization_id, r.event_id, r.id, 'test', r.currency, r.base_amount,
+        COALESCE(r.identifikte_fee_amount, 0), 'payment_approved', 'posted', 'multi-currency-test:' || r.id::text
+      FROM registrations_base r
+      WHERE r.event_id = $1 AND r.email IN ($2, $3)
+    `, [fixtures.paidEvent.id, 'ars-buyer@example.test', 'usd-buyer@example.test']);
+    await db.query('UPDATE organizations SET currency = $1 WHERE id = $2', ['USD', fixtures.admin.organization_id]);
+    await db.query("UPDATE events SET settings = settings || '{\"currency\":\"ARS\"}'::jsonb WHERE id = $1", [fixtures.freeEvent.id]);
+    await db.query("UPDATE events SET settings = settings || '{\"currency\":\"USD\"}'::jsonb WHERE id = $1", [fixtures.paidEvent.id]);
+
+    const financeResponse = await request(app)
+      .get(`/api/events/${fixtures.paidEvent.id}/finance-dashboard`)
+      .set(authHeaders(adminLogin.body.data.accessToken));
+    const statsResponse = await request(app)
+      .get(`/api/events/${fixtures.paidEvent.id}/stats`)
+      .set(authHeaders(adminLogin.body.data.accessToken));
+
+    expect(financeResponse.status).toBe(200);
+    expect(financeResponse.body.data.summary).toMatchObject({ totalIncome: null, currency: null, mixedCurrencies: true });
+    expect(financeResponse.body.data.summary.totalsByCurrency).toEqual(expect.arrayContaining([
+      expect.objectContaining({ currency: 'ARS', totalIncome: 100, averagePerRegistration: 108 }),
+      expect.objectContaining({ currency: 'USD', totalIncome: 20, averagePerRegistration: 22 }),
+    ]));
+    expect(financeResponse.body.data.events[0]).toMatchObject({ income: null, mixedCurrencies: true });
+    expect(financeResponse.body.data.events[0].totalsByCurrency).toEqual(expect.arrayContaining([
+      expect.objectContaining({ currency: 'ARS', income: 100 }),
+      expect.objectContaining({ currency: 'USD', income: 20 }),
+    ]));
+    expect(financeResponse.body.data.ticketCategories[0]).toMatchObject({ income: null, mixedCurrencies: true });
+    const monthWithIncome = financeResponse.body.data.monthly.find((month) => (month.totalsByCurrency || []).some((bucket) => Number(bucket.income) > 0));
+    expect(monthWithIncome?.totalsByCurrency).toEqual(expect.arrayContaining([
+      expect.objectContaining({ currency: 'ARS', income: 100 }),
+      expect.objectContaining({ currency: 'USD', income: 20 }),
+    ]));
+    expect(monthWithIncome?.totalsByCurrency).toEqual(expect.arrayContaining([
+      expect.objectContaining({ currency: 'ARS', netMovement: 100 }),
+      expect.objectContaining({ currency: 'USD', netMovement: 20 }),
+    ]));
+    const dayWithIncome = financeResponse.body.data.daily.find((day) => (day.totalsByCurrency || []).some((bucket) => Number(bucket.income) > 0));
+    expect(dayWithIncome?.totalsByCurrency).toEqual(expect.arrayContaining([
+      expect.objectContaining({ currency: 'ARS', income: 100 }),
+      expect.objectContaining({ currency: 'USD', income: 20 }),
+    ]));
+
+    expect(statsResponse.status).toBe(200);
+    expect(statsResponse.body.data).toMatchObject({ revenue: null, mixed_currencies: true });
+    expect(statsResponse.body.data.revenue_by_currency).toEqual(expect.arrayContaining([
+      expect.objectContaining({ currency: 'ARS', revenue: 100 }),
+      expect.objectContaining({ currency: 'USD', revenue: 20 }),
+    ]));
+
+    const historical = await db.query('SELECT currency, base_amount, buyer_total FROM registrations_base WHERE event_id = $1 AND email IN ($2, $3) ORDER BY currency', [fixtures.paidEvent.id, 'ars-buyer@example.test', 'usd-buyer@example.test']);
+    expect(historical.rows).toEqual([
+      expect.objectContaining({ currency: 'ARS', base_amount: '100.00', buyer_total: '108.00' }),
+      expect.objectContaining({ currency: 'USD', base_amount: '20.00', buyer_total: '22.00' }),
+    ]);
+
+    const superadminLogin = await request(app).post('/api/auth/login').send({ email: fixtures.superadmin.email, password: fixtures.password });
+    const superadminMetrics = await request(app).get('/api/superadmin/metrics/dashboard').set(authHeaders(superadminLogin.body.data.accessToken));
+    expect(superadminMetrics.status).toBe(200);
+    expect(superadminMetrics.body.data.stats).toMatchObject({ revenue: null, revenueCurrency: null, mixedCurrencies: true });
+    expect(superadminMetrics.body.data.stats.revenueByCurrency).toEqual(expect.arrayContaining([
+      expect.objectContaining({ currency: 'ARS', amount: 100 }),
+      expect.objectContaining({ currency: 'USD', amount: 20 }),
+    ]));
+    const superadminFinance = await request(app).get('/api/superadmin/finance-dashboard').set(authHeaders(superadminLogin.body.data.accessToken));
+    expect(superadminFinance.status).toBe(200);
+    expect(superadminFinance.body.data.summary).toMatchObject({ totalIncome: null, mixedCurrencies: true, projectedRevenue: null, projectedMixedCurrencies: true });
+    expect(superadminFinance.body.data.summary.projectedTotalsByCurrency.map((bucket) => bucket.currency)).toEqual(['ARS', 'USD']);
+
+    const saasOwner = await createUser({
+      email: 'saas-owner-currency@example.test', password: fixtures.password, fullName: 'SaaS Owner Currency', role: 'saas_owner', organizationId: fixtures.admin.organization_id,
+    });
+    const ownerLogin = await request(app).post('/api/auth/login').send({ email: saasOwner.email, password: fixtures.password });
+    const ownerFinance = await request(app).get('/api/owner/finance').set(authHeaders(ownerLogin.body.data.accessToken));
+    expect(ownerFinance.status).toBe(200);
+    expect(ownerFinance.body.data.stats).toMatchObject({ total_income: null, currency: null, mixed_currencies: true });
+    expect(ownerFinance.body.data.stats.totals_by_currency).toEqual(expect.arrayContaining([
+      expect.objectContaining({ currency: 'ARS', total_income: 100 }),
+      expect.objectContaining({ currency: 'USD', total_income: 20 }),
+    ]));
+  });
+});
+
 describe('Public registration', () => {
   it('never returns Mercado Pago secrets in public, event-settings, or superadmin responses', async () => {
     const tokenA = `SEC002_MP_ACCESS_TOKEN_A_${crypto.randomBytes(32).toString('hex')}`;
@@ -1214,5 +1319,29 @@ describe('QR generation and check-in', () => {
     );
 
     expect(scanLog.rows.length).toBe(1);
+  });
+});
+
+describe('transaction currency in exports', () => {
+  it('exports each registration amount with its persisted transaction currency', async () => {
+    await db.query('UPDATE registrations SET currency = $1 WHERE id = $2', ['USD', fixtures.pendingRegistration.id]);
+    const adminLogin = await request(app).post('/api/auth/login').send({
+      email: fixtures.admin.email,
+      password: fixtures.password,
+    });
+
+    const registrationExport = await request(app)
+      .get(`/api/events/${fixtures.paidEvent.id}/exports/registrations?format=csv`)
+      .set(authHeaders(adminLogin.body.data.accessToken));
+    const paymentExport = await request(app)
+      .get(`/api/events/${fixtures.paidEvent.id}/exports/payments?status=pending&format=csv`)
+      .set(authHeaders(adminLogin.body.data.accessToken));
+
+    expect(registrationExport.status).toBe(200);
+    expect(registrationExport.text).toContain('Importe,Moneda');
+    expect(registrationExport.text).toContain('1500,USD');
+    expect(paymentExport.status).toBe(200);
+    expect(paymentExport.text).toContain('Monto,Moneda');
+    expect(paymentExport.text).toContain('1500,USD');
   });
 });

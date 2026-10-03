@@ -84,15 +84,15 @@ const buildEventRegistrationsWorkbook = async ({ rows, event }) => {
 
   const participants = workbook.addWorksheet('Participantes', { views: [{ state: 'frozen', ySplit: 4, showGridLines: false }] });
   participants.properties.defaultRowHeight = 21;
-  [31, 37, 20, 18, 18, 16, 19, 16, 23, 23, 31].forEach((width, index) => { participants.getColumn(index + 1).width = width; });
+  [31, 37, 20, 18, 18, 16, 19, 16, 23, 23, 18, 31].forEach((width, index) => { participants.getColumn(index + 1).width = width; });
   for (let row = 1; row <= 2; row += 1) {
-    for (let column = 1; column <= 11; column += 1) participants.getCell(row, column).fill = xlsxFill(XLSX_COLORS.ink);
+    for (let column = 1; column <= 12; column += 1) participants.getCell(row, column).fill = xlsxFill(XLSX_COLORS.ink);
   }
-  participants.mergeCells('C1:K1');
+  participants.mergeCells('C1:L1');
   participants.getCell('C1').value = 'Participantes e inscripciones';
   participants.getCell('C1').font = { name: 'Aptos Display', size: 18, bold: true, color: { argb: XLSX_COLORS.text } };
   participants.getCell('C1').alignment = { vertical: 'middle' };
-  participants.mergeCells('A2:K2');
+  participants.mergeCells('A2:L2');
   const metadata = participants.getCell('A2');
   metadata.value = `${event.name} · ${rows.length.toLocaleString('es-AR')} registros · Exportado el ${formatDateTime(new Date())}`;
   metadata.font = { name: 'Aptos', size: 10, color: { argb: 'FFD5E7EC' } };
@@ -130,7 +130,7 @@ const buildEventRegistrationsWorkbook = async ({ rows, event }) => {
       cell.border = xlsxBorder('FFD8E2E6');
       cell.alignment = { vertical: 'middle', horizontal: 'left' };
       if (header === 'Importe') {
-        cell.numFmt = xlsxCurrency(event.currency || 'ARS');
+        cell.numFmt = xlsxCurrency(rowObj.Moneda || event.currency || 'ARS');
         cell.alignment = { vertical: 'middle', horizontal: 'right' };
       } else if (['Pagado', 'Sí'].includes(normalized)) {
         cell.font = { name: 'Aptos', size: 10, bold: true, color: { argb: 'FF087A55' } };
@@ -263,7 +263,7 @@ const sendDownloadStream = async (res, { fetchChunk, totalLimit, sheetName, file
         // Price formatting
         if (typeof value === 'number' || header.toLowerCase().includes('precio') || header.toLowerCase().includes('monto')) {
           if (typeof value === 'number') {
-            cell.numFmt = '$#,##0.00';
+            cell.numFmt = headers.includes('Moneda') ? xlsxCurrency(rowObj.Moneda || 'ARS') : '$#,##0.00';
             cell.alignment = { vertical: 'middle', horizontal: 'right' };
           } else {
             cell.alignment = { vertical: 'middle', horizontal: 'right' };
@@ -423,6 +423,7 @@ const exportRegistrations = async (req, res, next) => {
         ) AS document_number,
         r.ticket_type,
         r.ticket_price,
+        r.currency,
         r.payment_status,
         r.checked_in,
         r.checked_in_at,
@@ -455,6 +456,7 @@ const exportRegistrations = async (req, res, next) => {
         'Documento': row.document_number || '-',
         'Tipo de entrada': row.ticket_type || 'General',
         'Importe': row.ticket_price == null ? 0 : Number(row.ticket_price),
+        'Moneda': row.currency || 'ARS',
         'Estado de pago': STATUS_TRANSLATIONS[row.payment_status] || row.payment_status || 'Pendiente',
         'Check-in': row.checked_in ? 'Sí' : 'No',
         'Fecha de check-in': formatDateTime(row.checked_in_at),
@@ -531,6 +533,7 @@ const exportPayments = async (req, res, next) => {
         r.phone,
         r.ticket_type,
         r.ticket_price,
+        r.currency,
         r.payment_status,
         r.payment_id,
         r.paid_at,
@@ -550,6 +553,7 @@ const exportPayments = async (req, res, next) => {
         'Teléfono': row.phone || '-',
         'Tipo de Entrada': row.ticket_type || 'General',
         'Monto': row.ticket_price == null ? 0 : Number(row.ticket_price),
+        'Moneda': row.currency || 'ARS',
         'Estado de Pago': STATUS_TRANSLATIONS[row.payment_status] || row.payment_status || 'Pagado',
         'ID Transacción': row.payment_id || '-',
         'Fecha de Pago': formatDateTime(row.paid_at),

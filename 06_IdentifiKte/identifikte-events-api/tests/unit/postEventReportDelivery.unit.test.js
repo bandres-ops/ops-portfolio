@@ -32,6 +32,31 @@ describe('post-event report delivery', () => {
     expect(email.html).not.toContain('secret-report-field');
   });
 
+  it('keeps financial totals separated by currency in email output', () => {
+    const email = buildEmail({
+      snapshot: {
+        ...snapshot,
+        report: {
+          ...snapshot.report,
+          finance: {
+            status: 'COMPLETE',
+            currencies: [
+              { currency: 'ARS', ticketSalesNetMinor: 10000 },
+              { currency: 'USD', ticketSalesNetMinor: 2000 },
+            ],
+          },
+        },
+      },
+      recipientName: 'Owner',
+    });
+
+    expect(email.text).toContain('Finanzas (ARS): 100 ARS');
+    expect(email.text).toContain('Finanzas (USD): 20 USD');
+    expect(email.text).not.toContain('120');
+    expect(email.html).toContain('Finanzas (ARS)');
+    expect(email.html).toContain('Finanzas (USD)');
+  });
+
   it('escapes HTML and applies bounded exponential retry backoff', () => {
     expect(escapeHtml('<script>alert(1)</script>')).toBe('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(backoffMs(1)).toBe(60_000);

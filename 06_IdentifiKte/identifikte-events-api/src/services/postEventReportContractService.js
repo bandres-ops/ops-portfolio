@@ -136,7 +136,7 @@ const buildFinance = (event, ledgerEntries, paidRegistrationCount) => {
   ));
   const byCurrency = new Map();
   entries.forEach((entry) => {
-    const currency = String(entry.currency || event.currency || 'ARS').toUpperCase();
+    const currency = String(entry.currency || 'ARS').toUpperCase();
     const current = byCurrency.get(currency) || { currency, ticketSalesGrossMinor: 0, refundsMinor: 0, cancellationsMinor: 0, chargebacksMinor: 0, ticketSalesNetMinor: 0, platformFeesChargedMinor: 0 };
     const baseAmount = Math.round(asNumber(entry.base_amount ?? entry.amount) * 100);
     const amount = Math.round(asNumber(entry.amount) * 100);

@@ -6,19 +6,22 @@ const { paidRegistration, soldTicket, grossTicketValue, buyerTotal } = require('
 const getEventAdvancedAnalytics = async (eventId, client = db) => {
   const result = await client.query(`
     WITH event_scope AS (
-      SELECT id, organization_id
-      FROM events_base
-      WHERE id = $1 AND deleted_at IS NULL
+      SELECT e.id, e.organization_id,
+             COALESCE(NULLIF(e.settings->>'currency', ''), o.currency, 'ARS') AS default_currency
+      FROM events_base e
+      JOIN organizations o ON o.id = e.organization_id
+      WHERE e.id = $1 AND e.deleted_at IS NULL
     ),
     sales_by_hour AS (
       SELECT date_trunc('hour', COALESCE(r.paid_at, r.created_at)) AS bucket,
+             COALESCE(NULLIF(r.currency, ''), e.default_currency) AS currency,
              COUNT(*) FILTER (WHERE ${soldTicket('r')})::int AS sold,
              COALESCE(SUM(${grossTicketValue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS gross_ticket_value,
              COALESCE(SUM(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS buyer_total
       FROM registrations_base r
       JOIN event_scope e ON e.id = r.event_id
       WHERE r.deleted_at IS NULL
-      GROUP BY 1 ORDER BY 1
+      GROUP BY 1, 2 ORDER BY 1, 2
     ),
     sales_by_ticket_type AS (
       SELECT COALESCE(NULLIF(BTRIM(r.ticket_type), ''), 'Sin tipo') AS ticket_type,
@@ -39,23 +42,24 @@ const getEventAdvancedAnalytics = async (eventId, client = db) => {
       GROUP BY s.staff_id ORDER BY check_ins DESC
     ),
     event_comparison AS (
-      SELECT e.id, e.name,
+      SELECT e.id, e.name, COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency,
              COUNT(r.id) FILTER (WHERE ${soldTicket('r')})::int AS sold,
              COUNT(r.id) FILTER (WHERE ${paidRegistration('r')})::int AS paid,
              COUNT(r.id) FILTER (WHERE r.checked_in = true)::int AS check_ins,
              COALESCE(SUM(${grossTicketValue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS gross_ticket_value
       FROM events_base e
+      JOIN organizations o ON o.id = e.organization_id
       LEFT JOIN registrations_base r ON r.event_id = e.id AND r.deleted_at IS NULL
       WHERE e.organization_id = (SELECT organization_id FROM event_scope)
         AND e.deleted_at IS NULL
         AND e.id <> $1
-      GROUP BY e.id, e.name
-      ORDER BY e.id DESC
+      GROUP BY e.id, e.name, 3
+      ORDER BY e.id DESC, 3
       LIMIT 20
     )
     SELECT
       COALESCE((SELECT jsonb_agg(jsonb_build_object(
-        'bucket', bucket, 'sold', sold,
+        'bucket', bucket, 'currency', currency, 'sold', sold,
         'gross_ticket_value', gross_ticket_value, 'buyer_total', buyer_total
       )) FROM sales_by_hour), '[]'::jsonb) AS sales_by_hour,
       COALESCE((SELECT jsonb_agg(jsonb_build_object(
@@ -64,7 +68,7 @@ const getEventAdvancedAnalytics = async (eventId, client = db) => {
       COALESCE((SELECT jsonb_agg(jsonb_build_object('bucket', bucket, 'check_ins', check_ins)) FROM checkins_by_hour), '[]'::jsonb) AS entry_throughput,
       COALESCE((SELECT jsonb_agg(jsonb_build_object('staff_id', staff_id, 'check_ins', check_ins)) FROM scanner_performance), '[]'::jsonb) AS scanner_performance,
       COALESCE((SELECT jsonb_agg(jsonb_build_object(
-        'event_id', id, 'name', name, 'sold', sold, 'paid', paid,
+        'event_id', id, 'name', name, 'currency', currency, 'sold', sold, 'paid', paid,
         'check_ins', check_ins, 'gross_ticket_value', gross_ticket_value
       )) FROM event_comparison), '[]'::jsonb) AS event_comparison
   `, [eventId]);

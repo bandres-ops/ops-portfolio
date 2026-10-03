@@ -18,10 +18,11 @@ const renderReportHtml = (snapshot) => {
   const branding = snapshot.branding || {};
   const colors = branding.theme || {};
   const currencies = finance.currencies || [];
-  const primaryCurrency = currencies[0]?.currency || event.currency || 'ARS';
   const financeBody = finance.status === 'NOT_APPLICABLE'
     ? '<p class="muted">Este evento no tiene operación financiera aplicable.</p>'
-    : `<div class="metrics">${metric('Ventas brutas de entradas', money(currencies.reduce((sum, item) => sum + (item.ticketSalesGrossMinor || 0), 0), primaryCurrency))}${metric('Reembolsos', money(currencies.reduce((sum, item) => sum + (item.refundsMinor || 0), 0), primaryCurrency))}${metric('Ventas netas de entradas', money(currencies.reduce((sum, item) => sum + (item.ticketSalesNetMinor || 0), 0), primaryCurrency))}</div>${finance.status === 'PARTIAL' ? '<p class="quality">Datos financieros parciales.</p>' : ''}`;
+    : `${currencies.length
+      ? currencies.map((item) => `<div class="currency-group"><h3>${escapeHtml(item.currency || 'ARS')}</h3><div class="metrics">${metric('Ventas brutas de entradas', money(item.ticketSalesGrossMinor, item.currency))}${metric('Reembolsos', money(item.refundsMinor, item.currency))}${metric('Ventas netas de entradas', money(item.ticketSalesNetMinor, item.currency))}</div></div>`).join('')
+      : `<div class="metrics">${metric('Ventas brutas de entradas', money(0, event.currency || 'ARS'))}${metric('Reembolsos', money(0, event.currency || 'ARS'))}${metric('Ventas netas de entradas', money(0, event.currency || 'ARS'))}</div>`}${finance.status === 'PARTIAL' ? '<p class="quality">Datos financieros parciales.</p>' : ''}`;
   const opsBody = Object.keys(operations).length
     ? `<div class="metrics">${metric('Disponibilidad staff', percent(operations.staff?.availabilityRatio))}${metric('Disponibilidad GPS', percent(operations.gps?.gpsUptimeRatio))}${metric('Checkpoints', percent(operations.checkpoints?.completionRatio))}${metric('Incidentes', number(operations.incidents?.total))}</div>`
     : '<p class="muted">No hay resumen operacional finalizado para este evento.</p>';

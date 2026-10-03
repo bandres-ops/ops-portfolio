@@ -31,6 +31,10 @@ const formatCurrencyForLabel = (value, currency = 'ARS') => new Intl.NumberForma
   currency,
   maximumFractionDigits: 0,
 }).format(toNumber(value));
+const formatCurrencyBuckets = (value, currency, buckets, field) => {
+  if (Array.isArray(buckets) && buckets.length > 1) return buckets.map((bucket) => `${formatCurrencyForLabel(bucket[field], bucket.currency)} ${bucket.currency}`).join(' · ');
+  return value == null ? '—' : formatCurrencyForLabel(value, currency || buckets?.[0]?.currency || 'ARS');
+};
 
 const addBorder = (cell) => {
   cell.border = {
@@ -57,8 +61,8 @@ const buildOrganizationFinanceWorkbook = async (report, {
   });
   sheet.properties.defaultRowHeight = 20;
   sheet.columns = [
-    { width: 32 }, { width: 30 }, { width: 30 }, { width: 30 },
-    { width: 30 }, { width: 30 }, { width: 30 }, { width: 35 },
+    { width: 32 }, { width: 15 }, { width: 30 }, { width: 30 },
+    { width: 30 }, { width: 30 }, { width: 30 }, { width: 30 }, { width: 35 },
   ];
 
   for (let row = 1; row <= 6; row += 1) {
@@ -67,8 +71,8 @@ const buildOrganizationFinanceWorkbook = async (report, {
     }
   }
   sheet.mergeCells('A1:F2');
-  sheet.mergeCells('A3:H3');
-  sheet.mergeCells('A4:H4');
+  sheet.mergeCells('A3:I3');
+  sheet.mergeCells('A4:I4');
   sheet.getCell('A1').value = 'Reporte financiero';
   sheet.getCell('A1').font = { name: 'Aptos Display', size: 25, bold: true, color: { argb: REPORT_COLORS.text } };
   sheet.getCell('A1').alignment = { vertical: 'bottom' };
@@ -86,13 +90,17 @@ const buildOrganizationFinanceWorkbook = async (report, {
 
   const summary = report.summary || {};
   const effectiveFeePercent = Math.max(0, toNumber(feePercent));
-  const grossIncome = toNumber(summary.totalIncome);
-  const platformDeduction = grossIncome * (effectiveFeePercent / 100);
-  const organizerNetIncome = grossIncome - platformDeduction;
+  const grossIncome = summary.totalIncome == null ? null : toNumber(summary.totalIncome);
+  const currencyBuckets = summary.totalsByCurrency || [];
+  const bucketsHaveMixedCurrency = currencyBuckets.length > 1;
+  const platformDeduction = grossIncome == null ? null : grossIncome * (effectiveFeePercent / 100);
+  const organizerNetIncome = grossIncome == null ? null : grossIncome - platformDeduction;
+  const deductionBuckets = currencyBuckets.map((bucket) => ({ currency: bucket.currency, amount: toNumber(bucket.totalIncome) * effectiveFeePercent / 100 }));
+  const netBuckets = currencyBuckets.map((bucket) => ({ currency: bucket.currency, amount: toNumber(bucket.totalIncome) * (1 - effectiveFeePercent / 100) }));
   const metrics = [
-    { label: 'Recaudación bruta', value: grossIncome, format: moneyFormat(currency), note: 'Cobros confirmados' },
-    { label: `Deducción IdentifiKte (${effectiveFeePercent.toLocaleString('es-AR')}%)`, value: platformDeduction, format: moneyFormat(currency), note: 'Comisión del plan actual' },
-    { label: 'Neto para la organización', value: organizerNetIncome, format: moneyFormat(currency), note: 'Bruto menos comisión' },
+    { label: 'Recaudación bruta', value: bucketsHaveMixedCurrency ? formatCurrencyBuckets(null, currency, currencyBuckets, 'totalIncome') : grossIncome, format: moneyFormat(currency), note: 'Cobros confirmados por moneda' },
+    { label: `Deducción IdentifiKte (${effectiveFeePercent.toLocaleString('es-AR')}%)`, value: bucketsHaveMixedCurrency ? deductionBuckets.map((bucket) => `${formatCurrencyForLabel(bucket.amount, bucket.currency)} ${bucket.currency}`).join(' · ') : platformDeduction, format: moneyFormat(currency), note: 'Comisión calculada por moneda' },
+    { label: 'Neto para la organización', value: bucketsHaveMixedCurrency ? netBuckets.map((bucket) => `${formatCurrencyForLabel(bucket.amount, bucket.currency)} ${bucket.currency}`).join(' · ') : organizerNetIncome, format: moneyFormat(currency), note: 'Bruto menos comisión, por moneda' },
     { label: 'Entradas pagadas', value: Number(summary.ticketsPaid ?? summary.ticketsSold ?? 0), format: '#,##0', note: 'Inscripciones cobradas' },
   ];
   metrics.forEach((metric, index) => {
@@ -112,8 +120,8 @@ const buildOrganizationFinanceWorkbook = async (report, {
     labelCell.font = { name: 'Aptos', size: 11, color: { argb: REPORT_COLORS.text }, bold: true };
     labelCell.alignment = { vertical: 'middle', horizontal: 'left' };
     const valueCell = sheet.getCell(9, startColumn);
-    valueCell.value = metric.value;
-    valueCell.numFmt = metric.format;
+    valueCell.value = metric.value == null ? '—' : metric.value;
+    if (typeof metric.value === 'number') valueCell.numFmt = metric.format;
     valueCell.font = { name: 'Aptos Display', size: 18, bold: true, color: { argb: REPORT_COLORS.teal } };
     valueCell.alignment = { vertical: 'middle' };
     const noteCell = sheet.getCell(11, startColumn);
@@ -122,19 +130,21 @@ const buildOrganizationFinanceWorkbook = async (report, {
   });
   [8, 9, 10, 11].forEach((row, index) => { sheet.getRow(row).height = index === 2 ? 28 : 18; });
 
-  sheet.mergeCells('A13:H13');
-  sheet.getCell('A13').value = `Liquidación estimada · Recaudación bruta ${formatCurrencyForLabel(grossIncome, currency)} − comisión IdentifiKte (${effectiveFeePercent.toLocaleString('es-AR')}%) ${formatCurrencyForLabel(platformDeduction, currency)} = neto ${formatCurrencyForLabel(organizerNetIncome, currency)}`;
+  sheet.mergeCells('A13:I13');
+  sheet.getCell('A13').value = bucketsHaveMixedCurrency
+    ? `Liquidación estimada por moneda · ${currencyBuckets.map((bucket) => `${formatCurrencyForLabel(bucket.totalIncome, bucket.currency)} ${bucket.currency} − ${formatCurrencyForLabel(toNumber(bucket.totalIncome) * effectiveFeePercent / 100, bucket.currency)} ${bucket.currency} = ${formatCurrencyForLabel(toNumber(bucket.totalIncome) * (1 - effectiveFeePercent / 100), bucket.currency)} ${bucket.currency}`).join(' · ')}`
+    : `Liquidación estimada · Recaudación bruta ${formatCurrencyForLabel(grossIncome, currency)} − comisión IdentifiKte (${effectiveFeePercent.toLocaleString('es-AR')}%) ${formatCurrencyForLabel(platformDeduction, currency)} = neto ${formatCurrencyForLabel(organizerNetIncome, currency)}`;
   sheet.getCell('A13').font = { name: 'Aptos', size: 10, bold: true, color: { argb: REPORT_COLORS.success } };
   sheet.getCell('A13').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'E7F8F2' } };
   sheet.getCell('A13').alignment = { vertical: 'middle' };
   addBorder(sheet.getCell('A13'));
   sheet.getRow(13).height = 24;
 
-  sheet.mergeCells('A15:H15');
+  sheet.mergeCells('A15:I15');
   sheet.getCell('A15').value = 'Evolución mensual';
   sheet.getCell('A15').font = { name: 'Aptos Display', size: 15, bold: true, color: { argb: REPORT_COLORS.navy } };
   const monthlyHeader = sheet.getRow(16);
-  ['Mes', 'Recaudación', 'Pendiente de cobro', 'Entradas vendidas', 'Entradas pendientes', 'Reembolsos', 'Adicionales', 'Saldo acumulado'].forEach((label, index) => {
+  ['Mes', 'Moneda', 'Recaudación', 'Pendiente de cobro', 'Entradas vendidas', 'Entradas pendientes', 'Reembolsos', 'Adicionales', 'Saldo acumulado'].forEach((label, index) => {
     const cell = monthlyHeader.getCell(index + 1);
     cell.value = label;
     cell.font = { name: 'Aptos', size: 10, bold: true, color: { argb: REPORT_COLORS.text } };
@@ -143,13 +153,13 @@ const buildOrganizationFinanceWorkbook = async (report, {
     addBorder(cell);
   });
   monthlyHeader.height = 24;
-  const monthlyRows = (report.monthly || []).slice(-12);
-  monthlyRows.forEach((row, index) => {
+  const monthlyRows = (report.monthly || []).slice(-12).flatMap((row) => (row.totalsByCurrency?.length ? row.totalsByCurrency.map((bucket) => ({ row, bucket })) : [{ row, bucket: { currency: row.currency || currency, income: row.income, pendingCollection: row.pendingCollection, refundedAmount: row.refundedAmount, addonsIncome: row.addonsIncome, netMovement: row.netMovement } }]));
+  monthlyRows.forEach(({ row, bucket }, index) => {
     const excelRow = sheet.getRow(17 + index);
     const values = [
-      row.label || normalizeMonthLabel(row.month), toNumber(row.income), toNumber(row.pendingCollection),
-      Number(row.ticketsSold || 0), Number(row.ticketsPending || 0), toNumber(row.refundedAmount),
-      toNumber(row.addonsIncome), toNumber(row.netMovement),
+      row.label || normalizeMonthLabel(row.month), bucket.currency, bucket.income ?? 0, bucket.pendingCollection ?? 0,
+      Number(row.ticketsSold || 0), Number(row.ticketsPending || 0), bucket.refundedAmount ?? 0,
+      bucket.addonsIncome ?? 0, bucket.netMovement ?? 0,
     ];
     values.forEach((value, col) => {
       const cell = excelRow.getCell(col + 1);
@@ -157,18 +167,18 @@ const buildOrganizationFinanceWorkbook = async (report, {
       cell.font = { name: 'Aptos', size: 10, color: { argb: '173547' } };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: index % 2 ? REPORT_COLORS.surfaceAlt : REPORT_COLORS.surface } };
       cell.alignment = { vertical: 'middle', horizontal: col === 0 ? 'left' : 'right' };
-      if ([1, 2, 5, 6, 7].includes(col)) cell.numFmt = moneyFormat(currency);
-      if ([3, 4].includes(col)) cell.numFmt = '#,##0';
+      if ([2, 3, 6, 7, 8].includes(col)) cell.numFmt = moneyFormat(bucket.currency || currency);
+      if ([4, 5].includes(col)) cell.numFmt = '#,##0';
       addBorder(cell);
     });
   });
 
   const eventsStart = 19 + monthlyRows.length;
-  sheet.mergeCells(`A${eventsStart}:H${eventsStart}`);
+  sheet.mergeCells(`A${eventsStart}:I${eventsStart}`);
   sheet.getCell(`A${eventsStart}`).value = 'Rendimiento por evento';
   sheet.getCell(`A${eventsStart}`).font = { name: 'Aptos Display', size: 15, bold: true, color: { argb: REPORT_COLORS.navy } };
   const eventHeader = sheet.getRow(eventsStart + 1);
-  ['Evento', 'Estado', 'Fecha', 'Entradas pagadas', 'Pendientes', 'Check-ins', 'Recaudación', 'Promedio por inscripción'].forEach((label, index) => {
+  ['Evento', 'Estado', 'Fecha', 'Entradas pagadas', 'Pendientes', 'Check-ins', 'Moneda', 'Recaudación', 'Promedio por inscripción'].forEach((label, index) => {
     const cell = eventHeader.getCell(index + 1);
     cell.value = label;
     cell.font = { name: 'Aptos', size: 10, bold: true, color: { argb: REPORT_COLORS.text } };
@@ -176,12 +186,12 @@ const buildOrganizationFinanceWorkbook = async (report, {
     addBorder(cell);
   });
   eventHeader.height = 24;
-  (report.events || []).forEach((event, index) => {
+  (report.events || []).flatMap((event) => (event.totalsByCurrency?.length ? event.totalsByCurrency.map((bucket) => ({ event, bucket })) : [{ event, bucket: { currency: event.currency || currency, income: event.income, pendingCollection: event.pendingCollection, averagePerRegistration: event.averagePerRegistration } }])).forEach(({ event, bucket }, index) => {
     const row = sheet.getRow(eventsStart + 2 + index);
     const values = [
       safeSpreadsheetText(event.eventName), String(event.eventStatus || 'Sin estado'),
       event.eventDate ? new Date(event.eventDate) : '', Number(event.ticketsPaid ?? event.ticketsSold ?? 0),
-      Number(event.ticketsPending || 0), Number(event.checkIns || 0), toNumber(event.income), toNumber(event.averagePerRegistration),
+      Number(event.ticketsPending || 0), Number(event.checkIns || 0), bucket.currency, bucket.income ?? 0, bucket.averagePerRegistration ?? 0,
     ];
     values.forEach((value, col) => {
       const cell = row.getCell(col + 1);
@@ -190,12 +200,12 @@ const buildOrganizationFinanceWorkbook = async (report, {
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: index % 2 ? REPORT_COLORS.surfaceAlt : REPORT_COLORS.surface } };
       cell.alignment = { vertical: 'middle', horizontal: col >= 3 ? 'right' : 'left' };
       if (col === 2 && value) cell.numFmt = 'dd mmm yyyy';
-      if ([6, 7].includes(col)) cell.numFmt = moneyFormat(currency);
+      if ([7, 8].includes(col)) cell.numFmt = moneyFormat(bucket.currency || currency);
       if ([3, 4, 5].includes(col)) cell.numFmt = '#,##0';
       addBorder(cell);
     });
   });
-  sheet.autoFilter = { from: { row: eventsStart + 1, column: 1 }, to: { row: eventsStart + 1, column: 8 } };
+  sheet.autoFilter = { from: { row: eventsStart + 1, column: 1 }, to: { row: eventsStart + 1, column: 9 } };
   sheet.pageMargins = { left: 0.25, right: 0.25, top: 0.35, bottom: 0.35, header: 0.15, footer: 0.15 };
   sheet.headerFooter.oddFooter = '&LIdentifiKte · Datos reales de la organización&RPágina &P de &N';
   return workbook;
@@ -229,40 +239,47 @@ const buildFinanceWorkbook = async (report, { eventPage = 1, eventLimit = MAX_EX
   const eventOffset = (eventPage - 1) * eventLimit;
   const eventRows = (report.events || []).slice(eventOffset, eventOffset + eventLimit);
 
-  const summaryRows = [
-    { metric: 'ingresos_totales', value: toNumber(report.summary.totalIncome) },
-    { metric: 'pendientes_de_cobro', value: toNumber(report.summary.pendingCollection) },
+  const summaryBuckets = report.summary.totalsByCurrency?.length
+    ? report.summary.totalsByCurrency
+    : [{ currency: report.summary.currency || 'ARS', totalIncome: report.summary.totalIncome, pendingCollection: report.summary.pendingCollection, averagePerRegistration: report.summary.averagePerRegistration }];
+  const summaryRows = summaryBuckets.flatMap((bucket) => [
+    { metric: `ingresos_totales_${bucket.currency}`, currency: bucket.currency, value: bucket.totalIncome },
+    { metric: `pendientes_de_cobro_${bucket.currency}`, currency: bucket.currency, value: bucket.pendingCollection },
+    { metric: `promedio_por_inscripcion_${bucket.currency}`, currency: bucket.currency, value: bucket.averagePerRegistration },
+  ]).concat([
     { metric: 'tickets_vendidos', value: Number.parseInt(report.summary.ticketsSold, 10) || 0 },
     { metric: 'tickets_pendientes', value: Number.parseInt(report.summary.ticketsPending, 10) || 0 },
-    { metric: 'promedio_por_inscripcion', value: toNumber(report.summary.averagePerRegistration) },
-  ];
+  ]);
 
-  const monthlyRows = (report.monthly || []).map((row) => ({
+  const monthlyRows = (report.monthly || []).flatMap((row) => (row.totalsByCurrency?.length ? row.totalsByCurrency : [{ currency: row.currency || report.summary.currency || 'ARS', income: row.income, pendingCollection: row.pendingCollection }]).map((bucket) => ({
     mes: row.label || normalizeMonthLabel(row.month),
-    ingresos: toNumber(row.income),
-    pendientes_de_cobro: toNumber(row.pendingCollection),
+    moneda: bucket.currency,
+    ingresos: bucket.income,
+    pendientes_de_cobro: bucket.pendingCollection,
     tickets_vendidos: Number.parseInt(row.ticketsSold, 10) || 0,
     tickets_pendientes: Number.parseInt(row.ticketsPending, 10) || 0,
-  }));
+  })));
 
-  const eventSheetRows = eventRows.map((row) => ({
+  const eventSheetRows = eventRows.flatMap((row) => (row.totalsByCurrency?.length ? row.totalsByCurrency : [{ currency: row.currency || report.summary.currency || 'ARS', income: row.income, pendingCollection: row.pendingCollection, averagePerRegistration: row.averagePerRegistration }]).map((bucket) => ({
     evento: safeSpreadsheetText(row.eventName),
     slug: safeSpreadsheetText(row.eventSlug),
     estado: safeSpreadsheetText(row.eventStatus),
-    ingresos: toNumber(row.income),
-    pendientes_de_cobro: toNumber(row.pendingCollection),
+    moneda: bucket.currency,
+    ingresos: bucket.income,
+    pendientes_de_cobro: bucket.pendingCollection,
     tickets_vendidos: Number.parseInt(row.ticketsSold, 10) || 0,
     tickets_pendientes: Number.parseInt(row.ticketsPending, 10) || 0,
-    promedio_por_inscripcion: toNumber(row.averagePerRegistration),
-  }));
+    promedio_por_inscripcion: bucket.averagePerRegistration,
+  })));
 
-  const categoryRows = (report.ticketCategories || []).map((row) => ({
+  const categoryRows = (report.ticketCategories || []).flatMap((row) => (row.totalsByCurrency?.length ? row.totalsByCurrency : [{ currency: row.currency || report.summary.currency || 'ARS', income: row.income, averagePrice: row.averagePrice }]).map((bucket) => ({
     categoria: row.ticketCategory,
-    ingresos: toNumber(row.income),
+    moneda: bucket.currency,
+    ingresos: bucket.income,
     tickets_vendidos: Number.parseInt(row.ticketsSold, 10) || 0,
     tickets_pendientes: Number.parseInt(row.ticketsPending, 10) || 0,
-    promedio: toNumber(row.averagePrice),
-  }));
+    promedio: bucket.averagePrice,
+  })));
 
   const addSheet = (name, rows) => {
     const sheet = workbook.addWorksheet(name);
@@ -284,16 +301,17 @@ const buildFinanceCsv = async (report, eventRows = []) => {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet('eventos');
   
-  const rows = eventRows.map((row) => ({
+  const rows = eventRows.flatMap((row) => (row.totalsByCurrency?.length ? row.totalsByCurrency : [{ currency: row.currency || report.summary.currency || 'ARS', income: row.income, pendingCollection: row.pendingCollection, averagePerRegistration: row.averagePerRegistration }]).map((bucket) => ({
     evento: safeSpreadsheetText(row.eventName),
     slug: safeSpreadsheetText(row.eventSlug),
     estado: safeSpreadsheetText(row.eventStatus),
-    ingresos: toNumber(row.income),
-    pendientes_de_cobro: toNumber(row.pendingCollection),
+    moneda: bucket.currency,
+    ingresos: bucket.income,
+    pendientes_de_cobro: bucket.pendingCollection,
     tickets_vendidos: Number.parseInt(row.ticketsSold, 10) || 0,
     tickets_pendientes: Number.parseInt(row.ticketsPending, 10) || 0,
-    promedio_por_inscripcion: toNumber(row.averagePerRegistration),
-  }));
+    promedio_por_inscripcion: bucket.averagePerRegistration,
+  })));
 
   if (rows.length > 0) {
     sheet.columns = Object.keys(rows[0]).map(key => ({ header: key, key: key }));

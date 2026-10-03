@@ -2,7 +2,6 @@ const db = require('../config/database');
 const ExcelJS = require('exceljs');
 const fs = require('fs');
 const path = require('path');
-const zlib = require('zlib');
 const financeRepository = require('../repositories/FinanceRepository');
 const exportJobQueue = require('../services/exportJobQueue');
 const { AppError } = require('../middleware/errorHandler');
@@ -23,39 +22,36 @@ const {
 } = require('../services/FinanceExportService');
 
 const toNumber = (value) => Number.parseFloat(value || 0);
+const collapseCurrencyRows = (rows, moneyFields, countFields = []) => {
+  const byCurrency = new Map();
+  for (const row of rows) {
+    const currency = String(row.currency || 'ARS').toUpperCase();
+    const bucket = byCurrency.get(currency) || { currency };
+    for (const field of moneyFields) bucket[field] = toNumber(bucket[field]) + toNumber(row[field]);
+    for (const field of countFields) bucket[field] = Number(bucket[field] || 0) + Number.parseInt(row[field], 10) || 0;
+    byCurrency.set(currency, bucket);
+  }
+  const totalsByCurrency = [...byCurrency.values()].sort((a, b) => a.currency.localeCompare(b.currency));
+  const mixedCurrencies = totalsByCurrency.length > 1;
+  const output = { currency: totalsByCurrency.length === 1 ? totalsByCurrency[0].currency : null, mixedCurrencies, totalsByCurrency };
+  for (const field of moneyFields) output[field] = mixedCurrencies ? null : (totalsByCurrency[0]?.[field] ?? 0);
+  for (const field of countFields) output[field] = rows.reduce((sum, row) => sum + (Number.parseInt(row[field], 10) || 0), 0);
+  return output;
+};
+const groupRows = (rows, keyField) => {
+  const groups = new Map();
+  for (const row of rows) {
+    const key = row[keyField] instanceof Date ? row[keyField].toISOString() : String(row[keyField]);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(row);
+  }
+  return groups;
+};
 const PLATFORM_LOGO_PATH = path.join(__dirname, '../assets/identifikte-logo-fondo-oscuro.png');
 const XLSX_COLORS = { background: 'FF07131A', surface: 'FF10232F', border: 'FF29404C', primary: 'FF29E0B4', secondary: 'FF8B6DFF', text: 'FFF4F8FA', muted: 'FF9CB0BA', warning: 'FFE8B74A', danger: 'FFFF7070' };
-const xlsxCurrency = (currency) => currency === 'USD' ? 'US$ #,##0' : 'AR$ #,##0';
+const xlsxCurrency = (currency = 'ARS') => `"${String(currency).toUpperCase()}" #,##0`;
 const xlsxDate = (value) => value ? new Intl.DateTimeFormat('es-AR', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value)) : 'Sin actividad';
 const xlsxMonth = (value) => new Intl.DateTimeFormat('es-AR', { month: 'short', year: 'numeric' }).format(new Date(value)).replace('.', '');
-
-const crc32 = (buffer) => {
-  let crc = 0xffffffff;
-  for (const byte of buffer) {
-    crc ^= byte;
-    for (let i = 0; i < 8; i += 1) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
-  }
-  return (crc ^ 0xffffffff) >>> 0;
-};
-const pngChunk = (type, data) => {
-  const typeBuffer = Buffer.from(type);
-  const length = Buffer.alloc(4); length.writeUInt32BE(data.length);
-  const checksum = Buffer.alloc(4); checksum.writeUInt32BE(crc32(Buffer.concat([typeBuffer, data])));
-  return Buffer.concat([length, typeBuffer, data, checksum]);
-};
-const platformTrendPng = (rows) => {
-  const width = 1160; const height = 300; const pixels = Buffer.alloc(width * height * 4);
-  const put = (x, y, color) => { if (x < 0 || y < 0 || x >= width || y >= height) return; const at = (y * width + x) * 4; pixels[at] = color[0]; pixels[at + 1] = color[1]; pixels[at + 2] = color[2]; pixels[at + 3] = color[3]; };
-  const line = (x0, y0, x1, y1, color) => { let dx = Math.abs(x1 - x0); let sx = x0 < x1 ? 1 : -1; let dy = -Math.abs(y1 - y0); let sy = y0 < y1 ? 1 : -1; let err = dx + dy; while (true) { for (let ox = -1; ox <= 1; ox += 1) for (let oy = -1; oy <= 1; oy += 1) put(x0 + ox, y0 + oy, color); if (x0 === x1 && y0 === y1) break; const e2 = 2 * err; if (e2 >= dy) { err += dy; x0 += sx; } if (e2 <= dx) { err += dx; y0 += sy; } } };
-  const left = 52; const right = width - 24; const top = 18; const bottom = height - 36;
-  for (let row = 0; row < 5; row += 1) { const y = Math.round(top + ((bottom - top) * row / 4)); for (let x = left; x <= right; x += 1) put(x, y, [44, 66, 77, 185]); }
-  const max = Math.max(1, ...rows.flatMap((row) => [Number(row.volume || 0), Number(row.commissions || 0)]));
-  const point = (row, index, key) => [Math.round(left + ((right - left) * index / Math.max(1, rows.length - 1))), Math.round(bottom - ((Number(row[key] || 0) / max) * (bottom - top)))];
-  [['volume', [41, 224, 180, 255]], ['commissions', [139, 109, 255, 255]]].forEach(([key, color]) => rows.forEach((row, index) => { const [x, y] = point(row, index, key); if (index) { const previous = point(rows[index - 1], index - 1, key); line(previous[0], previous[1], x, y, color); } for (let ox = -3; ox <= 3; ox += 1) for (let oy = -3; oy <= 3; oy += 1) if (ox * ox + oy * oy <= 9) put(x + ox, y + oy, color); }));
-  const scanlines = Buffer.alloc((width * 4 + 1) * height);
-  for (let y = 0; y < height; y += 1) { const target = y * (width * 4 + 1); scanlines[target] = 0; pixels.copy(scanlines, target + 1, y * width * 4, (y + 1) * width * 4); }
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), pngChunk('IHDR', Buffer.from([0, 0, 4, 136, 0, 0, 1, 44, 8, 6, 0, 0, 0])), pngChunk('IDAT', zlib.deflateSync(scanlines)), pngChunk('IEND', Buffer.alloc(0))]);
-};
 
 const periodKey = (value, unit) => {
   const date = value instanceof Date ? value : new Date(value);
@@ -91,7 +87,10 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
   const eventsResultRows = await financeRepository.getEventMetrics(eventId, organizationId);
   const categoriesResultRows = await financeRepository.getCategoryMetrics(eventId, organizationId);
 
-  const summary = summaryResultRows || {};
+  const summary = collapseCurrencyRows(summaryResultRows || [], ['total_income', 'pending_collection', 'average_per_registration'], [
+    'tickets_sold', 'tickets_paid', 'provider_tickets_sold', 'manual_tickets_sold', 'bank_transfer_tickets_sold',
+    'complimentary_tickets', 'tickets_pending', 'tickets_refunded', 'check_ins',
+  ]);
   const addonsByMonth = new Map();
   const addonsByDay = new Map();
   const schemaByEvent = new Map();
@@ -112,17 +111,35 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
     if (amount <= 0) continue;
     const month = periodKey(row.occurred_at, 'month');
     const day = periodKey(row.occurred_at, 'day');
-    if (month) addonsByMonth.set(month, toNumber(addonsByMonth.get(month)) + amount);
-    if (day) addonsByDay.set(day, toNumber(addonsByDay.get(day)) + amount);
+    const currency = String(row.currency || 'ARS').toUpperCase();
+    if (month) {
+      const bucket = addonsByMonth.get(month) || new Map();
+      bucket.set(currency, toNumber(bucket.get(currency)) + amount);
+      addonsByMonth.set(month, bucket);
+    }
+    if (day) {
+      const bucket = addonsByDay.get(day) || new Map();
+      bucket.set(currency, toNumber(bucket.get(currency)) + amount);
+      addonsByDay.set(day, bucket);
+    }
   }
-  const events = eventsResultRows.map((row) => ({
+  const events = [...groupRows(eventsResultRows, 'event_id').values()].map((rows) => ({
+    ...rows[0],
+    ...collapseCurrencyRows(rows, ['income', 'pending_collection', 'average_per_registration'], [
+      'tickets_sold', 'tickets_paid', 'provider_tickets_sold', 'manual_tickets_sold', 'bank_transfer_tickets_sold',
+      'complimentary_tickets', 'tickets_pending', 'tickets_refunded', 'check_ins',
+    ]),
+  })).map((row) => ({
     eventId: row.event_id,
     eventName: row.event_name,
     eventSlug: row.event_slug,
     eventStatus: row.event_status,
     eventDate: row.event_date,
-    income: toNumber(row.income),
-    pendingCollection: toNumber(row.pending_collection),
+    currency: row.currency,
+    mixedCurrencies: row.mixedCurrencies,
+    totalsByCurrency: row.totalsByCurrency.map((bucket) => ({ currency: bucket.currency, income: bucket.income, pendingCollection: bucket.pending_collection, averagePerRegistration: bucket.average_per_registration })),
+    income: row.income == null ? null : toNumber(row.income),
+    pendingCollection: row.pending_collection == null ? null : toNumber(row.pending_collection),
     ticketsSold: Number.parseInt(row.tickets_sold, 10) || 0,
     ticketsPaid: Number.parseInt(row.tickets_paid, 10) || 0,
     providerTicketsSold: Number.parseInt(row.provider_tickets_sold, 10) || 0,
@@ -132,45 +149,64 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
       ticketsPending: Number.parseInt(row.tickets_pending, 10) || 0,
     ticketsRefunded: Number.parseInt(row.tickets_refunded, 10) || 0,
     checkIns: Number.parseInt(row.check_ins, 10) || 0,
-    averagePerRegistration: toNumber(row.average_per_registration),
+    averagePerRegistration: row.average_per_registration == null ? null : toNumber(row.average_per_registration),
   }));
 
-  const monthly = monthlyResultRows.map((row) => ({
+  const monthly = [...groupRows(monthlyResultRows, 'month_start').values()].map((rows) => {
+    const row = rows[0];
+    const addonBuckets = addonsByMonth.get(periodKey(row.month_start, 'month')) || new Map();
+    const withAddons = rows.map((item) => ({ ...item, addons_income: addonBuckets.get(String(item.currency || 'ARS').toUpperCase()) || 0 }));
+    const aggregate = collapseCurrencyRows(withAddons, ['income', 'pending_collection', 'net_movement', 'refunded_amount', 'opening_balance', 'addons_income'], ['ledger_entry_count']);
+    return ({
     month: row.month_start,
     label: normalizeMonthLabel(row.month_start),
-    income: toNumber(row.income),
-    pendingCollection: toNumber(row.pending_collection),
-    netMovement: toNumber(row.net_movement),
-    refundedAmount: toNumber(row.refunded_amount),
-    addonsIncome: toNumber(addonsByMonth.get(periodKey(row.month_start, 'month'))),
-    ledgerEntryCount: Number.parseInt(row.ledger_entry_count, 10) || 0,
-    openingBalance: toNumber(row.opening_balance),
-    ticketsSold: Number.parseInt(row.tickets_sold, 10) || 0,
-    providerTicketsSold: Number.parseInt(row.provider_tickets_sold, 10) || 0,
-    manualTicketsSold: Number.parseInt(row.manual_tickets_sold, 10) || 0,
-    complimentaryTickets: Number.parseInt(row.complimentary_tickets, 10) || 0,
-    ticketsPending: Number.parseInt(row.tickets_pending, 10) || 0,
-  }));
+    ...aggregate,
+    income: aggregate.income,
+    pendingCollection: aggregate.pending_collection,
+    totalsByCurrency: aggregate.totalsByCurrency.map((bucket) => ({ currency: bucket.currency, income: bucket.income, pendingCollection: bucket.pending_collection, netMovement: bucket.net_movement, refundedAmount: bucket.refunded_amount, openingBalance: bucket.opening_balance, addonsIncome: bucket.addons_income })),
+    netMovement: aggregate.net_movement == null ? null : toNumber(aggregate.net_movement),
+    refundedAmount: aggregate.refunded_amount == null ? null : toNumber(aggregate.refunded_amount),
+    addonsIncome: aggregate.addons_income == null ? null : toNumber(aggregate.addons_income),
+    openingBalance: aggregate.opening_balance == null ? null : toNumber(aggregate.opening_balance),
+    ticketsSold: rows.reduce((sum, item) => sum + (Number.parseInt(item.tickets_sold, 10) || 0), 0),
+    providerTicketsSold: rows.reduce((sum, item) => sum + (Number.parseInt(item.provider_tickets_sold, 10) || 0), 0),
+    manualTicketsSold: rows.reduce((sum, item) => sum + (Number.parseInt(item.manual_tickets_sold, 10) || 0), 0),
+    complimentaryTickets: rows.reduce((sum, item) => sum + (Number.parseInt(item.complimentary_tickets, 10) || 0), 0),
+    ticketsPending: rows.reduce((sum, item) => sum + (Number.parseInt(item.tickets_pending, 10) || 0), 0),
+  });
+  });
 
-  const daily = dailyResultRows.map((row) => ({
+  const daily = [...groupRows(dailyResultRows, 'day_start').values()].map((rows) => {
+    const row = rows[0];
+    const addonBuckets = addonsByDay.get(periodKey(row.day_start, 'day')) || new Map();
+    const withAddons = rows.map((item) => ({ ...item, addons_income: addonBuckets.get(String(item.currency || 'ARS').toUpperCase()) || 0 }));
+    const aggregate = collapseCurrencyRows(withAddons, ['income', 'net_movement', 'refunded_amount', 'opening_balance', 'addons_income'], ['ledger_entry_count']);
+    return ({
     day: row.day_start,
-    income: toNumber(row.income),
-    netMovement: toNumber(row.net_movement),
-    refundedAmount: toNumber(row.refunded_amount),
-    addonsIncome: toNumber(addonsByDay.get(periodKey(row.day_start, 'day'))),
-    ledgerEntryCount: Number.parseInt(row.ledger_entry_count, 10) || 0,
-    openingBalance: toNumber(row.opening_balance),
-  }));
+    ...aggregate,
+    totalsByCurrency: aggregate.totalsByCurrency.map((bucket) => ({ currency: bucket.currency, income: bucket.income, netMovement: bucket.net_movement, refundedAmount: bucket.refunded_amount, openingBalance: bucket.opening_balance, addonsIncome: bucket.addons_income })),
+    netMovement: aggregate.net_movement,
+    refundedAmount: aggregate.refunded_amount,
+    addonsIncome: aggregate.addons_income,
+    openingBalance: aggregate.opening_balance,
+  });
+  });
 
-  const ticketCategories = categoriesResultRows.map((row) => ({
+  const ticketCategories = [...groupRows(categoriesResultRows, 'ticket_category').values()].map((rows) => ({
+    ...rows[0],
+    ...collapseCurrencyRows(rows, ['income', 'average_price'], ['tickets_sold', 'tickets_paid', 'provider_tickets_sold', 'manual_tickets_sold', 'complimentary_tickets', 'tickets_pending']),
+  })).map((row) => ({
     ticketCategory: row.ticket_category,
-    income: toNumber(row.income),
+    currency: row.currency,
+    mixedCurrencies: row.mixedCurrencies,
+    totalsByCurrency: row.totalsByCurrency.map((bucket) => ({ currency: bucket.currency, income: bucket.income, averagePrice: bucket.average_price })),
+    income: row.income == null ? null : toNumber(row.income),
     ticketsSold: Number.parseInt(row.tickets_sold, 10) || 0,
     providerTicketsSold: Number.parseInt(row.provider_tickets_sold, 10) || 0,
     manualTicketsSold: Number.parseInt(row.manual_tickets_sold, 10) || 0,
     complimentaryTickets: Number.parseInt(row.complimentary_tickets, 10) || 0,
     ticketsPending: Number.parseInt(row.tickets_pending, 10) || 0,
-    averagePrice: toNumber(row.average_price),
+    averagePrice: row.average_price == null ? null : toNumber(row.average_price),
   }));
 
   const topEvent = events[0] || null;
@@ -179,19 +215,22 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
   const projectedResultRows = await financeRepository.getProjectedMetrics(eventId, organizationId);
 
   const projectedMap = {};
-  let totalProjectedRevenue = 0;
+  const projectedByCurrency = new Map();
   
   // Add-ons data
-  let addonsIncome = 0;
-  let addonsProjected = 0;
+  const addonsIncomeByCurrency = new Map();
+  const addonsProjectedByCurrency = new Map();
   let addonDetails = [];
 
   for (const row of projectedResultRows) {
+    const currency = String(row.currency || 'ARS').toUpperCase();
     // 1. Base Projection
     const basePrice = toNumber(row.price);
     const projected = toNumber(row.capacity) * basePrice;
-    projectedMap[row.event_id] = projected;
-    totalProjectedRevenue += projected;
+    const eventProjection = projectedMap[row.event_id] || [];
+    eventProjection.push({ currency, amount: projected });
+    projectedMap[row.event_id] = eventProjection;
+    projectedByCurrency.set(currency, toNumber(projectedByCurrency.get(currency)) + projected);
     
     // 2. Add-ons metrics
     try {
@@ -207,12 +246,13 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
               const limitToUse = option.limit != null ? option.limit : (count > 0 ? count : 0);
               const projectedAddon = limitToUse * option.price;
               
-              addonsIncome += income;
-              addonsProjected += projectedAddon;
+              addonsIncomeByCurrency.set(currency, toNumber(addonsIncomeByCurrency.get(currency)) + income);
+              addonsProjectedByCurrency.set(currency, toNumber(addonsProjectedByCurrency.get(currency)) + projectedAddon);
               
               if (limitToUse > 0 || count > 0) {
                 addonDetails.push({
-                   eventId: row.event_id,
+                  eventId: row.event_id,
+                  currency,
                    name: `${field.label}: ${option.label}`,
                    price: option.price,
                    limit: option.limit != null ? option.limit : null,
@@ -229,12 +269,13 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
            const limitToUse = field.limit != null ? field.limit : (count > 0 ? count : 0);
            const projectedAddon = limitToUse * field.price;
            
-           addonsIncome += income;
-           addonsProjected += projectedAddon;
+           addonsIncomeByCurrency.set(currency, toNumber(addonsIncomeByCurrency.get(currency)) + income);
+           addonsProjectedByCurrency.set(currency, toNumber(addonsProjectedByCurrency.get(currency)) + projectedAddon);
            
            if (limitToUse > 0 || count > 0) {
              addonDetails.push({
                 eventId: row.event_id,
+                currency,
                 name: field.label,
                 price: field.price,
                 limit: field.limit != null ? field.limit : null,
@@ -252,15 +293,37 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
 
   // Enrich events with projected revenue
   for (const evt of events) {
-    evt.projectedRevenue = projectedMap[evt.eventId] || 0;
+    const buckets = projectedMap[evt.eventId] || [];
+    const uniqueCurrencies = [...new Set(buckets.map((bucket) => bucket.currency))];
+    evt.projectedTotalsByCurrency = buckets;
+    evt.projectedMixedCurrencies = uniqueCurrencies.length > 1;
+    evt.projectedRevenue = uniqueCurrencies.length > 1 ? null : (buckets[0]?.amount || 0);
   }
+
+  const projectedTotalsByCurrency = [...projectedByCurrency].sort(([a], [b]) => a.localeCompare(b)).map(([currency, amount]) => ({ currency, amount }));
+  const addonIncomeTotalsByCurrency = [...addonsIncomeByCurrency].sort(([a], [b]) => a.localeCompare(b)).map(([currency, amount]) => ({ currency, amount }));
+  const addonProjectedTotalsByCurrency = [...addonsProjectedByCurrency].sort(([a], [b]) => a.localeCompare(b)).map(([currency, amount]) => ({ currency, amount }));
+  const incomeCurrencies = new Set(addonIncomeTotalsByCurrency.map((row) => row.currency));
+  const projectedAddonCurrencies = new Set(addonProjectedTotalsByCurrency.map((row) => row.currency));
+  const summaryCurrencyCount = new Set(summary.totalsByCurrency.map((row) => row.currency)).size;
+  const totalProjectedRevenue = projectedTotalsByCurrency.length > 1 ? null : (projectedTotalsByCurrency[0]?.amount || 0);
+  const addonsIncome = incomeCurrencies.size > 1 ? null : (addonIncomeTotalsByCurrency[0]?.amount || 0);
+  const addonsProjected = projectedAddonCurrencies.size > 1 ? null : (addonProjectedTotalsByCurrency[0]?.amount || 0);
 
   return {
     scope: eventId ? 'event' : (organizationId ? 'organization' : 'superadmin'),
     eventId,
     summary: {
-      totalIncome: toNumber(summary.total_income),
-      pendingCollection: toNumber(summary.pending_collection),
+      totalIncome: summary.total_income == null ? null : toNumber(summary.total_income),
+      pendingCollection: summary.pending_collection == null ? null : toNumber(summary.pending_collection),
+      currency: summary.currency,
+      mixedCurrencies: summary.mixedCurrencies,
+      totalsByCurrency: summary.totalsByCurrency.map((bucket) => ({
+        currency: bucket.currency,
+        totalIncome: bucket.total_income,
+        pendingCollection: bucket.pending_collection,
+        averagePerRegistration: bucket.average_per_registration,
+      })),
     ticketsSold: Number.parseInt(summary.tickets_sold, 10) || 0,
       ticketsPaid: Number.parseInt(summary.tickets_paid, 10) || 0,
       providerTicketsSold: Number.parseInt(summary.provider_tickets_sold, 10) || 0,
@@ -270,15 +333,21 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
       ticketsPending: Number.parseInt(summary.tickets_pending, 10) || 0,
       ticketsRefunded: Number.parseInt(summary.tickets_refunded, 10) || 0,
       checkIns: Number.parseInt(summary.check_ins, 10) || 0,
-      averagePerRegistration: toNumber(summary.average_per_registration),
+      averagePerRegistration: summary.average_per_registration == null ? null : toNumber(summary.average_per_registration),
       attendanceRate: Number.parseInt(summary.tickets_paid, 10) > 0
         ? (Number.parseInt(summary.check_ins, 10) || 0) / Number.parseInt(summary.tickets_paid, 10)
         : null,
       projectedRevenue: totalProjectedRevenue,
+      projectedMixedCurrencies: projectedTotalsByCurrency.length > 1,
+      projectedTotalsByCurrency,
+      averagePerRegistrationMixedCurrencies: summaryCurrencyCount > 1,
     },
     addons: {
       income: addonsIncome,
       projected: addonsProjected,
+      mixedCurrencies: incomeCurrencies.size > 1 || projectedAddonCurrencies.size > 1,
+      incomeTotalsByCurrency: addonIncomeTotalsByCurrency,
+      projectedTotalsByCurrency: addonProjectedTotalsByCurrency,
       details: addonDetails
     },
     topEvent,
@@ -292,6 +361,7 @@ const getFinanceReport = async ({ eventId = null, organizationId = null } = {}) 
       provider: row.provider,
       source: row.source,
       amount: toNumber(row.amount),
+      currency: row.currency || 'ARS',
     })),
   };
 };
@@ -310,7 +380,7 @@ const getEventFinanceDashboard = async (req, res, next) => {
       [eventId]
     );
     const billingContext = await resolveEventBillingContext(eventId);
-    report.summary.currency = orgRes.rows[0]?.currency || 'ARS';
+    report.summary.defaultCurrency = orgRes.rows[0]?.currency || 'ARS';
     report.summary.feePercent = billingContext.feePercent;
     
     res.json({ success: true, data: report });
@@ -359,22 +429,10 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
     }
     const organizationWhere = organizationConditions.join(' AND ');
 
-    const [mrrResult, financeResult, countsResult, monthlyResult, planResult, alertsResult, organizationsResult, alertDetailsResult] = await Promise.all([
+    const [financeResult, countsResult, monthlyResult, planResult, alertsResult, organizationsResult, alertDetailsResult] = await Promise.all([
       db.query(`
         SELECT
-          COALESCE(SUM(p.price) FILTER (WHERE s.status = 'active'), 0) AS current_mrr,
-          COALESCE(SUM(p.price) FILTER (
-            WHERE s.created_at < $1
-              AND s.current_period_start <= $1
-              AND s.current_period_end >= $1
-          ), 0) AS previous_mrr
-        FROM organizations o
-        LEFT JOIN subscriptions s ON s.organization_id = o.id
-        LEFT JOIN plans p ON p.id = s.plan_id
-        WHERE ${organizationWhere}
-      `, params),
-      db.query(`
-        SELECT
+          COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency,
           COALESCE(SUM(${identifiKteRevenue('r')}) FILTER (
             WHERE ${paidRegistration('r')} AND COALESCE(r.paid_at, r.created_at) >= $1 AND COALESCE(r.paid_at, r.created_at) < $2
           ), 0) AS commissions_collected,
@@ -410,6 +468,8 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
         INNER JOIN organizations o ON o.id = e.organization_id
         LEFT JOIN plans p ON p.id = o.active_plan_id
         WHERE ${organizationWhere}
+        GROUP BY 1
+        ORDER BY 1
       `, params),
       db.query(`
         SELECT
@@ -436,6 +496,7 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
         ), monthly_data AS (
           SELECT
             date_trunc('month', COALESCE(r.paid_at, r.created_at)) AS month_start,
+            COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency,
             COALESCE(SUM(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS volume,
             COALESCE(SUM(${identifiKteRevenue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS commissions
           FROM registrations r
@@ -445,17 +506,17 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
           WHERE ${organizationWhere}
             AND COALESCE(r.paid_at, r.created_at) >= $1
             AND COALESCE(r.paid_at, r.created_at) < $2
-          GROUP BY 1
+          GROUP BY 1, 2
         )
-        SELECT m.month_start, COALESCE(d.volume, 0) AS volume, COALESCE(d.commissions, 0) AS commissions
+        SELECT m.month_start, d.currency, COALESCE(d.volume, 0) AS volume, COALESCE(d.commissions, 0) AS commissions
         FROM months m
         LEFT JOIN monthly_data d ON d.month_start = m.month_start
-        ORDER BY m.month_start
+        ORDER BY m.month_start, d.currency
       `, params),
       db.query(`
         SELECT p.name AS plan_name,
           COUNT(DISTINCT o.id) AS organizations,
-          COALESCE(SUM(p.price) FILTER (WHERE o.id IS NOT NULL), 0) AS mrr
+          NULL::numeric AS mrr
         FROM plans p
         LEFT JOIN organizations o ON o.active_plan_id = p.id
           AND ${organizationWhere}
@@ -481,6 +542,7 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
             COALESCE(p.name, 'Sin plan') AS plan_name,
             COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 0) AS fee_percent,
             COUNT(DISTINCT e.id) AS event_count,
+            COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency,
             COALESCE(SUM(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS total_volume,
             COALESCE(SUM(${identifiKteRevenue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS platform_revenue,
             GREATEST(
@@ -503,7 +565,7 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
           LEFT JOIN registrations r ON r.event_id = e.id
             AND COALESCE(r.paid_at, r.created_at) >= $1 AND COALESCE(r.paid_at, r.created_at) < $2
           WHERE ${organizationWhere}
-          GROUP BY o.id, o.name, o.status, o.updated_at, p.name, p.limits
+          GROUP BY o.id, o.name, o.status, o.updated_at, p.name, p.limits, 7
         )
         SELECT * FROM performance
         ${query.billingStatus ? `WHERE billing_status = $${params.length + 1}` : ''}
@@ -518,7 +580,8 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
             o.name AS org_name,
             COALESCE(p.name, 'Sin plan') AS plan_name,
             i.amount,
-            COALESCE(o.currency, 'USD') AS currency,
+            i.currency,
+            (i.currency IS NULL) AS currency_unavailable,
             COALESCE(i.billing_period_end, i.created_at + interval '30 days') AS effective_at,
             i.status
           FROM invoices i
@@ -537,7 +600,8 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
             o.name AS org_name,
             COALESCE(p.name, 'Sin plan') AS plan_name,
             COALESCE(p.price, 0) AS amount,
-            'USD'::text AS currency,
+            NULL::text AS currency,
+            TRUE AS currency_unavailable,
             s.current_period_end AS effective_at,
             s.status
           FROM subscriptions s
@@ -557,6 +621,7 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
             COALESCE(p.name, 'Sin plan') AS plan_name,
             pay.amount,
             pay.currency,
+            FALSE AS currency_unavailable,
             pay.created_at AS effective_at,
             pay.status
           FROM payments pay
@@ -575,6 +640,7 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
             COALESCE(p.name, 'Sin plan') AS plan_name,
             pay.amount,
             pay.currency,
+            FALSE AS currency_unavailable,
             pay.created_at AS effective_at,
             pay.status
           FROM payments pay
@@ -590,22 +656,59 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
       `, params),
     ]);
 
-    const mrr = mrrResult.rows[0] || {};
-    const finance = financeResult.rows[0] || {};
+    const financeRows = financeResult.rows || [];
     const counts = countsResult.rows[0] || {};
     const alerts = alertsResult.rows[0] || {};
-    const ticketsSold = parseInt(finance.tickets_sold, 10) || 0;
-    const ticketsPending = parseInt(finance.tickets_pending, 10) || 0;
-    const previousTicketsSold = parseInt(finance.previous_tickets_sold, 10) || 0;
-    const previousTicketsPending = parseInt(finance.previous_tickets_pending, 10) || 0;
+    const ticketsSold = financeRows.reduce((sum, row) => sum + (parseInt(row.tickets_sold, 10) || 0), 0);
+    const ticketsPending = financeRows.reduce((sum, row) => sum + (parseInt(row.tickets_pending, 10) || 0), 0);
+    const previousTicketsSold = financeRows.reduce((sum, row) => sum + (parseInt(row.previous_tickets_sold, 10) || 0), 0);
+    const previousTicketsPending = financeRows.reduce((sum, row) => sum + (parseInt(row.previous_tickets_pending, 10) || 0), 0);
+    const platformMoneyMetric = (currentField, previousField, source) => {
+      const currentByCurrency = financeRows.map((row) => ({ currency: String(row.currency || 'ARS').toUpperCase(), amount: toNumber(row[currentField]) }));
+      const previousByCurrency = financeRows.map((row) => ({ currency: String(row.currency || 'ARS').toUpperCase(), amount: toNumber(row[previousField]) }));
+      const mixedCurrencies = currentByCurrency.length > 1;
+      return {
+        current: mixedCurrencies ? null : (currentByCurrency[0]?.amount || 0),
+        previous: mixedCurrencies ? null : (previousByCurrency[0]?.amount || 0),
+        currency: currentByCurrency.length === 1 ? currentByCurrency[0].currency : null,
+        mixedCurrencies,
+        currentByCurrency,
+        previousByCurrency,
+        source,
+      };
+    };
+    const organizationGroups = new Map();
+    for (const row of organizationsResult.rows) {
+      const existing = organizationGroups.get(row.org_id) || [];
+      existing.push(row);
+      organizationGroups.set(row.org_id, existing);
+    }
+    const organizationRows = [...organizationGroups.values()].map((rows) => {
+      const first = rows[0];
+      const totalVolumeByCurrency = rows.map((row) => ({ currency: String(row.currency || 'ARS').toUpperCase(), amount: toNumber(row.total_volume) }));
+      const platformRevenueByCurrency = rows.map((row) => ({ currency: String(row.currency || 'ARS').toUpperCase(), amount: toNumber(row.platform_revenue) }));
+      const mixedCurrencies = totalVolumeByCurrency.length > 1;
+      return {
+        ...first,
+        currency: mixedCurrencies ? null : totalVolumeByCurrency[0]?.currency || null,
+        mixedCurrencies,
+        totalVolume: mixedCurrencies ? null : (totalVolumeByCurrency[0]?.amount || 0),
+        platformRevenue: mixedCurrencies ? null : (platformRevenueByCurrency[0]?.amount || 0),
+        totalVolumeByCurrency,
+        platformRevenueByCurrency,
+        event_count: Math.max(...rows.map((row) => parseInt(row.event_count, 10) || 0)),
+      };
+    });
 
     return {
         period: { months: periodMonths, start: periodStart, end: periodEnd, comparisonStart: previousStart },
         metrics: {
-          mrr: { current: toNumber(mrr.current_mrr), previous: toNumber(mrr.previous_mrr), currency: 'USD', source: 'Suscripciones activas · corte actual' },
-          commissionsCollected: { current: toNumber(finance.commissions_collected), previous: toNumber(finance.previous_commissions_collected), currency: 'ARS', source: 'Inscripciones cobradas' },
-          commissionsReceivable: { current: toNumber(finance.commissions_pending), previous: toNumber(finance.previous_commissions_pending), currency: 'ARS', source: 'Inscripciones pendientes' },
-          processedVolume: { current: toNumber(finance.total_volume_paid), previous: toNumber(finance.previous_volume_paid), currency: 'ARS', source: 'Pagos confirmados' },
+          // Plan prices have no persisted currency. Do not label the cross-plan
+          // sum with a guessed currency until billing currency is explicit.
+          mrr: { current: null, previous: null, currency: null, currencyUnavailable: true, source: 'Moneda del precio del plan no registrada' },
+          commissionsCollected: platformMoneyMetric('commissions_collected', 'previous_commissions_collected', 'Inscripciones cobradas'),
+          commissionsReceivable: platformMoneyMetric('commissions_pending', 'previous_commissions_pending', 'Inscripciones pendientes'),
+          processedVolume: platformMoneyMetric('total_volume_paid', 'previous_volume_paid', 'Pagos confirmados'),
         },
         platform: {
           activeOrganizations: parseInt(counts.active_organizations, 10) || 0,
@@ -634,12 +737,14 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
           orgName: row.org_name,
           planName: row.plan_name,
           amount: toNumber(row.amount),
-          currency: row.currency || 'USD',
+          currency: row.currency || 'UNKNOWN',
+          currencyUnavailable: Boolean(row.currency_unavailable),
           effectiveAt: row.effective_at,
           status: row.status,
         })),
-        monthly: monthlyResult.rows.map(row => ({
+        monthly: monthlyResult.rows.filter((row) => row.currency).map(row => ({
           month: row.month_start,
+          currency: String(row.currency).toUpperCase(),
           label: normalizeMonthLabel(row.month_start),
           commissions: toNumber(row.commissions),
           volume: toNumber(row.volume),
@@ -647,16 +752,21 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
         planDistribution: planResult.rows.map(row => ({
           planName: row.plan_name,
           organizations: parseInt(row.organizations, 10) || 0,
-          mrr: toNumber(row.mrr),
+          mrr: null,
+          currencyUnavailable: true,
         })),
-        organizations: organizationsResult.rows.map(row => ({
+        organizations: organizationRows.map(row => ({
           orgId: row.org_id,
           orgName: row.org_name,
           planName: row.plan_name,
           feePercent: toNumber(row.fee_percent),
           eventCount: parseInt(row.event_count, 10) || 0,
-          totalVolume: toNumber(row.total_volume),
-          platformRevenue: toNumber(row.platform_revenue),
+          currency: row.currency,
+          mixedCurrencies: row.mixedCurrencies,
+          totalVolume: row.totalVolume,
+          totalVolumeByCurrency: row.totalVolumeByCurrency,
+          platformRevenue: row.platformRevenue,
+          platformRevenueByCurrency: row.platformRevenueByCurrency,
           billingStatus: row.billing_status,
           organizationStatus: row.org_status,
           lastActivity: row.last_activity,
@@ -699,29 +809,40 @@ const buildPlatformReportWorkbook = (report) => {
   summary.mergeCells('E4:M4'); summary.getCell('E4').value = `Últimos ${report.period.months} meses · actualizado el ${xlsxDate(new Date())}`; styleCell(summary.getCell('E4'), { fill: XLSX_COLORS.background, font: { size: 12, color: { argb: XLSX_COLORS.muted } } });
   summary.mergeCells('E5:M5'); summary.getCell('E5').value = 'Preparado para: Superadministración'; styleCell(summary.getCell('E5'), { fill: XLSX_COLORS.background, font: { size: 12, bold: true, color: { argb: XLSX_COLORS.primary } } });
   const metricCards = [
-    ['B8:D11', 'MRR', report.metrics.mrr.current, 'USD', 'Suscripciones activas'],
-    ['E8:G11', 'Volumen procesado', report.metrics.processedVolume.current, 'ARS', 'Pagos confirmados'],
-    ['H8:J11', 'Comisiones cobradas', report.metrics.commissionsCollected.current, 'ARS', 'Ingresos de plataforma'],
+    ['B8:D11', 'MRR', report.metrics.mrr, null, 'Suscripciones activas'],
+    ['E8:G11', 'Volumen procesado', report.metrics.processedVolume, null, 'Pagos confirmados'],
+    ['H8:J11', 'Comisiones cobradas', report.metrics.commissionsCollected, null, 'Ingresos de plataforma'],
     ['K8:M11', 'Organizaciones activas', report.platform.activeOrganizations, null, 'Cuentas con actividad'],
   ];
-  metricCards.forEach(([range, label, value, currency, source]) => { const [start, end] = range.split(':'); const startCell = summary.getCell(start); summary.mergeCells(range); startCell.value = { richText: [{ text: `${label}\n`, font: { size: 11, color: { argb: XLSX_COLORS.muted }, bold: true } }, { text: currency ? new Intl.NumberFormat(currency === 'USD' ? 'en-US' : 'es-AR', { style: 'currency', currency, maximumFractionDigits: 0 }).format(value || 0) : String(value || 0), font: { size: 21, bold: true, color: { argb: XLSX_COLORS.primary } } }, { text: `\n${source}`, font: { size: 9, color: { argb: XLSX_COLORS.muted } } }] }; styleCell(startCell, { fill: XLSX_COLORS.surface, alignment: { wrapText: true, indent: 1 } }); const [, startRow] = start.match(/([A-Z]+)(\d+)/); const [, endRow] = end.match(/([A-Z]+)(\d+)/); for (let row = Number(startRow); row <= Number(endRow); row += 1) summary.getRow(row).height = 22; });
+  const metricDisplay = (label, metric, fallbackCurrency) => {
+    if (metric?.currencyUnavailable) return 'Moneda no registrada';
+    if (metric?.mixedCurrencies) return (metric.currentByCurrency || []).map((row) => `${new Intl.NumberFormat('es-AR', { style: 'currency', currency: row.currency, maximumFractionDigits: 0 }).format(row.amount)} ${row.currency}`).join(' · ') || '—';
+    const value = typeof metric === 'object' && metric !== null ? metric.current : metric;
+    const currency = typeof metric === 'object' && metric !== null ? metric.currency : fallbackCurrency;
+    return currency ? new Intl.NumberFormat('es-AR', { style: 'currency', currency, maximumFractionDigits: 0 }).format(value || 0) : String(value || 0);
+  };
+  metricCards.forEach(([range, label, value, currency, source]) => { const [start, end] = range.split(':'); const startCell = summary.getCell(start); summary.mergeCells(range); startCell.value = { richText: [{ text: `${label}\n`, font: { size: 11, color: { argb: XLSX_COLORS.muted }, bold: true } }, { text: metricDisplay(label, value, currency), font: { size: 21, bold: true, color: { argb: XLSX_COLORS.primary } } }, { text: `\n${source}${value?.mixedCurrencies ? ' · importes separados por moneda' : ''}`, font: { size: 9, color: { argb: XLSX_COLORS.muted } } }] }; styleCell(startCell, { fill: XLSX_COLORS.surface, alignment: { wrapText: true, indent: 1 } }); const [, startRow] = start.match(/([A-Z]+)(\d+)/); const [, endRow] = end.match(/([A-Z]+)(\d+)/); for (let row = Number(startRow); row <= Number(endRow); row += 1) summary.getRow(row).height = 22; });
   summary.mergeCells('B13:M13'); summary.getCell('B13').value = 'Ingresos y comisiones'; styleCell(summary.getCell('B13'), { fill: XLSX_COLORS.surface, font: { size: 16, bold: true } });
-  summary.mergeCells('B14:M14'); summary.getCell('B14').value = 'Volumen procesado (ARS)  ●  Comisiones cobradas (ARS)'; styleCell(summary.getCell('B14'), { fill: XLSX_COLORS.surface, font: { size: 10, color: { argb: XLSX_COLORS.muted } } });
-  const trendId = workbook.addImage({ buffer: platformTrendPng(report.monthly || []), extension: 'png' }); summary.addImage(trendId, { tl: { col: 1.05, row: 14.15 }, ext: { width: 1130, height: 292 } });
+  summary.mergeCells('B14:M14'); summary.getCell('B14').value = 'Los importes se presentan por moneda en la pestaña Mensual; no se convierten ni se suman entre monedas.'; styleCell(summary.getCell('B14'), { fill: XLSX_COLORS.surface, font: { size: 10, color: { argb: XLSX_COLORS.muted } } });
   summary.mergeCells('B29:M29'); summary.getCell('B29').value = 'El detalle completo y los datos fuente se incluyen en las pestañas Organizaciones, Mensual y Atención.'; styleCell(summary.getCell('B29'), { fill: XLSX_COLORS.background, font: { italic: true, color: { argb: XLSX_COLORS.muted } } });
   summary.mergeCells('B32:M32'); summary.getCell('B32').value = 'IdentifiKte · Datos que conectan oportunidades'; styleCell(summary.getCell('B32'), { fill: XLSX_COLORS.background, font: { size: 10, bold: true, color: { argb: XLSX_COLORS.primary } }, alignment: { horizontal: 'right' } });
 
   const organizations = workbook.addWorksheet('Organizaciones'); styleWorkbookSheet(organizations);
-  organizations.columns = [{ width: 28 }, { width: 17 }, { width: 12 }, { width: 20 }, { width: 18 }, { width: 18 }, { width: 16 }, { width: 21 }];
-  organizations.mergeCells('A1:H2'); organizations.getCell('A1').value = 'Rendimiento por organización'; styleCell(organizations.getCell('A1'), { fill: XLSX_COLORS.background, font: { size: 20, bold: true, color: { argb: XLSX_COLORS.primary } } });
+  organizations.columns = [{ width: 28 }, { width: 17 }, { width: 12 }, { width: 12 }, { width: 20 }, { width: 18 }, { width: 18 }, { width: 16 }, { width: 21 }];
+  organizations.mergeCells('A1:I2'); organizations.getCell('A1').value = 'Rendimiento por organización'; styleCell(organizations.getCell('A1'), { fill: XLSX_COLORS.background, font: { size: 20, bold: true, color: { argb: XLSX_COLORS.primary } } });
   organizations.getCell('A3').value = `Período: últimos ${report.period.months} meses`; styleCell(organizations.getCell('A3'), { fill: XLSX_COLORS.background, font: { color: { argb: XLSX_COLORS.muted } } });
-  const orgHeaders = ['Organización', 'Plan', 'Eventos', 'Volumen procesado (ARS)', 'Comisión (ARS)', 'Estado de cobro', 'Estado', 'Última actividad']; const orgHeader = organizations.addRow(orgHeaders); orgHeader.height = 26; orgHeader.eachCell((cell) => styleCell(cell, { fill: 'FF173447', font: { bold: true }, alignment: { horizontal: 'center', wrapText: true } }));
-  (report.organizations || []).forEach((organization, index) => { const row = organizations.addRow([organization.orgName, organization.planName, organization.eventCount, organization.totalVolume, organization.platformRevenue, billingLabel(organization.billingStatus), organization.organizationStatus === 'active' ? 'Activa' : organization.organizationStatus, xlsxDate(organization.lastActivity)]); row.height = 22; row.eachCell((cell) => styleCell(cell, { fill: index % 2 ? 'FF0B1A23' : XLSX_COLORS.surface })); row.getCell(3).alignment = { vertical: 'middle', horizontal: 'center' }; row.getCell(4).numFmt = xlsxCurrency('ARS'); row.getCell(5).numFmt = xlsxCurrency('ARS'); const billing = row.getCell(6); billing.font = { name: 'Aptos', bold: true, color: { argb: organization.billingStatus === 'current' ? XLSX_COLORS.primary : organization.billingStatus === 'pending' ? XLSX_COLORS.warning : XLSX_COLORS.danger } }; });
-  if (organizations.rowCount > orgHeader.number) organizations.autoFilter = { from: `A${orgHeader.number}`, to: `H${organizations.rowCount}` };
+  const orgHeaders = ['Organización', 'Plan', 'Eventos', 'Moneda', 'Volumen procesado', 'Comisión', 'Estado de cobro', 'Estado', 'Última actividad']; const orgHeader = organizations.addRow(orgHeaders); orgHeader.height = 26; orgHeader.eachCell((cell) => styleCell(cell, { fill: 'FF173447', font: { bold: true }, alignment: { horizontal: 'center', wrapText: true } }));
+  (report.organizations || []).flatMap((organization) => {
+    const currencies = new Set([...(organization.totalVolumeByCurrency || []).map((row) => row.currency), ...(organization.platformRevenueByCurrency || []).map((row) => row.currency)]);
+    return [...currencies].map((currency) => ({ organization, currency,
+      volume: organization.totalVolumeByCurrency?.find((row) => row.currency === currency)?.amount ?? 0,
+      commission: organization.platformRevenueByCurrency?.find((row) => row.currency === currency)?.amount ?? 0 }));
+  }).forEach(({ organization, currency, volume, commission }, index) => { const row = organizations.addRow([organization.orgName, organization.planName, organization.eventCount, currency, volume, commission, billingLabel(organization.billingStatus), organization.organizationStatus === 'active' ? 'Activa' : organization.organizationStatus, xlsxDate(organization.lastActivity)]); row.height = 22; row.eachCell((cell) => styleCell(cell, { fill: index % 2 ? 'FF0B1A23' : XLSX_COLORS.surface })); row.getCell(3).alignment = { vertical: 'middle', horizontal: 'center' }; row.getCell(5).numFmt = xlsxCurrency(currency); row.getCell(6).numFmt = xlsxCurrency(currency); const billing = row.getCell(7); billing.font = { name: 'Aptos', bold: true, color: { argb: organization.billingStatus === 'current' ? XLSX_COLORS.primary : organization.billingStatus === 'pending' ? XLSX_COLORS.warning : XLSX_COLORS.danger } }; });
+  if (organizations.rowCount > orgHeader.number) organizations.autoFilter = { from: `A${orgHeader.number}`, to: `I${organizations.rowCount}` };
 
-  const monthly = workbook.addWorksheet('Mensual'); styleWorkbookSheet(monthly); monthly.columns = [{ width: 20 }, { width: 24 }, { width: 24 }]; monthly.mergeCells('A1:C2'); monthly.getCell('A1').value = 'Evolución mensual'; styleCell(monthly.getCell('A1'), { fill: XLSX_COLORS.background, font: { size: 20, bold: true, color: { argb: XLSX_COLORS.primary } } }); monthly.addRow(['Mes', 'Volumen procesado (ARS)', 'Comisiones cobradas (ARS)']); monthly.getRow(3).eachCell((cell) => styleCell(cell, { fill: 'FF173447', font: { bold: true }, alignment: { horizontal: 'center' } })); (report.monthly || []).forEach((item, index) => { const row = monthly.addRow([xlsxMonth(item.month), item.volume, item.commissions]); row.eachCell((cell) => styleCell(cell, { fill: index % 2 ? 'FF0B1A23' : XLSX_COLORS.surface })); row.getCell(2).numFmt = xlsxCurrency('ARS'); row.getCell(3).numFmt = xlsxCurrency('ARS'); }); if (monthly.rowCount > 3) monthly.autoFilter = { from: 'A3', to: `C${monthly.rowCount}` };
+  const monthly = workbook.addWorksheet('Mensual'); styleWorkbookSheet(monthly); monthly.columns = [{ width: 20 }, { width: 14 }, { width: 24 }, { width: 24 }]; monthly.mergeCells('A1:D2'); monthly.getCell('A1').value = 'Evolución mensual'; styleCell(monthly.getCell('A1'), { fill: XLSX_COLORS.background, font: { size: 20, bold: true, color: { argb: XLSX_COLORS.primary } } }); monthly.addRow(['Mes', 'Moneda', 'Volumen procesado', 'Comisiones cobradas']); monthly.getRow(3).eachCell((cell) => styleCell(cell, { fill: 'FF173447', font: { bold: true }, alignment: { horizontal: 'center' } })); (report.monthly || []).flatMap((item) => (item.currency ? [item] : item.totalsByCurrency || [])).forEach((item, index) => { const month = item.month || report.monthly?.find((candidate) => candidate.currency === item.currency)?.month; const row = monthly.addRow([xlsxMonth(month), item.currency, item.volume ?? item.amount ?? 0, item.commissions ?? 0]); row.eachCell((cell) => styleCell(cell, { fill: index % 2 ? 'FF0B1A23' : XLSX_COLORS.surface })); row.getCell(3).numFmt = xlsxCurrency(item.currency || 'ARS'); row.getCell(4).numFmt = xlsxCurrency(item.currency || 'ARS'); }); if (monthly.rowCount > 3) monthly.autoFilter = { from: 'A3', to: `D${monthly.rowCount}` };
 
-  const attention = workbook.addWorksheet('Atención'); styleWorkbookSheet(attention); attention.columns = [{ width: 18 }, { width: 28 }, { width: 18 }, { width: 19 }, { width: 18 }, { width: 18 }]; attention.mergeCells('A1:F2'); attention.getCell('A1').value = 'Atención financiera'; styleCell(attention.getCell('A1'), { fill: XLSX_COLORS.background, font: { size: 20, bold: true, color: { argb: XLSX_COLORS.warning } } }); attention.addRow(['Tipo', 'Organización', 'Plan', 'Monto', 'Estado', 'Fecha']); attention.getRow(3).eachCell((cell) => styleCell(cell, { fill: 'FF173447', font: { bold: true }, alignment: { horizontal: 'center' } })); (report.alertDetails || []).forEach((item, index) => { const row = attention.addRow([item.type, item.orgName, item.planName, item.amount, item.status, xlsxDate(item.effectiveAt)]); row.eachCell((cell) => styleCell(cell, { fill: index % 2 ? 'FF0B1A23' : XLSX_COLORS.surface })); row.getCell(4).numFmt = xlsxCurrency(item.currency || 'ARS'); }); if (attention.rowCount > 3) attention.autoFilter = { from: 'A3', to: `F${attention.rowCount}` };
+  const attention = workbook.addWorksheet('Atención'); styleWorkbookSheet(attention); attention.columns = [{ width: 18 }, { width: 28 }, { width: 18 }, { width: 19 }, { width: 18 }, { width: 18 }, { width: 18 }]; attention.mergeCells('A1:G2'); attention.getCell('A1').value = 'Atención financiera'; styleCell(attention.getCell('A1'), { fill: XLSX_COLORS.background, font: { size: 20, bold: true, color: { argb: XLSX_COLORS.warning } } }); attention.addRow(['Tipo', 'Organización', 'Plan', 'Monto', 'Moneda', 'Estado', 'Fecha']); attention.getRow(3).eachCell((cell) => styleCell(cell, { fill: 'FF173447', font: { bold: true }, alignment: { horizontal: 'center' } })); (report.alertDetails || []).forEach((item, index) => { const row = attention.addRow([item.type, item.orgName, item.planName, item.amount, item.currency || (item.currencyUnavailable ? 'UNKNOWN' : ''), item.status, xlsxDate(item.effectiveAt)]); row.eachCell((cell) => styleCell(cell, { fill: index % 2 ? 'FF0B1A23' : XLSX_COLORS.surface })); if (item.currency && !item.currencyUnavailable) row.getCell(4).numFmt = xlsxCurrency(item.currency); }); if (attention.rowCount > 3) attention.autoFilter = { from: 'A3', to: `G${attention.rowCount}` };
   return workbook;
 };
 
@@ -750,7 +871,7 @@ const getOwnerFinanceDashboard = async (req, res, next) => {
        WHERE o.id = $1`,
       [req.user.organizationId]
     );
-    report.summary.currency = orgRes.rows[0]?.currency || 'ARS';
+    report.summary.defaultCurrency = orgRes.rows[0]?.currency || 'ARS';
     report.summary.feePercent = orgRes.rows[0]?.fee_percent || 8;
     res.json({ success: true, data: report });
   } catch (err) {
@@ -805,7 +926,7 @@ const exportOwnerFinanceDashboard = async (req, res, next) => {
       [req.user.organizationId]
     );
     const organization = organizationResult.rows[0] || {};
-    report.summary.currency = organization.currency || 'ARS';
+    report.summary.defaultCurrency = organization.currency || 'ARS';
     report.summary.feePercent = toNumber(organization.fee_percent || 8);
 
     return await sendFinanceExport(res, {
@@ -816,7 +937,7 @@ const exportOwnerFinanceDashboard = async (req, res, next) => {
       eventLimit: limit,
       branding: {
         organizationName: organization.name || 'Tu organización',
-        currency: report.summary.currency,
+        currency: report.summary.defaultCurrency,
         logoPath: PLATFORM_LOGO_PATH,
         feePercent: report.summary.feePercent,
       },

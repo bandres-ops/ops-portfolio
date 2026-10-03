@@ -10,15 +10,19 @@ const getSuperAdminDashboard = async (req, res, next) => {
     const [users, events, revenue, emails, orgs] = await Promise.all([
       db.query('SELECT COUNT(*) as total FROM users'),
       db.query('SELECT COUNT(*) as total FROM events'),
-      db.query(`SELECT COALESCE(SUM(${grossTicketValue()}), 0) as total FROM registrations r WHERE ${paidRegistration()}`),
+      db.query(`SELECT COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency, SUM(${grossTicketValue()}) AS total FROM registrations r WHERE ${paidRegistration()} GROUP BY 1 ORDER BY 1`),
       db.query('SELECT COUNT(*) as total FROM email_logs'),
       db.query("SELECT COUNT(*) as total FROM organizations WHERE deleted_at IS NULL AND name != 'Default Organization'"),
     ]);
 
+    const revenueByCurrency = revenue.rows.map((row) => ({ currency: row.currency, amount: parseFloat(row.total || 0) }));
     const stats = {
       users: parseInt(users.rows[0].total, 10),
       events: parseInt(events.rows[0].total, 10),
-      revenue: parseFloat(revenue.rows[0].total),
+      revenue: revenueByCurrency.length > 1 ? null : (revenueByCurrency[0]?.amount || 0),
+      revenueCurrency: revenueByCurrency.length === 1 ? revenueByCurrency[0].currency : null,
+      mixedCurrencies: revenueByCurrency.length > 1,
+      revenueByCurrency,
       emailsSent: parseInt(emails.rows[0].total, 10),
       organizations: parseInt(orgs.rows[0].total, 10),
     };
@@ -55,7 +59,7 @@ const getOrganizationDashboard = async (req, res, next) => {
         WHERE organization_id = $1
       `, [organizationId]),
       db.query('SELECT COUNT(*) as total FROM events WHERE organization_id = $1', [organizationId]),
-      db.query(`SELECT COALESCE(SUM(${grossTicketValue()}), 0) as total FROM registrations r WHERE ${paidRegistration()} AND event_id IN (SELECT id FROM events WHERE organization_id = $1)`, [organizationId]),
+      db.query(`SELECT COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency, SUM(${grossTicketValue()}) AS total FROM registrations r WHERE ${paidRegistration()} AND event_id IN (SELECT id FROM events WHERE organization_id = $1) GROUP BY 1 ORDER BY 1`, [organizationId]),
       db.query('SELECT COUNT(*) as total FROM email_logs WHERE organization_id = $1', [organizationId]),
     ]);
 
@@ -64,10 +68,14 @@ const getOrganizationDashboard = async (req, res, next) => {
     // Storage Estimation: 2MB per event on average (banners, logos)
     const estimatedStorageMb = eventsCount * 2;
 
+    const revenueByCurrency = revenue.rows.map((row) => ({ currency: row.currency, amount: parseFloat(row.total || 0) }));
     const stats = {
       users: parseInt(users.rows[0].total, 10),
       events: eventsCount,
-      revenue: parseFloat(revenue.rows[0].total),
+      revenue: revenueByCurrency.length > 1 ? null : (revenueByCurrency[0]?.amount || 0),
+      revenueCurrency: revenueByCurrency.length === 1 ? revenueByCurrency[0].currency : null,
+      mixedCurrencies: revenueByCurrency.length > 1,
+      revenueByCurrency,
       emailsSent: parseInt(emails.rows[0].total, 10),
       storageUsedMb: estimatedStorageMb,
     };

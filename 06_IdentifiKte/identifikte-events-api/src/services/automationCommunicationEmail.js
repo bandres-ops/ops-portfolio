@@ -15,7 +15,10 @@ const formatDate = (value) => {
   return Number.isNaN(date.getTime()) ? null : date.toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' });
 };
 
-const formatMoney = (value) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(Number(value || 0));
+const formatMoney = (value, currency = 'ARS') => new Intl.NumberFormat('es-AR', { style: 'currency', currency, maximumFractionDigits: 0 }).format(Number(value || 0));
+const formatMoneyBuckets = (value, currency, buckets, field) => buckets?.length > 1
+  ? buckets.map((bucket) => `${formatMoney(bucket[field], bucket.currency)} ${bucket.currency}`).join(' · ')
+  : formatMoney(value, currency || buckets?.[0]?.currency || 'ARS');
 const publicBaseUrl = () => String(FRONTEND_URL || '').replace(/\/$/, '');
 const locationText = (location) => {
   if (!location) return null;
@@ -25,7 +28,7 @@ const locationText = (location) => {
 
 const buildPending = ({ registration, event }) => {
   const eventName = String(event.name || 'tu evento');
-  const amount = formatMoney(registration.buyer_total ?? registration.ticket_price ?? 0);
+  const amount = formatMoney(registration.buyer_total ?? registration.ticket_price ?? 0, registration.currency || 'ARS');
   const eventDate = formatDate(event.start_date);
   const lines = [
     `Hola, ${registration.full_name || 'participante'}.`,
@@ -53,8 +56,8 @@ const buildSummary = ({ event, summary }) => {
   const rows = [
     ['Entradas emitidas', summary.entriesIssued], ['Pagadas', summary.paidEntries], ['Manuales', summary.manualEntries],
     ['Cortesías', summary.complimentaryEntries], ['Presentes', summary.checkIns], ['No asistieron', Math.max(summary.entriesIssued - summary.checkIns, 0)],
-    ['Asistencia', attendanceRate], ['Recaudación confirmada', formatMoney(summary.revenue)], ['Pendiente', formatMoney(summary.pending)],
-    ['Reembolsos', summary.refunds], ['Ticket promedio', formatMoney(summary.averageTicket)],
+    ['Asistencia', attendanceRate], ['Recaudación confirmada', formatMoneyBuckets(summary.revenue, summary.currency, summary.totalsByCurrency, 'revenue')], ['Pendiente', formatMoney(summary.pending)],
+    ['Reembolsos', summary.refunds], ['Ticket promedio', formatMoneyBuckets(summary.averageTicket, summary.currency, summary.totalsByCurrency, 'averageTicket')],
   ];
   return { subject: `Resumen de evento: ${event.name}`, text: [`Tu evento finalizó: ${event.name}`, '', ...rows.map(([label, value]) => `${label}: ${value}`), '', `Ver reporte completo: ${reportUrl}`].join('\n'), html: `<h2>Tu evento finalizó</h2><p><strong>${escapeHtml(event.name)}</strong></p><table>${rows.map(([label, value]) => `<tr><td>${escapeHtml(label)}</td><td><strong>${escapeHtml(value)}</strong></td></tr>`).join('')}</table><p><a href="${escapeHtml(reportUrl)}">Ver reporte completo</a></p>` };
 };
@@ -62,7 +65,7 @@ const buildSummary = ({ event, summary }) => {
 const buildRefundOrChargeback = ({ registration, event, transitionType, amount }) => {
   const chargeback = transitionType === 'CHARGEBACK';
   const eventName = String(event.name || 'tu evento');
-  const formattedAmount = formatMoney(amount ?? registration.buyer_total ?? registration.ticket_price ?? 0);
+  const formattedAmount = formatMoney(amount ?? registration.buyer_total ?? registration.ticket_price ?? 0, registration.currency || 'ARS');
   const title = chargeback ? 'Tu pago fue revertido' : 'Tu entrada fue reembolsada';
   const body = chargeback
     ? 'El pago asociado a tu entrada fue marcado como revertido/chargeback. Por este motivo, la entrada dejó de ser válida.'

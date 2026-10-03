@@ -188,6 +188,33 @@ describe('financial audit ledger', () => {
     expect(client.query).toHaveBeenCalledTimes(1);
   });
 
+  it('does not cross-sum ledger reconciliation amounts when rows carry different currencies', async () => {
+    const client = { query: vi.fn().mockResolvedValue({ rows: [{
+      internal_amount: null,
+      internal_platform_fee: null,
+      internal_currency: null,
+      internal_mixed_currencies: true,
+      internal_amounts_by_currency: [{ currency: 'ARS', amount: 100 }, { currency: 'USD', amount: 20 }],
+      entry_count: 2,
+    }] }) };
+
+    const result = await reconcileLedgerAgainstProvider({
+      client,
+      organizationId: 'org-1',
+      providerPaymentId: 'payment-1',
+      providerAmount: 120,
+      providerCurrency: 'ARS',
+    });
+
+    expect(result.matched).toBe(false);
+    expect(result.mismatches).toEqual(['currency']);
+    expect(result.identifikte).toMatchObject({ amount: null, currency: null, mixedCurrencies: true });
+    expect(result.identifikte.amountsByCurrency).toEqual([
+      { currency: 'ARS', amount: 100 },
+      { currency: 'USD', amount: 20 },
+    ]);
+  });
+
   it('records an explicit reconciliation adjustment as a new append-only entry', async () => {
     const client = { query: vi.fn().mockResolvedValue({ rows: [{ id: 'adjustment-1' }] }) };
     await recordReconciliationAdjustment({

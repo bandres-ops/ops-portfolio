@@ -47,6 +47,7 @@ class FinanceRepository extends BaseRepository {
     const result = await this.query(
       `
         SELECT
+          COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency,
           COALESCE(SUM(${reportableRegistrationValue('r', 'e')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS total_income,
           COALESCE(SUM(${buyerTotal('r')}) FILTER (WHERE r.payment_status = 'pending'), 0) AS pending_collection,
           COUNT(*) FILTER (WHERE ${soldTicket('r')}) AS tickets_sold,
@@ -61,12 +62,15 @@ class FinanceRepository extends BaseRepository {
           COALESCE(AVG(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')} AND r.ticket_price IS NOT NULL), 0) AS average_per_registration
         FROM registrations r
         INNER JOIN events e ON e.id = r.event_id
+        INNER JOIN organizations o ON o.id = e.organization_id
         ${summaryScope.clause}
+        GROUP BY 1
+        ORDER BY 1
       `,
       summaryScope.params,
       client
     );
-    return result.rows[0] || {};
+    return result.rows;
   }
 
   async getMonthlyMetrics(eventId, organizationId, client = null) {
@@ -86,6 +90,7 @@ class FinanceRepository extends BaseRepository {
         monthly_data AS (
           SELECT
             date_trunc('month', COALESCE(r.paid_at, r.created_at)) AS month_start,
+            COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency,
             COALESCE(SUM(${reportableRegistrationValue('r', 'e')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS income,
             COALESCE(SUM(${buyerTotal('r')}) FILTER (WHERE r.payment_status = 'pending'), 0) AS pending_collection,
             COUNT(*) FILTER (WHERE ${soldTicket('r')}) AS tickets_sold,
@@ -95,16 +100,19 @@ class FinanceRepository extends BaseRepository {
             COUNT(*) FILTER (WHERE r.payment_status = 'pending' AND ${buyerTotal('r')} > 0) AS tickets_pending
           FROM registrations r
           INNER JOIN events e ON e.id = r.event_id
+          INNER JOIN organizations o ON o.id = e.organization_id
           ${monthlyWhere}
-          GROUP BY 1
+          GROUP BY 1, 2
         ),
         legacy_paid_movements AS (
           SELECT
             date_trunc('month', COALESCE(r.paid_at, r.created_at)) AS month_start,
+            COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency,
             COALESCE(SUM(${reportableRegistrationValue('r', 'e')}), 0) AS net_movement,
             COUNT(*) AS entry_count
           FROM registrations r
           INNER JOIN events e ON e.id = r.event_id
+          INNER JOIN organizations o ON o.id = e.organization_id
           WHERE ${eventId ? 'e.id = $1' : organizationId ? 'e.organization_id = $1' : 'TRUE'}
             AND r.payment_status IN ('paid', 'manual_approved', 'refunded', 'chargeback', 'cancelled', 'canceled')
             AND NOT EXISTS (
@@ -113,11 +121,12 @@ class FinanceRepository extends BaseRepository {
               WHERE existing_ledger.registration_id = r.id
                 AND existing_ledger.entry_type IN ('payment_approved', 'manual_payment_approval')
             )
-          GROUP BY 1
+          GROUP BY 1, 2
         ),
         ledger_movements AS (
           SELECT
             date_trunc('month', l.occurred_at) AS month_start,
+            l.currency,
             COALESCE(SUM(COALESCE(l.base_amount, l.amount, 0)) FILTER (
               WHERE l.entry_type IN ('payment_approved', 'manual_payment_approval', 'refund', 'chargeback', 'cancellation')
             ), 0) AS net_movement,
@@ -130,19 +139,21 @@ class FinanceRepository extends BaseRepository {
           FROM financial_ledger_entries l
           INNER JOIN events e ON e.id = l.event_id
           ${ledgerMonthlyWhere}
-          GROUP BY 1
+          GROUP BY 1, 2
         ),
         ledger_opening AS (
-          SELECT COALESCE(SUM(COALESCE(l.base_amount, l.amount, 0)) FILTER (
+          SELECT l.currency, COALESCE(SUM(COALESCE(l.base_amount, l.amount, 0)) FILTER (
             WHERE l.entry_type IN ('payment_approved', 'manual_payment_approval', 'refund', 'chargeback', 'cancellation')
               AND l.occurred_at < (SELECT MIN(month_start) FROM months)
           ), 0) AS opening_balance
           FROM financial_ledger_entries l
           INNER JOIN events e ON e.id = l.event_id
           ${ledgerMonthlyWhere}
+          GROUP BY l.currency
         )
         SELECT
           m.month_start,
+          k.currency,
           COALESCE(d.income, 0) AS income,
           COALESCE(d.pending_collection, 0) AS pending_collection,
           COALESCE(d.tickets_sold, 0) AS tickets_sold,
@@ -154,13 +165,15 @@ class FinanceRepository extends BaseRepository {
             SELECT SUM(legacy_opening.net_movement)
             FROM legacy_paid_movements legacy_opening
             WHERE legacy_opening.month_start < (SELECT MIN(month_start) FROM months)
+              AND legacy_opening.currency = k.currency
           ), 0) AS opening_balance
         FROM months m
-        LEFT JOIN monthly_data d ON d.month_start = m.month_start
-        LEFT JOIN ledger_movements l ON l.month_start = m.month_start
-        LEFT JOIN legacy_paid_movements legacy ON legacy.month_start = m.month_start
-        CROSS JOIN ledger_opening o
-        ORDER BY m.month_start
+        CROSS JOIN (SELECT currency FROM monthly_data UNION SELECT currency FROM ledger_movements UNION SELECT currency FROM legacy_paid_movements UNION SELECT currency FROM ledger_opening) k
+        LEFT JOIN monthly_data d ON d.month_start = m.month_start AND d.currency = k.currency
+        LEFT JOIN ledger_movements l ON l.month_start = m.month_start AND l.currency = k.currency
+        LEFT JOIN legacy_paid_movements legacy ON legacy.month_start = m.month_start AND legacy.currency = k.currency
+        LEFT JOIN ledger_opening o ON o.currency = k.currency
+        ORDER BY m.month_start, k.currency
       `,
       scopeParams,
       client
@@ -185,19 +198,23 @@ class FinanceRepository extends BaseRepository {
         daily_data AS (
           SELECT
             date_trunc('day', COALESCE(r.paid_at, r.created_at)) AS day_start,
+            COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency,
             COALESCE(SUM(${reportableRegistrationValue('r', 'e')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS income
           FROM registrations r
           INNER JOIN events e ON e.id = r.event_id
+          INNER JOIN organizations o ON o.id = e.organization_id
           ${dailyWhere}
-          GROUP BY 1
+          GROUP BY 1, 2
         ),
         legacy_paid_movements AS (
           SELECT
             date_trunc('day', COALESCE(r.paid_at, r.created_at)) AS day_start,
+            COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency,
             COALESCE(SUM(${reportableRegistrationValue('r', 'e')}), 0) AS net_movement,
             COUNT(*) AS entry_count
           FROM registrations r
           INNER JOIN events e ON e.id = r.event_id
+          INNER JOIN organizations o ON o.id = e.organization_id
           WHERE ${eventId ? 'e.id = $1' : organizationId ? 'e.organization_id = $1' : 'TRUE'}
             AND r.payment_status IN ('paid', 'manual_approved', 'refunded', 'chargeback', 'cancelled', 'canceled')
             AND NOT EXISTS (
@@ -206,11 +223,12 @@ class FinanceRepository extends BaseRepository {
               WHERE existing_ledger.registration_id = r.id
                 AND existing_ledger.entry_type IN ('payment_approved', 'manual_payment_approval')
             )
-          GROUP BY 1
+          GROUP BY 1, 2
         ),
         ledger_movements AS (
           SELECT
             date_trunc('day', l.occurred_at) AS day_start,
+            l.currency,
             COALESCE(SUM(COALESCE(l.base_amount, l.amount, 0)) FILTER (
               WHERE l.entry_type IN ('payment_approved', 'manual_payment_approval', 'refund', 'chargeback', 'cancellation')
             ), 0) AS net_movement,
@@ -223,19 +241,21 @@ class FinanceRepository extends BaseRepository {
           FROM financial_ledger_entries l
           INNER JOIN events e ON e.id = l.event_id
           ${ledgerWhere}
-          GROUP BY 1
+          GROUP BY 1, 2
         ),
         ledger_opening AS (
-          SELECT COALESCE(SUM(COALESCE(l.base_amount, l.amount, 0)) FILTER (
+          SELECT l.currency, COALESCE(SUM(COALESCE(l.base_amount, l.amount, 0)) FILTER (
             WHERE l.entry_type IN ('payment_approved', 'manual_payment_approval', 'refund', 'chargeback', 'cancellation')
               AND l.occurred_at < (SELECT MIN(day_start) FROM days)
           ), 0) AS opening_balance
           FROM financial_ledger_entries l
           INNER JOIN events e ON e.id = l.event_id
           ${ledgerWhere}
+          GROUP BY l.currency
         )
         SELECT
           d.day_start,
+          k.currency,
           COALESCE(dd.income, 0) AS income,
           COALESCE(l.net_movement, 0) + COALESCE(legacy.net_movement, 0) AS net_movement,
           COALESCE(l.refunded_amount, 0) AS refunded_amount,
@@ -244,13 +264,15 @@ class FinanceRepository extends BaseRepository {
             SELECT SUM(legacy_opening.net_movement)
             FROM legacy_paid_movements legacy_opening
             WHERE legacy_opening.day_start < (SELECT MIN(day_start) FROM days)
+              AND legacy_opening.currency = k.currency
           ), 0) AS opening_balance
         FROM days d
-        LEFT JOIN daily_data dd ON dd.day_start = d.day_start
-        LEFT JOIN ledger_movements l ON l.day_start = d.day_start
-        LEFT JOIN legacy_paid_movements legacy ON legacy.day_start = d.day_start
-        CROSS JOIN ledger_opening o
-        ORDER BY d.day_start
+        CROSS JOIN (SELECT currency FROM daily_data UNION SELECT currency FROM ledger_movements UNION SELECT currency FROM legacy_paid_movements UNION SELECT currency FROM ledger_opening) k
+        LEFT JOIN daily_data dd ON dd.day_start = d.day_start AND dd.currency = k.currency
+        LEFT JOIN ledger_movements l ON l.day_start = d.day_start AND l.currency = k.currency
+        LEFT JOIN legacy_paid_movements legacy ON legacy.day_start = d.day_start AND legacy.currency = k.currency
+        LEFT JOIN ledger_opening o ON o.currency = k.currency
+        ORDER BY d.day_start, k.currency
       `,
       scopeParams,
       client
@@ -270,6 +292,7 @@ class FinanceRepository extends BaseRepository {
           e.id AS event_id,
           e.registration_form_schema,
           r.additional_data,
+          COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency,
           CASE
             WHEN COALESCE(r.additional_data->>'total_amount', '') ~ '^-?[0-9]+(\\.[0-9]+)?$'
               THEN (r.additional_data->>'total_amount')::numeric
@@ -278,6 +301,7 @@ class FinanceRepository extends BaseRepository {
           COALESCE(r.paid_at, r.created_at) AS occurred_at
         FROM registrations r
         INNER JOIN events e ON e.id = r.event_id
+        INNER JOIN organizations o ON o.id = e.organization_id
         ${whereClause}
           AND COALESCE(r.additional_data, '{}'::jsonb) <> '{}'::jsonb
       `,
@@ -297,7 +321,8 @@ class FinanceRepository extends BaseRepository {
                   WHEN r.id IS NOT NULL THEN ${registrationSource('r', 'e')}
                   ELSE COALESCE(NULLIF(l.provider, ''), 'unknown')
                 END AS source,
-                COALESCE(l.base_amount, l.amount, 0) AS amount
+                COALESCE(l.base_amount, l.amount, 0) AS amount,
+                l.currency
          FROM financial_ledger_entries l
          INNER JOIN events e ON e.id = l.event_id
          LEFT JOIN registrations r ON r.id = l.registration_id
@@ -308,9 +333,11 @@ class FinanceRepository extends BaseRepository {
                 'manual_payment_approval' AS entry_type,
                 COALESCE(NULLIF(r.payment_provider, ''), 'manual') AS provider,
                 ${registrationSource('r', 'e')} AS source,
-                ${reportableRegistrationValue('r', 'e')} AS amount
+                ${reportableRegistrationValue('r', 'e')} AS amount,
+                COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency
          FROM registrations r
          INNER JOIN events e ON e.id = r.event_id
+         INNER JOIN organizations o ON o.id = e.organization_id
          ${registrationScope} ${paidRegistration('r')}
            AND ${buyerTotal('r')} > 0
            AND NOT EXISTS (
@@ -320,7 +347,7 @@ class FinanceRepository extends BaseRepository {
                AND existing_ledger.entry_type IN ('payment_approved', 'manual_payment_approval')
            )
        )
-       SELECT occurred_at, entry_type, provider, source, amount
+       SELECT occurred_at, entry_type, provider, source, amount, currency
        FROM (
          SELECT * FROM ledger_movements
          UNION ALL
@@ -344,6 +371,7 @@ class FinanceRepository extends BaseRepository {
           e.slug AS event_slug,
           e.status AS event_status,
           e.start_date AS event_date,
+          COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency,
           COALESCE(SUM(${reportableRegistrationValue('r', 'e')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS income,
           COALESCE(SUM(${buyerTotal('r')}) FILTER (WHERE r.payment_status = 'pending'), 0) AS pending_collection,
           COUNT(*) FILTER (WHERE ${soldTicket('r')}) AS tickets_sold,
@@ -358,9 +386,10 @@ class FinanceRepository extends BaseRepository {
           COALESCE(AVG(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')} AND r.ticket_price IS NOT NULL), 0) AS average_per_registration
         FROM events e
         LEFT JOIN registrations r ON r.event_id = e.id
+        INNER JOIN organizations o ON o.id = e.organization_id
         ${scope.clause}
-        GROUP BY e.id, e.name, e.slug, e.status, e.start_date
-        ORDER BY income DESC, e.name ASC
+        GROUP BY e.id, e.name, e.slug, e.status, e.start_date, 6
+        ORDER BY e.name ASC, 6
       `,
       scope.params,
       client
@@ -369,11 +398,12 @@ class FinanceRepository extends BaseRepository {
   }
 
   async getCategoryMetrics(eventId, organizationId, client = null) {
-    const scope = this.buildScopeClause(eventId, organizationId, 'r');
+    const scope = this.buildScopeClause(eventId, organizationId, 'e');
     const result = await this.query(
       `
         SELECT
           COALESCE(NULLIF(BTRIM(r.ticket_type), ''), 'Sin categoria') AS ticket_category,
+          COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency,
           COALESCE(SUM(${reportableRegistrationValue('r', 'e')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS income,
           COUNT(*) FILTER (WHERE ${soldTicket('r')}) AS tickets_sold,
           COUNT(*) FILTER (WHERE ${paidRegistration('r')}) AS tickets_paid,
@@ -385,9 +415,10 @@ class FinanceRepository extends BaseRepository {
           COALESCE(AVG(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')} AND r.ticket_price IS NOT NULL), 0) AS average_price
         FROM registrations r
         INNER JOIN events e ON e.id = r.event_id
+        INNER JOIN organizations o ON o.id = e.organization_id
         ${scope.clause}
-        GROUP BY 1
-        ORDER BY income DESC, ticket_category ASC
+        GROUP BY 1, 2
+        ORDER BY ticket_category ASC, 2
       `,
       scope.params,
       client
@@ -403,8 +434,10 @@ class FinanceRepository extends BaseRepository {
           e.id AS event_id,
           e.registration_form_schema,
           COALESCE((e.settings->>'capacity')::int, 0) AS capacity,
-          COALESCE((e.settings->>'price')::numeric, 0) AS price
+          COALESCE((e.settings->>'price')::numeric, 0) AS price,
+          COALESCE(NULLIF(e.settings->>'currency', ''), o.currency, 'ARS') AS currency
         FROM events e
+        INNER JOIN organizations o ON o.id = e.organization_id
         ${scope.clause}
       `,
       scope.params,

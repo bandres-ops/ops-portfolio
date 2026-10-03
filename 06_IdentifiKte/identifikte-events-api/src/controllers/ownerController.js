@@ -45,18 +45,21 @@ const getFinance = async (req, res, next) => {
   try {
     const result = await db.query(`
       SELECT
+        COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency,
         COALESCE(SUM(${grossTicketValue()}), 0) AS total_income,
         COUNT(*) FILTER (WHERE ${paidRegistration()}) AS total_payments,
         COUNT(*) FILTER (WHERE ${paidRegistration()}) AS total_paid_registrations
       FROM registrations r
       WHERE ${paidRegistration()}
+      GROUP BY 1
+      ORDER BY 1
     `);
 
     // Recent payments
     const recentPayments = await db.query(`
       SELECT
         r.id, r.full_name, r.ticket_price, r.paid_at, r.payment_status,
-        e.name AS event_name
+        e.name AS event_name, r.currency
       FROM registrations r
       JOIN events e ON r.event_id = e.id
       WHERE r.payment_status = 'paid'
@@ -67,7 +70,14 @@ const getFinance = async (req, res, next) => {
     res.json({
       success: true,
       data: {
-        stats: result.rows[0],
+        stats: {
+          total_income: result.rows.length > 1 ? null : (Number(result.rows[0]?.total_income || 0)),
+          total_payments: result.rows.reduce((sum, row) => sum + Number(row.total_payments || 0), 0),
+          total_paid_registrations: result.rows.reduce((sum, row) => sum + Number(row.total_paid_registrations || 0), 0),
+          currency: result.rows.length === 1 ? result.rows[0].currency : null,
+          mixed_currencies: result.rows.length > 1,
+          totals_by_currency: result.rows.map((row) => ({ currency: row.currency, total_income: Number(row.total_income || 0) })),
+        },
         recentPayments: recentPayments.rows,
       },
     });

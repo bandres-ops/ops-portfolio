@@ -34,6 +34,7 @@ const loadOrganizationAnalyticsRows = async (organizationId, client, filters = {
         e.status AS event_status,
         e.start_date,
         e.end_date,
+        COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency,
         COUNT(r.id) FILTER (WHERE ${paidRegistration('r')}) AS entries_issued,
         COUNT(r.id) FILTER (WHERE ${soldTicket('r')}) AS paid_entries,
         COUNT(r.id) FILTER (WHERE ${providerSale('r', 'e')}) AS provider_entries,
@@ -49,21 +50,24 @@ const loadOrganizationAnalyticsRows = async (organizationId, client, filters = {
        AND r.organization_id = e.organization_id
        AND r.organization_id = $1
        AND r.deleted_at IS NULL
+      INNER JOIN organizations o ON o.id = e.organization_id
       WHERE e.organization_id = $1
         AND e.deleted_at IS NULL
         ${eventFilters.sql}
-      GROUP BY e.id, e.name, e.status, e.start_date, e.end_date
-      ORDER BY revenue DESC, e.name ASC
+      GROUP BY e.id, e.name, e.status, e.start_date, e.end_date, 6
+      ORDER BY e.name ASC, 6
     `, [organizationId, ...eventFilters.params]);
 
   const trendResult = await client.query(`
       SELECT
         date_trunc('month', r.checked_in_at) AS month,
+        COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency,
         COUNT(r.id) FILTER (WHERE ${paidRegistration('r')}) AS paid_entries,
         COUNT(r.id) FILTER (WHERE ${paidRegistration('r')} AND r.checked_in = TRUE) AS check_ins,
         COALESCE(SUM(${grossTicketValue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS revenue
       FROM registrations_base r
       INNER JOIN events_base e ON e.id = r.event_id
+      INNER JOIN organizations o ON o.id = e.organization_id
       WHERE e.organization_id = $1
         AND e.deleted_at IS NULL
         AND r.organization_id = e.organization_id
@@ -72,50 +76,66 @@ const loadOrganizationAnalyticsRows = async (organizationId, client, filters = {
         AND r.checked_in = TRUE
         AND r.checked_in_at IS NOT NULL
         ${trendFilters.sql}
-      GROUP BY 1
-      ORDER BY 1 ASC
+      GROUP BY 1, 2
+      ORDER BY 1 ASC, 2
     `, [organizationId, ...trendFilters.params]);
 
   const sourceResult = await client.query(`
       SELECT
         ${registrationSource('r', 'e')} AS source,
+        COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency,
         COUNT(r.id) FILTER (WHERE ${paidRegistration('r')}) AS entries,
         COALESCE(SUM(${grossTicketValue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS revenue
       FROM registrations_base r
       INNER JOIN events_base e ON e.id = r.event_id
+      INNER JOIN organizations o ON o.id = e.organization_id
       WHERE e.organization_id = $1
         AND e.deleted_at IS NULL
         AND r.organization_id = e.organization_id
         AND r.deleted_at IS NULL
         ${sourceFilters.sql}
-      GROUP BY 1
-      ORDER BY entries DESC, source ASC
+      GROUP BY 1, 2
+      ORDER BY source ASC, 2
     `, [organizationId, ...sourceFilters.params]);
 
   return { eventResult, trendResult, sourceResult };
 };
 
 const buildOrganizationAnalytics = (organizationId, { eventResult, trendResult, sourceResult }) => {
-
-  const events = eventResult.rows.map((row) => {
-    const entriesIssued = toInteger(row.entries_issued);
-    const checkIns = toInteger(row.check_ins);
-    return {
-      eventId: row.event_id,
-      eventName: row.event_name,
-      eventStatus: row.event_status,
-      eventStartDate: row.start_date,
-      eventEndDate: row.end_date,
-      entriesIssued,
-      paidEntries: toInteger(row.paid_entries),
-      providerEntries: toInteger(row.provider_entries),
-      manualEntries: toInteger(row.manual_entries),
-      complimentaryEntries: toInteger(row.complimentary_entries),
-      pendingPayment: toInteger(row.pending_payment),
-      checkIns,
-      attendanceRate: entriesIssued > 0 ? checkIns / entriesIssued : null,
+  const eventGroups = new Map();
+  for (const row of eventResult.rows) {
+    if (!eventGroups.has(row.event_id)) eventGroups.set(row.event_id, []);
+    eventGroups.get(row.event_id).push(row);
+  }
+  const events = [...eventGroups.values()].map((rows) => {
+    const first = rows[0];
+    const totalsByCurrency = rows.map((row) => ({
+      currency: String(row.currency || 'ARS').toUpperCase(),
       revenue: toNumber(row.revenue),
       averageTicket: toNumber(row.average_ticket),
+    }));
+    const entriesIssued = rows.reduce((sum, row) => sum + toInteger(row.entries_issued), 0);
+    const checkIns = rows.reduce((sum, row) => sum + toInteger(row.check_ins), 0);
+    const paidEntries = rows.reduce((sum, row) => sum + toInteger(row.paid_entries), 0);
+    return {
+      eventId: first.event_id,
+      eventName: first.event_name,
+      eventStatus: first.event_status,
+      eventStartDate: first.start_date,
+      eventEndDate: first.end_date,
+      entriesIssued,
+      paidEntries,
+      providerEntries: rows.reduce((sum, row) => sum + toInteger(row.provider_entries), 0),
+      manualEntries: rows.reduce((sum, row) => sum + toInteger(row.manual_entries), 0),
+      complimentaryEntries: rows.reduce((sum, row) => sum + toInteger(row.complimentary_entries), 0),
+      pendingPayment: rows.reduce((sum, row) => sum + toInteger(row.pending_payment), 0),
+      checkIns,
+      attendanceRate: entriesIssued > 0 ? checkIns / entriesIssued : null,
+      currency: totalsByCurrency.length === 1 ? totalsByCurrency[0].currency : null,
+      mixedCurrencies: totalsByCurrency.length > 1,
+      revenue: totalsByCurrency.length === 1 ? totalsByCurrency[0].revenue : null,
+      averageTicket: totalsByCurrency.length === 1 ? totalsByCurrency[0].averageTicket : null,
+      totalsByCurrency,
     };
   });
 
@@ -125,32 +145,42 @@ const buildOrganizationAnalytics = (organizationId, { eventResult, trendResult, 
     paidEntries: result.paidEntries + event.paidEntries,
     pendingPayment: result.pendingPayment + event.pendingPayment,
     checkIns: result.checkIns + event.checkIns,
-    revenue: result.revenue + event.revenue,
   }), {
     eventCount: 0,
     entriesIssued: 0,
     paidEntries: 0,
     pendingPayment: 0,
     checkIns: 0,
-    revenue: 0,
   });
+  const summaryByCurrency = new Map();
+  for (const event of events) for (const bucket of event.totalsByCurrency) {
+    summaryByCurrency.set(bucket.currency, toNumber(summaryByCurrency.get(bucket.currency)) + bucket.revenue);
+  }
+  const totalsByCurrency = [...summaryByCurrency].sort(([a], [b]) => a.localeCompare(b)).map(([currency, revenue]) => ({ currency, revenue }));
+  const mixedCurrencies = totalsByCurrency.length > 1;
 
   return {
     organizationId,
     summary: {
       ...summary,
+      revenue: mixedCurrencies ? null : (totalsByCurrency[0]?.revenue || 0),
+      currency: totalsByCurrency.length === 1 ? totalsByCurrency[0].currency : null,
+      mixedCurrencies,
+      totalsByCurrency,
       attendanceRate: summary.entriesIssued > 0 ? summary.checkIns / summary.entriesIssued : null,
-      averageTicket: summary.paidEntries > 0 ? summary.revenue / summary.paidEntries : 0,
+      averageTicket: mixedCurrencies ? null : (summary.paidEntries > 0 ? summary.revenue / summary.paidEntries : 0),
     },
     events,
     trends: trendResult.rows.map((row) => ({
       month: row.month,
+      currency: String(row.currency || 'ARS').toUpperCase(),
       paidEntries: toInteger(row.paid_entries),
       checkIns: toInteger(row.check_ins),
       revenue: toNumber(row.revenue),
     })),
     sources: sourceResult.rows.map((row) => ({
       source: row.source || 'other',
+      currency: String(row.currency || 'ARS').toUpperCase(),
       entries: toInteger(row.entries),
       revenue: toNumber(row.revenue),
     })),

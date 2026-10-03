@@ -45,15 +45,20 @@ const buildSummary = async (client, eventId, organizationId) => {
       COUNT(r.id) FILTER (WHERE ${paidRegistration('r')} AND r.checked_in = TRUE) AS check_ins,
       COUNT(r.id) FILTER (WHERE r.payment_status = 'pending' AND ${buyerTotal('r')} > 0) AS pending,
       COUNT(r.id) FILTER (WHERE r.payment_status = 'refunded') AS refunds,
+      COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency,
       COALESCE(SUM(${grossTicketValue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS revenue,
       COALESCE(AVG(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')} AND r.ticket_price IS NOT NULL), 0) AS average_ticket
       FROM events_base e LEFT JOIN registrations_base r
         ON r.event_id = e.id AND r.organization_id = e.organization_id AND r.deleted_at IS NULL
-     WHERE e.id = $1 AND e.organization_id = $2 AND e.deleted_at IS NULL GROUP BY e.id`, [eventId, organizationId]);
-  const row = result.rows[0];
+     WHERE e.id = $1 AND e.organization_id = $2 AND e.deleted_at IS NULL
+     GROUP BY e.id, COALESCE(NULLIF(r.currency, ''), 'ARS')`, [eventId, organizationId]);
+  const rows = result.rows;
+  const row = rows[0];
   if (!row) return null;
-  const numeric = { entriesIssued: row.entries_issued, paidEntries: row.paid_entries, manualEntries: row.manual_entries, complimentaryEntries: row.complimentary_entries, checkIns: row.check_ins, pending: row.pending, refunds: row.refunds, revenue: row.revenue, averageTicket: row.average_ticket };
-  return { event: { id: row.id, name: row.name, start_date: row.start_date, end_date: row.end_date, status: row.status }, summary: Object.fromEntries(Object.entries(numeric).map(([key, value]) => [key, Number(value || 0)])) };
+  const totalsByCurrency = rows.map((item) => ({ currency: String(item.currency || 'ARS').toUpperCase(), revenue: Number(item.revenue || 0), averageTicket: Number(item.average_ticket || 0) }));
+  const mixedCurrencies = totalsByCurrency.length > 1;
+  const numeric = { entriesIssued: rows.reduce((sum, item) => sum + Number(item.entries_issued || 0), 0), paidEntries: rows.reduce((sum, item) => sum + Number(item.paid_entries || 0), 0), manualEntries: rows.reduce((sum, item) => sum + Number(item.manual_entries || 0), 0), complimentaryEntries: rows.reduce((sum, item) => sum + Number(item.complimentary_entries || 0), 0), checkIns: rows.reduce((sum, item) => sum + Number(item.check_ins || 0), 0), pending: rows.reduce((sum, item) => sum + Number(item.pending || 0), 0), refunds: rows.reduce((sum, item) => sum + Number(item.refunds || 0), 0), revenue: mixedCurrencies ? null : (totalsByCurrency[0]?.revenue || 0), averageTicket: mixedCurrencies ? null : (totalsByCurrency[0]?.averageTicket || 0), currency: mixedCurrencies ? null : (totalsByCurrency[0]?.currency || null), mixedCurrencies, totalsByCurrency };
+  return { event: { id: row.id, name: row.name, start_date: row.start_date, end_date: row.end_date, status: row.status }, summary: numeric };
 };
 
 const parseCapacityReference = (reference) => {

@@ -451,13 +451,18 @@ const getAllEvents = async (req, res, next) => {
          JOIN users u ON e.admin_id = u.id
          LEFT JOIN organizations o ON e.organization_id = o.id
          ${where}
-       ), registration_totals AS (
-         SELECT r.event_id,
-           COUNT(r.id)::int AS total_registrations,
-           COALESCE(SUM(${grossTicketValue()}) FILTER (WHERE ${paidRegistration()}), 0) AS confirmed_revenue
+       ), registration_counts AS (
+         SELECT r.event_id, COUNT(r.id)::int AS total_registrations
          FROM registrations r
          JOIN filtered_events fe ON fe.id = r.event_id
          GROUP BY r.event_id
+       ), revenue_by_currency AS (
+         SELECT COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency,
+           SUM(${grossTicketValue()}) FILTER (WHERE ${paidRegistration()}) AS revenue
+         FROM registrations r
+         JOIN filtered_events fe ON fe.id = r.event_id
+         WHERE ${paidRegistration()}
+         GROUP BY 1
        )
        SELECT
          COUNT(*) FILTER (WHERE fe.status = 'active')::int AS active_events,
@@ -466,10 +471,13 @@ const getAllEvents = async (req, res, next) => {
              AND fe.start_date < NOW() + INTERVAL '30 days'
              AND fe.status IN ('draft', 'active')
          )::int AS upcoming_30_days,
-         COALESCE(SUM(rt.total_registrations), 0)::bigint AS total_registrations,
-         COALESCE(SUM(rt.confirmed_revenue), 0) AS confirmed_revenue
+         COALESCE((SELECT SUM(rc.total_registrations) FROM registration_counts rc), 0)::bigint AS total_registrations,
+         CASE WHEN (SELECT COUNT(*) FROM revenue_by_currency) > 1 THEN NULL
+              ELSE COALESCE((SELECT MAX(revenue) FROM revenue_by_currency), 0) END AS confirmed_revenue,
+         (SELECT COALESCE(jsonb_agg(jsonb_build_object('currency', currency, 'amount', revenue) ORDER BY currency), '[]'::jsonb) FROM revenue_by_currency) AS confirmed_revenue_by_currency,
+         (SELECT COUNT(*) FROM revenue_by_currency) > 1 AS mixed_currencies
        FROM filtered_events fe
-       LEFT JOIN registration_totals rt ON rt.event_id = fe.id`,
+       LEFT JOIN registration_counts rt ON rt.event_id = fe.id`,
       params
     );
 
@@ -491,7 +499,9 @@ const getAllEvents = async (req, res, next) => {
         COALESCE(r.total_registrations, 0)::int AS total_registrations,
         COALESCE(r.total_paid, 0)::int AS total_paid,
         COALESCE(r.total_checkin, 0)::int AS total_checkin,
-        COALESCE(r.revenue, 0) AS revenue,
+        r.revenue AS revenue,
+        COALESCE(r.revenue_by_currency, '[]'::jsonb) AS revenue_by_currency,
+        COALESCE(r.mixed_currencies, FALSE) AS mixed_currencies,
         COALESCE(i.open_incidents, 0)::int AS open_incidents,
         activity.action AS last_activity_action,
         activity.timestamp AS last_activity_at
@@ -499,16 +509,23 @@ const getAllEvents = async (req, res, next) => {
        JOIN users u ON pe.admin_id = u.id
        LEFT JOIN organizations o ON pe.organization_id = o.id
        LEFT JOIN plans p ON o.active_plan_id = p.id
-       LEFT JOIN (
-         SELECT event_id,
-           COUNT(id) AS total_registrations,
-           COUNT(id) FILTER (WHERE ${paidRegistration()}) AS total_paid,
-           COUNT(id) FILTER (WHERE checked_in = true) AS total_checkin,
-           SUM(${grossTicketValue()}) FILTER (WHERE ${paidRegistration()}) AS revenue
-         FROM registrations r
-         WHERE event_id IN (SELECT id FROM paginated_events)
-         GROUP BY event_id
-       ) r ON r.event_id = pe.id
+       LEFT JOIN LATERAL (
+         SELECT
+           (SELECT COUNT(*) FROM registrations count_r WHERE count_r.event_id = pe.id) AS total_registrations,
+           (SELECT COUNT(*) FROM registrations paid_r WHERE paid_r.event_id = pe.id AND ${paidRegistration('paid_r')}) AS total_paid,
+           (SELECT COUNT(*) FROM registrations checkin_r WHERE checkin_r.event_id = pe.id AND checkin_r.checked_in = TRUE) AS total_checkin,
+           CASE WHEN COUNT(*) > 1 THEN NULL ELSE COALESCE(MAX(revenue), 0) END AS revenue,
+           COALESCE(jsonb_agg(jsonb_build_object('currency', currency, 'amount', revenue) ORDER BY currency), '[]'::jsonb) AS revenue_by_currency,
+           COUNT(*) > 1 AS mixed_currencies
+         FROM (
+           SELECT COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency,
+             SUM(${grossTicketValue('r')}) FILTER (WHERE ${paidRegistration('r')}) AS revenue
+           FROM registrations r
+           LEFT JOIN organizations o ON o.id = pe.organization_id
+           WHERE r.event_id = pe.id AND ${paidRegistration('r')}
+           GROUP BY 1
+         ) event_currency_revenue
+       ) r ON TRUE
        LEFT JOIN (
          SELECT event_id, COUNT(*) FILTER (WHERE status IN ('OPEN', 'IN_PROGRESS'))::int AS open_incidents
          FROM incidents
@@ -554,7 +571,10 @@ const getAllEvents = async (req, res, next) => {
             totalRegistrations: parseInt(e.total_registrations),
             totalPaid: parseInt(e.total_paid),
             totalCheckIn: parseInt(e.total_checkin),
-            revenue: parseFloat(e.revenue),
+            revenue: e.revenue == null ? null : parseFloat(e.revenue),
+            currency: Array.isArray(e.revenue_by_currency) && e.revenue_by_currency.length === 1 ? e.revenue_by_currency[0].currency : null,
+            mixedCurrencies: Boolean(e.mixed_currencies),
+            revenueByCurrency: e.revenue_by_currency || [],
             openIncidents: parseInt(e.open_incidents, 10),
           },
           activity: e.last_activity_at ? { action: e.last_activity_action, at: e.last_activity_at } : null,
@@ -564,7 +584,10 @@ const getAllEvents = async (req, res, next) => {
           activeEvents: Number(summaryResult.rows[0]?.active_events || 0),
           upcoming30Days: Number(summaryResult.rows[0]?.upcoming_30_days || 0),
           totalRegistrations: Number(summaryResult.rows[0]?.total_registrations || 0),
-          confirmedRevenue: Number(summaryResult.rows[0]?.confirmed_revenue || 0),
+          confirmedRevenue: summaryResult.rows[0]?.confirmed_revenue == null ? null : Number(summaryResult.rows[0].confirmed_revenue),
+          confirmedRevenueCurrency: summaryResult.rows[0]?.confirmed_revenue_by_currency?.length === 1 ? summaryResult.rows[0].confirmed_revenue_by_currency[0].currency : null,
+          confirmedRevenueMixedCurrencies: Boolean(summaryResult.rows[0]?.mixed_currencies),
+          confirmedRevenueByCurrency: summaryResult.rows[0]?.confirmed_revenue_by_currency || [],
         },
         pagination: {
           page,
@@ -1060,10 +1083,19 @@ const getStats = async (req, res, next) => {
     const params = isAdminOrOwner ? [req.user.organizationId] : [];
     const adminEventFilter = isAdminOrOwner ? `WHERE event_id IN (SELECT id FROM events WHERE organization_id = $1)` : '';
     const result = await db.query(`
+      WITH revenue_by_currency AS (
+        SELECT COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency,
+          SUM(${grossTicketValue('r')}) AS amount
+        FROM registrations r
+        WHERE ${paidRegistration('r')} ${isAdminOrOwner ? 'AND r.event_id IN (SELECT id FROM events WHERE organization_id = $1)' : ''}
+        GROUP BY 1
+      )
       SELECT
         (SELECT COUNT(*) FROM events ${adminFilter}) AS active_events,
         (SELECT COUNT(*) FROM registrations ${adminEventFilter}) AS total_registrations,
-        (SELECT COALESCE(SUM(${grossTicketValue()}), 0) FROM registrations r WHERE ${paidRegistration()} ${isAdminOrOwner ? 'AND event_id IN (SELECT id FROM events WHERE organization_id = $1)' : ''}) AS monthly_revenue,
+        CASE WHEN (SELECT COUNT(*) FROM revenue_by_currency) > 1 THEN NULL ELSE COALESCE((SELECT MAX(amount) FROM revenue_by_currency), 0) END AS monthly_revenue,
+        (SELECT COALESCE(jsonb_agg(jsonb_build_object('currency', currency, 'amount', amount) ORDER BY currency), '[]'::jsonb) FROM revenue_by_currency) AS revenue_by_currency,
+        (SELECT COUNT(*) FROM revenue_by_currency) > 1 AS mixed_currencies,
         (SELECT COUNT(*) FROM registrations r WHERE ${paidRegistration()} ${isAdminOrOwner ? 'AND event_id IN (SELECT id FROM events WHERE organization_id = $1)' : ''}) * 100.0 /
           NULLIF((SELECT COUNT(*) FROM registrations r ${adminEventFilter}), 0) AS payment_rate
     `, params);

@@ -32,4 +32,19 @@ describe('post-event report renderer', () => {
   it('escapes user-controlled report text', () => {
     expect(escapeHtml('<img src=x onerror=alert(1)>')).toBe('&lt;img src=x onerror=alert(1)&gt;');
   });
+
+  it('keeps historical financial amounts in separate currency buckets', () => {
+    const mixedCurrencySnapshot = structuredClone(snapshot);
+    mixedCurrencySnapshot.report.finance.currencies = [
+      { currency: 'ARS', ticketSalesGrossMinor: 10000, refundsMinor: 0, ticketSalesNetMinor: 10000 },
+      { currency: 'USD', ticketSalesGrossMinor: 2000, refundsMinor: 0, ticketSalesNetMinor: 2000 },
+    ];
+
+    const html = renderReportHtml(mixedCurrencySnapshot);
+
+    expect(html.match(/<h3>(?:ARS|USD)<\/h3>/g)).toEqual(['<h3>ARS</h3>', '<h3>USD</h3>']);
+    expect(html).toContain(new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(100));
+    expect(html).toContain(new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'USD' }).format(20));
+    expect(html).not.toContain(new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(120));
+  });
 });

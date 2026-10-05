@@ -51,13 +51,13 @@ const ensureFinishedWorkflows = async ({ limit = 100 } = {}) => db.withGlobalTra
   { actor: { type: 'worker', name: 'post-event-report-worker' }, reason: 'ensure-finished-post-event-report-workflows' },
   async (client) => {
     const result = await client.query(`
-      SELECT e.id, e.organization_id, e.end_date, e.updated_at, e.created_at
+      SELECT e.id, e.organization_id, e.end_date AT TIME ZONE 'UTC' AS end_date, e.updated_at, e.created_at
         FROM events_base e
         JOIN system_feature_activation activation
           ON activation.feature_key = $1
-       WHERE e.status IN ('finished', 'completed')
+       WHERE (e.status IN ('finished', 'completed') OR (e.status = 'active' AND e.end_date <= (NOW() AT TIME ZONE 'UTC')))
          AND e.deleted_at IS NULL
-         AND COALESCE(e.end_date, e.updated_at, e.created_at) >= activation.activated_at
+         AND COALESCE(e.end_date AT TIME ZONE 'UTC', e.updated_at AT TIME ZONE 'UTC', e.created_at AT TIME ZONE 'UTC') >= activation.activated_at
          AND NOT EXISTS (
            SELECT 1 FROM post_event_report_workflows w
             WHERE w.organization_id = e.organization_id
@@ -176,6 +176,46 @@ const processWorkflow = async (workflow, { workerId = 'post-event-report-worker'
       return serializeWorkflow(await scheduleWait(workflow, 'WAITING_FOR_SETTLEMENT', 'WAIT_FOR_SETTLEMENT', 'SETTLEMENT_PERIOD_ACTIVE'));
     }
 
+    // The post-event report depends on the canonical operational snapshot.
+    // Previously this workflow only polled for that snapshot, while its only
+    // producer was an administrator POST. Reconcile it here after settlement
+    // so missed/manual finalization cannot leave the report waiting forever.
+    const operationalStatus = await operationalSummaryService.status({
+      organizationId: workflow.organization_id,
+      eventId: workflow.event_id,
+    });
+    if (operationalStatus.snapshot?.status !== 'FINALIZED') {
+      const finalizationEligibility = operationalStatus.eligibility;
+      const currentSnapshot = operationalStatus.snapshot;
+      const finalizationInProgress = operationalStatus.status === 'FINALIZING'
+        && currentSnapshot?.generatedAt
+        && Date.now() - new Date(currentSnapshot.generatedAt).getTime() < LEASE_MS;
+      if (finalizationEligibility?.status === 'READY_TO_FINALIZE' && !finalizationInProgress) {
+        await operationalSummaryService.finalize({
+          organizationId: workflow.organization_id,
+          eventId: workflow.event_id,
+          actorId: null,
+          reason: 'EVENT_FINISHED',
+        });
+      }
+
+      const refreshedStatus = await operationalSummaryService.status({
+        organizationId: workflow.organization_id,
+        eventId: workflow.event_id,
+      });
+      if (refreshedStatus.snapshot?.status !== 'FINALIZED') {
+        const deadline = workflowDeadline(workflow.event_finished_at);
+        if (Date.now() >= deadline) {
+          const error = new Error('El resumen operacional no alcanzó el estado final antes del límite de espera');
+          error.code = 'OPERATIONAL_SUMMARY_FINALIZATION_DEADLINE';
+          return serializeWorkflow(await db.withTenantTransaction(workflow.organization_id, (client) => updateWorkflow(client, workflow, {
+            status: 'FAILED', failed_at: new Date(), last_error_code: error.code, last_error_at: new Date(), lease_owner: null, lease_expires_at: null,
+          })));
+        }
+        return serializeWorkflow(await scheduleWait(workflow, 'WAITING_FOR_OPERATIONAL_SUMMARY', 'CHECK_READINESS', refreshedStatus.status || 'OPERATIONAL_SUMMARY_NOT_FINALIZED'));
+      }
+    }
+
     const deadline = workflowDeadline(workflow.event_finished_at);
     const contract = await contractService.getPostEventReportContract({ organizationId: workflow.organization_id, eventId: workflow.event_id });
     const readiness = contract?.readiness;
@@ -220,6 +260,25 @@ const processWorkflow = async (workflow, { workerId = 'post-event-report-worker'
   }
 };
 
+const retryFailedWorkflow = async (organizationId, eventId) => db.withTenantTransaction(organizationId, async (client) => {
+  const result = await client.query(`
+    UPDATE post_event_report_workflows
+       SET status = 'PENDING', current_step = 'WAIT_FOR_SETTLEMENT',
+           next_attempt_at = NOW(), attempt_count = 0, failed_at = NULL,
+           last_error_code = NULL, last_error_at = NULL,
+           lease_owner = NULL, lease_expires_at = NULL, updated_at = NOW()
+     WHERE organization_id = $1 AND event_id = $2 AND workflow_version = $3
+       AND status = 'FAILED'
+     RETURNING *
+  `, [organizationId, eventId, WORKFLOW_VERSION]);
+  if (result.rows[0]) return serializeWorkflow(result.rows[0]);
+  const current = await client.query(
+    'SELECT * FROM post_event_report_workflows WHERE organization_id = $1 AND event_id = $2 AND workflow_version = $3 LIMIT 1',
+    [organizationId, eventId, WORKFLOW_VERSION],
+  );
+  return serializeWorkflow(current.rows[0]);
+});
+
 const reconcile = async ({ workerId = `post-event-report-worker-${process.pid}`, batchSize = 10 } = {}) => {
   const created = await ensureFinishedWorkflows({ limit: Math.max(batchSize, 100) });
   const claimed = await claimDueWorkflows({ workerId, limit: batchSize });
@@ -241,6 +300,7 @@ module.exports = {
   ensureFinishedWorkflows,
   claimDueWorkflows,
   processWorkflow,
+  retryFailedWorkflow,
   reconcile,
   getWorkflow,
 };

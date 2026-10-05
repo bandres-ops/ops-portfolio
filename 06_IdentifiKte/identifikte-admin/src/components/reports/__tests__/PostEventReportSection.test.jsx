@@ -1,0 +1,55 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import PostEventReportSection from '../PostEventReportSection';
+import api from '../../../services/api';
+
+vi.mock('../../../services/api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
+
+let workflowStatus = 'FAILED';
+const setApiResponses = () => {
+  api.get.mockImplementation((url) => {
+    if (url.endsWith('/readiness')) return Promise.resolve({ data: { data: { readiness: { status: workflowStatus === 'FAILED' ? 'READY' : 'WAITING_FOR_OPERATIONAL_SUMMARY' } } } });
+    if (url.endsWith('/snapshots')) return Promise.resolve({ data: { data: { snapshots: [] } } });
+    if (url.endsWith('/workflow')) return Promise.resolve({ data: { data: { workflow: workflowStatus ? { status: workflowStatus } : null } } });
+    if (url.endsWith('/deliveries')) return Promise.resolve({ data: { data: { deliveries: [] } } });
+    return Promise.reject(new Error(`Unexpected GET ${url}`));
+  });
+};
+
+describe('PostEventReportSection lifecycle states', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    workflowStatus = 'FAILED';
+    setApiResponses();
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it('offers an authorized workflow retry action after failure', async () => {
+    api.post.mockImplementation(async (url) => {
+      expect(url).toBe('/api/events/event-1/post-event-report/workflow/retry');
+      workflowStatus = 'WAITING_FOR_OPERATIONAL_SUMMARY';
+      return { data: { success: true } };
+    });
+    render(<MemoryRouter><PostEventReportSection eventId="event-1" /></MemoryRouter>);
+    expect(await screen.findByText('No se pudo generar el informe')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar generación' }));
+    expect(await screen.findByText('Consolidando operación')).toBeInTheDocument();
+    expect(api.post).toHaveBeenCalledOnce();
+  });
+
+  it('keeps Actualizar as a read refresh and polls an active workflow every 30 seconds', async () => {
+    workflowStatus = 'WAITING_FOR_OPERATIONAL_SUMMARY';
+    vi.useFakeTimers();
+    render(<MemoryRouter><PostEventReportSection eventId="event-1" /></MemoryRouter>);
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    expect(api.get).toHaveBeenCalledTimes(4);
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar' }));
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    expect(api.get).toHaveBeenCalledTimes(8);
+    expect(api.post).not.toHaveBeenCalled();
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    expect(api.get).toHaveBeenCalledTimes(12);
+  });
+});

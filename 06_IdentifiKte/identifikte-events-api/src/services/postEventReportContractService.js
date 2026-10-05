@@ -1,5 +1,6 @@
 const db = require('../config/database');
 const operationalSummaryService = require('./operationalSummaryService');
+const { isEventEnded } = require('./eventCompletion');
 
 const REPORT_SCHEMA_VERSION = 'post_event_report.v1';
 const CHECKIN_PEAK_BUCKET_MINUTES = 15;
@@ -170,8 +171,8 @@ const safeOperationalSummary = (summary) => {
   };
 };
 
-const readinessFor = ({ event, operationalSummary, finance }) => {
-  if (!FINAL_EVENT_STATUSES.has(String(event.status || '').toLowerCase())) return { status: 'WAITING_FOR_EVENT_FINISH', reason: 'EVENT_NOT_FINISHED' };
+const readinessFor = ({ event, operationalSummary, finance, now = new Date() }) => {
+  if (!FINAL_EVENT_STATUSES.has(String(event.status || '').toLowerCase()) && !isEventEnded(event, now)) return { status: 'WAITING_FOR_EVENT_FINISH', reason: 'EVENT_NOT_FINISHED' };
   if (operationalSummary?.status === 'FINALIZING' || operationalSummary?.status === 'READY_TO_FINALIZE') return { status: 'WAITING_FOR_OPERATIONAL_SUMMARY', reason: 'OPERATIONAL_SUMMARY_NOT_FINALIZED' };
   if (!safeOperationalSummary(operationalSummary)) return { status: 'WAITING_FOR_OPERATIONAL_SUMMARY', reason: 'OPERATIONAL_SUMMARY_NOT_FINALIZED' };
   return { status: 'READY', reason: finance.status === 'PARTIAL' ? 'FINANCE_PARTIAL' : 'SOURCES_AVAILABLE' };
@@ -181,7 +182,7 @@ const buildContract = ({ event, registrations = [], ledgerEntries = [], operatio
   const { registration, attendance } = buildRegistrationAndAttendance(event, registrations);
   const finance = buildFinance(event, ledgerEntries, registration.paid);
   const operations = safeOperationalSummary(operationalSummary);
-  const readiness = readinessFor({ event, operationalSummary, finance });
+  const readiness = readinessFor({ event, operationalSummary, finance, now: generatedAt });
   const dataQuality = {
     status: [registration, attendance, finance, operations].some((section) => section?.status === 'PARTIAL' || section?.qualityStatus === 'PARTIAL')
       ? 'PARTIAL'
@@ -220,7 +221,9 @@ const buildContract = ({ event, registrations = [], ledgerEntries = [], operatio
 
 const loadInputs = async (client, organizationId, eventId) => {
   const [eventResult, registrationsResult, ledgerResult] = await Promise.all([
-    client.query(`SELECT e.id, e.name, e.status, e.start_date, e.end_date, e.created_at,
+    client.query(`SELECT e.id, e.name, e.status,
+                         e.start_date AT TIME ZONE 'UTC' AS start_date,
+                         e.end_date AT TIME ZONE 'UTC' AS end_date, e.created_at,
                          e.registration_mode, e.settings, o.name AS organization_name,
                          o.currency
                     FROM events_base e

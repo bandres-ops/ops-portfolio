@@ -102,9 +102,26 @@ describe('post-event report data contract v1', () => {
       registrations: [{ payment_status: 'pending', checked_in: false, checked_in_at: null }],
       ledgerEntries: [],
       operationalSummary: null,
+      generatedAt: new Date('2026-10-02T00:00:00Z'),
     });
     expect(result.registration.eligible).toBe(1);
     expect(result.finance.status).toBe('NOT_APPLICABLE');
     expect(result.readiness.status).toBe('WAITING_FOR_EVENT_FINISH');
+  });
+
+  it('considers an active event ended only after its scheduled end and produces empty metrics', () => {
+    const endedEvent = { ...event, status: 'active', end_date: '2026-10-03T18:00:00Z', registration_mode: 'free', settings: { price: 0 } };
+    const result = report.buildContract({
+      event: endedEvent,
+      registrations: [],
+      ledgerEntries: [],
+      operationalSummary: { status: 'FINALIZED', snapshot: { status: 'FINALIZED', id: 'ops-empty', payload: { summary: {} } } },
+      generatedAt: new Date('2026-10-05T18:00:00Z'),
+    });
+    expect(result.readiness.status).toBe('READY');
+    expect(result.registration.eligible).toBe(0);
+    expect(result.attendance.uniqueCheckedInRegistrations).toBe(0);
+    expect(result.attendance.checkinPeak.peakCount).toBe(0);
+    expect(result.finance.status).toBe('NOT_APPLICABLE');
   });
 });

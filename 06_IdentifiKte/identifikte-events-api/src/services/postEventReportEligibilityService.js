@@ -1,5 +1,5 @@
 const FEATURE_KEY = 'POST_EVENT_REPORT_AUTO_WORKFLOW';
-const FINAL_EVENT_STATUSES = new Set(['finished', 'completed']);
+const { FINAL_EVENT_STATUSES, isEventEnded } = require('./eventCompletion');
 
 const canonicalFinishTimestamp = (event) => event?.end_date || event?.updated_at || event?.created_at || null;
 
@@ -15,7 +15,7 @@ const loadActivation = async (client) => {
 
 const loadEvent = async (client, organizationId, eventId) => {
   const result = await client.query(`
-    SELECT id, organization_id, status, end_date, updated_at, created_at
+    SELECT id, organization_id, status, end_date AT TIME ZONE 'UTC' AS end_date, updated_at, created_at
       FROM events_base
      WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL
      LIMIT 1
@@ -23,13 +23,13 @@ const loadEvent = async (client, organizationId, eventId) => {
   return result.rows[0] || null;
 };
 
-const getAutoWorkflowEligibility = async ({ client, organizationId, eventId, event = null } = {}) => {
+const getAutoWorkflowEligibility = async ({ client, organizationId, eventId, event = null, now = new Date() } = {}) => {
   const [activationAt, resolvedEvent] = await Promise.all([
     loadActivation(client),
     event ? Promise.resolve(event) : loadEvent(client, organizationId, eventId),
   ]);
   if (!activationAt) return { eligible: false, reason: 'FEATURE_NOT_ACTIVATED', activationAt: null, event: resolvedEvent };
-  if (!resolvedEvent || !FINAL_EVENT_STATUSES.has(String(resolvedEvent.status || '').toLowerCase())) {
+  if (!resolvedEvent || !isEventEnded(resolvedEvent, now)) {
     return { eligible: false, reason: 'EVENT_NOT_FINISHED', activationAt, event: resolvedEvent };
   }
   const finishedAtValue = canonicalFinishTimestamp(resolvedEvent);

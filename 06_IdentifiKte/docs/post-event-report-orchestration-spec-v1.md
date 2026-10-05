@@ -2,9 +2,12 @@
 
 ## Alcance
 
-La orquestación interna comienza cuando el estado canónico del evento pasa a
-`finished` o `completed`. No es una Automation Rule configurable y no envía
-correo. Su estado terminal de esta fase es `READY_TO_SEND`.
+La reconciliación interna descubre eventos con estado `finished` o
+`completed`, y eventos `active` cuya fecha final ya pasó. Las fechas del evento
+se guardan como UTC en columnas `TIMESTAMP`; las comparaciones de lifecycle
+convierten explícitamente desde UTC. Un evento activo futuro no se finaliza.
+No es una Automation Rule configurable y no envía correo. Su estado terminal
+de esta fase es `READY_TO_SEND`.
 
 ## Flujo durable
 
@@ -12,7 +15,10 @@ correo. Su estado terminal de esta fase es `READY_TO_SEND`.
 `CREATE_SNAPSHOT` → `GENERATE_ARTIFACT` → `READY_TO_SEND`.
 
 Los estados de espera y reintento se persisten en
-`post_event_report_workflows`. El workflow se identifica por
+`post_event_report_workflows`. El worker reconcilia en cada poll, así que un
+reinicio descubre eventos elegibles que todavía no tenían workflow. Los fallos
+terminales pueden reabrirse mediante la ruta autorizada de retry. El workflow
+se identifica por
 `organization_id + event_id + post-event-report-workflow.v1`; el constraint
 único hace idempotentes los eventos de finalización duplicados y los handlers
 concurrentes.
@@ -20,11 +26,12 @@ concurrentes.
 ## Settlement y readiness
 
 Se reutiliza `OPERATIONAL_ANALYTICS_FINALIZATION_DELAY_SECONDS` mediante
-`operationalSummaryService.SETTLEMENT_DELAY_SECONDS`. El worker nunca calcula
-métricas por su cuenta: consulta el contrato/readiness de Parte 1 y espera el
-Operational Summary finalizado cuando corresponde. Finance parcial, cuando el
-contrato lo considera utilizable, permite continuar con
-`qualityStatus = PARTIAL`.
+`operationalSummaryService.SETTLEMENT_DELAY_SECONDS`. Tras el settlement, el
+worker reconcilia el Operational Summary llamando a su servicio canónico de
+finalización si falta o falló. Si otro finalizador tiene un lease reciente,
+espera y vuelve a comprobar. El worker no calcula métricas por su cuenta.
+Finance parcial, cuando el contrato lo considera utilizable, permite continuar
+con `qualityStatus = PARTIAL`.
 
 La espera tiene un límite configurable por
 `POST_EVENT_REPORT_MAX_WAIT_HOURS` (48 horas por defecto). Al vencer, el

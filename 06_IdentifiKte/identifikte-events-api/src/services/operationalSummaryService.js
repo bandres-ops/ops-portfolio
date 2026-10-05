@@ -7,6 +7,7 @@ const { getCheckpointAnalytics } = require('./checkpointOperationalAnalyticsServ
 const { getRouteAnalytics } = require('./routeOperationalAnalyticsService');
 const { getVehicleAnalytics } = require('./vehicleOperationalAnalyticsService');
 const { getIncidentAnalytics } = require('./incidentOperationalAnalyticsService');
+const { isEventEnded } = require('./eventCompletion');
 
 const FINAL_STATUSES = new Set(['finished', 'completed', 'cancelled', 'archived']);
 const SETTLEMENT_DELAY_SECONDS = Math.max(60, Number(process.env.OPERATIONAL_ANALYTICS_FINALIZATION_DELAY_SECONDS) || 600);
@@ -18,7 +19,8 @@ const isUpcomingEvent = (event, now = new Date()) => Boolean(
 );
 
 const loadEvent = (organizationId, eventId) => db.withTenantTransaction(organizationId, (client) => client.query(
-  `SELECT id, name, status, start_date, end_date, created_at,
+  `SELECT id, name, status, start_date AT TIME ZONE 'UTC' AS start_date,
+          end_date AT TIME ZONE 'UTC' AS end_date, created_at,
           settings->>'timezone' AS event_timezone
      FROM events_base
     WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL
@@ -33,7 +35,7 @@ const requireEvent = async (organizationId, eventId) => {
 
 const finalizationEligibility = (event, now = new Date()) => {
   const status = String(event?.status || '').toLowerCase();
-  if (!FINAL_STATUSES.has(status)) return { status: 'NOT_READY', reason: 'EVENT_NOT_FINISHED' };
+  if (!FINAL_STATUSES.has(status) && !isEventEnded(event, now)) return { status: 'NOT_READY', reason: 'EVENT_NOT_FINISHED' };
   const end = event.end_date ? new Date(event.end_date) : null;
   if (end && !Number.isNaN(end.getTime()) && now.getTime() < end.getTime() + SETTLEMENT_DELAY_SECONDS * 1000) {
     return { status: 'READY_TO_FINALIZE', reason: 'SETTLEMENT_PERIOD_ACTIVE', availableAt: new Date(end.getTime() + SETTLEMENT_DELAY_SECONDS * 1000).toISOString() };
@@ -124,6 +126,10 @@ const finalize = async ({ organizationId, eventId, actorId = null, reason = 'EVE
   const sourceCutoffAt = new Date();
   let claim;
   await db.withTenantTransaction(organizationId, async (client) => {
+    // Serialize admin, scheduler, and retry finalizations for the same event.
+    // Without this lock concurrent callers could both observe no current
+    // snapshot and create duplicate FINALIZING rows.
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`operational-summary:${organizationId}:${eventId}`]);
     const current = await getCurrentSnapshot(organizationId, eventId, client);
     if (!recompute && current?.status === 'FINALIZED') { claim = current; return; }
     if (!recompute && current?.status === 'FINALIZING') {
@@ -183,7 +189,7 @@ const getOperationalSummary = async ({ organizationId, eventId }) => {
   const snapshotStatus = await status({ organizationId, eventId });
   if (snapshotStatus.snapshot?.status === 'FINALIZED') return { mode: 'SNAPSHOT', ...snapshotStatus };
   if (['FINALIZING', 'FINALIZATION_FAILED'].includes(snapshotStatus.status)) return { mode: 'FINALIZATION', ...snapshotStatus };
-  if (snapshotStatus.event.status && FINAL_STATUSES.has(String(snapshotStatus.event.status).toLowerCase())) {
+  if (snapshotStatus.eligibility.status === 'READY_TO_FINALIZE') {
     return { mode: 'FINALIZATION', ...snapshotStatus, status: 'READY_TO_FINALIZE' };
   }
   const live = await calculateSnapshot({ organizationId, eventId, event: snapshotStatus.event, sourceCutoffAt: new Date() });

@@ -1,17 +1,20 @@
 import { Share2, Download, QrCode, Copy, Calendar, MapPin, Building, CheckCircle2, X, CalendarPlus, Map, ArrowRightLeft, Send, Loader2 } from 'lucide-react';
 import { MobileShell } from '../components/layout/MobileShell';
 import { useAuth } from '../context/AuthContext';
+import { useNavigate } from 'react-router-dom';
 import { useToast } from '../context/ToastContext';
 import { QRCodeSVG, QRCodeCanvas } from 'qrcode.react';
 import { EmptyState } from '../components/ui/EmptyState';
 import { useRef, useState, useEffect } from 'react';
 import * as htmlToImage from 'html-to-image';
 import api from '../services/api';
-import { useWalletTickets } from '../hooks/useWalletTickets';
+import { isConnectivityFailure } from '../services/networkFailure';
+import { replaceOfflineTickets, getOfflineTickets } from '../services/offlineWalletStore';
 import { Skeleton } from '../components/ui/Skeleton';
 
 export default function Wallet() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const ticketRef = useRef(null);
   const [copied, setCopied] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -28,11 +31,15 @@ export default function Wallet() {
   const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
+    let active = true;
     const fetchTickets = async () => {
       setFetchError(false);
       try {
         const { data } = await api.get('/api/attendee/profile/history');
         const tickets = data?.data?.allPurchases || [];
+        if (active && user?.id && Array.isArray(data?.data?.allPurchases)) {
+          replaceOfflineTickets(tickets, { userId: user.id }).catch(() => {});
+        }
         const formatted = tickets.map(t => {
           const isPast = new Date(t.end_date) < new Date();
           let _status;
@@ -66,16 +73,27 @@ export default function Wallet() {
             }
           };
         });
-        setAllTickets(formatted);
+        if (active) setAllTickets(formatted);
       } catch (err) {
-        console.error('Error fetching tickets', err);
-        setFetchError(true); // FIX: surface error to user
+        if (active && isConnectivityFailure(err)) {
+          try {
+            const offlineTickets = await getOfflineTickets({ ownerId: user?.id });
+            if (offlineTickets.length > 0) {
+              navigate('/wallet/offline', { replace: true });
+              return;
+            }
+          } catch {
+            // Offline storage is best-effort; keep the regular wallet error state.
+          }
+        }
+        if (active) setFetchError(true); // FIX: surface error to user
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
     fetchTickets();
-  }, [retryCount]);
+    return () => { active = false; };
+  }, [retryCount, user?.id, navigate]);
 
   const handleShare = async (ticket) => {
     const text = `Mi entrada para ${ticket.Event?.name || 'Evento'}. Código: ${ticket.id.slice(0, 13).toUpperCase()}`;

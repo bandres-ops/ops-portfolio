@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { AUTH_STATUS } from '../context/authStatus';
 import { Loader2, AlertCircle, Sparkles } from 'lucide-react';
 import { MobileShell } from '../components/layout/MobileShell';
 import { Button } from '../components/ui/Button';
@@ -10,11 +11,12 @@ export default function MagicLogin() {
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
   const location = useLocation();
-  const { login } = useAuth();
+  const { completeMagicLogin, status } = useAuth();
   const attemptRef = useRef(false);
 
   useEffect(() => {
     if (attemptRef.current) return;
+    if (status === AUTH_STATUS.INITIALIZING) return;
     attemptRef.current = true;
 
     const params = new URLSearchParams(location.search);
@@ -33,19 +35,21 @@ export default function MagicLogin() {
           headers: {
             'Content-Type': 'application/json'
           },
+          credentials: 'include',
           body: JSON.stringify({ token })
         });
 
         const data = await response.json();
 
-        if (response.ok && data.success) {
-          // Utilizar la función login existente que guarda el accessToken
-          login(data.data.accessToken);
+        if (response.ok && data.success && data.data?.accessToken) {
+          await completeMagicLogin(data.data.accessToken);
           navigate('/wallet', { replace: true });
+        } else if (response.ok && data.success) {
+          setError('El enlace no pudo iniciar una sesión válida.');
         } else {
           setError(data.error?.message || data.message || 'El enlace mágico ha expirado o es inválido.');
         }
-      } catch (err) {
+      } catch {
         setError('Error de conexión al verificar el enlace mágico.');
       } finally {
         setLoading(false);
@@ -53,7 +57,7 @@ export default function MagicLogin() {
     };
 
     verifyMagicLink();
-  }, [location, login, navigate]);
+  }, [location, completeMagicLogin, navigate, status]);
 
   return (
     <MobileShell>

@@ -13,8 +13,8 @@ export const login = async (email, password) => {
 export const logout = async () => {
   try {
     await api.post('/api/attendee/auth/logout');
-  } catch (error) {
-    console.error('Logout failed:', error);
+  } catch {
+    // Local logout cleanup must still complete when the server is unreachable.
   } finally {
     clearAccessToken();
   }

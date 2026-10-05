@@ -1,66 +1,160 @@
 import { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import * as authService from '../services/authService';
-import { refreshAuthSession } from '../services/api';
-import { clearAccessToken } from '../services/authTokenStore';
+import { clearLegacyAuthStorage, refreshAuthSession } from '../services/api';
+import { clearAccessToken, getAccessToken, setAccessToken } from '../services/authTokenStore';
+import { isConnectivityFailure } from '../services/networkFailure';
+import { clearOfflineWallet, clearOfflineWalletForOtherUser } from '../services/offlineWalletStore';
+import { AUTH_STATUS } from './authStatus';
 
+const LEGACY_PROFILE_CACHE_KEY = 'attendee_profile_cache';
 const AuthContext = createContext({});
+
+const clearLegacyProfileCache = () => {
+  try {
+    localStorage.removeItem(LEGACY_PROFILE_CACHE_KEY);
+  } catch {
+    // Browser storage is optional. The legacy value is never read.
+  }
+};
+
+const clearOfflineWalletBestEffort = async () => {
+  try {
+    await clearOfflineWallet();
+  } catch {
+    // Offline wallet persistence must not block normal authentication.
+  }
+};
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState(AUTH_STATUS.INITIALIZING);
 
   useEffect(() => {
+    let active = true;
+    clearLegacyProfileCache();
+    clearLegacyAuthStorage();
+
     const initializeAuth = async () => {
       try {
-        const cachedUser = localStorage.getItem('attendee_profile_cache');
-        if (cachedUser) {
-          setUser(JSON.parse(cachedUser));
+        const session = await refreshAuthSession();
+        if (!session?.accessToken) {
+          clearAccessToken();
+          if (active) {
+            setUser(null);
+            setStatus(AUTH_STATUS.UNAUTHENTICATED);
+          }
+          return;
         }
 
-        const session = await refreshAuthSession();
-        if (session?.accessToken) {
-          const profile = await authService.getProfile();
-          setUser(profile);
-          localStorage.setItem('attendee_profile_cache', JSON.stringify(profile));
-        }
-      } catch (err) {
-        // If it's a network error, keep the cached user to allow offline QR
-        if (err.message === 'Network Error' || !navigator.onLine) {
-          console.warn('Network error during auth init, keeping cached session');
-        } else {
-          setUser(null);
-          localStorage.removeItem('attendee_profile_cache');
+        const profile = await authService.getProfile();
+        if (!profile?.id) {
           clearAccessToken();
+          if (active) {
+            setUser(null);
+            setStatus(AUTH_STATUS.UNAUTHENTICATED);
+          }
+          return;
         }
-      } finally {
-        setLoading(false);
+
+        if (active) {
+          clearOfflineWalletForOtherUser(profile.id).catch(() => {});
+          setUser(profile);
+          setStatus(AUTH_STATUS.AUTHENTICATED);
+        }
+      } catch (error) {
+        clearAccessToken();
+        clearLegacyAuthStorage();
+        if (active) {
+          setUser(null);
+          setStatus(isConnectivityFailure(error) ? AUTH_STATUS.NETWORK_ERROR : AUTH_STATUS.UNAUTHENTICATED);
+        }
       }
     };
+
     initializeAuth();
+    return () => {
+      active = false;
+    };
   }, []);
 
-    const login = useCallback(async (email, password) => {
-    const userData = await authService.login(email, password);
-    setUser(userData);
-    localStorage.setItem('attendee_profile_cache', JSON.stringify(userData));
-    return userData;
-  }, []);
+  const establishAuthenticatedSession = useCallback(async (accessToken, { clearOffline = true } = {}) => {
+    if (!accessToken || typeof accessToken !== 'string') {
+      throw new Error('A valid access token is required.');
+    }
 
-    const logout = useCallback(async () => {
-    await authService.logout();
+    setStatus(AUTH_STATUS.INITIALIZING);
     setUser(null);
-    localStorage.removeItem('attendee_profile_cache');
+    clearLegacyProfileCache();
+    clearLegacyAuthStorage();
+    setAccessToken(accessToken);
+
+    try {
+      if (clearOffline) await clearOfflineWalletBestEffort();
+      const profile = await authService.getProfile();
+      if (!profile?.id) throw new Error('Authenticated profile is unavailable.');
+      setUser(profile);
+      setStatus(AUTH_STATUS.AUTHENTICATED);
+      return profile;
+    } catch (error) {
+      clearAccessToken();
+      setUser(null);
+      setStatus(isConnectivityFailure(error) ? AUTH_STATUS.NETWORK_ERROR : AUTH_STATUS.UNAUTHENTICATED);
+      throw error;
+    }
   }, []);
 
-  const contextValue = useMemo(() => ({ user, loading, login, logout }), [user, loading, login, logout]);
+  const login = useCallback(async (email, password) => {
+    setStatus(AUTH_STATUS.INITIALIZING);
+    setUser(null);
+    clearLegacyProfileCache();
+    clearLegacyAuthStorage();
 
-  return (
-    <AuthContext.Provider value={contextValue}>
-      {children}
-    </AuthContext.Provider>
-  );
+    try {
+      const userData = await authService.login(email, password);
+      const accessToken = getAccessToken();
+      if (!accessToken || !userData?.id) throw new Error('Login response did not establish a session.');
+      await clearOfflineWalletBestEffort();
+      const profile = await authService.getProfile();
+      if (!profile?.id) throw new Error('Authenticated profile is unavailable.');
+      setUser(profile);
+      setStatus(AUTH_STATUS.AUTHENTICATED);
+      return profile;
+    } catch (error) {
+      clearAccessToken();
+      setUser(null);
+      setStatus(isConnectivityFailure(error) ? AUTH_STATUS.NETWORK_ERROR : AUTH_STATUS.UNAUTHENTICATED);
+      throw error;
+    }
+  }, []);
+
+  const completeMagicLogin = useCallback((accessToken) => (
+    establishAuthenticatedSession(accessToken)
+  ), [establishAuthenticatedSession]);
+
+  const logout = useCallback(async () => {
+    setUser(null);
+    setStatus(AUTH_STATUS.UNAUTHENTICATED);
+    clearLegacyProfileCache();
+    try {
+      await authService.logout();
+    } finally {
+      clearAccessToken();
+      clearLegacyProfileCache();
+      clearLegacyAuthStorage();
+      await clearOfflineWalletBestEffort();
+    }
+  }, []);
+
+  const contextValue = useMemo(() => ({
+    user,
+    status,
+    loading: status === AUTH_STATUS.INITIALIZING,
+    login,
+    completeMagicLogin,
+    logout,
+  }), [user, status, login, completeMagicLogin, logout]);
+
+  return <AuthContext.Provider value={contextValue}>{children}</AuthContext.Provider>;
 };
 
 export const useAuth = () => useContext(AuthContext);
-
-

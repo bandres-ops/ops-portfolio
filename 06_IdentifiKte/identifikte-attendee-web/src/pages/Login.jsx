@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Loader2 } from 'lucide-react';
@@ -6,6 +6,7 @@ import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
 import { HelpBlock } from '../components/ui/HelpBlock';
 import { SEO } from '../components/ui/SEO';
+import { getOfflineTickets } from '../services/offlineWalletStore';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -15,6 +16,15 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [offlineAvailable, setOfflineAvailable] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getOfflineTickets().then((tickets) => {
+      if (active) setOfflineAvailable(tickets.length > 0);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -91,6 +101,11 @@ export default function Login() {
         </p>
 
         <HelpBlock />
+        {offlineAvailable && (
+          <p className="mt-5 text-center">
+            <Link to="/wallet/offline" className="text-sm font-medium text-brand-primary">Mostrar entradas guardadas sin conexión</Link>
+          </p>
+        )}
       </div>
     </div>
   );

@@ -24,9 +24,13 @@ const normalizeAuthPayload = (payload = {}) => {
   };
 };
 
-const clearLegacyAuthStorage = () => {
-  localStorage.removeItem('accessToken');
-  localStorage.removeItem('refreshToken');
+export const clearLegacyAuthStorage = () => {
+  try {
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('refreshToken');
+  } catch {
+    // Legacy token cleanup is best-effort; tokens are never read from storage.
+  }
 };
 
 let refreshPromise = null;
@@ -41,6 +45,9 @@ const performRefresh = async () => {
   const session = normalizeAuthPayload(data);
   if (session.accessToken) {
     setAccessToken(session.accessToken);
+    clearLegacyAuthStorage();
+  } else {
+    clearAccessToken();
     clearLegacyAuthStorage();
   }
   return session;
@@ -74,6 +81,7 @@ api.interceptors.response.use(
           original.headers = { ...(original.headers || {}), Authorization: `Bearer ${session.accessToken}` };
           return api(original);
         }
+        clearAccessToken();
       } catch {
         clearAccessToken();
         clearLegacyAuthStorage();

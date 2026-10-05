@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { lazy, Suspense } from 'react';
 import { HelmetProvider } from 'react-helmet-async';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { AUTH_STATUS } from './context/authStatus';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { NetworkStatus } from './components/ui/NetworkStatus';
 
@@ -19,15 +20,16 @@ const Settings = lazy(() => import('./pages/Settings'));
 const Help = lazy(() => import('./pages/Help'));
 const Notifications = lazy(() => import('./pages/Notifications'));
 const TransferAccept = lazy(() => import('./pages/TransferAccept'));
+const OfflineWallet = lazy(() => import('./pages/OfflineWallet'));
 
-function ProtectedRoute({ children }) {
-  const { user, loading } = useAuth();
+export function ProtectedRoute({ children }) {
+  const { user, status } = useAuth();
   
-  if (loading) {
+  if (status === AUTH_STATUS.INITIALIZING) {
     return <Splash />;
   }
   
-  if (!user) {
+  if (status !== AUTH_STATUS.AUTHENTICATED || !user) {
     return <Navigate to="/login" replace />;
   }
   
@@ -35,16 +37,19 @@ function ProtectedRoute({ children }) {
 }
 
 function AppRoutes() {
-  const { user } = useAuth();
+  const { user, status } = useAuth();
+  const initializing = status === AUTH_STATUS.INITIALIZING;
+  const authenticated = status === AUTH_STATUS.AUTHENTICATED && Boolean(user);
 
   return (
     <Suspense fallback={<Splash />}>
       <Routes>
         <Route path="/splash" element={<Splash />} />
-        <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
-        <Route path="/forgot-password" element={user ? <Navigate to="/" replace /> : <ForgotPassword />} />
+        <Route path="/login" element={initializing ? <Splash /> : authenticated ? <Navigate to="/" replace /> : <Login />} />
+        <Route path="/forgot-password" element={initializing ? <Splash /> : authenticated ? <Navigate to="/" replace /> : <ForgotPassword />} />
         <Route path="/magic-login" element={<MagicLogin />} />
-        <Route path="/registro" element={user ? <Navigate to="/" replace /> : <Registro />} />
+        <Route path="/registro" element={initializing ? <Splash /> : authenticated ? <Navigate to="/" replace /> : <Registro />} />
+        <Route path="/wallet/offline" element={<OfflineWallet />} />
         {/* Public — no auth required, recipient accepts transfer link */}
         <Route path="/transfer/accept" element={<TransferAccept />} />
         

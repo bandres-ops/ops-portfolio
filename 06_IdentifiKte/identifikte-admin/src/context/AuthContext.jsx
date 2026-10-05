@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import api, { beginLogout, refreshAuthSession } from '../services/api';
+import api, { beginLogout, completeLogin, refreshAuthSession } from '../services/api';
 import { clearAccessToken, setAccessToken } from '../services/authTokenStore';
 import { clearNativeRefreshToken, setNativeRefreshToken } from '../services/nativeAuthSession';
 import { revokePushDevice, clearPushUser } from '../services/pushNotifications';
@@ -21,8 +21,11 @@ export function AuthProvider({ children }) {
         const session = await refreshAuthSession({ allowLegacy: false });
         if (cancelled || logoutInProgressRef.current) return;
 
-        if (session.user) {
+        if (session.accessToken && session.user) {
           setUser(session.user);
+        } else {
+          clearAccessToken();
+          setUser(null);
         }
 
         if (session.accessToken) {
@@ -45,11 +48,26 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
+  useEffect(() => {
+    const handleInvalidSession = () => {
+      clearAccessToken();
+      setUser(null);
+      setLoading(false);
+    };
+    window.addEventListener('identifikte:auth-invalid', handleInvalidSession);
+    return () => window.removeEventListener('identifikte:auth-invalid', handleInvalidSession);
+  }, []);
+
   const reloadUser = useCallback(async () => {
     if (logoutInProgressRef.current) return null;
     try {
       const session = await refreshAuthSession({ allowLegacy: false });
       if (logoutInProgressRef.current) return null;
+      if (!session.accessToken || !session.user) {
+        clearAccessToken();
+        setUser(null);
+        return null;
+      }
       if (session.user) {
         setUser(session.user);
       }
@@ -57,8 +75,8 @@ export function AuthProvider({ children }) {
         setAccessToken(session.accessToken);
       }
       return session.user;
-    } catch (err) {
-      console.error('Failed to reload user', err);
+    } catch {
+      console.error('Failed to reload user.');
       return null;
     }
   }, []);
@@ -72,13 +90,18 @@ export function AuthProvider({ children }) {
     
     const nextUser = data.data.user;
     // Access token stored in-memory only (authTokenStore).
-    // Refresh token is managed exclusively by the backend via HttpOnly cookie.
+    // Native refresh tokens are persisted only in platform secure storage;
+    // web refresh remains managed by the backend through its HttpOnly cookie.
     const accessToken = data.data.accessToken || data.data.tokens?.accessToken;
+    if (!accessToken) throw new Error('Login did not establish an authenticated session.');
 
+    await setNativeRefreshToken(data.data.tokens?.refreshToken);
+    completeLogin();
+    logoutInProgressRef.current = false;
+    logoutPromiseRef.current = null;
     if (accessToken) {
       setAccessToken(accessToken);
     }
-    await setNativeRefreshToken(data.data.tokens?.refreshToken);
 
     setUser(nextUser);
     return nextUser;
@@ -91,11 +114,15 @@ export function AuthProvider({ children }) {
     const { data } = await api.post(endpoint, payload);
     const nextUser = data.data.user;
     const accessToken = data.data.accessToken || data.data.tokens?.accessToken;
+    if (!accessToken) throw new Error('MFA verification did not establish an authenticated session.');
 
+    await setNativeRefreshToken(data.data.tokens?.refreshToken);
+    completeLogin();
+    logoutInProgressRef.current = false;
+    logoutPromiseRef.current = null;
     if (accessToken) {
       setAccessToken(accessToken);
     }
-    await setNativeRefreshToken(data.data.tokens?.refreshToken);
 
     setUser(nextUser);
     return nextUser;
@@ -106,7 +133,7 @@ export function AuthProvider({ children }) {
 
     logoutInProgressRef.current = true;
     await clearLocationQueuesForUser({ organizationId: user?.organizationId, userId: user?.id }).catch(() => {});
-    await revokePushDevice();
+    await revokePushDevice().catch(() => {});
     beginLogout();
     setUser(null);
     logoutPromiseRef.current = (async () => {
@@ -118,13 +145,13 @@ export function AuthProvider({ children }) {
         // send a legacy/mismatched refresh cookie.
         await api.post('/api/auth/logout', {});
         serverInvalidated = true;
-      } catch (error) {
+      } catch {
         // The local session is still cleared, but callers can distinguish a
         // server-side failure instead of treating it as a successful revoke.
-        console.error('Logout request failed', error);
+        console.error('Logout request failed');
       } finally {
         clearAccessToken();
-        await clearNativeRefreshToken();
+        await clearNativeRefreshToken().catch(() => {});
         clearPushUser();
         setUser(null);
         localStorage.clear();
@@ -147,7 +174,7 @@ export function AuthProvider({ children }) {
     })();
 
     return logoutPromiseRef.current;
-  }, []);
+  }, [user?.organizationId, user?.id]);
 
   useEffect(() => {
     let channel;
@@ -159,12 +186,13 @@ export function AuthProvider({ children }) {
           beginLogout();
           clearAccessToken();
           setUser(null);
+          clearNativeRefreshToken().catch(() => {});
           localStorage.clear();
           sessionStorage.clear();
           window.location.href = '/login';
         }
       };
-    } catch (e) {
+    } catch {
       // Ignore
     }
     return () => channel?.close();

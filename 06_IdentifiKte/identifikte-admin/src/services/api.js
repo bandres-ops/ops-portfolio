@@ -1,7 +1,12 @@
 import axios from 'axios';
 import { clearAccessToken, getAccessToken, setAccessToken } from './authTokenStore';
 import { API_BASE_URL } from './apiBaseUrl';
-import { getNativeRefreshToken, isNativeMobileApp, setNativeRefreshToken } from './nativeAuthSession';
+import {
+  clearNativeRefreshToken,
+  getNativeRefreshToken,
+  isNativeMobileApp,
+  setNativeRefreshToken,
+} from './nativeAuthSession';
 
 const baseURL = API_BASE_URL;
 const AUTH_REFRESH_TIMEOUT_MS = 12_000;
@@ -36,24 +41,82 @@ export const beginLogout = () => {
   authGeneration += 1;
 };
 
+export const completeLogin = () => {
+  logoutInProgress = false;
+  authGeneration += 1;
+  refreshPromise = null;
+};
+
+const invalidateSession = () => {
+  logoutInProgress = true;
+  authGeneration += 1;
+  clearAccessToken();
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('identifikte:auth-invalid'));
+  }
+};
+
+const authFailureError = (message) => {
+  const error = new Error(message);
+  error.authFailure = true;
+  return error;
+};
+
 const performRefresh = async () => {
   if (logoutInProgress) throw new Error('Logout in progress');
   const generation = authGeneration;
-  const nativeRefreshToken = await getNativeRefreshToken();
-  const { data } = await axios.post(
-    `${baseURL}/api/auth/refresh`,
-    {},
-    nativeRefreshToken
-      ? { timeout: AUTH_REFRESH_TIMEOUT_MS, headers: { 'X-Client-Type': 'mobile', 'X-Refresh-Token': nativeRefreshToken } }
-      : { timeout: AUTH_REFRESH_TIMEOUT_MS, withCredentials: true }
-  );
+  let nativeRefreshToken;
+  try {
+    nativeRefreshToken = await getNativeRefreshToken();
+  } catch {
+    invalidateSession();
+    throw authFailureError('Native secure session storage is unavailable.');
+  }
+  let data;
+  try {
+    ({ data } = await axios.post(
+      `${baseURL}/api/auth/refresh`,
+      {},
+      nativeRefreshToken
+        ? { timeout: AUTH_REFRESH_TIMEOUT_MS, headers: { 'X-Client-Type': 'mobile', 'X-Refresh-Token': nativeRefreshToken } }
+        : { timeout: AUTH_REFRESH_TIMEOUT_MS, withCredentials: true }
+    ));
+  } catch (error) {
+    const status = error?.response?.status;
+    if (status >= 400 && status < 500) {
+      invalidateSession();
+      await clearNativeRefreshToken().catch(() => {});
+    }
+    throw error;
+  }
 
   const session = normalizeAuthPayload(data);
-  if (session.accessToken && !logoutInProgress && generation === authGeneration) {
-    setAccessToken(session.accessToken);
+  if (logoutInProgress || generation !== authGeneration) {
+    throw new Error('Session changed during refresh.');
   }
-  if (session.refreshToken && !logoutInProgress && generation === authGeneration) {
-    await setNativeRefreshToken(session.refreshToken);
+
+  if (!session.accessToken) {
+    invalidateSession();
+    await clearNativeRefreshToken().catch(() => {});
+    throw authFailureError('Refresh did not establish an authenticated session.');
+  }
+
+  if (nativeRefreshToken && !session.refreshToken) {
+    invalidateSession();
+    await clearNativeRefreshToken().catch(() => {});
+    throw authFailureError('Native refresh did not rotate the secure session token.');
+  }
+  if (session.refreshToken && isNativeMobileApp()) {
+    try {
+      await setNativeRefreshToken(session.refreshToken);
+    } catch {
+      invalidateSession();
+      await clearNativeRefreshToken().catch(() => {});
+      throw authFailureError('Native secure session storage failed.');
+    }
+  }
+  if (session.accessToken) {
+    setAccessToken(session.accessToken);
   }
   return session;
 };

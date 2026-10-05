@@ -14,8 +14,8 @@ export const getLocationStatus = (location, now = Date.now()) => {
 };
 
 export const LOCATION_STATUS_LABELS = Object.freeze({
-  active: 'Activo',
-  stale: 'Sin señal',
+  active: 'Online / reportando',
+  stale: 'Ubicación desactualizada',
   offline: 'Offline',
 });
 

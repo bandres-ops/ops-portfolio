@@ -2,7 +2,7 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Input } from '../ui/Input';
 
-export default function CheckpointEditorDialog({ checkpoint, saving, onClose, onChange, onSubmit, onChangeLocation }) {
+export default function CheckpointEditorDialog({ checkpoint, locationLabel, saving, onClose, onChange, onSubmit, onChangeLocation }) {
   const isEditing = Boolean(checkpoint?.id);
 
   return (
@@ -28,7 +28,11 @@ export default function CheckpointEditorDialog({ checkpoint, saving, onClose, on
             onChange={(event) => onChange({ ...checkpoint, description: event.target.value })}
           />
         </label>
-        <p className="rounded-lg bg-brand-primary/10 px-3 py-2 text-xs text-text-secondary">La ubicación se elige directamente haciendo clic en el mapa. El área operativa se aplica automáticamente.</p>
+        <p className="rounded-lg bg-brand-primary/10 px-3 py-2 text-xs text-text-secondary">
+          {locationLabel
+            ? <>Ubicación tomada de la búsqueda: <strong>{locationLabel}</strong> ({checkpoint?.lat}, {checkpoint?.lng}).</>
+            : 'La ubicación se elige directamente haciendo clic en el mapa. El área operativa se aplica automáticamente.'}
+        </p>
         {isEditing && onChangeLocation && (
           <Button type="button" variant="outline" onClick={onChangeLocation} disabled={saving} className="w-full">
             Cambiar ubicación en el mapa

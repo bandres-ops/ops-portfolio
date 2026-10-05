@@ -360,6 +360,7 @@
 
 @layer utilities {
   .z-dropdown { z-index: 30; }
+  .z-map-dropdown { z-index: 900; }
   .z-onboarding-overlay { z-index: 40; }
   .z-modal-overlay { z-index: 50; }
   .z-modal { z-index: 60; }

@@ -18,7 +18,7 @@ describe('operations overview', () => {
       .mockResolvedValueOnce({ rows: [{ id: 'alert-1', title: 'GPS perdido', severity: 'WARNING', status: 'OPEN' }] })
       .mockResolvedValueOnce({ rows: [{ open: 1, in_progress: 0, critical: 0 }] })
       .mockResolvedValueOnce({ rows: [{ id: 'incident-1', title: 'Acceso norte', severity: 'HIGH', status: 'OPEN' }] })
-      .mockResolvedValueOnce({ rows: [{ id: 'activity-1', type: 'CHECKPOINT_REACHED', occurred_at: '2026-08-25T18:00:00.000Z' }] });
+      .mockResolvedValueOnce({ rows: [{ id: 'activity-1', type: 'CHECKPOINT_REACHED', checkpoint_id: 'cp-1', checkpoint_name: 'Morón', staff_name: 'Ale', occurred_at: '2026-08-25T18:00:00.000Z', metadata: { checkpointName: 'Morón' } }] });
   });
 
   it('keeps the overview event-scoped and returns server-side summaries', async () => {
@@ -38,9 +38,11 @@ describe('operations overview', () => {
         checkpoints: expect.objectContaining({ total: 1, visited: 1 }),
         alerts: expect.objectContaining({ open: 1 }),
         incidents: expect.objectContaining({ open: 1 }),
+        recentActivity: [expect.objectContaining({ title: 'Checkpoint cruzado', message: 'Ale cruzó Morón' })],
       }),
     }));
     expect(withTenantTransaction).toHaveBeenCalledWith('org-a', expect.any(Function));
     expect(query.mock.calls.some(([sql]) => String(sql).includes('event_id = $2'))).toBe(true);
+    expect(query.mock.calls.some(([sql]) => String(sql).includes("source_type <> 'incident'"))).toBe(true);
   });
 });

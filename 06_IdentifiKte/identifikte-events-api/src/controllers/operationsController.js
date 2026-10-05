@@ -1,6 +1,7 @@
 const db = require('../config/database');
 const eventSettingsRepository = require('../repositories/EventSettingsRepository');
 const { tenantStore } = require('../middleware/tenantContext');
+const { listOperationalTimeline } = require('../services/operationalTimelineService');
 
 const getOperationsOverview = async (req, res, next) => {
   try {
@@ -21,7 +22,7 @@ const getOperationsOverview = async (req, res, next) => {
         throw error;
       }
 
-      const [staffResult, checkpointResult, alertResult, recentAlertsResult, incidentSummaryResult, incidentPreviewResult, activityResult, checkpoints] = await Promise.all([
+      const [staffResult, checkpointResult, alertResult, recentAlertsResult, incidentSummaryResult, incidentPreviewResult, checkpoints] = await Promise.all([
         client.query(`
           SELECT
             COUNT(*)::int AS total,
@@ -59,11 +60,11 @@ const getOperationsOverview = async (req, res, next) => {
             COUNT(*) FILTER (WHERE status = 'OPEN' AND severity = 'CRITICAL')::int AS critical,
             COUNT(*) FILTER (WHERE status = 'ACKNOWLEDGED')::int AS acknowledged
             FROM internal_alerts
-           WHERE organization_id = $1 AND event_id = $2`, [organizationId, eventId]),
+           WHERE organization_id = $1 AND event_id = $2 AND source_type <> 'incident'`, [organizationId, eventId]),
         client.query(`
           SELECT id, severity, status, title, message, created_at
             FROM internal_alerts
-           WHERE organization_id = $1 AND event_id = $2
+           WHERE organization_id = $1 AND event_id = $2 AND source_type <> 'incident'
            ORDER BY created_at DESC
            LIMIT 5`, [organizationId, eventId]),
         client.query(`
@@ -82,14 +83,6 @@ const getOperationsOverview = async (req, res, next) => {
            ORDER BY CASE i.severity WHEN 'CRITICAL' THEN 0 WHEN 'HIGH' THEN 1 WHEN 'MEDIUM' THEN 2 ELSE 3 END,
                     i.occurred_at DESC
            LIMIT 5`, [organizationId, eventId]),
-        client.query(`
-          SELECT oe.id, oe.type, oe.occurred_at, oe.actor_staff_id, oe.checkpoint_id,
-                 oe.metadata, s.full_name AS staff_name
-            FROM operational_events oe
-            LEFT JOIN staff s ON s.id = oe.actor_staff_id AND s.organization_id = oe.organization_id
-           WHERE oe.organization_id = $1 AND oe.event_id = $2
-           ORDER BY oe.occurred_at DESC
-           LIMIT 8`, [organizationId, eventId]),
         eventSettingsRepository.getCheckpoints(client, eventId),
       ]);
 
@@ -109,9 +102,11 @@ const getOperationsOverview = async (req, res, next) => {
           ...(incidentSummaryResult.rows[0] || { open: 0, in_progress: 0, critical: 0 }),
           recent: incidentPreviewResult.rows,
         },
-        recentActivity: activityResult.rows,
       };
     });
+
+    const timeline = await listOperationalTimeline({ organizationId, eventId, filters: { limit: 8 } });
+    data.recentActivity = timeline.items;
 
     res.json({ success: true, data });
   } catch (error) {

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 const db = require('../../src/config/database');
 const { TRIGGERS, ACTIONS, STATUS } = require('../../src/services/automationRegistry');
 const { executeOperationalAlert } = require('../../src/services/automationActionExecutor');
-const { recordValidStaffLocation, recordCheckpointTransition } = require('../../src/services/operationalAutomationService');
+const { recordValidStaffLocation, recordCheckpointTransition, shouldBeInsideCheckpoint } = require('../../src/services/operationalAutomationService');
 
 describe('operations automations', () => {
   it('activates operational triggers and internal alert actions', () => {
@@ -45,6 +45,7 @@ describe('operations automations', () => {
   it('persists checkpoint transitions through the durable visit path', async () => {
     const query = vi.fn()
       .mockResolvedValueOnce({ rows: [{ id: 'event-1', status: 'active', settings: { checkpoints: [{ id: 'cp-1', name: 'Puesto 1' }] } }] })
+      .mockResolvedValueOnce({ rows: [{ full_name: 'Ale' }] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ id: 'visit-1' }] })
@@ -54,8 +55,38 @@ describe('operations automations', () => {
       .mockResolvedValueOnce({ rows: [] });
     vi.spyOn(db, 'withTenantTransaction').mockImplementation(async (_org, callback) => callback({ query }));
     const result = await recordCheckpointTransition({ organizationId: 'org-1', eventId: 'event-1', staffId: 'staff-1', checkpoint: { id: 'cp-1', name: 'Puesto 1' }, isInside: true, timestamp: new Date() });
-    expect(result).toMatchObject({ changed: true, entered: true, visitId: 'visit-1' });
-    expect(query.mock.calls[3][0]).toContain('INSERT INTO checkpoint_visits');
-    expect(query.mock.calls[4][0]).toContain('INSERT INTO operational_events');
+    expect(result).toMatchObject({ changed: true, entered: true, visitId: 'visit-1', staffName: 'Ale' });
+    expect(query.mock.calls[4][0]).toContain('INSERT INTO checkpoint_visits');
+    expect(query.mock.calls[5][0]).toContain('INSERT INTO operational_events');
+  });
+
+  it('keeps an inside staff member inside through GPS jitter near the radius edge', () => {
+    expect(shouldBeInsideCheckpoint({ distanceMeters: 103, radiusMeters: 100, wasInside: true, accuracyMeters: 10 })).toBe(true);
+    expect(shouldBeInsideCheckpoint({ distanceMeters: 112, radiusMeters: 100, wasInside: true, accuracyMeters: 10 })).toBe(false);
+    expect(shouldBeInsideCheckpoint({ distanceMeters: 103, radiusMeters: 100, wasInside: false, accuracyMeters: 10 })).toBe(false);
+  });
+
+  it('does not create another crossing while persisted state remains inside', async () => {
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [{ id: 'event-1', status: 'active', settings: { checkpoints: [{ id: 'cp-1', name: 'Puesto 1' }] } }] })
+      .mockResolvedValueOnce({ rows: [{ full_name: 'Ale' }] })
+      .mockResolvedValueOnce({ rows: [{ is_inside: true }] });
+    vi.spyOn(db, 'withTenantTransaction').mockImplementation(async (_org, callback) => callback({ query }));
+    const result = await recordCheckpointTransition({ organizationId: 'org-1', eventId: 'event-1', staffId: 'staff-1', checkpoint: { id: 'cp-1', name: 'Puesto 1' }, isInside: true, timestamp: new Date() });
+    expect(result).toEqual({ changed: false });
+    expect(query).toHaveBeenCalledTimes(3);
+  });
+
+  it('emits checkpoint crossing payloads only to that event location room', () => {
+    const { emitCheckpointCrossings } = require('../../src/services/checkpointRealtimeService');
+    const emit = vi.fn();
+    const io = { to: vi.fn(() => ({ emit })) };
+    const emitted = emitCheckpointCrossings(io, 'event-a', [
+      { eventId: 'event-a', type: 'enter', checkpointId: 'cp-a', checkpointName: 'Catedral', staffId: 'staff-a', staffName: 'Ale', crossedAt: '2026-10-03T12:00:00.000Z' },
+      { eventId: 'event-b', type: 'enter', checkpointId: 'cp-b', checkpointName: 'Other', staffId: 'staff-b', staffName: 'Other Staff', crossedAt: '2026-10-03T12:00:00.000Z' },
+    ]);
+    expect(emitted).toBe(1);
+    expect(io.to).toHaveBeenCalledWith('event:event-a:locations');
+    expect(emit).toHaveBeenCalledWith('geofence:alert', expect.objectContaining({ eventId: 'event-a', checkpointId: 'cp-a', staffId: 'staff-a', staffName: 'Ale', checkpointName: 'Catedral' }));
   });
 });

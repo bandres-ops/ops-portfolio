@@ -53,6 +53,15 @@ ubicaciones o eventos de geofence. Un refresh acotado cada 30 segundos evita que
 superficie quede congelada si el socket se desconecta. El mapa conserva sus propios
 marcadores y controles; no se creó un segundo motor cartográfico.
 
+Los cruces de staff usan el evento existente `geofence:alert`. La detección parte del
+payload HTTP de ubicación instalado en Staff y del canal Socket.IO, y ambos caminos
+reutilizan `staff_geofence_status` y `recordCheckpointTransition`; una entrada confirmada
+persiste `checkpoint_visits` y `operational_events` antes de emitir. El DTO contiene
+`eventId`, `type`, `checkpointId`, `checkpointName`, `staffId`, `staffName` y `crossedAt`.
+Se publica solo en `event:<eventId>:locations`, room de sockets autorizados con
+`location.read`. La vista muestra un toast in-app y no mueve la cámara; las visitas
+persistidas quedan disponibles en la timeline aunque un operador estuviera desconectado.
+
 ## Semántica visual
 
 Las ubicaciones sin coordenadas no se dibujan. Los estados de señal se derivan de la
@@ -717,3 +726,74 @@ transferencias históricas: una reconciliación histórica requiere una operaci�
 explícita que pueda entregar el nuevo credential al titular actual. No se
 guardan bytes de QR en PostgreSQL ni se exponen secretos; la imagen se genera
 usando la infraestructura existente.
+
+## Operación en vivo — historial de checkpoints y frescura GPS
+
+El historial visible de cruces sale de `checkpoint_visits`, agrupado por
+`event_id`, checkpoint y staff. Se conserva aunque `exited_at` ya tenga valor;
+el panel mantiene por separado la ocupación actual calculada desde las
+posiciones recientes. El resumen muestra el cruce más reciente y el número de
+visitas si la persona reingresó. `geofence:alert` provoca toast y recarga del
+resumen persistido en Admin; esa actualización no navega el mapa.
+
+La APK Staff nativa llama por HTTP a `POST /api/events/:eventId/location` con
+`latitude`, `longitude`, `accuracy` y `timestamp`; no depende de un socket del
+staff. `useStaffLocation` limita los envíos a un máximo de uno cada 30 segundos
+cuando el plugin entrega una posición, y el plugin nativo usa `distanceFilter:
+5`, por lo que no garantiza una frecuencia fija si no hay movimiento o Android
+aplaza callbacks. La cola local conserva hasta 500 muestras durante 24 horas y
+las reintenta al recuperar conexión o volver a la app, manteniendo su timestamp
+GPS original.
+
+En Android, el envío usa `CapacitorHttp` con el access token en memoria; ese
+cliente no pasa por el interceptor Axios que renueva la sesión al recibir 401.
+Un fallo HTTP se guarda en la cola y se vuelve a intentar con el siguiente ping
+o al recuperar conexión/visibilidad; no hay backoff ni worker de reintento
+independiente. La sesión se hidrata/renueva desde AuthProvider, pero cada POST
+nativo de ubicación no fuerza una renovación de token.
+
+El API declara `is_online` con una ventana de 2 minutos. Admin calcula `active`
+hasta 2 minutos, `stale` hasta 15 minutos y `offline` después; presencia
+autenticada, socket conectado y ubicación GPS no se consideran equivalentes.
+El endpoint de ubicaciones no trae un estado de sesión/presencia independiente,
+por eso Operaciones muestra esa dimensión como no disponible y comunica la
+frescura GPS por separado. Los puntos delayed/offline siguen almacenados como
+historial, pero solo muestras dentro de la ventana GPS de 2 minutos pueden
+generar transiciones geofence en tiempo real.
+
+Android declara permisos coarse/fine/background y foreground service location;
+`useStaffLocation` solicita ubicación y notificación persistente e inicia el
+plugin `BackgroundGeolocation`. Esto demuestra configuración para background,
+no que cada modelo de teléfono mantenga frecuencia bajo Doze, optimización de
+batería, force-stop o suspensión del fabricante. La confirmación requiere una
+prueba física con la APK instalada; no se modificó ni reconstruyó APK en este
+ticket.
+
+## Operación en vivo — modelo de actividad, incidentes y alertas
+
+`operational_events` es el registro append-only de hechos operativos event-scoped
+y alimenta el timeline y las automatizaciones. `checkpoint_visits` conserva los
+intervalos OUTSIDE→INSIDE; `geofence:alert` es el aviso efímero de Socket.IO que
+se emite después de persistir la visita y el operational event.
+
+`incidents` representa casos con seguimiento: OPEN/IN_PROGRESS/RESOLVED/CANCELLED,
+severidad, asignación, evidencia, ubicación y notas de resolución. `internal_alerts`
+representa condiciones automáticas que pueden reconocerse, asignarse y resolverse;
+su ciclo OPEN/ACKNOWLEDGED/RESOLVED y sus orígenes GPS, capacidad, sistema y
+vehículos son distintos al lifecycle de un incidente. Al crear un incidente se
+persiste además una alerta interna enlazada. La UI excluye esos espejos de la
+bandeja de alertas automáticas y los muestra como incidente, sin borrar tabla,
+registro ni endpoint.
+
+Resumen compone Atención requerida desde incidentes abiertos y alertas
+automáticas OPEN, sin crear otra entidad. `recentActivity` se serializa con el
+mismo formatter del timeline persistido; un cruce se presenta como “Checkpoint
+cruzado · Ale cruzó Morón”. Realtime escucha `geofence:alert`, `incident.updated`,
+`operational.event`, `alert.updated` y `route.updated`, refresca la proyección
+persistida y vuelve a consultar al reconectar; el fallback existente de 30 s
+cubre eventos perdidos. Esas actualizaciones no ejecutan navegación del mapa.
+
+El bloque del Resumen que antes se titulaba “Próximos checkpoints” no consultaba
+una ruta activa: cuando carga, el código usa todos los checkpoints de
+`settings.checkpoints`, sin orden futuro ni filtro de visita. Ahora el bloque se
+llama “Checkpoints configurados” y carga esa lista también en Resumen.

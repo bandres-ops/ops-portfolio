@@ -11,6 +11,8 @@ const emitIncidentUpdate = (req, eventId, incident, type) => {
     incidentId: incident.id,
     type,
     status: incident.status,
+    title: incident.title,
+    severity: incident.severity,
   });
 };
 

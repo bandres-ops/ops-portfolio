@@ -61,7 +61,6 @@ const serializeOperationalEvent = (row) => {
   const staffName = safeText(row.staff_name, 'Staff no disponible');
   const checkpointName = safeText(metadata.checkpointName || row.checkpoint_name || row.checkpoint_id, 'checkpoint');
   const incidentTitle = safeText(row.incident_title || metadata.title, 'Incidente');
-  const incidentType = safeText(row.incident_type || metadata.incidentType);
   const severity = safeText(row.incident_severity || metadata.severity);
   const alertTitle = safeText(row.alert_title || metadata.alertTitle, 'Alerta operativa');
   const routeName = safeText(row.route_name || metadata.routeName, 'Ruta operativa');
@@ -71,7 +70,8 @@ const serializeOperationalEvent = (row) => {
   let mapTarget = null;
 
   if (type === 'CHECKPOINT_REACHED') {
-    title = `${staffName} alcanzó ${checkpointName}`;
+    title = 'Checkpoint cruzado';
+    message = `${staffName} cruzó ${checkpointName}`;
     subject = { type: 'checkpoint', id: row.checkpoint_id, name: checkpointName };
     mapTarget = row.checkpoint_id ? { type: 'checkpoint', id: row.checkpoint_id } : null;
   } else if (type === 'STAFF_GPS_LOST') {
@@ -91,12 +91,12 @@ const serializeOperationalEvent = (row) => {
     const statusLabel = { OPEN: 'abierto', IN_PROGRESS: 'en progreso', RESOLVED: 'resuelto', CANCELLED: 'cancelado' }[metadata.status];
     title = type === 'INCIDENT_EVIDENCE_ADDED' ? 'Evidencia agregada al incidente'
       : type === 'INCIDENT_EVIDENCE_REMOVED' ? 'Evidencia retirada del incidente'
-      : type === 'INCIDENT_CREATED' ? 'Incidente creado'
+      : type === 'INCIDENT_CREATED' ? 'Incidente reportado'
       : type === 'INCIDENT_ASSIGNED' ? 'Incidente asignado'
         : type === 'INCIDENT_RESOLVED' ? 'Incidente resuelto'
           : type === 'INCIDENT_CANCELLED' ? 'Incidente cancelado' : 'Estado de incidente actualizado';
     message = type.startsWith('INCIDENT_EVIDENCE_') ? incidentTitle
-      : type === 'INCIDENT_CREATED' ? incidentTitle
+      : type === 'INCIDENT_CREATED' ? (row.event_actor_name ? `${row.event_actor_name} reportó ${incidentTitle}` : incidentTitle)
       : type === 'INCIDENT_ASSIGNED' ? `${incidentTitle}${safeText(row.assigned_staff_name) ? ` · ${row.assigned_staff_name}` : ''}`
         : `${incidentTitle}${statusLabel ? ` · ${statusLabel}` : ''}`;
     subject = row.source_entity_id ? { type: 'incident', id: row.source_entity_id, title: incidentTitle } : null;
@@ -112,8 +112,12 @@ const serializeOperationalEvent = (row) => {
     subject = row.source_entity_id ? { type: 'route', id: row.source_entity_id, name: routeName } : null;
   } else if (type.startsWith('ROUTE_')) {
     const labels = { ROUTE_CREATED: 'creada', ROUTE_UPDATED: 'actualizada', ROUTE_ACTIVATED: 'activada', ROUTE_COMPLETED: 'completada', ROUTE_CANCELLED: 'cancelada' };
-    title = type === 'ROUTE_CHECKPOINT_REACHED' ? `${routeName}: ${checkpointName} completado` : `${routeName} ${labels[type] || 'actualizada'}`;
-    message = type === 'ROUTE_CHECKPOINT_REACHED' ? `Checkpoint ${metadata.sequence || ''}`.trim() : null;
+    title = type === 'ROUTE_CHECKPOINT_REACHED' ? `${routeName}: ${checkpointName} completado` : `Ruta ${labels[type] || 'actualizada'}`;
+    if (type === 'ROUTE_CHECKPOINT_REACHED') message = `Checkpoint ${metadata.sequence || ''}`.trim();
+    else {
+      const verb = { ROUTE_CREATED: 'creó', ROUTE_UPDATED: 'actualizó', ROUTE_ACTIVATED: 'activó', ROUTE_COMPLETED: 'completó', ROUTE_CANCELLED: 'canceló' }[type];
+      message = row.event_actor_name ? `${row.event_actor_name} ${verb || 'actualizó'} ${routeName}` : routeName;
+    }
     subject = row.source_entity_id ? { type: 'route', id: row.source_entity_id, name: routeName } : null;
   } else if (type === 'SYSTEM_DEGRADED' || type === 'SYSTEM_RECOVERED') {
     const systemType = safeText(metadata.systemType, 'servicio operativo');
@@ -183,7 +187,8 @@ const listOperationalTimeline = async ({ organizationId, eventId, filters = {} }
            alert_incident.latitude AS alert_incident_latitude,
            alert_incident.longitude AS alert_incident_longitude,
            route.name AS route_name,
-           assigned.full_name AS assigned_staff_name
+           assigned.full_name AS assigned_staff_name,
+           COALESCE(incident_creator.full_name, event_actor.full_name) AS event_actor_name
       FROM operational_events oe
       LEFT JOIN staff ON staff.id = oe.actor_staff_id AND staff.organization_id = oe.organization_id
       LEFT JOIN LATERAL (
@@ -194,6 +199,8 @@ const listOperationalTimeline = async ({ organizationId, eventId, filters = {} }
          LIMIT 1
       ) checkpoint_data ON TRUE
       LEFT JOIN incidents i ON i.id = oe.source_entity_id AND i.organization_id = oe.organization_id AND i.event_id = oe.event_id
+      LEFT JOIN users incident_creator ON incident_creator.id = i.created_by AND incident_creator.organization_id = oe.organization_id
+      LEFT JOIN users event_actor ON event_actor.id::text = oe.metadata->>'actorId' AND event_actor.organization_id = oe.organization_id
       LEFT JOIN staff assigned ON assigned.id = i.assigned_staff_id AND assigned.organization_id = oe.organization_id
       LEFT JOIN internal_alerts alert_source ON alert_source.id = oe.source_entity_id AND alert_source.organization_id = oe.organization_id AND alert_source.event_id = oe.event_id
       LEFT JOIN incidents alert_incident ON alert_source.source_type = 'incident' AND alert_incident.id::text = alert_source.source_id AND alert_incident.organization_id = oe.organization_id AND alert_incident.event_id = oe.event_id

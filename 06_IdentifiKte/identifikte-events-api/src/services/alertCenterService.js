@@ -135,6 +135,11 @@ const listAlerts = async ({ organizationId, eventId, filters = {} }) => {
       conditions.push(`ia.source_type = ANY($${params.length + 1}::text[])`);
       params.push(rawSources);
     }
+    if (filters.excludeSourceType) {
+      const value = String(filters.excludeSourceType).toLowerCase();
+      assertEnum(value, SOURCE_TYPES, 'INVALID_ALERT_SOURCE', 'Origen');
+      add('ia.source_type <> ?', value);
+    }
     if (cursor) {
       conditions.push(`(${prioritySql} > $${params.length + 1} OR (${prioritySql} = $${params.length + 1} AND (ia.created_at < $${params.length + 2}::timestamptz OR (ia.created_at = $${params.length + 2}::timestamptz AND ia.id < $${params.length + 3}::uuid))))`);
       params.push(cursor.priority, cursor.createdAt, cursor.id);

@@ -1414,3 +1414,123 @@ describe('transaction currency in exports', () => {
     expect(paymentExport.text).toContain('1500,USD');
   });
 });
+
+describe('checkpoint crossing from the installed staff HTTP location client', () => {
+  it('persists one OUTSIDE-to-INSIDE crossing and accepts repeated in-radius updates without duplicate visits', async () => {
+    const staffLogin = await request(app).post('/api/auth/login').send({
+      email: fixtures.staffUser.email,
+      password: fixtures.password,
+    });
+    const crossingAt = new Date(Date.now() - 30_000).toISOString();
+    await db.query(
+      `UPDATE events_base SET name = 'Event A', status = 'active', start_date = $1, end_date = $2 WHERE id = $3`,
+      [new Date(Date.now() - 10 * 60_000).toISOString(), new Date(Date.now() + 2 * 60 * 60_000).toISOString(), fixtures.paidEvent.id]
+    );
+    await db.query(`UPDATE staff SET full_name = 'Ale' WHERE user_id = $1 AND event_id = $2`, [fixtures.staffUser.id, fixtures.paidEvent.id]);
+    await db.query(
+      `UPDATE events_base
+          SET settings = jsonb_set(COALESCE(settings, '{}'::jsonb), '{checkpoints}', $1::jsonb, TRUE)
+        WHERE id = $2 AND organization_id = $3`,
+      [JSON.stringify([{ id: 'local-checkpoint-x', name: 'Checkpoint X', lat: -34.6, lng: -58.4, radius: 50 }]), fixtures.paidEvent.id, fixtures.paidEvent.organization_id]
+    );
+    await db.query(
+      `UPDATE organizations
+          SET plan_overrides = jsonb_set(
+            jsonb_set(
+              jsonb_set(
+                jsonb_set(COALESCE(plan_overrides, '{}'::jsonb), '{allows_gps_tracking}', 'true'::jsonb, TRUE),
+                '{allows_checkpoints}', 'true'::jsonb, TRUE
+              ),
+              '{allows_live_map}', 'true'::jsonb, TRUE
+            ),
+            '{allows_live_operations}', 'true'::jsonb, TRUE
+          )
+        WHERE id = $1`,
+      [fixtures.paidEvent.organization_id]
+    );
+
+    const outside = await request(app)
+      .post(`/api/events/${fixtures.paidEvent.id}/location`)
+      .set(authHeaders(staffLogin.body.data.accessToken))
+      .send({ latitude: -34.602, longitude: -58.4, accuracy: 8, timestamp: crossingAt });
+    const inside = await request(app)
+      .post(`/api/events/${fixtures.paidEvent.id}/location`)
+      .set(authHeaders(staffLogin.body.data.accessToken))
+      .send({ latitude: -34.6, longitude: -58.4, accuracy: 8, timestamp: new Date(new Date(crossingAt).getTime() + 10_000).toISOString() });
+    const stillInside = await request(app)
+      .post(`/api/events/${fixtures.paidEvent.id}/location`)
+      .set(authHeaders(staffLogin.body.data.accessToken))
+      .send({ latitude: -34.60001, longitude: -58.4, accuracy: 8, timestamp: new Date(new Date(crossingAt).getTime() + 20_000).toISOString() });
+    const outsideAgain = await request(app)
+      .post(`/api/events/${fixtures.paidEvent.id}/location`)
+      .set(authHeaders(staffLogin.body.data.accessToken))
+      .send({ latitude: -34.602, longitude: -58.4, accuracy: 8, timestamp: new Date(new Date(crossingAt).getTime() + 30_000).toISOString() });
+
+    expect(outside.status, JSON.stringify(outside.body)).toBe(201);
+    expect(inside.status, JSON.stringify(inside.body)).toBe(201);
+    expect(stillInside.status, JSON.stringify(stillInside.body)).toBe(201);
+    expect(outsideAgain.status, JSON.stringify(outsideAgain.body)).toBe(201);
+    const persisted = await db.query(
+      `SELECT cv.id AS visit_id, cv.entered_at, cv.exited_at, gs.is_inside,
+              (SELECT COUNT(*)::int FROM operational_events oe WHERE oe.event_id = cv.event_id AND oe.type = 'CHECKPOINT_REACHED' AND oe.checkpoint_id = cv.checkpoint_id AND oe.actor_staff_id = cv.staff_id) AS crossing_events
+         FROM checkpoint_visits cv
+         JOIN staff_geofence_status gs ON gs.staff_id = cv.staff_id AND gs.event_id = cv.event_id AND gs.checkpoint_id = cv.checkpoint_id
+         JOIN staff s ON s.id = cv.staff_id AND s.user_id = $4
+        WHERE cv.organization_id = $1 AND cv.event_id = $2 AND cv.checkpoint_id = $3`,
+      [fixtures.paidEvent.organization_id, fixtures.paidEvent.id, 'local-checkpoint-x', fixtures.staffUser.id]
+    );
+    expect(persisted.rows).toHaveLength(1);
+    expect(persisted.rows[0]).toMatchObject({ is_inside: false, crossing_events: 1 });
+    expect(persisted.rows[0].exited_at).not.toBeNull();
+
+    const adminLogin = await request(app).post('/api/auth/login').send({ email: fixtures.admin.email, password: fixtures.password });
+    const latestLocations = await request(app)
+      .get(`/api/events/${fixtures.paidEvent.id}/locations`)
+      .set(authHeaders(adminLogin.body.data.accessToken));
+    expect(latestLocations.status, JSON.stringify(latestLocations.body)).toBe(200);
+    expect(latestLocations.body.data.locations).toEqual(expect.arrayContaining([
+      expect.objectContaining({ full_name: 'Ale', is_online: true }),
+    ]));
+    const checkpointHistory = await request(app)
+      .get(`/api/events/${fixtures.paidEvent.id}/settings/checkpoints`)
+      .set(authHeaders(adminLogin.body.data.accessToken));
+    expect(checkpointHistory.status, JSON.stringify(checkpointHistory.body)).toBe(200);
+    expect(checkpointHistory.body.data.checkpoints[0].crossings).toEqual([
+      expect.objectContaining({ staffName: 'Ale', crossingCount: 1 }),
+    ]);
+    const activity = await request(app)
+      .get(`/api/events/${fixtures.paidEvent.id}/operations/timeline?type=CHECKPOINTS`)
+      .set(authHeaders(adminLogin.body.data.accessToken));
+    expect(activity.status, JSON.stringify(activity.body)).toBe(200);
+    expect(activity.body.data.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ title: 'Checkpoint cruzado', message: 'Ale cruzó Checkpoint X' }),
+    ]));
+    const crossingIncident = await db.query(
+      `SELECT id FROM incidents WHERE event_id = $1 AND title = 'Ale cruzó Checkpoint X' LIMIT 1`,
+      [fixtures.paidEvent.id]
+    );
+    expect(crossingIncident.rows).toHaveLength(0);
+
+    const reportedIncident = await request(app)
+      .post(`/api/events/${fixtures.paidEvent.id}/incidents`)
+      .set(authHeaders(adminLogin.body.data.accessToken))
+      .send({ type: 'MEDICAL', severity: 'CRITICAL', title: 'Emergencia médica', description: 'Requiere intervención.' });
+    expect(reportedIncident.status, JSON.stringify(reportedIncident.body)).toBe(201);
+    const overview = await request(app)
+      .get(`/api/events/${fixtures.paidEvent.id}/operations/overview`)
+      .set(authHeaders(adminLogin.body.data.accessToken));
+    expect(overview.status, JSON.stringify(overview.body)).toBe(200);
+    expect(overview.body.data.incidents).toMatchObject({ open: 1, critical: 1 });
+    expect(overview.body.data.alerts).toMatchObject({ open: 0, critical: 0 });
+    expect(overview.body.data.recentActivity).toEqual(expect.arrayContaining([
+      expect.objectContaining({ title: 'Incidente reportado', message: expect.stringContaining('Emergencia médica') }),
+    ]));
+    const automaticAlerts = await request(app)
+      .get(`/api/events/${fixtures.paidEvent.id}/operations/alerts?excludeSourceType=incident`)
+      .set(authHeaders(adminLogin.body.data.accessToken));
+    expect(automaticAlerts.status, JSON.stringify(automaticAlerts.body)).toBe(200);
+    expect(automaticAlerts.body.data.items).not.toEqual(expect.arrayContaining([
+      expect.objectContaining({ sourceType: 'incident' }),
+    ]));
+  });
+});

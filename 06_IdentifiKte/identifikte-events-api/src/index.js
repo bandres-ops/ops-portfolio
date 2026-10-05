@@ -19,7 +19,9 @@ const { startEmailWorker } = require('./workers/emailWorker');
 const { startAutomationWorker } = require('./workers/automationWorker');
 const { startConnectorExecutionWorker } = require('./workers/connectorExecutionWorker');
 const { startPostEventReportWorker } = require('./workers/postEventReportWorker');
-const { recordValidStaffLocation, recordCheckpointTransition } = require('./services/operationalAutomationService');
+const { recordValidStaffLocation, getCheckpointTransitionsForLocation } = require('./services/operationalAutomationService');
+const { emitCheckpointCrossings } = require('./services/checkpointRealtimeService');
+const { isFreshLocationSample } = require('./utils/locationFreshness');
 const { presenceEvents } = require('./services/staffPresenceService');
 const { systemAlertEvents } = require('./services/systemOperationalAlertService');
 const { getVehiclePositionsForStaff } = require('./services/vehiclePositionService');
@@ -68,18 +70,6 @@ const locationPayloadSchema = z.object({
   timestamp: z.string().datetime().optional(),
   eventId: z.string().uuid().optional(),
 });
-
-const getDistance = (lat1, lon1, lat2, lon2) => {
-  const R = 6371e3;
-  const rad = Math.PI / 180;
-  const dLat = (lat2 - lat1) * rad;
-  const dLon = (lon2 - lon1) * rad;
-  const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-            Math.cos(lat1 * rad) * Math.cos(lat2 * rad) *
-            Math.sin(dLon / 2) * Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
-};
 
 const shutdown = (signal, error = null) => {
   if (shuttingDown) return;
@@ -363,55 +353,31 @@ io.on('connection', (socket) => {
         logger.warn({ err: vehicleError, eventId, staffId }, 'Vehicle position derivation failed after staff GPS ingest');
       }
 
-      // Geofencing Logic
-      try {
-        const eventRes = await db.query(`SELECT settings->'checkpoints' AS checkpoints FROM events WHERE id = $1`, [eventId]);
-        const checkpoints = eventRes.rows[0]?.checkpoints || [];
-
-        if (Array.isArray(checkpoints) && checkpoints.length > 0) {
-          // 1. Bulk fetch all current geofence states for this staff+event to prevent O(N) queries
-          const stateRes = await db.query(
-            `SELECT checkpoint_id, is_inside FROM staff_geofence_status WHERE staff_id = $1 AND event_id = $2`,
-            [staffId, eventId]
-          );
-          
-          const stateMap = stateRes.rows.reduce((acc, row) => {
-            acc[row.checkpoint_id] = row.is_inside;
-            return acc;
-          }, {});
-
-          // 2. Process changes in memory
-          for (const checkpoint of checkpoints) {
-            const distance = getDistance(latitude, longitude, checkpoint.lat, checkpoint.lng);
-            const isInsideNow = distance <= (checkpoint.radius || 50);
-            const wasInside = stateMap[checkpoint.id] || false;
-
-            if (isInsideNow !== wasInside) {
-              // 3. Only hit the DB if the state actually changed
-              const transition = await recordCheckpointTransition({
-                organizationId: socket.data.user.organizationId,
-                eventId,
-                staffId,
-                checkpoint,
-                isInside: isInsideNow,
-                timestamp,
-              });
-              if (transition.changed) {
-                if (transition.operationalEventId) io.to(`event:${eventId}`).emit('operational.event', {
-                  id: transition.operationalEventId,
-                  eventId,
-                  type: isInsideNow ? 'CHECKPOINT_REACHED' : 'CHECKPOINT_EXITED',
-                });
-                io.to(`event:${eventId}`).emit('geofence:alert', {
-                type: isInsideNow ? 'enter' : 'exit', staffId, checkpointId: checkpoint.id,
-                checkpointName: checkpoint.name, timestamp: timestamp.toISOString(),
-                });
-              }
-            }
+      // Reuse the same persisted checkpoint transition path as HTTP location ingestion.
+      if (!isFreshLocationSample(timestamp)) {
+        logger.info({ eventId, staffId }, 'Skipped geofence transitions for a delayed staff GPS sample');
+      } else {
+        try {
+          const crossings = await getCheckpointTransitionsForLocation({
+            organizationId: socket.data.user.organizationId,
+            eventId,
+            staffId,
+            latitude,
+            longitude,
+            accuracy,
+            timestamp,
+          });
+          for (const crossing of crossings) {
+            if (crossing.operationalEventId) io.to(`event:${eventId}`).emit('operational.event', {
+              id: crossing.operationalEventId,
+              eventId,
+              type: crossing.type === 'enter' ? 'CHECKPOINT_REACHED' : 'CHECKPOINT_EXITED',
+            });
           }
+          emitCheckpointCrossings(io, eventId, crossings);
+        } catch (geofenceErr) {
+          logger.error({ err: geofenceErr, eventId, staffId }, 'Geofence check failed');
         }
-      } catch (geofenceErr) {
-        logger.error({ err: geofenceErr }, 'Geofence check failed');
       }
 
       if (typeof ack === 'function') ack({ success: true });

@@ -23,16 +23,9 @@ import { useAuth } from '../context/AuthContext';
 import { LiveOperationsLayout } from '../components/operations/LiveOperationsLayout';
 import { OperationsStaffView } from '../components/operations/OperationsStaffView';
 import { buildLatestLocations, buildViewLocations, DEFAULT_CENTER, LOCATION_STATUS_LABELS } from '../utils/mapUtils';
-
-const ACTIVITY_LABELS = {
-  CHECKPOINT_REACHED: 'alcanzó un checkpoint',
-  STAFF_ONLINE: 'inició actividad operativa',
-  STAFF_OFFLINE: 'dejó de reportar actividad',
-  STAFF_GPS_LOST: 'perdió señal GPS',
-  STAFF_GPS_RESTORED: 'recuperó señal GPS',
-  INCIDENT_CREATED: 'registró un incidente',
-  ROUTE_ACTIVATED: 'activó una ruta',
-};
+import { useToast } from '../context/ToastContext';
+import { checkpointEnteredToastMessage, subscribeToCheckpointAlerts } from '../utils/checkpointAlerts';
+import { buildAttentionItems, notifyIncidentUpdate, subscribeToOperationsRealtime } from '../utils/operationsRealtime';
 
 const INCIDENT_TYPE_LABELS = { MEDICAL: 'Médico', SECURITY: 'Seguridad', LOGISTICS: 'Logística', LOST_PERSON: 'Persona perdida', VEHICLE: 'Vehículo', INFRASTRUCTURE: 'Infraestructura', OTHER: 'Otro' };
 const INCIDENT_SEVERITY_LABELS = { LOW: 'Baja', MEDIUM: 'Media', HIGH: 'Alta', CRITICAL: 'Crítica' };
@@ -80,21 +73,12 @@ function IncidentPanel({ incidents, summary, filters, onFiltersChange, onCreate,
   return <section className="min-w-0"><div className="flex flex-col gap-4 pb-4 xl:flex-row xl:items-center xl:justify-between"><div><h2 className="text-3xl font-black tracking-tight text-text-primary">Incidentes</h2><p className="mt-1 text-base text-text-secondary">Situaciones que requieren seguimiento del equipo.</p></div><div className="flex flex-wrap items-center gap-3"><div className="flex rounded-lg border border-border bg-surface p-1"><button type="button" onClick={() => setStatus('')} className={`rounded-md px-4 py-2 text-sm font-semibold ${!filters.status ? 'bg-brand-primary/15 text-brand-primary' : 'text-text-secondary hover:bg-surface-hover'}`}>Todos</button><button type="button" onClick={() => setStatus('OPEN')} className={`rounded-md px-4 py-2 text-sm font-semibold ${filters.status === 'OPEN' ? 'bg-brand-primary/15 text-brand-primary' : 'text-text-secondary hover:bg-surface-hover'}`}>Abiertos</button><button type="button" onClick={() => setStatus('RESOLVED')} className={`rounded-md px-4 py-2 text-sm font-semibold ${filters.status === 'RESOLVED' ? 'bg-brand-primary/15 text-brand-primary' : 'text-text-secondary hover:bg-surface-hover'}`}>Resueltos</button></div><Button onClick={onCreate}><Plus size={17} />Registrar incidente</Button></div></div><div className="mb-4 flex flex-wrap gap-6 border-b border-border-subtle pb-4 text-sm"><span className="border-l-2 border-brand-primary pl-3"><b className="text-lg text-text-primary">{(summary.open || 0) + (summary.in_progress || 0)}</b> <span className="text-text-secondary">abiertos</span></span><span className="border-l-2 border-warning pl-3"><b className="text-lg text-warning">{summary.in_progress || 0}</b> <span className="text-text-secondary">requiere atención</span></span><span className="border-l-2 border-danger pl-3"><b className="text-lg text-danger">{summary.critical || 0}</b> <span className="text-text-secondary">críticos</span></span></div><div className="mb-5 grid gap-3 lg:grid-cols-[minmax(180px,.8fr)_minmax(220px,1fr)_auto]"><label className="sr-only" htmlFor="incident-severity">Severidad</label><select id="incident-severity" value={filters.severity} onChange={(event) => onFiltersChange({ severity: event.target.value })} className="h-11 rounded-xl border border-border bg-input-background px-3 text-sm text-text-primary"><option value="">Todas las severidades</option><option value="CRITICAL">Crítica</option><option value="HIGH">Alta</option><option value="MEDIUM">Media</option><option value="LOW">Baja</option></select><div className="relative"><Search size={18} className="absolute left-3 top-3 text-text-muted" /><input aria-label="Buscar incidentes" value={filters.search} onChange={(event) => onFiltersChange({ search: event.target.value })} placeholder="Buscar incidentes..." className="h-11 w-full rounded-xl border border-border bg-input-background pl-10 pr-3 text-sm text-text-primary outline-none focus:border-brand-green" /></div></div><div className="grid min-h-[430px] overflow-hidden rounded-2xl border border-border bg-surface xl:grid-cols-[minmax(0,1fr)_25rem]"><div className="min-w-0 overflow-x-auto">{loading ? <p className="p-10 text-center text-sm text-text-muted">Cargando incidentes...</p> : incidents.length ? <div className="min-w-[720px]"><div className="grid grid-cols-[minmax(260px,2fr)_130px_150px_120px_150px_36px] border-b border-border-subtle bg-surface-hover/50 px-5 py-3 text-xs font-semibold text-text-secondary"><span>Incidente</span><span>Estado</span><span>Zona / contexto</span><span>Reportado</span><span>Asignado a</span><span /></div>{incidents.map((incident) => { const isSelected = selected?.id === incident.id; const isResolved = incident.status === 'RESOLVED'; return <button type="button" key={incident.id} onClick={() => setSelectedId(incident.id)} className={`grid w-full grid-cols-[minmax(260px,2fr)_130px_150px_120px_150px_36px] items-center border-b border-border-subtle px-5 py-4 text-left transition ${isSelected ? 'bg-brand-primary/10 shadow-[inset_3px_0_0_0_var(--color-brand-primary)]' : 'hover:bg-surface-hover'}`}><span className="min-w-0"><span className={`mr-3 inline-block h-10 w-1 rounded-full align-middle ${incident.severity === 'CRITICAL' ? 'bg-danger' : isResolved ? 'bg-brand-primary' : 'bg-warning'}`} /><span className="inline-block max-w-[calc(100%-1.5rem)] align-middle"><span className="block truncate text-sm font-bold text-text-primary">{incident.title}</span><span className="mt-1 block truncate text-xs text-text-secondary">{incident.description || INCIDENT_TYPE_LABELS[incident.type] || 'Incidente operativo'}</span></span></span><span><Badge variant={isResolved ? 'success' : incident.status === 'IN_PROGRESS' ? 'info' : 'warning'}>{INCIDENT_STATUS_LABELS[incident.status] || incident.status}</Badge></span><span className="truncate text-sm text-text-primary">{incident.zone_name || incident.location_name || 'Sin ubicación'}</span><span className="text-sm text-text-secondary">{formatRelative(incident.occurred_at)}</span><span className="truncate text-sm text-text-primary">{incident.assigned_staff_name || 'Sin asignar'}</span><span className="text-lg text-text-muted">›</span></button>; })}</div> : <EmptyState icon={AlertTriangle} title="No hay incidentes" message="Los incidentes activos y recientes aparecerán aquí." compact />}</div><aside className="border-t border-border-subtle bg-background p-5 xl:border-l xl:border-t-0">{selected ? <div><div className="flex items-start justify-between gap-3"><span className={`flex h-12 w-12 items-center justify-center rounded-full ${selected.severity === 'CRITICAL' ? 'bg-danger/15 text-danger' : 'bg-warning/15 text-warning'}`}><AlertTriangle size={24} /></span><button type="button" onClick={() => setSelectedId(null)} className="text-xl text-text-muted hover:text-text-primary">×</button></div><h3 className="mt-4 text-xl font-bold text-text-primary">{selected.title}</h3><p className="mt-1 text-sm text-text-secondary">{selected.description || 'Sin descripción adicional.'}</p><div className="mt-4 flex gap-2"><Badge variant={selected.severity === 'CRITICAL' ? 'error' : selected.severity === 'HIGH' ? 'warning' : 'default'}>{INCIDENT_SEVERITY_LABELS[selected.severity] || selected.severity}</Badge><span className="text-sm text-text-secondary">Reportado {formatRelative(selected.occurred_at)}</span></div><div className="mt-6 grid gap-4"><div><p className="text-xs text-text-secondary">Estado</p><p className="mt-1 font-semibold text-text-primary">{INCIDENT_STATUS_LABELS[selected.status] || selected.status}</p></div><div><p className="text-xs text-text-secondary">Asignado a</p><p className="mt-1 font-semibold text-text-primary">{selected.assigned_staff_name || 'Sin asignar'}</p></div><div><p className="text-xs text-text-secondary">Zona / Contexto</p><p className="mt-1 font-semibold text-text-primary">{selected.zone_name || selected.location_name || 'Sin ubicación registrada'}</p></div></div><Button className="mt-7 w-full" onClick={() => onOpen(selected)}>{selected.status === 'RESOLVED' ? 'Ver detalle' : 'Gestionar incidente'}</Button></div> : <EmptyState icon={AlertTriangle} title="Seleccioná un incidente" message="Los detalles aparecerán aquí." compact />}</aside></div></section>;
 }
 
-function AttentionRequiredPanel({ eventId, refreshKey, onOpenAlerts }) {
-  const [alerts, setAlerts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const response = await api.get(`/api/events/${eventId}/operations/alerts`, { params: { status: 'OPEN', limit: 4 } });
-      setAlerts(response.data.data?.items || []);
-    } catch { setAlerts([]); } finally { setLoading(false); }
-  }, [eventId]);
-  useEffect(() => { void load(); }, [load, refreshKey]);
+function AttentionRequiredPanel({ incidents = [], alerts = [], count, onOpenIncident, onOpenAlerts }) {
+  const items = buildAttentionItems(incidents, alerts);
   return <section className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm" aria-labelledby="attention-required-title">
-    <div className="flex items-start justify-between gap-3 border-b border-border-subtle px-5 py-4"><div><h2 id="attention-required-title" className="flex items-center gap-2 text-lg font-bold text-text-primary"><AlertTriangle size={20} className="text-danger" />Atención requerida</h2><p className="mt-0.5 text-sm text-text-secondary">Alertas que requieren intervención del equipo.</p></div>{alerts.length > 0 && <span className="rounded-full bg-semantic-error/10 px-2 py-1 text-xs font-bold text-danger">{alerts.length}</span>}</div>
-    {loading ? <p className="px-5 py-10 text-center text-sm text-text-muted">Actualizando alertas...</p> : alerts.length ? <div className="divide-y divide-border-subtle">{alerts.map((alert) => <button key={alert.id} type="button" onClick={onOpenAlerts} className="flex w-full items-start gap-3 px-5 py-3 text-left transition hover:bg-surface-hover"><span className={`mt-0.5 h-2.5 w-2.5 rounded-full ${alert.severity === 'CRITICAL' ? 'bg-danger' : 'bg-warning'}`} /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-text-primary">{alert.title || alert.message || 'Alerta operacional'}</span><span className="mt-0.5 block truncate text-xs text-text-secondary">{alert.message || formatRelative(alert.createdAt || alert.created_at || alert.occurred_at)}</span></span><span className="shrink-0 text-xs text-text-muted">{formatRelative(alert.createdAt || alert.created_at || alert.occurred_at)}</span></button>)}</div> : <div className="flex min-h-40 flex-col items-center justify-center px-5 py-8 text-center"><span className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-text-muted/50 text-text-muted"><CheckCircle2 size={23} /></span><p className="mt-4 font-bold text-text-primary">Todo en orden.</p><p className="mt-1 text-sm text-text-secondary">No hay acciones pendientes.</p></div>}
-    <div className="border-t border-border-subtle px-5 py-3"><button type="button" onClick={onOpenAlerts} className="text-sm font-semibold text-brand-primary hover:underline">Ver alertas</button></div>
+    <div className="flex items-start justify-between gap-3 border-b border-border-subtle px-5 py-4"><div><h2 id="attention-required-title" className="flex items-center gap-2 text-lg font-bold text-text-primary"><AlertTriangle size={20} className="text-danger" />Atención requerida</h2><p className="mt-0.5 text-sm text-text-secondary">Incidentes abiertos y alertas automáticas pendientes.</p></div>{count > 0 && <span className="rounded-full bg-semantic-error/10 px-2 py-1 text-xs font-bold text-danger">{count}</span>}</div>
+    {items.length ? <div className="divide-y divide-border-subtle">{items.map((item) => <button key={item.id} type="button" onClick={() => item.kind === 'incident' ? onOpenIncident(item.entityId) : onOpenAlerts()} className="flex w-full items-start gap-3 px-5 py-3 text-left transition hover:bg-surface-hover"><span className={`mt-0.5 h-2.5 w-2.5 rounded-full ${item.severity === 'CRITICAL' ? 'bg-danger' : 'bg-warning'}`} /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-text-primary">{item.title}</span><span className="mt-0.5 block truncate text-xs text-text-secondary">{item.message || (item.kind === 'incident' ? 'Incidente abierto' : 'Alerta automática')}</span></span><span className="shrink-0 text-xs text-text-muted">{formatRelative(item.occurredAt)}</span></button>)}</div> : <div className="flex min-h-40 flex-col items-center justify-center px-5 py-8 text-center"><span className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-text-muted/50 text-text-muted"><CheckCircle2 size={23} /></span><p className="mt-4 font-bold text-text-primary">Todo en orden.</p><p className="mt-1 text-sm text-text-secondary">No hay acciones pendientes.</p></div>}
+    <div className="border-t border-border-subtle px-5 py-3"><button type="button" onClick={onOpenAlerts} className="text-sm font-semibold text-brand-primary hover:underline">Gestionar alertas automáticas</button></div>
   </section>;
 }
 
@@ -246,6 +230,7 @@ function VehiclePanel({ eventId }) {
 }
 
 export default function LiveOperationsPage() {
+  const toast = useToast();
   const { eventId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -275,6 +260,8 @@ export default function LiveOperationsPage() {
   const [alertRefreshKey, setAlertRefreshKey] = useState(0);
   const [routes, setRoutes] = useState([]);
   const [routeCheckpoints, setRouteCheckpoints] = useState([]);
+  const [checkpointSummaryLoading, setCheckpointSummaryLoading] = useState(false);
+  const [checkpointSummaryError, setCheckpointSummaryError] = useState('');
   const [routeCreatorOpen, setRouteCreatorOpen] = useState(false);
   const [routeEditor, setRouteEditor] = useState(null);
   const [routeError, setRouteError] = useState('');
@@ -311,6 +298,18 @@ export default function LiveOperationsPage() {
 
   useEffect(() => { void loadOverview(); }, [loadOverview]);
   useEffect(() => { if (needsIncidents) void loadIncidents(); }, [loadIncidents, needsIncidents]);
+  const loadOverviewCheckpoints = useCallback(async () => {
+    setCheckpointSummaryLoading(true);
+    setCheckpointSummaryError('');
+    try {
+      const response = await api.get(`/api/events/${eventId}/settings/checkpoints`);
+      setRouteCheckpoints(response.data.data?.checkpoints || []);
+    } catch (requestError) {
+      setRouteCheckpoints([]);
+      setCheckpointSummaryError(requestError.response?.data?.error?.message || 'No pudimos cargar los checkpoints.');
+    } finally { setCheckpointSummaryLoading(false); }
+  }, [eventId]);
+  useEffect(() => { if (activeView === 'overview') void loadOverviewCheckpoints(); }, [activeView, loadOverviewCheckpoints]);
   const loadRoutes = useCallback(async () => {
     const [routesResult, checkpointsResult] = await Promise.allSettled([
       api.get(`/api/events/${eventId}/operations/routes`),
@@ -332,21 +331,35 @@ export default function LiveOperationsPage() {
     const socket = createEventSocket(eventId);
     const refreshOverview = () => { void loadOverview(false); setStaffRefreshKey((value) => value + 1); };
     const refreshOperational = () => { void loadOverview(false); if (needsIncidents) void loadIncidents(); setTimelineRefreshKey((value) => value + 1); setAlertRefreshKey((value) => value + 1); };
-    socket.on('connect', () => setConnectionState('connected'));
-    socket.on('disconnect', () => setConnectionState('disconnected'));
-    socket.on('connect_error', () => setConnectionState('disconnected'));
+    const onConnect = () => setConnectionState('connected');
+    const onDisconnect = () => setConnectionState('disconnected');
+    socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
+    socket.on('connect_error', onDisconnect);
     socket.on('staff:locations-update', refreshOverview);
-    socket.on('geofence:alert', refreshOperational);
-    socket.on('incident.updated', refreshOperational);
-    socket.on('operational.event', refreshOperational);
-    socket.on('alert.updated', refreshOperational);
-    socket.on('route.updated', () => { if (needsRoutes) void loadRoutes(); void loadOverview(false); setTimelineRefreshKey((value) => value + 1); });
+    const unsubscribeCheckpointAlerts = subscribeToCheckpointAlerts(socket, {
+      eventId,
+      onAlert: refreshOperational,
+      onEnter: (alert) => toast.success(checkpointEnteredToastMessage(alert), 6500),
+    });
+    const unsubscribeOperationalUpdates = subscribeToOperationsRealtime(socket, {
+      eventId,
+      onRefresh: refreshOperational,
+      onIncident: (payload) => notifyIncidentUpdate(payload, toast),
+      onRoute: () => { if (needsRoutes) void loadRoutes(); },
+    });
     const fallback = window.setInterval(refreshOperational, 30000);
     return () => {
       window.clearInterval(fallback);
+      socket.off('connect', onConnect);
+      socket.off('disconnect', onDisconnect);
+      socket.off('connect_error', onDisconnect);
+      socket.off('staff:locations-update', refreshOverview);
+      unsubscribeCheckpointAlerts();
+      unsubscribeOperationalUpdates();
       socket.disconnect();
     };
-  }, [eventId, loadOverview, loadIncidents, loadRoutes, needsIncidents, needsRoutes]);
+  }, [eventId, loadOverview, loadIncidents, loadRoutes, needsIncidents, needsRoutes, toast]);
 
   const saveRoute = async (form) => { setRouteLoading(true); setRouteError(''); try { const payload = { name: form.name, description: form.description, checkpointIds: form.ids }; if (routeEditor) await api.patch(`/api/events/${eventId}/operations/routes/${routeEditor.id}`, payload); else await api.post(`/api/events/${eventId}/operations/routes`, payload); setRouteCreatorOpen(false); setRouteEditor(null); await loadRoutes(); } catch (requestError) { setRouteError(requestError.response?.data?.error?.message || 'No pudimos guardar la ruta.'); } finally { setRouteLoading(false); } };
   const commandRoute = async (route, command) => { if (command === 'delete' && !window.confirm(`¿Borrar la ruta “${route.name}”?`)) return; setRouteLoading(true); setRouteError(''); try { if (command === 'delete') await api.delete(`/api/events/${eventId}/operations/routes/${route.id}`); else await api.post(`/api/events/${eventId}/operations/routes/${route.id}/${command}`); await loadRoutes(); } catch (requestError) { setRouteError(requestError.response?.data?.error?.message || 'No pudimos actualizar la ruta.'); } finally { setRouteLoading(false); } };
@@ -374,7 +387,7 @@ export default function LiveOperationsPage() {
   const alerts = overview?.alerts || {};
   const incidentSummary = overview?.incidents || { open: 0, in_progress: 0, critical: 0 };
   const activity = overview?.recentActivity || [];
-  const lastActivity = activity[0]?.occurred_at;
+  const lastActivity = activity[0]?.occurredAt || activity[0]?.occurred_at;
 
   const openIncidentDetail = async (incident) => {
     try {
@@ -459,7 +472,7 @@ export default function LiveOperationsPage() {
     return <div className="space-y-5">
       <section className="grid overflow-hidden rounded-2xl border border-border bg-surface md:grid-cols-3">
         <div className="flex items-center gap-4 px-5 py-5"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-primary/10 text-brand-primary"><ShieldAlert size={25} /></span><div><p className="text-3xl font-black text-text-primary">{activeIncidents}</p><p className="text-sm font-semibold text-text-primary">incidentes abiertos</p><p className="mt-1 text-xs text-text-secondary">{activeIncidents ? 'Requieren seguimiento' : 'Todo bajo control'}</p></div></div>
-        <div className="flex items-center gap-4 border-t border-border-subtle px-5 py-5 md:border-l md:border-t-0"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-semantic-error/10 text-danger"><AlertTriangle size={25} /></span><div><p className="text-3xl font-black text-text-primary">{alerts.critical || 0}</p><p className="text-sm font-semibold text-danger">alertas críticas</p><p className="mt-1 text-xs text-text-secondary">{alerts.critical ? 'Acción requerida' : 'Sin alertas críticas'}</p></div></div>
+        <div className="flex items-center gap-4 border-t border-border-subtle px-5 py-5 md:border-l md:border-t-0"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-semantic-error/10 text-danger"><AlertTriangle size={25} /></span><div><p className="text-3xl font-black text-text-primary">{alerts.critical || 0}</p><p className="text-sm font-semibold text-danger">alertas automáticas críticas</p><p className="mt-1 text-xs text-text-secondary">{alerts.critical ? 'Acción requerida' : 'Sin alertas críticas'}</p></div></div>
         <Link to={`${basePath}/staff`} className="flex items-center gap-4 border-t border-border-subtle px-5 py-5 transition hover:bg-surface-hover md:border-l md:border-t-0"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-primary/10 text-brand-primary"><Users size={25} /></span><div className="min-w-0"><p className="text-3xl font-black text-text-primary">{staff.live || 0}/{staff.total || 0}</p><p className="text-sm font-semibold text-text-primary">staff con señal</p><p className="mt-1 text-xs text-text-secondary">{staffWithoutSignal} sin señal</p></div><span className="ml-auto text-text-muted">›</span></Link>
       </section>
 
@@ -467,11 +480,11 @@ export default function LiveOperationsPage() {
         <div className="space-y-5">
           <section className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle px-5 py-4"><div><h2 className="flex items-center gap-2 text-lg font-bold text-text-primary"><Activity size={19} className="text-brand-primary" />Actividad reciente</h2><p className="mt-0.5 text-sm text-text-secondary">Eventos en tiempo real del operativo.</p></div><div className="flex rounded-lg border border-border-subtle bg-background p-1">{[['all', 'Todo'], ['operation', 'Operación'], ['checkpoint', 'Checkpoints']].map(([id, label]) => <button key={id} type="button" onClick={() => setActivityFilter(id)} className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${activityFilter === id ? 'bg-brand-primary/15 text-brand-primary' : 'text-text-secondary hover:bg-surface-hover'}`}>{label}</button>)}</div></div>
-            <div className="p-4">{activity.length ? <div className="relative space-y-1 before:absolute before:bottom-7 before:left-7 before:top-7 before:w-px before:bg-brand-primary/40">{activity.filter((item) => activityFilter === 'all' || (activityFilter === 'checkpoint' ? String(item.type).includes('CHECKPOINT') : !String(item.type).includes('CHECKPOINT'))).slice(0, 3).map((item, index) => { const checkpoint = String(item.type).includes('CHECKPOINT'); const Icon = checkpoint ? CheckCircle2 : String(item.type).includes('ROUTE') ? RouteIcon : Activity; const timestamp = item.occurredAt || item.occurred_at; return <div key={item.id || `${item.type}-${index}`} className="relative grid grid-cols-[24px_48px_minmax(0,1fr)_auto] items-start gap-3 py-3"><span className={`relative z-10 mt-3 h-3 w-3 rounded-full border-2 ${checkpoint ? 'border-brand-primary bg-brand-primary' : 'border-brand-primary bg-surface'}`} /><span className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-primary/10 text-brand-primary"><Icon size={19} /></span><div className="min-w-0"><p className="text-sm font-bold text-text-primary">{item.title || item.message || ACTIVITY_LABELS[item.type] || 'Actividad operacional'}</p><p className="mt-1 text-sm text-text-secondary">{item.description || item.actor_name || 'Actividad registrada en el operativo.'}</p></div><div className="flex flex-col items-end gap-2"><span className="text-xs text-text-muted">{timestamp ? new Date(timestamp).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : '—'}</span><span className={`rounded-full px-2 py-1 text-[11px] font-semibold ${checkpoint ? 'bg-blue-500/15 text-blue-300' : 'bg-brand-primary/10 text-brand-primary'}`}>{checkpoint ? 'Checkpoints' : 'Operación'}</span></div></div>; })}</div> : <EmptyState icon={Activity} title="Sin actividad todavía" message="Los hechos operativos aparecerán aquí." compact />}</div>
+            <div className="p-4">{activity.length ? <div className="relative space-y-1 before:absolute before:bottom-7 before:left-7 before:top-7 before:w-px before:bg-brand-primary/40">{activity.filter((item) => activityFilter === 'all' || (activityFilter === 'checkpoint' ? item.category === 'CHECKPOINTS' : item.category !== 'CHECKPOINTS')).slice(0, 3).map((item, index) => { const checkpoint = item.category === 'CHECKPOINTS'; const Icon = checkpoint ? CheckCircle2 : item.category === 'INCIDENTS' ? AlertTriangle : String(item.type).includes('ROUTE') ? RouteIcon : Activity; const timestamp = item.occurredAt || item.occurred_at; return <div key={item.id || `${item.type}-${index}`} className="relative grid grid-cols-[24px_48px_minmax(0,1fr)_auto] items-start gap-3 py-3"><span className={`relative z-10 mt-3 h-3 w-3 rounded-full border-2 ${checkpoint ? 'border-brand-primary bg-brand-primary' : 'border-brand-primary bg-surface'}`} /><span className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-primary/10 text-brand-primary"><Icon size={19} /></span><div className="min-w-0"><p className="text-sm font-bold text-text-primary">{item.title || 'Actividad operativa'}</p>{item.message && <p className="mt-1 text-sm text-text-secondary">{item.message}</p>}</div><div className="flex flex-col items-end gap-2"><span className="text-xs text-text-muted">{timestamp ? new Date(timestamp).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : '—'}</span><span className={`rounded-full px-2 py-1 text-[11px] font-semibold ${checkpoint ? 'bg-blue-500/15 text-blue-300' : 'bg-brand-primary/10 text-brand-primary'}`}>{checkpoint ? 'Checkpoints' : item.category === 'INCIDENTS' ? 'Incidentes' : item.category === 'ALERTS' ? 'Alertas' : 'Operación'}</span></div></div>; })}</div> : <EmptyState icon={Activity} title="Sin actividad todavía" message="Los hechos operativos aparecerán aquí." compact />}</div>
           </section>
-          <section className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm"><div className="flex items-center justify-between gap-3 border-b border-border-subtle px-5 py-4"><div><h2 className="flex items-center gap-2 text-lg font-bold text-text-primary"><CheckCircle2 size={19} className="text-brand-primary" />Próximos checkpoints</h2><p className="mt-0.5 text-sm text-text-secondary">Siguientes puntos de control del recorrido.</p></div><Link to={`${basePath}/map?panel=checkpoints`} className="text-sm font-semibold text-brand-primary hover:underline">Ver todos</Link></div><div className="p-3">{routeCheckpoints.length ? routeCheckpoints.slice(0, 3).map((checkpoint, index) => { const km = checkpoint.km ?? checkpoint.kilometer ?? checkpoint.distance_km ?? checkpoint.distanceKm; const time = checkpoint.planned_at || checkpoint.plannedAt; return <div key={checkpoint.id} className="grid grid-cols-[72px_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border-subtle px-3 py-3"><p className="text-sm font-bold text-text-primary">{time ? new Date(time).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : `CP ${index + 1}`}</p><div className="min-w-0"><p className="truncate text-sm font-semibold text-text-primary">{km !== undefined && km !== null ? `Km ${km} · ` : ''}{checkpoint.name}</p><p className="mt-0.5 truncate text-xs text-text-secondary">{checkpoint.route_name || checkpoint.description || (km !== undefined && km !== null ? 'Punto de control' : 'Kilometraje pendiente de configurar')}</p></div><Link to={`${basePath}/map?panel=checkpoints&checkpoint=${checkpoint.id}`} className="inline-flex items-center gap-1 text-xs font-semibold text-brand-primary hover:underline"><MapPin size={14} /> <span className="hidden sm:inline">Ver en mapa</span></Link></div>; }) : <p className="px-3 py-5 text-center text-sm text-text-muted">No hay checkpoints configurados.</p>}</div></section>
+          <section className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm"><div className="flex items-center justify-between gap-3 border-b border-border-subtle px-5 py-4"><div><h2 className="flex items-center gap-2 text-lg font-bold text-text-primary"><CheckCircle2 size={19} className="text-brand-primary" />Checkpoints configurados</h2><p className="mt-0.5 text-sm text-text-secondary">Puntos de control disponibles para este evento.</p></div><Link to={`${basePath}/map?panel=checkpoints`} className="text-sm font-semibold text-brand-primary hover:underline">Ver mapa</Link></div><div className="p-3">{checkpointSummaryLoading ? <p className="px-3 py-5 text-center text-sm text-text-muted">Cargando checkpoints…</p> : checkpointSummaryError ? <p className="px-3 py-5 text-center text-sm text-text-secondary">{checkpointSummaryError}</p> : routeCheckpoints.length ? routeCheckpoints.slice(0, 3).map((checkpoint, index) => <div key={checkpoint.id} className="grid grid-cols-[72px_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border-subtle px-3 py-3"><p className="text-sm font-bold text-text-primary">CP {index + 1}</p><div className="min-w-0"><p className="truncate text-sm font-semibold text-text-primary">{checkpoint.name}</p><p className="mt-0.5 truncate text-xs text-text-secondary">Radio {checkpoint.radius} m</p></div><Link to={`${basePath}/map?panel=checkpoints&checkpoint=${checkpoint.id}`} className="inline-flex items-center gap-1 text-xs font-semibold text-brand-primary hover:underline"><MapPin size={14} /> <span className="hidden sm:inline">Ver en mapa</span></Link></div>) : <p className="px-3 py-5 text-center text-sm text-text-muted">No hay checkpoints configurados.</p>}</div></section>
         </div>
-        <div className="space-y-5"><AttentionRequiredPanel eventId={eventId} refreshKey={alertRefreshKey} onOpenAlerts={() => navigate(`${basePath}/alerts`)} /><TeamStatusPanel eventId={eventId} refreshKey={staffRefreshKey} onViewAll={() => navigate(`${basePath}/staff`)} onViewMap={(staffId) => navigate(`${basePath}/map?staff=${staffId}`)} /></div>
+        <div className="space-y-5"><AttentionRequiredPanel incidents={incidentSummary.recent || []} alerts={alerts.recent || []} count={(incidentSummary.open || 0) + (incidentSummary.in_progress || 0) + (alerts.open || 0)} onOpenIncident={(incidentId) => navigate(`${basePath}/incidents?incidentId=${encodeURIComponent(incidentId)}`)} onOpenAlerts={() => navigate(`${basePath}/alerts`)} /><TeamStatusPanel eventId={eventId} refreshKey={staffRefreshKey} onViewAll={() => navigate(`${basePath}/staff`)} onViewMap={(staffId) => navigate(`${basePath}/map?staff=${staffId}`)} /></div>
       </div>
     </div>;
   };

@@ -13,6 +13,69 @@ const gpsReference = ({ occurrenceId, staffId, lastLocationAt, threshold }) => J
   kind: 'gps_lost', occurrenceId, staffId, lastLocationAt, threshold,
 });
 
+const distanceBetweenMeters = (lat1, lon1, lat2, lon2) => {
+  const radians = Math.PI / 180;
+  const dLat = (lat2 - lat1) * radians;
+  const dLon = (lon2 - lon1) * radians;
+  const a = Math.sin(dLat / 2) ** 2
+    + Math.cos(lat1 * radians) * Math.cos(lat2 * radians) * Math.sin(dLon / 2) ** 2;
+  return 6371e3 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+};
+
+const shouldBeInsideCheckpoint = ({ distanceMeters, radiusMeters, wasInside, accuracyMeters }) => {
+  if (!wasInside) return distanceMeters <= radiusMeters;
+  const accuracy = Number.isFinite(Number(accuracyMeters)) && Number(accuracyMeters) > 0 ? Number(accuracyMeters) : 20;
+  const exitBufferMeters = Math.min(25, Math.max(10, accuracy * 0.5));
+  return distanceMeters <= radiusMeters + exitBufferMeters;
+};
+
+const getCheckpointTransitionsForLocation = async ({ organizationId, eventId, staffId, latitude, longitude, accuracy = null, timestamp }) => {
+  const { checkpoints, states } = await db.withTenantTransaction(organizationId, async (client) => {
+    const [eventResult, stateResult] = await Promise.all([
+      client.query(`SELECT settings->'checkpoints' AS checkpoints FROM events_base WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL`, [eventId, organizationId]),
+      client.query(`SELECT checkpoint_id, is_inside FROM staff_geofence_status WHERE staff_id = $1 AND event_id = $2`, [staffId, eventId]),
+    ]);
+    return {
+      checkpoints: eventResult.rows[0]?.checkpoints || [],
+      states: new Map(stateResult.rows.map((row) => [String(row.checkpoint_id), Boolean(row.is_inside)])),
+    };
+  });
+
+  if (!Array.isArray(checkpoints)) return [];
+  const transitions = [];
+
+  for (const checkpoint of checkpoints) {
+    const checkpointLat = Number(checkpoint.lat);
+    const checkpointLng = Number(checkpoint.lng);
+    if (!Number.isFinite(checkpointLat) || !Number.isFinite(checkpointLng)) continue;
+    const wasInside = states.get(String(checkpoint.id)) || false;
+    const radius = Number(checkpoint.radius) > 0 ? Number(checkpoint.radius) : 50;
+    const distance = distanceBetweenMeters(latitude, longitude, checkpointLat, checkpointLng);
+    const isInside = shouldBeInsideCheckpoint({ distanceMeters: distance, radiusMeters: radius, wasInside, accuracyMeters: accuracy });
+    if (isInside === wasInside) continue;
+
+    const transition = await recordCheckpointTransition({
+      organizationId, eventId, staffId, checkpoint, isInside, timestamp,
+    });
+    if (transition.changed) {
+      transitions.push({
+        eventId,
+        type: transition.entered ? 'enter' : 'exit',
+        checkpointId: String(checkpoint.id),
+        checkpointName: checkpoint.name,
+        staffId,
+        staffName: transition.staffName || 'Staff',
+        crossedAt: timestamp.toISOString(),
+        operationalEventId: transition.operationalEventId,
+        visitId: transition.visitId,
+      });
+    }
+    states.set(String(checkpoint.id), isInside);
+  }
+
+  return transitions;
+};
+
 const recordValidStaffLocation = async ({ organizationId, eventId, staffId, latitude, longitude, accuracy, timestamp }) => db.withTenantTransaction(organizationId, async (client) => {
   const event = await client.query(`SELECT id, status FROM events_base WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL FOR SHARE`, [eventId, organizationId]);
   if (!event.rows[0] || ['cancelled', 'archived', 'finished'].includes(event.rows[0].status)) return { accepted: false };
@@ -66,6 +129,8 @@ const recordCheckpointTransition = async ({ organizationId, eventId, staffId, ch
   if ((event.rows[0].start_date && timestamp < new Date(event.rows[0].start_date)) || (event.rows[0].end_date && timestamp > new Date(event.rows[0].end_date))) return { changed: false };
   const configured = (event.rows[0].settings?.checkpoints || []).find((item) => String(item.id) === String(checkpoint.id));
   if (!configured) throw new AppError('El checkpoint no pertenece al evento', 400, 'CHECKPOINT_EVENT_MISMATCH');
+  const staff = await client.query(`SELECT full_name FROM staff WHERE id = $1 AND event_id = $2 AND organization_id = $3 AND status = 'active' LIMIT 1`, [staffId, eventId, organizationId]);
+  if (!staff.rows[0]) return { changed: false };
   const state = await client.query(`SELECT is_inside FROM staff_geofence_status WHERE staff_id = $1 AND event_id = $2 AND checkpoint_id = $3 FOR UPDATE`, [staffId, eventId, checkpoint.id]);
   const wasInside = Boolean(state.rows[0]?.is_inside);
   if (wasInside === isInside) return { changed: false };
@@ -94,7 +159,7 @@ const recordCheckpointTransition = async ({ organizationId, eventId, staffId, ch
     INSERT INTO operational_events (organization_id, event_id, type, actor_staff_id, checkpoint_id, source_entity_id, occurrence_key, occurred_at, metadata)
     SELECT $1, $2, 'ROUTE_CHECKPOINT_REACHED', $3, $4, rc.route_id,
            'route:' || rc.route_id || ':checkpoint:' || rc.checkpoint_id || ':reached', $5,
-           jsonb_build_object('routeId', rc.route_id, 'checkpointName', $6, 'sequence', rc.sequence)
+           jsonb_build_object('routeId', rc.route_id, 'checkpointName', $6::text, 'sequence', rc.sequence)
       FROM route_checkpoints rc
       JOIN routes r ON r.id = rc.route_id AND r.organization_id = $1 AND r.event_id = $2 AND r.status IN ('ACTIVE', 'COMPLETED')
      WHERE rc.checkpoint_id = $4
@@ -135,7 +200,7 @@ const recordCheckpointTransition = async ({ organizationId, eventId, staffId, ch
     client, organizationId, eventId, triggerType: 'CHECKPOINT_REACHED', checkpointId: String(checkpoint.id),
     triggerReference: checkpointReference({ visitId, staffId, checkpointId: checkpoint.id, checkpointName: checkpoint.name, enteredAt: timestamp.toISOString() }),
   });
-  return { changed: true, entered: true, visitId, operationalEventId: operationalEvent.rows[0]?.id || null, executions };
+  return { changed: true, entered: true, visitId, operationalEventId: operationalEvent.rows[0]?.id || null, staffName: staff.rows[0].full_name, executions };
 });
 
 const markGpsLost = async ({ organizationId, eventId, staffId, now = new Date() }) => db.withTenantTransaction(organizationId, async (client) => {
@@ -199,4 +264,4 @@ const reconcileGpsLost = async () => {
   return results;
 };
 
-module.exports = { recordValidStaffLocation, recordCheckpointTransition, markGpsLost, reconcileGpsLost };
+module.exports = { recordValidStaffLocation, recordCheckpointTransition, getCheckpointTransitionsForLocation, shouldBeInsideCheckpoint, markGpsLost, reconcileGpsLost };

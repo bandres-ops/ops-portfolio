@@ -37,6 +37,7 @@ const {
 const mercadoPagoService = require('../services/mercadoPagoService');
 const { toAdminEventDto } = require('../dtos/eventSettingsDto');
 const { observeCapacityThresholds } = require('../services/automationTriggerService');
+const { getCheckpointVisitSummaries } = require('../services/checkpointVisitSummaryService');
 const {
   REFUND_STATUSES,
   reserveRefund,
@@ -1001,7 +1002,12 @@ const getEventCheckpoints = async (req, res, next) => {
   try {
     const { eventId } = req.params;
     const event = await getEventCheckpointsData(db, eventId);
-    res.json({ success: true, data: { checkpoints: event.checkpoints } });
+    const visitSummaries = await getCheckpointVisitSummaries(db, eventId);
+    const checkpoints = event.checkpoints.map((checkpoint) => ({
+      ...checkpoint,
+      crossings: visitSummaries.get(String(checkpoint.id)) || [],
+    }));
+    res.json({ success: true, data: { checkpoints } });
   } catch (err) {
     next(err);
   }

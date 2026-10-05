@@ -25,6 +25,9 @@ import { StatStrip } from '../components/ui/StatStrip';
 import UpgradeCard from '../components/entitlements/UpgradeCard';
 import CheckpointEditorDialog from '../components/checkpoints/CheckpointEditorDialog';
 import CheckpointRouteGuardDialog from '../components/checkpoints/CheckpointRouteGuardDialog';
+import { getCheckpointEditorCoordinates, getCheckpointStartState, useMapSearchLocation } from '../hooks/useMapSearchLocation';
+import { claimNavigationRequest, useMapViewport, watchUserMapInteraction } from '../hooks/useMapViewport';
+import { handleCheckpointEntry, subscribeToCheckpointAlerts } from '../utils/checkpointAlerts';
 
 import 'leaflet/dist/leaflet.css';
 import {
@@ -34,11 +37,13 @@ import {
   formatTime,
   formatReverseGeocodeResult,
   buildLatestLocations,
+  parseTimestamp,
   groupHistoryByStaff,
   buildPopupHtml,
   buildCheckpointPopupHtml,
   buildViewLocations,
   getLatestLocationTimestamp,
+  LOCATION_STATUS_LABELS,
   getStaffInsideCheckpoint as getStaffInsideCheckpointData,
   escapeHtml,
 } from '../utils/mapUtils';
@@ -62,13 +67,16 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   
   const mapRef = useRef(null);
   const mapInstanceRef = useRef(null);
+  const { selectedSearchLocation, selectSearchLocation, clearSearchLocation } = useMapSearchLocation(mapInstanceRef);
+  const { applyInitialViewport, markViewportControlled } = useMapViewport(eventId);
   const markerLayerRef = useRef(null);
   const routeLayerRef = useRef(null);
   const checkpointLayerRef = useRef(null);
   const incidentLayerRef = useRef(null);
   const vehicleLayerRef = useRef(null);
   const socketRef = useRef(null);
-  const didFitRef = useRef(false);
+  const lastStaffNavigationRef = useRef(null);
+  const lastCheckpointNavigationRef = useRef(null);
 
   const [locations, setLocations] = useState([]);
   const [vehiclePositions, setVehiclePositions] = useState([]);
@@ -78,6 +86,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   const [checkpoints, setCheckpoints] = useState([]);
   const [selectedStaffId, setSelectedStaffId] = useState(null);
   const [selectedCheckpointId, setSelectedCheckpointId] = useState(null);
+  const [expandedCheckpointHistoryId, setExpandedCheckpointHistoryId] = useState(null);
   const [editor, setEditor] = useState(null);
   const [routeGuard, setRouteGuard] = useState(null);
   const [routeBusy, setRouteBusy] = useState(false);
@@ -121,10 +130,12 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   };
 
   const startNewCheckpoint = () => {
-    setEditor(null);
+    const startState = getCheckpointStartState(selectedSearchLocation);
+    if (startState.locationSelectionMode) markViewportControlled();
+    setEditor(startState.editor);
     setSelectionDraft(null);
-    setPendingLocation(null);
-    setLocationSelectionMode(true);
+    setPendingLocation(startState.pendingLocation);
+    setLocationSelectionMode(startState.locationSelectionMode);
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
       next.delete('action');
@@ -179,15 +190,15 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   const focusCheckpoint = (checkpoint) => {
     setSelectedCheckpointId(checkpoint?.id || null);
     if (!mapInstanceRef.current || checkpoint?.lat == null || checkpoint?.lng == null) return;
+    markViewportControlled();
     mapInstanceRef.current.flyTo([checkpoint.lat, checkpoint.lng], 17, { animate: true, duration: 1.2 });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleMapSearch = useCallback((lat, lon) => {
-    if (mapInstanceRef.current) {
-      mapInstanceRef.current.flyTo([lat, lon], 14, { animate: true, duration: 1.5 });
-    }
-  }, []);
+  const handleMapSearch = useCallback((lat, lon, displayName) => {
+    const selected = selectSearchLocation(lat, lon, displayName);
+    if (selected) markViewportControlled();
+  }, [markViewportControlled, selectSearchLocation]);
 
   const fetchLocations = async (showSpinner = true, includeHistory = historyEnabled) => {
     if (showSpinner) setLoading(true);
@@ -237,9 +248,6 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
         setRoutePoints([]);
       }
 
-      if (nextLocations.some((item) => item.latitude != null && item.longitude != null)) {
-        didFitRef.current = false;
-      }
     } catch (err) {
       console.error(err);
       const message = err.response?.data?.error?.message || 'No se pudieron cargar las ubicaciones o checkpoints.';
@@ -270,10 +278,9 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
     const socket = createEventSocket(eventId);
     socketRef.current = socket;
 
-    socket.on('connect', () => setConnected(true));
-    socket.on('disconnect', () => setConnected(false));
-    
-    socket.on('staff:locations-update', (payload) => {
+    const onConnect = () => setConnected(true);
+    const onDisconnect = () => setConnected(false);
+    const onStaffLocationUpdate = (payload) => {
       if (payload?.eventId && payload.eventId !== eventId) return;
 
       const normalized = normalizeLocation({
@@ -287,6 +294,8 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       });
 
       setLocations((prev) => {
+        const existingLocation = prev.find((item) => item.staff_id === payload.staffId);
+        if (existingLocation && parseTimestamp(normalized.timestamp) < parseTimestamp(existingLocation.timestamp || existingLocation.last_seen_at)) return prev;
         const next = prev.map((item) => (
           item.staff_id === payload.staffId
             ? { ...item, ...normalized, full_name: item.full_name, email: item.email, role: item.role, staff_status: item.staff_status }
@@ -297,35 +306,44 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       });
 
       if (historyEnabled) setRoutePoints((prev) => [...prev, normalized]);
-    });
+    };
 
-    socket.on('vehicle.position.updated', (payload) => {
+    const onVehiclePositionUpdate = (payload) => {
       if (payload?.eventId && payload.eventId !== eventId) return;
       setVehiclePositions((previous) => [...previous.filter((vehicle) => vehicle.id !== payload.vehicleId), payload]);
       if (payload.vehicleId === selectedVehicleId && payload.tracking?.position) {
         setVehicleTrail((previous) => previous.some((point) => point.capturedAt === payload.tracking.position.capturedAt) ? previous : [...previous, payload.tracking.position]);
       }
-    });
-    socket.on('vehicle.tracking.updated', (payload) => {
+    };
+    const onVehicleTrackingUpdate = (payload) => {
       if (payload?.eventId && payload.eventId !== eventId) return;
       fetchLocations(false, false);
-    });
+    };
 
-    socket.on('geofence:alert', (alert) => {
-      if (alert.type === 'enter') toast.success(`ðŸ“  ${alert.staffName || 'Staff'} ingresó a ${alert.checkpointName}`);
-      else if (alert.type === 'exit') toast.info(`ðŸ ƒ ${alert.staffName || 'Staff'} salió de ${alert.checkpointName}`);
+    socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
+    socket.on('staff:locations-update', onStaffLocationUpdate);
+    socket.on('vehicle.position.updated', onVehiclePositionUpdate);
+    socket.on('vehicle.tracking.updated', onVehicleTrackingUpdate);
+    const unsubscribeCheckpointAlerts = subscribeToCheckpointAlerts(socket, {
+      eventId,
+      onAlert: (alert) => handleCheckpointEntry(alert, {
+        toast: embedded ? null : toast,
+        refreshHistory: () => fetchLocations(false, false),
+      }),
+      onExit: !embedded ? (alert) => toast.info(`${alert.staffName || 'Staff'} salió de ${alert.checkpointName || 'un checkpoint'}`) : undefined,
     });
 
     return () => {
-      socket.off('connect');
-      socket.off('disconnect');
-      socket.off('staff:locations-update');
-      socket.off('vehicle.position.updated');
-      socket.off('vehicle.tracking.updated');
-      socket.off('geofence:alert');
+      socket.off('connect', onConnect);
+      socket.off('disconnect', onDisconnect);
+      socket.off('staff:locations-update', onStaffLocationUpdate);
+      socket.off('vehicle.position.updated', onVehiclePositionUpdate);
+      socket.off('vehicle.tracking.updated', onVehicleTrackingUpdate);
+      unsubscribeCheckpointAlerts();
       socket.disconnect();
     };
-  }, [eventId, historyEnabled, selectedVehicleId, toast]);
+  }, [embedded, eventId, historyEnabled, selectedVehicleId, toast]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowTick(Date.now()), 30 * 1000);
@@ -384,8 +402,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
     event.preventDefault();
     if (!editor || !canUpdateCheckpoints) return;
 
-    const lat = Number(editor.lat);
-    const lng = Number(editor.lng);
+    const { lat, lng } = getCheckpointEditorCoordinates(editor);
     const radius = Number(editor.radius);
     if (!editor.name?.trim() || !Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180 || !Number.isFinite(radius) || radius <= 0) {
       toast.error('Completá un nombre, coordenadas válidas y un radio mayor a cero.');
@@ -399,6 +416,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
     if (await saveCheckpoints(next)) {
       setEditor(null);
       setPendingLocation(null);
+      clearSearchLocation();
     }
   };
 
@@ -483,6 +501,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   const focusStaff = (location) => {
     setSelectedStaffId(location.staff_id);
     if (location.latitude != null && location.longitude != null && mapInstanceRef.current) {
+      markViewportControlled();
       mapInstanceRef.current.flyTo([location.latitude, location.longitude], 17, { animate: true, duration: 1.2 });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -491,21 +510,25 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   useEffect(() => {
     const requestedStaffId = staffCommand?.staffId || searchParams.get('staff');
     if (!requestedStaffId) return;
+    const requestKey = staffCommand?.commandId != null
+      ? `command:${eventId}:${staffCommand.commandId}`
+      : `query:${eventId}:${requestedStaffId}`;
     const location = viewLocations.find((item) => String(item.staff_id) === String(requestedStaffId));
-    if (!location) return;
+    if (!location || !claimNavigationRequest(lastStaffNavigationRef, requestKey)) return;
     if (staffCommand?.history) setHistoryEnabled(true);
     focusStaff(location);
     // A monotonically increasing command id makes repeated focus actions explicit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams, staffCommand?.commandId, viewLocations]);
+  }, [eventId, searchParams, staffCommand?.commandId, viewLocations]);
 
   useEffect(() => {
     const checkpointId = searchParams.get('checkpoint');
     if (!checkpointId) return;
     const checkpoint = checkpoints.find((item) => String(item.id) === String(checkpointId));
-    if (checkpoint) focusCheckpoint(checkpoint);
+    if (!checkpoint || !claimNavigationRequest(lastCheckpointNavigationRef, `${eventId}:${checkpointId}`)) return;
+    focusCheckpoint(checkpoint);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [checkpoints, searchParams]);
+  }, [checkpoints, eventId, searchParams]);
 
   const getCheckpointActivity = (checkpoint) => getStaffInsideCheckpointData(viewLocations, checkpoint).length;
 
@@ -540,10 +563,12 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
     checkpointLayerRef.current = checks;
     incidentLayerRef.current = incidentsLayer;
     vehicleLayerRef.current = vehiclesLayer;
+    const unwatchUserInteraction = watchUserMapInteraction(map, markViewportControlled);
     window.setTimeout(() => map.invalidateSize({ pan: false }), 0);
 
     return () => {
       map.remove();
+      unwatchUserInteraction();
       mapInstanceRef.current = null;
       markerLayerRef.current = null;
       routeLayerRef.current = null;
@@ -551,7 +576,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       incidentLayerRef.current = null;
       vehicleLayerRef.current = null;
     };
-  }, []);
+  }, [markViewportControlled]);
 
   const toggleLayer = (layer) => {
     setVisibleLayers((current) => ({ ...current, [layer]: !current[layer] }));
@@ -628,9 +653,10 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
     incidentLayer.clearLayers();
     vehicleLayer.clearLayers();
 
-    if (pendingLocation && Number.isFinite(pendingLocation.lat) && Number.isFinite(pendingLocation.lng)) {
-      const previewRadius = Number(pendingLocation.radius) || 50;
-      L.circle([pendingLocation.lat, pendingLocation.lng], {
+    const previewLocation = pendingLocation || selectedSearchLocation;
+    if (previewLocation && Number.isFinite(previewLocation.lat) && Number.isFinite(previewLocation.lng)) {
+      const previewRadius = Number(previewLocation.radius) || 50;
+      L.circle([previewLocation.lat, previewLocation.lng], {
         color: '#00E887',
         fillColor: '#00E887',
         fillOpacity: 0.12,
@@ -639,7 +665,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
         radius: previewRadius,
       }).addTo(checkpointLayer);
 
-      L.marker([pendingLocation.lat, pendingLocation.lng], {
+      L.marker([previewLocation.lat, previewLocation.lng], {
         icon: L.divIcon({
           className: 'checkpoint-preview-icon',
           html: '<div style="width:18px;height:18px;border-radius:50% 50% 50% 0;background:#00E887;border:3px solid white;box-shadow:0 3px 8px rgba(0,0,0,.35);transform:rotate(-45deg)"><span style="display:block;width:5px;height:5px;border-radius:50%;background:#12302A;margin:4px auto"></span></div>',
@@ -788,14 +814,15 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       markerLayer.addLayer(marker);
     });
 
-    if (!didFitRef.current && points.length > 0) {
-      const bounds = L.latLngBounds(points.map((location) => [location.latitude, location.longitude]));
-      if (checkpoints.length > 0) checkpoints.forEach(c => bounds.extend([c.lat, c.lng]));
-      if (points.length === 1 && checkpoints.length === 0) map.setView([points[0].latitude, points[0].longitude], 15);
-      else map.fitBounds(bounds.pad(0.18), { animate: true });
-      didFitRef.current = true;
+    if (!selectedSearchLocation && points.length > 0) {
+      applyInitialViewport(() => {
+        const bounds = L.latLngBounds(points.map((location) => [location.latitude, location.longitude]));
+        if (checkpoints.length > 0) checkpoints.forEach(c => bounds.extend([c.lat, c.lng]));
+        if (points.length === 1 && checkpoints.length === 0) map.setView([points[0].latitude, points[0].longitude], 15);
+        else map.fitBounds(bounds.pad(0.18), { animate: true });
+      });
     }
-  }, [historyEnabled, routeGroups, mappedStaff, vehiclePositions, vehicleTrail, checkpoints, incidents, routes, selectedRouteId, pendingLocation, selectedCheckpointId, selectedStaffId, visibleLayers, onIncidentSelect, onRouteSelect]);
+  }, [historyEnabled, routeGroups, mappedStaff, vehiclePositions, vehicleTrail, checkpoints, incidents, routes, selectedRouteId, pendingLocation, selectedSearchLocation, selectedCheckpointId, selectedStaffId, visibleLayers, onIncidentSelect, onRouteSelect, applyInitialViewport]);
 
   const getStaffInsideCheckpoint = (checkpoint) => {
     return getStaffInsideCheckpointData(viewLocations, checkpoint);
@@ -891,7 +918,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
                 </div>
                 <button type="button" onClick={() => selectTab('checkpoints')} className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${activeTab === 'checkpoints' ? 'border-brand-primary/60 bg-brand-primary/15 text-brand-primary' : 'border-white/15 bg-white/[.035] text-white hover:border-brand-primary/60 hover:bg-white/[.07]'}`}><MapPin size={15} />Checkpoints<ChevronDown size={13} /></button>
                 <button type="button" onClick={() => { setHistoryEnabled((value) => !value); if (historyEnabled) setSelectedStaffId(null); }} className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${historyEnabled ? 'border-brand-primary/60 bg-brand-primary/15 text-brand-primary' : 'border-white/15 bg-white/[.035] text-white hover:border-brand-primary/60 hover:bg-white/[.07]'}`}><Route size={15} />Rutas<ChevronDown size={13} /></button>
-                <div className="min-w-[12rem] flex-1"><MapSearch onSelectLocation={handleMapSearch} /></div>
+                <div className="min-w-[12rem] flex-1"><MapSearch onSelectLocation={handleMapSearch} onInvalidateSelection={clearSearchLocation} /></div>
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 {canUpdateCheckpoints && <button type="button" onClick={checkpointsAllowed ? startNewCheckpoint : () => selectTab('checkpoints')} disabled={checkpointsStatus === 'loading'} className="flex h-10 items-center gap-1.5 rounded-xl border border-brand-primary bg-brand-primary px-3.5 text-xs font-bold text-[#07110D] shadow-[0_0_18px_rgba(0,232,135,.22)] transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60"><Plus size={15}/>Nuevo checkpoint</button>}
@@ -945,7 +972,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
                       <div className="flex items-center gap-3">
                         <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border text-sm font-bold ${selected ? 'border-brand-primary text-brand-primary' : 'border-text-muted text-text-primary'}`}>{initials}</span>
                         <div className="min-w-0 flex-1"><div className="truncate font-semibold text-white" title={location.full_name}>{location.full_name || 'Staff'}</div><div className="mt-0.5 truncate text-xs text-text-secondary">{location.role || 'Staff operativo'}</div></div>
-                        <div className={`flex shrink-0 items-center gap-1.5 text-xs font-medium ${location.location_status === 'active' ? 'text-brand-primary' : location.location_status === 'stale' ? 'text-warning' : 'text-text-secondary'}`}><span className={`h-2 w-2 rounded-full ${location.location_status === 'active' ? 'bg-brand-primary' : location.location_status === 'stale' ? 'bg-warning' : 'bg-text-muted'}`} />{location.location_status === 'active' ? 'Online' : location.location_status === 'stale' ? 'Sin señal' : 'Offline'}{selected ? <ChevronUp size={14} className="ml-1 text-text-muted" /> : <ChevronDown size={14} className="ml-1 text-text-muted" />}</div>
+                <div className={`flex shrink-0 items-center gap-1.5 text-xs font-medium ${location.location_status === 'active' ? 'text-brand-primary' : location.location_status === 'stale' ? 'text-warning' : 'text-text-secondary'}`}><span className={`h-2 w-2 rounded-full ${location.location_status === 'active' ? 'bg-brand-primary' : location.location_status === 'stale' ? 'bg-warning' : 'bg-text-muted'}`} />{LOCATION_STATUS_LABELS[location.location_status] || 'Sin ubicación'}{selected ? <ChevronUp size={14} className="ml-1 text-text-muted" /> : <ChevronDown size={14} className="ml-1 text-text-muted" />}</div>
                       </div>
                       <div className="mt-3 flex min-w-0 items-start gap-2 text-xs leading-5 text-text-secondary"><MapPin size={14} className="mt-0.5 shrink-0 text-text-primary" /><span className="line-clamp-2" title={location.address_label || ''}>{hasCoords ? location.address_label || 'Buscando dirección…' : 'Sin ubicación registrada'}</span></div>
                       <div className={`mt-3 grid gap-2 ${selected ? 'grid-cols-3' : 'grid-cols-[repeat(3,2.4rem)] justify-end'}`}>
@@ -967,6 +994,8 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
                   {checkpointsAllowed && activeTab === 'checkpoints' && checkpoints.map((c) => {
                     const staffInside = getStaffInsideCheckpoint(c);
                     const activityCount = staffInside.length;
+                    const crossings = c.crossings || [];
+                    const visibleCrossings = expandedCheckpointHistoryId === c.id ? crossings : crossings.slice(0, 3);
                     const checkpointRoutes = routes.filter((route) => (route.checkpoint_items || route.checkpoints || []).some((item) => String(item.id || item.checkpoint_id) === String(c.id)));
                     return (
                       <div key={c.id} onClick={() => focusCheckpoint(c)} className={`p-4 bg-background border rounded-xl relative overflow-hidden group cursor-pointer hover:border-brand-green hover:shadow-sm ${selectedCheckpointId === c.id ? 'border-brand-green ring-1 ring-brand-green/40' : 'border-border'}`}>
@@ -993,6 +1022,18 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
                               {staffInside.map(s => s.full_name).join(', ')}
                             </span>
                           )}
+                          <div className="mt-2 border-t border-border-subtle pt-2">
+                            <span className="text-xs font-semibold text-text-primary">Cruzaron: {crossings.length}</span>
+                            {crossings.length > 0 && <ul className="mt-1 space-y-1">
+                              {visibleCrossings.map((crossing) => <li key={crossing.staffId} className="flex items-center justify-between gap-2 text-[11px] text-text-secondary">
+                                <span className="min-w-0 truncate">✓ {crossing.staffName}{crossing.crossingCount > 1 ? ` · ${crossing.crossingCount} cruces` : ''}</span>
+                                <time className="shrink-0">{formatTime(crossing.lastCrossedAt)}</time>
+                              </li>)}
+                            </ul>}
+                            {crossings.length > 3 && <button type="button" className="mt-1 text-[11px] font-semibold text-brand-primary" onClick={(event) => { event.stopPropagation(); setExpandedCheckpointHistoryId(expandedCheckpointHistoryId === c.id ? null : c.id); }}>
+                              {expandedCheckpointHistoryId === c.id ? 'Ver menos' : 'Ver todos'}
+                            </button>}
+                          </div>
                           {checkpointRoutes.length > 0 && <span className="mt-1 text-[11px] text-text-secondary">Rutas: {checkpointRoutes.map((route) => route.name).join(', ')}</span>}
                           {resolvedNavigatorMode === 'checkpoints' && <Button type="button" variant="ghost" size="compact" className="mt-2 self-start" onClick={(event) => { event.stopPropagation(); navigate(`/event/${eventId}/operations/map?checkpoint=${c.id}`); }}><MapPin size={13} /> Ver en mapa</Button>}
                         </div>
@@ -1010,6 +1051,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
         </div>
         <CheckpointEditorDialog
           checkpoint={editor}
+          locationLabel={!editor?.id ? selectedSearchLocation?.displayName : null}
           saving={savingCheckpoints}
           onClose={() => { setEditor(null); setPendingLocation(null); }}
           onChange={(nextEditor) => {

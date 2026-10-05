@@ -3,6 +3,9 @@ const { AppError } = require('../middleware/errorHandler');
 const { logger } = require('../config/logger');
 const { getVehiclePositionsForStaff } = require('../services/vehiclePositionService');
 const { processVehicleLocation } = require('../services/vehicleTrackingService');
+const { getCheckpointTransitionsForLocation } = require('../services/operationalAutomationService');
+const { emitCheckpointCrossings } = require('../services/checkpointRealtimeService');
+const { isFreshLocationSample } = require('../utils/locationFreshness');
 
 /**
  * POST /api/events/:eventId/location
@@ -54,6 +57,26 @@ const postLocation = async (req, res, next) => {
       [ts.toISOString(), staffId]
     );
 
+    let checkpointTransitions = [];
+    const locationAgeMs = Date.now() - ts.getTime();
+    if (!isFreshLocationSample(ts)) {
+      logger.info({ eventId, staffId, locationAgeMs }, 'Skipped geofence transitions for a delayed staff GPS sample');
+    } else {
+      try {
+        checkpointTransitions = await getCheckpointTransitionsForLocation({
+          organizationId: req.user.organizationId,
+          eventId,
+          staffId,
+          latitude: Number(location.latitude),
+          longitude: Number(location.longitude),
+          accuracy: location.accuracy,
+          timestamp: new Date(location.timestamp),
+        });
+      } catch (geofenceError) {
+        logger.error({ err: geofenceError, eventId, staffId }, 'Geofence check failed after HTTP staff GPS ingest');
+      }
+    }
+
     // Emitir en tiempo real a todos los conectados al evento (si hay Socket.IO)
     const io = req.app.get('io');
     if (io) {
@@ -65,6 +88,14 @@ const postLocation = async (req, res, next) => {
         accuracy: location.accuracy,
         timestamp: location.timestamp,
       });
+      for (const crossing of checkpointTransitions) {
+        if (crossing.operationalEventId) io.to(`event:${eventId}`).emit('operational.event', {
+          id: crossing.operationalEventId,
+          eventId,
+          type: crossing.type === 'enter' ? 'CHECKPOINT_REACHED' : 'CHECKPOINT_EXITED',
+        });
+      }
+      emitCheckpointCrossings(io, eventId, checkpointTransitions);
       try {
         await processVehicleLocation({ organizationId: req.user.organizationId, eventId, staffId });
         const vehiclePositions = await getVehiclePositionsForStaff({ organizationId: req.user.organizationId, eventId, staffId });

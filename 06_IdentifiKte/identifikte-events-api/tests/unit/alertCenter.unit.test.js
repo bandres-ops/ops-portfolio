@@ -32,6 +32,14 @@ describe('alert center', () => {
     expect(query.mock.calls[0][0]).toContain('ORDER BY');
   });
 
+  it('can exclude incident mirror alerts without changing alert workflow records', async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [] });
+    vi.spyOn(db, 'withTenantTransaction').mockImplementation(async (_org, callback) => callback({ query }));
+    await listAlerts({ organizationId: 'org-a', eventId: 'event-1', filters: { excludeSourceType: 'incident' } });
+    expect(query.mock.calls[0][0]).toContain('ia.source_type <>');
+    expect(query.mock.calls[0][1]).toContain('incident');
+  });
+
   it('acknowledges once and persists an operational event', async () => {
     const query = vi.fn()
       .mockResolvedValueOnce({ rows: [baseAlert] })

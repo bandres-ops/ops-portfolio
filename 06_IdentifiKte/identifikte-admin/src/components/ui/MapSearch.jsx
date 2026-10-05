@@ -1,8 +1,9 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, MapPin, X, Loader } from 'lucide-react';
 import { useDebounce } from '../../hooks/useDebounce';
 
-export function MapSearch({ onSelectLocation }) {
+export function MapSearch({ onSelectLocation, onInvalidateSelection }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -11,10 +12,58 @@ export function MapSearch({ onSelectLocation }) {
   
   const debouncedQuery = useDebounce(query, 500);
   const containerRef = useRef(null);
+  const inputRef = useRef(null);
+  const dropdownRef = useRef(null);
+  const selectedPlaceRef = useRef('');
+  const [dropdownPosition, setDropdownPosition] = useState(null);
+
+  const updateDropdownPosition = useCallback(() => {
+    const input = inputRef.current;
+    if (!input) return;
+
+    const rect = input.getBoundingClientRect();
+    const viewportPadding = 8;
+    const width = Math.min(rect.width, Math.max(0, window.innerWidth - (viewportPadding * 2)));
+    const left = Math.min(
+      Math.max(rect.left, viewportPadding),
+      Math.max(viewportPadding, window.innerWidth - width - viewportPadding)
+    );
+    const top = rect.bottom + 4;
+    const availableHeight = Math.max(0, window.innerHeight - top - viewportPadding);
+
+    setDropdownPosition({
+      top,
+      left,
+      width,
+      maxHeight: Math.min(240, availableHeight),
+    });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!showDropdown) {
+      setDropdownPosition(null);
+      return undefined;
+    }
+
+    updateDropdownPosition();
+    window.addEventListener('resize', updateDropdownPosition);
+    window.addEventListener('scroll', updateDropdownPosition, true);
+    return () => {
+      window.removeEventListener('resize', updateDropdownPosition);
+      window.removeEventListener('scroll', updateDropdownPosition, true);
+    };
+  }, [showDropdown, updateDropdownPosition]);
 
   useEffect(() => {
     const controller = new AbortController();
     const searchPlaces = async () => {
+      if (debouncedQuery && debouncedQuery === selectedPlaceRef.current) {
+        setIsSearching(false);
+        setShowDropdown(false);
+        setError('');
+        return;
+      }
+
       if (!debouncedQuery || debouncedQuery.length < 3) {
         setResults([]);
         setShowDropdown(false);
@@ -54,7 +103,9 @@ export function MapSearch({ onSelectLocation }) {
   // Click outside to close
   useEffect(() => {
     const handleClickOutside = (event) => {
-      if (containerRef.current && !containerRef.current.contains(event.target)) {
+      const clickedInsideSearch = containerRef.current?.contains(event.target);
+      const clickedInsideDropdown = dropdownRef.current?.contains(event.target);
+      if (!clickedInsideSearch && !clickedInsideDropdown) {
         setShowDropdown(false);
       }
     };
@@ -67,14 +118,18 @@ export function MapSearch({ onSelectLocation }) {
     const lon = parseFloat(place.lon);
     
     if (onSelectLocation) {
-      onSelectLocation(lat, lon);
+      onSelectLocation(lat, lon, place.display_name);
     }
     
+    selectedPlaceRef.current = place.display_name;
+    setResults([]);
     setQuery(place.display_name);
     setShowDropdown(false);
   };
 
   const clearSearch = () => {
+    selectedPlaceRef.current = '';
+    onInvalidateSelection?.();
     setQuery('');
     setResults([]);
     setShowDropdown(false);
@@ -87,9 +142,14 @@ export function MapSearch({ onSelectLocation }) {
           <Search size={14} className="text-text-muted" />
         </div>
         <input
+          ref={inputRef}
           type="text"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            selectedPlaceRef.current = '';
+            onInvalidateSelection?.();
+            setQuery(e.target.value);
+          }}
           onFocus={() => { if (results.length > 0) setShowDropdown(true); }}
           placeholder="Buscar dirección o ciudad…"
           aria-label="Buscar dirección o ciudad en el mapa"
@@ -105,8 +165,17 @@ export function MapSearch({ onSelectLocation }) {
         )}
       </div>
 
-      {showDropdown && (
-        <div className="absolute mt-1 w-full bg-background border border-border rounded-lg shadow-lg max-h-60 overflow-y-auto">
+      {showDropdown && dropdownPosition && createPortal(
+        <div
+          ref={dropdownRef}
+          className="fixed z-map-dropdown overflow-y-auto overscroll-contain rounded-lg border border-border bg-background shadow-lg"
+          style={{
+            top: dropdownPosition.top,
+            left: dropdownPosition.left,
+            width: dropdownPosition.width,
+            maxHeight: dropdownPosition.maxHeight,
+          }}
+        >
           {isSearching ? (
             <div className="p-3 text-center text-text-muted flex items-center justify-center gap-2">
               <Loader size={14} className="animate-spin" /> <span className="text-xs">Buscando...</span>
@@ -131,7 +200,8 @@ export function MapSearch({ onSelectLocation }) {
               No se encontraron resultados
             </div>
           ) : null}
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

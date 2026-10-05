@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const storage = vi.hoisted(() => ({ secure: new Map(), legacy: new Map(), failSecureSet: false, failSecureRemove: false }));
+const storage = vi.hoisted(() => ({ secure: new Map(), legacy: new Map(), nativePlatform: true, platform: 'android', secureStorageAvailable: true, failSecureSet: false, failSecureRemove: false }));
 
-vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => true } }));
+vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => storage.nativePlatform, getPlatform: () => storage.platform } }));
 vi.mock('@capacitor/preferences', () => ({
   Preferences: {
     get: vi.fn(async ({ key }) => ({ value: storage.legacy.get(key) ?? null })),
@@ -12,6 +12,7 @@ vi.mock('@capacitor/preferences', () => ({
 }));
 vi.mock('capacitor-secure-storage-plugin', () => ({
   SecureStoragePlugin: {
+    getSecureStorageStatus: vi.fn(async () => ({ value: storage.secureStorageAvailable })),
     keys: vi.fn(async () => ({ value: [...storage.secure.keys()] })),
     get: vi.fn(async ({ key }) => ({ value: storage.secure.get(key) })),
     set: vi.fn(async ({ key, value }) => {
@@ -31,6 +32,9 @@ describe('native refresh token storage', () => {
   beforeEach(() => {
     storage.secure.clear();
     storage.legacy.clear();
+    storage.nativePlatform = true;
+    storage.platform = 'android';
+    storage.secureStorageAvailable = true;
     storage.failSecureSet = false;
     storage.failSecureRemove = false;
     vi.clearAllMocks();
@@ -44,6 +48,51 @@ describe('native refresh token storage', () => {
     expect(storage.legacy.size).toBe(0);
     const { Preferences } = await import('@capacitor/preferences');
     expect(Preferences.set).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when Android Keystore mode is unavailable and persists no refresh token', async () => {
+    storage.secureStorageAvailable = false;
+    const { setNativeRefreshToken } = await import('../nativeAuthSession');
+    const { SecureStoragePlugin } = await import('capacitor-secure-storage-plugin');
+    const { Preferences } = await import('@capacitor/preferences');
+
+    await expect(setNativeRefreshToken('synthetic-refresh')).rejects.toThrow('Native secure session storage failed.');
+
+    expect(SecureStoragePlugin.getSecureStorageStatus).toHaveBeenCalledTimes(1);
+    expect(SecureStoragePlugin.set).not.toHaveBeenCalled();
+    expect(storage.secure.size).toBe(0);
+    expect(storage.legacy.size).toBe(0);
+    expect(Preferences.set).not.toHaveBeenCalled();
+  });
+
+  it('does not migrate or delete a legacy token while Android Keystore mode is unavailable', async () => {
+    storage.secureStorageAvailable = false;
+    storage.legacy.set('identifikte.mobile.refresh-token', 'synthetic-legacy-refresh');
+    const { getNativeRefreshToken } = await import('../nativeAuthSession');
+    const { SecureStoragePlugin } = await import('capacitor-secure-storage-plugin');
+    const { Preferences } = await import('@capacitor/preferences');
+
+    await expect(getNativeRefreshToken()).rejects.toThrow('Native session storage could not be migrated safely.');
+
+    expect(SecureStoragePlugin.set).not.toHaveBeenCalled();
+    expect(Preferences.get).not.toHaveBeenCalled();
+    expect(Preferences.remove).not.toHaveBeenCalled();
+    expect(storage.legacy.get('identifikte.mobile.refresh-token')).toBe('synthetic-legacy-refresh');
+    expect(storage.secure.size).toBe(0);
+  });
+
+  it('leaves browser auth storage behavior outside the Android Keystore guard', async () => {
+    storage.nativePlatform = false;
+    storage.platform = 'web';
+    const { setNativeRefreshToken, getNativeRefreshToken } = await import('../nativeAuthSession');
+    const { SecureStoragePlugin } = await import('capacitor-secure-storage-plugin');
+
+    await expect(setNativeRefreshToken('synthetic-refresh')).resolves.toBeUndefined();
+    await expect(getNativeRefreshToken()).resolves.toBeNull();
+    expect(SecureStoragePlugin.getSecureStorageStatus).not.toHaveBeenCalled();
+    expect(SecureStoragePlugin.set).not.toHaveBeenCalled();
+    expect(storage.secure.size).toBe(0);
+    expect(storage.legacy.size).toBe(0);
   });
 
   it('uses an existing secure token and removes any plaintext legacy copy', async () => {

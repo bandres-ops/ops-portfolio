@@ -1,0 +1,185 @@
+--- a/node_modules/capacitor-secure-storage-plugin/android/src/main/java/com/whitestein/securestorage/PasswordStorageHelper.java
++++ b/node_modules/capacitor-secure-storage-plugin/android/src/main/java/com/whitestein/securestorage/PasswordStorageHelper.java
+@@ -7 +6,0 @@
+-import android.security.KeyChain;
+@@ -9 +7,0 @@
+-import android.security.keystore.KeyInfo;
+@@ -12 +9,0 @@
+-import android.util.Log;
+@@ -19 +15,0 @@
+-import java.security.KeyFactory;
+@@ -45 +40,0 @@
+-    private static final String LOG_TAG = PasswordStorageHelper.class.getSimpleName();
+@@ -48,0 +44 @@
++    private final SharedPreferences preferences;
+@@ -51,4 +47,5 @@
+-        if (android.os.Build.VERSION.SDK_INT < 18) {
+-            passwordStorage = new PasswordStorageHelper_SDK16();
+-        } else {
+-            passwordStorage = new PasswordStorageHelper_SDK18();
++        SharedPreferences appPreferences = null;
++        try {
++            appPreferences = context.getSharedPreferences(PREFERENCES_FILE, Context.MODE_PRIVATE);
++        } catch (Exception ignored) {
++            // Leave storage unavailable if Android preferences cannot be opened.
+@@ -55,0 +53,4 @@
++        preferences = appPreferences;
++        if (preferences == null || android.os.Build.VERSION.SDK_INT < 23) return;
++
++        PasswordStorageImpl keystoreStorage = new PasswordStorageHelper_SDK18();
+@@ -60,3 +61,3 @@
+-            isInitialized = passwordStorage.init(context);
+-        } catch (Exception ex) {
+-            Log.e(LOG_TAG, "PasswordStorage initialisation error:" + ex.getMessage(), ex);
++            isInitialized = keystoreStorage.init(context);
++        } catch (Exception ignored) {
++            // Secure storage remains unavailable. Never switch to an insecure backend.
+@@ -65,4 +66,10 @@
+-        if (!isInitialized && passwordStorage instanceof PasswordStorageHelper_SDK18) {
+-            passwordStorage = new PasswordStorageHelper_SDK16();
+-            passwordStorage.init(context);
+-        }
++        if (isInitialized) passwordStorage = keystoreStorage;
++    }
++
++    public boolean isSecureStorageAvailable() {
++        return passwordStorage != null;
++    }
++
++    private PasswordStorageImpl requireSecureStorage() {
++        if (passwordStorage == null) throw new IllegalStateException("Android Keystore secure storage is unavailable");
++        return passwordStorage;
+@@ -72 +79 @@
+-        passwordStorage.setData(key, data);
++        requireSecureStorage().setData(key, data);
+@@ -76 +83 @@
+-        return passwordStorage.getData(key);
++        return requireSecureStorage().getData(key);
+@@ -79 +86,5 @@
+-    public String[] keys() { return passwordStorage.keys(); }
++    public String[] keys() {
++        if (preferences == null) throw new IllegalStateException("Secure storage preferences are unavailable");
++        Set<String> keySet = preferences.getAll().keySet();
++        return keySet.toArray(new String[keySet.size()]);
++    }
+@@ -82 +93,2 @@
+-        passwordStorage.remove(key);
++        if (preferences == null) throw new IllegalStateException("Secure storage preferences are unavailable");
++        if (!preferences.edit().remove(key).commit()) throw new IllegalStateException("Secure storage removal failed");
+@@ -86 +98,2 @@
+-        passwordStorage.clear();
++        if (preferences == null) throw new IllegalStateException("Secure storage preferences are unavailable");
++        if (!preferences.edit().clear().commit()) throw new IllegalStateException("Secure storage cleanup failed");
+@@ -103,47 +115,0 @@
+-    private static class PasswordStorageHelper_SDK16 implements PasswordStorageImpl {
+-        private SharedPreferences preferences;
+-
+-        @Override
+-        public boolean init(Context context) {
+-            preferences = context.getSharedPreferences(PREFERENCES_FILE, Context.MODE_PRIVATE);
+-            return true;
+-        }
+-
+-        @Override
+-        public void setData(String key, byte[] data) {
+-            if (data == null)
+-                return;
+-            Editor editor = preferences.edit();
+-            editor.putString(key, Base64.encodeToString(data, Base64.DEFAULT));
+-            editor.commit();
+-        }
+-
+-        @Override
+-        public byte[] getData(String key) {
+-            String res = preferences.getString(key, null);
+-            if (res == null)
+-                return null;
+-            return Base64.decode(res, Base64.DEFAULT);
+-        }
+-
+-        @Override
+-        public String[] keys() {
+-            Set<String> keySet = preferences.getAll().keySet();
+-            return keySet.toArray(new String[keySet.size()]);
+-        }
+-
+-        @Override
+-        public void remove(String key) {
+-            Editor editor = preferences.edit();
+-            editor.remove(key);
+-            editor.commit();
+-        }
+-
+-        @Override
+-        public void clear() {
+-            Editor editor = preferences.edit();
+-            editor.clear();
+-            editor.commit();
+-        }
+-    }
+-
+@@ -223 +189 @@
+-                e.printStackTrace();
++                throw new IllegalStateException("Android Keystore key generation failed", e);
+@@ -226 +191,0 @@
+-            // Check if device support Hardware-backed keystore
+@@ -228,12 +193,5 @@
+-                boolean isHardwareBackedKeystoreSupported;
+-                if (android.os.Build.VERSION.SDK_INT < 23) {
+-                    isHardwareBackedKeystoreSupported = KeyChain.isBoundKeyAlgorithm(KeyProperties.KEY_ALGORITHM_RSA);
+-                } else {
+-                    PrivateKey privateKey = (PrivateKey) ks.getKey(alias, null);
+-                    KeyChain.isBoundKeyAlgorithm(KeyProperties.KEY_ALGORITHM_RSA);
+-                    KeyFactory keyFactory = KeyFactory.getInstance(privateKey.getAlgorithm(), "AndroidKeyStore");
+-                    KeyInfo keyInfo = keyFactory.getKeySpec(privateKey, KeyInfo.class);
+-                    isHardwareBackedKeystoreSupported = keyInfo.isInsideSecureHardware();
+-                }
+-                Log.d(LOG_TAG, "Hardware-Backed Keystore Supported: " + isHardwareBackedKeystoreSupported);
+-            } catch (KeyStoreException | NoSuchAlgorithmException | UnrecoverableKeyException | InvalidKeySpecException | NoSuchProviderException e) {
++                PrivateKey privateKey = (PrivateKey) ks.getKey(alias, null);
++                PublicKey publicKey = ks.getCertificate(alias) == null ? null : ks.getCertificate(alias).getPublicKey();
++                if (privateKey == null || publicKey == null) return false;
++            } catch (KeyStoreException | NoSuchAlgorithmException | UnrecoverableKeyException e) {
++                throw new IllegalStateException("Android Keystore key validation failed", e);
+@@ -252 +210 @@
+-                if (ks.getCertificate(alias) == null) return;
++                if (ks.getCertificate(alias) == null) throw new IllegalStateException("Android Keystore key is unavailable");
+@@ -257,2 +215 @@
+-                    Log.d(LOG_TAG, "Error: Public key was not found in Keystore");
+-                    return;
++                    throw new IllegalStateException("Android Keystore public key is unavailable");
+@@ -265 +222 @@
+-                editor.commit();
++                if (!editor.commit()) throw new IllegalStateException("Secure storage write failed");
+@@ -269 +226 @@
+-                e.printStackTrace();
++                throw new IllegalStateException("Secure storage write failed", e);
+@@ -284 +241 @@
+-               e.printStackTrace();
++                throw new IllegalStateException("Secure storage read failed", e);
+@@ -286 +242,0 @@
+-            return null;
+--- a/node_modules/capacitor-secure-storage-plugin/android/src/main/java/com/whitestein/securestorage/SecureStoragePluginPlugin.java
++++ b/node_modules/capacitor-secure-storage-plugin/android/src/main/java/com/whitestein/securestorage/SecureStoragePluginPlugin.java
+@@ -63,6 +63 @@
+-            if(this.has(key)) {
+-                call.resolve(this._remove(key));
+-            }
+-            else {
+-                call.reject("Item with given key does not exist");
+-            }
++            call.resolve(this._remove(key));
+@@ -85,0 +81,7 @@
++    }
++
++    @PluginMethod
++    public void getSecureStorageStatus(PluginCall call) {
++        JSObject ret = new JSObject();
++        ret.put("value", this.passwordStorageHelper.isSecureStorageAvailable());
++        call.resolve(ret);
+--- a/node_modules/capacitor-secure-storage-plugin/dist/esm/definitions.d.ts
++++ b/node_modules/capacitor-secure-storage-plugin/dist/esm/definitions.d.ts
+@@ -26,0 +27,3 @@
++    getSecureStorageStatus(): Promise<{
++        value: boolean;
++    }>;

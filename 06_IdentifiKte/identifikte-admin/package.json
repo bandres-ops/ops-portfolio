@@ -11,6 +11,7 @@
     "dev": "vite",
     "build": "vite build",
     "test": "vitest run --config vitest.config.js",
+    "postinstall": "node scripts/apply-secure-storage-fail-closed-patch.mjs",
     "build:staging": "vite build --mode staging",
     "lint": "eslint src",
     "preview": "vite preview"

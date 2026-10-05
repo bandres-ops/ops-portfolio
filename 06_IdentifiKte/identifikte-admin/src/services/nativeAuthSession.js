@@ -9,6 +9,12 @@ let migrationPromise = null;
 
 export const isNativeMobileApp = () => Capacitor.isNativePlatform();
 
+const assertSecureAndroidStorageAvailable = async () => {
+  if (Capacitor.getPlatform() !== 'android') return;
+  const { value: available } = await SecureStoragePlugin.getSecureStorageStatus();
+  if (available !== true) throw new Error('Native secure session storage is unavailable.');
+};
+
 const removeLegacyRefreshToken = async () => {
   await Preferences.remove({ key: REFRESH_TOKEN_KEY });
   const { value } = await Preferences.get({ key: REFRESH_TOKEN_KEY });
@@ -26,6 +32,7 @@ const removeSecureRefreshToken = async () => {
 };
 
 const migrateOrReadNativeRefreshToken = async () => {
+  await assertSecureAndroidStorageAvailable();
   const { value: secureKeys = [] } = await SecureStoragePlugin.keys();
   if (secureKeys.includes(SECURE_REFRESH_TOKEN_KEY)) {
     const { value } = await SecureStoragePlugin.get({ key: SECURE_REFRESH_TOKEN_KEY });
@@ -60,6 +67,7 @@ export const getNativeRefreshToken = async () => {
 export const setNativeRefreshToken = async (token) => {
   if (!isNativeMobileApp() || !token) return;
   try {
+    await assertSecureAndroidStorageAvailable();
     const result = await SecureStoragePlugin.set({ key: SECURE_REFRESH_TOKEN_KEY, value: token });
     if (result?.value !== true) throw new Error('Secure write failed');
     const { value } = await SecureStoragePlugin.get({ key: SECURE_REFRESH_TOKEN_KEY });

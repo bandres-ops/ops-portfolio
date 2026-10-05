@@ -72,6 +72,56 @@ describe('native auth token lifecycle', () => {
     expect(screen.getByText('synthetic-user')).toBeTruthy();
   });
 
+  it('does not install a native login session when secure storage is unavailable', async () => {
+    mocks.apiPost.mockResolvedValue({ data: { data: {
+      accessToken: 'synthetic-access',
+      tokens: { accessToken: 'synthetic-access', refreshToken: 'synthetic-refresh' },
+      user: { id: 'synthetic-user' },
+    } } });
+    mocks.setNativeRefreshToken.mockRejectedValue(new Error('Native secure session storage failed.'));
+    const authRef = { current: null };
+    render(<AuthProvider><CaptureAuth ref={authRef} /></AuthProvider>);
+    await waitFor(() => expect(authRef.current.loading).toBe(false));
+
+    await act(async () => {
+      await expect(authRef.current.login('synthetic@example.test', 'synthetic-password'))
+        .rejects.toThrow('Native secure session storage failed.');
+    });
+
+    expect(mocks.completeLogin).not.toHaveBeenCalled();
+    expect(mocks.setAccessToken).not.toHaveBeenCalled();
+    expect(screen.getByText('signed-out')).toBeTruthy();
+  });
+
+  it('does not install an MFA session when secure storage is unavailable', async () => {
+    mocks.apiPost.mockResolvedValueOnce({ data: { data: { mfaRequired: true, challengeToken: 'synthetic-challenge' } } });
+    const authRef = { current: null };
+    render(<AuthProvider><CaptureAuth ref={authRef} /></AuthProvider>);
+    await waitFor(() => expect(authRef.current.loading).toBe(false));
+
+    let challenge;
+    await act(async () => {
+      challenge = await authRef.current.login('synthetic@example.test', 'synthetic-password');
+    });
+    expect(challenge.mfaRequired).toBe(true);
+
+    mocks.apiPost.mockResolvedValueOnce({ data: { data: {
+      accessToken: 'synthetic-access',
+      tokens: { accessToken: 'synthetic-access', refreshToken: 'synthetic-refresh' },
+      user: { id: 'synthetic-user' },
+    } } });
+    mocks.setNativeRefreshToken.mockRejectedValue(new Error('Native secure session storage failed.'));
+
+    await act(async () => {
+      await expect(authRef.current.verifyMfa('synthetic-challenge', '000000'))
+        .rejects.toThrow('Native secure session storage failed.');
+    });
+
+    expect(mocks.completeLogin).not.toHaveBeenCalled();
+    expect(mocks.setAccessToken).not.toHaveBeenCalled();
+    expect(screen.getByText('signed-out')).toBeTruthy();
+  });
+
   it('continues local logout cleanup when secure deletion is unavailable', async () => {
     mocks.refreshAuthSession.mockResolvedValue({ accessToken: 'in-memory', user: { id: 'synthetic-user' } });
     mocks.apiPost.mockResolvedValue({ data: { success: true } });

@@ -53,7 +53,7 @@ class StorageLocalAdapter extends BaseStorageAdapter {
     const destPath = path.join(this.baseDir, filename);
 
     if (file.path !== destPath) {
-      fs.copyFileSync(file.path, destPath);
+      fs.copyFileSync(file.path, destPath, fs.constants.COPYFILE_EXCL);
     }
 
     return key;

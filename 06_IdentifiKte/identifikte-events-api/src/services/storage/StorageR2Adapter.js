@@ -97,6 +97,7 @@ class StorageR2Adapter extends BaseStorageAdapter {
       Key:         key,
       Body:        body,
       ContentType: file.mimetype,
+      IfNoneMatch: '*',
     }));
 
     return key;

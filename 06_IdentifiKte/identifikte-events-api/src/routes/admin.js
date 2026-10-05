@@ -45,7 +45,8 @@ const {
 const { importRegistrations } = require('../controllers/importController');
 const multer = require('multer');
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
-const { uploadMiddleware, validateMagicBytes, uploadToCloud } = require('../middleware/upload');
+const { validateRegistrationImportUpload } = require('../middleware/registrationImportUpload');
+const { uploadMiddleware, validateMagicBytes, validateImageUpload, uploadToCloud } = require('../middleware/upload');
 const {
   getEventRegistrationFormSchema,
   updateEventRegistrationFormSchema,
@@ -193,6 +194,7 @@ router.post(
   '/:eventId/imports/registrations',
   requirePermission(PERMISSIONS.REGISTRATIONS_UPDATE),
   upload.single('file'),
+  validateRegistrationImportUpload,
   importRegistrations
 );
 router.get(
@@ -258,7 +260,7 @@ router.patch('/:eventId/settings/checkpoints', requirePermission(PERMISSIONS.LOC
 
 router.get('/:eventId/settings', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), getEventSettings);
 router.patch('/:eventId/settings', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), updateEventSettings);
-router.post('/:eventId/settings/upload-logo', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), uploadMiddleware.single('file'), validateMagicBytes, uploadToCloud, uploadEventLogo);
+router.post('/:eventId/settings/upload-logo', requirePermission(PERMISSIONS.EVENT_FORM_MANAGE), uploadMiddleware.single('file'), validateImageUpload, uploadToCloud, uploadEventLogo);
 
 // Staff
 router.get('/:eventId/staff', requirePermission(PERMISSIONS.STAFF_READ), validateRequest(getStaffValidation), getStaff);

@@ -75,34 +75,34 @@ router.get('/emergency-controls', getEmergencyControlState);
 router.post('/emergency-controls', (req, _res, next) => { req.body.scope = 'organization'; next(); }, validateRequest(emergencyControlValidation), auditAction({ action: 'activate_emergency_control', entity: 'emergency_control' }), createEmergencyControl);
 router.post('/emergency-controls/:controlId/revoke', (req, _res, next) => { req.emergencyScope = 'organization'; next(); }, validateRequest(emergencyRevokeValidation), auditAction({ action: 'revoke_emergency_control', entity: 'emergency_control' }), revokeEmergencyControl);
 
-const { uploadMiddleware, validateMagicBytes, uploadToCloud } = require('../middleware/upload');
+const { uploadMiddleware, validateImageUpload, uploadToCloud } = require('../middleware/upload');
 
 router.get('/branding', getBranding);
 router.put('/branding', auditAction({ action: 'update_branding', entity: 'organization' }), updateBranding);
 router.post('/domain/verify', auditAction({ action: 'verify_custom_domain', entity: 'organization' }), verifyCustomDomain);
 
-router.post('/branding/upload-logo', uploadMiddleware.single('file'), validateMagicBytes, uploadToCloud, async (req, res, next) => {
+router.post('/branding/upload-logo', uploadMiddleware.single('file'), validateImageUpload, uploadToCloud, async (req, res, next) => {
   try {
     const organizationId = req.user.organizationId;
     const logoUrl = req.file.publicUrl; // Set by uploadToCloud
     const db = require('../config/database');
-    const orgRes = await db.query('SELECT branding FROM organizations WHERE id = $1', [organizationId]);
-    const branding = orgRes.rows[0]?.branding || {};
-    branding.logo_url = logoUrl;
-    
-    await db.query(
-      'UPDATE organizations SET branding = $1, updated_at = NOW() WHERE id = $2',
-      [branding, organizationId]
-    );
-    await createStoredFile({
-      organizationId,
-      storageProvider: req.file.storageProvider || (process.env.STORAGE_PROVIDER || 'local').toLowerCase(),
-      objectKey: req.file.storageKey,
-      classification: CLASSIFICATIONS.PUBLIC_ASSET,
-      mimeType: req.file.mimetype,
-      sizeBytes: req.file.size,
-      createdBy: req.user.id,
+    await db.withTenantTransaction(organizationId, async (client) => {
+      const orgRes = await client.query('SELECT branding FROM organizations WHERE id = $1 FOR UPDATE', [organizationId]);
+      const branding = orgRes.rows[0]?.branding || {};
+      branding.logo_url = logoUrl;
+      await client.query('UPDATE organizations SET branding = $1, updated_at = NOW() WHERE id = $2', [branding, organizationId]);
+      await createStoredFile({
+        organizationId,
+        storageProvider: req.file.storageProvider || (process.env.STORAGE_PROVIDER || 'local').toLowerCase(),
+        objectKey: req.file.storageKey,
+        classification: CLASSIFICATIONS.PUBLIC_ASSET,
+        mimeType: req.file.mimetype,
+        sizeBytes: req.file.size,
+        createdBy: req.user.id,
+        client,
+      });
     });
+    req.file.storagePersisted = true;
     res.json({ success: true, data: { logo_url: logoUrl } });
   } catch (err) {
     next(err);

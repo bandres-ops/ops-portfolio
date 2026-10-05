@@ -1093,6 +1093,7 @@ const uploadEventLogo = async (req, res, next) => {
       sizeBytes: req.file.size,
       createdBy: req.user.id,
     });
+    req.file.storagePersisted = true;
 
     const fileUrl = req.file.publicUrl || `/uploads/${req.file.filename}`;
     

@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { validateRequest } = require('../middleware/validateRequest');
-const { getPublicEventBySlug, uploadPublicFile, getRegistrationStatus } = require('../controllers/publicController');
+const { getPublicEventBySlug, authorizePublicUpload, uploadPublicFile, getRegistrationStatus } = require('../controllers/publicController');
 const {
   createRegistrationCheckout,
   mercadoPagoWebhook,
@@ -27,7 +27,7 @@ router.post(
   validateRequest(createPublicRegistrationValidation),
   createRegistrationCheckout
 );
-router.post('/events/:slug/upload', uploadRateLimiter, uploadMiddleware.single('file'), validateMagicBytes, uploadToCloud, uploadPublicFile);
+router.post('/events/:slug/upload', uploadRateLimiter, authorizePublicUpload, uploadMiddleware.single('file'), validateMagicBytes, uploadToCloud, uploadPublicFile);
 router.post('/payments/mercadopago/webhook', webhookRateLimiter, mercadoPagoWebhook);
 router.post('/saas/mercadopago/webhook', webhookRateLimiter, saasMercadoPagoWebhook);
 

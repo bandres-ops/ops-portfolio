@@ -18,12 +18,14 @@ const createStoredFile = async ({
   mimeType,
   sizeBytes,
   createdBy = null,
+  client = null,
 }) => {
   if (!organizationId || !storageProvider || !objectKey || !mimeType || !Number.isFinite(Number(sizeBytes))) {
     throw new Error('Stored file metadata is incomplete');
   }
 
-  const result = await db.query(
+  const query = client ? client.query.bind(client) : db.query.bind(db);
+  const result = await query(
     `INSERT INTO stored_files
       (organization_id, event_id, registration_id, attendee_id, storage_provider, object_key, classification, mime_type, size_bytes, created_by)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)

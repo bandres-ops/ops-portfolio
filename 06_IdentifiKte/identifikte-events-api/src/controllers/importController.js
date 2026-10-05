@@ -2,6 +2,7 @@ const ExcelJS = require('exceljs');
 const db = require('../config/database');
 const { logger } = require('../config/logger');
 const { Readable } = require('stream');
+const { MAX_ROWS, MAX_COLUMNS, MAX_CELL_CHARS } = require('../middleware/registrationImportUpload');
 
 async function importRegistrations(req, res, next) {
   try {
@@ -25,9 +26,16 @@ async function importRegistrations(req, res, next) {
     }
 
     const worksheet = workbook.worksheets[0];
-    if (!worksheet || worksheet.rowCount <= 1) {
+    if (!worksheet || worksheet.rowCount <= 1 || worksheet.rowCount > MAX_ROWS || worksheet.columnCount > MAX_COLUMNS) {
       return res.status(400).json({ error: { message: 'El archivo está vacío o no tiene encabezados.' } });
     }
+
+    let invalidCell = false;
+    worksheet.eachRow((row) => row.eachCell({ includeEmpty: false }, (cell) => {
+      const value = typeof cell.value === 'string' ? cell.value : cell.value?.text;
+      if (typeof value === 'string' && value.length > MAX_CELL_CHARS) invalidCell = true;
+    }));
+    if (invalidCell) return res.status(400).json({ error: { message: 'El archivo supera los límites permitidos.' } });
 
     const rawData = [];
     // ExcelJS is 1-indexed, and arrays returned by .values also have empty 0th element

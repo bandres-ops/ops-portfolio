@@ -125,15 +125,29 @@ const getPublicEventBySlug = async (req, res, next) => {
   }
 };
 
+const createPublicUploadAuthorization = (resolveEvent = loadPublicEventBySlug) => async (req, _res, next) => {
+  try {
+    const event = await resolveEvent(req.params.slug, { includeFinished: false });
+    if (!event.entitlements?.fileUploads) {
+      throw new AppError('El plan de esta organización no permite adjuntar archivos. Por favor contacta al organizador.', 403, 'PLAN_LIMIT_EXCEEDED');
+    }
+    req.publicUploadEvent = event;
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+};
+const authorizePublicUpload = createPublicUploadAuthorization();
+
 const uploadPublicFile = async (req, res, next) => {
   try {
     const { slug } = req.params;
     
     // Check if event exists and is active
-    const event = await loadPublicEventBySlug(slug);
+    const event = req.publicUploadEvent || await loadPublicEventBySlug(slug, { includeFinished: false });
 
     // Public uploads use FILE_UPLOADS independently from FREE_EVENTS.
-    const allowsFileUploads = await hasFeature(event.organization_id, event.id, 'FILE_UPLOADS');
+    const allowsFileUploads = event.entitlements?.fileUploads ?? await hasFeature(event.organization_id, event.id, 'FILE_UPLOADS');
 
     if (!allowsFileUploads) {
       throw new AppError('El plan de esta organización no permite adjuntar archivos. Por favor contacta al organizador.', 403, 'PLAN_LIMIT_EXCEEDED');
@@ -152,6 +166,7 @@ const uploadPublicFile = async (req, res, next) => {
       mimeType: req.file.mimetype,
       sizeBytes: req.file.size,
     }));
+    req.file.storagePersisted = true;
 
     // The returned URL is an API path, never a provider public URL.
     const fileUrl = req.file.publicUrl || `/uploads/${req.file.filename}`;
@@ -201,6 +216,8 @@ const getRegistrationStatus = async (req, res, next) => {
 module.exports = {
   getPublicEventBySlug,
   loadPublicEventBySlug,
+  authorizePublicUpload,
+  createPublicUploadAuthorization,
   uploadPublicFile,
   getRegistrationStatus,
 };

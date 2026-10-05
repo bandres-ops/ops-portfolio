@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import api from '../services/api';
+import api, { refreshAuthSession } from '../services/api';
 import { Capacitor, CapacitorHttp, registerPlugin } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import { Geolocation } from '@capacitor/geolocation';
@@ -8,6 +8,7 @@ import { getAccessToken } from '../services/authTokenStore';
 import { API_BASE_URL } from '../services/apiBaseUrl';
 import { enqueueLocation, removeLocation } from '../utils/locationQueue';
 import { locationQueueKey, createLocationEnvelope, isValidLocationEnvelope } from '../utils/locationQueue';
+import { postNativeLocationWithAuth } from '../services/locationTransport';
 import { useAuth } from '../context/AuthContext';
 
 // Importar el plugin nativo de segundo plano
@@ -30,24 +31,13 @@ export function useStaffLocation(eventId, isStaff) {
       return api.post(`/api/events/${eventId}/location`, ping);
     }
 
-    const token = getAccessToken();
-    const response = await CapacitorHttp.post({
+    return postNativeLocationWithAuth({
+      post: (request) => CapacitorHttp.post(request),
+      refresh: refreshAuthSession,
+      getToken: getAccessToken,
       url: `${API_BASE_URL}/api/events/${eventId}/location`,
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      data: ping,
-      responseType: 'json',
+      ping,
     });
-
-    if (response.status < 200 || response.status >= 300) {
-      const error = new Error(`Location request failed with ${response.status}`);
-      error.status = response.status;
-      throw error;
-    }
-    return response;
   }, [eventId]);
 
   const savePingOffline = useCallback(async (ping) => {
@@ -57,10 +47,10 @@ export function useStaffLocation(eventId, isStaff) {
       const pings = value ? JSON.parse(value) : [];
       const envelope = createLocationEnvelope({ organizationId: user.organizationId, userId: user.id, eventId, ping });
       await Preferences.set({ key: queueKey, value: JSON.stringify(enqueueLocation(pings, envelope)) });
-    } catch (e) {
-      console.error('Mochila offline falló:', e);
+    } catch {
+      console.error('Mochila offline falló.');
     }
-  }, []);
+  }, [eventId, queueKey, user?.organizationId, user?.id]);
 
   const syncOfflinePings = useCallback(async () => {
     try {
@@ -80,8 +70,8 @@ export function useStaffLocation(eventId, isStaff) {
         }
       }
       if (pings.length === 0) await Preferences.remove({ key: queueKey });
-    } catch (e) {
-      console.error('Fallo al sincronizar mochila offline:', e);
+    } catch {
+      console.error('Fallo al sincronizar mochila offline.');
     }
   }, [postLocation, queueKey, eventId]);
 
@@ -103,9 +93,17 @@ export function useStaffLocation(eventId, isStaff) {
       setLocationStatus('success');
       setLocationError('');
     } catch (err) {
-      console.error('Red caída. Guardando en mochila offline.', err);
-      setLocationStatus('offline');
-      setLocationError('Sin conexion: ubicacion guardada para reintento.');
+      const status = err?.status ?? err?.response?.status;
+      if (status === 403) {
+        setLocationStatus('error');
+        setLocationError('La ubicación no está autorizada para este evento.');
+        return;
+      }
+      console.warn('No se pudo enviar la ubicación; se conserva para reintento.');
+      setLocationStatus(status === 401 ? 'error' : 'offline');
+      setLocationError(status === 401
+        ? 'La sesión requiere volver a iniciar sesión; ubicación guardada para reintento.'
+        : 'Sin conexión: ubicación guardada para reintento.');
       await savePingOffline(payload);
     }
   }, [postLocation, syncOfflinePings, savePingOffline]);
@@ -180,7 +178,7 @@ export function useStaffLocation(eventId, isStaff) {
           },
           (location, error) => {
             if (error) {
-              console.error('Error BackgroundGeolocation:', error);
+              console.error('Error BackgroundGeolocation.');
               if (error.code === 'NOT_AUTHORIZED') {
                 setLocationStatus('error');
                 setLocationError('Permiso denegado por el usuario');
@@ -197,9 +195,9 @@ export function useStaffLocation(eventId, isStaff) {
           }
         );
 
-      } catch (err) {
+      } catch {
         // Si el plugin de Foreground falla (ej. GrapheneOS sin Play Services), hacemos fallback seguro al web
-        console.warn('Fallo BackgroundGeolocation, cayendo a Web fallback:', err);
+        console.warn('Fallo BackgroundGeolocation, cayendo a Web fallback.');
         startWebGPS();
       }
     } else {

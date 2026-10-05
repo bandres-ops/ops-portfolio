@@ -101,7 +101,7 @@ jobs:
       - name: Reject workflow bypasses
         shell: bash
         run: |
-          if rg -n 'continue-on-error|\|\| true|exit 0' .github/workflows; then
+          if rg -n 'continue[-]on-error|[|][|][[:space:]]+true|exit[[:space:]]+0' .github/workflows; then
             echo 'Workflow bypass pattern detected.'
             exit 1
           fi

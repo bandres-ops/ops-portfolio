@@ -1,0 +1,81 @@
+{
+  "baselineDate": "2026-10-05",
+  "policy": "Reject any new or severity-escalated HIGH/CRITICAL production advisory. Known GHSA entries below are temporary accepted debt and should be removed when fixed.",
+  "observedProductionCounts": {
+    "06_IdentifiKte/identifikte-events-api": { "low": 0, "moderate": 3, "high": 0, "critical": 0 },
+    "06_IdentifiKte/identifikte-admin": { "low": 2, "moderate": 2, "high": 0, "critical": 0 },
+    "06_IdentifiKte/identifikte-attendee-web": { "low": 1, "moderate": 0, "high": 1, "critical": 0 },
+    "06_IdentifiKte/identifikte-attendee": { "low": 0, "moderate": 10, "high": 25, "critical": 0 },
+    "06_IdentifiKte/identifikte-marketing": { "low": 0, "moderate": 0, "high": 6, "critical": 1 },
+    "06_IdentifiKte/identifikte-admin/staff-mobile": { "low": 0, "moderate": 0, "high": 1, "critical": 0 },
+    "06_IdentifiKte/e2e-audit": { "low": 0, "moderate": 0, "high": 0, "critical": 0 }
+  },
+  "apiFullAuditNote": "Full API audit also reports 3 HIGH development advisories through nodemon -> chokidar -> braces; npm audit --omit=dev excludes them.",
+  "packages": {
+    "06_IdentifiKte/identifikte-events-api": {},
+    "06_IdentifiKte/identifikte-admin": {},
+    "06_IdentifiKte/identifikte-attendee-web": {
+      "GHSA-3pq3-5fj3-cg6v": "high",
+      "GHSA-542g-h47m-68v8": "high",
+      "GHSA-c29m-xwm3-cm6r": "high",
+      "GHSA-m8m8-qj5v-23w3": "high",
+      "GHSA-mghh-pgcx-3jjj": "high",
+      "GHSA-r4gj-5m52-g5wh": "high",
+      "GHSA-x97p-jq2g-jp4f": "high"
+    },
+    "06_IdentifiKte/identifikte-attendee": {
+      "GHSA-27p8-2357-5qqv": "high",
+      "GHSA-2883-xcg3-v3hh": "high",
+      "GHSA-2v37-7h3g-55p8": "high",
+      "GHSA-3pq3-5fj3-cg6v": "high",
+      "GHSA-3px3-54cx-rmw9": "high",
+      "GHSA-4w3w-2rp5-g8jm": "high",
+      "GHSA-542g-h47m-68v8": "high",
+      "GHSA-5p2g-fcmc-qvqq": "high",
+      "GHSA-5p4m-2wfm-xmqj": "high",
+      "GHSA-6j4f-fj2g-mc7p": "high",
+      "GHSA-6mj3-qw4j-hgrw": "high",
+      "GHSA-8344-3jmq-59r6": "high",
+      "GHSA-86w9-cpqp-85rv": "high",
+      "GHSA-93r5-fhx6-vmg9": "high",
+      "GHSA-965w-775f-mr7g": "high",
+      "GHSA-c29m-xwm3-cm6r": "high",
+      "GHSA-c7q8-3ch8-vqpv": "high",
+      "GHSA-g53g-w8rj-fmg7": "high",
+      "GHSA-m8m8-qj5v-23w3": "high",
+      "GHSA-mghh-pgcx-3jjj": "high",
+      "GHSA-qhr7-859c-m2p7": "high",
+      "GHSA-r4gj-5m52-g5wh": "high",
+      "GHSA-rgw5-rvv9-x895": "high",
+      "GHSA-vfj7-8cjw-p6xm": "high",
+      "GHSA-vr34-hp96-76pp": "high",
+      "GHSA-w2rr-34g9-rvrj": "high",
+      "GHSA-w3rx-r6r6-pgpr": "high",
+      "GHSA-x4fp-j954-r2f4": "high",
+      "GHSA-x97p-jq2g-jp4f": "high"
+    },
+    "06_IdentifiKte/identifikte-marketing": {
+      "GHSA-26w7-cxv4-gfx2": "critical",
+      "GHSA-2883-xcg3-v3hh": "high",
+      "GHSA-ch52-4w7c-c8xp": "high",
+      "GHSA-j22f-vq7h-c4qm": "high",
+      "GHSA-mcm9-63f2-9j32": "high",
+      "GHSA-rfgv-xxqx-mfg5": "high",
+      "GHSA-rgj7-g3m4-5g8c": "high",
+      "GHSA-vp8m-p9jh-q5pm": "high",
+      "GHSA-w27v-7q3p-w38r": "high",
+      "GHSA-w293-vg96-wgc3": "high",
+      "GHSA-x5rw-q4pp-hg5g": "high"
+    },
+    "06_IdentifiKte/identifikte-admin/staff-mobile": {
+      "GHSA-3pq3-5fj3-cg6v": "high",
+      "GHSA-542g-h47m-68v8": "high",
+      "GHSA-c29m-xwm3-cm6r": "high",
+      "GHSA-m8m8-qj5v-23w3": "high",
+      "GHSA-mghh-pgcx-3jjj": "high",
+      "GHSA-r4gj-5m52-g5wh": "high",
+      "GHSA-x97p-jq2g-jp4f": "high"
+    },
+    "06_IdentifiKte/e2e-audit": {}
+  }
+}

@@ -1,0 +1,17 @@
+# Workflow files in this monorepo
+
+GitHub Actions discovers repository workflows only under the repository-root
+`.github/workflows/` directory. This nested directory is inside
+`06_IdentifiKte/`, so none of the YAML files beside this README is executable
+as a workflow in the `ops-portfolio` repository.
+
+The active CI and security controls live under the root `.github/workflows/`:
+
+- `ci.yml` runs repository CI and the workflow-bypass guard.
+- `security-controls.yml` runs production dependency auditing and scans every
+  commit introduced by each pull request or push for secrets.
+- `codeql.yml` runs CodeQL analysis.
+
+The nested files are retained as historical pipeline specifications. They are
+not a source of required or active protection for this monorepo. Update the
+root workflows when changing active repository checks.

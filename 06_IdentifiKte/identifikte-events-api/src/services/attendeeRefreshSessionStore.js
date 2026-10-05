@@ -231,8 +231,8 @@ const fetchAccessTokenSession = async (client, sessionId) => {
   return result.rows[0] || null;
 };
 
-const loginSession = async (attendee, req) =>
-  db.withPublicTransaction(async (client) => {
+const loginSession = async (attendee, req, transactionClient = null) => {
+  const createSession = async (client) => {
     const requestContext = getRequestContext(req);
     const session = {
       sessionId: crypto.randomUUID(),
@@ -252,7 +252,12 @@ const loginSession = async (attendee, req) =>
     });
 
     return tokens;
-  });
+  };
+
+  return transactionClient
+    ? createSession(transactionClient)
+    : db.withPublicTransaction(createSession);
+};
 
 const refreshSession = async ({ attendee, refreshToken, decoded, req }) =>
   withClient(async (client) => {

@@ -847,92 +847,82 @@ const updateOnboardingState = async (req, res, next) => {
 // --- EMAIL VERIFICATION ---
 const verifyEmail = async (req, res, next) => {
   try {
-    const { token } = req.body;
+    const token = String(req.body?.token || '').trim();
     if (!token) throw new AppError('Token inválido', 400, 'INVALID_TOKEN');
-
     const tokenHash = sha256(token);
 
-    const result = await db.query(
-      `SELECT id FROM users WHERE email_verification_token_hash = $1 AND email_verification_expires_at > NOW() AND status = 'active'`,
-      [tokenHash]
-    );
+    await db.withGlobalTransaction(
+      { actor: { type: 'system_auth' }, reason: 'verify-email-token' },
+      async (client) => {
+        const userResult = await client.query(
+          `SELECT id, full_name, email, pending_email, organization_id, role
+           FROM users
+           WHERE email_verification_token_hash = $1
+             AND email_verification_expires_at > NOW()
+             AND status = 'active'
+           FOR UPDATE`,
+          [tokenHash]
+        );
+        const user = userResult.rows[0];
+        if (!user) throw new AppError('El enlace es inválido o ha expirado', 400, 'INVALID_TOKEN');
 
-    if (result.rows.length === 0) {
-      throw new AppError('El enlace es inválido o ha expirado', 400, 'INVALID_TOKEN');
-    }
+        let verifiedEmail = null;
+        if (user.pending_email) {
+          const conflict = await client.query(
+            'SELECT id FROM users WHERE email = $1 AND id != $2 FOR UPDATE',
+            [user.pending_email, user.id]
+          );
+          if (conflict.rows.length > 0) {
+            throw new AppError('El nuevo correo ya está en uso', 409, 'EMAIL_IN_USE');
+          }
 
-    let newEmail = null;
-
-    const client = await db.pool.connect();
-    try {
-      await client.query('BEGIN');
-
-      const userResult = await client.query(
-        `SELECT id, full_name, email, pending_email, organization_id, role
-         FROM users
-         WHERE id = $1
-           AND email_verification_token_hash = $2
-           AND email_verification_expires_at > NOW()
-           AND status = 'active'
-         FOR UPDATE`,
-        [result.rows[0].id, tokenHash]
-      );
-      const user = userResult.rows[0];
-      if (!user) throw new AppError('El enlace es inválido o ha expirado', 400, 'INVALID_TOKEN');
-
-      if (user.pending_email) {
-        // Verificar que el pending_email no esté en uso
-        const conflict = await client.query(`SELECT id FROM users WHERE email = $1 AND id != $2`, [user.pending_email, user.id]);
-        if (conflict.rows.length > 0) {
-          throw new AppError('El nuevo correo ya está en uso', 409, 'EMAIL_IN_USE');
+          verifiedEmail = user.pending_email;
+          await client.query(
+            `UPDATE users
+             SET email = $1,
+                 pending_email = NULL,
+                 email_verified_at = NOW(),
+                 email_verification_token_hash = NULL,
+                 email_verification_expires_at = NULL,
+                 email_change_cancel_token_hash = NULL,
+                 email_change_cancel_expires_at = NULL,
+                 email_change_requested_at = NULL,
+                 token_version = token_version + 1
+             WHERE id = $2 AND email_verification_token_hash = $3`,
+            [verifiedEmail, user.id, tokenHash]
+          );
+          await revokeAllSessionsForUser(client, user.id, 'email_change');
+          await queueEmailChangeNotification({
+            to: user.email,
+            kind: 'completed',
+            fullName: user.full_name,
+            newEmail: verifiedEmail,
+            organizationId: user.organization_id,
+          }, { client, correlationId: req.correlationId });
+          await queueEmailChangeNotification({
+            to: verifiedEmail,
+            kind: 'completed',
+            fullName: user.full_name,
+            newEmail: verifiedEmail,
+            organizationId: user.organization_id,
+          }, { client, correlationId: req.correlationId });
+        } else {
+          await client.query(
+            `UPDATE users
+             SET email_verified_at = NOW(),
+                 email_verification_token_hash = NULL,
+                 email_verification_expires_at = NULL
+             WHERE id = $1 AND email_verification_token_hash = $2`,
+            [user.id, tokenHash]
+          );
         }
-        newEmail = user.pending_email;
-        await client.query(
-          `UPDATE users
-           SET email = $1,
-               pending_email = NULL,
-               email_verified_at = NOW(),
-               email_verification_token_hash = NULL,
-               email_verification_expires_at = NULL,
-               email_change_cancel_token_hash = NULL,
-               email_change_cancel_expires_at = NULL,
-               email_change_requested_at = NULL,
-               token_version = token_version + 1
-           WHERE id = $2`,
-          [newEmail, user.id]
-        );
-        await revokeAllSessionsForUser(client, user.id, 'email_change');
-        await queueEmailChangeNotification({
-          to: user.email,
-          kind: 'completed',
-          fullName: user.full_name,
-          newEmail,
-          organizationId: user.organization_id,
-        }, { client, correlationId: req.correlationId });
-        await queueEmailChangeNotification({
-          to: newEmail,
-          kind: 'completed',
-          fullName: user.full_name,
-          newEmail,
-          organizationId: user.organization_id,
-        }, { client, correlationId: req.correlationId });
-      } else {
-        await client.query(
-          `UPDATE users SET email_verified_at = NOW(), email_verification_token_hash = NULL, email_verification_expires_at = NULL WHERE id = $1`,
-          [user.id]
-        );
-      }
 
-      await client.query('COMMIT');
-      req.auditActor = { id: user.id, role: user.role, organizationId: user.organization_id };
-      req.auditEntityId = user.id;
-      req.auditDetails = { email_change_completed: Boolean(newEmail) };
-    } catch (err) {
-      await client.query('ROLLBACK');
-      throw err;
-    } finally {
-      client.release();
-    }
+        req.auditActor = { id: user.id, role: user.role, organizationId: user.organization_id };
+        req.auditEntityId = user.id;
+        req.auditDetails = { email_change_completed: Boolean(verifiedEmail) };
+        return verifiedEmail;
+      }
+    );
 
     res.json({ success: true, message: 'Correo verificado exitosamente' });
   } catch (err) {
@@ -940,7 +930,7 @@ const verifyEmail = async (req, res, next) => {
   }
 };
 
-const sendVerificationEmail = async (user, token) => {
+const sendVerificationEmail = async (user, token, options = {}) => {
   const baseUrl = String(require('../config/env').ADMIN_FRONTEND_URL || '').replace(/\/$/, '');
   const verifyUrl = `${baseUrl}/verify-email?token=${token}`;
 
@@ -949,40 +939,50 @@ const sendVerificationEmail = async (user, token) => {
     fullName: user.full_name,
     verifyUrl,
     organizationId: user.organization_id,
-  });
+  }, options);
 };
 
 const resendVerification = async (req, res, next) => {
   try {
-    let { email } = req.body;
+    const email = String(req.body?.email || '').trim().toLowerCase();
     if (!email) throw new AppError('Email requerido', 400);
-    email = email.trim().toLowerCase();
 
-    const userRes = await db.query(
-      `SELECT id, email, pending_email, full_name, organization_id, email_verified_at FROM users WHERE (email = $1 OR pending_email = $1) AND status = 'active'`,
-      [email]
-    );
+    await db.withGlobalTransaction(
+      { actor: { type: 'system_auth' }, reason: 'resend-email-verification' },
+      async (client) => {
+        const userRes = await client.query(
+          `SELECT id, email, pending_email, full_name, organization_id, email_verified_at
+           FROM users
+           WHERE (email = $1 OR pending_email = $1) AND status = 'active'
+           FOR UPDATE`,
+          [email]
+        );
+        // Ambiguous matches can occur when one account's current address is
+        // another account's pending address. Fail closed without identifying either account.
+        if (userRes.rows.length !== 1) return;
+        const user = userRes.rows[0];
+        if (!user) return;
 
-    // Si el usuario existe y su correo no está verificado (o el email solicitado es un pending_email)
-    if (userRes.rows.length > 0) {
-      const user = userRes.rows[0];
-      const isPendingEmailTarget = user.pending_email === email;
+        const isPendingEmailTarget = user.pending_email === email;
+        if (user.email_verified_at && !isPendingEmailTarget) return;
 
-      if (!user.email_verified_at || isPendingEmailTarget) {
         const token = crypto.randomBytes(32).toString('base64url');
         const tokenHash = sha256(token);
-        
-        await db.query(
-          `UPDATE users SET email_verification_token_hash = $1, email_verification_expires_at = NOW() + INTERVAL '24 hours' WHERE id = $2`,
-          [tokenHash, user.id]
+        const update = await client.query(
+          `UPDATE users
+           SET email_verification_token_hash = $1,
+               email_verification_expires_at = NOW() + INTERVAL '24 hours'
+           WHERE id = $2 AND status = 'active'
+             AND (email = $3 OR pending_email = $3)
+           RETURNING id`,
+          [tokenHash, user.id, email]
         );
-
-        // Disparar correo
-        await sendVerificationEmail(user, token).catch(console.error);
+        if (update.rowCount > 0) {
+          await sendVerificationEmail(user, token, { client, correlationId: req.correlationId });
+        }
       }
-    }
+    );
 
-    // Respuesta genérica siempre
     res.json({ success: true, message: 'Si el correo existe y requiere verificación, se ha enviado un enlace.' });
   } catch (err) {
     next(err);
@@ -1133,4 +1133,3 @@ module.exports = {
   updateOnboardingState,
   verifyPassword,
 };
-

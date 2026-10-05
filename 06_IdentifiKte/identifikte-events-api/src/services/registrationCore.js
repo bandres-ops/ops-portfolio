@@ -3,15 +3,25 @@ const crypto = require('crypto');
 const { AppError } = require('../middleware/errorHandler');
 
 const ensureGuestAccount = async (client, email, fullName) => {
-  const result = await client.query('SELECT id FROM attendees WHERE email = $1', [email.toLowerCase().trim()]);
+  const normalizedEmail = email.toLowerCase().trim();
+  const result = await client.query(
+    'SELECT id, email, full_name FROM attendees WHERE email = $1 FOR UPDATE',
+    [normalizedEmail]
+  );
   if (result.rows.length === 0) {
     const salt = await bcrypt.genSalt(10);
     const randomPassword = await bcrypt.hash(crypto.randomBytes(16).toString('hex'), salt);
-    await client.query(
-      'INSERT INTO attendees (email, full_name, password_hash) VALUES ($1, $2, $3)',
-      [email.toLowerCase().trim(), fullName, randomPassword]
+    const created = await client.query(
+      `INSERT INTO attendees (email, full_name, password_hash)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (email) DO UPDATE SET email = EXCLUDED.email
+       RETURNING id, email, full_name`,
+      [normalizedEmail, fullName, randomPassword]
     );
+    return created.rows[0];
   }
+
+  return result.rows[0];
 };
 
 const loadEventForCheckout = async (client, slug) => {

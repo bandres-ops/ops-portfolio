@@ -15,7 +15,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { JWT_SECRET } = require('../config/env');
 const crypto = require('crypto');
-const { generateMagicLinkToken } = require('../services/cryptoService');
+const { createPersistedMagicLink, deletePersistedMagicLink } = require('../services/magicLinkService');
 const { claimWebhookReceipt, finishWebhookReceipt } = require('../services/providerWebhookReceiptService');
 const { runWithGlobalContext } = require('../middleware/tenantContext');
 const {
@@ -339,27 +339,33 @@ const createRegistrationCheckout = async (req, res, next) => {
     void observeCapacityThresholds({ organizationId: event.organization_id, eventId: event.id }).catch((error) => logger.warn({ event: 'capacity_automation_observation_failed', eventId: event.id, organizationId: event.organization_id, errorCode: error.code }));
 
     if (buyerTotal <= 0 && paidRegistration) {
-      qrResult = await ensureRegistrationQrCode(db, paidRegistration);
+      await db.withTenantTransaction(event.organization_id, async (postCheckoutClient) => {
+        qrResult = await ensureRegistrationQrCode(postCheckoutClient, paidRegistration);
 
-      if (qrResult) {
-        await ensureGuestAccount(db, paidRegistration.email, paidRegistration.full_name);
-        const magicToken = generateMagicLinkToken(paidRegistration.email);
+        if (qrResult) {
+          const attendee = await ensureGuestAccount(postCheckoutClient, paidRegistration.email, paidRegistration.full_name);
+          const { token: magicToken, tokenHash } = await createPersistedMagicLink({
+            client: postCheckoutClient,
+            attendeeId: attendee.id,
+          });
 
-        await queueRegistrationQrEmail(
-          {
-            registration: {
-              ...registration,
-              ...paidRegistration,
-              qr_code: qrResult.qrCode,
-              qr_image_url: qrResult.qrImageUrl,
+          const emailJob = await queueRegistrationQrEmail(
+            {
+              registration: {
+                ...registration,
+                ...paidRegistration,
+                qr_code: qrResult.qrCode,
+                qr_image_url: qrResult.qrImageUrl,
+              },
+              event,
+              qrKey: qrResult.qrKey,
+              magicToken,
             },
-            event,
-            qrKey: qrResult.qrKey,
-            magicToken
-          },
-          { client: db, correlationId: req.correlationId }
-        );
-      }
+            { client: postCheckoutClient, correlationId: req.correlationId }
+          );
+          if (!emailJob) await deletePersistedMagicLink({ client: postCheckoutClient, tokenHash });
+        }
+      });
     }
 
     // Make external HTTP call outside the transaction
@@ -787,10 +793,10 @@ const mercadoPagoWebhook = async (req, res, next) => {
       };
 
       if (currentStatus !== 'paid' || !registration.qr_code) {
-        await ensureGuestAccount(client, emailRegistration.email, emailRegistration.full_name);
-        const magicToken = generateMagicLinkToken(emailRegistration.email);
+        const attendee = await ensureGuestAccount(client, emailRegistration.email, emailRegistration.full_name);
+        const { token: magicToken, tokenHash } = await createPersistedMagicLink({ client, attendeeId: attendee.id });
 
-        await queueRegistrationQrEmail(
+        const emailJob = await queueRegistrationQrEmail(
           {
             registration: emailRegistration,
             event: buildEventFromRegistrationRow(registration),
@@ -799,6 +805,7 @@ const mercadoPagoWebhook = async (req, res, next) => {
           },
           { client, correlationId: req.correlationId }
         );
+        if (!emailJob) await deletePersistedMagicLink({ client, tokenHash });
       }
 
       await recordProviderPaymentEvent({

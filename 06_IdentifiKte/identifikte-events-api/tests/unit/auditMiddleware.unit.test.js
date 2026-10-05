@@ -15,7 +15,9 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('auditAction persistence handling', () => {
   it('passes the target organization to the audit insert', async () => {
-    const query = vi.spyOn(db, 'query').mockResolvedValue({ rows: [] });
+    const query = vi.fn().mockResolvedValue({ rows: [] });
+    const withTenantTransaction = vi.spyOn(db, 'withTenantTransaction')
+      .mockImplementation((_organizationId, callback) => callback({ query }));
     const req = {
       user: { id: 'actor-1', role: 'superadmin' },
       auditEntityId: 'event-1',
@@ -28,8 +30,9 @@ describe('auditAction persistence handling', () => {
 
     auditAction({ action: 'edit_event', entity: 'event' })(req, res, vi.fn());
     res.emit('finish');
-    await vi.waitFor(() => expect(query).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(withTenantTransaction).toHaveBeenCalledOnce());
 
+    expect(withTenantTransaction).toHaveBeenCalledWith('org-owner-1', expect.any(Function));
     expect(query.mock.calls[0][0]).toContain('organization_id');
     expect(query.mock.calls[0][1][9]).toBe('org-owner-1');
     expect(query.mock.calls[0][1].slice(0, 6)).toEqual([
@@ -39,7 +42,7 @@ describe('auditAction persistence handling', () => {
 
   it('logs failed writes with a safe summary and does not leak audit details', async () => {
     const canary = 'AUDIT_MUST_NOT_LOG_SECRET_91a7d63f';
-    vi.spyOn(db, 'query').mockRejectedValue(Object.assign(new Error('database write failed'), { code: '23502' }));
+    vi.spyOn(db, 'withTenantTransaction').mockRejectedValue(Object.assign(new Error('database write failed'), { code: '23502' }));
     const logError = vi.spyOn(logger, 'error').mockImplementation(() => logger);
     const req = {
       user: { id: 'actor-1', role: 'superadmin', organizationId: 'system-org' },

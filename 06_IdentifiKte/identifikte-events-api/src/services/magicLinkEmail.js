@@ -3,6 +3,7 @@ const { sendMail } = require('./emailTransport');
 const { wrapEmailHtml } = require('./email/emailLayout');
 const { enqueueEmailJob, EMAIL_JOB_TYPES } = require('./emailJobQueue');
 const { logger } = require('../config/logger');
+const { encrypt } = require('./cryptoService');
 
 const escapeHtml = (value) =>
   String(value ?? '')
@@ -111,7 +112,10 @@ const sendMagicLinkEmail = async (attendee, token, options = {}) => {
       client,
       jobType: EMAIL_JOB_TYPES.MAGIC_LINK,
       recipientEmail: attendee.email.trim().toLowerCase(),
-      payload,
+      payload: {
+        attendee: { email: attendee.email.trim().toLowerCase(), full_name: attendee.full_name || '' },
+        encryptedToken: encrypt(token),
+      },
       correlationId: correlationId || 'N/A'
     });
   }

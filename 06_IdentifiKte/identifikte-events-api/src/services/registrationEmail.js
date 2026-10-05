@@ -12,6 +12,7 @@ const { enqueueEmailJob, EMAIL_JOB_TYPES } = require('./emailJobQueue');
 const { checkOrgLimit } = require('../middleware/checkLimits');
 const StorageFactory = require('./storage/StorageFactory');
 const { wrapEmailHtml } = require('./email/emailLayout');
+const { encrypt } = require('./cryptoService');
 
 const QR_EMAIL_CID = 'registration-qr-code';
 
@@ -264,11 +265,16 @@ const queueRegistrationQrEmail = async (payload, { client, correlationId, resetE
     }
   }
 
+  const { magicToken, ...emailPayload } = payload;
+  const storedPayload = magicToken
+    ? { ...emailPayload, encryptedMagicToken: encrypt(magicToken) }
+    : emailPayload;
+
   const job = await enqueueEmailJob({
     client,
     jobType: EMAIL_JOB_TYPES.REGISTRATION_QR,
     recipientEmail: emailTo,
-    payload,
+    payload: storedPayload,
     correlationId,
     organizationId,
     // A deliberate resend is a new delivery. Reopening the original job would

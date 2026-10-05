@@ -2,6 +2,7 @@ const { AppError } = require('../middleware/errorHandler');
 const { sendMail } = require('./emailTransport');
 const { enqueueEmailJob, EMAIL_JOB_TYPES } = require('./emailJobQueue');
 const { wrapEmailHtml } = require('./email/emailLayout');
+const { encrypt } = require('./cryptoService');
 
 const escapeHtml = (value) => String(value ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -45,7 +46,7 @@ const queueEmailVerificationEmail = async ({ to, fullName, verifyUrl, organizati
     client,
     jobType: EMAIL_JOB_TYPES.EMAIL_VERIFICATION,
     recipientEmail: to,
-    payload: { to, fullName, verifyUrl },
+    payload: { to, fullName, encryptedVerifyUrl: encrypt(verifyUrl) },
     correlationId,
     organizationId: organizationId || '00000000-0000-0000-0000-000000000001',
   })

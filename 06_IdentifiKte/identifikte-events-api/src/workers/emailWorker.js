@@ -24,6 +24,8 @@ const { resolveEmailBrandViewModel } = require('../services/emailBranding');
 const { sendRecipient } = require('../services/postEventReportDeliveryService');
 const { sendEmailVerificationEmail } = require('../services/emailVerificationEmail');
 const { sendEmailChangeNotification } = require('../services/emailChangeEmail');
+const { sendMagicLinkEmail } = require('../services/magicLinkEmail');
+const { decrypt } = require('../services/cryptoService');
 
 const DEFAULT_POLL_INTERVAL_MS = 5000;
 const DEFAULT_BATCH_SIZE = 10;
@@ -45,7 +47,18 @@ const dispatchEmailJob = async (job) => {
   }
 
   if (job.job_type === EMAIL_JOB_TYPES.REGISTRATION_QR) {
+    if (payload.encryptedMagicToken) {
+      payload.magicToken = decrypt(payload.encryptedMagicToken);
+      delete payload.encryptedMagicToken;
+    }
     return sendRegistrationQrEmail(payload);
+  }
+
+  if (job.job_type === EMAIL_JOB_TYPES.MAGIC_LINK) {
+    return sendMagicLinkEmail(payload.attendee, decrypt(payload.encryptedToken), {
+      queueJob: false,
+      correlationId: payload._correlationId,
+    });
   }
 
   if (job.job_type === EMAIL_JOB_TYPES.PASSWORD_RESET) {
@@ -81,6 +94,10 @@ const dispatchEmailJob = async (job) => {
   }
 
   if (job.job_type === EMAIL_JOB_TYPES.EMAIL_VERIFICATION) {
+    if (payload.encryptedVerifyUrl) {
+      payload.verifyUrl = decrypt(payload.encryptedVerifyUrl);
+      delete payload.encryptedVerifyUrl;
+    }
     return sendEmailVerificationEmail(payload);
   }
 

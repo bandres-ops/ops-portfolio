@@ -1,6 +1,5 @@
 const crypto = require('crypto');
-const jwt = require('jsonwebtoken');
-const { JWT_SECRET, MAGIC_LINK_SECRET } = require('../config/env');
+const { JWT_SECRET } = require('../config/env');
 
 const ALGORITHM = 'aes-256-gcm';
 
@@ -57,15 +56,7 @@ const decrypt = (encryptedText) => {
   }
 };
 
-const generateMagicLinkToken = (email) => {
-  return jwt.sign({ email, type: 'magic_link' }, MAGIC_LINK_SECRET, { 
-    expiresIn: '15m',
-    jwtid: crypto.randomUUID()
-  });
-};
-
 module.exports = {
   encrypt,
   decrypt,
-  generateMagicLinkToken
 };

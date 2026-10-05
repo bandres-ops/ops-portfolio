@@ -2,7 +2,8 @@ const bcrypt = require('bcryptjs');
 const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
 const { logger } = require('../config/logger');
-const { tenantStore } = require('../middleware/tenantContext');
+const { createPersistedMagicLink } = require('../services/magicLinkService');
+const { sendMagicLinkEmail } = require('../services/magicLinkEmail');
 const { requireAttendeeContext } = require('../auth/identityContext');
 const { attendeeRefreshCookieOptions } = require('../config/refreshCookieOptions');
 const {
@@ -245,48 +246,32 @@ const requestMagicLink = async (req, res, next) => {
     // Always return success to prevent user enumeration
     res.json({ success: true, message: 'Si el correo existe, recibirás un enlace mágico' });
 
-    // Background processing
-    (async () => tenantStore.run({ scope: 'public' }, async () => {
-      const client = await db.pool.connect();
-      try {
-        const result = await client.query(
-          'SELECT id, email, full_name FROM attendees WHERE email = $1 LIMIT 1',
-          [email.toLowerCase().trim()]
-        );
-        const attendee = result.rows[0];
+    // Keep lookup, hashed token, and outbox enqueue atomic. withPublicTransaction
+    // issues BEGIN before the first query and applies the public RLS context.
+    void db.withPublicTransaction(async (client) => {
+      const result = await client.query(
+        'SELECT id, email, full_name FROM attendees WHERE email = $1 LIMIT 1',
+        [String(email || '').toLowerCase().trim()]
+      );
+      const attendee = result.rows[0];
+      if (!attendee) return;
 
-        if (attendee) {
-          const crypto = require('crypto');
-          const token = crypto.randomBytes(32).toString('hex');
-          const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-          const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
-
-          await client.query('BEGIN');
-          await client.query(
-            `INSERT INTO magic_link_tokens (token_hash, attendee_id, expires_at)
-             VALUES ($1, $2, $3)`,
-            [tokenHash, attendee.id, expiresAt]
-          );
-          await client.query('COMMIT');
-
-          const { sendMagicLinkEmail } = require('../services/magicLinkEmail');
-          await sendMagicLinkEmail(attendee, token, { queueJob: true, client, correlationId: req.correlationId });
-        }
-      } catch (err) {
-        logger.error({ err }, 'Error background processing magic link request');
-      } finally {
-        client.release();
-      }
-    }))();
+      const { token } = await createPersistedMagicLink({ client, attendeeId: attendee.id });
+      await sendMagicLinkEmail(attendee, token, {
+        queueJob: true,
+        client,
+        correlationId: req.correlationId,
+      });
+    }).catch((err) => {
+      logger.error({ errorCode: err?.code || 'MAGIC_LINK_REQUEST_FAILED' }, 'Magic link request processing failed');
+    });
   } catch (err) {
     next(err);
   }
 };
 
 const magicLogin = async (req, res, next) => {
-  return tenantStore.run({ scope: 'public' }, async () => {
-    const client = await db.pool.connect();
-    try {
+  try {
     const { token } = req.body;
     
     if (!token) {
@@ -296,47 +281,40 @@ const magicLogin = async (req, res, next) => {
     const crypto = require('crypto');
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
 
-    try {
-      await client.query('BEGIN');
-
-      // Select for update to prevent race conditions (double spend)
+    const tokensAndAttendee = await db.withPublicTransaction(async (client) => {
+      // Lock and consume within the same transaction that creates the session.
       const tokenResult = await client.query(
-      `SELECT token_hash, attendee_id, expires_at 
-       FROM magic_link_tokens 
-       WHERE token_hash = $1 
-       FOR UPDATE`,
-      [tokenHash]
-    );
+        `SELECT token_hash, attendee_id, expires_at
+         FROM magic_link_tokens
+         WHERE token_hash = $1
+         FOR UPDATE`,
+        [tokenHash]
+      );
+      const tokenRow = tokenResult.rows[0];
+      if (!tokenRow || new Date(tokenRow.expires_at).getTime() <= Date.now()) {
+        throw new AppError('El enlace mágico es inválido o ha expirado', 401, 'INVALID_MAGIC_LINK');
+      }
 
-    const tokenRow = tokenResult.rows[0];
+      const consumed = await client.query(
+        `DELETE FROM magic_link_tokens
+         WHERE token_hash = $1 AND expires_at > NOW()
+         RETURNING attendee_id`,
+        [tokenHash]
+      );
+      if (consumed.rowCount !== 1) {
+        throw new AppError('El enlace mágico es inválido o ya fue utilizado', 401, 'INVALID_MAGIC_LINK');
+      }
 
-    // Generic error to avoid distinguishability
-    if (!tokenRow) {
-      throw new AppError('El enlace mágico es inválido o ya fue utilizado', 401, 'INVALID_MAGIC_LINK');
-    }
+      const result = await client.query('SELECT * FROM attendees WHERE id = $1 LIMIT 1', [tokenRow.attendee_id]);
+      const attendee = result.rows[0];
+      if (!attendee) throw new AppError('Cuenta de asistente no encontrada', 401, 'INVALID_MAGIC_LINK');
 
-    if (new Date() > new Date(tokenRow.expires_at)) {
-      await client.query(`DELETE FROM magic_link_tokens WHERE token_hash = $1`, [tokenHash]);
-      throw new AppError('El enlace mágico ha expirado', 401, 'INVALID_MAGIC_LINK');
-    }
+      const sessionTokens = await loginSession(attendee, req, client);
+      return { attendee, tokens: sessionTokens };
+    });
 
-    // Delete token to enforce single-use
-    await client.query(`DELETE FROM magic_link_tokens WHERE token_hash = $1`, [tokenHash]);
-
-    const result = await client.query(
-      `SELECT * FROM attendees WHERE id = $1 LIMIT 1`,
-      [tokenRow.attendee_id]
-    );
-    const attendee = result.rows[0];
-
-    if (!attendee) {
-      throw new AppError('Cuenta de asistente no encontrada', 401, 'INVALID_MAGIC_LINK');
-    }
-
-    const tokens = await loginSession(attendee, req);
+    const { attendee, tokens } = tokensAndAttendee;
     setRefreshCookie(res, tokens.refreshToken);
-
-    await client.query('COMMIT');
     
     const isMobile = req.headers['x-client-type'] === 'mobile';
     
@@ -356,16 +334,9 @@ const magicLogin = async (req, res, next) => {
           },
         },
       });
-    } catch (err) {
-      await client.query('ROLLBACK');
-      throw err; // throw to outer try-catch
-    } finally {
-      client.release();
-    }
   } catch (err) {
     next(err);
-    }
-  });
+  }
 };
 
 module.exports = {
@@ -378,4 +349,3 @@ module.exports = {
   magicLogin,
   requestMagicLink
 };
-

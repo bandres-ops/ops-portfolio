@@ -4,6 +4,39 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import LiveOperationsPage from '../LiveOperationsPage';
 import api from '../../services/api';
 
+const { socketMock } = vi.hoisted(() => {
+  const listeners = new Map();
+  let socket;
+  socket = {
+    on: vi.fn((event, listener) => {
+      const handlers = listeners.get(event) || new Set();
+      handlers.add(listener);
+      listeners.set(event, handlers);
+      return socket;
+    }),
+    off: vi.fn((event, listener) => {
+      if (listener === undefined) listeners.delete(event);
+      else {
+        const handlers = listeners.get(event);
+        handlers?.delete(listener);
+        if (handlers?.size === 0) listeners.delete(event);
+      }
+      return socket;
+    }),
+    disconnect: vi.fn(() => socket),
+    emit(event, payload) {
+      listeners.get(event)?.forEach((listener) => listener(payload));
+      return socket;
+    },
+    listenerCount: () => [...listeners.values()].reduce((count, handlers) => count + handlers.size, 0),
+    reset() {
+      listeners.clear();
+      vi.clearAllMocks();
+    },
+  };
+  return { socketMock: socket };
+});
+
 vi.mock('../../services/api', () => ({ default: { get: vi.fn(), post: vi.fn(), patch: vi.fn() } }));
 vi.mock('../../components/layout/Sidebar', () => ({ Sidebar: () => <aside data-testid="global-sidebar">Navegación</aside> }));
 vi.mock('../../components/entitlements/FeatureGate', () => ({ FeatureGate: ({ children }) => children }));
@@ -13,7 +46,7 @@ vi.mock('../../hooks/useFeatureEntitlement', () => ({
 vi.mock('../../components/operations/AlertCenter', () => ({ AlertCenter: () => <div>Listado de alertas</div> }));
 vi.mock('../../components/operations/OperationalTimeline', () => ({ OperationalTimeline: () => <section>Actividad operacional completa</section> }));
 vi.mock('../OperationalMapPage', () => ({ default: ({ navigatorMode }) => <div data-testid="operational-map">Mapa {navigatorMode || 'operativo'}</div> }));
-vi.mock('../../services/socket', () => ({ createEventSocket: () => ({ on: vi.fn(), disconnect: vi.fn() }) }));
+vi.mock('../../services/socket', () => ({ createEventSocket: () => socketMock }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { permissions: { 'location.update': false } } }) }));
 vi.mock('../../context/ToastContext', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }));
 
@@ -32,6 +65,7 @@ function renderRoute(path) {
 
 describe('LiveOperationsPage module navigation', () => {
   beforeEach(() => {
+    socketMock.reset();
     api.get.mockReset();
     api.get.mockImplementation((url) => {
       if (url.endsWith('/operations/overview')) return Promise.resolve({ data: { data: overview } });
@@ -80,5 +114,17 @@ describe('LiveOperationsPage module navigation', () => {
   it('loads dedicated activity content from its URL', async () => {
     renderRoute('/event/event-1/operations/activity');
     expect(await screen.findByText('Actividad operacional completa')).toBeInTheDocument();
+  });
+
+  it('removes socket listeners when the page unmounts', async () => {
+    const { unmount } = renderRoute('/event/event-1/operations');
+    expect(await screen.findByRole('heading', { name: 'Operación en vivo' })).toBeInTheDocument();
+    expect(socketMock.listenerCount()).toBeGreaterThan(0);
+
+    unmount();
+
+    expect(socketMock.listenerCount()).toBe(0);
+    expect(socketMock.off).toHaveBeenCalled();
+    expect(socketMock.disconnect).toHaveBeenCalled();
   });
 });

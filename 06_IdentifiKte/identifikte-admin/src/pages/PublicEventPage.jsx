@@ -43,6 +43,12 @@ const logo = '/identifikte-isotipo.svg';
 import LegalModal from '../components/legal/LegalModal';
 import { PaymentSummary } from '../components/registration/PaymentSummary';
 import { formatMoney } from '../utils/publicEventPresentation';
+import {
+  acceptRegistrationAndContinue,
+  clearPublicRegistrationDraft,
+  loadPublicRegistrationDraft,
+  savePublicRegistrationDraft,
+} from '../utils/publicRegistrationDraft';
 
 const dateFormatter = new Intl.DateTimeFormat('es-AR', {
   weekday: 'long',
@@ -120,19 +126,9 @@ export default function PublicEventPage() {
   const [formError, setFormError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   
-  const [formData, setFormData] = useState(() => {
-    try {
-      const saved = localStorage.getItem(`identifikte_draft_${slug}`);
-      if (saved) return JSON.parse(saved);
-    } catch (e) {}
-    return {};
-  });
+  const [formData, setFormData] = useState(() => loadPublicRegistrationDraft(slug));
+  const draftSlugRef = useRef(slug);
 
-  useEffect(() => {
-    if (Object.keys(formData).length > 0) {
-      localStorage.setItem(`identifikte_draft_${slug}`, JSON.stringify(formData));
-    }
-  }, [formData, slug]);
   const [fieldErrors, setFieldErrors] = useState({});
   const [currentSectionIndex, setCurrentSectionIndex] = useState(0);
   const [sectionHistory, setSectionHistory] = useState([]);
@@ -302,6 +298,15 @@ export default function PublicEventPage() {
     return getAllInputFields(schema);
   }, [schema]);
 
+  useEffect(() => {
+    if (draftSlugRef.current !== slug) {
+      draftSlugRef.current = slug;
+      setFormData(loadPublicRegistrationDraft(slug));
+      return;
+    }
+    savePublicRegistrationDraft(slug, formData, allInputFields);
+  }, [formData, slug, allInputFields]);
+
   const zSchema = useMemo(() => {
     if (!schema) return null;
     return buildRegistrationFormValidationSchema(schema);
@@ -365,20 +370,19 @@ export default function PublicEventPage() {
         }
       }
 
-      const { data } = await api.post(`/api/public/events/${event.slug}/registrations`, payload);
-      
-      const checkoutUrl = data?.data?.checkout_url || data?.data?.checkout?.checkoutUrl;
-      
-      if (checkoutUrl) {
-        window.location.href = checkoutUrl;
-        return; // Mantenemos el loader y redirigimos
-      }
-      
-      setPaymentStatus(data?.data?.payment_status || 'paid');
-      setSuccessMessage(data?.data?.message || '¡Tu inscripción ha sido confirmada!');
-      scrollToTop();
-      setSubmitting(false);
-      localStorage.removeItem(`identifikte_draft_${slug}`);
+      await acceptRegistrationAndContinue({
+        acceptRegistration: () => api.post(`/api/public/events/${event.slug}/registrations`, payload),
+        getCheckoutUrl: (response) => response?.data?.data?.checkout_url || response?.data?.data?.checkout?.checkoutUrl,
+        clearDraft: () => clearPublicRegistrationDraft(slug),
+        redirect: (checkoutUrl) => { window.location.href = checkoutUrl; },
+        onCompleted: (response) => {
+          const result = response?.data?.data;
+          setPaymentStatus(result?.payment_status || 'paid');
+          setSuccessMessage(result?.message || '¡Tu inscripción ha sido confirmada!');
+          scrollToTop();
+          setSubmitting(false);
+        },
+      });
     } catch (err) {
       setSubmitting(false);
       if (err.response?.data?.error?.details && Array.isArray(err.response.data.error.details)) {

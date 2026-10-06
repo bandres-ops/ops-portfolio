@@ -4,20 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Lock, Mail, Eye, EyeOff } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { theme } from '../utils/theme';
-import { 
-  View, 
-  Text, 
-  TextInput, 
-  TouchableOpacity, 
-  StyleSheet, 
-  ActivityIndicator, 
-  SafeAreaView, 
-  KeyboardAvoidingView, 
-  Platform 
-} from 'react-native';
-import { useRouter } from 'expo-router';
 import { useAuth } from '../context/AuthContext';
-import { Mail, Lock, Eye, EyeOff } from 'lucide-react-native';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
@@ -26,7 +13,6 @@ export default function LoginScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const { login } = useAuth();
-  const router = useRouter();
 
   const handleLogin = async () => {
     setErrorMsg('');

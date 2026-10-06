@@ -1,11 +1,25 @@
 const pino = require('pino');
 
+const serializeError = (error) => {
+  if (!error || typeof error !== 'object') return error;
+  const source = error.raw && typeof error.raw === 'object' ? error.raw : error;
+  const serialized = {
+    type: source.name || source.constructor?.name || 'Error',
+    message: typeof source.message === 'string' ? source.message : undefined,
+    stack: typeof source.stack === 'string' ? source.stack : undefined,
+  };
+  if (typeof source.code === 'string' || typeof source.code === 'number') serialized.code = source.code;
+  if (Number.isInteger(source.statusCode)) serialized.statusCode = source.statusCode;
+  return serialized;
+};
+
 const logger = pino({
   level: process.env.LOG_LEVEL || 'info',
   base: {
     service: 'identifikte-events-api',
   },
   timestamp: pino.stdTimeFunctions.isoTime,
+  serializers: { err: serializeError },
   redact: {
     paths: [
       'req.headers.authorization',
@@ -40,4 +54,4 @@ const logger = pino({
   },
 });
 
-module.exports = { logger };
+module.exports = { logger, serializeError };

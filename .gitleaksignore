@@ -1,0 +1,2 @@
+# Synthetic canary used by the secret-property regression test; exact finding only.
+f77888cc0535450b8c282894d132c3ff055ca3f2:06_IdentifiKte/identifikte-events-api/tests/unit/secretResponseAssertions.unit.test.js:generic-api-key:25

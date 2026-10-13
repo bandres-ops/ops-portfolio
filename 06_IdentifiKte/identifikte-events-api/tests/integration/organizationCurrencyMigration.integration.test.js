@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const require = createRequire(import.meta.url);
 const { Client } = require('pg');
+const { validateTestDatabaseTarget } = require('../../scripts/testDatabaseSafety.js');
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const migrationSql = fs.readFileSync(
   path.join(projectRoot, 'db/migrations/0114_organization_currency_v1/up.sql'),
@@ -22,12 +23,7 @@ const getSafeTestDatabaseUrl = () => {
     throw new Error('Organization currency migration tests require identical test DATABASE_URL values.');
   }
 
-  const target = new URL(testUrl);
-  if (!['127.0.0.1', 'localhost'].includes(target.hostname)
-      || target.port !== '5433'
-      || target.pathname !== '/identifikte_test') {
-    throw new Error('Refusing organization currency migration tests outside local identifikte_test.');
-  }
+  validateTestDatabaseTarget(process.env);
   return testUrl;
 };
 

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const require = createRequire(import.meta.url);
 const { Client } = require('pg');
+const { validateTestDatabaseTarget } = require('../../scripts/testDatabaseSafety.js');
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const migrationSql = fs.readFileSync(path.join(projectRoot, 'db/migrations/0115_saas_invoice_currency_v1/up.sql'), 'utf8');
 
@@ -17,10 +18,7 @@ const getSafeTestDatabaseUrl = () => {
   if (process.env.NODE_ENV !== 'test' || !testUrl || testUrl !== process.env.DATABASE_URL) {
     throw new Error('SaaS invoice currency migration test requires identical test DATABASE_URL values.');
   }
-  const target = new URL(testUrl);
-  if (!['127.0.0.1', 'localhost'].includes(target.hostname) || target.port !== '5433' || target.pathname !== '/identifikte_test') {
-    throw new Error('Refusing SaaS invoice migration test outside local identifikte_test.');
-  }
+  validateTestDatabaseTarget(process.env);
   return testUrl;
 };
 

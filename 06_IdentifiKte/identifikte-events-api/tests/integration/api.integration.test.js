@@ -545,9 +545,8 @@ describe('Boot hardening', () => {
       ...process.env,
       NODE_ENV: 'test',
       PORT: process.env.PORT || '3000',
-      DATABASE_URL:
-        process.env.TEST_DATABASE_URL ||
-        'postgresql://testuser:testpassword@127.0.0.1:5433/identifikte_test',
+      DATABASE_URL: process.env.TEST_DATABASE_URL
+        || 'postgresql://unit_tests_disabled:disabled@127.0.0.1:1/unit_tests_disabled',
       JWT_SECRET: process.env.TEST_JWT_SECRET || 'test-jwt-secret',
       JWT_REFRESH_SECRET: process.env.TEST_JWT_REFRESH_SECRET || 'test-refresh-secret',
       FRONTEND_URL: process.env.TEST_FRONTEND_URL || 'http://localhost:5173',

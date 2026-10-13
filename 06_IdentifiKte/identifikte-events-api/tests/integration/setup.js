@@ -2,12 +2,13 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import dotenv from 'dotenv';
 dotenv.config();
 
-process.env.NODE_ENV = 'test';
-
 process.env.PORT = process.env.PORT || '3000';
-process.env.DATABASE_URL =
-  process.env.TEST_DATABASE_URL ||
-  'postgresql://testuser:testpassword@127.0.0.1:5433/identifikte_test';
+if (!process.env.TEST_DATABASE_URL) {
+  throw new Error('TEST_DATABASE_URL required for integration tests');
+}
+const { validateTestDatabaseTarget } = await import('../../scripts/testDatabaseSafety.js');
+validateTestDatabaseTarget(process.env);
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 process.env.JWT_SECRET = process.env.TEST_JWT_SECRET || 'test-jwt-secret';
 
 process.env.JWT_REFRESH_SECRET = process.env.TEST_JWT_REFRESH_SECRET || 'test-refresh-secret';

@@ -4,6 +4,7 @@ const bcrypt = require('bcryptjs');
 const db = require('./testDatabase');
 const { clearTestQrDirectory } = require('../testStorage');
 const { getQrKey } = require('../../src/services/registrationQrCode');
+const { validateTestDatabaseTarget, runWithDisposableTestDatabase } = require('../../scripts/testDatabaseSafety');
 
 const projectRoot = path.resolve(__dirname, '../..');
 const testStorageDir = process.env.STORAGE_LOCAL_DIR;
@@ -12,22 +13,7 @@ const SYSTEM_ORGANIZATION_ID = '00000000-0000-0000-0000-000000000001';
 let fixtureOrganizationId = null;
 
 const assertTestDatabaseTarget = () => {
-  const databaseUrl = process.env.DATABASE_URL;
-  const testDatabaseUrl = process.env.TEST_DATABASE_URL;
-  let parsed;
-  try {
-    parsed = new URL(databaseUrl);
-  } catch {
-    throw new Error('Integration database URL is missing or invalid');
-  }
-  const isLocalTestDatabase = process.env.NODE_ENV === 'test'
-    && ['127.0.0.1', 'localhost'].includes(parsed.hostname)
-    && parsed.port === '5433'
-    && parsed.pathname === '/identifikte_test'
-    && (!testDatabaseUrl || testDatabaseUrl === databaseUrl);
-  if (!isLocalTestDatabase) {
-    throw new Error('Refusing integration DB operation outside NODE_ENV=test localhost:5433/identifikte_test');
-  }
+  return validateTestDatabaseTarget(process.env);
 };
 
 const truncateSql = `
@@ -53,22 +39,24 @@ const truncateSql = `
 `;
 
 const prepareDatabase = () => {
-  assertTestDatabaseTarget();
-  execFileSync(process.execPath, [path.join(projectRoot, 'scripts', 'migrate.js'), 'up'], {
-    cwd: projectRoot,
-    env: process.env,
-    stdio: 'inherit',
+  return runWithDisposableTestDatabase(() => {
+    execFileSync(process.execPath, [path.join(projectRoot, 'scripts', 'migrate.js'), 'up'], {
+      cwd: projectRoot,
+      env: process.env,
+      stdio: 'inherit',
+    });
   });
 };
 
 const resetDatabase = async () => {
-  assertTestDatabaseTarget();
-  await db.query(truncateSql);
-  if (fixtureOrganizationId) {
-    await db.query('DELETE FROM organizations WHERE id = $1', [fixtureOrganizationId]);
-    fixtureOrganizationId = null;
-  }
-  await clearTestQrDirectory(testStorageDir);
+  return runWithDisposableTestDatabase(async () => {
+    await db.query(truncateSql);
+    if (fixtureOrganizationId) {
+      await db.query('DELETE FROM organizations WHERE id = $1', [fixtureOrganizationId]);
+      fixtureOrganizationId = null;
+    }
+    await clearTestQrDirectory(testStorageDir);
+  });
 };
 
 const createUser = async ({

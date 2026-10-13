@@ -7,24 +7,21 @@ const {
   removeTestStorageDirectory,
 } = require('./testStorage.js');
 
-// Global test-only environment. These values are deliberately local/fake and
-// are applied before any application module is imported.
-process.env.NODE_ENV = 'test';
+// Tests without an explicit DB target must never inherit a developer's or
+// production DATABASE_URL. Destructive integration helpers separately require
+// TEST_DATABASE_URL and validate it before migration/reset operations.
 process.env.PORT = process.env.PORT || '3000';
 const testStorageDirectory = createTestStorageDirectory();
 process.env.STORAGE_PROVIDER = 'local';
 process.env.STORAGE_LOCAL_DIR = testStorageDirectory;
 afterAll(() => removeTestStorageDirectory(testStorageDirectory));
-const testDatabaseUrl = process.env.TEST_DATABASE_URL || 'postgresql://testuser:testpassword@127.0.0.1:5433/identifikte_test';
-const parsedTestDatabaseUrl = new URL(testDatabaseUrl);
-const isLocalTestDatabase = ['localhost', '127.0.0.1', '::1'].includes(parsedTestDatabaseUrl.hostname);
-const isNamedTestDatabase = /identifikte_test/i.test(parsedTestDatabaseUrl.pathname);
-
-if ((!isLocalTestDatabase || !isNamedTestDatabase) && process.env.ALLOW_EXTERNAL_TEST_DATABASE !== 'true') {
-  throw new Error('Refusing to run tests against a non-local/non-test database. Set ALLOW_EXTERNAL_TEST_DATABASE=true only for an explicitly isolated test database.');
+if (process.env.TEST_DATABASE_URL) {
+  const { validateTestDatabaseTarget } = require('../scripts/testDatabaseSafety.js');
+  validateTestDatabaseTarget(process.env);
+  process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+} else {
+  process.env.DATABASE_URL = 'postgresql://unit_tests_disabled:disabled@127.0.0.1:1/unit_tests_disabled';
 }
-
-process.env.DATABASE_URL = testDatabaseUrl;
 process.env.JWT_SECRET = process.env.TEST_JWT_SECRET || 'test-jwt-secret';
 process.env.JWT_REFRESH_SECRET = process.env.TEST_JWT_REFRESH_SECRET || 'test-refresh-secret';
 process.env.FRONTEND_URL = process.env.TEST_FRONTEND_URL || 'http://localhost:5173';

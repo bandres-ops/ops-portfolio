@@ -10,13 +10,7 @@ import { createFirstOwner } from '../../scripts/owner-bootstrap.js';
 const BOOTSTRAP_PASSWORD = 'BootstrapOnlyTest123!';
 
 beforeAll(() => {
-  const configured = new URL(process.env.DATABASE_URL || '');
-  if (process.env.NODE_ENV !== 'test'
-    || !['127.0.0.1', 'localhost'].includes(configured.hostname)
-    || configured.port !== '5433'
-    || configured.pathname !== '/identifikte_test') {
-    throw new Error('Refusing bootstrap integration tests outside 127.0.0.1:5433/identifikte_test');
-  }
+  helpers.assertTestDatabaseTarget();
   helpers.prepareDatabase();
 });
 

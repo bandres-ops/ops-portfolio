@@ -32,6 +32,8 @@ const {
   revokeParticipantCredentialValidation,
 } = require('../validation/requestSchemas');
 const participantCards = require('../controllers/participantCardController');
+const cardTemplates = require('../controllers/cardTemplateController');
+const cardTemplateValidation = require('../validation/cardTemplateSchemas');
 const { metadata: getConnectorCredentialMetadata, save: saveConnectorCredential, disconnect: disconnectConnectorCredential, beginOAuth: beginConnectorOAuth, callback: connectorOAuthCallback } = require('../controllers/connectorCredentialController');
 const { list: listConnectorExecutions, get: getConnectorExecution, enqueue: enqueueConnectorExecution, retry: retryConnectorExecution } = require('../controllers/connectorExecutionController');
 
@@ -53,6 +55,15 @@ router.post('/participants/:profileId/card/printed', requireRole('owner', 'admin
 router.post('/participants/:profileId/card/deliver', requireRole('owner', 'admin'), validateRequest(require('../validation/requestSchemas').participantCardActionValidation), participantCards.deliverCard);
 router.post('/participants/:profileId/card/cancel', requireRole('owner', 'admin'), validateRequest(require('../validation/requestSchemas').participantCardActionValidation), participantCards.cancelCard);
 router.post('/participants/:profileId/card/credential/revoke', requireRole('owner', 'admin'), validateRequest(require('../validation/requestSchemas').participantCardActionValidation), participantCards.revokeCredential);
+router.get('/card-templates/active', requireRole('owner', 'admin'), cardTemplates.getActive);
+router.get('/card-templates', requireRole('owner', 'admin'), cardTemplates.list);
+router.post('/card-templates', requireRole('owner', 'admin'), validateRequest({ body: cardTemplateValidation.cardTemplateCreateSchema }), cardTemplates.create);
+router.get('/card-templates/:templateId', requireRole('owner', 'admin'), validateRequest({ params: cardTemplateValidation.cardTemplateIdSchema }), cardTemplates.get);
+router.patch('/card-templates/:templateId', requireRole('owner', 'admin'), validateRequest({ params: cardTemplateValidation.cardTemplateIdSchema, body: cardTemplateValidation.cardTemplateUpdateSchema }), cardTemplates.update);
+router.post('/card-templates/:templateId/publish', requireRole('owner', 'admin'), validateRequest({ params: cardTemplateValidation.cardTemplateIdSchema }), cardTemplates.publish);
+router.post('/card-templates/:templateId/archive', requireRole('owner', 'admin'), validateRequest({ params: cardTemplateValidation.cardTemplateIdSchema }), cardTemplates.archive);
+router.get('/card-templates/:templateId/versions', requireRole('owner', 'admin'), validateRequest({ params: cardTemplateValidation.cardTemplateIdSchema }), cardTemplates.listVersions);
+router.get('/card-templates/:templateId/versions/:versionId', requireRole('owner', 'admin'), validateRequest({ params: cardTemplateValidation.cardTemplateVersionParamsSchema }), cardTemplates.getVersion);
 router.get('/automations', checkPlanFeature('ADVANCED_AUTOMATIONS'), getOrganizationAutomations);
 router.get('/automations/history', checkPlanFeature('ADVANCED_AUTOMATIONS'), getOrganizationAutomationHistory);
 router.get('/automations/members', checkPlanFeature('ADVANCED_AUTOMATIONS'), getOrganizationAutomationMembers);

@@ -7,6 +7,7 @@ import { GuideModal } from '../ui/GuideModal';
 import {
   LayoutDashboard,
   Users,
+  CreditCard,
   BarChart3,
   LogOut,
   Zap,
@@ -206,6 +207,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
       return [
         { to: '/dashboard', label: 'Mis Eventos', icon: LayoutDashboard },
         { to: '/participants', label: 'Participantes', icon: Users },
+        { to: '/card-templates', label: 'Plantillas de carnet', icon: CreditCard },
         { to: '/reports', label: 'Reportes', icon: BarChart3 },
         { to: '/settings/billing', label: 'Workspace', icon: Settings }
       ];

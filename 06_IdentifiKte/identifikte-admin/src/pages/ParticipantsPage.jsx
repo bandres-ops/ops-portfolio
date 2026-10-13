@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
-import { QRCodeSVG } from 'qrcode.react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Search, Users, Printer, RefreshCw, CreditCard, CheckCircle2, Ban } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import CardLayoutRenderer from '../features/cards/CardLayoutRenderer';
+import { basicCardLayout } from '../features/cards/cardLayout';
 
 const errorMessage = (error) => error?.response?.data?.message || 'No pudimos completar la acción.';
 
@@ -17,6 +18,8 @@ export default function ParticipantsPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [branding, setBranding] = useState(null);
+  const [activeTemplate, setActiveTemplate] = useState(null);
+  const basicLayout = useMemo(() => basicCardLayout(), []);
   const loadList = useCallback(async () => {
     const response = await api.get('/api/organization/participants', { params: { search: query, page, limit: 25 } });
     setItems(response.data.data.participants || []);
@@ -28,6 +31,7 @@ export default function ParticipantsPage() {
   }, []);
   useEffect(() => { loadList().catch((e) => setError(errorMessage(e))); }, [loadList]);
   useEffect(() => { api.get('/api/organization/branding').then((response) => setBranding(response.data.data?.branding || null)).catch(() => {}); }, []);
+  useEffect(() => { api.get('/api/organization/card-templates/active').then((response) => setActiveTemplate(response.data.data || null)).catch(() => setActiveTemplate(null)); }, []);
 
   const act = async (action, { reason } = {}) => {
     if (!selected?.participant?.id) return;
@@ -70,7 +74,7 @@ export default function ParticipantsPage() {
             {!selected ? <p className="text-sm text-text-secondary">Seleccioná un participante para ver su perfil y carnet.</p> : <>
               <h2 className="text-xl font-bold">{selected.participant.full_name}</h2><p className="mt-1 text-sm text-text-secondary">{[selected.participant.email, selected.participant.phone].filter(Boolean).join(' · ') || 'Sin datos de contacto'}</p>
               <div className="my-5 rounded-xl border border-border p-4"><div className="text-xs font-bold uppercase tracking-wider text-text-secondary">Carnet</div>{selected.card ? <><p className="mt-2 font-mono text-lg">N.º {selected.card.card_number}</p><p className="text-sm">Estado físico: {selected.card.operational_status}</p><p className="text-sm">Credencial p1: {selected.activeCredential?.status || 'sin credencial activa'}</p></> : <p className="mt-2 text-sm">{selected.existingCredentialRequiresReissue ? 'CREDENCIAL EXISTENTE — REQUIERE REEMISIÓN PARA IMPRIMIR CARNET' : 'Sin carnet emitido.'}</p>}</div>
-              {oneTimeCard && <div className="print-card mb-5 rounded-xl border border-brand-primary/40 bg-white p-5 text-center text-slate-900">{branding?.logo_url && <img src={branding.logo_url} alt="" className="mx-auto mb-2 max-h-10 max-w-32 object-contain" />}<p className="text-xs font-bold uppercase tracking-widest">{user?.organizationName || user?.organization?.name || 'Organización'}</p><h3 className="mt-2 text-lg font-bold">{oneTimeCard.participant.full_name}</h3><p className="mb-3 font-mono">Carnet N.º {oneTimeCard.card.card_number}</p><QRCodeSVG value={oneTimeCard.qrPayload} size={180} level="M" /><p className="mt-3 text-xs">Identificación permanente de participante</p><p className="text-[10px] text-slate-500">Powered by IdentifiKte</p></div>}
+              {oneTimeCard && <div className="print-card mb-5 text-slate-900">{activeTemplate ? <div className="flex flex-col gap-3">{[{ name: 'front', label: 'Frente' }, ...(activeTemplate.back_layout ? [{ name: 'back', label: 'Reverso' }] : [])].map((side) => <div key={side.name}><p className="mb-1 text-xs text-text-secondary">{side.label}</p><CardLayoutRenderer layout={{ width_mm: Number(activeTemplate.width_mm), height_mm: Number(activeTemplate.height_mm), orientation: activeTemplate.orientation, bleed_mm: Number(activeTemplate.bleed_mm), safe_margin_mm: Number(activeTemplate.safe_margin_mm), front: activeTemplate.front_layout, back: activeTemplate.back_layout }} sideName={side.name} data={{ organization: { name: user?.organizationName || user?.organization?.name || 'Organización', logo: branding?.logo_url || null }, participant: { fullName: oneTimeCard.participant.full_name }, card: { cardNumber: oneTimeCard.card.card_number }, credential: { qr: oneTimeCard.qrPayload } }} /></div>)}</div> : <CardLayoutRenderer layout={basicLayout} data={{ organization: { name: user?.organizationName || user?.organization?.name || "Organización", logo: branding?.logo_url || null }, participant: { fullName: oneTimeCard.participant.full_name }, card: { cardNumber: oneTimeCard.card.card_number }, credential: { qr: oneTimeCard.qrPayload } }} />}</div>}
               {oneTimeCard && <p className="mb-4 text-xs text-amber-700">El QR aparece una sola vez en esta sesión. Imprimí o guardá como PDF ahora. No se almacena; si se pierde, requiere reemplazar la credencial.</p>}
               <div className="flex flex-wrap gap-2">{!selected.card && !selected.existingCredentialRequiresReissue && <button disabled={busy} onClick={() => act('issue')} className="flex items-center gap-2 rounded-lg bg-brand-primary px-3 py-2 text-sm font-bold text-slate-950"><CreditCard size={16} />Emitir carnet</button>}{selected.existingCredentialRequiresReissue && <button disabled={busy} onClick={() => act('replace', { reason: 'Reemisión explícita para impresión de carnet' })} className="flex items-center gap-2 rounded-lg bg-amber-500 px-3 py-2 text-sm font-bold text-black"><RefreshCw size={16} />Reemitir explícitamente</button>}{selected.card && selected.card.operational_status !== 'CANCELLED' && <><button disabled={busy || oneTimeCard} onClick={() => act('replace', { reason: 'Reimpresión solicitada por administración' })} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm"><RefreshCw size={16} />Reemplazar / reemitir</button><button disabled={busy || !oneTimeCard} onClick={printCard} className="flex items-center gap-2 rounded-lg bg-brand-primary px-3 py-2 text-sm font-bold text-slate-950 disabled:opacity-40"><Printer size={16} />Imprimir / guardar PDF</button><button disabled={busy || selected.card.operational_status === 'DELIVERED'} onClick={() => act('deliver')} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm"><CheckCircle2 size={16} />Marcar entregado</button>{selected.activeCredential && <button disabled={busy} onClick={() => { if (window.confirm('¿Revocar la credencial QR? El carnet seguirá existiendo.')) act('credential/revoke', { reason: 'Revocación administrativa' }); }} className="flex items-center gap-2 rounded-lg border border-amber-500/40 px-3 py-2 text-sm text-amber-700">Revocar credencial</button>}<button disabled={busy} onClick={() => { if (window.confirm('¿Cancelar el carnet y revocar la credencial física activa?')) act('cancel', { reason: 'Cancelación administrativa' }); }} className="flex items-center gap-2 rounded-lg border border-red-500/40 px-3 py-2 text-sm text-red-600"><Ban size={16} />Cancelar carnet</button></>}{oneTimeCard && !selected.card && <button disabled={busy} onClick={printCard} className="flex items-center gap-2 rounded-lg bg-brand-primary px-3 py-2 text-sm font-bold text-slate-950"><Printer size={16} />Imprimir / guardar PDF</button>}</div>
               {selected.credentials?.length > 0 && <div className="mt-5"><h3 className="font-semibold">Credenciales</h3><ul className="mt-2 space-y-1 text-sm text-text-secondary">{selected.credentials.map((c) => <li key={c.id}>{c.credential_type} · {c.status} · {new Date(c.issued_at).toLocaleString()}</li>)}</ul></div>}
@@ -80,7 +84,7 @@ export default function ParticipantsPage() {
           </section>
         </div>
       </div>
-      <style>{'@media print { body * { visibility: hidden !important; } .print-card, .print-card * { visibility: visible !important; } .print-card { position: fixed; inset: 10mm auto auto 10mm; width: 85.6mm; min-height: 54mm; border: 1px solid #222; } }'}</style>
+      <style>{'@media print { body * { visibility: hidden !important; } .print-card, .print-card * { visibility: visible !important; } .print-card { position: fixed; inset: 10mm auto auto 10mm; } .print-card svg { max-width: none !important; } }'}</style>
     </div>
   );
 }

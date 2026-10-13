@@ -18,6 +18,8 @@ const assertTestDatabaseTarget = () => {
 
 const truncateSql = `
   TRUNCATE TABLE
+    card_template_versions,
+    card_templates,
     participant_card_history,
     participant_cards,
     organization_card_counters,

@@ -38,6 +38,7 @@ const EventAuditLogsPage = lazy(() => import('./pages/EventAuditLogsPage'));
 const EventAutomationsPage = lazy(() => import('./pages/EventAutomationsPage'));
 const LiveOperationsPage = lazy(() => import('./pages/LiveOperationsPage'));
 const ParticipantsPage = lazy(() => import('./pages/ParticipantsPage'));
+const CardTemplatesPage = lazy(() => import('./pages/CardTemplatesPage'));
 
 function LegacyAdvancedAnalyticsRedirect() {
   const { eventId } = useParams();
@@ -234,6 +235,7 @@ function AppRoutes() {
           <Route path="automations" element={<OrganizationAutomationsSection />} />
         </Route>
         <Route path="/participants" element={<ProtectedRoute scope={['admin', 'owner']}><ParticipantsPage /></ProtectedRoute>} />
+        <Route path="/card-templates" element={<ProtectedRoute scope={['admin', 'owner']}><CardTemplatesPage /></ProtectedRoute>} />
         <Route
           path="/superadmin/users"
           element={(

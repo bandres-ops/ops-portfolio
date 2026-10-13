@@ -1,0 +1,4 @@
+{
+  "reversible": false,
+  "reason": "Adds tenant-scoped card templates and immutable published versions used for participant card rendering."
+}

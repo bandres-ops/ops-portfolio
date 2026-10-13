@@ -1,0 +1,53 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import CardLayoutRenderer from './CardLayoutRenderer';
+import { basicCardLayout, cardLayoutSchema, resolveDynamicField } from './cardLayout';
+
+describe('card layout schema and SVG renderer', () => {
+  it('keeps physical dimensions in millimeters and renders the same front layout', () => {
+    const layout = basicCardLayout();
+    expect(cardLayoutSchema.safeParse(layout).success).toBe(true);
+    const svg = renderToStaticMarkup(<CardLayoutRenderer layout={layout} data={{ organization: { name: 'Org', logo: null }, participant: { fullName: 'Sample Person' }, card: { cardNumber: '000123' } }} editor />);
+    expect(svg).toContain('width="85.6mm"');
+    expect(svg).toContain('height="53.98mm"');
+    expect(svg).toContain('Sample Person');
+    expect(svg).toContain('QR de muestra no válido');
+    expect(svg).not.toContain('idk:p1:');
+  });
+
+  it('rejects under-sized, distorted, or rotated QR elements', () => {
+    for (const overrides of [{ width_mm: 24 }, { height_mm: 26 }, { rotation_deg: 10 }]) {
+      const layout = basicCardLayout();
+      const qr = layout.front.elements.find((element) => element.type === 'QR');
+      Object.assign(qr, overrides);
+      expect(cardLayoutSchema.safeParse(layout).success).toBe(false);
+    }
+  });
+
+  it('refuses to persist a p1 payload in static template text', () => {
+    const layout = basicCardLayout();
+    const text = layout.front.elements.find((element) => element.type === 'TEXT');
+    text.data.content = `idk:p1:${'b'.repeat(64)}`;
+    expect(cardLayoutSchema.safeParse(layout).success).toBe(false);
+  });
+
+  it('renders a newly issued payload only when explicitly provided in memory', () => {
+    const layout = basicCardLayout();
+    const payload = `identifikte:idk:p1:${'c'.repeat(64)}`;
+    const svg = renderToStaticMarkup(<CardLayoutRenderer layout={layout} data={{ organization: { name: 'Org' }, participant: { fullName: 'Sample Person' }, card: { cardNumber: '000123' }, credential: { qr: payload } }} />);
+    const other = renderToStaticMarkup(<CardLayoutRenderer layout={layout} data={{ organization: { name: 'Org' }, participant: { fullName: 'Sample Person' }, card: { cardNumber: '000123' }, credential: { qr: 'non-secret-placeholder' } }} />);
+    expect(svg).toContain('<path fill="#000000"');
+    expect(svg).not.toBe(other);
+  });
+
+  it('resolves only allowlisted dynamic values and excludes extra PII from rendered text', () => {
+    const data = { organization: { name: 'Org', logo: null }, participant: { fullName: 'Name', email: 'hidden@example.test', phone: '555', document: 'doc' }, card: { cardNumber: '000123' }, credential: { qr: null }, registration: { id: 'secret-registration' } };
+    expect(resolveDynamicField('participant.email', data)).toBe('');
+    const layout = basicCardLayout();
+    const svg = renderToStaticMarkup(<CardLayoutRenderer layout={layout} data={data} editor />);
+    expect(svg).toContain('Name');
+    expect(svg).not.toContain('hidden@example.test');
+    expect(svg).not.toContain('555');
+    expect(svg).not.toContain('secret-registration');
+  });
+});

@@ -10,6 +10,7 @@ const { saasMercadoPagoWebhook } = require('../controllers/saasBillingController
 const { resolveTenant } = require('../controllers/publicTenantController');
 const { getPublicEventValidation, createPublicRegistrationValidation } = require('../validation/requestSchemas');
 const { previewTransfer, acceptTransfer } = require('../controllers/ticketTransferController');
+const publicEventPageController = require('../controllers/publicEventPageController');
 
 const { uploadMiddleware, validateMagicBytes, uploadToCloud } = require('../middleware/upload');
 const { checkEmailExists } = require('../controllers/publicAttendeeController');
@@ -20,6 +21,7 @@ const { cachePublicEvent } = require('../middleware/cache');
 router.get('/tenant/resolve', resolveTenant);
 router.get('/attendees/check-email', checkEmailExists);
 router.get('/events/:slug', cachePublicEvent, validateRequest(getPublicEventValidation), getPublicEventBySlug);
+router.get('/event-pages/:slug', publicEventPageController.getPublicPage);
 router.get('/registrations/:id/status', getRegistrationStatus);
 router.post(
   '/events/:slug/registrations',

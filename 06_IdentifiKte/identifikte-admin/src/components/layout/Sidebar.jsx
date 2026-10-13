@@ -27,6 +27,7 @@ import {
   RadioTower,
   Bell,
   ClipboardCheck,
+  Globe2,
 } from 'lucide-react';
 import {
   canAccessScanner,
@@ -73,6 +74,12 @@ const eventNavTemplate = [
     label: 'Controles de asistencia',
     icon: ClipboardCheck,
     show: (user) => canUseEventSection(user, 'registrations.read'),
+  },
+  {
+    to: (eventId) => `/event/${eventId}/public-page`,
+    label: 'Página pública',
+    icon: Globe2,
+    show: (user) => ['admin', 'owner', 'superadmin'].includes(user?.accessScope),
   },
   {
     to: (eventId) => `/event/${eventId}/reports`,

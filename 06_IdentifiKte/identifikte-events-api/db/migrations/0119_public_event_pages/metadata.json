@@ -1,0 +1,4 @@
+{
+  "reversible": false,
+  "reason": "Stores draft event information and immutable published snapshots for public event pages."
+}

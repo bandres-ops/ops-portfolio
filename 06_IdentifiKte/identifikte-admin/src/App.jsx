@@ -29,6 +29,8 @@ const StaffScannerPage = lazy(() => import('./pages/StaffScannerPage'));
 const AttendanceControlsPage = lazy(() => import('./pages/AttendanceControlsPage'));
 const StaffAttendanceScannerPage = lazy(() => import('./pages/StaffAttendanceScannerPage'));
 const PublicEventPage = lazy(() => import('./pages/PublicEventPage'));
+const PublicEventInfoPage = lazy(() => import('./pages/PublicEventInfoPage'));
+const PublicEventPageAdmin = lazy(() => import('./pages/PublicEventPageAdmin'));
 const ConfigurationPage = lazy(() => import('./pages/ConfigurationPage'));
 const SuperadminPlatformDashboardPage = lazy(() => import('./pages/SuperadminPlatformDashboardPage'));
 const CashlessRoute = lazy(() => import('./components/entitlements/CashlessRoute'));
@@ -181,6 +183,7 @@ function AppRoutes() {
       <TermsAcceptanceModal />
       <Routes location={backgroundLocation || location}>
         <Route path="/public/event/:slug" element={<PublicEventPage />} />
+        <Route path="/event-page/:slug" element={<PublicEventInfoPage />} />
 
         <Route path="/login" element={<LoginRoute />} />
 
@@ -344,6 +347,7 @@ function AppRoutes() {
             </ProtectedRoute>
           )}
         />
+        <Route path="/event/:eventId/public-page" element={<ProtectedRoute scope={['admin', 'owner', 'superadmin']}><PublicEventPageAdmin /></ProtectedRoute>} />
         <Route
           path="/event/:eventId/cashless"
           element={(

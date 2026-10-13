@@ -31,6 +31,7 @@ const { vehicleTrackingEvents } = require('./services/vehicleTrackingService');
 const { vehicleOfflineAlertEvents } = require('./services/vehicleOfflineAlertService');
 const { routeDeviationEvents } = require('./services/routeDeviationService');
 const { vehicleCheckpointAlertEvents } = require('./services/vehicleCheckpointAlertService');
+const { expireDueJobs: expireCardPrintJobs } = require('./services/cardPrintJobService');
 
 const SOCKET_LOCATION_WINDOW_MS = 10 * 1000;
 const SOCKET_LOCATION_MAX_UPDATES = 30;
@@ -39,6 +40,7 @@ let emailWorkerHandle = null;
 let automationWorkerHandle = null;
 let connectorExecutionWorkerHandle = null;
 let postEventReportWorkerHandle = null;
+let cardPrintExpiryTimer = null;
 let shuttingDown = false;
 const SHUTDOWN_DEADLINE_MS = 15 * 1000;
 
@@ -98,6 +100,7 @@ const shutdown = (signal, error = null) => {
       recordWorkerStopped('connector-execution');
       await postEventReportWorkerHandle?.stop();
       recordWorkerStopped('post-event-report');
+      if (cardPrintExpiryTimer) clearInterval(cardPrintExpiryTimer);
     } catch (workerError) {
       logger.error({ err: workerError }, 'Embedded email worker shutdown failed');
     }
@@ -424,6 +427,11 @@ if (require.main === module) {
       if (connectorExecutionWorkerHandle) heartbeatWorker('connector-execution');
       if (postEventReportWorkerHandle) heartbeatWorker('post-event-report');
     }, 30 * 1000).unref();
+
+    cardPrintExpiryTimer = setInterval(() => {
+      expireCardPrintJobs().catch((error) => logger.error({ errorCode: error?.code || 'CARD_PRINT_EXPIRY_FAILED' }, 'Card print vault expiry sweep failed'));
+    }, 60 * 1000);
+    cardPrintExpiryTimer.unref();
 
     if (!shouldRunEmbeddedEmailWorker()) {
       logger.info({ runEmailWorker: false }, 'Embedded email worker disabled');

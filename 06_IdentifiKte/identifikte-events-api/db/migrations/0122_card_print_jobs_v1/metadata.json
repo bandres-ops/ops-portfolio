@@ -1,0 +1,4 @@
+{
+  "reversible": false,
+  "reason": "Adds tenant-scoped idempotent card print jobs and short-lived encrypted credential payload vault records."
+}

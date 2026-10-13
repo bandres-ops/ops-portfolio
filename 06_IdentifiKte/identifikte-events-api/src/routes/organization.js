@@ -34,6 +34,8 @@ const {
 const participantCards = require('../controllers/participantCardController');
 const cardTemplates = require('../controllers/cardTemplateController');
 const cardTemplateValidation = require('../validation/cardTemplateSchemas');
+const cardPrintJobs = require('../controllers/cardPrintJobController');
+const cardPrintValidation = require('../validation/cardPrintJobSchemas');
 const { metadata: getConnectorCredentialMetadata, save: saveConnectorCredential, disconnect: disconnectConnectorCredential, beginOAuth: beginConnectorOAuth, callback: connectorOAuthCallback } = require('../controllers/connectorCredentialController');
 const { list: listConnectorExecutions, get: getConnectorExecution, enqueue: enqueueConnectorExecution, retry: retryConnectorExecution } = require('../controllers/connectorExecutionController');
 
@@ -64,6 +66,12 @@ router.post('/card-templates/:templateId/publish', requireRole('owner', 'admin')
 router.post('/card-templates/:templateId/archive', requireRole('owner', 'admin'), validateRequest({ params: cardTemplateValidation.cardTemplateIdSchema }), cardTemplates.archive);
 router.get('/card-templates/:templateId/versions', requireRole('owner', 'admin'), validateRequest({ params: cardTemplateValidation.cardTemplateIdSchema }), cardTemplates.listVersions);
 router.get('/card-templates/:templateId/versions/:versionId', requireRole('owner', 'admin'), validateRequest({ params: cardTemplateValidation.cardTemplateVersionParamsSchema }), cardTemplates.getVersion);
+router.post('/card-print-jobs/preflight', requireRole('owner', 'admin'), validateRequest({ body: cardPrintValidation.preflightBody }), cardPrintJobs.preflight);
+router.post('/card-print-jobs', requireRole('owner', 'admin'), validateRequest({ body: cardPrintValidation.createBody }), cardPrintJobs.create);
+router.get('/card-print-jobs/:jobId', requireRole('owner', 'admin'), validateRequest({ params: cardPrintValidation.jobParams }), cardPrintJobs.get);
+router.post('/card-print-jobs/:jobId/prepare', requireRole('owner', 'admin'), validateRequest({ params: cardPrintValidation.jobParams }), cardPrintJobs.prepare);
+router.get('/card-print-jobs/:jobId/download', requireRole('owner', 'admin'), validateRequest({ params: cardPrintValidation.jobParams }), cardPrintJobs.download);
+router.post('/card-print-jobs/:jobId/complete', requireRole('owner', 'admin'), validateRequest({ params: cardPrintValidation.jobParams }), cardPrintJobs.complete);
 router.get('/automations', checkPlanFeature('ADVANCED_AUTOMATIONS'), getOrganizationAutomations);
 router.get('/automations/history', checkPlanFeature('ADVANCED_AUTOMATIONS'), getOrganizationAutomationHistory);
 router.get('/automations/members', checkPlanFeature('ADVANCED_AUTOMATIONS'), getOrganizationAutomationMembers);

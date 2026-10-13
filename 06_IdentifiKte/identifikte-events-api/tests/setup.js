@@ -34,3 +34,4 @@ process.env.MERCADOPAGO_CURRENCY_ID = process.env.TEST_MERCADOPAGO_CURRENCY_ID |
 process.env.RESEND_API_KEY = process.env.TEST_RESEND_API_KEY || 'test-resend-key';
 process.env.USE_REDIS = 'false';
 process.env.LOG_LEVEL = process.env.TEST_LOG_LEVEL || 'silent';
+process.env.CARD_PRINT_VAULT_KEY = process.env.TEST_CARD_PRINT_VAULT_KEY || Buffer.from(Array.from({ length: 32 }, (_, index) => index + 1)).toString('base64');

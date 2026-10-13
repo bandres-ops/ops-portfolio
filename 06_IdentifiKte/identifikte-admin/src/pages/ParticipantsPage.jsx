@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Search, Users, Printer, RefreshCw, CreditCard, CheckCircle2, Ban } from 'lucide-react';
+import { Search, Users, Printer, RefreshCw, CreditCard, CheckCircle2, Ban, FileDown, X } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import CardLayoutRenderer from '../features/cards/CardLayoutRenderer';
@@ -19,6 +19,17 @@ export default function ParticipantsPage() {
   const [busy, setBusy] = useState(false);
   const [branding, setBranding] = useState(null);
   const [activeTemplate, setActiveTemplate] = useState(null);
+  const [batchIds, setBatchIds] = useState([]);
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [batchTemplates, setBatchTemplates] = useState([]);
+  const [batchTemplateId, setBatchTemplateId] = useState('');
+  const [batchVersionId, setBatchVersionId] = useState('');
+  const [batchAnalysis, setBatchAnalysis] = useState(null);
+  const [batchJob, setBatchJob] = useState(null);
+  const [batchConsent, setBatchConsent] = useState(false);
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [batchError, setBatchError] = useState('');
+  const [batchIdempotencyKey, setBatchIdempotencyKey] = useState('');
   const basicLayout = useMemo(() => basicCardLayout(), []);
   const loadList = useCallback(async () => {
     const response = await api.get('/api/organization/participants', { params: { search: query, page, limit: 25 } });
@@ -32,6 +43,75 @@ export default function ParticipantsPage() {
   useEffect(() => { loadList().catch((e) => setError(errorMessage(e))); }, [loadList]);
   useEffect(() => { api.get('/api/organization/branding').then((response) => setBranding(response.data.data?.branding || null)).catch(() => {}); }, []);
   useEffect(() => { api.get('/api/organization/card-templates/active').then((response) => setActiveTemplate(response.data.data || null)).catch(() => setActiveTemplate(null)); }, []);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('card-print-job-resume') || 'null');
+      if (saved && saved.organizationId === (user?.organizationId || user?.organization_id) && Array.isArray(saved.profileIds)) {
+        setBatchIds(saved.profileIds); setBatchIdempotencyKey(saved.idempotencyKey || ''); setBatchJob(saved.jobId ? { id: saved.jobId, status: 'RECOVERING' } : null); setBatchOpen(true);
+        setBatchTemplateId(saved.templateId || ''); setBatchVersionId(saved.templateVersionId || '');
+        api.get('/api/organization/card-templates').then(async (templatesResponse) => {
+          setBatchTemplates((templatesResponse.data.data.templates || []).filter((item) => item.status === 'ACTIVE' && item.active_version_id));
+          if (saved.jobId) {
+            const response = await api.get(`/api/organization/card-print-jobs/${saved.jobId}`); setBatchJob(response.data.data);
+          } else if (saved.templateId && saved.templateVersionId) {
+            const response = await api.post('/api/organization/card-print-jobs/preflight', { profileIds: saved.profileIds, templateId: saved.templateId, templateVersionId: saved.templateVersionId }); setBatchAnalysis(response.data.data);
+          }
+        }).catch(() => setBatchError('No se pudo recuperar el trabajo.'));
+      }
+    } catch { sessionStorage.removeItem('card-print-job-resume'); }
+  }, [user?.organizationId, user?.organization_id]);
+
+  const toggleBatchProfile = (id) => setBatchIds((current) => current.includes(id) ? current.filter((item) => item !== id) : current.length >= 25 ? current : [...current, id]);
+  const openBatch = async () => {
+    setBatchError(''); setBatchAnalysis(null); setBatchJob(null); setBatchConsent(false); setBatchIdempotencyKey(crypto.randomUUID()); setBatchOpen(true);
+    try {
+      const response = await api.get('/api/organization/card-templates');
+      const published = (response.data.data.templates || []).filter((template) => template.status === 'ACTIVE' && template.active_version_id);
+      setBatchTemplates(published); setBatchTemplateId(published[0]?.id || ''); setBatchVersionId(published[0]?.active_version_id || '');
+    } catch { setBatchError('No se pudieron cargar las plantillas publicadas.'); }
+  };
+  const analyzeBatch = async () => {
+    setBatchBusy(true); setBatchError('');
+    try {
+      const response = await api.post('/api/organization/card-print-jobs/preflight', { profileIds: batchIds, templateId: batchTemplateId, templateVersionId: batchVersionId });
+      setBatchAnalysis(response.data.data);
+    } catch (e) { setBatchError(e?.response?.data?.error?.message || 'No se pudo analizar la selección.'); }
+    finally { setBatchBusy(false); }
+  };
+  const prepareBatch = async () => {
+    setBatchBusy(true); setBatchError('');
+    try {
+      let job = batchJob;
+      if (!job?.id) {
+        sessionStorage.setItem('card-print-job-resume', JSON.stringify({ organizationId: user?.organizationId || user?.organization_id, profileIds: batchIds, idempotencyKey: batchIdempotencyKey, templateId: batchTemplateId, templateVersionId: batchVersionId }));
+        const response = await api.post('/api/organization/card-print-jobs', { profileIds: batchIds, templateId: batchTemplateId, templateVersionId: batchVersionId, idempotencyKey: batchIdempotencyKey, confirmReplacements: batchConsent });
+        job = response.data.data; setBatchJob(job);
+        sessionStorage.setItem('card-print-job-resume', JSON.stringify({ organizationId: user?.organizationId || user?.organization_id, profileIds: batchIds, idempotencyKey: batchIdempotencyKey, templateId: batchTemplateId, templateVersionId: batchVersionId, jobId: job.id }));
+      }
+      const response = await api.post(`/api/organization/card-print-jobs/${job.id}/prepare`, {});
+      setBatchJob(response.data.data);
+    } catch (e) { setBatchError(e?.response?.data?.error?.message || 'No se pudo preparar el trabajo. Reintenta este mismo trabajo para evitar reemisiones.'); }
+    finally { setBatchBusy(false); }
+  };
+  const downloadBatch = async () => {
+    if (!batchJob?.id) return;
+    setBatchBusy(true); setBatchError('');
+    try {
+      const response = await api.get(`/api/organization/card-print-jobs/${batchJob.id}/download`, { responseType: 'blob' });
+      const objectUrl = URL.createObjectURL(response.data); const link = document.createElement('a');
+      link.href = objectUrl; link.download = `identifikte-cards-${batchJob.id}.pdf`; link.click(); URL.revokeObjectURL(objectUrl);
+      setBatchJob((current) => ({ ...current, downloaded: true }));
+    } catch (e) { setBatchError(e?.response?.data?.error?.message || 'No se pudo generar el PDF. Reintenta preparar el mismo trabajo.'); }
+    finally { setBatchBusy(false); }
+  };
+  const completeBatch = async () => {
+    setBatchBusy(true); setBatchError('');
+    try {
+      const response = await api.post(`/api/organization/card-print-jobs/${batchJob.id}/complete`, {}); setBatchJob(response.data.data);
+      sessionStorage.removeItem('card-print-job-resume'); setBatchOpen(false); setBatchIds([]); setBatchAnalysis(null);
+    } catch (e) { setBatchError(e?.response?.data?.error?.message || 'No se pudo cerrar el trabajo.'); }
+    finally { setBatchBusy(false); }
+  };
 
   const act = async (action, { reason } = {}) => {
     if (!selected?.participant?.id) return;
@@ -67,7 +147,8 @@ export default function ParticipantsPage() {
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(340px,0.85fr)]">
           <section className="rounded-2xl border border-border bg-surface p-4 md:p-6">
             <label className="mb-4 flex items-center gap-2 rounded-xl border border-border bg-background px-3"><Search size={17} className="text-text-secondary" /><input value={query} onChange={(e) => { setPage(1); setQuery(e.target.value); }} placeholder="Buscar nombre, email o teléfono" className="min-h-11 w-full bg-transparent text-sm outline-none" /></label>
-            <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="text-xs uppercase text-text-secondary"><tr><th className="p-2">Participante</th><th className="p-2">Carnet</th><th className="p-2">Estado</th></tr></thead><tbody>{items.map((item) => <tr key={item.id} className="cursor-pointer border-t border-border hover:bg-surface-hover" onClick={() => { setOneTimeCard(null); loadDetail(item.id).catch((e) => setError(errorMessage(e))); }}><td className="p-3"><div className="font-semibold">{item.full_name}</div><div className="text-xs text-text-secondary">{item.email || item.phone || 'Sin contacto'}</div></td><td className="p-3 font-mono">{item.card_number || '—'}</td><td className="p-3">{item.card_status || (item.has_active_physical_credential ? 'Credencial existente' : 'Sin carnet')}</td></tr>)}</tbody></table></div>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><span className="text-sm text-text-secondary">{batchIds.length}/25 seleccionados</span><div className="flex gap-2"><button className="rounded-lg border border-border px-3 py-2 text-sm" onClick={() => setBatchIds((current) => [...new Set([...current, ...items.map((item) => item.id)])].slice(0, 25))} disabled={batchIds.length >= 25}>Seleccionar página</button><button className="rounded-lg bg-brand-primary px-3 py-2 text-sm font-semibold text-slate-950 disabled:opacity-40" disabled={!batchIds.length} onClick={openBatch}><FileDown size={15} className="mr-1 inline" />Generar carnets</button></div></div>
+            <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="text-xs uppercase text-text-secondary"><tr><th className="p-2">Elegir</th><th className="p-2">Participante</th><th className="p-2">Carnet</th><th className="p-2">Estado</th></tr></thead><tbody>{items.map((item) => <tr key={item.id} className="cursor-pointer border-t border-border hover:bg-surface-hover" onClick={() => { setOneTimeCard(null); loadDetail(item.id).catch((e) => setError(errorMessage(e))); }}><td className="p-3"><input type="checkbox" aria-label={`Seleccionar ${item.full_name}`} checked={batchIds.includes(item.id)} onClick={(event) => event.stopPropagation()} onChange={() => toggleBatchProfile(item.id)} /></td><td className="p-3"><div className="font-semibold">{item.full_name}</div><div className="text-xs text-text-secondary">{item.email || item.phone || 'Sin contacto'}</div></td><td className="p-3 font-mono">{item.card_number || '—'}</td><td className="p-3">{item.card_status || (item.has_active_physical_credential ? 'Credencial existente' : 'Sin carnet')}</td></tr>)}</tbody></table></div>
             <div className="mt-4 flex items-center justify-between text-sm text-text-secondary"><span>{total} perfiles</span><div className="flex gap-2"><button className="rounded-lg border border-border px-3 py-2 disabled:opacity-40" disabled={page <= 1} onClick={() => setPage((n) => n - 1)}>Anterior</button><button className="rounded-lg border border-border px-3 py-2 disabled:opacity-40" disabled={page * 25 >= total} onClick={() => setPage((n) => n + 1)}>Siguiente</button></div></div>
           </section>
           <section className="rounded-2xl border border-border bg-surface p-4 md:p-6">
@@ -84,6 +165,12 @@ export default function ParticipantsPage() {
           </section>
         </div>
       </div>
+      {batchOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"><section role="dialog" aria-modal="true" aria-labelledby="batch-title" className="max-h-[90vh] w-full max-w-2xl overflow-auto rounded-2xl bg-surface p-5 text-text-primary shadow-xl"><header className="mb-4 flex items-start justify-between"><div><p className="text-xs font-bold uppercase tracking-wider text-brand-primary">Carnets · lote</p><h2 id="batch-title" className="text-xl font-bold">Generar carnets</h2><p className="text-sm text-text-secondary">Hasta 25 perfiles por trabajo. Los QR temporales se eliminan al vencer en una hora.</p></div><button onClick={() => setBatchOpen(false)} aria-label="Cerrar" className="rounded p-2"><X size={18} /></button></header>
+        {batchError && <div role="alert" className="mb-3 rounded border border-red-500/30 p-3 text-sm">{batchError}</div>}
+        {!batchJob && <><p className="mb-2 text-sm">Perfiles seleccionados: <strong>{batchIds.length}</strong></p><label className="mb-4 block text-sm">Plantilla publicada<select value={batchTemplateId} onChange={(event) => { const chosen = batchTemplates.find((item) => item.id === event.target.value); setBatchTemplateId(event.target.value); setBatchVersionId(chosen?.active_version_id || ''); setBatchAnalysis(null); }} className="mt-1 w-full rounded border border-border bg-background p-2"><option value="">Selecciona una plantilla</option>{batchTemplates.map((template) => <option key={template.id} value={template.id}>{template.name} · v{template.active_version_number}</option>)}</select></label><button onClick={analyzeBatch} disabled={batchBusy || !batchIds.length || !batchTemplateId} className="rounded bg-brand-primary px-4 py-2 font-semibold text-slate-950 disabled:opacity-40">Analizar operaciones</button></>}
+        {batchAnalysis && <div className="mt-4 rounded-xl border border-border p-4"><h3 className="font-semibold">Resumen de preflight</h3><ul className="mt-2 space-y-1 text-sm"><li>Total: {batchAnalysis.total}</li><li>Emitir: {batchAnalysis.counts.NEEDS_ISSUE || 0}</li><li>Reemplazar: {batchAnalysis.counts.NEEDS_REPLACE || 0}</li><li>Bloqueados: {(batchAnalysis.counts.BLOCKED_CANCELLED || 0) + (batchAnalysis.counts.BLOCKED_INVALID || 0)}</li></ul>{batchAnalysis.replacementsRequireConfirmation && <label className="mt-3 flex gap-2 text-sm"><input type="checkbox" checked={batchConsent} onChange={(event) => setBatchConsent(event.target.checked)} />Confirmo reemplazar las credenciales indicadas; sus QR anteriores dejarán de validar.</label>}<button onClick={prepareBatch} disabled={batchBusy || (batchAnalysis.replacementsRequireConfirmation && !batchConsent)} className="mt-4 rounded bg-amber-500 px-4 py-2 font-semibold text-black disabled:opacity-40">{batchBusy ? 'Preparando…' : 'Confirmar y preparar'}</button></div>}
+        {batchJob && <div className="mt-4 rounded-xl border border-border p-4"><h3 className="font-semibold">Trabajo {batchJob.status}</h3><p className="mt-1 text-sm text-text-secondary">{batchJob.items?.filter((item) => item.status === 'READY').length || 0} listos · {batchJob.items?.filter((item) => item.status === 'FAILED').length || 0} fallidos · {batchJob.items?.filter((item) => item.status === 'BLOCKED').length || 0} bloqueados</p><p className="mt-2 text-xs text-amber-700">El PDF contiene credenciales utilizables. Descárgalo solo en un equipo confiable. Reintentar usa el mismo job y no emite de nuevo los elementos ya listos.</p>{['DRAFT','PREPARING','FAILED'].includes(batchJob.status) && <button onClick={prepareBatch} disabled={batchBusy} className="mt-3 rounded bg-brand-primary px-4 py-2 font-semibold text-slate-950 disabled:opacity-40">{batchBusy ? 'Preparando…' : 'Preparar / reintentar'}</button>}{['READY','COMPLETED'].includes(batchJob.status) && <><p className="mt-2 text-sm">{batchJob.status === 'READY' && batchJob.has_back && 'Imprime a doble faz; las páginas frente/reverso están intercaladas.'}</p><button onClick={downloadBatch} disabled={batchBusy} className="mt-3 rounded bg-brand-primary px-4 py-2 font-semibold text-slate-950 disabled:opacity-40">Descargar PDF</button>{batchJob.status === 'READY' && <button onClick={completeBatch} disabled={batchBusy || !batchJob.downloaded} className="ml-2 rounded border border-border px-4 py-2 disabled:opacity-40">Marcar trabajo completado</button>}</>}</div>}
+        <p className="mt-4 text-xs text-text-secondary">El servidor elimina el material cifrado al vencer. Si vence, emitirás/reemplazarás mediante una nueva confirmación explícita.</p></section></div>}
       <style>{'@media print { body * { visibility: hidden !important; } .print-card, .print-card * { visibility: visible !important; } .print-card { position: fixed; inset: 10mm auto auto 10mm; } .print-card svg { max-width: none !important; } }'}</style>
     </div>
   );

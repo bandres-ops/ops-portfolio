@@ -1,0 +1,85 @@
+const QRCode = require('qrcode');
+const PDFDocument = require('pdfkit');
+const SVGtoPDF = require('svg-to-pdfkit');
+const { PassThrough } = require('stream');
+const { cardTemplateLayoutSchema } = require('../validation/cardTemplateSchemas');
+const { getVisibleElements, getCardFrame, getTextGeometry, getElementGeometry, resolveDynamicField } = require('../../../shared/cardLayoutGeometry.cjs');
+
+const FONT_FAMILY = Object.freeze({ INTER: 'Manrope', ARIAL: 'Manrope', SANS: 'Manrope' });
+const xml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[char]);
+const transform = (geometry) => geometry.transform
+  ? ` transform="${geometry.transform}"`
+  : '';
+
+const qrInner = async (payload) => {
+  const svg = await QRCode.toString(payload, { type: 'svg', errorCorrectionLevel: 'H', margin: 4, color: { dark: '#000000', light: '#ffffff' } });
+  const viewBox = svg.match(/viewBox="([^"]+)"/)?.[1];
+  const paths = [...svg.matchAll(/<path\b[^>]*\/?>(?:<\/path>)?/g)].map((match) => match[0]);
+  if (!viewBox || !paths.length) throw new Error('QR vector output is unavailable');
+  return `<svg x="${0}" y="${0}" width="100%" height="100%" viewBox="${viewBox}" shape-rendering="crispEdges">${paths.join('')}</svg>`;
+};
+
+const renderCardSvg = async ({ layout, sideName = 'front', data }) => {
+  const parsed = cardTemplateLayoutSchema.parse(layout);
+  const side = parsed[sideName];
+  if (!side) throw new Error('Requested card side is unavailable');
+  const { bleed, totalWidth, totalHeight, viewBox } = getCardFrame(parsed);
+  const rendered = [];
+  for (const element of getVisibleElements(side)) {
+    const geometry = getElementGeometry(element);
+    const { x, y, width: w, height: h } = geometry;
+    const rotate = transform(geometry);
+    if (element.type === 'TEXT' || element.type === 'DYNAMIC_TEXT') {
+      const value = element.type === 'TEXT' ? element.data.content : resolveDynamicField(element.data.field, data);
+      const style = element.style; const text = getTextGeometry(element);
+      rendered.push(`<text x="${text.textX}" y="${text.textY}" text-anchor="${text.anchor}" dominant-baseline="alphabetic" font-family="${FONT_FAMILY[style.font_family]}" font-size="${style.font_size_mm}" font-weight="${Number(style.font_weight) >= 600 ? 'bold' : 'normal'}" fill="${style.color}"${rotate}>${xml(value).slice(0, 200)}</text>`);
+    } else if (element.type === 'IMAGE') {
+      // Only a server-provided data URI is embedded. Remote URLs are deliberately never fetched by Chromium.
+      const logo = typeof data.organization.logo === 'string' && /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(data.organization.logo) ? data.organization.logo : null;
+      if (logo) rendered.push(`<image href="${logo}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="${element.style.fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet'}"${rotate}/>`);
+    } else if (element.type === 'QR') {
+      if (!data.credential.qr) throw new Error('Credential material missing');
+      const qr = (await qrInner(data.credential.qr)).replace('x="0" y="0"', `x="${x}" y="${y}"`);
+      rendered.push(`<g${rotate}><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff"/>${qr.replace('width="100%" height="100%"', `width="${w}" height="${h}"`)}</g>`);
+    } else if (element.type === 'SHAPE') {
+      const fill = element.style.fill || 'none'; const stroke = element.style.stroke || 'none'; const sw = element.style.stroke_width_mm;
+      if (element.data.shape === 'LINE') rendered.push(`<line x1="${x}" y1="${y + h / 2}" x2="${x + w}" y2="${y + h / 2}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${rotate}/>`);
+      else if (element.data.shape === 'CIRCLE') rendered.push(`<ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${rotate}/>`);
+      else rendered.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${rotate}/>`);
+    }
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${totalWidth}mm" height="${totalHeight}mm" viewBox="${viewBox}"><rect x="${-bleed}" y="${-bleed}" width="${totalWidth}" height="${totalHeight}" fill="${side.background.color}"/>${rendered.join('')}</svg>`;
+};
+
+const FONT_PATH = require('path').resolve(__dirname, '../assets/card-fonts');
+const mmToPt = (millimeters) => millimeters * 72 / 25.4;
+const pdfFromSvgs = async (svgs, { widthMm, heightMm }) => {
+  const width = mmToPt(widthMm); const height = mmToPt(heightMm);
+  const output = new PassThrough(); const chunks = [];
+  const document = new PDFDocument({ autoFirstPage: false, compress: true, margin: 0 });
+  document.registerFont('Manrope-Regular', require('path').join(FONT_PATH, 'manrope-regular.ttf'));
+  document.registerFont('Manrope-Bold', require('path').join(FONT_PATH, 'manrope-bold.ttf'));
+  document.pipe(output);
+  const bufferPromise = new Promise((resolve, reject) => {
+    output.on('data', (chunk) => chunks.push(chunk));
+    output.on('end', () => resolve(Buffer.concat(chunks)));
+    output.on('error', reject);
+    document.on('error', reject);
+  });
+  try {
+    for (const svg of svgs) {
+      document.addPage({ size: [width, height], margin: 0 });
+      SVGtoPDF(document, svg, 0, 0, {
+        width, height, precision: 5,
+        fontCallback: (_family, bold) => bold ? 'Manrope-Bold' : 'Manrope-Regular',
+      });
+    }
+    document.end();
+    return await bufferPromise;
+  } catch {
+    document.destroy(); output.destroy();
+    const error = new Error('Card PDF rendering failed'); error.code = 'CARD_PRINT_RENDER_FAILED'; throw error;
+  }
+};
+
+module.exports = { renderCardSvg, pdfFromSvgs, xml };

@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { renderCardSvg, pdfFromSvgs } = require('../../src/services/cardPrintRenderer.js');
+const layout = {
+  width_mm: 85.6, height_mm: 53.98, orientation: 'LANDSCAPE', bleed_mm: 1, safe_margin_mm: 3,
+  front: { background: { color: '#ffffff' }, elements: [
+    { id: '00000000-0000-4000-8000-000000000001', type: 'DYNAMIC_TEXT', x_mm: 4, y_mm: 5, width_mm: 40, height_mm: 8, rotation_deg: 0, z_index: 1, visible: true, style: { font_family: 'INTER', font_size_mm: 4, font_weight: '600', align: 'start', color: '#17202a', line_height: 1.2 }, data: { field: 'participant.full_name' } },
+    { id: '00000000-0000-4000-8000-000000000002', type: 'DYNAMIC_TEXT', x_mm: 4, y_mm: 15, width_mm: 40, height_mm: 8, rotation_deg: 0, z_index: 2, visible: true, style: { font_family: 'INTER', font_size_mm: 4, font_weight: '600', align: 'start', color: '#17202a', line_height: 1.2 }, data: { field: 'card.card_number' } },
+    { id: '00000000-0000-4000-8000-000000000003', type: 'QR', x_mm: 55, y_mm: 14, width_mm: 25, height_mm: 25, rotation_deg: 0, z_index: 3, visible: true, style: {}, data: { field: 'credential.qr' } },
+  ] }, back: null,
+};
+
+describe('server card SVG/PDF renderer', () => {
+  it('renders allowlisted DTO fields, physical mm, quiet-zone QR and excludes unrelated PII', async () => {
+    const token = `identifikte:idk:p1:${'d'.repeat(64)}`;
+    const svg = await renderCardSvg({ layout, data: { organization: { name: 'Club & Org', logo: null }, participant: { fullName: 'Ada <Lovelace>', email: 'private@example.test', phone: '555' }, card: { cardNumber: '000123', document: 'sensitive' }, credential: { qr: token } } });
+    expect(svg).toContain('width="87.6mm"'); expect(svg).toContain('height="55.98mm"');
+    expect(svg).toContain('Ada &lt;Lovelace&gt;'); expect(svg).toContain('000123');
+    expect(svg).not.toContain(token); expect(svg).not.toContain('private@example.test'); expect(svg).not.toContain('sensitive');
+    expect(svg).toContain('shape-rendering="crispEdges"');
+    expect((svg.match(/<path/g) || []).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('creates a vector PDF with exact physical page size and front/back page ordering', async () => {
+    const front = await renderCardSvg({ layout, data: { organization: { name: 'Org', logo: null }, participant: { fullName: 'Sample' }, card: { cardNumber: '000001' }, credential: { qr: 'idk:p1:sample' } } });
+    const backLayout = { ...layout, back: { background: { color: '#eeeeee' }, elements: [] } };
+    const back = await renderCardSvg({ layout: backLayout, sideName: 'back', data: { organization: { name: 'Org', logo: null }, participant: { fullName: 'Sample' }, card: { cardNumber: '000001' }, credential: { qr: 'idk:p1:sample' } } });
+    const pdf = await pdfFromSvgs([front, back, front], { widthMm: 87.6, heightMm: 55.98 });
+    const text = pdf.toString('latin1');
+    expect(text.startsWith('%PDF-')).toBe(true);
+    expect((text.match(/\/Type\s*\/Page\b/g) || []).length).toBe(3);
+    expect(text).toMatch(/\/MediaBox \[0 0 248\.314\d+ 158\.683\d+\]/);
+    expect(text).toContain('/FontFile2'); expect(text).toContain('Manrope-Bold');
+    expect(text).not.toContain('idk:p1:sample');
+  }, 60000);
+
+  it('benchmarks the 25 card maximum as 50 vector pages for duplex templates', async () => {
+    const front = await renderCardSvg({ layout, data: { organization: { name: 'Org', logo: null }, participant: { fullName: 'Sample' }, card: { cardNumber: '000001' }, credential: { qr: 'idk:p1:sample' } } });
+    const backLayout = { ...layout, back: { background: { color: '#eeeeee' }, elements: [] } };
+    const back = await renderCardSvg({ layout: backLayout, sideName: 'back', data: { organization: { name: 'Org', logo: null }, participant: { fullName: 'Sample' }, card: { cardNumber: '000001' }, credential: { qr: 'idk:p1:sample' } } });
+    const started = Date.now();
+    const pdf = await pdfFromSvgs(Array.from({ length: 25 }, () => [front, back]).flat(), { widthMm: 85.6, heightMm: 53.98 });
+    const elapsedMs = Date.now() - started;
+    expect((pdf.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length).toBe(50);
+    expect(pdf.byteLength).toBeLessThan(5 * 1024 * 1024);
+    console.info(`PDF benchmark: 25 cards, 50 pages, ${elapsedMs}ms, ${pdf.byteLength} bytes`);
+  }, 60000);
+});

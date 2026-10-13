@@ -31,6 +31,7 @@ const {
   reissueParticipantCredentialValidation,
   revokeParticipantCredentialValidation,
 } = require('../validation/requestSchemas');
+const participantCards = require('../controllers/participantCardController');
 const { metadata: getConnectorCredentialMetadata, save: saveConnectorCredential, disconnect: disconnectConnectorCredential, beginOAuth: beginConnectorOAuth, callback: connectorOAuthCallback } = require('../controllers/connectorCredentialController');
 const { list: listConnectorExecutions, get: getConnectorExecution, enqueue: enqueueConnectorExecution, retry: retryConnectorExecution } = require('../controllers/connectorExecutionController');
 
@@ -44,6 +45,14 @@ router.get('/participant-profiles/:profileId/credentials', requireRole('owner', 
 router.post('/participant-profiles/:profileId/credentials', requireRole('owner', 'admin'), validateRequest(issueParticipantCredentialValidation), issueCredential);
 router.post('/participant-profiles/:profileId/credentials/reissue', requireRole('owner', 'admin'), validateRequest(reissueParticipantCredentialValidation), reissueCredential);
 router.post('/participant-credentials/:credentialId/revoke', requireRole('owner', 'admin'), validateRequest(revokeParticipantCredentialValidation), revokeProfileCredential);
+router.get('/participants', requireRole('owner', 'admin'), validateRequest(require('../validation/requestSchemas').participantListValidation), participantCards.listParticipants);
+router.get('/participants/:profileId', requireRole('owner', 'admin'), validateRequest(require('../validation/requestSchemas').participantProfileValidation), participantCards.getParticipant);
+router.post('/participants/:profileId/card/issue', requireRole('owner', 'admin'), validateRequest(require('../validation/requestSchemas').participantCardActionValidation), participantCards.issueCard);
+router.post('/participants/:profileId/card/replace', requireRole('owner', 'admin'), validateRequest(require('../validation/requestSchemas').participantCardActionValidation), participantCards.replaceCard);
+router.post('/participants/:profileId/card/printed', requireRole('owner', 'admin'), validateRequest(require('../validation/requestSchemas').participantCardActionValidation), participantCards.printCard);
+router.post('/participants/:profileId/card/deliver', requireRole('owner', 'admin'), validateRequest(require('../validation/requestSchemas').participantCardActionValidation), participantCards.deliverCard);
+router.post('/participants/:profileId/card/cancel', requireRole('owner', 'admin'), validateRequest(require('../validation/requestSchemas').participantCardActionValidation), participantCards.cancelCard);
+router.post('/participants/:profileId/card/credential/revoke', requireRole('owner', 'admin'), validateRequest(require('../validation/requestSchemas').participantCardActionValidation), participantCards.revokeCredential);
 router.get('/automations', checkPlanFeature('ADVANCED_AUTOMATIONS'), getOrganizationAutomations);
 router.get('/automations/history', checkPlanFeature('ADVANCED_AUTOMATIONS'), getOrganizationAutomationHistory);
 router.get('/automations/members', checkPlanFeature('ADVANCED_AUTOMATIONS'), getOrganizationAutomationMembers);

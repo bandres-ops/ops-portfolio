@@ -229,6 +229,10 @@ describe('PostgreSQL RLS with a restricted login role', () => {
     await testDb.pool.query(`GRANT CONNECT ON DATABASE ${targetDatabase} TO ${roleName}`);
     await testDb.pool.query(`GRANT USAGE ON SCHEMA public TO ${roleName}`);
     await testDb.pool.query(`GRANT SELECT, UPDATE ON TABLE public.events_base TO ${roleName}`);
+    // Migration 0119 adds a published-page EXISTS subquery to the events_base
+    // SELECT policy. The restricted role needs this narrow privilege for that
+    // policy expression; public_event_pages RLS still limits visible rows.
+    await testDb.pool.query(`GRANT SELECT ON TABLE public.public_event_pages TO ${roleName}`);
     await testDb.pool.query(`GRANT SELECT ON TABLE public.participant_identities, public.organization_participant_profiles, public.participant_credentials TO ${roleName}`);
 
     restrictedClient = new Client({

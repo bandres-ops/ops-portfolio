@@ -497,6 +497,11 @@ const participantCredentialActionParamsSchema = z.object({
 const participantCredentialReasonBodySchema = z.object({
   reason: z.string().trim().max(500, 'El motivo no puede superar 500 caracteres').optional().nullable(),
 }).strict();
+const participantListQuerySchema = z.object({
+  search: z.string().trim().max(120).optional(),
+  page: z.coerce.number().int().min(1).max(100000).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+}).strict();
 
 const attendanceControlParamsSchema = z.object({ eventId: uuidSchema, controlId: uuidSchema }).strict();
 const attendanceRegistrationParamsSchema = z.object({ eventId: uuidSchema, controlId: uuidSchema, registrationId: uuidSchema }).strict();
@@ -698,6 +703,9 @@ module.exports = {
   issueParticipantCredentialValidation: { params: participantCredentialProfileParamsSchema, body: z.object({}).strict() },
   reissueParticipantCredentialValidation: { params: participantCredentialProfileParamsSchema, body: participantCredentialReasonBodySchema },
   revokeParticipantCredentialValidation: { params: participantCredentialActionParamsSchema, body: participantCredentialReasonBodySchema },
+  participantListValidation: { query: participantListQuerySchema },
+  participantProfileValidation: { params: participantCredentialProfileParamsSchema },
+  participantCardActionValidation: { params: participantCredentialProfileParamsSchema, body: participantCredentialReasonBodySchema },
   attendanceControlListValidation: { params: eventIdParamsSchema },
   attendanceControlCreateValidation: { params: eventIdParamsSchema, body: attendanceControlCreateBodySchema },
   attendanceControlActionValidation: { params: attendanceControlParamsSchema },

@@ -1,0 +1,4 @@
+{
+  "reversible": false,
+  "reason": "Adds permanent participant card and append-only history records. Preserving issued card numbers and operational history is required."
+}

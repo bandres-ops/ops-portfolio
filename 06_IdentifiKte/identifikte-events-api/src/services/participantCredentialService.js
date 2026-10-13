@@ -6,6 +6,10 @@ const PHYSICAL_CREDENTIAL = 'physical';
 
 const hashToken = (token) => crypto.createHash('sha256').update(token, 'utf8').digest('hex');
 const makePayload = (token) => `idk:p1:${token}`;
+const safeReason = (reason) => (typeof reason === 'string'
+  ? reason.replace(/(?:identifikte:)?idk:p1:[a-f0-9]{64}/gi, '[redacted credential]')
+    .replace(/\b[a-f0-9]{64}\b/gi, '[redacted credential]')
+  : null);
 
 const assertClient = (client) => {
   if (!client?.query) throw new Error('An active tenant transaction client is required');
@@ -91,6 +95,7 @@ const issuePhysicalCredential = async ({ client, organizationId, profileId, acto
 
 const reissuePhysicalCredential = async ({ client, organizationId, profileId, actor, req, reason = null }) => {
   assertClient(client);
+  reason = safeReason(reason);
   await lockProfile(client, organizationId, profileId);
   const previous = await findActivePhysical(client, organizationId, profileId, { lock: true });
   if (previous) {
@@ -118,6 +123,7 @@ const reissuePhysicalCredential = async ({ client, organizationId, profileId, ac
 
 const revokeCredential = async ({ client, organizationId, credentialId, actor, req, reason = null }) => {
   assertClient(client);
+  reason = safeReason(reason);
   const candidate = await client.query(
     `SELECT participant_profile_id FROM participant_credentials
      WHERE id = $1 AND organization_id = $2`,

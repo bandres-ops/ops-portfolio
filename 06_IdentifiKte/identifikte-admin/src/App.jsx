@@ -26,6 +26,8 @@ const FinancialDashboardPage = lazy(() => import('./pages/FinancialDashboardPage
 const EventFormBuilderPage = lazy(() => import('./pages/EventFormBuilderPage'));
 const StaffManagementPage = lazy(() => import('./pages/StaffManagementPage'));
 const StaffScannerPage = lazy(() => import('./pages/StaffScannerPage'));
+const AttendanceControlsPage = lazy(() => import('./pages/AttendanceControlsPage'));
+const StaffAttendanceScannerPage = lazy(() => import('./pages/StaffAttendanceScannerPage'));
 const PublicEventPage = lazy(() => import('./pages/PublicEventPage'));
 const ConfigurationPage = lazy(() => import('./pages/ConfigurationPage'));
 const SuperadminPlatformDashboardPage = lazy(() => import('./pages/SuperadminPlatformDashboardPage'));
@@ -325,6 +327,14 @@ function AppRoutes() {
               <StaffScannerPage />
             </ProtectedRoute>
           )}
+        />
+        <Route
+          path="/event/:eventId/attendance-controls"
+          element={<ProtectedRoute permissions={['registrations.read']}><AttendanceControlsPage /></ProtectedRoute>}
+        />
+        <Route
+          path="/event/:eventId/attendance-controls/:controlId/scanner"
+          element={<ProtectedRoute requireStaffSession permissions={['registrations.read']}><StaffAttendanceScannerPage /></ProtectedRoute>}
         />
         <Route
           path="/event/:eventId/forms"

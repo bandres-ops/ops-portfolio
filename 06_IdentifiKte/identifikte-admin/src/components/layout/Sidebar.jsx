@@ -26,6 +26,7 @@ import {
   Workflow,
   RadioTower,
   Bell,
+  ClipboardCheck,
 } from 'lucide-react';
 import {
   canAccessScanner,
@@ -65,6 +66,12 @@ const eventNavTemplate = [
     to: (eventId) => `/event/${eventId}`,
     label: 'Inscripciones',
     icon: Users,
+    show: (user) => canUseEventSection(user, 'registrations.read'),
+  },
+  {
+    to: (eventId) => `/event/${eventId}/attendance-controls`,
+    label: 'Controles de asistencia',
+    icon: ClipboardCheck,
     show: (user) => canUseEventSection(user, 'registrations.read'),
   },
   {

@@ -1,0 +1,4 @@
+{
+  "reversible": false,
+  "reason": "Adds permanent participant identity and organization profile structures. No destructive rollback is provided to preserve participant and registration data."
+}

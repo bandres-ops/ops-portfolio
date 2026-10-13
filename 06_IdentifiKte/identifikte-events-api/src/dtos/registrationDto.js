@@ -33,6 +33,7 @@ const toPrivilegedRegistrationDetailDTO = (registration) => {
 
   return {
     id: registration.id,
+    participant_profile_id: registration.participant_profile_id,
     payment_method: registration.payment_method,
     payment_provider: registration.payment_provider,
     registration_source: registration.registration_source,

@@ -13,6 +13,7 @@ const RESULT_META = {
   already_used: { label: 'Ya utilizado', icon: Clock3, className: 'warning' },
   invalid: { label: 'Invalido', icon: XCircle, className: 'danger' },
   unpaid: { label: 'Pendiente de pago', icon: TriangleAlert, className: 'warning' },
+  no_registration: { label: 'Sin inscripción para este evento', icon: XCircle, className: 'danger' },
 };
 
 const normalizeScannerCode = (value) => {
@@ -175,7 +176,9 @@ export default function ScannerPage() {
         toast.error(nextResult.message || 'Revisar el resultado.');
       }
     } catch (err) {
-      const message = err.response?.data?.error?.message || 'No se pudo consultar el backend.';
+      const message = normalizedCode.startsWith('idk:p1:') && (!navigator.onLine || !err?.response)
+        ? 'No se pudo verificar el QR permanente. Este código requiere conexión y no se autorizó el ingreso.'
+        : err.response?.data?.error?.message || 'No se pudo consultar el backend.';
       setError(message);
       setResult({ status: 'invalid', message, code: normalizedCode, source });
       toast.error(message);

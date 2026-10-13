@@ -56,6 +56,7 @@ const { postLocation, getLocations } = require('../controllers/locationControlle
 const { postPresenceHeartbeat } = require('../controllers/presenceController');
 const { getEventEntitlements } = require('../controllers/eventEntitlementController');
 const { validateRequest } = require('../middleware/validateRequest');
+const attendanceControls = require('../controllers/attendanceControlController');
 const {
   getRegistrationsValidation,
   getEventStatsValidation,
@@ -78,6 +79,15 @@ const {
   removeStaffValidation,
   postLocationValidation,
   getLocationsValidation,
+  attendanceControlListValidation,
+  attendanceControlCreateValidation,
+  attendanceControlActionValidation,
+  attendanceControlUpdateValidation,
+  attendanceRosterListValidation,
+  attendanceRosterAddValidation,
+  attendanceRosterEntryValidation,
+  attendancePresenceValidation,
+  attendanceScanValidation,
 } = require('../validation/requestSchemas');
 const { emergencyControlValidation, emergencyRevokeValidation } = require('../validation/requestSchemas');
 const { createEmergencyControl, getEmergencyControlState, revokeEmergencyControl } = require('../controllers/emergencyControlController');
@@ -196,6 +206,7 @@ router.post(
   requirePermission(PERMISSIONS.REGISTRATIONS_UPDATE),
   upload.single('file'),
   validateRegistrationImportUpload,
+  auditAction({ action: 'import_registrations', entity: 'registration', getEventId: (req) => req.params.eventId }),
   importRegistrations
 );
 router.get(
@@ -210,6 +221,21 @@ router.post('/:eventId/registrations/:regId/resend-qr', requirePermission(PERMIS
 router.post('/:eventId/scanner/:regId/audit-medical', requirePermission(PERMISSIONS.MEDICAL_DATA_READ), auditAction({ action: 'reveal_medical_info', entity: 'registration', getEntityId: (req) => req.params.regId }), auditMedicalReveal);
 router.get('/:eventId/scanner/offline-cache', requireStaffAccess, requirePermission(PERMISSIONS.REGISTRATIONS_READ), getOfflineScannerCache);
 router.post('/:eventId/scanner/scan', requireStaffAccess, requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(scanRegistrationValidation), auditAction({ action: 'checkin_qr', entity: 'registration' }), scanRegistration);
+
+// Participant attendance controls are independent from general event check-in.
+router.get('/:eventId/attendance-controls', requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(attendanceControlListValidation), attendanceControls.listControls);
+router.post('/:eventId/attendance-controls', requireRole('owner', 'admin'), validateRequest(attendanceControlCreateValidation), attendanceControls.createControl);
+router.patch('/:eventId/attendance-controls/:controlId', requireRole('owner', 'admin'), validateRequest(attendanceControlUpdateValidation), attendanceControls.updateControl);
+router.post('/:eventId/attendance-controls/:controlId/archive', requireRole('owner', 'admin'), validateRequest(attendanceControlActionValidation), attendanceControls.archiveControl);
+router.post('/:eventId/attendance-controls/:controlId/open', requireRole('owner', 'admin'), validateRequest(attendanceControlActionValidation), attendanceControls.openControl);
+router.post('/:eventId/attendance-controls/:controlId/close', requireRole('owner', 'admin'), validateRequest(attendanceControlActionValidation), attendanceControls.closeControl);
+router.get('/:eventId/attendance-controls/:controlId/summary', requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(attendanceControlActionValidation), attendanceControls.getSummary);
+router.get('/:eventId/attendance-controls/:controlId/roster', requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(attendanceRosterListValidation), attendanceControls.listRoster);
+router.get('/:eventId/attendance-controls/:controlId/roster-candidates', requireRole('owner', 'admin'), validateRequest(attendanceRosterListValidation), attendanceControls.listRosterCandidates);
+router.post('/:eventId/attendance-controls/:controlId/roster', requireRole('owner', 'admin'), validateRequest(attendanceRosterAddValidation), attendanceControls.addRoster);
+router.post('/:eventId/attendance-controls/:controlId/roster/:registrationId/exclude', requireRole('owner', 'admin'), validateRequest(attendanceRosterEntryValidation), attendanceControls.excludeRoster);
+router.patch('/:eventId/attendance-controls/:controlId/roster/:registrationId/presence', requireRole('owner', 'admin'), validateRequest(attendancePresenceValidation), attendanceControls.markPresence);
+router.post('/:eventId/attendance-controls/:controlId/scan', requireStaffAccess, requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(attendanceScanValidation), attendanceControls.scanControl);
 
 // Cashless (Admin & Scanner)
 router.get('/:eventId/cashless/vendors', requirePermission(PERMISSIONS.CASHLESS_ACCESS), checkPlanFeature('CASHLESS'), getVendors);

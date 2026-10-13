@@ -39,7 +39,9 @@ describe('manual registration flow', () => {
         queries.push(sql);
         if (sql === 'BEGIN' || sql === 'COMMIT') return { rows: [] };
         if (sql.includes('SELECT e.*')) return { rows: [{ id: 'event-1', organization_id: 'org-1', occupied_spots: 1, capacity: 10, settings: {} }] };
-        if (sql.includes('INSERT INTO registrations_base')) return { rows: [{ id: 'registration-1', event_id: 'event-1', organization_id: 'org-1', full_name: 'Ana Pérez', email: 'ana@example.com', payment_status: 'paid', buyer_total: 1500, ticket_price: 1500, registration_source: 'manual', payment_method: 'cash', manual_reason: 'OTRO' }] };
+        if (sql.includes('INSERT INTO participant_identities')) return { rows: [{ id: 'identity-1' }] };
+        if (sql.includes('INSERT INTO organization_participant_profiles')) return { rows: [{ id: 'profile-1', organization_id: 'org-1', participant_identity_id: 'identity-1' }] };
+        if (sql.includes('INSERT INTO registrations_base')) return { rows: [{ id: 'registration-1', event_id: 'event-1', organization_id: 'org-1', participant_profile_id: 'profile-1', full_name: 'Ana Pérez', email: 'ana@example.com', payment_status: 'paid', buyer_total: 1500, ticket_price: 1500, registration_source: 'manual', payment_method: 'cash', manual_reason: 'OTRO' }] };
         return { rows: [] };
       }),
     };
@@ -48,6 +50,7 @@ describe('manual registration flow', () => {
     expect(queries).toContain('BEGIN');
     expect(queries).toContain('COMMIT');
     expect(queries.some((sql) => String(sql).includes('INSERT INTO registrations_base'))).toBe(true);
+    expect(result.participantProfile).toMatchObject({ id: 'profile-1', participant_identity_id: 'identity-1' });
   });
 
   it('rolls back when capacity is exhausted', async () => {

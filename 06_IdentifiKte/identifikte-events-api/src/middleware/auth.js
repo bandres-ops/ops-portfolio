@@ -275,23 +275,24 @@ const resolveEventAccess = async (user, eventId) => {
   }
 
   if (user.role === 'superadmin' || user.role === 'saas_owner') {
-    return { allowed: true, scope: 'superadmin', eventId, permissions: { '*': true } };
+    const eventResult = await db.query(`SELECT organization_id FROM events WHERE id=$1 LIMIT 1`, [eventId]);
+    return { allowed: true, scope: 'superadmin', eventId, organizationId: eventResult.rows[0]?.organization_id || null, permissions: { '*': true } };
   }
 
   if (user.role === 'owner') {
     const result = await db.query(
-      `SELECT id FROM events WHERE id = $1 AND organization_id = $2 LIMIT 1`,
+      `SELECT id, organization_id FROM events WHERE id = $1 AND organization_id = $2 LIMIT 1`,
       [eventId, user.organizationId]
     );
     if (result.rows.length > 0) {
-      return { allowed: true, scope: 'owner', eventId, permissions: { '*': true } };
+      return { allowed: true, scope: 'owner', eventId, organizationId: result.rows[0].organization_id, permissions: { '*': true } };
     }
     return { allowed: false, reason: 'EVENT_FORBIDDEN' };
   }
 
   if (user.role === 'admin') {
     const result = await db.query(
-      `SELECT id
+      `SELECT id, organization_id
        FROM events
        WHERE id = $1 AND organization_id = $2
        LIMIT 1`,
@@ -299,16 +300,16 @@ const resolveEventAccess = async (user, eventId) => {
     );
 
     if (result.rows.length > 0) {
-      return { allowed: true, scope: 'admin', eventId, permissions: { '*': true } };
+      return { allowed: true, scope: 'admin', eventId, organizationId: result.rows[0].organization_id, permissions: { '*': true } };
     }
     return { allowed: false, reason: 'EVENT_FORBIDDEN' };
   }
 
   if (user.role === 'staff') {
     const result = await db.query(
-      `SELECT id, role, permissions
-       FROM staff
-       WHERE event_id = $1 AND user_id = $2 AND status = 'active'
+      `SELECT s.id, s.role, s.permissions, e.organization_id
+       FROM staff s JOIN events e ON e.id=s.event_id AND e.organization_id=s.organization_id
+       WHERE s.event_id = $1 AND s.user_id = $2 AND s.status = 'active'
        LIMIT 1`,
       [eventId, user.id]
     );
@@ -322,6 +323,7 @@ const resolveEventAccess = async (user, eventId) => {
         allowed: true,
         scope: 'staff',
         eventId,
+        organizationId: staff.organization_id,
         staffId: staff.id,
         staffRole: staff.role || 'checker',
         permissions: buildEventPermissions(defaultPermissions, storedPermissions),

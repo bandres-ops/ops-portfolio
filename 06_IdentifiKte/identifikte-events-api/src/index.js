@@ -15,6 +15,7 @@ const { createAdapter } = require('@socket.io/redis-adapter');
 const { redisClient, USE_REDIS, connectRedis } = require('./config/redis');
 const { Sentry } = require('./config/sentry');
 const { authorizeSocketLocationUpdate } = require('./services/socketLocationAuthorization');
+const { canJoinAttendanceRoom } = require('./services/socketAttendanceAuthorization');
 const { startEmailWorker } = require('./workers/emailWorker');
 const { startAutomationWorker } = require('./workers/automationWorker');
 const { startConnectorExecutionWorker } = require('./workers/connectorExecutionWorker');
@@ -234,6 +235,9 @@ io.on('connection', (socket) => {
           socket.data.eventId = requestedEventId;
           socket.data.eventAccess = access;
           socket.join(`event:${requestedEventId}`);
+          if (canJoinAttendanceRoom(user, access, hasPermission)) {
+            socket.join(`event:${requestedEventId}:attendance`);
+          }
           if (hasPermission(access.permissions, PERMISSIONS.LOCATION_READ)) {
             socket.join(`event:${requestedEventId}:locations`);
             socket.data.locationRoom = true;
@@ -245,6 +249,10 @@ io.on('connection', (socket) => {
               if (!freshAccess.allowed) throw new Error('EVENT_ACCESS_REVOKED');
               socket.data.user = freshUser;
               socket.data.eventAccess = freshAccess;
+              if (canJoinAttendanceRoom(freshUser, freshAccess, hasPermission)) {
+                socket.join(`event:${requestedEventId}:attendance`);
+              }
+              else socket.leave(`event:${requestedEventId}:attendance`);
               if (hasPermission(freshAccess.permissions, PERMISSIONS.LOCATION_READ)) {
                 socket.join(`event:${requestedEventId}:locations`);
               } else {

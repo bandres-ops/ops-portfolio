@@ -5,6 +5,7 @@ const { ensureRegistrationQrCode } = require('../services/registrationQrCode');
 const { queueRegistrationQrEmail } = require('../services/registrationEmail');
 const { queuePendingPaymentEmail } = require('../services/pendingPaymentEmail');
 const { ensureGuestAccount, loadEventForCheckout, getConsumedOptions } = require('../services/registrationCore');
+const { createParticipantProfile } = require('../services/participantIdentityService');
 const { checkOrgLimit } = require('../middleware/checkLimits');
 const mercadoPagoService = require('../services/mercadoPagoService');
 const { resolveEventBillingContext } = require('../services/billing/planResolutionService');
@@ -211,8 +212,15 @@ const createRegistrationCheckout = async (req, res, next) => {
     const paymentProvider = buyerTotal > 0 && !tenantToken && manualPaymentsEnabled ? 'manual' : 'mercadopago';
 
     // Idempotency and Capacity adjustment
+    // Serialize retries for the same event/contact key. This preserves the
+    // existing registration idempotency contract without treating email as
+    // proof that two registrations belong to the same person.
+    await client.query(
+      `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`,
+      [`${event.id}:${coreValues.email.toLowerCase()}`]
+    );
     const existingResult = await client.query(
-      `SELECT id, payment_status, ticket_type, updated_at FROM registrations WHERE event_id = $1 AND email = $2`,
+      `SELECT id, payment_status, ticket_type, updated_at, participant_profile_id FROM registrations WHERE event_id = $1 AND email = $2`,
       [event.id, coreValues.email.toLowerCase()]
     );
     const existing = existingResult.rows[0];
@@ -243,6 +251,18 @@ const createRegistrationCheckout = async (req, res, next) => {
     // Always remove password from additional_data before saving to registrations table
     delete additionalData.password;
 
+    // Only reuse the profile already attached to this exact idempotent
+    // registration. A contact detail alone never locates/reuses a person.
+    const participantProfile = existing?.participant_profile_id
+      ? { id: existing.participant_profile_id }
+      : await createParticipantProfile({
+        client,
+        organizationId: event.organization_id,
+        fullName: coreValues.full_name,
+        email: coreValues.email,
+        phone: coreValues.phone,
+      });
+
     const registrationResult = await client.query(
       `
         INSERT INTO registrations_base (
@@ -260,9 +280,10 @@ const createRegistrationCheckout = async (req, res, next) => {
           base_amount,
           identifikte_fee_amount,
           buyer_total,
-          payment_provider
+          payment_provider,
+          participant_profile_id
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, 'pending', $8, $9, $10, $11, $12, $13, $14)
+        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, 'pending', $8, $9, $10, $11, $12, $13, $14, $15)
         ON CONFLICT (event_id, email) WHERE deleted_at IS NULL DO UPDATE
         SET full_name = EXCLUDED.full_name,
             phone = EXCLUDED.phone,
@@ -277,6 +298,7 @@ const createRegistrationCheckout = async (req, res, next) => {
             identifikte_fee_amount = EXCLUDED.identifikte_fee_amount,
             buyer_total = EXCLUDED.buyer_total,
             payment_provider = EXCLUDED.payment_provider,
+            participant_profile_id = COALESCE(registrations_base.participant_profile_id, EXCLUDED.participant_profile_id),
             updated_at = NOW()
         WHERE registrations_base.payment_status IN ('pending', 'failed')
         RETURNING *
@@ -295,7 +317,8 @@ const createRegistrationCheckout = async (req, res, next) => {
         baseAmount,
         platformFeeAmount,
         buyerTotal,
-        paymentProvider
+        paymentProvider,
+        participantProfile.id
       ]
     );
 
@@ -371,11 +394,14 @@ const createRegistrationCheckout = async (req, res, next) => {
     // Make external HTTP call outside the transaction
     if (paymentProvider === 'manual') {
       // Offline payment mode: skip Mercado Pago, return pending registration
+      const publicRegistration = Object.fromEntries(
+        Object.entries(registration).filter(([key]) => key !== 'participant_profile_id')
+      );
       return res.json({
         success: true,
         data: {
           checkout_url: null,
-          registration: registration,
+          registration: publicRegistration,
           payment_status: 'pending',
           qr_code: null
         }

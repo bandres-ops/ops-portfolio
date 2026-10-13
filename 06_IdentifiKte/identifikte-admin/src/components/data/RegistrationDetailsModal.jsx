@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { canUseEventSection } from '../../utils/access';
 import api from '../../services/api';
 import { getRegistrationPaymentOriginLabel } from '../../utils/registrationPaymentOrigin';
+import { QRCodeSVG } from 'qrcode.react';
 
 const PAY_STATUS_COLORS = {
   paid: 'bg-[#00E887]/10 text-brand-primary border-[#00E887]/30',
@@ -71,6 +72,11 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
   const [refundLoading, setRefundLoading] = useState(false);
   const [refundError, setRefundError] = useState('');
   const [registrationDetails, setRegistrationDetails] = useState(null);
+  const [credentials, setCredentials] = useState([]);
+  const [credentialsLoading, setCredentialsLoading] = useState(false);
+  const [credentialsError, setCredentialsError] = useState('');
+  const [oneTimeQrPayload, setOneTimeQrPayload] = useState('');
+  const [credentialSaving, setCredentialSaving] = useState(false);
   const { user } = useAuth();
 
   const isHighLevelAdmin = canUseEventSection(user, 'staff.read');
@@ -108,6 +114,10 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
       document.body.style.overflow = '';
       // reset tab
       setActiveTab('perfil');
+      setCredentials([]);
+      setCredentialsError('');
+      setOneTimeQrPayload('');
+      setRegistrationDetails(null);
     }
     return () => {
       document.body.style.overflow = '';
@@ -141,6 +151,27 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
     void loadAuditLogs();
     return () => { cancelled = true; };
   }, [event?.id, isOpen, registration?.id]);
+
+  useEffect(() => {
+    const profileId = registrationDetails?.participant_profile_id;
+    if (!isOpen || !profileId || !['admin', 'owner'].includes(user?.role)) {
+      setCredentials([]);
+      setCredentialsError('');
+      return undefined;
+    }
+    let cancelled = false;
+    setCredentialsLoading(true);
+    setCredentialsError('');
+    api.get(`/api/organization/participant-profiles/${profileId}/credentials`)
+      .then((response) => {
+        if (!cancelled) setCredentials(response.data?.data?.credentials || []);
+      })
+      .catch((error) => {
+        if (!cancelled) setCredentialsError(error?.response?.data?.error?.message || 'No pudimos cargar las credenciales permanentes.');
+      })
+      .finally(() => { if (!cancelled) setCredentialsLoading(false); });
+    return () => { cancelled = true; };
+  }, [isOpen, registrationDetails?.participant_profile_id, user?.role]);
 
   useEffect(() => {
     if (!isOpen || !registration?.id || !event?.id) return undefined;
@@ -346,6 +377,55 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
     }
   };
 
+  const refreshCredentials = async () => {
+    const profileId = registrationDetails?.participant_profile_id;
+    if (!profileId) return;
+    const response = await api.get(`/api/organization/participant-profiles/${profileId}/credentials`);
+    setCredentials(response.data?.data?.credentials || []);
+  };
+
+  const handleCredentialIssue = async (reissue = false) => {
+    const profileId = registrationDetails?.participant_profile_id;
+    if (!profileId || credentialSaving) return;
+    let reason;
+    if (reissue) {
+      if (!window.confirm('Se revocará el QR físico actual y se emitirá uno nuevo. ¿Continuar?')) return;
+      reason = window.prompt('Motivo de la reemisión (opcional):')?.trim() || null;
+    }
+    setCredentialSaving(true);
+    setCredentialsError('');
+    setOneTimeQrPayload('');
+    try {
+      const endpoint = reissue
+        ? `/api/organization/participant-profiles/${profileId}/credentials/reissue`
+        : `/api/organization/participant-profiles/${profileId}/credentials`;
+      const response = await api.post(endpoint, reissue ? { reason } : {});
+      const data = response.data?.data || {};
+      setOneTimeQrPayload(data.qrPayload || '');
+      await refreshCredentials();
+    } catch (error) {
+      setCredentialsError(error?.response?.data?.error?.message || 'No pudimos emitir la credencial.');
+    } finally {
+      setCredentialSaving(false);
+    }
+  };
+
+  const handleCredentialRevoke = async (credentialId) => {
+    const reason = window.prompt('Motivo de revocación (opcional):')?.trim() || null;
+    if (!window.confirm('La credencial dejará de ser válida inmediatamente. ¿Revocarla?')) return;
+    setCredentialSaving(true);
+    setCredentialsError('');
+    setOneTimeQrPayload('');
+    try {
+      await api.post(`/api/organization/participant-credentials/${credentialId}/revoke`, { reason });
+      await refreshCredentials();
+    } catch (error) {
+      setCredentialsError(error?.response?.data?.error?.message || 'No pudimos revocar la credencial.');
+    } finally {
+      setCredentialSaving(false);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-[100] flex justify-end p-0 sm:p-2">
       {/* Backdrop */}
@@ -440,6 +520,36 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
           
           {activeTab === 'perfil' && (
             <div className="space-y-8">
+              {registrationDetails?.participant_profile_id && ['admin', 'owner'].includes(user?.role) && (
+                <section className="space-y-3 rounded-xl border border-brand-primary/25 bg-brand-primary/[.04] p-4">
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">QR permanente de participante</h3>
+                    <p className="mt-1 text-xs text-text-secondary">Identifica el perfil de esta organización; el acceso se valida contra la inscripción del evento.</p>
+                  </div>
+                  {credentialsLoading ? <p className="text-sm text-text-secondary">Cargando credenciales…</p> : credentials.filter((credential) => credential.credential_type === 'physical').map((credential) => (
+                    <div key={credential.id} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background p-3 text-sm">
+                      <div>
+                        <div className="font-semibold text-text-primary">Credencial física · {credential.status === 'active' ? 'Activa' : 'Revocada'}</div>
+                        <div className="text-xs text-text-secondary">Emitida {new Date(credential.issued_at).toLocaleDateString('es-AR')}</div>
+                      </div>
+                      {credential.status === 'active' && <div className="flex gap-2">
+                        <button type="button" className="rounded-md border border-border px-3 py-1.5 text-xs font-semibold text-text-primary disabled:opacity-50" disabled={credentialSaving} onClick={() => handleCredentialIssue(true)}>Reemitir</button>
+                        <button type="button" className="rounded-md border border-semantic-error/40 px-3 py-1.5 text-xs font-semibold text-danger disabled:opacity-50" disabled={credentialSaving} onClick={() => handleCredentialRevoke(credential.id)}>Revocar</button>
+                      </div>}
+                    </div>
+                  ))}
+                  {!credentialsLoading && !credentials.some((credential) => credential.credential_type === 'physical' && credential.status === 'active') && (
+                    <button type="button" className="rounded-lg bg-brand-primary px-4 py-2 text-sm font-bold text-black disabled:opacity-50" disabled={credentialSaving} onClick={() => handleCredentialIssue(false)}>
+                      {credentialSaving ? 'Emitiendo…' : 'Emitir QR permanente'}
+                    </button>
+                  )}
+                  {oneTimeQrPayload && <div className="rounded-lg border border-border bg-white p-4 text-center">
+                    <QRCodeSVG value={oneTimeQrPayload} size={180} className="mx-auto" />
+                    <p className="mt-3 text-xs font-semibold text-gray-800">Guardá o imprimí este QR ahora. No se volverá a mostrar.</p>
+                  </div>}
+                  {credentialsError && <p role="alert" className="text-sm text-danger">{credentialsError}</p>}
+                </section>
+              )}
               {/* Identidad y Registro */}
               <div className="space-y-3">
                 <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-primary">

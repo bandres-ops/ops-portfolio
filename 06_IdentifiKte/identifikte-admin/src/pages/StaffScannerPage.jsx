@@ -72,6 +72,13 @@ const RESULT_META = {
     tone: 'warning',
     color: 'bg-[#F0A51B]',
   },
+  no_registration: {
+    label: 'Sin inscripción',
+    shortLabel: 'Sin inscripción',
+    icon: XCircle,
+    tone: 'danger',
+    color: 'bg-[#EF5B5B]',
+  },
 };
 
 const normalizeScannerCode = (value) => {
@@ -436,12 +443,16 @@ export default function StaffScannerPage() {
       });
 
       if (status === 'valid') {
-        void markOfflineScannerCheckedIn(eventId, normalizedCode, result.checkedInAt).catch(() => {});
+        if (!normalizedCode.startsWith('idk:p1:')) {
+          void markOfflineScannerCheckedIn(eventId, normalizedCode, result.checkedInAt).catch(() => {});
+        }
         // Enforce cooldown after success so we don't scan it again immediately
         cooldownRef.current = Date.now() + 5000; 
         showOverlay('success', 'Acceso válido', 'Ingreso registrado correctamente.', result.registration?.full_name, result.registration?.ticket_type?.name || 'Entrada General');
       } else if (status === 'already_used') {
         showOverlay('warning', 'Este código ya fue utilizado', `El ingreso se registró el ${formatDateTime(result.registration?.checked_in_at)}`, result.registration?.full_name);
+      } else if (status === 'no_registration') {
+        showOverlay('error', 'Sin inscripción para este evento', result.message || 'El participante no tiene una inscripción vinculada a este evento.', result.participant?.full_name);
       } else if (status === 'wrong_event') {
         showOverlay('error', 'Este código pertenece a otro evento', 'El ticket no es válido para este evento.');
       } else if (status === 'invalid' || status === 'not_found') {
@@ -450,7 +461,11 @@ export default function StaffScannerPage() {
         showOverlay('error', 'No pudimos reconocer este código QR', result.message || 'Verificá el código e intentá nuevamente.');
       }
     } catch (err) {
-      console.error(err);
+      if (!normalizedCode.startsWith('idk:p1:')) console.error(err);
+      if (normalizedCode.startsWith('idk:p1:') && (!navigator.onLine || !err?.response)) {
+        showOverlay('error', 'No se pudo verificar el QR permanente', 'Este código requiere conexión al servidor. No se autorizó el ingreso.');
+        return;
+      }
       const canUseOfflineCache = isOfflineScannerSupported() && (!navigator.onLine || !err?.response);
       if (canUseOfflineCache) {
         try {

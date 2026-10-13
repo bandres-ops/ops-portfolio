@@ -486,6 +486,33 @@ const scannerBodySchema = z
   })
   .strict();
 
+const participantCredentialProfileParamsSchema = z.object({
+  profileId: z.string().uuid('Perfil inválido'),
+}).strict();
+
+const participantCredentialActionParamsSchema = z.object({
+  credentialId: z.string().uuid('Credencial inválida'),
+}).strict();
+
+const participantCredentialReasonBodySchema = z.object({
+  reason: z.string().trim().max(500, 'El motivo no puede superar 500 caracteres').optional().nullable(),
+}).strict();
+
+const attendanceControlParamsSchema = z.object({ eventId: uuidSchema, controlId: uuidSchema }).strict();
+const attendanceRegistrationParamsSchema = z.object({ eventId: uuidSchema, controlId: uuidSchema, registrationId: uuidSchema }).strict();
+const attendanceControlCreateBodySchema = z.object({ name: z.string().trim().min(1).max(160), position: z.coerce.number().int().min(1) }).strict();
+const attendanceControlUpdateBodySchema = z.object({ name: z.string().trim().min(1).max(160).optional(), position: z.coerce.number().int().min(1).optional() }).strict().refine((value) => Object.keys(value).length > 0);
+const attendanceReasonBodySchema = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
+const attendanceAddRosterBodySchema = z.object({ registrationId: uuidSchema, reason: z.string().trim().min(1).max(500) }).strict();
+const attendancePresenceBodySchema = z.object({ present: z.boolean(), reason: z.string().trim().max(500).optional() }).strict();
+const attendanceScanBodySchema = z.object({ code: z.string().trim().min(1).max(255), clientScanId: uuidSchema.optional() }).strict();
+const attendanceRosterQuerySchema = z.object({
+  status: z.enum(['PRESENT', 'PENDING']).optional(),
+  search: z.string().trim().max(100).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  offset: z.coerce.number().int().min(0).optional(),
+}).strict();
+
 const addStaffBodySchema = z
   .object({
     email: z.string().trim().min(1, 'Email requerido').email('Email inválido'),
@@ -667,6 +694,19 @@ module.exports = {
     params: eventIdParamsSchema,
     body: scannerBodySchema,
   },
+  listParticipantCredentialsValidation: { params: participantCredentialProfileParamsSchema },
+  issueParticipantCredentialValidation: { params: participantCredentialProfileParamsSchema, body: z.object({}).strict() },
+  reissueParticipantCredentialValidation: { params: participantCredentialProfileParamsSchema, body: participantCredentialReasonBodySchema },
+  revokeParticipantCredentialValidation: { params: participantCredentialActionParamsSchema, body: participantCredentialReasonBodySchema },
+  attendanceControlListValidation: { params: eventIdParamsSchema },
+  attendanceControlCreateValidation: { params: eventIdParamsSchema, body: attendanceControlCreateBodySchema },
+  attendanceControlActionValidation: { params: attendanceControlParamsSchema },
+  attendanceControlUpdateValidation: { params: attendanceControlParamsSchema, body: attendanceControlUpdateBodySchema },
+  attendanceRosterListValidation: { params: attendanceControlParamsSchema, query: attendanceRosterQuerySchema },
+  attendanceRosterAddValidation: { params: attendanceControlParamsSchema, body: attendanceAddRosterBodySchema },
+  attendanceRosterEntryValidation: { params: attendanceRegistrationParamsSchema, body: attendanceReasonBodySchema },
+  attendancePresenceValidation: { params: attendanceRegistrationParamsSchema, body: attendancePresenceBodySchema },
+  attendanceScanValidation: { params: attendanceControlParamsSchema, body: attendanceScanBodySchema },
   cancelRegistrationValidation: { params: registrationActionParamsSchema },
   resendRegistrationQrValidation,
   getStaffValidation: { params: eventIdParamsSchema },

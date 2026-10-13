@@ -6,6 +6,8 @@ const { registrationSortFields } = require('../validation/requestSchemas');
 const { ensureRegistrationQrCode } = require('../services/registrationQrCode');
 const { queueRegistrationQrEmail } = require('../services/registrationEmail');
 const { verifyQrPayload } = require('../services/qrCrypto');
+const { resolveActiveCredential } = require('../services/participantCredentialService');
+const { classifyScannerCode } = require('../services/scannerQrParser');
 const {
   toAdminRegistrationDTO,
   toStaffRegistrationDTO,
@@ -70,6 +72,149 @@ const normalizeScannerCode = (value) => {
   return trimmed;
 };
 
+const toPermanentCredentialRegistrationDTO = (registration) => ({
+  id: registration.id,
+  full_name: registration.full_name,
+  ticket_type: registration.ticket_type,
+  payment_status: registration.payment_status,
+  checked_in: registration.checked_in,
+  checked_in_at: registration.checked_in_at,
+});
+
+const buildScannerEventData = (eventRow) => ({
+  event: {
+    id: eventRow.id,
+    name: eventRow.name,
+    branding: { logoUrl: eventRow.settings?.logo_url, imageUrl: eventRow.settings?.coverUrl },
+  },
+  organization: {
+    id: eventRow.org_id,
+    name: eventRow.org_name,
+    logoUrl: eventRow.org_branding?.logo_url,
+  },
+});
+
+const scanPermanentParticipantCredential = async ({ eventId, eventRow, token, staffId, clientScanId, offlineScanTimestamp, req }) => {
+  const outcome = await db.withTransaction(async (client) => {
+    const credential = await resolveActiveCredential({
+      client,
+      organizationId: eventRow.event_org_id,
+      token,
+    });
+    if (!credential) return { status: 'invalid', message: 'QR inválido o no reconocido' };
+
+    if (clientScanId) {
+      const previousScan = await client.query(
+        `SELECT s.scanned_at, r.id, r.full_name, r.ticket_type, r.payment_status,
+                r.checked_in, r.checked_in_at
+         FROM scans s INNER JOIN registrations_base r ON r.id = s.registration_id
+         WHERE s.event_id = $1 AND s.client_scan_id = $2 LIMIT 1`,
+        [eventId, clientScanId],
+      );
+      if (previousScan.rows[0]) {
+        return {
+          status: 'valid',
+          message: 'Ingreso ya sincronizado correctamente',
+          idempotent: true,
+          checkedInAt: previousScan.rows[0].checked_in_at,
+          registration: toPermanentCredentialRegistrationDTO(previousScan.rows[0]),
+        };
+      }
+    }
+
+    const registrationsResult = await client.query(
+      `SELECT id, full_name, ticket_type, payment_status, checked_in, checked_in_at
+       FROM registrations_base
+       WHERE event_id = $1 AND organization_id = $2 AND participant_profile_id = $3
+         AND deleted_at IS NULL
+       ORDER BY created_at ASC, id ASC
+       LIMIT 2`,
+       [eventId, eventRow.event_org_id, credential.participant_profile_id],
+    );
+    if (registrationsResult.rows.length === 0) {
+      return {
+        status: 'no_registration',
+        message: 'Participante reconocido, pero sin inscripción para este evento',
+        participant: { full_name: credential.full_name },
+      };
+    }
+    if (registrationsResult.rows.length > 1) {
+      return {
+        status: 'invalid',
+        message: 'No se pudo determinar una inscripción única. Contacta a la organización.',
+      };
+    }
+
+    const candidate = registrationsResult.rows[0];
+    if (candidate.payment_status !== 'paid') {
+      return {
+        status: 'unpaid',
+        message: candidate.payment_status === 'charged_back'
+          ? 'El ticket fue anulado por un contracargo'
+          : ['refunded', 'cancelled'].includes(candidate.payment_status)
+            ? 'El ticket fue cancelado o reembolsado'
+            : 'La inscripción aún no está paga',
+        registration: toPermanentCredentialRegistrationDTO(candidate),
+      };
+    }
+
+    const updateResult = await client.query(
+      `UPDATE registrations_base
+       SET checked_in = TRUE,
+           checked_in_at = COALESCE($5::timestamptz, NOW()),
+           updated_at = NOW()
+       WHERE id = $1 AND event_id = $2 AND organization_id = $3
+         AND participant_profile_id = $4 AND payment_status = 'paid'
+         AND checked_in = FALSE AND deleted_at IS NULL
+       RETURNING id, full_name, ticket_type, payment_status, checked_in, checked_in_at`,
+      [candidate.id, eventId, eventRow.event_org_id, credential.participant_profile_id, offlineScanTimestamp?.toISOString() || null],
+    );
+
+    if (updateResult.rows[0]) {
+      const registration = updateResult.rows[0];
+      await client.query(
+        `INSERT INTO scans (event_id, staff_id, registration_id, scanned_at, client_scan_id)
+         VALUES ($1, $2, $3, COALESCE($4::timestamptz, NOW()), $5)`,
+        [eventId, staffId, registration.id, offlineScanTimestamp?.toISOString() || null, clientScanId || null],
+      );
+      return {
+        status: 'valid',
+        message: 'Ingreso validado correctamente',
+        registration,
+        credentialId: credential.credential_id,
+      };
+    }
+
+    const latest = await client.query(
+      `SELECT id, full_name, ticket_type, payment_status, checked_in, checked_in_at
+       FROM registrations_base
+       WHERE id = $1 AND event_id = $2 AND organization_id = $3
+         AND participant_profile_id = $4 AND deleted_at IS NULL`,
+      [candidate.id, eventId, eventRow.event_org_id, credential.participant_profile_id],
+    );
+    if (latest.rows[0]?.checked_in) {
+      return { status: 'already_used', message: 'El QR ya fue utilizado', registration: latest.rows[0] };
+    }
+    return { status: 'invalid', message: 'QR inválido o no reconocido' };
+  });
+
+  const { credentialId: auditCredentialId, ...publicOutcome } = outcome;
+  if (outcome.status === 'valid' && outcome.registration?.id && !outcome.idempotent) {
+    req.auditEntityId = outcome.registration.id;
+    req.auditDetails = {
+      checkin_method: 'QR_PERMANENT',
+      credential_type: 'physical',
+      participant_credential_id: auditCredentialId,
+    };
+  }
+
+  return {
+    ...publicOutcome,
+    ...(publicOutcome.registration ? { registration: toPermanentCredentialRegistrationDTO(publicOutcome.registration) } : {}),
+    ...buildScannerEventData(eventRow),
+  };
+};
+
 const buildEventFromRegistrationRow = (row) => ({
   id: row.event_id,
   name: row.event_name,
@@ -100,9 +245,16 @@ const createManualRegistrationController = async (req, res, next) => {
       reason: result.registration.manual_reason,
       amount: result.registration.buyer_total,
       classification: req.body.classification,
+      participant_profile_id: result.participantProfile.id,
     };
     void observeCapacityThresholds({ organizationId, eventId: req.params.eventId }).catch((error) => logger.warn({ event: 'capacity_automation_observation_failed', eventId: req.params.eventId, organizationId, errorCode: error.code }));
-    return res.status(201).json({ success: true, data: { ...result, source: result.registration.registration_source } });
+    const responseResult = Object.fromEntries(
+      Object.entries(result).filter(([key]) => key !== 'participantProfile')
+    );
+    responseResult.registration = Object.fromEntries(
+      Object.entries(result.registration).filter(([key]) => key !== 'participant_profile_id')
+    );
+    return res.status(201).json({ success: true, data: { ...responseResult, source: result.registration.registration_source } });
   } catch (error) {
     if (error?.message?.includes('SOLD_OUT_TRIGGER')) {
       return next(new AppError('No hay cupos disponibles. El evento está lleno.', 409, 'SOLD_OUT'));
@@ -400,9 +552,12 @@ const scanRegistration = async (req, res, next) => {
       throw new AppError('La fecha del escaneo sin conexión no es válida.', 400, 'INVALID_OFFLINE_SCAN_TIME');
     }
 
-    // Require cryptographic verification for all QR codes
-    if (!normalizedCode.startsWith('idk:v1:') && !normalizedCode.startsWith('idk:v2:')) {
+    const scannerCode = classifyScannerCode(normalizedCode);
+    if (scannerCode.type === 'unknown') {
       throw new AppError('Formato de QR no válido o obsoleto.', 400, 'INVALID_QR_FORMAT');
+    }
+    if (scannerCode.type === 'participant' && scannerCode.malformed) {
+      return res.json({ success: true, data: { status: 'invalid', message: 'QR inválido o no reconocido' } });
     }
 
     const eventResult = await db.pool.query(`
@@ -410,7 +565,8 @@ const scanRegistration = async (req, res, next) => {
         e.id, 
         e.name, 
         e.settings, 
-        o.id as org_id, 
+        o.id as org_id,
+        e.organization_id as event_org_id,
         o.name as org_name, 
         o.branding as org_branding
       FROM events e
@@ -418,6 +574,23 @@ const scanRegistration = async (req, res, next) => {
       WHERE e.id = $1
     `, [eventId]);
     const eventRow = eventResult.rows[0];
+
+    if (scannerCode.type === 'participant') {
+      if (!eventRow?.event_org_id) {
+        return res.json({ success: true, data: { status: 'invalid', message: 'QR inválido o no reconocido' } });
+      }
+      const data = await scanPermanentParticipantCredential({
+        eventId,
+        eventRow,
+        token: scannerCode.token,
+        staffId,
+        clientScanId,
+        offlineScanTimestamp,
+        req,
+      });
+      return res.json({ success: true, data });
+    }
+
     const secret = eventRow?.settings?.qr_secret;
     
     if (!secret) {
@@ -787,7 +960,7 @@ const getRegistrationDetail = async (req, res, next) => {
   try {
     const { eventId, regId } = req.params;
     const result = await db.query(
-      `SELECT r.id, r.additional_data, r.payment_method, r.payment_provider,
+      `SELECT r.id, r.participant_profile_id, r.additional_data, r.payment_method, r.payment_provider,
               r.registration_source, r.provider_payment_id, r.provider_preference_id,
               r.buyer_total
        FROM registrations r

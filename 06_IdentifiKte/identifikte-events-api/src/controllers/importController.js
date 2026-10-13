@@ -2,6 +2,7 @@ const ExcelJS = require('exceljs');
 const db = require('../config/database');
 const { logger } = require('../config/logger');
 const { Readable } = require('stream');
+const { randomUUID } = require('node:crypto');
 const { MAX_ROWS, MAX_COLUMNS, MAX_CELL_CHARS } = require('../middleware/registrationImportUpload');
 
 async function importRegistrations(req, res, next) {
@@ -73,6 +74,7 @@ async function importRegistrations(req, res, next) {
     let imported = 0;
     let updated = 0;
     let skipped = 0;
+    let profilesCreated = 0;
 
     const emails = [];
     const fullNames = [];
@@ -115,34 +117,82 @@ async function importRegistrations(req, res, next) {
       const client = await db.pool.connect();
       try {
         await client.query('BEGIN');
-        
-        const query = `
-          INSERT INTO registrations (event_id, full_name, email, phone, ticket_type, ticket_price, payment_status, updated_at)
-          SELECT $1, unnest($2::text[]), unnest($3::text[]), unnest($4::text[]), unnest($5::text[]), unnest($6::numeric[]), unnest($7::text[]), NOW()
-          ON CONFLICT (event_id, email)
-          DO UPDATE SET
-            full_name = EXCLUDED.full_name,
-            phone = COALESCE(EXCLUDED.phone, registrations.phone),
-            ticket_type = COALESCE(EXCLUDED.ticket_type, registrations.ticket_type),
-            ticket_price = COALESCE(EXCLUDED.ticket_price, registrations.ticket_price),
-            payment_status = EXCLUDED.payment_status,
-            updated_at = NOW()
-          RETURNING (xmax = 0) AS is_insert;
-        `;
-        
-        const result = await client.query(query, [
-          eventId,
-          fullNames,
-          emails,
-          phones,
-          ticketTypes,
-          ticketPrices,
-          paymentStatuses
-        ]);
+        const organizationId = req.eventAccess?.organizationId || req.user?.organizationId;
+        if (!organizationId) throw new Error('Organization context is required to import registrations');
+        await client.query(
+          `SELECT pg_advisory_xact_lock(hashtextextended($1 || ':' || candidate.email, 0))
+           FROM (SELECT unnest($2::text[]) AS email ORDER BY email) candidate`,
+          [eventId, emails]
+        );
+        const existingResult = await client.query(
+          `SELECT email, participant_profile_id FROM registrations
+           WHERE event_id = $1 AND email = ANY($2::text[])`,
+          [eventId, emails]
+        );
+        const existingProfiles = new Map(existingResult.rows.map((row) => [row.email, row.participant_profile_id]));
+        const existingEmails = new Set(existingResult.rows.map((row) => row.email));
+        const identityIds = [];
+        const profileIds = [];
+        const profileNames = [];
+        const profileEmails = [];
+        const profilePhones = [];
+        const participantProfileIds = emails.map((email, index) => {
+          if (existingProfiles.has(email)) return existingProfiles.get(email) || null;
+          const identityId = randomUUID();
+          const profileId = randomUUID();
+          identityIds.push(identityId);
+          profileIds.push(profileId);
+          profileNames.push(fullNames[index]);
+          profileEmails.push(email);
+          profilePhones.push(phones[index]);
+          profilesCreated++;
+          return profileId;
+        });
 
+        if (identityIds.length > 0) {
+          await client.query(
+            `WITH people AS MATERIALIZED (
+               SELECT * FROM unnest($1::uuid[], $2::uuid[], $3::text[], $4::text[], $5::text[])
+                 AS p(identity_id, profile_id, full_name, email, phone)
+             ), created_identities AS (
+               INSERT INTO participant_identities (id, created_in_organization_id)
+               SELECT identity_id, $6 FROM people RETURNING id
+             ), created_profiles AS (
+               INSERT INTO organization_participant_profiles (
+                 id, organization_id, participant_identity_id, full_name, email, phone
+               )
+               SELECT p.profile_id, $6, i.id, p.full_name, p.email, p.phone
+               FROM people p JOIN created_identities i ON i.id = p.identity_id
+               RETURNING id
+             ) SELECT COUNT(*)::int AS created FROM created_profiles`,
+            [identityIds, profileIds, profileNames, profileEmails, profilePhones, organizationId]
+          );
+        }
+
+        const result = await client.query(
+          `INSERT INTO registrations (
+             event_id, full_name, email, phone, ticket_type, ticket_price,
+             payment_status, participant_profile_id, updated_at
+           )
+           SELECT $1, source.full_name, source.email, source.phone, source.ticket_type,
+                  source.ticket_price, source.payment_status, source.participant_profile_id, NOW()
+           FROM unnest($2::text[], $3::text[], $4::text[], $5::text[], $6::numeric[], $7::text[], $8::uuid[])
+             AS source(full_name, email, phone, ticket_type, ticket_price, payment_status, participant_profile_id)
+           ON CONFLICT (event_id, email) WHERE deleted_at IS NULL
+           DO UPDATE SET
+             full_name = EXCLUDED.full_name,
+             phone = COALESCE(EXCLUDED.phone, registrations.phone),
+             ticket_type = COALESCE(EXCLUDED.ticket_type, registrations.ticket_type),
+             ticket_price = COALESCE(EXCLUDED.ticket_price, registrations.ticket_price),
+             payment_status = EXCLUDED.payment_status,
+             participant_profile_id = COALESCE(registrations.participant_profile_id, EXCLUDED.participant_profile_id),
+             updated_at = NOW()
+           RETURNING email`,
+          [eventId, fullNames, emails, phones, ticketTypes, ticketPrices, paymentStatuses, participantProfileIds]
+        );
         for (const row of result.rows) {
-          if (row.is_insert) imported++;
-          else updated++;
+          if (existingEmails.has(row.email)) updated++;
+          else imported++;
         }
 
         await client.query('COMMIT');
@@ -155,6 +205,9 @@ async function importRegistrations(req, res, next) {
     }
 
     logger.info({ eventId, imported, updated, skipped }, 'Registrations imported');
+    req.auditEventId = eventId;
+    req.auditOrganizationId = req.eventAccess?.organizationId || req.user?.organizationId || null;
+    req.auditDetails = { imported, updated, skipped, profiles_created: profilesCreated };
 
     res.json({
       data: {

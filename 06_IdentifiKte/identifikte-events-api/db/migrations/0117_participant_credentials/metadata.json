@@ -1,0 +1,4 @@
+{
+  "reversible": false,
+  "reason": "Adds revocable participant credentials without changing existing registrations, QR codes, scans, profiles, or historical data. No destructive rollback is provided to preserve credential history."
+}

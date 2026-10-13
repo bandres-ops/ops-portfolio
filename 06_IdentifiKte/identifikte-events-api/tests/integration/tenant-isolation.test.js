@@ -149,6 +149,12 @@ describe('PostgreSQL RLS with a restricted login role', () => {
   let orgB;
   let eventA;
   let eventB;
+  let identityA;
+  let identityB;
+  let profileA;
+  let profileB;
+  let credentialA;
+  let credentialB;
   let roleCreated = false;
 
   beforeAll(async () => {
@@ -185,23 +191,50 @@ describe('PostgreSQL RLS with a restricted login role', () => {
       status: 'draft',
     });
 
-    const target = new URL(process.env.DATABASE_URL);
+    identityA = (await testDb.pool.query(
+      'INSERT INTO participant_identities (created_in_organization_id) VALUES ($1) RETURNING id', [orgA],
+    )).rows[0].id;
+    identityB = (await testDb.pool.query(
+      'INSERT INTO participant_identities (created_in_organization_id) VALUES ($1) RETURNING id', [orgB],
+    )).rows[0].id;
+    profileA = (await testDb.pool.query(
+      `INSERT INTO organization_participant_profiles (organization_id, participant_identity_id, full_name)
+       VALUES ($1, $2, 'Private participant A') RETURNING id`, [orgA, identityA],
+    )).rows[0].id;
+    profileB = (await testDb.pool.query(
+      `INSERT INTO organization_participant_profiles (organization_id, participant_identity_id, full_name)
+       VALUES ($1, $2, 'Private participant B') RETURNING id`, [orgB, identityB],
+    )).rows[0].id;
+    credentialA = (await testDb.pool.query(
+      `INSERT INTO participant_credentials (organization_id, participant_profile_id, issued_by, token_hash)
+       VALUES ($1, $2, $3, $4) RETURNING id`,
+      [orgA, profileA, restrictedFixtures.superadmin.id, crypto.randomBytes(32).toString('hex')],
+    )).rows[0].id;
+    credentialB = (await testDb.pool.query(
+      `INSERT INTO participant_credentials (organization_id, participant_profile_id, issued_by, token_hash)
+       VALUES ($1, $2, $3, $4) RETURNING id`,
+      [orgB, profileB, restrictedFixtures.superadmin.id, crypto.randomBytes(32).toString('hex')],
+    )).rows[0].id;
+
     helpers.assertTestDatabaseTarget();
-    if (target.hostname !== '127.0.0.1' || target.port !== '5433'
-      || target.pathname !== '/identifikte_test' || process.env.NODE_ENV !== 'test') {
+    const target = new URL(process.env.TEST_DATABASE_URL);
+    const targetDatabase = target.pathname.slice(1);
+    if (target.hostname !== '127.0.0.1' || process.env.NODE_ENV !== 'test'
+      || targetDatabase !== 'identifikte_ephemeral_phase4_validation_test') {
       throw new Error('Refusing to create the restricted RLS role outside local integration PostgreSQL');
     }
 
     await testDb.pool.query(`CREATE ROLE ${roleName} LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '${rolePassword}'`);
     roleCreated = true;
-    await testDb.pool.query(`GRANT CONNECT ON DATABASE identifikte_test TO ${roleName}`);
+    await testDb.pool.query(`GRANT CONNECT ON DATABASE ${targetDatabase} TO ${roleName}`);
     await testDb.pool.query(`GRANT USAGE ON SCHEMA public TO ${roleName}`);
     await testDb.pool.query(`GRANT SELECT, UPDATE ON TABLE public.events_base TO ${roleName}`);
+    await testDb.pool.query(`GRANT SELECT ON TABLE public.participant_identities, public.organization_participant_profiles, public.participant_credentials TO ${roleName}`);
 
     restrictedClient = new Client({
       host: target.hostname,
       port: Number(target.port),
-      database: target.pathname.slice(1),
+      database: targetDatabase,
       user: roleName,
       password: rolePassword,
     });
@@ -263,6 +296,34 @@ describe('PostgreSQL RLS with a restricted login role', () => {
       'SELECT id, organization_id FROM events_base WHERE id = ANY($1::uuid[]) ORDER BY id',
       [[eventA.id, eventB.id]]);
     expect(visibleB.rows).toEqual([{ id: eventB.id, organization_id: orgB }]);
+
+    const visibleParticipantsA = await queryTenant(orgA,
+      `SELECT p.id AS profile_id, p.full_name, c.id AS credential_id
+       FROM organization_participant_profiles p
+       JOIN participant_credentials c ON c.participant_profile_id = p.id
+       WHERE p.id = ANY($1::uuid[]) ORDER BY p.id`,
+      [[profileA, profileB]]);
+    expect(visibleParticipantsA.rows).toEqual([{
+      profile_id: profileA,
+      full_name: 'Private participant A',
+      credential_id: credentialA,
+    }]);
+    const visibleIdentitiesA = await queryTenant(orgA,
+      'SELECT id FROM participant_identities WHERE id = ANY($1::uuid[]) ORDER BY id',
+      [[identityA, identityB]]);
+    expect(visibleIdentitiesA.rows.map((row) => row.id)).toEqual([identityA]);
+
+    const visibleParticipantsB = await queryTenant(orgB,
+      `SELECT p.id AS profile_id, p.full_name, c.id AS credential_id
+       FROM organization_participant_profiles p
+       JOIN participant_credentials c ON c.participant_profile_id = p.id
+       WHERE p.id = ANY($1::uuid[]) ORDER BY p.id`,
+      [[profileA, profileB]]);
+    expect(visibleParticipantsB.rows).toEqual([{
+      profile_id: profileB,
+      full_name: 'Private participant B',
+      credential_id: credentialB,
+    }]);
 
     await restrictedClient.query('BEGIN');
     try {

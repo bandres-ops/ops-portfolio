@@ -10,6 +10,7 @@ import { requireAttendeeContext } from '../../src/auth/identityContext';
 
 const registration = {
   id: 'registration-1',
+  participant_profile_id: 'profile-1',
   event_id: 'event-1',
   full_name: 'Ana Pérez',
   email: 'ana@example.com',
@@ -61,6 +62,7 @@ describe('registration response DTOs', () => {
   it('restores every form answer through the audited registration detail response', () => {
     const dto = toPrivilegedRegistrationDetailDTO(registration);
     expect(dto.additional_data).toEqual({ allergies: 'nuts', document: 'secret-document', custom: 'private' });
+    expect(dto.participant_profile_id).toBe('profile-1');
   });
 });
 

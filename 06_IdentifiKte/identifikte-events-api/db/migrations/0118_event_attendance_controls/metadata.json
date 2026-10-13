@@ -1,0 +1,4 @@
+{
+  "reversible": false,
+  "reason": "Adds attendance controls, frozen rosters, presence state and append-only history. Destructive rollback could erase operational attendance history."
+}

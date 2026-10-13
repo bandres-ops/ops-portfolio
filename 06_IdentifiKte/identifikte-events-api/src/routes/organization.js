@@ -19,6 +19,18 @@ const { listApiKeys, getApiKey, createApiKey, updateApiKey, revokeApiKey, rotate
 const { listDefinitions, listInstallations, getInstallation, createInstallation, updateInstallation, disableInstallation, enableInstallation } = require('../controllers/connectorController');
 const { listRequests, createRequest } = require('../controllers/integrationRequestController');
 const { integrationRequestRateLimiter } = require('../middleware/rateLimiters');
+const {
+  listCredentials,
+  issueCredential,
+  reissueCredential,
+  revokeProfileCredential,
+} = require('../controllers/participantCredentialController');
+const {
+  listParticipantCredentialsValidation,
+  issueParticipantCredentialValidation,
+  reissueParticipantCredentialValidation,
+  revokeParticipantCredentialValidation,
+} = require('../validation/requestSchemas');
 const { metadata: getConnectorCredentialMetadata, save: saveConnectorCredential, disconnect: disconnectConnectorCredential, beginOAuth: beginConnectorOAuth, callback: connectorOAuthCallback } = require('../controllers/connectorCredentialController');
 const { list: listConnectorExecutions, get: getConnectorExecution, enqueue: enqueueConnectorExecution, retry: retryConnectorExecution } = require('../controllers/connectorExecutionController');
 
@@ -28,6 +40,10 @@ router.use(requireAuth);
 router.use(requireRole('admin', 'superadmin', 'owner', 'saas_owner'));
 
 router.get('/feature-entitlements', getFeatureEntitlements);
+router.get('/participant-profiles/:profileId/credentials', requireRole('owner', 'admin'), validateRequest(listParticipantCredentialsValidation), listCredentials);
+router.post('/participant-profiles/:profileId/credentials', requireRole('owner', 'admin'), validateRequest(issueParticipantCredentialValidation), issueCredential);
+router.post('/participant-profiles/:profileId/credentials/reissue', requireRole('owner', 'admin'), validateRequest(reissueParticipantCredentialValidation), reissueCredential);
+router.post('/participant-credentials/:credentialId/revoke', requireRole('owner', 'admin'), validateRequest(revokeParticipantCredentialValidation), revokeProfileCredential);
 router.get('/automations', checkPlanFeature('ADVANCED_AUTOMATIONS'), getOrganizationAutomations);
 router.get('/automations/history', checkPlanFeature('ADVANCED_AUTOMATIONS'), getOrganizationAutomationHistory);
 router.get('/automations/members', checkPlanFeature('ADVANCED_AUTOMATIONS'), getOrganizationAutomationMembers);

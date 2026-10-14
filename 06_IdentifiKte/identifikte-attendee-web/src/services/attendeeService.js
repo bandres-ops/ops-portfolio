@@ -1,26 +1,39 @@
 import api from './api';
 
-export const getMyEvents = async () => {
-  const { data } = await api.get('/api/users/profile'); 
-  // currently events are returned in profile or we can use another endpoint. 
-  // Let's assume there is a '/api/users/inscriptions' or we use profile.
-  // Actually, wait, let's use the standard profile for now to get registrations,
-  // or a specific '/api/attendee/events' if it existed.
-  // We'll return user.Registrations.
-  return data?.data?.Registrations || [];
+export const getMyOrganizations = async () => {
+  const { data } = await api.get('/api/attendee/organizations');
+  return data?.data?.organizations || [];
 };
 
-export const getEventDetail = async (eventId) => {
-  const { data } = await api.get(`/api/events/${eventId}`);
+export const getMyEvents = async () => {
+  const { data } = await api.get('/api/attendee/events');
+  return data?.data?.events || [];
+};
+
+export const getEventDetail = async (registrationId) => {
+  const { data } = await api.get(`/api/attendee/events/${encodeURIComponent(registrationId)}`);
+  const detail = data?.data;
+  if (!detail) return null;
+  return { ...detail.event, startDate: detail.event.start, endDate: detail.event.end, registration: detail.registration,
+    publicPageSlug: detail.event.publicPageSlug };
+};
+
+export const getPublicEventPage = async (slug) => {
+  const { data } = await api.get(`/api/public/event-pages/${encodeURIComponent(slug)}`);
   return data?.data;
 };
 
-export const getMyPayments = async () => {
-  // Mock endpoint wrapper if not exists
-  try {
-    const { data } = await api.get('/api/users/payments');
-    return data?.data || [];
-  } catch {
-    return []; // fallback if not implemented on backend yet
-  }
+export const getMyCards = async () => {
+  const { data } = await api.get('/api/attendee/cards');
+  return data?.data?.cards || [];
+};
+
+export const requestIdentityLink = async () => {
+  const { data } = await api.post('/api/attendee/identity-links/request');
+  return data?.data;
+};
+
+export const confirmIdentityLink = async (token) => {
+  const { data } = await api.post('/api/attendee/identity-links/confirm', { token });
+  return data?.data;
 };

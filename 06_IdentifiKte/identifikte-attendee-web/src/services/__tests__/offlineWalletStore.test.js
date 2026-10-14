@@ -4,6 +4,7 @@ import {
   getOfflineTickets,
   OFFLINE_WALLET_MAX_RETENTION_MS,
   replaceOfflineTickets,
+  cacheOfflineTicket,
 } from '../offlineWalletStore';
 
 const createFakeIndexedDB = () => {
@@ -23,7 +24,7 @@ const createFakeIndexedDB = () => {
         clear: () => { data.clear(); finish(); },
         put: (record) => {
           if (failWrite) throw new Error('Synthetic IndexedDB write failure');
-          data.set(record.offlineTicketId, structuredClone(record));
+          data.set(record.storageKey, structuredClone(record));
           finish();
         },
         delete: (key) => { data.delete(key); finish(); },
@@ -96,7 +97,7 @@ describe('offline wallet IndexedDB projection', () => {
     expect(record.expiresAt).toBe('2026-11-01T18:00:00.000Z');
     expect(Object.keys(record).sort()).toEqual([
       'cachedAt', 'endDate', 'eventId', 'eventName', 'expiresAt', 'offlineTicketId',
-      'ownerId', 'qrPayload', 'schemaVersion', 'startDate', 'ticketType',
+      'ownerId', 'qrPayload', 'schemaVersion', 'startDate', 'storageKey', 'ticketType',
     ].sort());
     expect(JSON.stringify(record)).not.toMatch(/email|full_name|role|settings|payment/);
     expect(OFFLINE_WALLET_MAX_RETENTION_MS).toBe(30 * 24 * 60 * 60 * 1000);
@@ -117,17 +118,17 @@ describe('offline wallet IndexedDB projection', () => {
       validTicket({ id: 'bad-qr', qr_payload: 'not-a-credential' }),
       validTicket({ id: 'past', end_date: '2026-10-01T00:00:00.000Z' }),
     ], { now, userId: 'attendee-1' });
-    expect(await getOfflineTickets({ now })).toEqual([]);
+    expect(await getOfflineTickets({ now, ownerId: 'attendee-1' })).toEqual([]);
   });
 
   it('expires stored records and clears when a schema version is unknown', async () => {
     const now = new Date('2026-10-05T12:00:00.000Z');
     await replaceOfflineTickets([validTicket()], { now, userId: 'attendee-1' });
-    expect(await getOfflineTickets({ now: new Date('2026-12-02T00:00:00.000Z') })).toEqual([]);
+    expect(await getOfflineTickets({ now: new Date('2026-12-02T00:00:00.000Z'), ownerId: 'attendee-1' })).toEqual([]);
     await replaceOfflineTickets([validTicket()], { now, userId: 'attendee-1' });
     const record = [...fake.data.values()][0];
-    fake.data.set(record.offlineTicketId, { ...record, schemaVersion: 999 });
-    expect(await getOfflineTickets({ now })).toEqual([]);
+    fake.data.set(record.storageKey, { ...record, schemaVersion: 999 });
+    expect(await getOfflineTickets({ now, ownerId: 'attendee-1' })).toEqual([]);
     expect(fake.data.size).toBe(0);
   });
 
@@ -136,7 +137,7 @@ describe('offline wallet IndexedDB projection', () => {
     await replaceOfflineTickets([validTicket()], { now, userId: 'attendee-a' });
     const { clearOfflineWalletForOtherUser } = await import('../offlineWalletStore');
     await clearOfflineWalletForOtherUser('attendee-b');
-    expect(await getOfflineTickets({ now })).toEqual([]);
+    expect(await getOfflineTickets({ now, ownerId: 'attendee-a' })).toEqual([]);
   });
 
   it('does not return another owner’s wallet when an owner scope is supplied', async () => {
@@ -148,17 +149,18 @@ describe('offline wallet IndexedDB projection', () => {
 
   it('treats unavailable IndexedDB as a rejected best-effort operation', async () => {
     vi.stubGlobal('indexedDB', undefined);
-    await expect(getOfflineTickets()).rejects.toThrow('IndexedDB is unavailable');
+    expect(await getOfflineTickets()).toEqual([]);
+    await expect(getOfflineTickets({ ownerId: 'attendee-a' })).rejects.toThrow('IndexedDB is unavailable');
     await expect(clearOfflineWallet()).rejects.toThrow('IndexedDB is unavailable');
   });
 
   it('surfaces open, read, and write failures to best-effort callers', async () => {
     vi.stubGlobal('indexedDB', { open: () => { throw new Error('Synthetic open failure'); } });
-    await expect(getOfflineTickets()).rejects.toThrow('Synthetic open failure');
+    await expect(getOfflineTickets({ ownerId: 'attendee-a' })).rejects.toThrow('Synthetic open failure');
 
     vi.stubGlobal('indexedDB', fake);
     fake.setFailRead(true);
-    await expect(getOfflineTickets()).rejects.toThrow('Synthetic IndexedDB read failure');
+    await expect(getOfflineTickets({ ownerId: 'attendee-a' })).rejects.toThrow('Synthetic IndexedDB read failure');
     fake.setFailRead(false);
     fake.setFailWrite(true);
     await expect(replaceOfflineTickets([validTicket()], { userId: 'attendee-a' })).rejects.toThrow('Synthetic IndexedDB write failure');
@@ -168,8 +170,18 @@ describe('offline wallet IndexedDB projection', () => {
     const now = new Date('2026-10-05T12:00:00.000Z');
     await replaceOfflineTickets([validTicket()], { now, userId: 'attendee-1' });
     const record = [...fake.data.values()][0];
-    fake.data.set(record.offlineTicketId, { ...record, qrPayload: 'corrupt' });
-    expect(await getOfflineTickets({ now })).toEqual([]);
+    fake.data.set(record.storageKey, { ...record, qrPayload: 'corrupt' });
+    expect(await getOfflineTickets({ now, ownerId: 'attendee-1' })).toEqual([]);
     expect(fake.data.size).toBe(0);
+  });
+
+  it('never reads private tickets without an authenticated owner and caches only the owner namespace', async () => {
+    const now = new Date('2026-10-05T12:00:00.000Z');
+    await cacheOfflineTicket(validTicket(), { now, userId: 'attendee-a' });
+    expect(await getOfflineTickets({ now })).toEqual([]);
+    expect(await getOfflineTickets({ now, ownerId: 'attendee-b' })).toEqual([]);
+    expect(fake.data.size).toBe(0);
+    await cacheOfflineTicket(validTicket(), { now, userId: 'attendee-a' });
+    expect(await getOfflineTickets({ now, ownerId: 'attendee-a' })).toHaveLength(1);
   });
 });

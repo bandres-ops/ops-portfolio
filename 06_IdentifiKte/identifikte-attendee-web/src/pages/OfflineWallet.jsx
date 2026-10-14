@@ -14,7 +14,12 @@ export default function OfflineWallet() {
   useEffect(() => {
     let active = true;
     if (status === AUTH_STATUS.INITIALIZING) return () => { active = false; };
-    getOfflineTickets(status === AUTH_STATUS.AUTHENTICATED && user?.id ? { ownerId: user.id } : {})
+    if (status !== AUTH_STATUS.AUTHENTICATED || !user?.id) {
+      setTickets([]);
+      setLoaded(true);
+      return () => { active = false; };
+    }
+    getOfflineTickets({ ownerId: user.id })
       .then((available) => { if (active) setTickets(available); })
       .catch(() => { if (active) setTickets([]); })
       .finally(() => { if (active) setLoaded(true); });

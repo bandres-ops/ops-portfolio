@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { Home, Wallet, User } from 'lucide-react';
+import { Home, Wallet, User, IdCard } from 'lucide-react';
 import { cn } from '../../utils/cn';
 
 export function MobileShell({ children }) {
@@ -21,6 +21,14 @@ export function MobileShell({ children }) {
               <span>Inicio</span>
             </>
           )}
+        </NavLink>
+
+        <NavLink
+          to="/cards"
+          className={({ isActive }) => cn("flex flex-col items-center justify-center gap-1 text-[11px] transition-colors w-16", isActive ? "text-brand-primary font-medium" : "text-text-secondary hover:text-text-primary")}
+          aria-label="Mi carnet"
+        >
+          {({ isActive }) => <><IdCard size={22} className={isActive ? "text-brand-primary" : ""} /><span>Carnet</span></>}
         </NavLink>
         
         <NavLink 

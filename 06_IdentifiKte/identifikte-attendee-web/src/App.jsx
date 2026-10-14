@@ -21,6 +21,8 @@ const Help = lazy(() => import('./pages/Help'));
 const Notifications = lazy(() => import('./pages/Notifications'));
 const TransferAccept = lazy(() => import('./pages/TransferAccept'));
 const OfflineWallet = lazy(() => import('./pages/OfflineWallet'));
+const Cards = lazy(() => import('./pages/Cards'));
+const IdentityLink = lazy(() => import('./pages/IdentityLink'));
 
 export function ProtectedRoute({ children }) {
   const { user, status } = useAuth();
@@ -48,13 +50,15 @@ function AppRoutes() {
         <Route path="/login" element={initializing ? <Splash /> : authenticated ? <Navigate to="/" replace /> : <Login />} />
         <Route path="/forgot-password" element={initializing ? <Splash /> : authenticated ? <Navigate to="/" replace /> : <ForgotPassword />} />
         <Route path="/magic-login" element={<MagicLogin />} />
+        <Route path="/identity-link" element={<IdentityLink />} />
         <Route path="/registro" element={initializing ? <Splash /> : authenticated ? <Navigate to="/" replace /> : <Registro />} />
-        <Route path="/wallet/offline" element={<OfflineWallet />} />
+        <Route path="/wallet/offline" element={<ProtectedRoute><OfflineWallet /></ProtectedRoute>} />
         {/* Public — no auth required, recipient accepts transfer link */}
         <Route path="/transfer/accept" element={<TransferAccept />} />
         
         <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
         <Route path="/wallet" element={<ProtectedRoute><Wallet /></ProtectedRoute>} />
+        <Route path="/cards" element={<ProtectedRoute><Cards /></ProtectedRoute>} />
         
         <Route path="/events/:id" element={<ProtectedRoute><EventDetail /></ProtectedRoute>} />
         

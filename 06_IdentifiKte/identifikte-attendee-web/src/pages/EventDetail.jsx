@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { MapPin, Calendar, ArrowLeft, QrCode } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { getEventDetail } from '../services/attendeeService';
+import { getEventDetail, getPublicEventPage } from '../services/attendeeService';
 import { Skeleton } from '../components/ui/Skeleton';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Button } from '../components/ui/Button';
@@ -12,6 +12,7 @@ export default function EventDetail() {
   const { id } = useParams();
   const [loading, setLoading] = useState(true);
   const [event, setEvent] = useState(null);
+  const [publicPage, setPublicPage] = useState(null);
 
   useEffect(() => {
     let mounted = true;
@@ -19,6 +20,10 @@ export default function EventDetail() {
       try {
         const data = await getEventDetail(id);
         if (mounted) setEvent(data);
+        if (data?.publicPageSlug) {
+          const page = await getPublicEventPage(data.publicPageSlug);
+          if (mounted) setPublicPage(page);
+        }
       } catch (err) {
         console.error(err);
       } finally {
@@ -63,7 +68,7 @@ export default function EventDetail() {
     <div className="min-h-screen bg-background pb-[90px]">
       <div 
         className="relative h-[300px] bg-cover bg-center" 
-        style={{ backgroundImage: `linear-gradient(to bottom, rgba(0,0,0,0.3), var(--color-surface-base)), url(${event.settings?.coverImage || 'https://images.unsplash.com/photo-1540039155732-68ee23e15b51?auto=format&fit=crop&q=80&w=800'})` }}
+        style={event.coverImage ? { backgroundImage: `linear-gradient(to bottom, rgba(0,0,0,0.3), var(--color-surface-base)), url(${event.coverImage})` } : undefined}
       >
         <button 
           onClick={() => navigate(-1)} 
@@ -88,9 +93,19 @@ export default function EventDetail() {
               </div>
               <div className="flex items-center gap-3 text-text-secondary">
                 <MapPin size={20} className="text-brand-primary" />
-                <span className="text-sm font-medium">{event.location}</span>
+                <span className="text-sm font-medium">{typeof event.location === 'string' ? event.location : event.location?.name || event.location?.address || 'Ubicación a confirmar'}</span>
               </div>
             </div>
+
+            {publicPage && (
+              <section className="mt-8 rounded-2xl border border-border-default p-5" aria-label="Información oficial del evento">
+                <h2 className="text-xl font-bold text-text-primary mb-4">Información oficial</h2>
+                {publicPage.schedule?.length > 0 && <ul className="mb-4 space-y-2">{publicPage.schedule.map((item, index) => <li key={`${item.label}-${index}`}><strong>{item.label}</strong>{item.time ? ` · ${item.time}` : ''}{item.description ? ` — ${item.description}` : ''}</li>)}</ul>}
+                {publicPage.points?.length > 0 && <div className="mb-4"><h3 className="font-semibold">Puntos del evento</h3><ul>{publicPage.points.map((point) => <li key={point.id}>{point.name}{point.publicDescription ? ` — ${point.publicDescription}` : ''}</li>)}</ul></div>}
+                {publicPage.contacts?.length > 0 && <div className="mb-4"><h3 className="font-semibold">Contactos oficiales</h3><ul>{publicPage.contacts.map((contact) => <li key={contact.id}>{contact.label}: {contact.phone}</li>)}</ul></div>}
+                {publicPage.announcements?.length > 0 && <div><h3 className="font-semibold">Avisos</h3><ul>{publicPage.announcements.map((notice) => <li key={notice.id}><strong>{notice.title}</strong> — {notice.message}</li>)}</ul></div>}
+              </section>
+            )}
 
             <div className="mt-8">
               <h3 className="text-xl font-bold text-text-primary mb-4">Tu Entrada</h3>

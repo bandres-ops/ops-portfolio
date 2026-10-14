@@ -29,6 +29,7 @@ const { attendeePublicMiddleware } = require('../middleware/tenantContext');
 router.use(requireAttendeeAuth);
 router.use(attendeePublicMiddleware);
 
+
 router.get('/me', getProfile);
 router.put('/me', validateRequest(attendeeUpdateProfileValidation), updateProfile);
 router.put('/password', validateRequest(attendeeUpdatePasswordValidation), updatePassword);

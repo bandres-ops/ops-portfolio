@@ -77,6 +77,7 @@ describe('ticket transfer acceptance transaction', () => {
     expect(result.currentHolderEmail).toBe('from@example.com');
     expect(client.queries.filter((sql) => sql.includes('FOR UPDATE'))).toHaveLength(3);
     expect(client.queries.some((sql) => sql.includes('UPDATE registrations'))).toBe(true);
+    expect(client.queries.find((sql) => sql.includes('UPDATE registrations_base'))).toMatch(/participant_profile_id\s*=\s*NULL/);
     expect(client.queries.some((sql) => sql.includes('UPDATE ticket_transfers'))).toBe(true);
     expect(client.queries).not.toContain('BEGIN');
     expect(client.queries).not.toContain('COMMIT');

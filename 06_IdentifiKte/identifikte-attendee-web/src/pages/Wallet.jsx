@@ -9,7 +9,8 @@ import { useRef, useState, useEffect } from 'react';
 import * as htmlToImage from 'html-to-image';
 import api from '../services/api';
 import { isConnectivityFailure } from '../services/networkFailure';
-import { replaceOfflineTickets, getOfflineTickets } from '../services/offlineWalletStore';
+import { cacheOfflineTicket, getOfflineTickets } from '../services/offlineWalletStore';
+import { getEventDetail, getMyEvents } from '../services/attendeeService';
 import { Skeleton } from '../components/ui/Skeleton';
 
 export default function Wallet() {
@@ -35,13 +36,23 @@ export default function Wallet() {
     const fetchTickets = async () => {
       setFetchError(false);
       try {
-        const { data } = await api.get('/api/attendee/profile/history');
-        const tickets = data?.data?.allPurchases || [];
-        if (active && user?.id && Array.isArray(data?.data?.allPurchases)) {
-          replaceOfflineTickets(tickets, { userId: user.id }).catch(() => {});
-        }
-        const formatted = tickets.map(t => {
-          const isPast = new Date(t.end_date) < new Date();
+        const events = await getMyEvents();
+        const formatted = events.map((entry) => {
+          const event = entry.event || {};
+          const isPast = event.end && new Date(event.end) < new Date();
+          const t = {
+            id: entry.registrationId,
+            event_id: event.id,
+            event_name: event.name,
+            start_date: event.start,
+            end_date: event.end,
+            location: event.location,
+            ticket_type: '',
+            payment_status: entry.paymentStatus,
+            checked_in: entry.registrationStatus === 'CHECKED_IN',
+            pending_transfer_id: null,
+            full_name: user?.fullName,
+          };
           let _status;
 
           // FIX: correct precedence — refunded is its own state, not 'cancelled'
@@ -61,17 +72,7 @@ export default function Wallet() {
             _status = 'unknown';
           }
 
-          return {
-            ...t,
-            _status,
-            qr_payload: t.qr_payload,
-            Event: {
-              name: t.event_name,
-              start_date: t.start_date,
-              end_date: t.end_date,
-              location: t.location
-            }
-          };
+          return { ...t, _status, qr_payload: null, Event: { name: t.event_name, start_date: t.start_date, end_date: t.end_date, location: t.location }, publicPageSlug: event.slug };
         });
         if (active) setAllTickets(formatted);
       } catch (err) {
@@ -94,6 +95,31 @@ export default function Wallet() {
     fetchTickets();
     return () => { active = false; };
   }, [retryCount, user?.id, navigate]);
+
+  const handleOpenQr = async (ticket) => {
+    try {
+      const detail = await getEventDetail(ticket.id);
+      const qrPayload = detail?.registration?.eventQr || null;
+      const enriched = { ...ticket, qr_payload: qrPayload };
+      setSelectedTicket(enriched);
+      setAllTickets((current) => current.map((item) => item.id === ticket.id ? enriched : item));
+      if (qrPayload && user?.id) {
+        cacheOfflineTicket({
+          id: ticket.id,
+          event_id: ticket.event_id,
+          event_name: ticket.event_name,
+          ticket_type: ticket.ticket_type,
+          start_date: ticket.start_date,
+          end_date: ticket.end_date,
+          payment_status: ticket.payment_status,
+          checked_in: ticket.checked_in,
+          qr_payload: qrPayload,
+        }, { userId: user.id }).catch(() => {});
+      }
+    } catch {
+      toast.error('No se pudo cargar el detalle de esta entrada.');
+    }
+  };
 
   const handleShare = async (ticket) => {
     const text = `Mi entrada para ${ticket.Event?.name || 'Evento'}. Código: ${ticket.id.slice(0, 13).toUpperCase()}`;
@@ -401,7 +427,7 @@ export default function Wallet() {
                     </div>
 
                     <div className="hidden">
-                      <QRCodeCanvas id={`qr-canvas-${ticket.id}`} value={ticket.qr_payload || ticket.id} size={512} level="H" />
+                      {ticket.qr_payload && <QRCodeCanvas id={`qr-canvas-${ticket.id}`} value={ticket.qr_payload} size={512} level="H" />}
                     </div>
                     
                     <div className="space-y-3 mb-6 bg-surface-overlay/50 p-4 rounded-2xl border border-border-default/20">
@@ -428,7 +454,7 @@ export default function Wallet() {
                     <div className="flex flex-col gap-3 mt-auto">
                       {isValid && (
                         <button 
-                          onClick={() => setSelectedTicket(ticket)}
+                          onClick={() => handleOpenQr(ticket)}
                           className="w-full flex items-center justify-center gap-2 bg-brand-primary text-[#0a0a0a] py-3.5 rounded-xl font-black text-sm hover:bg-brand-secondary transition-colors"
                         >
                           <QrCode size={18} /> Ver QR de Ingreso
@@ -447,7 +473,7 @@ export default function Wallet() {
                         </button>
                         
                         <button 
-                          onClick={() => handleDownload(ticket)}
+                          onClick={() => handleOpenQr(ticket)}
                           aria-label="Descargar entrada como imagen"
                           className="flex flex-col items-center justify-center gap-1.5 bg-surface-elevated hover:bg-border-default/40 py-3 rounded-xl transition-colors border border-border-default/30"
                         >
@@ -529,7 +555,7 @@ export default function Wallet() {
             
             <div className="flex justify-center mb-8 relative z-10">
               <div className="p-4 bg-white rounded-2xl shadow-sm border border-border-default/50" aria-label={`Código QR para entrada ${selectedTicket.id.slice(0, 13)}`}>
-                <QRCodeSVG value={selectedTicket.qr_payload || selectedTicket.id} size={220} level="H" includeMargin={false} />
+                {selectedTicket.qr_payload ? <QRCodeSVG value={selectedTicket.qr_payload} size={220} level="H" includeMargin /> : <p role="status" className="max-w-[220px] text-center text-sm text-text-secondary">QR no disponible para esta entrada.</p>}
               </div>
             </div>
 
@@ -550,7 +576,7 @@ export default function Wallet() {
               </div>
               <button
                 onClick={() => handleDownload(selectedTicket)}
-                disabled={isDownloading}
+                disabled={isDownloading || !selectedTicket.qr_payload}
                 className="w-full mt-4 py-3 bg-sidebar hover:bg-black text-white rounded-xl font-bold text-sm transition-colors flex justify-center items-center gap-2 focus-visible:ring-2 focus-visible:ring-brand-primary outline-none"
                 aria-label="Descargar imagen de la entrada"
               >

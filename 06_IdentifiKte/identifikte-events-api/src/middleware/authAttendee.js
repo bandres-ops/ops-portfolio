@@ -63,6 +63,7 @@ const verifyAttendeeAccessToken = async (token) => {
 
   return {
     ...decoded,
+    email: attendee.email,
     tokenVersion: attendee.token_version,
   };
 };

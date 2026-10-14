@@ -1,0 +1,4 @@
+{
+  "reversible": false,
+  "reason": "Adds attendee-scoped identity-link challenges, audit records, and RLS policies for canonical attendee ownership."
+}

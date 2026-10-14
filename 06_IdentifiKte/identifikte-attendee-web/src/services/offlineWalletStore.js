@@ -1,8 +1,8 @@
-export const OFFLINE_WALLET_SCHEMA_VERSION = 1;
+export const OFFLINE_WALLET_SCHEMA_VERSION = 2;
 export const OFFLINE_WALLET_MAX_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 const DATABASE_NAME = 'identifikte-attendee-offline-wallet';
-const DATABASE_VERSION = 1;
+const DATABASE_VERSION = 2;
 const STORE_NAME = 'tickets';
 const QR_SIGNATURE = /^[A-Za-z0-9_-]{22}$/;
 
@@ -45,6 +45,7 @@ const projectOfflineTicket = (ticket, cachedAt, userId) => {
     schemaVersion: OFFLINE_WALLET_SCHEMA_VERSION,
     ownerId: String(userId),
     offlineTicketId: String(ticket.id),
+    storageKey: `${String(userId)}:${String(ticket.id)}`,
     eventId: String(ticket.event_id),
     eventName: String(ticket.event_name),
     ticketType: String(ticket.ticket_type || ''),
@@ -66,6 +67,7 @@ const validStoredTicket = (ticket, now) => {
     && ticket.ownerId.length > 0
     && typeof ticket.offlineTicketId === 'string'
     && ticket.offlineTicketId.length > 0
+    && ticket.storageKey === `${ticket.ownerId}:${ticket.offlineTicketId}`
     && typeof ticket.eventId === 'string'
     && ticket.eventId.length > 0
     && typeof ticket.eventName === 'string'
@@ -99,7 +101,7 @@ const openDatabase = () => new Promise((resolve, reject) => {
   request.onupgradeneeded = () => {
     const db = request.result;
     if (db.objectStoreNames.contains(STORE_NAME)) db.deleteObjectStore(STORE_NAME);
-    db.createObjectStore(STORE_NAME, { keyPath: 'offlineTicketId' });
+    db.createObjectStore(STORE_NAME, { keyPath: 'storageKey' });
   };
   request.onsuccess = () => {
     request.result.onversionchange = () => request.result.close();
@@ -141,7 +143,26 @@ export const replaceOfflineTickets = async (tickets, { now = new Date(), userId 
   }
 };
 
+export const cacheOfflineTicket = async (ticket, { now = new Date(), userId } = {}) => {
+  if (!userId) return false;
+  const cachedAt = now instanceof Date ? now : new Date(now);
+  const projected = projectOfflineTicket(ticket, cachedAt, userId);
+  if (!projected) return false;
+  const db = await openDatabase();
+  try {
+    const transaction = db.transaction(STORE_NAME, 'readwrite');
+    const done = transactionCompletion(transaction);
+    const store = transaction.objectStore(STORE_NAME);
+    const records = await requestResult(store.getAll());
+    if (records.some((record) => record?.ownerId !== String(userId))) store.clear();
+    store.put(projected);
+    await done;
+    return true;
+  } finally { db.close(); }
+};
+
 export const getOfflineTickets = async ({ now = Date.now(), ownerId } = {}) => {
+  if (!ownerId) return [];
   const db = await openDatabase();
   try {
     const transaction = db.transaction(STORE_NAME, 'readwrite');
@@ -149,7 +170,7 @@ export const getOfflineTickets = async ({ now = Date.now(), ownerId } = {}) => {
     const store = transaction.objectStore(STORE_NAME);
     const records = await requestResult(store.getAll());
 
-    if (ownerId && records.some((ticket) => ticket?.ownerId !== String(ownerId))) {
+    if (records.some((ticket) => ticket?.ownerId !== String(ownerId))) {
       store.clear();
       await done;
       return [];
@@ -164,7 +185,7 @@ export const getOfflineTickets = async ({ now = Date.now(), ownerId } = {}) => {
     const available = [];
     records.forEach((ticket) => {
       if (validStoredTicket(ticket, now)) available.push(ticket);
-      else if (typeof ticket?.offlineTicketId === 'string') store.delete(ticket.offlineTicketId);
+      else if (typeof ticket?.storageKey === 'string') store.delete(ticket.storageKey);
       else store.clear();
     });
 
@@ -176,8 +197,7 @@ export const getOfflineTickets = async ({ now = Date.now(), ownerId } = {}) => {
 };
 
 export const clearOfflineWalletForOtherUser = async (userId) => {
-  const tickets = await getOfflineTickets();
-  if (tickets.some((ticket) => ticket.ownerId !== String(userId))) await clearOfflineWallet();
+  await getOfflineTickets({ ownerId: userId });
 };
 
 export const clearOfflineWallet = async () => {

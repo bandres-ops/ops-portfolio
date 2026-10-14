@@ -31,6 +31,11 @@ const applyContext = async (client, context = {}) => {
   await client.query(`SELECT set_config('app.current_org_id', $1, true)`, [isGlobal ? '' : organizationId]);
   await client.query(`SELECT set_config('app.is_superadmin', $1, true)`, [isGlobal ? '1' : '0']);
   await client.query(`SELECT set_config('app.public_domain', $1, true)`, [context.publicDomain || '']);
+  await client.query(`SELECT set_config('app.current_attendee_id', $1, true)`, [context.attendeeId || '']);
+  const attendeeIdentityIds = Array.isArray(context.attendeeIdentityIds)
+    ? context.attendeeIdentityIds.map(String).filter((id) => /^[0-9a-f-]{36}$/i.test(id))
+    : [];
+  await client.query(`SELECT set_config('app.attendee_identity_ids', $1, true)`, [attendeeIdentityIds.length ? `{${attendeeIdentityIds.join(',')}}` : '']);
 };
 
 const wrapClient = (client) => {
@@ -109,6 +114,16 @@ const withTenantQuery = (organizationId, text, params) => (
   withTenantTransaction(organizationId, (client) => client.query(text, params))
 );
 
+const withAttendeeTenantTransaction = (organizationId, attendeeId, callback, identityIds = []) => {
+  const { withAttendeeTenantContext } = require('../middleware/tenantContext');
+  return withAttendeeTenantContext(organizationId, attendeeId, () => withTransaction(callback), identityIds);
+};
+
+const withAttendeePublicTransaction = (attendeeId, identityIds, callback) => {
+  const { withAttendeePublicContext } = require('../middleware/tenantContext');
+  return withAttendeePublicContext(attendeeId, identityIds, () => withTransaction(callback));
+};
+
 const withGlobalTransaction = async ({ actor, reason } = {}, callback) => {
   return runWithGlobalContext({ actor, reason }, () => withTransaction(callback));
 };
@@ -135,6 +150,8 @@ module.exports = {
   withTransaction,
   withTenantTransaction,
   withTenantQuery,
+  withAttendeeTenantTransaction,
+  withAttendeePublicTransaction,
   withGlobalTransaction,
   withGlobalQuery,
   withPublicTransaction,

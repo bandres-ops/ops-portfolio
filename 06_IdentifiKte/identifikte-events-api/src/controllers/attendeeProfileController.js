@@ -3,6 +3,7 @@ const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
 const { requireAttendeeContext } = require('../auth/identityContext');
 const { queuePasswordChangedEmail } = require('../services/passwordChangedEmail');
+const { listOwnedProfiles } = require('../services/attendeePortalService');
 
 const getProfile = async (req, res, next) => {
   try {
@@ -127,26 +128,17 @@ const updatePreferences = async (req, res, next) => {
 const getHistory = async (req, res, next) => {
   try {
     const attendeeId = requireAttendeeContext(req).id;
-    
-    // First get the attendee email
-    const attendeeResult = await db.query(`SELECT email FROM attendees WHERE id = $1 LIMIT 1`, [attendeeId]);
-    const email = attendeeResult.rows[0]?.email;
-
-    if (!email) {
-       throw new AppError('Asistente no encontrado', 404, 'NOT_FOUND');
-    }
-
-    // Since registrations are tied to email historically (not attendee_id directly due to public purchases),
-    // we query registrations by email
-    const result = await db.query(
-      `SELECT r.id, r.event_id, r.ticket_type, r.ticket_price, r.payment_status, r.created_at, r.checked_in, r.holder_profile_status, r.qr_code as qr_payload,
-              e.name as event_name, e.start_date, e.end_date, e.location
-       FROM registrations r
-       JOIN events e ON r.event_id = e.id
-       WHERE r.email = $1
+    // Kept as a compatibility route, but ownership is canonical: historical NULL
+    // profile IDs and email-only matches are intentionally excluded.
+    const profiles = await listOwnedProfiles(attendeeId);
+    const result = await db.withAttendeePublicTransaction(attendeeId, profiles.map((profile) => profile.participant_identity_id), (client) => client.query(
+      `SELECT r.id,r.event_id,r.ticket_type,r.ticket_price,r.payment_status,r.created_at,r.checked_in,
+              r.holder_profile_status,r.qr_code AS qr_payload,e.name AS event_name,e.start_date,e.end_date,e.location
+       FROM registrations_base r JOIN events_base e ON e.id=r.event_id AND e.organization_id=r.organization_id
+       WHERE r.participant_profile_id=ANY($1::uuid[]) AND r.deleted_at IS NULL
        ORDER BY e.start_date DESC`,
-      [email]
-    );
+      [profiles.map((profile) => profile.id)]
+    ));
 
     const now = new Date();
     
@@ -189,17 +181,26 @@ const deleteAccount = async (req, res, next) => {
     // We update email to a deleted UUID format, and clear the full_name and password
     const deletedEmail = `deleted_${attendeeId}@identifikte.local`;
     
-    await db.query(
-      `UPDATE attendees 
-       SET email = $1, 
-           full_name = 'Usuario Eliminado', 
-           password_hash = 'deleted', 
-           settings = '{}',
-           token_version = token_version + 1,
-           updated_at = NOW() 
-       WHERE id = $2`,
-      [deletedEmail, attendeeId]
-    );
+    await db.withPublicTransaction(async (client) => {
+      const identities = await client.query(
+        `UPDATE participant_identities SET attendee_id=NULL,updated_at=NOW()
+         WHERE attendee_id=$1 RETURNING id`, [attendeeId]
+      );
+      for (const identity of identities.rows) {
+        await client.query(
+          `INSERT INTO attendee_identity_link_audit(attendee_id,participant_identity_id,action_code,reason_code)
+           VALUES($1,$2,'UNLINKED','ACCOUNT_ANONYMIZED')`, [attendeeId, identity.id]
+        );
+      }
+      await client.query(
+        `UPDATE attendees SET email=$1,full_name='Usuario Eliminado',password_hash='deleted',settings='{}',
+         token_version=token_version+1,updated_at=NOW() WHERE id=$2`, [deletedEmail, attendeeId]
+      );
+      await client.query(
+        `UPDATE attendee_identity_link_challenges SET consumed_at=NOW()
+         WHERE attendee_id=$1 AND consumed_at IS NULL`, [attendeeId]
+      );
+    });
     
     res.json({ success: true, message: 'Cuenta eliminada exitosamente' });
   } catch (err) {
@@ -214,13 +215,21 @@ const exportData = async (req, res, next) => {
     const attendeeResult = await db.query(`SELECT * FROM attendees WHERE id = $1 LIMIT 1`, [attendeeId]);
     const attendee = attendeeResult.rows[0];
 
-    const regResult = await db.query(
-      `SELECT r.*, e.name as event_name 
-       FROM registrations r 
-       JOIN events e ON r.event_id = e.id 
-       WHERE r.email = $1`, 
-      [attendee.email]
-    );
+    const profiles = await listOwnedProfiles(attendeeId);
+    const profileIds = profiles.map((profile) => profile.id);
+    const [profileResult, regResult] = await Promise.all([
+      db.withAttendeePublicTransaction(attendeeId, profiles.map((profile) => profile.participant_identity_id), (client) => client.query(
+        `SELECT id,organization_id,full_name,email,phone,created_at,updated_at
+         FROM organization_participant_profiles WHERE id=ANY($1::uuid[])`, [profileIds]
+      )),
+      db.withAttendeePublicTransaction(attendeeId, profiles.map((profile) => profile.participant_identity_id), (client) => client.query(
+        `SELECT r.id,r.event_id,r.participant_profile_id,r.full_name,r.email,r.phone,r.ticket_type,
+                r.ticket_price,r.payment_status,r.payment_id,r.qr_code,r.checked_in,r.checked_in_at,
+                r.additional_data,r.created_at,r.updated_at,e.name AS event_name
+         FROM registrations_base r JOIN events_base e ON e.id=r.event_id AND e.organization_id=r.organization_id
+         WHERE r.participant_profile_id=ANY($1::uuid[]) AND r.deleted_at IS NULL`, [profileIds]
+      )),
+    ]);
 
     const exportData = {
       profile: {
@@ -230,7 +239,8 @@ const exportData = async (req, res, next) => {
         settings: attendee.settings,
         createdAt: attendee.created_at,
       },
-      registrations: regResult.rows,
+        organizationProfiles: profileResult.rows,
+        registrations: regResult.rows,
     };
 
     res.json({

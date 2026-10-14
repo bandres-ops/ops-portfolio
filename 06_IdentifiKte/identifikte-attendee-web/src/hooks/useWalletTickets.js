@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
-import api from '../services/api';
+import { getMyEvents } from '../services/attendeeService';
 
 export function useWalletTickets(retryCount) {
   const [loading, setLoading] = useState(true);
@@ -9,9 +9,11 @@ export function useWalletTickets(retryCount) {
   const fetchTickets = useCallback(async () => {
     setFetchError(false);
     try {
-      const { data } = await api.get('/api/attendee/profile/history');
-      const tickets = data?.data?.allPurchases || [];
-      const formatted = tickets.map(t => {
+      const events = await getMyEvents();
+      const formatted = events.map((entry) => {
+        const event = entry.event || {};
+        const t = { id: entry.registrationId, event_id: event.id, event_name: event.name, start_date: event.start, end_date: event.end,
+          location: event.location, payment_status: entry.paymentStatus, checked_in: entry.registrationStatus === 'CHECKED_IN', registeredAt: entry.registeredAt };
         const isPast = new Date(t.end_date) < new Date();
         let _status;
 

@@ -12,6 +12,7 @@ const { rotateRegistrationQrCode } = require('../services/registrationQrCode');
 const { buildTransferDataTransition } = require('../services/registrationTransferDataPolicy');
 const { maskEmail, recordTicketTransferEvent } = require('../services/ticketTransferOperationalEventService');
 const { hasFeature, createFeatureUnavailableError } = require('../services/billing/featureEntitlementService');
+const { listOwnedProfiles } = require('../services/attendeePortalService');
 
 // Token expires in 48h
 const TRANSFER_TOKEN_EXPIRY = '48h';
@@ -46,21 +47,35 @@ const initiateTransfer = async (req, res, next) => {
     const { email: fromEmail, full_name: fromName } = attendeeResult.rows[0];
 
     // Validate that the ticket belongs to this attendee and is transferable
-    const ticketResult = await db.query(
-      `SELECT r.id, r.email, r.original_purchaser_email, r.payment_status, r.checked_in,
-              r.event_id, e.organization_id, e.name as event_name, e.start_date
-       FROM registrations r
-       JOIN events e ON r.event_id = e.id
-      WHERE r.id = $1 AND LOWER(r.email) = LOWER($2)
-       LIMIT 1`,
-      [ticket_id, fromEmail]
-    );
+    const ownedProfiles = await listOwnedProfiles(attendeeId);
+    const profileIds = ownedProfiles.map((profile) => profile.id);
+    if (!profileIds.length) throw new AppError('Entrada no encontrada o no te pertenece', 404, 'TICKET_NOT_FOUND');
+    const identityIds = ownedProfiles.map((profile) => profile.participant_identity_id);
+    const ownedRegistration = await db.withAttendeePublicTransaction(attendeeId, identityIds, (client) => client.query(
+      `SELECT r.organization_id
+       FROM registrations_base r
+       WHERE r.id=$1 AND r.participant_profile_id=ANY($2::uuid[]) AND r.deleted_at IS NULL LIMIT 1`,
+      [ticket_id, profileIds]
+    ));
+    const organizationId = ownedRegistration.rows[0]?.organization_id;
+    if (!organizationId) throw new AppError('Entrada no encontrada o no te pertenece', 404, 'TICKET_NOT_FOUND');
 
-    if (!ticketResult.rows[0]) {
+    const ticket = await db.withAttendeeTenantTransaction(organizationId, attendeeId, async (client) => {
+      const result = await client.query(
+        `SELECT r.id,r.email,r.original_purchaser_email,r.payment_status,r.checked_in,r.event_id,
+                e.organization_id,e.name AS event_name,e.start_date
+         FROM registrations_base r JOIN events_base e ON e.id=r.event_id AND e.organization_id=r.organization_id
+         JOIN organization_participant_profiles p ON p.id=r.participant_profile_id AND p.organization_id=r.organization_id
+         JOIN participant_identities i ON i.id=p.participant_identity_id
+         WHERE r.id=$1 AND i.attendee_id=$2 AND r.deleted_at IS NULL LIMIT 1`,
+        [ticket_id, attendeeId]
+      );
+      return result.rows[0] || null;
+    }, identityIds);
+
+    if (!ticket) {
       throw new AppError('Entrada no encontrada o no te pertenece', 404, 'TICKET_NOT_FOUND');
     }
-
-    const ticket = ticketResult.rows[0];
     if (!await hasFeature(ticket.organization_id, ticket.event_id, 'TICKET_TRANSFERS')) {
       throw createFeatureUnavailableError('TICKET_TRANSFERS');
     }
@@ -82,11 +97,14 @@ const initiateTransfer = async (req, res, next) => {
       throw new AppError('No puedes transferirte una entrada a ti mismo', 400, 'SAME_EMAIL');
     }
 
-    const transfer = await db.withTransaction(async (client) => {
+    const transfer = await db.withAttendeeTenantTransaction(ticket.organization_id, attendeeId, async (client) => {
       const lockedTicket = await client.query(
-        `SELECT id, email, payment_status, checked_in, event_id, organization_id
-         FROM registrations_base WHERE id = $1 FOR UPDATE`,
-        [ticket_id]
+        `SELECT r.id,r.email,r.payment_status,r.checked_in,r.event_id,r.organization_id
+         FROM registrations_base r
+         JOIN organization_participant_profiles p ON p.id=r.participant_profile_id AND p.organization_id=r.organization_id
+         JOIN participant_identities i ON i.id=p.participant_identity_id
+         WHERE r.id=$1 AND i.attendee_id=$2 AND r.deleted_at IS NULL FOR UPDATE OF r`,
+        [ticket_id, attendeeId]
       );
       const currentTicket = lockedTicket.rows[0];
       if (!currentTicket || normalizeEmail(currentTicket.email) !== normalizeEmail(fromEmail)
@@ -129,7 +147,7 @@ const initiateTransfer = async (req, res, next) => {
         actorId: attendeeId,
       });
       return inserted.rows[0];
-    });
+    }, identityIds);
     const token = transfer.token;
 
     // Format date for email
@@ -267,6 +285,7 @@ const acceptTransferInTransaction = async (client, { token, ticketId, fromEmail,
   const updateResult = await client.query(
     `UPDATE registrations_base
      SET email = $1,
+         participant_profile_id = NULL,
          additional_data = $2::jsonb,
          transfer_data_history = COALESCE(transfer_data_history, '[]'::jsonb) || $3::jsonb,
          holder_profile_status = CASE WHEN $4 THEN 'needs_completion' ELSE 'complete' END,
@@ -373,22 +392,30 @@ const cancelTransfer = async (req, res, next) => {
       throw new AppError('ticket_id es obligatorio', 400, 'BAD_REQUEST');
     }
 
-    const attendeeResult = await db.query(
-      `SELECT email FROM attendees WHERE id = $1 LIMIT 1`,
-      [attendeeId]
-    );
-    const fromEmail = attendeeResult.rows[0]?.email;
-    if (!fromEmail) {
-      throw new AppError('Asistente no encontrado', 404, 'NOT_FOUND');
-    }
+    const ownedProfiles = await listOwnedProfiles(attendeeId);
+    const profileIds = ownedProfiles.map((profile) => profile.id);
+    if (!profileIds.length) throw new AppError('No se encontró una transferencia pendiente para cancelar', 404, 'NOT_FOUND');
+    const identityIds = ownedProfiles.map((profile) => profile.participant_identity_id);
+    const ownedRegistration = await db.withAttendeePublicTransaction(attendeeId, identityIds, (client) => client.query(
+      `SELECT r.organization_id
+       FROM registrations_base r
+       WHERE r.id=$1 AND r.participant_profile_id=ANY($2::uuid[]) AND r.deleted_at IS NULL LIMIT 1`, [ticket_id, profileIds]
+    ));
+    const organizationId = ownedRegistration.rows[0]?.organization_id;
+    if (!organizationId) throw new AppError('No se encontró una transferencia pendiente para cancelar', 404, 'NOT_FOUND');
 
-    const result = await db.withTransaction(async (client) => {
+    const result = await db.withAttendeeTenantTransaction(organizationId, attendeeId, async (client) => {
+      const registration = await client.query(
+        `SELECT email FROM registrations_base WHERE id=$1 AND organization_id=$2 AND deleted_at IS NULL FOR UPDATE`,
+        [ticket_id, organizationId]
+      );
+      if (!registration.rows[0]) return { rows: [] };
       const pending = await client.query(
         `SELECT id, event_id, organization_id, from_email, to_email, expires_at, (expires_at <= NOW()) AS is_expired
          FROM ticket_transfers
          WHERE ticket_id = $1 AND from_email = $2 AND status = 'pending'
          FOR UPDATE`,
-        [ticket_id, fromEmail]
+        [ticket_id, registration.rows[0].email]
       );
       const transfer = pending.rows[0];
       if (!transfer || transfer.is_expired === true || (transfer.is_expired === undefined && new Date(transfer.expires_at).getTime() <= Date.now())) {
@@ -409,7 +436,7 @@ const cancelTransfer = async (req, res, next) => {
         });
       }
       return cancelled;
-    });
+    }, identityIds);
 
     if (result.rows.length === 0) {
       throw new AppError('No se encontró una transferencia pendiente para cancelar', 404, 'NOT_FOUND');

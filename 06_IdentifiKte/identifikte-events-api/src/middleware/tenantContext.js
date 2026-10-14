@@ -59,8 +59,20 @@ const runWithTenantContext = (context, fn) => {
 // Attendee identity is global by design. This context is limited to
 // attendee-owned queries and must not be used by tenant/admin endpoints.
 const attendeePublicMiddleware = (req, res, next) => {
-  tenantStore.run({ scope: 'public', actor: { type: 'attendee', id: req.attendee?.id || null }, reason: 'attendee-owned-resource' }, () => next());
+  tenantStore.run({ scope: 'public', attendeeId: req.attendee?.id || null,
+    actor: { type: 'attendee', id: req.attendee?.id || null }, reason: 'attendee-owned-resource' }, () => next());
 };
+
+const withAttendeeTenantContext = (organizationId, attendeeId, fn, identityIds = []) => tenantStore.run({
+  scope: 'tenant', organizationId: String(organizationId), attendeeId: String(attendeeId),
+  attendeeIdentityIds: identityIds,
+  actor: { type: 'attendee', id: String(attendeeId) }, reason: 'attendee-owned-resource',
+}, fn);
+
+const withAttendeePublicContext = (attendeeId, identityIds, fn) => tenantStore.run({
+  scope: 'public', attendeeId: String(attendeeId), attendeeIdentityIds: identityIds,
+  actor: { type: 'attendee', id: String(attendeeId) }, reason: 'attendee-owned-resource',
+}, fn);
 
 const runWithGlobalContext = ({ actor, reason } = {}, fn) => {
   if (!isAuthorizedGlobalActor(actor)) {
@@ -82,6 +94,8 @@ module.exports = {
   tenantStore,
   tenantMiddleware,
   attendeePublicMiddleware,
+  withAttendeeTenantContext,
+  withAttendeePublicContext,
   runWithTenantContext,
   runWithGlobalContext,
   isAuthorizedGlobalActor,

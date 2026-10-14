@@ -150,6 +150,21 @@ const attendeeAuthIdentityRateLimiter = createIdentityLimiter({
   identityExtractor: (req) => req.body?.email
 });
 
+const attendeeIdentityLinkIpLimiter = createLimiter({
+  windowMs: 60 * 60 * 1000,
+  limit: 20,
+  message: 'No se pudo procesar la solicitud. Intenta más tarde.',
+  prefix: 'rl:att_identity_link:ip:',
+});
+
+const attendeeIdentityLinkAccountLimiter = createIdentityLimiter({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  message: 'No se pudo procesar la solicitud. Intenta más tarde.',
+  prefix: 'rl:att_identity_link:account:',
+  identityExtractor: (req) => req.attendee?.id,
+});
+
 // Protects MercadoPago webhook from DoS attacks
 const webhookRateLimiter = createLimiter({
   windowMs: 60 * 1000,
@@ -260,6 +275,8 @@ module.exports = {
   adminApiRateLimiter,
   attendeeAuthRateLimiter,
   attendeeAuthIdentityRateLimiter,
+  attendeeIdentityLinkIpLimiter,
+  attendeeIdentityLinkAccountLimiter,
   publicApiInvalidAuthRateLimiter,
   publicApiKeyRateLimiter,
   publicApiOrganizationRateLimiter,

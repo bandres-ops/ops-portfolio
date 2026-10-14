@@ -30,6 +30,8 @@ describe('tenant context isolation', () => {
       expect.objectContaining({ params: ['org-a'] }),
       expect.objectContaining({ params: ['0'] }),
       expect.objectContaining({ params: [''] }),
+      expect.objectContaining({ params: [''] }),
+      expect.objectContaining({ params: [''] }),
     ]);
   });
 

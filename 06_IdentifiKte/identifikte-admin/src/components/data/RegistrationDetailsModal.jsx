@@ -77,6 +77,12 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
   const [credentialsError, setCredentialsError] = useState('');
   const [oneTimeQrPayload, setOneTimeQrPayload] = useState('');
   const [credentialSaving, setCredentialSaving] = useState(false);
+  const [profileSearch, setProfileSearch] = useState('');
+  const [profileCandidates, setProfileCandidates] = useState([]);
+  const [selectedProfile, setSelectedProfile] = useState(null);
+  const [profileSearchLoading, setProfileSearchLoading] = useState(false);
+  const [profileLinkSaving, setProfileLinkSaving] = useState(false);
+  const [profileLinkError, setProfileLinkError] = useState('');
   const { user } = useAuth();
 
   const isHighLevelAdmin = canUseEventSection(user, 'staff.read');
@@ -87,6 +93,12 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
     if (!localPart || !domain) return email;
     if (localPart.length <= 1) return `*@${domain}`;
     return `${localPart[0]}${'*'.repeat(localPart.length - 1)}@${domain}`;
+  };
+
+  const maskPhone = (phone) => {
+    if (!phone) return '';
+    const digits = String(phone).replace(/\D/g, '');
+    return digits.length < 4 ? '•••' : `•••${digits.slice(-3)}`;
   };
 
   const maskDNI = (dni) => {
@@ -118,6 +130,10 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
       setCredentialsError('');
       setOneTimeQrPayload('');
       setRegistrationDetails(null);
+      setProfileSearch('');
+      setProfileCandidates([]);
+      setSelectedProfile(null);
+      setProfileLinkError('');
     }
     return () => {
       document.body.style.overflow = '';
@@ -153,6 +169,57 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
   }, [event?.id, isOpen, registration?.id]);
 
   useEffect(() => {
+    const query = profileSearch.trim();
+    const canLink = isOpen && registrationDetails && !registrationDetails.participant_profile_id
+      && ['admin', 'owner'].includes(user?.role);
+    if (!canLink || query.length < 2) {
+      setProfileCandidates([]);
+      setProfileSearchLoading(false);
+      return undefined;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setProfileSearchLoading(true);
+      try {
+        const response = await api.get('/api/organization/participants', { params: { search: query, page: 1, limit: 10 } });
+        if (!cancelled) setProfileCandidates(response.data?.data?.participants || []);
+      } catch (error) {
+        if (!cancelled) {
+          setProfileCandidates([]);
+          setProfileLinkError(error?.response?.data?.error?.message || 'No pudimos buscar perfiles de esta organización.');
+        }
+      } finally {
+        if (!cancelled) setProfileSearchLoading(false);
+      }
+    }, 250);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [isOpen, profileSearch, registrationDetails, user?.role]);
+
+  const handleLinkRegistrationProfile = async () => {
+    if (!selectedProfile || profileLinkSaving) return;
+    setProfileLinkSaving(true);
+    setProfileLinkError('');
+    try {
+      const response = await api.patch(`/api/events/${event.id}/registrations/${registration.id}/profile-link`, {
+        participantProfileId: selectedProfile.id,
+      });
+      const linked = response.data?.data;
+      setRegistrationDetails((current) => ({
+        ...current,
+        participant_profile_id: linked.participantProfileId,
+        participant_profile_name: linked.participantName,
+      }));
+      setSelectedProfile(null);
+      setProfileCandidates([]);
+      setProfileSearch('');
+    } catch (error) {
+      setProfileLinkError(error?.response?.data?.error?.message || 'No se pudo vincular el perfil. Actualiza y vuelve a revisar la inscripción.');
+    } finally {
+      setProfileLinkSaving(false);
+    }
+  };
+
+  useEffect(() => {
     const profileId = registrationDetails?.participant_profile_id;
     if (!isOpen || !profileId || !['admin', 'owner'].includes(user?.role)) {
       setCredentials([]);
@@ -178,6 +245,10 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
 
     let cancelled = false;
     setRegistrationDetails(null);
+    setSelectedProfile(null);
+    setProfileSearch('');
+    setProfileCandidates([]);
+    setProfileLinkError('');
     api.get(`/api/events/${event.id}/registrations/${registration.id}/details`)
       .then((response) => {
         if (!cancelled) setRegistrationDetails(response.data?.data || null);
@@ -520,6 +591,51 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
           
           {activeTab === 'perfil' && (
             <div className="space-y-8">
+              {registrationDetails && !registrationDetails.participant_profile_id && ['admin', 'owner'].includes(user?.role) && (
+                <section className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/[.05] p-4">
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary">Vincular perfil del participante</h3>
+                    <p className="mt-1 text-xs text-text-secondary">Esta inscripción todavía no está asociada a un perfil. Busca y elige manualmente un perfil de esta organización; la coincidencia de correo no realiza la vinculación.</p>
+                  </div>
+                  <label className="block text-xs font-semibold text-text-secondary" htmlFor="registration-profile-search">Buscar perfiles</label>
+                  <input
+                    id="registration-profile-search"
+                    type="search"
+                    value={profileSearch}
+                    onChange={(event) => { setProfileSearch(event.target.value); setSelectedProfile(null); setProfileLinkError(''); }}
+                    placeholder="Nombre, email o teléfono"
+                    className="w-full rounded-lg border border-border-default bg-background px-3 py-2 text-sm text-text-primary outline-none focus:border-brand-primary"
+                  />
+                  {profileSearch.trim().length > 0 && profileSearch.trim().length < 2 && <p className="text-xs text-text-muted">Escribe al menos 2 caracteres.</p>}
+                  {profileSearchLoading && <p role="status" className="text-xs text-text-secondary">Buscando perfiles…</p>}
+                  <div className="max-h-48 space-y-2 overflow-y-auto">
+                    {profileCandidates.map((candidate) => (
+                      <button
+                        key={candidate.id}
+                        type="button"
+                        aria-pressed={selectedProfile?.id === candidate.id}
+                        onClick={() => { setSelectedProfile(candidate); setProfileLinkError(''); }}
+                        className={`block w-full rounded-lg border p-3 text-left ${selectedProfile?.id === candidate.id ? 'border-brand-primary bg-brand-primary/10' : 'border-border-default bg-background'}`}
+                      >
+                        <span className="block text-sm font-semibold text-text-primary">{candidate.full_name}</span>
+                        <span className="mt-1 block text-xs text-text-secondary">{[maskEmail(candidate.email), maskPhone(candidate.phone)].filter(Boolean).join(' · ') || 'Sin datos de contacto'}</span>
+                      </button>
+                    ))}
+                    {!profileSearchLoading && profileSearch.trim().length >= 2 && profileCandidates.length === 0 && <p className="text-xs text-text-secondary">No se encontraron perfiles en esta organización. Primero debe resolverse o crearse por el flujo administrativo correspondiente.</p>}
+                  </div>
+                  {selectedProfile && (
+                    <div className="space-y-3 rounded-lg border border-border-default bg-background p-3">
+                      <p className="text-sm text-text-primary"><strong>Inscripción:</strong> {event?.name} · {registrationDetails.full_name || registration.id}</p>
+                      <p className="text-sm text-text-primary"><strong>Perfil elegido:</strong> {selectedProfile.full_name}</p>
+                      <p className="text-xs text-amber-200">Esta acción hará que la inscripción quede asociada a este participante.</p>
+                      <button type="button" onClick={handleLinkRegistrationProfile} disabled={profileLinkSaving} className="rounded-lg bg-brand-primary px-4 py-2 text-sm font-bold text-black disabled:opacity-50">
+                        {profileLinkSaving ? 'Vinculando…' : 'Confirmar vínculo'}
+                      </button>
+                    </div>
+                  )}
+                  {profileLinkError && <p role="alert" className="text-xs text-danger">{profileLinkError}</p>}
+                </section>
+              )}
               {registrationDetails?.participant_profile_id && ['admin', 'owner'].includes(user?.role) && (
                 <section className="space-y-3 rounded-xl border border-brand-primary/25 bg-brand-primary/[.04] p-4">
                   <div>

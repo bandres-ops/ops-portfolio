@@ -1,0 +1,4 @@
+{
+  "reversible": false,
+  "reason": "Adds columns to the existing registrations view; PostgreSQL cannot remove appended view columns with CREATE OR REPLACE, and dropping/recreating the shared view is not a safe rollback."
+}

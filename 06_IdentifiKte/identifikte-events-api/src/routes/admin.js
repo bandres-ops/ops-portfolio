@@ -56,6 +56,7 @@ const { postLocation, getLocations } = require('../controllers/locationControlle
 const { postPresenceHeartbeat } = require('../controllers/presenceController');
 const { getEventEntitlements } = require('../controllers/eventEntitlementController');
 const { validateRequest } = require('../middleware/validateRequest');
+const { linkRegistrationProfile } = require('../controllers/registrationProfileLinkController');
 const attendanceControls = require('../controllers/attendanceControlController');
 const publicEventPage = require('../controllers/publicEventPageController');
 const {
@@ -89,6 +90,7 @@ const {
   attendanceRosterEntryValidation,
   attendancePresenceValidation,
   attendanceScanValidation,
+  linkRegistrationProfileValidation,
 } = require('../validation/requestSchemas');
 const { emergencyControlValidation, emergencyRevokeValidation } = require('../validation/requestSchemas');
 const { createEmergencyControl, getEmergencyControlState, revokeEmergencyControl } = require('../controllers/emergencyControlController');
@@ -189,6 +191,7 @@ router.post('/:eventId/emergency-control/:controlId/revoke', requireRole('owner'
 
 // Inscripciones
 router.get('/:eventId/registrations', requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(getRegistrationsValidation), getRegistrations);
+router.patch('/:eventId/registrations/:regId/profile-link', requireRole('owner', 'admin'), validateRequest(linkRegistrationProfileValidation), linkRegistrationProfile);
 router.get('/:eventId/registrations/:regId/details', requirePermission(PERMISSIONS.REGISTRATIONS_READ), auditAction({ action: 'reveal_registration_details', entity: 'registration', getEntityId: (req) => req.params.regId, getEventId: (req) => req.params.eventId }), getRegistrationDetail);
 router.get('/:eventId/registrations/:regId/history', requirePermission(PERMISSIONS.REGISTRATIONS_READ), getRegistrationHistory);
 router.get('/:eventId/registrations/:regId/transfers', requirePermission(PERMISSIONS.REGISTRATIONS_READ), getRegistrationTransfersHistory);

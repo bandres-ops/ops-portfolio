@@ -127,6 +127,7 @@ const registrationParamsSchema = z
     regId: uuidSchema,
   })
   .strict();
+const registrationProfileLinkBodySchema = z.object({ participantProfileId: uuidSchema }).strict();
 const paginationQuerySchema = (defaultLimit, maxLimit) =>
   z
     .object({
@@ -681,6 +682,10 @@ module.exports = {
     body: updateEventFormSchemaBodySchema,
   },
   getRegistrationsValidation: { query: getRegistrationsQuerySchema },
+  linkRegistrationProfileValidation: {
+    params: registrationParamsSchema,
+    body: registrationProfileLinkBodySchema,
+  },
   markPaidValidation: {
     params: registrationActionParamsSchema,
     body: markPaidBodySchema,

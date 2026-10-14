@@ -48,6 +48,9 @@ Arranque:
 npm run start
 ```
 
+La API solo inicia el servidor; cualquier migración pendiente se aplica como
+paso separado mediante `npm run db:migrate`.
+
 El worker usa el mismo `DATABASE_URL` y la misma configuracion SMTP que la API. Puede ejecutarse como proceso independiente, contenedor separado o servicio del sistema.
 
 Variables opcionales del worker:

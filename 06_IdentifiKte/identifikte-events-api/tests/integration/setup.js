@@ -14,10 +14,16 @@ process.env.JWT_SECRET = process.env.TEST_JWT_SECRET || 'test-jwt-secret';
 process.env.JWT_REFRESH_SECRET = process.env.TEST_JWT_REFRESH_SECRET || 'test-refresh-secret';
 process.env.FRONTEND_URL = process.env.TEST_FRONTEND_URL || 'http://localhost:5173';
 process.env.PUBLIC_API_URL = process.env.TEST_PUBLIC_API_URL || 'http://localhost:3000';
-process.env.MERCADOPAGO_ACCESS_TOKEN = process.env.TEST_MERCADOPAGO_ACCESS_TOKEN || 'test-mp-token';
-process.env.MERCADOPAGO_WEBHOOK_URL =
-  process.env.TEST_MERCADOPAGO_WEBHOOK_URL ||
-  'http://localhost:3000/api/public/payments/mercadopago/webhook';
+if (process.env.PAYMENTS_ENABLED === 'false') {
+  delete process.env.MERCADOPAGO_ACCESS_TOKEN;
+  delete process.env.MERCADOPAGO_WEBHOOK_URL;
+} else {
+  process.env.MERCADOPAGO_ACCESS_TOKEN = process.env.TEST_MERCADOPAGO_ACCESS_TOKEN || 'test-mp-token';
+  process.env.MERCADOPAGO_WEBHOOK_URL =
+    process.env.TEST_MERCADOPAGO_WEBHOOK_URL ||
+    'http://localhost:3000/api/public/payments/mercadopago/webhook';
+  process.env.PAYMENTS_ENABLED = 'true';
+}
 process.env.AUTH_COOKIE_SECURE = process.env.TEST_AUTH_COOKIE_SECURE || 'false';
 process.env.AUTH_COOKIE_SAMESITE = process.env.TEST_AUTH_COOKIE_SAMESITE || 'lax';
 process.env.MERCADOPAGO_CURRENCY_ID = process.env.TEST_MERCADOPAGO_CURRENCY_ID || 'ARS';

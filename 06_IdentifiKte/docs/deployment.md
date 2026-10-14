@@ -65,6 +65,7 @@ Configuración recomendada en el dashboard:
 ```text
 Web Service
   Build Command: npm install
+  Pre-Deploy Command: npm run db:migrate
   Start Command: npm run start
 
 ```
@@ -73,8 +74,15 @@ El repositorio contiene además comandos para `finance:worker` y retención.
 No existe `render.yaml`, por lo que la separación efectiva de servicios y sus
 variables debe confirmarse/configurarse en el dashboard de Render.
 
-El worker embebido arranca desde `src/index.js` despues de que `db:migrate`
-termine correctamente y el HTTP server escuche. Configurar
+La migración es un paso explícito separado del arranque de la aplicación:
+`npm run db:migrate` aplica cambios y `npm run start` solo inicia la API.
+En bases existentes, antes de aprobar una migración se debe tomar backup,
+ejecutar `npm run db:upgrade:preflight`, revisar historial y plan, y recién
+entonces ejecutar migrate explícitamente. No ejecutar la cadena desde 0001
+para reconciliar un historial desconocido. La migración histórica 0044 contiene
+comportamiento destructivo: la cadena completa se permite solo en una DB nueva
+y desechable bajo guard; no ejecutar 0044 ciegamente en una DB existente.
+El worker embebido arranca desde `src/index.js` cuando el HTTP server escucha. Configurar
 `RUN_EMAIL_WORKER=true` en Render; `RUN_EMAIL_WORKER=false` lo desactiva en
 local. En tests se desactiva automaticamente.
 

@@ -539,11 +539,12 @@ describe('Observability endpoints', () => {
 });
 
 describe('Boot hardening', () => {
-  it('fails fast when Mercado Pago config is missing', () => {
-    const indexPath = fileURLToPath(new URL('../../src/index.js', import.meta.url));
+  it('starts with payments disabled and no Mercado Pago config', () => {
+    const envPath = fileURLToPath(new URL('../../src/config/env.js', import.meta.url));
     const env = {
       ...process.env,
       NODE_ENV: 'test',
+      PAYMENTS_ENABLED: 'false',
       PORT: process.env.PORT || '3000',
       DATABASE_URL: process.env.TEST_DATABASE_URL
         || 'postgresql://unit_tests_disabled:disabled@127.0.0.1:1/unit_tests_disabled',
@@ -560,16 +561,29 @@ describe('Boot hardening', () => {
 
     delete env.MERCADOPAGO_WEBHOOK_URL;
 
-    const result = spawnSync(process.execPath, ['-e', `require(${JSON.stringify(indexPath)})`], {
+    const result = spawnSync(process.execPath, ['-e', `require(${JSON.stringify(envPath)}); process.exit(0)`], {
       cwd: os.tmpdir(),
       env,
       encoding: 'utf8',
     });
 
+    expect(result.status).toBe(0);
+    expect(result.stderr).not.toContain('Configuracion de Mercado Pago incompleta');
+  });
+
+  it('rejects enabled payments when required Mercado Pago configuration is missing', () => {
+    const envPath = fileURLToPath(new URL('../../src/config/env.js', import.meta.url));
+    const env = {
+      ...process.env, NODE_ENV: 'test', APP_ENV: 'test', PAYMENTS_ENABLED: 'true',
+      PORT: '3000', DATABASE_URL: 'postgresql://test:secret@127.0.0.1:5432/test',
+      JWT_SECRET: 'test-jwt-secret', JWT_REFRESH_SECRET: 'test-refresh-secret',
+      FRONTEND_URL: 'http://localhost:5173',
+    };
+    delete env.MERCADOPAGO_ACCESS_TOKEN;
+    delete env.MERCADOPAGO_WEBHOOK_URL;
+    const result = spawnSync(process.execPath, ['-e', `require(${JSON.stringify(envPath)})`], { cwd: os.tmpdir(), env, encoding: 'utf8' });
     expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain('Configuracion de Mercado Pago incompleta');
-    expect(result.stderr).toContain('MERCADOPAGO_ACCESS_TOKEN');
-    expect(result.stderr).toContain('MERCADOPAGO_WEBHOOK_URL');
+    expect(result.stderr).toContain('PAYMENTS_ENABLED=true');
   });
 });
 

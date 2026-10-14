@@ -5,6 +5,8 @@ const path = require('node:path');
 const { verifyBackup } = require('./postgres-backup-verify');
 
 const REQUIRED_CONFIRMATION = 'RESTORE_TO_TEMPORARY_DB';
+const DATABASE_NAME_PATTERN = /^identifikte_ephemeral_restore_[a-z][a-z0-9_]{1,30}_test$/;
+const ALLOWED_USERS = new Set(['testuser', 'postgres_test']);
 const REQUIRED_TABLES = [
   'organizations',
   'events',
@@ -32,14 +34,32 @@ const assertSafeRestoreTarget = (targetUrl) => {
     throw new Error('Refusing restore: RESTORE_DATABASE_URL must be a valid PostgreSQL URL');
   }
 
+  if (!['postgres:', 'postgresql:'].includes(parsed.protocol)) {
+    throw new Error('Refusing restore: target must use PostgreSQL protocol');
+  }
   const protectedUrls = [
     process.env.DATABASE_URL,
+    process.env.TEST_DATABASE_URL,
+    process.env.BACKUP_DATABASE_URL,
     process.env.PRODUCTION_DATABASE_URL,
+    process.env.STAGING_DATABASE_URL,
     process.env.PRIMARY_DATABASE_URL,
+    process.env.RENDER_DATABASE_URL,
+    process.env.NEON_DATABASE_URL,
+    process.env.DIRECT_URL,
   ].filter(Boolean);
-  if (protectedUrls.some((protectedUrl) => protectedUrl === targetUrl)) {
+  const identity = (value) => {
+    try {
+      const url = new URL(value);
+      return [url.hostname.toLowerCase().replace(/^\[|\]$/g, ''), url.port || '5432', decodeURIComponent(url.pathname.slice(1)), decodeURIComponent(url.username)].join('|');
+    } catch { return null; }
+  };
+  if (protectedUrls.some((protectedUrl) => identity(protectedUrl) === identity(targetUrl))) {
     throw new Error('Refusing restore: target matches a protected production database URL');
   }
+  if (!['localhost', '127.0.0.1', '::1'].includes(parsed.hostname.toLowerCase())) throw new Error('Refusing restore: target host must be loopback');
+  if (!parsed.port) throw new Error('Refusing restore: target must specify an explicit port');
+  if (!ALLOWED_USERS.has(decodeURIComponent(parsed.username))) throw new Error('Refusing restore: database user is not an allowed test user');
   if (process.env.RESTORE_TARGET_ENV !== 'test') {
     throw new Error('Refusing restore: RESTORE_TARGET_ENV must be test');
   }
@@ -48,8 +68,8 @@ const assertSafeRestoreTarget = (targetUrl) => {
   }
 
   const databaseName = decodeURIComponent(parsed.pathname.replace(/^\//, ''));
-  if (!/(test|restore|sandbox|temporary|temp)/i.test(databaseName)) {
-    throw new Error('Refusing restore: database name must identify a temporary/test target');
+  if (!DATABASE_NAME_PATTERN.test(databaseName)) {
+    throw new Error('Refusing restore: database name must match identifikte_ephemeral_restore_<purpose>_test');
   }
 };
 
@@ -61,6 +81,11 @@ const run = (executable, args) => {
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(`${executable} failed with exit code ${result.status}`);
   return result.stdout || '';
+};
+
+const runDestructiveRestore = (targetUrl, restore) => {
+  assertSafeRestoreTarget(targetUrl);
+  return restore();
 };
 
 const validateSchema = (databaseUrl) => {
@@ -80,16 +105,10 @@ const main = async () => {
   const verification = await verifyBackup(backup, checksum || `${backup}.sha256`);
 
   const pgRestore = process.env.PG_RESTORE_PATH || 'pg_restore';
-  run(pgRestore, [
-    '--exit-on-error',
-    '--clean',
-    '--if-exists',
-    '--no-owner',
-    '--no-privileges',
-    '--dbname',
-    targetUrl,
-    backup,
-  ]);
+  runDestructiveRestore(targetUrl, () => run(pgRestore, [
+    '--exit-on-error', '--clean', '--if-exists', '--no-owner', '--no-privileges',
+    '--dbname', targetUrl, backup,
+  ]));
   validateSchema(targetUrl);
 
   console.log(JSON.stringify({ backup: path.basename(backup), bytes: verification.bytes, status: 'RESTORE_OK' }));
@@ -102,4 +121,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { REQUIRED_CONFIRMATION, REQUIRED_TABLES, assertSafeRestoreTarget, validateSchema };
+module.exports = { REQUIRED_CONFIRMATION, REQUIRED_TABLES, DATABASE_NAME_PATTERN, assertSafeRestoreTarget, runDestructiveRestore, validateSchema };

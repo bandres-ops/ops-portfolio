@@ -13,6 +13,9 @@ const isSafeEmail = (value) => {
   const email = String(value || '').trim();
   return Boolean(email) && !hasHeaderInjection(email) && /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(email);
 };
+const isStagingEmailAllowed = ({ email, allowRealEmails, allowlist }) => (
+  Boolean(allowRealEmails) && String(allowlist || '').split(',').map((value) => value.trim().toLowerCase()).includes(String(email || '').trim().toLowerCase())
+);
 
 const getTenantEmailConfig = async (organizationId) => {
   if (!organizationId) return null;
@@ -93,14 +96,14 @@ const sendMail = async ({ to, subject, text, html, replyTo, fromName, fromEmail,
   // STAGING PROTECTION: APP_ENV is authoritative because staging runs with NODE_ENV=production.
   // Real delivery requires an explicit allowlist; a domain match is not sufficient.
   if (APP_ENV === 'staging') {
-    const allowlist = String(STAGING_EMAIL_ALLOWLIST || '')
-      .split(',')
-      .map((value) => value.trim().toLowerCase())
-      .filter(Boolean);
-    const allowed = STAGING_ALLOW_REAL_EMAILS && allowlist.includes(emailTo.toLowerCase());
+    const allowed = isStagingEmailAllowed({
+      email: emailTo,
+      allowRealEmails: STAGING_ALLOW_REAL_EMAILS,
+      allowlist: STAGING_EMAIL_ALLOWLIST,
+    });
     if (!allowed) {
-      console.log(`[STAGING] Intercepted email to ${redactEmail(emailTo)}. Mocking success.`);
-      return `mocked_staging_id_${Date.now()}`;
+      console.warn(`[STAGING] Blocked email to ${redactEmail(emailTo)}; recipient is not explicitly allowed.`);
+      throw new AppError('El destinatario no está habilitado para email en staging.', 503, 'EMAIL_STAGING_RECIPIENT_BLOCKED');
     }
   }
 
@@ -176,4 +179,5 @@ const sendMail = async ({ to, subject, text, html, replyTo, fromName, fromEmail,
 module.exports = {
   sendMail,
   getTenantEmailConfig,
+  isStagingEmailAllowed,
 };

@@ -63,29 +63,14 @@ const requiredText = (label) =>
   );
 
 const strongSecret = (label) => requiredText(label).refine((value) => {
-  const environment = process.env.APP_ENV || process.env.NODE_ENV || 'development';
+  const environment = process.env.NODE_ENV === 'production'
+    ? 'production'
+    : (process.env.APP_ENV || process.env.NODE_ENV || 'development');
   if (environment === 'development' || environment === 'test') return true;
   const normalized = value.toLowerCase();
   return value.length >= 32
     && !['secret', 'changeme', 'change-me', 'password', 'jwt-secret', 'test-secret'].some((placeholder) => normalized.includes(placeholder));
 }, `${label} debe tener al menos 32 caracteres y no puede ser un valor predecible en staging/production`);
-
-const requiredAbsoluteUrl = (label) =>
-  z.preprocess(
-    (value) => (typeof value === 'string' ? value.trim() : ''),
-    z
-      .string()
-      .trim()
-      .min(1, `${label} es requerido`)
-      .refine((value) => {
-        try {
-          const parsed = new URL(value);
-          return ['http:', 'https:'].includes(parsed.protocol);
-        } catch {
-          return false;
-        }
-      }, `${label} debe ser una URL absoluta valida`)
-  );
 
 const parseOriginList = (value, { label }) => {
   if (!value) return [];
@@ -133,8 +118,9 @@ const envSchema = z.object({
   JWT_REFRESH_SECRET: strongSecret('JWT_REFRESH_SECRET'),
   FRONTEND_URL: requiredText('FRONTEND_URL'),
   ADMIN_FRONTEND_URL: z.string().trim().optional(),
-  MERCADOPAGO_ACCESS_TOKEN: requiredText('MERCADOPAGO_ACCESS_TOKEN'),
-  MERCADOPAGO_WEBHOOK_URL: requiredAbsoluteUrl('MERCADOPAGO_WEBHOOK_URL'),
+  PAYMENTS_ENABLED: z.enum(['true', 'false']).default('false'),
+  MERCADOPAGO_ACCESS_TOKEN: z.string().trim().optional(),
+  MERCADOPAGO_WEBHOOK_URL: z.string().trim().optional(),
   // P0 SECURITY FIX: required in production/staging — optional only for development/test
   MERCADOPAGO_WEBHOOK_SECRET: z.preprocess(
     (value) => (typeof value === 'string' ? value.trim() : undefined),
@@ -185,7 +171,7 @@ const envSchema = z.object({
   SUPERADMIN_EMAIL: z.string().trim().optional(),
   SUPERADMIN_PASSWORD: z.string().optional(),
   RESEND_API_KEY: z.string().trim().optional(),
-  STORAGE_PROVIDER: z.enum(['local', 's3', 'r2', 'gcs', 'minio']).default('local'),
+  STORAGE_PROVIDER: z.enum(['local', 's3', 'r2', 'gcs', 'minio']).optional(),
   STORAGE_BUCKET: z.string().trim().optional(),
   STORAGE_ENDPOINT: z.string().trim().optional(),
   STORAGE_REGION: z.string().trim().optional(),
@@ -261,12 +247,29 @@ if (!parsedEnvResult.success) {
 }
 
 const parsedEnv = parsedEnvResult.data;
-const APP_ENV = parsedEnv.APP_ENV || parsedEnv.NODE_ENV;
+const APP_ENV = parsedEnv.NODE_ENV === 'production' ? 'production' : (parsedEnv.APP_ENV || parsedEnv.NODE_ENV);
 const isProduction = APP_ENV === 'production';
 const isStaging = APP_ENV === 'staging';
 const isDevelopment = APP_ENV === 'development';
 const isTest = APP_ENV === 'test';
 const isDevelopmentLike = isDevelopment || isTest;
+if (!isDevelopmentLike && (!parsedEnv.STORAGE_PROVIDER || parsedEnv.STORAGE_PROVIDER === 'local')) {
+  console.error('[SECURITY] En staging/production STORAGE_PROVIDER debe configurarse explícitamente con almacenamiento persistente.');
+  process.exit(1);
+}
+const validateMercadoPagoEnabled = () => {
+  if (!parsedEnv.PAYMENTS_ENABLED || parsedEnv.PAYMENTS_ENABLED === 'false') return;
+  if (!parsedEnv.MERCADOPAGO_ACCESS_TOKEN) throw new Error('PAYMENTS_ENABLED=true requiere MERCADOPAGO_ACCESS_TOKEN.');
+  let webhook;
+  try { webhook = new URL(parsedEnv.MERCADOPAGO_WEBHOOK_URL || ''); } catch { webhook = null; }
+  if (!webhook || !['http:', 'https:'].includes(webhook.protocol)) throw new Error('PAYMENTS_ENABLED=true requiere MERCADOPAGO_WEBHOOK_URL válida.');
+  if (webhook.username || webhook.password) throw new Error('MERCADOPAGO_WEBHOOK_URL no debe contener credenciales.');
+  if (!isDevelopmentLike && (webhook.protocol !== 'https:' || LOOPBACK_HOSTNAMES.has(webhook.hostname))) {
+    throw new Error('MERCADOPAGO_WEBHOOK_URL debe usar HTTPS y no puede apuntar a loopback en staging/production.');
+  }
+  if (!isDevelopmentLike && !parsedEnv.MERCADOPAGO_WEBHOOK_SECRET) throw new Error('PAYMENTS_ENABLED=true requiere MERCADOPAGO_WEBHOOK_SECRET en staging/production.');
+};
+try { validateMercadoPagoEnabled(); } catch (error) { console.error(error.message); process.exit(1); }
 
 if (!isDevelopmentLike) {
   try {
@@ -302,9 +305,9 @@ if (isStaging) {
   }
 }
 
-// P0 SECURITY FIX: webhook secret is mandatory in production and staging.
-// Without it, any attacker can forge payment confirmations (free tickets).
-if (!isDevelopmentLike && !parsedEnv.MERCADOPAGO_WEBHOOK_SECRET) {
+// When payments are enabled, webhook verification is mandatory in staging and
+// production to prevent forged payment confirmations.
+if (parsedEnv.PAYMENTS_ENABLED === 'true' && !isDevelopmentLike && !parsedEnv.MERCADOPAGO_WEBHOOK_SECRET) {
   console.error(
     '[SECURITY] MERCADOPAGO_WEBHOOK_SECRET es obligatorio en production/staging.\n' +
     'Sin este valor, cualquier atacante puede confirmar pagos falsos enviando\n' +
@@ -406,6 +409,7 @@ module.exports = {
   FRONTEND_URL,
   ADMIN_FRONTEND_URL,
   MERCADOPAGO_ACCESS_TOKEN: parsedEnv.MERCADOPAGO_ACCESS_TOKEN,
+  PAYMENTS_ENABLED: parsedEnv.PAYMENTS_ENABLED === 'true',
   USE_REDIS: isRedisEnabled,
   REDIS_URL: parsedEnv.REDIS_URL || null,
   EMAIL_ENABLED: parsedEnv.EMAIL_ENABLED === 'true',
@@ -417,7 +421,7 @@ module.exports = {
   SMTP_PASS: parsedEnv.SMTP_PASS || null,
   SMTP_FROM: parsedEnv.SMTP_FROM || null,
   EMAIL_REPLY_TO: parsedEnv.EMAIL_REPLY_TO || 'soporte@identifikte.app',
-  MERCADOPAGO_WEBHOOK_URL: parsedEnv.MERCADOPAGO_WEBHOOK_URL.trim(),
+  MERCADOPAGO_WEBHOOK_URL: parsedEnv.MERCADOPAGO_WEBHOOK_URL?.trim() || null,
   MERCADOPAGO_WEBHOOK_SECRET: parsedEnv.MERCADOPAGO_WEBHOOK_SECRET || null,
   MERCADOPAGO_CLIENT_ID: parsedEnv.MERCADOPAGO_CLIENT_ID || null,
   MERCADOPAGO_CLIENT_SECRET: parsedEnv.MERCADOPAGO_CLIENT_SECRET || null,

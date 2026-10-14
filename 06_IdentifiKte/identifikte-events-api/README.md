@@ -84,8 +84,9 @@ EMAIL_REPLY_TO="soporte@identifikte.app"
 Notas operativas:
 
 - La cola se persiste en la tabla `email_jobs`.
-- El worker se inicia embebido después de `db:migrate` y de que el HTTP server
-  escuche cuando se ejecuta `npm run start`. `RUN_EMAIL_WORKER=false` lo
+- El worker se inicia embebido cuando el HTTP server escucha. Ejecutar
+  `npm run db:migrate` como paso separado antes del arranque si hay cambios
+  pendientes. `RUN_EMAIL_WORKER=false` lo
   desactiva; `npm run email:worker` queda disponible como entrypoint standalone.
 - El QR se adjunta como imagen PNG y tambien se incrusta en la plantilla HTML responsive.
 - El reenvio manual sigue disponible en `POST /api/events/:eventId/registrations/:regId/resend-qr`, pero ahora queda encolado.
@@ -155,7 +156,7 @@ Mas detalles en [docs/database-migrations.md](../docs/database-migrations.md).
 Variables de entorno adicionales:
 
 - `BACKUP_DATABASE_URL`: URL opcional para correr backups contra una replica o usuario dedicado. Si no se define, se usa `DATABASE_URL`.
-- `RESTORE_DATABASE_URL`: URL opcional para restaurar backups. Si no se define, se usa `DATABASE_URL`.
+- `RESTORE_DATABASE_URL`: URL explícita y dedicada a una base efímera local; no existe fallback a `DATABASE_URL`.
 - `BACKUP_DIR`: directorio donde se escriben los backups. Los ejemplos por entorno usan `./backups/<entorno>`.
 - `BACKUP_RETENTION_DAYS`: dias a conservar. Default `30`.
 - `BACKUP_COMPRESSION_LEVEL`: nivel de compresion de `pg_dump` entre `0` y `9`. Default `6`.

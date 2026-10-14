@@ -15,10 +15,24 @@ jobs:
   restore-test:
     name: Restore backup into temporary PostgreSQL
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: testuser
+          POSTGRES_PASSWORD: restore_test_only
+          POSTGRES_DB: identifikte_ephemeral_restore_ci_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U testuser -d identifikte_ephemeral_restore_ci_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
       R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
       BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
-      RESTORE_DATABASE_URL: ${{ secrets.RESTORE_TEST_DATABASE_URL }}
+      RESTORE_DATABASE_URL: postgresql://testuser:restore_test_only@127.0.0.1:5432/identifikte_ephemeral_restore_ci_test
       RESTORE_TARGET_ENV: test
       RESTORE_CONFIRMATION: RESTORE_TO_TEMPORARY_DB
     steps:
@@ -40,7 +54,6 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$BUCKET_NAME"
-          test -n "$RESTORE_DATABASE_URL"
           requested="$REQUESTED_BACKUP_KEY"
           if [ -n "$requested" ]; then
             key="$requested"

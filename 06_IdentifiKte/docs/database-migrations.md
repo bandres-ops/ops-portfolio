@@ -42,6 +42,7 @@ identifikte-events-api/
 - `npm run db:migrate:down -- all` revierte todas las migraciones.
 - `npm run db:migrate:status` muestra qué migraciones están pendientes o aplicadas.
 - `npm run db:migrate:validate` valida IDs, archivos requeridos y metadatos sin conectarse a PostgreSQL.
+- `npm run db:upgrade:preflight` inspecciona historial y checksums de una DB existente sin aplicar migraciones; falla cerrado si el historial no coincide con el catálogo.
 - `npm run db:migrate:reset` baja todo y vuelve a subir desde cero.
 
 ## Rollback
@@ -66,6 +67,13 @@ Una base vacía se reconstruye con:
 ```bash
 npm run db:migrate
 ```
+
+La API se inicia por separado con `npm run start`; nunca migra durante startup.
+Para una DB existente, política V1: backup, preflight, revisión del historial,
+aprobación del plan, migrate explícito y smoke checks. No ejecutar desde 0001
+para corregir un historial incierto. La migración histórica 0044 contiene
+comportamiento destructivo; solo se recorre en una DB fresca y desechable
+protegida por los guards. No se debe ejecutar ciegamente sobre una DB existente.
 
 Eso es suficiente para levantar desde cero la estructura completa del esquema actual.
 

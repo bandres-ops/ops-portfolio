@@ -14,12 +14,7 @@ const checkEmailExists = async (req, res, next) => {
       [email.toLowerCase().trim()]
     );
 
-    res.json({
-      success: true,
-      data: {
-        exists: result.rows.length > 0
-      }
-    });
+    res.json({ success: true, data: { exists: result.rows.length > 0 } });
   } catch (err) {
     next(err);
   }

@@ -135,6 +135,19 @@ const uploadRateLimiter = createLimiter({
   prefix: 'rl:upload:',
 });
 
+const checkEmailRateLimiter = createLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  message: 'No se pudo procesar la solicitud. Intentá nuevamente más tarde.',
+  prefix: 'rl:check-email:',
+});
+const couponValidationRateLimiter = createLimiter({
+  windowMs: 60 * 1000,
+  limit: 20,
+  message: 'No se pudo validar el cupón. Intentá nuevamente más tarde.',
+  prefix: 'rl:coupon-validation:',
+});
+
 const attendeeAuthRateLimiter = createLimiter({
   windowMs: 60 * 1000,
   limit: 10,
@@ -271,6 +284,8 @@ module.exports = {
   emailChangeCancelRateLimiter,
   checkoutRateLimiter,
   uploadRateLimiter,
+  checkEmailRateLimiter,
+  couponValidationRateLimiter,
   webhookRateLimiter,
   adminApiRateLimiter,
   attendeeAuthRateLimiter,

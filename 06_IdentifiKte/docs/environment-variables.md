@@ -29,8 +29,9 @@ Los perfiles staging de API, admin, attendee web y staff mobile están en sus re
 | **`JWT_SECRET`** | Requerido | Secreto criptográfico fuerte (HS256) para firmar los *Access Tokens*. |
 | **`JWT_REFRESH_SECRET`** | Requerido | Secreto criptográfico fuerte para firmar los *Refresh Tokens*. |
 | **`SENTRY_DSN`** | Opcional | URL de Sentry para captura de errores y performance profiling. Si no se provee, la telemetría Sentry se desactiva. |
-| **`MERCADOPAGO_ACCESS_TOKEN`** | Requerido | Token privado del Vendedor/Admin root para orquestar los cobros. La API crashea si falta. |
-| **`MERCADOPAGO_WEBHOOK_URL`** | Requerido | URL pública a la que MercadoPago enviará las notificaciones de pago IPN. |
+| **`PAYMENTS_ENABLED`** | Opcional, default `false` | Habilita explícitamente pagos. Si es `true`, se exigen credenciales y webhook válidos. |
+| **`MERCADOPAGO_ACCESS_TOKEN`** | Requerido con pagos habilitados | Token privado para orquestar cobros. |
+| **`MERCADOPAGO_WEBHOOK_URL`** | Requerido con pagos habilitados | URL pública de notificaciones de pago. |
 | **`MERCADOPAGO_CURRENCY_ID`** | Opcional | Default: `ARS`. Moneda local de los checkouts. |
 | **`FRONTEND_URL`** | Requerido | Host del Attendee (Ej: `https://asistentes.identifikte.com`) para armar links en los QR y emails. |
 | **`SMTP_HOST`, `SMTP_PORT`** | Opcional | Configuración del Relay de correo (ej: SendGrid, Mailgun) para envío de tickets. |

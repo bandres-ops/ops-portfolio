@@ -15,6 +15,7 @@ const { logger } = require('../config/logger');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { JWT_SECRET } = require('../config/env');
+const { PAYMENTS_ENABLED } = require('../config/env');
 const crypto = require('crypto');
 const { createPersistedMagicLink, deletePersistedMagicLink } = require('../services/magicLinkService');
 const { claimWebhookReceipt, finishWebhookReceipt } = require('../services/providerWebhookReceiptService');
@@ -201,6 +202,9 @@ const createRegistrationCheckout = async (req, res, next) => {
     // Calculate Platform Fee ON TOP of Base Amount
     const platformFeeAmount = baseAmount > 0 ? mercadoPagoService.normalizeAmount((baseAmount * feePercent) / 100) : 0;
     const buyerTotal = mercadoPagoService.normalizeAmount(baseAmount + platformFeeAmount);
+    if (buyerTotal > 0 && !PAYMENTS_ENABLED) {
+      throw new AppError('Los pagos no están disponibles en este momento.', 503, 'PAYMENTS_UNAVAILABLE');
+    }
 
     const manualPaymentsEnabled = event.settings?.payment_methods?.manual?.enabled === true || event.settings?.allow_offline_payments === true;
 

@@ -71,21 +71,28 @@ El restore debe apuntar a una base temporal o de testing ya preparada. El script
 ```text
 RESTORE_TARGET_ENV=test
 RESTORE_CONFIRMATION=RESTORE_TO_TEMPORARY_DB
-RESTORE_DATABASE_URL distinto de DATABASE_URL
-nombre de base con test, restore, sandbox, temporary o temp
+RESTORE_DATABASE_URL explícita en PostgreSQL, loopback, puerto explícito
+usuario testuser o postgres_test
+nombre exacto: identifikte_ephemeral_restore_<purpose>_test
 ```
 
 Ejemplo:
 
 ```bash
 cd 06_IdentifiKte/identifikte-events-api
-set RESTORE_DATABASE_URL=postgresql://testuser:REPLACE_ME@127.0.0.1:5433/identifikte_restore
+set RESTORE_DATABASE_URL=postgresql://testuser:REPLACE_ME@127.0.0.1:5433/identifikte_ephemeral_restore_local_test
 set RESTORE_TARGET_ENV=test
 set RESTORE_CONFIRMATION=RESTORE_TO_TEMPORARY_DB
 npm run db:restore:test -- --backup C:\backups\backup.dump --checksum C:\backups\backup.dump.sha256
 ```
 
 En Linux/macOS se usan `export` en lugar de `set`.
+
+El workflow de GitHub crea un PostgreSQL efímero para cada ejecución. El guard
+rechaza destinos remotos y compara host, puerto, base y usuario normalizados
+contra DATABASE_URL, PRODUCTION_DATABASE_URL, STAGING_DATABASE_URL,
+PRIMARY_DATABASE_URL y RENDER_DATABASE_URL cuando estén definidas. Nunca usar
+un destino compartido o existente.
 
 El proceso ejecuta `pg_restore` con `--clean --if-exists --no-owner --no-privileges` únicamente contra ese destino permitido y valida, sin imprimir datos, que existan:
 

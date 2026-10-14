@@ -164,8 +164,11 @@ router.get('/metrics/logs', cache('1 minutes'), getOrganizationLogs);
 router.get('/metrics/export', checkPlanFeature('ADVANCED_EXPORTS', { when: (req) => req.query.format === 'xlsx' }), exportData);
 
 const oauthController = require('../controllers/oauthController');
-router.get('/billing/mercadopago/auth-url', oauthController.getMpAuthUrl);
-router.post('/billing/mercadopago/callback', oauthController.mpCallback);
+const { PAYMENTS_ENABLED } = require('../config/env');
+const paymentsUnavailable = (_req, res, next) => PAYMENTS_ENABLED ? next()
+  : res.status(503).json({ success: false, error: { code: 'PAYMENTS_UNAVAILABLE', message: 'Los pagos no están disponibles en este momento.' } });
+router.get('/billing/mercadopago/auth-url', paymentsUnavailable, oauthController.getMpAuthUrl);
+router.post('/billing/mercadopago/callback', paymentsUnavailable, oauthController.mpCallback);
 router.delete('/billing/mercadopago/disconnect', oauthController.disconnectMp);
 router.get('/billing/mercadopago/status', oauthController.getMpStatus);
 

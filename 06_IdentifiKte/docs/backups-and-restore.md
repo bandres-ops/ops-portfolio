@@ -109,15 +109,11 @@ La prueba no arranca Render, la API, workers, Redis, Resend, Mercado Pago ni job
 
 ## Workflow manual
 
-`.github/workflows/postgres-restore-test.yml` permite seleccionar un object key de R2 o usar el backup más reciente.
-
-Requiere el secret:
-
-```text
-RESTORE_TEST_DATABASE_URL
-```
-
-Ese secret debe apuntar a una base temporal/disposable, nunca a producción. El workflow descarga el dump y su checksum desde R2, valida ambos, restaura y comprueba el schema.
+`.github/workflows/postgres-restore-test.yml` permite seleccionar un object key
+de R2 o usar el backup más reciente. Cada job crea un servicio PostgreSQL
+efímero local y fija `RESTORE_DATABASE_URL` a ese servicio. No requiere un
+secret de URL de destino. El workflow descarga el dump y su checksum, valida
+ambos, restaura y comprueba el schema.
 
 ## Retención
 

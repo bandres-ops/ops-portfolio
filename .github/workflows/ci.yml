@@ -24,11 +24,103 @@ jobs:
           cache-dependency-path: 06_IdentifiKte/identifikte-events-api/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - run: npm run build
       - run: npm run test:unit
       - run: npm run db:migrate:validate
       - name: Check JavaScript syntax
         shell: bash
         run: find src scripts -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+
+  fresh-migration-chain:
+    name: Fresh PostgreSQL migration chain
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: testuser
+          POSTGRES_PASSWORD: testpassword
+          POSTGRES_DB: identifikte_ephemeral_ci_migration_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U testuser -d identifikte_ephemeral_ci_migration_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    defaults:
+      run:
+        working-directory: 06_IdentifiKte/identifikte-events-api
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://testuser:testpassword@127.0.0.1:5432/identifikte_ephemeral_ci_migration_test
+      TEST_DATABASE_URL: postgresql://testuser:testpassword@127.0.0.1:5432/identifikte_ephemeral_ci_migration_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: 06_IdentifiKte/identifikte-events-api/package-lock.json
+      - run: npm ci
+      - run: npm run test:db:migrate:fresh
+      - run: npm run db:migrate:validate
+
+  critical-e2e:
+    name: Critical release integration E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: testuser
+          POSTGRES_PASSWORD: testpassword
+          POSTGRES_DB: identifikte_ephemeral_phase4_validation_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U testuser -d identifikte_ephemeral_phase4_validation_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    defaults:
+      run:
+        working-directory: 06_IdentifiKte/identifikte-events-api
+    env:
+      NODE_ENV: test
+      PAYMENTS_ENABLED: 'false'
+      PORT: 3000
+      DATABASE_URL: postgresql://testuser:testpassword@127.0.0.1:5432/identifikte_ephemeral_phase4_validation_test
+      TEST_DATABASE_URL: postgresql://testuser:testpassword@127.0.0.1:5432/identifikte_ephemeral_phase4_validation_test
+      TEST_JWT_SECRET: critical-ci-jwt-secret-only
+      TEST_JWT_REFRESH_SECRET: critical-ci-refresh-secret-only
+      AUTH_COOKIE_SECURE: 'false'
+      AUTH_COOKIE_SAMESITE: lax
+      LOG_LEVEL: silent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: 06_IdentifiKte/identifikte-events-api/package-lock.json
+      - run: npm ci
+      - name: Run critical API and tenant integration suites on ephemeral PostgreSQL
+        run: >-
+          npx vitest run --no-file-parallelism --maxWorkers=1
+          tests/integration/authMagicLinks.integration.test.js
+          tests/integration/paymentsDisabled.integration.test.js
+          tests/integration/attendeePortalOwnership.integration.test.js
+          tests/integration/registrationProfileLink.integration.test.js
+          tests/integration/participantCards.integration.test.js
+          tests/integration/participantCredentials.integration.test.js
+          tests/integration/cardTemplates.integration.test.js
+          tests/integration/cardPrintJobs.integration.test.js
+          tests/integration/attendanceControls.integration.test.js
+          tests/integration/publicEventPages.integration.test.js
+          tests/integration/tenant-isolation.test.js
 
   frontends:
     runs-on: ubuntu-latest

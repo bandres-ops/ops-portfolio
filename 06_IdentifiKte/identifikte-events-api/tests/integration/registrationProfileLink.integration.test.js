@@ -170,4 +170,36 @@ describe('explicit administrative registration profile linking', () => {
     expect((await attendeeEvents(sender.token).expect(200)).body.data.events.map((event) => event.registrationId)).not.toContain(transferred.id);
     expect((await attendeeEvents(other.token).expect(200)).body.data.events.map((event) => event.registrationId)).not.toContain(transferred.id);
   });
+
+  it('fails closed for an invalid transfer token without changing ownership or granting recipient access', async () => {
+    const sender = await attendee('invalid-transfer-sender@example.test');
+    const recipient = await attendee('invalid-transfer-recipient@example.test');
+    const senderProfile = await profile(organizationA, 'Invalid Transfer Sender', { attendeeId: sender.id, email: sender.email });
+    const row = await registration(eventA.id, { email: sender.email });
+    const validToken = jwt.sign({
+      transfer_type: 'ticket_transfer',
+      ticket_id: row.id,
+      from_email: sender.email,
+      to_email: recipient.email,
+    }, process.env.JWT_SECRET, { expiresIn: '48h' });
+    await db.pool.query('UPDATE registrations_base SET participant_profile_id=$1 WHERE id=$2', [senderProfile.id, row.id]);
+    await db.pool.query(`INSERT INTO ticket_transfers(ticket_id,organization_id,event_id,from_email,to_email,token,status,expires_at)
+      VALUES($1,$2,$3,$4,$5,$6,'pending',NOW()+INTERVAL '48 hours')`,
+    [row.id, organizationA, eventA.id, sender.email, recipient.email, validToken]);
+
+    const before = await db.pool.query(`SELECT email,participant_profile_id,qr_code,qr_generation,payment_status,checked_in
+      FROM registrations_base WHERE id=$1`, [row.id]);
+    const signature = validToken.split('.');
+    signature[2] = `${signature[2][0] === 'A' ? 'B' : 'A'}${signature[2].slice(1)}`;
+    const response = await request(app).post('/api/public/transfers/accept').send({ token: signature.join('.') });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('INVALID_TOKEN');
+    const after = await db.pool.query(`SELECT email,participant_profile_id,qr_code,qr_generation,payment_status,checked_in
+      FROM registrations_base WHERE id=$1`, [row.id]);
+    expect(after.rows[0]).toEqual(before.rows[0]);
+    expect((await db.pool.query('SELECT status FROM ticket_transfers WHERE token=$1', [validToken])).rows[0].status).toBe('pending');
+    expect((await attendeeEvents(recipient.token).expect(200)).body.data.events.map((event) => event.registrationId)).not.toContain(row.id);
+    await request(app).get(`/api/attendee/events/${row.id}`).set('Authorization', `Bearer ${recipient.token}`).expect(404);
+  });
 });

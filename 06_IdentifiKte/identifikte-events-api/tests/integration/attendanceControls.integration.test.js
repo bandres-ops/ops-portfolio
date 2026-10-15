@@ -144,9 +144,41 @@ describe('event attendance controls', () => {
     const control = (await create('P1 control', 1)).body.data.control;
     await open(control.id);
     const outcomes = await Promise.all(Array.from({ length: 10 }, () => scan(control.id, p1)));
+    expect(outcomes).toHaveLength(10);
+    for (const [index, outcome] of outcomes.entries()) {
+      expect(outcome.status, `P1 scan ${index + 1}: ${outcome.text}`).toBe(200);
+      expect(outcome.body, `P1 scan ${index + 1} response`).toMatchObject({
+        success: true,
+        data: { status: expect.any(String) },
+      });
+    }
     expect(outcomes.filter((item) => item.body.data.status === 'valid')).toHaveLength(1);
     expect(outcomes.filter((item) => item.body.data.status === 'already_present')).toHaveLength(9);
     expect(await summary(control.id)).toMatchObject({ expected: 1, present: 1, pending: 0 });
+    const persisted = await testDb.pool.query(
+      `SELECT organization_id,event_id,control_id,registration_id,is_active,source FROM attendance_control_presence WHERE control_id=$1`,
+      [control.id],
+    );
+    expect(persisted.rows).toEqual([expect.objectContaining({
+      organization_id: organizationId,
+      event_id: eventId,
+      control_id: control.id,
+      registration_id: registration.id,
+      is_active: true,
+      source: 'QR_P1',
+    })]);
+    const history = await testDb.pool.query(
+      `SELECT organization_id,event_id,control_id,registration_id,action,source FROM attendance_control_history WHERE control_id=$1 AND action='PRESENCE_RECORDED'`,
+      [control.id],
+    );
+    expect(history.rows).toHaveLength(1);
+    expect(history.rows[0]).toMatchObject({
+      organization_id: organizationId,
+      event_id: eventId,
+      control_id: control.id,
+      registration_id: registration.id,
+      source: 'QR_P1',
+    });
     expect((await scan(control.id, p1)).body.data.status).toBe('already_present');
   });
 

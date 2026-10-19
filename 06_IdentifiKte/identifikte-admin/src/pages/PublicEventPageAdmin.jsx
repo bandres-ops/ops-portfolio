@@ -14,6 +14,7 @@ export default function PublicEventPageAdmin() {
   const { eventId } = useParams();
   const [page, setPage] = useState({ draft: empty });
   const [eventSlug, setEventSlug] = useState('');
+  const [eventStatus, setEventStatus] = useState('');
   const [routeText, setRouteText] = useState('null');
   const [routeCalcText, setRouteCalcText] = useState('{"origin":"","destination":"","originPoint":{"name":"","lat":0,"lng":0},"destinationPoint":{"name":"","lat":0,"lng":0},"waypoints":[]}');
   const [busy, setBusy] = useState(false);
@@ -30,6 +31,7 @@ export default function PublicEventPageAdmin() {
     const model = data.data;
     const draft = { ...empty, ...model.draft };
     setPage(model); setEventSlug(event.data?.data?.event?.slug || event.data?.data?.slug || '');
+    setEventStatus(event.data?.data?.event?.status || event.data?.data?.status || '');
     setDiscoverable(event.data?.data?.event?.settings?.discoverable === true);
     setRouteText(JSON.stringify(draft.route, null, 2));
   }, [eventId]);
@@ -95,7 +97,7 @@ export default function PublicEventPageAdmin() {
   </section>;
   return <div className="flex min-h-screen bg-background"><Sidebar eventId={eventId} /><main className="min-w-0 flex-1 space-y-6 overflow-y-auto p-5 md:p-8">
     <PageHeader title="Página pública del evento" subtitle="Editá el borrador y publicalo cuando esté listo." badge="INFORMACIÓN PÚBLICA" />
-    <PublicEventLinkPanel slug={eventSlug} />
+    <PublicEventLinkPanel slug={eventSlug} status={eventStatus} />
     <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-surface p-5">
       <div><h2 className="font-semibold">Mostrar en Explorar eventos</h2><p className="mt-1 max-w-2xl text-sm text-text-secondary">Al activarlo, cualquier participante podrá encontrar este evento en el catálogo público. Los eventos existentes permanecen ocultos hasta que los publiques.</p></div>
       <label className="inline-flex items-center gap-3 text-sm font-semibold"><input type="checkbox" checked={discoverable} disabled={savingDiscovery} onChange={(event) => saveDiscovery(event.target.checked)} className="h-5 w-5 accent-brand-primary" /> Evento descubrible</label>

@@ -21,7 +21,9 @@ const updateCheckpoints = async (db, eventId, checkpoints) => {
 
 const getSettings = async (db, eventId) => {
   const result = await db.query(
-    `SELECT name, COALESCE(settings, '{}'::jsonb) AS settings FROM events WHERE id = $1`,
+    `SELECT id, name, slug, status, registration_mode,
+            COALESCE(settings, '{}'::jsonb) AS settings
+     FROM events WHERE id = $1`,
     [eventId]
   );
   return result.rows[0] || null;

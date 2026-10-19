@@ -3,6 +3,7 @@ const {
   normalizeCheckpoints,
   sanitizeSettings,
   getCheckpoints,
+  getSettings,
   updateSettings,
 } = require('../../src/services/eventSettingsService');
 
@@ -63,6 +64,18 @@ describe('eventSettingsService', () => {
       statusCode: 404,
       code: 'NOT_FOUND',
     });
+  });
+
+  it('returns the slug and publication metadata needed to build the dashboard public link', async () => {
+    const event = { id: 'event-1', name: 'Encuentro', slug: 'encuentro', status: 'draft', registration_mode: 'basic', settings: {} };
+    const db = { query: async (sql, params) => {
+      expect(sql).toContain('slug');
+      expect(sql).toContain('registration_mode');
+      expect(sql).toContain('status');
+      expect(params).toEqual(['event-1']);
+      return { rows: [event] };
+    } };
+    await expect(getSettings(db, 'event-1')).resolves.toEqual(event);
   });
 
   it('returns the before/after pair needed by the audit layer', async () => {

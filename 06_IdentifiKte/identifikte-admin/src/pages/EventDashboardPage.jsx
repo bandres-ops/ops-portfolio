@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useRef, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
 import { downloadResponseFile } from '../services/download';
@@ -71,11 +71,17 @@ const getOriginIcon = (source) => {
 export default function EventDashboardPage() {
   const { eventId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const createdEvent = location.state?.eventCreated ? location.state.createdEvent : null;
   const { user } = useAuth();
   const toast = useToast();
   const [registrations, setRegistrations] = useState([]);
   const [stats, setStats] = useState(null);
-  const [event, setEvent] = useState(null);
+  const [event, setEvent] = useState(() => createdEvent ? {
+    slug: createdEvent.slug,
+    status: createdEvent.status,
+    registration_mode: createdEvent.registrationMode,
+  } : null);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 400);
   const [filterStatus, setFilterStatus] = useState('');
@@ -234,7 +240,7 @@ export default function EventDashboardPage() {
       }
       if (eventSettingsRes.status === 'fulfilled') {
         const eventData = eventSettingsRes.value.data?.data?.event || eventSettingsRes.value.data?.data;
-        setEvent((current) => ({ ...current, slug: eventData?.slug, name: eventData?.name }));
+        setEvent((current) => ({ ...current, ...eventData, slug: eventData?.slug, name: eventData?.name }));
       }
     } finally {
       if (!silent) setLoading(false);
@@ -471,7 +477,15 @@ export default function EventDashboardPage() {
           }
         />
         </div>
-        {event?.slug && <PublicEventLinkPanel slug={event.slug} className="mb-5" />}
+        {event?.slug && <PublicEventLinkPanel
+          slug={event.slug}
+          status={event.status}
+          registrationMode={createdEvent?.registrationMode || event.registration_mode}
+          eventId={eventId}
+          created={Boolean(createdEvent)}
+          onDismiss={createdEvent ? () => navigate(location.pathname, { replace: true, state: null }) : undefined}
+          className="mb-5"
+        />}
 
         {stats && (
           <section className="mb-7 overflow-hidden rounded-xl border border-border bg-surface" aria-label="Resumen de inscripciones">

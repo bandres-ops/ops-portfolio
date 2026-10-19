@@ -61,9 +61,12 @@ import {
   evaluateSectionNavigation,
   getAllInputFields,
   DISPLAY_FIELD_TYPES,
+  canDeleteRegistrationField,
+  removeFieldFromSchema,
 } from '../utils/registrationFormSchema';
 
 import FieldEditorModal from '../components/forms/FieldEditorModal';
+import ConfirmFieldDeletionDialog from '../components/forms/ConfirmFieldDeletionDialog';
 import SortableFieldCard from '../components/forms/SortableFieldCard';
 import CouponsConfigModal from '../components/forms/CouponsConfigModal';
 import { Tag as TagIcon } from 'lucide-react';
@@ -86,6 +89,7 @@ export default function EventFormBuilderPage() {
   const [editorField, setEditorField] = useState(null);
   const [editorSectionIndex, setEditorSectionIndex] = useState(null);
   const [editorFieldIndex, setEditorFieldIndex] = useState(null);
+  const [pendingFieldDelete, setPendingFieldDelete] = useState(null);
   const [previewSectionIndex, setPreviewSectionIndex] = useState(0);
   const [showPaymentConfig, setShowPaymentConfig] = useState(false);
   const [showCouponsConfig, setShowCouponsConfig] = useState(false);
@@ -321,18 +325,29 @@ export default function EventFormBuilderPage() {
     setEditorField(field);
   };
 
-  const handleDeleteField = (sectionIndex, fieldIndex) => {
+  const requestDeleteField = (sectionIndex, fieldIndex) => {
     const field = schema?.sections?.[sectionIndex]?.fields?.[fieldIndex];
+    if (!field) return;
+    if (!canDeleteRegistrationField(field)) {
+      setError('Este campo es necesario para identificar la inscripción o permitir el acceso del participante y no se puede quitar.');
+      return;
+    }
     if (field?.type === 'file' && fileUploadsStatus === 'ready' && !fileUploadsAllowed && persistedFieldIds.has(field.id)) {
       setError('Este campo de archivo histórico se conserva para proteger sus respuestas existentes.');
       return;
     }
+    setPendingFieldDelete({ sectionIndex, fieldIndex, field });
+  };
+
+  const confirmDeleteField = () => {
+    if (!pendingFieldDelete) return;
+    const { sectionIndex, fieldIndex } = pendingFieldDelete;
     setSchema((prev) => {
       setIsDirty(true);
-      const next = structuredClone(prev);
-      next.sections[sectionIndex].fields.splice(fieldIndex, 1);
-      return next;
+      return removeFieldFromSchema(prev, sectionIndex, fieldIndex);
     });
+    setPendingFieldDelete(null);
+    setEditorField(null);
   };
 
   const onSaveField = (updatedField) => {
@@ -537,7 +552,8 @@ export default function EventFormBuilderPage() {
                             field={field}
                             index={fIndex}
                             onEdit={(f, i) => handleEditField(sIndex, f, i)}
-                            onDelete={(i) => handleDeleteField(sIndex, i)}
+                            onDelete={(i) => requestDeleteField(sIndex, i)}
+                            canDelete={canDeleteRegistrationField(field) && !(field.type === 'file' && fileUploadsStatus === 'ready' && !fileUploadsAllowed && persistedFieldIds.has(field.id))}
                           />
                         ))}
                       </div>
@@ -663,10 +679,13 @@ export default function EventFormBuilderPage() {
           fileUploadsAllowed={fileUploadsStatus !== 'ready' || fileUploadsAllowed}
           historicalFileField={editorField.type === 'file' && fileUploadsStatus === 'ready' && !fileUploadsAllowed && persistedFieldIds.has(editorField.id)}
           advancedFormsAllowed={advancedFormsStatus !== 'ready' || advancedFormsAllowed}
+          canDelete={canDeleteRegistrationField(editorField) && !(editorField.type === 'file' && fileUploadsStatus === 'ready' && !fileUploadsAllowed && persistedFieldIds.has(editorField.id))}
           onClose={() => setEditorField(null)}
+          onDelete={editorFieldIndex === null ? undefined : () => requestDeleteField(editorSectionIndex, editorFieldIndex)}
           onSave={onSaveField}
         />
       )}
+      {pendingFieldDelete && <ConfirmFieldDeletionDialog field={pendingFieldDelete.field} onCancel={() => setPendingFieldDelete(null)} onConfirm={confirmDeleteField} />}
     </div>
   );
 }

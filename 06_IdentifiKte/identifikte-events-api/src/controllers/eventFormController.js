@@ -7,6 +7,20 @@ const { hasFeature, hasFeatureFromLimits, createFeatureUnavailableError } = requ
 const { resolveEffectiveBranding } = require('../services/brandingResolver');
 
 const getSchemaFields = (schema) => (schema?.sections || []).flatMap((section) => section.fields || []);
+const PROTECTED_REGISTRATION_FIELD_KEYS = new Set(['full_name', 'email', 'phone', 'password']);
+
+const getRequestedFieldKeys = (schema) => {
+  const fields = Array.isArray(schema?.sections)
+    ? schema.sections.flatMap((section) => Array.isArray(section?.fields) ? section.fields : [])
+    : (Array.isArray(schema?.fields) ? schema.fields : []);
+  return new Set(fields.map((field) => String(field?.key || '').trim()).filter(Boolean));
+};
+
+const getRemovedProtectedFieldKeys = (currentSchema, requestedSchema) => {
+  const currentKeys = new Set(getSchemaFields(currentSchema).map((field) => field.key));
+  const requestedKeys = getRequestedFieldKeys(requestedSchema);
+  return [...PROTECTED_REGISTRATION_FIELD_KEYS].filter((key) => currentKeys.has(key) && !requestedKeys.has(key));
+};
 
 const getFieldMatch = (field, currentFields) => currentFields.find((current) => (
   (field.id && current.id === field.id)
@@ -110,6 +124,15 @@ const updateEventRegistrationFormSchema = async (req, res, next) => {
 
     const limits = eventQuery.rows[0].limits || {};
     const currentSchema = normalizeRegistrationFormSchema(eventQuery.rows[0].registration_form_schema);
+    const removedProtectedFields = getRemovedProtectedFieldKeys(currentSchema, registrationFormSchema);
+    if (registrationFormSchema && removedProtectedFields.length > 0) {
+      throw new AppError(
+        'No se pueden quitar los campos necesarios para identificar la inscripción o permitir el acceso del participante: nombre, email, teléfono y contraseña.',
+        400,
+        'REQUIRED_FORM_FIELDS_PROTECTED',
+        { fields: removedProtectedFields }
+      );
+    }
     const fileFieldDelta = getFileFieldDelta(currentSchema, normalizedSchema);
     const hasAdvancedFormFeatures = normalizedSchema.sections?.length > 1
       || normalizedSchema.fields.some(field => field.logic || field.richText);
@@ -152,6 +175,8 @@ const updateEventRegistrationFormSchema = async (req, res, next) => {
 };
 
 module.exports = {
+  getRequestedFieldKeys,
+  getRemovedProtectedFieldKeys,
   getFileFieldDelta,
   getEventRegistrationFormSchema,
   updateEventRegistrationFormSchema,

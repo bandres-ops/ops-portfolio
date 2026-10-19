@@ -1,6 +1,7 @@
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const { AppError } = require('../middleware/errorHandler');
+const { assertEventRegistrationsOpen } = require('./eventCompletion');
 
 const ensureGuestAccount = async (client, email, fullName) => {
   const normalizedEmail = email.toLowerCase().trim();
@@ -32,8 +33,8 @@ const loadEventForCheckout = async (client, slug) => {
         e.name,
         e.slug,
         e.description,
-        e.start_date,
-        e.end_date,
+        e.start_date AT TIME ZONE 'UTC' AS start_date,
+        e.end_date AT TIME ZONE 'UTC' AS end_date,
         e.location,
         e.settings,
         e.registration_form_schema,
@@ -46,6 +47,7 @@ const loadEventForCheckout = async (client, slug) => {
       FROM events e
       WHERE e.slug = $1
         AND e.status IN ('active', 'finished')
+      FOR UPDATE OF e
     `,
     [slug]
   );
@@ -56,9 +58,7 @@ const loadEventForCheckout = async (client, slug) => {
 
   const event = eventResult.rows[0];
 
-  if (event.status === 'finished') {
-    throw new AppError('Este evento ya finalizo', 410, 'EVENT_FINISHED');
-  }
+  assertEventRegistrationsOpen(event);
 
   return event;
 };

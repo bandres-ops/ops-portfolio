@@ -20,6 +20,19 @@ const toPublicBranding = (branding = {}) => {
   const result = pick(branding, ['logo_url', 'logoUrl', 'image_url', 'imageUrl', 'cover_url', 'coverUrl', 'favicon_url', 'faviconUrl', 'favicon']);
   const theme = pick(branding.theme || branding, ['primary', 'secondary', 'accent', 'background', 'surface', 'text']);
   if (Object.keys(theme).length) result.theme = theme;
+  const configuredSocialLinks = branding.social_links && typeof branding.social_links === 'object' && !Array.isArray(branding.social_links)
+    ? pick(branding.social_links, ['website', 'instagram', 'facebook', 'youtube', 'tiktok', 'linkedin', 'x', 'twitter'])
+    : {};
+  const socialLinks = Object.fromEntries(Object.entries(configuredSocialLinks).flatMap(([channel, value]) => {
+    if (typeof value !== 'string' || value.length > 2048) return [];
+    try {
+      const url = new URL(value);
+      return ['https:', 'http:'].includes(url.protocol) ? [[channel, url.toString()]] : [];
+    } catch {
+      return [];
+    }
+  }));
+  if (Object.keys(socialLinks).length) result.social_links = socialLinks;
   return result;
 };
 
@@ -49,7 +62,7 @@ const toAdminEventSettings = (settings = {}, { canManagePayments = false } = {})
   const result = pick(settings, [
     'capacity', 'price', 'email_sender', 'sender_name', 'custom_email_message', 'coverUrl', 'coverImage',
     'allow_offline_payments', 'logo_url', 'whatsapp_enabled', 'branding',
-    'email', 'whatsapp', 'support_whatsapp',
+    'email', 'whatsapp', 'support_whatsapp', 'discoverable',
   ]);
   if (settings.branding && typeof settings.branding === 'object') result.branding = toPublicBranding(settings.branding);
 

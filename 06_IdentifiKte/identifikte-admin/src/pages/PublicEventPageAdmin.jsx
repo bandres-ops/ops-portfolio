@@ -5,6 +5,7 @@ import api from '../services/api';
 import { Sidebar } from '../components/layout/Sidebar';
 import { Button } from '../components/ui/Button';
 import { PageHeader } from '../components/ui/PageHeader';
+import PublicEventLinkPanel from '../components/events/PublicEventLinkPanel';
 
 const empty = { publicDescription: '', publicLocation: '', coverImage: '', schedule: [], route: null, points: [], contacts: [], announcements: [] };
 const inputClass = 'w-full rounded-xl border border-border bg-input-background px-3 py-2.5 text-sm text-text-primary';
@@ -18,6 +19,8 @@ export default function PublicEventPageAdmin() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [discoverable, setDiscoverable] = useState(false);
+  const [savingDiscovery, setSavingDiscovery] = useState(false);
 
   const load = useCallback(async () => {
     const [{ data }, event] = await Promise.all([
@@ -27,6 +30,7 @@ export default function PublicEventPageAdmin() {
     const model = data.data;
     const draft = { ...empty, ...model.draft };
     setPage(model); setEventSlug(event.data?.data?.event?.slug || event.data?.data?.slug || '');
+    setDiscoverable(event.data?.data?.event?.settings?.discoverable === true);
     setRouteText(JSON.stringify(draft.route, null, 2));
   }, [eventId]);
 
@@ -65,6 +69,15 @@ export default function PublicEventPageAdmin() {
     await api.patch(`/api/events/${eventId}/public-page`, { content: currentContent() });
     await api.post(`/api/events/${eventId}/public-page/unpublish`);
   }, 'Página retirada del acceso público. El borrador se conservó.');
+  const saveDiscovery = async (value) => {
+    setSavingDiscovery(true); setError('');
+    try {
+      await api.patch(`/api/events/${eventId}/settings`, { settings: { discoverable: value } });
+      setDiscoverable(value);
+      setMessage(value ? 'El evento aparecerá en Explorar eventos.' : 'El evento ya no aparece en Explorar eventos.');
+    } catch (err) { setError(err.response?.data?.error?.message || 'No pudimos actualizar la publicación.'); }
+    finally { setSavingDiscovery(false); }
+  };
 
   const jsonEditor = (title, value, setter, help, placeholder = '[]', readOnly = false) => <label className="block space-y-2"><span className="font-semibold text-text-primary">{title}</span><span className="block text-xs text-text-secondary">{help}</span><textarea readOnly={readOnly} className={`${inputClass} min-h-36 font-mono text-xs ${readOnly ? 'opacity-70' : ''}`} value={value} onChange={(event) => setter(event.target.value)} placeholder={placeholder} /></label>;
   const collectionEditor = (title, key, fields, blank, addLabel) => <section className="space-y-3 rounded-xl border border-border-subtle p-4">
@@ -82,6 +95,11 @@ export default function PublicEventPageAdmin() {
   </section>;
   return <div className="flex min-h-screen bg-background"><Sidebar eventId={eventId} /><main className="min-w-0 flex-1 space-y-6 overflow-y-auto p-5 md:p-8">
     <PageHeader title="Página pública del evento" subtitle="Editá el borrador y publicalo cuando esté listo." badge="INFORMACIÓN PÚBLICA" />
+    <PublicEventLinkPanel slug={eventSlug} />
+    <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-surface p-5">
+      <div><h2 className="font-semibold">Mostrar en Explorar eventos</h2><p className="mt-1 max-w-2xl text-sm text-text-secondary">Al activarlo, cualquier participante podrá encontrar este evento en el catálogo público. Los eventos existentes permanecen ocultos hasta que los publiques.</p></div>
+      <label className="inline-flex items-center gap-3 text-sm font-semibold"><input type="checkbox" checked={discoverable} disabled={savingDiscovery} onChange={(event) => saveDiscovery(event.target.checked)} className="h-5 w-5 accent-brand-primary" /> Evento descubrible</label>
+    </section>
     <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface p-4">
       <span className={`rounded-full px-3 py-1 text-xs font-bold ${page.isPublished ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-300'}`}>{page.isPublished ? 'VERSIÓN PUBLICADA' : 'NO PUBLICADA'}</span>
       {page.isPublished && page.draftRevision !== page.publishedRevision && <span className="text-sm font-semibold text-amber-300">CAMBIOS SIN PUBLICAR</span>}

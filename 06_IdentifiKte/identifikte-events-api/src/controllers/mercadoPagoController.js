@@ -5,6 +5,7 @@ const { ensureRegistrationQrCode } = require('../services/registrationQrCode');
 const { queueRegistrationQrEmail } = require('../services/registrationEmail');
 const { queuePendingPaymentEmail } = require('../services/pendingPaymentEmail');
 const { ensureGuestAccount, loadEventForCheckout, getConsumedOptions } = require('../services/registrationCore');
+const { assertEventRegistrationsOpen } = require('../services/eventCompletion');
 const { createParticipantProfile } = require('../services/participantIdentityService');
 const { checkOrgLimit } = require('../middleware/checkLimits');
 const mercadoPagoService = require('../services/mercadoPagoService');
@@ -287,7 +288,12 @@ const createRegistrationCheckout = async (req, res, next) => {
           payment_provider,
           participant_profile_id
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, 'pending', $8, $9, $10, $11, $12, $13, $14, $15)
+        SELECT $1, $2, $3, $4, $5, $6, $7::jsonb, 'pending', $8, $9, $10, $11, $12, $13, $14, $15
+        WHERE EXISTS (
+          SELECT 1 FROM events_base e
+          WHERE e.id = $1 AND e.organization_id = $8 AND e.status = 'active'
+            AND e.end_date > (clock_timestamp() AT TIME ZONE 'UTC')
+        )
         ON CONFLICT (event_id, email) WHERE deleted_at IS NULL DO UPDATE
         SET full_name = EXCLUDED.full_name,
             phone = EXCLUDED.phone,
@@ -327,8 +333,9 @@ const createRegistrationCheckout = async (req, res, next) => {
     );
 
     const registration = registrationResult.rows[0];
-    
+
     if (!registration) {
+      assertEventRegistrationsOpen(event);
       throw new AppError('Ya tienes una inscripción procesada para este evento.', 409, 'ALREADY_PAID');
     }
 
@@ -411,6 +418,15 @@ const createRegistrationCheckout = async (req, res, next) => {
         }
       });
     } else if (buyerTotal > 0 && paymentProvider === 'mercadopago') {
+      const currentEvent = await db.withPublicTransaction(async (publicClient) => {
+        const current = await publicClient.query(
+          `SELECT status, end_date AT TIME ZONE 'UTC' AS end_date FROM events_base WHERE id=$1 LIMIT 1`,
+          [event.id]
+        );
+        return current.rows[0];
+      });
+      if (!currentEvent) throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
+      assertEventRegistrationsOpen(currentEvent);
       try {
         checkout = await mercadoPagoService.createCheckoutPreference({
           event,
@@ -453,10 +469,12 @@ const createRegistrationCheckout = async (req, res, next) => {
       },
     });
   } catch (err) {
-    try {
-      await client.query('ROLLBACK');
-    } catch {
-      // Ignore rollback errors.
+    if (!clientReleased) {
+      try {
+        await client.query('ROLLBACK');
+      } catch {
+        // Ignore rollback errors.
+      }
     }
 
     if (err?.message && err.message.includes('SOLD_OUT_TRIGGER')) {

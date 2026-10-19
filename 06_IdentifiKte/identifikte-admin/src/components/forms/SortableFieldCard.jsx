@@ -1,10 +1,10 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ChevronDown, GripVertical, Hash, Lock, Mail, MapPin, Phone, Type, UserRound } from 'lucide-react';
+import { ChevronDown, GripVertical, Hash, Lock, Mail, MapPin, Phone, Trash2, Type, UserRound } from 'lucide-react';
 import { getFieldKindLabel, DISPLAY_FIELD_TYPES } from '../../utils/registrationFormSchema';
 import DOMPurify from 'dompurify';
 
-export default function SortableFieldCard({ field, index, onEdit }) {
+export default function SortableFieldCard({ field, index, onEdit, onDelete, canDelete = true }) {
   const {
     attributes,
     listeners,
@@ -34,13 +34,8 @@ export default function SortableFieldCard({ field, index, onEdit }) {
   const FieldIcon = typeIcon;
 
   return (
-    <button
-      type="button"
-      ref={setNodeRef} 
-      style={style} 
-      className={`flex w-full items-center overflow-hidden rounded-lg border bg-surface text-left transition-all duration-base ${isDragging ? 'scale-[1.01] border-brand-primary shadow-lg' : 'border-border hover:border-border-strong hover:bg-surface-hover'}`}
-      onClick={() => onEdit(field, index)}
-    >
+    <div ref={setNodeRef} style={style} className={`flex w-full items-center overflow-hidden rounded-lg border bg-surface transition-all duration-base ${isDragging ? 'scale-[1.01] border-brand-primary shadow-lg' : 'border-border hover:border-border-strong hover:bg-surface-hover'}`}>
+      <button type="button" className="flex min-w-0 flex-1 items-center text-left" onClick={() => onEdit(field, index)} aria-label={`Editar campo ${field.label}`}>
       <span
         className="flex h-12 w-10 shrink-0 items-center justify-center border-r border-border bg-background text-text-muted cursor-grab active:cursor-grabbing hover:bg-surface-overlay hover:text-text-secondary transition-colors"
         {...attributes} 
@@ -61,6 +56,8 @@ export default function SortableFieldCard({ field, index, onEdit }) {
         {!isDisplay && field.required && <span className="hidden rounded-md bg-brand-primary/10 px-2 py-1 text-[11px] font-medium text-brand-primary sm:inline-flex">Requerido</span>}
         <ChevronDown size={18} className="shrink-0 text-text-muted" aria-hidden="true" />
       </span>
-    </button>
+      </button>
+      <button type="button" onClick={() => onDelete(index)} aria-label={`Eliminar campo ${field.label}`} title={canDelete ? 'Eliminar campo' : 'No se puede eliminar este campo; seleccioná la acción para ver el motivo'} className="mr-2 grid h-10 w-10 shrink-0 place-items-center rounded-lg text-text-muted hover:bg-semantic-error/10 hover:text-semantic-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary"><Trash2 size={17} aria-hidden="true" /></button>
+    </div>
   );
 }

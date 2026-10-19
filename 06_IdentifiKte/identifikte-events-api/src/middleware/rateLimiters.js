@@ -147,6 +147,12 @@ const couponValidationRateLimiter = createLimiter({
   message: 'No se pudo validar el cupón. Intentá nuevamente más tarde.',
   prefix: 'rl:coupon-validation:',
 });
+const publicEventCatalogRateLimiter = createLimiter({
+  windowMs: 60 * 1000,
+  limit: 60,
+  message: 'Demasiadas búsquedas de eventos. Intentá nuevamente en un minuto.',
+  prefix: 'rl:event-catalog:',
+});
 
 const attendeeAuthRateLimiter = createLimiter({
   windowMs: 60 * 1000,
@@ -286,6 +292,7 @@ module.exports = {
   uploadRateLimiter,
   checkEmailRateLimiter,
   couponValidationRateLimiter,
+  publicEventCatalogRateLimiter,
   webhookRateLimiter,
   adminApiRateLimiter,
   attendeeAuthRateLimiter,

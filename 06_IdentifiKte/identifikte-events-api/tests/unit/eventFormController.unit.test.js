@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-const { getFileFieldDelta } = require('../../src/controllers/eventFormController');
+const { getFileFieldDelta, getRemovedProtectedFieldKeys } = require('../../src/controllers/eventFormController');
 
 const schema = (fields) => ({
   sections: [{ id: 'section-1', fields }],
@@ -42,5 +42,21 @@ describe('historical file field entitlement delta', () => {
     const requested = schema([{ id: 'new-normalized-id', key: 'document', type: 'file', accept: 'image/*,.pdf' }]);
 
     expect(getFileFieldDelta(current, requested).newFileFields).toEqual([]);
+  });
+});
+
+describe('protected registration fields', () => {
+  it('rejects removing identity and participant access fields', () => {
+    const current = schema([
+      { key: 'full_name' }, { key: 'email' }, { key: 'phone' }, { key: 'password' }, { key: 'medical_allergies' },
+    ]);
+    const requested = schema([{ key: 'medical_allergies' }]);
+    expect(getRemovedProtectedFieldKeys(current, requested).sort()).toEqual(['email', 'full_name', 'password', 'phone']);
+  });
+
+  it('allows removing optional system fields while leaving protected fields unchanged', () => {
+    const current = schema([{ key: 'full_name' }, { key: 'email' }, { key: 'phone' }, { key: 'document_number' }]);
+    const requested = schema([{ key: 'full_name' }, { key: 'email' }, { key: 'phone' }]);
+    expect(getRemovedProtectedFieldKeys(current, requested)).toEqual([]);
   });
 });

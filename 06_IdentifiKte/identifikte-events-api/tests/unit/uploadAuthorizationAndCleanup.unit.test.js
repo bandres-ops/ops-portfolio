@@ -25,7 +25,7 @@ describe('upload authorization and rollback', () => {
     const next = vi.fn();
     const middleware = createPublicUploadAuthorization(resolveEvent);
     await middleware({ params: { slug: 'event-test' } }, {}, next);
-    expect(resolveEvent).toHaveBeenCalledWith('event-test', { includeFinished: false });
+    expect(resolveEvent).toHaveBeenCalledWith('event-test', { includeFinished: true });
     expect(next).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 403, code: 'PLAN_LIMIT_EXCEEDED' }));
     expect(storage.upload).not.toHaveBeenCalled();
   });
@@ -33,12 +33,22 @@ describe('upload authorization and rollback', () => {
   it('places public entitlement authorization before Multer and storage', () => {
     const route = router.stack.find((layer) => layer.route?.path === '/events/:slug/upload').route;
     const handlers = route.stack.map((layer) => layer.handle);
-    const { authorizePublicUpload } = require('../../src/controllers/publicController');
+    const { authorizePublicUpload, ensurePublicUploadEventOpen } = require('../../src/controllers/publicController');
     const { validateMagicBytes, uploadToCloud } = require('../../src/middleware/upload');
     const authIndex = handlers.indexOf(authorizePublicUpload);
     expect(authIndex).toBe(1);
     expect(handlers[authIndex + 2]).toBe(validateMagicBytes);
-    expect(handlers[authIndex + 3]).toBe(uploadToCloud);
+    expect(handlers[authIndex + 3]).toBe(ensurePublicUploadEventOpen);
+    expect(handlers[authIndex + 4]).toBe(uploadToCloud);
+  });
+
+  it('rechecks event closure after multipart parsing and before storage upload', () => {
+    const route = router.stack.find((layer) => layer.route?.path === '/events/:slug/upload').route;
+    const handlers = route.stack.map((layer) => layer.handle);
+    const { ensurePublicUploadEventOpen } = require('../../src/controllers/publicController');
+    const openCheckIndex = handlers.indexOf(ensurePublicUploadEventOpen);
+    expect(openCheckIndex).toBeGreaterThan(0);
+    expect(handlers[openCheckIndex + 1]).toBe(uploadToCloud);
   });
 
   it('deletes a local object created by the request when downstream persistence fails', async () => {

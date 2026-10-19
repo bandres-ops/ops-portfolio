@@ -6,6 +6,7 @@ const INPUT_FIELD_TYPES = ['text', 'textarea', 'select', 'checkbox', 'radio', 'd
 const DISPLAY_FIELD_TYPES = ['heading', 'paragraph'];
 const REGISTRATION_FIELD_TYPES = [...INPUT_FIELD_TYPES, ...DISPLAY_FIELD_TYPES];
 const RESERVED_REGISTRATION_KEYS = ['full_name', 'email', 'phone', 'document_number', 'ticket_type', 'password'];
+const REQUIRED_REGISTRATION_FIELD_KEYS = ['full_name', 'email', 'phone'];
 
 const DEFAULT_SECTION = {
   id: 'section_default',
@@ -168,7 +169,7 @@ const normalizeSectionedSchema = (input) => {
 
     if (sections.length > 0) {
       const allExistingKeys = new Set(sections.flatMap(s => s.fields).map(f => f.key));
-      const missingSystemFields = DEFAULT_SECTION.fields.filter(f => f.system && !allExistingKeys.has(f.key));
+      const missingSystemFields = DEFAULT_SECTION.fields.filter(f => REQUIRED_REGISTRATION_FIELD_KEYS.includes(f.key) && !allExistingKeys.has(f.key));
       if (missingSystemFields.length > 0) {
         sections[0].fields.push(...JSON.parse(JSON.stringify(missingSystemFields)));
       }
@@ -189,7 +190,7 @@ const normalizeSectionedSchema = (input) => {
     : JSON.parse(JSON.stringify(DEFAULT_SECTION.fields));
 
   const allExistingKeys = new Set(flatFields.map(f => f.key));
-  const missingSystemFields = DEFAULT_SECTION.fields.filter(f => f.system && !allExistingKeys.has(f.key));
+  const missingSystemFields = DEFAULT_SECTION.fields.filter(f => REQUIRED_REGISTRATION_FIELD_KEYS.includes(f.key) && !allExistingKeys.has(f.key));
   if (missingSystemFields.length > 0) {
     flatFields.push(...JSON.parse(JSON.stringify(missingSystemFields)));
   }

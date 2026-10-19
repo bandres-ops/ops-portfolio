@@ -5,7 +5,8 @@ import {
   evaluateSectionNavigation,
   calculateTotal,
   parseOptionsText,
-  splitRegistrationPayload
+  splitRegistrationPayload,
+  removeFieldFromSchema,
 } from '../registrationFormSchema';
 
 describe('registrationFormSchema Utilities', () => {
@@ -32,6 +33,26 @@ describe('registrationFormSchema Utilities', () => {
       expect(result.sections).toHaveLength(1);
       expect(result.sections[0].fields.length).toBeGreaterThan(0);
     });
+  });
+
+  it('removes a field and clears conditional and navigation references to it', () => {
+    const schema = { sections: [{ id: 's1', fields: [
+      { id: 'vip', key: 'vip', type: 'checkbox' },
+      { id: 'meal', key: 'meal', type: 'text', logic: { showIf: { field: 'vip', equals: 'true' } } },
+    ], navigation: { rules: [{ if: { field: 'vip', equals: 'true' }, goTo: 's2' }], default: 'submit' } }] };
+    const updated = removeFieldFromSchema(schema, 0, 0);
+    expect(updated.sections[0].fields).toEqual([expect.objectContaining({ key: 'meal', logic: null })]);
+    expect(updated.sections[0].navigation.rules).toEqual([]);
+    expect(schema.sections[0].fields).toHaveLength(2);
+  });
+
+  it('keeps intentionally removed optional system fields out of the normalized schema', () => {
+    const result = normalizeSectionedSchema({ version: 2, sections: [{ id: 's1', fields: [
+      { id: 'name', key: 'full_name', type: 'text', system: true },
+      { id: 'email', key: 'email', type: 'text', system: true },
+      { id: 'phone', key: 'phone', type: 'text', system: true },
+    ] }] });
+    expect(result.sections[0].fields.map((field) => field.key)).toEqual(['full_name', 'email', 'phone']);
   });
 
   describe('evaluateFieldLogic', () => {

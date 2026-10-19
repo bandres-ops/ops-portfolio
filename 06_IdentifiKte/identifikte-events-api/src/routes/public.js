@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { validateRequest } = require('../middleware/validateRequest');
-const { getPublicEventBySlug, authorizePublicUpload, uploadPublicFile, getRegistrationStatus } = require('../controllers/publicController');
+const { getPublicEventBySlug, listDiscoverableEvents, authorizePublicUpload, ensurePublicUploadEventOpen, uploadPublicFile, getRegistrationStatus } = require('../controllers/publicController');
 const {
   createRegistrationCheckout,
   mercadoPagoWebhook,
@@ -14,8 +14,7 @@ const publicEventPageController = require('../controllers/publicEventPageControl
 
 const { uploadMiddleware, validateMagicBytes, uploadToCloud } = require('../middleware/upload');
 const { checkEmailExists } = require('../controllers/publicAttendeeController');
-const { checkoutRateLimiter, uploadRateLimiter, webhookRateLimiter, checkEmailRateLimiter, couponValidationRateLimiter } = require('../middleware/rateLimiters');
-const { cachePublicEvent } = require('../middleware/cache');
+const { checkoutRateLimiter, uploadRateLimiter, webhookRateLimiter, checkEmailRateLimiter, couponValidationRateLimiter, publicEventCatalogRateLimiter } = require('../middleware/rateLimiters');
 const { PAYMENTS_ENABLED } = require('../config/env');
 const paymentsUnavailable = (req, res, next) => PAYMENTS_ENABLED
   ? next()
@@ -24,7 +23,8 @@ const paymentsUnavailable = (req, res, next) => PAYMENTS_ENABLED
 
 router.get('/tenant/resolve', resolveTenant);
 router.get('/attendees/check-email', checkEmailRateLimiter, checkEmailExists);
-router.get('/events/:slug', cachePublicEvent, validateRequest(getPublicEventValidation), getPublicEventBySlug);
+router.get('/events', publicEventCatalogRateLimiter, listDiscoverableEvents);
+router.get('/events/:slug', validateRequest(getPublicEventValidation), getPublicEventBySlug);
 router.get('/event-pages/:slug', publicEventPageController.getPublicPage);
 router.get('/registrations/:id/status', getRegistrationStatus);
 router.post(
@@ -33,7 +33,7 @@ router.post(
   validateRequest(createPublicRegistrationValidation),
   createRegistrationCheckout
 );
-router.post('/events/:slug/upload', uploadRateLimiter, authorizePublicUpload, uploadMiddleware.single('file'), validateMagicBytes, uploadToCloud, uploadPublicFile);
+router.post('/events/:slug/upload', uploadRateLimiter, authorizePublicUpload, uploadMiddleware.single('file'), validateMagicBytes, ensurePublicUploadEventOpen, uploadToCloud, uploadPublicFile);
 router.post('/payments/mercadopago/webhook', webhookRateLimiter, paymentsUnavailable, mercadoPagoWebhook);
 router.post('/saas/mercadopago/webhook', webhookRateLimiter, paymentsUnavailable, saasMercadoPagoWebhook);
 

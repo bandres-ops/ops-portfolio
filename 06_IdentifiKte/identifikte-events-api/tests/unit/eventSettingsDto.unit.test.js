@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-const { toPublicEventSettings, toAdminEventSettings } = require('../../src/dtos/eventSettingsDto');
+const { toPublicEventSettings, toAdminEventSettings, toPublicBranding } = require('../../src/dtos/eventSettingsDto');
 
 const settingsWithSecrets = {
   capacity: 100,
@@ -81,5 +81,17 @@ describe('event settings response DTOs', () => {
 
   it('omits payment settings from roles that cannot administer payments', () => {
     expect(toAdminEventSettings(settingsWithSecrets, { canManagePayments: false })).not.toHaveProperty('payment_methods');
+  });
+
+  it('projects only configured safe official organization channel URLs to public branding', () => {
+    expect(toPublicBranding({ social_links: {
+      instagram: 'https://instagram.com/organization',
+      website: 'https://organization.example',
+      admin_portal: 'https://private.example',
+      facebook: 'javascript:alert(1)',
+    } })).toEqual({ social_links: {
+      instagram: 'https://instagram.com/organization',
+      website: 'https://organization.example/',
+    } });
   });
 });

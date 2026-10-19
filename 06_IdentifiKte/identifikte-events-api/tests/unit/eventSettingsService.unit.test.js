@@ -30,6 +30,13 @@ describe('eventSettingsService', () => {
     });
   });
 
+  it('keeps discovery opt-in and requires an explicit boolean', () => {
+    expect(sanitizeSettings({ capacity: 10 })).toEqual({ capacity: 10 });
+    expect(sanitizeSettings({ discoverable: true })).toEqual({ discoverable: true });
+    expect(sanitizeSettings({ discoverable: false })).toEqual({ discoverable: false });
+    expect(() => sanitizeSettings({ discoverable: 'true' })).toThrowError(/verdadera o falsa/);
+  });
+
   it('accepts write-only Mercado Pago credentials and preserves the stored token when input is blank', () => {
     const current = { payment_methods: { mercado_pago: { enabled: true, access_token: 'stored-fixture', public_key: 'public-old', refresh_token: 'legacy-refresh-fixture', webhook_secret: 'legacy-webhook-fixture' } } };
     expect(sanitizeSettings({

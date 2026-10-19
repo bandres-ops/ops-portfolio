@@ -35,6 +35,7 @@ const {
   seedBaseFixtures,
   createUser,
   createEvent,
+  createRegistration,
   authHeaders,
   getQrImagePath,
 } = helpers;
@@ -1096,6 +1097,7 @@ describe('Public registration', () => {
       `UPDATE organizations SET active_plan_id = (SELECT id FROM plans WHERE plan_code = 'pro') WHERE id = $1`,
       [fixtures.admin.organization_id]
     );
+    await db.query(`UPDATE events_base SET registration_mode = 'basic' WHERE id = $1`, [fixtures.freeEvent.id]);
     const eventResponse = await request(app).get(`/api/public/events/${fixtures.freeEvent.slug}`);
 
     if (eventResponse.status !== 200) {
@@ -1103,6 +1105,8 @@ describe('Public registration', () => {
     }
     expect(eventResponse.status).toBe(200);
     expect(eventResponse.body.data.event.slug).toBe(fixtures.freeEvent.slug);
+    expect(eventResponse.body.data.event.registrationClosed).toBe(false);
+    expect(eventResponse.body.data.event.registrationFormSchema.sections[0].fields.map((field) => field.key)).toEqual(expect.arrayContaining(['full_name', 'email', 'phone']));
 
     const registrationResponse = await request(app)
       .post(`/api/public/events/${fixtures.freeEvent.slug}/registrations`)
@@ -1141,6 +1145,73 @@ describe('Public registration', () => {
     expect(Number(jobs.rows[0].attempts)).toBe(0);
   });
 
+  it('persists removal of optional system fields, preserves historical answers and accepts new registrations without them', async () => {
+    await db.query(`UPDATE organizations SET active_plan_id = (SELECT id FROM plans WHERE plan_code = 'pro') WHERE id = $1`, [fixtures.admin.organization_id]);
+    await db.query(`UPDATE events_base SET registration_mode = 'custom' WHERE id = $1`, [fixtures.freeEvent.id]);
+    const oldRegistration = await createRegistration({ eventId: fixtures.freeEvent.id, fullName: 'Historical Guest', email: 'historical@example.test', paymentStatus: 'paid', ticketPrice: 0 });
+    await db.query(`UPDATE registrations SET additional_data = $1::jsonb WHERE id = $2`, [JSON.stringify({ document_number: 'OLD-123', medical_allergies: 'Dato histórico' }), oldRegistration.id]);
+
+    const login = await request(app).post('/api/auth/login').send({ email: fixtures.admin.email, password: fixtures.password });
+    const headers = authHeaders(login.body.data.accessToken);
+    const current = await request(app).get(`/api/events/${fixtures.freeEvent.id}/form-schema`).set(headers);
+    expect(current.status).toBe(200);
+    const removedKeys = ['document_number', 'medical_allergies', 'emergency_contact_name', 'emergency_contact_phone', 'medical_medication', 'medical_condition'];
+    const requested = structuredClone(current.body.data.registrationFormSchema);
+    requested.sections[0].fields = requested.sections[0].fields.filter((field) => !removedKeys.includes(field.key));
+    const invalidRequiredRemoval = structuredClone(requested);
+    invalidRequiredRemoval.sections[0].fields = invalidRequiredRemoval.sections[0].fields.filter((field) => field.key !== 'phone');
+    const rejected = await request(app).put(`/api/events/${fixtures.freeEvent.id}/form-schema`).set(headers).send({ registrationFormSchema: invalidRequiredRemoval });
+    expect(rejected.status).toBe(400);
+    expect(rejected.body.error.code).toBe('REQUIRED_FORM_FIELDS_PROTECTED');
+
+    const saved = await request(app).put(`/api/events/${fixtures.freeEvent.id}/form-schema`).set(headers).send({ registrationFormSchema: requested });
+    expect(saved.status).toBe(200);
+    const reloaded = await request(app).get(`/api/events/${fixtures.freeEvent.id}/form-schema`).set(headers);
+    expect(reloaded.body.data.registrationFormSchema.sections[0].fields.map((field) => field.key)).not.toEqual(expect.arrayContaining(removedKeys));
+
+    const publicEvent = await request(app).get(`/api/public/events/${fixtures.freeEvent.slug}`);
+    expect(publicEvent.status).toBe(200);
+    expect(publicEvent.body.data.event.registrationFormSchema.sections[0].fields.map((field) => field.key)).not.toEqual(expect.arrayContaining(removedKeys));
+    const registration = await request(app).post(`/api/public/events/${fixtures.freeEvent.slug}/registrations`).send({
+      full_name: 'New Guest', email: 'new@example.test', phone: '+54 11 5555 2222', ticket_type: 'General',
+    });
+    expect(registration.status).toBe(201);
+    const historical = await db.query(`SELECT additional_data FROM registrations WHERE id = $1`, [oldRegistration.id]);
+    expect(historical.rows[0].additional_data).toEqual({ document_number: 'OLD-123', medical_allergies: 'Dato histórico' });
+  });
+
+  it('lists only explicitly discoverable future events in the anonymous public catalog', async () => {
+    const discoverableEvent = await createEvent({
+      superadminId: fixtures.superadmin.id,
+      adminId: fixtures.admin.id,
+      name: 'Discoverable Fixture Event',
+      slug: 'discoverable-fixture-event',
+      price: 0,
+      capacity: 25,
+    });
+    const privateEvent = await createEvent({
+      superadminId: fixtures.superadmin.id,
+      adminId: fixtures.admin.id,
+      name: 'Private Fixture Event',
+      slug: 'private-fixture-event',
+      price: 0,
+      capacity: 25,
+    });
+    await db.query(`UPDATE events_base SET settings = settings || '{"discoverable":true}'::jsonb WHERE id = $1`, [discoverableEvent.id]);
+
+    const response = await request(app).get('/api/public/events').query({ search: 'Fixture Event', page: 1, limit: 10 });
+    expect(response.status).toBe(200);
+    expect(response.body.data.events.map((event) => event.slug)).toEqual(['discoverable-fixture-event']);
+    expect(response.body.data.events[0]).toMatchObject({
+      name: 'Discoverable Fixture Event',
+      organization: { name: 'IdentifiKte Integration Test Organization' },
+      price: 0,
+      publicUrl: expect.stringContaining('/public/event/discoverable-fixture-event'),
+    });
+    expect(response.body.data.pagination).toMatchObject({ page: 1, limit: 10, total: 1, pages: 1, hasMore: false });
+    expect(privateEvent.slug).toBe('private-fixture-event');
+  });
+
   it('shows finished events publicly but rejects new registrations', async () => {
     const finishedEvent = await createEvent({
       superadminId: fixtures.superadmin.id,
@@ -1157,6 +1228,7 @@ describe('Public registration', () => {
     expect(eventResponse.status).toBe(200);
     expect(eventResponse.body.data.event.slug).toBe(finishedEvent.slug);
     expect(eventResponse.body.data.event.status).toBe('finished');
+    expect(eventResponse.body.data.event.registrationClosed).toBe(true);
 
     const registrationResponse = await request(app)
       .post(`/api/public/events/${finishedEvent.slug}/registrations`)
@@ -1171,6 +1243,66 @@ describe('Public registration', () => {
     expect(registrationResponse.status).toBe(410);
     expect(registrationResponse.body.error.code).toBe('EVENT_FINISHED');
     expect(registrationResponse.body.error.message).toContain('finalizo');
+  });
+
+  it('closes an active event after end_date even when it still has seats, before registration or file storage', async () => {
+    const expiredEvent = await createEvent({
+      superadminId: fixtures.superadmin.id,
+      adminId: fixtures.admin.id,
+      name: 'Expired Public Event',
+      slug: 'expired-public-event',
+      price: 0,
+      capacity: 50,
+    });
+    await db.query(
+      `UPDATE organizations SET active_plan_id = (SELECT id FROM plans WHERE plan_code = 'pro') WHERE id = $1`,
+      [fixtures.admin.organization_id]
+    );
+    const historicalResponse = await request(app)
+      .post(`/api/public/events/${expiredEvent.slug}/registrations`)
+      .send({
+        full_name: 'Earlier Guest',
+        email: 'earlier-guest@example.test',
+        phone: '+54 11 5555 7776',
+        ticket_type: 'General',
+        additional_data: registrationDetails,
+      });
+    expect(historicalResponse.status).toBe(201);
+    const historicalRegistrationId = historicalResponse.body.data.registration.id;
+
+    await db.query('UPDATE events_base SET start_date=$1, end_date=$2 WHERE id=$3', [
+      new Date(Date.now() - 2 * 60 * 60_000).toISOString().replace('T', ' ').replace('Z', ''),
+      new Date(Date.now() - 60_000).toISOString().replace('T', ' ').replace('Z', ''),
+      expiredEvent.id,
+    ]);
+
+    const eventResponse = await request(app).get(`/api/public/events/${expiredEvent.slug}`);
+    expect(eventResponse.status).toBe(200);
+    expect(eventResponse.headers['cache-control']).toBe('no-store');
+    expect(eventResponse.body.data.event).toMatchObject({ status: 'active', registrationClosed: true, availableSpots: 49 });
+
+    const uploadResponse = await request(app).post(`/api/public/events/${expiredEvent.slug}/upload`);
+    expect(uploadResponse.status).toBe(410);
+    expect(uploadResponse.body.error.code).toBe('EVENT_FINISHED');
+
+    const registrationResponse = await request(app)
+      .post(`/api/public/events/${expiredEvent.slug}/registrations`)
+      .send({
+        full_name: 'Late Guest',
+        email: 'late-after-end@example.test',
+        phone: '+54 11 5555 7777',
+        ticket_type: 'General',
+        additional_data: registrationDetails,
+      });
+    expect(registrationResponse.status).toBe(410);
+    expect(registrationResponse.body.error.code).toBe('EVENT_FINISHED');
+    const registrationCount = await db.query('SELECT count(*)::int AS count FROM registrations_base WHERE event_id=$1', [expiredEvent.id]);
+    expect(registrationCount.rows[0].count).toBe(1);
+    const historicalStatus = await request(app)
+      .get(`/api/public/registrations/${historicalRegistrationId}/status`)
+      .query({ email: 'earlier-guest@example.test' });
+    expect(historicalStatus.status).toBe(200);
+    expect(historicalStatus.body.data.payment_status).toBe('paid');
   });
 
   it('prevents overbooking when two paid registrations race for the last seat', async () => {

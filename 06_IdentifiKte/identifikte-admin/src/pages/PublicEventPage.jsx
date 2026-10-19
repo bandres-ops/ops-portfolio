@@ -42,7 +42,9 @@ import { BrandLogo } from '../components/ui/BrandLogo';
 const logo = '/identifikte-isotipo.svg';
 import LegalModal from '../components/legal/LegalModal';
 import { PaymentSummary } from '../components/registration/PaymentSummary';
+import RegistrationClosedNotice from '../components/registration/RegistrationClosedNotice';
 import { formatMoney } from '../utils/publicEventPresentation';
+import { isEventEnded } from '../utils/eventCompletion';
 import {
   acceptRegistrationAndContinue,
   clearPublicRegistrationDraft,
@@ -121,6 +123,42 @@ export default function PublicEventPage() {
   const event = eventResponse?.data?.data?.event;
   const consumedOptions = eventResponse?.data?.data?.consumedOptions || {};
   const settings = event?.settings;
+  const [clockNow, setClockNow] = useState(() => Date.now());
+  const [eventForcedClosed, setEventForcedClosed] = useState(false);
+
+  useEffect(() => {
+    const endTime = new Date(event?.endDate).getTime();
+    if (event?.status !== 'active' || event.registrationClosed || !Number.isFinite(endTime)) return undefined;
+    let timer;
+    const updateUntilClosed = () => {
+      const now = Date.now();
+      setClockNow(now);
+      const remaining = endTime - now;
+      if (remaining > 0) timer = setTimeout(updateUntilClosed, Math.min(remaining, 60_000));
+    };
+    timer = setTimeout(updateUntilClosed, Math.min(Math.max(endTime - Date.now(), 0), 60_000));
+    return () => clearTimeout(timer);
+  }, [event?.endDate, event?.registrationClosed, event?.status]);
+
+  useEffect(() => {
+    if (event?.status !== 'active' || event.registrationClosed || eventForcedClosed) return undefined;
+    let active = true;
+    const refreshManualClosure = async () => {
+      try {
+        const response = await api.get(`/api/public/events/${slug}`);
+        if (active && response.data?.data?.event?.registrationClosed) setEventForcedClosed(true);
+      } catch {
+        // A transient refresh failure leaves the current public page usable; the API remains authoritative on submit.
+      }
+    };
+    const timer = setInterval(refreshManualClosure, 30_000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [event?.registrationClosed, event?.status, eventForcedClosed, slug]);
+
+  useEffect(() => setEventForcedClosed(false), [slug]);
 
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
@@ -361,6 +399,7 @@ export default function PublicEventPage() {
             });
             payload.additional_data[key] = uploadRes.data.data.url;
           } catch (uploadErr) {
+            if (uploadErr.response?.data?.error?.code === 'EVENT_FINISHED') setEventForcedClosed(true);
             const backendMsg = uploadErr.response?.data?.error?.message || uploadErr.response?.data?.message;
             if (backendMsg) {
               throw new Error(backendMsg);
@@ -384,6 +423,7 @@ export default function PublicEventPage() {
         },
       });
     } catch (err) {
+      if (err.response?.data?.error?.code === 'EVENT_FINISHED') setEventForcedClosed(true);
       setSubmitting(false);
       if (err.response?.data?.error?.details && Array.isArray(err.response.data.error.details)) {
         setFieldErrors(mapIssuesToFieldErrors(allInputFields, err.response.data.error.details));
@@ -574,6 +614,8 @@ export default function PublicEventPage() {
   const displayCapacity = availableSpots !== undefined ? availableSpots : capacity;
   const isSoldOut = capacity !== null && displayCapacity <= 0;
   const isDraft = status === 'draft';
+  const isRegistrationClosed = eventForcedClosed || Boolean(event.registrationClosed)
+    || isEventEnded({ status, endDate }, new Date(clockNow));
 
   // Branding fallback is resolved by the public API once for the whole experience.
   const resolvedEventImage = getFullLogoUrl(
@@ -675,7 +717,7 @@ export default function PublicEventPage() {
           <div className="inline-flex items-center gap-2 px-4 py-2 bg-[#1A1E1F] border border-[#30383A] rounded-full text-sm font-semibold text-[#A7AFAC]">
             <Users size={16} className="text-[#22B982]" />
             <span>
-              {capacity === null ? 'Participación libre' : displayCapacity === 0 ? 'Sin lugares disponibles' : `${displayCapacity} lugares disponibles`}
+              {isRegistrationClosed ? 'Evento finalizado' : capacity === null ? 'Participación libre' : displayCapacity === 0 ? 'Sin lugares disponibles' : `${displayCapacity} lugares disponibles`}
             </span>
           </div>
         </div>
@@ -771,6 +813,23 @@ export default function PublicEventPage() {
                       </a>
                     </div>
                   )}
+                </div>
+              );
+            }
+
+            if (isRegistrationClosed) {
+              const organizationName = resolvedBranding.organizationName || event?.organization?.name;
+              return (
+                <div className="space-y-4">
+                  {paymentStatus === 'rejected' && formError && (
+                    <p role="alert" className="rounded-xl border border-[#EF5B5B]/20 bg-[#EF5B5B]/10 p-4 text-sm text-[#EF5B5B]">{formError}</p>
+                  )}
+                  <RegistrationClosedNotice
+                    organizationName={organizationName}
+                    logoUrl={brandingLogo ? getFullLogoUrl(brandingLogo) : ''}
+                    logoAlt={resolvedBranding.logoAlt}
+                    socialLinks={event?.organization?.branding?.social_links}
+                  />
                 </div>
               );
             }

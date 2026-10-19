@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { Trash2, X } from 'lucide-react';
 import ConditionalLogicEditor from './ConditionalLogicEditor';
 import RichTextLabel from './RichTextLabel';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import UpgradeCard from '../entitlements/UpgradeCard';
 import {
-  getFieldKindLabel,
   normalizeFieldKey,
   parseOptionsText,
   stringifyOptionsText,
   INPUT_FIELD_TYPES,
   DISPLAY_FIELD_TYPES,
+  canDeleteRegistrationField,
 } from '../../utils/registrationFormSchema';
 
 const cloneFieldForEditor = (field) => ({
@@ -66,7 +66,7 @@ const createEditorField = (form, fallbackId) => {
   return base;
 };
 
-export default function FieldEditorModal({ field, allInputFields, onClose, onSave, fileUploadsAllowed = true, advancedFormsAllowed = true, historicalFileField = false }) {
+export default function FieldEditorModal({ field, allInputFields, onClose, onSave, onDelete, canDelete = true, fileUploadsAllowed = true, advancedFormsAllowed = true, historicalFileField = false }) {
   const [form, setForm] = useState(() => cloneFieldForEditor(field));
   const [error, setError] = useState('');
 
@@ -101,6 +101,7 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
   };
 
   const isDisplay = DISPLAY_FIELD_TYPES.includes(form.type);
+  const isProtectedField = !canDeleteRegistrationField(field);
 
   return (
     <div className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
@@ -130,6 +131,7 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
             Campo de archivo histÃ³rico: podÃ©s editar el formulario, pero su configuraciÃ³n tÃ©cnica se conserva para proteger respuestas existentes.
           </div>
         )}
+        {isProtectedField && <div className="mb-5 rounded-xl border border-border bg-surface p-4 text-sm text-text-secondary">Este campo es necesario para identificar la inscripción o permitir el acceso del participante. No se puede quitar del formulario.</div>}
 
         <form className="flex flex-col gap-6" onSubmit={handleSubmit}>
           {!isDisplay && (
@@ -336,7 +338,8 @@ export default function FieldEditorModal({ field, allInputFields, onClose, onSav
           )}
           {!form.system && !advancedFormsAllowed && <UpgradeCard compact title="Lógica condicional" description="Mostrá campos según las respuestas del asistente con formularios avanzados." />}
 
-          <div className="flex flex-col sm:flex-row justify-end gap-3 pt-6 border-t border-border">
+          <div className="flex flex-col sm:flex-row justify-between gap-3 pt-6 border-t border-border">
+            {onDelete && canDelete && !historicalFileField ? <Button type="button" variant="danger" onClick={onDelete} className="sm:w-auto w-full justify-center"><Trash2 size={16} /> Eliminar campo</Button> : <span />}
             <Button type="button" variant="secondary" onClick={onClose} className="sm:w-auto w-full justify-center">
               Cancelar
             </Button>

@@ -29,6 +29,7 @@ import {
   getStatusLabel,
 } from '../utils/eventDashboardFilters';
 import { getRegistrationPaymentOriginLabel } from '../utils/registrationPaymentOrigin';
+import PublicEventLinkPanel from '../components/events/PublicEventLinkPanel';
 
 const PAY_STATUS = {
   paid:    { label: 'Pagado',   variant: 'success' },
@@ -190,7 +191,8 @@ export default function EventDashboardPage() {
       const promises = [
         api.get(`/api/events/${eventId}/registrations`, {
           params: { search: debouncedSearch, status: filterStatus || undefined, page, limit: 50 },
-        })
+        }),
+        api.get(`/api/events/${eventId}/settings`)
       ];
 
       const statsIndex = canReadStats ? promises.push(api.get(`/api/events/${eventId}/stats`)) - 1 : -1;
@@ -199,6 +201,7 @@ export default function EventDashboardPage() {
       const results = await Promise.allSettled(promises);
 
       const regRes = results[0];
+      const eventSettingsRes = results[1];
       const statsRes = statsIndex !== -1 ? results[statsIndex] : null;
       const eventRes = formSchemaIndex !== -1 ? results[formSchemaIndex] : null;
 
@@ -228,6 +231,10 @@ export default function EventDashboardPage() {
       
       if (eventRes && eventRes.status === 'fulfilled') {
         setEvent({ registration_form_schema: eventRes.value.data.data.registrationFormSchema });
+      }
+      if (eventSettingsRes.status === 'fulfilled') {
+        const eventData = eventSettingsRes.value.data?.data?.event || eventSettingsRes.value.data?.data;
+        setEvent((current) => ({ ...current, slug: eventData?.slug, name: eventData?.name }));
       }
     } finally {
       if (!silent) setLoading(false);
@@ -464,6 +471,7 @@ export default function EventDashboardPage() {
           }
         />
         </div>
+        {event?.slug && <PublicEventLinkPanel slug={event.slug} className="mb-5" />}
 
         {stats && (
           <section className="mb-7 overflow-hidden rounded-xl border border-border bg-surface" aria-label="Resumen de inscripciones">

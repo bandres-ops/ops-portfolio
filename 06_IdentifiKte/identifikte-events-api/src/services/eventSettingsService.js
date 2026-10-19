@@ -13,6 +13,7 @@ const ALLOWED_SETTINGS_KEYS = [
   'logo_url',
   'whatsapp_enabled',
   'branding',
+  'discoverable',
 ];
 
 const requireEvent = (event) => {
@@ -76,6 +77,12 @@ const sanitizeSettings = (settings = {}, existingSettings = {}) => {
   );
 
   const integrationSettings = sanitizeIntegrationSettings(settings, existingSettings);
+  if (settings.discoverable !== undefined) {
+    if (typeof settings.discoverable !== 'boolean') {
+      throw new AppError('La opción de descubrimiento debe ser verdadera o falsa', 400, 'VALIDATION_ERROR');
+    }
+    sanitized.discoverable = settings.discoverable;
+  }
   if (integrationSettings.payment_methods !== undefined) {
     sanitized.payment_methods = integrationSettings.payment_methods;
   }

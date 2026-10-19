@@ -10,6 +10,11 @@ export const getMyEvents = async () => {
   return data?.data?.events || [];
 };
 
+export const getDiscoverableEvents = async ({ page = 1, limit = 12, search = '' } = {}) => {
+  const { data } = await api.get('/api/public/events', { params: { page, limit, search } });
+  return data?.data || { events: [], pagination: { page, limit, total: 0, pages: 0, hasMore: false } };
+};
+
 export const getEventDetail = async (registrationId) => {
   const { data } = await api.get(`/api/attendee/events/${encodeURIComponent(registrationId)}`);
   const detail = data?.data;

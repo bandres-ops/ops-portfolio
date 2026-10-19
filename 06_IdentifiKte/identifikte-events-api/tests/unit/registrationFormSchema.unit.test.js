@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
-const { validateRegistrationSubmission } = require('../../src/services/registrationFormSchema');
+const { validateRegistrationSubmission, normalizeRegistrationFormSchema } = require('../../src/services/registrationFormSchema');
 
 describe('registration form persistence', () => {
+  it('does not resurrect removed optional system fields and accepts new registrations without them', () => {
+    const inputSchema = { version: 2, sections: [{ id: 's1', fields: [
+      { id: 'name', key: 'full_name', type: 'text', required: true },
+      { id: 'email', key: 'email', type: 'text', required: true },
+      { id: 'phone', key: 'phone', type: 'text', required: true },
+    ] }] };
+    const normalized = normalizeRegistrationFormSchema(inputSchema);
+    expect(normalized.fields.map((field) => field.key)).toEqual(['full_name', 'email', 'phone']);
+    const result = validateRegistrationSubmission(normalized, { full_name: 'Ana Pérez', email: 'ana@example.com', phone: '+54911' });
+    expect(result.additionalData).toEqual({});
+  });
+
   it('keeps a submitted document number in additional_data for the registration insert', () => {
     const schema = {
       fields: [

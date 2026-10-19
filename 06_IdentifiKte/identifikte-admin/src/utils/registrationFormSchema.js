@@ -4,6 +4,27 @@ export const INPUT_FIELD_TYPES = ['text', 'textarea', 'select', 'checkbox', 'rad
 export const DISPLAY_FIELD_TYPES = ['heading', 'paragraph'];
 export const REGISTRATION_FIELD_TYPES = [...INPUT_FIELD_TYPES, ...DISPLAY_FIELD_TYPES];
 export const RESERVED_REGISTRATION_KEYS = ['full_name', 'email', 'phone', 'ticket_type', 'password'];
+// These are required by the public registration endpoint and cannot be removed.
+export const REQUIRED_REGISTRATION_FIELD_KEYS = ['full_name', 'email', 'phone'];
+export const PROTECTED_REGISTRATION_FIELD_KEYS = [...REQUIRED_REGISTRATION_FIELD_KEYS, 'password'];
+export const canDeleteRegistrationField = (field) => !PROTECTED_REGISTRATION_FIELD_KEYS.includes(field?.key);
+
+export const removeFieldFromSchema = (schema, sectionIndex, fieldIndex) => {
+  const next = structuredClone(schema);
+  const removedField = next?.sections?.[sectionIndex]?.fields?.[fieldIndex];
+  if (!removedField || !canDeleteRegistrationField(removedField)) return schema;
+  next.sections[sectionIndex].fields.splice(fieldIndex, 1);
+  for (const section of next.sections) {
+    section.navigation = {
+      ...section.navigation,
+      rules: (section.navigation?.rules || []).filter((rule) => rule?.if?.field !== removedField.key),
+    };
+    section.fields = section.fields.map((field) => (
+      field.logic?.showIf?.field === removedField.key ? { ...field, logic: null } : field
+    ));
+  }
+  return next;
+};
 
 export const DEFAULT_SECTION = {
   id: 'section_default',
@@ -211,7 +232,7 @@ export const normalizeSectionedSchema = (input) => {
 
     if (sections.length > 0) {
       const allExistingKeys = new Set(sections.flatMap(s => s.fields).map(f => f.key));
-      const missingSystemFields = DEFAULT_SECTION.fields.filter(f => f.system && !allExistingKeys.has(f.key));
+      const missingSystemFields = DEFAULT_SECTION.fields.filter(f => REQUIRED_REGISTRATION_FIELD_KEYS.includes(f.key) && !allExistingKeys.has(f.key));
       if (missingSystemFields.length > 0) {
         sections[0].fields.push(...structuredClone(missingSystemFields));
       }
@@ -233,7 +254,7 @@ export const normalizeSectionedSchema = (input) => {
     : structuredClone(DEFAULT_SECTION.fields);
 
   const allExistingKeys = new Set(flatFields.map(f => f.key));
-  const missingSystemFields = DEFAULT_SECTION.fields.filter(f => f.system && !allExistingKeys.has(f.key));
+  const missingSystemFields = DEFAULT_SECTION.fields.filter(f => REQUIRED_REGISTRATION_FIELD_KEYS.includes(f.key) && !allExistingKeys.has(f.key));
   if (missingSystemFields.length > 0) {
     flatFields.push(...structuredClone(missingSystemFields));
   }

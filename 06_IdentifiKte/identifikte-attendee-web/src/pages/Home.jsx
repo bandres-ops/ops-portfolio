@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { CalendarX2 } from 'lucide-react';
+import { CalendarX2, Compass } from 'lucide-react';
 import { MobileShell } from '../components/layout/MobileShell';
 import { useAuth } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
@@ -46,7 +46,7 @@ export default function Home() {
       </header>
 
       <section className="mb-8">
-        <h3 className="text-xl font-bold mb-4">Próximos Eventos</h3>
+        <div className="mb-4 flex items-center justify-between gap-3"><h3 className="text-xl font-bold">Mis eventos</h3><Link to="/explore" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold text-brand-primary"><Compass size={16} /> Explorar</Link></div>
         
         {loading ? (
           <div className="flex flex-col gap-4">

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertCircle, ArrowRight, CalendarDays, CheckCircle2, CircleUserRound, Eye, FileText, ImagePlus, MapPin, ShieldCheck, Ticket, Users } from 'lucide-react';
+import { AlertCircle, ArrowRight, CalendarDays, Check, CheckCircle2, ChevronLeft, CircleUserRound, Eye, FileText, ImagePlus, MapPin, ShieldCheck, Ticket, Users } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
 import { useToast } from '../../context/ToastContext';
@@ -9,7 +9,6 @@ import { Dialog } from '../../components/ui/Dialog';
 import { Input } from '../../components/ui/Input';
 import { DateTimeInput } from '../../components/ui/DateTimeInput';
 import { Button } from '../../components/ui/Button';
-import { Loader } from '../../components/ui/Loader';
 import { getCreatedEventNavigation, getEventCreationOnboardingStep } from '../../utils/eventCreationNavigation';
 
 const ADMIN_PAGE_SIZE = 8;
@@ -48,6 +47,7 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
   const navigate = useNavigate();
   
   const [form, setForm] = useState(initialForm);
+  const [step, setStep] = useState(1);
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -55,30 +55,33 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
   const [adminSearch, setAdminSearch] = useState('');
   const [adminPage, setAdminPage] = useState(1);
   const [adminOptions, setAdminOptions] = useState([]);
-  const [adminPagination, setAdminPagination] = useState({ page: 1, limit: ADMIN_PAGE_SIZE, total: 0, pages: 0 });
   const [adminLoading, setAdminLoading] = useState(false);
   const [adminError, setAdminError] = useState('');
-  const [adminDropdownOpen, setAdminDropdownOpen] = useState(false);
-  const [selectedAdmin, setSelectedAdmin] = useState(null);
   const [adminReloadToken, setAdminReloadToken] = useState(0);
   const selectedAdminIdRef = useRef('');
+  const formRef = useRef(null);
 
   useEffect(() => {
     if (!open) return;
     setForm(initialForm);
+    setStep(1);
     setErrors({});
     setSubmitError('');
     setAdminQuery('');
     setAdminSearch('');
     setAdminPage(1);
     setAdminOptions([]);
-    setAdminPagination({ page: 1, limit: ADMIN_PAGE_SIZE, total: 0, pages: 0 });
     setAdminError('');
-    setAdminDropdownOpen(true);
-    setSelectedAdmin(null);
     setAdminReloadToken(0);
     selectedAdminIdRef.current = '';
   }, [open]);
+
+  useEffect(() => {
+    if (open && formRef.current) {
+      const dialog = formRef.current.closest('[role="dialog"]');
+      if (dialog?.scrollTo) dialog.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [open, step]);
 
   useEffect(() => {
     if (!open) return;
@@ -106,22 +109,15 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
         });
         if (cancelled) return;
         const nextAdmins = data?.data?.admins || [];
-        const nextPagination = data?.data?.pagination || {
-          page: adminPage, limit: ADMIN_PAGE_SIZE, total: nextAdmins.length, pages: nextAdmins.length ? 1 : 0,
-        };
         setAdminOptions(nextAdmins);
-        setAdminPagination(nextPagination);
-        setAdminDropdownOpen(true);
         if (!selectedAdminIdRef.current && nextAdmins[0]) {
           setForm((current) => ({ ...current, adminId: nextAdmins[0].id }));
-          setSelectedAdmin(nextAdmins[0]);
           selectedAdminIdRef.current = nextAdmins[0].id;
         }
       } catch (err) {
         if (cancelled) return;
         setAdminError(err.response?.data?.error?.message || 'No se pudieron cargar los administradores.');
         setAdminOptions([]);
-        setAdminPagination({ page: adminPage, limit: ADMIN_PAGE_SIZE, total: 0, pages: 0 });
       } finally {
         if (!cancelled) setAdminLoading(false);
       }
@@ -132,27 +128,30 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
 
   if (!open) return null;
 
-  function validate(values) {
+  function validate(values, throughStep = 3) {
     const errs = {};
-    if (!values.name.trim()) errs.name = 'El nombre es obligatorio.';
-    if (!values.startDate) errs.startDate = 'La fecha de inicio es obligatoria.';
-    if (!values.endDate) errs.endDate = 'La fecha de fin es obligatoria.';
-    if (!values.location.trim()) errs.location = 'La ubicacion es obligatoria.';
-    if (!values.capacity.trim()) errs.capacity = 'La capacidad es obligatoria.';
-    if (!values.price.trim()) errs.price = 'El precio es obligatorio.';
-    if (!values.status) errs.status = 'El estado es obligatorio.';
-    if (!values.registration_mode) errs.registration_mode = 'El modo de registro es obligatorio.';
-    if (!isAdmin && !values.adminId) errs.adminId = 'Debes seleccionar un administrador.';
+    if (throughStep >= 1) {
+      if (!values.name.trim()) errs.name = 'El nombre es obligatorio.';
+      if (!values.startDate) errs.startDate = 'La fecha de inicio es obligatoria.';
+      if (!values.endDate) errs.endDate = 'La fecha de fin es obligatoria.';
+      if (!values.location.trim()) errs.location = 'La ubicacion es obligatoria.';
+    }
 
-    const capacity = Number(values.capacity);
-    if (values.capacity && (!Number.isInteger(capacity) || capacity <= 0)) {
-      errs.capacity = 'La capacidad debe ser un numero entero mayor a 0.';
+    if (throughStep >= 2) {
+      if (!values.capacity.trim()) errs.capacity = 'La capacidad es obligatoria.';
+      if (!values.price.trim()) errs.price = 'El precio es obligatorio.';
+      if (!values.registration_mode) errs.registration_mode = 'El modo de registro es obligatorio.';
+      const capacity = Number(values.capacity);
+      if (values.capacity && (!Number.isInteger(capacity) || capacity <= 0)) {
+        errs.capacity = 'La capacidad debe ser un numero entero mayor a 0.';
+      }
+      const price = Number(values.price);
+      if (values.price && (Number.isNaN(price) || price < 0)) {
+        errs.price = 'El precio debe ser un numero mayor o igual a 0.';
+      }
     }
-    const price = Number(values.price);
-    if (values.price && (Number.isNaN(price) || price < 0)) {
-      errs.price = 'El precio debe ser un numero mayor o igual a 0.';
-    }
-    if (values.startDate && values.endDate) {
+
+    if (throughStep >= 1 && values.startDate && values.endDate) {
       const start = new Date(values.startDate);
       const end = new Date(values.endDate);
       if (Number.isNaN(start.getTime())) errs.startDate = 'La fecha de inicio no es valida.';
@@ -161,8 +160,21 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
         errs.endDate = 'La fecha de fin debe ser posterior a la de inicio.';
       }
     }
+    if (throughStep >= 3) {
+      if (!values.status) errs.status = 'El estado es obligatorio.';
+      if (!isAdmin && !values.adminId) errs.adminId = 'Debes seleccionar un administrador.';
+    }
     return errs;
   }
+
+  const handleContinue = (event) => {
+    event?.preventDefault();
+    setSubmitError('');
+    const nextErrors = validate(form, step);
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+    setStep((current) => Math.min(current + 1, 3));
+  };
 
   const handleChange = (field) => (event) => {
     setForm((current) => ({ ...current, [field]: event.target.value }));
@@ -172,22 +184,25 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
 
   const handleAdminSelect = (admin) => {
     setForm((current) => ({ ...current, adminId: admin.id }));
-    setSelectedAdmin(admin);
     selectedAdminIdRef.current = admin.id;
-    setAdminDropdownOpen(false);
     setErrors((current) => ({ ...current, adminId: undefined }));
     setSubmitError('');
   };
 
   const handleSubmit = async (event, saveAsDraft = false) => {
     event.preventDefault();
+    if (step < 3) {
+      handleContinue();
+      return;
+    }
     setSubmitError('');
-    const nextErrors = validate(form);
+    const nextErrors = validate(form, 3);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
     setLoading(true);
     try {
+      const finalStatus = saveAsDraft ? 'draft' : form.status;
       const payload = {
         name: form.name.trim(),
         description: form.description.trim() || null,
@@ -198,12 +213,12 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
         location: { address: form.location.trim() },
         settings: { capacity: Number(form.capacity), price: Number(form.price) },
         registration_mode: form.registration_mode,
+        status: isAdmin ? 'draft' : finalStatus,
         ...(isAdmin ? {} : { adminId: form.adminId || null }),
       };
       const { data } = await api.post('/api/superadmin/events', payload);
       const createdEvent = data?.data?.event;
-      const finalStatus = saveAsDraft ? 'draft' : form.status;
-      if (createdEvent?.id && finalStatus !== 'active') {
+      if (createdEvent?.id && createdEvent.status !== finalStatus) {
         await api.patch(`/api/superadmin/events/${createdEvent.id}`, { status: finalStatus });
       }
       
@@ -233,27 +248,121 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
     }
   };
 
-  const totalPages = adminPagination.pages || 0;
-  const hasAdmins = adminOptions.length > 0;
-  const isGlobalAdmin = user?.accessScope === 'superadmin' || user?.accessScope === 'admin';
-
   const previewName = form.name.trim() || 'Tu próximo evento';
   const priceLabel = form.price ? Number(form.price).toLocaleString('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }) : '—';
   const previewDate = form.startDate ? new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(form.startDate)) : 'Elegí fecha y hora';
-  return <Dialog isOpen={true} onClose={() => !loading && onClose()} title="Crear evento" description="Configurá los detalles esenciales para empezar a vender entradas." size="full" className="max-w-5xl">
+  const statusLabel = STATUS_OPTIONS.find((option) => option.value === form.status)?.label || 'Borrador';
+  const handleBack = () => {
+    setSubmitError('');
+    setErrors({});
+    setStep((current) => Math.max(current - 1, 1));
+  };
+
+  return <Dialog isOpen={true} onClose={() => !loading && onClose()} title="Crear evento" description="Completá los tres pasos para crear el evento y obtener su enlace." size="full" className="max-w-5xl">
     {submitError && <div role="alert" className="mb-4 flex items-center gap-2 rounded-lg border border-semantic-error/30 bg-semantic-error/10 p-3 text-sm text-danger"><AlertCircle size={16}/>{submitError}</div>}
-    <form onSubmit={(event) => handleSubmit(event)} noValidate>
-      <div className="mb-6 grid grid-cols-[auto_1fr_auto_1fr_auto] items-center gap-3"><Step n="1" label="Información básica" active/><span className="h-px bg-brand-primary/70"/><Step n="2" label="Entradas y capacidad"/><span className="h-px bg-border"/><Step n="3" label="Publicación"/></div>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(280px,.95fr)]"><div className="space-y-4">
-        <section className="rounded-xl border border-border bg-surface/45 p-5"><Title icon={FileText} title="Información básica" text="Contá sobre tu evento. Esta información será visible para tus asistentes."/><div className="mt-5 space-y-4"><FormField label="Nombre del evento" error={errors.name}><Input id="event-name" value={form.name} onChange={handleChange('name')} placeholder="Ej: Conferencia de Innovación 2026" error={!!errors.name}/></FormField><FormField label="Descripción"><textarea id="event-description" className="min-h-24 w-full rounded-[10px] border border-border bg-input-background px-3.5 py-2.5 text-sm text-text-primary outline-none focus:border-brand-primary" value={form.description} onChange={handleChange('description')} placeholder="Contá brevemente de qué se trata tu evento…" maxLength={500}/><p className="mt-1 text-right text-[11px] text-text-muted">{form.description.length}/500</p></FormField><div className="grid gap-4 sm:grid-cols-2"><FormField label="Fecha y hora de inicio" error={errors.startDate}><DateTimeInput id="event-start" value={form.startDate} onChange={handleChange('startDate')} error={!!errors.startDate}/></FormField><FormField label="Fecha y hora de fin" error={errors.endDate}><DateTimeInput id="event-end" value={form.endDate} onChange={handleChange('endDate')} error={!!errors.endDate}/></FormField></div><FormField label="Ubicación" error={errors.location}><Input id="event-location" value={form.location} onChange={handleChange('location')} placeholder="Dirección, ciudad o lugar del evento" leftIcon={<MapPin size={16}/>} error={!!errors.location}/></FormField></div></section>
-        <section className="rounded-xl border border-border bg-surface/45 p-5"><Title icon={CircleUserRound} title="Datos de inscripción" text="Elegí qué información vas a solicitar a tus asistentes."/><div className="mt-4 grid gap-2 sm:grid-cols-3"><Mode value="quick" title="Compra rápida" text="Ideal para entradas simples. Datos mínimos." selected={form.registration_mode === 'quick'} onChange={handleChange('registration_mode')}/><Mode value="basic" title="Registro básico" text="Solicita información estándar del asistente." selected={form.registration_mode === 'basic'} onChange={handleChange('registration_mode')}/><Mode value="custom" title="Formulario completo" text="Constructor completo personalizable." selected={form.registration_mode === 'custom'} onChange={handleChange('registration_mode')}/></div><div className="mt-5 border-t border-border-subtle pt-5"><Title icon={Users} title="Entradas y capacidad" text="Definí la capacidad total y el precio base de tus entradas."/><div className="mt-4 grid gap-4 sm:grid-cols-2"><FormField label="Capacidad total de asistentes" error={errors.capacity}><Input id="event-capacity" type="number" min="1" step="1" value={form.capacity} onChange={handleChange('capacity')} placeholder="500" leftIcon={<Users size={16}/>} error={!!errors.capacity}/></FormField><FormField label="Precio base de la entrada" error={errors.price}><Input id="event-price" type="number" min="0" step="0.01" value={form.price} onChange={handleChange('price')} placeholder="ARS 33.000" leftIcon={<Ticket size={16}/>} error={!!errors.price}/></FormField></div></div><div className="mt-4"><FormField label="Estado inicial" error={errors.status}>{isAdmin ? <div className="flex h-10 items-center rounded-[10px] border border-border bg-input-background px-3.5 text-sm text-text-secondary">Borrador · requiere aprobación</div> : <select id="event-status" className="h-10 w-full rounded-[10px] border border-border bg-input-background px-3.5 text-sm text-text-primary" value={form.status} onChange={handleChange('status')}>{STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>}</FormField></div></section>
-        {!isAdmin && <section className="rounded-xl border border-border bg-surface/45 p-5"><Title icon={CircleUserRound} title="Administrador responsable" text="Asigná quién gestionará este evento."/><select aria-label="Administrador responsable" className="mt-4 h-10 w-full rounded-[10px] border border-border bg-input-background px-3.5 text-sm text-text-primary" value={form.adminId} onChange={(event) => { const admin = adminOptions.find((item) => item.id === event.target.value); if (admin) handleAdminSelect(admin); }}><option value="">Seleccionar administrador</option>{adminOptions.map((admin) => <option key={admin.id} value={admin.id}>{formatAdminLabel(admin)}</option>)}</select>{adminLoading && <p className="mt-2 text-xs text-text-secondary">Cargando administradores…</p>}{adminError && <p className="mt-2 text-xs text-danger">{adminError}</p>}{errors.adminId && <p className="mt-2 text-xs text-danger">{errors.adminId}</p>}</section>}</div>
-        <aside><section className="rounded-xl border border-border bg-surface/45 p-4"><Title icon={Eye} title="Vista previa" text="Así se verá tu evento para los asistentes."/><div className="mt-4 grid h-40 place-items-center rounded-lg border border-brand-primary/35 bg-[radial-gradient(circle_at_80%_10%,rgba(29,229,188,.22),transparent_37%),linear-gradient(145deg,rgba(12,53,51,.88),rgba(10,14,15,.95))] text-center"><div className="rounded-lg border border-dashed border-brand-primary/45 px-4 py-3 text-xs text-text-secondary"><ImagePlus className="mx-auto mb-1.5 text-brand-primary" size={22}/>La imagen se podrá agregar<br/>cuando el evento esté creado.</div></div><span className="mt-4 inline-flex rounded-full border border-border bg-background px-2.5 py-1 text-[11px] font-semibold text-text-secondary">Borrador</span><h3 className="mt-3 text-xl font-bold text-text-primary">{previewName}</h3><div className="mt-3 space-y-2 text-xs text-text-secondary"><p className="flex items-center gap-2"><CalendarDays size={15}/>{previewDate}</p><p className="flex items-center gap-2"><MapPin size={15}/>{form.location || 'Ubicación por definir'}</p></div><dl className="mt-5 grid grid-cols-3 gap-2 border-y border-border-subtle py-4 text-center"><div><dt className="text-[10px] text-text-muted">Capacidad</dt><dd className="mt-1 font-bold text-text-primary">{form.capacity || '—'}</dd></div><div className="border-x border-border-subtle"><dt className="text-[10px] text-text-muted">Precio desde</dt><dd className="mt-1 font-bold text-text-primary">{priceLabel}</dd></div><div><dt className="text-[10px] text-text-muted">Estado</dt><dd className="mt-1 font-bold text-text-primary">Borrador</dd></div></dl><p className="mt-4 flex gap-2 rounded-lg border border-border bg-background/50 p-3 text-xs leading-5 text-text-secondary"><Eye size={16} className="shrink-0 text-brand-primary"/>Esta es una vista previa orientativa. Podrás personalizar más detalles después.</p></section></aside></div>
-      <footer className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4"><span className="flex items-center gap-2 text-xs text-text-secondary"><ShieldCheck size={17} className="text-brand-primary"/>Podés editar todo antes de publicar.</span><div className="flex gap-3"><Button type="button" variant="secondary" onClick={(event) => handleSubmit(event, true)} disabled={loading || adminLoading || (!isAdmin && !form.adminId)}>Guardar borrador</Button><Button type="submit" variant="primary" isLoading={loading} disabled={loading || adminLoading || (!isAdmin && !form.adminId)}>Crear evento <ArrowRight size={17}/></Button></div></footer>
+    <form ref={formRef} onSubmit={(event) => handleSubmit(event)} noValidate>
+      <div aria-label={`Paso ${step} de 3`} className="mb-6 grid grid-cols-[auto_1fr_auto_1fr_auto] items-center gap-3">
+        <Step n="1" label="Información básica" active={step === 1} complete={step > 1}/>
+        <span className={`h-px ${step > 1 ? 'bg-brand-primary/70' : 'bg-border'}`}/>
+        <Step n="2" label="Entradas y capacidad" active={step === 2} complete={step > 2}/>
+        <span className={`h-px ${step > 2 ? 'bg-brand-primary/70' : 'bg-border'}`}/>
+        <Step n="3" label="Publicación" active={step === 3}/>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(280px,.95fr)]">
+        <main className="space-y-4">
+          {step === 1 && <section className="rounded-xl border border-border bg-surface/45 p-5">
+            <Title icon={FileText} title="Información básica" text="Contá sobre tu evento. Esta información será visible para tus asistentes."/>
+            <div className="mt-5 space-y-4">
+              <FormField label="Nombre del evento" error={errors.name}><Input id="event-name" value={form.name} onChange={handleChange('name')} placeholder="Ej: Conferencia de Innovación 2026" error={!!errors.name}/></FormField>
+              <FormField label="Descripción"><textarea id="event-description" className="min-h-24 w-full rounded-[10px] border border-border bg-input-background px-3.5 py-2.5 text-sm text-text-primary outline-none focus:border-brand-primary" value={form.description} onChange={handleChange('description')} placeholder="Contá brevemente de qué se trata tu evento…" maxLength={500}/><p className="mt-1 text-right text-[11px] text-text-muted">{form.description.length}/500</p></FormField>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField label="Fecha y hora de inicio" error={errors.startDate}><DateTimeInput id="event-start" value={form.startDate} onChange={handleChange('startDate')} error={!!errors.startDate}/></FormField>
+                <FormField label="Fecha y hora de fin" error={errors.endDate}><DateTimeInput id="event-end" value={form.endDate} onChange={handleChange('endDate')} error={!!errors.endDate}/></FormField>
+              </div>
+              <FormField label="Ubicación" error={errors.location}><Input id="event-location" value={form.location} onChange={handleChange('location')} placeholder="Dirección, ciudad o lugar del evento" leftIcon={<MapPin size={16}/>} error={!!errors.location}/></FormField>
+            </div>
+          </section>}
+
+          {step === 2 && <section className="rounded-xl border border-border bg-surface/45 p-5">
+            <Title icon={CircleUserRound} title="Entradas y capacidad" text="Elegí cómo se inscribirán tus asistentes y definí los datos de las entradas."/>
+            <div className="mt-5">
+              <p className="mb-2 text-sm font-medium text-text-secondary">Modo de inscripción</p>
+              <div className="grid gap-2 sm:grid-cols-3">
+                <Mode value="quick" title="Compra rápida" text="Ideal para entradas simples. Datos mínimos." selected={form.registration_mode === 'quick'} onChange={handleChange('registration_mode')}/>
+                <Mode value="basic" title="Registro básico" text="Solicita información estándar del asistente." selected={form.registration_mode === 'basic'} onChange={handleChange('registration_mode')}/>
+                <Mode value="custom" title="Formulario completo" text="Constructor completo personalizable." selected={form.registration_mode === 'custom'} onChange={handleChange('registration_mode')}/>
+              </div>
+              {errors.registration_mode && <p className="mt-2 text-xs text-danger">{errors.registration_mode}</p>}
+            </div>
+            <div className="mt-6 border-t border-border-subtle pt-5">
+              <Title icon={Users} title="Entradas y capacidad" text="Definí la capacidad total y el precio base de tus entradas."/>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <FormField label="Capacidad total de asistentes" error={errors.capacity}><Input id="event-capacity" type="number" min="1" step="1" value={form.capacity} onChange={handleChange('capacity')} placeholder="500" leftIcon={<Users size={16}/>} error={!!errors.capacity}/></FormField>
+                <FormField label="Precio base de la entrada" error={errors.price}><Input id="event-price" type="number" min="0" step="0.01" value={form.price} onChange={handleChange('price')} placeholder="ARS 33.000" leftIcon={<Ticket size={16}/>} error={!!errors.price}/></FormField>
+              </div>
+            </div>
+          </section>}
+
+          {step === 3 && <>
+            <section className="rounded-xl border border-border bg-surface/45 p-5">
+              <Title icon={ShieldCheck} title="Publicación" text="Revisá cómo quedará el evento al crearlo."/>
+              <div className="mt-5">
+                <FormField label="Estado inicial" error={errors.status}>
+                  {isAdmin
+                    ? <div className="flex min-h-11 items-center rounded-[10px] border border-border bg-input-background px-3.5 text-sm text-text-secondary">Borrador · requiere aprobación</div>
+                    : <select id="event-status" className="h-11 w-full rounded-[10px] border border-border bg-input-background px-3.5 text-sm text-text-primary" value={form.status} onChange={handleChange('status')}>{STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>}
+                </FormField>
+                <p className="mt-3 rounded-lg border border-border bg-background/50 p-3 text-sm leading-5 text-text-secondary">
+                  {isAdmin || form.status === 'draft'
+                    ? 'El evento quedará en borrador. Su enlace estará preparado en el panel, pero será público cuando se apruebe y publique.'
+                    : 'Al crear el evento, irás a su panel. Allí tendrás el enlace público para copiar y compartir.'}
+                </p>
+              </div>
+            </section>
+            {!isAdmin && <section className="rounded-xl border border-border bg-surface/45 p-5">
+              <Title icon={CircleUserRound} title="Administrador responsable" text="Asigná quién gestionará este evento."/>
+              <select aria-label="Administrador responsable" className="mt-4 h-11 w-full rounded-[10px] border border-border bg-input-background px-3.5 text-sm text-text-primary" value={form.adminId} onChange={(event) => { const admin = adminOptions.find((item) => item.id === event.target.value); if (admin) handleAdminSelect(admin); }}>
+                <option value="">Seleccionar administrador</option>
+                {adminOptions.map((admin) => <option key={admin.id} value={admin.id}>{formatAdminLabel(admin)}</option>)}
+              </select>
+              {adminLoading && <p className="mt-2 text-xs text-text-secondary">Cargando administradores…</p>}
+              {adminError && <p className="mt-2 text-xs text-danger">{adminError}</p>}
+              {errors.adminId && <p className="mt-2 text-xs text-danger">{errors.adminId}</p>}
+            </section>}
+          </>}
+        </main>
+
+        <aside>
+          <section className="rounded-xl border border-border bg-surface/45 p-4">
+            <Title icon={Eye} title="Vista previa" text="Así se verá tu evento para los asistentes."/>
+            <div className="mt-4 grid h-40 place-items-center rounded-lg border border-brand-primary/35 bg-[radial-gradient(circle_at_80%_10%,rgba(29,229,188,.22),transparent_37%),linear-gradient(145deg,rgba(12,53,51,.88),rgba(10,14,15,.95))] text-center">
+              <div className="rounded-lg border border-dashed border-brand-primary/45 px-4 py-3 text-xs text-text-secondary"><ImagePlus className="mx-auto mb-1.5 text-brand-primary" size={22}/>La imagen se podrá agregar<br/>cuando el evento esté creado.</div>
+            </div>
+            <span className="mt-4 inline-flex rounded-full border border-border bg-background px-2.5 py-1 text-[11px] font-semibold text-text-secondary">{statusLabel}</span>
+            <h3 className="mt-3 text-xl font-bold text-text-primary">{previewName}</h3>
+            <div className="mt-3 space-y-2 text-xs text-text-secondary"><p className="flex items-center gap-2"><CalendarDays size={15}/>{previewDate}</p><p className="flex items-center gap-2"><MapPin size={15}/>{form.location || 'Ubicación por definir'}</p></div>
+            <dl className="mt-5 grid grid-cols-3 gap-2 border-y border-border-subtle py-4 text-center"><div><dt className="text-[10px] text-text-muted">Capacidad</dt><dd className="mt-1 font-bold text-text-primary">{form.capacity || '—'}</dd></div><div className="border-x border-border-subtle"><dt className="text-[10px] text-text-muted">Precio desde</dt><dd className="mt-1 font-bold text-text-primary">{priceLabel}</dd></div><div><dt className="text-[10px] text-text-muted">Inscripción</dt><dd className="mt-1 font-bold text-text-primary">{form.registration_mode === 'quick' ? 'Rápida' : form.registration_mode === 'basic' ? 'Básica' : 'Completa'}</dd></div></dl>
+            <p className="mt-4 flex gap-2 rounded-lg border border-border bg-background/50 p-3 text-xs leading-5 text-text-secondary"><Eye size={16} className="shrink-0 text-brand-primary"/>Al terminar, encontrarás el enlace del evento en su panel.</p>
+          </section>
+        </aside>
+      </div>
+
+      <footer className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4">
+        <span className="flex items-center gap-2 text-xs text-text-secondary"><ShieldCheck size={17} className="text-brand-primary"/>Paso {step} de 3 · Tus datos se conservan al avanzar y volver.</span>
+        <div className="flex flex-wrap justify-end gap-3">
+          {step > 1 && <Button type="button" variant="secondary" onClick={handleBack} disabled={loading}><ChevronLeft size={16}/> Volver</Button>}
+          {step < 3
+            ? <Button type="button" variant="primary" onClick={handleContinue} disabled={loading}>Continuar a {step === 1 ? 'entradas' : 'publicación'} <ArrowRight size={17}/></Button>
+            : <>
+              <Button type="button" variant="secondary" onClick={(event) => handleSubmit(event, true)} disabled={loading || adminLoading}>Guardar borrador</Button>
+              <Button type="submit" variant="primary" isLoading={loading} disabled={loading || adminLoading}>Crear evento y ver enlace <ArrowRight size={17}/></Button>
+            </>}
+        </div>
+      </footer>
     </form>
   </Dialog>;
 }
-function Step({ n, label, active = false }) { return <div className="flex items-center gap-2 text-xs font-semibold"><span className={`grid h-8 w-8 place-items-center rounded-full border ${active ? 'border-brand-primary bg-brand-primary text-black' : 'border-border bg-surface text-text-secondary'}`}>{n}</span><span className={active ? 'text-brand-primary' : 'text-text-secondary'}>{label}</span></div>; }
+function Step({ n, label, active = false, complete = false }) { return <div aria-current={active ? 'step' : undefined} className="flex items-center gap-2 text-xs font-semibold"><span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border ${active || complete ? 'border-brand-primary bg-brand-primary text-black' : 'border-border bg-surface text-text-secondary'}`}>{complete ? <Check size={15} aria-hidden="true"/> : n}</span><span className={active || complete ? 'text-brand-primary' : 'text-text-secondary'}>{label}</span></div>; }
 function Title({ icon: Icon, title, text }) { return <div className="flex gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-primary/10 text-brand-primary"><Icon size={20}/></span><div><h3 className="font-bold text-text-primary">{title}</h3><p className="mt-0.5 text-xs text-text-secondary">{text}</p></div></div>; }
 function FormField({ label, error, children }) { return <label className="block text-sm font-medium text-text-secondary"><span>{label}</span><div className="mt-1.5">{children}</div>{error && <span className="mt-1 block text-xs text-danger">{error}</span>}</label>; }
 function Mode({ value, title, text, selected, onChange }) { return <label className={`cursor-pointer rounded-lg border p-3 transition ${selected ? 'border-brand-primary bg-brand-primary/[.07] shadow-[0_0_0_1px_rgba(32,229,194,.18)]' : 'border-border bg-background/35 hover:border-brand-primary/50'}`}><input className="sr-only" type="radio" name="registration_mode" value={value} checked={selected} onChange={onChange}/><span className="flex items-start gap-2"><CheckCircle2 size={17} className={selected ? 'text-brand-primary' : 'text-text-muted'}/><span><span className="block text-sm font-bold text-text-primary">{title}</span><span className="mt-1 block text-xs leading-4 text-text-secondary">{text}</span></span></span></label>; }

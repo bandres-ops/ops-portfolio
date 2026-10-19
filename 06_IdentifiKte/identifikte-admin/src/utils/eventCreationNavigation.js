@@ -12,3 +12,7 @@ export function getCreatedEventNavigation(event, fallbackRegistrationMode) {
     },
   };
 }
+
+export function getEventCreationOnboardingStep(registrationMode) {
+  return registrationMode === 'quick' || registrationMode === 'basic' ? 6 : 5;
+}

@@ -10,7 +10,7 @@ import { Input } from '../../components/ui/Input';
 import { DateTimeInput } from '../../components/ui/DateTimeInput';
 import { Button } from '../../components/ui/Button';
 import { Loader } from '../../components/ui/Loader';
-import { getCreatedEventNavigation } from '../../utils/eventCreationNavigation';
+import { getCreatedEventNavigation, getEventCreationOnboardingStep } from '../../utils/eventCreationNavigation';
 
 const ADMIN_PAGE_SIZE = 8;
 
@@ -42,7 +42,7 @@ const formatAdminLabel = (admin) => {
 
 export default function CreateEventModal({ open, onClose, onCreated }) {
   const { user, reloadUser } = useAuth();
-  const { isActive, currentStep, markStepComplete, nextStep } = useOnboarding() || {};
+  const { isActive, currentStep, markStepComplete, goToStep } = useOnboarding() || {};
   const isAdmin = user?.accessScope === 'admin';
   const toast = useToast();
   const navigate = useNavigate();
@@ -214,9 +214,11 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
       onCreated?.();
       toast.success(`Evento "${form.name.trim()}" creado exitosamente.`);
       if (createdEvent?.id) {
-        if (isActive && currentStep === 4 && markStepComplete && nextStep) {
+        if (isActive && currentStep === 4 && markStepComplete && goToStep) {
           await markStepComplete(4);
-          await nextStep();
+          const onboardingStep = getEventCreationOnboardingStep(form.registration_mode);
+          if (onboardingStep > 5) await markStepComplete(5);
+          await goToStep(onboardingStep);
         }
         const destination = getCreatedEventNavigation({ ...createdEvent, status: finalStatus }, form.registration_mode);
         navigate(destination.pathname, { state: destination.state });

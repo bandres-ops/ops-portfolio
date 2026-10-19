@@ -370,6 +370,7 @@ const createEventBodySchema = z
     location: objectSchema.optional().nullable(),
     settings: objectSchema.optional().nullable(),
     registration_mode: z.enum(['quick', 'basic', 'custom']).optional(),
+    status: z.enum(eventStatusFields).optional(),
     adminId: z.preprocess((val) => (val === '' || val === null ? undefined : val), uuidSchema.optional()),
   })
   .strict();

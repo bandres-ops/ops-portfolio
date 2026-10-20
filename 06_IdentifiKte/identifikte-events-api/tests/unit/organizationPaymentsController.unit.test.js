@@ -34,4 +34,31 @@ describe('organization payments center', () => {
     expect(query).not.toHaveBeenCalled();
     expect(next).toHaveBeenCalledWith(expect.objectContaining({ code: 'INVALID_PAYMENT_FILTER' }));
   });
+
+  it('returns saved payments without reconciliation metadata when optional reconciliation tables are not installed', async () => {
+    query
+      .mockRejectedValueOnce(Object.assign(new Error('relation "payment_reconciliation_state" does not exist'), { code: '42P01' }))
+      .mockResolvedValueOnce({ rows: [{ registration_id: 'reg-legacy', event_name: 'Event', payment_status: 'paid', total_count: 1 }] });
+    const res = response();
+    const next = vi.fn();
+
+    await listOrganizationPayments({ user: { organizationId: 'org-A' }, query: {} }, res, next);
+
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(query.mock.calls[1][0]).not.toContain('payment_reconciliation_state');
+    expect(res.json.mock.calls[0][0].data.reconciliationAvailable).toBe(false);
+    expect(res.json.mock.calls[0][0].data.payments[0].financialVerification).toBe('not_checked');
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('does not retry unrelated database errors', async () => {
+    query.mockRejectedValueOnce(Object.assign(new Error('unexpected database failure'), { code: 'XX000' }));
+    const res = response();
+    const next = vi.fn();
+
+    await listOrganizationPayments({ user: { organizationId: 'org-A' }, query: {} }, res, next);
+
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(next).toHaveBeenCalledWith(expect.objectContaining({ code: 'XX000' }));
+  });
 });

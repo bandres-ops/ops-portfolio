@@ -90,6 +90,10 @@ const {
   attendanceRosterEntryValidation,
   attendancePresenceValidation,
   attendanceScanValidation,
+  attendanceParticipantHistoryValidation,
+  attendanceIncidentListValidation,
+  attendanceIncidentCreateValidation,
+  attendanceIncidentUpdateValidation,
   linkRegistrationProfileValidation,
 } = require('../validation/requestSchemas');
 const { emergencyControlValidation, emergencyRevokeValidation } = require('../validation/requestSchemas');
@@ -246,6 +250,10 @@ router.post('/:eventId/attendance-controls/:controlId/roster', requireRole('owne
 router.post('/:eventId/attendance-controls/:controlId/roster/:registrationId/exclude', requireRole('owner', 'admin'), validateRequest(attendanceRosterEntryValidation), attendanceControls.excludeRoster);
 router.patch('/:eventId/attendance-controls/:controlId/roster/:registrationId/presence', requireRole('owner', 'admin'), validateRequest(attendancePresenceValidation), attendanceControls.markPresence);
 router.post('/:eventId/attendance-controls/:controlId/scan', requireStaffAccess, requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(attendanceScanValidation), attendanceControls.scanControl);
+router.get('/:eventId/attendance-controls/:controlId/roster/:registrationId/attendance-history', requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(attendanceParticipantHistoryValidation), attendanceControls.getRegistrationAttendance);
+router.get('/:eventId/attendance-incidents', requireRole('owner', 'admin'), validateRequest(attendanceIncidentListValidation), attendanceControls.listAttendanceIncidents);
+router.post('/:eventId/attendance-controls/:controlId/incidents', requirePermission(PERMISSIONS.REGISTRATIONS_READ), validateRequest(attendanceIncidentCreateValidation), attendanceControls.createAttendanceIncident);
+router.patch('/:eventId/attendance-incidents/:incidentId', requireRole('owner', 'admin'), validateRequest(attendanceIncidentUpdateValidation), auditAction({ action: 'attendance_incident.updated', entity: 'attendance_control_incident', getEntityId: (req) => req.params.incidentId }), attendanceControls.updateAttendanceIncident);
 
 // Cashless (Admin & Scanner)
 router.get('/:eventId/cashless/vendors', requirePermission(PERMISSIONS.CASHLESS_ACCESS), checkPlanFeature('CASHLESS'), getVendors);

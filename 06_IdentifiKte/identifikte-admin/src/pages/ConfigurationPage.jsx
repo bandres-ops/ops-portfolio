@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   Activity,
@@ -9,17 +9,13 @@ import {
   ClipboardCheck,
   CreditCard,
   ExternalLink,
-  ImageUp,
   KeyRound,
   Link2,
   Lock,
   Mail,
-  Monitor,
-  Palette,
   ScanLine,
   ShieldCheck,
   Ticket,
-  Upload,
   UsersRound,
   Webhook,
 } from "lucide-react";
@@ -28,11 +24,8 @@ import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { PageLoader } from "../components/ui/PageLoader";
 import api from "../services/api";
-import { API_BASE_URL } from "../services/apiBaseUrl";
 import { FEATURE_CODES } from "../services/featureEntitlementService";
 import { useFeatureEntitlement } from "../hooks/useFeatureEntitlement";
-import { validateFile } from "../utils/fileValidation";
-import { getErrorMessage } from "../utils/errorHandler";
 import { useToast } from "../context/ToastContext";
 import EmergencyControlsSection from "../components/settings/EmergencyControlsSection";
 import UpgradeCard from "../components/entitlements/UpgradeCard";
@@ -45,7 +38,6 @@ const TABS = [
   ["tickets", "Entradas y precios", Ticket],
   ["billing", "Cobros", CreditCard],
   ["communication", "Comunicación", Mail],
-  ["identity", "Experiencia pública", Monitor],
   ["integrations", "Integraciones", Link2],
 ];
 
@@ -176,11 +168,14 @@ export default function ConfigurationPage() {
   const ticketConfigBaseline = useRef(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState(false);
   useEffect(() => {
     const requestedTab = new URLSearchParams(location.search).get("tab");
+    if (requestedTab === "identity") {
+      navigate(`/event/${eventId}/public-page?section=appearance`, { replace: true });
+      return;
+    }
     if (TABS.some(([id]) => id === requestedTab)) setTab(requestedTab);
-  }, [location.search]);
+  }, [eventId, location.search, navigate]);
   const {
     status: integrationStatus,
     allowed: integrationsAllowed,
@@ -295,39 +290,6 @@ export default function ConfigurationPage() {
     setTicketTypes(ticketConfigBaseline.current.ticketTypes);
     setSettings((current) => ({ ...current, capacity: ticketConfigBaseline.current.capacity }));
   };
-  const upload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const result = validateFile(file, {
-      maxSizeMB: 2,
-      allowedMimeTypes: ["image/*"],
-    });
-    if (!result.isValid) return toast.error(result.error);
-    try {
-      setUploading(true);
-      const body = new FormData();
-      body.append("file", file);
-      const r = await api.post(
-        `/api/events/${eventId}/settings/upload-logo`,
-        body
-      );
-      const next = { ...settings, logo_url: r.data.data.url };
-      await api.patch(`/api/events/${eventId}/settings`, { settings: { logo_url: next.logo_url } });
-      setSettings(next);
-      toast.success("Logo actualizado.");
-    } catch (error) {
-      toast.error(getErrorMessage(error, "No pudimos subir el logo."));
-    } finally {
-      setUploading(false);
-    }
-  };
-  const logo = useMemo(
-    () =>
-      settings.logo_url?.startsWith("/")
-        ? `${API_BASE_URL}${settings.logo_url}`
-        : settings.logo_url,
-    [settings.logo_url]
-  );
   if (loading)
     return (
       <div className="flex h-screen bg-background">
@@ -356,21 +318,6 @@ export default function ConfigurationPage() {
         event={event}
         settings={settings}
         setSettings={setSettings}
-        saving={saving}
-        onSave={save}
-        onTabChange={setTab}
-      />
-    );
-  if (tab === "identity")
-    return (
-      <IdentityPage
-        eventId={eventId}
-        event={event}
-        settings={settings}
-        setSettings={setSettings}
-        logo={logo}
-        uploading={uploading}
-        onUpload={upload}
         saving={saving}
         onSave={save}
         onTabChange={setTab}
@@ -848,204 +795,6 @@ export default function ConfigurationPage() {
                   </div>
                 </div>
               )}
-              {tab === "identity" && (
-                <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_27rem]">
-                  <Card>
-                    <div className="p-6">
-                      <h2 className="text-2xl font-bold text-text-primary">
-                        Experiencia pública
-                      </h2>
-                      <p className="mt-1 text-sm text-text-secondary">
-                        Personalizá cómo se ve tu evento para quienes se
-                        inscriben.
-                      </p>
-                      <div className="mt-7 border-t border-border-subtle pt-7">
-                        <h3 className="text-lg font-bold text-text-primary">
-                          Logo del evento
-                        </h3>
-                        <p className="mt-1 text-sm text-text-secondary">
-                          Subí el logo de tu evento o pegá una URL de imagen.
-                        </p>
-                        <input
-                          id="event-logo"
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={upload}
-                        />
-                        <label
-                          htmlFor="event-logo"
-                          className="mt-5 flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border-strong bg-background/45 p-5 text-center hover:border-brand-primary"
-                        >
-                          <ImageUp className="text-text-muted" size={30} />
-                          <span className="mt-3 text-sm font-semibold text-text-secondary">
-                            Arrastrá una imagen acá
-                          </span>
-                          <span className="mt-1 text-xs text-text-muted">
-                            PNG, JPG o SVG (máx. 2 MB)
-                          </span>
-                          <span className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-surface px-4 text-sm font-semibold text-text-primary">
-                            {uploading ? (
-                              "Subiendo..."
-                            ) : (
-                              <>
-                                <Upload size={15} />
-                                Seleccionar archivo
-                              </>
-                            )}
-                          </span>
-                        </label>
-                        <div className="my-6 flex items-center gap-3 text-xs text-text-muted">
-                          <span className="h-px flex-1 bg-border-subtle" />O
-                          <span className="h-px flex-1 bg-border-subtle" />
-                        </div>
-                        <div className="flex gap-3">
-                          <Input
-                            value={settings.logo_url}
-                            onChange={(e) =>
-                              setSettings({
-                                ...settings,
-                                logo_url: e.target.value,
-                              })
-                            }
-                            placeholder="https://tu-dominio.com/logo.png"
-                          />
-                          <Button
-                            variant="secondary"
-                            onClick={() =>
-                              save({ logo_url: settings.logo_url })
-                            }
-                          >
-                            Usar URL
-                          </Button>
-                        </div>
-                      </div>
-                      <div className="mt-7 border-t border-border-subtle pt-7">
-                        <h3 className="text-lg font-bold text-text-primary">
-                          Colores de marca
-                        </h3>
-                        <p className="mt-1 text-sm text-text-secondary">
-                          Estos colores se aplicarán en la experiencia pública
-                          de tu evento.
-                        </p>
-                        <div className="mt-5 space-y-4">
-                          {[
-                            ["primary", "Principal"],
-                            ["secondary", "Secundario"],
-                            ["accent", "Acento"],
-                          ].map(([key, label]) => (
-                            <label
-                              key={key}
-                              className="grid grid-cols-[auto_110px_minmax(0,1fr)] items-center gap-4 text-sm font-semibold text-text-primary"
-                            >
-                              <input
-                                aria-label={`Color ${label}`}
-                                type="color"
-                                value={settings.branding.theme[key]}
-                                onChange={(e) =>
-                                  setSettings({
-                                    ...settings,
-                                    branding: {
-                                      ...settings.branding,
-                                      theme: {
-                                        ...settings.branding.theme,
-                                        [key]: e.target.value.toUpperCase(),
-                                      },
-                                    },
-                                  })
-                                }
-                                className="h-11 w-11 cursor-pointer rounded-lg border border-border bg-transparent p-1"
-                              />
-                              <span>{label}</span>
-                              <Input
-                                value={settings.branding.theme[key]}
-                                onChange={(e) =>
-                                  setSettings({
-                                    ...settings,
-                                    branding: {
-                                      ...settings.branding,
-                                      theme: {
-                                        ...settings.branding.theme,
-                                        [key]: e.target.value,
-                                      },
-                                    },
-                                  })
-                                }
-                              />
-                            </label>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  </Card>
-                  <Card>
-                    <div className="p-6">
-                      <h2 className="text-xl font-bold text-text-primary">
-                        Vista previa pública
-                      </h2>
-                      <p className="mt-1 text-sm text-text-secondary">
-                        Así se verá tu evento para quienes se inscriben.
-                      </p>
-                      <div className="mt-5 overflow-hidden rounded-xl border border-border bg-background">
-                        <div
-                          className="p-7"
-                          style={{
-                            borderTop: `4px solid ${settings.branding.theme.primary}`,
-                          }}
-                        >
-                          {logo ? (
-                            <img
-                              src={logo}
-                              alt="Logo del evento"
-                              className="mb-6 h-12 max-w-full object-contain object-left"
-                            />
-                          ) : (
-                            <div className="mb-6 flex h-12 items-center gap-3 text-text-muted">
-                              <Palette />
-                              Tu logo
-                            </div>
-                          )}
-                          <h3 className="text-2xl font-bold text-text-primary">
-                            {event?.name}
-                          </h3>
-                          <p className="mt-4 text-sm leading-6 text-text-secondary">
-                            Completá tus datos para asegurar tu lugar en el
-                            evento.
-                          </p>
-                          <Input
-                            className="mt-5"
-                            placeholder="Tu correo electrónico"
-                          />
-                          <button
-                            type="button"
-                            className="mt-4 w-full rounded-lg px-4 py-3 text-sm font-bold"
-                            style={{
-                              backgroundColor: settings.branding.theme.primary,
-                              color: "#07110d",
-                            }}
-                          >
-                            Quiero inscribirme{" "}
-                            <ArrowRight className="ml-1 inline" size={16} />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </Card>
-                  <div className="xl:col-span-2 flex justify-end">
-                    <Button
-                      isLoading={saving}
-                      onClick={() =>
-                        save({
-                          logo_url: settings.logo_url,
-                          branding: settings.branding,
-                        })
-                      }
-                    >
-                      Guardar cambios
-                    </Button>
-                  </div>
-                </div>
-              )}
               {tab === "integrations" && (
                 <Integrations
                   status={integrationStatus}
@@ -1062,230 +811,7 @@ export default function ConfigurationPage() {
   );
 }
 
-/* function IdentityPage({ eventId, event, settings, setSettings, logo, uploading, onUpload, saving, onSave, onTabChange }) {
-  const theme = settings.branding.theme;
-  const updateColor = (key, value) => setSettings({ ...settings, branding: { ...settings.branding, theme: { ...theme, [key]: value.toUpperCase() } } });
-  return <div className="flex h-screen overflow-hidden bg-background page-transition-enter"><Sidebar eventId={eventId} /><main className="flex min-w-0 flex-1 flex-col overflow-hidden"><div className="min-w-0 flex-1 overflow-y-auto custom-scrollbar"><div className="w-full px-6 py-7 md:px-9"><header className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-sm text-text-secondary">Configuración del evento</p><h1 className="mt-1 text-4xl font-bold tracking-tight text-text-primary">Experiencia pública</h1><p className="mt-2 text-lg text-text-secondary">Personalizá cómo se ve tu evento para quienes se inscriben.</p></div><button type="button" onClick={() => window.open(`/event/${eventId}`, '_blank', 'noopener,noreferrer')} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm font-semibold text-text-primary hover:bg-surface-hover"><ExternalLink size={16} />Ver evento</button></header><div className="mt-8 grid gap-8 xl:grid-cols-[220px_minmax(0,1fr)_minmax(440px,0.9fr)]"><nav aria-label="Secciones de configuración" className="h-fit space-y-1 xl:border-r xl:border-border-subtle xl:pr-5">{TABS.map(([id, label, Icon]) => <button type="button" key={id} onClick={() => onTabChange(id)} className={`flex min-h-13 w-full items-center gap-3 rounded-lg px-4 text-left text-sm font-semibold ${id === 'identity' ? 'bg-brand-primary/10 text-brand-primary shadow-[inset_3px_0_0_0_var(--color-brand-primary)]' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'}`}><Icon size={19} /><span className="flex-1">{label}</span>{id === 'integrations' && <span className="text-[10px] text-text-muted">Enterprise</span>}</button>)}</nav><section className="min-w-0"><p className="text-xs font-semibold tracking-[0.14em] text-text-muted">EVENT SETTINGS</p><h2 className="mt-1 text-3xl font-bold text-text-primary">Experiencia pública</h2><p className="mt-1 text-lg text-text-secondary">Personalizá cómo se ve tu evento para quienes se inscriben.</p><div className="mt-7 border-t border-border-subtle pt-7"><h3 className="text-lg font-bold text-text-primary">Logo del evento</h3><p className="mt-1 text-sm text-text-secondary">Subí el logo de tu evento o pegá una URL de imagen.</p><input id="event-logo-public" type="file" accept="image/*" className="hidden" onChange={onUpload} /><label htmlFor="event-logo-public" className="mt-5 flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border-strong bg-surface/30 p-5 text-center hover:border-brand-primary"><ImageUp className="text-text-muted" size={30} /><span className="mt-3 text-sm font-semibold text-text-secondary">Arrastrá una imagen acá</span><span className="mt-1 text-xs text-text-muted">PNG, JPG o SVG (máx. 2 MB)</span><span className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-surface px-4 text-sm font-semibold text-text-primary">{uploading ? 'Subiendo...' : <><Upload size={15} />Seleccionar archivo</>}</span></label><div className="my-6 flex items-center gap-3 text-xs text-text-muted"><span className="h-px flex-1 bg-border-subtle" />O<span className="h-px flex-1 bg-border-subtle" /></div><div className="flex gap-3"><Input value={settings.logo_url} onChange={(e) => setSettings({ ...settings, logo_url: e.target.value })} placeholder="https://tu-dominio.com/logo.png" /><Button variant="secondary" onClick={() => onSave({ logo_url: settings.logo_url })}>Usar URL</Button></div></div><div className="mt-7 border-t border-border-subtle pt-7"><h3 className="text-lg font-bold text-text-primary">Colores de marca</h3><p className="mt-1 text-sm text-text-secondary">Estos colores se aplicarán en la experiencia pública de tu evento.</p><div className="mt-5 space-y-4">{[['primary', 'Principal'], ['secondary', 'Secundario'], ['accent', 'Acento']].map(([key, label]) => <label key={key} className="grid grid-cols-[48px_100px_minmax(0,1fr)] items-center gap-4 text-sm font-semibold text-text-primary"><input aria-label={`Color ${label}`} type="color" value={theme[key]} onChange={(e) => updateColor(key, e.target.value)} className="h-12 w-12 cursor-pointer rounded-lg border border-border bg-transparent p-1" /><span>{label}</span><Input value={theme[key]} onChange={(e) => updateColor(key, e.target.value)} /></label>)}</div></div></section><Card className="min-h-[620px] p-6"><h2 className="text-xl font-bold text-text-primary">Vista previa pública</h2><p className="mt-1 text-sm text-text-secondary">Así se verá tu evento para quienes se inscriben.</p><div className="mt-5 flex min-h-[540px] items-center justify-center overflow-hidden rounded-xl border border-border bg-[radial-gradient(circle_at_bottom,_rgba(28,52,76,.65),_transparent_55%),linear-gradient(145deg,#101719,#172326)] p-6"><article className="w-full max-w-[420px] rounded-xl border border-border bg-background/95 p-8 shadow-2xl" style={{ borderTop: `4px solid ${theme.primary}` }}>{logo ? <img src={logo} alt="Logo del evento" className="mb-7 h-14 max-w-full object-contain object-left" /> : <div className="mb-7 flex h-14 items-center gap-3 text-text-muted"><Palette />Logo del evento</div>}<h3 className="text-3xl font-bold leading-tight text-text-primary">{event?.name}</h3><div className="mt-4 space-y-2 text-sm text-text-secondary"><p>▣ Próximamente</p><p>⌖ Evento presencial</p></div><div className="mt-6 rounded-xl border border-border bg-surface/80 p-5"><h4 className="text-lg font-bold text-text-primary">Registrate para participar</h4><p className="mt-1 text-sm text-text-secondary">Completá tus datos para asegurar tu lugar.</p><Input className="mt-5" placeholder="Tu correo electrónico" /><button type="button" className="mt-4 w-full rounded-lg px-4 py-3 text-sm font-bold" style={{ backgroundColor: theme.primary, color: '#07110d' }}>Quiero inscribirme <ArrowRight className="ml-1 inline" size={16} /></button><p className="mt-5 text-center text-xs text-text-secondary">Nos vemos en un evento distinto.</p></div></article></div></Card></div></div><footer className="flex shrink-0 items-center justify-end gap-3 border-t border-border-subtle bg-background px-6 py-5 md:px-9"><Button variant="secondary" onClick={() => onTabChange('general')}>Cancelar</Button><Button isLoading={saving} onClick={() => onSave({ logo_url: settings.logo_url, branding: settings.branding })}>Guardar cambios</Button></footer></main></div>;
-}
-*/
 
-function IdentityPage({
-  eventId,
-  event,
-  settings,
-  setSettings,
-  logo,
-  uploading,
-  onUpload,
-  saving,
-  onSave,
-  onTabChange,
-}) {
-  const theme = settings.branding.theme;
-  const updateColor = (key, value) =>
-    setSettings({
-      ...settings,
-      branding: {
-        ...settings.branding,
-        theme: { ...theme, [key]: value.toUpperCase() },
-      },
-    });
-
-  return (
-    <div className="flex h-screen overflow-hidden bg-background page-transition-enter">
-      <Sidebar eventId={eventId} />
-      <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="min-w-0 flex-1 overflow-y-auto custom-scrollbar">
-          <div className="w-full px-6 py-7 md:px-9">
-            <SettingsHeader eventId={eventId} />
-
-            <div className="mt-6 grid gap-5 xl:grid-cols-[235px_minmax(0,1fr)_minmax(330px,0.55fr)]">
-              <SettingsNav activeTab="identity" onTabChange={onTabChange} />
-
-              <Card className="min-w-0 p-6">
-                <h2 className="text-3xl font-bold text-text-primary">
-                  Experiencia pública
-                </h2>
-                <p className="mt-1 text-lg text-text-secondary">
-                  Personalizá cómo se ve tu evento para quienes se inscriben.
-                </p>
-
-                <div className="mt-7 border-t border-border-subtle pt-7">
-                  <h3 className="text-lg font-bold text-text-primary">
-                    Logo del evento
-                  </h3>
-                  <p className="mt-1 text-sm text-text-secondary">
-                    Subí el logo de tu evento o pegá una URL de imagen.
-                  </p>
-                  <input
-                    id="event-logo-public"
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={onUpload}
-                  />
-                  <label
-                    htmlFor="event-logo-public"
-                    className="mt-5 flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border-strong bg-surface/30 p-5 text-center hover:border-brand-primary"
-                  >
-                    <ImageUp className="text-text-muted" size={30} />
-                    <span className="mt-3 text-sm font-semibold text-text-secondary">
-                      Arrastrá una imagen acá
-                    </span>
-                    <span className="mt-1 text-xs text-text-muted">
-                      PNG, JPG o SVG (máx. 2 MB)
-                    </span>
-                    <span className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-surface px-4 text-sm font-semibold text-text-primary">
-                      {uploading ? (
-                        "Subiendo..."
-                      ) : (
-                        <>
-                          <Upload size={15} />
-                          Seleccionar archivo
-                        </>
-                      )}
-                    </span>
-                  </label>
-                  <div className="my-6 flex items-center gap-3 text-xs text-text-muted">
-                    <span className="h-px flex-1 bg-border-subtle" />O
-                    <span className="h-px flex-1 bg-border-subtle" />
-                  </div>
-                  <div className="flex gap-3">
-                    <Input
-                      value={settings.logo_url}
-                      onChange={(e) =>
-                        setSettings({ ...settings, logo_url: e.target.value })
-                      }
-                      placeholder="https://tu-dominio.com/logo.png"
-                    />
-                    <Button
-                      variant="secondary"
-                      onClick={() => onSave({ logo_url: settings.logo_url })}
-                    >
-                      Usar URL
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="mt-7 border-t border-border-subtle pt-7">
-                  <h3 className="text-lg font-bold text-text-primary">
-                    Colores de marca
-                  </h3>
-                  <p className="mt-1 text-sm text-text-secondary">
-                    Estos colores se aplicarán en la experiencia pública de tu
-                    evento.
-                  </p>
-                  <div className="mt-5 space-y-4">
-                    {[
-                      ["primary", "Principal"],
-                      ["secondary", "Secundario"],
-                      ["accent", "Acento"],
-                    ].map(([key, label]) => (
-                      <label
-                        key={key}
-                        className="grid grid-cols-[48px_100px_minmax(0,1fr)] items-center gap-4 text-sm font-semibold text-text-primary"
-                      >
-                        <input
-                          aria-label={`Color ${label}`}
-                          type="color"
-                          value={theme[key]}
-                          onChange={(e) => updateColor(key, e.target.value)}
-                          className="h-12 w-12 cursor-pointer rounded-lg border border-border bg-transparent p-1"
-                        />
-                        <span>{label}</span>
-                        <Input
-                          value={theme[key]}
-                          onChange={(e) => updateColor(key, e.target.value)}
-                        />
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              </Card>
-
-              <Card className="min-h-[620px] p-6">
-                <h2 className="text-xl font-bold text-text-primary">
-                  Vista previa pública
-                </h2>
-                <p className="mt-1 text-sm text-text-secondary">
-                  Así se verá tu evento para quienes se inscriben.
-                </p>
-                <div className="mt-5 flex min-h-[540px] items-center justify-center overflow-hidden rounded-xl border border-border bg-[radial-gradient(circle_at_bottom,_rgba(28,52,76,.65),_transparent_55%),linear-gradient(145deg,#101719,#172326)] p-6">
-                  <article
-                    className="w-full max-w-[420px] rounded-xl border border-border bg-background/95 p-8 shadow-2xl"
-                    style={{ borderTop: `4px solid ${theme.primary}` }}
-                  >
-                    {logo ? (
-                      <img
-                        src={logo}
-                        alt="Logo del evento"
-                        className="mb-7 h-14 max-w-full object-contain object-left"
-                      />
-                    ) : (
-                      <div className="mb-7 flex h-14 items-center gap-3 text-text-muted">
-                        <Palette />
-                        Logo del evento
-                      </div>
-                    )}
-                    <h3 className="text-3xl font-bold leading-tight text-text-primary">
-                      {event?.name}
-                    </h3>
-                    <div className="mt-4 space-y-2 text-sm text-text-secondary">
-                      <p>▣ Próximamente</p>
-                      <p>⌖ Evento presencial</p>
-                    </div>
-                    <div className="mt-6 rounded-xl border border-border bg-surface/80 p-5">
-                      <h4 className="text-lg font-bold text-text-primary">
-                        Registrate para participar
-                      </h4>
-                      <p className="mt-1 text-sm text-text-secondary">
-                        Completá tus datos para asegurar tu lugar.
-                      </p>
-                      <Input
-                        className="mt-5"
-                        placeholder="Tu correo electrónico"
-                      />
-                      <button
-                        type="button"
-                        className="mt-4 w-full rounded-lg px-4 py-3 text-sm font-bold"
-                        style={{
-                          backgroundColor: theme.primary,
-                          color: "#07110d",
-                        }}
-                      >
-                        Quiero inscribirme{" "}
-                        <ArrowRight className="ml-1 inline" size={16} />
-                      </button>
-                      <p className="mt-5 text-center text-xs text-text-secondary">
-                        Nos vemos en un evento distinto.
-                      </p>
-                    </div>
-                  </article>
-                </div>
-              </Card>
-            </div>
-          </div>
-        </div>
-        <footer className="flex shrink-0 items-center justify-end gap-3 border-t border-border-subtle bg-background px-6 py-5 md:px-9">
-          <Button variant="secondary" onClick={() => onTabChange("general")}>
-            Cancelar
-          </Button>
-          <Button
-            isLoading={saving}
-            onClick={() =>
-              onSave({
-                logo_url: settings.logo_url,
-                branding: settings.branding,
-              })
-            }
-          >
-            Guardar cambios
-          </Button>
-        </footer>
-      </main>
-    </div>
-  );
-}
 
 function BillingPage({
   eventId,

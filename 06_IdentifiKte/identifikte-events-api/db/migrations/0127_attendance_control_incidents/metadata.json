@@ -1,0 +1,4 @@
+{
+  "reversible": false,
+  "reason": "Adds auditable attendance follow-up incidents without modifying attendance records or existing event data."
+}

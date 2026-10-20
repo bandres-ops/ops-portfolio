@@ -24,4 +24,13 @@ describe('OrganizationPaymentsCenter', () => {
     render(<OrganizationPaymentsCenter />);
     await waitFor(() => expect(screen.getByText(/Fecha de disponibilidad no confirmada por Mercado Pago/)).toBeTruthy());
   });
+
+  it('explains when saved payments are shown before reconciliation tables are available', async () => {
+    api.get.mockImplementation((url) => url === '/api/organization/billing/payments'
+      ? Promise.resolve({ data: { data: { payments: [{ registration_id: 'r3', event_name: 'Evento', payment_status: 'paid', buyer_total: 10000, currency: 'ARS' }], pages: 1, reconciliationAvailable: false } } })
+      : Promise.resolve({ data: { data: { currencies: [] } } }));
+    render(<OrganizationPaymentsCenter />);
+    expect(await screen.findByText(/La verificación detallada de Mercado Pago no está disponible todavía/)).toBeTruthy();
+    expect(screen.getByText(/Aún no verificado/)).toBeTruthy();
+  });
 });

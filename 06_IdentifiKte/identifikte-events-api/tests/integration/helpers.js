@@ -38,6 +38,8 @@ const truncateSql = `
     email_jobs,
     audit_logs,
     attendance_control_history,
+    attendance_control_incident_history,
+    attendance_control_incidents,
     attendance_control_presence,
     attendance_control_roster,
     attendance_controls,

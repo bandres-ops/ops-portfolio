@@ -39,11 +39,13 @@ const listControls = async (req, res, next) => {
       `SELECT c.id,c.name,c.position,c.status,c.archived_at,c.opened_at,c.closed_at,
          count(*) FILTER (WHERE rr.is_active)::int AS expected,
          count(*) FILTER (WHERE rr.is_active AND p.is_active)::int AS present,
-         count(*) FILTER (WHERE rr.is_active AND (p.id IS NULL OR NOT p.is_active))::int AS pending
+         count(*) FILTER (WHERE rr.is_active AND (p.id IS NULL OR NOT p.is_active))::int AS pending,
+         max(p.recorded_at) FILTER (WHERE rr.is_active AND p.is_active) AS last_checkin_at,
+         c.updated_at
        FROM attendance_controls c
        LEFT JOIN attendance_control_roster rr ON rr.control_id=c.id
        LEFT JOIN attendance_control_presence p ON p.control_id=rr.control_id AND p.registration_id=rr.registration_id
-       WHERE c.organization_id=$1 AND c.event_id=$2
+       WHERE c.organization_id=$1 AND c.event_id=$2 AND c.archived_at IS NULL
        GROUP BY c.id ORDER BY c.position,c.created_at`, [orgId(req), eventId(req)],
     ));
     res.json({ success: true, data: { items: result.rows } });
@@ -181,6 +183,148 @@ const listRoster = async (req, res, next) => {
       );
     });
     res.json({ success: true, data: { items: result.rows, limit, offset } });
+  } catch (error) { next(error); }
+};
+
+const getRegistrationAttendance = async (req, res, next) => {
+  try {
+    const result = await db.withTenantTransaction(orgId(req), async (client) => {
+      await getControl(client, orgId(req), eventId(req), req.params.controlId);
+      const subject = await client.query(
+        `SELECT r.id,r.full_name,r.ticket_type
+         FROM attendance_control_roster current_roster
+         JOIN registrations_base r ON r.id=current_roster.registration_id
+          AND r.organization_id=current_roster.organization_id AND r.event_id=current_roster.event_id
+         WHERE current_roster.control_id=$1 AND current_roster.registration_id=$2 AND current_roster.is_active`,
+        [req.params.controlId, req.params.registrationId],
+      );
+      if (!subject.rows[0]) fail('Inscripción no disponible en el padrón activo de este control', 404, 'ROSTER_ENTRY_NOT_FOUND');
+      const history = await client.query(
+        `SELECT c.id AS control_id,c.name,c.position,c.status,
+                COALESCE(rr.is_active,FALSE) AS expected,
+                CASE WHEN p.is_active THEN 'PRESENT' WHEN rr.is_active THEN 'PENDING' ELSE 'NOT_INCLUDED' END AS attendance_status,
+                p.recorded_at
+         FROM attendance_controls c
+         LEFT JOIN attendance_control_roster rr ON rr.control_id=c.id AND rr.registration_id=$3
+         LEFT JOIN attendance_control_presence p ON p.control_id=c.id AND p.registration_id=$3
+         WHERE c.organization_id=$1 AND c.event_id=$2 AND c.archived_at IS NULL
+         ORDER BY c.position,c.created_at`,
+        [orgId(req), eventId(req), req.params.registrationId],
+      );
+      return { participant: { ...subject.rows[0], registration_id: subject.rows[0].id }, controls: history.rows };
+    });
+    res.json({ success: true, data: result });
+  } catch (error) { next(error); }
+};
+
+const listAttendanceIncidents = async (req, res, next) => {
+  try {
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 50));
+    const offset = Math.max(0, Number(req.query.offset) || 0);
+    const status = ['PENDING_REVIEW', 'IN_CONTACT', 'LOCATED_VERIFIED', 'RESOLVED'].includes(String(req.query.status || '').toUpperCase()) ? String(req.query.status).toUpperCase() : null;
+    const controlId = req.query.controlId || null;
+    const result = await db.withTenantTransaction(orgId(req), async (client) => client.query(
+      `SELECT i.id,i.control_id,i.registration_id,i.reason,i.notes,i.status,i.reported_by,
+              i.created_at,i.updated_at,i.resolved_by,i.resolved_at,
+              c.name AS control_name,c.position AS control_position,r.full_name,r.ticket_type,
+              reporter.full_name AS reported_by_name,
+              (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                'id',h.id,'action',h.action,'previousStatus',h.previous_status,'newStatus',h.new_status,
+                'note',h.note,'actorId',h.actor_id,'occurredAt',h.occurred_at
+              ) ORDER BY h.occurred_at,h.id),'[]'::jsonb)
+               FROM attendance_control_incident_history h WHERE h.incident_id=i.id) AS history
+       FROM attendance_control_incidents i
+       JOIN attendance_controls c ON c.id=i.control_id AND c.organization_id=i.organization_id AND c.event_id=i.event_id
+       JOIN registrations_base r ON r.id=i.registration_id AND r.organization_id=i.organization_id AND r.event_id=i.event_id
+       LEFT JOIN users reporter ON reporter.id=i.reported_by
+       WHERE i.organization_id=$1 AND i.event_id=$2
+         AND ($3::text IS NULL OR i.status=$3)
+         AND ($4::uuid IS NULL OR i.control_id=$4)
+       ORDER BY CASE i.status WHEN 'PENDING_REVIEW' THEN 0 WHEN 'IN_CONTACT' THEN 1 WHEN 'LOCATED_VERIFIED' THEN 2 ELSE 3 END,i.updated_at DESC
+       LIMIT $5 OFFSET $6`,
+      [orgId(req), eventId(req), status, controlId, limit, offset],
+    ));
+    res.json({ success: true, data: { items: result.rows, limit, offset } });
+  } catch (error) { next(error); }
+};
+
+const createAttendanceIncident = async (req, res, next) => {
+  try {
+    const reason = String(req.body.reason || '').trim();
+    const notes = String(req.body.notes || '').trim();
+    const created = await db.withTenantTransaction(orgId(req), async (client) => {
+      const control = await getControl(client, orgId(req), eventId(req), req.params.controlId, { lock: true });
+      const roster = await client.query(
+        `SELECT rr.is_active,COALESCE(p.is_active,FALSE) AS is_present
+         FROM attendance_control_roster rr
+         LEFT JOIN attendance_control_presence p ON p.control_id=rr.control_id AND p.registration_id=rr.registration_id
+         WHERE rr.control_id=$1 AND rr.registration_id=$2 FOR UPDATE OF rr`,
+        [control.id, req.body.registrationId],
+      );
+      if (!roster.rows[0]?.is_active) fail('La inscripción no pertenece al padrón activo de este control', 404, 'ROSTER_ENTRY_NOT_FOUND');
+      if (roster.rows[0].is_present) fail('La persona ya tiene check-in en este control', 409, 'ATTENDANCE_ALREADY_RECORDED');
+      const inserted = await client.query(
+        `INSERT INTO attendance_control_incidents
+          (organization_id,event_id,control_id,registration_id,reported_by,reason,notes)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)
+         ON CONFLICT DO NOTHING RETURNING *`,
+        [orgId(req), eventId(req), control.id, req.body.registrationId, actorId(req), reason, notes || null],
+      );
+      let issue = inserted.rows[0];
+      if (issue) {
+        await client.query(
+          `INSERT INTO attendance_control_incident_history
+            (incident_id,organization_id,event_id,actor_id,action,new_status,note)
+           VALUES ($1,$2,$3,$4,'CREATED','PENDING_REVIEW',$5)`,
+          [issue.id, orgId(req), eventId(req), actorId(req), notes || reason],
+        );
+      } else {
+        const existing = await client.query(
+          `SELECT * FROM attendance_control_incidents
+           WHERE organization_id=$1 AND event_id=$2 AND control_id=$3 AND registration_id=$4 AND status<>'RESOLVED'`,
+          [orgId(req), eventId(req), control.id, req.body.registrationId],
+        );
+        issue = existing.rows[0];
+      }
+      return { issue, created: Boolean(inserted.rowCount) };
+    });
+    if (created.created) emitAttendanceUpdate(req, req.params.controlId, req.body.registrationId, 'INCIDENT_CREATED');
+    res.status(created.created ? 201 : 200).json({ success: true, data: created });
+  } catch (error) { next(error); }
+};
+
+const updateAttendanceIncident = async (req, res, next) => {
+  try {
+    const incident = await db.withTenantTransaction(orgId(req), async (client) => {
+      const current = await client.query(
+        `SELECT id,control_id,registration_id,status FROM attendance_control_incidents
+         WHERE id=$1 AND organization_id=$2 AND event_id=$3 FOR UPDATE`,
+        [req.params.incidentId, orgId(req), eventId(req)],
+      );
+      if (!current.rows[0]) fail('Incidencia de asistencia no encontrada', 404, 'ATTENDANCE_INCIDENT_NOT_FOUND');
+      const previous = current.rows[0];
+      const status = req.body.status;
+      if (previous.status === 'RESOLVED' && status !== 'RESOLVED') fail('Una incidencia resuelta no se puede reabrir desde esta vista', 409, 'ATTENDANCE_INCIDENT_RESOLVED');
+      if (status === previous.status && !String(req.body.note || '').trim()) fail('Elegí un nuevo estado o agregá una observación', 400, 'NO_ATTENDANCE_INCIDENT_CHANGE');
+      const updated = await client.query(
+        `UPDATE attendance_control_incidents
+         SET status=$1::varchar,notes=CASE WHEN $2::varchar='' THEN notes ELSE $2::varchar END,
+             resolved_by=CASE WHEN $1::varchar='RESOLVED' THEN $3::uuid ELSE NULL END,
+             resolved_at=CASE WHEN $1::varchar='RESOLVED' THEN NOW() ELSE NULL END,
+             updated_at=NOW()
+         WHERE id=$4 RETURNING *`,
+        [status, String(req.body.note || '').trim(), actorId(req), previous.id],
+      );
+      await client.query(
+        `INSERT INTO attendance_control_incident_history
+          (incident_id,organization_id,event_id,actor_id,action,previous_status,new_status,note)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [previous.id, orgId(req), eventId(req), actorId(req), status === previous.status ? 'NOTE_ADDED' : 'STATUS_UPDATED', previous.status, status, String(req.body.note || '').trim() || null],
+      );
+      return updated.rows[0];
+    });
+    emitAttendanceUpdate(req, incident.control_id, incident.registration_id, 'INCIDENT_UPDATED');
+    res.json({ success: true, data: { incident } });
   } catch (error) { next(error); }
 };
 
@@ -358,4 +502,4 @@ const scanControl = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
-module.exports = { listControls, createControl, updateControl, archiveControl, openControl, closeControl, getSummary, listRoster, listRosterCandidates, addRoster, excludeRoster, markPresence, scanControl };
+module.exports = { listControls, createControl, updateControl, archiveControl, openControl, closeControl, getSummary, listRoster, getRegistrationAttendance, listAttendanceIncidents, createAttendanceIncident, updateAttendanceIncident, listRosterCandidates, addRoster, excludeRoster, markPresence, scanControl };

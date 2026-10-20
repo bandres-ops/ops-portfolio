@@ -24,7 +24,10 @@ const resolveEffectiveBranding = ({ organization = {}, event = {}, capabilities 
     ? safeThemeInput(eventTheme)
     : safeThemeInput({ primary: eventTheme.primary, secondary: eventTheme.secondary, accent: eventTheme.accent });
   Object.assign(themeInput, allowedEventTheme);
-  const eventLogo = value(eventBranding, 'logo_url', 'logoUrl') || value(event.settings, 'logo_url', 'logoUrl');
+  // The event settings logo is the canonical event-level value used by the
+  // former public-experience editor. Keep nested branding as a compatibility
+  // fallback for older records without overriding an explicitly saved logo.
+  const eventLogo = value(event.settings, 'logo_url', 'logoUrl') || value(eventBranding, 'logo_url', 'logoUrl');
   const orgLogo = value(orgBranding, 'logo_url', 'logoUrl') || organization.logo_url;
   const eventImage = value(eventBranding, 'image_url', 'imageUrl', 'cover_url', 'coverUrl') || value(event.settings, 'coverUrl', 'cover_url');
   const orgImage = value(orgBranding, 'image_url', 'imageUrl', 'cover_url', 'coverUrl');

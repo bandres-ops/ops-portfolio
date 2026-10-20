@@ -28,6 +28,7 @@ const mapPublicEvent = (event) => {
     slug: event.slug,
     publicUrl: `${ADMIN_FRONTEND_URL.replace(/\/$/, '')}/public/event/${encodeURIComponent(event.slug)}`,
     description: event.description,
+    registrationMode: event.registration_mode || 'custom',
     startDate: event.start_date,
     endDate: event.end_date,
     location: event.location,
@@ -49,7 +50,7 @@ const mapPublicEvent = (event) => {
 };
 
 const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
-  const statuses = includeFinished ? ['active', 'finished'] : ['active'];
+  const statuses = includeFinished ? ['active', 'finished', 'cancelled'] : ['active'];
   const statusPlaceholders = statuses.map((_, index) => `$${index + 2}`).join(', ');
 
   const result = await db.query(

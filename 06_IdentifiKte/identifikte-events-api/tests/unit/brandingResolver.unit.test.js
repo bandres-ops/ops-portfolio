@@ -9,6 +9,13 @@ describe('effective branding resolver', () => {
     expect(resolveEffectiveBranding({ event: { name: 'Evento' }, organization: { name: 'Org' } }).source).toBe('IDENTIFIKTE');
   });
 
+  it('prefers the canonical event settings logo over legacy nested branding', () => {
+    expect(resolveEffectiveBranding({
+      event: { settings: { logo_url: '/current-event.png', branding: { logo_url: '/legacy-event.png' } } },
+      organization: { branding: { logo_url: '/organization.png' } },
+    }).logo).toBe('/current-event.png');
+  });
+
   it('merges inputs before deriving one safe theme and respects white label capability', () => {
     const enterprise = resolveEffectiveBranding({ event: { settings: { branding: { theme: { primary: '#FFFFFF', background: '#FFFFFF' } } } }, organization: { branding: { theme: { secondary: '#000000' } } }, capabilities: { whiteLabel: true } });
     expect(enterprise.theme.brand.primary).toBe('#FFFFFF');

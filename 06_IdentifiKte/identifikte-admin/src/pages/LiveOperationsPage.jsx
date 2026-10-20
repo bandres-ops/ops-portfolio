@@ -14,6 +14,7 @@ import { FEATURE_CODES } from '../services/featureEntitlementService';
 import OperationalMapPage from './OperationalMapPage';
 import { createEventSocket } from '../services/socket';
 import { OperationalTimeline } from '../components/operations/OperationalTimeline';
+import { AttendanceControlMonitor } from '../components/operations/AttendanceControlMonitor';
 import { AlertCenter } from '../components/operations/AlertCenter';
 import IncidentLocationPicker from '../components/operations/IncidentLocationPicker';
 import { VehicleOfflineAlertSettings } from '../components/operations/VehicleOfflineAlertSettings';
@@ -470,6 +471,7 @@ export default function LiveOperationsPage() {
     const activeIncidents = (incidentSummary.open || 0) + (incidentSummary.in_progress || 0);
     const staffWithoutSignal = Math.max(0, (staff.total || 0) - (staff.live || 0));
     return <div className="space-y-5">
+      <AttendanceControlMonitor eventId={eventId} />
       <section className="grid overflow-hidden rounded-2xl border border-border bg-surface md:grid-cols-3">
         <div className="flex items-center gap-4 px-5 py-5"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-primary/10 text-brand-primary"><ShieldAlert size={25} /></span><div><p className="text-3xl font-black text-text-primary">{activeIncidents}</p><p className="text-sm font-semibold text-text-primary">incidentes abiertos</p><p className="mt-1 text-xs text-text-secondary">{activeIncidents ? 'Requieren seguimiento' : 'Todo bajo control'}</p></div></div>
         <div className="flex items-center gap-4 border-t border-border-subtle px-5 py-5 md:border-l md:border-t-0"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-semantic-error/10 text-danger"><AlertTriangle size={25} /></span><div><p className="text-3xl font-black text-text-primary">{alerts.critical || 0}</p><p className="text-sm font-semibold text-danger">alertas automáticas críticas</p><p className="mt-1 text-xs text-text-secondary">{alerts.critical ? 'Acción requerida' : 'Sin alertas críticas'}</p></div></div>

@@ -45,31 +45,45 @@ const listOrganizationPayments = async (req, res, next) => {
 
     const offset = (page - 1) * limit;
     filters.push(limit, offset);
-    const result = await db.query(
+    const queryPayments = (includeReconciliation) => db.query(
       `SELECT r.id AS registration_id, r.event_id, e.name AS event_name,
               r.ticket_type, r.currency, r.ticket_price, r.buyer_total,
               r.identifikte_fee_amount, r.processor_fee, r.payment_status,
               r.payment_provider, r.provider_payment_id, r.provider_preference_id,
               r.money_release_date, r.paid_at, r.created_at,
-              rec.status AS reconciliation_status, rec.attempts AS reconciliation_attempts,
+              ${includeReconciliation ? `rec.status AS reconciliation_status, rec.attempts AS reconciliation_attempts,
               snap.checked_at AS provider_checked_at, snap.provider_status AS verified_provider_status,
               snap.money_release_date AS verified_money_release_date, snap.processor_fee AS verified_processor_fee,
-              snap.net_received_amount AS verified_net_received_amount, snap.discrepancies AS reconciliation_discrepancies,
+              snap.net_received_amount AS verified_net_received_amount, snap.discrepancies AS reconciliation_discrepancies,` : `NULL::text AS reconciliation_status, NULL::int AS reconciliation_attempts,
+              NULL::timestamptz AS provider_checked_at, NULL::text AS verified_provider_status,
+              NULL::timestamptz AS verified_money_release_date, NULL::numeric AS verified_processor_fee,
+              NULL::numeric AS verified_net_received_amount, NULL::text[] AS reconciliation_discrepancies,`}
               COUNT(*) OVER()::int AS total_count
        FROM registrations_base r
        INNER JOIN events e ON e.id = r.event_id
-       LEFT JOIN payment_reconciliation_state rec ON rec.registration_id = r.id AND rec.organization_id = r.organization_id
+       ${includeReconciliation ? `LEFT JOIN payment_reconciliation_state rec ON rec.registration_id = r.id AND rec.organization_id = r.organization_id
        LEFT JOIN LATERAL (
          SELECT provider_status,checked_at,money_release_date,processor_fee,net_received_amount,discrepancies
            FROM payment_provider_snapshots ps
           WHERE ps.registration_id=r.id AND ps.organization_id=r.organization_id
           ORDER BY ps.checked_at DESC LIMIT 1
-       ) snap ON TRUE
+       ) snap ON TRUE` : ''}
        WHERE ${conditions.join(' AND ')}
        ORDER BY COALESCE(r.paid_at, r.created_at) DESC, r.id DESC
        LIMIT $${filters.length - 1} OFFSET $${filters.length}`,
-      filters
+      filters,
     );
+    let reconciliationAvailable = true;
+    let result;
+    try {
+      result = await queryPayments(true);
+    } catch (error) {
+      const optionalReconciliationTableMissing = error?.code === '42P01'
+        && /payment_reconciliation_state|payment_provider_snapshots/.test(error.message || '');
+      if (!optionalReconciliationTableMissing) throw error;
+      reconciliationAvailable = false;
+      result = await queryPayments(false);
+    }
     const total = result.rows[0]?.total_count || 0;
     const rows = result.rows.map((payment) => {
       const safePayment = { ...payment };
@@ -81,7 +95,7 @@ const listOrganizationPayments = async (req, res, next) => {
         financialVerification: Array.isArray(payment.reconciliation_discrepancies) && payment.reconciliation_discrepancies.length > 0 || payment.reconciliation_status === 'discrepancy' ? 'discrepancy' : payment.provider_checked_at ? 'verified' : payment.reconciliation_status === 'processing' || payment.reconciliation_status === 'queued' || payment.reconciliation_status === 'retry' ? 'pending' : 'not_checked',
       };
     });
-    res.json({ success: true, data: { payments: rows, page, limit, total, pages: Math.ceil(total / limit) } });
+    res.json({ success: true, data: { payments: rows, page, limit, total, pages: Math.ceil(total / limit), reconciliationAvailable } });
   } catch (error) {
     next(error);
   }

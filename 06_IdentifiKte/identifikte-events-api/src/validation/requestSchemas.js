@@ -519,6 +519,23 @@ const attendanceRosterQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
   offset: z.coerce.number().int().min(0).optional(),
 }).strict();
+const attendanceParticipantHistoryParamsSchema = attendanceRegistrationParamsSchema;
+const attendanceIncidentParamsSchema = z.object({ eventId: uuidSchema, incidentId: uuidSchema }).strict();
+const attendanceIncidentQuerySchema = z.object({
+  status: z.enum(['PENDING_REVIEW', 'IN_CONTACT', 'LOCATED_VERIFIED', 'RESOLVED']).optional(),
+  controlId: uuidSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  offset: z.coerce.number().int().min(0).optional(),
+}).strict();
+const attendanceIncidentCreateBodySchema = z.object({
+  registrationId: uuidSchema,
+  reason: z.string().trim().min(1).max(120),
+  notes: z.string().trim().max(1000).optional(),
+}).strict();
+const attendanceIncidentUpdateBodySchema = z.object({
+  status: z.enum(['PENDING_REVIEW', 'IN_CONTACT', 'LOCATED_VERIFIED', 'RESOLVED']),
+  note: z.string().trim().max(1000).optional(),
+}).strict();
 
 const addStaffBodySchema = z
   .object({
@@ -721,6 +738,10 @@ module.exports = {
   attendanceRosterEntryValidation: { params: attendanceRegistrationParamsSchema, body: attendanceReasonBodySchema },
   attendancePresenceValidation: { params: attendanceRegistrationParamsSchema, body: attendancePresenceBodySchema },
   attendanceScanValidation: { params: attendanceControlParamsSchema, body: attendanceScanBodySchema },
+  attendanceParticipantHistoryValidation: { params: attendanceParticipantHistoryParamsSchema },
+  attendanceIncidentListValidation: { params: eventIdParamsSchema, query: attendanceIncidentQuerySchema },
+  attendanceIncidentCreateValidation: { params: attendanceControlParamsSchema, body: attendanceIncidentCreateBodySchema },
+  attendanceIncidentUpdateValidation: { params: attendanceIncidentParamsSchema, body: attendanceIncidentUpdateBodySchema },
   cancelRegistrationValidation: { params: registrationActionParamsSchema },
   resendRegistrationQrValidation,
   getStaffValidation: { params: eventIdParamsSchema },

@@ -38,7 +38,7 @@ const buildStages = (eventId) => {
         { id: 'basics', title: 'Datos básicos', description: 'Fecha, lugar, capacidad y estado.', icon: FileText, action: 'Ver', route: eventRoute('/settings?tab=general') },
         { id: 'form', title: 'Formulario de inscripción', description: 'Campos y preguntas para asistentes.', icon: UsersRound, action: 'Configurar', route: eventRoute('/forms') },
         { id: 'payments', title: 'Cobros', description: 'Precio y medios de pago.', icon: CreditCard, action: 'Continuar', route: eventRoute('/settings?tab=billing'), initialStatus: 'progress' },
-        { id: 'public', title: 'Experiencia pública', description: 'Logo, colores y mensaje de confirmación.', icon: Monitor, action: 'Configurar', route: eventRoute('/settings?tab=identity') },
+        { id: 'public', title: 'Página pública', description: 'Información, apariencia y publicación del evento.', icon: Monitor, action: 'Configurar', route: eventRoute('/public-page?section=appearance') },
       ],
     },
     {

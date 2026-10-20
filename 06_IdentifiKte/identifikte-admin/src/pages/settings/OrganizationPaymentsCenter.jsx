@@ -19,6 +19,7 @@ export default function OrganizationPaymentsCenter() {
   const [to, setTo] = useState('');
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
+  const [reconciliationAvailable, setReconciliationAvailable] = useState(true);
   const [summary, setSummary] = useState([]);
   const [supportPayment, setSupportPayment] = useState(null);
   const [caseCategory, setCaseCategory] = useState('ticket_missing');
@@ -39,6 +40,7 @@ export default function OrganizationPaymentsCenter() {
       const data = response.data?.data || {};
       setPayments(data.payments || []);
       setPages(Math.max(1, data.pages || 1));
+      setReconciliationAvailable(data.reconciliationAvailable !== false);
       const financial = await api.get('/api/organization/billing/financial-summary').catch(() => null);
       setSummary(financial?.data?.data?.currencies || []);
       const support = await api.get('/api/organization/billing/cases').catch(() => null);
@@ -68,6 +70,7 @@ export default function OrganizationPaymentsCenter() {
         <label className="grid gap-1 text-xs font-medium text-text-secondary">Desde<input type="date" value={from} onChange={(event) => { setPage(1); setFrom(event.target.value); }} className="min-h-10 rounded-lg border border-border bg-input-background px-3 text-sm text-text-primary" /></label>
         <label className="grid gap-1 text-xs font-medium text-text-secondary">Hasta<input type="date" value={to} onChange={(event) => { setPage(1); setTo(event.target.value); }} className="min-h-10 rounded-lg border border-border bg-input-background px-3 text-sm text-text-primary" /></label>
       </div>
+      {!reconciliationAvailable && <p role="status" className="mt-4 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning">La verificación detallada de Mercado Pago no está disponible todavía. Mostramos el historial guardado sin marcar pagos como verificados.</p>}
       {summary.length > 0 && <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{summary.map((item) => <article key={item.currency} className="rounded-xl border border-border-subtle bg-background/40 p-4"><p className="text-xs font-semibold text-text-muted">Ventas aprobadas · {item.currency}</p><p className="mt-1 text-lg font-bold text-text-primary">{money(item.grossConfirmed, item.currency)}</p><p className="mt-2 text-xs text-text-secondary">IdentifiKte confirmado: {money(item.platformFeeConfirmed, item.currency)}</p><p className="text-xs text-text-secondary">MP informado: {money(item.processorFeeConfirmed, item.currency)}</p>{item.netReceivedConfirmed != null && <p className="mt-2 text-xs text-text-secondary">Neto {item.netReceivedConfirmedComplete ? 'confirmado' : `confirmado en ${item.netReceivedConfirmedCount} de ${item.approvedCount} pagos`}: {money(item.netReceivedConfirmed, item.currency)}</p>}<p className="mt-2 border-t border-border-subtle pt-2 text-xs text-text-secondary">Neto calculado estimado: {money(item.estimatedOrganizationNet, item.currency)}</p><p className="mt-1 text-[11px] text-text-muted">Saldo disponible: no verificable desde este resumen.</p></article>)}</div>}
       {error && <p role="alert" className="mt-4 rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>}
       {loading ? <p className="py-8 text-center text-sm text-text-muted">Cargando operaciones…</p> : payments.length === 0 ? <p className="py-8 text-center text-sm text-text-muted">No hay pagos para estos filtros.</p> : (

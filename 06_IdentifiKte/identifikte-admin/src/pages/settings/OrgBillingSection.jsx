@@ -9,7 +9,6 @@ import PageErrorBanner from '../../components/PageErrorBanner';
 import { Skeleton } from '../../components/ui/Skeleton';
 import PlanCards from './PlanCards';
 import OrgMercadoPagoSection from './OrgMercadoPagoSection';
-import OrganizationPaymentsCenter from './OrganizationPaymentsCenter';
 
 const dateFormatter = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -151,8 +150,6 @@ export default function OrgBillingPage() {
           <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-3"><FileText size={19} className="text-text-secondary" /><div><p className="text-sm font-medium text-text-primary">Historial de facturación</p><p className="mt-0.5 text-sm text-text-secondary">{invoices.length ? `${invoices.length} comprobante${invoices.length === 1 ? '' : 's'} disponible${invoices.length === 1 ? '' : 's'}` : 'Todavía no hay comprobantes.'}</p></div></div><Button variant="outline" size="compact" onClick={() => setInvoicesOpen(true)} disabled={invoices.length === 0}>Ver comprobantes</Button></div>
         </div>
       </section>
-
-      <OrganizationPaymentsCenter />
 
       <Dialog isOpen={plansOpen} onClose={() => setPlansOpen(false)} title="Planes" description="Compará los planes y elegí el que mejor se adapte a tu organización." size="full" className="max-w-6xl">
         <PlanCards plans={plans} subscription={subscription} actionLoading={actionLoading} onChangePlan={handleChangePlan} onContactSales={handleContactSales} />

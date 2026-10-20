@@ -1,9 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PublicEventPage from '../PublicEventPage';
 
-const { apiState } = vi.hoisted(() => ({ apiState: { response: null } }));
+const { apiState } = vi.hoisted(() => ({ apiState: { response: null, get: vi.fn() } }));
+
+vi.mock('../../services/api', () => ({ default: { get: (...args) => apiState.get(...args) } }));
 
 vi.mock('../../hooks/useApi', () => ({
   useApi: () => ({ data: apiState.response, loading: false, error: null, execute: vi.fn() }),
@@ -41,6 +43,7 @@ const renderEvent = (event) => {
 describe('public registration page closure', () => {
   beforeEach(() => {
     window.history.replaceState({}, '', '/public/event/fixture-event');
+    apiState.get.mockRejectedValue(new Error('No public page in this fixture'));
   });
 
   it('shows the organization farewell instead of the registration form for a finished event with seats', () => {
@@ -58,9 +61,36 @@ describe('public registration page closure', () => {
     expect(container.querySelector('form')).toBeTruthy();
   });
 
+  it('uses the quick purchase action while retaining the existing registration form flow', () => {
+    const { container } = renderEvent(eventFor({ registrationMode: 'quick', ticketTypes: [{ id: 'general', name: 'General', price: 1000, quantity: 10, available: 8 }] }));
+    expect(screen.getByRole('button', { name: /comprar entrada/i })).toBeTruthy();
+    expect(container.querySelector('form')).toBeTruthy();
+    expect(screen.getByText('Tipo de entrada')).toBeTruthy();
+  });
+
   it('closes an active event whose end date has elapsed even if availability is positive', () => {
     const { container } = renderEvent(eventFor({ endDate: '2020-01-01T00:00:00.000Z' }));
     expect(screen.getByRole('heading', { name: '¡Este evento ya finalizó!' })).toBeTruthy();
     expect(container.querySelector('form')).toBeNull();
+  });
+
+  it('shows a cancellation state without a registration form', () => {
+    const { container } = renderEvent(eventFor({ status: 'cancelled', registrationClosed: true }));
+    expect(screen.getByRole('heading', { name: 'Este evento fue cancelado' })).toBeTruthy();
+    expect(container.querySelector('form')).toBeNull();
+  });
+
+  it('shows published event information on the canonical registration page', async () => {
+    apiState.get.mockResolvedValue({ data: { data: {
+      event: { name: 'Encuentro de prueba', organizationName: 'Organización de prueba', description: 'Descripción publicada', startDate: '2026-10-20T12:00:00.000Z', location: 'Plaza central' },
+      schedule: [{ label: 'Acreditación', time: '08:00', description: 'Presentar DNI' }],
+      route: null, points: [], contacts: [], announcements: [],
+    } } });
+    renderEvent(eventFor({ registrationMode: 'basic' }));
+    expect(await screen.findByText('Horarios importantes')).toBeTruthy();
+    expect(screen.getByText('Acreditación')).toBeTruthy();
+    expect(screen.getByText('Descripción publicada')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /inscribirme/i })).toBeTruthy();
+    await waitFor(() => expect(apiState.get).toHaveBeenCalledWith('/api/public/event-pages/fixture-event'));
   });
 });

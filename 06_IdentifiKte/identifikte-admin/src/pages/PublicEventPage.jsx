@@ -43,6 +43,7 @@ const logo = '/identifikte-isotipo.svg';
 import LegalModal from '../components/legal/LegalModal';
 import { PaymentSummary } from '../components/registration/PaymentSummary';
 import RegistrationClosedNotice from '../components/registration/RegistrationClosedNotice';
+import { PublicEventInfoContent } from './PublicEventInfoPage';
 import { formatMoney } from '../utils/publicEventPresentation';
 import { isEventEnded } from '../utils/eventCompletion';
 import { estimateTicketPrice, PRICE_MODES } from '../utils/ticketPricing';
@@ -124,6 +125,7 @@ export default function PublicEventPage() {
   const event = eventResponse?.data?.data?.event;
   const consumedOptions = eventResponse?.data?.data?.consumedOptions || {};
   const settings = event?.settings;
+  const [publicPage, setPublicPage] = useState(null);
   const [clockNow, setClockNow] = useState(() => Date.now());
   const [eventForcedClosed, setEventForcedClosed] = useState(false);
 
@@ -308,6 +310,15 @@ export default function PublicEventPage() {
   useEffect(() => {
     fetchEvent();
   }, [fetchEvent]);
+
+  useEffect(() => {
+    let active = true;
+    setPublicPage(null);
+    api.get(`/api/public/event-pages/${encodeURIComponent(slug)}`)
+      .then(({ data }) => { if (active) setPublicPage(data.data); })
+      .catch(() => { if (active) setPublicPage(null); });
+    return () => { active = false; };
+  }, [slug, event?.id]);
 
   const baseSchema = useMemo(() => {
     if (!event?.registrationFormSchema) return null;
@@ -617,7 +628,15 @@ export default function PublicEventPage() {
     return url;
   };
 
-  const { name: title, description, startDate, endDate, location, capacity, availableSpots, coverUrl, status } = event;
+  const { name: eventTitle, description: eventDescription, startDate: eventStartDate, endDate: eventEndDate, location: eventLocation, capacity, availableSpots, coverUrl, status } = event;
+  const title = publicPage?.event?.name || eventTitle;
+  const description = publicPage?.event?.description || eventDescription;
+  const startDate = publicPage?.event?.startDate || eventStartDate;
+  const endDate = publicPage?.event?.endDate || eventEndDate;
+  const location = publicPage?.event?.location || eventLocation;
+  const displayRegistrationLabel = event.registrationMode === 'quick' ? 'Comprar entrada'
+    : event.registrationMode === 'basic' ? 'Inscribirme'
+      : (schema.submitLabel || 'Enviar inscripción');
   const resolvedBranding = event.branding || {};
   const publicTheme = resolvedBranding.theme || {};
   const brandingLogo = resolvedBranding.source === 'IDENTIFIKTE' ? '' : resolvedBranding.logo;
@@ -708,7 +727,7 @@ export default function PublicEventPage() {
       <main className="max-w-3xl mx-auto px-4 py-20 sm:py-28 relative z-10">
         
         {/* EVENT HEADER REFINED */}
-        <div className="flex flex-col items-center text-center mb-10">
+        {!publicPage && <div className="flex flex-col items-center text-center mb-10">
           <div className="flex flex-col items-center mb-6">
             {!resolvedImageIsDefault && !settings?.logo_url && !coverUrl && event?.organization?.name && (
               <span className="text-xs font-bold tracking-widest uppercase text-[#747D79] mb-3">Presentado por</span>
@@ -738,7 +757,12 @@ export default function PublicEventPage() {
               {isRegistrationClosed ? 'Evento finalizado' : capacity === null ? 'Participación libre' : displayCapacity === 0 ? 'Sin lugares disponibles' : `${displayCapacity} lugares disponibles`}
             </span>
           </div>
-        </div>
+        </div>}
+
+        {publicPage && <div className="mb-10 space-y-4">
+          <PublicEventInfoContent embedded branding={{ ...resolvedBranding, logo: getFullLogoUrl(resolvedBranding.logo) }} page={{ ...publicPage, event: { ...publicPage.event, coverImage: publicPage.event.coverImage || settings?.coverImage || settings?.coverUrl || coverUrl, logoUrl: getFullLogoUrl(settings?.logo_url || resolvedBranding.logo), ticketTypes: event.ticketTypes || [] } }} />
+          {!isRegistrationClosed && !isSoldOut && <div className="flex justify-center"><a href="#registro" className="inline-flex items-center gap-2 rounded-xl bg-[var(--brand-primary)] px-6 py-3 font-bold text-[var(--brand-on-primary)] shadow-lg hover:bg-[var(--brand-primary-hover)]">{event.registrationMode === 'quick' ? 'Comprar entrada' : 'Inscribirme'}<ArrowRight size={17} /></a></div>}
+        </div>}
 
         <div id="registro" className="w-full">
           {(() => {
@@ -842,12 +866,12 @@ export default function PublicEventPage() {
                   {paymentStatus === 'rejected' && formError && (
                     <p role="alert" className="rounded-xl border border-[#EF5B5B]/20 bg-[#EF5B5B]/10 p-4 text-sm text-[#EF5B5B]">{formError}</p>
                   )}
-                  <RegistrationClosedNotice
+                  {event?.status === 'cancelled' ? <div className="rounded-3xl border border-[#EF5B5B]/20 bg-[#1A1E1F] px-6 py-10 text-center"><h2 className="text-2xl font-bold text-[#F5F7F6]">Este evento fue cancelado</h2><p className="mt-3 text-[#A7AFAC]">La organización responsable es {organizationName}. No se aceptan nuevas inscripciones.</p></div> : <RegistrationClosedNotice
                     organizationName={organizationName}
                     logoUrl={brandingLogo ? getFullLogoUrl(brandingLogo) : ''}
                     logoAlt={resolvedBranding.logoAlt}
                     socialLinks={event?.organization?.branding?.social_links}
-                  />
+                  />}
                 </div>
               );
             }
@@ -1025,7 +1049,7 @@ export default function PublicEventPage() {
                       </>
                     ) : isLastStep ? (
                       <>
-                        {schema.submitLabel || 'Enviar inscripción'}
+                        {displayRegistrationLabel}
                         <ArrowRight size={18} />
                       </>
                     ) : (

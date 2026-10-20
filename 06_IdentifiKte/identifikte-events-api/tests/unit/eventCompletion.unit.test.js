@@ -12,6 +12,11 @@ describe('event registration completion rules', () => {
     expect(() => assertEventRegistrationsOpen({ status: 'finished' }, now)).toThrow(expect.objectContaining({ statusCode: 410, code: 'EVENT_FINISHED' }));
   });
 
+  it('treats a cancelled event as closed for all new registrations', () => {
+    expect(isEventEnded({ status: 'cancelled' }, now)).toBe(true);
+    expect(() => assertEventRegistrationsOpen({ status: 'cancelled' }, now)).toThrow(expect.objectContaining({ statusCode: 410, code: 'EVENT_FINISHED' }));
+  });
+
   it('closes an active event once its end timestamp has passed', () => {
     expect(isEventEnded({ status: 'active', end_date: '2026-10-19T11:59:59.999Z' }, now)).toBe(true);
     expect(() => assertEventRegistrationsOpen({ status: 'active', end_date: '2026-10-19T11:59:59.999Z' }, now)).toThrow(expect.objectContaining({ code: 'EVENT_FINISHED' }));

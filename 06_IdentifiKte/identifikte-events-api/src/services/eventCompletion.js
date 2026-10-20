@@ -1,6 +1,6 @@
 const { AppError } = require('../middleware/errorHandler');
 
-const FINAL_EVENT_STATUSES = new Set(['finished', 'completed']);
+const FINAL_EVENT_STATUSES = new Set(['finished', 'completed', 'cancelled']);
 
 const isEventEnded = (event, now = new Date()) => {
   const status = String(event?.status || '').toLowerCase();

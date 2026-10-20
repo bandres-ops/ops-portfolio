@@ -275,6 +275,42 @@ describe('event attendance controls', () => {
     expect(search.body.data.items[0]).not.toHaveProperty('phone');
   });
 
+  it('records an auditable attendance follow-up once and lets coordinators resolve it', async () => {
+    const registration = await makeRegistration('Follow-up Participant');
+    const control = (await create('Ingreso principal', 1)).body.data.control;
+    await open(control.id);
+    const incidentUrl = `/api/events/${eventId}/attendance-controls/${control.id}/incidents`;
+    const first = await request(app).post(incidentUrl).set(auth(staffToken)).send({
+      registrationId: registration.id, reason: 'No se presentó en este punto', notes: 'Avisar a coordinación',
+    });
+    expect(first.status).toBe(201);
+    expect(first.body.data.issue.status).toBe('PENDING_REVIEW');
+    const duplicate = await request(app).post(incidentUrl).set(auth(staffToken)).send({
+      registrationId: registration.id, reason: 'No se presentó en este punto',
+    });
+    expect(duplicate.status).toBe(200);
+    expect(duplicate.body.data.issue.id).toBe(first.body.data.issue.id);
+
+    const managerList = await request(app).get(`/api/events/${eventId}/attendance-incidents`).set(auth());
+    expect(managerList.status).toBe(200);
+    expect(managerList.body.data.items).toHaveLength(1);
+    expect(managerList.body.data.items[0]).toMatchObject({ full_name: 'Follow-up Participant', reported_by: fixtures.staffUser.id });
+    expect(managerList.body.data.items[0]).not.toHaveProperty('email');
+
+    const incidentId = first.body.data.issue.id;
+    const updated = await request(app).patch(`/api/events/${eventId}/attendance-incidents/${incidentId}`).set(auth()).send({ status: 'IN_CONTACT', note: 'Coordinación está revisando' });
+    expect(updated.status, JSON.stringify(updated.body)).toBe(200);
+    const resolved = await request(app).patch(`/api/events/${eventId}/attendance-incidents/${incidentId}`).set(auth()).send({ status: 'RESOLVED', note: 'Caso verificado y cerrado' });
+    expect(resolved.status).toBe(200);
+    const history = await testDb.pool.query(`SELECT action,previous_status,new_status,actor_id FROM attendance_control_incident_history WHERE incident_id=$1 ORDER BY occurred_at,id`, [incidentId]);
+    expect(history.rows.map((row) => row.action)).toEqual(['CREATED', 'STATUS_UPDATED', 'STATUS_UPDATED']);
+    expect(history.rows.at(-1)).toMatchObject({ previous_status: 'IN_CONTACT', new_status: 'RESOLVED', actor_id: fixtures.admin.id });
+    const timeline = await request(app).get(endpoint(control.id, `/roster/${registration.id}/attendance-history`)).set(auth());
+    expect(timeline.status).toBe(200);
+    expect(timeline.body.data.controls).toHaveLength(1);
+    expect(timeline.body.data.participant.full_name).toBe('Follow-up Participant');
+  });
+
   it('emits only a minimal update to the authorized attendance room after a scan', async () => {
     const registration = await makeRegistration('Socket Participant');
     const control = (await create('Socket event', 1)).body.data.control;
@@ -325,6 +361,7 @@ describe('event attendance controls', () => {
     const eventB = await helpers.createEvent({ superadminId: fixtures.superadmin.id, adminId: adminB.id, organizationId: organizationB.rows[0].id, name: 'Tenant B Attendance', slug: 'tenant-b-attendance', price: 0 });
     const controlB = await testDb.pool.query(`INSERT INTO attendance_controls (organization_id,event_id,name,position,created_by) VALUES ($1,$2,'Private control',1,$3) RETURNING id`, [organizationB.rows[0].id,eventB.id,adminB.id]);
     expect((await request(app).get(`/api/events/${eventB.id}/attendance-controls/${controlB.rows[0].id}/summary`).set(auth())).status).toBe(403);
+    expect((await request(app).get(`/api/events/${eventB.id}/attendance-incidents`).set(auth())).status).toBe(403);
     await testDb.pool.query(`CREATE ROLE attendance_phase4b_rls NOLOGIN NOBYPASSRLS`).catch((error) => {
       if (error.code !== '42710') throw error;
     });

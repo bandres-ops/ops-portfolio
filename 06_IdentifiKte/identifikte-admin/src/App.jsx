@@ -31,7 +31,6 @@ const StaffScannerPage = lazy(() => import('./pages/StaffScannerPage'));
 const AttendanceControlsPage = lazy(() => import('./pages/AttendanceControlsPage'));
 const StaffAttendanceScannerPage = lazy(() => import('./pages/StaffAttendanceScannerPage'));
 const PublicEventPage = lazy(() => import('./pages/PublicEventPage'));
-const PublicEventInfoPage = lazy(() => import('./pages/PublicEventInfoPage'));
 const PublicEventPageAdmin = lazy(() => import('./pages/PublicEventPageAdmin'));
 const ConfigurationPage = lazy(() => import('./pages/ConfigurationPage'));
 const SuperadminPlatformDashboardPage = lazy(() => import('./pages/SuperadminPlatformDashboardPage'));
@@ -52,6 +51,11 @@ function LegacyLiveMapRedirect() {
   return <Navigate to={`/event/${eventId}/operations/map`} replace />;
 }
 
+function LegacyPublicEventPageRedirect() {
+  const { slug } = useParams();
+  return <Navigate to={`/public/event/${encodeURIComponent(slug)}`} replace />;
+}
+
 const SaaSSettingsLayout = lazy(() => import('./components/layout/SaaSSettingsLayout'));
 const OrgBillingSection = lazy(() => import('./pages/settings/OrgBillingSection'));
 const OrgIdentitySection = lazy(() => import('./pages/settings/OrgIdentitySection'));
@@ -62,6 +66,7 @@ const WorkspaceSecurityPage = lazy(() => import('./pages/settings/WorkspaceSecur
 const MercadoPagoCallbackPage = lazy(() => import('./pages/settings/MercadoPagoCallbackPage'));
 const SecurityProfilePage = lazy(() => import('./pages/settings/SecurityProfilePage'));
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
+const OrganizationSupportWidget = lazy(() => import('./components/layout/OrganizationSupportWidget'));
 
 // Legal and Help Pages
 const PrivacyPolicyPage = lazy(() => import('./pages/legal/PrivacyPolicyPage'));
@@ -187,7 +192,7 @@ function AppRoutes() {
       <TermsAcceptanceModal />
       <Routes location={backgroundLocation || location}>
         <Route path="/public/event/:slug" element={<PublicEventPage />} />
-        <Route path="/event-page/:slug" element={<PublicEventInfoPage />} />
+        <Route path="/event-page/:slug" element={<LegacyPublicEventPageRedirect />} />
 
         <Route path="/login" element={<LoginRoute />} />
 
@@ -433,6 +438,7 @@ function AppRoutes() {
           />
         </Routes>
       )}
+      {user && ['admin', 'owner'].includes(user.accessScope) && <OrganizationSupportWidget />}
     </Suspense>
   );
 }

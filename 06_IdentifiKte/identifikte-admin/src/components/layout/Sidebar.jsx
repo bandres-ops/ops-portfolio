@@ -207,8 +207,9 @@ export const Sidebar = ({ eventId, className = '' }) => {
     if (user?.accessScope === 'admin' || user?.accessScope === 'owner') {
       return [
         { to: '/dashboard', label: 'Mis Eventos', icon: LayoutDashboard },
+        { type: 'section', label: 'Identidad' },
         { to: '/participants', label: 'Participantes', icon: Users },
-        { to: '/card-templates', label: 'Plantillas de carnet', icon: CreditCard },
+        { to: '/card-templates', label: 'Diseño de carnets', icon: CreditCard },
         { to: '/reports', label: 'Reportes', icon: BarChart3 },
         { to: '/finance/payments', label: 'Cobros y liquidaciones', icon: CreditCard },
         { to: '/settings/billing', label: 'Workspace', icon: Settings }
@@ -310,7 +311,12 @@ export const Sidebar = ({ eventId, className = '' }) => {
         <nav className={`flex-1 overflow-y-auto ${isCollapsed ? 'px-4 py-1' : 'px-4 py-1'}`}>
           {!isCollapsed && <p className="mb-2 px-2 text-[10px] font-bold tracking-[0.13em] text-text-muted">NAVEGACIÓN</p>}
           <div className="space-y-1">
-            {nav.map(({ to, label, icon: Icon, premium }) => {
+            {nav.map((item) => {
+              if (item.type === 'section') {
+                return !isCollapsed ? <div key={`section-${item.label}`} className="mb-1 mt-4 px-3 pt-2 text-[10px] font-bold uppercase tracking-[0.13em] text-text-muted">{item.label}</div> : null;
+              }
+
+              const { to, label, icon: Icon, premium } = item;
               const resolveActive = (routerIsActive) => routerIsActive;
 
               return (

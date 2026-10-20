@@ -1,0 +1,139 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { LifeBuoy, MessageCircle, Send, X } from 'lucide-react';
+import api from '../../services/api';
+
+const statusLabels = {
+  open: 'Abierto',
+  in_review: 'En revisión',
+  waiting_reply: 'Esperando respuesta',
+  referred_provider: 'Derivado al proveedor',
+  resolved: 'Resuelto',
+  closed: 'Cerrado',
+};
+
+const dateTime = (value) => value
+  ? new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+  : '';
+
+const errorMessage = (error) => error.response?.data?.error?.message || 'No pudimos completar la acción. Intentá de nuevo.';
+
+export default function OrganizationSupportWidget() {
+  const [open, setOpen] = useState(false);
+  const [view, setView] = useState('home');
+  const [cases, setCases] = useState([]);
+  const [caseDetail, setCaseDetail] = useState(null);
+  const [description, setDescription] = useState('');
+  const [reply, setReply] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const loadCases = useCallback(async () => {
+    const response = await api.get('/api/organization/billing/cases');
+    setCases(response.data?.data?.cases || []);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    setError('');
+    loadCases().catch((loadError) => setError(errorMessage(loadError)));
+  }, [open, loadCases]);
+
+  const openCase = async (id) => {
+    setBusy(true);
+    setError('');
+    try {
+      const response = await api.get(`/api/organization/billing/cases/${id}`);
+      setCaseDetail(response.data?.data);
+      setView('detail');
+    } catch (requestError) {
+      setError(errorMessage(requestError));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const createCase = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const response = await api.post('/api/organization/billing/cases', {
+        category: 'other',
+        description,
+      });
+      setNotice(`Tu caso ${response.data?.data?.case?.id || ''} quedó enviado a soporte.`);
+      setDescription('');
+      await loadCases();
+      setView('home');
+    } catch (requestError) {
+      setError(errorMessage(requestError));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sendReply = async (event) => {
+    event.preventDefault();
+    if (!caseDetail?.case?.id) return;
+    setBusy(true);
+    setError('');
+    try {
+      await api.post(`/api/organization/billing/cases/${caseDetail.case.id}/messages`, { message: reply });
+      const response = await api.get(`/api/organization/billing/cases/${caseDetail.case.id}`);
+      setCaseDetail(response.data?.data);
+      setReply('');
+      await loadCases();
+    } catch (requestError) {
+      setError(errorMessage(requestError));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed bottom-4 right-4 z-[45] flex flex-col items-end gap-3 sm:bottom-6 sm:right-6">
+      {open && <section id="organization-support-panel" role="dialog" aria-modal="false" aria-labelledby="organization-support-title" className="flex max-h-[min(76dvh,680px)] w-[min(400px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-border bg-surface text-text-primary shadow-2xl shadow-black/40">
+        <header className="flex items-start justify-between gap-3 border-b border-border-subtle bg-[radial-gradient(ellipse_at_top_right,rgba(0,232,135,0.12),transparent_55%)] p-4">
+          <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-primary/15 text-brand-primary"><LifeBuoy size={20} /></span><div><h2 id="organization-support-title" className="font-bold">Soporte de IdentifiKte</h2><p className="mt-1 text-xs text-text-secondary">Ayuda para tu organización</p></div></div>
+          <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar soporte" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-text-secondary hover:bg-background hover:text-text-primary"><X size={18} /></button>
+        </header>
+
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          {error && <p role="alert" className="mb-3 rounded-lg border border-danger/30 bg-danger/10 p-3 text-xs text-danger">{error}</p>}
+          {notice && <p role="status" className="mb-3 rounded-lg border border-brand-primary/25 bg-brand-primary/10 p-3 text-xs text-text-primary">{notice}</p>}
+
+          {view === 'home' && <>
+            <p className="text-sm font-semibold">¿En qué podemos ayudarte?</p>
+            <p className="mt-1 text-xs leading-5 text-text-secondary">Escribinos sobre una consulta o un problema de tu organización. Vas a poder seguir la conversación desde acá.</p>
+            <button type="button" onClick={() => { setDescription(''); setError(''); setView('new'); }} className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-primary px-4 text-sm font-bold text-slate-950 hover:brightness-105"><MessageCircle size={16} />Crear un caso de soporte</button>
+            <div className="mt-5 flex items-center justify-between"><h3 className="text-sm font-bold">Tus casos</h3><button type="button" onClick={() => loadCases().catch((loadError) => setError(errorMessage(loadError)))} className="text-xs font-semibold text-brand-primary hover:underline">Actualizar</button></div>
+            {cases.length ? <div className="mt-2 divide-y divide-border-subtle rounded-xl border border-border-subtle">{cases.map((item) => <button key={item.id} type="button" onClick={() => void openCase(item.id)} className="block min-h-16 w-full px-3 py-2.5 text-left hover:bg-background" disabled={busy}><span className="flex items-center justify-between gap-2"><span className="truncate text-xs font-semibold">{item.event_name || 'Consulta de la organización'} · {item.category.replaceAll('_', ' ')}</span><span className="shrink-0 text-[10px] text-text-muted">{statusLabels[item.status] || item.status}</span></span><span className="mt-1 block text-[10px] text-text-muted">Caso {item.id} · {dateTime(item.updated_at)}</span></button>)}</div> : <p className="mt-2 rounded-xl border border-dashed border-border p-4 text-center text-xs text-text-muted">Todavía no tenés casos. Si necesitás ayuda, podés crear uno.</p>}
+            <p className="mt-4 text-[11px] leading-4 text-text-muted">¿Necesitás ayuda con un cobro? Abrí <Link to="/finance/payments" onClick={() => setOpen(false)} className="font-semibold text-brand-primary hover:underline">Cobros y liquidaciones</Link> para reportar una operación específica.</p>
+          </>}
+
+          {view === 'new' && <form onSubmit={createCase}>
+            <button type="button" onClick={() => { setError(''); setView('home'); }} className="text-xs font-semibold text-brand-primary hover:underline">← Volver a mis casos</button>
+            <h3 className="mt-3 text-sm font-bold">Contanos qué necesitás</h3>
+            <p className="mt-1 text-xs leading-5 text-text-secondary">Para un problema ligado a un pago, usá la ayuda de esa operación en Cobros y liquidaciones.</p>
+            <label className="mt-4 grid gap-1.5 text-xs font-semibold text-text-secondary">Mensaje<textarea required minLength={5} maxLength={4000} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Describí brevemente el problema o la consulta…" className="min-h-32 rounded-xl border border-border bg-input-background p-3 text-sm font-normal text-text-primary placeholder:text-text-muted" /></label>
+            <p className="mt-2 text-[11px] text-text-muted">No incluyas contraseñas, tokens ni datos de tarjetas.</p>
+            <button type="submit" disabled={busy || description.trim().length < 5} className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-primary px-4 text-sm font-bold text-slate-950 disabled:opacity-50"><Send size={15} />{busy ? 'Enviando…' : 'Enviar a soporte'}</button>
+          </form>}
+
+          {view === 'detail' && caseDetail && <>
+            <button type="button" onClick={() => { setError(''); setView('home'); setCaseDetail(null); }} className="text-xs font-semibold text-brand-primary hover:underline">← Volver a mis casos</button>
+            <h3 className="mt-3 text-sm font-bold">Caso {caseDetail.case.id}</h3>
+            <p className="mt-1 text-xs text-text-secondary">{statusLabels[caseDetail.case.status] || caseDetail.case.status} · {dateTime(caseDetail.case.created_at)}</p>
+            <div className="mt-3 max-h-64 space-y-2 overflow-y-auto">{caseDetail.messages.map((message) => <article key={message.id} className="rounded-xl bg-background p-3"><p className="text-[10px] font-semibold text-text-muted">{message.author_name || (message.author_role === 'superadmin' ? 'Soporte IdentifiKte' : 'Tu organización')} · {dateTime(message.created_at)}</p><p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-text-primary">{message.message}</p></article>)}</div>
+            {caseDetail.case.status !== 'closed' && <form onSubmit={sendReply} className="mt-3"><label className="grid gap-1.5 text-xs font-semibold text-text-secondary">Responder<textarea required maxLength={4000} value={reply} onChange={(event) => setReply(event.target.value)} className="min-h-20 rounded-xl border border-border bg-input-background p-3 text-sm font-normal text-text-primary" /></label><button type="submit" disabled={busy || !reply.trim()} className="mt-2 min-h-10 rounded-xl bg-brand-primary px-4 text-xs font-bold text-slate-950 disabled:opacity-50">{busy ? 'Enviando…' : 'Enviar respuesta'}</button></form>}
+          </>}
+        </div>
+      </section>}
+
+      <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-controls="organization-support-panel" aria-label={open ? 'Cerrar soporte' : 'Abrir soporte de IdentifiKte'} className="inline-flex min-h-14 items-center gap-2 rounded-full border border-white/15 bg-brand-primary px-5 text-sm font-bold text-slate-950 shadow-xl shadow-black/30 transition hover:-translate-y-0.5 hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"><MessageCircle size={19} aria-hidden="true" /><span>Soporte</span></button>
+    </div>
+  );
+}

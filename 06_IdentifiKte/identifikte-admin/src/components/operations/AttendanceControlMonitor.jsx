@@ -21,6 +21,7 @@ export function AttendanceControlMonitor({ eventId }) {
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [issuesError, setIssuesError] = useState('');
   const [connected, setConnected] = useState(false);
   const [issueAction, setIssueAction] = useState({});
   const [issueNotesDraft, setIssueNotesDraft] = useState({});
@@ -40,11 +41,12 @@ export function AttendanceControlMonitor({ eventId }) {
 
   const refresh = useCallback(async (initial = false) => {
     if (initial) setLoading(true);
-    try {
-      await Promise.all([loadControls(), loadIssues()]);
-      setError('');
-    } catch (e) { setError(errMessage(e)); }
-    finally { setLoading(false); }
+    const [controlsResult, issuesResult] = await Promise.allSettled([loadControls(), loadIssues()]);
+    if (controlsResult.status === 'fulfilled') setError('');
+    else setError(errMessage(controlsResult.reason));
+    if (issuesResult.status === 'fulfilled') setIssuesError('');
+    else setIssuesError('Los seguimientos no están disponibles en este momento. Los puntos de control siguen funcionando.');
+    setLoading(false);
   }, [loadControls, loadIssues]);
 
   useEffect(() => { refresh(true); }, [refresh]);
@@ -98,6 +100,7 @@ export function AttendanceControlMonitor({ eventId }) {
       <div className="flex items-center gap-3"><span className={`inline-flex items-center gap-1.5 text-xs ${connected ? 'text-brand-primary' : 'text-text-muted'}`}><span className={`h-2 w-2 rounded-full ${connected ? 'bg-brand-primary' : 'bg-text-muted'}`} />{connected ? 'En vivo' : 'Sin conexión · última sincronización'}</span><button type="button" onClick={() => refresh(false)} aria-label="Actualizar puntos de control" className="rounded-lg border border-border px-3 py-2 text-sm text-text-secondary hover:bg-surface-hover"><RefreshCw size={15} /></button></div>
     </div>
     {error && <div role="alert" className="mx-5 mt-4 rounded-lg border border-semantic-error/30 bg-semantic-error/5 px-3 py-2 text-sm text-danger">{error}</div>}
+    {issuesError && <div role="status" className="mx-5 mt-3 rounded-lg border border-warning/30 bg-warning/5 px-3 py-2 text-sm text-warning">{issuesError}</div>}
     <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
       {controls.map((control) => {
         const expected = Number(control.expected || 0); const present = Number(control.present || 0); const pending = Number(control.pending || 0);

@@ -16,7 +16,10 @@ const dateTime = (value) => value
   ? new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
   : '';
 
-const errorMessage = (error) => error.response?.data?.error?.message || 'No pudimos completar la acción. Intentá de nuevo.';
+const errorMessage = (error) => {
+  if (error.response?.status >= 500) return 'El soporte no pudo conectarse ahora. Actualizá e intentá de nuevo; si continúa, contactá a IdentifiKte por el Centro de ayuda.';
+  return error.response?.data?.error?.message || 'No pudimos completar la acción. Intentá de nuevo.';
+};
 
 export default function OrganizationSupportWidget() {
   const [open, setOpen] = useState(false);

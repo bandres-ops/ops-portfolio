@@ -324,14 +324,16 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
 
   const tabs = [['information', 'Información'], ['registration', 'Inscripción'], ['preview', 'Vista previa']].filter(([tab]) => availableTabs.includes(tab));
 
-  return <div className="flex min-h-screen bg-background"><Sidebar eventId={eventId} /><main className="min-w-0 flex-1 overflow-y-auto px-5 pb-28 pt-6 md:px-8">
-    <PageHeader title="Página pública" subtitle={eventName} badge={canManageInformation ? page.isPublished ? 'PUBLICADA' : 'BORRADOR' : 'INSCRIPCIÓN'} actions={canManageInformation ? <button type="button" onClick={() => { setAppearanceOpen(true); selectTab('information'); }} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold text-text-primary hover:bg-surface-hover"><Palette size={16} />Editar diseño</button> : null} />
+  return <div className="flex min-h-screen bg-background"><Sidebar eventId={eventId} /><main className="min-w-0 flex-1 overflow-y-auto px-5 pb-28 pt-5 md:px-7">
+    <div className={`mx-auto grid min-h-[calc(100vh-2.5rem)] max-w-[1680px] items-start gap-6 ${activeTab === 'preview' ? 'xl:grid-cols-1' : 'xl:grid-cols-[minmax(0,1.55fr)_minmax(380px,.8fr)] 2xl:gap-8'}`}>
+    <div className="min-w-0">
+    <PageHeader title="Página pública" subtitle={eventName} badge={canManageInformation ? page.isPublished ? 'PUBLICADA' : 'BORRADOR' : 'INSCRIPCIÓN'} actions={canManageInformation && activeTab !== 'preview' ? <button type="button" onClick={() => { setAppearanceOpen(true); selectTab('information'); }} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold text-text-primary hover:bg-surface-hover"><Palette size={16} />Editar diseño</button> : null} />
     {error && <p role="alert" className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}
     {message && <p role="status" className="mb-4 rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-3 text-sm text-emerald-300">{message}</p>}
-    <nav aria-label="Configuración de la página pública" className="mb-5 flex gap-1 overflow-x-auto border-b border-border-subtle">
+    <nav aria-label="Configuración de la página pública" className="mb-4 flex gap-1 overflow-x-auto border-b border-border-subtle">
       {tabs.map(([tab, label]) => <button key={tab} type="button" aria-current={activeTab === tab ? 'page' : undefined} onClick={() => selectTab(tab)} className={`min-h-11 shrink-0 border-b-2 px-4 text-sm font-semibold transition-colors ${activeTab === tab ? 'border-brand-primary text-brand-primary' : 'border-transparent text-text-secondary hover:text-text-primary'}`}>{label}{tab === 'registration' && formDirty && <span role="status" aria-label="Cambios sin guardar" className="ml-2 inline-block h-1.5 w-1.5 rounded-full bg-amber-400" />}</button>)}
     </nav>
-    {canManageInformation && <section aria-label="Información del evento" hidden={activeTab !== 'information'}>
+    {canManageInformation && <section aria-label="Información del evento" hidden={activeTab !== 'information'} className="min-w-0">
     <div className="grid items-start">
       <div className="min-w-0">
         <PublicEventLinkPanel slug={eventSlug} status={eventStatus} compact />
@@ -379,9 +381,13 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
 
     <div className="sticky bottom-0 z-20 -mx-5 mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background/95 px-5 py-3 backdrop-blur md:-mx-8 md:px-8"><div className="hidden min-w-0 text-xs text-text-muted sm:block">{busy ? 'Guardando cambios…' : message || 'Los cambios se guardan en el borrador hasta que publiques.'}</div><div className="ml-auto flex flex-wrap items-center gap-2"><Button variant="secondary" onClick={save} disabled={busy}><Save size={16} /> Guardar borrador</Button><Button onClick={publish} disabled={busy}><Send size={16} /> Publicar página</Button>{page.isPublished && <Button variant="secondary" onClick={unpublish} disabled={busy}><Trash2 size={16} /> Despublicar</Button>}</div></div>
     </section>}
-    <section aria-label="Inscripción del evento" hidden={activeTab !== 'registration'} className="rounded-xl border border-border bg-surface/40 p-4 md:p-6">
+    <section aria-label="Inscripción del evento" hidden={activeTab !== 'registration'} className="min-w-0">
       {registrationMode === 'custom' ? <EventFormBuilderPage embedded onDirtyChange={setFormDirty} /> : <div className="mx-auto max-w-3xl py-6"><p className="text-xs font-semibold uppercase tracking-wider text-brand-primary">{registrationMode === 'quick' ? 'Compra rápida' : 'Registro básico'}</p><h2 className="mt-2 text-2xl font-bold text-text-primary">{registrationMode === 'quick' ? 'La inscripción se realiza con la compra de una entrada' : 'El registro usa los datos básicos de IdentifiKte'}</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-text-secondary">{registrationMode === 'quick' ? 'No necesitás diseñar un formulario. Los participantes eligen una entrada y completan los datos necesarios para comprar.' : 'No necesitás crear un formulario personalizado. IdentifiKte solicita automáticamente la información necesaria para identificar la inscripción.'}</p>{registrationMode === 'quick' && <a href={`/event/${eventId}/settings?tab=tickets`} className="mt-5 inline-flex min-h-10 items-center rounded-lg bg-brand-primary px-4 text-sm font-semibold text-background hover:brightness-110">Configurar entradas y precios</a>}<p className="mt-5 border-t border-border-subtle pt-4 text-xs text-text-muted">El formulario personalizado se puede activar desde la configuración del evento.</p></div>}
     </section>
-    <section aria-label="Vista previa completa de la página pública" hidden={activeTab !== 'preview'} className="rounded-xl border border-border bg-surface p-3 md:p-5">{previewPanel}</section>
+    </div>
+    {activeTab !== 'preview' && <aside className="sticky top-4 hidden min-w-0 xl:block"><section aria-label="Vista previa completa de la página pública" className="overflow-hidden rounded-xl border border-border bg-surface shadow-xl shadow-black/10"><div className="max-h-[calc(100vh-2rem)] overflow-y-auto">{previewPanel}</div></section></aside>}
+    {activeTab === 'preview' && <section aria-label="Vista previa completa de la página pública" className="mx-auto w-full max-w-5xl overflow-hidden rounded-xl border border-border bg-surface shadow-xl shadow-black/10"><div className="max-h-[calc(100vh-8rem)] overflow-y-auto">{previewPanel}</div></section>}
+    </div>
+    {!canManageInformation && activeTab !== 'preview' && <section aria-label="Vista previa completa de la página pública" className="mt-6 overflow-hidden rounded-xl border border-border bg-surface xl:hidden">{previewPanel}</section>}
   </main></div>;
 }

@@ -65,7 +65,7 @@ export const getLandingRoute = (user) => {
     }
 
     if (hasPermission(permissions, 'event.form.manage')) {
-      return `/event/${eventId}/forms`;
+      return `/event/${eventId}/public-page?tab=registration`;
     }
 
     if (hasPermission(permissions, 'audit.read')) return `/event/${eventId}/audit`;

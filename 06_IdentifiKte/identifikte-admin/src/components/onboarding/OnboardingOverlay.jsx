@@ -35,11 +35,11 @@ const STEPS = [
   },
   {
     step: 5,
-    title: 'Configurar Formulario',
+    title: 'Configurar inscripción',
     description: (user) => user?.eventId 
       ? 'Agrega campos personalizados para solicitar solo la información necesaria a los asistentes.' 
       : '⚠️ Debes crear un evento primero para poder configurar su formulario de registro.',
-    route: (user) => user?.eventId ? `/event/${user.eventId}/forms` : '/dashboard?action=create-event',
+    route: (user) => user?.eventId ? `/event/${user.eventId}/public-page?tab=registration` : '/dashboard?action=create-event',
     actionText: (user) => user?.eventId ? 'Configurar formulario' : 'Crear un evento'
   },
   {
@@ -216,7 +216,7 @@ export default function OnboardingOverlay() {
       }
     }
 
-    if (currentStep === 5 && window.location.pathname.includes('/forms')) {
+    if (currentStep === 5 && window.location.pathname.includes('/public-page') && new URLSearchParams(window.location.search).get('tab') === 'registration') {
       window.dispatchEvent(new CustomEvent('save-form-schema'));
       return;
     }

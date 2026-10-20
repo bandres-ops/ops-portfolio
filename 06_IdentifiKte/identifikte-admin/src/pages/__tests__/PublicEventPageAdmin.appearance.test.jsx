@@ -10,6 +10,8 @@ vi.mock('../../components/layout/Sidebar', () => ({ Sidebar: () => <aside /> }))
 vi.mock('../../components/events/PublicEventLinkPanel', () => ({ default: () => <div /> }));
 vi.mock('../../components/events/PublicRouteEditor', () => ({ default: () => <div /> }));
 vi.mock('../PublicEventInfoPage', () => ({ PublicEventInfoContent: ({ page, branding }) => <div data-testid="public-preview" data-logo={branding.logo} data-primary={branding.theme.primary}>{page.event.name}</div> }));
+vi.mock('../EventFormBuilderPage', () => ({ default: ({ onDirtyChange }) => <div><h2>Constructor avanzado existente</h2><button type="button" onClick={() => onDirtyChange(true)}>Editar campo</button></div> }));
+vi.mock('../../components/forms/RegistrationField', () => ({ default: ({ field, disabled }) => <input aria-label={field.label} disabled={disabled} /> }));
 
 describe('public event page appearance editor', () => {
   beforeEach(() => {
@@ -24,13 +26,14 @@ describe('public event page appearance editor', () => {
     apiState.patch.mockResolvedValue({ data: { data: { settings: {} } } });
   });
 
-  it('loads existing branding into the integrated draft preview and saves changes in the same event settings', async () => {
+  it('loads existing branding into the unified preview and saves changes in the same event settings', async () => {
     render(<MemoryRouter initialEntries={['/event/event-1/public-page']}><Routes><Route path="/event/:eventId/public-page" element={<PublicEventPageAdmin />} /></Routes></MemoryRouter>);
-    fireEvent.click(await screen.findByRole('button', { name: /^vista previa$/i }));
-    const preview = within(screen.getByRole('dialog'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Vista previa' }));
+    const preview = within(screen.getByRole('region', { name: 'Vista previa completa de la página pública' }));
     expect(await preview.findByTestId('public-preview')).toHaveAttribute('data-logo', 'https://cdn.example/logo.png');
     expect(preview.getByTestId('public-preview')).toHaveAttribute('data-primary', '#123456');
 
+    fireEvent.click(screen.getByRole('button', { name: 'Información' }));
     fireEvent.change(screen.getByLabelText('Color Principal'), { target: { value: '#abcdef' } });
     fireEvent.click(screen.getByRole('button', { name: /guardar diseño/i }));
     await waitFor(() => expect(apiState.patch).toHaveBeenCalledWith('/api/events/event-1/settings', {
@@ -39,16 +42,27 @@ describe('public event page appearance editor', () => {
     expect(apiState.patch.mock.calls[0][1].settings).not.toHaveProperty('logo_url');
   });
 
-  it.each([['quick', 'Compra rápida'], ['custom', 'Formulario personalizado']])(
-    'previews the existing %s registration mode without enabling submission',
+  it.each([['quick', 'La inscripción se realiza con la compra de una entrada'], ['basic', 'El registro usa los datos básicos de IdentifiKte']])(
+    'explains the existing %s registration mode without exposing the advanced builder',
     async (mode, label) => {
       apiState.registrationMode = mode;
       render(<MemoryRouter initialEntries={['/event/event-1/public-page']}><Routes><Route path="/event/:eventId/public-page" element={<PublicEventPageAdmin />} /></Routes></MemoryRouter>);
-      fireEvent.click(await screen.findByRole('button', { name: /^vista previa$/i }));
-      const preview = within(screen.getByRole('dialog'));
-      expect(await preview.findByText(label)).toBeInTheDocument();
-      if (mode === 'custom') expect(preview.getByLabelText('Nombre completo')).toBeDisabled();
-      expect(preview.getByText('La vista previa no envía formularios ni inicia pagos.')).toBeInTheDocument();
+      fireEvent.click(await screen.findByRole('button', { name: 'Inscripción' }));
+      expect(await screen.findByRole('heading', { name: label })).toBeInTheDocument();
+      expect(screen.queryByText('Constructor avanzado existente')).not.toBeInTheDocument();
+      if (mode === 'quick') expect(screen.getByRole('link', { name: 'Configurar entradas y precios' })).toHaveAttribute('href', '/event/event-1/settings?tab=tickets');
     },
   );
+
+  it('keeps the existing custom builder mounted across tabs and marks unsaved edits', async () => {
+    apiState.registrationMode = 'custom';
+    render(<MemoryRouter initialEntries={['/event/event-1/public-page?tab=registration']}><Routes><Route path="/event/:eventId/public-page" element={<PublicEventPageAdmin />} /></Routes></MemoryRouter>);
+    expect(await screen.findByText('Constructor avanzado existente')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Editar campo' }));
+    expect(screen.getByLabelText('Cambios sin guardar')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Información' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Inscripción/ }));
+    expect(screen.getByText('Constructor avanzado existente')).toBeInTheDocument();
+    expect(screen.getByLabelText('Cambios sin guardar')).toBeInTheDocument();
+  });
 });

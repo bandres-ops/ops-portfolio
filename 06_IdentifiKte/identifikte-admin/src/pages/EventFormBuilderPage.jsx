@@ -71,7 +71,7 @@ import SortableFieldCard from '../components/forms/SortableFieldCard';
 import CouponsConfigModal from '../components/forms/CouponsConfigModal';
 import { Tag as TagIcon } from 'lucide-react';
 
-export default function EventFormBuilderPage() {
+export default function EventFormBuilderPage({ embedded = false, onDirtyChange }) {
   const { eventId } = useParams();
   const toast = useToast();
   const navigate = useNavigate();
@@ -131,6 +131,10 @@ export default function EventFormBuilderPage() {
   }, [eventId]);
 
   useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+
+  useEffect(() => {
     const handleBeforeUnload = (e) => {
       if (isDirty) {
         e.preventDefault();
@@ -172,7 +176,7 @@ export default function EventFormBuilderPage() {
       if (isActive && currentStep === 5 && markStepComplete && nextStep) {
         await markStepComplete(5);
         await nextStep();
-        navigate(`/event/${eventId}/staff`);
+        if (!embedded) navigate(`/event/${eventId}/staff`);
       }
     } catch (err) {
       toast.error('Error: ' + (err.response?.data?.error?.message || 'No se pudo guardar el esquema.'));
@@ -369,9 +373,9 @@ export default function EventFormBuilderPage() {
 
   if (loading) {
     return (
-      <div className="flex h-screen bg-background relative">
-        <Sidebar eventId={eventId} />
-        <main className="flex-1 min-w-0 p-4 md:p-8 flex items-center justify-center">
+      <div className={embedded ? 'flex min-h-64 items-center justify-center bg-background' : 'flex h-screen bg-background relative'}>
+        {!embedded && <Sidebar eventId={eventId} />}
+        <main className={embedded ? 'w-full p-4 md:p-8' : 'flex-1 min-w-0 p-4 md:p-8 flex items-center justify-center'}>
           <PageLoader text="Cargando constructor..." />
         </main>
       </div>
@@ -380,9 +384,9 @@ export default function EventFormBuilderPage() {
 
   if (error && !schema) {
     return (
-      <div className="flex h-screen bg-background">
-        <Sidebar eventId={eventId} />
-        <main className="flex-1 min-w-0 p-4 md:p-8 flex items-center justify-center">
+      <div className={embedded ? 'flex min-h-64 items-center justify-center bg-background' : 'flex h-screen bg-background'}>
+        {!embedded && <Sidebar eventId={eventId} />}
+        <main className={embedded ? 'w-full p-4 md:p-8' : 'flex-1 min-w-0 p-4 md:p-8 flex items-center justify-center'}>
           <div className="flex items-center gap-3 px-6 py-4 bg-semantic-error/10 text-danger border border-semantic-error/30 rounded-xl font-medium">
             <AlertCircle size={20} /> {error}
           </div>
@@ -394,7 +398,7 @@ export default function EventFormBuilderPage() {
   const activeSection = schema.sections[previewSectionIndex] || schema.sections[0];
 
   return (
-    <div className="flex h-screen bg-background page-transition-enter relative overflow-hidden">
+    <div className={embedded ? 'relative w-full bg-background' : 'flex h-screen bg-background page-transition-enter relative overflow-hidden'}>
       
       {/* Checkout Config Modal */}
       {showPaymentConfig && (
@@ -434,8 +438,8 @@ export default function EventFormBuilderPage() {
         <CouponsConfigModal eventId={eventId} onClose={() => setShowCouponsConfig(false)} />
       )}
 
-      <Sidebar eventId={eventId} />
-      <main className="flex-1 min-w-0 p-5 md:p-8 overflow-y-auto relative z-10 custom-scrollbar">
+      {!embedded && <Sidebar eventId={eventId} />}
+      <main className={embedded ? 'relative z-10 min-w-0 p-0' : 'flex-1 min-w-0 p-5 md:p-8 overflow-y-auto relative z-10 custom-scrollbar'}>
         
         {registrationMode !== 'custom' ? (
           <div className="flex flex-col items-center justify-center h-full text-center px-4">
@@ -458,9 +462,9 @@ export default function EventFormBuilderPage() {
         {/* Header */}
         <header className="mb-6 flex flex-col gap-5 border-b border-border pb-5 lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <button type="button" onClick={() => navigate(`/event/${eventId}`)} className="mb-2 inline-flex items-center gap-2 text-sm text-text-secondary transition-colors hover:text-text-primary"><ArrowLeft size={16} /> Volver al evento</button>
-            <h1 className="text-3xl font-bold tracking-tight text-text-primary">Configurar Formulario</h1>
-            <p className="mt-1 text-sm text-text-secondary">Modificá los campos, la lógica y la apariencia pública del formulario de inscripción.</p>
+            {!embedded && <button type="button" onClick={() => navigate(`/event/${eventId}/public-page?tab=registration`)} className="mb-2 inline-flex items-center gap-2 text-sm text-text-secondary transition-colors hover:text-text-primary"><ArrowLeft size={16} /> Volver a Página pública</button>}
+            <h2 className={embedded ? 'text-xl font-bold tracking-tight text-text-primary' : 'text-3xl font-bold tracking-tight text-text-primary'}>Formulario de inscripción</h2>
+            <p className="mt-1 text-sm text-text-secondary">Modificá los campos, las secciones y las reglas que verá quien se inscriba.</p>
           </div>
           <div className="flex items-center gap-3">
               <input type="file" ref={fileInputRef} className="hidden" accept=".json" onChange={handleImportSchema} />
@@ -490,14 +494,14 @@ export default function EventFormBuilderPage() {
                 isLoading={saving}
                 leftIcon={<Check size={16} />}
               >
-                Publicar cambios
+                {embedded ? 'Guardar y publicar inscripción' : 'Publicar cambios'}
               </Button>
           </div>
         </header>
 
         {(fileUploadsError || advancedFormsError) && <div role="alert" className="mb-6 rounded-xl border border-semantic-error/30 bg-semantic-error/10 p-4 text-sm text-danger">No pudimos verificar los permisos premium del formulario. Podés seguir viendo la configuración, pero publicar cambios está temporalmente deshabilitado.</div>}
 
-        <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(390px,0.7fr)] xl:gap-10 items-start mb-12">
+        <div className={`grid grid-cols-1 ${embedded ? '' : 'gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(390px,0.7fr)] xl:gap-10'} items-start mb-12`}>
           
           {/* LEFT: Builder */}
           <div className="flex flex-col gap-6" data-tour="step-5">
@@ -593,7 +597,7 @@ export default function EventFormBuilderPage() {
           </div>
 
           {/* RIGHT: Real-time Preview */}
-          <aside className="xl:sticky xl:top-8 flex flex-col pb-8">
+          {!embedded && <aside className="xl:sticky xl:top-8 flex flex-col pb-8">
             <div className="mb-5 flex items-start justify-between">
               <div><h2 className="text-lg font-bold text-text-primary">Vista previa pública</h2><p className="mt-1 text-sm text-text-secondary">Así verán el formulario los participantes.</p></div>
               <div className="flex items-center gap-2">
@@ -666,7 +670,7 @@ export default function EventFormBuilderPage() {
                 </div>
               </div>
             </div>
-          </aside>
+          </aside>}
         </div>
         </>
         )}

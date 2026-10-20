@@ -118,6 +118,7 @@ router.use('/:eventId', requireAuth, requireEventAccess);
 
 router.get('/:eventId/public-page', requireRole('owner', 'admin'), publicEventPage.getAdminPage);
 router.patch('/:eventId/public-page', requireRole('owner', 'admin'), auditAction({ action: 'public_event_page.draft_updated', entity: 'public_event_page', getEventId: (req) => req.params.eventId }), publicEventPage.saveDraft);
+router.post('/:eventId/public-page/upload-cover', requireRole('owner', 'admin'), uploadMiddleware.single('file'), validateImageUpload, uploadToCloud, publicEventPage.uploadCover);
 router.post('/:eventId/public-page/route/calculate', requireRole('owner', 'admin'), auditAction({ action: 'public_event_page.route_calculated', entity: 'public_event_page', getEventId: (req) => req.params.eventId }), publicEventPage.calculateRoute);
 router.post('/:eventId/public-page/publish', requireRole('owner', 'admin'), auditAction({ action: 'public_event_page.published', entity: 'public_event_page', getEventId: (req) => req.params.eventId }), publicEventPage.publish);
 router.post('/:eventId/public-page/unpublish', requireRole('owner', 'admin'), auditAction({ action: 'public_event_page.unpublished', entity: 'public_event_page', getEventId: (req) => req.params.eventId }), publicEventPage.unpublish);

@@ -5,6 +5,28 @@ const service = require('../services/publicEventPageService');
 const context = (req) => ({ organizationId: tenantStore.getStore()?.organizationId || req.eventAccess?.organizationId || req.user?.organizationId,
   eventId: req.params.eventId, actorId: req.user?.id });
 
+const uploadCover = async (req, res, next) => {
+  try {
+    if (!req.file) throw new AppError('No se proporcionó una imagen.', 400, 'BAD_REQUEST');
+    const { createStoredFile, CLASSIFICATIONS } = require('../services/storedFileService');
+    const organizationId = context(req).organizationId;
+    const db = require('../config/database');
+    await db.withTenantTransaction(organizationId, (client) => createStoredFile({
+      organizationId,
+      eventId: req.params.eventId,
+      storageProvider: req.file.storageProvider || (process.env.STORAGE_PROVIDER || 'local').toLowerCase(),
+      objectKey: req.file.storageKey,
+      classification: CLASSIFICATIONS.PUBLIC_ASSET,
+      mimeType: req.file.mimetype,
+      sizeBytes: req.file.size,
+      createdBy: req.user.id,
+      client,
+    }));
+    req.file.storagePersisted = true;
+    res.json({ success: true, data: { url: req.file.publicUrl || `/uploads/${req.file.filename}` } });
+  } catch (error) { next(error); }
+};
+
 const getAdminPage = async (req, res, next) => {
   try { res.json({ success: true, data: await service.getAdminPage(context(req)) }); } catch (error) { next(error); }
 };
@@ -35,4 +57,4 @@ const getPublicPage = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
-module.exports = { getAdminPage, saveDraft, calculateRoute, publish, unpublish, getPublicPage };
+module.exports = { getAdminPage, saveDraft, calculateRoute, publish, unpublish, getPublicPage, uploadCover };

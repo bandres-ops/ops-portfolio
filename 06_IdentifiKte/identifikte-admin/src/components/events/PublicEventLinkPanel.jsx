@@ -59,7 +59,7 @@ export default function PublicEventLinkPanel({ slug, status, registrationMode, e
         </button>
         <a aria-disabled={!isPublic} href={isPublic ? url : undefined} target={isPublic ? '_blank' : undefined} rel="noreferrer" className={`inline-flex min-h-10 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-sm font-medium ${isPublic ? 'hover:bg-surface-hover' : 'pointer-events-none opacity-50'}`}>Abrir página pública <ExternalLink size={15} /></a>
         <button type="button" onClick={share} disabled={!isPublic} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand-primary px-3 text-sm font-semibold text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"><Share2 size={16} /> Compartir</button>
-        {created && registrationMode === 'custom' && eventId && <button type="button" onClick={() => navigate(`/event/${eventId}/forms`)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-brand-primary/40 px-3 text-sm font-semibold text-brand-primary">Configurar formulario</button>}
+        {created && registrationMode === 'custom' && eventId && <button type="button" onClick={() => navigate(`/event/${eventId}/public-page?tab=registration`)} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-brand-primary/40 px-3 text-sm font-semibold text-brand-primary">Configurar formulario</button>}
         {created && onDismiss && <button type="button" onClick={onDismiss} aria-label="Cerrar confirmación de evento creado" className="rounded-lg px-3 text-sm text-text-secondary hover:bg-surface-hover">Cerrar</button>}
       </div>
     </div>

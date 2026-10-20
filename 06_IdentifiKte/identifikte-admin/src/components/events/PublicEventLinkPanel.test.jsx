@@ -13,7 +13,7 @@ describe('PublicEventLinkPanel', () => {
     render(<MemoryRouter initialEntries={['/event/event-1']}>
       <Routes>
         <Route path="/event/:eventId" element={<><PublicEventLinkPanel slug="la-lujaneta" status="active" registrationMode="custom" eventId="event-1" created /><CurrentPath /></>} />
-        <Route path="/event/:eventId/forms" element={<CurrentPath />} />
+        <Route path="/event/:eventId/public-page" element={<CurrentPath />} />
       </Routes>
     </MemoryRouter>);
 
@@ -23,7 +23,7 @@ describe('PublicEventLinkPanel', () => {
     expect(screen.getByTestId('current-path').textContent).toBe('/event/event-1');
 
     fireEvent.click(screen.getByRole('button', { name: 'Configurar formulario' }));
-    expect(screen.getByTestId('current-path').textContent).toBe('/event/event-1/forms');
+    expect(screen.getByTestId('current-path').textContent).toBe('/event/event-1/public-page');
   });
 
   it.each(['quick', 'basic'])('shows a shareable public URL for %s registration without form setup', (registrationMode) => {

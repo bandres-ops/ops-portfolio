@@ -9,6 +9,7 @@ import { FeatureGate } from './components/entitlements/FeatureGate';
 import { FEATURE_CODES } from './services/featureEntitlementService';
 import { registerPushNotifications, setPushNavigationHandler } from './services/pushNotifications';
 import { NotificationProvider } from './context/NotificationContext';
+import LegacyEventFormRedirect from './components/events/LegacyEventFormRedirect';
 
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
@@ -25,7 +26,6 @@ const EventDashboardPage = lazy(() => import('./pages/EventDashboardPage'));
 const FinancialDashboardPage = lazy(() => import('./pages/FinancialDashboardPage'));
 const OrganizationFinancePage = lazy(() => import('./pages/OrganizationFinancePage'));
 const SuperadminFinancialIncidentsPage = lazy(() => import('./pages/SuperadminFinancialIncidentsPage'));
-const EventFormBuilderPage = lazy(() => import('./pages/EventFormBuilderPage'));
 const StaffManagementPage = lazy(() => import('./pages/StaffManagementPage'));
 const StaffScannerPage = lazy(() => import('./pages/StaffScannerPage'));
 const AttendanceControlsPage = lazy(() => import('./pages/AttendanceControlsPage'));
@@ -108,6 +108,16 @@ function ProtectedRoute({ children, scope, permissions = [], requireStaffSession
 function LegacyCheckpointsRedirect() {
   const { eventId } = useParams();
   return <Navigate to={`/event/${eventId}/operations/map?panel=checkpoints`} replace />;
+}
+
+function PublicEventPageRoute() {
+  const { user, loading } = useAuth();
+  if (loading) return <LoadingScreen />;
+  if (!user) return <Navigate to="/login" replace />;
+  const canManageInformation = ['admin', 'owner', 'superadmin'].includes(user.accessScope);
+  const canManageRegistration = canManageInformation || hasAllPermissions(user.permissions, ['event.form.manage']);
+  if (!canManageRegistration) return <Navigate to={getLandingRoute(user)} replace />;
+  return <PublicEventPageAdmin canManageInformation={canManageInformation} />;
 }
 
 function NoAccessScreen() {
@@ -356,11 +366,11 @@ function AppRoutes() {
           path="/event/:eventId/forms"
           element={(
             <ProtectedRoute permissions={['event.form.manage']}>
-              <EventFormBuilderPage />
+              <LegacyEventFormRedirect />
             </ProtectedRoute>
           )}
         />
-        <Route path="/event/:eventId/public-page" element={<ProtectedRoute scope={['admin', 'owner', 'superadmin']}><PublicEventPageAdmin /></ProtectedRoute>} />
+        <Route path="/event/:eventId/public-page" element={<PublicEventPageRoute />} />
         <Route
           path="/event/:eventId/cashless"
           element={(

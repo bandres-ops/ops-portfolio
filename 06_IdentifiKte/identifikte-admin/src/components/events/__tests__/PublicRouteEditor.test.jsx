@@ -28,11 +28,11 @@ describe('PublicRouteEditor', () => {
       ],
     }} onCalculate={onCalculate} />);
 
-    expect(screen.getByText(/Salida · -34.70000, -58.50000/)).toBeTruthy();
-    expect(screen.getByText(/Parada existente · -34.65000, -58.45000/)).toBeTruthy();
+    expect(screen.getByText(/SALIDA · Salida/)).toBeTruthy();
+    expect(screen.getByText('Parada existente')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Calcular recorrido' }));
     expect(onCalculate).toHaveBeenCalledWith(expect.objectContaining({
-      origin: 'Salida', destination: 'Llegada', waypoints: [{ name: 'Parada existente', lat: -34.65, lng: -58.45 }],
+      origin: 'Salida', destination: 'Llegada', waypoints: [expect.objectContaining({ name: 'Parada existente', address: 'Parada existente', lat: -34.65, lng: -58.45 })],
     }));
   });
 
@@ -42,6 +42,6 @@ describe('PublicRouteEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Agregar parada' }));
     expect(screen.getByText('Parada 1')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Quitar parada 1' }));
-    expect(screen.getByText('No agregaste paradas.')).toBeTruthy();
+    expect(screen.getByText('No agregaste paradas intermedias.')).toBeTruthy();
   });
 });

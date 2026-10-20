@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom';
 import { Search, MapPin, X, Loader } from 'lucide-react';
 import { useDebounce } from '../../hooks/useDebounce';
 
-export function MapSearch({ onSelectLocation, onInvalidateSelection }) {
-  const [query, setQuery] = useState('');
+export function MapSearch({ onSelectLocation, onInvalidateSelection, initialValue = '', ariaLabel = 'Buscar dirección o ciudad en el mapa', placeholder = 'Buscar dirección o lugar…' }) {
+  const [query, setQuery] = useState(initialValue);
   const [results, setResults] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
@@ -14,8 +14,15 @@ export function MapSearch({ onSelectLocation, onInvalidateSelection }) {
   const containerRef = useRef(null);
   const inputRef = useRef(null);
   const dropdownRef = useRef(null);
-  const selectedPlaceRef = useRef('');
+  const selectedPlaceRef = useRef(initialValue);
   const [dropdownPosition, setDropdownPosition] = useState(null);
+
+  useEffect(() => {
+    const next = initialValue || '';
+    if (next === selectedPlaceRef.current) return;
+    setQuery(next);
+    selectedPlaceRef.current = next;
+  }, [initialValue]);
 
   const updateDropdownPosition = useCallback(() => {
     const input = inputRef.current;
@@ -151,8 +158,8 @@ export function MapSearch({ onSelectLocation, onInvalidateSelection }) {
             setQuery(e.target.value);
           }}
           onFocus={() => { if (results.length > 0) setShowDropdown(true); }}
-          placeholder="Buscar dirección o ciudad…"
-          aria-label="Buscar dirección o ciudad en el mapa"
+          placeholder={placeholder}
+          aria-label={ariaLabel}
           className="h-10 w-full rounded-lg border border-border bg-surface-base/95 pl-9 pr-8 text-xs text-text-primary shadow-md backdrop-blur outline-none placeholder:text-text-muted focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/15"
         />
         {query && (
@@ -187,11 +194,12 @@ export function MapSearch({ onSelectLocation, onInvalidateSelection }) {
               {results.map((place) => (
                 <li 
                   key={place.place_id}
-                  onClick={() => handleSelect(place)}
-                  className="px-3 py-2 hover:bg-surface-overlay cursor-pointer flex items-start gap-2 border-b border-border-subtle last:border-0"
-                >
-                  <MapPin size={14} className="text-brand-primary mt-0.5 shrink-0" />
-                  <span className="text-xs text-text-secondary line-clamp-2">{place.display_name}</span>
+                className="border-b border-border-subtle last:border-0"
+              >
+                <button type="button" onClick={() => handleSelect(place)} className="flex w-full cursor-pointer items-start gap-2 px-3 py-2 text-left hover:bg-surface-overlay focus-visible:bg-surface-overlay focus-visible:outline-none">
+                  <MapPin size={14} className="mt-0.5 shrink-0 text-brand-primary" />
+                  <span className="line-clamp-2 text-xs text-text-secondary">{place.display_name}</span>
+                </button>
                 </li>
               ))}
             </ul>

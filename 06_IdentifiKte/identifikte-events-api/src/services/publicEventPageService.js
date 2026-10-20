@@ -31,6 +31,11 @@ const listInput = (value, label, max) => {
 const safeUrl = (value) => {
   if (!value) return '';
   const text = cleanText(value, 1000);
+  if (text.startsWith('/') && !text.startsWith('//')) {
+    const url = new URL(text, 'https://identifikte.invalid');
+    if (url.origin === 'https://identifikte.invalid' && url.pathname.startsWith('/uploads/') && !url.search && !url.hash) return url.pathname;
+    fail('La imagen debe usar una URL HTTPS válida.');
+  }
   let url;
   try { url = new URL(text); } catch { fail('La imagen debe usar una URL HTTPS válida.'); }
   if (url.protocol !== 'https:') fail('La imagen debe usar una URL HTTPS válida.');
@@ -52,7 +57,7 @@ const normalizeContent = (input = {}) => {
     if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) fail('Coordenadas de punto inválidas.');
     return { id: cleanText(item.id || randomUUID(), 80), name: cleanText(item.name, 120, { required: true }), type: item.type,
       publicDescription: cleanText(item.publicDescription, 1000), lat, lng, displayOrder: Number.isInteger(Number(item.displayOrder)) ? Number(item.displayOrder) : index + 1,
-      schedule: cleanText(item.schedule, 100), visible: item.visible !== false };
+      address: cleanText(item.address, 1000), schedule: cleanText(item.schedule, 100), visible: item.visible !== false };
   });
   const contacts = listInput(input.contacts, 'Contactos', 50).map((item, index) => {
     if (!CONTACT_TYPES.has(item.type)) fail('Tipo de contacto inválido.');
@@ -74,12 +79,12 @@ const normalizeContent = (input = {}) => {
   });
   if (input.route !== undefined && input.route !== null && (typeof input.route !== 'object' || Array.isArray(input.route))) fail('Ruta inválida.');
   const route = input.route ? {
-    origin: cleanText(input.route.origin, 200), destination: cleanText(input.route.destination, 200),
+    origin: cleanText(input.route.origin, 1000), destination: cleanText(input.route.destination, 1000),
     waypoints: Array.isArray(input.route.waypoints) ? input.route.waypoints.map((point) => {
       if (point.lat === '' || point.lng === '' || point.lat === undefined || point.lng === undefined) fail('Las coordenadas del waypoint son obligatorias.');
       const lng = Number(point.lng); const lat = Number(point.lat);
       if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) fail('Waypoint inválido.');
-      return { name: cleanText(point.name, 120), lat, lng };
+      return { id: cleanText(point.id || randomUUID(), 80), name: cleanText(point.name, 120), address: cleanText(point.address, 1000), lat, lng };
     }) : [],
     geometry: input.route.geometry?.type === 'LineString' && Array.isArray(input.route.geometry.coordinates)
       && input.route.geometry.coordinates.length >= 2 && input.route.geometry.coordinates.length <= 10000
@@ -91,7 +96,7 @@ const normalizeContent = (input = {}) => {
     durationSeconds: Number.isFinite(Number(input.route.durationSeconds)) ? Number(input.route.durationSeconds) : null,
     provider: cleanText(input.route.provider, 40), calculatedAt: input.route.calculatedAt || null,
   } : null;
-  return { publicDescription: cleanText(input.publicDescription, 10000), schedule, publicLocation: cleanText(input.publicLocation, 500),
+  return { publicDescription: cleanText(input.publicDescription, 10000), schedule, publicLocation: cleanText(input.publicLocation, 1000),
     coverImage: safeUrl(input.coverImage), route, points, contacts, announcements };
 };
 
@@ -114,6 +119,13 @@ const toPublicSnapshotDto = (snapshot, publication) => {
       location: event.location || '',
       organizationName: event.organizationName || '',
       coverImage: event.coverImage || '',
+      price: event.price != null && Number.isFinite(Number(event.price)) ? Number(event.price) : null,
+      currency: event.currency || 'ARS',
+      hasAddons: event.hasAddons === true,
+      ticketTypes: (Array.isArray(event.ticketTypes) ? event.ticketTypes : []).map((ticket) => ({
+        id: ticket.id || '', name: ticket.name || '', description: ticket.description || '',
+        price: Number(ticket.price) || 0, currency: ticket.currency || event.currency || 'ARS',
+      })),
     },
     schedule: (Array.isArray(snapshot?.schedule) ? snapshot.schedule : []).map((item) => ({
       label: item.label || '', time: item.time || '', description: item.description || '',
@@ -121,7 +133,7 @@ const toPublicSnapshotDto = (snapshot, publication) => {
     route: route ? {
       origin: route.origin || '', destination: route.destination || '',
       waypoints: (Array.isArray(route.waypoints) ? route.waypoints : []).map((point) => ({
-        name: point.name || '', lat: Number(point.lat), lng: Number(point.lng),
+        id: point.id || '', name: point.name || '', address: point.address || '', lat: Number(point.lat), lng: Number(point.lng),
       })),
       geometry,
       distanceMeters: Number.isFinite(Number(route.distanceMeters)) ? Number(route.distanceMeters) : null,
@@ -130,7 +142,7 @@ const toPublicSnapshotDto = (snapshot, publication) => {
     } : null,
     points: (Array.isArray(snapshot?.points) ? snapshot.points : []).map((point) => ({
       id: point.id, name: point.name || '', type: point.type || '', publicDescription: point.publicDescription || '',
-      lat: Number(point.lat), lng: Number(point.lng), displayOrder: Number(point.displayOrder) || 0, schedule: point.schedule || '',
+      lat: Number(point.lat), lng: Number(point.lng), displayOrder: Number(point.displayOrder) || 0, address: point.address || '', schedule: point.schedule || '',
     })),
     contacts: (Array.isArray(snapshot?.contacts) ? snapshot.contacts : []).map((contact) => ({
       id: contact.id, label: contact.label || '', type: contact.type || '', phone: contact.phone || '',
@@ -165,7 +177,7 @@ const saveDraft = ({ organizationId, eventId, actorId, content }) => db.withTena
   const pageResult = await ensurePage(client, organizationId, eventId, actorId);
   const page = pageResult.rows[0];
   const existing = normalizeContent(page.draft_content);
-  if (JSON.stringify(normalized.route?.geometry || null) !== JSON.stringify(existing.route?.geometry || null)) {
+  if (normalized.route?.geometry && JSON.stringify(normalized.route.geometry) !== JSON.stringify(existing.route?.geometry || null)) {
     throw new AppError('La geometría solo puede cambiar al calcular la ruta con OSRM.', 400, 'PUBLIC_ROUTE_GEOMETRY_READ_ONLY');
   }
   const oldNotices = new Map(existing.announcements.map((item) => [item.id, item]));
@@ -189,8 +201,8 @@ const calculateDraftRoute = async ({ organizationId, eventId, actorId, route }) 
     const rowResult = await ensurePage(client, organizationId, eventId, actorId);
     const row = rowResult.rows[0];
     const content = normalizeContent(row.draft_content);
-    content.route = { origin: cleanText(route.origin, 200, { required: true }), destination: cleanText(route.destination, 200, { required: true }),
-      waypoints: [route.originPoint, ...(route.waypoints || []), route.destinationPoint].map((point) => ({ name: cleanText(point.name, 120), lat: Number(point.lat), lng: Number(point.lng) })),
+    content.route = { origin: cleanText(route.origin, 1000), destination: cleanText(route.destination, 1000),
+      waypoints: [route.originPoint, ...(route.waypoints || []), route.destinationPoint].map((point) => ({ id: cleanText(point.id || randomUUID(), 80), name: cleanText(point.name, 120), address: cleanText(point.address, 1000), lat: Number(point.lat), lng: Number(point.lng) })),
       ...calculated, calculatedAt: new Date().toISOString() };
     const updated = await client.query(`UPDATE public_event_pages SET draft_content=$1::jsonb,draft_revision=draft_revision+1,updated_by=$2,updated_at=NOW()
       WHERE id=$3 RETURNING draft_content,draft_revision,published_revision,published_at`, [JSON.stringify(content), actorId, row.id]);
@@ -201,16 +213,28 @@ const calculateDraftRoute = async ({ organizationId, eventId, actorId, route }) 
 const publish = ({ organizationId, eventId, actorId }) => db.withTenantTransaction(organizationId, async (client) => {
   const pageResult = await ensurePage(client, organizationId, eventId, actorId);
   const page = pageResult.rows[0];
-  const eventResult = await client.query(`SELECT e.name,e.description,e.start_date,e.end_date,e.location,o.name AS organization_name
+  const eventResult = await client.query(`SELECT e.name,e.description,e.start_date,e.end_date,e.location,e.settings,o.name AS organization_name
     FROM events_base e JOIN organizations o ON o.id=e.organization_id
     WHERE e.id=$1 AND e.organization_id=$2 AND e.deleted_at IS NULL`, [eventId, organizationId]);
   const event = eventResult.rows[0];
   if (!event) throw new AppError('Evento no encontrado.', 404, 'NOT_FOUND');
+  const settings = event.settings || {};
+  const ticketTypes = Array.isArray(settings.ticket_types) ? settings.ticket_types.map((ticket) => ({
+    id: ticket.id, name: ticket.name, description: ticket.description, price: Number(ticket.price) || 0, currency: ticket.currency || settings.currency || 'ARS',
+  })) : [];
+  const configuredAddons = settings.addons || settings.add_ons || [];
+  const hasAddons = (Array.isArray(configuredAddons) && configuredAddons.length > 0)
+    || (Array.isArray(settings.ticket_types) && settings.ticket_types.some((ticket) => {
+      const extras = ticket?.addons || ticket?.add_ons;
+      return Array.isArray(extras) && extras.length > 0;
+    }));
   const content = normalizeContent(page.draft_content);
   const storedLocation = typeof event.location === 'string' ? event.location : [event.location?.address, event.location?.city, event.location?.state, event.location?.country].filter(Boolean).join(', ') || event.location?.name || '';
   const snapshot = { event: { name: event.name, description: content.publicDescription || event.description || '', startDate: event.start_date,
     endDate: event.end_date, location: content.publicLocation || storedLocation,
-    organizationName: event.organization_name, coverImage: content.coverImage },
+    organizationName: event.organization_name, coverImage: content.coverImage,
+    price: settings.price != null && Number.isFinite(Number(settings.price)) ? Number(settings.price) : null,
+    currency: settings.currency || 'ARS', hasAddons, ticketTypes },
     schedule: content.schedule, route: content.route, points: content.points.filter((item) => item.visible).sort((a,b) => a.displayOrder-b.displayOrder),
     contacts: content.contacts.filter((item) => item.visible).sort((a,b) => a.displayOrder-b.displayOrder),
     announcements: content.announcements.filter((item) => item.status === 'PUBLISHED' && (!item.expiresAt || new Date(item.expiresAt) > new Date()))

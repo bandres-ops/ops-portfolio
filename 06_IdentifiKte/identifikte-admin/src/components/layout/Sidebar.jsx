@@ -11,7 +11,6 @@ import {
   BarChart3,
   LogOut,
   Zap,
-  SlidersHorizontal,
   QrCode,
   History,
   UserCog,
@@ -74,7 +73,7 @@ const eventNavTemplate = [
     to: (eventId) => `/event/${eventId}/public-page`,
     label: 'Página pública',
     icon: Globe2,
-    show: (user) => ['admin', 'owner', 'superadmin'].includes(user?.accessScope),
+    show: (user) => ['admin', 'owner', 'superadmin'].includes(user?.accessScope) || canUseEventSection(user, 'event.form.manage'),
   },
   {
     to: (eventId) => `/event/${eventId}/reports`,
@@ -87,12 +86,6 @@ const eventNavTemplate = [
     label: 'Staff',
     icon: Zap,
     show: (user) => canUseEventSection(user, 'staff.read'),
-  },
-  {
-    to: (eventId) => `/event/${eventId}/forms`,
-    label: 'Formulario',
-    icon: SlidersHorizontal,
-    show: (user) => canUseEventSection(user, 'event.form.manage'),
   },
   {
     to: (eventId) => `/event/${eventId}/automations`,

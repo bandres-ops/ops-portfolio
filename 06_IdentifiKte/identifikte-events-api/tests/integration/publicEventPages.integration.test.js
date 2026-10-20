@@ -83,7 +83,7 @@ describe('public event page snapshots', () => {
     await testDb.pool.query('UPDATE public_event_pages SET published_snapshot=$1::jsonb WHERE event_id=$2', [JSON.stringify(poisonedSnapshot), eventId]);
     const publicDto = (await request(app).get(`/api/public/event-pages/${fixtures.paidEvent.slug}`)).body.data;
     expect(Object.keys(publicDto).sort()).toEqual(['announcements', 'contacts', 'event', 'points', 'publication', 'route', 'schedule']);
-    expect(Object.keys(publicDto.event).sort()).toEqual(['coverImage', 'description', 'endDate', 'location', 'name', 'organizationName', 'startDate']);
+    expect(Object.keys(publicDto.event).sort()).toEqual(['coverImage', 'currency', 'description', 'endDate', 'hasAddons', 'location', 'name', 'organizationName', 'price', 'startDate', 'ticketTypes']);
     const serialized = JSON.stringify(publicDto);
     for (const blocked of ['settings', 'stripe_secret', 'billingEmail', 'registration_id', 'payment_status', 'participant_profile_id',
       'participant@example.invalid', 'participant-phone', 'personal-emergency-phone', 'private-medical', 'additional_data', 'private-data',

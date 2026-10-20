@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../../services/api';
 import { useToast } from '../../context/ToastContext';
@@ -8,15 +8,20 @@ export default function MercadoPagoCallbackPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const toast = useToast();
-  const [status, setStatus] = useState('Vinculando cuenta de Mercado Pago...');
 
   useEffect(() => {
     const code = searchParams.get('code');
     const state = searchParams.get('state');
+    const authorizationError = searchParams.get('error');
 
+    if (authorizationError) {
+      toast.error('No se completó la autorización de Mercado Pago. Podés intentarlo nuevamente.');
+      navigate('/settings/billing', { replace: true });
+      return;
+    }
     if (!code) {
       toast.error('No se recibió código de autorización');
-      navigate('/settings/integrations?tab=payments', { replace: true });
+      navigate('/settings/billing', { replace: true });
       return;
     }
 
@@ -28,7 +33,7 @@ export default function MercadoPagoCallbackPage() {
         console.error('Error linking MP account', err);
         toast.error(err.response?.data?.error?.message || 'Hubo un error al vincular la cuenta');
       } finally {
-        navigate('/settings/integrations?tab=payments', { replace: true });
+        navigate('/settings/billing', { replace: true });
       }
     };
 
@@ -37,7 +42,7 @@ export default function MercadoPagoCallbackPage() {
 
   return (
     <div className="flex flex-col items-center justify-center p-12 bg-background border border-border rounded-xl">
-      <LoadingState message={status} detail="Te redirigiremos automáticamente cuando la cuenta esté lista." />
+      <LoadingState message="Vinculando cuenta de Mercado Pago..." detail="Te redirigiremos automáticamente cuando la cuenta esté lista." />
     </div>
   );
 }

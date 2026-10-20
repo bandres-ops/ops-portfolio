@@ -10,6 +10,7 @@ const { createParticipantProfile } = require('../services/participantIdentitySer
 const { checkOrgLimit } = require('../middleware/checkLimits');
 const mercadoPagoService = require('../services/mercadoPagoService');
 const { resolveEventBillingContext } = require('../services/billing/planResolutionService');
+const { calculateTicketPrice, normalizePriceMode, resolveConfiguredTicket } = require('../services/ticketPricing');
 const { hasFeature, createFeatureUnavailableError } = require('../services/billing/featureEntitlementService');
 const { assertPublicRegistrationAllowed } = require('../services/emergencyControlService');
 const { logger } = require('../config/logger');
@@ -30,6 +31,7 @@ const { WEBHOOK_RECEIPT_DOMAINS } = require('../services/paymentContexts');
 const { observeCapacityThresholds } = require('../services/automationTriggerService');
 const { PAYMENT_TRANSITIONS, recordPaymentAutomationEvent } = require('../services/paymentAutomationService');
 const { getMercadoPagoAccessToken } = require('../services/eventIntegrationSecretService');
+const { decryptIfEncrypted } = require('../services/cryptoService');
 
 const resolveWebhookPaymentId = (req) =>
   req.body?.data?.id ||
@@ -97,6 +99,8 @@ const createRegistrationCheckout = async (req, res, next) => {
     }
 
     const { coreValues, additionalData } = validateRegistrationSubmission(normalizedSchema, req.body);
+    const configuredTicketTypes = Array.isArray(event.settings?.ticket_types) ? event.settings.ticket_types : [];
+    const selectedTicket = resolveConfiguredTicket(configuredTicketTypes, coreValues.ticket_type);
     
     // Validate consumed options (Inventory/Limits Check)
     const consumedOptions = await getConsumedOptions(client, event.id);
@@ -127,6 +131,7 @@ const createRegistrationCheckout = async (req, res, next) => {
     // SECURITY FIX: Execute mathematical calculations ONLY on strictly validated and sanitized Zod data, NEVER on raw req.body
     const combinedValidData = { ...coreValues, ...additionalData };
     let dynamicTotal = calculateRegistrationTotal(normalizedSchema, combinedValidData);
+    let configuredTicketSubtotal = selectedTicket ? mercadoPagoService.normalizeAmount(Number(selectedTicket.price) + dynamicTotal) : null;
 
     // Apply Coupon Logic
     const couponCode = req.body.coupon_code ? String(req.body.coupon_code).trim().toUpperCase() : null;
@@ -149,12 +154,15 @@ const createRegistrationCheckout = async (req, res, next) => {
           appliedCoupon = coupon;
           const discountVal = Number(coupon.discount_value);
           
+          const discountBase = selectedTicket ? configuredTicketSubtotal : dynamicTotal;
+          let discounted = discountBase;
           if (coupon.discount_type === 'percentage') {
-            dynamicTotal = dynamicTotal - (dynamicTotal * (discountVal / 100));
+            discounted = discountBase - (discountBase * (discountVal / 100));
           } else {
-            dynamicTotal = dynamicTotal - discountVal;
+            discounted = discountBase - discountVal;
           }
-          if (dynamicTotal < 0) dynamicTotal = 0;
+          if (selectedTicket) configuredTicketSubtotal = Math.max(0, discounted);
+          else dynamicTotal = Math.max(0, discounted);
           
           additionalData.applied_coupon = {
             code: coupon.code,
@@ -177,7 +185,7 @@ const createRegistrationCheckout = async (req, res, next) => {
     // Save total_amount to additional_data
     additionalData.total_amount = dynamicTotal;
     // New Financial Model: The ticket price + addons (after discount) is the base_amount
-    const baseAmount = mercadoPagoService.normalizeAmount(mercadoPagoService.normalizeAmount(event.price || 0) + dynamicTotal);
+    const baseAmount = mercadoPagoService.normalizeAmount(selectedTicket ? configuredTicketSubtotal : mercadoPagoService.normalizeAmount(event.price || 0) + dynamicTotal);
 
     const orgQuery = await client.query(`
       SELECT 
@@ -196,25 +204,42 @@ const createRegistrationCheckout = async (req, res, next) => {
     
     const eventOverrideToken = getMercadoPagoAccessToken(event.settings);
       
-    const tenantToken = eventOverrideToken || orgQuery.rows[0]?.mp_access_token;
-    const feePercent = billingContext.feePercent;
+    const tenantToken = eventOverrideToken || decryptIfEncrypted(orgQuery.rows[0]?.mp_access_token);
+    const feePercent = Number(billingContext.feePercent ?? 0);
     const orgCurrency = orgQuery.rows[0]?.currency || 'ARS';
+    const manualPaymentsEnabled = event.settings?.payment_methods?.manual?.enabled === true || event.settings?.allow_offline_payments === true;
+    const manualCollection = !tenantToken && manualPaymentsEnabled;
 
-    // Calculate Platform Fee ON TOP of Base Amount
-    const platformFeeAmount = baseAmount > 0 ? mercadoPagoService.normalizeAmount((baseAmount * feePercent) / 100) : 0;
-    const buyerTotal = mercadoPagoService.normalizeAmount(baseAmount + platformFeeAmount);
+    const pricingMode = normalizePriceMode(selectedTicket?.pricing_mode || event.settings?.ticket_pricing_mode, { legacyDefault: true });
+    // Offline payments have no Marketplace split. Never describe or store a
+    // manual transfer as if IdentifiKte had collected the platform commission.
+    const appliedFeePercent = manualCollection ? 0 : feePercent;
+    const priceBreakdown = calculateTicketPrice({ baseAmount, feePercent: appliedFeePercent, pricingMode });
+    const platformFeeAmount = priceBreakdown.identifikteFeeAmount;
+    const buyerTotal = priceBreakdown.buyerTotal;
+    additionalData.ticket_pricing_snapshot = {
+      version: 1,
+      pricing_mode: pricingMode,
+      ticket_type: selectedTicket?.name || String(coreValues.ticket_type || ''),
+      ticket_type_id: selectedTicket?.id || null,
+      base_amount: priceBreakdown.baseAmount,
+      identifikte_fee_percent: feePercent,
+      applied_fee_percent: appliedFeePercent,
+      identifikte_fee_amount: platformFeeAmount,
+      buyer_total: buyerTotal,
+      currency: orgCurrency,
+      captured_at: new Date().toISOString(),
+    };
     if (buyerTotal > 0 && !PAYMENTS_ENABLED) {
       throw new AppError('Los pagos no están disponibles en este momento.', 503, 'PAYMENTS_UNAVAILABLE');
     }
-
-    const manualPaymentsEnabled = event.settings?.payment_methods?.manual?.enabled === true || event.settings?.allow_offline_payments === true;
 
     if (buyerTotal > 0 && !tenantToken && !manualPaymentsEnabled) {
       throw new AppError('El organizador de este evento aun no configuro los metodos de pago', 400, 'MP_NOT_CONFIGURED');
     }
 
     // Determine Provider
-    const paymentProvider = buyerTotal > 0 && !tenantToken && manualPaymentsEnabled ? 'manual' : 'mercadopago';
+    const paymentProvider = buyerTotal > 0 && manualCollection ? 'manual' : 'mercadopago';
 
     // Idempotency and Capacity adjustment
     // Serialize retries for the same event/contact key. This preserves the
@@ -225,7 +250,7 @@ const createRegistrationCheckout = async (req, res, next) => {
       [`${event.id}:${coreValues.email.toLowerCase()}`]
     );
     const existingResult = await client.query(
-      `SELECT id, payment_status, ticket_type, updated_at, participant_profile_id FROM registrations WHERE event_id = $1 AND email = $2`,
+      `SELECT id, payment_status, ticket_type, additional_data, updated_at, participant_profile_id FROM registrations WHERE event_id = $1 AND email = $2`,
       [event.id, coreValues.email.toLowerCase()]
     );
     const existing = existingResult.rows[0];
@@ -241,6 +266,19 @@ const createRegistrationCheckout = async (req, res, next) => {
       if (minutesSinceLastUpdate < lockWindowMinutes) {
         const remainingMinutes = Math.ceil(lockWindowMinutes - minutesSinceLastUpdate);
         throw new AppError(`Tienes un proceso de pago en curso para un ticket tipo "${existing.ticket_type}". Por favor complétalo o espera ${remainingMinutes} minutos para iniciar uno nuevo.`, 409, 'ACTIVE_CHECKOUT_SESSION');
+      }
+    }
+
+    if (selectedTicket) {
+      const ticketSold = await client.query(
+        `SELECT COUNT(*)::int AS count FROM registrations WHERE event_id = $1 AND (additional_data->'ticket_pricing_snapshot'->>'ticket_type_id' = $2 OR (additional_data->'ticket_pricing_snapshot'->>'ticket_type_id' IS NULL AND ticket_type = $3)) AND payment_status IN ('paid', 'pending') AND deleted_at IS NULL`,
+        [event.id, selectedTicket.id, selectedTicket.name]
+      );
+      const existingTicketId = existing?.additional_data?.ticket_pricing_snapshot?.ticket_type_id;
+      const ownPending = existing?.payment_status === 'pending'
+        && (existingTicketId ? existingTicketId === selectedTicket.id : existing.ticket_type === selectedTicket.name) ? 1 : 0;
+      if (Number(ticketSold.rows[0]?.count || 0) - ownPending >= Number(selectedTicket.quantity)) {
+        throw new AppError('Este tipo de entrada ya no tiene lugares disponibles.', 409, 'TICKET_TYPE_SOLD_OUT');
       }
     }
 
@@ -556,7 +594,7 @@ const mercadoPagoWebhook = async (req, res, next) => {
         );
         if (tokenRes.rows.length > 0) {
           tokenOrganizationId = tokenRes.rows[0].organization_id;
-          tenantToken = tokenRes.rows[0].mp_access_token;
+          tenantToken = decryptIfEncrypted(tokenRes.rows[0].mp_access_token);
         }
       }
 

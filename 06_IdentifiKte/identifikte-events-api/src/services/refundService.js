@@ -3,6 +3,7 @@ const db = require('../config/database');
 const { AppError } = require('../middleware/errorHandler');
 const { recordProviderPaymentEvent } = require('./financialLedgerService');
 const { PAYMENT_TRANSITIONS, recordPaymentAutomationEvent } = require('./paymentAutomationService');
+const { decryptIfEncrypted } = require('./cryptoService');
 
 const REFUND_REQUEST_KEY = 'refund_request';
 const REFUND_STATUSES = Object.freeze({
@@ -54,6 +55,8 @@ const reserveRefund = async ({ eventId, registrationId, actorId, reason }) => wi
   }
 
   const ticket = result.rows[0];
+  const tenantToken = decryptIfEncrypted(ticket.mp_access_token);
+  delete ticket.mp_access_token;
   const existing = getRefundRequest(ticket.additional_data);
   const providerPaymentId = String(ticket.provider_payment_id || ticket.payment_id || '').trim();
 
@@ -70,7 +73,7 @@ const reserveRefund = async ({ eventId, registrationId, actorId, reason }) => wi
         refundRequest: existing,
         ticket,
         providerPaymentId,
-        tenantToken: ticket.mp_access_token,
+        tenantToken,
       };
   }
 
@@ -81,7 +84,7 @@ const reserveRefund = async ({ eventId, registrationId, actorId, reason }) => wi
       refundRequest: existing,
       ticket,
       providerPaymentId,
-      tenantToken: ticket.mp_access_token,
+      tenantToken,
     };
   }
 
@@ -102,7 +105,7 @@ const reserveRefund = async ({ eventId, registrationId, actorId, reason }) => wi
   if (String(ticket.payment_provider || 'mercadopago').toLowerCase() !== 'mercadopago') {
     throw new AppError('Esta entrada no fue cobrada por Mercado Pago', 409, 'REFUND_PROVIDER_UNSUPPORTED');
   }
-  if (!ticket.mp_access_token) {
+  if (!tenantToken) {
     throw new AppError('La cuenta de Mercado Pago de la organización no está conectada', 409, 'MP_NOT_CONNECTED');
   }
 
@@ -130,7 +133,7 @@ const reserveRefund = async ({ eventId, registrationId, actorId, reason }) => wi
     ticket: { ...ticket, ...updated.rows[0] },
     refundRequest,
     providerPaymentId,
-    tenantToken: ticket.mp_access_token,
+    tenantToken,
   };
 });
 

@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Link } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, ExternalLink, Info } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../context/ToastContext';
 import api from '../../services/api';
@@ -51,7 +51,7 @@ export default function OrgMercadoPagoSection() {
       await api.delete('/api/organization/billing/mercadopago/disconnect');
       toast.success('Mercado Pago desconectado');
       await loadStatus();
-    } catch (err) {
+    } catch {
       toast.error('Error al desconectar Mercado Pago');
     } finally {
       setActionLoading(false);
@@ -83,10 +83,26 @@ export default function OrgMercadoPagoSection() {
           </div>
         </div>
         {mpConnected ? (
-          <Button variant="outline" onClick={handleDisconnect} disabled={actionLoading}>Desconectar cuenta</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={handleConnect} disabled={actionLoading}>Reconectar cuenta</Button>
+            <Button variant="outline" onClick={handleDisconnect} disabled={actionLoading}>Desconectar cuenta</Button>
+          </div>
         ) : (
-          <Button variant="primary" onClick={handleConnect} disabled={actionLoading}>Vincular Mercado Pago</Button>
+          <Button variant="primary" onClick={handleConnect} disabled={actionLoading}>Conectar mi cuenta de Mercado Pago</Button>
         )}
+      </div>
+      <div className="rounded-xl border border-border-subtle bg-surface p-4 md:p-5">
+        <div className="flex items-start gap-3">
+          <Info size={18} className="mt-0.5 shrink-0 text-brand-primary" aria-hidden="true" />
+          <div className="min-w-0">
+            <h4 className="font-semibold text-text-primary">Disponibilidad del dinero</h4>
+            <p className="mt-1 text-sm leading-6 text-text-secondary">Mercado Pago no ofrece en la API de Preferencias de Checkout Pro una opción para cambiar el plazo de acreditación de la cuenta. El plazo depende de las condiciones del vendedor y del pago. Podés revisar las opciones desde tu cuenta; IdentifiKte no marcará una simulación como configuración aplicada.</p>
+            <a href="https://www.mercadopago.com.ar/" target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-brand-primary hover:underline">
+              Abrir tu cuenta de Mercado Pago <ExternalLink size={15} aria-hidden="true" />
+            </a>
+            <p className="mt-2 text-xs text-text-muted">Se abre Mercado Pago; revisá allí la sección de disponibilidad de tu dinero. La fecha prevista de cada operación solo se muestra cuando Mercado Pago la informa.</p>
+          </div>
+        </div>
       </div>
     </section>
   );

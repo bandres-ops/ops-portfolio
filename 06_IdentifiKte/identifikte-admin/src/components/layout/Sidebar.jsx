@@ -43,6 +43,7 @@ const superadminNav = [
   { to: '/superadmin/events', label: 'Todos los eventos', icon: Calendar },
   { to: '/superadmin/users', label: 'Administradores', icon: UserCog },
   { to: '/superadmin/reports', label: 'Reportes', icon: BarChart3 },
+  { to: '/superadmin/finance/incidents', label: 'Incidencias financieras', icon: CreditCard },
   { to: '/superadmin/audit', label: 'Auditoría', icon: History },
   { to: '/superadmin/configuration', label: 'Configuración', icon: Settings },
 ];
@@ -209,6 +210,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
         { to: '/participants', label: 'Participantes', icon: Users },
         { to: '/card-templates', label: 'Plantillas de carnet', icon: CreditCard },
         { to: '/reports', label: 'Reportes', icon: BarChart3 },
+        { to: '/finance/payments', label: 'Cobros y liquidaciones', icon: CreditCard },
         { to: '/settings/billing', label: 'Workspace', icon: Settings }
       ];
     }

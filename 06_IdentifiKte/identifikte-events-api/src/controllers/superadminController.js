@@ -502,6 +502,7 @@ const getAllEvents = async (req, res, next) => {
         r.revenue AS revenue,
         COALESCE(r.revenue_by_currency, '[]'::jsonb) AS revenue_by_currency,
         COALESCE(r.mixed_currencies, FALSE) AS mixed_currencies,
+        COALESCE((SELECT jsonb_object_agg(ticket_key, ticket_count) FROM (SELECT COALESCE(additional_data->'ticket_pricing_snapshot'->>'ticket_type_id', ticket_type) AS ticket_key, COUNT(*)::int AS ticket_count FROM registrations WHERE event_id = pe.id AND deleted_at IS NULL AND COALESCE(additional_data->'ticket_pricing_snapshot'->>'ticket_type_id', ticket_type) IS NOT NULL GROUP BY 1) ticket_sales), '{}'::jsonb) AS ticket_type_sales,
         COALESCE(i.open_incidents, 0)::int AS open_incidents,
         activity.action AS last_activity_action,
         activity.timestamp AS last_activity_at
@@ -557,6 +558,7 @@ const getAllEvents = async (req, res, next) => {
           location: e.location,
           settings: toAdminEventSettings(e.settings, {
             canManagePayments: ['owner', 'superadmin', 'saas_owner'].includes(req.user?.role),
+            ticketSoldCounts: e.ticket_type_sales || {},
           }),
           registrationFormSchema: e.registration_form_schema,
           registrationMode: e.registration_mode || 'custom',
@@ -644,6 +646,10 @@ const createEvent = async (req, res, next) => {
     let { name, description, dates, location, settings, adminId, status, registration_mode } = req.body;
     const canManagePayments = ['owner', 'superadmin', 'saas_owner'].includes(req.user?.role);
     settings = sanitizeIntegrationSettings(settings || {});
+    const ticketQuantity = (settings.ticket_types || []).reduce((sum, ticket) => sum + ticket.quantity, 0);
+    if (settings.ticket_types && ticketQuantity > Number(settings.capacity || 0)) {
+      throw new AppError('La suma de cupos por entrada supera la capacidad total del evento', 400, 'VALIDATION_ERROR');
+    }
     if (settings.payment_methods !== undefined && !canManagePayments) {
       throw new AppError('No tenes permisos para configurar cobros', 403, 'FORBIDDEN');
     }
@@ -658,7 +664,8 @@ const createEvent = async (req, res, next) => {
     // Comprobar si el plan permite eventos gratuitos
     const allowsFreeEvents = await hasFeature(req.user.organizationId, null, 'FREE_EVENTS');
 
-    const price = Number(settings?.price || 0);
+    const activeTicketPrices = (settings.ticket_types || []).filter((ticket) => ticket.active !== false).map((ticket) => Number(ticket.price));
+    const price = activeTicketPrices.length ? (activeTicketPrices.some((value) => value > 0) ? 1 : 0) : Number(settings?.price || 0);
     if (!allowsFreeEvents && status === 'active' && price === 0) {
       throw createFeatureUnavailableError('FREE_EVENTS');
     }
@@ -736,6 +743,26 @@ const updateEvent = async (req, res, next) => {
         }
       }
       settings = sanitizedSettings;
+      if (Array.isArray(settings.ticket_types)) {
+        const submittedIds = new Set(settings.ticket_types.map((ticket) => ticket.id));
+        const historicalTypes = (existingEvent.settings?.ticket_types || []).filter((ticket) => !submittedIds.has(ticket.id));
+        for (const ticket of historicalTypes) {
+          const sold = await db.query(`SELECT COUNT(*)::int AS count FROM registrations WHERE event_id = $1 AND (additional_data->'ticket_pricing_snapshot'->>'ticket_type_id' = $2 OR (additional_data->'ticket_pricing_snapshot'->>'ticket_type_id' IS NULL AND ticket_type = $3)) AND deleted_at IS NULL`, [existingEvent.id, ticket.id, ticket.name]);
+          if (Number(sold.rows[0]?.count || 0) > 0) {
+            throw new AppError(`La entrada "${ticket.name}" tiene inscripciones asociadas. Desactivala para conservar su historial.`, 409, 'TICKET_TYPE_HAS_HISTORY');
+          }
+        }
+        const configuredTicketQuantity = settings.ticket_types.reduce((sum, ticket) => sum + ticket.quantity, 0);
+        if (configuredTicketQuantity > Number(settings.capacity || 0)) {
+          throw new AppError('La suma de cupos por entrada supera la capacidad total del evento', 400, 'VALIDATION_ERROR');
+        }
+        for (const ticket of settings.ticket_types) {
+          const sold = await db.query(`SELECT COUNT(*)::int AS count FROM registrations WHERE event_id = $1 AND (additional_data->'ticket_pricing_snapshot'->>'ticket_type_id' = $2 OR (additional_data->'ticket_pricing_snapshot'->>'ticket_type_id' IS NULL AND ticket_type = $3)) AND deleted_at IS NULL`, [existingEvent.id, ticket.id, ticket.name]);
+          if (ticket.quantity < Number(sold.rows[0]?.count || 0)) {
+            throw new AppError(`El cupo de "${ticket.name}" no puede ser menor que sus inscripciones existentes.`, 409, 'TICKET_CAPACITY_BELOW_SOLD');
+          }
+        }
+      }
     }
 
     // Check plan limits for free events
@@ -744,7 +771,8 @@ const updateEvent = async (req, res, next) => {
 
     const newStatus = status !== undefined ? status : existingEvent.status;
     const newSettings = settings !== undefined ? settings : existingEvent.settings;
-    const price = Number(newSettings?.price || 0);
+    const activeTicketPrices = (newSettings.ticket_types || []).filter((ticket) => ticket.active !== false).map((ticket) => Number(ticket.price));
+    const price = activeTicketPrices.length ? (activeTicketPrices.some((value) => value > 0) ? 1 : 0) : Number(newSettings?.price || 0);
 
     if (!allowsFreeEvents && newStatus === 'active' && price === 0) {
       throw createFeatureUnavailableError('FREE_EVENTS');

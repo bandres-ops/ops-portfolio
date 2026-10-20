@@ -10,10 +10,16 @@ const { resolveEffectiveBranding } = require('../services/brandingResolver');
 const { toPublicEventSettings, toPublicBranding } = require('../dtos/eventSettingsDto');
 const { assertEventRegistrationsOpen, isEventEnded } = require('../services/eventCompletion');
 const { ADMIN_FRONTEND_URL } = require('../config/env');
+const { normalizePriceMode } = require('../services/ticketPricing');
 
 const mapPublicEvent = (event) => {
   const capacity = Number(event.capacity || 0);
   const occupiedSpots = Number(event.occupied_spots || 0);
+  const manualPaymentsEnabled = event.settings?.payment_methods?.manual?.enabled === true || event.settings?.allow_offline_payments === true;
+  const eventMpToken = event.settings?.payment_methods?.mercado_pago?.enabled === true
+    && typeof event.settings?.payment_methods?.mercado_pago?.access_token === 'string'
+    && event.settings.payment_methods.mercado_pago.access_token.trim();
+  const paymentProvider = event.mp_connected || eventMpToken ? 'mercadopago' : manualPaymentsEnabled ? 'manual' : 'mercadopago';
 
   return {
     id: event.id,
@@ -31,9 +37,14 @@ const mapPublicEvent = (event) => {
     registrationClosed: isEventEnded(event),
     capacity,
     price: Number(event.price || 0),
+    ticketPricingMode: normalizePriceMode(event.settings?.ticket_pricing_mode, { legacyDefault: true }),
+    paymentProvider,
     occupiedSpots,
     availableSpots: Math.max(capacity - occupiedSpots, 0),
-    feePercent: Number(event.fee_percent || 8),
+    feePercent: event.fee_percent == null ? null : Number(event.fee_percent),
+    ticketTypes: Array.isArray(event.settings?.ticket_types) ? event.settings.ticket_types
+      .filter((ticket) => ticket.active !== false)
+      .map((ticket) => ({ id: ticket.id, name: ticket.name, description: ticket.description || '', quantity: Number(ticket.quantity), price: Number(ticket.price), pricingMode: ticket.pricing_mode, currency: event.org_currency || 'ARS', soldCount: Number(ticket.soldCount || 0), available: Math.max(0, Number(ticket.quantity) - Number(ticket.soldCount || 0)) })) : [],
   };
 };
 
@@ -67,6 +78,11 @@ const loadPublicEventBySlug = async (slug, { includeFinished = true } = {}) => {
         o.email_settings as org_email_settings,
         o.currency as org_currency,
         COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 8) AS fee_percent
+        , EXISTS (
+          SELECT 1 FROM billing_details bd
+          WHERE bd.organization_id = e.organization_id
+            AND NULLIF(BTRIM(bd.mp_access_token), '') IS NOT NULL
+        ) AS mp_connected
       FROM events e
       LEFT JOIN organizations o ON e.organization_id = o.id
       LEFT JOIN plans p ON o.active_plan_id = p.id
@@ -109,6 +125,16 @@ const getPublicEventBySlug = async (req, res, next) => {
     const { slug } = req.params;
 
     const event = await loadPublicEventBySlug(slug, { includeFinished: true });
+
+    if (Array.isArray(event.settings?.ticket_types) && event.settings.ticket_types.length) {
+      try {
+        const sold = await db.query(`SELECT COALESCE(additional_data->'ticket_pricing_snapshot'->>'ticket_type_id', ticket_type) AS ticket_key, COUNT(*)::int AS count FROM registrations WHERE event_id = $1 AND payment_status IN ('paid','pending') AND deleted_at IS NULL GROUP BY 1`, [event.id]);
+        const byType = new Map(sold.rows.map((row) => [row.ticket_key, Number(row.count)]));
+        event.settings.ticket_types = event.settings.ticket_types.map((ticket) => ({ ...ticket, soldCount: byType.get(ticket.id) || byType.get(ticket.name) || 0 }));
+        event.ticketTypes = event.ticketTypes.map((ticket) => ({ ...ticket, soldCount: byType.get(ticket.id) || byType.get(ticket.name) || 0, available: Math.max(0, ticket.quantity - (byType.get(ticket.id) || byType.get(ticket.name) || 0)) }));
+        consumedOptions.ticket_type = Object.fromEntries(event.ticketTypes.map((ticket) => [ticket.name, ticket.soldCount]));
+      } catch (_error) { /* Availability is revalidated under the event lock at checkout. */ }
+    }
 
     // Fetch consumed option counts so the frontend can show sold-out options
     let consumedOptions = {};

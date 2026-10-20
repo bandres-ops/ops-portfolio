@@ -2,6 +2,22 @@ const { AppError } = require('../middleware/errorHandler');
 const subscriptionService = require('../services/billing/subscriptionService');
 const billingService = require('../services/billing/billingService');
 const { tenantStore } = require('../middleware/tenantContext');
+const { resolveOrganizationBillingContext } = require('../services/billing/planResolutionService');
+const { CHECKOUT_PRO_TARIFF_CATALOG } = require('../config/checkoutProTariffCatalog');
+
+const getPricingContext = async (_req, res, next) => {
+  try {
+    const { organizationId } = tenantStore.getStore();
+    const context = await resolveOrganizationBillingContext(organizationId);
+    res.json({ success: true, data: {
+      feePercent: context.feePercent,
+      planCode: context.planCode,
+      tariffCatalog: CHECKOUT_PRO_TARIFF_CATALOG,
+    } });
+  } catch (error) {
+    next(error);
+  }
+};
 
 const getActiveSubscription = async (req, res, next) => {
   try {
@@ -76,6 +92,7 @@ const processPayment = async (req, res, next) => {
 };
 
 module.exports = {
+  getPricingContext,
   getActiveSubscription,
   changePlan,
   cancelSubscription,

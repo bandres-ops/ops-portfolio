@@ -96,6 +96,10 @@ const createCheckoutPreference = async ({
   const normalizedAmount = normalizeAmount(amount);
   const normalizedFee = marketplaceFeeAmount > 0 ? normalizeAmount(marketplaceFeeAmount) : 0;
 
+  if (normalizedFee > normalizedAmount) {
+    throw new AppError('La comisión del marketplace supera el total del checkout', 400, 'INVALID_MARKETPLACE_FEE');
+  }
+
   if (normalizedAmount <= 0) {
     return null;
   }
@@ -264,6 +268,24 @@ const fetchPayment = async (paymentId, tenantToken = null) => {
   return data;
 };
 
+const searchPaymentsByExternalReference = async (externalReference, tenantToken) => {
+  const token = String(tenantToken || '').trim();
+  const reference = String(externalReference || '').trim();
+  if (!token || !reference) throw new AppError('Falta la referencia o la cuenta conectada para verificar el pago.', 400, 'PAYMENT_LOOKUP_IDENTITY_REQUIRED');
+  const url = new URL(`${MP_API_BASE_URL}/v1/payments/search`);
+  url.searchParams.set('external_reference', reference);
+  url.searchParams.set('sort', 'date_created');
+  url.searchParams.set('criteria', 'desc');
+  url.searchParams.set('limit', '10');
+  const response = await fetchWithTimeout(url.toString(), { headers: { Authorization: `Bearer ${token}` } });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new AppError('No pudimos consultar los pagos asociados en Mercado Pago.', 502, 'MERCADOPAGO_PAYMENT_SEARCH_ERROR', { providerStatus: response.status });
+  }
+  const results = Array.isArray(data.results) ? data.results : [];
+  return results.filter((payment) => String(payment.external_reference || '').trim() === reference);
+};
+
 const createFullRefund = async ({ paymentId, tenantToken, idempotencyKey }) => {
   const accessToken = tenantToken || ensureMercadoPagoConfig();
   const normalizedPaymentId = String(paymentId || '').trim();
@@ -405,6 +427,7 @@ module.exports = {
   createCheckoutPreference,
   createWalletTopupPreference,
   fetchPayment,
+  searchPaymentsByExternalReference,
   createFullRefund,
   mapMercadoPagoStatus,
   getPaymentReferenceId,

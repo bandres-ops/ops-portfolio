@@ -10,6 +10,8 @@ const PUBLIC_SETTING_KEYS = [
   'whatsapp_enabled',
   'allow_offline_payments',
   'branding',
+  'ticket_pricing_mode',
+  'ticket_types',
 ];
 
 const pick = (source, keys) => Object.fromEntries(
@@ -58,12 +60,14 @@ const toPublicEventSettings = (settings = {}) => {
   return result;
 };
 
-const toAdminEventSettings = (settings = {}, { canManagePayments = false } = {}) => {
+const toAdminEventSettings = (settings = {}, { canManagePayments = false, ticketSoldCounts = {} } = {}) => {
   const result = pick(settings, [
     'capacity', 'price', 'email_sender', 'sender_name', 'custom_email_message', 'coverUrl', 'coverImage',
     'allow_offline_payments', 'logo_url', 'whatsapp_enabled', 'branding',
-    'email', 'whatsapp', 'support_whatsapp', 'discoverable',
+    'email', 'whatsapp', 'support_whatsapp', 'discoverable', 'ticket_pricing_mode',
+    'ticket_types',
   ]);
+  if (Array.isArray(result.ticket_types)) result.ticket_types = result.ticket_types.map((ticket) => ({ ...ticket, soldCount: Number(ticketSoldCounts[ticket.name] ?? ticket.soldCount ?? 0) }));
   if (settings.branding && typeof settings.branding === 'object') result.branding = toPublicBranding(settings.branding);
 
   if (canManagePayments) {

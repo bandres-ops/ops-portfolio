@@ -23,6 +23,8 @@ const SaaSSuperAdminPage = lazy(() => import('./pages/SaaSSuperAdminPage'));
 const SaaSSuperAdminConfigurationPage = lazy(() => import('./pages/SaaSSuperAdminConfigurationPage'));
 const EventDashboardPage = lazy(() => import('./pages/EventDashboardPage'));
 const FinancialDashboardPage = lazy(() => import('./pages/FinancialDashboardPage'));
+const OrganizationFinancePage = lazy(() => import('./pages/OrganizationFinancePage'));
+const SuperadminFinancialIncidentsPage = lazy(() => import('./pages/SuperadminFinancialIncidentsPage'));
 const EventFormBuilderPage = lazy(() => import('./pages/EventFormBuilderPage'));
 const StaffManagementPage = lazy(() => import('./pages/StaffManagementPage'));
 const StaffScannerPage = lazy(() => import('./pages/StaffScannerPage'));
@@ -294,6 +296,8 @@ function AppRoutes() {
             </ProtectedRoute>
           )}
         />
+        <Route path="/superadmin/finance/incidents" element={<ProtectedRoute scope="superadmin"><SuperadminFinancialIncidentsPage /></ProtectedRoute>} />
+        <Route path="/finance/payments" element={<ProtectedRoute scope={['admin', 'owner']}><OrganizationFinancePage /></ProtectedRoute>} />
         <Route
           path="/reports"
           element={(

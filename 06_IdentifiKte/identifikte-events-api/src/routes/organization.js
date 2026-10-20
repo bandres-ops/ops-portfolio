@@ -158,6 +158,16 @@ router.put('/email/settings', checkPlanFeature('CUSTOM_EMAIL_SENDER'), auditActi
 router.post('/email/verify-domain', checkPlanFeature('CUSTOM_EMAIL_SENDER'), auditAction({ action: 'verify_email_domain', entity: 'organization' }), verifyDomain);
 router.get('/email/logs', getLogs);
 
+const { listOrganizationPayments } = require('../controllers/organizationPaymentsController');
+const financialController = require('../controllers/organizationFinancialController');
+router.get('/billing/payments', listOrganizationPayments);
+router.get('/billing/financial-summary', financialController.getOrganizationFinancialSummary);
+router.post('/billing/payments/:registrationId/refresh', requireRole('owner', 'admin'), financialController.refreshOrganizationPayment);
+router.get('/billing/cases', financialController.listOrganizationCases);
+router.post('/billing/cases', requireRole('owner', 'admin'), financialController.createOrganizationCase);
+router.get('/billing/cases/:caseId', financialController.getOrganizationCase);
+router.post('/billing/cases/:caseId/messages', financialController.addOrganizationCaseMessage);
+
 // Metrics Dashboard & Export
 router.get('/metrics/dashboard', cache('15 minutes'), getOrganizationDashboard);
 router.get('/metrics/logs', cache('1 minutes'), getOrganizationLogs);

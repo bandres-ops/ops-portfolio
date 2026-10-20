@@ -1,0 +1,4 @@
+{
+  "reversible": false,
+  "reason": "Adds bounded reconciliation leases and append-only provider snapshots. Existing payments and historical financial breakdowns are not rewritten."
+}

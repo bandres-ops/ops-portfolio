@@ -6,6 +6,8 @@ import { Dialog } from '../../components/ui/Dialog';
 import { Input } from '../../components/ui/Input';
 import { DateTimeInput } from '../../components/ui/DateTimeInput';
 import { Button } from '../../components/ui/Button';
+import EventTicketTypesEditor from '../events/EventTicketTypesEditor';
+import { PRICE_MODES } from '../../utils/ticketPricing';
 
 const STATUS_OPTIONS = [
   { value: 'draft', label: 'Borrador' },
@@ -26,10 +28,27 @@ export default function EditEventModal({ open, onClose, onSaved, event }) {
     price: '',
     status: 'draft',
     registration_mode: 'custom',
+    ticket_pricing_mode: PRICE_MODES.BASE_PLUS_PLATFORM_FEE,
   });
+  const [tickets, setTickets] = useState([]);
+  const [ticketErrors, setTicketErrors] = useState({});
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [pricingFeePercent, setPricingFeePercent] = useState(null);
+  const [pricingTariffCatalog, setPricingTariffCatalog] = useState(null);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    Promise.resolve().then(() => api.get('/api/billing/pricing-context')).then(({ data }) => {
+      if (!cancelled) {
+        setPricingFeePercent(data?.data?.feePercent ?? null);
+        setPricingTariffCatalog(data?.data?.tariffCatalog || null);
+      }
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [open]);
 
   useEffect(() => {
     if (!open || !event) return;
@@ -44,7 +63,11 @@ export default function EditEventModal({ open, onClose, onSaved, event }) {
       price: event.settings?.price?.toString() || '',
       status: event.status || 'draft',
       registration_mode: event.registrationMode || event.registration_mode || 'custom',
+      ticket_pricing_mode: event.settings?.ticket_pricing_mode || PRICE_MODES.BASE_PLUS_PLATFORM_FEE,
     });
+    setTickets(Array.isArray(event.settings?.ticket_types) && event.settings.ticket_types.length
+      ? event.settings.ticket_types
+      : [{ id: 'ticket-legacy', name: 'General', description: '', quantity: event.settings?.capacity?.toString() || '', price: event.settings?.price?.toString() || '', pricing_mode: event.settings?.ticket_pricing_mode || PRICE_MODES.BASE_PLUS_PLATFORM_FEE, active: true }]);
     setErrors({});
     setSubmitError('');
   }, [open, event]);
@@ -58,7 +81,6 @@ export default function EditEventModal({ open, onClose, onSaved, event }) {
     if (!values.endDate) nextErrors.endDate = 'La fecha de fin es obligatoria.';
     if (!values.location.trim()) nextErrors.location = 'La ubicacion es obligatoria.';
     if (!values.capacity.trim()) nextErrors.capacity = 'La capacidad es obligatoria.';
-    if (!values.price.trim()) nextErrors.price = 'El precio es obligatorio.';
     if (!values.status) nextErrors.status = 'El estado es obligatorio.';
     if (!values.registration_mode) nextErrors.registration_mode = 'El modo de registro es obligatorio.';
 
@@ -67,10 +89,16 @@ export default function EditEventModal({ open, onClose, onSaved, event }) {
       nextErrors.capacity = 'La capacidad debe ser un numero entero mayor a 0.';
     }
 
-    const price = Number(values.price);
-    if (values.price && (Number.isNaN(price) || price < 0)) {
-      nextErrors.price = 'El precio debe ser un numero mayor o igual a 0.';
-    }
+    const activeTickets = tickets.filter((ticket) => ticket.active !== false);
+    const invalid = {};
+    activeTickets.forEach((ticket) => {
+      const price = Number(ticket.price);
+      if (!ticket.name?.trim() || !Number.isInteger(Number(ticket.quantity)) || Number(ticket.quantity) < 0 || !Number.isFinite(price) || price < 0 || price > 100000000 || Math.abs(Math.round(price * 100) / 100 - price) >= 1e-8) invalid[ticket.id] = 'Completá nombre, cantidad entera y precio válido.';
+    });
+    if (!activeTickets.length) nextErrors.capacity = 'Debe quedar al menos una entrada activa.';
+    if (new Set(activeTickets.map((ticket) => ticket.name.trim().toLowerCase())).size !== activeTickets.length) nextErrors.capacity = 'Los nombres de las entradas deben ser únicos.';
+    if (tickets.reduce((sum, ticket) => sum + Number(ticket.quantity || 0), 0) > capacity) nextErrors.capacity = 'La suma de entradas supera la capacidad total.';
+    setTicketErrors(invalid);
 
     if (values.startDate && values.endDate) {
       const start = new Date(values.startDate);
@@ -114,7 +142,9 @@ export default function EditEventModal({ open, onClose, onSaved, event }) {
         settings: {
           ...event.settings, // Preserve other settings
           capacity: Number(form.capacity),
-          price: Number(form.price),
+          price: Number(tickets.find((ticket) => ticket.active !== false)?.price || 0),
+          ticket_pricing_mode: tickets[0]?.pricing_mode || form.ticket_pricing_mode,
+          ticket_types: tickets,
         },
         status: form.status,
         registration_mode: form.registration_mode,
@@ -255,21 +285,7 @@ export default function EditEventModal({ open, onClose, onSaved, event }) {
             {errors.capacity && <span className="text-xs text-danger">{errors.capacity}</span>}
           </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="event-edit-price" className="text-sm font-medium text-text-primary">Precio</label>
-            <Input
-              id="event-edit-price"
-              type="number"
-              min="0"
-              step="0.01"
-              value={form.price}
-              onChange={handleChange('price')}
-              placeholder="0.00"
-              error={!!errors.price}
-            />
-            <p className="text-xs text-text-muted mt-1">El asistente pagará el Cargo por Servicio de IdentifiKTe sobre este monto base.</p>
-            {errors.price && <span className="text-xs text-danger">{errors.price}</span>}
-          </div>
+          <div className="md:col-span-2"><EventTicketTypesEditor tickets={tickets} onChange={setTickets} eventCapacity={form.capacity} onEventCapacityChange={(value) => setForm((current) => ({ ...current, capacity: value }))} feePercent={pricingFeePercent} tariffCatalog={pricingTariffCatalog} currency="ARS" errors={ticketErrors}/>{errors.capacity && <span role="alert" className="mt-1 block text-xs text-danger">{errors.capacity}</span>}</div>
 
           <div className="md:col-span-2 space-y-1.5">
             <label htmlFor="event-edit-status" className="text-sm font-medium text-text-primary">Estado</label>

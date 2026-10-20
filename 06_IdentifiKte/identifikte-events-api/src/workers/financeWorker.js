@@ -14,6 +14,7 @@ const { recordWorkerPollSuccess } = require('../observability/workerHealth');
 const { CLASSIFICATIONS, createStoredFile } = require('../services/storedFileService');
 const { runWithGlobalContext } = require('../middleware/tenantContext');
 const { hasFeature } = require('../services/billing/featureEntitlementService');
+const { runReconciliationBatch } = require('../services/paymentReconciliationService');
 
 const DEFAULT_POLL_INTERVAL_MS = 10000;
 const DEFAULT_BATCH_SIZE = 2; // Keep it low as finance exports are memory-heavy
@@ -95,6 +96,7 @@ const processExportJob = async (job) => {
 };
 
 const pollOnce = async ({ batchSize }) => {
+  const reconciliationResults = await runReconciliationBatch();
   const jobs = await claimExportJobs({
     client: db,
     limit: batchSize,
@@ -104,7 +106,7 @@ const pollOnce = async ({ batchSize }) => {
     await processExportJob(job);
   }
 
-  return jobs.length;
+  return jobs.length + reconciliationResults.length;
 };
 
 const startFinanceWorker = async ({

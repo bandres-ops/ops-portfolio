@@ -1,0 +1,4 @@
+{
+  "reversible": false,
+  "reason": "Adds tenant-isolated financial support cases and append-only case messages without changing existing payment or registration records."
+}

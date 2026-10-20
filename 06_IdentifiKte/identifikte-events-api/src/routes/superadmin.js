@@ -53,6 +53,7 @@ const {
 
 const onlySuperadmin = requireRole('superadmin');
 const { createEmergencyControl, getEmergencyControlState, revokeEmergencyControl } = require('../controllers/emergencyControlController');
+const financialSupportController = require('../controllers/organizationFinancialController');
 
 router.use(requireAuth);
 
@@ -62,6 +63,8 @@ router.post('/emergency-controls/:controlId/revoke', onlySuperadmin, validateReq
 
 router.get('/stats', requireRole('superadmin', 'admin', 'owner'), getStats);
 router.get('/finance-dashboard', onlySuperadmin, getSuperadminFinanceDashboard);
+router.get('/finance/incidents', onlySuperadmin, financialSupportController.listSuperadminFinancialCases);
+router.patch('/finance/incidents/:caseId', onlySuperadmin, auditAction({ action: 'update_financial_support_case', entity: 'financial_support_case', getEntityId: (req) => req.params.caseId }), financialSupportController.updateSuperadminFinancialCase);
 router.get('/platform-dashboard', onlySuperadmin, validateRequest(getSuperadminPlatformDashboardValidation), getSuperadminPlatformDashboard);
 router.get('/platform-dashboard/export', onlySuperadmin, validateRequest(getSuperadminPlatformDashboardValidation), exportSuperadminPlatformDashboard);
 router.get('/owner-finance-dashboard', requireRole('superadmin', 'admin', 'owner'), getOwnerFinanceDashboard);

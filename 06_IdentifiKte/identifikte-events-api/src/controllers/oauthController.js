@@ -8,6 +8,7 @@ const {
   ADMIN_FRONTEND_URL,
 } = require('../config/appConfig');
 const { createOAuthState, consumeOAuthState } = require('../services/mercadoPagoOAuthStateStore');
+const { encrypt, decryptIfEncrypted } = require('../services/cryptoService');
 const {
   getMercadoPagoOAuthRedirectUri,
   getMissingMercadoPagoOAuthConfig,
@@ -59,6 +60,7 @@ const getMpAuthUrl = async (req, res, next) => {
     authUrl.searchParams.append('platform_id', 'mp');
     authUrl.searchParams.append('state', state);
     authUrl.searchParams.append('redirect_uri', redirectUri);
+    authUrl.searchParams.append('scope', 'offline_access');
 
     res.json({ success: true, data: { url: authUrl.toString() } });
   } catch (err) {
@@ -146,6 +148,10 @@ const mpCallback = async (req, res, next) => {
       }
     }
 
+    if (!tokenData?.access_token || !tokenData?.refresh_token || !tokenData?.user_id) {
+      throw new AppError('Mercado Pago no devolvió las credenciales necesarias para completar la conexión.', 502, 'MP_OAUTH_RESPONSE_INVALID');
+    }
+
     // Save tokens in billing_details
     const expiresAt = new Date();
     expiresAt.setSeconds(expiresAt.getSeconds() + (tokenData.expires_in || 15552000));
@@ -160,8 +166,8 @@ const mpCallback = async (req, res, next) => {
           updated_at = NOW()
       WHERE organization_id = $6
     `, [
-      tokenData.access_token,
-      tokenData.refresh_token,
+      encrypt(tokenData.access_token),
+      encrypt(tokenData.refresh_token),
       tokenData.public_key,
       String(tokenData.user_id),
       expiresAt,
@@ -208,6 +214,21 @@ const getMpStatus = async (req, res, next) => {
     const row = result.rows[0];
     const isConnected = !!row?.mp_access_token;
     let reconnectRequired = false;
+
+    // Migrate credentials created by the previous plaintext implementation
+    // when the organization next opens this status screen. The conditional
+    // update avoids replacing a credential rotated concurrently.
+    if (isConnected && String(row.mp_access_token).split(':').length !== 3) {
+      const encryptedAccessToken = encrypt(row.mp_access_token);
+      const encryptedRefreshToken = row.mp_refresh_token ? encrypt(decryptIfEncrypted(row.mp_refresh_token)) : null;
+      await db.query(`
+        UPDATE billing_details
+        SET mp_access_token = $1, mp_refresh_token = $2, updated_at = NOW()
+        WHERE organization_id = $3 AND mp_access_token = $4
+      `, [encryptedAccessToken, encryptedRefreshToken, organizationId, row.mp_access_token]);
+      row.mp_access_token = encryptedAccessToken;
+      row.mp_refresh_token = encryptedRefreshToken;
+    }
     
     if (isConnected && row.mp_expires_at) {
       const now = new Date();
@@ -224,12 +245,15 @@ const getMpStatus = async (req, res, next) => {
                client_secret: MERCADOPAGO_CLIENT_SECRET,
                client_id: MERCADOPAGO_CLIENT_ID,
                grant_type: 'refresh_token',
-               refresh_token: row.mp_refresh_token
+               refresh_token: decryptIfEncrypted(row.mp_refresh_token)
              })
            });
            
            if (refreshResponse.ok) {
              const tokenData = await refreshResponse.json();
+             if (!tokenData?.access_token || !tokenData?.refresh_token) {
+               reconnectRequired = true;
+             } else {
              const newExpiresAt = new Date();
              newExpiresAt.setSeconds(newExpiresAt.getSeconds() + (tokenData.expires_in || 15552000));
              
@@ -237,13 +261,14 @@ const getMpStatus = async (req, res, next) => {
                UPDATE billing_details 
                SET mp_access_token = $1, mp_refresh_token = $2, mp_expires_at = $3, updated_at = NOW()
                WHERE organization_id = $4
-             `, [tokenData.access_token, tokenData.refresh_token, newExpiresAt, organizationId]);
+             `, [encrypt(tokenData.access_token), encrypt(tokenData.refresh_token), newExpiresAt, organizationId]);
              
              reconnectRequired = false;
+             }
            } else {
              reconnectRequired = true;
            }
-         } catch (e) {
+         } catch (_e) {
            reconnectRequired = true;
          }
       } else if (expiresAt < now) {

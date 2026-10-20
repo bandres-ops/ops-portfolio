@@ -45,6 +45,7 @@ import { PaymentSummary } from '../components/registration/PaymentSummary';
 import RegistrationClosedNotice from '../components/registration/RegistrationClosedNotice';
 import { formatMoney } from '../utils/publicEventPresentation';
 import { isEventEnded } from '../utils/eventCompletion';
+import { estimateTicketPrice, PRICE_MODES } from '../utils/ticketPricing';
 import {
   acceptRegistrationAndContinue,
   clearPublicRegistrationDraft,
@@ -310,8 +311,18 @@ export default function PublicEventPage() {
 
   const baseSchema = useMemo(() => {
     if (!event?.registrationFormSchema) return null;
-    return normalizeSectionedSchema(event.registrationFormSchema);
-  }, [event?.registrationFormSchema]);
+    const normalized = normalizeSectionedSchema(event.registrationFormSchema);
+    if (event.ticketTypes?.length) {
+      let ticketField = normalized.sections.flatMap((section) => section.fields).find((field) => field.key === 'ticket_type');
+      if (!ticketField) {
+        ticketField = { id: 'ticket_type', key: 'ticket_type', label: 'Tipo de entrada', type: 'select', required: true, placeholder: '', helpText: '', order: -1, system: false, locked: false, options: [] };
+        normalized.sections[0].fields.unshift(ticketField);
+      }
+      Object.assign(ticketField, { type: 'select', required: true, label: 'Tipo de entrada', placeholder: '', options: event.ticketTypes.map((ticket) => ({ id: ticket.id, value: ticket.name, label: ticket.name, price: null, limit: ticket.quantity, description: ticket.description })) });
+      normalized.fields = normalized.sections.flatMap((section) => section.fields);
+    }
+    return normalized;
+  }, [event?.registrationFormSchema, event?.ticketTypes]);
 
   const requiresPassword = useMemo(() => {
     if (!baseSchema) return false;
@@ -628,7 +639,8 @@ export default function PublicEventPage() {
   
   const isLastStep = currentSection ? evaluateSectionNavigation(currentSection.navigation, formData) === 'submit' : false;
   
-  const basePrice = Number(event.price || 0);
+  const selectedTicket = event.ticketTypes?.find((ticket) => ticket.name === formData.ticket_type);
+  const basePrice = Number(event.ticketTypes?.length ? selectedTicket?.price || 0 : event.price || 0);
   const calculatedAdditions = calculateTotal(schema, formData);
   const totalAmount = basePrice + calculatedAdditions;
   
@@ -644,9 +656,15 @@ export default function PublicEventPage() {
     if (baseAmount < 0) baseAmount = 0;
   }
   
-  const feePercent = event.feePercent || 8;
-  const platformFee = baseAmount > 0 ? (baseAmount * feePercent) / 100 : 0;
-  const buyerTotal = baseAmount + platformFee;
+  const feePercent = event.paymentProvider === 'manual' ? 0 : (event.feePercent ?? 0);
+  const priceQuote = estimateTicketPrice({
+    baseAmount,
+    feePercent,
+    pricingMode: selectedTicket?.pricingMode || event.ticketPricingMode || PRICE_MODES.BASE_PLUS_PLATFORM_FEE,
+    mpRatePercent: 0,
+  });
+  const platformFee = priceQuote.platformFee;
+  const buyerTotal = priceQuote.buyerTotal;
 
   const manualPayment = event?.settings?.payment_methods?.manual;
   const showManualPayment = manualPayment?.enabled;
@@ -904,6 +922,7 @@ export default function PublicEventPage() {
                           discountAmount={discountAmount}
                           platformFee={platformFee}
                           buyerTotal={buyerTotal}
+                          pricingMode={event.ticketPricingMode}
                           currency={event?.organization?.currency}
                           paymentInstructions={paymentInstructions}
                           isLastStep={isLastStep}
@@ -935,6 +954,7 @@ export default function PublicEventPage() {
                     discountAmount={discountAmount}
                     platformFee={platformFee}
                     buyerTotal={buyerTotal}
+                    pricingMode={event.ticketPricingMode}
                     currency={event?.organization?.currency}
                     paymentInstructions={paymentInstructions}
                     isLastStep={isLastStep}

@@ -59,8 +59,9 @@ describe('CreateEventModal', () => {
     expect(screen.getByText('La capacidad es obligatoria.')).toBeTruthy();
     expect(api.post).not.toHaveBeenCalled();
 
-    fireEvent.change(document.getElementById('event-capacity'), { target: { value: '500' } });
-    fireEvent.change(document.getElementById('event-price'), { target: { value: '33000' } });
+    fireEvent.change(screen.getByLabelText('Capacidad total del evento'), { target: { value: '500' } });
+    fireEvent.change(screen.getByLabelText('Cantidad de entrada 1'), { target: { value: '500' } });
+    fireEvent.change(screen.getByLabelText('Precio de entrada 1'), { target: { value: '33000' } });
     fireEvent.click(screen.getByRole('radio', { name: /Compra rápida/ }));
     fireEvent.click(screen.getByRole('button', { name: /Continuar a publicación/ }));
 
@@ -76,7 +77,7 @@ describe('CreateEventModal', () => {
       name: 'Encuentro 2027',
       registration_mode: 'quick',
       status: 'draft',
-      settings: { capacity: 500, price: 33000 },
+      settings: { capacity: 500, price: 33000, ticket_pricing_mode: 'final_price', ticket_types: [{ id: 'ticket-general', name: 'General', description: '', quantity: '500', price: '33000', pricing_mode: 'final_price', active: true }] },
     }));
     expect(api.patch).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();

@@ -9,6 +9,7 @@ const {
   getInvoices,
   getPayments,
   processPayment,
+  getPricingContext,
 } = require('../controllers/billingController');
 const { saasWebhook } = require('../controllers/saasWebhookController');
 const { getPlans } = require('../controllers/saasSuperadminController');
@@ -25,6 +26,7 @@ router.use(requireAuth);
 router.use(requireRole('admin', 'superadmin', 'owner'));
 
 router.get('/plans', getPlans);
+router.get('/pricing-context', getPricingContext);
 
 router.get('/subscription', getActiveSubscription);
 router.post('/subscription/change-plan', paymentsUnavailable, auditAction({ action: 'change_plan', entity: 'subscription' }), changePlan);

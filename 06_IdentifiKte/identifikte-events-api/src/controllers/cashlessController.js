@@ -2,6 +2,7 @@ const { AppError } = require('../middleware/errorHandler');
 const db = require('../config/database');
 const { hashPassword } = require('./authController');
 const { resolveEventBillingContext } = require('../services/billing/planResolutionService');
+const { decryptIfEncrypted } = require('../services/cryptoService');
 
 // --- ATTENDEE WALLET --- //
 
@@ -96,7 +97,7 @@ const topupWallet = async (req, res, next) => {
     }
 
     const event = eventRows[0];
-    const tenantToken = event.mp_access_token;
+    const tenantToken = decryptIfEncrypted(event.mp_access_token);
     const billingContext = await resolveEventBillingContext(eventId);
     const feePercent = Number(billingContext.feePercent ?? 0);
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   Activity,
@@ -18,6 +18,7 @@ import {
   Palette,
   ScanLine,
   ShieldCheck,
+  Ticket,
   Upload,
   UsersRound,
   Webhook,
@@ -36,9 +37,12 @@ import { useToast } from "../context/ToastContext";
 import EmergencyControlsSection from "../components/settings/EmergencyControlsSection";
 import UpgradeCard from "../components/entitlements/UpgradeCard";
 import PageErrorBanner from "../components/PageErrorBanner";
+import EventTicketTypesEditor from "../components/events/EventTicketTypesEditor";
+import { PRICE_MODES } from "../utils/ticketPricing";
 
 const TABS = [
   ["general", "General", ShieldCheck],
+  ["tickets", "Entradas y precios", Ticket],
   ["billing", "Cobros", CreditCard],
   ["communication", "Comunicación", Mail],
   ["identity", "Experiencia pública", Monitor],
@@ -166,6 +170,10 @@ export default function ConfigurationPage() {
   });
   const [event, setEvent] = useState(null);
   const [settings, setSettings] = useState(empty);
+  const [ticketTypes, setTicketTypes] = useState([]);
+  const [pricingFeePercent, setPricingFeePercent] = useState(null);
+  const [pricingTariffCatalog, setPricingTariffCatalog] = useState(null);
+  const ticketConfigBaseline = useRef(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -186,6 +194,9 @@ export default function ConfigurationPage() {
         if (!live) return;
         const saved = r.data.data.event.settings || {};
         setEvent(r.data.data.event);
+        const loadedTickets = Array.isArray(saved.ticket_types) && saved.ticket_types.length ? saved.ticket_types : [{ id: 'ticket-legacy', name: 'General', description: '', quantity: String(saved.capacity || ''), price: String(saved.price || 0), pricing_mode: saved.ticket_pricing_mode || PRICE_MODES.BASE_PLUS_PLATFORM_FEE, active: true }];
+        setTicketTypes(loadedTickets);
+        ticketConfigBaseline.current = { ticketTypes: loadedTickets, capacity: saved.capacity || '' };
         setSettings((v) => ({
           ...v,
           ...saved,
@@ -217,6 +228,15 @@ export default function ConfigurationPage() {
       live = false;
     };
   }, [eventId, toast]);
+  useEffect(() => {
+    let live = true;
+    api.get('/api/billing/pricing-context').then(({ data }) => {
+      if (!live) return;
+      setPricingFeePercent(data?.data?.feePercent ?? null);
+      setPricingTariffCatalog(data?.data?.tariffCatalog || null);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, []);
   const save = async (partial = {}) => {
     const next = { ...settings, ...partial };
     try {
@@ -240,8 +260,10 @@ export default function ConfigurationPage() {
         },
       });
       toast.success("Cambios guardados correctamente.");
+      return true;
     } catch {
       toast.error("No pudimos guardar los cambios.");
+      return false;
     } finally {
       setSaving(false);
     }
@@ -254,6 +276,25 @@ export default function ConfigurationPage() {
         [method]: { ...v.payment_methods[method], ...patch },
       },
     }));
+  const saveTicketTypes = async () => {
+    const active = ticketTypes.filter((ticket) => ticket.active !== false);
+    if (!active.length || active.some((ticket) => !ticket.name?.trim() || !Number.isInteger(Number(ticket.quantity)) || Number(ticket.quantity) < 0 || !Number.isFinite(Number(ticket.price)) || Number(ticket.price) < 0)) {
+      toast.error('Completá al menos una entrada activa con nombre, cantidad y precio válidos.');
+      return;
+    }
+    const capacity = Number(settings.capacity || 0);
+    if (ticketTypes.reduce((sum, ticket) => sum + Number(ticket.quantity || 0), 0) > capacity) {
+      toast.error('La suma de cupos por entrada supera la capacidad total del evento.');
+      return;
+    }
+    const didSave = await save({ ticket_types: ticketTypes, price: Number(active[0].price), ticket_pricing_mode: active[0].pricing_mode, capacity });
+    if (didSave) ticketConfigBaseline.current = { ticketTypes, capacity: String(capacity) };
+  };
+  const cancelTicketChanges = () => {
+    if (!ticketConfigBaseline.current) return;
+    setTicketTypes(ticketConfigBaseline.current.ticketTypes);
+    setSettings((current) => ({ ...current, capacity: ticketConfigBaseline.current.capacity }));
+  };
   const upload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -446,6 +487,28 @@ export default function ConfigurationPage() {
                   </div>
                 </Card>
               )}
+              {tab === "tickets" && (
+                <div className="space-y-5">
+                  <SettingsNav activeTab="tickets" onTabChange={setTab} />
+                  <Card className="p-5 md:p-7">
+                    {loading ? <PageLoader text="Cargando entradas…" /> : <>
+                      <EventTicketTypesEditor
+                        tickets={ticketTypes}
+                        onChange={setTicketTypes}
+                        eventCapacity={settings.capacity || ''}
+                        onEventCapacityChange={(value) => setSettings((current) => ({ ...current, capacity: value }))}
+                        feePercent={pricingFeePercent}
+                        tariffCatalog={pricingTariffCatalog}
+                        currency={event?.organization?.currency || 'ARS'}
+                      />
+                      <div className="mt-5 flex justify-end border-t border-border-subtle pt-4">
+                        <Button type="button" variant="secondary" onClick={cancelTicketChanges} disabled={saving} className="mr-3">Cancelar cambios</Button>
+                        <Button type="button" onClick={saveTicketTypes} disabled={saving} isLoading={saving}>Guardar entradas y precios</Button>
+                      </div>
+                    </>}
+                  </Card>
+                </div>
+              )}
               {tab === "billing" && (
                 <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
                   <Card>
@@ -484,31 +547,9 @@ export default function ConfigurationPage() {
                         />
                       </div>
                       {settings.payment_methods.mercado_pago.enabled && (
-                        <div className="mt-5 grid gap-4 border-t border-border-subtle pt-5 md:grid-cols-2">
-                          <Input
-                            placeholder={settings.payment_methods.mercado_pago.access_token_configured
-                              ? "Token configurado; dejalo vacío para conservarlo"
-                              : "Access token (secreto, solo escritura)"}
-                            type="password"
-                            autoComplete="new-password"
-                            value={settings.payment_methods.mercado_pago.access_token || ""}
-                            onChange={(e) =>
-                              updatePayment("mercado_pago", {
-                                access_token: e.target.value,
-                              })
-                            }
-                          />
-                          <Input
-                            placeholder="Public key"
-                            value={
-                              settings.payment_methods.mercado_pago.public_key
-                            }
-                            onChange={(e) =>
-                              updatePayment("mercado_pago", {
-                                public_key: e.target.value,
-                              })
-                            }
-                          />
+                        <div className="mt-5 border-t border-border-subtle pt-5 text-sm text-text-secondary">
+                          La cuenta se conecta de forma segura con Mercado Pago desde{' '}
+                          <a href="/settings/billing" className="font-semibold text-brand-primary hover:underline">Configuración → Cobros</a>.
                         </div>
                       )}
                       <p className="mt-5 flex items-center gap-2 rounded-lg border border-border-subtle bg-surface-elevated px-4 py-3 text-sm text-text-secondary">
@@ -1298,25 +1339,9 @@ function BillingPage({
                     />
                   </div>
                   {payment.mercado_pago.enabled && (
-                    <div className="mt-5 grid gap-4 border-t border-border-subtle pt-5 md:grid-cols-2">
-                      <Input
-                        placeholder="Access token"
-                        value={payment.mercado_pago.access_token}
-                        onChange={(e) =>
-                          updatePayment("mercado_pago", {
-                            access_token: e.target.value,
-                          })
-                        }
-                      />
-                      <Input
-                        placeholder="Public key"
-                        value={payment.mercado_pago.public_key}
-                        onChange={(e) =>
-                          updatePayment("mercado_pago", {
-                            public_key: e.target.value,
-                          })
-                        }
-                      />
+                    <div className="mt-5 border-t border-border-subtle pt-5 text-sm text-text-secondary">
+                      Conectá la cuenta de forma segura desde{' '}
+                      <a href="/settings/billing" className="font-semibold text-brand-primary hover:underline">Configuración → Cobros</a>.
                     </div>
                   )}
                   <p className="mt-5 flex items-center gap-2 rounded-lg border border-border-subtle bg-surface-elevated/70 px-4 py-3 text-sm text-text-secondary">

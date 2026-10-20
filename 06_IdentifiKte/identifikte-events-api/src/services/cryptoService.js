@@ -56,7 +56,17 @@ const decrypt = (encryptedText) => {
   }
 };
 
+// OAuth credentials already stored before encryption was introduced are kept
+// readable so existing organizations do not need to reconnect immediately.
+const decryptIfEncrypted = (value) => {
+  if (!value) return value;
+  const parts = String(value).split(':');
+  if (parts.length !== 3) return value;
+  return decrypt(value);
+};
+
 module.exports = {
   encrypt,
   decrypt,
+  decryptIfEncrypted,
 };

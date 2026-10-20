@@ -10,6 +10,7 @@ export function PaymentSummary({
   currency,
   paymentInstructions,
   isLastStep,
+  pricingMode = 'base_plus_platform_fee',
   embedded = false,
 }) {
   const containerClass = embedded
@@ -36,8 +37,8 @@ export function PaymentSummary({
 
         {platformFee > 0 && (
           <div className="flex items-center justify-between mb-3 pt-2">
-            <span className="text-xs font-bold text-[#A7AFAC] uppercase tracking-widest">Cargo Servicio IdentifiKTe</span>
-            <span className="text-lg font-black text-[#F5F7F6]">+ {formatMoney(platformFee, currency)}</span>
+            <span className="text-xs font-bold text-[#A7AFAC] uppercase tracking-widest">Comisión IdentifiKte{pricingMode === 'final_price' ? ' (incluida)' : ''}</span>
+            <span className="text-lg font-black text-[#F5F7F6]">{pricingMode === 'base_plus_platform_fee' ? '+ ' : ''}{formatMoney(platformFee, currency)}</span>
           </div>
         )}
 

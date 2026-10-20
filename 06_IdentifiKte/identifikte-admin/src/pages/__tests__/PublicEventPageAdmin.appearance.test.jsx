@@ -28,6 +28,7 @@ describe('public event page appearance editor', () => {
 
   it('loads existing branding into the unified preview and saves changes in the same event settings', async () => {
     render(<MemoryRouter initialEntries={['/event/event-1/public-page']}><Routes><Route path="/event/:eventId/public-page" element={<PublicEventPageAdmin />} /></Routes></MemoryRouter>);
+    expect(screen.queryByRole('region', { name: 'Vista previa completa de la página pública' })).not.toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Vista previa' }));
     const preview = within(screen.getByRole('region', { name: 'Vista previa completa de la página pública' }));
     expect(await preview.findByTestId('public-preview')).toHaveAttribute('data-logo', 'https://cdn.example/logo.png');

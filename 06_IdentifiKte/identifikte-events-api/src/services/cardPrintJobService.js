@@ -112,6 +112,12 @@ const createJob = async ({ organizationId, actor, profileIds, templateId, templa
     throw new AppError('La clave de idempotencia no es válida.', 400, 'CARD_PRINT_IDEMPOTENCY_KEY_INVALID');
   }
   return db.withTenantTransaction(organizationId, async (client) => {
+    // Serialize retries that share an idempotency key before checking for an
+    // existing job. The unique index remains the final integrity guard.
+    await client.query(
+      'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+      [`card-print-job:${organizationId}:${idempotencyKey}`],
+    );
     await resolveTemplate(client, organizationId, templateId, templateVersionId);
     const hash = fingerprint(ids, templateId, templateVersionId, confirmReplacements === true);
     const prior = (await client.query(`SELECT id,actor_id,request_fingerprint FROM card_print_jobs WHERE organization_id=$1 AND idempotency_key=$2 FOR UPDATE`, [organizationId, idempotencyKey])).rows[0];

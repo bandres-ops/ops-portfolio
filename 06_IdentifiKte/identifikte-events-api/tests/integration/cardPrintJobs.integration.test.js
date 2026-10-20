@@ -55,7 +55,7 @@ describe('tenant-scoped card print jobs and encrypted vault', () => {
     expect(preflight.status, JSON.stringify(preflight.body)).toBe(200); expect(preflight.body.data.counts.NEEDS_ISSUE).toBe(1);
     const idempotencyKey = crypto.randomUUID();
     const [a, b] = await Promise.all([createJob([profileId], idempotencyKey), createJob([profileId], idempotencyKey)]);
-    expect(a.status).toBe(201); expect(b.status).toBe(201); expect(a.body.data.id).toBe(b.body.data.id);
+    expect(a.status, JSON.stringify(a.body)).toBe(201); expect(b.status, JSON.stringify(b.body)).toBe(201); expect(a.body.data.id).toBe(b.body.data.id);
     expect(JSON.stringify(a.body)).not.toMatch(/idk:p1|token_hash|ciphertext|auth_tag/i);
     const jobId = a.body.data.id;
     const beforePrepare = await auth().get(`/api/organization/card-print-jobs/${jobId}`);

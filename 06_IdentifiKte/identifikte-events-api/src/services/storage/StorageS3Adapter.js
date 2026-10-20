@@ -78,12 +78,15 @@ class StorageS3Adapter extends BaseStorageAdapter {
    * @returns {Promise<string>} — the stored key
    */
   async upload(file, key) {
-    const body = fs.createReadStream(file.path);
+    // Uploads are capped at 5 MB by the API. Sending a bounded buffer with a
+    // known length avoids chunked, unknown-length PutObject requests.
+    const body = await fs.promises.readFile(file.path);
 
     await this.client.send(new PutObjectCommand({
       Bucket:      this.bucket,
       Key:         key,
       Body:        body,
+      ContentLength: file.size ?? body.length,
       ContentType: file.mimetype,
       IfNoneMatch: '*',
     }));

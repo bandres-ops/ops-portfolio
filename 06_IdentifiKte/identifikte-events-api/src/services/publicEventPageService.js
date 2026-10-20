@@ -7,6 +7,7 @@ const DEFAULT_CONTENT = Object.freeze({
   publicDescription: '',
   schedule: [],
   publicLocation: '',
+  coverPosition: { x: 50, y: 50 },
   route: null,
   points: [],
   contacts: [],
@@ -43,7 +44,7 @@ const safeUrl = (value) => {
 };
 const normalizeContent = (input = {}) => {
   if (!input || typeof input !== 'object' || Array.isArray(input)) fail('Contenido de página inválido.');
-  const allowed = new Set(['publicDescription', 'schedule', 'publicLocation', 'coverImage', 'route', 'points', 'contacts', 'announcements']);
+  const allowed = new Set(['publicDescription', 'schedule', 'publicLocation', 'coverImage', 'coverPosition', 'route', 'points', 'contacts', 'announcements']);
   if (Object.keys(input).some((key) => !allowed.has(key))) fail('El contenido incluye campos no permitidos.');
   const schedule = listInput(input.schedule, 'Horarios', 100).map((item) => ({
     label: cleanText(item.label, 120, { required: true }),
@@ -96,8 +97,13 @@ const normalizeContent = (input = {}) => {
     durationSeconds: Number.isFinite(Number(input.route.durationSeconds)) ? Number(input.route.durationSeconds) : null,
     provider: cleanText(input.route.provider, 40), calculatedAt: input.route.calculatedAt || null,
   } : null;
+  const position = input.coverPosition ?? DEFAULT_CONTENT.coverPosition;
+  if (!position || typeof position !== 'object' || Array.isArray(position)) fail('La posición de portada es inválida.');
+  const coverPosition = { x: Number(position.x), y: Number(position.y) };
+  if (!Number.isFinite(coverPosition.x) || coverPosition.x < 0 || coverPosition.x > 100
+    || !Number.isFinite(coverPosition.y) || coverPosition.y < 0 || coverPosition.y > 100) fail('La posición de portada es inválida.');
   return { publicDescription: cleanText(input.publicDescription, 10000), schedule, publicLocation: cleanText(input.publicLocation, 1000),
-    coverImage: safeUrl(input.coverImage), route, points, contacts, announcements };
+    coverImage: safeUrl(input.coverImage), coverPosition, route, points, contacts, announcements };
 };
 
 const toPublicSnapshotDto = (snapshot, publication) => {
@@ -119,6 +125,7 @@ const toPublicSnapshotDto = (snapshot, publication) => {
       location: event.location || '',
       organizationName: event.organizationName || '',
       coverImage: event.coverImage || '',
+      coverPosition: event.coverPosition || DEFAULT_CONTENT.coverPosition,
       price: event.price != null && Number.isFinite(Number(event.price)) ? Number(event.price) : null,
       currency: event.currency || 'ARS',
       hasAddons: event.hasAddons === true,
@@ -232,7 +239,7 @@ const publish = ({ organizationId, eventId, actorId }) => db.withTenantTransacti
   const storedLocation = typeof event.location === 'string' ? event.location : [event.location?.address, event.location?.city, event.location?.state, event.location?.country].filter(Boolean).join(', ') || event.location?.name || '';
   const snapshot = { event: { name: event.name, description: content.publicDescription || event.description || '', startDate: event.start_date,
     endDate: event.end_date, location: content.publicLocation || storedLocation,
-    organizationName: event.organization_name, coverImage: content.coverImage,
+    organizationName: event.organization_name, coverImage: content.coverImage, coverPosition: content.coverPosition,
     price: settings.price != null && Number.isFinite(Number(settings.price)) ? Number(settings.price) : null,
     currency: settings.currency || 'ARS', hasAddons, ticketTypes },
     schedule: content.schedule, route: content.route, points: content.points.filter((item) => item.visible).sort((a,b) => a.displayOrder-b.displayOrder),

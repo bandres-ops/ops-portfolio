@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import DOMPurify from 'dompurify';
 import { CalendarDays, ChevronDown, Clock3, ImageUp, MapPin, Palette, Save, Send, Ticket, Trash2 } from 'lucide-react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
@@ -16,7 +16,7 @@ import EventFormBuilderPage from './EventFormBuilderPage';
 import RegistrationField from '../components/forms/RegistrationField';
 import { evaluateFieldLogic } from '../utils/registrationFormSchema';
 
-const empty = { publicDescription: '', publicLocation: '', coverImage: '', schedule: [], route: null, points: [], contacts: [], announcements: [] };
+const empty = { publicDescription: '', publicLocation: '', coverImage: '', coverPosition: { x: 50, y: 50 }, schedule: [], route: null, points: [], contacts: [], announcements: [] };
 const inputClass = 'w-full rounded-xl border border-border bg-input-background px-3 py-2.5 text-sm text-text-primary';
 const assetUrl = (value) => value?.startsWith('/') ? `${API_BASE_URL}${value}` : value;
 
@@ -42,6 +42,7 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
   const [savingAppearance, setSavingAppearance] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
+  const coverDrag = useRef(null);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const requestedTab = searchParams.get('tab');
   const availableTabs = canManageInformation ? ['information', 'registration', 'preview'] : ['registration', 'preview'];
@@ -240,6 +241,26 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
     } finally { setUploadingCover(false); }
   };
 
+  const setCoverPosition = (axis, value) => setPage((current) => ({ ...current, draft: {
+    ...current.draft,
+    coverPosition: { x: 50, y: 50, ...(current.draft.coverPosition || {}), [axis]: Number(value) },
+  } }));
+  const beginCoverDrag = (event) => {
+    if (!coverImage || event.button !== 0) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    coverDrag.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY,
+      width: bounds.width, height: bounds.height, position: { x: 50, y: 50, ...(page.draft.coverPosition || {}) } };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+  const moveCoverDrag = (event) => {
+    const drag = coverDrag.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    setPage((current) => ({ ...current, draft: { ...current.draft, coverPosition: {
+      x: Math.max(0, Math.min(100, Math.round(drag.position.x - ((event.clientX - drag.x) / Math.max(drag.width, 1)) * 100))),
+      y: Math.max(0, Math.min(100, Math.round(drag.position.y - ((event.clientY - drag.y) / Math.max(drag.height, 1)) * 100))),
+    } } }));
+  };
+
   const updateRouteDraft = (route, points) => {
     const origin = points?.origin;
     setPage((current) => {
@@ -308,7 +329,7 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
         name: eventName, organizationName: eventInfo?.organization?.name || eventInfo?.organization_name || '',
         description: page.draft.publicDescription || eventInfo?.description || '', startDate: eventDate,
         endDate: eventEndDate, location: eventLocation,
-        coverImage: assetUrl(coverImage), ticketTypes: eventTickets, price: eventInfo?.settings?.price ?? eventInfo?.price ?? eventInfo?.ticket_price ?? null,
+        coverImage: assetUrl(coverImage), coverPosition: page.draft.coverPosition, ticketTypes: eventTickets, price: eventInfo?.settings?.price ?? eventInfo?.price ?? eventInfo?.ticket_price ?? null,
         currency: eventCurrency, hasAddons: eventHasAddons,
       }, schedule: page.draft.schedule || [], route: page.draft.route, points: (page.draft.points || []).filter((point) => point.visible !== false),
       contacts: (page.draft.contacts || []).filter((contact) => contact.visible !== false),
@@ -344,10 +365,11 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1"><h2 className="text-lg font-bold text-text-primary">Presentación</h2><p className="text-xs text-text-secondary">Lo primero que verá el público en la página del evento.</p></div>
           <div className="mt-3 grid gap-4 lg:grid-cols-[minmax(0,1.08fr)_minmax(280px,.92fr)]">
             <div className="space-y-3">
-              <div className="relative flex aspect-[3.65/1] min-h-32 items-center justify-center overflow-hidden rounded-lg border border-border-subtle bg-surface">
-                {coverImage ? <img src={assetUrl(coverImage)} alt="Portada actual del evento" className="absolute inset-0 h-full w-full object-cover" /> : <div className="px-5 text-center"><ImageUp size={24} className="mx-auto text-text-muted" /><p className="mt-2 text-sm text-text-secondary">Todavía no hay portada</p></div>}
+              <div className={`relative flex aspect-[3.65/1] min-h-32 items-center justify-center overflow-hidden rounded-lg border border-border-subtle bg-surface ${coverImage ? 'cursor-grab touch-none active:cursor-grabbing' : ''}`} onPointerDown={beginCoverDrag} onPointerMove={moveCoverDrag} onPointerUp={() => { coverDrag.current = null; }} onPointerCancel={() => { coverDrag.current = null; }} aria-label={coverImage ? 'Arrastrá la portada para ajustar el encuadre' : undefined}>
+                {coverImage ? <img src={assetUrl(coverImage)} alt="Portada actual del evento" draggable="false" className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover" style={{ objectPosition: `${page.draft.coverPosition?.x ?? 50}% ${page.draft.coverPosition?.y ?? 50}%` }} /> : <div className="px-5 text-center"><ImageUp size={24} className="mx-auto text-text-muted" /><p className="mt-2 text-sm text-text-secondary">Todavía no hay portada</p></div>}
                 {coverImage && <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />}
               </div>
+              {coverImage && <div className="grid gap-x-4 gap-y-2 rounded-lg border border-border-subtle bg-surface/60 p-3 sm:grid-cols-2"><p className="sm:col-span-2 text-xs text-text-secondary">Arrastrá la imagen para encuadrarla. También podés ajustar la posición con estos controles.</p>{[['x', 'Horizontal'], ['y', 'Vertical']].map(([axis, label]) => <label key={axis} className="flex items-center gap-3 text-xs text-text-secondary">{label}<input type="range" min="0" max="100" value={page.draft.coverPosition?.[axis] ?? 50} onChange={(event) => setCoverPosition(axis, event.target.value)} className="min-w-0 flex-1 accent-brand-primary" aria-label={`Posición ${label.toLowerCase()} de portada`} /><span className="w-8 text-right tabular-nums">{page.draft.coverPosition?.[axis] ?? 50}%</span></label>)}</div>}
               <div className="flex flex-wrap items-center gap-3"><label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold text-text-primary hover:bg-surface-hover"><ImageUp size={16} />{uploadingCover ? 'Subiendo portada…' : coverImage ? 'Cambiar portada desde tu PC' : 'Subir portada desde tu PC'}<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/heic" className="sr-only" onChange={uploadCover} disabled={uploadingCover} /></label>{coverImage && <button type="button" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm text-text-secondary hover:bg-surface-hover hover:text-danger" onClick={() => setPage((current) => ({ ...current, draft: { ...current.draft, coverImage: '' } }))}><Trash2 size={15} />Quitar portada</button>}<p className="text-xs text-text-muted">JPG, PNG, WebP, GIF o HEIC · hasta 5 MB</p></div>
             </div>
             <div className="space-y-3">

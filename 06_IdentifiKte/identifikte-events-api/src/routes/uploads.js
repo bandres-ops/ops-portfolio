@@ -32,7 +32,7 @@ router.get(/(.*)/, async (req, res, next) => {
     const storageProvider = StorageFactory.getInstance();
     const stream = await storageProvider.getStream(filename);
     const ext = filename.split('.').pop().toLowerCase();
-    const mimeTypes = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', pdf: 'application/pdf' };
+    const mimeTypes = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', heic: 'image/heic', pdf: 'application/pdf' };
     const contentType = mimeTypes[ext] || 'application/octet-stream';
     res.setHeader('Content-Type', contentType);
     res.setHeader('Cache-Control', 'private, no-store');

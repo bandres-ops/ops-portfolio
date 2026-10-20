@@ -90,12 +90,16 @@ class StorageR2Adapter extends BaseStorageAdapter {
    * @returns {Promise<string>} — the stored key
    */
   async upload(file, key) {
-    const body = fs.createReadStream(file.path);
+    // Uploads are capped at 5 MB by the API. Sending a bounded buffer with a
+    // known length avoids chunked, unknown-length PutObject requests, which are
+    // not handled consistently by S3-compatible providers such as R2.
+    const body = await fs.promises.readFile(file.path);
 
     await this.client.send(new PutObjectCommand({
       Bucket:      this.bucket,
       Key:         key,
       Body:        body,
+      ContentLength: file.size ?? body.length,
       ContentType: file.mimetype,
       IfNoneMatch: '*',
     }));

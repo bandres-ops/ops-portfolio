@@ -9,7 +9,7 @@ export const Input = forwardRef(
     const [localError, setLocalError] = useState('');
 
     const baseClasses =
-      'flex h-10 w-full rounded-[10px] border bg-input-background px-3.5 py-2 text-sm text-text-primary placeholder:text-text-tertiary transition-all duration-150 ease-out outline-none disabled:cursor-not-allowed disabled:opacity-40';
+      'flex min-h-11 w-full rounded-lg border bg-input-background px-3.5 py-2 text-sm text-text-primary placeholder:text-text-tertiary transition-colors duration-150 ease-out outline-none disabled:cursor-not-allowed disabled:opacity-50';
 
     const activeError = error || localError;
 
@@ -22,14 +22,14 @@ export const Input = forwardRef(
     return (
       <div className="flex flex-col gap-1.5 w-full">
         {label && (
-          <label htmlFor={inputId} className="text-xs font-medium text-text-secondary uppercase tracking-wider">
+          <label htmlFor={inputId} className="text-[13px] font-semibold leading-5 text-text-secondary">
             {label}
             {props.required && <span className="text-danger ml-0.5" aria-hidden="true">*</span>}
           </label>
         )}
         <div className="relative w-full">
           {leftIcon && (
-            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none">
+            <div className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary">
               {leftIcon}
             </div>
           )}

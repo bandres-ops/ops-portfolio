@@ -24,12 +24,12 @@ class FinanceRepository extends BaseRepository {
 
   getMonthlyWhereClause(eventId, organizationId) {
     if (eventId) {
-      return "WHERE e.id = $1 AND r.payment_status IN ('paid', 'manual_approved', 'pending')";
+      return "WHERE e.id = $1 AND r.deleted_at IS NULL AND r.payment_status IN ('paid', 'manual_approved', 'pending')";
     }
     if (organizationId) {
-      return "WHERE e.organization_id = $1 AND r.payment_status IN ('paid', 'manual_approved', 'pending')";
+      return "WHERE e.organization_id = $1 AND r.deleted_at IS NULL AND r.payment_status IN ('paid', 'manual_approved', 'pending')";
     }
-    return "WHERE r.payment_status IN ('paid', 'manual_approved', 'pending')";
+    return "WHERE r.deleted_at IS NULL AND r.payment_status IN ('paid', 'manual_approved', 'pending')";
   }
 
   getLedgerMonthlyWhereClause(eventId, organizationId) {
@@ -44,6 +44,9 @@ class FinanceRepository extends BaseRepository {
 
   async getSummaryMetrics(eventId, organizationId, client = null) {
     const summaryScope = this.buildScopeClause(eventId, organizationId, 'e');
+    const registrationScope = summaryScope.clause
+      ? `${summaryScope.clause} AND r.deleted_at IS NULL`
+      : 'WHERE r.deleted_at IS NULL';
     const result = await this.query(
       `
         SELECT
@@ -63,7 +66,7 @@ class FinanceRepository extends BaseRepository {
         FROM registrations r
         INNER JOIN events e ON e.id = r.event_id
         INNER JOIN organizations o ON o.id = e.organization_id
-        ${summaryScope.clause}
+        ${registrationScope}
         GROUP BY 1
         ORDER BY 1
       `,
@@ -114,6 +117,7 @@ class FinanceRepository extends BaseRepository {
           INNER JOIN events e ON e.id = r.event_id
           INNER JOIN organizations o ON o.id = e.organization_id
           WHERE ${eventId ? 'e.id = $1' : organizationId ? 'e.organization_id = $1' : 'TRUE'}
+            AND r.deleted_at IS NULL
             AND r.payment_status IN ('paid', 'manual_approved', 'refunded', 'chargeback', 'cancelled', 'canceled')
             AND NOT EXISTS (
               SELECT 1
@@ -216,6 +220,7 @@ class FinanceRepository extends BaseRepository {
           INNER JOIN events e ON e.id = r.event_id
           INNER JOIN organizations o ON o.id = e.organization_id
           WHERE ${eventId ? 'e.id = $1' : organizationId ? 'e.organization_id = $1' : 'TRUE'}
+            AND r.deleted_at IS NULL
             AND r.payment_status IN ('paid', 'manual_approved', 'refunded', 'chargeback', 'cancelled', 'canceled')
             AND NOT EXISTS (
               SELECT 1
@@ -283,8 +288,8 @@ class FinanceRepository extends BaseRepository {
   async getAddonTimelineRecords(eventId, organizationId, client = null) {
     const scope = this.buildScopeClause(eventId, organizationId, 'e');
     const whereClause = scope.clause
-      ? `${scope.clause} AND r.payment_status NOT IN ('failed', 'rejected', 'cancelled', 'refunded', 'charged_back')`
-      : "WHERE r.payment_status NOT IN ('failed', 'rejected', 'cancelled', 'refunded', 'charged_back')";
+      ? `${scope.clause} AND r.deleted_at IS NULL AND r.payment_status NOT IN ('failed', 'rejected', 'cancelled', 'refunded', 'charged_back')`
+      : "WHERE r.deleted_at IS NULL AND r.payment_status NOT IN ('failed', 'rejected', 'cancelled', 'refunded', 'charged_back')";
 
     const result = await this.query(
       `
@@ -313,7 +318,7 @@ class FinanceRepository extends BaseRepository {
 
   async getRecentMovements(eventId, organizationId, client = null) {
     const scope = this.buildScopeClause(eventId, organizationId, 'e');
-    const registrationScope = scope.clause ? `${scope.clause} AND` : 'WHERE';
+    const registrationScope = scope.clause ? `${scope.clause} AND r.deleted_at IS NULL AND` : 'WHERE r.deleted_at IS NULL AND';
     const result = await this.query(
       `WITH ledger_movements AS (
          SELECT l.occurred_at, l.entry_type, l.provider,
@@ -385,7 +390,7 @@ class FinanceRepository extends BaseRepository {
           COUNT(*) FILTER (WHERE r.checked_in = TRUE) AS check_ins,
           COALESCE(AVG(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')} AND r.ticket_price IS NOT NULL), 0) AS average_per_registration
         FROM events e
-        LEFT JOIN registrations r ON r.event_id = e.id
+        LEFT JOIN registrations r ON r.event_id = e.id AND r.deleted_at IS NULL
         INNER JOIN organizations o ON o.id = e.organization_id
         ${scope.clause}
         GROUP BY e.id, e.name, e.slug, e.status, e.start_date, 6
@@ -416,7 +421,7 @@ class FinanceRepository extends BaseRepository {
         FROM registrations r
         INNER JOIN events e ON e.id = r.event_id
         INNER JOIN organizations o ON o.id = e.organization_id
-        ${scope.clause}
+        ${scope.clause ? `${scope.clause} AND r.deleted_at IS NULL` : 'WHERE r.deleted_at IS NULL'}
         GROUP BY 1, 2
         ORDER BY ticket_category ASC, 2
       `,

@@ -27,6 +27,7 @@ import {
   RadioTower,
   Bell,
   Globe2,
+  LifeBuoy,
 } from 'lucide-react';
 import {
   canAccessScanner,
@@ -244,7 +245,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
         />
       )}
 
-      <aside className={`fixed inset-y-0 left-0 z-[70] flex h-[100dvh] flex-col self-start border-r border-white/[0.09] bg-[radial-gradient(ellipse_at_12%_2%,rgba(24,119,96,0.24),transparent_34%),linear-gradient(180deg,#10191a_0%,#0b1113_54%,#090d0f_100%)] shadow-2xl transition-[transform,width] duration-200 md:sticky md:top-0 md:translate-x-0 md:shadow-none ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'} ${isCollapsed ? 'w-[88px]' : 'w-[264px]'} ${className}`}>
+      <aside data-app-sidebar="true" className={`fixed inset-y-0 left-0 z-[70] flex h-[100dvh] flex-col self-start border-r border-white/[0.09] bg-[radial-gradient(ellipse_at_12%_2%,rgba(24,119,96,0.24),transparent_34%),linear-gradient(180deg,#10191a_0%,#0b1113_54%,#090d0f_100%)] shadow-2xl transition-[transform,width] duration-200 md:sticky md:top-0 md:translate-x-0 md:shadow-none ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'} ${isCollapsed ? 'w-[88px]' : 'w-[264px]'} ${className}`}>
         
         {/* Mobile Close */}
         <button
@@ -390,6 +391,24 @@ export const Sidebar = ({ eventId, className = '' }) => {
           </button>
         </div>
 
+        )}
+
+        {(user?.accessScope === 'admin' || user?.accessScope === 'owner') && (
+          <div className={`px-4 py-1 lg:hidden ${isCollapsed ? 'flex justify-center px-2' : ''}`}>
+            <button
+              type="button"
+              onClick={() => {
+                setIsMobileOpen(false);
+                window.dispatchEvent(new Event('identifikte:open-support'));
+              }}
+              title={isCollapsed ? 'Soporte de IdentifiKte' : undefined}
+              aria-label="Abrir soporte de IdentifiKte"
+              className={`flex min-h-11 items-center gap-3 rounded-xl text-[13px] font-medium text-text-muted transition-colors duration-150 hover:bg-brand-primary/10 hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${isCollapsed ? 'p-2.5' : 'w-full px-3 py-2'}`}
+            >
+              <LifeBuoy size={16} aria-hidden="true" />
+              {!isCollapsed && <span>Soporte</span>}
+            </button>
+          </div>
         )}
 
         {/* ── Logout ── */}

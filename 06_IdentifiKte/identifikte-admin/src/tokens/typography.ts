@@ -1,20 +1,18 @@
 export const typography = {
   fontFamily: {
-    sans: "Geist, system-ui, sans-serif",
-    mono: "Geist Mono, monospace"
+    sans: "Manrope, ui-sans-serif, system-ui, sans-serif",
+    mono: "ui-monospace, SFMono-Regular, Consolas, monospace"
   },
   fontSize: {
     xs: ["12px", "16px"],
-    sm: ["14px", "20px"],
-    base: ["16px", "24px"],
-    md: ["18px", "28px"],
-    lg: ["20px", "28px"],
-    xl: ["24px", "32px"],
-    "2xl": ["30px", "36px"],
-    "3xl": ["36px", "44px"],
-    "4xl": ["48px", "56px"],
-    "5xl": ["60px", "68px"],
-    "6xl": ["72px", "80px"]
+    sm: ["13px", "19px"],
+    base: ["15px", "23px"],
+    md: ["16px", "24px"],
+    lg: ["19px", "27px"],
+    xl: ["22px", "30px"],
+    "2xl": ["26px", "32px"],
+    "3xl": ["32px", "38px"],
+    "4xl": ["40px", "48px"]
   },
   fontWeight: {
     regular: 400,

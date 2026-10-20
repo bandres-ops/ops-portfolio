@@ -511,11 +511,11 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
         role="dialog"
         aria-label={`Detalles de ${displayRegistration.full_name}`}
         aria-modal="true"
-        className="relative w-full sm:max-w-[480px] md:max-w-[520px] bg-background h-[100dvh] sm:h-[calc(100vh-1rem)] sm:rounded-2xl shadow-2xl flex flex-col animate-slide-left border-l-2 border-[#00E887]/30 mt-4 sm:mt-0 overflow-hidden"
+        className="relative flex h-dvh max-h-dvh w-full flex-col overflow-hidden border-l-2 border-[#00E887]/30 bg-background shadow-2xl animate-slide-left sm:my-2 sm:h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-1rem)] sm:max-w-[480px] sm:rounded-2xl md:max-w-[520px]"
       >
         
         {/* Header Fijo */}
-        <div className="flex-shrink-0 pt-6 px-6 bg-background border-b border-border-subtle/50 sticky top-0 z-10 flex flex-col">
+        <div className="sticky top-0 z-10 flex shrink-0 flex-col border-b border-border-subtle/50 bg-background px-4 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-6">
           <div className="flex items-start justify-between gap-4 mb-4">
             <div className="flex items-center gap-4 min-w-0">
               <div className="w-12 h-12 rounded-full border border-brand-primary/30 flex items-center justify-center bg-brand-primary/10 shrink-0">
@@ -587,7 +587,7 @@ const RegistrationDetailsModal = React.memo(function RegistrationDetailsModal({ 
         </div>
 
         {/* Content con Scroll */}
-        <div className="flex-1 overflow-y-auto custom-scrollbar p-6 bg-background">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-background p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] custom-scrollbar sm:p-6">
           
           {activeTab === 'perfil' && (
             <div className="space-y-8">

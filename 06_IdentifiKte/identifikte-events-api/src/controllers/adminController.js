@@ -906,7 +906,7 @@ const getEventStats = async (req, res, next) => {
           COALESCE(SUM(${identifiKteRevenue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS identifikte_revenue,
           COALESCE(AVG(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')} AND r.ticket_price IS NOT NULL), 0) AS average_ticket
         FROM registrations r JOIN events e ON e.id = r.event_id JOIN organizations o ON o.id = e.organization_id
-        WHERE r.event_id = $1 GROUP BY 1
+        WHERE r.event_id = $1 AND r.deleted_at IS NULL GROUP BY 1
       )
       SELECT
         COUNT(*) AS total,
@@ -933,7 +933,7 @@ const getEventStats = async (req, res, next) => {
              SELECT ${registrationSource('source_reg', 'source_event')} AS source, COUNT(*)::int AS source_count
              FROM registrations source_reg
              INNER JOIN events source_event ON source_event.id = source_reg.event_id
-             WHERE source_reg.event_id = $1 AND ${paidRegistration('source_reg')}
+             WHERE source_reg.event_id = $1 AND source_reg.deleted_at IS NULL AND ${paidRegistration('source_reg')}
              GROUP BY 1
            ) paid_sources) AS paid_by_source,
         (SELECT COALESCE(NULLIF(settings->>'capacity', '')::integer, 0) FROM events WHERE id = $1) AS capacity,
@@ -943,11 +943,11 @@ const getEventStats = async (req, res, next) => {
            FROM (
              SELECT COALESCE(NULLIF(BTRIM(ticket_type), ''), 'Sin tipo') AS ticket_type, COUNT(*) AS sold_count
              FROM registrations r
-             WHERE event_id = $1 AND ${soldTicket()}
+             WHERE event_id = $1 AND deleted_at IS NULL AND ${soldTicket()}
              GROUP BY COALESCE(NULLIF(BTRIM(ticket_type), ''), 'Sin tipo')
            ) sales_by_type) AS sales_by_ticket_type,
         (SELECT (settings->>'price')::numeric FROM events WHERE id = $1) AS event_price
-       FROM registrations r WHERE event_id = $1`,
+        FROM registrations r WHERE event_id = $1 AND deleted_at IS NULL`,
       [eventId]
     );
     res.json({ success: true, data: result.rows[0] });

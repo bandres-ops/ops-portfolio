@@ -53,6 +53,24 @@ export default function OrganizationSupportWidget() {
     loadCases().catch((loadError) => setError(errorMessage(loadError)));
   }, [open, loadCases]);
 
+  useEffect(() => {
+    const openFromMobileNavigation = () => {
+      setView('home');
+      setOpen(true);
+    };
+    window.addEventListener('identifikte:open-support', openFromMobileNavigation);
+    return () => window.removeEventListener('identifikte:open-support', openFromMobileNavigation);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [open]);
+
   const openCase = async (id) => {
     setBusy(true);
     setError('');
@@ -107,8 +125,8 @@ export default function OrganizationSupportWidget() {
   };
 
   return (
-    <div className="fixed bottom-4 right-4 z-[45] flex flex-col items-end gap-3 sm:bottom-6 sm:right-6">
-      {open && <section id="organization-support-panel" role="dialog" aria-modal="false" aria-labelledby="organization-support-title" className="flex max-h-[min(76dvh,680px)] w-[min(400px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-border bg-surface text-text-primary shadow-2xl shadow-black/40">
+    <div className="pointer-events-none fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-[80] flex flex-col items-end gap-3 md:inset-x-auto md:right-[calc(env(safe-area-inset-right)+1.5rem)]">
+      {open && <section id="organization-support-panel" role="dialog" aria-modal="false" aria-labelledby="organization-support-title" className="pointer-events-auto flex max-h-[min(calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-1.5rem),680px)] w-full flex-col overflow-hidden rounded-2xl border border-border bg-surface text-text-primary shadow-2xl shadow-black/40 md:max-h-[min(76dvh,680px)] md:w-[min(400px,calc(100vw-3rem))]">
         <header className="flex items-start justify-between gap-3 border-b border-border-subtle bg-[radial-gradient(ellipse_at_top_right,rgba(0,232,135,0.12),transparent_55%)] p-4">
           <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-primary/15 text-brand-primary"><LifeBuoy size={20} /></span><div><h2 id="organization-support-title" className="font-bold">Soporte de IdentifiKte</h2><p className="mt-1 text-xs text-text-secondary">Ayuda para tu organización</p></div></div>
           <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar soporte" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-text-secondary hover:bg-background hover:text-text-primary"><X size={18} /></button>
@@ -146,7 +164,7 @@ export default function OrganizationSupportWidget() {
         </div>
       </section>}
 
-      <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-controls="organization-support-panel" aria-label={open ? 'Cerrar soporte' : 'Abrir soporte de IdentifiKte'} className="inline-flex min-h-14 items-center gap-2 rounded-full border border-white/15 bg-brand-primary px-5 text-sm font-bold text-slate-950 shadow-xl shadow-black/30 transition hover:-translate-y-0.5 hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"><MessageCircle size={19} aria-hidden="true" /><span>Soporte</span></button>
+      <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-controls="organization-support-panel" aria-label={open ? 'Cerrar soporte' : 'Abrir soporte de IdentifiKte'} className="pointer-events-auto hidden min-h-14 items-center gap-2 rounded-full border border-white/15 bg-brand-primary px-5 text-sm font-bold text-slate-950 shadow-xl shadow-black/30 transition hover:-translate-y-0.5 hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background lg:inline-flex"><MessageCircle size={19} aria-hidden="true" /><span>Soporte</span></button>
     </div>
   );
 }

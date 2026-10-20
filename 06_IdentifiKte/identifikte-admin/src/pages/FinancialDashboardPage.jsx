@@ -727,7 +727,7 @@ function BasicEventReportSection({ tab, report, stats }) {
             color: "default",
           },
           {
-            label: "Presentes",
+            label: "Con check-in",
             value: stats?.checked_in ?? 0,
             meta: "Check-in confirmado",
             icon: ReceiptText,
@@ -1282,7 +1282,7 @@ function BasicOrganizationReportSection({ tab, report }) {
       </p>
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-lg bg-background p-4">
-          <p className="text-xs text-text-muted">Presentes</p>
+          <p className="text-xs text-text-muted">Inscripciones con check-in</p>
           <p className="mt-1 text-2xl font-bold text-text-primary">
             {formatCount(report.summary?.checkIns)}
           </p>
@@ -1478,7 +1478,7 @@ function EventReportSummary({ report, collectionRate }) {
       value: `${collectionRate.toLocaleString("es-AR")}%`,
       icon: TrendingUp,
     },
-    { label: "Presentes", value: formatCount(checkIns), icon: CheckCircle2 },
+    { label: "Inscripciones con check-in", value: formatCount(checkIns), icon: CheckCircle2 },
   ];
   return (
     <div className="space-y-5">

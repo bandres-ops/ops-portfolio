@@ -99,4 +99,18 @@ describe('event statistics', () => {
     expect(query.mock.calls[0][0]).toContain("COALESCE(NULLIF(BTRIM(ticket_type), ''), 'Sin tipo')");
     expect(res.body).toEqual({ success: true, data: {} });
   });
+
+  it('uses the active registration set consistently for event counts, currency totals and breakdowns', async () => {
+    const query = vi.spyOn(db, 'query').mockResolvedValue({ rows: [{}] });
+    const req = { params: { eventId: 'event-a' } };
+    const res = new TestResponse();
+
+    await getEventStats(req, res, vi.fn());
+
+    const sql = String(query.mock.calls[0][0]);
+    expect(sql).toContain('WHERE r.event_id = $1 AND r.deleted_at IS NULL GROUP BY 1');
+    expect(sql).toContain('source_reg.deleted_at IS NULL');
+    expect(sql).toContain('WHERE event_id = $1 AND deleted_at IS NULL');
+    expect(sql).toContain('FROM registrations r WHERE event_id = $1 AND deleted_at IS NULL');
+  });
 });

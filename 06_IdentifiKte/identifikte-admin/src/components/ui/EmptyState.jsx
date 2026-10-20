@@ -1,19 +1,17 @@
-import React from 'react';
-
 export const EmptyState = ({ icon: Icon, title, message, action, compact = false }) => (
-  <div className={`flex flex-col items-center justify-center text-center w-full ${compact ? 'py-8 px-4' : 'py-16 px-8'}`}>
+  <div className={`flex w-full flex-col items-center justify-center text-center ${compact ? 'px-4 py-7' : 'px-6 py-12 sm:px-8 sm:py-14'}`}>
     {Icon && (
-      <div className={`flex items-center justify-center rounded-xl bg-input-background text-text-muted mb-5 ${compact ? 'w-12 h-12' : 'w-16 h-16'}`}>
-        <Icon size={compact ? 24 : 32} strokeWidth={1.5} />
+      <div className={`mb-4 flex items-center justify-center rounded-full bg-surface-hover text-text-secondary ${compact ? 'h-10 w-10' : 'h-12 w-12'}`}>
+        <Icon size={compact ? 20 : 22} strokeWidth={1.75} />
       </div>
     )}
 
-    <h3 className={`font-semibold text-text-primary ${compact ? 'text-base mb-1' : 'text-lg mb-2'}`}>
+    <h3 className={`font-bold text-text-primary ${compact ? 'mb-1 text-base' : 'mb-2 text-lg'}`}>
       {title}
     </h3>
 
     {message && (
-      <p className={`text-text-secondary max-w-md leading-relaxed ${compact ? 'text-xs mb-4' : 'text-sm mb-6'}`}>
+      <p className={`max-w-md leading-relaxed text-text-secondary ${compact ? 'mb-4 text-sm' : 'mb-6 text-sm'}`}>
         {message}
       </p>
     )}

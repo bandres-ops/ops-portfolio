@@ -100,10 +100,10 @@ export const Dialog = ({ isOpen, onClose, title, description, children, classNam
           aria-modal="true"
           aria-labelledby={title ? "dialog-title" : undefined}
           tabIndex={-1}
-          className={`relative w-full max-w-md bg-background border-l border-border shadow-2xl flex flex-col overflow-y-auto drawer-enter outline-none ${className}`}
+          className={`relative flex h-dvh max-h-dvh min-h-0 w-full max-w-md flex-col overflow-hidden border-l border-border bg-background shadow-2xl outline-none drawer-enter ${className}`}
         >
           {title && (
-            <div className="flex items-center justify-between p-5 border-b border-border-subtle">
+            <div className="flex shrink-0 items-center justify-between border-b border-border-subtle p-5 pt-[max(1.25rem,env(safe-area-inset-top))]">
               <h2 id="dialog-title" className="text-base font-semibold text-text-primary">{title}</h2>
               <button
                 onClick={onClose}
@@ -117,7 +117,7 @@ export const Dialog = ({ isOpen, onClose, title, description, children, classNam
           {description && (
             <p className="px-5 pt-3 text-sm text-text-secondary">{description}</p>
           )}
-          <div className="flex-1 p-5 overflow-y-auto">
+          <div className="min-h-0 flex-1 overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
             {children}
           </div>
         </div>
@@ -126,7 +126,7 @@ export const Dialog = ({ isOpen, onClose, title, description, children, classNam
   }
 
   return (
-    <div className="fixed inset-0 z-modal-overlay flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-modal-overlay flex items-center justify-center overflow-y-auto p-[max(0.75rem,env(safe-area-inset-top))]">
       <div 
         className="absolute inset-0 bg-black/50 backdrop-blur-sm transition-opacity duration-base ease-standard"
         onClick={onClose}
@@ -139,7 +139,7 @@ export const Dialog = ({ isOpen, onClose, title, description, children, classNam
         aria-modal="true"
         aria-labelledby={title ? "dialog-title" : undefined}
         tabIndex={-1}
-        className={`relative z-modal w-full ${sizeClasses[size] || sizeClasses.default} overflow-y-auto rounded-2xl border border-border-strong bg-background shadow-[0_28px_90px_rgba(0,0,0,0.52)] max-h-[90vh] outline-none ${className}`}
+        className={`relative z-modal my-auto w-full ${sizeClasses[size] || sizeClasses.default} max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-1.5rem)] overflow-y-auto rounded-2xl border border-border-strong bg-background shadow-[0_28px_90px_rgba(0,0,0,0.52)] outline-none ${className}`}
       >
         <div className="sticky top-0 z-10 flex items-start justify-between gap-5 border-b border-border-subtle bg-background/95 px-6 py-5 backdrop-blur-md">
           <div className="min-w-0">
@@ -150,7 +150,7 @@ export const Dialog = ({ isOpen, onClose, title, description, children, classNam
             <X size={21} aria-hidden="true" />
           </button>
         </div>
-        <div className="p-6">{children}</div>
+        <div className="p-4 sm:p-6">{children}</div>
       </div>
     </div>
   );

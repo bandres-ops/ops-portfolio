@@ -2,7 +2,7 @@ import { forwardRef } from 'react';
 
 export const Badge = forwardRef(
   ({ className = '', variant = 'default', ...props }, ref) => {
-    const baseClasses = 'inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold tracking-wide uppercase leading-none whitespace-nowrap';
+    const baseClasses = 'inline-flex items-center rounded-full border border-transparent px-2.5 py-1 text-xs font-semibold leading-4 whitespace-nowrap';
 
     const variantClasses = {
       default: 'bg-input-background text-text-secondary',

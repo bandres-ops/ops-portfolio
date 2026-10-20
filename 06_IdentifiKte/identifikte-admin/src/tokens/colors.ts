@@ -1,6 +1,7 @@
 export const colors = {
   brand: {
     primary: "var(--color-brand-primary)",
+    text: "var(--color-brand-text)",
     secondary: "var(--color-brand-secondary)",
     accent: "var(--color-brand-accent)"
   },
@@ -22,7 +23,11 @@ export const colors = {
     success: "var(--color-success)",
     warning: "var(--color-warning)",
     error: "var(--color-error)",
-    info: "var(--color-info)"
+    info: "var(--color-info)",
+    successText: "var(--color-success-text)",
+    warningText: "var(--color-warning-text)",
+    errorText: "var(--color-danger-text)",
+    infoText: "var(--color-info-text)"
   },
   surface: {
     base: "var(--color-surface-base)",

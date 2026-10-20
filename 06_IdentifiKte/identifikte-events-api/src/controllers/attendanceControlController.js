@@ -319,8 +319,16 @@ const scanControl = async (req, res, next) => {
       }
       const eligible = await client.query(`SELECT id,full_name,ticket_type FROM registrations_base r WHERE r.id=$3 AND ${eligibleSql} FOR SHARE OF r`, [eventId(req), orgId(req), registrationId]);
       if (!eligible.rowCount) return { status: 'unpaid', message: 'La inscripción no está habilitada para este evento' };
-      const roster = await client.query(`SELECT is_active FROM attendance_control_roster WHERE control_id=$1 AND registration_id=$2 FOR SHARE`, [control.id, registrationId]);
+      // Serialize scans for the same roster entry. Concurrent scanners otherwise
+      // race through the read and can hit the tenant-aware unique constraint on
+      // attendance_control_presence before ON CONFLICT resolves the narrower key.
+      const roster = await client.query(`SELECT is_active FROM attendance_control_roster WHERE control_id=$1 AND registration_id=$2 FOR UPDATE`, [control.id, registrationId]);
       if (!roster.rows[0]?.is_active) return { status: 'not_in_roster', message: 'La inscripción no está en el roster de este control' };
+      const existingPresence = await client.query(
+        `SELECT id,is_active FROM attendance_control_presence WHERE organization_id=$1 AND event_id=$2 AND control_id=$3 AND registration_id=$4 FOR UPDATE`,
+        [orgId(req), eventId(req), control.id, registrationId],
+      );
+      if (existingPresence.rows[0]) return { status: 'already_present', registration: { id: eligible.rows[0].id, full_name: eligible.rows[0].full_name, ticket_type: eligible.rows[0].ticket_type } };
       const prior = req.body.clientScanId ? await client.query(`SELECT id,is_active,registration_id FROM attendance_control_presence WHERE organization_id=$1 AND event_id=$2 AND control_id=$3 AND client_scan_id=$4`, [orgId(req), eventId(req), control.id, req.body.clientScanId]) : { rows: [] };
       if (prior.rows[0]) {
         if (prior.rows[0].registration_id !== registrationId) return { status: 'invalid', message: 'Identificador de escaneo ya utilizado' };

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PublicEventPageAdmin from '../PublicEventPageAdmin';
@@ -26,12 +26,13 @@ describe('public event page appearance editor', () => {
 
   it('loads existing branding into the integrated draft preview and saves changes in the same event settings', async () => {
     render(<MemoryRouter initialEntries={['/event/event-1/public-page']}><Routes><Route path="/event/:eventId/public-page" element={<PublicEventPageAdmin />} /></Routes></MemoryRouter>);
-    fireEvent.click(await screen.findByRole('button', { name: /vista previa/i }));
-    expect(await screen.findByTestId('public-preview')).toHaveAttribute('data-logo', 'https://cdn.example/logo.png');
-    expect(screen.getByTestId('public-preview')).toHaveAttribute('data-primary', '#123456');
+    fireEvent.click(await screen.findByRole('button', { name: /^vista previa$/i }));
+    const preview = within(screen.getByRole('dialog'));
+    expect(await preview.findByTestId('public-preview')).toHaveAttribute('data-logo', 'https://cdn.example/logo.png');
+    expect(preview.getByTestId('public-preview')).toHaveAttribute('data-primary', '#123456');
 
     fireEvent.change(screen.getByLabelText('Color Principal'), { target: { value: '#abcdef' } });
-    fireEvent.click(screen.getByRole('button', { name: /guardar apariencia/i }));
+    fireEvent.click(screen.getByRole('button', { name: /guardar diseño/i }));
     await waitFor(() => expect(apiState.patch).toHaveBeenCalledWith('/api/events/event-1/settings', {
       settings: { branding: { theme: { primary: '#ABCDEF', secondary: '#234567', accent: '#345678' } } },
     }));
@@ -43,10 +44,11 @@ describe('public event page appearance editor', () => {
     async (mode, label) => {
       apiState.registrationMode = mode;
       render(<MemoryRouter initialEntries={['/event/event-1/public-page']}><Routes><Route path="/event/:eventId/public-page" element={<PublicEventPageAdmin />} /></Routes></MemoryRouter>);
-      fireEvent.click(await screen.findByRole('button', { name: /vista previa/i }));
-      expect(await screen.findByText(label)).toBeInTheDocument();
-      if (mode === 'custom') expect(screen.getByLabelText('Nombre completo')).toBeDisabled();
-      expect(screen.getByText('La vista previa no envía formularios ni inicia pagos.')).toBeInTheDocument();
+      fireEvent.click(await screen.findByRole('button', { name: /^vista previa$/i }));
+      const preview = within(screen.getByRole('dialog'));
+      expect(await preview.findByText(label)).toBeInTheDocument();
+      if (mode === 'custom') expect(preview.getByLabelText('Nombre completo')).toBeDisabled();
+      expect(preview.getByText('La vista previa no envía formularios ni inicia pagos.')).toBeInTheDocument();
     },
   );
 });

@@ -50,6 +50,18 @@ const ensureMercadoPagoConfig = () => {
   return accessToken;
 };
 
+const requireOrganizationAccessToken = (token) => {
+  const accessToken = String(token || '').trim();
+  if (!accessToken) {
+    throw new AppError(
+      'La organización debe conectar su cuenta de Mercado Pago antes de cobrar entradas.',
+      400,
+      'MP_ORGANIZATION_ACCOUNT_REQUIRED'
+    );
+  }
+  return accessToken;
+};
+
 const normalizeAmount = (value) => {
   const amount = Number(value);
   if (!Number.isFinite(amount) || amount < 0) {
@@ -91,7 +103,9 @@ const createCheckoutPreference = async ({
     };
   }
 
-  const accessToken = tenantToken || ensureMercadoPagoConfig();
+  // Seller preferences must use that organization's OAuth token. The platform
+  // credential is never a fallback payee for organization ticket sales.
+  const accessToken = requireOrganizationAccessToken(tenantToken);
   const paymentUrls = buildPaymentUrls({ eventSlug: event.slug });
   const normalizedAmount = normalizeAmount(amount);
   const normalizedFee = marketplaceFeeAmount > 0 ? normalizeAmount(marketplaceFeeAmount) : 0;
@@ -177,7 +191,7 @@ const createWalletTopupPreference = async ({
     };
   }
 
-  const accessToken = tenantToken || ensureMercadoPagoConfig();
+  const accessToken = requireOrganizationAccessToken(tenantToken);
   const paymentUrls = buildPaymentUrls({ eventSlug: event.slug });
   const normalizedAmount = normalizeAmount(amount);
   const normalizedFee = marketplaceFeeAmount > 0 ? normalizeAmount(marketplaceFeeAmount) : 0;
@@ -432,5 +446,6 @@ module.exports = {
   mapMercadoPagoStatus,
   getPaymentReferenceId,
   normalizeAmount,
+  requireOrganizationAccessToken,
   verifyWebhookSignature,
 };

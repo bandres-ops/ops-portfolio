@@ -177,9 +177,9 @@ const oauthController = require('../controllers/oauthController');
 const { PAYMENTS_ENABLED } = require('../config/env');
 const paymentsUnavailable = (_req, res, next) => PAYMENTS_ENABLED ? next()
   : res.status(503).json({ success: false, error: { code: 'PAYMENTS_UNAVAILABLE', message: 'Los pagos no están disponibles en este momento.' } });
-router.get('/billing/mercadopago/auth-url', paymentsUnavailable, oauthController.getMpAuthUrl);
-router.post('/billing/mercadopago/callback', paymentsUnavailable, oauthController.mpCallback);
-router.delete('/billing/mercadopago/disconnect', oauthController.disconnectMp);
-router.get('/billing/mercadopago/status', oauthController.getMpStatus);
+router.get('/billing/mercadopago/auth-url', requireRole('owner', 'admin'), paymentsUnavailable, oauthController.getMpAuthUrl);
+router.post('/billing/mercadopago/callback', requireRole('owner', 'admin'), paymentsUnavailable, oauthController.mpCallback);
+router.delete('/billing/mercadopago/disconnect', requireRole('owner', 'admin'), oauthController.disconnectMp);
+router.get('/billing/mercadopago/status', requireRole('owner', 'admin'), oauthController.getMpStatus);
 
 module.exports = router;

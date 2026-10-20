@@ -7,7 +7,7 @@ const {
   FRONTEND_URL,
   ADMIN_FRONTEND_URL,
 } = require('../config/appConfig');
-const { createOAuthState, consumeOAuthState } = require('../services/mercadoPagoOAuthStateStore');
+const { createOAuthState, claimOAuthState, completeOAuthState } = require('../services/mercadoPagoOAuthStateStore');
 const { encrypt, decryptIfEncrypted } = require('../services/cryptoService');
 const {
   getMercadoPagoOAuthRedirectUri,
@@ -15,6 +15,7 @@ const {
 } = require('../services/mercadoPagoOAuthConfig');
 
 const MP_API_BASE_URL = 'https://api.mercadopago.com';
+const getOAuthSessionFamilyId = (user) => user?.familyId || user?.sid || null;
 
 const getMpAuthUrl = async (req, res, next) => {
   try {
@@ -41,7 +42,9 @@ const getMpAuthUrl = async (req, res, next) => {
     const state = await createOAuthState({
       organizationId,
       userId: req.user?.id,
-      sessionId: req.user?.sid,
+      // Access-token SIDs rotate on refresh; the family ID stays stable for
+      // this authenticated login and changes when the user starts a new one.
+      sessionFamilyId: getOAuthSessionFamilyId(req.user),
     });
 
     if (!clientId || clientId === 'TEST') {
@@ -72,17 +75,6 @@ const mpCallback = async (req, res, next) => {
   try {
     const { organizationId } = tenantStore.getStore();
     const { code, state } = req.body;
-
-    const stateContext = await consumeOAuthState({
-      state,
-      organizationId,
-      userId: req.user?.id,
-      sessionId: req.user?.sid,
-    });
-    if (!stateContext) {
-      throw new AppError('La autorización de Mercado Pago no es válida o expiró.', 400, 'MP_OAUTH_STATE_INVALID');
-    }
-
     if (!code) {
       throw new AppError('Código de autorización es requerido', 400);
     }
@@ -104,6 +96,35 @@ const mpCallback = async (req, res, next) => {
         503,
         'MERCADOPAGO_OAUTH_NOT_CONFIGURED'
       );
+    }
+
+    const sessionFamilyId = getOAuthSessionFamilyId(req.user);
+    const stateClaim = await claimOAuthState({
+      state,
+      organizationId,
+      userId: req.user?.id,
+      sessionFamilyId,
+      code,
+    });
+    if (stateClaim.status === 'invalid') {
+      throw new AppError('La autorización de Mercado Pago no es válida o expiró. Iniciá la conexión nuevamente.', 400, 'MP_OAUTH_STATE_INVALID');
+    }
+    if (stateClaim.status === 'processing') {
+      return res.status(202).json({ success: true, data: { status: 'processing' } });
+    }
+    if (stateClaim.status === 'completed') {
+      const existing = await db.query(
+        `SELECT 1 FROM billing_details WHERE organization_id = $1
+         AND NULLIF(BTRIM(mp_access_token), '') IS NOT NULL`,
+        [organizationId],
+      );
+      if (existing.rowCount) {
+        return res.json({ success: true, message: 'Mercado Pago ya estaba conectado', data: { status: 'connected', alreadyProcessed: true } });
+      }
+      throw new AppError('Esta autorización ya fue procesada. Iniciá una conexión nueva para continuar.', 409, 'MP_OAUTH_ALREADY_PROCESSED');
+    }
+    if (stateClaim.status !== 'claimed') {
+      throw new AppError('No pudimos validar la autorización de Mercado Pago.', 400, 'MP_OAUTH_STATE_INVALID');
     }
 
     let tokenData;
@@ -152,29 +173,46 @@ const mpCallback = async (req, res, next) => {
       throw new AppError('Mercado Pago no devolvió las credenciales necesarias para completar la conexión.', 502, 'MP_OAUTH_RESPONSE_INVALID');
     }
 
-    // Save tokens in billing_details
+    // Create the organization billing row on first connection and scope the
+    // credential write to the organization bound to this OAuth state.
     const expiresAt = new Date();
     expiresAt.setSeconds(expiresAt.getSeconds() + (tokenData.expires_in || 15552000));
 
-    await db.query(`
-      UPDATE billing_details 
-      SET mp_access_token = $1,
-          mp_refresh_token = $2,
-          mp_public_key = $3,
-          mp_user_id = $4,
-          mp_expires_at = $5,
-          updated_at = NOW()
-      WHERE organization_id = $6
+    const savedCredentials = await db.query(`
+      INSERT INTO billing_details (
+        organization_id, mp_access_token, mp_refresh_token, mp_public_key, mp_user_id, mp_expires_at
+      ) VALUES ($6, $1, $2, $3, $4, $5)
+      ON CONFLICT (organization_id) DO UPDATE SET
+        mp_access_token = EXCLUDED.mp_access_token,
+        mp_refresh_token = EXCLUDED.mp_refresh_token,
+        mp_public_key = EXCLUDED.mp_public_key,
+        mp_user_id = EXCLUDED.mp_user_id,
+        mp_expires_at = EXCLUDED.mp_expires_at,
+        updated_at = NOW()
+      RETURNING organization_id
     `, [
       encrypt(tokenData.access_token),
       encrypt(tokenData.refresh_token),
-      tokenData.public_key,
+      tokenData.public_key || null,
       String(tokenData.user_id),
       expiresAt,
       organizationId
     ]);
 
-    res.json({ success: true, message: 'Mercado Pago conectado exitosamente' });
+    if (savedCredentials.rowCount !== 1 || String(savedCredentials.rows[0]?.organization_id) !== String(organizationId)) {
+      throw new AppError('Mercado Pago autorizó la cuenta, pero no pudimos guardar la conexión para esta organización.', 500, 'MP_OAUTH_CREDENTIAL_SAVE_FAILED');
+    }
+
+    // Persisted credentials are authoritative. Redis can fail after the SQL
+    // commit; in that case report the successful connection without logging
+    // the authorization code, state, or any token-bearing values.
+    try {
+      await completeOAuthState({ state, organizationId, userId: req.user?.id, sessionFamilyId, code });
+    } catch {
+      // The still-processing state expires naturally and cannot be exchanged twice.
+    }
+
+    res.json({ success: true, message: 'Mercado Pago conectado exitosamente', data: { status: 'connected' } });
   } catch (err) {
     next(err);
   }
@@ -283,6 +321,7 @@ const getMpStatus = async (req, res, next) => {
 };
 
 module.exports = {
+  getOAuthSessionFamilyId,
   getMpAuthUrl,
   mpCallback,
   disconnectMp,

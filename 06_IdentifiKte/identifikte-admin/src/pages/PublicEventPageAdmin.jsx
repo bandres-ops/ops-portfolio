@@ -44,6 +44,9 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const requestedTab = searchParams.get('tab');
+  const availableTabs = canManageInformation ? ['information', 'registration', 'preview'] : ['registration', 'preview'];
+  const activeTab = availableTabs.includes(requestedTab) ? requestedTab : canManageInformation ? 'information' : 'registration';
 
   const load = useCallback(async () => {
     if (!canManageInformation) {
@@ -103,9 +106,6 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
     return [location.name, location.address, location.city, location.state, location.country].filter(Boolean).join(', ');
   };
   const previewFields = (registrationPreviewSchema?.sections || []).flatMap((section) => section.fields || []);
-  const requestedTab = searchParams.get('tab');
-  const availableTabs = canManageInformation ? ['information', 'registration', 'preview'] : ['registration', 'preview'];
-  const activeTab = availableTabs.includes(requestedTab) ? requestedTab : canManageInformation ? 'information' : 'registration';
   const registrationMode = eventInfo?.registrationMode || eventInfo?.registration_mode || 'basic';
   const selectTab = (tab) => setSearchParams((current) => {
     const next = new URLSearchParams(current);

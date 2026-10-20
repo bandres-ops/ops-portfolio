@@ -5,6 +5,7 @@ import {
   getLocationStatus,
   getLatestLocationTimestamp,
   getStaffInsideCheckpoint,
+  buildCheckpointPopupHtml,
 } from '../mapUtils';
 
 describe('mapUtils operational projections', () => {
@@ -50,6 +51,14 @@ describe('mapUtils operational projections', () => {
     const outside = { staff_id: 'outside', latitude: -34.6049, longitude: -58.3816 };
 
     expect(getStaffInsideCheckpoint([inside, outside], checkpoint).map(({ staff_id }) => staff_id)).toEqual(['inside']);
+  });
+
+  it('shows attendance progress in the geographic checkpoint popup when a roster is linked', () => {
+    const popup = buildCheckpointPopupHtml({
+      name: 'Acceso general', radius: 40,
+      attendanceSummary: { expected: 200, present: 199, pending: 1 },
+    });
+    expect(popup).toContain('Asistencia: 199/200 · 1 pendientes');
   });
 
   it('formats reverse geocoding as a readable address without coordinates', () => {

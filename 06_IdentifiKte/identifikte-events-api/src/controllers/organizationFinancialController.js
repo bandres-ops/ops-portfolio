@@ -3,6 +3,7 @@ const crypto = require('node:crypto');
 const { AppError } = require('../middleware/errorHandler');
 const mercadoPagoService = require('../services/mercadoPagoService');
 const { decryptIfEncrypted } = require('../services/cryptoService');
+const { buildOrganizationOnlinePaymentScope } = require('./organizationOnlinePaymentScope');
 
 const CATEGORIES = new Set(['payment_missing', 'ticket_missing', 'funds_unavailable', 'amount_mismatch', 'refund', 'duplicate_charge', 'other']);
 const STATUSES = new Set(['open', 'in_review', 'waiting_reply', 'referred_provider', 'resolved', 'closed']);
@@ -30,38 +31,51 @@ const notifyCaseAudience = async (client, { organizationId, eventId, caseId, mes
 const getOrganizationFinancialSummary = async (req, res, next) => {
   try {
     const organizationId = organizationIdFor(req);
+    const { values, conditions } = buildOrganizationOnlinePaymentScope(organizationId, req.query);
     const result = await db.query(
       `SELECT currency,
-        COUNT(*) FILTER (WHERE payment_status = 'paid')::int AS approved_count,
-        COALESCE(SUM(buyer_total) FILTER (WHERE payment_status = 'paid'), 0) AS gross_confirmed,
-        COALESCE(SUM(identifikte_fee_amount) FILTER (WHERE payment_status = 'paid'), 0) AS platform_fee_confirmed,
-        COALESCE(SUM(processor_fee) FILTER (WHERE payment_status = 'paid'), 0) AS processor_fee_confirmed,
-        COALESCE(SUM(buyer_total) FILTER (WHERE payment_status = 'pending'), 0) AS pending_verification,
-        COALESCE(SUM(buyer_total) FILTER (WHERE payment_status = 'refunded'), 0) AS refunded,
-        COUNT(*) FILTER (WHERE payment_status IN ('charged_back','chargeback'))::int AS disputes,
-        COUNT(*) FILTER (WHERE payment_status = 'paid' AND money_release_date IS NULL)::int AS availability_unknown_count,
-        COUNT(*) FILTER (WHERE payment_status = 'paid' AND money_release_date IS NOT NULL)::int AS release_date_reported_count,
-        COALESCE(SUM(snap.net_received_amount) FILTER (WHERE payment_status='paid' AND snap.provider_status='approved' AND snap.discrepancies='[]'::jsonb),0) AS net_received_confirmed,
-        COUNT(*) FILTER (WHERE payment_status='paid' AND snap.provider_status='approved' AND snap.net_received_amount IS NOT NULL AND snap.discrepancies='[]'::jsonb)::int AS net_received_confirmed_count
+        COUNT(*) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved'))::int AS approved_count,
+        COALESCE(SUM(COALESCE(r.buyer_total,r.ticket_price)) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved')), 0) AS gross_confirmed,
+        COALESCE(SUM(r.identifikte_fee_amount) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved')), 0) AS platform_fee_confirmed,
+        COUNT(*) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved') AND r.identifikte_fee_amount IS NULL)::int AS platform_fee_unknown_count,
+        COALESCE(SUM(COALESCE(snap.processor_fee,r.processor_fee)) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved')), 0) AS processor_fee_confirmed,
+        COUNT(*) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved') AND COALESCE(snap.processor_fee,r.processor_fee) IS NULL)::int AS processor_fee_unknown_count,
+        COUNT(*) FILTER (WHERE LOWER(r.payment_status) = 'pending')::int AS pending_count,
+        COUNT(*) FILTER (WHERE LOWER(r.payment_status) IN ('rejected','failed'))::int AS rejected_count,
+        COUNT(*) FILTER (WHERE LOWER(r.payment_status) IN ('refunded','charged_back','chargeback'))::int AS refunded_or_disputed_count,
+        COALESCE(SUM(COALESCE(r.buyer_total,r.ticket_price)) FILTER (WHERE LOWER(r.payment_status) = 'refunded'), 0) AS refunded,
+        COUNT(*) FILTER (WHERE LOWER(r.payment_status) IN ('charged_back','chargeback'))::int AS disputes,
+        COUNT(*) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved') AND r.money_release_date IS NULL)::int AS availability_unknown_count,
+        COUNT(*) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved') AND r.money_release_date IS NOT NULL)::int AS release_date_reported_count,
+        COALESCE(SUM(snap.net_received_amount) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved') AND snap.provider_status='approved' AND snap.discrepancies='[]'::jsonb),0) AS net_received_confirmed,
+        COUNT(*) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved') AND snap.provider_status='approved' AND snap.net_received_amount IS NOT NULL AND snap.discrepancies='[]'::jsonb)::int AS net_received_confirmed_count
        FROM registrations_base r
-       LEFT JOIN LATERAL (SELECT net_received_amount,provider_status,discrepancies FROM payment_provider_snapshots s
+       INNER JOIN events e ON e.id=r.event_id
+       LEFT JOIN LATERAL (SELECT net_received_amount,provider_status,processor_fee,discrepancies FROM payment_provider_snapshots s
          WHERE s.registration_id=r.id AND s.organization_id=r.organization_id ORDER BY checked_at DESC LIMIT 1) snap ON TRUE
-       WHERE r.organization_id = $1 AND r.deleted_at IS NULL
-       GROUP BY currency`, [organizationId]
+       WHERE ${conditions.join(' AND ')}
+       GROUP BY r.currency`, values
     );
     const currencies = result.rows.map((row) => ({
-      currency: row.currency || 'ARS', approvedCount: row.approved_count,
-      grossConfirmed: Number(row.gross_confirmed), platformFeeConfirmed: Number(row.platform_fee_confirmed),
-      processorFeeConfirmed: Number(row.processor_fee_confirmed),
+      currency: row.currency || 'ARS', approvedCount: Number(row.approved_count || 0),
+      pendingCount: Number(row.pending_count || 0), rejectedCount: Number(row.rejected_count || 0),
+      refundedOrDisputedCount: Number(row.refunded_or_disputed_count || 0),
+      grossConfirmed: Number(row.gross_confirmed || 0),
+      platformFeeConfirmed: Number(row.platform_fee_unknown_count || 0) === 0 && Number(row.approved_count || 0) > 0 ? Number(row.platform_fee_confirmed || 0) : null,
+      processorFeeConfirmed: Number(row.processor_fee_unknown_count || 0) === 0 && Number(row.approved_count || 0) > 0 ? Number(row.processor_fee_confirmed || 0) : null,
       netReceivedConfirmed: Number(row.net_received_confirmed_count) ? Number(row.net_received_confirmed) : null,
-      netReceivedConfirmedCount: Number(row.net_received_confirmed_count),
-      netReceivedConfirmedComplete: Number(row.net_received_confirmed_count) === Number(row.approved_count),
-      estimatedOrganizationNet: Number(row.gross_confirmed) - Number(row.platform_fee_confirmed) - Number(row.processor_fee_confirmed),
-      pendingVerification: Number(row.pending_verification), refunded: Number(row.refunded), disputes: row.disputes,
+      netReceivedConfirmedCount: Number(row.net_received_confirmed_count || 0),
+      netReceivedConfirmedComplete: Number(row.net_received_confirmed_count || 0) === Number(row.approved_count || 0),
+      estimatedOrganizationNet: Number(row.approved_count || 0) > 0
+        && Number(row.platform_fee_unknown_count || 0) === 0
+        && Number(row.processor_fee_unknown_count || 0) === 0
+        ? Number(row.gross_confirmed || 0) - Number(row.platform_fee_confirmed || 0) - Number(row.processor_fee_confirmed || 0)
+        : null,
+      refunded: Number(row.refunded || 0), disputes: Number(row.disputes || 0),
       fundsAvailable: null,
       availability: { reportedReleaseDateCount: row.release_date_reported_count, unknownCount: row.availability_unknown_count },
     }));
-    res.json({ success: true, data: { currencies, notes: { grossConfirmed: 'Pagos aprobados registrados localmente.', processorFeeConfirmed: 'Suma de cargos informados por el procesador; puede estar incompleta.', estimatedOrganizationNet: 'Estimación interna: bruto menos cargos conocidos. No es saldo de Mercado Pago.', fundsAvailable: 'Mercado Pago no ofrece aquí un saldo verificable; no se muestra como cifra confirmada.' } } });
+    res.json({ success: true, data: { currencies, notes: { grossConfirmed: 'Pagos online aprobados registrados localmente.', processorFeeConfirmed: 'Importe confirmado por Mercado Pago cuando está informado; si falta en alguna venta se muestra como no informado.', estimatedOrganizationNet: 'Neto calculado solo cuando los cargos de todas las ventas están registrados. No es saldo de Mercado Pago.', fundsAvailable: 'Mercado Pago no ofrece aquí un saldo verificable; no se muestra como cifra confirmada.' } } });
   } catch (error) { next(error); }
 };
 

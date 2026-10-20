@@ -127,10 +127,12 @@ export const buildPopupHtml = (location) => {
 };
 
 export const buildCheckpointPopupHtml = (checkpoint) => {
+  const attendance = checkpoint.attendanceSummary;
   return `
     <div style="min-width: 150px; text-align: center;">
       <div style="font-weight: 700; color: #b45309; margin-bottom: 4px;">${escapeHtml(checkpoint.name)}</div>
       <div style="font-size: 12px; color: #475569;">Radio: ${checkpoint.radius}m</div>
+      ${attendance ? `<div style="font-size: 12px; color: #0f766e; margin-top: 5px;">Asistencia: ${attendance.present}/${attendance.expected} · ${attendance.pending} pendientes</div>` : '<div style="font-size: 12px; color: #64748b; margin-top: 5px;">Sin control de asistencia</div>'}
     </div>
   `;
 };

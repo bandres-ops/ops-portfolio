@@ -261,8 +261,6 @@ export default function LiveOperationsPage() {
   const [alertRefreshKey, setAlertRefreshKey] = useState(0);
   const [routes, setRoutes] = useState([]);
   const [routeCheckpoints, setRouteCheckpoints] = useState([]);
-  const [checkpointSummaryLoading, setCheckpointSummaryLoading] = useState(false);
-  const [checkpointSummaryError, setCheckpointSummaryError] = useState('');
   const [routeCreatorOpen, setRouteCreatorOpen] = useState(false);
   const [routeEditor, setRouteEditor] = useState(null);
   const [routeError, setRouteError] = useState('');
@@ -299,18 +297,6 @@ export default function LiveOperationsPage() {
 
   useEffect(() => { void loadOverview(); }, [loadOverview]);
   useEffect(() => { if (needsIncidents) void loadIncidents(); }, [loadIncidents, needsIncidents]);
-  const loadOverviewCheckpoints = useCallback(async () => {
-    setCheckpointSummaryLoading(true);
-    setCheckpointSummaryError('');
-    try {
-      const response = await api.get(`/api/events/${eventId}/settings/checkpoints`);
-      setRouteCheckpoints(response.data.data?.checkpoints || []);
-    } catch (requestError) {
-      setRouteCheckpoints([]);
-      setCheckpointSummaryError(requestError.response?.data?.error?.message || 'No pudimos cargar los checkpoints.');
-    } finally { setCheckpointSummaryLoading(false); }
-  }, [eventId]);
-  useEffect(() => { if (activeView === 'overview') void loadOverviewCheckpoints(); }, [activeView, loadOverviewCheckpoints]);
   const loadRoutes = useCallback(async () => {
     const [routesResult, checkpointsResult] = await Promise.allSettled([
       api.get(`/api/events/${eventId}/operations/routes`),
@@ -484,7 +470,6 @@ export default function LiveOperationsPage() {
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle px-5 py-4"><div><h2 className="flex items-center gap-2 text-lg font-bold text-text-primary"><Activity size={19} className="text-brand-primary" />Actividad reciente</h2><p className="mt-0.5 text-sm text-text-secondary">Eventos en tiempo real del operativo.</p></div><div className="flex rounded-lg border border-border-subtle bg-background p-1">{[['all', 'Todo'], ['operation', 'Operación'], ['checkpoint', 'Checkpoints']].map(([id, label]) => <button key={id} type="button" onClick={() => setActivityFilter(id)} className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${activityFilter === id ? 'bg-brand-primary/15 text-brand-primary' : 'text-text-secondary hover:bg-surface-hover'}`}>{label}</button>)}</div></div>
             <div className="p-4">{activity.length ? <div className="relative space-y-1 before:absolute before:bottom-7 before:left-7 before:top-7 before:w-px before:bg-brand-primary/40">{activity.filter((item) => activityFilter === 'all' || (activityFilter === 'checkpoint' ? item.category === 'CHECKPOINTS' : item.category !== 'CHECKPOINTS')).slice(0, 3).map((item, index) => { const checkpoint = item.category === 'CHECKPOINTS'; const Icon = checkpoint ? CheckCircle2 : item.category === 'INCIDENTS' ? AlertTriangle : String(item.type).includes('ROUTE') ? RouteIcon : Activity; const timestamp = item.occurredAt || item.occurred_at; return <div key={item.id || `${item.type}-${index}`} className="relative grid grid-cols-[24px_48px_minmax(0,1fr)_auto] items-start gap-3 py-3"><span className={`relative z-10 mt-3 h-3 w-3 rounded-full border-2 ${checkpoint ? 'border-brand-primary bg-brand-primary' : 'border-brand-primary bg-surface'}`} /><span className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-primary/10 text-brand-primary"><Icon size={19} /></span><div className="min-w-0"><p className="text-sm font-bold text-text-primary">{item.title || 'Actividad operativa'}</p>{item.message && <p className="mt-1 text-sm text-text-secondary">{item.message}</p>}</div><div className="flex flex-col items-end gap-2"><span className="text-xs text-text-muted">{timestamp ? new Date(timestamp).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : '—'}</span><span className={`rounded-full px-2 py-1 text-[11px] font-semibold ${checkpoint ? 'bg-blue-500/15 text-blue-300' : 'bg-brand-primary/10 text-brand-primary'}`}>{checkpoint ? 'Checkpoints' : item.category === 'INCIDENTS' ? 'Incidentes' : item.category === 'ALERTS' ? 'Alertas' : 'Operación'}</span></div></div>; })}</div> : <EmptyState icon={Activity} title="Sin actividad todavía" message="Los hechos operativos aparecerán aquí." compact />}</div>
           </section>
-          <section className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm"><div className="flex items-center justify-between gap-3 border-b border-border-subtle px-5 py-4"><div><h2 className="flex items-center gap-2 text-lg font-bold text-text-primary"><CheckCircle2 size={19} className="text-brand-primary" />Checkpoints configurados</h2><p className="mt-0.5 text-sm text-text-secondary">Puntos de control disponibles para este evento.</p></div><Link to={`${basePath}/map?panel=checkpoints`} className="text-sm font-semibold text-brand-primary hover:underline">Ver mapa</Link></div><div className="p-3">{checkpointSummaryLoading ? <p className="px-3 py-5 text-center text-sm text-text-muted">Cargando checkpoints…</p> : checkpointSummaryError ? <p className="px-3 py-5 text-center text-sm text-text-secondary">{checkpointSummaryError}</p> : routeCheckpoints.length ? routeCheckpoints.slice(0, 3).map((checkpoint, index) => <div key={checkpoint.id} className="grid grid-cols-[72px_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border-subtle px-3 py-3"><p className="text-sm font-bold text-text-primary">CP {index + 1}</p><div className="min-w-0"><p className="truncate text-sm font-semibold text-text-primary">{checkpoint.name}</p><p className="mt-0.5 truncate text-xs text-text-secondary">Radio {checkpoint.radius} m</p></div><Link to={`${basePath}/map?panel=checkpoints&checkpoint=${checkpoint.id}`} className="inline-flex items-center gap-1 text-xs font-semibold text-brand-primary hover:underline"><MapPin size={14} /> <span className="hidden sm:inline">Ver en mapa</span></Link></div>) : <p className="px-3 py-5 text-center text-sm text-text-muted">No hay checkpoints configurados.</p>}</div></section>
         </div>
         <div className="space-y-5"><AttentionRequiredPanel incidents={incidentSummary.recent || []} alerts={alerts.recent || []} count={(incidentSummary.open || 0) + (incidentSummary.in_progress || 0) + (alerts.open || 0)} onOpenIncident={(incidentId) => navigate(`${basePath}/incidents?incidentId=${encodeURIComponent(incidentId)}`)} onOpenAlerts={() => navigate(`${basePath}/alerts`)} /><TeamStatusPanel eventId={eventId} refreshKey={staffRefreshKey} onViewAll={() => navigate(`${basePath}/staff`)} onViewMap={(staffId) => navigate(`${basePath}/map?staff=${staffId}`)} /></div>
       </div>

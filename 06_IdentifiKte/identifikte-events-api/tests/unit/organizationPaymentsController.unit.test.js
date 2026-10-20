@@ -15,7 +15,7 @@ describe('organization payments center', () => {
   });
 
   it('limits payment rows to the authenticated organization and marks unknown availability as unknown', async () => {
-    query.mockResolvedValue({ rows: [{ registration_id: 'reg-1', event_name: 'Event', payment_status: 'paid', money_release_date: null, processor_fee: null, total_count: 1 }] });
+    query.mockResolvedValue({ rows: [{ registration_id: 'reg-1', event_name: 'Event', payment_status: 'paid', payment_provider: 'mercadopago', provider_payment_id: 'mp-1', buyer_total: 10, money_release_date: null, processor_fee: null, total_count: 1 }] });
     const res = response();
     const next = vi.fn();
     await listOrganizationPayments({ user: { organizationId: 'org-A' }, query: {} }, res, next);
@@ -24,6 +24,49 @@ describe('organization payments center', () => {
     expect(query.mock.calls[0][1][0]).toBe('org-A');
     expect(res.json.mock.calls[0][0].data.payments[0].availabilityStatus).toBe('unknown');
     expect(res.json.mock.calls[0][0].data.payments[0].confirmedProcessorFee).toBeNull();
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('includes only configured online providers with a provider reference and a paid amount', async () => {
+    query.mockResolvedValue({ rows: [] });
+    const res = response();
+    const next = vi.fn();
+
+    await listOrganizationPayments({ user: { organizationId: 'org-A' }, query: {} }, res, next);
+
+    const [sql, values] = query.mock.calls[0];
+    expect(sql).toContain("LOWER(COALESCE(r.payment_provider, '')) = ANY($2::text[])");
+    expect(sql).toContain('r.provider_payment_id');
+    expect(sql).toContain('r.provider_preference_id');
+    expect(sql).toContain("= 'provider'");
+    expect(sql).toContain('transferencia');
+    expect(sql).toContain('COALESCE(r.buyer_total, r.ticket_price, 0) > 0');
+    expect(values.slice(0, 2)).toEqual(['org-A', ['mercadopago']]);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('applies the same search and status filters to paginated provider results', async () => {
+    query.mockResolvedValue({ rows: [] });
+    const res = response();
+    const next = vi.fn();
+
+    await listOrganizationPayments({ user: { organizationId: 'org-A' }, query: { event: 'Concierto', ticketType: 'VIP', status: 'pending' } }, res, next);
+
+    const [sql, values] = query.mock.calls[0];
+    expect(sql).toContain('LOWER(e.name) LIKE $3');
+    expect(sql).toContain('LOWER(r.payment_status) = ANY($4::text[])');
+    expect(values).toEqual(['org-A', ['mercadopago'], '%concierto%', ['pending'], '%vip%', 25, 0]);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('includes approved provider payments in the paid filter', async () => {
+    query.mockResolvedValue({ rows: [] });
+    const res = response();
+    const next = vi.fn();
+
+    await listOrganizationPayments({ user: { organizationId: 'org-A' }, query: { status: 'paid' } }, res, next);
+
+    expect(query.mock.calls[0][1]).toEqual(['org-A', ['mercadopago'], ['paid', 'approved'], 25, 0]);
     expect(next).not.toHaveBeenCalled();
   });
 

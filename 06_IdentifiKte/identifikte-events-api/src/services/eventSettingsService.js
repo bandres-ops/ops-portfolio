@@ -61,14 +61,24 @@ const normalizeCheckpoints = (checkpoints) => {
     throw new AppError('Checkpoints debe ser un array', 400, 'VALIDATION_ERROR');
   }
 
-  return checkpoints.map((checkpoint) => ({
+  const normalized = checkpoints.map((checkpoint) => ({
     id: checkpoint.id,
     name: checkpoint.name || 'Sin nombre',
     description: checkpoint.description || '',
     lat: Number(checkpoint.lat) || 0,
     lng: Number(checkpoint.lng) || 0,
     radius: Number(checkpoint.radius) || 50,
+    // Explicit, optional link to the attendance roster. Never infer this from
+    // names: legacy geographic and attendance points may be unrelated.
+    ...(typeof checkpoint.attendanceControlId === 'string' && checkpoint.attendanceControlId.trim()
+      ? { attendanceControlId: checkpoint.attendanceControlId.trim() }
+      : {}),
   }));
+  const linkedControlIds = normalized.map((checkpoint) => checkpoint.attendanceControlId).filter(Boolean);
+  if (new Set(linkedControlIds).size !== linkedControlIds.length) {
+    throw new AppError('Cada padrón de asistencia puede vincularse a un solo punto geográfico.', 400, 'DUPLICATE_ATTENDANCE_LINK');
+  }
+  return normalized;
 };
 
 const sanitizePaymentMethods = (incoming = {}, existing = {}) => {
@@ -183,10 +193,27 @@ const getCheckpoints = (db, eventId) =>
   eventSettingsRepository.getCheckpoints(db, eventId).then(requireEvent);
 
 const updateCheckpoints = async (db, eventId, checkpoints) => {
+  const normalized = normalizeCheckpoints(checkpoints);
+  const controlIds = normalized.map((checkpoint) => checkpoint.attendanceControlId).filter(Boolean);
+  if (controlIds.length) {
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (controlIds.some((id) => !uuidPattern.test(id))) {
+      throw new AppError('El padrón asociado no es válido.', 400, 'INVALID_ATTENDANCE_LINK');
+    }
+    const linked = await db.query(
+      `SELECT id FROM attendance_controls
+       WHERE event_id=$1 AND organization_id=(SELECT organization_id FROM events_base WHERE id=$1)
+         AND id=ANY($2::uuid[]) AND archived_at IS NULL`,
+      [eventId, controlIds],
+    );
+    if (linked.rows.length !== controlIds.length) {
+      throw new AppError('El padrón seleccionado no pertenece a este evento o ya no está disponible.', 400, 'INVALID_ATTENDANCE_LINK');
+    }
+  }
   const updated = await eventSettingsRepository.updateCheckpoints(
     db,
     eventId,
-    normalizeCheckpoints(checkpoints)
+    normalized
   );
   return requireEvent(updated);
 };

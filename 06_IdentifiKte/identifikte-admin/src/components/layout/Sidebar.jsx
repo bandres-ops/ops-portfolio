@@ -27,7 +27,6 @@ import {
   Workflow,
   RadioTower,
   Bell,
-  ClipboardCheck,
   Globe2,
 } from 'lucide-react';
 import {
@@ -69,12 +68,6 @@ const eventNavTemplate = [
     to: (eventId) => `/event/${eventId}`,
     label: 'Inscripciones',
     icon: Users,
-    show: (user) => canUseEventSection(user, 'registrations.read'),
-  },
-  {
-    to: (eventId) => `/event/${eventId}/attendance-controls`,
-    label: 'Controles de asistencia',
-    icon: ClipboardCheck,
     show: (user) => canUseEventSection(user, 'registrations.read'),
   },
   {
@@ -211,7 +204,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
         { to: '/participants', label: 'Participantes', icon: Users },
         { to: '/card-templates', label: 'Diseño de carnets', icon: CreditCard },
         { to: '/reports', label: 'Reportes', icon: BarChart3 },
-        { to: '/finance/payments', label: 'Cobros y liquidaciones', icon: CreditCard },
+        { to: '/finance/payments', label: 'Pagos online', icon: CreditCard },
         { to: '/settings/billing', label: 'Workspace', icon: Settings }
       ];
     }

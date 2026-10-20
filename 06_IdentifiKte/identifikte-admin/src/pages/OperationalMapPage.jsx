@@ -50,6 +50,19 @@ import {
 
 const reverseGeocodeCache = new Map();
 
+const addAttendanceSummary = (checkpointList, controls) => checkpointList.map((checkpoint) => {
+  const control = controls.find((item) => String(item.id) === String(checkpoint.attendanceControlId));
+  return {
+    ...checkpoint,
+    attendanceSummary: control ? {
+      expected: Number(control.expected || 0),
+      present: Number(control.present || 0),
+      pending: Number(control.pending || 0),
+      status: control.status,
+    } : null,
+  };
+});
+
 export default function OperationalMapPage({ embedded = false, incidents = [], routes = [], selectedRouteId = null, onIncidentSelect, onRouteSelect, onCreateRoute, onAlertStaff, onSnapshotChange, staffCommand, navigatorMode }) {
   const { eventId } = useParams();
   const navigate = useNavigate();
@@ -84,6 +97,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   const [vehicleTrail, setVehicleTrail] = useState([]);
   const [routePoints, setRoutePoints] = useState([]);
   const [checkpoints, setCheckpoints] = useState([]);
+  const [attendanceControls, setAttendanceControls] = useState([]);
   const [selectedStaffId, setSelectedStaffId] = useState(null);
   const [selectedCheckpointId, setSelectedCheckpointId] = useState(null);
   const [expandedCheckpointHistoryId, setExpandedCheckpointHistoryId] = useState(null);
@@ -212,6 +226,9 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       const checkpointsIndex = checkpointsStatus === 'ready' && checkpointsAllowed
         ? requests.push(api.get(`/api/events/${eventId}/settings/checkpoints`)) - 1
         : -1;
+      const attendanceIndex = canManageRoutes
+        ? requests.push(api.get(`/api/events/${eventId}/attendance-controls`)) - 1
+        : -1;
       const historyIndex = includeHistory ? requests.length : -1;
       if (includeHistory) {
         requests.push(api.get(`/api/events/${eventId}/locations`, { params: { history: 'true', hours: HISTORY_WINDOW_HOURS } }));
@@ -224,6 +241,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       if (latestResult.status === 'rejected') throw latestResult.reason;
       const latestRes = latestResult.value;
       const checkpointsResult = checkpointsIndex === -1 ? null : results[checkpointsIndex];
+      const attendanceResult = attendanceIndex === -1 ? null : results[attendanceIndex];
       const historyResult = includeHistory ? results[historyIndex] : null;
       const vehiclesResult = vehiclesIndex === -1 ? null : results[vehiclesIndex];
       
@@ -231,11 +249,17 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       setLocations(nextLocations);
       if (vehiclesResult?.status === 'fulfilled') setVehiclePositions(vehiclesResult.value.data?.data?.items || []);
       
+      const attendanceRows = attendanceResult?.status === 'fulfilled' ? attendanceResult.value.data?.data?.items || [] : [];
       if (checkpointsResult?.status === 'fulfilled') {
-        setCheckpoints(checkpointsResult.value.data?.data?.checkpoints || []);
+        setCheckpoints(addAttendanceSummary(checkpointsResult.value.data?.data?.checkpoints || [], attendanceRows));
       } else if (checkpointsResult?.status === 'rejected') {
         setCheckpoints([]);
         setCheckpointError(checkpointsResult.reason?.response?.data?.error?.message || 'No pudimos cargar los checkpoints.');
+      }
+      if (attendanceResult?.status === 'fulfilled') {
+        setAttendanceControls(attendanceRows);
+      } else if (attendanceResult?.status === 'rejected') {
+        setAttendanceControls([]);
       }
 
       if (includeHistory && historyResult?.status === 'fulfilled') {
@@ -262,7 +286,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   useEffect(() => {
     fetchLocations(true, historyEnabled);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eventId, historyEnabled, toast, checkpointsStatus, checkpointsAllowed, vehiclesAllowed, canReadLocations]);
+  }, [eventId, historyEnabled, toast, checkpointsStatus, checkpointsAllowed, vehiclesAllowed, canReadLocations, canManageRoutes]);
 
   useEffect(() => {
     if (!embedded) return undefined;
@@ -319,12 +343,17 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       if (payload?.eventId && payload.eventId !== eventId) return;
       fetchLocations(false, false);
     };
+    const onAttendanceUpdate = (payload) => {
+      if (payload?.eventId && payload.eventId !== eventId) return;
+      fetchLocations(false, false);
+    };
 
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('staff:locations-update', onStaffLocationUpdate);
     socket.on('vehicle.position.updated', onVehiclePositionUpdate);
     socket.on('vehicle.tracking.updated', onVehicleTrackingUpdate);
+    socket.on('attendance.updated', onAttendanceUpdate);
     const unsubscribeCheckpointAlerts = subscribeToCheckpointAlerts(socket, {
       eventId,
       onAlert: (alert) => handleCheckpointEntry(alert, {
@@ -340,6 +369,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       socket.off('staff:locations-update', onStaffLocationUpdate);
       socket.off('vehicle.position.updated', onVehiclePositionUpdate);
       socket.off('vehicle.tracking.updated', onVehicleTrackingUpdate);
+      socket.off('attendance.updated', onAttendanceUpdate);
       unsubscribeCheckpointAlerts();
       socket.disconnect();
     };
@@ -354,7 +384,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
     setSavingCheckpoints(true);
     try {
       await api.patch(`/api/events/${eventId}/settings/checkpoints`, { checkpoints: newCheckpoints });
-      setCheckpoints(newCheckpoints);
+      setCheckpoints(addAttendanceSummary(newCheckpoints, attendanceControls));
       toast.success('Checkpoints guardados exitosamente');
       return true;
     } catch (err) {
@@ -409,11 +439,42 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
       return;
     }
 
-    const normalized = { ...editor, name: editor.name.trim(), description: editor.description?.trim() || '', lat, lng, radius };
+    const checkpointId = editor.id || crypto.randomUUID();
+    const normalized = {
+      id: checkpointId,
+      name: editor.name.trim(),
+      description: editor.description?.trim() || '',
+      lat,
+      lng,
+      radius,
+      ...(editor.attendanceControlId ? { attendanceControlId: editor.attendanceControlId } : {}),
+    };
+    const createAttendance = Boolean(editor.attendanceEnabled && !editor.attendanceControlId);
     const next = editor.id
       ? checkpoints.map((checkpoint) => checkpoint.id === editor.id ? normalized : checkpoint)
-      : [...checkpoints, { ...normalized, id: crypto.randomUUID() }];
+      : [...checkpoints, normalized];
     if (await saveCheckpoints(next)) {
+      if (createAttendance) {
+        try {
+          const nextPosition = Math.max(0, ...attendanceControls.map((control) => Number(control.position) || 0)) + 1;
+          const created = await api.post(`/api/events/${eventId}/attendance-controls`, { name: normalized.name, position: nextPosition });
+          const controlId = created.data?.data?.control?.id;
+          if (!controlId) throw new Error('No se recibió el identificador del padrón.');
+          setAttendanceControls((current) => [...current, created.data.data.control]);
+          const linked = next.map((checkpoint) => checkpoint.id === normalized.id ? { ...checkpoint, attendanceControlId: controlId } : checkpoint);
+          if (await saveCheckpoints(linked)) {
+            const { data } = await api.get(`/api/events/${eventId}/attendance-controls`);
+            const rows = data?.data?.items || [];
+            setAttendanceControls(rows);
+            setCheckpoints(addAttendanceSummary(linked, rows));
+            toast.success('Punto de control y asistencia configurados.');
+          } else {
+            toast.error('El punto se guardó, pero no se pudo asociar el padrón. Editalo para volver a vincularlo.');
+          }
+        } catch (requestError) {
+          toast.error(requestError.response?.data?.error?.message || 'El punto se guardó, pero no se pudo crear su padrón de asistencia. Podés editarlo e intentarlo de nuevo.');
+        }
+      }
       setEditor(null);
       setPendingLocation(null);
       clearSearchLocation();
@@ -1004,6 +1065,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
                           <div className="min-w-0">
                             <div className="font-bold text-text-primary truncate" title={c.name}>{c.name}</div>
                             <div className="text-xs text-text-secondary mt-0.5">Radio: <span className="font-semibold">{c.radius}m</span></div>
+                            {c.attendanceSummary && <div className="mt-1 text-[11px] font-semibold text-brand-primary">Asistencia {c.attendanceSummary.present}/{c.attendanceSummary.expected} · {c.attendanceSummary.pending} pendientes</div>}
                             <div className={`mt-1 text-[11px] font-semibold ${activityCount > 0 ? 'text-brand-primary' : 'text-text-muted'}`}>{activityCount > 0 ? `${activityCount} staff dentro` : 'Sin actividad actual'}</div>
                           </div>
                           {canUpdateCheckpoints && <div className="flex gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
@@ -1051,6 +1113,11 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
         </div>
         <CheckpointEditorDialog
           checkpoint={editor}
+          allowAttendance={canManageRoutes}
+          attendanceControls={attendanceControls.map((control) => ({
+            ...control,
+            checkpointId: checkpoints.find((checkpoint) => String(checkpoint.attendanceControlId) === String(control.id))?.id || null,
+          }))}
           locationLabel={!editor?.id ? selectedSearchLocation?.displayName : null}
           saving={savingCheckpoints}
           onClose={() => { setEditor(null); setPendingLocation(null); }}

@@ -10,14 +10,35 @@ const res = () => ({ json: vi.fn(), status: vi.fn(function status() { return thi
 describe('organization financial center and support cases', () => {
   beforeEach(() => { query.mockReset(); db.query = query; });
 
-  it('labels net as an estimate and available funds as unverifiable', async () => {
-    query.mockResolvedValue({ rows: [{ currency: 'ARS', approved_count: 2, gross_confirmed: '20000', platform_fee_confirmed: '1000', processor_fee_confirmed: '500', pending_verification: '0', refunded: '0', disputes: 0, availability_unknown_count: 2, release_date_reported_count: 0 }] });
+  it('summarizes only online payments and marks available funds as unverifiable', async () => {
+    query.mockResolvedValue({ rows: [{ currency: 'ARS', approved_count: 2, gross_confirmed: '20000', platform_fee_confirmed: '1000', platform_fee_unknown_count: 0, processor_fee_confirmed: '500', processor_fee_unknown_count: 0, pending_count: 1, refunded: '0', disputes: 0, availability_unknown_count: 2, release_date_reported_count: 0, net_received_confirmed_count: 0 }] });
     const response = res();
-    await controller.getOrganizationFinancialSummary({ user: { organizationId: 'org-1' } }, response, vi.fn());
+    await controller.getOrganizationFinancialSummary({ user: { organizationId: 'org-1' }, query: { event: 'Festival' } }, response, vi.fn());
+    const [sql, values] = query.mock.calls[0];
     const data = response.json.mock.calls[0][0].data;
+    expect(sql).toContain("LOWER(COALESCE(r.payment_provider, '')) = ANY($2::text[])");
+    expect(sql).toContain('r.provider_payment_id');
+    expect(sql).toContain('r.provider_preference_id');
+    expect(sql).toContain("= 'provider'");
+    expect(sql).toContain('transferencia');
+    expect(sql).toContain('COALESCE(r.buyer_total, r.ticket_price, 0) > 0');
+    expect(sql).toContain('LOWER(e.name) LIKE $3');
+    expect(values.slice(0, 3)).toEqual(['org-1', ['mercadopago'], '%festival%']);
     expect(data.currencies[0].estimatedOrganizationNet).toBe(18500);
     expect(data.currencies[0].fundsAvailable).toBeNull();
     expect(data.notes.estimatedOrganizationNet).toContain('No es saldo');
+  });
+
+  it('does not turn missing commissions into zero in online payment summaries', async () => {
+    query.mockResolvedValue({ rows: [{ currency: 'ARS', approved_count: 1, gross_confirmed: '10000', platform_fee_confirmed: '0', platform_fee_unknown_count: 1, processor_fee_confirmed: '0', processor_fee_unknown_count: 1, pending_count: 0, refunded: '0', disputes: 0, availability_unknown_count: 1, release_date_reported_count: 0, net_received_confirmed_count: 0 }] });
+    const response = res();
+
+    await controller.getOrganizationFinancialSummary({ user: { organizationId: 'org-1' }, query: {} }, response, vi.fn());
+
+    const item = response.json.mock.calls[0][0].data.currencies[0];
+    expect(item.platformFeeConfirmed).toBeNull();
+    expect(item.processorFeeConfirmed).toBeNull();
+    expect(item.estimatedOrganizationNet).toBeNull();
   });
 
   it('rejects a support case category before writing anything', async () => {

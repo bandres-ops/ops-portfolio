@@ -6,7 +6,19 @@ import { basicCardLayout, cardElementSchema, cardLayoutSchema, newElement } from
 import { useAuth } from '../context/AuthContext';
 import { Sidebar } from '../components/layout/Sidebar';
 
-const message = (error) => error?.response?.data?.message || 'No pudimos completar la acción.';
+const message = (error) => {
+  const apiError = error?.response?.data?.error;
+  if (apiError?.message && apiError.message !== 'Error interno del servidor') {
+    if (apiError.code === 'VALIDATION_ERROR' && Array.isArray(apiError.details) && apiError.details[0]?.message) {
+      return apiError.details[0].message;
+    }
+    return apiError.message;
+  }
+  if (apiError?.code === 'INTERNAL_ERROR') {
+    return 'No pudimos completar la acción. Volvé a intentarlo; si continúa, compartí el código INTERNAL_ERROR con soporte.';
+  }
+  return error?.response?.data?.message || error?.message || 'No pudimos completar la acción.';
+};
 const sampleData = { organization: { name: 'Organización de ejemplo', logo: null }, participant: { fullName: 'Nombre de participante' }, card: { cardNumber: '000123' }, credential: { qr: null } };
 const backgroundPresets = [
   { label: 'Nieve', color: '#ffffff' },

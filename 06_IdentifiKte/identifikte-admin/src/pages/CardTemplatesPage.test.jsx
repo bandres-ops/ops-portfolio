@@ -1,0 +1,54 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import CardTemplatesPage from './CardTemplatesPage';
+import api from '../services/api';
+
+vi.mock('../services/api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { organizationName: 'Organización de prueba' } }) }));
+vi.mock('../components/layout/Sidebar', () => ({ Sidebar: () => <nav aria-label="Navegación" /> }));
+vi.mock('../features/cards/CardLayoutRenderer', () => ({ default: () => <div /> }));
+
+describe('CardTemplatesPage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    api.get.mockImplementation(async (url) => url.endsWith('/branding')
+      ? { data: { data: { branding: null } } }
+      : { data: { data: { templates: [] } } });
+  });
+
+  it('shows the safe API error returned when creating a template', async () => {
+    api.post.mockRejectedValue({ response: { data: { success: false, error: { code: 'CARD_TEMPLATE_LIMIT', message: 'Tu plan alcanzó el límite de plantillas.' } } } });
+    render(<CardTemplatesPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Crear plantilla/ }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Tu plan alcanzó el límite de plantillas.');
+  });
+
+  it('creates a basic draft and opens its editor when the API succeeds', async () => {
+    const template = { id: 'template-1', name: 'Carnet 1', status: 'DRAFT', draft_layout: { width_mm: 85.6, height_mm: 53.98, orientation: 'LANDSCAPE', bleed_mm: 0, safe_margin_mm: 3, front: { background: { color: '#ffffff' }, elements: [] }, back: null }, versions: [] };
+    api.post.mockResolvedValue({ data: { data: { id: template.id } } });
+    api.get.mockImplementation(async (url) => {
+      if (url.endsWith('/branding')) return { data: { data: { branding: null } } };
+      if (url.endsWith('/card-templates/template-1')) return { data: { data: template } };
+      const listCalls = api.get.mock.calls.filter(([calledUrl]) => calledUrl === '/api/organization/card-templates').length;
+      return { data: { data: { templates: listCalls > 1 ? [template] : [] } } };
+    });
+    render(<CardTemplatesPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Crear plantilla/ }));
+
+    expect(await screen.findByText('Fondo del frente')).toBeTruthy();
+    expect(api.post).toHaveBeenCalledWith('/api/organization/card-templates', expect.objectContaining({ name: 'Carnet 1', layout: expect.objectContaining({ width_mm: 85.6 }) }));
+  });
+
+  it('shows a support code for an internal API error without exposing server details', async () => {
+    api.post.mockRejectedValue({ response: { data: { success: false, error: { code: 'INTERNAL_ERROR', message: 'Error interno del servidor', details: { rawError: 'private database detail' } } } } });
+    render(<CardTemplatesPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Crear plantilla/ }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('INTERNAL_ERROR');
+    expect(screen.queryByText(/private database detail/)).toBeNull();
+  });
+});

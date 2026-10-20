@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 const {
   normalizeCheckpoints,
   sanitizeSettings,
+  updateCheckpoints,
   getCheckpoints,
   getSettings,
   updateSettings,
@@ -24,6 +25,33 @@ describe('eventSettingsService', () => {
 
   it('rejects a non-array checkpoint payload with the existing contract', () => {
     expect(() => normalizeCheckpoints({})).toThrowError('Checkpoints debe ser un array');
+  });
+
+  it('preserves an explicit attendance-control link without inferring one from similar names', () => {
+    expect(normalizeCheckpoints([
+      { id: 'geo-a', name: 'Entrada', attendanceControlId: 'control-b', lat: 1, lng: 2 },
+      { id: 'geo-b', name: 'Entrada', lat: 1, lng: 2 },
+    ])).toEqual([
+      { id: 'geo-a', name: 'Entrada', description: '', lat: 1, lng: 2, radius: 50, attendanceControlId: 'control-b' },
+      { id: 'geo-b', name: 'Entrada', description: '', lat: 1, lng: 2, radius: 50 },
+    ]);
+  });
+
+  it('does not allow the same attendance roster to be linked to multiple geographic points', () => {
+    expect(() => normalizeCheckpoints([
+      { id: 'geo-a', attendanceControlId: 'control-a' },
+      { id: 'geo-b', attendanceControlId: 'control-a' },
+    ])).toThrowError(/un solo punto geográfico/i);
+  });
+
+  it('rejects attendance links to controls outside the event before saving location settings', async () => {
+    const db = { query: async (sql) => {
+      expect(sql).toContain('FROM attendance_controls');
+      return { rows: [] };
+    } };
+    await expect(updateCheckpoints(db, 'event-1', [
+      { id: 'geo-1', attendanceControlId: '123e4567-e89b-42d3-a456-426614174000' },
+    ])).rejects.toMatchObject({ statusCode: 400, code: 'INVALID_ATTENDANCE_LINK' });
   });
 
   it('keeps only non-secret allow-listed settings and drops QR and injected secrets', () => {

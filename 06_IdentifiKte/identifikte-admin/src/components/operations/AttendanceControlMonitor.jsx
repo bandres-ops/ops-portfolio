@@ -108,7 +108,7 @@ export function AttendanceControlMonitor({ eventId }) {
     </div>
     {error && <div role="alert" className="mx-5 mt-4 rounded-lg border border-semantic-error/30 bg-semantic-error/5 px-3 py-2 text-sm text-danger">{error}</div>}
     {issuesError && <div role="status" className="mx-5 mt-3 rounded-lg border border-warning/30 bg-warning/5 px-3 py-2 text-sm text-warning">{issuesError}</div>}
-    <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3 sm:[&>*:last-child:nth-child(odd)]:col-span-2 xl:[&>*:last-child:nth-child(odd)]:col-span-3">
       {checkpoints.map((checkpoint) => {
         const control = controls.find((item) => String(item.id) === String(checkpoint.attendanceControlId));
         const expected = Number(control?.expected || 0); const present = Number(control?.present || 0); const pending = Number(control?.pending || 0);

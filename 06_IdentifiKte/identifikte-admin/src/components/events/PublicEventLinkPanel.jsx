@@ -8,7 +8,7 @@ const getPublicEventUrl = (slug) => {
   return slug ? `${origin}/public/event/${encodeURIComponent(slug)}` : '';
 };
 
-export default function PublicEventLinkPanel({ slug, status, registrationMode, eventId, created = false, onDismiss, className = '' }) {
+export default function PublicEventLinkPanel({ slug, status, registrationMode, eventId, created = false, onDismiss, className = '', compact = false }) {
   const [copied, setCopied] = useState(false);
   const navigate = useNavigate();
   const url = getPublicEventUrl(slug);
@@ -30,6 +30,22 @@ export default function PublicEventLinkPanel({ slug, status, registrationMode, e
       }
     } else await copy();
   };
+  if (compact) return <section aria-label="Enlace público del evento" className={`border-y border-border-subtle py-3 ${className}`}>
+    <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-semibold text-text-secondary">URL de la página</p>
+        <p className="mt-1 break-all text-sm text-text-primary">{url}</p>
+      </div>
+      <div className="flex shrink-0 flex-wrap gap-2">
+        <button type="button" onClick={copy} disabled={!isPublic} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium text-text-primary hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-50">
+          {copied ? <Check size={16} /> : <Copy size={16} />} {copied ? 'Copiado' : 'Copiar'}
+        </button>
+        <a aria-disabled={!isPublic} href={isPublic ? url : undefined} target={isPublic ? '_blank' : undefined} rel="noreferrer" className={`inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium text-text-primary ${isPublic ? 'hover:bg-surface-hover' : 'pointer-events-none opacity-50'}`}>Abrir página pública <ExternalLink size={15} /></a>
+        <button type="button" onClick={share} disabled={!isPublic} aria-label="Compartir enlace público" className="inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-brand-primary hover:bg-brand-primary/10 disabled:cursor-not-allowed disabled:opacity-50"><Share2 size={16} /> Compartir</button>
+      </div>
+    </div>
+    <p className="mt-2 text-xs text-text-muted">{isPublic ? 'El enlace abre la página pública del evento.' : 'El evento está en borrador. La página y las inscripciones estarán disponibles al publicarlo.'}</p>
+  </section>;
   return <section aria-label="Enlace público del evento" className={`rounded-2xl border ${created ? 'border-brand-primary/50 bg-brand-primary/[0.1] p-5' : 'border-brand-primary/25 bg-brand-primary/[0.06] p-4'} ${className}`}>
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0 flex-1">

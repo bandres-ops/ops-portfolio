@@ -1,12 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import schemas from '../../src/validation/cardTemplateSchemas.js';
-const { cardTemplateLayoutSchema } = schemas;
+const { cardDecorationShapes, cardTemplateLayoutSchema } = schemas;
 
 const uuid = () => require('crypto').randomUUID();
 const layout = () => ({ width_mm: 85.6, height_mm: 53.98, orientation: 'LANDSCAPE', bleed_mm: 0, safe_margin_mm: 3,
   front: { background: { color: '#ffffff' }, elements: [{ id: uuid(), type: 'QR', x_mm: 55, y_mm: 14, width_mm: 25, height_mm: 25, rotation_deg: 0, z_index: 0, visible: true, style: {}, data: { field: 'credential.qr' } }] }, back: null });
 
 describe('card template layout validation', () => {
+  it('keeps all premium decorative shapes accepted by the API', () => {
+    expect(cardDecorationShapes).toEqual(expect.arrayContaining([
+      'DIAGONAL_LINE', 'DOT_GRID', 'CONTOUR_LINES', 'CONCENTRIC_ARCS',
+    ]));
+    for (const shape of cardDecorationShapes) {
+      const candidate = layout();
+      candidate.front.elements.push({ id: uuid(), type: 'SHAPE', x_mm: 0, y_mm: 0, width_mm: 20, height_mm: 20, rotation_deg: 0, z_index: 1, visible: true, style: { fill: '#123f30', stroke: null, stroke_width_mm: 0, corner_radius_mm: 0 }, data: { shape } });
+      expect(cardTemplateLayoutSchema.safeParse(candidate).success, shape).toBe(true);
+    }
+  });
   it('accepts physical geometry and optional back while enforcing safe area', () => {
     expect(cardTemplateLayoutSchema.safeParse(layout()).success).toBe(true);
     expect(cardTemplateLayoutSchema.safeParse({ ...layout(), safe_margin_mm: 27 }).success).toBe(false);

@@ -2,6 +2,10 @@ const { z } = require('zod');
 
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const fontFamily = z.enum(['INTER', 'ARIAL', 'SANS', 'SERIF']);
+const cardDecorationShapes = Object.freeze([
+  'RECTANGLE', 'LINE', 'CIRCLE', 'WAVE', 'RINGS', 'IDENTIFIKTE_MARK', 'DIAGONAL_PANEL',
+  'DIAGONAL_LINE', 'DOT_GRID', 'CONTOUR_LINES', 'CONCENTRIC_ARCS',
+]);
 const base = {
   id: z.string().uuid(), type: z.string(),
   x_mm: z.number().min(0).max(300), y_mm: z.number().min(0).max(300),
@@ -27,7 +31,7 @@ const cardElementSchema = z.discriminatedUnion('type', [
   }).strict() }),
   element('QR', z.object({ field: z.literal('credential.qr') }).strict()).extend({ style: z.object({}).strict() })
     .refine((value) => value.width_mm === value.height_mm && value.width_mm >= 16 && value.rotation_deg === 0, { message: 'QR requiere 16 mm mínimo, proporción 1:1 y rotación 0' }),
-  element('SHAPE', z.object({ shape: z.enum(['RECTANGLE', 'LINE', 'CIRCLE', 'WAVE', 'RINGS', 'IDENTIFIKTE_MARK', 'DIAGONAL_PANEL', 'DIAGONAL_LINE', 'DOT_GRID', 'CONTOUR_LINES', 'CONCENTRIC_ARCS']) }).strict()).extend({
+  element('SHAPE', z.object({ shape: z.enum(cardDecorationShapes) }).strict()).extend({
     style: z.object({ fill: color.nullable().default(null), stroke: color.nullable().default('#17202a'), stroke_width_mm: z.number().min(0).max(5).default(0.2), corner_radius_mm: z.number().min(0).max(20).default(0) }).strict(),
   }),
 ]);
@@ -54,6 +58,7 @@ const cardTemplateLayoutSchema = z.object({
 });
 
 module.exports = {
+  cardDecorationShapes,
   cardTemplateLayoutSchema,
   cardTemplateCreateSchema: z.object({ name: z.string().trim().min(1).max(120), layout: cardTemplateLayoutSchema }).strict(),
   cardTemplateUpdateSchema: z.object({ name: z.string().trim().min(1).max(120).optional(), layout: cardTemplateLayoutSchema }).strict(),

@@ -41,13 +41,21 @@ describe('card layout schema and SVG renderer', () => {
   });
 
   it('resolves only allowlisted dynamic values and excludes extra PII from rendered text', () => {
-    const data = { organization: { name: 'Org', logo: null }, participant: { fullName: 'Name', email: 'hidden@example.test', phone: '555', document: 'doc' }, card: { cardNumber: '000123' }, credential: { qr: null }, registration: { id: 'secret-registration' } };
+    const phone = '+54 9 11 5555-1234';
+    const sensitiveValues = ['hidden@example.test', phone, 'doc', 'secret-registration'];
+    const data = { organization: { name: 'Org', logo: null }, participant: { fullName: 'Name', email: sensitiveValues[0], phone, document: sensitiveValues[2] }, card: { cardNumber: '000123' }, credential: { qr: null }, registration: { id: sensitiveValues[3] } };
     expect(resolveDynamicField('participant.email', data)).toBe('');
     const layout = basicCardLayout();
     const svg = renderToStaticMarkup(<CardLayoutRenderer layout={layout} data={data} editor />);
+    const svgDocument = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    const visibleAndMetadataText = svgDocument.documentElement.textContent;
+    const attributeValues = [...svgDocument.querySelectorAll('*')]
+      .flatMap((element) => [...element.attributes].map((attribute) => attribute.value));
+
     expect(svg).toContain('Name');
-    expect(svg).not.toContain('hidden@example.test');
-    expect(svg).not.toContain('555');
-    expect(svg).not.toContain('secret-registration');
+    for (const sensitiveValue of sensitiveValues) {
+      expect(visibleAndMetadataText).not.toContain(sensitiveValue);
+      expect(attributeValues.some((value) => value.includes(sensitiveValue))).toBe(false);
+    }
   });
 });

@@ -42,8 +42,9 @@ describe('OrganizationPaymentsCenter', () => {
 
     render(<OrganizationPaymentsCenter />);
 
-    expect(await screen.findByText('Encuentro de primavera · Entrada general')).toBeTruthy();
-    expect(screen.getByText('Pagos online')).toBeTruthy();
+    expect((await screen.findAllByText('Encuentro de primavera · Entrada general')).length).toBeGreaterThan(0);
+    expect(screen.getByText('Operaciones de Mercado Pago')).toBeTruthy();
+    expect(screen.queryByText('Pagos online')).toBeNull();
     expect(screen.getByText('Pagó el participante')).toBeTruthy();
     expect(screen.queryByText(registrationId)).toBeNull();
     expect(screen.queryByText('mp-technical-456')).toBeNull();
@@ -55,9 +56,9 @@ describe('OrganizationPaymentsCenter', () => {
       : response(url));
 
     render(<OrganizationPaymentsCenter />);
-    expect(await screen.findByText(/Mercado Pago todavía no confirmó cuándo estará disponible el dinero/)).toBeTruthy();
+    expect((await screen.findAllByText(/Fecha de disponibilidad no confirmada por Mercado Pago/)).length).toBeGreaterThan(0);
     expect(screen.getAllByText('Todavía no informado').length).toBeGreaterThan(0);
-    expect(screen.getByText(/Neto pendiente de conocer los cargos/)).toBeTruthy();
+    expect((await screen.findAllByText(/Neto pendiente de conocer los cargos/)).length).toBeGreaterThan(0);
   });
 
   it('shows a provider-reported date without implying that payment approval means funds are available', async () => {
@@ -66,8 +67,8 @@ describe('OrganizationPaymentsCenter', () => {
       : response(url));
 
     render(<OrganizationPaymentsCenter />);
-    expect(await screen.findByText(/Disponible según fecha informada/)).toBeTruthy();
-    expect(screen.getByText('Pagado')).toBeTruthy();
+    expect((await screen.findAllByText(/Fecha prevista informada/)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Pagado')).length).toBeGreaterThan(0);
     expect(screen.queryByText(/Dinero disponible/)).toBeNull();
   });
 
@@ -81,7 +82,7 @@ describe('OrganizationPaymentsCenter', () => {
     render(<OrganizationPaymentsCenter />);
     expect(await screen.findByText(/Conectá Mercado Pago para recibir nuevos pagos online/)).toBeTruthy();
     expect(screen.getByText('Conectar mi cuenta de Mercado Pago')).toBeTruthy();
-    expect(screen.getByText('Encuentro de primavera · Entrada general')).toBeTruthy();
+    expect((await screen.findAllByText('Encuentro de primavera · Entrada general')).length).toBeGreaterThan(0);
   });
 
   it('reveals technical identifiers only after opening payment details and support information', async () => {
@@ -90,12 +91,28 @@ describe('OrganizationPaymentsCenter', () => {
       : response(url));
 
     render(<OrganizationPaymentsCenter />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Ver detalle' }));
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Ver detalle' }))[0]);
     expect(screen.getByRole('heading', { name: 'Información del pago' })).toBeTruthy();
     const supportDetails = screen.getByText('Información para soporte').closest('details');
     expect(supportDetails.open).toBe(false);
     fireEvent.click(screen.getByText('Información para soporte'));
     await waitFor(() => expect(screen.getByText(registrationId)).toBeTruthy());
     expect(screen.getByText('mp-technical-456')).toBeTruthy();
+  });
+
+  it('shows the connected account separately from the event payment method', async () => {
+    render(<OrganizationPaymentsCenter />);
+    expect(await screen.findByText(/Cuenta de Mercado Pago conectada/)).toBeTruthy();
+    expect(screen.getByText(/Los eventos también deben tener habilitado Mercado Pago/)).toBeTruthy();
+  });
+
+  it('does not show a failed support-case request as an empty case list', async () => {
+    api.get.mockImplementation(async (url) => {
+      if (url === '/api/organization/billing/cases') throw new Error('network');
+      return response(url);
+    });
+    render(<OrganizationPaymentsCenter />);
+    expect(await screen.findByText(/No pudimos cargar tus casos de soporte/)).toBeTruthy();
+    expect(screen.queryByText('Todavía no hay casos de soporte para esta organización.')).toBeNull();
   });
 });

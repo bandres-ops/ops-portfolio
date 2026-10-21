@@ -5,7 +5,7 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
 
-const CATEGORY_LABELS = { ALL: 'Todo', INCIDENTS: 'Incidentes', GPS: 'GPS', CHECKPOINTS: 'Checkpoints', ALERTS: 'Alertas' };
+const CATEGORY_LABELS = { ALL: 'Todo', INCIDENTS: 'Incidentes', GPS: 'GPS', CHECKPOINTS: 'Puntos de control', ALERTS: 'Alertas' };
 const CATEGORY_ICONS = { INCIDENTS: AlertTriangle, GPS: ShieldAlert, CHECKPOINTS: CheckCircle2, ALERTS: ShieldAlert, SYSTEM: Activity };
 const CATEGORY_VARIANTS = { INCIDENTS: 'warning', GPS: 'error', CHECKPOINTS: 'success', ALERTS: 'warning', SYSTEM: 'default' };
 const formatTime = (value) => value ? new Date(value).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : '--:--';

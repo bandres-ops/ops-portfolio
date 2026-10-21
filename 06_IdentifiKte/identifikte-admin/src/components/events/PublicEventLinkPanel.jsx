@@ -39,7 +39,7 @@ export default function PublicEventLinkPanel({ slug, status, registrationMode, e
           <button type="button" onClick={copy} disabled={!isPublic} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-border bg-background/70 px-3 text-sm font-semibold text-text-primary hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-50">
             {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? 'Copiado' : 'Copiar'}
           </button>
-          <a aria-disabled={!isPublic} href={isPublic ? url : undefined} target={isPublic ? '_blank' : undefined} rel="noreferrer" className={`inline-flex min-h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold text-text-primary ${isPublic ? 'hover:bg-surface-hover' : 'pointer-events-none opacity-50'}`}>Abrir vista previa <ExternalLink size={14} /></a>
+          <a aria-disabled={!isPublic} href={isPublic ? url : undefined} target={isPublic ? '_blank' : undefined} rel="noreferrer" className={`inline-flex min-h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold text-text-primary ${isPublic ? 'hover:bg-surface-hover' : 'pointer-events-none opacity-50'}`}>Abrir página pública <ExternalLink size={14} /></a>
           <button type="button" onClick={share} disabled={!isPublic} aria-label="Compartir enlace público" className="inline-flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-brand-primary hover:bg-brand-primary/10 disabled:cursor-not-allowed disabled:opacity-50"><Share2 size={15} /><span className="hidden 2xl:inline">Compartir</span></button>
         </div>
       </div>

@@ -32,6 +32,7 @@ import UpgradeCard from "../components/entitlements/UpgradeCard";
 import PageErrorBanner from "../components/PageErrorBanner";
 import EventTicketTypesEditor from "../components/events/EventTicketTypesEditor";
 import { PRICE_MODES } from "../utils/ticketPricing";
+import { getEventPaymentMethodLabel } from "../utils/eventPaymentSettings";
 
 const TABS = [
   ["general", "General", ShieldCheck],
@@ -952,7 +953,7 @@ function BillingPage({
               <aside>
                 <Card className="p-6">
                   <h2 className="text-2xl font-bold text-text-primary">
-                    Estado de cobro
+                    Métodos habilitados
                   </h2>
                   <div className="mt-6 space-y-6">
                     <div className="flex items-center gap-4 rounded-xl bg-surface-hover/45 p-4">
@@ -970,15 +971,15 @@ function BillingPage({
                         >
                           ●{" "}
                           {payment.mercado_pago.enabled
-                            ? "Activo"
-                            : "No conectado"}
+                            ? getEventPaymentMethodLabel(true)
+                            : getEventPaymentMethodLabel(false)}
                         </p>
-                        <button
-                          type="button"
-                          className="mt-2 text-sm font-semibold text-brand-primary hover:underline"
-                        >
-                          Conectar Mercado Pago →
-                        </button>
+                        <a href="/settings/billing" className="mt-2 inline-flex min-h-9 items-center text-sm font-semibold text-brand-primary hover:underline">
+                          Revisar conexión de la organización →
+                        </a>
+                        <p className="mt-1 max-w-xs text-xs leading-5 text-text-muted">
+                          Este ajuste solo habilita Mercado Pago para este evento. La cuenta se conecta por separado desde la configuración de la organización.
+                        </p>
                       </div>
                     </div>
                     <div className="border-t border-border-subtle pt-5">
@@ -996,7 +997,7 @@ function BillingPage({
                             }`}
                           >
                             ●{" "}
-                            {payment.manual.enabled ? "Activo" : "Desactivado"}
+                          {payment.manual.enabled ? "Habilitado en este evento" : "Deshabilitado en este evento"}
                           </p>
                         </div>
                       </div>

@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LifeBuoy, RefreshCw, RotateCw, WalletCards, X } from 'lucide-react';
 import api from '../../services/api';
 
-const money = (amount, currency = 'ARS') => amount == null || !Number.isFinite(Number(amount))
-  ? 'Todavía no informado'
-  : new Intl.NumberFormat('es-AR', { style: 'currency', currency: currency || 'ARS' }).format(Number(amount));
+const money = (amount, currency) => {
+  if (amount == null || !Number.isFinite(Number(amount))) return 'Todavía no informado';
+  if (!currency) return `${Number(amount).toLocaleString('es-AR')} · Moneda no informada`;
+  return `${new Intl.NumberFormat('es-AR', { style: 'currency', currency: String(currency).toUpperCase() }).format(Number(amount))} ${String(currency).toUpperCase()}`;
+};
 
 const dateTime = (value) => value && !Number.isNaN(Date.parse(value))
   ? new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
@@ -92,6 +94,7 @@ export default function OrganizationPaymentsCenter() {
   const [refreshingId, setRefreshingId] = useState('');
   const [refreshResult, setRefreshResult] = useState(null);
   const [cases, setCases] = useState([]);
+  const [casesError, setCasesError] = useState('');
   const [caseDetail, setCaseDetail] = useState(null);
   const [caseMessage, setCaseMessage] = useState('');
 
@@ -129,7 +132,7 @@ export default function OrganizationPaymentsCenter() {
       setPages(Math.max(1, data.pages || 1));
       setReconciliationAvailable(data.reconciliationAvailable !== false);
     } else {
-      setError(paymentsResult.reason.response?.data?.error?.message || 'No pudimos cargar los pagos online.');
+      setError('No pudimos cargar los pagos online. Actualizá para intentar de nuevo.');
       setPayments([]);
       setTotal(0);
     }
@@ -143,6 +146,10 @@ export default function OrganizationPaymentsCenter() {
 
     if (casesResult.status === 'fulfilled') {
       setCases(casesResult.value.data?.data?.cases || []);
+      setCasesError('');
+    } else {
+      setCases([]);
+      setCasesError('No pudimos cargar tus casos de soporte. Actualizá para volver a consultar.');
     }
     setLoading(false);
   }, [query, summaryQuery]);
@@ -165,8 +172,8 @@ export default function OrganizationPaymentsCenter() {
       const response = await api.get('/api/organization/billing/mercadopago/auth-url');
       if (response.data?.data?.url) window.location.assign(response.data.data.url);
       else setError('No pudimos iniciar la conexión con Mercado Pago.');
-    } catch (requestError) {
-      setError(requestError.response?.data?.error?.message || 'No pudimos iniciar la conexión con Mercado Pago.');
+    } catch {
+      setError('No pudimos iniciar la conexión con Mercado Pago. Intentá de nuevo en unos minutos.');
     } finally {
       setConnecting(false);
     }
@@ -188,8 +195,8 @@ export default function OrganizationPaymentsCenter() {
         description: caseDescription,
       });
       setCaseResult('Listo, enviamos el caso a soporte. Vas a poder seguirlo desde “Casos de soporte”.');
-    } catch (requestError) {
-      setCaseResult(requestError.response?.data?.error?.message || 'No pudimos crear el caso.');
+    } catch {
+      setCaseResult('No pudimos crear el caso. Revisá la información e intentá de nuevo.');
     }
   };
 
@@ -200,8 +207,8 @@ export default function OrganizationPaymentsCenter() {
       const response = await api.post(`/api/organization/billing/payments/${payment.registration_id}/refresh`);
       setRefreshResult({ id: payment.registration_id, data: response.data?.data });
       await load();
-    } catch (requestError) {
-      setRefreshResult({ id: payment.registration_id, error: requestError.response?.data?.error?.message || 'No pudimos consultar Mercado Pago.' });
+    } catch {
+      setRefreshResult({ id: payment.registration_id, error: 'No pudimos consultar Mercado Pago en este momento. Intentá de nuevo.' });
     } finally {
       setRefreshingId('');
     }
@@ -211,8 +218,8 @@ export default function OrganizationPaymentsCenter() {
     try {
       const response = await api.get(`/api/organization/billing/cases/${id}`);
       setCaseDetail(response.data?.data);
-    } catch (requestError) {
-      setError(requestError.response?.data?.error?.message || 'No pudimos abrir el caso.');
+    } catch {
+      setError('No pudimos abrir el caso. Actualizá la lista e intentá de nuevo.');
     }
   };
 
@@ -225,24 +232,23 @@ export default function OrganizationPaymentsCenter() {
       setCaseDetail(response.data?.data);
       setCaseMessage('');
       await load();
-    } catch (requestError) {
-      setError(requestError.response?.data?.error?.message || 'No pudimos enviar el mensaje.');
+    } catch {
+      setError('No pudimos enviar el mensaje. Revisá tu conexión e intentá de nuevo.');
     }
   };
 
   return (
-    <section className="space-y-5" aria-labelledby="online-payments-title">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 id="online-payments-title" className="text-base font-bold text-text-primary">Pagos online</h2>
-          <p className="mt-1 text-sm text-text-secondary">Consultá los pagos de tus entradas, los descuentos aplicados y cuándo estará disponible tu dinero.</p>
-        </div>
+    <section className="space-y-5" aria-label="Centro de pagos online">
+      <header className="flex justify-end">
         <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold text-text-primary hover:bg-surface-hover disabled:opacity-50">
           <RefreshCw size={15} aria-hidden="true" className={loading ? 'animate-spin' : ''} />Actualizar
         </button>
       </header>
 
-      {connection === 'disconnected' && <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-warning/30 bg-warning/5 p-4">
+      {connection === 'connected' && <p role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 border-l-2 border-brand-primary py-2 pl-3 text-sm text-text-secondary"><span className="font-semibold text-brand-primary">Cuenta de Mercado Pago conectada.</span> Los eventos también deben tener habilitado Mercado Pago para aceptar pagos.</p>}
+      {connection === 'unknown' && <p role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 border-l-2 border-warning py-2 pl-3 text-sm text-text-secondary">No pudimos comprobar la conexión de Mercado Pago. Los pagos guardados siguen disponibles; actualizá para volver a consultar.</p>}
+      {connection === 'checking' && <p role="status" className="py-2 text-sm text-text-muted">Comprobando la conexión de Mercado Pago…</p>}
+      {connection === 'disconnected' && <div className="flex flex-wrap items-center justify-between gap-4 border-l-2 border-warning bg-warning/5 p-4">
         <div className="flex items-start gap-3">
           <WalletCards size={19} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
           <div><p className="text-sm font-semibold text-text-primary">Conectá Mercado Pago para recibir nuevos pagos online</p><p className="mt-1 text-xs text-text-secondary">Las operaciones anteriores válidas siguen visibles aunque la cuenta esté desconectada.</p></div>
@@ -252,21 +258,24 @@ export default function OrganizationPaymentsCenter() {
         </button>
       </div>}
 
-      {summary.length > 0 && <section aria-label="Resumen de pagos online" className="rounded-2xl border border-border bg-surface p-4 md:p-5">
-        {summary.map((item) => <div key={item.currency} className="border-b border-border-subtle pb-4 last:border-0 last:pb-0">
-          {summary.length > 1 && <p className="mb-3 text-xs font-semibold text-text-muted">Importes en {item.currency}</p>}
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <div><p className="text-xs text-text-muted">Total cobrado online</p><p className="mt-1 text-xl font-bold text-text-primary">{money(item.grossConfirmed, item.currency)}</p></div>
-            <div><p className="text-xs text-text-muted">Pagos confirmados</p><p className="mt-1 text-xl font-bold text-text-primary">{item.approvedCount}</p></div>
-            <div><p className="text-xs text-text-muted">Esperando pago</p><p className="mt-1 text-xl font-bold text-text-primary">{item.pendingCount}</p></div>
-            <div><p className="text-xs text-text-muted">Neto estimado para tu organización</p><p className="mt-1 text-xl font-bold text-text-primary">{money(item.estimatedOrganizationNet, item.currency)}</p></div>
+      <section aria-label="Resumen de pagos online" className="border-y border-border-subtle py-4 md:py-5">
+        {summary.length ? summary.map((item) => <div key={item.currency} className="border-b border-border-subtle py-4 first:pt-0 last:border-0 last:pb-0">
+          <p className="mb-3 text-xs font-semibold text-text-secondary">Importes en {item.currency}</p>
+          <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-5">
+            <div><dt className="text-xs text-text-muted">Cobros online aprobados</dt><dd className="mt-1 text-lg font-bold text-text-primary">{money(item.grossConfirmed, item.currency)}</dd></div>
+            <div><dt className="text-xs text-text-muted">Comisión IdentifiKte</dt><dd className="mt-1 text-lg font-semibold text-text-primary">{money(item.platformFeeConfirmed, item.currency)}</dd></div>
+            <div><dt className="text-xs text-text-muted">Cargos de Mercado Pago</dt><dd className="mt-1 text-lg font-semibold text-text-primary">{money(item.processorFeeConfirmed, item.currency)}</dd></div>
+            <div><dt className="text-xs text-text-muted">Neto confirmado por MP</dt><dd className="mt-1 text-lg font-semibold text-text-primary">{money(item.netReceivedConfirmed, item.currency)}</dd><p className="mt-1 text-xs text-text-muted">{item.netReceivedConfirmedCount || 0} pagos verificados{item.netReceivedConfirmedComplete ? '' : ' · parcial'}</p></div>
+            <div><dt className="text-xs text-text-muted">Neto estimado</dt><dd className="mt-1 text-lg font-semibold text-text-primary">{money(item.estimatedOrganizationNet, item.currency)}</dd><p className="mt-1 text-xs text-text-muted">No es un saldo disponible</p></div>
+          </dl>
+          <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-text-secondary">
+            <p>{item.approvedCount} pagos aprobados · {item.pendingCount} esperando pago</p>
+            <p>{item.disputes > 0 ? `${item.disputes} pago${item.disputes === 1 ? '' : 's'} en disputa` : 'Sin pagos en disputa'}{item.refunded > 0 ? ` · Devoluciones: ${money(item.refunded, item.currency)}` : ''}</p>
           </div>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-3 text-xs text-text-secondary">
-            <p>{item.disputes > 0 ? `${item.disputes} pago${item.disputes === 1 ? '' : 's'} en disputa` : 'Sin pagos en disputa'}{item.refunded > 0 ? ` · Devuelto: ${money(item.refunded, item.currency)}` : ''}</p>
-            <p>El saldo disponible solo se muestra si Mercado Pago lo confirma.</p>
-          </div>
-        </div>)}
-      </section>}
+        </div>) : summaryError
+          ? <p className="text-sm text-text-muted">No se pudo mostrar el resumen hasta que se recupere la consulta.</p>
+          : <p className="text-sm text-text-secondary">Todavía no hay operaciones online para resumir. Los cobros manuales y las inscripciones gratuitas no se incluyen.</p>}
+      </section>
 
       <section className="rounded-2xl border border-border bg-surface p-4 md:p-5" aria-labelledby="online-payment-list-title">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -286,11 +295,16 @@ export default function OrganizationPaymentsCenter() {
         {error && <p role="alert" className="mt-4 rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>}
         {summaryError && <p role="status" className="mt-3 text-xs text-text-muted">{summaryError}</p>}
 
-        {loading ? <p className="py-8 text-center text-sm text-text-muted">Cargando pagos online…</p> : payments.length === 0 ? <div className="py-10 text-center">
+        {loading ? <p className="py-8 text-center text-sm text-text-muted">Cargando pagos online…</p> : error ? <div className="py-8 text-center"><p className="text-sm font-semibold text-text-primary">No pudimos cargar las operaciones</p><p className="mt-1 text-sm text-text-secondary">Actualizá para intentar de nuevo.</p></div> : payments.length === 0 ? <div className="py-10 text-center">
           <p className="text-sm font-semibold text-text-primary">No hay pagos online para estos filtros</p>
           <p className="mt-1 text-sm text-text-secondary">Los cobros manuales y las inscripciones gratuitas no aparecen en esta lista.</p>
-        </div> : <div className="mt-4 divide-y divide-border-subtle rounded-xl border border-border-subtle">
-          {payments.map((payment) => {
+        </div> : <>
+          <div className="mt-4 hidden overflow-x-auto border-y border-border-subtle lg:block">
+            <table className="w-full min-w-[1080px] border-collapse text-left">
+              <thead className="border-b border-border-subtle text-xs font-semibold text-text-secondary"><tr>
+                <th scope="col" className="py-3 pr-4">Operación</th><th scope="col" className="py-3 px-3">Importe</th><th scope="col" className="py-3 px-3">Comisiones</th><th scope="col" className="py-3 px-3">Pago y verificación</th><th scope="col" className="py-3 px-3">Disponibilidad</th><th scope="col" className="py-3 pl-3 text-right">Acciones</th>
+              </tr></thead>
+              <tbody>{payments.map((payment) => {
             const net = paymentNet(payment);
             const label = paymentLabels[String(payment.payment_status || '').toLowerCase()] || 'En revisión';
             const releaseDate = payment.verified_money_release_date || payment.money_release_date;
@@ -301,40 +315,46 @@ export default function OrganizationPaymentsCenter() {
                 : payment.financialVerification === 'pending'
                   ? 'Verificación en curso'
                   : 'Todavía no consultado';
-            return <article key={payment.registration_id} className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(9rem,0.8fr)_minmax(9rem,0.8fr)_minmax(12rem,1fr)_auto] lg:items-center">
-              <div className="min-w-0">
+            return <tr key={payment.registration_id} className="border-b border-border-subtle last:border-0 align-top">
+              <td className="py-4 pr-4"><div className="min-w-0">
                 <p className="text-sm font-semibold leading-5 text-text-primary">{payment.event_name || 'Evento'} · {payment.ticket_type || 'Entrada'}</p>
                 <p className="mt-1 text-xs text-text-muted">Compra del {dateTime(payment.paid_at || payment.created_at)}</p>
                 <p className="mt-1 text-xs text-text-secondary">Mercado Pago</p>
-              </div>
-              <div><p className="text-xs text-text-muted">Pagó el participante</p><p className="mt-1 text-sm font-semibold text-text-primary">{money(payment.buyer_total ?? payment.ticket_price, payment.currency)}</p></div>
-              <div><p className="text-xs text-text-muted">Comisión IdentifiKte</p><p className="mt-1 text-sm text-text-primary">{money(payment.identifikte_fee_amount, payment.currency)}</p></div>
-              <div>
-                <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${statusTone(payment.payment_status)}`}>{label}</span>
-                <p className="mt-1 text-xs text-text-secondary">{net.label}: {money(net.amount, payment.currency)}</p>
-                <p className="mt-1 text-xs text-text-muted">{releaseDate ? `Disponible según fecha informada: ${dateTime(releaseDate)}` : 'Mercado Pago todavía no confirmó cuándo estará disponible el dinero'}</p>
-                <p className="mt-1 text-[11px] text-text-muted">{verificationLabel}</p>
-              </div>
-              <div className="flex flex-wrap gap-2 lg:flex-col">
-                <button type="button" onClick={() => setSelectedPayment(payment)} className="min-h-9 rounded-lg border border-border px-3 text-xs font-semibold text-text-primary hover:bg-background">Ver detalle</button>
-                <button type="button" onClick={() => openSupport(payment)} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-brand-primary hover:bg-brand-primary/5"><LifeBuoy size={14} aria-hidden="true" />Necesito ayuda</button>
-              </div>
-              {refreshResult?.id === payment.registration_id && <div role="status" className="rounded-lg border border-border-subtle bg-background/40 p-3 text-xs text-text-secondary lg:col-span-full">
-                {refreshResult.error || <><strong className="text-text-primary">Mercado Pago informa: {paymentLabels[String(refreshResult.data?.providerPaymentStatus || '').toLowerCase()] || 'En revisión'}.</strong> {refreshResult.data?.moneyReleaseDate ? `Fecha prevista informada: ${dateTime(refreshResult.data.moneyReleaseDate)}.` : 'Mercado Pago todavía no confirmó cuándo estará disponible el dinero.'} {refreshResult.data?.mismatches?.length > 0 && 'Hay una diferencia que necesita revisión. Podés abrir un caso de soporte desde este pago.'}</>}
-              </div>}
+                {refreshResult?.id === payment.registration_id && <p role="status" className="mt-2 rounded-md bg-background/40 p-2 text-xs text-text-secondary">{refreshResult.error || <>Mercado Pago informa: {paymentLabels[String(refreshResult.data?.providerPaymentStatus || '').toLowerCase()] || 'En revisión'}. {refreshResult.data?.mismatches?.length > 0 && 'Hay una diferencia que necesita revisión; podés abrir un caso desde este pago.'}</>}</p>}
+              </div></td>
+              <td className="whitespace-nowrap px-3 py-4"><p className="text-sm font-semibold text-text-primary">{money(payment.buyer_total ?? payment.ticket_price, payment.currency)}</p></td>
+              <td className="px-3 py-4"><p className="text-xs text-text-secondary">IdentifiKte: {money(payment.identifikte_fee_amount, payment.currency)}</p><p className="mt-1 text-xs text-text-secondary">Mercado Pago: {money(payment.verified_processor_fee ?? payment.processor_fee, payment.currency)}</p></td>
+              <td className="px-3 py-4"><span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${statusTone(payment.payment_status)}`}>{label}</span><p className="mt-1 text-xs text-text-secondary">{net.label}: {money(net.amount, payment.currency)}</p><p className="mt-1 text-[11px] text-text-muted">{verificationLabel}</p></td>
+              <td className="max-w-52 px-3 py-4 text-xs text-text-muted">{releaseDate ? `Fecha prevista informada: ${dateTime(releaseDate)}` : 'Fecha de disponibilidad no confirmada por Mercado Pago'}</td>
+              <td className="py-4 pl-3"><div className="flex justify-end gap-2"><button type="button" onClick={() => setSelectedPayment(payment)} className="min-h-9 rounded-lg border border-border px-3 text-xs font-semibold text-text-primary hover:bg-background">Ver detalle</button><button type="button" onClick={() => openSupport(payment)} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-brand-primary hover:bg-brand-primary/5"><LifeBuoy size={14} aria-hidden="true" />Ayuda</button></div></td>
+            </tr>;
+          })}</tbody>
+            </table>
+          </div>
+          <div className="mt-4 divide-y divide-border-subtle border-y border-border-subtle lg:hidden">{payments.map((payment) => {
+            const net = paymentNet(payment);
+            const label = paymentLabels[String(payment.payment_status || '').toLowerCase()] || 'En revisión';
+            const releaseDate = payment.verified_money_release_date || payment.money_release_date;
+            const verificationLabel = payment.financialVerification === 'verified' ? 'Consultado con Mercado Pago' : payment.financialVerification === 'discrepancy' ? 'Necesita revisión' : payment.financialVerification === 'pending' ? 'Verificación en curso' : 'Todavía no consultado';
+            return <article key={payment.registration_id} className="space-y-3 py-4 first:pt-0 last:pb-0">
+              <div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold text-text-primary">{payment.event_name || 'Evento'} · {payment.ticket_type || 'Entrada'}</p><p className="mt-1 text-xs text-text-muted">{dateTime(payment.paid_at || payment.created_at)}</p></div><span className={`inline-flex shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold ${statusTone(payment.payment_status)}`}>{label}</span></div>
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs"><div><dt className="text-text-muted">Pagó el participante</dt><dd className="mt-1 text-sm font-semibold text-text-primary">{money(payment.buyer_total ?? payment.ticket_price, payment.currency)}</dd></div><div><dt className="text-text-muted">Comisión IdentifiKte</dt><dd className="mt-1 text-sm text-text-primary">{money(payment.identifikte_fee_amount, payment.currency)}</dd></div><div><dt className="text-text-muted">Cargo de Mercado Pago</dt><dd className="mt-1 text-sm text-text-primary">{money(payment.verified_processor_fee ?? payment.processor_fee, payment.currency)}</dd></div><div><dt className="text-text-muted">{net.label}</dt><dd className="mt-1 text-sm text-text-primary">{money(net.amount, payment.currency)}</dd></div></dl>
+              <p className="text-xs text-text-secondary">{verificationLabel} · {releaseDate ? `Fecha prevista informada: ${dateTime(releaseDate)}` : 'Fecha de disponibilidad no confirmada por Mercado Pago'}</p>
+              <div className="flex gap-2"><button type="button" onClick={() => setSelectedPayment(payment)} className="min-h-9 rounded-lg border border-border px-3 text-xs font-semibold text-text-primary">Ver detalle</button><button type="button" onClick={() => openSupport(payment)} className="inline-flex min-h-9 items-center gap-1.5 px-2 text-xs font-semibold text-brand-primary"><LifeBuoy size={14} aria-hidden="true" />Necesito ayuda</button></div>
+              {refreshResult?.id === payment.registration_id && <p role="status" className="text-xs text-text-secondary">{refreshResult.error || `Mercado Pago informa: ${paymentLabels[String(refreshResult.data?.providerPaymentStatus || '').toLowerCase()] || 'En revisión'}.`}</p>}
             </article>;
-          })}
-        </div>}
+          })}</div>
+        </>}
 
         <div className="mt-4 flex items-center justify-between text-sm text-text-secondary"><span>Página {page} de {pages}</span><div className="flex gap-2"><button type="button" disabled={page <= 1 || loading} onClick={() => setPage((value) => value - 1)} className="min-h-9 rounded-lg border border-border px-3 disabled:opacity-40">Anterior</button><button type="button" disabled={page >= pages || loading} onClick={() => setPage((value) => value + 1)} className="min-h-9 rounded-lg border border-border px-3 disabled:opacity-40">Siguiente</button></div></div>
       </section>
 
       <section className="rounded-2xl border border-border bg-surface p-4 md:p-5" aria-labelledby="online-support-cases-title">
         <h3 id="online-support-cases-title" className="text-sm font-bold text-text-primary">Casos de soporte</h3>
-        {cases.length ? <div className="mt-3 divide-y divide-border-subtle rounded-xl border border-border-subtle">{cases.map((item) => <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
+        {casesError ? <p role="alert" className="mt-3 text-sm text-danger">{casesError}</p> : cases.length ? <div className="mt-3 divide-y divide-border-subtle border-y border-border-subtle">{cases.map((item) => <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
           <div><p className="text-sm font-semibold text-text-primary">{item.event_name || 'Consulta de la organización'} · {caseCategoryLabels[item.category] || 'Consulta'}</p><p className="mt-1 text-xs text-text-muted">Actualizado {dateTime(item.updated_at)}</p><button type="button" onClick={() => void openCase(item.id)} className="mt-1 text-xs font-semibold text-brand-primary hover:underline">Ver conversación</button></div>
           <span className="rounded-full border border-border px-2.5 py-1 text-xs font-semibold text-text-secondary">{caseStatusLabels[item.status] || 'En seguimiento'}</span>
-        </article>)}</div> : <p className="mt-2 text-sm text-text-muted">Todavía no hay casos de soporte.</p>}
+        </article>)}</div> : <p className="mt-2 text-sm text-text-muted">Todavía no hay casos de soporte para esta organización.</p>}
       </section>
 
       {selectedPayment && <div role="dialog" aria-modal="true" aria-labelledby="online-payment-detail-title" className="fixed inset-0 z-[100] flex justify-end bg-black/60" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedPayment(null); }}>

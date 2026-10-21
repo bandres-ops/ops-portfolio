@@ -9,9 +9,9 @@ import PageErrorBanner from '../../components/PageErrorBanner';
 import { Skeleton } from '../../components/ui/Skeleton';
 import PlanCards from './PlanCards';
 import OrgMercadoPagoSection from './OrgMercadoPagoSection';
+import { getSubscriptionPeriodDisplay } from '../../utils/subscriptionPeriod';
 
-const dateFormatter = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', year: 'numeric' });
-
+const dateFormatter = new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium' });
 const planLabel = (subscription) => subscription?.plan_name || 'Sin plan';
 const planLimits = (subscription) => subscription?.plan_limits || {};
 
@@ -110,44 +110,45 @@ export default function OrgBillingPage() {
 
   const handleContactSales = () => window.open('https://wa.me/5491100000000?text=Hola,%20me%20interesa%20el%20plan%20Enterprise%20de%20IDENTIFIKTE.', '_blank', 'noopener,noreferrer');
   const limits = planLimits(subscription);
-  const renewalDate = subscription?.current_period_end ? dateFormatter.format(new Date(subscription.current_period_end)) : null;
+  const periodEnd = getSubscriptionPeriodDisplay(subscription);
   const paymentMethod = subscription?.payment_method_last4 ? `Tarjeta terminada en ${subscription.payment_method_last4}` : 'Método de pago gestionado por la suscripción';
 
   if (loading) return <div className="space-y-4"><Skeleton className="h-32 w-full rounded-2xl" /><Skeleton className="h-56 w-full rounded-2xl" /><Skeleton className="h-48 w-full rounded-2xl" /></div>;
 
   return (
-    <div className="w-full space-y-4">
+    <div className="w-full">
       <PageErrorBanner message={error} onRetry={loadData} />
 
-      <section className="rounded-2xl border border-border bg-surface p-5 md:p-6">
-        <h3 className="text-base font-bold text-text-primary">Plan actual</h3>
-        <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <section className="border-b border-border-subtle py-5 first:pt-0 md:py-7">
+        <h2 className="text-base font-bold text-text-primary">Plan actual</h2>
+        <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-primary/15 text-base font-bold text-brand-primary">{planLabel(subscription).slice(0, 3)}</span>
-            <div><p className="text-base font-bold text-text-primary">{planLabel(subscription)} <span className="text-brand-primary">· {subscription?.status === 'active' ? 'Activo' : 'Pendiente'}</span></p><p className="mt-1 text-sm text-text-secondary">{renewalDate ? `Renueva el ${renewalDate}` : 'Elegí un plan para activar la suscripción.'}</p></div>
+            <div><p className="text-base font-bold text-text-primary">{planLabel(subscription)} <span className="text-brand-primary">· {subscription?.status === 'active' ? 'Activo' : 'Pendiente'}</span></p><p className="mt-1 text-sm text-text-secondary">{periodEnd.date ? `${periodEnd.label}: ${periodEnd.date}` : 'Elegí un plan para activar la suscripción.'}</p></div>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="compact" onClick={() => setPlansOpen(true)}>Ver planes</Button>
             {subscription && <Button variant="danger" size="compact" onClick={handleCancelPlan} disabled={actionLoading || subscription.cancel_at_period_end}>{subscription.cancel_at_period_end ? 'Cancelación programada' : 'Cancelar plan'}</Button>}
           </div>
         </div>
+        {periodEnd.hasPassed && subscription?.status === 'active' && <p role="status" className="mt-4 border-l-2 border-warning pl-3 text-sm text-warning">La fecha de fin de período ya pasó, aunque la suscripción figura activa. Revisá el estado de facturación antes de asumir una próxima renovación.</p>}
       </section>
 
-      <section className="rounded-2xl border border-border bg-surface p-5 md:p-6">
-        <h3 className="text-base font-bold text-text-primary">Uso del plan</h3>
-        <div className="mt-5 divide-y divide-border-subtle rounded-xl border border-border-subtle p-4 md:px-5">
+      <section className="border-b border-border-subtle py-5 md:py-7">
+        <h2 className="text-base font-bold text-text-primary">Uso del plan</h2>
+        <div className="mt-4 divide-y divide-border-subtle">
           <UsageRow icon={Users} label="Asistentes por evento" value={limitText(limits.max_attendees_per_event ?? limits.attendees, 'asistente')} />
           <UsageRow icon={CalendarDays} label="Eventos" value={limitText(limits.events, 'evento activo', 'eventos activos')} progress={limits.events < 0 ? 12 : 0} />
           <UsageRow icon={Users} label="Miembros del equipo" value={limitText(limits.staff, 'miembro', 'miembros')} />
         </div>
       </section>
 
-      <section className="rounded-2xl border border-border bg-surface p-5 md:p-6">
-        <h3 className="text-base font-bold text-text-primary">Facturación</h3>
-        <div className="mt-5 divide-y divide-border-subtle rounded-xl border border-border-subtle">
-          <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-3"><CreditCard size={19} className="text-text-secondary" /><div><p className="text-sm font-medium text-text-primary">Método de pago</p><p className="mt-0.5 text-sm text-text-secondary">{paymentMethod}</p></div></div></div>
-          <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-3"><Link2 size={19} className="text-text-secondary" /><div><p className="text-sm font-medium text-text-primary">Cobros de eventos</p><p className="mt-0.5 text-sm text-text-secondary">Configurá Mercado Pago para acreditar las ventas de entradas.</p></div></div><Button variant="outline" size="compact" onClick={() => setMercadoPagoOpen(true)}>Configurar Mercado Pago</Button></div>
-          <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-3"><FileText size={19} className="text-text-secondary" /><div><p className="text-sm font-medium text-text-primary">Historial de facturación</p><p className="mt-0.5 text-sm text-text-secondary">{invoices.length ? `${invoices.length} comprobante${invoices.length === 1 ? '' : 's'} disponible${invoices.length === 1 ? '' : 's'}` : 'Todavía no hay comprobantes.'}</p></div></div><Button variant="outline" size="compact" onClick={() => setInvoicesOpen(true)} disabled={invoices.length === 0}>Ver comprobantes</Button></div>
+      <section className="py-5 md:py-7">
+        <h2 className="text-base font-bold text-text-primary">Facturación</h2>
+        <div className="mt-4 divide-y divide-border-subtle">
+          <div className="flex flex-col gap-3 py-4 first:pt-0 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-3"><CreditCard size={19} className="text-text-secondary" /><div><p className="text-sm font-medium text-text-primary">Método de pago del plan</p><p className="mt-0.5 text-sm text-text-secondary">{paymentMethod}</p></div></div></div>
+          <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-3"><Link2 size={19} className="text-text-secondary" /><div><p className="text-sm font-medium text-text-primary">Cuenta para cobrar entradas</p><p className="mt-0.5 text-sm text-text-secondary">Conectá la cuenta de Mercado Pago de tu organización.</p></div></div><Button variant="outline" size="compact" onClick={() => setMercadoPagoOpen(true)}>Configurar Mercado Pago</Button></div>
+          <div className="flex flex-col gap-3 py-4 last:pb-0 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-3"><FileText size={19} className="text-text-secondary" /><div><p className="text-sm font-medium text-text-primary">Historial de facturación</p><p className="mt-0.5 text-sm text-text-secondary">{invoices.length ? `${invoices.length} comprobante${invoices.length === 1 ? '' : 's'} disponible${invoices.length === 1 ? '' : 's'}` : 'Todavía no hay comprobantes.'}</p></div></div><Button variant="outline" size="compact" onClick={() => setInvoicesOpen(true)} disabled={invoices.length === 0}>Ver comprobantes</Button></div>
         </div>
       </section>
 

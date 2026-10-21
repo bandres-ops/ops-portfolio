@@ -1,12 +1,12 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Settings, CreditCard, Palette, Shield, Webhook, Zap } from 'lucide-react';
+import { CreditCard, Palette, Shield, Webhook, Zap } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { useAuth } from '../../context/AuthContext';
 
 const SECTIONS = [
   { id: 'billing', label: 'Plan y facturación', icon: CreditCard, path: '/settings/billing' },
   { id: 'brand', label: 'Marca y comunicaciones', icon: Palette, path: '/settings/identity' },
-  { id: 'security', label: 'Seguridad', icon: Shield, path: '/settings/security' },
+  { id: 'security', label: 'Seguridad de la organización', icon: Shield, path: '/settings/security' },
   { id: 'integrations', label: 'Integraciones', icon: Webhook, path: '/settings/integrations', enterprise: true },
   { id: 'automations', label: 'Automatizaciones', icon: Zap, path: '/settings/automations', enterprise: true },
 ];
@@ -14,7 +14,7 @@ const SECTIONS = [
 const SECTION_META = {
   billing: ['Plan y facturación', 'Gestioná tu suscripción y la información de cobro.'],
   brand: ['Marca y comunicaciones', 'Definí cómo se ve y cómo se comunica tu organización.'],
-  security: ['Seguridad', 'Protegé el acceso a tu organización y controlá situaciones excepcionales.'],
+  security: ['Seguridad de la cuenta y la organización', 'Los accesos personales y las protecciones compartidas tienen alcances distintos.'],
   integrations: ['Integraciones', 'Conectá IdentifiKte con tus herramientas externas.'],
   automations: ['Automatizaciones', 'Creá reglas compartidas para simplificar la operación de tus eventos.'],
 };
@@ -49,11 +49,10 @@ export default function SaaSSettingsLayout() {
         <header className="border-b border-border bg-header-background">
           <div className="w-full px-4 py-6 sm:px-6 md:px-8 md:py-8 xl:px-10">
             <div className="flex items-start gap-4">
-              <div className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-primary/10 text-brand-primary sm:flex"><Settings size={21} /></div>
               <div className="min-w-0">
                 <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-primary">Workspace</p>
-                <h1 className="mt-1 text-2xl font-bold tracking-tight text-text-primary md:text-[28px]">Configuración del workspace</h1>
-                <p className="mt-1 max-w-2xl text-sm text-text-secondary">Administrá la organización, la marca y los servicios compartidos de {user?.organization?.name || 'tu organización'}.</p>
+                <h1 className="mt-1 text-2xl font-bold tracking-tight text-text-primary md:text-[28px]">{title}</h1>
+                <p className="mt-1 max-w-2xl text-sm text-text-secondary">{description} · {user?.organization?.name || 'Tu organización'}</p>
               </div>
             </div>
           </div>
@@ -77,10 +76,6 @@ export default function SaaSSettingsLayout() {
               ))}
             </nav>
             <section className="min-w-0">
-              <div className="mb-7">
-                <h2 className="text-xl font-bold tracking-tight text-text-primary md:text-2xl">{title}</h2>
-                <p className="mt-1 text-sm text-text-secondary">{description}</p>
-              </div>
               <div key={location.pathname} className="min-w-0"><Outlet /></div>
             </section>
           </div>

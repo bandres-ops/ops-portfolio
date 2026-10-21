@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import CardTemplatesPage from './CardTemplatesPage';
 import api from '../services/api';
 
@@ -7,6 +8,8 @@ vi.mock('../services/api', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { organizationName: 'Organización de prueba' } }) }));
 vi.mock('../components/layout/Sidebar', () => ({ Sidebar: () => <nav aria-label="Navegación" /> }));
 vi.mock('../features/cards/CardLayoutRenderer', () => ({ default: () => <div /> }));
+
+const renderPage = () => render(<MemoryRouter><CardTemplatesPage /></MemoryRouter>);
 
 describe('CardTemplatesPage', () => {
   beforeEach(() => {
@@ -18,7 +21,7 @@ describe('CardTemplatesPage', () => {
 
   it('shows the safe API error returned when creating a template', async () => {
     api.post.mockRejectedValue({ response: { data: { success: false, error: { code: 'CARD_TEMPLATE_LIMIT', message: 'Tu plan alcanzó el límite de plantillas.' } } } });
-    render(<CardTemplatesPage />);
+    renderPage();
 
     fireEvent.click(await screen.findByRole('button', { name: /Crear plantilla/ }));
 
@@ -34,7 +37,7 @@ describe('CardTemplatesPage', () => {
       const listCalls = api.get.mock.calls.filter(([calledUrl]) => calledUrl === '/api/organization/card-templates').length;
       return { data: { data: { templates: listCalls > 1 ? [template] : [] } } };
     });
-    render(<CardTemplatesPage />);
+    renderPage();
 
     fireEvent.click(await screen.findByRole('button', { name: /Crear plantilla/ }));
 
@@ -44,7 +47,7 @@ describe('CardTemplatesPage', () => {
 
   it('shows a support code for an internal API error without exposing server details', async () => {
     api.post.mockRejectedValue({ response: { data: { success: false, error: { code: 'INTERNAL_ERROR', message: 'Error interno del servidor', details: { rawError: 'private database detail' } } } } });
-    render(<CardTemplatesPage />);
+    renderPage();
 
     fireEvent.click(await screen.findByRole('button', { name: /Crear plantilla/ }));
 

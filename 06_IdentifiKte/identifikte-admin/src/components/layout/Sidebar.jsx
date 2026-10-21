@@ -6,35 +6,28 @@ import { useOnboarding } from '../../context/OnboardingContext';
 import { GuideModal } from '../ui/GuideModal';
 import {
   LayoutDashboard,
-  Users,
   CreditCard,
   BarChart3,
   LogOut,
-  Zap,
-  QrCode,
-  History,
   UserCog,
   Settings,
   Calendar,
   Building2,
-  Store,
   PanelLeftClose,
   PanelLeftOpen,
   BookOpen,
   Rocket,
   Shield,
-  Workflow,
-  RadioTower,
   Bell,
-  Globe2,
   LifeBuoy,
+  ArrowUpRight,
 } from 'lucide-react';
 import {
-  canAccessScanner,
   canUseEventSection,
-  canUseCashless,
+  getLandingRoute,
 } from '../../utils/access';
 import { useNotifications } from '../../context/NotificationContext';
+import { buildEventNavigation, buildOrganizationNavigation, eventContextStatusLabel } from './navigation';
 
 const superadminNav = [
   { to: '/superadmin/saas', label: 'Panel SaaS', icon: LayoutDashboard },
@@ -51,69 +44,58 @@ const saasOwnerNav = [
   { to: '/superadmin/configuration', label: 'ConfiguraciÃ³n', icon: Settings },
 ];
 
-const eventNavTemplate = [
-  {
-    to: (eventId) => `/event/${eventId}/scanner`,
-    label: 'Scanner',
-    icon: QrCode,
-    show: (user) => canAccessScanner(user),
-  },
-  {
-    to: (eventId) => `/event/${eventId}/audit`,
-    label: 'Auditoría',
-    icon: History,
-    show: (user) => canUseEventSection(user, 'audit.read'),
-  },
-  {
-    to: (eventId) => `/event/${eventId}`,
-    label: 'Inscripciones',
-    icon: Users,
-    show: (user) => canUseEventSection(user, 'registrations.read'),
-  },
-  {
-    to: (eventId) => `/event/${eventId}/public-page`,
-    label: 'Página pública',
-    icon: Globe2,
-    show: (user) => ['admin', 'owner', 'superadmin'].includes(user?.accessScope) || canUseEventSection(user, 'event.form.manage'),
-  },
-  {
-    to: (eventId) => `/event/${eventId}/reports`,
-    label: 'Reportes',
-    icon: BarChart3,
-    show: (user) => canUseEventSection(user, 'event.stats.read'),
-  },
-  {
-    to: (eventId) => `/event/${eventId}/staff`,
-    label: 'Staff',
-    icon: Zap,
-    show: (user) => canUseEventSection(user, 'staff.read'),
-  },
-  {
-    to: (eventId) => `/event/${eventId}/automations`,
-    label: 'Automatizaciones',
-    icon: Workflow,
-    show: (user) => ['admin', 'owner', 'superadmin'].includes(user?.accessScope),
-  },
-  {
-    to: (eventId) => `/event/${eventId}/cashless`,
-    label: 'Comercios',
-    icon: Store,
-    show: (user) => canUseCashless(user),
-  },
-  {
-    to: (eventId) => `/event/${eventId}/operations`,
-    label: 'Operación en vivo',
-    icon: RadioTower,
-    premium: true,
-    show: (user) => ['admin', 'owner', 'superadmin'].includes(user?.accessScope) || canUseEventSection(user, 'location.read'),
-  },
-  {
-    to: (eventId) => `/event/${eventId}/settings`,
-    label: 'Configuración',
-    icon: Settings,
-    show: (user) => user?.accessScope === 'admin' || user?.accessScope === 'superadmin' || user?.accessScope === 'owner',
-  },
-];
+const EVENT_CONTEXT_CACHE_TTL = 30_000;
+const eventContextCache = new Map();
+
+function EventSidebarContext({ eventId, user, isCollapsed }) {
+  const [event, setEvent] = useState(() => eventContextCache.get(eventId)?.value || null);
+  const canReadEventSettings = ['admin', 'owner', 'superadmin'].includes(user?.accessScope)
+    || canUseEventSection(user, 'event.form.manage');
+
+  useEffect(() => {
+    if (!eventId || !canReadEventSettings) return undefined;
+    const cached = eventContextCache.get(eventId);
+    if (cached && Date.now() - cached.savedAt < EVENT_CONTEXT_CACHE_TTL) {
+      setEvent(cached.value);
+      return undefined;
+    }
+    let cancelled = false;
+    api.get(`/api/events/${eventId}/settings`)
+      .then(({ data }) => {
+        const result = data?.data?.event || data?.data;
+        const snapshot = { name: result?.name, status: result?.status };
+        if (!cancelled && snapshot.name) {
+          eventContextCache.set(eventId, { value: snapshot, savedAt: Date.now() });
+          setEvent(snapshot);
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [canReadEventSettings, eventId]);
+
+  if (!eventId) return null;
+  const eventHome = canUseEventSection(user, 'registrations.read')
+    ? `/event/${eventId}`
+    : getLandingRoute(user);
+  const eventName = event?.name || user?.eventName || user?.event?.name || `Evento ${String(eventId).slice(0, 8)}`;
+  const statusLabel = event ? eventContextStatusLabel(event.status) : 'Contexto del evento';
+
+  return <div className={`${isCollapsed ? 'mx-auto mb-4 flex w-12 justify-center' : 'mx-4 mb-4'} min-w-0`}>
+    <div className={`border-l-2 border-brand-primary/50 ${isCollapsed ? 'pl-0' : 'pl-3'}`}>
+      {isCollapsed ? <NavLink to={eventHome} title={`${eventName} · ${statusLabel}`} aria-label={`Ir al inicio de ${eventName}`} className="grid h-11 w-11 place-items-center rounded-xl border border-brand-primary/20 bg-brand-primary/10 text-brand-primary"><Calendar size={17} aria-hidden="true" /></NavLink> : <>
+        <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-brand-primary">Evento actual</p>
+        <NavLink to={eventHome} className="mt-1 flex min-w-0 items-center gap-1 text-sm font-semibold text-text-primary hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary">
+          <span className="truncate">{eventName}</span><ArrowUpRight size={13} className="shrink-0 opacity-60" aria-hidden="true" />
+        </NavLink>
+        <div className="mt-1 flex min-w-0 items-center justify-between gap-2">
+          <span className="truncate text-[11px] text-text-muted">{statusLabel}</span>
+          {['admin', 'owner'].includes(user?.accessScope) && <NavLink to="/dashboard" className="shrink-0 text-[11px] font-semibold text-text-secondary hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary">Todos los eventos</NavLink>}
+          {user?.accessScope === 'superadmin' && <NavLink to="/superadmin/events" className="shrink-0 text-[11px] font-semibold text-text-secondary hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary">Todos los eventos</NavLink>}
+        </div>
+      </>}
+    </div>
+  </div>;
+}
 
 function OnboardingResumeButton({ isCollapsed }) {
   const { isActive, initialized, showWelcome, resumeOnboarding, dismissed } = useOnboarding();
@@ -164,23 +146,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
 
   const nav = useMemo(() => {
     if (eventId) {
-      const links = eventNavTemplate
-        .filter((item) => item.show(user))
-        .map((item) => ({
-          to: item.to(eventId),
-          label: item.label,
-          icon: item.icon,
-          premium: item.premium,
-        }));
-      
-      if (user?.accessScope === 'superadmin' || user?.accessScope === 'saas_owner' || user?.accessScope === 'admin') {
-        links.unshift({
-          to: '/dashboard',
-          label: 'Volver al Dashboard',
-          icon: LayoutDashboard,
-        });
-      }
-      return links;
+      return buildEventNavigation(eventId, user);
     }
 
     if (user?.accessScope === 'superadmin') {
@@ -192,27 +158,12 @@ export const Sidebar = ({ eventId, className = '' }) => {
     }
 
     if (user?.accessScope === 'admin' || user?.accessScope === 'owner') {
-      return [
-        { to: '/dashboard', label: 'Mis Eventos', icon: LayoutDashboard },
-        { type: 'section', label: 'Identidad' },
-        { to: '/participants', label: 'Participantes', icon: Users },
-        { to: '/card-templates', label: 'Diseño de carnets', icon: CreditCard },
-        { to: '/reports', label: 'Reportes', icon: BarChart3 },
-        { to: '/finance/payments', label: 'Pagos online', icon: CreditCard },
-        { to: '/settings/billing', label: 'Workspace', icon: Settings }
-      ];
+      return buildOrganizationNavigation();
     }
 
     const nextEventId = user?.eventId;
     if (nextEventId) {
-      return eventNavTemplate
-        .filter((item) => item.show(user))
-        .map((item) => ({
-          to: item.to(nextEventId),
-          label: item.label,
-          icon: item.icon,
-          premium: item.premium,
-        }));
+      return buildEventNavigation(nextEventId, user);
     }
     
     return [];
@@ -222,7 +173,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
     await logout();
   };
 
-  const orgName = user?.organizationName || user?.fullName || 'Workspace';
+  const orgName = user?.organizationName || user?.organization?.name || user?.fullName || 'Workspace';
 
   return (
     <>
@@ -278,7 +229,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
         </div>
 
         {/* ── Workspace / User ── */}
-        <div className={`${isCollapsed ? 'mx-auto mb-5 flex h-12 w-12 justify-center rounded-2xl border border-brand-primary/20 bg-brand-primary/[.055] p-1' : 'mx-4 mb-5 flex items-center gap-3 rounded-xl border border-white/[0.1] bg-black/10 p-3'} transition`} title={isCollapsed ? `${user?.fullName || 'Usuario'} · ${user?.role || user?.accessScope}` : undefined}>
+        <div className={`${isCollapsed ? 'mx-auto mb-5 flex h-12 w-12 justify-center rounded-2xl border border-brand-primary/20 bg-brand-primary/[.055] p-1' : 'mx-4 mb-4 flex items-center gap-3 rounded-xl border border-white/[0.1] bg-black/10 p-3'} transition`} title={isCollapsed ? `${orgName} · ${user?.fullName || user?.role || user?.accessScope}` : undefined}>
           {branding?.logo_url && !imgError ? (
             <img src={branding.logo_url} alt="Org" className="h-10 w-10 shrink-0 rounded-xl border border-white/10 object-cover" onError={() => setImgError(true)} />
           ) : (
@@ -288,11 +239,13 @@ export const Sidebar = ({ eventId, className = '' }) => {
           )}
           {!isCollapsed && (
             <div className="min-w-0">
-              <div className="truncate text-sm font-semibold text-white">{user?.fullName || 'Usuario'}</div>
-              <div className="mt-0.5 truncate text-[11px] text-text-muted capitalize">{user?.role || user?.accessScope}</div>
+              <div className="truncate text-sm font-semibold text-white">{orgName}</div>
+              <div className="mt-0.5 truncate text-[11px] text-text-muted">{user?.fullName || user?.role || user?.accessScope}</div>
             </div>
           )}
         </div>
+
+        {eventId && <EventSidebarContext eventId={eventId} user={user} isCollapsed={isCollapsed} />}
 
         {/* ── Navigation ── */}
         <nav className={`flex-1 overflow-y-auto ${isCollapsed ? 'px-4 py-1' : 'px-4 py-1'}`}>
@@ -300,7 +253,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
           <div className="space-y-1">
             {nav.map((item) => {
               if (item.type === 'section') {
-                return !isCollapsed ? <div key={`section-${item.label}`} className="mb-1 mt-4 px-3 pt-2 text-[10px] font-bold uppercase tracking-[0.13em] text-text-muted">{item.label}</div> : null;
+                return !isCollapsed ? <div key={`section-${item.label}`} className="mb-1 mt-4 border-t border-white/[0.06] px-3 pt-3 text-[9px] font-bold uppercase tracking-[0.16em] text-text-muted first:mt-0 first:border-0 first:pt-1">{item.label}</div> : null;
               }
 
               const { to, label, icon: Icon, premium } = item;
@@ -374,7 +327,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
             }
           >
             <Shield size={16} />
-            {!isCollapsed && <span>Seguridad</span>}
+            {!isCollapsed && <span>Seguridad de la cuenta</span>}
           </NavLink>
         </div>
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Search, Users, Printer, RefreshCw, CreditCard, CheckCircle2, Ban, FileDown, X } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -145,7 +146,7 @@ export default function ParticipantsPage() {
       <Sidebar className="z-10" />
       <main className="min-w-0 flex-1 overflow-y-auto p-4 pt-[calc(env(safe-area-inset-top)+4.75rem)] sm:p-6 sm:pt-6 md:p-8">
       <div className="mx-auto max-w-7xl">
-        <header className="mb-7 flex items-start gap-4"><div className="rounded-xl bg-brand-primary/10 p-3 text-brand-primary"><Users size={22} /></div><div><p className="text-xs font-bold uppercase tracking-widest text-brand-primary">Identidad · Personas</p><h1 className="text-2xl font-bold">Participantes</h1><p className="mt-1 max-w-2xl text-sm text-text-secondary">Buscá personas que se inscribieron en tus eventos, revisá su historial y gestioná sus carnets.</p></div></header>
+        <header className="mb-7 flex flex-wrap items-start justify-between gap-4"><div className="flex items-start gap-4"><div className="rounded-xl bg-brand-primary/10 p-3 text-brand-primary"><Users size={22} /></div><div><p className="text-xs font-bold uppercase tracking-widest text-brand-primary">Identidad · Personas</p><h1 className="text-2xl font-bold">Participantes</h1><p className="mt-1 max-w-2xl text-sm text-text-secondary">Buscá personas que se inscribieron en tus eventos, revisá su historial y gestioná sus carnets.</p></div></div><Link to="/card-templates" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold text-text-secondary transition hover:bg-surface-hover hover:text-text-primary">Ver plantillas de carnet <CreditCard size={15} /></Link></header>
         {error && <div role="alert" className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm">{error}</div>}
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(340px,0.85fr)]">
           <section className={`${selected ? 'hidden xl:block' : 'block'} rounded-2xl border border-border bg-surface p-4 md:p-6`}>

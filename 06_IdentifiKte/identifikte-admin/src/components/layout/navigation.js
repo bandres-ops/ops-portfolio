@@ -1,0 +1,120 @@
+import { BarChart3, Calendar, CreditCard, Globe2, History, RadioTower, Settings, Store, Users, Workflow, Zap, QrCode } from 'lucide-react';
+import { canAccessScanner, canUseCashless, canUseEventSection } from '../../utils/access';
+
+const ROLE_SCOPES = ['admin', 'owner', 'superadmin'];
+
+export const eventNavigationTemplate = [
+  { type: 'section', label: 'Preparar' },
+  {
+    to: (eventId) => `/event/${eventId}/public-page`,
+    label: 'Página pública',
+    icon: Globe2,
+    show: (user) => ROLE_SCOPES.includes(user?.accessScope) || canUseEventSection(user, 'event.form.manage'),
+  },
+  {
+    to: (eventId) => `/event/${eventId}/staff`,
+    label: 'Equipo',
+    icon: Zap,
+    show: (user) => canUseEventSection(user, 'staff.read'),
+  },
+  {
+    to: (eventId) => `/event/${eventId}/automations`,
+    label: 'Automatizaciones',
+    icon: Workflow,
+    show: (user) => ROLE_SCOPES.includes(user?.accessScope),
+  },
+  {
+    to: (eventId) => `/event/${eventId}/settings`,
+    label: 'Configuración',
+    icon: Settings,
+    show: (user) => ROLE_SCOPES.includes(user?.accessScope),
+  },
+  { type: 'section', label: 'Gestionar' },
+  {
+    to: (eventId) => `/event/${eventId}`,
+    label: 'Inscripciones',
+    icon: Users,
+    show: (user) => canUseEventSection(user, 'registrations.read'),
+  },
+  {
+    to: (eventId) => `/event/${eventId}/reports`,
+    label: 'Reportes',
+    icon: BarChart3,
+    show: (user) => canUseEventSection(user, 'event.stats.read'),
+  },
+  {
+    to: (eventId) => `/event/${eventId}/audit`,
+    label: 'Auditoría',
+    icon: History,
+    show: (user) => canUseEventSection(user, 'audit.read'),
+  },
+  {
+    to: (eventId) => `/event/${eventId}/cashless`,
+    label: 'Comercios',
+    icon: Store,
+    show: (user) => canUseCashless(user),
+  },
+  { type: 'section', label: 'Operar' },
+  {
+    to: (eventId) => `/event/${eventId}/operations`,
+    label: 'Operación en vivo',
+    icon: RadioTower,
+    premium: true,
+    show: (user) => ROLE_SCOPES.includes(user?.accessScope) || canUseEventSection(user, 'location.read'),
+  },
+  {
+    to: (eventId) => `/event/${eventId}/scanner`,
+    label: 'Scanner',
+    icon: QrCode,
+    show: (user) => canAccessScanner(user),
+  },
+];
+
+export function buildEventNavigation(eventId, user) {
+  const links = eventNavigationTemplate.flatMap((item) => {
+    if (item.type === 'section') return [{ ...item }];
+    if (!item.show(user)) return [];
+    return [{ to: item.to(eventId), label: item.label, icon: item.icon, premium: item.premium }];
+  });
+
+  if (['superadmin', 'admin', 'owner'].includes(user?.accessScope)) {
+    links.unshift({
+      to: user.accessScope === 'superadmin' ? '/superadmin/events' : '/dashboard',
+      label: 'Todos los eventos',
+      icon: Calendar,
+    });
+  }
+  return links;
+}
+
+export function buildOrganizationNavigation() {
+  return [
+    { to: '/dashboard', label: 'Mis Eventos', icon: Calendar },
+    { type: 'section', label: 'Identidad' },
+    { to: '/participants', label: 'Participantes', icon: Users },
+    { to: '/card-templates', label: 'Diseño de carnets', icon: CreditCard },
+    { type: 'section', label: 'Análisis y pagos' },
+    { to: '/reports', label: 'Reportes', icon: BarChart3 },
+    { to: '/finance/payments', label: 'Pagos online', icon: CreditCard },
+    { type: 'section', label: 'Organización' },
+    { to: '/settings/billing', label: 'Workspace', icon: Settings },
+  ];
+}
+
+export function eventContextStatusLabel(status) {
+  const labels = {
+    draft: 'Borrador',
+    active: 'Publicado',
+    finished: 'Finalizado',
+    cancelled: 'Cancelado',
+    archived: 'Archivado',
+  };
+  const normalized = String(status || '').trim().toLowerCase();
+  if (labels[normalized]) return labels[normalized];
+  return normalized ? normalized.charAt(0).toUpperCase() + normalized.slice(1).replaceAll('_', ' ') : 'Estado no disponible';
+}
+
+export function legacyAttendanceControlsPath(eventId, search = '') {
+  const query = String(search || '');
+  return `/event/${encodeURIComponent(eventId)}/operations/attendance${query.startsWith('?') ? query : ''}`;
+}

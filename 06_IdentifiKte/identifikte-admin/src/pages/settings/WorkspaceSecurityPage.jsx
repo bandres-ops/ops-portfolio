@@ -113,6 +113,10 @@ export default function WorkspaceSecurityPage() {
         <div className="flex flex-col gap-4 border-t border-border-subtle p-5 sm:flex-row sm:items-center sm:justify-between md:px-6"><div className="flex items-center gap-4"><Laptop size={22} className="shrink-0 text-text-secondary" /><div><h4 className="font-semibold text-text-primary">Sesiones activas</h4><p className="mt-1 text-sm text-text-secondary">Administrá los dispositivos conectados y cerrá las sesiones que no reconozcas.</p></div></div><ActionButton onClick={() => setSessionsOpen(true)}>Revisar sesiones</ActionButton></div>
       </section>
 
+      <div className="border-t border-border-subtle pt-5">
+        <h3 className="text-lg font-bold text-text-primary">Seguridad de la organización</h3>
+        <p className="mt-1 text-sm text-text-secondary">Estos controles protegen el workspace y sus operaciones; no cambian la seguridad personal de tu cuenta.</p>
+      </div>
       <EmergencyControlsSection scope="organization" collapsed title="Controles de emergencia" description="Pausá temporalmente operaciones de toda la organización." />
 
       <section className="overflow-hidden rounded-2xl border border-border bg-surface">

@@ -10,8 +10,8 @@ const LABELS = {
   offline: { title: 'Vehículo sin señal', description: 'Se crea una alerta cuando un vehículo activo supera el umbral sin reportar ubicación.' },
   stopped: { title: 'Vehículo detenido', description: 'Se crea una alerta cuando una parada confirmada supera el umbral configurado.' },
   deviation: { title: 'Desvío de ruta', description: 'Se crea una alerta si un vehículo se mantiene fuera del recorrido asignado durante el tiempo configurado.' },
-  checkpoint: { title: 'Checkpoint alcanzado', description: 'Se crea una alerta cuando un vehículo alcanza el siguiente checkpoint de su ruta.' },
-  destination: { title: 'Llegada a destino', description: 'Se crea una alerta cuando un vehículo alcanza el último checkpoint de su ruta.' },
+  checkpoint: { title: 'Punto de control alcanzado', description: 'Se crea una alerta cuando un vehículo alcanza el siguiente punto de control de su ruta.' },
+  destination: { title: 'Llegada a destino', description: 'Se crea una alerta cuando un vehículo alcanza el último punto de control de su ruta.' },
 };
 
 export function VehicleOfflineAlertSettings({ eventId }) {

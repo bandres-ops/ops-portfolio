@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Plus, RefreshCw, Search, CheckCircle2, Clock3, AlertCircle, X } from 'lucide-react';
 import api from '../services/api';
 import { Sidebar } from '../components/layout/Sidebar';
+import { LiveOperationsLayout } from '../components/operations/LiveOperationsLayout';
 import { PageHeader } from '../components/ui/PageHeader';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
@@ -10,7 +11,7 @@ import { createEventSocket } from '../services/socket';
 
 const errorText = (error) => error?.response?.data?.error?.message || 'No se pudo completar la acción.';
 
-export default function AttendanceControlsPage() {
+export default function AttendanceControlsPage({ embedded = false }) {
   const { eventId } = useParams();
   const toast = useToast();
   const { user } = useAuth();
@@ -112,17 +113,18 @@ export default function AttendanceControlsPage() {
   };
 
   const controlStatusLabel = { DRAFT: 'Sin iniciar', OPEN: 'En curso', CLOSED: 'Cerrado' };
-  return <div className="flex min-h-screen bg-background"><Sidebar eventId={eventId} /><main className="mx-auto w-full max-w-7xl p-5 lg:p-8">
-    <PageHeader title="Controles de asistencia" subtitle="Cada punto tiene su propio padrón: al abrirlo se guarda qué inscripciones participan en ese control." />
+  const pageContent = <>
+    <PageHeader title="Puntos de control y asistencia" subtitle="Elegí qué puntos registran asistencia. Al abrir un control, se fija el padrón de inscripciones que se seguirá allí." />
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-4 text-sm"><p className="text-text-secondary">Esta lista muestra los puntos con control de asistencia. Las ubicaciones y rutas se administran desde el mapa.</p><Link to={`/event/${eventId}/operations/map?panel=checkpoints`} className="shrink-0 font-semibold text-brand-primary hover:underline">Ver mapa y ubicaciones</Link></div>
     <div className="mt-6 grid gap-6 xl:grid-cols-[340px_minmax(0,1fr)]">
       <section className="space-y-4 rounded-xl border border-border bg-surface p-4">
         {isAdmin && <form onSubmit={createControl} className="space-y-2 border-b border-border pb-4">
-          <h2 className="font-semibold">Agregar punto de control</h2>
+          <h2 className="font-semibold">Agregar punto con asistencia</h2>
           <input required maxLength={160} value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre del control" className="w-full rounded-lg border border-border bg-background px-3 py-2" />
           <div className="flex gap-2"><input required min="1" type="number" value={position} onChange={(e) => setPosition(e.target.value)} aria-label="Orden" className="w-24 rounded-lg border border-border bg-background px-3 py-2" /><button disabled={busy} className="inline-flex items-center gap-2 rounded-lg bg-brand-primary px-3 py-2 text-white"><Plus size={16} />Crear punto de control</button></div>
         </form>}
-        <div className="flex items-center justify-between"><h2 className="font-semibold">Controles del evento</h2><button onClick={() => loadControls()} aria-label="Actualizar"><RefreshCw size={16} /></button></div>
-        {controls.length === 0 && <p className="text-sm text-text-secondary">Este evento todavía no tiene controles.</p>}
+        <div className="flex items-center justify-between"><h2 className="font-semibold">Puntos con asistencia</h2><button onClick={() => loadControls()} aria-label="Actualizar puntos de asistencia"><RefreshCw size={16} /></button></div>
+        {controls.length === 0 && <p className="text-sm text-text-secondary">Este evento todavía no tiene puntos configurados para registrar asistencia.</p>}
         {controls.map((control) => <button key={control.id} onClick={() => { setSelected(control); setName(control.name); setPosition(String(control.position)); setOffset(0); }} className={`w-full rounded-lg border p-3 text-left ${selected?.id === control.id ? 'border-brand-primary bg-brand-primary/10' : 'border-border'}`}><span className="flex justify-between gap-2 font-medium"><span>{control.position}. {control.name}</span><span className="text-xs">{controlStatusLabel[control.status] || control.status}</span></span><span className="mt-1 block text-sm text-text-secondary">{control.expected || 0} en padrón · {control.present || 0} presentes · {control.pending || 0} pendientes</span>{control.last_checkin_at && <span className="mt-1 block text-xs text-text-muted">Último registro {new Date(control.last_checkin_at).toLocaleString('es-AR')}</span>}</button>)}
       </section>
       <section className="min-w-0 rounded-xl border border-border bg-surface p-4">
@@ -137,5 +139,8 @@ export default function AttendanceControlsPage() {
       </section>
     </div>
     {reportingPerson && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) setReportingPerson(null); }}><form role="dialog" aria-modal="true" aria-labelledby="attendance-issue-title" onSubmit={reportFollowup} className="w-full max-w-lg rounded-2xl border border-border bg-surface p-5 shadow-2xl"><div className="flex items-start justify-between gap-3"><div><h2 id="attendance-issue-title" className="text-lg font-bold">Reportar seguimiento</h2><p className="mt-1 text-sm text-text-secondary">{reportingPerson.full_name} · {selected.name}</p></div><button type="button" aria-label="Cerrar" disabled={busy} onClick={() => setReportingPerson(null)} className="rounded-lg p-2 text-text-secondary hover:bg-surface-hover"><X size={18} /></button></div><p className="mt-3 text-sm text-text-secondary">Esto avisa a coordinación para que revise el caso. No marca a la persona como ausente ni cambia su inscripción.</p><label className="mt-4 block text-sm font-medium">Motivo<select value={issueReason} onChange={(e) => setIssueReason(e.target.value)} className="mt-1.5 w-full rounded-lg border border-border bg-background px-3 py-2"><option>No se presentó en este punto</option><option>No se puede localizar</option><option>Necesita asistencia</option><option>Verificar identidad o entrada</option><option>Otro</option></select></label>{issueReason === 'Otro' && <input required maxLength={120} aria-label="Describí el motivo" value={issueNotes} onChange={(e) => setIssueNotes(e.target.value)} placeholder="Describí brevemente el motivo" className="mt-3 w-full rounded-lg border border-border bg-background px-3 py-2" />}{issueReason !== 'Otro' && <label className="mt-3 block text-sm font-medium">Detalle opcional<textarea maxLength={1000} value={issueNotes} onChange={(e) => setIssueNotes(e.target.value)} rows={3} className="mt-1.5 w-full rounded-lg border border-border bg-background px-3 py-2" placeholder="Agregá información útil para coordinación" /></label>}<div className="mt-5 flex justify-end gap-2"><button type="button" disabled={busy} onClick={() => setReportingPerson(null)} className="rounded-lg border border-border px-4 py-2">Cancelar</button><button type="submit" disabled={busy || !issueReason.trim()} className="rounded-lg bg-brand-primary px-4 py-2 font-semibold text-white">Enviar a coordinación</button></div></form></div>}
-  </main></div>;
+  </>;
+
+  if (embedded) return <div className="flex min-h-[calc(100dvh-56px)] bg-background"><Sidebar eventId={eventId} /><main className="min-w-0 flex-1 overflow-y-auto custom-scrollbar"><LiveOperationsLayout eventId={eventId} navigationOnly><div className="mx-auto w-full max-w-7xl p-5 lg:p-8">{pageContent}</div></LiveOperationsLayout></main></div>;
+  return <div className="flex min-h-screen bg-background"><Sidebar eventId={eventId} /><main className="mx-auto w-full max-w-7xl p-5 lg:p-8">{pageContent}</main></div>;
 }

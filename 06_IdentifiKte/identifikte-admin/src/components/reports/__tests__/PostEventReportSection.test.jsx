@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import PostEventReportSection from '../PostEventReportSection';
+import PostEventReportSection, { reportMetrics } from '../PostEventReportSection';
 import api from '../../../services/api';
 
 vi.mock('../../../services/api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
@@ -51,5 +51,25 @@ describe('PostEventReportSection lifecycle states', () => {
     expect(api.post).not.toHaveBeenCalled();
     await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
     expect(api.get).toHaveBeenCalledTimes(12);
+  });
+});
+
+describe('post-event report finance labels', () => {
+  it('keeps each currency separate and explains a legitimate negative net result', () => {
+    const metrics = reportMetrics({ report: { finance: { status: 'COMPLETE', currencies: [
+      { currency: 'ARS', ticketSalesNetMinor: -2500 },
+      { currency: 'USD', ticketSalesNetMinor: 10000 },
+    ] } } });
+    const sales = metrics.find((item) => item.label === 'Ventas netas');
+    expect(sales.value).toContain('ARS');
+    expect(sales.value).toContain('USD');
+    expect(sales.hint).toContain('devoluciones, cancelaciones o contracargos');
+  });
+
+  it('does not display a zero when report finance data is absent', () => {
+    const sales = reportMetrics({ report: { finance: { status: 'PARTIAL', currencies: [{ currency: 'ARS', ticketSalesNetMinor: null }] } } })
+      .find((item) => item.label === 'Ventas netas');
+    expect(sales.value).toContain('No informado');
+    expect(sales.hint).toBe('Datos parciales');
   });
 });

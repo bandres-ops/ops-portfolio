@@ -6,6 +6,7 @@ import { Button } from '../ui/Button';
 import PageErrorBanner from '../PageErrorBanner';
 import { EmptyState } from '../ui/EmptyState';
 import { PageLoader } from '../ui/PageLoader';
+import { formatFinanceAmount } from '../../utils/financeMoney';
 
 const errorMessage = (error, fallback) => error?.response?.data?.error?.message || error?.response?.data?.message || fallback;
 const formatDate = (value) => value ? new Date(value).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
@@ -28,6 +29,11 @@ const deliveryCopy = {
   RETRYING: ['Reintentando envío', 'warning'], FAILED: ['No se pudo enviar', 'danger'], DEAD: ['No se pudo enviar', 'danger'],
   BLOCKED_NO_RECIPIENT: ['Sin destinatario configurado', 'warning'], CANCELLED: ['Envío cancelado', 'neutral'],
 };
+const recipientStatusCopy = {
+  PENDING: 'Pendiente de envío', QUEUED: 'En espera de envío', SENDING: 'Enviando', SENT: 'Enviado',
+  DELIVERED: 'Entregado', RETRYING: 'Reintentando envío', FAILED: 'No se pudo enviar', DEAD: 'No se pudo enviar',
+  CANCELLED: 'Envío cancelado',
+};
 const ACTIVE_WORKFLOW_STATUSES = new Set(['PENDING', 'WAITING_FOR_SETTLEMENT', 'WAITING_FOR_DATA', 'WAITING_FOR_OPERATIONAL_SUMMARY', 'COMPILING', 'GENERATING_REPORT', 'RETRYING']);
 
 function StatusBadge({ children, tone = 'neutral' }) {
@@ -36,18 +42,27 @@ function StatusBadge({ children, tone = 'neutral' }) {
 }
 
 function Metric({ label, value, hint }) {
-  return <div className="rounded-xl bg-background/70 p-4"><p className="text-xs text-text-muted">{label}</p><p className="mt-1 text-xl font-bold text-text-primary">{value}</p>{hint && <p className="mt-1 text-xs text-text-secondary">{hint}</p>}</div>;
+  return <div className="min-w-0 py-2"><p className="text-xs text-text-muted">{label}</p><p className="mt-1 break-words text-xl font-bold text-text-primary">{value}</p>{hint && <p className="mt-1 text-xs leading-5 text-text-secondary">{hint}</p>}</div>;
 }
 
-function reportMetrics(snapshot) {
-  const report = snapshot?.report || {}; const finance = report.finance || {}; const currency = finance.currencies?.[0];
+export function reportMetrics(snapshot) {
+  const report = snapshot?.report || {}; const finance = report.finance || {}; const currencies = finance.currencies || [];
+  const netSales = currencies.map((item) => item.ticketSalesNetMinor == null
+    ? `No informado · ${item.currency || 'Moneda no registrada'}`
+    : `${formatFinanceAmount(Number(item.ticketSalesNetMinor) / 100, item.currency)} ${item.currency || ''}`).join(' / ');
+  const negativeNet = currencies.some((item) => Number(item.ticketSalesNetMinor) < 0);
+  const netSalesHint = [
+    finance.status === 'PARTIAL' ? 'Datos parciales' : null,
+    negativeNet ? 'Las devoluciones, cancelaciones o contracargos superan las ventas brutas en al menos una moneda.' : null,
+    finance.reason === 'FREE_EVENT' ? 'No aplica a eventos gratuitos' : null,
+  ].filter(Boolean).join(' · ') || null;
   return [
-    { label: 'Registraciones', value: formatNumber(report.registration?.eligible) },
+    { label: 'Inscripciones', value: formatNumber(report.registration?.eligible) },
     { label: 'Asistencia', value: formatNumber(report.attendance?.uniqueCheckedInRegistrations), hint: formatPercent(report.attendance?.attendanceRate) },
     { label: 'Check-in pico', value: formatNumber(report.attendance?.checkinPeak?.peakCount), hint: `${report.attendance?.checkinPeak?.bucketMinutes || 15} min` },
-    { label: 'Ventas netas', value: currency?.ticketSalesNetMinor == null ? '—' : `${formatNumber(currency.ticketSalesNetMinor / 100)} ${currency.currency || ''}`, hint: finance.status === 'PARTIAL' ? 'Datos parciales' : null },
+    { label: 'Ventas netas', value: netSales || '—', hint: netSalesHint },
     { label: 'GPS', value: formatPercent(report.operations?.summary?.gps?.gpsUptimeRatio) },
-    { label: 'Checkpoints', value: formatPercent(report.operations?.summary?.checkpoints?.completionRatio) },
+    { label: 'Puntos de control', value: formatPercent(report.operations?.summary?.checkpoints?.completionRatio) },
     { label: 'Incidentes', value: formatNumber(report.operations?.summary?.incidents?.total) },
   ];
 }
@@ -61,7 +76,7 @@ function DeliveryDetail({ delivery, onResend, onLoadDetail, resending }) {
     <div className="mt-4 grid gap-3 text-sm sm:grid-cols-3"><div><p className="text-xs text-text-muted">Creado</p><p className="mt-1 text-text-primary">{formatDate(visibleDelivery.createdAt)}</p></div><div><p className="text-xs text-text-muted">Última actualización</p><p className="mt-1 text-text-primary">{formatDate(visibleDelivery.sentAt || visibleDelivery.failedAt || visibleDelivery.createdAt)}</p></div><div><p className="text-xs text-text-muted">Resultado</p><div className="mt-1"><StatusBadge tone={tone}>{label}</StatusBadge></div></div></div>
     {visibleDelivery.status === 'BLOCKED_NO_RECIPIENT' && <div className="mt-4 rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-sm text-amber-100">No hay un destinatario configurado para recibir el informe. <Link className="font-semibold text-amber-300 underline" to={`/event/${visibleDelivery.eventId}/settings`}>Configurar contacto</Link></div>}
     {visibleDelivery.lastErrorCode && visibleDelivery.status !== 'BLOCKED_NO_RECIPIENT' && <div className="mt-4 rounded-xl border border-red-400/20 bg-red-400/5 p-3 text-sm text-red-100">No se pudo enviar por correo. El informe sigue disponible para ver y descargar.</div>}
-    {expanded && <div className="mt-5 space-y-4 border-t border-border pt-4"><div><p className="mb-2 text-xs font-bold uppercase tracking-[0.14em] text-text-muted">Destinatarios</p><div className="space-y-2">{(visibleDelivery.recipients || []).map((recipient) => <div key={recipient.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-background px-3 py-2 text-sm"><span className="text-text-primary">{recipient.displayName || recipient.email}</span><span className="text-text-secondary">{recipient.email} · {recipient.status === 'SENT' ? 'Enviado' : recipient.status}</span></div>)}</div></div><div><p className="mb-2 text-xs font-bold uppercase tracking-[0.14em] text-text-muted">Intentos</p>{(visibleDelivery.attempts || []).length ? <div className="space-y-2">{visibleDelivery.attempts.map((attempt) => <div key={attempt.id} className="rounded-lg bg-background px-3 py-2 text-sm"><div className="flex flex-wrap justify-between gap-2"><span className="font-semibold text-text-primary">Intento {attempt.attemptNumber}</span><span className="text-text-secondary">{formatDate(attempt.startedAt)}</span></div><p className="mt-1 text-text-secondary">{attempt.status === 'SENT' ? 'Enviado' : attempt.safeErrorCode ? 'Error temporal o del proveedor' : 'Procesando'}</p></div>)}</div> : <p className="text-sm text-text-secondary">Todavía no hay intentos registrados.</p>}</div></div>}
+    {expanded && <div className="mt-5 space-y-4 border-t border-border pt-4"><div><p className="mb-2 text-xs font-bold uppercase tracking-[0.14em] text-text-muted">Destinatarios</p><div className="space-y-2">{(visibleDelivery.recipients || []).map((recipient) => <div key={recipient.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-background px-3 py-2 text-sm"><span className="text-text-primary">{recipient.displayName || recipient.email}</span><span className="text-text-secondary">{recipient.email} · {recipientStatusCopy[recipient.status] || 'En seguimiento'}</span></div>)}</div></div><div><p className="mb-2 text-xs font-bold uppercase tracking-[0.14em] text-text-muted">Intentos</p>{(visibleDelivery.attempts || []).length ? <div className="space-y-2">{visibleDelivery.attempts.map((attempt) => <div key={attempt.id} className="rounded-lg bg-background px-3 py-2 text-sm"><div className="flex flex-wrap justify-between gap-2"><span className="font-semibold text-text-primary">Intento {attempt.attemptNumber}</span><span className="text-text-secondary">{formatDate(attempt.startedAt)}</span></div><p className="mt-1 text-text-secondary">{attempt.status === 'SENT' ? 'Enviado' : attempt.safeErrorCode ? 'Error temporal o del proveedor' : 'Procesando'}</p></div>)}</div> : <p className="text-sm text-text-secondary">Todavía no hay intentos registrados.</p>}</div></div>}
   </section>;
 }
 
@@ -82,7 +97,7 @@ export default function PostEventReportSection({ eventId }) {
   return <section className="space-y-5" aria-labelledby="post-event-report-title"><header className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-5"><div><p className="text-[11px] font-bold uppercase tracking-[0.2em] text-brand-primary">Informe final</p><h1 id="post-event-report-title" className="mt-2 text-2xl font-bold text-text-primary">Resumen consolidado del evento</h1><p className="mt-1 max-w-2xl text-sm text-text-secondary">El informe se genera automáticamente cuando termina el evento y sus datos quedan consolidados.</p></div><Button variant="secondary" size="sm" onClick={load}><RefreshCw size={15} />Actualizar</Button></header>
     {error && <PageErrorBanner message={error} onRetry={load} />}
     <section className="rounded-2xl border border-border bg-surface p-5"><div className="flex flex-wrap items-start justify-between gap-4"><div className="flex items-start gap-3"><div className={`rounded-xl p-3 ${snapshot ? 'bg-brand-primary/10 text-brand-primary' : 'bg-input-background text-text-secondary'}`}><StatusIcon size={22} /></div><div><div className="flex flex-wrap items-center gap-2"><h2 className="text-lg font-bold text-text-primary">{currentStatus[0]}</h2>{snapshot && <StatusBadge tone={qualityPartial ? 'warning' : 'success'}>{qualityPartial ? 'Datos parciales' : 'Datos consolidados'}</StatusBadge>}</div><p className="mt-1 text-sm text-text-secondary">{currentStatus[1]}</p>{snapshot && <p className="mt-2 text-xs text-text-muted">Versión {snapshot.snapshotVersion} · Consolidado {formatDate(snapshot.finalizedAt || snapshot.createdAt)}</p>}</div></div><div className="flex flex-wrap gap-2">{snapshot && <><a className="inline-flex h-9 items-center gap-2 rounded-[10px] border border-border bg-input-background px-3 text-xs font-semibold text-text-primary hover:bg-surface-hover" href={`/api/events/${eventId}/post-event-report/snapshots/${snapshot.id}/preview`} target="_blank" rel="noreferrer"><Eye size={14} />Ver informe</a><a className="inline-flex h-9 items-center gap-2 rounded-[10px] border border-border bg-input-background px-3 text-xs font-semibold text-text-primary hover:bg-surface-hover" href={`/api/events/${eventId}/post-event-report/snapshots/${snapshot.id}/download`}><Download size={14} />Descargar</a></>}</div></div>{!snapshot && workflow?.status === 'FAILED' && <Button className="mt-4" size="sm" onClick={retryGeneration} disabled={retryingGeneration}>{retryingGeneration ? 'Reintentando...' : 'Reintentar generación'}</Button>}</section>
-    {snapshot && <section className="rounded-2xl border border-border bg-surface p-5"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary">Resumen del snapshot actual</p><h2 className="mt-1 text-lg font-bold text-text-primary">{snapshot.event?.name || 'Evento'}</h2></div>{qualityPartial && <p className="text-xs text-amber-200">Algunas secciones todavía contienen datos parciales.</p>}</div><div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{metrics.map((metric) => <Metric key={metric.label} {...metric} />)}</div></section>}
+    {snapshot && <section className="rounded-2xl border border-border bg-surface p-5"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-primary">Resumen del informe actual</p><h2 className="mt-1 text-lg font-bold text-text-primary">{snapshot.event?.name || 'Evento'}</h2></div>{qualityPartial && <p className="text-xs text-amber-200">Algunas secciones todavía contienen datos parciales.</p>}</div><div className="mt-4 grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-4">{metrics.map((metric) => <Metric key={metric.label} {...metric} />)}</div></section>}
     {currentDelivery && <DeliveryDetail delivery={currentDelivery} onLoadDetail={loadDeliveryDetail} onResend={() => resend(currentDelivery)} resending={resending} />}
     {!currentDelivery && snapshot && <section className="rounded-2xl border border-border bg-surface p-5"><div className="flex items-start gap-3"><Send className="mt-0.5 text-brand-primary" size={19} /><div><h2 className="font-bold text-text-primary">Entrega por correo</h2><p className="mt-1 text-sm text-text-secondary">El informe está listo. La entrega automática todavía no tiene historial.</p></div></div></section>}
     {latestSent && currentDelivery?.id !== latestSent.id && <section className="rounded-2xl border border-border bg-surface p-5 text-sm text-text-secondary">Última versión enviada: <strong className="text-text-primary">v{latestSent.deliveryVersion}</strong> · {formatDate(latestSent.sentAt)}. La versión actual puede ser diferente.</section>}

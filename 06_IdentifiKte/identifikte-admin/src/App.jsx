@@ -10,6 +10,7 @@ import { FEATURE_CODES } from './services/featureEntitlementService';
 import { registerPushNotifications, setPushNavigationHandler } from './services/pushNotifications';
 import { NotificationProvider } from './context/NotificationContext';
 import LegacyEventFormRedirect from './components/events/LegacyEventFormRedirect';
+import { legacyAttendanceControlsPath } from './components/layout/navigation';
 
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
@@ -49,6 +50,12 @@ function LegacyAdvancedAnalyticsRedirect() {
 function LegacyLiveMapRedirect() {
   const { eventId } = useParams();
   return <Navigate to={`/event/${eventId}/operations/map`} replace />;
+}
+
+function LegacyAttendanceControlsRedirect() {
+  const { eventId } = useParams();
+  const location = useLocation();
+  return <Navigate to={legacyAttendanceControlsPath(eventId, location.search)} replace />;
 }
 
 function LegacyPublicEventPageRedirect() {
@@ -356,7 +363,7 @@ function AppRoutes() {
         />
         <Route
           path="/event/:eventId/attendance-controls"
-          element={<ProtectedRoute permissions={['registrations.read']}><AttendanceControlsPage /></ProtectedRoute>}
+          element={<ProtectedRoute permissions={['registrations.read']}><LegacyAttendanceControlsRedirect /></ProtectedRoute>}
         />
         <Route
           path="/event/:eventId/attendance-controls/:controlId/scanner"
@@ -398,6 +405,10 @@ function AppRoutes() {
         <Route
           path="/event/:eventId/map"
           element={<LegacyLiveMapRedirect />}
+        />
+        <Route
+          path="/event/:eventId/operations/attendance"
+          element={<ProtectedRoute permissions={['registrations.read']}><AttendanceControlsPage embedded /></ProtectedRoute>}
         />
         <Route
           path="/event/:eventId/operations/*"

@@ -39,16 +39,17 @@ describe('PostEventReportSection lifecycle states', () => {
     expect(api.post).toHaveBeenCalledOnce();
   });
 
-  it('keeps Actualizar as a read refresh and polls an active workflow every 30 seconds', async () => {
+  it('regenerates the report on request and polls an active workflow every 30 seconds', async () => {
     workflowStatus = 'WAITING_FOR_OPERATIONAL_SUMMARY';
+    api.post.mockResolvedValue({ data: { success: true } });
     vi.useFakeTimers();
     render(<MemoryRouter><PostEventReportSection eventId="event-1" /></MemoryRouter>);
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
     expect(api.get).toHaveBeenCalledTimes(4);
-    fireEvent.click(screen.getByRole('button', { name: 'Actualizar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar informe' }));
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
     expect(api.get).toHaveBeenCalledTimes(8);
-    expect(api.post).not.toHaveBeenCalled();
+    expect(api.post).toHaveBeenCalledWith('/api/events/event-1/post-event-report/snapshots', { force: true });
     await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
     expect(api.get).toHaveBeenCalledTimes(12);
   });

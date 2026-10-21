@@ -65,9 +65,28 @@ describe('post-event report data contract v1', () => {
 
     expect(result.status).toBe('COMPLETE');
     expect(result.currencies).toEqual([
-      { currency: 'ARS', ticketSalesGrossMinor: 100000, refundsMinor: 50000, cancellationsMinor: 10000, chargebacksMinor: 0, ticketSalesNetMinor: 40000, platformFeesChargedMinor: 18000 },
-      { currency: 'USD', ticketSalesGrossMinor: 0, refundsMinor: 0, cancellationsMinor: 0, chargebacksMinor: 1000, ticketSalesNetMinor: -1000, platformFeesChargedMinor: 0 },
+      { currency: 'ARS', ticketSalesGrossMinor: 100000, refundsMinor: 50000, cancellationsMinor: 10000, chargebacksMinor: 0, ticketSalesNetMinor: 40000, platformFeesChargedMinor: 18000, recoveredSalesFromRegistrationsMinor: 0, recoveredReversalsFromRegistrationsMinor: 0 },
+      { currency: 'USD', ticketSalesGrossMinor: 0, refundsMinor: 0, cancellationsMinor: 0, chargebacksMinor: 1000, ticketSalesNetMinor: -1000, platformFeesChargedMinor: 0, recoveredSalesFromRegistrationsMinor: 0, recoveredReversalsFromRegistrationsMinor: 0 },
     ]);
+  });
+
+  it('recovers legacy sales from registrations without double-counting ledger rows or reversals', () => {
+    const result = report.buildFinance(event, [
+      { registration_id: 'registration-1', entry_type: 'manual_payment_approval', status: 'observed', currency: 'ARS', amount: 100, base_amount: 100 },
+      { registration_id: 'registration-2', entry_type: 'cancellation', status: 'observed', currency: 'ARS', amount: -40, base_amount: -40 },
+    ], [
+      { id: 'registration-1', payment_status: 'paid', currency: 'ARS', base_amount: 100 },
+      { id: 'registration-2', payment_status: 'refunded', currency: 'ARS', base_amount: 40 },
+      { id: 'registration-3', payment_status: 'paid', currency: 'ARS', base_amount: 200 },
+    ]);
+
+    expect(result.status).toBe('PARTIAL');
+    expect(result.currencies).toEqual([{
+      currency: 'ARS', ticketSalesGrossMinor: 34000, refundsMinor: 4000,
+      cancellationsMinor: 0, chargebacksMinor: 0, ticketSalesNetMinor: 30000,
+      platformFeesChargedMinor: 0, recoveredSalesFromRegistrationsMinor: 24000,
+      recoveredReversalsFromRegistrationsMinor: 0,
+    }]);
   });
 
   it('waits for a finalized operational snapshot and preserves its reference', () => {

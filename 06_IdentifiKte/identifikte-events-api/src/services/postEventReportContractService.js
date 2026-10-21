@@ -7,6 +7,7 @@ const CHECKIN_PEAK_BUCKET_MINUTES = 15;
 const FINAL_EVENT_STATUSES = new Set(['finished', 'completed', 'cancelled', 'archived']);
 const EXCLUDED_REGISTRATION_STATUSES = new Set(['failed', 'rejected', 'cancelled', 'canceled', 'refunded', 'charged_back', 'chargeback']);
 const REALIZED_LEDGER_TYPES = new Set(['payment_approved', 'manual_payment_approval', 'refund', 'chargeback', 'cancellation']);
+const REALIZED_REGISTRATION_STATUSES = new Set(['paid', 'manual_approved', 'refunded', 'cancelled', 'canceled', 'charged_back', 'chargeback']);
 
 const asNumber = (value, fallback = 0) => {
   const parsed = Number(value);
@@ -127,35 +128,111 @@ const buildRegistrationAndAttendance = (event, registrations) => {
   };
 };
 
-const buildFinance = (event, ledgerEntries, paidRegistrationCount) => {
+const buildFinance = (event, ledgerEntries, registrationsOrCount = []) => {
   if (isFreeEvent(event)) {
     return { status: 'NOT_APPLICABLE', currencies: [], reason: 'FREE_EVENT' };
   }
+  // Older events can predate ledger instrumentation. Recover missing original
+  // sales and reversals from registration rows, using registration_id to avoid
+  // counting ledger-backed operations twice.
+  const registrations = Array.isArray(registrationsOrCount) ? registrationsOrCount : [];
+  const paidRegistrationCount = Array.isArray(registrationsOrCount)
+    ? registrations.filter((registration) => ['paid', 'manual_approved'].includes(String(registration.payment_status || '').toLowerCase())).length
+    : asNumber(registrationsOrCount);
   const entries = ledgerEntries.filter((entry) => (
     (REALIZED_LEDGER_TYPES.has(String(entry.entry_type)) || entry.entry_type === 'platform_fee')
     && String(entry.status || '').toLowerCase() !== 'failed'
   ));
+  const registrationsById = new Map(registrations.filter((registration) => registration.id != null).map((registration) => [
+    String(registration.id), String(registration.payment_status || '').toLowerCase(),
+  ]));
   const byCurrency = new Map();
+  const getCurrency = (currency) => {
+    const normalizedCurrency = String(currency || event.currency || 'ARS').toUpperCase();
+    const current = byCurrency.get(normalizedCurrency) || {
+      currency: normalizedCurrency,
+      ticketSalesGrossMinor: 0,
+      refundsMinor: 0,
+      cancellationsMinor: 0,
+      chargebacksMinor: 0,
+      ticketSalesNetMinor: 0,
+      platformFeesChargedMinor: 0,
+      recoveredSalesFromRegistrationsMinor: 0,
+      recoveredReversalsFromRegistrationsMinor: 0,
+    };
+    byCurrency.set(normalizedCurrency, current);
+    return current;
+  };
+  const approvalRegistrationIds = new Set();
+  const reversalRegistrationIds = new Set();
+  const normalizedReversalType = (entry) => {
+    const registrationStatus = entry.registration_id ? registrationsById.get(String(entry.registration_id)) : null;
+    if (registrationStatus === 'refunded' && ['refund', 'cancellation'].includes(entry.entry_type)) return 'refund';
+    if (['cancelled', 'canceled'].includes(registrationStatus) && ['refund', 'cancellation'].includes(entry.entry_type)) return 'cancellation';
+    return entry.entry_type;
+  };
   entries.forEach((entry) => {
-    const currency = String(entry.currency || 'ARS').toUpperCase();
-    const current = byCurrency.get(currency) || { currency, ticketSalesGrossMinor: 0, refundsMinor: 0, cancellationsMinor: 0, chargebacksMinor: 0, ticketSalesNetMinor: 0, platformFeesChargedMinor: 0 };
+    const current = getCurrency(entry.currency);
     const baseAmount = Math.round(asNumber(entry.base_amount ?? entry.amount) * 100);
     const amount = Math.round(asNumber(entry.amount) * 100);
-    if (['payment_approved', 'manual_payment_approval'].includes(entry.entry_type)) current.ticketSalesGrossMinor += Math.max(0, baseAmount);
-    if (entry.entry_type === 'refund') current.refundsMinor += Math.abs(baseAmount);
-    if (entry.entry_type === 'cancellation') current.cancellationsMinor += Math.abs(baseAmount);
-    if (entry.entry_type === 'chargeback') current.chargebacksMinor += Math.abs(baseAmount);
+    if (['payment_approved', 'manual_payment_approval'].includes(entry.entry_type)) {
+      current.ticketSalesGrossMinor += Math.max(0, baseAmount);
+      if (entry.registration_id) approvalRegistrationIds.add(String(entry.registration_id));
+    }
+    const reversalType = normalizedReversalType(entry);
+    if (['refund', 'cancellation', 'chargeback'].includes(reversalType) && entry.registration_id) {
+      reversalRegistrationIds.add(`${reversalType}:${entry.registration_id}`);
+    }
+    if (reversalType === 'refund') current.refundsMinor += Math.abs(baseAmount);
+    if (reversalType === 'cancellation') current.cancellationsMinor += Math.abs(baseAmount);
+    if (reversalType === 'chargeback') current.chargebacksMinor += Math.abs(baseAmount);
     if (entry.entry_type === 'platform_fee') current.platformFeesChargedMinor += Math.abs(amount);
+  });
+  let recoveredRows = 0;
+  registrations.forEach((registration) => {
+    const status = String(registration.payment_status || '').toLowerCase();
+    if (!REALIZED_REGISTRATION_STATUSES.has(status)) return;
+    const current = getCurrency(registration.currency);
+    const registrationId = registration.id == null ? null : String(registration.id);
+    const baseAmount = Math.round(asNumber(registration.base_amount ?? registration.ticket_price) * 100);
+    if (!registrationId || !approvalRegistrationIds.has(registrationId)) {
+      current.ticketSalesGrossMinor += Math.max(0, baseAmount);
+      current.recoveredSalesFromRegistrationsMinor += Math.max(0, baseAmount);
+      recoveredRows += 1;
+    }
+    const reversalType = ['refunded'].includes(status) ? 'refund'
+      : ['cancelled', 'canceled'].includes(status) ? 'cancellation'
+        : ['charged_back', 'chargeback'].includes(status) ? 'chargeback' : null;
+    const hasRecordedReversal = registrationId && (
+      reversalRegistrationIds.has(`${reversalType}:${registrationId}`)
+      || (reversalType === 'refund' && reversalRegistrationIds.has(`cancellation:${registrationId}`))
+      || (reversalType === 'cancellation' && reversalRegistrationIds.has(`refund:${registrationId}`))
+    );
+    if (reversalType && !hasRecordedReversal) {
+      const reversalAmount = Math.abs(baseAmount);
+      if (reversalType === 'refund') current.refundsMinor += reversalAmount;
+      if (reversalType === 'cancellation') current.cancellationsMinor += reversalAmount;
+      if (reversalType === 'chargeback') current.chargebacksMinor += reversalAmount;
+      current.recoveredReversalsFromRegistrationsMinor += reversalAmount;
+      recoveredRows += 1;
+    }
+  });
+  [...byCurrency.values()].forEach((current) => {
     current.ticketSalesNetMinor = current.ticketSalesGrossMinor - current.refundsMinor - current.cancellationsMinor - current.chargebacksMinor;
-    byCurrency.set(currency, current);
   });
   const currencies = [...byCurrency.values()];
-  const status = paidRegistrationCount > 0 && currencies.length === 0 ? 'PARTIAL' : 'COMPLETE';
+  const missingLedger = recoveredRows > 0 || (paidRegistrationCount > 0 && !entries.some((entry) => ['payment_approved', 'manual_payment_approval'].includes(entry.entry_type)));
+  const status = missingLedger ? 'PARTIAL' : 'COMPLETE';
   return {
     status,
     currencies,
-    quality: status === 'PARTIAL' ? ['APPROVED_REGISTRATIONS_WITHOUT_LEDGER_ENTRIES'] : [],
-    source: 'financial_ledger_entries',
+    quality: status === 'PARTIAL' ? ['LEDGER_GAPS_RECONCILED_FROM_REGISTRATIONS'] : [],
+    source: recoveredRows > 0 ? 'financial_ledger_entries_and_registrations' : 'financial_ledger_entries',
+    detail: {
+      currencyBasis: 'Cada moneda se calcula por separado. Ventas netas = ventas brutas − reembolsos − cancelaciones − contracargos.',
+      recoveredRegistrationRows: recoveredRows,
+      platformFeesAreSeparate: true,
+    },
   };
 };
 
@@ -180,7 +257,7 @@ const readinessFor = ({ event, operationalSummary, finance, now = new Date() }) 
 
 const buildContract = ({ event, registrations = [], ledgerEntries = [], operationalSummary = null, generatedAt = new Date() }) => {
   const { registration, attendance } = buildRegistrationAndAttendance(event, registrations);
-  const finance = buildFinance(event, ledgerEntries, registration.paid);
+  const finance = buildFinance(event, ledgerEntries, registrations);
   const operations = safeOperationalSummary(operationalSummary);
   const readiness = readinessFor({ event, operationalSummary, finance, now: generatedAt });
   const dataQuality = {
@@ -230,10 +307,11 @@ const loadInputs = async (client, organizationId, eventId) => {
                     JOIN organizations o ON o.id = e.organization_id
                    WHERE e.id = $1 AND e.organization_id = $2 AND e.deleted_at IS NULL
                    LIMIT 1`, [eventId, organizationId]),
-    client.query(`SELECT payment_status, checked_in, checked_in_at
+    client.query(`SELECT id, payment_status, checked_in, checked_in_at, currency,
+                         base_amount, buyer_total, ticket_price
                     FROM registrations_base
                    WHERE organization_id = $1 AND event_id = $2 AND deleted_at IS NULL`, [organizationId, eventId]),
-    client.query(`SELECT entry_type, currency, amount, base_amount, status
+    client.query(`SELECT registration_id, entry_type, currency, amount, base_amount, status
                     FROM financial_ledger_entries
                    WHERE organization_id = $1 AND event_id = $2
                      AND entry_type IN ('payment_approved', 'manual_payment_approval', 'refund', 'chargeback', 'cancellation', 'platform_fee')`, [organizationId, eventId]),

@@ -8,6 +8,12 @@ const audit = (client, { actor, organizationId, action, id, details = {} }) => r
   organizationId, details, client,
 });
 const notFound = () => new AppError('Plantilla no encontrada.', 404, 'CARD_TEMPLATE_NOT_FOUND');
+const translateDuplicateTemplateName = (error) => {
+  if (error?.code === '23505' && error?.constraint === 'card_templates_name_org_unique') {
+    throw new AppError('Ya existe una plantilla con ese nombre en la organización.', 409, 'CARD_TEMPLATE_NAME_TAKEN');
+  }
+  throw error;
+};
 const loadTemplate = async (client, organizationId, templateId, lock = false) => {
   const result = await client.query(`SELECT t.*, v.version_number AS active_version_number
     FROM card_templates t LEFT JOIN card_template_versions v
@@ -31,7 +37,7 @@ const list = async ({ client, organizationId }) => {
     FROM card_templates t LEFT JOIN card_template_versions v
       ON v.id=t.active_version_id AND v.template_id=t.id AND v.organization_id=t.organization_id
     WHERE t.organization_id=$1 ORDER BY t.updated_at DESC,t.id`, [organizationId]);
-  return result.rows.map((row) => ({ ...shapeTemplate(row), width_mm: row.width_mm, height_mm: row.height_mm, orientation: row.orientation }));
+  return { templates: result.rows.map((row) => ({ ...shapeTemplate(row), width_mm: row.width_mm, height_mm: row.height_mm, orientation: row.orientation })) };
 };
 const get = async ({ client, organizationId, templateId }) => {
   const row = await loadTemplate(client, organizationId, templateId);
@@ -48,8 +54,11 @@ const getActive = async ({ client, organizationId }) => {
 };
 const create = async ({ client, organizationId, actor, name, layout }) => {
   const parsed = cardTemplateLayoutSchema.parse(layout);
-  const result = await client.query(`INSERT INTO card_templates(organization_id,name,draft_layout,created_by)
-    VALUES($1,$2,$3::jsonb,$4) RETURNING *`, [organizationId, name, JSON.stringify(parsed), actor.id]);
+  let result;
+  try {
+    result = await client.query(`INSERT INTO card_templates(organization_id,name,draft_layout,created_by)
+      VALUES($1,$2,$3::jsonb,$4) RETURNING *`, [organizationId, name, JSON.stringify(parsed), actor.id]);
+  } catch (error) { translateDuplicateTemplateName(error); }
   await audit(client, { actor, organizationId, action: 'card_template.created', id: result.rows[0].id });
   return shapeTemplate(result.rows[0]);
 };
@@ -57,8 +66,11 @@ const update = async ({ client, organizationId, actor, templateId, name, layout 
   const current = await loadTemplate(client, organizationId, templateId, true);
   if (current.status === 'ARCHIVED') throw new AppError('Una plantilla archivada no se puede editar.', 409, 'CARD_TEMPLATE_ARCHIVED');
   const parsed = cardTemplateLayoutSchema.parse(layout);
-  const result = await client.query(`UPDATE card_templates SET name=COALESCE($1,name), draft_layout=$2::jsonb,
-    updated_at=NOW() WHERE id=$3 AND organization_id=$4 RETURNING *`, [name || null, JSON.stringify(parsed), templateId, organizationId]);
+  let result;
+  try {
+    result = await client.query(`UPDATE card_templates SET name=COALESCE($1,name), draft_layout=$2::jsonb,
+      updated_at=NOW() WHERE id=$3 AND organization_id=$4 RETURNING *`, [name || null, JSON.stringify(parsed), templateId, organizationId]);
+  } catch (error) { translateDuplicateTemplateName(error); }
   await audit(client, { actor, organizationId, action: 'card_template.draft_updated', id: templateId });
   return shapeTemplate(result.rows[0]);
 };

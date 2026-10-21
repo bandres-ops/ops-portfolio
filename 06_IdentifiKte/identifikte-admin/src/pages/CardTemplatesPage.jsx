@@ -32,6 +32,12 @@ const backgroundPresets = [
 const elementLabels = { TEXT: 'Texto libre', DYNAMIC_TEXT: 'Dato del participante', IMAGE: 'Logo de la organización', QR: 'Código QR', SHAPE: 'Forma decorativa' };
 const templateStatusLabels = { DRAFT: 'Borrador', ACTIVE: 'Publicada', ARCHIVED: 'Archivada' };
 const templateStatusLabel = (status) => templateStatusLabels[status] || 'Estado no disponible';
+const nextTemplateName = (templates) => {
+  const existingNames = new Set(templates.map((item) => item.name));
+  let number = 1;
+  while (existingNames.has(`Carnet ${number}`)) number += 1;
+  return `Carnet ${number}`;
+};
 
 const relativeLuminance = (hex) => {
   const channels = hex.match(/[a-f\d]{2}/gi)?.map((part) => Number.parseInt(part, 16) / 255) || [1, 1, 1];
@@ -104,7 +110,7 @@ export default function CardTemplatesPage() {
   const createTemplate = async () => {
     setBusy(true); setError('');
     try {
-      const response = await api.post('/api/organization/card-templates', { name: `Carnet ${templates.length + 1}`, layout: basicCardLayout() });
+      const response = await api.post('/api/organization/card-templates', { name: nextTemplateName(templates), layout: basicCardLayout() });
       await loadTemplates(); await openTemplate(response.data.data.id);
     } catch (e) { setError(message(e)); } finally { setBusy(false); }
   };

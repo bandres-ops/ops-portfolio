@@ -65,7 +65,8 @@ const getParticipant = async ({ client, organizationId, profileId }) => {
      WHERE organization_id = $1 AND card_id = $2 ORDER BY occurred_at DESC, id DESC`, [organizationId, cardResult.rows[0].id],
   ) : { rows: [] };
   const events = await client.query(
-    `SELECT r.id AS registration_id, r.event_id, e.name AS event_name, r.created_at, r.checked_in, r.checked_in_at
+    `SELECT r.id AS registration_id, r.event_id, e.name AS event_name, r.created_at,
+            r.payment_status, r.ticket_type, r.checked_in, r.checked_in_at
      FROM registrations r JOIN events e ON e.id = r.event_id AND e.organization_id = r.organization_id
      WHERE r.organization_id = $1 AND r.participant_profile_id = $2
      ORDER BY r.created_at DESC LIMIT 100`, [organizationId, profileId],

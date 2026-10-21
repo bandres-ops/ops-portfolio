@@ -5,7 +5,7 @@ const { PassThrough } = require('stream');
 const { cardTemplateLayoutSchema } = require('../validation/cardTemplateSchemas');
 const { getVisibleElements, getCardFrame, getTextGeometry, getElementGeometry, resolveDynamicField } = require('../../../shared/cardLayoutGeometry.cjs');
 
-const FONT_FAMILY = Object.freeze({ INTER: 'Manrope', ARIAL: 'Manrope', SANS: 'Manrope' });
+const FONT_FAMILY = Object.freeze({ INTER: 'Manrope', ARIAL: 'Manrope', SANS: 'Manrope', SERIF: 'serif' });
 const xml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[char]);
 const transform = (geometry) => geometry.transform
   ? ` transform="${geometry.transform}"`
@@ -32,7 +32,7 @@ const renderCardSvg = async ({ layout, sideName = 'front', data }) => {
     if (element.type === 'TEXT' || element.type === 'DYNAMIC_TEXT') {
       const value = element.type === 'TEXT' ? element.data.content : resolveDynamicField(element.data.field, data);
       const style = element.style; const text = getTextGeometry(element);
-      rendered.push(`<text x="${text.textX}" y="${text.textY}" text-anchor="${text.anchor}" dominant-baseline="alphabetic" font-family="${FONT_FAMILY[style.font_family]}" font-size="${style.font_size_mm}" font-weight="${Number(style.font_weight) >= 600 ? 'bold' : 'normal'}" fill="${style.color}"${rotate}>${xml(value).slice(0, 200)}</text>`);
+      rendered.push(`<text x="${text.textX}" y="${text.textY}" text-anchor="${text.anchor}" dominant-baseline="alphabetic" font-family="${FONT_FAMILY[style.font_family]}" font-size="${style.font_size_mm}" font-weight="${Number(style.font_weight) >= 600 ? 'bold' : 'normal'}" letter-spacing="${Number(style.letter_spacing_mm || 0)}" fill="${style.color}"${rotate}>${xml(value).slice(0, 200)}</text>`);
     } else if (element.type === 'IMAGE') {
       // Only a server-provided data URI is embedded. Remote URLs are deliberately never fetched by Chromium.
       const logo = typeof data.organization.logo === 'string' && /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(data.organization.logo) ? data.organization.logo : null;
@@ -41,7 +41,7 @@ const renderCardSvg = async ({ layout, sideName = 'front', data }) => {
         const frameWidth = Math.min(element.style.frame_width_mm || 0, radius);
         const centerX = x + w / 2; const centerY = y + h / 2;
         const clipId = `organization-logo-${element.id}`;
-        rendered.push(`<g${rotate}><circle cx="${centerX}" cy="${centerY}" r="${Math.max(0, radius - frameWidth / 2)}" fill="#ffffff" stroke="${element.style.frame_color}" stroke-width="${frameWidth}"/><defs><clipPath id="${clipId}"><circle cx="${centerX}" cy="${centerY}" r="${Math.max(0, radius - frameWidth)}"/></clipPath></defs><image href="${logo}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="${element.style.fit === 'contain' ? 'xMidYMid meet' : 'xMidYMid slice'}" clip-path="url(#${clipId})"/></g>`);
+        rendered.push(`<g${rotate}><circle cx="${centerX}" cy="${centerY}" r="${Math.max(0, radius - frameWidth / 2)}" fill="${element.style.frame_background_color || '#ffffff'}" stroke="${element.style.frame_color}" stroke-width="${frameWidth}"/><defs><clipPath id="${clipId}"><circle cx="${centerX}" cy="${centerY}" r="${Math.max(0, radius - frameWidth)}"/></clipPath></defs><image href="${logo}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="${element.style.fit === 'contain' ? 'xMidYMid meet' : 'xMidYMid slice'}" clip-path="url(#${clipId})"/></g>`);
       }
     } else if (element.type === 'QR') {
       if (!data.credential.qr) throw new Error('Credential material missing');
@@ -51,11 +51,14 @@ const renderCardSvg = async ({ layout, sideName = 'front', data }) => {
       const fill = element.style.fill || 'none'; const stroke = element.style.stroke || 'none'; const sw = element.style.stroke_width_mm;
       if (element.data.shape === 'LINE') rendered.push(`<line x1="${x}" y1="${y + h / 2}" x2="${x + w}" y2="${y + h / 2}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${rotate}/>`);
       else if (element.data.shape === 'CIRCLE') rendered.push(`<ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${rotate}/>`);
+      else if (element.data.shape === 'DIAGONAL_PANEL') rendered.push(`<path d="M${x},${y} L${x + w * 0.82},${y} L${x + w * 0.38},${y + h} L${x},${y + h} Z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${rotate}/>`);
+      else if (element.data.shape === 'RINGS') rendered.push(`<g fill="none" stroke="${stroke}" stroke-width="${sw}"${rotate}><ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w * 0.5}" ry="${h * 0.5}"/><ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w * 0.39}" ry="${h * 0.39}"/><ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w * 0.28}" ry="${h * 0.28}"/></g>`);
+      else if (element.data.shape === 'IDENTIFIKTE_MARK') rendered.push(`<g transform="${geometry.transform ? `${geometry.transform} ` : ''}translate(${x} ${y}) scale(${w / 260} ${h / 300})" fill="${stroke}"><circle cx="130" cy="67" r="27"/><rect x="108" y="105" width="44" height="126" rx="22"/><path d="M28 81c0-9 10-14 18-9l52 31v125l-52 31c-8 5-18-1-18-10V81Z"/><path d="M232 81c0-9-10-14-18-9l-52 31v125l52 31c8 5 18-1 18-10V81Z"/></g>`);
       else if (element.data.shape === 'WAVE') rendered.push(`<path d="M${x},${y + h * 0.42} C${x + w * 0.26},${y + h * 0.14} ${x + w * 0.42},${y + h * 0.28} ${x + w * 0.55},${y + h * 0.56} C${x + w * 0.7},${y + h * 0.88} ${x + w * 0.84},${y + h * 0.82} ${x + w},${y + h * 0.73} L${x + w},${y + h} L${x},${y + h} Z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${rotate}/>`);
       else rendered.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(Number(element.style.corner_radius_mm || 0), w / 2, h / 2)}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${rotate}/>`);
     }
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${totalWidth}mm" height="${totalHeight}mm" viewBox="${viewBox}"><rect x="${-bleed}" y="${-bleed}" width="${totalWidth}" height="${totalHeight}" fill="${side.background.color}"/>${rendered.join('')}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${totalWidth}mm" height="${totalHeight}mm" viewBox="${viewBox}"><defs><clipPath id="card-edge"><rect x="${-bleed}" y="${-bleed}" width="${totalWidth}" height="${totalHeight}" rx="2.4"/></clipPath></defs><g clip-path="url(#card-edge)"><rect x="${-bleed}" y="${-bleed}" width="${totalWidth}" height="${totalHeight}" fill="${side.background.color}"/>${rendered.join('')}</g></svg>`;
 };
 
 const FONT_PATH = require('path').resolve(__dirname, '../assets/card-fonts');
@@ -78,7 +81,7 @@ const pdfFromSvgs = async (svgs, { widthMm, heightMm }) => {
       document.addPage({ size: [width, height], margin: 0 });
       SVGtoPDF(document, svg, 0, 0, {
         width, height, precision: 5,
-        fontCallback: (_family, bold) => bold ? 'Manrope-Bold' : 'Manrope-Regular',
+        fontCallback: (family, bold) => family === 'serif' ? (bold ? 'Times-Bold' : 'Times-Roman') : (bold ? 'Manrope-Bold' : 'Manrope-Regular'),
       });
     }
     document.end();

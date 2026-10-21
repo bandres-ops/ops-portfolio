@@ -7,17 +7,18 @@ const base = {
   z_index: z.number().int().min(0).max(1000), visible: z.boolean(),
 };
 const styled = (type, data, style) => z.object({ ...base, type: z.literal(type), data, style }).strict();
-const textStyle = z.object({ font_family: z.enum(['INTER', 'ARIAL', 'SANS']), font_size_mm: z.number().min(1).max(20), font_weight: z.enum(['400', '500', '600', '700']), align: z.enum(['start', 'middle', 'end']), color, line_height: z.number().min(0.8).max(2) }).strict();
+const textStyle = z.object({ font_family: z.enum(['INTER', 'ARIAL', 'SANS', 'SERIF']), font_size_mm: z.number().min(1).max(20), font_weight: z.enum(['400', '500', '600', '700']), align: z.enum(['start', 'middle', 'end']), color, line_height: z.number().min(0.8).max(2), letter_spacing_mm: z.number().min(0).max(2).default(0) }).strict();
 export const cardElementSchema = z.discriminatedUnion('type', [
   styled('TEXT', z.object({ content: z.string().max(200).refine((text) => !/(?:identifikte:)?idk:p1:[a-f0-9]{64}/i.test(text), 'No se permite guardar un payload p1') }).strict(), textStyle),
   styled('DYNAMIC_TEXT', z.object({ field: z.enum(['organization.name', 'participant.full_name', 'card.card_number']) }).strict(), textStyle),
   styled('IMAGE', z.object({ source: z.literal('organization.logo') }).strict(), z.object({
     fit: z.enum(['contain', 'cover']).default('cover'),
     frame_color: color.default('#00a86b'),
+    frame_background_color: color.default('#ffffff'),
     frame_width_mm: z.number().min(0).max(3).default(0.8),
   }).strict()),
-  styled('QR', z.object({ field: z.literal('credential.qr') }).strict(), z.object({}).strict()).refine((e) => e.width_mm === e.height_mm && e.width_mm >= 25 && e.rotation_deg === 0, 'QR requiere 25 mm mínimo, proporción 1:1 y rotación 0'),
-  styled('SHAPE', z.object({ shape: z.enum(['RECTANGLE', 'LINE', 'CIRCLE', 'WAVE']) }).strict(), z.object({ fill: color.nullable(), stroke: color.nullable(), stroke_width_mm: z.number().min(0).max(5), corner_radius_mm: z.number().min(0).max(20).default(0) }).strict()),
+  styled('QR', z.object({ field: z.literal('credential.qr') }).strict(), z.object({}).strict()).refine((e) => e.width_mm === e.height_mm && e.width_mm >= 16 && e.rotation_deg === 0, 'QR requiere 16 mm mínimo, proporción 1:1 y rotación 0'),
+  styled('SHAPE', z.object({ shape: z.enum(['RECTANGLE', 'LINE', 'CIRCLE', 'WAVE', 'RINGS', 'IDENTIFIKTE_MARK', 'DIAGONAL_PANEL']) }).strict(), z.object({ fill: color.nullable(), stroke: color.nullable(), stroke_width_mm: z.number().min(0).max(5), corner_radius_mm: z.number().min(0).max(20).default(0) }).strict()),
 ]);
 const side = z.object({ background: z.object({ color }).strict(), elements: z.array(cardElementSchema).max(100) }).strict();
 export const cardLayoutSchema = z.object({
@@ -34,11 +35,11 @@ export const cardLayoutSchema = z.object({
 
 export const newElement = (type, x = 10, y = 10) => {
   const common = { id: crypto.randomUUID(), type, x_mm: x, y_mm: y, width_mm: 30, height_mm: 8, rotation_deg: 0, z_index: 1, visible: true };
-  const text = { font_family: 'INTER', font_size_mm: 4, font_weight: '600', align: 'start', color: '#17202a', line_height: 1.2 };
+  const text = { font_family: 'INTER', font_size_mm: 4, font_weight: '600', align: 'start', color: '#17202a', line_height: 1.2, letter_spacing_mm: 0 };
   if (type === 'TEXT') return { ...common, data: { content: 'Texto' }, style: text };
   if (type === 'DYNAMIC_TEXT') return { ...common, data: { field: 'participant.full_name' }, style: text };
-  if (type === 'IMAGE') return { ...common, width_mm: 16, height_mm: 16, data: { source: 'organization.logo' }, style: { fit: 'cover', frame_color: '#00a86b', frame_width_mm: 0.8 } };
-  if (type === 'QR') return { ...common, x_mm: 56, y_mm: 15, width_mm: 25, height_mm: 25, rotation_deg: 0, data: { field: 'credential.qr' }, style: {} };
+  if (type === 'IMAGE') return { ...common, width_mm: 16, height_mm: 16, data: { source: 'organization.logo' }, style: { fit: 'cover', frame_color: '#00a86b', frame_background_color: '#ffffff', frame_width_mm: 0.8 } };
+  if (type === 'QR') return { ...common, x_mm: x, y_mm: y, width_mm: 16, height_mm: 16, rotation_deg: 0, data: { field: 'credential.qr' }, style: {} };
   return { ...common, data: { shape: 'RECTANGLE' }, style: { fill: '#ffffff', stroke: '#17202a', stroke_width_mm: 0.3, corner_radius_mm: 0 } };
 };
 
@@ -46,47 +47,49 @@ const shape = (x, y, width, height, kind, fill, stroke = null, strokeWidth = 0, 
   ...newElement('SHAPE', x, y), width_mm: width, height_mm: height, z_index: zIndex,
   data: { shape: kind }, style: { fill, stroke, stroke_width_mm: strokeWidth, corner_radius_mm: radius },
 });
-const text = (x, y, width, height, content, color, size, weight = '500', align = 'start', zIndex = 20) => ({
+const text = (x, y, width, height, content, color, size, weight = '500', align = 'start', zIndex = 20, fontFamily = 'INTER', letterSpacing = 0) => ({
   ...newElement('TEXT', x, y), width_mm: width, height_mm: height, z_index: zIndex,
-  data: { content }, style: { font_family: 'INTER', font_size_mm: size, font_weight: weight, align, color, line_height: 1.2 },
+  data: { content }, style: { font_family: fontFamily, font_size_mm: size, font_weight: weight, align, color, line_height: 1.2, letter_spacing_mm: letterSpacing },
 });
-const dynamic = (x, y, width, height, field, color, size, weight = '500', align = 'start', zIndex = 20) => ({
+const dynamic = (x, y, width, height, field, color, size, weight = '500', align = 'start', zIndex = 20, fontFamily = 'INTER', letterSpacing = 0) => ({
   ...newElement('DYNAMIC_TEXT', x, y), width_mm: width, height_mm: height, z_index: zIndex,
-  data: { field }, style: { font_family: 'INTER', font_size_mm: size, font_weight: weight, align, color, line_height: 1.2 },
+  data: { field }, style: { font_family: fontFamily, font_size_mm: size, font_weight: weight, align, color, line_height: 1.2, letter_spacing_mm: letterSpacing },
 });
 
 const premiumLayout = (variant = 'dark') => {
   const light = variant === 'light';
   const colors = light
-    ? { background: '#f4f0e6', primary: '#102f25', muted: '#53665e', accent: '#126044', accentBright: '#b48a37', wave: '#123f30', waveTop: '#1a6146', qrBorder: '#b48a37', pillText: '#ffffff', footer: '#f4f0e6' }
-    : { background: '#071a17', primary: '#ffffff', muted: '#afc2ba', accent: '#00e887', accentBright: '#b9d4c9', wave: '#07382d', waveTop: '#0d6549', qrBorder: '#00c982', pillText: '#eafff6', footer: '#d8e8e0' };
+    ? { background: '#f4f0e6', ink: '#153d32', muted: '#66766e', accent: '#0c4939', accentBright: '#b58d43', ring: '#b58d43', wave: '#0c4939', waveTop: '#153d32', qrBorder: '#173f34', panel: '#eee8d9' }
+    : { background: '#10151c', ink: '#f4f3ee', muted: '#c2c8c9', accent: '#10e7a0', accentBright: '#13c981', ring: '#10e7a0', wave: '#092d28', waveTop: '#0b5745', qrBorder: '#13d792', panel: '#151e27' };
   const elements = [
-    shape(0, 38, 85.6, 15.98, 'WAVE', colors.wave, null, 0, 0, 1),
-    ...(light ? [] : [shape(0, 45.5, 85.6, 8.48, 'WAVE', colors.waveTop, null, 0, 0, 2)]),
-    { ...newElement('IMAGE', 6, 6), width_mm: 16.5, height_mm: 16.5, z_index: 10, style: { fit: 'cover', frame_color: colors.accent, frame_width_mm: 0.9 } },
-    dynamic(26, 9, 54, 5, 'organization.name', colors.muted, 2.6, '600', 'start', 20),
-    dynamic(6, 27, 49, 8, 'participant.full_name', colors.primary, 4.8, '700', 'start', 30),
-    shape(6, 38, 31, 7.4, 'RECTANGLE', colors.accent, null, 0, 2.5, 40),
-    text(8.5, 40.2, 27, 3.6, 'PARTICIPANTE', colors.pillText, 2.15, '700', 'middle', 41),
-    shape(56.5, 20.5, 27.5, 27.5, 'RECTANGLE', '#ffffff', colors.qrBorder, 0.45, 1.2, 50),
-    { ...newElement('QR', 57.75, 21.75), z_index: 60 },
-    text(6, 49.3, 28, 3.2, 'IdentifiKte', colors.footer, 2.4, '600', 'start', 70),
-    text(36, 49.6, 15, 3, 'N.º', colors.footer, 1.9, '500', 'end', 71),
-    dynamic(52, 49.6, 30.5, 3, 'card.card_number', colors.footer, 2.1, '700', 'end', 72),
+    // Deep diagonal/sweeping side panel and restrained lower ribbons establish the premium silhouette.
+    shape(0, 0, 34, 53.98, 'DIAGONAL_PANEL', colors.wave, null, 0, 0, 1),
+    shape(0, 42, 85.6, 11.98, 'WAVE', light ? '#174d3e' : '#083a31', null, 0, 0, 2),
+    ...(!light ? [shape(0, 47, 85.6, 6.98, 'WAVE', '#0d624a', null, 0, 0, 3)] : []),
+    shape(3.5, 18.3, 18, 18, 'CIRCLE', colors.panel, colors.ring, 0.4, 0, 4),
+    { ...newElement('IMAGE', 5, 19.8), width_mm: 15, height_mm: 15, z_index: 10, style: { fit: 'cover', frame_color: colors.accentBright, frame_background_color: colors.panel, frame_width_mm: 0.7 } },
+    shape(38.5, 1.7, 8.6, 2.2, 'RECTANGLE', light ? '#1c2924' : '#04080d', null, 0, 1.1, 12),
+    text(28, 11.5, 32, 4, 'ORGANIZACIÓN', colors.ink, 2.55, '500', 'start', 20, 'INTER', 0.42),
+    shape(28, 15, 31, 1, 'LINE', null, colors.muted, 0.22, 0, 21),
+    dynamic(28, 20.1, 33, 6.6, 'participant.full_name', colors.ink, 4.1, '500', 'start', 30, 'SERIF'),
+    shape(28, 27.4, 24, 5.2, 'RECTANGLE', light ? colors.accent : null, colors.accentBright, 0.32, 2.3, 35),
+    text(29.5, 29.1, 21, 3, 'PARTICIPANTE', light ? '#ffffff' : colors.ink, 2.15, '700', 'middle', 36, 'INTER', 0.27),
+    text(28, 38.5, 10, 3.4, 'EVENTO', colors.ink, 2.25, '500', 'start', 40, 'INTER', 0.3),
+    shape(38.5, 37.7, 21, 1, 'LINE', null, colors.muted, 0.2, 0, 41),
+    shape(64.7, 16.6, 18.6, 18.6, 'RECTANGLE', '#ffffff', colors.qrBorder, 0.45, 1.2, 50),
+    { ...newElement('QR', 66, 17.9), z_index: 60 },
+    dynamic(5.2, 49.3, 15, 3.1, 'card.card_number', light ? '#ffffff' : '#d8e2df', 2.15, '500', 'start', 70),
+    shape(68.8, 47.3, 2.8, 3.2, 'IDENTIFIKTE_MARK', null, light ? colors.accent : colors.accentBright, 0, 0, 71),
+    text(72.4, 49.2, 12.7, 3.1, 'identifikte', light ? colors.ink : '#edf3f1', 1.8, '600', 'start', 72, 'INTER', 0),
+    // Fine graphic accents around the edge echo the engraved patterns in the reference without crowding content.
+    shape(74.5, 3.7, 7, 7, 'RINGS', null, light ? '#dfd5c1' : '#1e3840', 0.18, 0, 5),
+
   ];
-  if (light) {
-    elements.push(shape(6, 24.2, 12, 1, 'LINE', null, colors.accentBright, 0.45, 0, 25));
-    elements.push(shape(74, 3.5, 7, 7, 'CIRCLE', null, '#ded4bf', 0.3, 0, 5));
-  } else {
-    elements.push(shape(6, 24.2, 12, 1, 'LINE', null, colors.accent, 0.45, 0, 25));
-    elements.push(shape(76, 7, 5, 5, 'CIRCLE', null, '#164c3c', 0.3, 0, 5));
-  }
   return {
     width_mm: 85.6, height_mm: 53.98, orientation: 'LANDSCAPE', bleed_mm: 0, safe_margin_mm: 3,
     front: { background: { color: colors.background }, elements }, back: null,
   };
 };
-
 export const premiumLightCardLayout = () => premiumLayout('light');
 export const premiumDarkCardLayout = () => premiumLayout('dark');
 export const basicCardLayout = premiumDarkCardLayout;

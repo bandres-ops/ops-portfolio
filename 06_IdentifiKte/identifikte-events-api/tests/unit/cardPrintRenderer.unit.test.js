@@ -17,22 +17,34 @@ describe('server card SVG/PDF renderer', () => {
     const logoLayout = { ...layout, front: { background: { color: '#10201f' }, elements: [{
       id: '00000000-0000-4000-8000-000000000004', type: 'IMAGE', x_mm: 5, y_mm: 5,
       width_mm: 16, height_mm: 16, rotation_deg: 0, z_index: 1, visible: true,
-      style: { fit: 'cover', frame_color: '#00a86b', frame_width_mm: 1 }, data: { source: 'organization.logo' },
+      style: { fit: 'cover', frame_color: '#00a86b', frame_background_color: '#f4f0e6', frame_width_mm: 1 }, data: { source: 'organization.logo' },
     }] } };
     const svg = await renderCardSvg({ layout: logoLayout, data: { organization: { name: 'Org', logo: 'data:image/png;base64,AAAA' }, participant: {}, card: {}, credential: {} } });
     expect(svg).toContain('<clipPath id="organization-logo-00000000-0000-4000-8000-000000000004">');
     expect(svg).toContain('stroke="#00a86b" stroke-width="1"');
+    expect(svg).toContain('fill="#f4f0e6"');
     expect(svg).toContain('clip-path="url(#organization-logo-00000000-0000-4000-8000-000000000004)"');
   });
 
-  it('prints wave details and rounded corners as vector shapes', async () => {
+  it('prints waves, concentric medallions, Identifikte mark and rounded corners as vector shapes', async () => {
     const shapedLayout = { ...layout, front: { background: { color: '#f4f0e6' }, elements: [
       { id: '00000000-0000-4000-8000-000000000005', type: 'SHAPE', x_mm: 0, y_mm: 38, width_mm: 85.6, height_mm: 15.98, rotation_deg: 0, z_index: 1, visible: true, style: { fill: '#123f30', stroke: null, stroke_width_mm: 0, corner_radius_mm: 0 }, data: { shape: 'WAVE' } },
       { id: '00000000-0000-4000-8000-000000000006', type: 'SHAPE', x_mm: 6, y_mm: 38, width_mm: 31, height_mm: 7, rotation_deg: 0, z_index: 2, visible: true, style: { fill: '#126044', stroke: null, stroke_width_mm: 0, corner_radius_mm: 2.5 }, data: { shape: 'RECTANGLE' } },
+      { id: '00000000-0000-4000-8000-000000000007', type: 'SHAPE', x_mm: 1, y_mm: 12, width_mm: 24, height_mm: 25, rotation_deg: 0, z_index: 3, visible: true, style: { fill: null, stroke: '#13c981', stroke_width_mm: 0.3, corner_radius_mm: 0 }, data: { shape: 'RINGS' } },
+      { id: '00000000-0000-4000-8000-000000000008', type: 'SHAPE', x_mm: 28, y_mm: 6, width_mm: 5, height_mm: 6, rotation_deg: 0, z_index: 4, visible: true, style: { fill: null, stroke: '#13c981', stroke_width_mm: 0, corner_radius_mm: 0 }, data: { shape: 'IDENTIFIKTE_MARK' } },
+      { id: '00000000-0000-4000-8000-000000000009', type: 'TEXT', x_mm: 4, y_mm: 5, width_mm: 28, height_mm: 7, rotation_deg: 0, z_index: 5, visible: true, style: { font_family: 'SERIF', font_size_mm: 5, font_weight: '500', align: 'start', color: '#153d32', line_height: 1.2, letter_spacing_mm: 0 }, data: { content: 'Laura Torres' } },
+      { id: '00000000-0000-4000-8000-000000000010', type: 'SHAPE', x_mm: 0, y_mm: 0, width_mm: 24, height_mm: 53, rotation_deg: 0, z_index: 0, visible: true, style: { fill: '#123f30', stroke: null, stroke_width_mm: 0, corner_radius_mm: 0 }, data: { shape: 'DIAGONAL_PANEL' } },
     ] } };
     const svg = await renderCardSvg({ layout: shapedLayout, data: { organization: {}, participant: {}, card: {}, credential: {} } });
     expect(svg).toContain('<path d="M0,44.7116');
     expect(svg).toContain('rx="2.5"');
+    expect(svg).toContain('<ellipse cx="13" cy="24.5"');
+    expect(svg).toContain('scale(0.019230769230769232 0.02)');
+    expect(svg).toContain('L9.120000000000001,53 L0,53 Z');
+    expect(svg).toContain('<clipPath id="card-edge">');
+    const pdf = await pdfFromSvgs([svg], { widthMm: 85.6, heightMm: 53.98 });
+    expect(pdf.toString('latin1')).toContain('Times-Roman');
+    expect(svg).toContain('font-family="serif"');
   });
 
   it('renders allowlisted DTO fields, physical mm, quiet-zone QR and excludes unrelated PII', async () => {

@@ -16,7 +16,7 @@ describe('card template layout validation', () => {
     const logo = { id: uuid(), type: 'IMAGE', x_mm: 5, y_mm: 5, width_mm: 16, height_mm: 16, rotation_deg: 0, z_index: 1, visible: true, style: { fit: 'cover' }, data: { source: 'organization.logo' } };
     candidate.front.elements.push(logo);
     const parsed = cardTemplateLayoutSchema.parse(candidate);
-    expect(parsed.front.elements[1].style).toMatchObject({ fit: 'cover', frame_color: '#00a86b', frame_width_mm: 0.8 });
+    expect(parsed.front.elements[1].style).toMatchObject({ fit: 'cover', frame_color: '#00a86b', frame_background_color: '#ffffff', frame_width_mm: 0.8 });
     expect(cardTemplateLayoutSchema.safeParse({ ...candidate, front: { ...candidate.front, elements: [{ ...logo, style: { fit: 'cover', frame_color: 'red', frame_width_mm: 0.8 } }] } }).success).toBe(false);
     expect(cardTemplateLayoutSchema.safeParse({ ...candidate, front: { ...candidate.front, elements: [{ ...logo, style: { fit: 'cover', frame_color: '#00a86b', frame_width_mm: 3.1 } }] } }).success).toBe(false);
   });
@@ -27,11 +27,15 @@ describe('card template layout validation', () => {
     const parsed = cardTemplateLayoutSchema.parse(candidate);
     expect(parsed.front.elements[1].data.shape).toBe('WAVE');
     expect(parsed.front.elements[2].style.corner_radius_mm).toBe(2.5);
+    candidate.front.elements.push({ id: uuid(), type: 'SHAPE', x_mm: 34, y_mm: 3, width_mm: 5, height_mm: 6, rotation_deg: 0, z_index: 3, visible: true, style: { fill: null, stroke: '#13c981', stroke_width_mm: 0.2, corner_radius_mm: 0 }, data: { shape: 'IDENTIFIKTE_MARK' } });
+    candidate.front.elements.push({ id: uuid(), type: 'SHAPE', x_mm: 55, y_mm: 0, width_mm: 25, height_mm: 53, rotation_deg: 0, z_index: 4, visible: true, style: { fill: '#123f30', stroke: null, stroke_width_mm: 0, corner_radius_mm: 0 }, data: { shape: 'DIAGONAL_PANEL' } });
+    candidate.front.elements.push({ id: uuid(), type: 'TEXT', x_mm: 4, y_mm: 4, width_mm: 24, height_mm: 8, rotation_deg: 0, z_index: 4, visible: true, style: { font_family: 'SERIF', font_size_mm: 5, font_weight: '700', align: 'start', color: '#17202a', line_height: 1.2, letter_spacing_mm: 0 }, data: { content: 'Laura Torres' } });
+    expect(cardTemplateLayoutSchema.safeParse(candidate).success).toBe(true);
   });
   it('rejects non-allowlisted variables, arbitrary fields and unsafe QR geometry', () => {
     const badField = layout(); badField.front.elements[0] = { ...badField.front.elements[0], type: 'DYNAMIC_TEXT', data: { field: 'participant.email' }, style: {} };
     expect(cardTemplateLayoutSchema.safeParse(badField).success).toBe(false);
-    const unsafe = layout(); unsafe.front.elements[0].width_mm = 24;
+    const unsafe = layout(); unsafe.front.elements[0].width_mm = 15;
     expect(cardTemplateLayoutSchema.safeParse(unsafe).success).toBe(false);
     const injected = layout(); injected.front.elements[0].data.qrPayload = 'p1-secret';
     expect(cardTemplateLayoutSchema.safeParse(injected).success).toBe(false);

@@ -1,7 +1,7 @@
 const { z } = require('zod');
 
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
-const fontFamily = z.enum(['INTER', 'ARIAL', 'SANS']);
+const fontFamily = z.enum(['INTER', 'ARIAL', 'SANS', 'SERIF']);
 const base = {
   id: z.string().uuid(), type: z.string(),
   x_mm: z.number().min(0).max(300), y_mm: z.number().min(0).max(300),
@@ -14,7 +14,7 @@ const textStyle = z.object({
   font_family: fontFamily.default('INTER'), font_size_mm: z.number().min(1).max(20).default(4),
   font_weight: z.enum(['400', '500', '600', '700']).default('400'),
   align: z.enum(['start', 'middle', 'end']).default('start'), color: color.default('#17202a'),
-  line_height: z.number().min(0.8).max(2).default(1.2),
+  line_height: z.number().min(0.8).max(2).default(1.2), letter_spacing_mm: z.number().min(0).max(2).default(0),
 }).strict();
 const cardElementSchema = z.discriminatedUnion('type', [
   element('TEXT', z.object({ content: z.string().max(200).default('Texto').refine((text) => !/(?:identifikte:)?idk:p1:[a-f0-9]{64}/i.test(text), 'No se permite guardar un payload p1 en una plantilla') }).strict()).extend({ style: textStyle }),
@@ -22,11 +22,12 @@ const cardElementSchema = z.discriminatedUnion('type', [
   element('IMAGE', z.object({ source: z.literal('organization.logo') }).strict()).extend({ style: z.object({
     fit: z.enum(['contain', 'cover']).default('cover'),
     frame_color: color.default('#00a86b'),
+    frame_background_color: color.default('#ffffff'),
     frame_width_mm: z.number().min(0).max(3).default(0.8),
   }).strict() }),
   element('QR', z.object({ field: z.literal('credential.qr') }).strict()).extend({ style: z.object({}).strict() })
-    .refine((value) => value.width_mm === value.height_mm && value.width_mm >= 25 && value.rotation_deg === 0, { message: 'QR requiere 25 mm mínimo, proporción 1:1 y rotación 0' }),
-  element('SHAPE', z.object({ shape: z.enum(['RECTANGLE', 'LINE', 'CIRCLE', 'WAVE']) }).strict()).extend({
+    .refine((value) => value.width_mm === value.height_mm && value.width_mm >= 16 && value.rotation_deg === 0, { message: 'QR requiere 16 mm mínimo, proporción 1:1 y rotación 0' }),
+  element('SHAPE', z.object({ shape: z.enum(['RECTANGLE', 'LINE', 'CIRCLE', 'WAVE', 'RINGS', 'IDENTIFIKTE_MARK', 'DIAGONAL_PANEL']) }).strict()).extend({
     style: z.object({ fill: color.nullable().default(null), stroke: color.nullable().default('#17202a'), stroke_width_mm: z.number().min(0).max(5).default(0.2), corner_radius_mm: z.number().min(0).max(20).default(0) }).strict(),
   }),
 ]);

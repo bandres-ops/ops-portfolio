@@ -1,9 +1,10 @@
+import { useId } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import cardLayoutGeometry from '../../../../shared/cardLayoutGeometry.cjs';
 
 const { getVisibleElements, getCardFrame, getElementGeometry, getTextGeometry, resolveDynamicField } = cardLayoutGeometry;
 
-const FONT = { INTER: 'Manrope, sans-serif', ARIAL: 'Manrope, sans-serif', SANS: 'Manrope, sans-serif' };
+const FONT = { INTER: 'Manrope, sans-serif', ARIAL: 'Manrope, sans-serif', SANS: 'Manrope, sans-serif', SERIF: 'Georgia, Times New Roman, serif' };
 const valueFor = (element, data) => element.type === 'TEXT' ? element.data.content
   : element.type === 'DYNAMIC_TEXT' ? resolveDynamicField(element.data.field, data) : '';
 
@@ -26,17 +27,17 @@ function ElementVisual({ element, data, editor }) {
     const radius = Math.min(width, height) / 2;
     const clipRadius = Math.max(0, radius - frameWidth);
     return <g transform={transform}>
-      <circle cx={centerX} cy={centerY} r={Math.max(0, radius - frameWidth / 2)} fill="#ffffff" stroke={element.style.frame_color || '#00a86b'} strokeWidth={frameWidth} />
+      <circle cx={centerX} cy={centerY} r={Math.max(0, radius - frameWidth / 2)} fill={element.style.frame_background_color || '#ffffff'} stroke={element.style.frame_color || '#00a86b'} strokeWidth={frameWidth} />
       {logo ? <>
         <defs><clipPath id={clipId}><circle cx={centerX} cy={centerY} r={clipRadius} /></clipPath></defs>
         <image href={logo} x={x} y={y} width={width} height={height} preserveAspectRatio={element.style.fit === 'contain' ? 'xMidYMid meet' : 'xMidYMid slice'} clipPath={`url(#${clipId})`} />
-      </> : <text x={centerX} y={centerY} textAnchor="middle" dominantBaseline="middle" fontFamily="Manrope, sans-serif" fontSize="2.5" fontWeight="700" fill="#475569">Logo</text>}
+      </> : <g transform={`translate(${centerX - 4.8} ${centerY - 5.55}) scale(0.037)`} fill={element.style.frame_color || '#12c981'} aria-label="Vista de muestra del isotipo de IdentifiKte"><circle cx="130" cy="67" r="27" /><rect x="108" y="105" width="44" height="126" rx="22" /><path d="M28 81c0-9 10-14 18-9l52 31v125l-52 31c-8 5-18-1-18-10V81Z" /><path d="M232 81c0-9-10-14-18-9l-52 31v125l52 31c8 5 18-1 18-10V81Z" /></g>}
     </g>;
   }
   if (element.type === 'TEXT' || element.type === 'DYNAMIC_TEXT') {
     const style = element.style;
     const text = getTextGeometry(element);
-    return <text x={text.textX} y={text.textY} textAnchor={text.anchor} dominantBaseline="alphabetic" fontFamily={FONT[style.font_family] || FONT.INTER} fontSize={style.font_size_mm} fontWeight={style.font_weight} fill={style.color} transform={transform}>
+    return <text x={text.textX} y={text.textY} textAnchor={text.anchor} dominantBaseline="alphabetic" fontFamily={FONT[style.font_family] || FONT.INTER} fontSize={style.font_size_mm} fontWeight={style.font_weight} letterSpacing={style.letter_spacing_mm || 0} fill={style.color} transform={transform}>
       {String(valueFor(element, data)).slice(0, 200)}
     </text>;
   }
@@ -44,6 +45,9 @@ function ElementVisual({ element, data, editor }) {
     const common = { fill: element.style.fill || 'none', stroke: element.style.stroke || 'none', strokeWidth: element.style.stroke_width_mm, transform };
     if (element.data.shape === 'LINE') return <line x1={x} y1={y + height / 2} x2={x + width} y2={y + height / 2} {...common} />;
     if (element.data.shape === 'CIRCLE') return <ellipse cx={centerX} cy={centerY} rx={width / 2} ry={height / 2} {...common} />;
+    if (element.data.shape === 'DIAGONAL_PANEL') return <path d={`M${x},${y} L${x + width * 0.82},${y} L${x + width * 0.38},${y + height} L${x},${y + height} Z`} {...common} />;
+    if (element.data.shape === 'RINGS') return <g {...common} fill="none"><ellipse cx={centerX} cy={centerY} rx={width * 0.5} ry={height * 0.5} /><ellipse cx={centerX} cy={centerY} rx={width * 0.39} ry={height * 0.39} /><ellipse cx={centerX} cy={centerY} rx={width * 0.28} ry={height * 0.28} /></g>;
+    if (element.data.shape === 'IDENTIFIKTE_MARK') return <g transform={`${transform || ''} translate(${x} ${y}) scale(${width / 260} ${height / 300})`} fill={element.style.stroke || '#12c981'}><circle cx="130" cy="67" r="27" /><rect x="108" y="105" width="44" height="126" rx="22" /><path d="M28 81c0-9 10-14 18-9l52 31v125l-52 31c-8 5-18-1-18-10V81Z" /><path d="M232 81c0-9-10-14-18-9l-52 31v125l52 31c8 5 18-1 18-10V81Z" /></g>;
     if (element.data.shape === 'WAVE') return <path d={`M${x},${y + height * 0.42} C${x + width * 0.26},${y + height * 0.14} ${x + width * 0.42},${y + height * 0.28} ${x + width * 0.55},${y + height * 0.56} C${x + width * 0.7},${y + height * 0.88} ${x + width * 0.84},${y + height * 0.82} ${x + width},${y + height * 0.73} L${x + width},${y + height} L${x},${y + height} Z`} {...common} />;
     return <rect x={x} y={y} width={width} height={height} rx={Math.min(Number(element.style.corner_radius_mm || 0), width / 2, height / 2)} {...common} />;
   }
@@ -51,6 +55,7 @@ function ElementVisual({ element, data, editor }) {
 }
 
 export default function CardLayoutRenderer({ layout, sideName = 'front', data = {}, editor = false, guides = false, selectedId = null, onSelect, onPointerDown, onResizeStart, className = '' }) {
+  const cardClipId = `card-edge-${useId().replaceAll(':', '')}`;
   if (!layout) return null;
   const side = layout[sideName];
   if (!side) return null;
@@ -58,11 +63,12 @@ export default function CardLayoutRenderer({ layout, sideName = 'front', data = 
   const margin = Number(layout.safe_margin_mm || 0);
   const elements = getVisibleElements(side);
   return <svg xmlns="http://www.w3.org/2000/svg" viewBox={viewBox} width={`${totalWidth}mm`} height={`${totalHeight}mm`} role="img" aria-label="Carnet de participante" className={className} style={{ display: 'block', maxWidth: '100%', height: 'auto', overflow: 'visible' }}>
-    <rect x={-bleed} y={-bleed} width={totalWidth} height={totalHeight} fill={side.background.color} />
+    <defs><clipPath id={cardClipId}><rect x={-bleed} y={-bleed} width={totalWidth} height={totalHeight} rx="2.4" /></clipPath></defs>
+    <g clipPath={`url(#${cardClipId})`}><rect x={-bleed} y={-bleed} width={totalWidth} height={totalHeight} fill={side.background.color} />
     {elements.map((element) => <g key={element.id} data-card-element={element.id} onPointerDown={editor ? (event) => { event.stopPropagation(); onSelect?.(element.id); onPointerDown?.(event, element); } : undefined} style={editor ? { cursor: 'move', touchAction: 'none' } : undefined}>
       <ElementVisual element={element} data={data} editor={editor} />
       {editor && selectedId === element.id && <g pointerEvents="none"><rect x={element.x_mm} y={element.y_mm} width={element.width_mm} height={element.height_mm} fill="none" stroke="#2563eb" strokeWidth="0.35" strokeDasharray="1 0.7" /><rect x={element.x_mm + element.width_mm - 1.8} y={element.y_mm + element.height_mm - 1.8} width="3.6" height="3.6" fill="#2563eb" pointerEvents="all" onPointerDown={(event) => { event.stopPropagation(); onResizeStart?.(event, element); }} /></g>}
     </g>)}
-    {editor && guides && <g pointerEvents="none"><rect x="0" y="0" width={width} height={height} fill="none" stroke="#ef4444" strokeWidth="0.3" strokeDasharray="2 1" /><rect x={margin} y={margin} width={width - margin * 2} height={height - margin * 2} fill="none" stroke="#2563eb" strokeWidth="0.3" strokeDasharray="1 1" /><rect x={-bleed} y={-bleed} width={width + bleed * 2} height={height + bleed * 2} fill="none" stroke="#a855f7" strokeWidth="0.3" strokeDasharray="3 1" /><text x="1" y="2.5" fontSize="1.8" fill="#dc2626">TRIM</text></g>}
+    {editor && guides && <g pointerEvents="none"><rect x="0" y="0" width={width} height={height} fill="none" stroke="#ef4444" strokeWidth="0.3" strokeDasharray="2 1" /><rect x={margin} y={margin} width={width - margin * 2} height={height - margin * 2} fill="none" stroke="#2563eb" strokeWidth="0.3" strokeDasharray="1 1" /><rect x={-bleed} y={-bleed} width={width + bleed * 2} height={height + bleed * 2} fill="none" stroke="#a855f7" strokeWidth="0.3" strokeDasharray="3 1" /><text x="1" y="2.5" fontSize="1.8" fill="#dc2626">TRIM</text></g>}</g>
   </svg>;
 }

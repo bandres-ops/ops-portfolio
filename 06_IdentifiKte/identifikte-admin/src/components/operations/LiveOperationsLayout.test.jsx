@@ -11,6 +11,7 @@ describe('LiveOperationsLayout navigation and freshness labels', () => {
           eventId="event-a"
           event={{ status: 'active', name: 'Evento de prueba', start_date: null, locationLabel: 'Buenos Aires' }}
           connectionState="connected"
+          lastActivityAt="2026-10-20T00:00:00Z"
           lastActivityLabel="Hace 12 h"
           formatDate={() => 'Sin fecha'}
           refreshing={false}
@@ -22,9 +23,14 @@ describe('LiveOperationsLayout navigation and freshness labels', () => {
     expect(screen.getByText('Publicado')).toBeTruthy();
     expect(screen.queryByText('Evento en curso')).toBeNull();
     expect(screen.getByText('Conexión activa')).toBeTruthy();
-    expect(screen.getByText('Última actividad: Hace 12 h')).toBeTruthy();
+    expect(screen.getByText('Sin actividad reciente · Hace 12 h')).toBeTruthy();
     expect(screen.queryByText('En curso · En vivo')).toBeNull();
     expect(screen.getByRole('link', { name: /Puntos y asistencia/ }).getAttribute('href')).toBe('/event/event-a/operations/attendance');
     expect(screen.getByRole('link', { name: /Actividad/ }).getAttribute('href')).toBe('/event/event-a/operations/activity');
+  });
+
+  it('shows no recorded activity without presenting an absent timestamp as a current signal', () => {
+    render(<MemoryRouter><LiveOperationsLayout eventId="event-a" event={{ status: 'active', name: 'Evento de prueba' }} connectionState="connected" lastActivityLabel="Sin actividad" formatDate={() => 'Sin fecha'} refreshing={false} onRefresh={() => {}} /></MemoryRouter>);
+    expect(screen.getByText('Última actividad · Sin actividad')).toBeTruthy();
   });
 });

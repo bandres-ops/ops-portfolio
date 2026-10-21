@@ -275,7 +275,8 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
   };
 
   const previewName = form.name.trim() || 'Tu próximo evento';
-  const priceLabel = tickets[0]?.price ? Number(tickets[0].price).toLocaleString('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }) : '—';
+  const firstPrice = tickets.find((ticket) => ticket.active !== false)?.price;
+  const priceLabel = firstPrice === '' || firstPrice == null ? 'A confirmar' : Number(firstPrice) === 0 ? 'Gratis' : Number(firstPrice).toLocaleString('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 });
   const previewDate = form.startDate ? new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(form.startDate)) : 'Elegí fecha y hora';
   const statusLabel = STATUS_OPTIONS.find((option) => option.value === form.status)?.label || 'Borrador';
   const handleBack = () => {
@@ -294,7 +295,7 @@ export default function CreateEventModal({ open, onClose, onCreated }) {
         <span className={`h-px ${step > 2 ? 'bg-brand-primary/70' : 'bg-border'}`}/>
         <Step n="3" label="Publicación" active={step === 3}/>
       </div>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(280px,.95fr)]">
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,.95fr)]">
         <main className="space-y-4">
           {step === 1 && <section className="rounded-xl border border-border bg-surface/45 p-5">
             <Title icon={FileText} title="Información básica" text="Contá sobre tu evento. Esta información será visible para tus asistentes."/>

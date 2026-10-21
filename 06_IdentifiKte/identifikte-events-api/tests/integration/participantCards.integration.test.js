@@ -46,6 +46,7 @@ describe('Permanent participant cards', () => {
     expect(details.status).toBe(200);
     expect(details.body.data.events).toHaveLength(1);
     expect(details.body.data.events[0].registration_id).toBe(linked.rows[0].id);
+    expect(details.body.data.events[0]).toMatchObject({ payment_status: 'paid', ticket_type: 'General', checked_in: false });
     expect(details.body.data.events.map((row) => row.registration_id)).not.toContain(unlinked.rows[0].id);
     const issued = await api().post(`/api/organization/participants/${id}/card/issue`).send({});
     expect(issued.status).toBe(201);

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import CreateEventModal from './CreateEventModal';
 import api from '../../services/api';
@@ -81,5 +81,17 @@ describe('CreateEventModal', () => {
     }));
     expect(api.patch).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('keeps the dialog above the sidebar and labels empty or zero prices clearly', () => {
+    render(<MemoryRouter><CreateEventModal open onClose={vi.fn()} /></MemoryRouter>);
+    const dialog = screen.getByRole('dialog', { name: 'Crear evento' });
+    expect(dialog.className).toContain('z-[91]');
+    expect(dialog.parentElement.className).toContain('z-[90]');
+    expect(within(dialog).getByText('A confirmar')).toBeInTheDocument();
+    fillBasicInformation();
+    fireEvent.click(screen.getByRole('button', { name: /Continuar a entradas/ }));
+    fireEvent.change(screen.getByLabelText('Precio de entrada 1'), { target: { value: '0' } });
+    expect(within(dialog).getByText('Gratis')).toBeInTheDocument();
   });
 });

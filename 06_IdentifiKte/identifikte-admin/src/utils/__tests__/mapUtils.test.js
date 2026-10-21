@@ -36,6 +36,8 @@ describe('mapUtils operational projections', () => {
     expect(locations.map(({ staff_id }) => staff_id)).toEqual(['online-a', 'online-b', 'offline']);
     expect(locations[0].is_online).toBe(true);
     expect(locations[2].is_online).toBe(false);
+    expect(locations[0].location_status_label).toBe('Ubicación reciente');
+    expect(locations[2].location_status_label).toBe('Ubicación desactualizada');
   });
 
   it('returns the most recent timestamp using the page contract', () => {

@@ -126,7 +126,7 @@ export const Dialog = ({ isOpen, onClose, title, description, children, classNam
   }
 
   return (
-    <div className="fixed inset-0 z-modal-overlay flex items-center justify-center overflow-y-auto p-[max(0.75rem,env(safe-area-inset-top))]">
+    <div className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto p-[max(0.75rem,env(safe-area-inset-top))]">
       <div 
         className="absolute inset-0 bg-black/50 backdrop-blur-sm transition-opacity duration-base ease-standard"
         onClick={onClose}
@@ -139,7 +139,7 @@ export const Dialog = ({ isOpen, onClose, title, description, children, classNam
         aria-modal="true"
         aria-labelledby={title ? "dialog-title" : undefined}
         tabIndex={-1}
-        className={`relative z-modal my-auto w-full ${sizeClasses[size] || sizeClasses.default} max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-1.5rem)] overflow-y-auto rounded-2xl border border-border-strong bg-background shadow-[0_28px_90px_rgba(0,0,0,0.52)] outline-none ${className}`}
+        className={`relative z-[91] my-auto w-full ${sizeClasses[size] || sizeClasses.default} max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-1.5rem)] overflow-y-auto rounded-2xl border border-border-strong bg-background shadow-[0_28px_90px_rgba(0,0,0,0.52)] outline-none ${className}`}
       >
         <div className="sticky top-0 z-10 flex items-start justify-between gap-5 border-b border-border-subtle bg-background/95 px-6 py-5 backdrop-blur-md">
           <div className="min-w-0">

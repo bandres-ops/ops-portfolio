@@ -293,13 +293,14 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
   const eventName = eventInfo?.name || 'Nombre del evento';
   const eventDate = eventInfo?.startDate || eventInfo?.start_date;
   const eventEndDate = eventInfo?.endDate || eventInfo?.end_date;
-  const eventTickets = eventInfo?.settings?.ticket_types || [];
+  const eventTickets = (eventInfo?.settings?.ticket_types || []).filter((ticket) => ticket.active !== false);
   const configuredAddons = eventInfo?.settings?.addons || eventInfo?.settings?.add_ons || eventInfo?.addons || [];
   const eventHasAddons = (Array.isArray(configuredAddons) && configuredAddons.length > 0)
     || eventTickets.some((ticket) => Array.isArray(ticket.addons || ticket.add_ons) && (ticket.addons || ticket.add_ons).length > 0);
   const eventPrices = eventTickets.map((ticket) => Number(ticket.price || 0));
-  const hasStandalonePrice = eventInfo?.price != null || eventInfo?.ticket_price != null;
-  const configuredPrices = eventPrices.length ? eventPrices : hasStandalonePrice ? [Number(eventInfo.price ?? eventInfo.ticket_price)] : [];
+  const standalonePrice = eventInfo?.settings?.price ?? eventInfo?.price ?? eventInfo?.ticket_price;
+  const hasStandalonePrice = standalonePrice != null && standalonePrice !== '';
+  const configuredPrices = eventPrices.length ? eventPrices : hasStandalonePrice ? [Number(standalonePrice)] : [];
   const paidPrices = configuredPrices.filter((price) => price > 0);
   const eventCurrency = eventTickets[0]?.currency || eventInfo?.currency || 'ARS';
   const priceLabel = configuredPrices.length === 0 ? 'A confirmar' : paidPrices.length === 0 ? 'Gratuito' : paidPrices.length < configuredPrices.length ? `Gratis y desde ${formatMoney(Math.min(...paidPrices), eventCurrency)}` : `Desde ${formatMoney(Math.min(...paidPrices), eventCurrency)}`;
@@ -329,7 +330,7 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
         name: eventName, organizationName: eventInfo?.organization?.name || eventInfo?.organization_name || '',
         description: page.draft.publicDescription || eventInfo?.description || '', startDate: eventDate,
         endDate: eventEndDate, location: eventLocation,
-        coverImage: assetUrl(coverImage), coverPosition: page.draft.coverPosition, ticketTypes: eventTickets, price: eventInfo?.settings?.price ?? eventInfo?.price ?? eventInfo?.ticket_price ?? null,
+        coverImage: assetUrl(coverImage), coverPosition: page.draft.coverPosition, ticketTypes: eventTickets, price: standalonePrice ?? null,
         currency: eventCurrency, hasAddons: eventHasAddons,
       }, schedule: page.draft.schedule || [], route: page.draft.route, points: (page.draft.points || []).filter((point) => point.visible !== false),
       contacts: (page.draft.contacts || []).filter((contact) => contact.visible !== false),
@@ -363,9 +364,9 @@ export default function PublicEventPageAdmin({ canManageInformation = true }) {
 
         <section className="border-b border-border-subtle py-4">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1"><h2 className="text-lg font-bold text-text-primary">Presentación</h2><p className="text-xs text-text-secondary">Lo primero que verá el público en la página del evento.</p></div>
-          <div className="mt-3 grid gap-4 lg:grid-cols-[minmax(0,1.08fr)_minmax(280px,.92fr)]">
+          <div className="mt-3 grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.08fr)_minmax(280px,.92fr)]">
             <div className="space-y-3">
-              <div className={`relative flex aspect-[3.65/1] min-h-32 items-center justify-center overflow-hidden rounded-lg border border-border-subtle bg-surface ${coverImage ? 'cursor-grab touch-none active:cursor-grabbing' : ''}`} onPointerDown={beginCoverDrag} onPointerMove={moveCoverDrag} onPointerUp={() => { coverDrag.current = null; }} onPointerCancel={() => { coverDrag.current = null; }} aria-label={coverImage ? 'Arrastrá la portada para ajustar el encuadre' : undefined}>
+              <div className={`relative flex ${coverImage ? 'aspect-[3.65/1] min-h-32 cursor-grab touch-none active:cursor-grabbing' : 'min-h-24'} items-center justify-center overflow-hidden rounded-lg border border-border-subtle bg-surface`} onPointerDown={beginCoverDrag} onPointerMove={moveCoverDrag} onPointerUp={() => { coverDrag.current = null; }} onPointerCancel={() => { coverDrag.current = null; }} aria-label={coverImage ? 'Arrastrá la portada para ajustar el encuadre' : undefined}>
                 {coverImage ? <img src={assetUrl(coverImage)} alt="Portada actual del evento" draggable="false" className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover" style={{ objectPosition: `${page.draft.coverPosition?.x ?? 50}% ${page.draft.coverPosition?.y ?? 50}%` }} /> : <div className="px-5 text-center"><ImageUp size={24} className="mx-auto text-text-muted" /><p className="mt-2 text-sm text-text-secondary">Todavía no hay portada</p></div>}
                 {coverImage && <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />}
               </div>

@@ -52,7 +52,19 @@ const renderCardSvg = async ({ layout, sideName = 'front', data }) => {
       if (element.data.shape === 'LINE') rendered.push(`<line x1="${x}" y1="${y + h / 2}" x2="${x + w}" y2="${y + h / 2}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${rotate}/>`);
       else if (element.data.shape === 'CIRCLE') rendered.push(`<ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${rotate}/>`);
       else if (element.data.shape === 'DIAGONAL_PANEL') rendered.push(`<path d="M${x},${y} L${x + w * 0.82},${y} L${x + w * 0.38},${y + h} L${x},${y + h} Z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${rotate}/>`);
+      else if (element.data.shape === 'DIAGONAL_LINE') rendered.push(`<path d="M${x + w},${y} L${x},${y + h}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round"${rotate}/>`);
       else if (element.data.shape === 'RINGS') rendered.push(`<g fill="none" stroke="${stroke}" stroke-width="${sw}"${rotate}><ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w * 0.5}" ry="${h * 0.5}"/><ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w * 0.39}" ry="${h * 0.39}"/><ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w * 0.28}" ry="${h * 0.28}"/></g>`);
+      else if (element.data.shape === 'DOT_GRID') {
+        const columns = Math.max(2, Math.floor(w / 2.7)); const rows = Math.max(2, Math.floor(h / 2.5)); const radius = Math.min(w / columns, h / rows) * 0.16;
+        const dots = Array.from({ length: rows }, (_, row) => Array.from({ length: columns }, (_, column) => `<circle cx="${x + (w * column) / (columns - 1)}" cy="${y + (h * row) / (rows - 1)}" r="${radius}" opacity="${0.44 + (0.56 * (column + row)) / (columns + rows - 2)}"/>`).join('')).join('');
+        rendered.push(`<g fill="${fill}"${rotate}>${dots}</g>`);
+      } else if (element.data.shape === 'CONTOUR_LINES') {
+        const count = Math.max(3, Math.floor(h / 1.65)); const lines = Array.from({ length: count }, (_, index) => { const lineY = y + 0.8 + (h - 1.6) * index / (count - 1); return `<path d="M${x},${lineY} C${x + w * 0.22},${lineY - 1.15} ${x + w * 0.31},${lineY + 1.15} ${x + w * 0.52},${lineY} S${x + w * 0.82},${lineY - 1.15} ${x + w},${lineY}"/>`; }).join('');
+        rendered.push(`<g fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round"${rotate}>${lines}</g>`);
+      } else if (element.data.shape === 'CONCENTRIC_ARCS') {
+        const arcs = Array.from({ length: 7 }, (_, index) => `<ellipse cx="${x + w * 0.16}" cy="${y + h / 2}" rx="${w * 0.43 + index * 2.1}" ry="${h * 0.37 + index * 2.4}"/>`).join('');
+        rendered.push(`<g fill="none" stroke="${stroke}" stroke-width="${sw}"${rotate}>${arcs}</g>`);
+      }
       else if (element.data.shape === 'IDENTIFIKTE_MARK') rendered.push(`<g transform="${geometry.transform ? `${geometry.transform} ` : ''}translate(${x} ${y}) scale(${w / 260} ${h / 300})" fill="${stroke}"><circle cx="130" cy="67" r="27"/><rect x="108" y="105" width="44" height="126" rx="22"/><path d="M28 81c0-9 10-14 18-9l52 31v125l-52 31c-8 5-18-1-18-10V81Z"/><path d="M232 81c0-9-10-14-18-9l-52 31v125l52 31c8 5 18-1 18-10V81Z"/></g>`);
       else if (element.data.shape === 'WAVE') rendered.push(`<path d="M${x},${y + h * 0.42} C${x + w * 0.26},${y + h * 0.14} ${x + w * 0.42},${y + h * 0.28} ${x + w * 0.55},${y + h * 0.56} C${x + w * 0.7},${y + h * 0.88} ${x + w * 0.84},${y + h * 0.82} ${x + w},${y + h * 0.73} L${x + w},${y + h} L${x},${y + h} Z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${rotate}/>`);
       else rendered.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(Number(element.style.corner_radius_mm || 0), w / 2, h / 2)}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${rotate}/>`);

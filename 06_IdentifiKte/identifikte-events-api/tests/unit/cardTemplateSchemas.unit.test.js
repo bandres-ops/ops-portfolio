@@ -29,6 +29,7 @@ describe('card template layout validation', () => {
     expect(parsed.front.elements[2].style.corner_radius_mm).toBe(2.5);
     candidate.front.elements.push({ id: uuid(), type: 'SHAPE', x_mm: 34, y_mm: 3, width_mm: 5, height_mm: 6, rotation_deg: 0, z_index: 3, visible: true, style: { fill: null, stroke: '#13c981', stroke_width_mm: 0.2, corner_radius_mm: 0 }, data: { shape: 'IDENTIFIKTE_MARK' } });
     candidate.front.elements.push({ id: uuid(), type: 'SHAPE', x_mm: 55, y_mm: 0, width_mm: 25, height_mm: 53, rotation_deg: 0, z_index: 4, visible: true, style: { fill: '#123f30', stroke: null, stroke_width_mm: 0, corner_radius_mm: 0 }, data: { shape: 'DIAGONAL_PANEL' } });
+    for (const [shape, x, y, width, height] of [['DOT_GRID', 63, 2, 20, 10], ['CONTOUR_LINES', 50, 1, 30, 12], ['CONCENTRIC_ARCS', 0, 0, 27, 53]]) candidate.front.elements.push({ id: uuid(), type: 'SHAPE', x_mm: x, y_mm: y, width_mm: width, height_mm: height, rotation_deg: 0, z_index: 5, visible: true, style: { fill: '#13c981', stroke: '#b58d43', stroke_width_mm: 0.2, corner_radius_mm: 0 }, data: { shape } });
     candidate.front.elements.push({ id: uuid(), type: 'TEXT', x_mm: 4, y_mm: 4, width_mm: 24, height_mm: 8, rotation_deg: 0, z_index: 4, visible: true, style: { font_family: 'SERIF', font_size_mm: 5, font_weight: '700', align: 'start', color: '#17202a', line_height: 1.2, letter_spacing_mm: 0 }, data: { content: 'Laura Torres' } });
     expect(cardTemplateLayoutSchema.safeParse(candidate).success).toBe(true);
   });

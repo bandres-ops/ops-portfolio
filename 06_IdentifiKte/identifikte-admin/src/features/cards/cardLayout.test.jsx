@@ -38,6 +38,10 @@ describe('card layout schema and SVG renderer', () => {
       expect(layout.front.elements.some((element) => element.type === 'DYNAMIC_TEXT' && element.style.font_family === 'SERIF')).toBe(true);
       expect(layout.front.elements.some((element) => element.type === 'TEXT' && element.data.content === 'identifikte')).toBe(true);
       expect(layout.front.elements.some((element) => element.type === 'SHAPE' && element.data.shape === 'IDENTIFIKTE_MARK')).toBe(true);
+      for (const shape of ['DIAGONAL_LINE', 'DOT_GRID', 'CONTOUR_LINES', 'CONCENTRIC_ARCS']) {
+        expect(layout.front.elements.some((element) => element.type === 'SHAPE' && element.data.shape === shape)).toBe(true);
+      }
+      expect(layout.front.elements.filter((element) => element.type === 'SHAPE' && element.data.shape === 'WAVE')).toHaveLength(2);
       expect(layout.front.elements.filter((element) => element.type === 'SHAPE' && element.data.shape === 'WAVE').length).toBeGreaterThan(0);
       expect(layout.front.elements.some((element) => element.type === 'SHAPE' && element.style.corner_radius_mm > 0)).toBe(true);
     }

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import CardTemplatesPage from './CardTemplatesPage';
 import api from '../services/api';
 
-vi.mock('../services/api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
+vi.mock('../services/api', () => ({ default: { get: vi.fn(), post: vi.fn(), patch: vi.fn() } }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { organizationName: 'Organización de prueba' } }) }));
 vi.mock('../components/layout/Sidebar', () => ({ Sidebar: () => <nav aria-label="Navegación" /> }));
 vi.mock('../features/cards/CardLayoutRenderer', () => ({ default: ({ onPointerDown }) => <div data-testid="card-preview-element" onPointerDown={(event) => { event.currentTarget.setPointerCapture = () => {}; onPointerDown?.(event, { id: 'logo-test', x_mm: 7, y_mm: 7, width_mm: 16, height_mm: 16 }); }} /> }));
@@ -71,6 +71,32 @@ describe('CardTemplatesPage', () => {
       fireEvent.pointerDown(logoElement, { pointerId: 1, clientX: 10, clientY: 10 });
       fireEvent.pointerUp(logoElement, { pointerId: 1, clientX: 10, clientY: 10 });
     }).not.toThrow();
+  });
+
+  it('applies a premium base to an existing draft and saves it without publishing', async () => {
+    const template = { id: 'template-2', name: 'Noche esmeralda 2', status: 'DRAFT', draft_layout: { width_mm: 85.6, height_mm: 53.98, orientation: 'LANDSCAPE', bleed_mm: 0, safe_margin_mm: 3, front: { background: { color: '#ffffff' }, elements: [] }, back: null }, versions: [] };
+    api.get.mockImplementation(async (url) => {
+      if (url.endsWith('/branding')) return { data: { data: { branding: null } } };
+      if (url.endsWith('/card-templates/template-2')) return { data: { data: template } };
+      return { data: { data: { templates: [template] } } };
+    });
+    api.patch.mockResolvedValue({ data: { data: { draft_layout: null } } });
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Noche esmeralda 2/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cambiar diseño base' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Aplicar Esencial claro' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Se aplicó Esencial claro al borrador.');
+    fireEvent.click(screen.getByRole('button', { name: /Guardar borrador/ }));
+
+    await waitFor(() => expect(api.patch).toHaveBeenCalledOnce());
+    const [, savedDraft] = api.patch.mock.calls[0];
+    const shapes = savedDraft.layout.front.elements.filter((element) => element.type === 'SHAPE').map((element) => element.data.shape);
+    expect(shapes).toContain('DOT_GRID');
+    expect(shapes).toContain('CONTOUR_LINES');
+    expect(shapes).toContain('CONCENTRIC_ARCS');
+    expect(shapes.filter((shape) => shape === 'WAVE')).toHaveLength(2);
+    expect(api.post).not.toHaveBeenCalled();
   });
 
   it('shows a support code for an internal API error without exposing server details', async () => {

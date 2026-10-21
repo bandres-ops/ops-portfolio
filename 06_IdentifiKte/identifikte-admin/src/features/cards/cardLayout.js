@@ -18,7 +18,7 @@ export const cardElementSchema = z.discriminatedUnion('type', [
     frame_width_mm: z.number().min(0).max(3).default(0.8),
   }).strict()),
   styled('QR', z.object({ field: z.literal('credential.qr') }).strict(), z.object({}).strict()).refine((e) => e.width_mm === e.height_mm && e.width_mm >= 16 && e.rotation_deg === 0, 'QR requiere 16 mm mínimo, proporción 1:1 y rotación 0'),
-  styled('SHAPE', z.object({ shape: z.enum(['RECTANGLE', 'LINE', 'CIRCLE', 'WAVE', 'RINGS', 'IDENTIFIKTE_MARK', 'DIAGONAL_PANEL']) }).strict(), z.object({ fill: color.nullable(), stroke: color.nullable(), stroke_width_mm: z.number().min(0).max(5), corner_radius_mm: z.number().min(0).max(20).default(0) }).strict()),
+  styled('SHAPE', z.object({ shape: z.enum(['RECTANGLE', 'LINE', 'CIRCLE', 'WAVE', 'RINGS', 'IDENTIFIKTE_MARK', 'DIAGONAL_PANEL', 'DIAGONAL_LINE', 'DOT_GRID', 'CONTOUR_LINES', 'CONCENTRIC_ARCS']) }).strict(), z.object({ fill: color.nullable(), stroke: color.nullable(), stroke_width_mm: z.number().min(0).max(5), corner_radius_mm: z.number().min(0).max(20).default(0) }).strict()),
 ]);
 const side = z.object({ background: z.object({ color }).strict(), elements: z.array(cardElementSchema).max(100) }).strict();
 export const cardLayoutSchema = z.object({
@@ -59,13 +59,17 @@ const dynamic = (x, y, width, height, field, color, size, weight = '500', align 
 const premiumLayout = (variant = 'dark') => {
   const light = variant === 'light';
   const colors = light
-    ? { background: '#f4f0e6', ink: '#153d32', muted: '#66766e', accent: '#0c4939', accentBright: '#b58d43', ring: '#b58d43', wave: '#0c4939', waveTop: '#153d32', qrBorder: '#173f34', panel: '#eee8d9' }
-    : { background: '#10151c', ink: '#f4f3ee', muted: '#c2c8c9', accent: '#10e7a0', accentBright: '#13c981', ring: '#10e7a0', wave: '#092d28', waveTop: '#0b5745', qrBorder: '#13d792', panel: '#151e27' };
+    ? { background: '#f4f0e6', ink: '#153d32', muted: '#66766e', accent: '#0c4939', accentBright: '#b58d43', ring: '#b58d43', wave: '#0c4939', waveTop: '#153d32', qrBorder: '#173f34', panel: '#eee8d9', linework: '#d8cdb4', dots: '#b58d43', diagonal: '#9c783c' }
+    : { background: '#10151c', ink: '#f4f3ee', muted: '#c2c8c9', accent: '#10e7a0', accentBright: '#13c981', ring: '#10e7a0', wave: '#092d28', waveTop: '#0b5745', qrBorder: '#13d792', panel: '#151e27', linework: '#1b3a36', dots: '#18b981', diagonal: '#13c981' };
   const elements = [
-    // Deep diagonal/sweeping side panel and restrained lower ribbons establish the premium silhouette.
+    // The same engraved layout and fine ornamentation anchor both palettes.
     shape(0, 0, 34, 53.98, 'DIAGONAL_PANEL', colors.wave, null, 0, 0, 1),
-    shape(0, 42, 85.6, 11.98, 'WAVE', light ? '#174d3e' : '#083a31', null, 0, 0, 2),
-    ...(!light ? [shape(0, 47, 85.6, 6.98, 'WAVE', '#0d624a', null, 0, 0, 3)] : []),
+    shape(0, 0, 27, 53.98, 'CONCENTRIC_ARCS', null, colors.linework, 0.18, 0, 2),
+    shape(12.9, 0, 15, 53.98, 'DIAGONAL_LINE', null, colors.diagonal, 0.32, 0, 3),
+    shape(55, 0.6, 29, 14.7, 'CONTOUR_LINES', null, colors.linework, 0.16, 0, 4),
+    shape(63.5, 3.5, 19.5, 10.3, 'DOT_GRID', colors.dots, null, 0, 0, 5),
+    shape(0, 42, 85.6, 11.98, 'WAVE', light ? '#174d3e' : '#083a31', null, 0, 0, 6),
+    shape(0, 47, 85.6, 6.98, 'WAVE', light ? '#0c4939' : '#0d624a', null, 0, 0, 7),
     shape(3.5, 18.3, 18, 18, 'CIRCLE', colors.panel, colors.ring, 0.4, 0, 4),
     { ...newElement('IMAGE', 5, 19.8), width_mm: 15, height_mm: 15, z_index: 10, style: { fit: 'cover', frame_color: colors.accentBright, frame_background_color: colors.panel, frame_width_mm: 0.7 } },
     shape(38.5, 1.7, 8.6, 2.2, 'RECTANGLE', light ? '#1c2924' : '#04080d', null, 0, 1.1, 12),
@@ -81,9 +85,8 @@ const premiumLayout = (variant = 'dark') => {
     dynamic(5.2, 49.3, 15, 3.1, 'card.card_number', light ? '#ffffff' : '#d8e2df', 2.15, '500', 'start', 70),
     shape(68.8, 47.3, 2.8, 3.2, 'IDENTIFIKTE_MARK', null, light ? colors.accent : colors.accentBright, 0, 0, 71),
     text(72.4, 49.2, 12.7, 3.1, 'identifikte', light ? colors.ink : '#edf3f1', 1.8, '600', 'start', 72, 'INTER', 0),
-    // Fine graphic accents around the edge echo the engraved patterns in the reference without crowding content.
-    shape(74.5, 3.7, 7, 7, 'RINGS', null, light ? '#dfd5c1' : '#1e3840', 0.18, 0, 5),
-
+    // A quiet lower engraving repeats the linework while keeping the copy clear.
+    shape(61, 37.3, 23, 4.4, 'CONTOUR_LINES', null, colors.linework, 0.14, 0, 8),
   ];
   return {
     width_mm: 85.6, height_mm: 53.98, orientation: 'LANDSCAPE', bleed_mm: 0, safe_margin_mm: 3,

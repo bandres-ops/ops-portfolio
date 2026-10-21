@@ -27,7 +27,7 @@ const cardElementSchema = z.discriminatedUnion('type', [
   }).strict() }),
   element('QR', z.object({ field: z.literal('credential.qr') }).strict()).extend({ style: z.object({}).strict() })
     .refine((value) => value.width_mm === value.height_mm && value.width_mm >= 16 && value.rotation_deg === 0, { message: 'QR requiere 16 mm mínimo, proporción 1:1 y rotación 0' }),
-  element('SHAPE', z.object({ shape: z.enum(['RECTANGLE', 'LINE', 'CIRCLE', 'WAVE', 'RINGS', 'IDENTIFIKTE_MARK', 'DIAGONAL_PANEL']) }).strict()).extend({
+  element('SHAPE', z.object({ shape: z.enum(['RECTANGLE', 'LINE', 'CIRCLE', 'WAVE', 'RINGS', 'IDENTIFIKTE_MARK', 'DIAGONAL_PANEL', 'DIAGONAL_LINE', 'DOT_GRID', 'CONTOUR_LINES', 'CONCENTRIC_ARCS']) }).strict()).extend({
     style: z.object({ fill: color.nullable().default(null), stroke: color.nullable().default('#17202a'), stroke_width_mm: z.number().min(0).max(5).default(0.2), corner_radius_mm: z.number().min(0).max(20).default(0) }).strict(),
   }),
 ]);

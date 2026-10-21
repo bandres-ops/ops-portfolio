@@ -28,6 +28,7 @@ import { EmptyState } from "../components/ui/EmptyState";
 import { StatStrip } from "../components/ui/StatStrip";
 import { GlobalEventsTable } from "../components/ui/GlobalEventsTable";
 import { Button } from "../components/ui/Button";
+import { financialMovementLabel } from "../utils/financialMovementLabels";
 import { ReportSelect } from "../components/ui/ReportSelect";
 import { FeatureGate } from "../components/entitlements/FeatureGate";
 import { FEATURE_CODES } from "../services/featureEntitlementService";
@@ -50,8 +51,10 @@ import {
 } from "recharts";
 const numberFormatter = new Intl.NumberFormat("es-AR");
 
-const formatMoney = (value, currency = "ARS", fractionDigits = 0) => {
+const formatMoney = (value, currency, fractionDigits = 0) => {
   if (value === null || value === undefined || !Number.isFinite(Number(value))) return "—";
+  const code = String(currency || "").toUpperCase();
+  if (!code || code === 'UNKNOWN') return `${Number(value).toLocaleString('es-AR', { maximumFractionDigits: fractionDigits, minimumFractionDigits: fractionDigits })} · Moneda no registrada`;
   const locales = {
     ARS: "es-AR",
     MXN: "es-MX",
@@ -62,16 +65,16 @@ const formatMoney = (value, currency = "ARS", fractionDigits = 0) => {
   };
   return new Intl.NumberFormat(locales[currency] || "es-AR", {
     style: "currency",
-    currency: currency || "ARS",
+    currency: code || "ARS",
     maximumFractionDigits: fractionDigits,
     minimumFractionDigits: fractionDigits,
-  }).format(Number(value || 0));
+  }).format(Number(value || 0)) + ` ${code || "Moneda no registrada"}`;
 };
 
 const formatCurrencyBreakdown = (value, currency, buckets = [], field) => {
   const list = Array.isArray(buckets) ? buckets : [];
-  if (list.length > 1) return list.map((bucket) => `${formatMoney(bucket[field], bucket.currency)} ${bucket.currency}`).join(" · ");
-  return formatMoney(value, currency || list[0]?.currency || "ARS");
+  if (list.length > 1) return list.map((bucket) => formatMoney(bucket[field], bucket.currency)).join("\n");
+  return formatMoney(value, currency || list[0]?.currency);
 };
 
 const formatCount = (value) => numberFormatter.format(Number(value || 0));
@@ -201,7 +204,7 @@ function MonthlyBars({
         return { label: item.label || formatMonthLabel(dateValue), balance: running, movement: Number(bucket?.netMovement ?? bucket?.income ?? 0), refunds: Number(bucket?.refundedAmount || 0) };
       });
       const visible = period === "all" ? currencyData : currencyData.slice(-Number(period) * (isDaily ? 31 : 1));
-      return <section key={chartCurrency}><h3 className="mb-2 text-sm font-semibold text-text-secondary">{chartCurrency}</h3><div className="h-56"><ResponsiveContainer width="100%" height="100%"><ComposedChart data={visible}><CartesianGrid stroke="#3A4A44" strokeOpacity={0.32} /><XAxis dataKey="label" tick={{ fill: "#9BA7A1", fontSize: 10 }} /><YAxis tickFormatter={(value) => formatMoney(value, chartCurrency, 0).replace(/\s/g, "")} tick={{ fill: "#9BA7A1", fontSize: 10 }} /><Tooltip formatter={(value, name) => [`${formatMoney(value, chartCurrency)} ${chartCurrency}`, name]} /><Area dataKey="balance" name="Saldo acumulado" fill="#00E88722" stroke="#00E887" /><Bar dataKey="movement" name="Movimiento" fill="#6B8CFF" /><Line dataKey="refunds" name="Reembolsos" stroke="#FF5A5F" /></ComposedChart></ResponsiveContainer></div></section>;
+      return <section key={chartCurrency}><h3 className="mb-2 text-sm font-semibold text-text-secondary">{chartCurrency}</h3><div className="h-56"><ResponsiveContainer width="100%" height="100%"><ComposedChart data={visible}><CartesianGrid stroke="#3A4A44" strokeOpacity={0.32} /><XAxis dataKey="label" tick={{ fill: "#9BA7A1", fontSize: 10 }} /><YAxis tickFormatter={(value) => formatMoney(value, chartCurrency, 0).replace(/\s/g, "")} tick={{ fill: "#9BA7A1", fontSize: 10 }} /><Tooltip formatter={(value, name) => [formatMoney(value, chartCurrency), name]} /><Area dataKey="balance" name="Saldo acumulado" fill="#00E88722" stroke="#00E887" /><Bar dataKey="movement" name="Movimiento" fill="#6B8CFF" /><Line dataKey="refunds" name="Reembolsos" stroke="#FF5A5F" /></ComposedChart></ResponsiveContainer></div></section>;
     })}</div>;
   }
   const hasLedgerMovements = sourceItems.some(
@@ -585,7 +588,7 @@ function OrganizationSalesTrend({ items, currency = "ARS" }) {
       </div>
     );
   const currencies = [...new Set(items.flatMap((item) => (item.totalsByCurrency || []).map((bucket) => bucket.currency)))].sort();
-  const series = currencies.length ? currencies : [currency || "ARS"];
+    const series = currencies.length ? currencies : currency ? [currency] : [];
   return <div className="space-y-5">{series.map((seriesCurrency) => {
     const data = items.map((item) => ({
       name: item.label || formatMonthLabel(item.month),
@@ -639,7 +642,7 @@ function OrganizationSalesTrend({ items, currency = "ARS" }) {
             labelClassName="text-text-primary"
             formatter={(value, name) => [
               name === "Ingresos"
-                ? `${formatMoney(value, seriesCurrency)} ${seriesCurrency}`
+                ? formatMoney(value, seriesCurrency)
                 : formatCount(value),
               name === "Ventas" ? "Entradas" : name,
             ]}
@@ -820,13 +823,6 @@ function OrganizationFinanceReport({ report, eventView = false }) {
   const projected = summary.projectedRevenue == null ? null : Number(summary.projectedRevenue);
   const actual = summary.totalIncome == null ? null : Number(summary.totalIncome);
   const projectionRate = projected > 0 && actual != null ? Math.round((actual / projected) * 100) : 0;
-  const typeLabel = {
-    payment_approved: "Cobrado",
-    manual_payment_approval: "Cobrado",
-    refund: "Reembolso",
-    chargeback: "Contracargo",
-    cancellation: "Cancelación",
-  };
   const sourceLabel = {
     bank_transfer: "Transferencia",
     transfer: "Transferencia",
@@ -1066,7 +1062,7 @@ function OrganizationFinanceReport({ report, eventView = false }) {
                     >
                       <span className="inline-flex items-center gap-2">
                         <span className="h-2 w-2 rounded-full bg-current" />
-                        {typeLabel[movement.type] || movement.type}
+                        {financialMovementLabel(movement.type)}
                       </span>
                     </td>
                     <td className="py-3 text-right font-semibold text-text-primary">

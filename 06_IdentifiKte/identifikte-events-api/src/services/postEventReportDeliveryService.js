@@ -56,7 +56,9 @@ const serializeDelivery = (row, recipients = null, attempts = null) => row ? ({
   templateVersion: row.template_version,
   scheduledAt: row.scheduled_at,
   nextAttemptAt: row.next_attempt_at,
-  attemptCount: row.attempt_count,
+  attemptCount: row.history_attempt_count == null ? (attempts ? attempts.length : Number(row.attempt_count || 0)) : Number(row.history_attempt_count),
+  summaryAttemptCount: Number(row.attempt_count || 0),
+  attemptHistoryAvailable: row.history_attempt_count == null ? (attempts ? attempts.length > 0 || Number(row.attempt_count || 0) === 0 : true) : Number(row.history_attempt_count) > 0 || Number(row.attempt_count || 0) === 0,
   createdAt: row.created_at,
   startedAt: row.started_at,
   sentAt: row.sent_at,
@@ -199,7 +201,7 @@ const sendRecipient = async ({ organizationId, deliveryId, recipientId, job }) =
 };
 
 const listDeliveries = (organizationId, eventId) => db.withTenantTransaction(organizationId, async (client) => {
-  const deliveries = await client.query(`SELECT * FROM post_event_report_deliveries WHERE organization_id=$1 AND event_id=$2 ORDER BY created_at DESC`, [organizationId, eventId]);
+  const deliveries = await client.query(`SELECT d.*, (SELECT COUNT(*)::int FROM post_event_report_delivery_attempts a WHERE a.organization_id=d.organization_id AND a.delivery_id=d.id) AS history_attempt_count FROM post_event_report_deliveries d WHERE d.organization_id=$1 AND d.event_id=$2 ORDER BY d.created_at DESC`, [organizationId, eventId]);
   const output = [];
   for (const delivery of deliveries.rows) {
     const recipients = await client.query(`SELECT * FROM post_event_report_delivery_recipients WHERE organization_id=$1 AND delivery_id=$2 ORDER BY created_at ASC`, [organizationId, delivery.id]);
@@ -209,7 +211,7 @@ const listDeliveries = (organizationId, eventId) => db.withTenantTransaction(org
 });
 
 const getDelivery = (organizationId, eventId, deliveryId) => db.withTenantTransaction(organizationId, async (client) => {
-  const delivery = await client.query(`SELECT * FROM post_event_report_deliveries WHERE organization_id=$1 AND event_id=$2 AND id=$3 LIMIT 1`, [organizationId, eventId, deliveryId]);
+  const delivery = await client.query(`SELECT d.*, (SELECT COUNT(*)::int FROM post_event_report_delivery_attempts a WHERE a.organization_id=d.organization_id AND a.delivery_id=d.id) AS history_attempt_count FROM post_event_report_deliveries d WHERE d.organization_id=$1 AND d.event_id=$2 AND d.id=$3 LIMIT 1`, [organizationId, eventId, deliveryId]);
   if (!delivery.rows[0]) return null;
   const recipients = await client.query(`SELECT * FROM post_event_report_delivery_recipients WHERE organization_id=$1 AND delivery_id=$2 ORDER BY created_at ASC`, [organizationId, deliveryId]);
   const attempts = await client.query(`SELECT id,recipient_id,attempt_number,started_at,completed_at,status,provider,provider_message_id,provider_safe_code,retry_after_at,duration_ms,safe_error_code FROM post_event_report_delivery_attempts WHERE organization_id=$1 AND delivery_id=$2 ORDER BY attempt_number ASC`, [organizationId, deliveryId]);

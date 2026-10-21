@@ -9,12 +9,12 @@ import { Button } from '../ui/Button';
 import { ReportSelect } from '../ui/ReportSelect';
 import { PageLoader } from '../ui/PageLoader';
 import PageErrorBanner from '../PageErrorBanner';
-import { formatFinanceBuckets } from '../../utils/financeMoney';
+import { formatFinanceAmount, formatFinanceBuckets } from '../../utils/financeMoney';
 
 const numberFormatter = new Intl.NumberFormat('es-AR');
 const formatNumber = (value) => numberFormatter.format(Number(value || 0));
-const formatMoney = (value, currency = 'ARS') => new Intl.NumberFormat('es-AR', { style: 'currency', currency, maximumFractionDigits: 0 }).format(Number(value || 0));
-const currencyLabel = (currency) => String(currency || 'ARS').toUpperCase();
+const currencyCode = (currency) => String(currency || '').trim().toUpperCase() || 'UNKNOWN';
+const currencyLabel = (currency) => currencyCode(currency) === 'UNKNOWN' ? 'Moneda no registrada' : currencyCode(currency);
 const SOURCE_LABELS = { provider: 'Mercado Pago', bank_transfer: 'Transferencia', manual: 'Manual', complimentary: 'Cortesía', other: 'Otro', unknown: 'Sin determinar' };
 
 function Panel({ title, subtitle, children }) {
@@ -31,24 +31,24 @@ function LockedAnalytics() {
 
 function TrendsPanel({ trends }) {
   if (!trends.length) return <EmptyPanel>Necesitás movimientos registrados para mostrar tendencias.</EmptyPanel>;
-  const currencies = [...new Set(trends.map((item) => currencyLabel(item.currency)))].sort();
+  const currencies = [...new Set(trends.map((item) => currencyCode(item.currency)))].sort();
   const periods = new Map();
   for (const item of trends) {
     const key = new Date(item.month).toISOString();
     const point = periods.get(key) || { month: item.month, paidEntries: 0 };
     point.paidEntries += Number(item.paidEntries || 0);
-    point[`revenue_${currencyLabel(item.currency)}`] = Number(item.revenue || 0);
+    point[`revenue_${currencyCode(item.currency)}`] = Number(item.revenue || 0);
     periods.set(key, point);
   }
   const data = [...periods.values()].map((item) => ({ ...item, label: new Intl.DateTimeFormat('es-AR', { month: 'short', year: '2-digit' }).format(new Date(item.month)).replace('.', '') }));
   const colors = ['#6B8CFF', '#F0A51B', '#BE7CFF', '#FF7A59', '#34D3E8', '#00E887'];
-  return <div className="h-72"><ResponsiveContainer width="100%" height="100%"><LineChart data={data} margin={{ top: 12, right: 12, left: 0, bottom: 4 }}><CartesianGrid vertical={false} stroke="#25292B" strokeOpacity={0.55} /><XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: '#929A9D', fontSize: 10 }} dy={8} /><YAxis yAxisId="left" allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: '#929A9D', fontSize: 10 }} width={34} /><YAxis yAxisId="right" orientation="right" axisLine={false} tickLine={false} tick={{ fill: '#929A9D', fontSize: 10 }} width={42} /><Tooltip contentStyle={{ background: '#171B1D', border: '1px solid #303638', borderRadius: 8, color: '#F4F6F5' }} formatter={(value, name, item) => [name === 'Entradas pagadas' ? formatNumber(value) : formatMoney(value, item.dataKey.replace('revenue_', '')), name]} /><Line yAxisId="left" type="monotone" dataKey="paidEntries" name="Entradas pagadas" stroke="#00E887" strokeWidth={2} dot={false} activeDot={{ r: 4 }} />{currencies.map((currency, index) => <Line key={currency} yAxisId="right" type="monotone" dataKey={`revenue_${currency}`} name={`Recaudación ${currency}`} stroke={colors[index % colors.length]} strokeWidth={2} dot={false} activeDot={{ r: 4 }} />)}</LineChart></ResponsiveContainer></div>;
+  return <div className="h-72"><ResponsiveContainer width="100%" height="100%"><LineChart data={data} margin={{ top: 12, right: 12, left: 0, bottom: 4 }}><CartesianGrid vertical={false} stroke="#25292B" strokeOpacity={0.55} /><XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: '#929A9D', fontSize: 10 }} dy={8} /><YAxis yAxisId="left" allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: '#929A9D', fontSize: 10 }} width={34} /><YAxis yAxisId="right" orientation="right" axisLine={false} tickLine={false} tick={{ fill: '#929A9D', fontSize: 10 }} width={42} /><Tooltip contentStyle={{ background: '#171B1D', border: '1px solid #303638', borderRadius: 8, color: '#F4F6F5' }} formatter={(value, name, item) => [name === 'Entradas pagadas' ? formatNumber(value) : formatFinanceAmount(value, item.dataKey.replace('revenue_', '')), name]} /><Line yAxisId="left" type="monotone" dataKey="paidEntries" name="Entradas pagadas" stroke="#00E887" strokeWidth={2} dot={false} activeDot={{ r: 4 }} />{currencies.map((currency, index) => <Line key={currency} yAxisId="right" type="monotone" dataKey={`revenue_${currency}`} name={`Recaudación ${currencyLabel(currency)}`} stroke={colors[index % colors.length]} strokeWidth={2} dot={false} activeDot={{ r: 4 }} />)}</LineChart></ResponsiveContainer></div>;
 }
 
 function SourceBreakdown({ sources }) {
   if (!sources.length) return <EmptyPanel>Sin registros para desglosar por origen.</EmptyPanel>;
   const maxEntries = Math.max(...sources.map((source) => Number(source.entries || 0)), 1);
-  return <div className="divide-y divide-border-subtle">{sources.map((source) => <div key={`${source.source}-${source.currency}`} className="py-3"><div className="flex items-center justify-between gap-4"><span className="text-sm text-text-secondary">{SOURCE_LABELS[source.source] || source.source}</span><span className="text-right"><strong className="block text-sm text-text-primary">{formatNumber(source.entries)} entradas · {currencyLabel(source.currency)}</strong><span className="text-xs text-text-muted">{formatMoney(source.revenue, source.currency)}</span></span></div><div className="mt-2 h-1 overflow-hidden rounded-full bg-input-background"><div className="h-full rounded-full bg-brand-primary/70" style={{ width: `${Math.max((Number(source.entries || 0) / maxEntries) * 100, Number(source.entries || 0) > 0 ? 3 : 0)}%` }} /></div></div>)}</div>;
+  return <div className="divide-y divide-border-subtle">{sources.map((source) => <div key={`${source.source}-${source.currency}`} className="py-3"><div className="flex items-center justify-between gap-4"><span className="text-sm text-text-secondary">{SOURCE_LABELS[source.source] || source.source}</span><span className="text-right"><strong className="block text-sm text-text-primary">{formatNumber(source.entries)} entradas · {currencyLabel(source.currency)}</strong><span className="text-xs text-text-muted">{formatFinanceAmount(source.revenue, source.currency)}</span></span></div><div className="mt-2 h-1 overflow-hidden rounded-full bg-input-background"><div className="h-full rounded-full bg-brand-primary/70" style={{ width: `${Math.max((Number(source.entries || 0) / maxEntries) * 100, Number(source.entries || 0) > 0 ? 3 : 0)}%` }} /></div></div>)}</div>;
 }
 
 function EventComparison({ events, selectedEventIds = [] }) {

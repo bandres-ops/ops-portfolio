@@ -1,5 +1,6 @@
 import { BarChart3, Calendar, CreditCard, Globe2, History, RadioTower, Settings, Store, Users, Workflow, Zap, QrCode } from 'lucide-react';
 import { canAccessScanner, canUseCashless, canUseEventSection } from '../../utils/access';
+import { getEventAdministrativeStatusLabel } from '../../utils/eventCompletion';
 
 const ROLE_SCOPES = ['admin', 'owner', 'superadmin'];
 
@@ -102,16 +103,7 @@ export function buildOrganizationNavigation() {
 }
 
 export function eventContextStatusLabel(status) {
-  const labels = {
-    draft: 'Borrador',
-    active: 'Publicado',
-    finished: 'Finalizado',
-    cancelled: 'Cancelado',
-    archived: 'Archivado',
-  };
-  const normalized = String(status || '').trim().toLowerCase();
-  if (labels[normalized]) return labels[normalized];
-  return normalized ? normalized.charAt(0).toUpperCase() + normalized.slice(1).replaceAll('_', ' ') : 'Estado no disponible';
+  return getEventAdministrativeStatusLabel(status);
 }
 
 export function legacyAttendanceControlsPath(eventId, search = '') {

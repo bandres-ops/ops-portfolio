@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, Check, ChevronDown, ChevronUp, Clock, Copy, Info, X } from 'lucide-react';
 import { Badge } from '../ui/Badge';
-import { auditActionExplanation, detailsSummary, getActionLabel, getBadgeVariant, getEntityLabel } from './auditConstants';
+import { auditActionExplanation, auditStatusLabel, detailsSummary, getActionLabel, getBadgeVariant, getEntityLabel } from './auditConstants';
 import { useToast } from '../../context/ToastContext';
 
 const formatDateTime = (value) => {
@@ -21,7 +21,9 @@ const formatDetailValue = (key, value) => {
   if (value == null || value === '') return 'Sin dato';
   if (typeof value === 'boolean') return value ? 'Sí' : 'No';
   if (key === 'amount') return `$${Number(value).toLocaleString('es-AR')}`;
-  return String(value).replaceAll('_', ' ');
+  if (['next_payment_status', 'next_status', 'status'].includes(key)) return auditStatusLabel(value);
+  if (key === 'action') return getActionLabel(value);
+  return String(value);
 };
 
 export function AuditDetailDrawer({ log, onClose }) {
@@ -97,7 +99,7 @@ export function AuditDetailDrawer({ log, onClose }) {
 
         <section className="overflow-hidden rounded-xl border border-border bg-background">
           <button type="button" className="flex w-full items-center justify-between p-4 text-sm font-bold text-text-primary hover:bg-surface-overlay" onClick={() => setShowTechnical((value) => !value)}><span>Información técnica</span>{showTechnical ? <ChevronUp size={16} /> : <ChevronDown size={16} />}</button>
-          {showTechnical && <div className="grid gap-4 border-t border-border-subtle p-4 sm:grid-cols-2"><div className="sm:col-span-2"><p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">ID del registro</p><div className="flex items-center justify-between rounded-lg border border-border-subtle bg-surface px-3 py-2"><code className="mr-3 truncate text-xs text-text-secondary">{log.entity_id || log.id || '—'}</code><button onClick={() => handleCopy(log.entity_id || log.id, 'id')} className="p-1 text-text-muted hover:text-brand-primary" aria-label="Copiar ID">{copiedId ? <Check size={14} className="text-success" /> : <Copy size={14} />}</button></div></div><div><p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">Duración</p><p className="text-xs text-text-secondary">{details.duration_ms != null ? `${details.duration_ms} ms` : 'No registrada'}</p></div><div><p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">Código HTTP</p><p className="text-xs text-text-secondary">{details.status_code || 'No registrado'}</p></div><div><p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">Dirección IP</p><code className="text-xs text-text-secondary">{log.ip || '—'}</code></div><div><p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">Dispositivo</p><p className="line-clamp-2 text-xs text-text-secondary" title={log.user_agent}>{log.user_agent || '—'}</p></div></div>}
+          {showTechnical && <div className="grid gap-4 border-t border-border-subtle p-4 sm:grid-cols-2"><div className="sm:col-span-2"><p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">Código de acción</p><code className="text-xs text-text-secondary">{log.action || '—'}</code></div><div className="sm:col-span-2"><p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">ID del registro</p><div className="flex items-center justify-between rounded-lg border border-border-subtle bg-surface px-3 py-2"><code className="mr-3 truncate text-xs text-text-secondary">{log.entity_id || log.id || '—'}</code><button onClick={() => handleCopy(log.entity_id || log.id, 'id')} className="p-1 text-text-muted hover:text-brand-primary" aria-label="Copiar ID">{copiedId ? <Check size={14} className="text-success" /> : <Copy size={14} />}</button></div></div><div><p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">Duración</p><p className="text-xs text-text-secondary">{details.duration_ms != null ? `${details.duration_ms} ms` : 'No registrada'}</p></div><div><p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">Código HTTP</p><p className="text-xs text-text-secondary">{details.status_code || 'No registrado'}</p></div><div><p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">Dirección IP</p><code className="text-xs text-text-secondary">{log.ip || '—'}</code></div><div><p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">Dispositivo</p><p className="line-clamp-2 text-xs text-text-secondary" title={log.user_agent}>{log.user_agent || '—'}</p></div></div>}
         </section>
 
         <section className="overflow-hidden rounded-xl border border-border bg-background">

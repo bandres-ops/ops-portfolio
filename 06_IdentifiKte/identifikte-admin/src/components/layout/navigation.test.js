@@ -26,9 +26,9 @@ describe('contextual navigation', () => {
 
   it('keeps old attendance links and translates real event states without implying the event is live', () => {
     expect(legacyAttendanceControlsPath('event-7', '?control=one')).toBe('/event/event-7/operations/attendance?control=one');
-    expect(eventContextStatusLabel('active')).toBe('Publicado');
-    expect(eventContextStatusLabel('finished')).toBe('Finalizado');
-    expect(eventContextStatusLabel('cancelled')).toBe('Cancelado');
+    expect(eventContextStatusLabel('active')).toBe('Estado administrativo: Activo');
+    expect(eventContextStatusLabel('finished')).toBe('Estado administrativo: Finalizado');
+    expect(eventContextStatusLabel('cancelled')).toBe('Estado administrativo: Cancelado');
   });
 
   it('does not expose navigation links outside the permissions present on the user', () => {

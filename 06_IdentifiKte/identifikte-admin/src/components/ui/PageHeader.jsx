@@ -7,7 +7,7 @@
  * @param {ReactNode} actions - Action buttons aligned right
  * @param {string} className - Extra classes
  */
-export const PageHeader = ({ badge, title, subtitle, actions, className = '' }) => (
+export const PageHeader = ({ badge, title, subtitle, actions, className = '', actionsClassName = '' }) => (
   <header className={`mb-6 flex min-w-0 flex-col justify-between gap-4 border-b border-border-subtle pb-5 sm:mb-8 sm:gap-5 sm:pb-6 md:flex-row md:items-start ${className}`}>
     <div className="min-w-0 flex-1">
       {badge && (
@@ -21,7 +21,7 @@ export const PageHeader = ({ badge, title, subtitle, actions, className = '' }) 
       )}
     </div>
     {actions && (
-      <div className="flex shrink-0 flex-wrap items-center gap-2 md:justify-end">
+      <div className={`flex shrink-0 flex-wrap items-center gap-2 md:justify-end ${actionsClassName}`}>
         {actions}
       </div>
     )}

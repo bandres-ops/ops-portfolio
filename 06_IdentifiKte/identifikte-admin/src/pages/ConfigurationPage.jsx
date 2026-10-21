@@ -36,6 +36,7 @@ import { PRICE_MODES } from "../utils/ticketPricing";
 import { getEventPaymentMethodLabel } from "../utils/eventPaymentSettings";
 import { getScannerPreferences, saveScannerPreferences } from "../utils/scannerPreferences";
 import { Dialog } from "../components/ui/Dialog";
+import { getEventAdministrativeStatusLabel, getEventRegistrationStatusLabel, getEventTemporalStatusLabel } from "../utils/eventCompletion";
 
 const TABS = [
   ["general", "General", ShieldCheck],
@@ -384,8 +385,10 @@ export default function ConfigurationPage() {
                           action={
                             <span className="inline-flex items-center gap-3">
                               <span className="rounded-full border border-brand-primary/50 bg-brand-primary/10 px-5 py-2 text-sm font-bold text-brand-primary">
-                                ● Activo
+                                {getEventAdministrativeStatusLabel(event?.status)}
                               </span>
+                              {getEventTemporalStatusLabel(event) && <span className="rounded-full border border-border bg-background px-3 py-2 text-xs font-semibold text-text-secondary">{getEventTemporalStatusLabel(event)}</span>}
+                              {getEventRegistrationStatusLabel(event) && <span className="rounded-full border border-border bg-background px-3 py-2 text-xs font-semibold text-text-secondary" title="El cupo disponible y las demás validaciones se revisan al intentar inscribirse.">{getEventRegistrationStatusLabel(event)}</span>}
                               <span className="hidden border-l border-border-subtle pl-5 text-sm font-semibold text-brand-primary md:inline">
                                 Gestionar estado
                               </span>

@@ -23,7 +23,7 @@ describe('post-event report renderer', () => {
     const html = renderReportHtml(snapshot);
     expect(html).toContain('Resumen ejecutivo');
     expect(html).toContain('Registraciones válidas');
-    expect(html).toContain('Ventas netas de entradas');
+    expect(html).toContain('Ventas netas registradas en el libro');
     expect(html).toContain('Resumen operacional');
     expect(html).not.toContain('<script>alert(1)</script>');
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
@@ -46,5 +46,39 @@ describe('post-event report renderer', () => {
     expect(html).toContain(new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(100));
     expect(html).toContain(new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'USD' }).format(20));
     expect(html).not.toContain(new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(120));
+  });
+
+  it('does not turn unknown partial financial amounts into zero', () => {
+    const partialSnapshot = structuredClone(snapshot);
+    partialSnapshot.report.finance = { status: 'PARTIAL', currencies: [{ currency: 'ARS', ticketSalesGrossMinor: null, refundsMinor: 75000, ticketSalesNetMinor: -75000, platformFeesChargedMinor: null }] };
+    const html = renderReportHtml(partialSnapshot);
+    expect(html).toContain('Datos financieros parciales');
+    expect(html).toContain('—');
+    expect(html).not.toContain('Neto estimado después de comisión IdentifiKte</span><strong>$ 0,00');
+  });
+
+  it('renders the ledger total separately from registration comparison values and differences', () => {
+    const comparedSnapshot = structuredClone(snapshot);
+    comparedSnapshot.report.finance = {
+      status: 'PARTIAL',
+      currencies: [{
+        currency: 'ARS', ticketSalesGrossMinor: 10000, refundsMinor: 1000,
+        cancellationsMinor: 0, chargebacksMinor: 0, ticketSalesNetMinor: 9000,
+        platformFeesChargedMinor: 0,
+        registrationComparison: {
+          status: 'DIFFERENT', registrationSalesGrossMinor: 9000,
+          registrationRefundsMinor: 0, registrationCancellationsMinor: 0,
+          registrationChargebacksMinor: 0, registrationSalesNetMinor: 9000,
+          differencesMinor: { salesGross: 1000, refunds: 1000, cancellations: 0, chargebacks: 0 },
+        },
+      }],
+    };
+
+    const html = renderReportHtml(comparedSnapshot);
+
+    expect(html).toContain('Cifras registradas en el libro contable.');
+    expect(html).toContain('Comparación independiente con inscripciones · diferencia detectada');
+    expect(html).toContain('Diferencia ventas brutas (libro − inscripciones)');
+    expect(html).toContain('Diferencia reembolsos (libro − inscripciones)');
   });
 });

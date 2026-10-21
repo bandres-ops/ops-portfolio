@@ -291,16 +291,16 @@ export default function SuperAdminPage() {
             { label: 'Eventos activos', value: metrics.activeEvents.toLocaleString('es-AR'), icon: CalendarDays, color: 'success' },
             { label: 'Próximos 30 días', value: metrics.upcoming30Days.toLocaleString('es-AR'), icon: Calendar, color: 'info' },
             { label: 'Inscripciones registradas', value: metrics.totalRegistrations.toLocaleString('es-AR'), icon: Users, color: 'default', meta: search.trim() ? 'En los eventos coincidentes' : 'En toda la organización' },
-            { label: 'Ingresos brutos registrados', value: formatDashboardRevenue(metrics), icon: DollarSign, color: 'metric', meta: `Por moneda · pagos aprobados${search.trim() ? ' en eventos coincidentes' : ' en la organización'}` },
+            { label: 'Ingresos brutos registrados', value: formatDashboardRevenue(metrics), valueClassName: 'text-[clamp(.7rem,3.4vw,1.35rem)]', icon: DollarSign, color: 'metric', meta: `Por moneda · pagos aprobados${search.trim() ? ' en eventos coincidentes' : ' en la organización'}` },
           ]} />}
 
           <section aria-labelledby="events-list-title">
             <div className="mb-5 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
               <h2 id="events-list-title" className="text-2xl font-bold tracking-[-0.025em] text-text-primary">Eventos</h2>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                <div className="inline-flex self-start rounded-xl border border-border bg-surface-sunken p-1" role="group" aria-label="Filtrar eventos">
+                <div className="flex max-w-full self-start overflow-x-auto rounded-xl border border-border bg-surface-sunken p-1 [scrollbar-width:thin]" role="group" aria-label="Filtrar eventos">
                   {FILTERS.map((filter) => (
-                    <button key={filter.id} type="button" onClick={() => setEventFilter(filter.id)} aria-pressed={eventFilter === filter.id} className={`min-h-10 rounded-lg px-3 text-sm font-medium transition-colors ${eventFilter === filter.id ? 'bg-brand-primary/15 text-brand-primary shadow-sm' : 'text-text-secondary hover:text-text-primary'}`}>
+                    <button key={filter.id} type="button" onClick={() => setEventFilter(filter.id)} aria-pressed={eventFilter === filter.id} className={`min-h-10 shrink-0 whitespace-nowrap rounded-lg px-3 text-sm font-medium transition-colors ${eventFilter === filter.id ? 'bg-brand-primary/15 text-brand-primary shadow-sm' : 'text-text-secondary hover:text-text-primary'}`}>
                       {filter.label}
                     </button>
                   ))}

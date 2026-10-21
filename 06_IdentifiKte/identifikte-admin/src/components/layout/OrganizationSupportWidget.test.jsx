@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../../services/api';
@@ -26,13 +26,20 @@ describe('OrganizationSupportWidget responsive access', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('keeps the desktop launcher unique and places the panel above the device safe area', () => {
+  it('keeps one desktop launcher clear of fixed bottom actions', () => {
     const { container } = render(<MemoryRouter><OrganizationSupportWidget /></MemoryRouter>);
     const launcher = screen.getByRole('button', { name: 'Abrir soporte de IdentifiKte' });
     const root = container.firstElementChild;
 
     expect(launcher).toHaveClass('lg:inline-flex');
     expect(launcher).toHaveClass('hidden');
-    expect(root.className).toContain('safe-area-inset-bottom');
+    expect(root.className).toContain('5.5rem');
+  });
+
+  it('uses the sidebar access instead of a floating launcher on the operational map', async () => {
+    render(<MemoryRouter initialEntries={['/event/event-1/operations/map']}><OrganizationSupportWidget /></MemoryRouter>);
+    expect(screen.queryByRole('button', { name: 'Abrir soporte de IdentifiKte' })).not.toBeInTheDocument();
+    act(() => window.dispatchEvent(new Event('identifikte:open-support')));
+    expect(await screen.findByRole('dialog', { name: 'Soporte de IdentifiKte' })).toBeInTheDocument();
   });
 });

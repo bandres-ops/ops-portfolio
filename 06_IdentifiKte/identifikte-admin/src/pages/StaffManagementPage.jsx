@@ -304,6 +304,7 @@ export default function StaffManagementPage() {
                   />
                   <input
                     type="text"
+                    aria-label="Buscar integrantes del equipo por nombre o correo"
                     placeholder="Buscar por nombre o correo..."
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
@@ -312,6 +313,7 @@ export default function StaffManagementPage() {
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                   <select
+                    aria-label="Filtrar integrantes por rol"
                     value={roleFilter}
                     onChange={(e) => setRoleFilter(e.target.value)}
                     className="px-3 py-2 bg-input-background border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand-primary"
@@ -325,6 +327,7 @@ export default function StaffManagementPage() {
                   </select>
 
                   <select
+                    aria-label="Filtrar integrantes por estado de acceso"
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
                     className="px-3 py-2 bg-input-background border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-brand-primary"

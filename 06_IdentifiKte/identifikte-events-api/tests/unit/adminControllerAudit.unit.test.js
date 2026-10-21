@@ -112,5 +112,6 @@ describe('event statistics', () => {
     expect(sql).toContain('source_reg.deleted_at IS NULL');
     expect(sql).toContain('WHERE event_id = $1 AND deleted_at IS NULL');
     expect(sql).toContain('FROM registrations r WHERE event_id = $1 AND deleted_at IS NULL');
+    expect(sql).toContain("COUNT(*) FILTER (WHERE r.payment_status IN ('paid', 'manual_approved') AND checked_in = true) AS checked_in");
   });
 });

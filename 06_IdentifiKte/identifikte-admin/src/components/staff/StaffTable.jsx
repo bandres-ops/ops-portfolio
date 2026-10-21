@@ -276,7 +276,7 @@ function ActionMenu({ staff, onOpenDetails, onEdit, onDeactivate, onReactivate, 
   return (
     <DropdownMenu
       trigger={
-        <Button variant="ghost" size="sm" className="px-2">
+        <Button variant="ghost" size="sm" className="px-2" aria-label={`Abrir acciones de ${staff.full_name || staff.name || 'integrante del equipo'}`}>
           <MoreHorizontal size={18} className="text-text-muted group-hover:text-text-primary" />
         </Button>
       }

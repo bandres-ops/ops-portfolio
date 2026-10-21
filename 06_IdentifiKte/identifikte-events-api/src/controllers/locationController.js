@@ -129,6 +129,8 @@ const postLocation = async (req, res, next) => {
 const getLocations = async (req, res, next) => {
   try {
     const { eventId } = req.params;
+    const organizationId = req.user?.organizationId;
+    if (!organizationId) throw new AppError('Contexto de organización requerido', 403, 'FORBIDDEN');
     const history = req.query.history === 'true';
     const hours = Math.min(Math.max(Number(req.query.hours) || 4, 1), 24);
 
@@ -148,11 +150,12 @@ const getLocations = async (req, res, next) => {
            s.role,
            s.email
          FROM staff_locations sl
-         JOIN staff s ON s.id = sl.staff_id
+         JOIN staff s ON s.id = sl.staff_id AND s.organization_id = sl.organization_id
          WHERE sl.event_id = $1
-           AND sl.timestamp >= NOW() - ($2 || ' hours')::INTERVAL
+           AND sl.organization_id = $2
+           AND sl.timestamp >= NOW() - ($3 || ' hours')::INTERVAL
          ORDER BY sl.staff_id, sl.timestamp DESC`,
-        [eventId, hours]
+        [eventId, organizationId, hours]
       );
     } else {
       // Ultima posicion conocida por cada staff activo, incluyendo quienes
@@ -183,13 +186,15 @@ const getLocations = async (req, res, next) => {
            FROM staff_locations sl
            WHERE sl.staff_id = s.id
              AND sl.event_id = $1
+             AND sl.organization_id = $2
            ORDER BY sl.timestamp DESC
            LIMIT 1
          ) loc ON TRUE
          WHERE s.event_id = $1
+           AND s.organization_id = $2
            AND s.status = 'active'
          ORDER BY s.created_at ASC`,
-        [eventId]
+        [eventId, organizationId]
       );
     }
 

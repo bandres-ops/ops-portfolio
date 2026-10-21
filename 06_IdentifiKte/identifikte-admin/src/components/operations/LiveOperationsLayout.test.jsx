@@ -20,9 +20,9 @@ describe('LiveOperationsLayout navigation and freshness labels', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText('Publicado')).toBeTruthy();
+    expect(screen.getByText('Estado administrativo: Activo')).toBeTruthy();
     expect(screen.queryByText('Evento en curso')).toBeNull();
-    expect(screen.getByText('Conexión activa')).toBeTruthy();
+    expect(screen.getByText('Conexión al servidor: activa')).toBeTruthy();
     expect(screen.getByText('Sin actividad reciente · Hace 12 h')).toBeTruthy();
     expect(screen.queryByText('En curso · En vivo')).toBeNull();
     expect(screen.getByRole('link', { name: /Puntos y asistencia/ }).getAttribute('href')).toBe('/event/event-a/operations/attendance');

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import PostEventReportSection, { reportMetrics } from '../PostEventReportSection';
+import PostEventReportSection, { reportFinanceDetails, reportMetrics } from '../PostEventReportSection';
 import api from '../../../services/api';
 
 vi.mock('../../../services/api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
@@ -61,7 +61,7 @@ describe('post-event report finance labels', () => {
       { currency: 'ARS', ticketSalesNetMinor: -2500 },
       { currency: 'USD', ticketSalesNetMinor: 10000 },
     ] } } });
-    const sales = metrics.find((item) => item.label === 'Ventas netas');
+    const sales = metrics.find((item) => item.label === 'Ventas netas del libro');
     expect(sales.value).toContain('ARS');
     expect(sales.value).toContain('USD');
     expect(sales.hint).toContain('devoluciones, cancelaciones o contracargos');
@@ -69,8 +69,25 @@ describe('post-event report finance labels', () => {
 
   it('does not display a zero when report finance data is absent', () => {
     const sales = reportMetrics({ report: { finance: { status: 'PARTIAL', currencies: [{ currency: 'ARS', ticketSalesNetMinor: null }] } } })
-      .find((item) => item.label === 'Ventas netas');
+      .find((item) => item.label === 'Neto del libro (parcial)');
     expect(sales.value).toContain('No informado');
-    expect(sales.hint).toBe('Datos parciales');
+    expect(sales.hint).toContain('Datos parciales');
+    expect(sales.hint).toContain('no está conciliado');
+  });
+
+  it('keeps unknown financial amounts unknown instead of rendering them as zero', () => {
+    const [currency] = reportFinanceDetails({ report: { finance: { currencies: [{ currency: 'ARS', ticketSalesNetMinor: null, platformFeesChargedMinor: null }] } } });
+    expect(currency.rows.find(([label]) => label === 'Ventas netas registradas en el libro')[1]).toBeNull();
+    expect(currency.rows.find(([label]) => label.includes('Neto estimado'))[1]).toBeNull();
+  });
+
+  it('keeps registration comparison details separate from ledger totals', () => {
+    const [currency] = reportFinanceDetails({ report: { finance: { currencies: [{
+      currency: 'ARS', ticketSalesGrossMinor: 10_000,
+      registrationComparison: { status: 'DIFFERENT', ledgerSalesGrossMinor: 10_000, registrationSalesGrossMinor: 9_000, differencesMinor: { salesGross: 1_000 } },
+    }] } } });
+    expect(currency.rows.find(([label]) => label === 'Ventas brutas registradas en el libro')[1]).toBe(10_000);
+    expect(currency.registrationComparison.registrationSalesGrossMinor).toBe(9_000);
+    expect(currency.registrationComparison.differencesMinor.salesGross).toBe(1_000);
   });
 });

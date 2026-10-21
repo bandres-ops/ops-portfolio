@@ -55,18 +55,22 @@ export const getBadgeVariant = (action) => {
 
 export const getActionLabel = (action) => {
   if (!action) return '—';
-  return ACTION_LABELS[action] || ACTION_LABELS[action.toLowerCase()] || String(action)
-    .replaceAll('.', ' ')
-    .replaceAll('_', ' ')
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+  return ACTION_LABELS[action] || ACTION_LABELS[action.toLowerCase()] || 'Acción registrada';
 };
 
 export const getEntityLabel = (entity) => {
   if (!entity) return '—';
-  return ENTITY_LABELS[entity] || ENTITY_LABELS[entity.toLowerCase()] || String(entity)
-    .replaceAll('_', ' ')
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+  return ENTITY_LABELS[entity] || ENTITY_LABELS[entity.toLowerCase()] || 'Recurso';
 };
+
+const AUDIT_STATUS_LABELS = {
+  paid: 'Pagado', approved: 'Aprobado', manual_approved: 'Aprobado manualmente',
+  pending: 'Pendiente', failed: 'Fallido', refunded: 'Reembolsado',
+  cancelled: 'Cancelado', charged_back: 'Contracargo', chargeback: 'Contracargo',
+  active: 'Activo', inactive: 'Inactivo', draft: 'Borrador', finished: 'Finalizado',
+  archived: 'Archivado', issued: 'Emitido', delivered: 'Entregado', revoked: 'Revocado',
+};
+export const auditStatusLabel = (value) => AUDIT_STATUS_LABELS[String(value || '').toLowerCase()] || 'Estado no identificado';
 
 import { LogIn, LogOut, Plus, Edit, Archive, UserPlus, UserMinus, DollarSign, QrCode, Stethoscope, Key, Activity } from 'lucide-react';
 
@@ -97,7 +101,7 @@ export const detailsSummary = (details) => {
   const reason = details.reason || details.motive || details.manual_reason || details.cancel_reason;
   const count = details.count ?? details.total ?? details.records_count;
 
-  if (status) summaries.push(`Estado: ${status === 'paid' ? 'Aprobado' : String(status).replaceAll('_', ' ')}`);
+  if (status) summaries.push(`Estado: ${auditStatusLabel(status)}`);
   if (details.amount != null) summaries.push(`Monto: $${Number(details.amount).toLocaleString('es-AR')}`);
   if (details.method) summaries.push(`Vía: ${details.method}`);
   if (details.checkin_method) summaries.push(`Vía: ${details.checkin_method}`);

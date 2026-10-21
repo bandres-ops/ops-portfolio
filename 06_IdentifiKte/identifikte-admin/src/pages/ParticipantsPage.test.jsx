@@ -30,7 +30,8 @@ describe('ParticipantsPage', () => {
   it('translates carnet states and connects the person to linked event, payment, and attendance', async () => {
     render(<MemoryRouter><ParticipantsPage /></MemoryRouter>);
 
-    fireEvent.click(await screen.findByRole('row', { name: /Ada Participante/ }));
+    expect(screen.getByRole('textbox', { name: 'Buscar participantes por nombre, correo o teléfono' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver participante Ada Participante' }));
 
     expect(await screen.findByText('Estado físico: Emitido')).toBeInTheDocument();
     expect(screen.getByText('Credencial: Activa')).toBeInTheDocument();

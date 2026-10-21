@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { isEventEnded } from '../eventCompletion';
+import { getEventAdministrativeStatusLabel, getEventRegistrationStatusLabel, getEventTemporalStatusLabel, isEventEnded } from '../eventCompletion';
 import RegistrationClosedNotice from '../../components/registration/RegistrationClosedNotice';
 
 describe('public event completion state', () => {
@@ -17,6 +17,23 @@ describe('public event completion state', () => {
 
   it('keeps non-active states outside automatic date closure', () => {
     expect(isEventEnded({ status: 'draft', endDate: '2020-01-01T00:00:00Z' }, now)).toBe(false);
+  });
+
+  it('presents temporal status separately from the administrative status', () => {
+    expect(getEventTemporalStatusLabel({ status: 'active', start_date: '2026-10-01T00:00:00Z', end_date: '2026-10-18T00:00:00Z' }, now)).toBe('Finalizado por fecha');
+    expect(getEventTemporalStatusLabel({ status: 'active', start_date: '2026-10-20T00:00:00Z' }, now)).toBe('Programado');
+    expect(getEventTemporalStatusLabel({ status: 'active', start_date: '2026-10-01T00:00:00Z', end_date: '2026-10-21T00:00:00Z' }, now)).toBe('En curso por fecha');
+    expect(getEventTemporalStatusLabel({ status: 'finished', start_date: '2026-10-01T00:00:00Z', end_date: '2026-10-21T00:00:00Z' }, now)).toBe('En curso por fecha');
+    expect(getEventTemporalStatusLabel({ status: 'active', start_date: '2026-10-01T00:00:00Z' }, now)).toBe('Inicio transcurrido · fin sin confirmar');
+    expect(getEventTemporalStatusLabel({ status: 'cancelled', end_date: '2020-01-01T00:00:00Z' }, now)).toBeNull();
+    expect(getEventTemporalStatusLabel({ status: 'active', start_date: '2026-10-01T00:00:00Z', end_date: 'invalid' }, now)).toBe('Inicio transcurrido · fin sin confirmar');
+  });
+
+  it('labels administrative and registration availability as separate dimensions', () => {
+    expect(getEventAdministrativeStatusLabel('active')).toBe('Estado administrativo: Activo');
+    expect(getEventRegistrationStatusLabel({ status: 'active', start_date: '2026-10-20T00:00:00Z' }, now)).toBe('Inscripciones habilitadas por estado y fecha');
+    expect(getEventRegistrationStatusLabel({ status: 'active', end_date: '2026-10-19T11:00:00Z' }, now)).toBe('Inscripciones cerradas por fecha');
+    expect(getEventRegistrationStatusLabel({ status: 'cancelled' }, now)).toBe('Inscripciones no habilitadas por estado');
   });
 
   it('shows organization-specific farewell and only configured safe official links', () => {

@@ -6,7 +6,7 @@ class RegistrationRepository extends BaseRepository {
     const { status, search, sortColumn } = filters;
     const { safeLimit = 50, offset = 0 } = pagination;
 
-    let conditions = [`r.event_id = $1`];
+    let conditions = [`r.event_id = $1`, 'r.deleted_at IS NULL'];
     let params = [eventId];
     let idx = 2;
 
@@ -14,7 +14,7 @@ class RegistrationRepository extends BaseRepository {
       if (status === 'manual_approved') {
         conditions.push(`r.approved_by IS NOT NULL`);
       } else if (status === 'incident') {
-        conditions.push(`r.payment_status IN ('failed', 'refunded', 'cancelled', 'canceled')`);
+        conditions.push(`r.payment_status IN ('failed', 'refunded', 'cancelled', 'canceled', 'chargeback', 'charged_back')`);
       } else {
         conditions.push(`r.payment_status = $${idx++}`);
         params.push(status);
@@ -81,6 +81,7 @@ class RegistrationRepository extends BaseRepository {
         COALESCE(r.failed, 0)::int AS failed,
         COALESCE(r.refunded, 0)::int AS refunded,
         COALESCE(r.cancelled, 0)::int AS cancelled,
+        COALESCE(r.chargeback, 0)::int AS chargeback,
         COALESCE(r.manual_approved, 0)::int AS manual_approved,
         COALESCE(r.checked_in, 0)::int AS checked_in,
         COALESCE(r.pending_checkin, 0)::int AS pending_checkin
@@ -94,11 +95,12 @@ class RegistrationRepository extends BaseRepository {
            COUNT(id) FILTER (WHERE payment_status = 'failed') AS failed,
            COUNT(id) FILTER (WHERE payment_status = 'refunded') AS refunded,
            COUNT(id) FILTER (WHERE payment_status IN ('cancelled', 'canceled')) AS cancelled,
+           COUNT(id) FILTER (WHERE payment_status IN ('chargeback', 'charged_back')) AS chargeback,
            COUNT(id) FILTER (WHERE approved_by IS NOT NULL) AS manual_approved,
-           COUNT(id) FILTER (WHERE checked_in = true) AS checked_in,
+           COUNT(id) FILTER (WHERE ${paidRegistration()} AND checked_in = true) AS checked_in,
            COUNT(id) FILTER (WHERE ${paidRegistration()} AND checked_in = false) AS pending_checkin
          FROM registrations r
-         WHERE event_id = $1
+         WHERE event_id = $1 AND deleted_at IS NULL
          GROUP BY event_id
        ) r ON r.event_id = e.id
        WHERE e.id = $1`,

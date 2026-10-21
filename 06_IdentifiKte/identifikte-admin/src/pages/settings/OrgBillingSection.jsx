@@ -131,7 +131,7 @@ export default function OrgBillingPage() {
             {subscription && <Button variant="danger" size="compact" onClick={handleCancelPlan} disabled={actionLoading || subscription.cancel_at_period_end}>{subscription.cancel_at_period_end ? 'Cancelación programada' : 'Cancelar plan'}</Button>}
           </div>
         </div>
-        {periodEnd.hasPassed && subscription?.status === 'active' && <p role="status" className="mt-4 border-l-2 border-warning pl-3 text-sm text-warning">La fecha de fin de período ya pasó, aunque la suscripción figura activa. Revisá el estado de facturación antes de asumir una próxima renovación.</p>}
+        {periodEnd.hasPassed && subscription?.status === 'active' && <p role="status" className="mt-4 border-l-2 border-warning pl-3 text-sm text-warning">La fecha de fin del período registrado ya pasó, pero la suscripción figura activa. Esta pantalla no confirma una renovación ni un corte del acceso. Revisá los comprobantes en Historial de facturación y consultá a soporte si el estado sigue sin actualizarse.</p>}
       </section>
 
       <section className="border-b border-border-subtle py-5 md:py-7">

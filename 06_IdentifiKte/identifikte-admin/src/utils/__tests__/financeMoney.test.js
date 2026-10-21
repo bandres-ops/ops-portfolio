@@ -21,4 +21,13 @@ describe('financial currency presentation contract', () => {
     expect(formatFinanceAmount(27.25, 'UNKNOWN')).toBe('27.25 · Moneda no registrada');
     expect(formatFinanceAmount(27.25, null)).toBe('27.25 · Moneda no registrada');
   });
+
+  it('includes the ISO currency code, preserves negative and zero amounts, and handles missing values', () => {
+    expect(formatFinanceAmount(1000, 'ARS', 0)).toContain('ARS');
+    expect(formatFinanceAmount(20, 'USD', 2)).toContain('USD');
+    expect(formatFinanceAmount(-5, 'EUR', 2)).toContain('EUR');
+    expect(formatFinanceAmount(0, 'ARS', 2)).toContain('ARS');
+    expect(formatFinanceAmount(null, 'USD')).toBe('— · USD');
+    expect(formatFinanceAmount(null, null)).toBe('— · Moneda no registrada');
+  });
 });

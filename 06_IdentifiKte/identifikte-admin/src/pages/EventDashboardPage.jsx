@@ -5,7 +5,7 @@ import api from '../services/api';
 import { downloadResponseFile } from '../services/download';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
-import { AlertCircle, Camera, CheckCircle, ChevronLeft, ChevronRight, CircleAlert, CreditCard, Download, Ellipsis, Eye, Globe2, Mail, QrCode, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Ticket, Undo2, Upload, UserPlus, Users, XCircle } from 'lucide-react';
+import { AlertCircle, Camera, CheckCircle, ChevronLeft, ChevronRight, CircleAlert, CreditCard, Ellipsis, Eye, Globe2, Mail, QrCode, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Ticket, Undo2, UserPlus, Users, XCircle } from 'lucide-react';
 import ConfirmDialog from '../components/staff/ConfirmDialog';
 import { hasPermission } from '../utils/access';
 import { Button } from '../components/ui/Button';
@@ -30,6 +30,7 @@ import {
 } from '../utils/eventDashboardFilters';
 import { getRegistrationPaymentOriginLabel } from '../utils/registrationPaymentOrigin';
 import PublicEventLinkPanel from '../components/events/PublicEventLinkPanel';
+import { RegistrationHeaderActions } from '../components/registrations/RegistrationHeaderActions';
 
 const PAY_STATUS = {
   paid:    { label: 'Pagado',   variant: 'success' },
@@ -398,7 +399,7 @@ export default function EventDashboardPage() {
   const payRate = getPaymentRate(stats);
 
   const activeAddonLabel = addonFilterOptions.find(o => o.filterKey === filterAddon)?.label;
-  const incidentCount = Number(stats?.failed || 0) + Number(stats?.refunded || 0) + Number(stats?.cancelled || 0);
+  const incidentCount = Number(stats?.failed || 0) + Number(stats?.refunded || 0) + Number(stats?.cancelled || 0) + Number(stats?.chargeback || 0);
   const availablePlaces = Math.max(Number(stats?.capacity || 0) - Number(stats?.paid || 0), 0);
   const allVisibleSelected = filteredRegistrations.length > 0
     && filteredRegistrations.every((registration) => selectedRegistrationIds.includes(registration.id));
@@ -429,52 +430,19 @@ export default function EventDashboardPage() {
           <PageHeader
             title="Inscripciones"
             subtitle="Gestioná asistentes, cobros y acreditaciones del evento."
-          actions={
-            <div className="flex items-center gap-3">
-              {canCreateManualRegistration && (
-                <Button
-                  variant="primary"
-                  className="h-12 px-5"
-                  onClick={() => setIsManualRegistrationOpen(true)}
-                >
-                  <UserPlus size={18} aria-hidden="true" /> <span className="hidden sm:inline">Registrar asistente</span><span className="sm:hidden">Registrar</span>
-                </Button>
-              )}
-              {canUpdateRegistrations && (
-                <>
-                  <input
-                    type="file"
-                    accept=".csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel"
-                    className="hidden"
-                    ref={fileInputRef}
-                    onChange={handleImport}
-                  />
-                  <Button
-                    variant="outline"
-                    className="h-12 px-5"
-                    leftIcon={<Upload size={18} aria-hidden="true" />}
-                    onClick={() => fileInputRef.current?.click()}
-                    isLoading={isUploading}
-                    disabled={isUploading || Boolean(exportingKey)}
-                  >
-                    Importar
-                  </Button>
-                </>
-              )}
-              {canReadRegistrations && (
-                <Button
-                  variant="outline"
-                  className="h-12 px-5"
-                  leftIcon={<Download size={18} aria-hidden="true" />}
-                  onClick={handleExportParticipants}
-                  isLoading={Boolean(exportingKey)}
-                  disabled={isUploading || Boolean(exportingKey)}
-                >
-                  {exportingKey ? 'Exportando…' : 'Exportar participantes'}
-                </Button>
-              )}
-            </div>
-          }
+            className="md:flex-wrap xl:flex-nowrap"
+            actionsClassName="w-full md:justify-start xl:w-auto xl:flex-none"
+            actions={<RegistrationHeaderActions
+              canCreateManualRegistration={canCreateManualRegistration}
+              canUpdateRegistrations={canUpdateRegistrations}
+              canReadRegistrations={canReadRegistrations}
+              fileInputRef={fileInputRef}
+              handleImport={handleImport}
+              handleExportParticipants={handleExportParticipants}
+              isUploading={isUploading}
+              exportingKey={exportingKey}
+              onRegister={() => setIsManualRegistrationOpen(true)}
+            />}
         />
         </div>
         {event?.slug && <PublicEventLinkPanel
@@ -491,9 +459,9 @@ export default function EventDashboardPage() {
           <section className="mb-7 overflow-hidden rounded-xl border border-border bg-surface" aria-label="Resumen de inscripciones">
             <div className="grid divide-y divide-border-subtle sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-4">
               {[
-                { label: 'inscriptos', value: stats.paid ?? 0, icon: Users, tone: 'text-text-secondary' },
-                { label: 'acreditados', value: stats.checked_in ?? 0, icon: ShieldCheck, tone: 'text-brand-primary' },
-                { label: 'cobrados', value: `${payRate}%`, icon: CreditCard, tone: 'text-brand-primary' },
+                { label: 'inscripciones pagadas', value: stats.paid ?? 0, icon: Users, tone: 'text-text-secondary' },
+                { label: 'acreditados (sobre pagadas)', value: stats.checked_in ?? 0, icon: ShieldCheck, tone: 'text-brand-primary' },
+                { label: 'cobrados del total', value: `${payRate}%`, icon: CreditCard, tone: 'text-brand-primary' },
                 { label: 'cupos disponibles', value: Number(stats.capacity) > 0 ? availablePlaces : '—', icon: Ticket, tone: 'text-text-secondary' },
               ].map(({ label, value, icon: Icon, tone }) => (
                 <div key={label} className="flex min-h-24 items-center gap-4 px-6 py-5">

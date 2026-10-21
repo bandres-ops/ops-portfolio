@@ -26,6 +26,7 @@ import {
 } from '../../utils/access';
 import { useNotifications } from '../../context/NotificationContext';
 import { buildEventNavigation, buildOrganizationNavigation, eventContextStatusLabel } from './navigation';
+import { getEventTemporalStatusLabel } from '../../utils/eventCompletion';
 
 const superadminNav = [
   { to: '/superadmin/saas', label: 'Panel SaaS', icon: LayoutDashboard },
@@ -55,13 +56,12 @@ function EventSidebarContext({ eventId, user, isCollapsed }) {
     const cached = eventContextCache.get(eventId);
     if (cached && Date.now() - cached.savedAt < EVENT_CONTEXT_CACHE_TTL) {
       setEvent(cached.value);
-      return undefined;
     }
     let cancelled = false;
     api.get(`/api/events/${eventId}/settings`)
       .then(({ data }) => {
         const result = data?.data?.event || data?.data;
-        const snapshot = { name: result?.name, status: result?.status };
+        const snapshot = { name: result?.name, status: result?.status, start_date: result?.start_date, end_date: result?.end_date };
         if (!cancelled && snapshot.name) {
           eventContextCache.set(eventId, { value: snapshot, savedAt: Date.now() });
           setEvent(snapshot);
@@ -76,7 +76,9 @@ function EventSidebarContext({ eventId, user, isCollapsed }) {
     ? `/event/${eventId}`
     : getLandingRoute(user);
   const eventName = event?.name || user?.eventName || user?.event?.name || `Evento ${String(eventId).slice(0, 8)}`;
-  const statusLabel = event ? eventContextStatusLabel(event.status) : 'Contexto del evento';
+  const administrativeStatusLabel = event ? eventContextStatusLabel(event.status) : 'Contexto del evento';
+  const temporalStatusLabel = getEventTemporalStatusLabel(event);
+  const statusLabel = [administrativeStatusLabel, temporalStatusLabel].filter(Boolean).join(' · ');
 
   return <div className={`${isCollapsed ? 'mx-auto mb-4 flex w-12 justify-center' : 'mx-4 mb-4'} min-w-0`}>
     <div className={`border-l-2 border-brand-primary/50 ${isCollapsed ? 'pl-0' : 'pl-3'}`}>

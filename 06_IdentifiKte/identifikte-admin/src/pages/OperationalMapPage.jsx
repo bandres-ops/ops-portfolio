@@ -599,6 +599,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
 
   const activeCount = viewLocations.length;
   const onlineCount = viewLocations.filter((location) => location.is_online).length;
+  const knownLocationCount = viewLocations.filter((location) => location.latitude != null && location.longitude != null).length;
   const lastUpdate = getLatestLocationTimestamp(viewLocations);
 
   useEffect(() => {
@@ -993,7 +994,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
           className="mb-8"
           items={[
             { label: 'Staff Activos', value: activeCount, icon: Users, color: 'default' },
-            { label: 'En línea', value: onlineCount, icon: MapPin, color: 'success' },
+            { label: 'Ubicación reciente', value: onlineCount, icon: MapPin, color: 'success' },
             { label: 'Puntos de control', value: checkpoints.length, icon: Flag, color: 'warning' },
             { label: 'Última actualización', value: formatTime(lastUpdate), icon: Clock3, color: 'metric' },
           ]}
@@ -1046,8 +1047,8 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
 
             <MapPopover open={openMapMenu === 'team'} anchorRef={teamButtonRef} onClose={closeMapMenu} label="Equipo en campo" className="w-[min(24rem,calc(100vw-1.5rem))]">
               <div className="flex items-center justify-between gap-4 border-b border-white/10 px-3 py-2.5">
-                <div><h2 className="text-sm font-bold text-white">Equipo en campo</h2><p className="mt-0.5 text-xs text-text-secondary">Elegí una persona para ubicarla en el mapa.</p></div>
-                <div className="shrink-0 text-right"><strong className="text-sm text-white">{onlineCount}</strong><span className="ml-1 text-xs text-text-muted">en línea</span></div>
+                <div><h2 className="text-sm font-bold text-white">Equipo en campo</h2><p className="mt-0.5 text-xs text-text-secondary">{visibleStaff.length} integrantes activos · {knownLocationCount} con última ubicación conocida · {onlineCount} con ubicación reciente.</p></div>
+                <div className="shrink-0 text-right"><strong className="text-sm text-white">{onlineCount}</strong><span className="ml-1 text-xs text-text-muted">ubicaciones recientes</span></div>
               </div>
               {loading ? <div className="px-3 py-5 text-center text-sm text-text-secondary">Cargando ubicaciones…</div> : !visibleStaff.length ? <div className="px-3 py-5 text-center text-sm text-text-secondary">No hay integrantes del equipo con ubicación para este evento.</div> : <div className="py-1">
                 {visibleStaff.map((location) => {

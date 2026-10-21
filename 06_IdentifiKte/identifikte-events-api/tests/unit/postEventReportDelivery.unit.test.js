@@ -71,6 +71,13 @@ describe('post-event report delivery', () => {
     expect(dto).not.toHaveProperty('secret');
   });
 
+  it('does not treat a legacy summary attempt counter as a detailed attempt record', () => {
+    const dto = serializeDelivery({ id: 'legacy-delivery', status: 'SENT', attempt_count: 1, recipient_count: 1, history_attempt_count: 0 });
+    expect(dto).toMatchObject({ attemptCount: 0, summaryAttemptCount: 1, attemptHistoryAvailable: false });
+    const verified = serializeDelivery({ id: 'delivery-with-history', status: 'SENT', attempt_count: 1, recipient_count: 1, history_attempt_count: 1 });
+    expect(verified).toMatchObject({ attemptCount: 1, summaryAttemptCount: 1, attemptHistoryAvailable: true });
+  });
+
   it('resolves one canonical event contact before organization fallback or owner', async () => {
     const rows = [{ settings: { contact_email: 'event@example.com', contact_name: 'Evento' }, email_settings: { contact_email: 'org@example.com' }, user_id: 'owner-1', email: 'owner@example.com', full_name: 'Owner', role: 'owner' }, { settings: null, email_settings: null, user_id: 'admin-1', email: 'admin@example.com', full_name: 'Admin', role: 'admin' }];
     const client = { query: async () => ({ rows }) };

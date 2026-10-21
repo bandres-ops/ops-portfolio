@@ -17,7 +17,7 @@ export function formatDashboardRevenue(metrics) {
 
   return buckets.map(({ currency, amount }) => (
     currency
-      ? `${formatFinanceAmount(amount, currency)} ${String(currency).toUpperCase()}`
+      ? formatFinanceAmount(amount, currency)
       : `${amount == null ? '—' : Number(amount).toLocaleString('es-AR')} · Moneda no informada`
-  )).join(' / ');
+  )).join('\n');
 }

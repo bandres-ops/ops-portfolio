@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LifeBuoy, MessageCircle, Send, X } from 'lucide-react';
+import { BookOpen, LifeBuoy, MessageCircle, Send, X } from 'lucide-react';
 import api from '../../services/api';
+import { GuideModal } from '../ui/GuideModal';
 
 const statusLabels = {
   open: 'Abierto',
@@ -34,7 +35,9 @@ const errorMessage = (error) => {
 export default function OrganizationSupportWidget() {
   const location = useLocation();
   const hasEventSettingsFooter = /^\/event\/[^/]+\/settings(?:\/|$)/.test(location.pathname);
+  const eventId = location.pathname.match(/^\/event\/([^/]+)/)?.[1] || null;
   const [open, setOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [view, setView] = useState('home');
   const [cases, setCases] = useState([]);
   const [caseDetail, setCaseDetail] = useState(null);
@@ -134,17 +137,18 @@ export default function OrganizationSupportWidget() {
           <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar soporte" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-text-secondary hover:bg-background hover:text-text-primary"><X size={18} /></button>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+        <div className={`min-h-0 flex-1 p-4 ${view === 'home' ? 'overflow-hidden' : 'overflow-y-auto'}`}>
           {error && <p role="alert" className="mb-3 rounded-lg border border-danger/30 bg-danger/10 p-3 text-xs text-danger">{error}</p>}
           {notice && <p role="status" className="mb-3 rounded-lg border border-brand-primary/25 bg-brand-primary/10 p-3 text-xs text-text-primary">{notice}</p>}
 
           {view === 'home' && <>
             <p className="text-sm font-semibold">¿En qué podemos ayudarte?</p>
-            <p className="mt-1 text-xs leading-5 text-text-secondary">Escribinos sobre una consulta o un problema de tu organización. Vas a poder seguir la conversación desde acá.</p>
-            <button type="button" onClick={() => { setDescription(''); setError(''); setView('new'); }} className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-primary px-4 text-sm font-bold text-slate-950 hover:brightness-105"><MessageCircle size={16} />Crear un caso de soporte</button>
-            <div className="mt-5 flex items-center justify-between"><h3 className="text-sm font-bold">Tus casos</h3><button type="button" onClick={() => loadCases().catch((loadError) => setError(errorMessage(loadError)))} className="text-xs font-semibold text-brand-primary hover:underline">Actualizar</button></div>
-            {cases.length ? <div className="mt-2 divide-y divide-border-subtle rounded-xl border border-border-subtle">{cases.map((item) => <button key={item.id} type="button" onClick={() => void openCase(item.id)} className="block min-h-16 w-full px-3 py-2.5 text-left hover:bg-background" disabled={busy}><span className="flex items-center justify-between gap-2"><span className="truncate text-xs font-semibold">{item.event_name || 'Consulta de la organización'} · {categoryLabels[item.category] || 'Consulta'}</span><span className="shrink-0 text-[10px] text-text-muted">{statusLabels[item.status] || 'En seguimiento'}</span></span><span className="mt-1 block text-[10px] text-text-muted">Actualizado {dateTime(item.updated_at)}</span></button>)}</div> : <p className="mt-2 rounded-xl border border-dashed border-border p-4 text-center text-xs text-text-muted">Todavía no tenés casos. Si necesitás ayuda, podés crear uno.</p>}
-            <p className="mt-4 text-[11px] leading-4 text-text-muted">¿Necesitás ayuda con un cobro? Abrí <Link to="/finance/payments" onClick={() => setOpen(false)} className="font-semibold text-brand-primary hover:underline">Pagos online</Link> para reportar una operación específica.</p>
+            <p className="mt-1 text-xs leading-5 text-text-secondary">Consultas de tu organización y seguimiento de casos.</p>
+            <button type="button" onClick={() => { setDescription(''); setError(''); setView('new'); }} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-primary px-4 text-sm font-bold text-slate-950 hover:brightness-105"><MessageCircle size={16} />Crear un caso de soporte</button>
+            <button type="button" onClick={() => setGuideOpen(true)} className="mt-2 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold text-text-primary hover:bg-background"><BookOpen size={16} />Centro de ayuda</button>
+            <div className="mt-4 flex items-center justify-between"><h3 className="text-sm font-bold">Tus casos</h3><button type="button" onClick={() => loadCases().catch((loadError) => setError(errorMessage(loadError)))} className="text-xs font-semibold text-brand-primary hover:underline">Actualizar</button></div>
+            {cases.length ? <div className="mt-2 max-h-32 divide-y divide-border-subtle overflow-y-auto rounded-xl border border-border-subtle">{cases.map((item) => <button key={item.id} type="button" onClick={() => void openCase(item.id)} className="block min-h-14 w-full px-3 py-2 text-left hover:bg-background" disabled={busy}><span className="flex items-center justify-between gap-2"><span className="truncate text-xs font-semibold">{item.event_name || 'Consulta de la organización'} · {categoryLabels[item.category] || 'Consulta'}</span><span className="shrink-0 text-[10px] text-text-muted">{statusLabels[item.status] || 'En seguimiento'}</span></span><span className="mt-1 block text-[10px] text-text-muted">Actualizado {dateTime(item.updated_at)}</span></button>)}</div> : <p className="mt-2 rounded-xl border border-dashed border-border px-3 py-2.5 text-center text-xs text-text-muted">Todavía no tenés casos abiertos.</p>}
+            <p className="mt-3 text-[11px] leading-4 text-text-muted">¿Necesitás ayuda con un cobro? Abrí <Link to="/finance/payments" onClick={() => setOpen(false)} className="font-semibold text-brand-primary hover:underline">Pagos online</Link>.</p>
           </>}
 
           {view === 'new' && <form onSubmit={createCase}>
@@ -167,6 +171,7 @@ export default function OrganizationSupportWidget() {
       </section>}
 
       <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-controls="organization-support-panel" aria-label={open ? 'Cerrar soporte' : 'Abrir soporte de IdentifiKte'} className="pointer-events-auto hidden min-h-14 items-center gap-2 rounded-full border border-white/15 bg-brand-primary px-5 text-sm font-bold text-slate-950 shadow-xl shadow-black/30 transition hover:-translate-y-0.5 hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background lg:inline-flex"><MessageCircle size={19} aria-hidden="true" /><span>Soporte</span></button>
+      <GuideModal isOpen={guideOpen} onClose={() => setGuideOpen(false)} eventId={eventId} />
     </div>
   );
 }

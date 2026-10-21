@@ -7,6 +7,7 @@ import {
   ChevronRight,
   CircleDollarSign,
   ClipboardCheck,
+  Camera,
   CreditCard,
   ExternalLink,
   KeyRound,
@@ -33,6 +34,8 @@ import PageErrorBanner from "../components/PageErrorBanner";
 import EventTicketTypesEditor from "../components/events/EventTicketTypesEditor";
 import { PRICE_MODES } from "../utils/ticketPricing";
 import { getEventPaymentMethodLabel } from "../utils/eventPaymentSettings";
+import { getScannerPreferences, saveScannerPreferences } from "../utils/scannerPreferences";
+import { Dialog } from "../components/ui/Dialog";
 
 const TABS = [
   ["general", "General", ShieldCheck],
@@ -169,6 +172,8 @@ export default function ConfigurationPage() {
   const ticketConfigBaseline = useRef(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [scannerSettingsOpen, setScannerSettingsOpen] = useState(false);
+  const [scannerFacingMode, setScannerFacingMode] = useState(() => getScannerPreferences(eventId).facingMode);
   useEffect(() => {
     const requestedTab = new URLSearchParams(location.search).get("tab");
     if (requestedTab === "identity") {
@@ -262,6 +267,15 @@ export default function ConfigurationPage() {
       return false;
     } finally {
       setSaving(false);
+    }
+  };
+  const saveScannerSettings = () => {
+    try {
+      saveScannerPreferences(eventId, { facingMode: scannerFacingMode });
+      setScannerSettingsOpen(false);
+      toast.success("Preferencia del scanner guardada en este dispositivo.");
+    } catch {
+      toast.error("No pudimos guardar la preferencia del scanner en este dispositivo.");
     }
   };
   const updatePayment = (method, patch) =>
@@ -398,7 +412,10 @@ export default function ConfigurationPage() {
                         icon={ScanLine}
                         title="Scanner"
                         description="Configurá la app de escaneo, dispositivos y modos de validación."
-                        onClick={() => navigate(`/event/${eventId}/scanner`)}
+                        onClick={() => {
+                          setScannerFacingMode(getScannerPreferences(eventId).facingMode);
+                          setScannerSettingsOpen(true);
+                        }}
                       />
                       <Row
                         icon={ClipboardCheck}
@@ -807,6 +824,43 @@ export default function ConfigurationPage() {
           </div>
         </div>
       </main>
+      <Dialog
+        isOpen={scannerSettingsOpen}
+        onClose={() => setScannerSettingsOpen(false)}
+        title="Configuración del scanner"
+        description="Ajustá la cámara preferida para escanear desde este dispositivo."
+        size="small"
+      >
+        <div className="space-y-5">
+          <div>
+            <p className="text-sm font-semibold text-text-primary">Cámara preferida</p>
+            <p className="mt-1 text-sm leading-5 text-text-secondary">La cámara trasera suele enfocar mejor los carnets y códigos QR. También podés cambiarla desde el scanner.</p>
+            <div className="mt-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Cámara preferida">
+              {[["environment", "Trasera", "Recomendada"], ["user", "Frontal", "Selfie"]].map(([mode, label, hint]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  role="radio"
+                  aria-label={`Cámara ${label.toLowerCase()}`}
+                  aria-checked={scannerFacingMode === mode}
+                  onClick={() => setScannerFacingMode(mode)}
+                  className={`min-h-20 rounded-xl border p-3 text-left transition-colors ${scannerFacingMode === mode ? "border-brand-primary bg-brand-primary/10" : "border-border bg-background hover:bg-surface-hover"}`}
+                >
+                  <span className="flex items-center gap-2 font-semibold text-text-primary"><Camera size={17} className={scannerFacingMode === mode ? "text-brand-primary" : "text-text-secondary"} />Cámara {label}</span>
+                  <span className="mt-1 block text-xs text-text-secondary">{hint}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="rounded-xl border border-border-subtle bg-background/50 p-3 text-sm leading-5 text-text-secondary">
+            El scanner también permite ingresar un código manualmente. La lectura se habilita para el staff autorizado del evento.
+          </div>
+          <div className="flex justify-end gap-2 border-t border-border-subtle pt-4">
+            <Button variant="secondary" onClick={() => setScannerSettingsOpen(false)}>Cancelar</Button>
+            <Button onClick={saveScannerSettings}>Guardar preferencia</Button>
+          </div>
+        </div>
+      </Dialog>
     </div>
   );
 }

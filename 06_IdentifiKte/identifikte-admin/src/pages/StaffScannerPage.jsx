@@ -33,6 +33,7 @@ import { Dialog } from '../components/ui/Dialog';
 import ConfirmDialog from '../components/staff/ConfirmDialog';
 import { useFeatureEntitlement } from '../hooks/useFeatureEntitlement';
 import { FEATURE_CODES } from '../services/featureEntitlementService';
+import { getScannerPreferences, saveScannerPreferences } from '../utils/scannerPreferences';
 import {
   getOfflineScannerStatus,
   getPendingOfflineScans,
@@ -122,7 +123,7 @@ export default function StaffScannerPage() {
   const [cameraStatus, setCameraStatus] = useState('idle'); // idle, active, error
   const [torchEnabled, setTorchEnabled] = useState(false);
   const [torchSupported, setTorchSupported] = useState(false);
-  const [facingMode, setFacingMode] = useState('environment'); // environment or user
+  const [facingMode, setFacingMode] = useState(() => getScannerPreferences(eventId).facingMode); // environment or user
   
   // GPS is optional for scanning staff, but enabled Pro/Enterprise teams are
   // prompted as soon as they open the scanner so walking staff appear on map.
@@ -282,6 +283,7 @@ export default function StaffScannerPage() {
 
       setCameraStatus('active');
       setFacingMode(mode);
+      try { saveScannerPreferences(eventId, { facingMode: mode }); } catch { /* Camera operation should not depend on browser storage. */ }
 
       // Check if torch is supported
       const track = stream.getVideoTracks()[0];

@@ -3,7 +3,6 @@ import { useMemo, useState, useEffect } from 'react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useOnboarding } from '../../context/OnboardingContext';
-import { GuideModal } from '../ui/GuideModal';
 import {
   LayoutDashboard,
   CreditCard,
@@ -15,7 +14,6 @@ import {
   Building2,
   PanelLeftClose,
   PanelLeftOpen,
-  BookOpen,
   Rocket,
   Shield,
   Bell,
@@ -123,14 +121,8 @@ export const Sidebar = ({ eventId, className = '' }) => {
   const [imgError, setImgError] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const [isGuideOpen, setIsGuideOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const canAccessHelp = user?.role !== 'staff'
-    && user?.accessScope !== 'staff'
-    && user?.role !== 'superadmin'
-    && user?.accessScope !== 'superadmin';
-
   useEffect(() => {
     if (user?.accessScope === 'admin') {
       api.get('/api/organization/branding')
@@ -331,21 +323,6 @@ export const Sidebar = ({ eventId, className = '' }) => {
           </NavLink>
         </div>
 
-        {/* ── Help ── */}
-        {canAccessHelp && (
-        <div className={`px-4 py-1 ${isCollapsed ? 'flex justify-center px-2' : ''}`}>
-          <button
-            onClick={() => setIsGuideOpen(true)}
-            title={isCollapsed ? "Centro de ayuda" : undefined}
-            className={`flex items-center gap-3 rounded-xl text-[13px] font-medium transition-colors duration-150 text-text-muted hover:bg-white/[0.04] hover:text-white ${isCollapsed ? 'p-2.5' : 'w-full px-3 py-2'}`}
-          >
-            <BookOpen size={16} />
-            {!isCollapsed && <span>Centro de ayuda</span>}
-          </button>
-        </div>
-
-        )}
-
         {(user?.accessScope === 'admin' || user?.accessScope === 'owner') && (
           <div className={`px-4 py-1 lg:hidden ${isCollapsed ? 'flex justify-center px-2' : ''}`}>
             <button
@@ -384,7 +361,6 @@ export const Sidebar = ({ eventId, className = '' }) => {
         )}
       </aside>
 
-      {canAccessHelp && <GuideModal isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} eventId={eventId} />}
     </>
   );
 };

@@ -67,7 +67,7 @@ export default function Cards() {
           {cards.map((item, index) => (
             <Card key={`${item.organization.name}-${item.card.cardNumber}-${index}`} className="overflow-hidden p-5">
               <div className="mb-5 flex items-center gap-3">
-                {item.organization.logo && <img src={item.organization.logo} alt="" className="h-10 w-10 rounded object-contain" />}
+                {item.organization.logo && <img src={item.organization.logo} alt="" className="h-10 w-10 rounded-full border-2 border-brand-primary/70 bg-white object-cover p-0.5" />}
                 <div><p className="text-xs uppercase tracking-wide text-text-muted">Organización</p><h2 className="font-bold">{item.organization.name}</h2></div>
               </div>
               <div className="rounded-2xl border border-border-default p-5">

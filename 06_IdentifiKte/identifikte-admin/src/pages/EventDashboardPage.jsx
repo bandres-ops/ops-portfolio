@@ -481,6 +481,7 @@ export default function EventDashboardPage() {
           <div className="flex w-full flex-col gap-3 sm:flex-row xl:w-auto">
             <Input
               type="text"
+              aria-label="Buscar inscripciones por nombre, email o DNI"
               placeholder="Buscar por nombre, email o DNI..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}

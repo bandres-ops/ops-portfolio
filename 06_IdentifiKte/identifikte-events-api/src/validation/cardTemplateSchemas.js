@@ -19,7 +19,11 @@ const textStyle = z.object({
 const cardElementSchema = z.discriminatedUnion('type', [
   element('TEXT', z.object({ content: z.string().max(200).default('Texto').refine((text) => !/(?:identifikte:)?idk:p1:[a-f0-9]{64}/i.test(text), 'No se permite guardar un payload p1 en una plantilla') }).strict()).extend({ style: textStyle }),
   element('DYNAMIC_TEXT', z.object({ field: z.enum(['organization.name', 'participant.full_name', 'card.card_number']) }).strict()).extend({ style: textStyle }),
-  element('IMAGE', z.object({ source: z.literal('organization.logo') }).strict()).extend({ style: z.object({ fit: z.enum(['contain', 'cover']).default('contain') }).strict() }),
+  element('IMAGE', z.object({ source: z.literal('organization.logo') }).strict()).extend({ style: z.object({
+    fit: z.enum(['contain', 'cover']).default('cover'),
+    frame_color: color.default('#00a86b'),
+    frame_width_mm: z.number().min(0).max(3).default(0.8),
+  }).strict() }),
   element('QR', z.object({ field: z.literal('credential.qr') }).strict()).extend({ style: z.object({}).strict() })
     .refine((value) => value.width_mm === value.height_mm && value.width_mm >= 25 && value.rotation_deg === 0, { message: 'QR requiere 25 mm mínimo, proporción 1:1 y rotación 0' }),
   element('SHAPE', z.object({ shape: z.enum(['RECTANGLE', 'LINE', 'CIRCLE']) }).strict()).extend({

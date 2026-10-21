@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { BookOpen, LifeBuoy, MessageCircle, Send, X } from 'lucide-react';
 import api from '../../services/api';
@@ -34,7 +34,6 @@ const errorMessage = (error) => {
 
 export default function OrganizationSupportWidget() {
   const location = useLocation();
-  const isOperationalMap = /^\/event\/[^/]+\/operations\/map(?:\/|$)/.test(location.pathname);
   const eventId = location.pathname.match(/^\/event\/([^/]+)/)?.[1] || null;
   const [open, setOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -46,6 +45,8 @@ export default function OrganizationSupportWidget() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const openerRef = useRef(null);
+  const closeButtonRef = useRef(null);
 
   const loadCases = useCallback(async () => {
     const response = await api.get('/api/organization/billing/cases');
@@ -59,22 +60,32 @@ export default function OrganizationSupportWidget() {
   }, [open, loadCases]);
 
   useEffect(() => {
-    const openFromMobileNavigation = () => {
+    const openFromNavigation = (event) => {
+      openerRef.current = event.detail?.opener || document.activeElement;
       setView('home');
       setOpen(true);
     };
-    window.addEventListener('identifikte:open-support', openFromMobileNavigation);
-    return () => window.removeEventListener('identifikte:open-support', openFromMobileNavigation);
+    window.addEventListener('identifikte:open-support', openFromNavigation);
+    return () => window.removeEventListener('identifikte:open-support', openFromNavigation);
   }, []);
+
+  const closePanel = useCallback(() => {
+    setOpen(false);
+    window.requestAnimationFrame(() => openerRef.current?.focus?.());
+  }, []);
+
+  useEffect(() => {
+    if (open) closeButtonRef.current?.focus();
+  }, [open]);
 
   useEffect(() => {
     if (!open) return undefined;
     const closeOnEscape = (event) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape' && !guideOpen) closePanel();
     };
     document.addEventListener('keydown', closeOnEscape);
     return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [open]);
+  }, [closePanel, guideOpen, open]);
 
   const openCase = async (id) => {
     setBusy(true);
@@ -130,14 +141,22 @@ export default function OrganizationSupportWidget() {
   };
 
   return (
-    <div className="pointer-events-none fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-[80] flex flex-col items-end gap-3 md:inset-x-auto md:right-[calc(env(safe-area-inset-right)+1.5rem)]">
-      {open && <section id="organization-support-panel" role="dialog" aria-modal="false" aria-labelledby="organization-support-title" className="pointer-events-auto flex max-h-[min(calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-1.5rem),680px)] w-full flex-col overflow-hidden rounded-2xl border border-border bg-surface text-text-primary shadow-2xl shadow-black/40 md:max-h-[min(76dvh,680px)] md:w-[min(400px,calc(100vw-3rem))]">
+    <>
+      {open && <div inert={guideOpen} className="fixed inset-0 z-[80] flex items-end justify-center bg-black/35 p-3 md:items-center md:justify-end md:p-6" onClick={closePanel}>
+        <div aria-hidden="true" className="absolute inset-0 cursor-default" />
+        <section id="organization-support-panel" role="dialog" aria-modal={!guideOpen || undefined} aria-hidden={guideOpen || undefined} aria-labelledby="organization-support-title" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => {
+          if (event.key !== 'Tab') return;
+          const focusable = [...event.currentTarget.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])')];
+          const first = focusable[0]; const last = focusable[focusable.length - 1];
+          if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+          else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+        }} className="relative flex max-h-[min(calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-1.5rem),680px)] w-full flex-col overflow-hidden rounded-2xl border border-border bg-surface text-text-primary shadow-2xl shadow-black/40 md:max-h-[min(76dvh,680px)] md:w-[min(400px,calc(100vw-3rem))]">
         <header className="flex items-start justify-between gap-3 border-b border-border-subtle bg-[radial-gradient(ellipse_at_top_right,rgba(0,232,135,0.12),transparent_55%)] p-4">
           <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-primary/15 text-brand-primary"><LifeBuoy size={20} /></span><div><h2 id="organization-support-title" className="font-bold">Soporte de IdentifiKte</h2><p className="mt-1 text-xs text-text-secondary">Ayuda para tu organización</p></div></div>
-          <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar soporte" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-text-secondary hover:bg-background hover:text-text-primary"><X size={18} /></button>
+          <button ref={closeButtonRef} type="button" onClick={closePanel} aria-label="Cerrar soporte" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-text-secondary hover:bg-background hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"><X size={18} /></button>
         </header>
 
-        <div className={`min-h-0 flex-1 p-4 ${view === 'home' ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
           {error && <p role="alert" className="mb-3 rounded-lg border border-danger/30 bg-danger/10 p-3 text-xs text-danger">{error}</p>}
           {notice && <p role="status" className="mb-3 rounded-lg border border-brand-primary/25 bg-brand-primary/10 p-3 text-xs text-text-primary">{notice}</p>}
 
@@ -145,7 +164,7 @@ export default function OrganizationSupportWidget() {
             <p className="text-sm font-semibold">¿En qué podemos ayudarte?</p>
             <p className="mt-1 text-xs leading-5 text-text-secondary">Consultas de tu organización y seguimiento de casos.</p>
             <button type="button" onClick={() => { setDescription(''); setError(''); setView('new'); }} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-primary px-4 text-sm font-bold text-slate-950 hover:brightness-105"><MessageCircle size={16} />Crear un caso de soporte</button>
-            <button type="button" onClick={() => setGuideOpen(true)} className="mt-2 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold text-text-primary hover:bg-background"><BookOpen size={16} />Centro de ayuda</button>
+            <button type="button" onClick={() => setGuideOpen(true)} className="mt-2 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold text-text-primary hover:bg-background"><BookOpen size={16} />Guía para organizar tu evento</button>
             <div className="mt-4 flex items-center justify-between"><h3 className="text-sm font-bold">Tus casos</h3><button type="button" onClick={() => loadCases().catch((loadError) => setError(errorMessage(loadError)))} className="text-xs font-semibold text-brand-primary hover:underline">Actualizar</button></div>
             {cases.length ? <div className="mt-2 max-h-32 divide-y divide-border-subtle overflow-y-auto rounded-xl border border-border-subtle">{cases.map((item) => <button key={item.id} type="button" onClick={() => void openCase(item.id)} className="block min-h-14 w-full px-3 py-2 text-left hover:bg-background" disabled={busy}><span className="flex items-center justify-between gap-2"><span className="truncate text-xs font-semibold">{item.event_name || 'Consulta de la organización'} · {categoryLabels[item.category] || 'Consulta'}</span><span className="shrink-0 text-[10px] text-text-muted">{statusLabels[item.status] || 'En seguimiento'}</span></span><span className="mt-1 block text-[10px] text-text-muted">Actualizado {dateTime(item.updated_at)}</span></button>)}</div> : <p className="mt-2 rounded-xl border border-dashed border-border px-3 py-2.5 text-center text-xs text-text-muted">Todavía no tenés casos abiertos.</p>}
             <p className="mt-3 text-[11px] leading-4 text-text-muted">¿Necesitás ayuda con un cobro? Abrí <Link to="/finance/payments" onClick={() => setOpen(false)} className="font-semibold text-brand-primary hover:underline">Pagos online</Link>.</p>
@@ -168,10 +187,9 @@ export default function OrganizationSupportWidget() {
             {caseDetail.case.status !== 'closed' && <form onSubmit={sendReply} className="mt-3"><label className="grid gap-1.5 text-xs font-semibold text-text-secondary">Responder<textarea required maxLength={4000} value={reply} onChange={(event) => setReply(event.target.value)} className="min-h-20 rounded-xl border border-border bg-input-background p-3 text-sm font-normal text-text-primary" /></label><button type="submit" disabled={busy || !reply.trim()} className="mt-2 min-h-10 rounded-xl bg-brand-primary px-4 text-xs font-bold text-slate-950 disabled:opacity-50">{busy ? 'Enviando…' : 'Enviar respuesta'}</button></form>}
           </>}
         </div>
-      </section>}
-
-      {!isOperationalMap && <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-controls="organization-support-panel" aria-label={open ? 'Cerrar soporte' : 'Abrir soporte de IdentifiKte'} className="pointer-events-auto hidden min-h-14 items-center gap-2 rounded-full border border-white/15 bg-brand-primary px-5 text-sm font-bold text-slate-950 shadow-xl shadow-black/30 transition hover:-translate-y-0.5 hover:brightness-105 focus-visible:outline focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background lg:inline-flex"><MessageCircle size={19} aria-hidden="true" /><span>Soporte</span></button>}
+      </section>
+      </div>}
       <GuideModal isOpen={guideOpen} onClose={() => setGuideOpen(false)} eventId={eventId} />
-    </div>
+    </>
   );
 }

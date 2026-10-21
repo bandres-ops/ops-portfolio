@@ -7,12 +7,13 @@ import api from '../../../services/api';
 vi.mock('../../../services/api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 
 let workflowStatus = 'FAILED';
+let deliveryRows = [];
 const setApiResponses = () => {
   api.get.mockImplementation((url) => {
     if (url.endsWith('/readiness')) return Promise.resolve({ data: { data: { readiness: { status: workflowStatus === 'FAILED' ? 'READY' : 'WAITING_FOR_OPERATIONAL_SUMMARY' } } } });
     if (url.endsWith('/snapshots')) return Promise.resolve({ data: { data: { snapshots: [] } } });
     if (url.endsWith('/workflow')) return Promise.resolve({ data: { data: { workflow: workflowStatus ? { status: workflowStatus } : null } } });
-    if (url.endsWith('/deliveries')) return Promise.resolve({ data: { data: { deliveries: [] } } });
+    if (url.endsWith('/deliveries')) return Promise.resolve({ data: { data: { deliveries: deliveryRows } } });
     return Promise.reject(new Error(`Unexpected GET ${url}`));
   });
 };
@@ -21,6 +22,7 @@ describe('PostEventReportSection lifecycle states', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     workflowStatus = 'FAILED';
+    deliveryRows = [];
     setApiResponses();
   });
 
@@ -52,6 +54,73 @@ describe('PostEventReportSection lifecycle states', () => {
     expect(api.post).toHaveBeenCalledWith('/api/events/event-1/post-event-report/snapshots', { force: true });
     await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
     expect(api.get).toHaveBeenCalledTimes(12);
+  });
+});
+
+describe('post-event delivery attempt history states', () => {
+  const delivery = {
+    id: 'delivery-1', eventId: 'event-1', status: 'SENT', recipientCount: 1,
+    attemptCount: 1, attempts: [], recipients: [], attemptHistoryAvailable: true,
+  };
+
+  it('shows loading during a slow history request, then renders the real attempt', async () => {
+    deliveryRows = [delivery];
+    let resolveDetail;
+    api.get.mockImplementation((url) => {
+      if (url.endsWith('/deliveries/delivery-1')) return new Promise((resolve) => { resolveDetail = resolve; });
+      if (url.endsWith('/readiness')) return Promise.resolve({ data: { data: { readiness: { status: 'READY' } } } });
+      if (url.endsWith('/snapshots')) return Promise.resolve({ data: { data: { snapshots: [] } } });
+      if (url.endsWith('/workflow')) return Promise.resolve({ data: { data: { workflow: { status: 'READY' } } } });
+      if (url.endsWith('/deliveries')) return Promise.resolve({ data: { data: { deliveries: deliveryRows } } });
+      return Promise.reject(new Error(`Unexpected GET ${url}`));
+    });
+    render(<MemoryRouter><PostEventReportSection eventId="event-1" /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver historial' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Cargando historial…');
+    expect(screen.queryByText(/no hay intentos registrados/i)).not.toBeInTheDocument();
+    await act(async () => resolveDetail({ data: { data: { delivery: { ...delivery, attempts: [{ id: 'attempt-1', attemptNumber: 1, startedAt: '2026-10-20T12:00:00Z', status: 'SENT' }] } } } }));
+    expect(await screen.findByText('Intento 1')).toBeInTheDocument();
+    expect(screen.getAllByText('Enviado').length).toBeGreaterThan(0);
+  });
+
+  it('distinguishes a confirmed empty history from a failed query and allows retry', async () => {
+    deliveryRows = [delivery];
+    let detailRequests = 0;
+    api.get.mockImplementation((url) => {
+      if (url.endsWith('/deliveries/delivery-1')) {
+        detailRequests += 1;
+        if (detailRequests === 1) return Promise.reject(new Error('temporary error'));
+        return Promise.resolve({ data: { data: { delivery: { ...delivery, attempts: [] } } } });
+      }
+      if (url.endsWith('/readiness')) return Promise.resolve({ data: { data: { readiness: { status: 'READY' } } } });
+      if (url.endsWith('/snapshots')) return Promise.resolve({ data: { data: { snapshots: [] } } });
+      if (url.endsWith('/workflow')) return Promise.resolve({ data: { data: { workflow: { status: 'READY' } } } });
+      if (url.endsWith('/deliveries')) return Promise.resolve({ data: { data: { deliveries: deliveryRows } } });
+      return Promise.reject(new Error(`Unexpected GET ${url}`));
+    });
+    render(<MemoryRouter><PostEventReportSection eventId="event-1" /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver historial' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar el historial de entrega.');
+    expect(screen.queryByText(/no hay intentos registrados/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByText('No hay intentos registrados para esta entrega.')).toBeInTheDocument();
+    expect(detailRequests).toBe(2);
+  });
+
+  it('explains an aggregated historical count when detailed attempts are unavailable', async () => {
+    deliveryRows = [{ ...delivery, attemptHistoryAvailable: false, summaryAttemptCount: 1 }];
+    api.get.mockImplementation((url) => {
+      if (url.endsWith('/deliveries/delivery-1')) return Promise.resolve({ data: { data: { delivery: { ...deliveryRows[0], attempts: [] } } } });
+      if (url.endsWith('/readiness')) return Promise.resolve({ data: { data: { readiness: { status: 'READY' } } } });
+      if (url.endsWith('/snapshots')) return Promise.resolve({ data: { data: { snapshots: [] } } });
+      if (url.endsWith('/workflow')) return Promise.resolve({ data: { data: { workflow: { status: 'READY' } } } });
+      if (url.endsWith('/deliveries')) return Promise.resolve({ data: { data: { deliveries: deliveryRows } } });
+      return Promise.reject(new Error(`Unexpected GET ${url}`));
+    });
+    render(<MemoryRouter><PostEventReportSection eventId="event-1" /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver historial' }));
+    expect(await screen.findByText(/El resumen histórico registra 1 intento/)).toBeInTheDocument();
+    expect(screen.queryByText(/no hay intentos registrados/i)).not.toBeInTheDocument();
   });
 });
 

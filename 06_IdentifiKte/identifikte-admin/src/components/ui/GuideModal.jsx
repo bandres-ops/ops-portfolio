@@ -90,6 +90,7 @@ export function GuideModal({ isOpen, onClose, eventId }) {
   const [inProgress, setInProgress] = useState(() => new Set(['payments']));
 
   useEffect(() => { closeRef.current = onClose; }, [onClose]);
+  const closeGuide = () => closeRef.current?.();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -157,7 +158,7 @@ export function GuideModal({ isOpen, onClose, eventId }) {
       setInProgress(next);
       saveProgress(completed, next);
     }
-    onClose();
+    closeGuide();
     navigate(task.route);
   };
 
@@ -166,8 +167,8 @@ export function GuideModal({ isOpen, onClose, eventId }) {
   const completedCount = [...completed].filter((id) => stages.some((item) => item.tasks.some((task) => task.id === id))).length;
   const progress = Math.round((completedCount / totalTasks) * 100);
 
-  return <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-3 backdrop-blur-[2px] sm:p-5">
-    <div ref={modalRef} role="dialog" aria-modal="true" aria-labelledby="organizer-guide-title" tabIndex={-1} className="relative flex h-[min(820px,calc(100dvh-2rem))] w-full max-w-[1280px] flex-col overflow-hidden rounded-2xl border border-border-strong bg-background shadow-2xl outline-none">
+  return <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-3 backdrop-blur-[2px] sm:p-5" onMouseDown={(event) => { if (event.target === event.currentTarget) closeGuide(); }}>
+    <div ref={modalRef} role="dialog" aria-modal="true" aria-labelledby="organizer-guide-title" tabIndex={-1} onMouseDown={(event) => event.stopPropagation()} className="relative flex h-[min(820px,calc(100dvh-2rem))] w-full max-w-[1280px] flex-col overflow-hidden rounded-2xl border border-border-strong bg-background shadow-2xl outline-none">
       <header className="grid shrink-0 gap-6 border-b border-border px-6 py-6 md:grid-cols-[minmax(0,1fr)_330px] md:items-center md:px-10 md:py-8">
         <div className="flex items-center gap-5">
           <BookOpen size={60} strokeWidth={1.7} className="shrink-0 text-brand-primary" aria-hidden="true" />
@@ -177,7 +178,7 @@ export function GuideModal({ isOpen, onClose, eventId }) {
           <p className="mb-2 text-sm font-medium text-text-primary sm:text-base">{completedCount} de {totalTasks} pasos completados</p>
           <div className="h-3 overflow-hidden rounded-full bg-input-background" role="progressbar" aria-label="Progreso de la guía" aria-valuemin={0} aria-valuemax={totalTasks} aria-valuenow={completedCount}><div className="h-full rounded-full bg-brand-primary transition-[width] duration-300" style={{ width: `${progress}%` }} /></div>
         </div>
-        <button type="button" onClick={onClose} aria-label="Cerrar centro de ayuda" className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-lg text-text-muted hover:bg-surface-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary md:right-6 md:top-6"><X size={25} /></button>
+      <button type="button" onClick={(event) => { event.preventDefault(); event.stopPropagation(); closeGuide(); }} aria-label="Cerrar guía para organizar tu evento" className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-lg text-text-muted hover:bg-surface-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary md:right-6 md:top-6"><X size={25} /></button>
       </header>
 
       <div className="grid min-h-0 flex-1 md:grid-cols-[390px_minmax(0,1fr)]">
@@ -215,7 +216,7 @@ export function GuideModal({ isOpen, onClose, eventId }) {
       </div>
 
       <footer className="flex shrink-0 flex-col gap-4 border-t border-border px-6 py-5 sm:flex-row sm:items-center sm:justify-between md:px-10">
-        <a href={SUPPORT_WHATSAPP_URL} target="_blank" rel="noreferrer" onClick={onClose} className="inline-flex min-h-11 items-center gap-3 rounded-lg text-left text-sm text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"><HelpCircle size={26} className="text-text-secondary" aria-hidden="true" /><span>¿Necesitás ayuda? <span className="font-semibold text-brand-primary underline underline-offset-4">Contactar soporte</span></span></a>
+        <a href={SUPPORT_WHATSAPP_URL} target="_blank" rel="noreferrer" onClick={closeGuide} className="inline-flex min-h-11 items-center gap-3 rounded-lg text-left text-sm text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"><HelpCircle size={26} className="text-text-secondary" aria-hidden="true" /><span>¿Necesitás ayuda? <span className="font-semibold text-brand-primary underline underline-offset-4">Contactar soporte</span></span></a>
         <button type="button" onClick={() => activeStage < stages.length - 1 ? selectStage(activeStage + 1) : onClose()} className="inline-flex min-h-13 items-center justify-center gap-4 rounded-lg bg-brand-primary px-7 text-base font-bold text-text-on-brand hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background">{activeStage < stages.length - 1 ? 'Continuar con la guía' : 'Finalizar guía'}{activeStage < stages.length - 1 && <ArrowRight size={20} />}</button>
       </footer>
     </div>

@@ -42,6 +42,10 @@ describe('CardTemplatesPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Crear plantilla/ }));
 
     expect(await screen.findByText('Fondo del frente')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Logo de la organización/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Logo de la organización · Logo circular' }));
+    expect(screen.getByLabelText('Color del marco del logo')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Grosor del marco/)).toHaveValue('0.8');
     expect(api.post).toHaveBeenCalledWith('/api/organization/card-templates', expect.objectContaining({ name: 'Carnet 1', layout: expect.objectContaining({ width_mm: 85.6 }) }));
   });
 
@@ -53,5 +57,15 @@ describe('CardTemplatesPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('INTERNAL_ERROR');
     expect(screen.queryByText(/private database detail/)).toBeNull();
+  });
+
+  it('shows a clear safe message instead of the raw Axios text on a server failure', async () => {
+    api.post.mockRejectedValue({ message: 'Request failed with status code 500', response: { status: 500, data: {} } });
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Crear plantilla/ }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos completar la acción ahora.');
+    expect(screen.queryByText('Request failed with status code 500')).toBeNull();
   });
 });

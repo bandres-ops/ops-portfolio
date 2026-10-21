@@ -11,7 +11,11 @@ const textStyle = z.object({ font_family: z.enum(['INTER', 'ARIAL', 'SANS']), fo
 export const cardElementSchema = z.discriminatedUnion('type', [
   styled('TEXT', z.object({ content: z.string().max(200).refine((text) => !/(?:identifikte:)?idk:p1:[a-f0-9]{64}/i.test(text), 'No se permite guardar un payload p1') }).strict(), textStyle),
   styled('DYNAMIC_TEXT', z.object({ field: z.enum(['organization.name', 'participant.full_name', 'card.card_number']) }).strict(), textStyle),
-  styled('IMAGE', z.object({ source: z.literal('organization.logo') }).strict(), z.object({ fit: z.enum(['contain', 'cover']) }).strict()),
+  styled('IMAGE', z.object({ source: z.literal('organization.logo') }).strict(), z.object({
+    fit: z.enum(['contain', 'cover']).default('cover'),
+    frame_color: color.default('#00a86b'),
+    frame_width_mm: z.number().min(0).max(3).default(0.8),
+  }).strict()),
   styled('QR', z.object({ field: z.literal('credential.qr') }).strict(), z.object({}).strict()).refine((e) => e.width_mm === e.height_mm && e.width_mm >= 25 && e.rotation_deg === 0, 'QR requiere 25 mm mínimo, proporción 1:1 y rotación 0'),
   styled('SHAPE', z.object({ shape: z.enum(['RECTANGLE', 'LINE', 'CIRCLE']) }).strict(), z.object({ fill: color.nullable(), stroke: color.nullable(), stroke_width_mm: z.number().min(0).max(5) }).strict()),
 ]);
@@ -33,20 +37,22 @@ export const newElement = (type, x = 10, y = 10) => {
   const text = { font_family: 'INTER', font_size_mm: 4, font_weight: '600', align: 'start', color: '#17202a', line_height: 1.2 };
   if (type === 'TEXT') return { ...common, data: { content: 'Texto' }, style: text };
   if (type === 'DYNAMIC_TEXT') return { ...common, data: { field: 'participant.full_name' }, style: text };
-  if (type === 'IMAGE') return { ...common, width_mm: 18, height_mm: 12, data: { source: 'organization.logo' }, style: { fit: 'contain' } };
+  if (type === 'IMAGE') return { ...common, width_mm: 16, height_mm: 16, data: { source: 'organization.logo' }, style: { fit: 'cover', frame_color: '#00a86b', frame_width_mm: 0.8 } };
   if (type === 'QR') return { ...common, x_mm: 56, y_mm: 15, width_mm: 25, height_mm: 25, rotation_deg: 0, data: { field: 'credential.qr' }, style: {} };
   return { ...common, data: { shape: 'RECTANGLE' }, style: { fill: '#ffffff', stroke: '#17202a', stroke_width_mm: 0.3 } };
 };
 
 export const basicCardLayout = () => ({
   width_mm: 85.6, height_mm: 53.98, orientation: 'LANDSCAPE', bleed_mm: 0, safe_margin_mm: 3,
-  front: { background: { color: '#ffffff' }, elements: [
-    { ...newElement('IMAGE', 5, 5), width_mm: 14, height_mm: 10 },
-    { ...newElement('DYNAMIC_TEXT', 5, 17), width_mm: 52, height_mm: 8 },
-    { ...newElement('DYNAMIC_TEXT', 5, 27), data: { field: 'organization.name' }, width_mm: 48, height_mm: 6, style: { font_family: 'INTER', font_size_mm: 3, font_weight: '400', align: 'start', color: '#17202a', line_height: 1.2 } },
-    { ...newElement('DYNAMIC_TEXT', 5, 38), data: { field: 'card.card_number' }, width_mm: 48, height_mm: 6 },
-    newElement('QR', 56, 15),
-    { ...newElement('TEXT', 5, 47), data: { content: 'Identificación permanente de participante' }, width_mm: 55, height_mm: 4, style: { font_family: 'INTER', font_size_mm: 2.2, font_weight: '400', align: 'start', color: '#17202a', line_height: 1.2 } },
+  front: { background: { color: '#10201f' }, elements: [
+    { ...newElement('SHAPE', 0, 0), width_mm: 2.2, height_mm: 53.98, z_index: 1, data: { shape: 'RECTANGLE' }, style: { fill: '#00e887', stroke: null, stroke_width_mm: 0 } },
+    { ...newElement('IMAGE', 7, 7), width_mm: 16, height_mm: 16, z_index: 10 },
+    { ...newElement('DYNAMIC_TEXT', 27, 8), width_mm: 48, height_mm: 5, z_index: 20, data: { field: 'organization.name' }, style: { font_family: 'INTER', font_size_mm: 2.8, font_weight: '500', align: 'start', color: '#a9c1b9', line_height: 1.2 } },
+    { ...newElement('DYNAMIC_TEXT', 7, 29), width_mm: 48, height_mm: 9, z_index: 30, style: { font_family: 'INTER', font_size_mm: 5.2, font_weight: '700', align: 'start', color: '#ffffff', line_height: 1.2 } },
+    { ...newElement('DYNAMIC_TEXT', 7, 39), width_mm: 48, height_mm: 5, z_index: 40, data: { field: 'card.card_number' }, style: { font_family: 'INTER', font_size_mm: 2.8, font_weight: '500', align: 'start', color: '#00e887', line_height: 1.2 } },
+    { ...newElement('SHAPE', 7, 47), width_mm: 13, height_mm: 1, z_index: 50, data: { shape: 'LINE' }, style: { fill: null, stroke: '#47645c', stroke_width_mm: 0.35 } },
+    { ...newElement('TEXT', 7, 50), width_mm: 50, height_mm: 2.5, z_index: 60, data: { content: 'IDENTIFICACIÓN DE PARTICIPANTE' }, style: { font_family: 'INTER', font_size_mm: 1.8, font_weight: '500', align: 'start', color: '#a9c1b9', line_height: 1.2 } },
+    newElement('QR', 58, 16),
   ] }, back: null,
 });
 

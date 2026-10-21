@@ -15,6 +15,19 @@ describe('card layout schema and SVG renderer', () => {
     expect(svg).not.toContain('idk:p1:');
   });
 
+  it('creates an organization logo as a circular framed mark and exposes crop styling', () => {
+    const layout = basicCardLayout();
+    const logo = layout.front.elements.find((element) => element.type === 'IMAGE');
+    expect(logo.width_mm).toBe(logo.height_mm);
+    expect(logo.style).toMatchObject({ fit: 'cover', frame_color: '#00a86b', frame_width_mm: 0.8 });
+    expect(cardLayoutSchema.safeParse(layout).success).toBe(true);
+
+    const svg = renderToStaticMarkup(<CardLayoutRenderer layout={layout} data={{ organization: { name: 'Org', logo: 'data:image/png;base64,AAAA' } }} />);
+    expect(svg).toContain('<clipPath');
+    expect(svg).toContain('<circle');
+    expect(svg).toContain('clip-path="url(#organization-logo-');
+  });
+
   it('rejects under-sized, distorted, or rotated QR elements', () => {
     for (const overrides of [{ width_mm: 24 }, { height_mm: 26 }, { rotation_deg: 10 }]) {
       const layout = basicCardLayout();

@@ -36,7 +36,13 @@ const renderCardSvg = async ({ layout, sideName = 'front', data }) => {
     } else if (element.type === 'IMAGE') {
       // Only a server-provided data URI is embedded. Remote URLs are deliberately never fetched by Chromium.
       const logo = typeof data.organization.logo === 'string' && /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(data.organization.logo) ? data.organization.logo : null;
-      if (logo) rendered.push(`<image href="${logo}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="${element.style.fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet'}"${rotate}/>`);
+      if (logo) {
+        const radius = Math.min(w, h) / 2;
+        const frameWidth = Math.min(element.style.frame_width_mm || 0, radius);
+        const centerX = x + w / 2; const centerY = y + h / 2;
+        const clipId = `organization-logo-${element.id}`;
+        rendered.push(`<g${rotate}><circle cx="${centerX}" cy="${centerY}" r="${Math.max(0, radius - frameWidth / 2)}" fill="#ffffff" stroke="${element.style.frame_color}" stroke-width="${frameWidth}"/><defs><clipPath id="${clipId}"><circle cx="${centerX}" cy="${centerY}" r="${Math.max(0, radius - frameWidth)}"/></clipPath></defs><image href="${logo}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="${element.style.fit === 'contain' ? 'xMidYMid meet' : 'xMidYMid slice'}" clip-path="url(#${clipId})"/></g>`);
+      }
     } else if (element.type === 'QR') {
       if (!data.credential.qr) throw new Error('Credential material missing');
       const qr = (await qrInner(data.credential.qr)).replace('x="0" y="0"', `x="${x}" y="${y}"`);

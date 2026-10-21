@@ -13,6 +13,18 @@ const layout = {
 };
 
 describe('server card SVG/PDF renderer', () => {
+  it('renders the organization logo inside a round crop with a configurable frame', async () => {
+    const logoLayout = { ...layout, front: { background: { color: '#10201f' }, elements: [{
+      id: '00000000-0000-4000-8000-000000000004', type: 'IMAGE', x_mm: 5, y_mm: 5,
+      width_mm: 16, height_mm: 16, rotation_deg: 0, z_index: 1, visible: true,
+      style: { fit: 'cover', frame_color: '#00a86b', frame_width_mm: 1 }, data: { source: 'organization.logo' },
+    }] } };
+    const svg = await renderCardSvg({ layout: logoLayout, data: { organization: { name: 'Org', logo: 'data:image/png;base64,AAAA' }, participant: {}, card: {}, credential: {} } });
+    expect(svg).toContain('<clipPath id="organization-logo-00000000-0000-4000-8000-000000000004">');
+    expect(svg).toContain('stroke="#00a86b" stroke-width="1"');
+    expect(svg).toContain('clip-path="url(#organization-logo-00000000-0000-4000-8000-000000000004)"');
+  });
+
   it('renders allowlisted DTO fields, physical mm, quiet-zone QR and excludes unrelated PII', async () => {
     const token = `identifikte:idk:p1:${'d'.repeat(64)}`;
     const svg = await renderCardSvg({ layout, data: { organization: { name: 'Club & Org', logo: null }, participant: { fullName: 'Ada <Lovelace>', email: 'private@example.test', phone: '555' }, card: { cardNumber: '000123', document: 'sensitive' }, credential: { qr: token } } });

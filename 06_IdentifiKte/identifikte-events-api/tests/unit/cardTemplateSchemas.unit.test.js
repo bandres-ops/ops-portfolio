@@ -11,6 +11,15 @@ describe('card template layout validation', () => {
     expect(cardTemplateLayoutSchema.safeParse(layout()).success).toBe(true);
     expect(cardTemplateLayoutSchema.safeParse({ ...layout(), safe_margin_mm: 27 }).success).toBe(false);
   });
+  it('defaults organization logos to a framed circular crop and validates frame controls', () => {
+    const candidate = layout();
+    const logo = { id: uuid(), type: 'IMAGE', x_mm: 5, y_mm: 5, width_mm: 16, height_mm: 16, rotation_deg: 0, z_index: 1, visible: true, style: { fit: 'cover' }, data: { source: 'organization.logo' } };
+    candidate.front.elements.push(logo);
+    const parsed = cardTemplateLayoutSchema.parse(candidate);
+    expect(parsed.front.elements[1].style).toMatchObject({ fit: 'cover', frame_color: '#00a86b', frame_width_mm: 0.8 });
+    expect(cardTemplateLayoutSchema.safeParse({ ...candidate, front: { ...candidate.front, elements: [{ ...logo, style: { fit: 'cover', frame_color: 'red', frame_width_mm: 0.8 } }] } }).success).toBe(false);
+    expect(cardTemplateLayoutSchema.safeParse({ ...candidate, front: { ...candidate.front, elements: [{ ...logo, style: { fit: 'cover', frame_color: '#00a86b', frame_width_mm: 3.1 } }] } }).success).toBe(false);
+  });
   it('rejects non-allowlisted variables, arbitrary fields and unsafe QR geometry', () => {
     const badField = layout(); badField.front.elements[0] = { ...badField.front.elements[0], type: 'DYNAMIC_TEXT', data: { field: 'participant.email' }, style: {} };
     expect(cardTemplateLayoutSchema.safeParse(badField).success).toBe(false);

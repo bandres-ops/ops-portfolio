@@ -21,8 +21,17 @@ function ElementVisual({ element, data, editor }) {
   }
   if (element.type === 'IMAGE') {
     const logo = data?.organization?.logo;
-    return logo ? <image href={logo} x={x} y={y} width={width} height={height} preserveAspectRatio={element.style.fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet'} transform={transform} />
-      : <g transform={transform}><rect x={x} y={y} width={width} height={height} fill="#f1f5f9" stroke="#94a3b8" /><text x={centerX} y={centerY} textAnchor="middle" dominantBaseline="middle" fontSize="2.5" fill="#475569">Logo</text></g>;
+    const clipId = `organization-logo-${element.id}`;
+    const frameWidth = Math.min(Number(element.style.frame_width_mm || 0), Math.min(width, height) / 2);
+    const radius = Math.min(width, height) / 2;
+    const clipRadius = Math.max(0, radius - frameWidth);
+    return <g transform={transform}>
+      <circle cx={centerX} cy={centerY} r={Math.max(0, radius - frameWidth / 2)} fill="#ffffff" stroke={element.style.frame_color || '#00a86b'} strokeWidth={frameWidth} />
+      {logo ? <>
+        <defs><clipPath id={clipId}><circle cx={centerX} cy={centerY} r={clipRadius} /></clipPath></defs>
+        <image href={logo} x={x} y={y} width={width} height={height} preserveAspectRatio={element.style.fit === 'contain' ? 'xMidYMid meet' : 'xMidYMid slice'} clipPath={`url(#${clipId})`} />
+      </> : <text x={centerX} y={centerY} textAnchor="middle" dominantBaseline="middle" fontFamily="Manrope, sans-serif" fontSize="2.5" fontWeight="700" fill="#475569">Logo</text>}
+    </g>;
   }
   if (element.type === 'TEXT' || element.type === 'DYNAMIC_TEXT') {
     const style = element.style;

@@ -266,6 +266,7 @@ export default function EventAuditLogsPage() {
             <div className="w-full xl:max-w-[26rem]">
               <Input
                 type="text"
+                aria-label="Buscar registros de auditoría por persona, acción o registro"
                 placeholder="Buscar persona, acción o registro..."
                 value={filters.search}
                 onChange={(e) => { setFilters(f => ({ ...f, search: e.target.value })); setPage(1); }}

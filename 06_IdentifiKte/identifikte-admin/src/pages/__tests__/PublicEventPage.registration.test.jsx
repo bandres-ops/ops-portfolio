@@ -21,8 +21,8 @@ const eventFor = (overrides = {}) => ({
   slug: 'fixture-event',
   name: 'Encuentro de prueba',
   description: 'Descripción pública del evento',
-  startDate: '2026-10-20T12:00:00.000Z',
-  endDate: '2026-10-21T12:00:00.000Z',
+  startDate: '2030-10-20T12:00:00.000Z',
+  endDate: '2030-10-21T12:00:00.000Z',
   status: 'active',
   registrationClosed: false,
   capacity: 50,
@@ -82,7 +82,7 @@ describe('public registration page closure', () => {
 
   it('shows published event information on the canonical registration page', async () => {
     apiState.get.mockResolvedValue({ data: { data: {
-      event: { name: 'Encuentro de prueba', organizationName: 'Organización de prueba', description: 'Descripción publicada', startDate: '2026-10-20T12:00:00.000Z', location: 'Plaza central' },
+      event: { name: 'Encuentro de prueba', organizationName: 'Organización de prueba', description: 'Descripción publicada', startDate: '2030-10-20T12:00:00.000Z', location: 'Plaza central' },
       schedule: [{ label: 'Acreditación', time: '08:00', description: 'Presentar DNI' }],
       route: null, points: [], contacts: [], announcements: [],
     } } });

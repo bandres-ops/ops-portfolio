@@ -1,5 +1,5 @@
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useOnboarding } from '../../context/OnboardingContext';
@@ -123,6 +123,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
   const [imgError, setImgError] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const mobileToggleRef = useRef(null);
   const location = useLocation();
   const navigate = useNavigate();
   useEffect(() => {
@@ -173,6 +174,7 @@ export const Sidebar = ({ eventId, className = '' }) => {
     <>
       {/* Mobile Toggle */}
       <button
+        ref={mobileToggleRef}
         onClick={() => setIsMobileOpen(true)}
         className="md:hidden fixed left-3 top-[calc(env(safe-area-inset-top)+12px)] z-[60] grid min-h-11 min-w-11 place-items-center rounded-xl border border-border bg-surface text-text-primary shadow-xl"
         aria-label="Abrir menú"
@@ -298,6 +300,25 @@ export const Sidebar = ({ eventId, className = '' }) => {
           </div>
         )}
 
+        {(user?.accessScope === 'admin' || user?.accessScope === 'owner') && (
+          <div className="px-4 py-1">
+            <button
+              type="button"
+              onClick={(event) => {
+                const focusTarget = window.matchMedia?.('(max-width: 767px)').matches ? mobileToggleRef.current : event.currentTarget;
+                setIsMobileOpen(false);
+                window.dispatchEvent(new CustomEvent('identifikte:open-support', { detail: { opener: focusTarget } }));
+              }}
+              title={isCollapsed ? 'Soporte de IdentifiKte' : undefined}
+              aria-label="Abrir soporte de IdentifiKte"
+              className={`flex min-h-11 items-center gap-3 rounded-xl text-[13px] font-medium text-text-muted transition-colors duration-150 hover:bg-brand-primary/10 hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${isCollapsed ? 'p-2.5' : 'w-full px-3 py-2'}`}
+            >
+              <LifeBuoy size={16} aria-hidden="true" />
+              {!isCollapsed && <span>Soporte</span>}
+            </button>
+          </div>
+        )}
+
         {/* ── Onboarding Resume ── */}
         {user && (user.accessScope === 'admin' || user.accessScope === 'owner') && (
           <OnboardingResumeButton isCollapsed={isCollapsed} />
@@ -324,24 +345,6 @@ export const Sidebar = ({ eventId, className = '' }) => {
             {!isCollapsed && <span>Seguridad de la cuenta</span>}
           </NavLink>
         </div>
-
-        {(user?.accessScope === 'admin' || user?.accessScope === 'owner') && (
-          <div className={`px-4 py-1 lg:hidden ${isCollapsed ? 'flex justify-center px-2' : ''}`}>
-            <button
-              type="button"
-              onClick={() => {
-                setIsMobileOpen(false);
-                window.dispatchEvent(new Event('identifikte:open-support'));
-              }}
-              title={isCollapsed ? 'Soporte de IdentifiKte' : undefined}
-              aria-label="Abrir soporte de IdentifiKte"
-              className={`flex min-h-11 items-center gap-3 rounded-xl text-[13px] font-medium text-text-muted transition-colors duration-150 hover:bg-brand-primary/10 hover:text-brand-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary ${isCollapsed ? 'p-2.5' : 'w-full px-3 py-2'}`}
-            >
-              <LifeBuoy size={16} aria-hidden="true" />
-              {!isCollapsed && <span>Soporte</span>}
-            </button>
-          </div>
-        )}
 
         {/* ── Logout ── */}
         <div className={`px-4 pb-4 pt-1 ${isCollapsed ? 'flex justify-center px-2' : ''}`}>

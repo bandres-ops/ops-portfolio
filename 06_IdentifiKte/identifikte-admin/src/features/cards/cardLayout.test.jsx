@@ -44,6 +44,14 @@ describe('card layout schema and SVG renderer', () => {
       expect(layout.front.elements.filter((element) => element.type === 'SHAPE' && element.data.shape === 'WAVE')).toHaveLength(2);
       expect(layout.front.elements.filter((element) => element.type === 'SHAPE' && element.data.shape === 'WAVE').length).toBeGreaterThan(0);
       expect(layout.front.elements.some((element) => element.type === 'SHAPE' && element.style.corner_radius_mm > 0)).toBe(true);
+      expect(layout.front.elements.filter((element) => element.type === 'QR')).toHaveLength(1);
+      expect(layout.back.elements.some((element) => element.type === 'QR')).toBe(false);
+      expect(layout.back.elements.some((element) => element.type === 'TEXT' && element.data.content === 'identifikte')).toBe(true);
+      expect(layout.back.elements.some((element) => element.type === 'SHAPE' && element.data.shape === 'IDENTIFIKTE_MARK')).toBe(true);
+      expect(layout.back.elements.map((element) => element.data.content).filter(Boolean)).toEqual(expect.arrayContaining(['CONTACTO', 'EMERGENCIAS', 'PUNTO DE ENCUENTRO']));
+      const backSvg = renderToStaticMarkup(<CardLayoutRenderer layout={layout} sideName="back" data={{ organization: { name: 'Org', logo: null } }} />);
+      expect(backSvg).toContain('PUNTO DE ENCUENTRO');
+      expect(backSvg).not.toContain('QR de muestra');
     }
     expect(premiumLightCardLayout().front.background.color).not.toBe(premiumDarkCardLayout().front.background.color);
   });

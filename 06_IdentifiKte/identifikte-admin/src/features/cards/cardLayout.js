@@ -56,11 +56,32 @@ const dynamic = (x, y, width, height, field, color, size, weight = '500', align 
   data: { field }, style: { font_family: fontFamily, font_size_mm: size, font_weight: weight, align, color, line_height: 1.2, letter_spacing_mm: letterSpacing },
 });
 
+const premiumBack = (colors, light) => ({
+  background: { color: colors.background },
+  elements: [
+    shape(0, 0, 30, 13, 'CONTOUR_LINES', null, colors.linework, 0.16, 0, 1),
+    shape(65, 1, 19, 12, 'DOT_GRID', colors.dots, null, 0, 0, 2),
+    shape(0, 43, 85.6, 10.98, 'WAVE', light ? '#174d3e' : '#083a31', null, 0, 0, 3),
+    shape(0, 48, 85.6, 5.98, 'WAVE', light ? '#0c4939' : '#0d624a', null, 0, 0, 4),
+    // Tone-on-tone brand mark is part of the print artwork, not a competing logo block.
+    shape(62, 15, 18, 22, 'IDENTIFIKTE_MARK', null, colors.watermark, 0, 0, 5),
+    text(62, 39.2, 20, 3.1, 'identifikte', colors.watermark, 1.9, '600', 'middle', 6, 'INTER', 0.05),
+    text(7, 7, 43, 3, 'CONTACTO', colors.label, 2, '600', 'start', 20, 'INTER', 0.34),
+    text(7, 10.2, 44, 3.8, 'Contacto oficial', colors.ink, 2.7, '500', 'start', 21, 'SERIF'),
+    shape(7, 16, 44, 1, 'LINE', null, colors.linework, 0.2, 0, 22),
+    text(7, 19, 43, 3, 'EMERGENCIAS', colors.label, 2, '600', 'start', 23, 'INTER', 0.34),
+    text(7, 22.2, 44, 3.8, 'Teléfono de emergencia', colors.ink, 2.7, '500', 'start', 24, 'SERIF'),
+    shape(7, 28, 44, 1, 'LINE', null, colors.linework, 0.2, 0, 25),
+    text(7, 31, 45, 3, 'PUNTO DE ENCUENTRO', colors.label, 2, '600', 'start', 26, 'INTER', 0.24),
+    text(7, 34.2, 44, 3.8, 'Acceso principal', colors.ink, 2.7, '500', 'start', 27, 'SERIF'),
+  ],
+});
+
 const premiumLayout = (variant = 'dark') => {
   const light = variant === 'light';
   const colors = light
-    ? { background: '#f4f0e6', ink: '#153d32', muted: '#66766e', accent: '#0c4939', accentBright: '#b58d43', ring: '#b58d43', wave: '#0c4939', waveTop: '#153d32', qrBorder: '#173f34', panel: '#eee8d9', linework: '#d8cdb4', dots: '#b58d43', diagonal: '#9c783c' }
-    : { background: '#10151c', ink: '#f4f3ee', muted: '#c2c8c9', accent: '#10e7a0', accentBright: '#13c981', ring: '#10e7a0', wave: '#092d28', waveTop: '#0b5745', qrBorder: '#13d792', panel: '#151e27', linework: '#1b3a36', dots: '#18b981', diagonal: '#13c981' };
+    ? { background: '#f4f0e6', ink: '#153d32', muted: '#66766e', label: '#75684e', watermark: '#e8e0d0', accent: '#0c4939', accentBright: '#b58d43', ring: '#b58d43', wave: '#0c4939', waveTop: '#153d32', qrBorder: '#173f34', panel: '#eee8d9', linework: '#d8cdb4', dots: '#b58d43', diagonal: '#9c783c' }
+    : { background: '#10151c', ink: '#f4f3ee', muted: '#c2c8c9', label: '#94b7a9', watermark: '#1a2827', accent: '#10e7a0', accentBright: '#13c981', ring: '#10e7a0', wave: '#092d28', waveTop: '#0b5745', qrBorder: '#13d792', panel: '#151e27', linework: '#1b3a36', dots: '#18b981', diagonal: '#13c981' };
   const elements = [
     // The same engraved layout and fine ornamentation anchor both palettes.
     shape(0, 0, 34, 53.98, 'DIAGONAL_PANEL', colors.wave, null, 0, 0, 1),
@@ -90,7 +111,7 @@ const premiumLayout = (variant = 'dark') => {
   ];
   return {
     width_mm: 85.6, height_mm: 53.98, orientation: 'LANDSCAPE', bleed_mm: 0, safe_margin_mm: 3,
-    front: { background: { color: colors.background }, elements }, back: null,
+    front: { background: { color: colors.background }, elements }, back: premiumBack(colors, light),
   };
 };
 export const premiumLightCardLayout = () => premiumLayout('light');

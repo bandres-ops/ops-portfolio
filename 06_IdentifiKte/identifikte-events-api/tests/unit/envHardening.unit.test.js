@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const envPath = fileURLToPath(new URL('../../src/config/env.js', import.meta.url));
+const source = readFileSync(envPath, 'utf8');
+const envRequire = createRequire(envPath);
 const runEnv = (overrides = {}) => {
   const env = {
     PATH: process.env.PATH, NODE_ENV: 'test', PAYMENTS_ENABLED: 'false',
@@ -10,7 +14,36 @@ const runEnv = (overrides = {}) => {
     JWT_SECRET: 'AccessKey-7f83d92a-55c6-49ef-b701-8afcbb8d1f23', JWT_REFRESH_SECRET: 'RefreshKey-3a12f771-25f4-448d-9a64-1ced0f774927',
     FRONTEND_URL: 'http://localhost:5173', USE_REDIS: 'false', ...overrides,
   };
-  return spawnSync(process.execPath, ['-e', 'require(' + JSON.stringify(envPath) + ')'], { env, encoding: 'utf8' });
+  const errors = [];
+  const module = { exports: {} };
+  let status = 0;
+  const sandbox = {
+    module,
+    exports: module.exports,
+    URL,
+    process: {
+      env,
+      exit(code) {
+        status = code;
+        const exitError = new Error(`process.exit(${code})`);
+        exitError.code = 'TEST_PROCESS_EXIT';
+        throw exitError;
+      },
+    },
+    require(specifier) {
+      if (specifier === 'dotenv') return { config: () => ({}) };
+      return envRequire(specifier);
+    },
+    console: { error: (...args) => errors.push(args.join(' ')), warn: () => {} },
+  };
+
+  try {
+    vm.runInNewContext(source, sandbox, { filename: envPath });
+  } catch (error) {
+    if (error.code !== 'TEST_PROCESS_EXIT') throw error;
+  }
+
+  return { status, stderr: errors.join('\n'), config: module.exports };
 };
 
 describe('environment hardening', () => {

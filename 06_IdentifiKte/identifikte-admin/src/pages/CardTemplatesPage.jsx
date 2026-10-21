@@ -183,7 +183,13 @@ export default function CardTemplatesPage() {
       return { ...element, width_mm: grid(width), height_mm: grid(height) };
     }); });
   };
-  const endGesture = () => { if (gesture.current) { setPast((items) => [...items.slice(-49), gesture.current.before]); setFuture([]); gesture.current = null; } };
+  const endGesture = () => {
+    const completedGesture = gesture.current;
+    if (!completedGesture) return;
+    setPast((items) => [...items.slice(-49), completedGesture.before]);
+    setFuture([]);
+    gesture.current = null;
+  };
   const setCanvasSize = (width, height, orientation) => {
     const next = structuredClone(layout); next.width_mm = width; next.height_mm = height; next.orientation = orientation;
     for (const side of [next.front, next.back].filter(Boolean)) side.elements = side.elements.map((element) => {

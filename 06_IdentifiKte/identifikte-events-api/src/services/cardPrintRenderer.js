@@ -51,7 +51,8 @@ const renderCardSvg = async ({ layout, sideName = 'front', data }) => {
       const fill = element.style.fill || 'none'; const stroke = element.style.stroke || 'none'; const sw = element.style.stroke_width_mm;
       if (element.data.shape === 'LINE') rendered.push(`<line x1="${x}" y1="${y + h / 2}" x2="${x + w}" y2="${y + h / 2}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${rotate}/>`);
       else if (element.data.shape === 'CIRCLE') rendered.push(`<ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${rotate}/>`);
-      else rendered.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${rotate}/>`);
+      else if (element.data.shape === 'WAVE') rendered.push(`<path d="M${x},${y + h * 0.42} C${x + w * 0.26},${y + h * 0.14} ${x + w * 0.42},${y + h * 0.28} ${x + w * 0.55},${y + h * 0.56} C${x + w * 0.7},${y + h * 0.88} ${x + w * 0.84},${y + h * 0.82} ${x + w},${y + h * 0.73} L${x + w},${y + h} L${x},${y + h} Z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${rotate}/>`);
+      else rendered.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(Number(element.style.corner_radius_mm || 0), w / 2, h / 2)}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${rotate}/>`);
     }
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${totalWidth}mm" height="${totalHeight}mm" viewBox="${viewBox}"><rect x="${-bleed}" y="${-bleed}" width="${totalWidth}" height="${totalHeight}" fill="${side.background.color}"/>${rendered.join('')}</svg>`;

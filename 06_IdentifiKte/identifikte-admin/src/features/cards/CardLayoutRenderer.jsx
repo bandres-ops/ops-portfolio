@@ -44,7 +44,8 @@ function ElementVisual({ element, data, editor }) {
     const common = { fill: element.style.fill || 'none', stroke: element.style.stroke || 'none', strokeWidth: element.style.stroke_width_mm, transform };
     if (element.data.shape === 'LINE') return <line x1={x} y1={y + height / 2} x2={x + width} y2={y + height / 2} {...common} />;
     if (element.data.shape === 'CIRCLE') return <ellipse cx={centerX} cy={centerY} rx={width / 2} ry={height / 2} {...common} />;
-    return <rect x={x} y={y} width={width} height={height} {...common} />;
+    if (element.data.shape === 'WAVE') return <path d={`M${x},${y + height * 0.42} C${x + width * 0.26},${y + height * 0.14} ${x + width * 0.42},${y + height * 0.28} ${x + width * 0.55},${y + height * 0.56} C${x + width * 0.7},${y + height * 0.88} ${x + width * 0.84},${y + height * 0.82} ${x + width},${y + height * 0.73} L${x + width},${y + height} L${x},${y + height} Z`} {...common} />;
+    return <rect x={x} y={y} width={width} height={height} rx={Math.min(Number(element.style.corner_radius_mm || 0), width / 2, height / 2)} {...common} />;
   }
   return null;
 }

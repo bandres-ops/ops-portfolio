@@ -24,6 +24,7 @@ describe('CardTemplatesPage', () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole('button', { name: /Crear plantilla/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Usar diseño oscuro' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Tu plan alcanzó el límite de plantillas.');
   });
@@ -40,13 +41,14 @@ describe('CardTemplatesPage', () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole('button', { name: /Crear plantilla/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Usar diseño oscuro' }));
 
     expect(await screen.findByText('Fondo del frente')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Logo de la organización/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Logo de la organización · Logo circular' }));
     expect(screen.getByLabelText('Color del marco del logo')).toBeInTheDocument();
     expect(screen.getByLabelText(/Grosor del marco/)).toHaveValue('0.8');
-    expect(api.post).toHaveBeenCalledWith('/api/organization/card-templates', expect.objectContaining({ name: 'Carnet 1', layout: expect.objectContaining({ width_mm: 85.6 }) }));
+    expect(api.post).toHaveBeenCalledWith('/api/organization/card-templates', expect.objectContaining({ name: 'Noche esmeralda', layout: expect.objectContaining({ width_mm: 85.6 }) }));
   });
 
   it('finishes dragging the organization logo without reading a cleared gesture ref', async () => {
@@ -61,6 +63,7 @@ describe('CardTemplatesPage', () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole('button', { name: /Crear plantilla/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Usar diseño oscuro' }));
     fireEvent.click(await screen.findByRole('button', { name: /Logo de la organización/ }));
     const logoElement = screen.getByTestId('card-preview-element');
 
@@ -75,6 +78,7 @@ describe('CardTemplatesPage', () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole('button', { name: /Crear plantilla/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Usar diseño oscuro' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('INTERNAL_ERROR');
     expect(screen.queryByText(/private database detail/)).toBeNull();
@@ -85,6 +89,7 @@ describe('CardTemplatesPage', () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole('button', { name: /Crear plantilla/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Usar diseño oscuro' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos completar la acción ahora.');
     expect(screen.queryByText('Request failed with status code 500')).toBeNull();

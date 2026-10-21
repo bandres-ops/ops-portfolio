@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import CardLayoutRenderer from './CardLayoutRenderer';
-import { basicCardLayout, cardLayoutSchema, resolveDynamicField } from './cardLayout';
+import { basicCardLayout, cardLayoutSchema, premiumDarkCardLayout, premiumLightCardLayout, resolveDynamicField } from './cardLayout';
 
 describe('card layout schema and SVG renderer', () => {
   it('keeps physical dimensions in millimeters and renders the same front layout', () => {
@@ -19,13 +19,24 @@ describe('card layout schema and SVG renderer', () => {
     const layout = basicCardLayout();
     const logo = layout.front.elements.find((element) => element.type === 'IMAGE');
     expect(logo.width_mm).toBe(logo.height_mm);
-    expect(logo.style).toMatchObject({ fit: 'cover', frame_color: '#00a86b', frame_width_mm: 0.8 });
+    expect(logo.style).toMatchObject({ fit: 'cover', frame_color: '#00e887', frame_width_mm: 0.9 });
     expect(cardLayoutSchema.safeParse(layout).success).toBe(true);
 
     const svg = renderToStaticMarkup(<CardLayoutRenderer layout={layout} data={{ organization: { name: 'Org', logo: 'data:image/png;base64,AAAA' } }} />);
     expect(svg).toContain('<clipPath');
     expect(svg).toContain('<circle');
     expect(svg).toContain('clip-path="url(#organization-logo-');
+  });
+
+  it('provides distinct premium light and dark templates with editable waves, QR and circular logos', () => {
+    for (const layout of [premiumLightCardLayout(), premiumDarkCardLayout()]) {
+      expect(cardLayoutSchema.safeParse(layout).success).toBe(true);
+      expect(layout.front.elements.some((element) => element.type === 'IMAGE' && element.width_mm === element.height_mm)).toBe(true);
+      expect(layout.front.elements.some((element) => element.type === 'QR')).toBe(true);
+      expect(layout.front.elements.filter((element) => element.type === 'SHAPE' && element.data.shape === 'WAVE').length).toBeGreaterThan(0);
+      expect(layout.front.elements.some((element) => element.type === 'SHAPE' && element.style.corner_radius_mm > 0)).toBe(true);
+    }
+    expect(premiumLightCardLayout().front.background.color).not.toBe(premiumDarkCardLayout().front.background.color);
   });
 
   it('rejects under-sized, distorted, or rotated QR elements', () => {

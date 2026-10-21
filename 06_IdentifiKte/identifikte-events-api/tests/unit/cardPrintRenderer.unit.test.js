@@ -25,6 +25,16 @@ describe('server card SVG/PDF renderer', () => {
     expect(svg).toContain('clip-path="url(#organization-logo-00000000-0000-4000-8000-000000000004)"');
   });
 
+  it('prints wave details and rounded corners as vector shapes', async () => {
+    const shapedLayout = { ...layout, front: { background: { color: '#f4f0e6' }, elements: [
+      { id: '00000000-0000-4000-8000-000000000005', type: 'SHAPE', x_mm: 0, y_mm: 38, width_mm: 85.6, height_mm: 15.98, rotation_deg: 0, z_index: 1, visible: true, style: { fill: '#123f30', stroke: null, stroke_width_mm: 0, corner_radius_mm: 0 }, data: { shape: 'WAVE' } },
+      { id: '00000000-0000-4000-8000-000000000006', type: 'SHAPE', x_mm: 6, y_mm: 38, width_mm: 31, height_mm: 7, rotation_deg: 0, z_index: 2, visible: true, style: { fill: '#126044', stroke: null, stroke_width_mm: 0, corner_radius_mm: 2.5 }, data: { shape: 'RECTANGLE' } },
+    ] } };
+    const svg = await renderCardSvg({ layout: shapedLayout, data: { organization: {}, participant: {}, card: {}, credential: {} } });
+    expect(svg).toContain('<path d="M0,44.7116');
+    expect(svg).toContain('rx="2.5"');
+  });
+
   it('renders allowlisted DTO fields, physical mm, quiet-zone QR and excludes unrelated PII', async () => {
     const token = `identifikte:idk:p1:${'d'.repeat(64)}`;
     const svg = await renderCardSvg({ layout, data: { organization: { name: 'Club & Org', logo: null }, participant: { fullName: 'Ada <Lovelace>', email: 'private@example.test', phone: '555' }, card: { cardNumber: '000123', document: 'sensitive' }, credential: { qr: token } } });

@@ -20,6 +20,14 @@ describe('card template layout validation', () => {
     expect(cardTemplateLayoutSchema.safeParse({ ...candidate, front: { ...candidate.front, elements: [{ ...logo, style: { fit: 'cover', frame_color: 'red', frame_width_mm: 0.8 } }] } }).success).toBe(false);
     expect(cardTemplateLayoutSchema.safeParse({ ...candidate, front: { ...candidate.front, elements: [{ ...logo, style: { fit: 'cover', frame_color: '#00a86b', frame_width_mm: 3.1 } }] } }).success).toBe(false);
   });
+  it('accepts editable waves and rounded decorative shapes for premium templates', () => {
+    const candidate = layout();
+    candidate.front.elements.push({ id: uuid(), type: 'SHAPE', x_mm: 0, y_mm: 38, width_mm: 85.6, height_mm: 15.98, rotation_deg: 0, z_index: 1, visible: true, style: { fill: '#123f30', stroke: null, stroke_width_mm: 0, corner_radius_mm: 0 }, data: { shape: 'WAVE' } });
+    candidate.front.elements.push({ id: uuid(), type: 'SHAPE', x_mm: 6, y_mm: 38, width_mm: 31, height_mm: 7, rotation_deg: 0, z_index: 2, visible: true, style: { fill: '#126044', stroke: null, stroke_width_mm: 0, corner_radius_mm: 2.5 }, data: { shape: 'RECTANGLE' } });
+    const parsed = cardTemplateLayoutSchema.parse(candidate);
+    expect(parsed.front.elements[1].data.shape).toBe('WAVE');
+    expect(parsed.front.elements[2].style.corner_radius_mm).toBe(2.5);
+  });
   it('rejects non-allowlisted variables, arbitrary fields and unsafe QR geometry', () => {
     const badField = layout(); badField.front.elements[0] = { ...badField.front.elements[0], type: 'DYNAMIC_TEXT', data: { field: 'participant.email' }, style: {} };
     expect(cardTemplateLayoutSchema.safeParse(badField).success).toBe(false);

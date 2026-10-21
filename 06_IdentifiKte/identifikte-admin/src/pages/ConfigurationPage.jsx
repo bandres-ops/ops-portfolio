@@ -342,7 +342,7 @@ export default function ConfigurationPage() {
         <div className="w-full px-6 py-7 md:px-9">
           <SettingsHeader eventId={eventId} />
           <div className="mt-6 grid gap-5 xl:grid-cols-[235px_minmax(0,1fr)]">
-            <SettingsNav activeTab="general" onTabChange={setTab} />
+            <SettingsNav activeTab={tab} onTabChange={setTab} />
             <div className="min-w-0">
               {tab === "general" && (
                 <Card className="p-7 md:p-8">
@@ -437,7 +437,6 @@ export default function ConfigurationPage() {
               )}
               {tab === "tickets" && (
                 <div className="space-y-5">
-                  <SettingsNav activeTab="tickets" onTabChange={setTab} />
                   <Card className="p-5 md:p-7">
                     {loading ? <PageLoader text="Cargando entradas…" /> : <>
                       <EventTicketTypesEditor

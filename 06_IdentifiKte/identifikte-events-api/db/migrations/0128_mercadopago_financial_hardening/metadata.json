@@ -1,0 +1,4 @@
+{
+  "reversible": false,
+  "reason": "Adds durable local Checkout Pro preference coordination, tenant-isolated provider dispute/refund snapshots, explicit nullable marketplace-fee reconciliation fields, and Mercado Pago subscription references. Existing historical amounts are not backfilled or rewritten."
+}

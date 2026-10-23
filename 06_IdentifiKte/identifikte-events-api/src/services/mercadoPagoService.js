@@ -175,6 +175,30 @@ const createCheckoutPreference = async ({
   };
 };
 
+// Dispute resources are not payment resources. Keep their lookups explicit so
+// a claim/chargeback ID can never be accidentally queried as /v1/payments/{id}.
+const fetchSellerResource = async (path, tenantToken, sellerId = null) => {
+  const accessToken = requireOrganizationAccessToken(tenantToken);
+  const headers = { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' };
+  if (sellerId) headers['X-Caller-Id'] = String(sellerId);
+  const response = await fetchWithTimeout(`${MP_API_BASE_URL}${path}`, { headers });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new AppError('No pudimos verificar el caso en Mercado Pago.', 503, 'MERCADOPAGO_CASE_LOOKUP_FAILED');
+    error.providerStatus = response.status;
+    throw error;
+  }
+  return data;
+};
+
+const fetchChargeback = (caseId, tenantToken, sellerId) => (
+  fetchSellerResource(`/v1/chargebacks/${encodeURIComponent(String(caseId))}`, tenantToken, sellerId)
+);
+
+const fetchClaim = (caseId, tenantToken) => (
+  fetchSellerResource(`/post-purchase/v1/claims/${encodeURIComponent(String(caseId))}`, tenantToken)
+);
+
 const createWalletTopupPreference = async ({
   event,
   walletTransaction,
@@ -256,7 +280,9 @@ const createWalletTopupPreference = async ({
 
 
 const fetchPayment = async (paymentId, tenantToken = null) => {
-  const accessToken = tenantToken || ensureMercadoPagoConfig();
+  // This endpoint is used by ticketing and wallet webhooks only. SaaS billing
+  // has its own provider adapter and its own platform credentials.
+  const accessToken = requireOrganizationAccessToken(tenantToken);
   const normalizedPaymentId = String(paymentId || '').trim();
 
   if (!normalizedPaymentId) {
@@ -279,6 +305,20 @@ const fetchPayment = async (paymentId, tenantToken = null) => {
     );
   }
 
+  return data;
+};
+
+const fetchPaymentRefunds = async (paymentId, tenantToken = null) => {
+  const accessToken = requireOrganizationAccessToken(tenantToken);
+  const normalizedPaymentId = String(paymentId || '').trim();
+  if (!normalizedPaymentId) throw new AppError('paymentId es requerido', 400, 'PAYMENT_ID_REQUIRED');
+  const response = await fetchWithTimeout(`${MP_API_BASE_URL}/v1/payments/${encodeURIComponent(normalizedPaymentId)}/refunds`, {
+    headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !Array.isArray(data)) {
+    throw new AppError('No pudimos verificar los reembolsos del pago.', 503, 'MERCADOPAGO_REFUNDS_LOOKUP_FAILED');
+  }
   return data;
 };
 
@@ -439,8 +479,11 @@ const verifyWebhookSignature = (req) => {
 
 module.exports = {
   createCheckoutPreference,
+  fetchChargeback,
+  fetchClaim,
   createWalletTopupPreference,
   fetchPayment,
+  fetchPaymentRefunds,
   searchPaymentsByExternalReference,
   createFullRefund,
   mapMercadoPagoStatus,

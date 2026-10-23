@@ -39,6 +39,7 @@ const calculateProration = (currentPlanPrice, newPlanPrice, currentPeriodStart, 
  */
 const changePlan = async (organizationId, newPlanId) => {
   const client = await db.pool.connect();
+  let transactionCommitted = false;
 
   try {
     await client.query('BEGIN');
@@ -70,9 +71,28 @@ const changePlan = async (organizationId, newPlanId) => {
     }
     const newPlan = newPlanResult.rows[0];
 
+    if (!currentSub && Number(newPlan.price) > 0) {
+      const pendingResult = await client.query(
+        `SELECT * FROM subscriptions WHERE organization_id = $1 AND status = 'pending_payment'
+         ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
+        [organizationId]
+      );
+      const pendingSubscription = pendingResult.rows[0];
+      if (pendingSubscription?.plan_id === newPlanId && pendingSubscription.provider_checkout_url) {
+        await client.query('COMMIT');
+        return { success: true, proratedAmount: Number(newPlan.price), invoice: null, checkoutUrl: pendingSubscription.provider_checkout_url, reusedPendingSubscription: true };
+      }
+      if (pendingSubscription) {
+        // The provider request may have succeeded even if our response was lost.
+        // Keep this pending row for reconciliation instead of creating a second preapproval.
+        throw new AppError('La suscripción está pendiente de verificación. Reintentá más tarde o contactá soporte.', 409, 'SUBSCRIPTION_CHECKOUT_PENDING_REVIEW');
+      }
+    }
+
     let proratedAmount = Number(newPlan.price);
     let invoiceDescription = `Suscripción a Plan ${newPlan.name}`;
 
+    let newSubscriptionRow = null;
     if (currentSub) {
       if (currentSub.plan_id === newPlanId) {
         throw new AppError('La organización ya se encuentra en este plan', 400);
@@ -116,6 +136,7 @@ const changePlan = async (organizationId, newPlanId) => {
         `,
         [organizationId, newPlanId, newPlan.interval_count || 1, newPlan.interval_type || 'months', proratedAmount > 0 ? 'pending_payment' : 'active']
       );
+      newSubscriptionRow = newSubResult.rows[0];
 
       await client.query(
         `
@@ -124,7 +145,7 @@ const changePlan = async (organizationId, newPlanId) => {
           )
           VALUES ($1, $2, $3, 'upgrade', $4)
         `,
-        [organizationId, newSubResult.rows[0].id, newPlanId, proratedAmount]
+        [organizationId, newSubscriptionRow.id, newPlanId, proratedAmount]
       );
     }
 
@@ -139,16 +160,21 @@ const changePlan = async (organizationId, newPlanId) => {
     let subscriptionCheckoutUrl = null;
 
     if (!currentSub && Number(newPlan.price) > 0) {
-      // Find the active subscription again since newSubResult is scoped
-      const activeSubQuery = await client.query(`SELECT id FROM subscriptions WHERE organization_id = $1 AND status = 'active'`, [organizationId]);
       // It's a brand new subscription and not a free plan
+      // Commit the durable pending_payment row before calling Mercado Pago.
+      // If the provider accepts the request but the response is lost, retries
+      // can find this row and must not create a second preapproval blindly.
+      await client.query('COMMIT');
+      transactionCommitted = true;
       const checkoutRes = await mpAdapter.createSubscriptionCheckout(
-        { id: activeSubQuery.rows[0].id, payer_email: await getOrganizationPayerEmail(organizationId, client) },
+        { id: newSubscriptionRow.id, payer_email: await getOrganizationPayerEmail(organizationId, client) },
         newPlan,
       );
       subscriptionCheckoutUrl = checkoutRes.checkoutUrl;
-      
-      // Save provider_subscription_id mapping in metadata or similar, but we use external_reference in MP
+      await db.query(
+        `UPDATE subscriptions SET provider_subscription_id = $1, provider_checkout_url = $2, updated_at = NOW() WHERE id = $3`,
+        [checkoutRes.providerSubscriptionId || null, checkoutRes.checkoutUrl || null, newSubscriptionRow.id]
+      );
     } else if (currentSub && Number(newPlan.price) > 0) {
       // It's a plan change. We'd typically update the MP Preapproval here.
       // MP doesn't easily let you change the price safely without the user re-approving in some cases,
@@ -171,7 +197,7 @@ const changePlan = async (organizationId, newPlanId) => {
       }
     }
 
-    await client.query('COMMIT');
+    if (!transactionCommitted) await client.query('COMMIT');
     
     return {
       success: true,
@@ -180,7 +206,7 @@ const changePlan = async (organizationId, newPlanId) => {
       checkoutUrl: subscriptionCheckoutUrl || oneOffCheckoutUrl || null
     };
   } catch (err) {
-    await client.query('ROLLBACK');
+    if (!transactionCommitted) await client.query('ROLLBACK');
     throw err;
   } finally {
     client.release();

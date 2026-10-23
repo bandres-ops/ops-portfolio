@@ -5,8 +5,26 @@ const PRICE_MODES = Object.freeze({
   BASE_PLUS_PLATFORM_FEE: 'base_plus_platform_fee',
 });
 
-const roundCents = (value) => Math.round((Number(value) || 0) * 100);
-const centsToAmount = (value) => Number((value / 100).toFixed(2));
+const SUPPORTED_CURRENCIES = Object.freeze(['ARS', 'USD', 'EUR', 'MXN', 'CLP', 'COP']);
+const currencyFractionDigits = (currency = 'ARS') => {
+  const normalized = String(currency || 'ARS').toUpperCase();
+  if (!SUPPORTED_CURRENCIES.includes(normalized)) {
+    throw new AppError(`La moneda ${normalized} no está habilitada para checkout.`, 400, 'UNSUPPORTED_CHECKOUT_CURRENCY');
+  }
+  return new Intl.NumberFormat('es-AR', { style: 'currency', currency: normalized }).resolvedOptions().maximumFractionDigits;
+};
+const currencyScale = (currency) => 10 ** currencyFractionDigits(currency);
+const roundCents = (value, currency = 'ARS') => {
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount < 0) throw new AppError('El importe debe ser un número positivo o cero.', 400, 'INVALID_PAYMENT_AMOUNT');
+  const scale = currencyScale(currency);
+  const minor = Math.round(amount * scale);
+  if (!Number.isSafeInteger(minor) || Math.abs(amount - minor / scale) > 1e-9) {
+    throw new AppError(`El importe tiene más decimales de los permitidos para ${String(currency).toUpperCase()}.`, 400, 'INVALID_CURRENCY_PRECISION');
+  }
+  return minor;
+};
+const centsToAmount = (value, currency = 'ARS') => Number((value / currencyScale(currency)).toFixed(currencyFractionDigits(currency)));
 const percentageOfCents = (amountCents, percent) => Math.round((amountCents * Number(percent || 0)) / 100);
 
 function normalizePriceMode(value, { legacyDefault = false } = {}) {
@@ -14,8 +32,8 @@ function normalizePriceMode(value, { legacyDefault = false } = {}) {
   return legacyDefault ? PRICE_MODES.BASE_PLUS_PLATFORM_FEE : PRICE_MODES.FINAL;
 }
 
-function calculateTicketPrice({ baseAmount, feePercent, pricingMode }) {
-  const baseCents = Math.max(0, roundCents(baseAmount));
+function calculateTicketPrice({ baseAmount, feePercent, pricingMode, currency = 'ARS' }) {
+  const baseCents = roundCents(baseAmount, currency);
   const normalizedFeePercent = Number(feePercent ?? 0);
   if (!Number.isFinite(normalizedFeePercent) || normalizedFeePercent < 0 || normalizedFeePercent > 100) {
     throw new AppError('La comisión contractual de IdentifiKte no es válida', 500, 'INVALID_PLATFORM_FEE');
@@ -25,47 +43,47 @@ function calculateTicketPrice({ baseAmount, feePercent, pricingMode }) {
   const buyerCents = baseCents + (mode === PRICE_MODES.BASE_PLUS_PLATFORM_FEE ? feeCents : 0);
   return {
     pricingMode: mode,
-    baseAmount: centsToAmount(baseCents),
+    baseAmount: centsToAmount(baseCents, currency),
     feePercent: normalizedFeePercent,
-    identifikteFeeAmount: centsToAmount(feeCents),
-    buyerTotal: centsToAmount(buyerCents),
+    identifikteFeeAmount: centsToAmount(feeCents, currency),
+    buyerTotal: centsToAmount(buyerCents, currency),
   };
 }
 
-function estimateOrganizerNet({ baseAmount, feePercent, pricingMode, mpRatePercent, vatPercent = 21 }) {
-  const quote = calculateTicketPrice({ baseAmount, feePercent, pricingMode });
-  const checkoutCents = roundCents(quote.buyerTotal);
+function estimateOrganizerNet({ baseAmount, feePercent, pricingMode, mpRatePercent, vatPercent = 21, currency = 'ARS' }) {
+  const quote = calculateTicketPrice({ baseAmount, feePercent, pricingMode, currency });
+  const checkoutCents = roundCents(quote.buyerTotal, currency);
   const processingCents = percentageOfCents(checkoutCents, mpRatePercent);
   const vatCents = percentageOfCents(processingCents, vatPercent);
-  const marketplaceCents = roundCents(quote.identifikteFeeAmount);
+  const marketplaceCents = roundCents(quote.identifikteFeeAmount, currency);
   const netCents = checkoutCents - processingCents - vatCents - marketplaceCents;
   return {
     ...quote,
-    mpProcessingEstimate: centsToAmount(processingCents),
-    mpVatEstimate: centsToAmount(vatCents),
-    organizerNetEstimate: centsToAmount(Math.max(0, netCents)),
+    mpProcessingEstimate: centsToAmount(processingCents, currency),
+    mpVatEstimate: centsToAmount(vatCents, currency),
+    organizerNetEstimate: centsToAmount(Math.max(0, netCents), currency),
     costsExceedBuyerTotal: netCents < 0,
     estimateOnly: true,
   };
 }
 
-function solveBasePriceForNet({ targetNet, feePercent, pricingMode, mpRatePercent, vatPercent = 21, maxAmount = 100000000 }) {
-  const targetCents = roundCents(targetNet);
+function solveBasePriceForNet({ targetNet, feePercent, pricingMode, mpRatePercent, vatPercent = 21, maxAmount = 100000000, currency = 'ARS' }) {
+  const targetCents = Number(targetNet) <= 0 ? 0 : roundCents(targetNet, currency);
   if (targetCents <= 0) return 0;
   let low = 0;
-  let high = roundCents(maxAmount);
+  let high = roundCents(maxAmount, currency);
   if (roundCents(estimateOrganizerNet({
-    baseAmount: maxAmount, feePercent, pricingMode, mpRatePercent, vatPercent,
-  }).organizerNetEstimate) < targetCents) return null;
+    baseAmount: maxAmount, feePercent, pricingMode, mpRatePercent, vatPercent, currency,
+  }).organizerNetEstimate, currency) < targetCents) return null;
   while (low < high) {
     const middle = Math.floor((low + high) / 2);
     const net = estimateOrganizerNet({
-      baseAmount: centsToAmount(middle), feePercent, pricingMode, mpRatePercent, vatPercent,
+      baseAmount: centsToAmount(middle, currency), feePercent, pricingMode, mpRatePercent, vatPercent, currency,
     }).organizerNetEstimate;
-    if (roundCents(net) >= targetCents) high = middle;
+    if (roundCents(net, currency) >= targetCents) high = middle;
     else low = middle + 1;
   }
-  return centsToAmount(low);
+  return centsToAmount(low, currency);
 }
 
 function resolveConfiguredTicket(tickets, selectedName) {
@@ -77,4 +95,4 @@ function resolveConfiguredTicket(tickets, selectedName) {
   return selected;
 }
 
-module.exports = { PRICE_MODES, normalizePriceMode, calculateTicketPrice, estimateOrganizerNet, solveBasePriceForNet, resolveConfiguredTicket, roundCents, centsToAmount };
+module.exports = { PRICE_MODES, SUPPORTED_CURRENCIES, currencyFractionDigits, normalizePriceMode, calculateTicketPrice, estimateOrganizerNet, solveBasePriceForNet, resolveConfiguredTicket, roundCents, centsToAmount };

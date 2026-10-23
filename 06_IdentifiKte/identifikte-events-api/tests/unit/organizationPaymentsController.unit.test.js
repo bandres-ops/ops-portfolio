@@ -45,6 +45,18 @@ describe('organization payments center', () => {
     expect(next).not.toHaveBeenCalled();
   });
 
+  it('returns tenant-scoped refund reconciliation fields for each online payment', async () => {
+    query.mockResolvedValue({ rows: [{ registration_id: 'reg-refund', payment_status: 'paid', confirmed_refund_amount: '25.00', refund_unknown_count: 1, total_count: 1 }] });
+    const res = response();
+    await listOrganizationPayments({ user: { organizationId: 'org-A' }, query: {} }, res, vi.fn());
+
+    const sql = query.mock.calls[0][0];
+    const payment = res.json.mock.calls[0][0].data.payments[0];
+    expect(sql).toContain('FROM payment_provider_refunds pr');
+    expect(sql).toContain('pr.registration_id=r.id AND pr.organization_id=r.organization_id');
+    expect(payment).toMatchObject({ confirmed_refund_amount: '25.00', refund_unknown_count: 1 });
+  });
+
   it('applies the same search and status filters to paginated provider results', async () => {
     query.mockResolvedValue({ rows: [] });
     const res = response();
@@ -91,6 +103,20 @@ describe('organization payments center', () => {
     expect(query.mock.calls[1][0]).not.toContain('payment_reconciliation_state');
     expect(res.json.mock.calls[0][0].data.reconciliationAvailable).toBe(false);
     expect(res.json.mock.calls[0][0].data.payments[0].financialVerification).toBe('not_checked');
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('falls back safely when the optional refund reconciliation table is not installed', async () => {
+    query
+      .mockRejectedValueOnce(Object.assign(new Error('relation "payment_provider_refunds" does not exist'), { code: '42P01' }))
+      .mockResolvedValueOnce({ rows: [{ registration_id: 'reg-legacy', payment_status: 'paid', total_count: 1 }] });
+    const res = response();
+    const next = vi.fn();
+    await listOrganizationPayments({ user: { organizationId: 'org-A' }, query: {} }, res, next);
+
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(query.mock.calls[1][0]).not.toContain('payment_provider_refunds');
+    expect(res.json.mock.calls[0][0].data.payments[0].refund_unknown_count).toBeNull();
     expect(next).not.toHaveBeenCalled();
   });
 

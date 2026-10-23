@@ -152,6 +152,8 @@ const buildFinance = (event, ledgerEntries, registrationsOrCount = []) => {
       chargebacksMinor: 0,
       ticketSalesNetMinor: 0,
       platformFeesChargedMinor: 0,
+      platformFeesRequestedMinor: 0,
+      platformFeesPendingReconciliationMinor: 0,
     };
     byCurrency.set(normalizedCurrency, current);
     return current;
@@ -166,7 +168,11 @@ const buildFinance = (event, ledgerEntries, registrationsOrCount = []) => {
     if (entry.entry_type === 'refund') current.refundsMinor += Math.abs(baseAmount);
     if (entry.entry_type === 'cancellation') current.cancellationsMinor += Math.abs(baseAmount);
     if (entry.entry_type === 'chargeback') current.chargebacksMinor += Math.abs(baseAmount);
-    if (entry.entry_type === 'platform_fee') current.platformFeesChargedMinor += Math.abs(amount);
+    if (entry.entry_type === 'platform_fee') {
+      if (entry.platform_fee_status === 'confirmed') current.platformFeesChargedMinor += Math.abs(amount);
+      else if (entry.platform_fee_status === 'requested') current.platformFeesRequestedMinor += Math.abs(amount);
+      else current.platformFeesPendingReconciliationMinor += Math.abs(amount);
+    }
   });
 
   const registrationTotals = new Map();
@@ -235,13 +241,15 @@ const buildFinance = (event, ledgerEntries, registrationsOrCount = []) => {
   const ledgerHasReversals = entries.some((entry) => ['refund', 'cancellation', 'chargeback'].includes(entry.entry_type));
   const unverifiedComparison = !hasRegistrationSource;
   const hasMismatch = comparisons.some((comparison) => !comparison.matched);
+  const platformFeeReconciliationPending = [...byCurrency.values()].some((current) => current.platformFeesPendingReconciliationMinor > 0 || current.platformFeesRequestedMinor > 0);
   const missingLedgerSales = paidRegistrationCount > 0 && !ledgerHasSales;
   const reversalWithoutOrigin = ledgerHasReversals && !ledgerHasSales && !registrations.some((registration) => ['paid', 'manual_approved'].includes(String(registration.payment_status || '').toLowerCase()));
-  const status = unverifiedComparison || hasMismatch || missingLedgerSales || reversalWithoutOrigin ? 'PARTIAL' : 'COMPLETE';
+  const status = unverifiedComparison || hasMismatch || missingLedgerSales || reversalWithoutOrigin || platformFeeReconciliationPending ? 'PARTIAL' : 'COMPLETE';
   const quality = [];
   if (hasMismatch) quality.push('LEDGER_REGISTRATION_MISMATCH');
   if (missingLedgerSales || reversalWithoutOrigin) quality.push('LEDGER_SALES_ORIGIN_MISSING');
   if (unverifiedComparison) quality.push('REGISTRATION_COMPARISON_UNAVAILABLE');
+  if (platformFeeReconciliationPending) quality.push('PLATFORM_FEE_RECONCILIATION_PENDING');
   return {
     status,
     currencies,
@@ -254,6 +262,7 @@ const buildFinance = (event, ledgerEntries, registrationsOrCount = []) => {
       comparedCurrencies: comparisons.length,
       mismatchedCurrencies: comparisons.filter((comparison) => !comparison.matched).map((comparison) => comparison.currency),
       platformFeesAreSeparate: true,
+      platformFeesConfirmedOnlyWhenProviderVerified: true,
       reconciliationStatus: status === 'PARTIAL' ? 'UNRECONCILED' : 'RECONCILED',
     },
   };

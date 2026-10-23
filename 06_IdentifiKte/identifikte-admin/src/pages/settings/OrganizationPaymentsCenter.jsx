@@ -22,6 +22,8 @@ const paymentLabels = {
   cancelled: 'Cancelado',
   canceled: 'Cancelado',
   refunded: 'Devuelto',
+  partially_refunded: 'Reembolso parcial',
+  partial_refund: 'Reembolso parcial',
   charged_back: 'En disputa',
   chargeback: 'En disputa',
 };
@@ -44,26 +46,38 @@ const caseCategoryLabels = {
   duplicate_charge: 'Posible cobro duplicado',
   other: 'Consulta general',
 };
+const disputeStatusLabels = {
+  open: 'Reclamo abierto', under_review: 'En revisión del proveedor',
+  seller_favorable: 'Resuelto a favor del vendedor', seller_unfavorable: 'Contracargo confirmado',
+  closed: 'Cerrado', unknown: 'Estado sin confirmar',
+};
 
 const statusTone = (status) => {
   if (['paid', 'approved'].includes(String(status).toLowerCase())) return 'border-brand-primary/30 bg-brand-primary/10 text-brand-primary';
   if (['rejected', 'failed', 'charged_back', 'chargeback'].includes(String(status).toLowerCase())) return 'border-danger/30 bg-danger/10 text-danger';
-  if (['refunded', 'cancelled', 'canceled'].includes(String(status).toLowerCase())) return 'border-border bg-background text-text-secondary';
+  if (['refunded', 'partially_refunded', 'partial_refund', 'cancelled', 'canceled'].includes(String(status).toLowerCase())) return 'border-border bg-background text-text-secondary';
   return 'border-warning/30 bg-warning/10 text-warning';
 };
 
 const paymentNet = (payment) => {
+  const status = String(payment.payment_status || '').toLowerCase();
+  if (!['paid', 'approved'].includes(status)) return { amount: null, label: 'Neto sin liquidación confirmada' };
+  if (Number(payment.confirmed_refund_amount || 0) > 0 || Number(payment.refund_unknown_count || 0) > 0) {
+    return { amount: null, label: 'Neto pendiente de conciliar el reembolso' };
+  }
   const verified = payment.financialVerification === 'verified'
     && String(payment.verified_provider_status || '').toLowerCase() === 'approved'
     && payment.verified_net_received_amount != null;
   if (verified) return { amount: payment.verified_net_received_amount, label: 'Neto confirmado por Mercado Pago' };
 
   const gross = payment.buyer_total ?? payment.ticket_price;
-  const processorFee = payment.verified_processor_fee ?? payment.processor_fee;
-  if (gross != null && payment.identifikte_fee_amount != null && processorFee != null) {
+  const processorFee = payment.verified_processor_fee;
+  if (payment.financialVerification === 'verified'
+      && String(payment.verified_provider_status || '').toLowerCase() === 'approved'
+      && gross != null && payment.identifikte_fee_amount != null && processorFee != null) {
     return {
       amount: Number(gross) - Number(payment.identifikte_fee_amount) - Number(processorFee),
-      label: 'Neto estimado con cargos registrados',
+      label: 'Neto estimado con comisión solicitada y cargo MP conciliado',
     };
   }
   return { amount: null, label: 'Neto pendiente de conocer los cargos' };
@@ -84,7 +98,8 @@ export default function OrganizationPaymentsCenter() {
   const [pages, setPages] = useState(1);
   const [reconciliationAvailable, setReconciliationAvailable] = useState(true);
   const [summary, setSummary] = useState([]);
-  const [connection, setConnection] = useState('checking');
+  const [refundsByCurrency, setRefundsByCurrency] = useState([]);
+  const [connection, setConnection] = useState({ state: 'checking' });
   const [connecting, setConnecting] = useState(false);
   const [selectedPayment, setSelectedPayment] = useState(null);
   const [supportPayment, setSupportPayment] = useState(null);
@@ -94,6 +109,8 @@ export default function OrganizationPaymentsCenter() {
   const [refreshingId, setRefreshingId] = useState('');
   const [refreshResult, setRefreshResult] = useState(null);
   const [cases, setCases] = useState([]);
+  const [disputes, setDisputes] = useState([]);
+  const [disputesError, setDisputesError] = useState('');
   const [casesError, setCasesError] = useState('');
   const [caseDetail, setCaseDetail] = useState(null);
   const [caseMessage, setCaseMessage] = useState('');
@@ -119,10 +136,11 @@ export default function OrganizationPaymentsCenter() {
     setLoading(true);
     setError('');
     setSummaryError('');
-    const [paymentsResult, summaryResult, casesResult] = await Promise.allSettled([
+    const [paymentsResult, summaryResult, casesResult, disputesResult] = await Promise.allSettled([
       api.get('/api/organization/billing/payments', { params: query }),
       api.get('/api/organization/billing/financial-summary', { params: summaryQuery }),
       api.get('/api/organization/billing/cases'),
+      api.get('/api/organization/billing/disputes'),
     ]);
 
     if (paymentsResult.status === 'fulfilled') {
@@ -139,8 +157,10 @@ export default function OrganizationPaymentsCenter() {
 
     if (summaryResult.status === 'fulfilled') {
       setSummary(summaryResult.value.data?.data?.currencies || []);
+      setRefundsByCurrency(summaryResult.value.data?.data?.refundsByCurrency || []);
     } else {
       setSummary([]);
+      setRefundsByCurrency([]);
       setSummaryError('No pudimos cargar el resumen de pagos. Actualizá para intentar de nuevo.');
     }
 
@@ -151,15 +171,23 @@ export default function OrganizationPaymentsCenter() {
       setCases([]);
       setCasesError('No pudimos cargar tus casos de soporte. Actualizá para volver a consultar.');
     }
+    if (disputesResult.status === 'fulfilled') {
+      setDisputes(disputesResult.value.data?.data?.disputes || []);
+      setDisputesError('');
+    } else {
+      setDisputes([]);
+      setDisputesError('No pudimos cargar los reclamos registrados.');
+    }
     setLoading(false);
   }, [query, summaryQuery]);
 
   const loadConnection = useCallback(async () => {
     try {
       const response = await api.get('/api/organization/billing/mercadopago/status');
-      setConnection(response.data?.data?.isConnected ? 'connected' : 'disconnected');
+      const data = response.data?.data || {};
+      setConnection({ state: data.reconnectRequired ? 'reconnect' : data.isConnected ? 'connected' : 'disconnected', sellerId: data.sellerId, expiresAt: data.authorizationExpiresAt });
     } catch {
-      setConnection('unknown');
+      setConnection({ state: 'unknown' });
     }
   }, []);
 
@@ -245,10 +273,11 @@ export default function OrganizationPaymentsCenter() {
         </button>
       </header>
 
-      {connection === 'connected' && <p role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 border-l-2 border-brand-primary py-2 pl-3 text-sm text-text-secondary"><span className="font-semibold text-brand-primary">Cuenta de Mercado Pago conectada.</span> Los eventos también deben tener habilitado Mercado Pago para aceptar pagos.</p>}
-      {connection === 'unknown' && <p role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 border-l-2 border-warning py-2 pl-3 text-sm text-text-secondary">No pudimos comprobar la conexión de Mercado Pago. Los pagos guardados siguen disponibles; actualizá para volver a consultar.</p>}
-      {connection === 'checking' && <p role="status" className="py-2 text-sm text-text-muted">Comprobando la conexión de Mercado Pago…</p>}
-      {connection === 'disconnected' && <div className="flex flex-wrap items-center justify-between gap-4 border-l-2 border-warning bg-warning/5 p-4">
+      {connection.state === 'connected' && <div role="status" className="border-l-2 border-brand-primary py-2 pl-3 text-sm text-text-secondary"><p><span className="font-semibold text-brand-primary">Cuenta de Mercado Pago conectada.</span> Los eventos también deben tener habilitado Mercado Pago para aceptar pagos.</p><p className="mt-1 text-xs text-text-muted">ID del vendedor: {connection.sellerId || 'No informado'} · Autorización hasta: {dateTime(connection.expiresAt)}</p></div>}
+      {connection.state === 'reconnect' && <div role="status" className="flex flex-wrap items-center justify-between gap-3 border-l-2 border-warning bg-warning/5 p-3 text-sm text-text-secondary"><span>La autorización de Mercado Pago requiere reconexión para verificar operaciones nuevas. El historial guardado sigue disponible.</span><button type="button" onClick={() => void connectMercadoPago()} disabled={connecting} className="min-h-10 rounded-lg bg-brand-primary px-3 text-sm font-bold text-slate-950">{connecting ? 'Conectando…' : 'Reconectar cuenta'}</button></div>}
+      {connection.state === 'unknown' && <p role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 border-l-2 border-warning py-2 pl-3 text-sm text-text-secondary">No pudimos comprobar la conexión de Mercado Pago. Los pagos guardados siguen disponibles; actualizá para volver a consultar.</p>}
+      {connection.state === 'checking' && <p role="status" className="py-2 text-sm text-text-muted">Comprobando la conexión de Mercado Pago…</p>}
+      {connection.state === 'disconnected' && <div className="flex flex-wrap items-center justify-between gap-4 border-l-2 border-warning bg-warning/5 p-4">
         <div className="flex items-start gap-3">
           <WalletCards size={19} className="mt-0.5 shrink-0 text-warning" aria-hidden="true" />
           <div><p className="text-sm font-semibold text-text-primary">Conectá Mercado Pago para recibir nuevos pagos online</p><p className="mt-1 text-xs text-text-secondary">Las operaciones anteriores válidas siguen visibles aunque la cuenta esté desconectada.</p></div>
@@ -261,20 +290,36 @@ export default function OrganizationPaymentsCenter() {
       <section aria-label="Resumen de pagos online" className="border-y border-border-subtle py-4 md:py-5">
         {summary.length ? summary.map((item) => <div key={item.currency} className="border-b border-border-subtle py-4 first:pt-0 last:border-0 last:pb-0">
           <p className="mb-3 text-xs font-semibold text-text-secondary">Importes en {item.currency}</p>
-          <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-5">
+          <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-6">
             <div><dt className="text-xs text-text-muted">Cobros online aprobados</dt><dd className="mt-1 text-lg font-bold text-text-primary">{money(item.grossConfirmed, item.currency)}</dd></div>
-            <div><dt className="text-xs text-text-muted">Comisión IdentifiKte</dt><dd className="mt-1 text-lg font-semibold text-text-primary">{money(item.platformFeeConfirmed, item.currency)}</dd></div>
+            <div><dt className="text-xs text-text-muted">Comisión solicitada</dt><dd className="mt-1 text-lg font-semibold text-text-primary">{money(item.platformFeeRequested, item.currency)}</dd><p className="mt-1 text-xs text-text-muted">Calculada al iniciar el checkout; no confirma cobro</p></div>
+            <div><dt className="text-xs text-text-muted">Comisión confirmada</dt><dd className="mt-1 text-lg font-semibold text-text-primary">{money(item.platformFeeConfirmed, item.currency)}</dd><p className="mt-1 text-xs text-text-muted">{item.platformFeeUnknownCount || 0} operaciones sin conciliación</p></div>
             <div><dt className="text-xs text-text-muted">Cargos de Mercado Pago</dt><dd className="mt-1 text-lg font-semibold text-text-primary">{money(item.processorFeeConfirmed, item.currency)}</dd></div>
             <div><dt className="text-xs text-text-muted">Neto confirmado por MP</dt><dd className="mt-1 text-lg font-semibold text-text-primary">{money(item.netReceivedConfirmed, item.currency)}</dd><p className="mt-1 text-xs text-text-muted">{item.netReceivedConfirmedCount || 0} pagos verificados{item.netReceivedConfirmedComplete ? '' : ' · parcial'}</p></div>
             <div><dt className="text-xs text-text-muted">Neto estimado</dt><dd className="mt-1 text-lg font-semibold text-text-primary">{money(item.estimatedOrganizationNet, item.currency)}</dd><p className="mt-1 text-xs text-text-muted">No es un saldo disponible</p></div>
           </dl>
           <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-text-secondary">
             <p>{item.approvedCount} pagos aprobados · {item.pendingCount} esperando pago</p>
-            <p>{item.disputes > 0 ? `${item.disputes} pago${item.disputes === 1 ? '' : 's'} en disputa` : 'Sin pagos en disputa'}{item.refunded > 0 ? ` · Devoluciones: ${money(item.refunded, item.currency)}` : ''}</p>
+            <p>{item.approvedCount - (item.netReceivedConfirmedCount || 0)} operaciones sin neto confirmado por el proveedor</p>
           </div>
         </div>) : summaryError
           ? <p className="text-sm text-text-muted">No se pudo mostrar el resumen hasta que se recupere la consulta.</p>
           : <p className="text-sm text-text-secondary">Todavía no hay operaciones online para resumir. Los cobros manuales y las inscripciones gratuitas no se incluyen.</p>}
+      </section>
+      <p className="text-xs leading-5 text-text-muted">Mercado Pago administra la disponibilidad del dinero según las condiciones de la cuenta vendedora. Una fecha prevista de liberación no confirma que el dinero ya esté disponible. IdentifiKte no custodia ni libera estos fondos.</p>
+
+      <section className="border-y border-border-subtle py-4" aria-labelledby="online-refunds-title">
+        <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 id="online-refunds-title" className="text-sm font-bold text-text-primary">Reembolsos informados por Mercado Pago</h3><span className="text-xs text-text-muted">Separados de las ventas brutas</span></div>
+        {summaryError ? <p className="mt-2 text-sm text-text-muted">Reembolsos pendientes de consultar.</p> : summary.length === 0 ? <p className="mt-2 text-sm text-text-muted">No hay importes online resumidos.</p> : <div className="mt-3 divide-y divide-border-subtle">{summary.map((item) => {
+          const refund = refundsByCurrency.find((row) => row.currency === item.currency);
+          return <div key={item.currency} className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0"><span className="text-sm text-text-secondary">{item.currency}</span><span className="text-sm font-semibold text-text-primary">{refund ? money(refund.confirmedAmount, refund.currency) : money(null, item.currency)}</span><span className="text-xs text-text-muted">{refund ? `${refund.confirmedCount} confirmados · ${refund.unknownCount} sin confirmar` : 'Sin datos confirmados'}</span></div>;
+        })}</div>}
+      </section>
+
+      <section className="rounded-xl border border-border-subtle p-4" aria-labelledby="online-disputes-title">
+        <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 id="online-disputes-title" className="text-sm font-bold text-text-primary">Reclamos y contracargos</h3><span className="text-xs text-text-muted">Consulta de solo lectura</span></div>
+        <p className="mt-1 text-xs leading-5 text-text-secondary">Un reclamo abierto no significa que haya una pérdida confirmada. El vendedor asume los contracargos; Mercado Pago administra cualquier saldo negativo en la cuenta del vendedor. IdentifiKte no retiene ni libera los fondos de las entradas.</p>
+        {disputesError ? <p role="alert" className="mt-3 text-sm text-danger">{disputesError}</p> : disputes.length === 0 ? <p className="mt-3 text-sm text-text-muted">No hay reclamos registrados por Mercado Pago.</p> : <div className="mt-3 divide-y divide-border-subtle border-y border-border-subtle">{disputes.map((dispute, index) => <article key={`${dispute.caseType}-${dispute.eventName}-${dispute.updatedAt}-${index}`} className="flex flex-wrap items-start justify-between gap-3 py-3"><div><p className="text-sm font-semibold text-text-primary">{dispute.eventName || 'Evento'}</p><p className="mt-1 text-xs text-text-secondary">{dispute.caseType === 'chargeback' ? 'Contracargo' : 'Reclamo'} · Pago del {dateTime(dispute.paymentDate || dispute.registrationDate)}</p><p className="mt-1 text-xs text-text-muted">Actualizado {dateTime(dispute.updatedAt || dispute.lastVerifiedAt)}</p>{dispute.resolution && <p className="mt-1 text-xs text-text-secondary">Resolución: {typeof dispute.resolution === 'string' ? dispute.resolution : dispute.resolution.type || dispute.resolution.status || 'Informada por Mercado Pago'}</p>}</div><div className="text-right"><span className="rounded-full border border-border px-2.5 py-1 text-xs font-semibold text-text-secondary">{disputeStatusLabels[dispute.status] || dispute.providerStatus || 'Estado desconocido'}</span><p className="mt-2 text-sm font-semibold text-text-primary">{money(dispute.amount, dispute.currency)}</p></div></article>)}</div>}
       </section>
 
       <section className="rounded-2xl border border-border bg-surface p-4 md:p-5" aria-labelledby="online-payment-list-title">
@@ -286,7 +331,7 @@ export default function OrganizationPaymentsCenter() {
         <div className="mt-4 flex flex-wrap gap-3">
           <label className="grid gap-1 text-xs font-medium text-text-secondary">Evento<input type="search" value={event} onChange={(inputEvent) => { setPage(1); setEvent(inputEvent.target.value); }} placeholder="Buscar evento" className="min-h-10 rounded-lg border border-border bg-input-background px-3 text-sm text-text-primary" /></label>
           <label className="grid gap-1 text-xs font-medium text-text-secondary">Tipo de entrada<input type="search" value={ticketType} onChange={(inputEvent) => { setPage(1); setTicketType(inputEvent.target.value); }} placeholder="Buscar entrada" className="min-h-10 rounded-lg border border-border bg-input-background px-3 text-sm text-text-primary" /></label>
-          <label className="grid gap-1 text-xs font-medium text-text-secondary">Estado<select value={status} onChange={(inputEvent) => { setPage(1); setStatus(inputEvent.target.value); }} className="min-h-10 rounded-lg border border-border bg-input-background px-3 text-sm text-text-primary"><option value="">Todos</option><option value="paid">Pagados</option><option value="pending">Esperando pago</option><option value="rejected">Rechazados</option><option value="refunded">Devueltos</option><option value="charged_back">En disputa</option></select></label>
+          <label className="grid gap-1 text-xs font-medium text-text-secondary">Estado<select value={status} onChange={(inputEvent) => { setPage(1); setStatus(inputEvent.target.value); }} className="min-h-10 rounded-lg border border-border bg-input-background px-3 text-sm text-text-primary"><option value="">Todos</option><option value="paid">Pagados</option><option value="pending">Esperando pago</option><option value="rejected">Rechazados</option><option value="refunded">Devueltos</option><option value="partially_refunded">Reembolso parcial</option><option value="charged_back">En disputa</option></select></label>
           <label className="grid gap-1 text-xs font-medium text-text-secondary">Desde<input type="date" value={from} onChange={(inputEvent) => { setPage(1); setFrom(inputEvent.target.value); }} className="min-h-10 rounded-lg border border-border bg-input-background px-3 text-sm text-text-primary" /></label>
           <label className="grid gap-1 text-xs font-medium text-text-secondary">Hasta<input type="date" value={to} onChange={(inputEvent) => { setPage(1); setTo(inputEvent.target.value); }} className="min-h-10 rounded-lg border border-border bg-input-background px-3 text-sm text-text-primary" /></label>
         </div>
@@ -323,7 +368,7 @@ export default function OrganizationPaymentsCenter() {
                 {refreshResult?.id === payment.registration_id && <p role="status" className="mt-2 rounded-md bg-background/40 p-2 text-xs text-text-secondary">{refreshResult.error || <>Mercado Pago informa: {paymentLabels[String(refreshResult.data?.providerPaymentStatus || '').toLowerCase()] || 'En revisión'}. {refreshResult.data?.mismatches?.length > 0 && 'Hay una diferencia que necesita revisión; podés abrir un caso desde este pago.'}</>}</p>}
               </div></td>
               <td className="whitespace-nowrap px-3 py-4"><p className="text-sm font-semibold text-text-primary">{money(payment.buyer_total ?? payment.ticket_price, payment.currency)}</p></td>
-              <td className="px-3 py-4"><p className="text-xs text-text-secondary">IdentifiKte: {money(payment.identifikte_fee_amount, payment.currency)}</p><p className="mt-1 text-xs text-text-secondary">Mercado Pago: {money(payment.verified_processor_fee ?? payment.processor_fee, payment.currency)}</p></td>
+              <td className="px-3 py-4"><p className="text-xs text-text-secondary">IdentifiKte solicitado: {money(payment.identifikte_fee_amount, payment.currency)}</p><p className="mt-1 text-xs text-text-secondary">Mercado Pago informado: {money(payment.verified_processor_fee ?? payment.processor_fee, payment.currency)}</p></td>
               <td className="px-3 py-4"><span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${statusTone(payment.payment_status)}`}>{label}</span><p className="mt-1 text-xs text-text-secondary">{net.label}: {money(net.amount, payment.currency)}</p><p className="mt-1 text-[11px] text-text-muted">{verificationLabel}</p></td>
               <td className="max-w-52 px-3 py-4 text-xs text-text-muted">{releaseDate ? `Fecha prevista informada: ${dateTime(releaseDate)}` : 'Fecha de disponibilidad no confirmada por Mercado Pago'}</td>
               <td className="py-4 pl-3"><div className="flex justify-end gap-2"><button type="button" onClick={() => setSelectedPayment(payment)} className="min-h-9 rounded-lg border border-border px-3 text-xs font-semibold text-text-primary hover:bg-background">Ver detalle</button><button type="button" onClick={() => openSupport(payment)} className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-brand-primary hover:bg-brand-primary/5"><LifeBuoy size={14} aria-hidden="true" />Ayuda</button></div></td>
@@ -338,7 +383,7 @@ export default function OrganizationPaymentsCenter() {
             const verificationLabel = payment.financialVerification === 'verified' ? 'Consultado con Mercado Pago' : payment.financialVerification === 'discrepancy' ? 'Necesita revisión' : payment.financialVerification === 'pending' ? 'Verificación en curso' : 'Todavía no consultado';
             return <article key={payment.registration_id} className="space-y-3 py-4 first:pt-0 last:pb-0">
               <div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold text-text-primary">{payment.event_name || 'Evento'} · {payment.ticket_type || 'Entrada'}</p><p className="mt-1 text-xs text-text-muted">{dateTime(payment.paid_at || payment.created_at)}</p></div><span className={`inline-flex shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold ${statusTone(payment.payment_status)}`}>{label}</span></div>
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs"><div><dt className="text-text-muted">Pagó el participante</dt><dd className="mt-1 text-sm font-semibold text-text-primary">{money(payment.buyer_total ?? payment.ticket_price, payment.currency)}</dd></div><div><dt className="text-text-muted">Comisión IdentifiKte</dt><dd className="mt-1 text-sm text-text-primary">{money(payment.identifikte_fee_amount, payment.currency)}</dd></div><div><dt className="text-text-muted">Cargo de Mercado Pago</dt><dd className="mt-1 text-sm text-text-primary">{money(payment.verified_processor_fee ?? payment.processor_fee, payment.currency)}</dd></div><div><dt className="text-text-muted">{net.label}</dt><dd className="mt-1 text-sm text-text-primary">{money(net.amount, payment.currency)}</dd></div></dl>
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs"><div><dt className="text-text-muted">Pagó el participante</dt><dd className="mt-1 text-sm font-semibold text-text-primary">{money(payment.buyer_total ?? payment.ticket_price, payment.currency)}</dd></div><div><dt className="text-text-muted">Comisión IdentifiKte solicitada</dt><dd className="mt-1 text-sm text-text-primary">{money(payment.identifikte_fee_amount, payment.currency)}</dd></div><div><dt className="text-text-muted">Cargo de Mercado Pago</dt><dd className="mt-1 text-sm text-text-primary">{money(payment.verified_processor_fee ?? payment.processor_fee, payment.currency)}</dd></div><div><dt className="text-text-muted">{net.label}</dt><dd className="mt-1 text-sm text-text-primary">{money(net.amount, payment.currency)}</dd></div></dl>
               <p className="text-xs text-text-secondary">{verificationLabel} · {releaseDate ? `Fecha prevista informada: ${dateTime(releaseDate)}` : 'Fecha de disponibilidad no confirmada por Mercado Pago'}</p>
               <div className="flex gap-2"><button type="button" onClick={() => setSelectedPayment(payment)} className="min-h-9 rounded-lg border border-border px-3 text-xs font-semibold text-text-primary">Ver detalle</button><button type="button" onClick={() => openSupport(payment)} className="inline-flex min-h-9 items-center gap-1.5 px-2 text-xs font-semibold text-brand-primary"><LifeBuoy size={14} aria-hidden="true" />Necesito ayuda</button></div>
               {refreshResult?.id === payment.registration_id && <p role="status" className="text-xs text-text-secondary">{refreshResult.error || `Mercado Pago informa: ${paymentLabels[String(refreshResult.data?.providerPaymentStatus || '').toLowerCase()] || 'En revisión'}.`}</p>}
@@ -368,7 +413,7 @@ export default function OrganizationPaymentsCenter() {
             <div className="grid gap-4 sm:grid-cols-2"><div><p className="text-xs text-text-muted">Fecha</p><p className="mt-1 text-sm">{dateTime(selectedPayment.paid_at || selectedPayment.created_at)}</p></div><div><p className="text-xs text-text-muted">Estado</p><p className="mt-1 text-sm font-semibold">{paymentLabels[String(selectedPayment.payment_status || '').toLowerCase()] || 'En revisión'}</p></div></div>
             <div className="rounded-xl border border-border-subtle bg-background/40 p-4"><h3 className="text-sm font-bold">Desglose</h3><div className="mt-3 space-y-3 text-sm">
               <div className="flex justify-between gap-4"><span className="text-text-secondary">Pagó el participante</span><strong>{money(selectedPayment.buyer_total ?? selectedPayment.ticket_price, selectedPayment.currency)}</strong></div>
-              <div className="flex justify-between gap-4"><span className="text-text-secondary">Comisión IdentifiKte</span><strong>{money(selectedPayment.identifikte_fee_amount, selectedPayment.currency)}</strong></div>
+              <div className="flex justify-between gap-4"><span className="text-text-secondary">Comisión IdentifiKte solicitada</span><strong>{money(selectedPayment.identifikte_fee_amount, selectedPayment.currency)}</strong></div>
               <div className="flex justify-between gap-4"><span className="text-text-secondary">Cargo de Mercado Pago</span><strong>{money(selectedPayment.verified_processor_fee ?? selectedPayment.processor_fee, selectedPayment.currency)}</strong></div>
               {(() => { const net = paymentNet(selectedPayment); return <div className="flex justify-between gap-4 border-t border-border-subtle pt-3"><span className="text-text-secondary">{net.label}</span><strong>{money(net.amount, selectedPayment.currency)}</strong></div>; })()}
             </div>

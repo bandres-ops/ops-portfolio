@@ -91,6 +91,7 @@ const appendLedgerEntry = async ({
   baseAmount = null,
   buyerTotal = null,
   platformFee = 0,
+  platformFeeStatus = null,
   processorFee = null,
   entryType,
   status = 'observed',
@@ -106,9 +107,9 @@ const appendLedgerEntry = async ({
     `INSERT INTO financial_ledger_entries (
        organization_id, event_id, registration_id, order_id,
        provider, provider_event_id, provider_payment_id,
-       currency, amount, base_amount, buyer_total, platform_fee, processor_fee,
+       currency, amount, base_amount, buyer_total, platform_fee, processor_fee, platform_fee_status,
        entry_type, status, occurred_at, idempotency_key, metadata
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18::jsonb)
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19::jsonb)
      ON CONFLICT (idempotency_key) DO NOTHING
      RETURNING *`,
     [
@@ -125,6 +126,7 @@ const appendLedgerEntry = async ({
       normalizeOptionalAmount(buyerTotal),
       normalizeAmount(platformFee),
       normalizeOptionalAmount(processorFee),
+      platformFeeStatus,
       entryType,
       status,
       new Date(occurredAt),
@@ -153,6 +155,7 @@ const recordCheckoutCreated = ({ registration, event, provider, client = db }) =
   baseAmount: registration.base_amount ?? registration.ticket_price ?? 0,
   buyerTotal: registration.buyer_total ?? registration.ticket_price ?? 0,
   platformFee: registration.identifikte_fee_amount || 0,
+  platformFeeStatus: registration.identifikte_fee_amount ? 'requested' : null,
   entryType: LEDGER_ENTRY_TYPES.CHECKOUT_CREATED,
   idempotencyKey: `checkout:${registration.id}`,
   metadata: { payment_status: registration.payment_status || 'pending' },
@@ -209,6 +212,7 @@ const recordProviderPaymentEvent = async ({
         baseAmount,
         buyerTotal,
         platformFee,
+      platformFeeStatus: 'requested',
         entryType: LEDGER_ENTRY_TYPES.PLATFORM_FEE,
         idempotencyKey: `mercadopago:${providerPaymentId}:platform_fee`,
       }));
@@ -224,9 +228,65 @@ const recordProviderPaymentEvent = async ({
       amount: -Math.abs(normalizeAmount(amount)),
       baseAmount: -Math.abs(normalizeAmount(baseAmount)),
       buyerTotal: -Math.abs(normalizeAmount(buyerTotal)),
-      platformFee: -Math.abs(normalizeAmount(platformFee)),
+      // Provider payment data does not prove that a marketplace commission
+      // was actually settled or how much was reversed.
+      platformFee: 0,
+      platformFeeStatus: 'unknown',
       entryType,
       idempotencyKey: `mercadopago:${providerPaymentId}:${entryType}`,
+    }));
+  }
+  return entries;
+};
+
+const recordPartialProviderRefunds = async ({ registration, event, refunds, providerPaymentId, client = db, recordLedger = true, stateOverride = null }) => {
+  const entries = [];
+  const confirmedTotal = (Array.isArray(refunds) ? refunds : []).reduce((sum, refund) => (
+    ['approved', 'processed', 'refunded', 'success'].includes(String(refund?.status || '').toLowerCase())
+      && Number.isFinite(Number(refund?.amount)) ? sum + Number(refund.amount) : sum
+  ), 0);
+  await client.query(
+    `UPDATE registrations_base
+        SET additional_data = jsonb_set(jsonb_set(COALESCE(additional_data,'{}'::jsonb), '{mp_refund_state}', to_jsonb($1::text), true),
+          '{mp_refunded_amount}', to_jsonb($2::numeric), true), updated_at = NOW()
+      WHERE id = $3 AND organization_id = $4`,
+    [stateOverride || (confirmedTotal > 0 ? 'partial' : 'unknown'), confirmedTotal, registration.id, registration.organization_id || event.organization_id]
+  );
+  for (const refund of Array.isArray(refunds) ? refunds : []) {
+    const refundId = String(refund?.id || '').trim();
+    const amount = Number(refund?.amount);
+    if (!refundId || !Number.isFinite(amount) || amount <= 0) continue;
+    const confirmed = ['approved', 'processed', 'refunded', 'success'].includes(String(refund.status || '').toLowerCase());
+    await client.query(
+      `INSERT INTO payment_provider_refunds
+        (organization_id,event_id,registration_id,provider_refund_id,provider_payment_id,amount,currency,provider_status,confirmation_status,source,provider_snapshot)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'webhook',$10::jsonb)
+       ON CONFLICT (organization_id,provider,provider_refund_id) DO UPDATE SET
+         provider_status=EXCLUDED.provider_status, confirmation_status=EXCLUDED.confirmation_status,
+         amount=EXCLUDED.amount, currency=EXCLUDED.currency, provider_snapshot=EXCLUDED.provider_snapshot,
+         observed_at=NOW()`,
+      [registration.organization_id || event.organization_id, registration.event_id || event.id, registration.id,
+        refundId, String(providerPaymentId), amount, refund.currency_id || registration.currency || 'ARS',
+        refund.status || null, confirmed ? 'confirmed' : 'unknown', JSON.stringify(safeMetadata(refund))]
+    );
+    if (!confirmed || !recordLedger) continue;
+    entries.push(await appendLedgerEntry({
+      client,
+      organizationId: registration.organization_id || event.organization_id,
+      eventId: registration.event_id || event.id,
+      registrationId: registration.id,
+      provider: 'mercadopago',
+      providerEventId: `refund:${refundId}`,
+      providerPaymentId,
+      currency: refund.currency_id || registration.currency || 'ARS',
+      amount: -Math.abs(normalizeAmount(amount)),
+      baseAmount: -Math.abs(normalizeAmount(amount)),
+      buyerTotal: -Math.abs(normalizeAmount(amount)),
+      platformFee: 0,
+      platformFeeStatus: 'unknown',
+      entryType: LEDGER_ENTRY_TYPES.REFUND,
+      idempotencyKey: `mercadopago:${providerPaymentId}:partial_refund:${refundId}`,
+      metadata: { provider_status: refund.status, partial: true, platform_fee_adjustment: 'unknown' },
     }));
   }
   return entries;
@@ -368,6 +428,7 @@ module.exports = {
   appendLedgerEntry,
   recordCheckoutCreated,
   recordProviderPaymentEvent,
+  recordPartialProviderRefunds,
   recordManualPaymentApproval,
   recordCancellation,
   recordReconciliationAdjustment,

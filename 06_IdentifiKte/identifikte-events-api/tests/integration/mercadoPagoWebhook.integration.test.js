@@ -18,6 +18,8 @@ const {
 
 let fixtures;
 const WEBHOOK_SECRET = 'integration-test-webhook-secret';
+let testSellerId;
+let testSellerToken;
 
 vi.mock('../../src/config/appConfig.js', async (importOriginal) => {
   const actual = await importOriginal();
@@ -35,6 +37,15 @@ beforeAll(() => {
 beforeEach(async () => {
   await resetDatabase();
   fixtures = await seedBaseFixtures();
+  testSellerId = `ticketing-user-${fixtures.paidEvent.id}`;
+  testSellerToken = `ticketing-token-${fixtures.paidEvent.id}`;
+  await db.query(
+    `INSERT INTO billing_details (organization_id, mp_user_id, mp_access_token)
+     SELECT organization_id, $2, $3 FROM events_base WHERE id = $1
+     ON CONFLICT (organization_id) DO UPDATE
+       SET mp_user_id = EXCLUDED.mp_user_id, mp_access_token = EXCLUDED.mp_access_token`,
+    [fixtures.paidEvent.id, testSellerId, testSellerToken]
+  );
   vi.clearAllMocks();
 });
 
@@ -84,15 +95,42 @@ describe('Mercado Pago Webhook Security', () => {
     const response = await request(app)
       .post('/api/public/payments/mercadopago/webhook')
       .set(headers)
-      .send({ data: { id: 'payment-123' } });
+      .send({ data: { id: 'payment-123' }, user_id: testSellerId });
 
     expect(response.status).toBe(403);
     expect(response.body.code).toBe('MERCADOPAGO_TIMESTAMP_EXPIRED');
   });
 
+  it('fails closed when a signed webhook has no resolvable seller identity', async () => {
+    mercadoPagoService.fetchPayment.mockResolvedValue({
+      id: 'payment-unresolved-seller',
+      status: 'approved',
+      collector_id: testSellerId,
+      external_reference: fixtures.pendingRegistration.id,
+      transaction_amount: 1500,
+      currency_id: 'ARS',
+      metadata: { event_id: fixtures.paidEvent.id },
+    });
+
+    const response = await request(app)
+      .post('/api/public/payments/mercadopago/webhook')
+      .set(generateSignatureHeaders('payment-unresolved-seller'))
+      .send({ data: { id: 'payment-unresolved-seller' }, type: 'payment' });
+
+    expect(response.status).toBe(503);
+    expect(response.body.code).toBe('MERCADOPAGO_SELLER_IDENTITY_UNRESOLVED');
+    expect(mercadoPagoService.fetchPayment).not.toHaveBeenCalled();
+    const registration = await db.query(
+      'SELECT payment_status, qr_code FROM registrations WHERE id = $1',
+      [fixtures.pendingRegistration.id]
+    );
+    expect(registration.rows[0]).toEqual({ payment_status: 'pending', qr_code: null });
+  });
+
   it('processes webhook successfully with valid signature and validates event mismatch', async () => {
     mercadoPagoService.fetchPayment.mockResolvedValue({
       id: 'payment-123',
+      collector_id: testSellerId,
       status: 'approved',
       external_reference: fixtures.pendingRegistration.id,
       transaction_amount: 1500,
@@ -105,7 +143,7 @@ describe('Mercado Pago Webhook Security', () => {
     const response = await request(app)
       .post('/api/public/payments/mercadopago/webhook')
       .set(headers)
-      .send({ data: { id: 'payment-123' } });
+      .send({ data: { id: 'payment-123' }, user_id: testSellerId });
 
     expect(response.status).toBe(409);
     expect(response.body.error.code).toBe('EVENT_MISMATCH');
@@ -114,6 +152,7 @@ describe('Mercado Pago Webhook Security', () => {
   it('processes webhook successfully with valid signature and validates currency mismatch', async () => {
     mercadoPagoService.fetchPayment.mockResolvedValue({
       id: 'payment-123',
+      collector_id: testSellerId,
       status: 'approved',
       external_reference: fixtures.pendingRegistration.id,
       transaction_amount: 1500,
@@ -126,7 +165,7 @@ describe('Mercado Pago Webhook Security', () => {
     const response = await request(app)
       .post('/api/public/payments/mercadopago/webhook')
       .set(headers)
-      .send({ data: { id: 'payment-123' } });
+      .send({ data: { id: 'payment-123' }, user_id: testSellerId });
 
     expect(response.status).toBe(409);
     expect(response.body.error.code).toBe('CURRENCY_MISMATCH');
@@ -152,17 +191,23 @@ describe('Mercado Pago Webhook Security', () => {
 
     mercadoPagoService.fetchPayment.mockResolvedValueOnce({
       id: `payment-${providerStatus}`,
+      collector_id: testSellerId,
       status: providerStatus,
       external_reference: fixtures.pendingRegistration.id,
       transaction_amount: 1500,
       currency_id: 'ARS',
       metadata: { event_id: fixtures.pendingRegistration.event_id },
     });
+    if (providerStatus === 'refunded') {
+      mercadoPagoService.fetchPaymentRefunds.mockResolvedValueOnce([
+        { id: 'refund-total-fixture', amount: 1500, status: 'approved' },
+      ]);
+    }
 
     const response = await request(app)
       .post('/api/public/payments/mercadopago/webhook')
       .set(generateSignatureHeaders(`payment-${providerStatus}`, undefined, `request-${providerStatus}`))
-      .send({ data: { id: `payment-${providerStatus}` }, type: 'payment' });
+      .send({ data: { id: `payment-${providerStatus}` }, user_id: testSellerId, type: 'payment' });
 
     expect(response.status).toBe(200);
     expect(response.body.data.paymentStatus).toBe(expectedStatus);
@@ -181,17 +226,17 @@ describe('Mercado Pago Webhook Security', () => {
 
     mercadoPagoService.fetchPayment.mockResolvedValueOnce({
       id: `late-${providerStatus}`,
+      collector_id: testSellerId,
       status: 'approved',
       external_reference: fixtures.pendingRegistration.id,
       transaction_amount: 1500,
       currency_id: 'ARS',
       metadata: { event_id: fixtures.pendingRegistration.event_id },
     });
-
     const lateResponse = await request(app)
       .post('/api/public/payments/mercadopago/webhook')
       .set(generateSignatureHeaders(`late-${providerStatus}`, undefined, `late-request-${providerStatus}`))
-      .send({ data: { id: `late-${providerStatus}` }, type: 'payment' });
+      .send({ data: { id: `late-${providerStatus}` }, user_id: testSellerId, type: 'payment' });
 
     expect(lateResponse.status).toBe(200);
     expect(lateResponse.body.reason).toBe('terminal_state_immutable');
@@ -209,17 +254,17 @@ describe('Mercado Pago Webhook Security', () => {
 
     mercadoPagoService.fetchPayment.mockResolvedValueOnce({
       id: 'payment-partial-refund',
+      collector_id: testSellerId,
       status: 'refunded',
       external_reference: fixtures.pendingRegistration.id,
       transaction_amount: 500,
       currency_id: 'ARS',
       metadata: { event_id: fixtures.pendingRegistration.event_id },
     });
-
     const response = await request(app)
       .post('/api/public/payments/mercadopago/webhook')
       .set(generateSignatureHeaders('payment-partial-refund', undefined, 'request-partial-refund'))
-      .send({ data: { id: 'payment-partial-refund' }, type: 'payment' });
+      .send({ data: { id: 'payment-partial-refund' }, user_id: testSellerId, type: 'payment' });
 
     expect(response.status).toBe(409);
     expect(response.body.error.code).toBe('AMOUNT_MISMATCH');
@@ -238,17 +283,21 @@ describe('Mercado Pago Webhook Security', () => {
 
     mercadoPagoService.fetchPayment.mockResolvedValueOnce({
       id: 'payment-used-refund',
+      collector_id: testSellerId,
       status: 'refunded',
       external_reference: fixtures.pendingRegistration.id,
       transaction_amount: 1500,
       currency_id: 'ARS',
       metadata: { event_id: fixtures.pendingRegistration.event_id },
     });
+    mercadoPagoService.fetchPaymentRefunds.mockResolvedValueOnce([
+      { id: 'refund-used-fixture', amount: 1500, status: 'approved' },
+    ]);
 
     const response = await request(app)
       .post('/api/public/payments/mercadopago/webhook')
       .set(generateSignatureHeaders('payment-used-refund', undefined, 'request-used-refund'))
-      .send({ data: { id: 'payment-used-refund' }, type: 'payment' });
+      .send({ data: { id: 'payment-used-refund' }, user_id: testSellerId, type: 'payment' });
 
     expect(response.status).toBe(200);
     const registration = await db.query('SELECT payment_status, checked_in, qr_code FROM registrations WHERE id = $1', [fixtures.pendingRegistration.id]);
@@ -261,6 +310,7 @@ describe('Mercado Pago Webhook Security', () => {
 
     mercadoPagoService.fetchPayment.mockResolvedValue({
       id: 'payment-123',
+      collector_id: testSellerId,
       status: 'approved',
       external_reference: fixtures.pendingRegistration.id,
       transaction_amount: 1500,
@@ -273,7 +323,7 @@ describe('Mercado Pago Webhook Security', () => {
     const response = await request(app)
       .post('/api/public/payments/mercadopago/webhook')
       .set(headers)
-      .send({ data: { id: 'payment-123' } });
+      .send({ data: { id: 'payment-123' }, user_id: testSellerId });
 
     expect(response.status).toBe(200);
     expect(response.body.ignored).toBe(true);
@@ -289,11 +339,12 @@ describe('Mercado Pago Webhook Security', () => {
        ON CONFLICT (organization_id) DO UPDATE
        SET mp_user_id = EXCLUDED.mp_user_id,
            mp_access_token = EXCLUDED.mp_access_token`,
-      [fixtures.paidEvent.id, 'ticketing-user-1', 'ticketing-token-fixture']
+      [fixtures.paidEvent.id, testSellerId, testSellerToken]
     );
 
     mercadoPagoService.fetchPayment.mockResolvedValue({
       id: 'payment-with-user-id',
+      collector_id: testSellerId,
       status: 'approved',
       external_reference: fixtures.pendingRegistration.id,
       transaction_amount: 1500,
@@ -304,15 +355,42 @@ describe('Mercado Pago Webhook Security', () => {
     const response = await request(app)
       .post('/api/public/payments/mercadopago/webhook')
       .set(generateSignatureHeaders('payment-with-user-id'))
-      .send({ data: { id: 'payment-with-user-id' }, user_id: 'ticketing-user-1', type: 'payment' });
+      .send({ data: { id: 'payment-with-user-id' }, user_id: testSellerId, type: 'payment' });
 
     expect(response.status).toBe(200);
-    expect(mercadoPagoService.fetchPayment).toHaveBeenCalledWith('payment-with-user-id', 'ticketing-token-fixture');
+    expect(mercadoPagoService.fetchPayment).toHaveBeenCalledWith('payment-with-user-id', testSellerToken);
+  });
+
+  it('does not credit a payment whose collector belongs to another seller', async () => {
+    mercadoPagoService.fetchPayment.mockResolvedValue({
+      id: 'payment-wrong-collector',
+      collector_id: testSellerId,
+      status: 'approved',
+      collector_id: 'different-seller',
+      external_reference: fixtures.pendingRegistration.id,
+      transaction_amount: 1500,
+      currency_id: 'ARS',
+      metadata: { event_id: fixtures.paidEvent.id },
+    });
+
+    const response = await request(app)
+      .post('/api/public/payments/mercadopago/webhook')
+      .set(generateSignatureHeaders('payment-wrong-collector'))
+      .send({ data: { id: 'payment-wrong-collector' }, user_id: testSellerId, type: 'payment' });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('MERCADOPAGO_COLLECTOR_MISMATCH');
+    const registration = await db.query(
+      'SELECT payment_status, qr_code FROM registrations WHERE id = $1',
+      [fixtures.pendingRegistration.id]
+    );
+    expect(registration.rows[0]).toEqual({ payment_status: 'pending', qr_code: null });
   });
 
   it('persists webhook receipts and ignores an identical delivery', async () => {
     mercadoPagoService.fetchPayment.mockResolvedValue({
       id: 'payment-duplicate',
+      collector_id: testSellerId,
       status: 'approved',
       external_reference: fixtures.pendingRegistration.id,
       transaction_amount: 1500,
@@ -324,11 +402,11 @@ describe('Mercado Pago Webhook Security', () => {
     const first = await request(app)
       .post('/api/public/payments/mercadopago/webhook')
       .set(headers)
-      .send({ data: { id: 'payment-duplicate' }, type: 'payment' });
+      .send({ data: { id: 'payment-duplicate' }, user_id: testSellerId, type: 'payment' });
     const second = await request(app)
       .post('/api/public/payments/mercadopago/webhook')
       .set(headers)
-      .send({ data: { id: 'payment-duplicate' }, type: 'payment' });
+      .send({ data: { id: 'payment-duplicate' }, user_id: testSellerId, type: 'payment' });
 
     expect(first.status).toBe(200);
     expect(second.status).toBe(200);
@@ -349,6 +427,7 @@ describe('Mercado Pago Webhook Security', () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
       return {
         id: 'payment-concurrent',
+        collector_id: testSellerId,
         status: 'approved',
         external_reference: fixtures.pendingRegistration.id,
         transaction_amount: 1500,
@@ -359,8 +438,8 @@ describe('Mercado Pago Webhook Security', () => {
 
     const headers = generateSignatureHeaders('payment-concurrent');
     const responses = await Promise.all([
-      request(app).post('/api/public/payments/mercadopago/webhook').set(headers).send({ data: { id: 'payment-concurrent' }, type: 'payment' }),
-      request(app).post('/api/public/payments/mercadopago/webhook').set(headers).send({ data: { id: 'payment-concurrent' }, type: 'payment' }),
+      request(app).post('/api/public/payments/mercadopago/webhook').set(headers).send({ data: { id: 'payment-concurrent' }, user_id: testSellerId, type: 'payment' }),
+      request(app).post('/api/public/payments/mercadopago/webhook').set(headers).send({ data: { id: 'payment-concurrent' }, user_id: testSellerId, type: 'payment' }),
     ]);
 
     expect(responses.every((response) => response.status === 200)).toBe(true);

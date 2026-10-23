@@ -162,6 +162,7 @@ const { listOrganizationPayments } = require('../controllers/organizationPayment
 const financialController = require('../controllers/organizationFinancialController');
 router.get('/billing/payments', listOrganizationPayments);
 router.get('/billing/financial-summary', financialController.getOrganizationFinancialSummary);
+router.get('/billing/disputes', requireRole('owner', 'admin'), financialController.listOrganizationPaymentDisputes);
 router.post('/billing/payments/:registrationId/refresh', requireRole('owner', 'admin'), financialController.refreshOrganizationPayment);
 router.get('/billing/cases', financialController.listOrganizationCases);
 router.post('/billing/cases', requireRole('owner', 'admin'), financialController.createOrganizationCase);

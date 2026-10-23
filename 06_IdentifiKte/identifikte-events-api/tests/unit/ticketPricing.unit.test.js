@@ -37,6 +37,27 @@ describe('ticket pricing', () => {
       .toThrowError(/comisión contractual/i);
   });
 
+  it.each(['ARS', 'USD', 'EUR', 'MXN', 'CLP', 'COP'])('uses one currency minor-unit scale for checkout and marketplace fee in %s', (currency) => {
+    const digits = ['CLP', 'COP'].includes(currency) ? 0 : 2;
+    const price = digits === 0 ? 100 : 100.49;
+    const included = calculateTicketPrice({ baseAmount: price, feePercent: 12.5, pricingMode: PRICE_MODES.FINAL, currency });
+    const added = calculateTicketPrice({ baseAmount: price, feePercent: 12.5, pricingMode: PRICE_MODES.BASE_PLUS_PLATFORM_FEE, currency });
+    expect(included.buyerTotal).toBe(price);
+    expect(included.identifikteFeeAmount).toBe(digits === 0 ? 13 : 12.56);
+    expect(added.buyerTotal).toBe(price + included.identifikteFeeAmount);
+    expect(added.identifikteFeeAmount).toBe(included.identifikteFeeAmount);
+  });
+
+  it.each(['CLP', 'COP'])('rejects fractional %s inputs rather than silently rounding them', (currency) => {
+    expect(() => calculateTicketPrice({ baseAmount: 100.49, feePercent: 8, pricingMode: PRICE_MODES.FINAL, currency }))
+      .toThrowError(/más decimales/i);
+  });
+
+  it('rejects unknown checkout currencies and invalid numeric values', () => {
+    expect(() => calculateTicketPrice({ baseAmount: 10, currency: 'JPY' })).toThrowError(/no está habilitada/i);
+    expect(() => calculateTicketPrice({ baseAmount: Number.NaN, currency: 'ARS' })).toThrowError(/importe/i);
+  });
+
   it('resolves configured tickets server-side and rejects a client supplied unknown type', () => {
     const tickets = [{ id: 't1', name: 'VIP', price: 20000, quantity: 5, pricing_mode: PRICE_MODES.FINAL, active: true }];
     expect(resolveConfiguredTicket(tickets, 'VIP')).toEqual(tickets[0]);

@@ -10,6 +10,7 @@ const { normalizeRegistrationFormSchema, calculateRegistrationTotal } = require(
 const { resolveEventBillingContext } = require('../services/billing/planResolutionService');
 const {
   paidRegistration,
+  registrationSource,
   soldTicket,
   buyerTotal,
   identifiKteRevenue,
@@ -428,22 +429,40 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
       organizationConditions.push(`o.name ILIKE $${params.length}`);
     }
     const organizationWhere = organizationConditions.join(' AND ');
+    const confirmedMarketplaceFee = (alias = 'provider_fee') => `(
+      ${alias}.provider_status = 'approved' AND ${alias}.discrepancies = '[]'::jsonb
+      AND ${alias}.marketplace_fee_confirmed IS NOT NULL
+      AND (${alias}.marketplace_fee_status = 'confirmed'
+        OR (${alias}.marketplace_fee_status IN ('partially_reversed','reversed') AND ${alias}.marketplace_fee_reversed IS NOT NULL))
+    )`;
 
     const [financeResult, countsResult, monthlyResult, planResult, alertsResult, organizationsResult, alertDetailsResult] = await Promise.all([
       db.query(`
         SELECT
           COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency,
-          COALESCE(SUM(${identifiKteRevenue('r')}) FILTER (
-            WHERE ${paidRegistration('r')} AND COALESCE(r.paid_at, r.created_at) >= $1 AND COALESCE(r.paid_at, r.created_at) < $2
+          COALESCE(SUM(provider_fee.marketplace_fee_confirmed - COALESCE(provider_fee.marketplace_fee_reversed,0)) FILTER (
+            WHERE ${paidRegistration('r')} AND ${registrationSource('r','e')} = 'provider'
+              AND ${confirmedMarketplaceFee()}
+              AND COALESCE(r.paid_at, r.created_at) >= $1 AND COALESCE(r.paid_at, r.created_at) < $2
           ), 0) AS commissions_collected,
-          COALESCE(SUM(${identifiKteRevenue('r')}) FILTER (
-            WHERE ${paidRegistration('r')} AND COALESCE(r.paid_at, r.created_at) >= $3 AND COALESCE(r.paid_at, r.created_at) < $1
+          COUNT(*) FILTER (WHERE ${paidRegistration('r')} AND ${registrationSource('r','e')} = 'provider'
+            AND ${confirmedMarketplaceFee()}
+            AND COALESCE(r.paid_at, r.created_at) >= $1 AND COALESCE(r.paid_at, r.created_at) < $2) AS commissions_collected_count,
+          COUNT(*) FILTER (WHERE ${paidRegistration('r')} AND ${registrationSource('r','e')} = 'provider'
+            AND NOT COALESCE(${confirmedMarketplaceFee()}, FALSE)
+            AND COALESCE(r.paid_at, r.created_at) >= $1 AND COALESCE(r.paid_at, r.created_at) < $2) AS commissions_collected_unknown_count,
+          COALESCE(SUM(provider_fee.marketplace_fee_confirmed - COALESCE(provider_fee.marketplace_fee_reversed,0)) FILTER (
+            WHERE ${paidRegistration('r')} AND ${registrationSource('r','e')} = 'provider'
+              AND ${confirmedMarketplaceFee()}
+              AND COALESCE(r.paid_at, r.created_at) >= $3 AND COALESCE(r.paid_at, r.created_at) < $1
           ), 0) AS previous_commissions_collected,
-          COALESCE(SUM(${identifiKteRevenue('r')}) FILTER (
-            WHERE r.payment_status = 'pending' AND r.created_at >= $1 AND r.created_at < $2
+          COALESCE(SUM(r.identifikte_fee_amount) FILTER (
+            WHERE r.payment_status = 'pending' AND r.identifikte_fee_amount IS NOT NULL
+              AND ${registrationSource('r','e')} = 'provider' AND r.created_at >= $1 AND r.created_at < $2
           ), 0) AS commissions_pending,
-          COALESCE(SUM(${identifiKteRevenue('r')}) FILTER (
-            WHERE r.payment_status = 'pending' AND r.created_at >= $3 AND r.created_at < $1
+          COALESCE(SUM(r.identifikte_fee_amount) FILTER (
+            WHERE r.payment_status = 'pending' AND r.identifikte_fee_amount IS NOT NULL
+              AND ${registrationSource('r','e')} = 'provider' AND r.created_at >= $3 AND r.created_at < $1
           ), 0) AS previous_commissions_pending,
           COALESCE(SUM(${buyerTotal('r')}) FILTER (
             WHERE ${paidRegistration('r')} AND COALESCE(r.paid_at, r.created_at) >= $1 AND COALESCE(r.paid_at, r.created_at) < $2
@@ -467,6 +486,11 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
         INNER JOIN events e ON e.id = r.event_id
         INNER JOIN organizations o ON o.id = e.organization_id
         LEFT JOIN plans p ON p.id = o.active_plan_id
+        LEFT JOIN LATERAL (
+          SELECT s.provider_status, s.marketplace_fee_confirmed, s.marketplace_fee_reversed, s.marketplace_fee_status, s.discrepancies
+          FROM payment_provider_snapshots s WHERE s.registration_id=r.id AND s.organization_id=o.id
+          ORDER BY s.checked_at DESC LIMIT 1
+        ) provider_fee ON TRUE
         WHERE ${organizationWhere}
         GROUP BY 1
         ORDER BY 1
@@ -498,11 +522,18 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
             date_trunc('month', COALESCE(r.paid_at, r.created_at)) AS month_start,
             COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency,
             COALESCE(SUM(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS volume,
-            COALESCE(SUM(${identifiKteRevenue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS commissions
+            COALESCE(SUM(provider_fee.marketplace_fee_confirmed - COALESCE(provider_fee.marketplace_fee_reversed,0)) FILTER (
+              WHERE ${paidRegistration('r')} AND ${registrationSource('r','e')} = 'provider'
+                AND ${confirmedMarketplaceFee()}), 0) AS commissions
           FROM registrations r
           INNER JOIN events e ON e.id = r.event_id
           INNER JOIN organizations o ON o.id = e.organization_id
           LEFT JOIN plans p ON p.id = o.active_plan_id
+          LEFT JOIN LATERAL (
+            SELECT s.provider_status, s.marketplace_fee_confirmed, s.marketplace_fee_reversed, s.marketplace_fee_status, s.discrepancies
+            FROM payment_provider_snapshots s WHERE s.registration_id=r.id AND s.organization_id=o.id
+            ORDER BY s.checked_at DESC LIMIT 1
+          ) provider_fee ON TRUE
           WHERE ${organizationWhere}
             AND COALESCE(r.paid_at, r.created_at) >= $1
             AND COALESCE(r.paid_at, r.created_at) < $2
@@ -544,7 +575,10 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
             COUNT(DISTINCT e.id) AS event_count,
             COALESCE(NULLIF(r.currency, ''), 'ARS') AS currency,
             COALESCE(SUM(${buyerTotal('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS total_volume,
-            COALESCE(SUM(${identifiKteRevenue('r')}) FILTER (WHERE ${paidRegistration('r')}), 0) AS platform_revenue,
+            SUM(provider_fee.marketplace_fee_confirmed - COALESCE(provider_fee.marketplace_fee_reversed,0)) FILTER (
+              WHERE ${paidRegistration('r')} AND ${registrationSource('r','e')} = 'provider' AND ${confirmedMarketplaceFee()}
+            ) AS platform_revenue,
+            COUNT(*) FILTER (WHERE ${paidRegistration('r')} AND ${registrationSource('r','e')} = 'provider' AND NOT COALESCE(${confirmedMarketplaceFee()}, FALSE)) AS platform_revenue_unknown_count,
             GREATEST(
               o.updated_at,
               COALESCE(MAX(e.updated_at), o.updated_at),
@@ -564,6 +598,11 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
           LEFT JOIN events e ON e.organization_id = o.id
           LEFT JOIN registrations r ON r.event_id = e.id
             AND COALESCE(r.paid_at, r.created_at) >= $1 AND COALESCE(r.paid_at, r.created_at) < $2
+          LEFT JOIN LATERAL (
+            SELECT s.provider_status, s.marketplace_fee_confirmed, s.marketplace_fee_reversed, s.marketplace_fee_status, s.discrepancies
+            FROM payment_provider_snapshots s WHERE s.registration_id=r.id AND s.organization_id=o.id
+            ORDER BY s.checked_at DESC LIMIT 1
+          ) provider_fee ON TRUE
           WHERE ${organizationWhere}
           GROUP BY o.id, o.name, o.status, o.updated_at, p.name, p.limits, 7
         )
@@ -664,7 +703,14 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
     const previousTicketsSold = financeRows.reduce((sum, row) => sum + (parseInt(row.previous_tickets_sold, 10) || 0), 0);
     const previousTicketsPending = financeRows.reduce((sum, row) => sum + (parseInt(row.previous_tickets_pending, 10) || 0), 0);
     const platformMoneyMetric = (currentField, previousField, source) => {
-      const currentByCurrency = financeRows.map((row) => ({ currency: String(row.currency || 'ARS').toUpperCase(), amount: toNumber(row[currentField]) }));
+      const currentByCurrency = financeRows.map((row) => ({
+        currency: String(row.currency || 'ARS').toUpperCase(),
+        amount: toNumber(row[currentField]),
+        ...(currentField === 'commissions_collected' ? {
+          confirmedCount: parseInt(row.commissions_collected_count, 10) || 0,
+          unknownCount: parseInt(row.commissions_collected_unknown_count, 10) || 0,
+        } : {}),
+      }));
       const previousByCurrency = financeRows.map((row) => ({ currency: String(row.currency || 'ARS').toUpperCase(), amount: toNumber(row[previousField]) }));
       const mixedCurrencies = currentByCurrency.length > 1;
       return {
@@ -686,14 +732,14 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
     const organizationRows = [...organizationGroups.values()].map((rows) => {
       const first = rows[0];
       const totalVolumeByCurrency = rows.map((row) => ({ currency: String(row.currency || 'ARS').toUpperCase(), amount: toNumber(row.total_volume) }));
-      const platformRevenueByCurrency = rows.map((row) => ({ currency: String(row.currency || 'ARS').toUpperCase(), amount: toNumber(row.platform_revenue) }));
+      const platformRevenueByCurrency = rows.map((row) => ({ currency: String(row.currency || 'ARS').toUpperCase(), amount: Number(row.platform_revenue_unknown_count || 0) ? null : toNumber(row.platform_revenue) }));
       const mixedCurrencies = totalVolumeByCurrency.length > 1;
       return {
         ...first,
         currency: mixedCurrencies ? null : totalVolumeByCurrency[0]?.currency || null,
         mixedCurrencies,
         totalVolume: mixedCurrencies ? null : (totalVolumeByCurrency[0]?.amount || 0),
-        platformRevenue: mixedCurrencies ? null : (platformRevenueByCurrency[0]?.amount || 0),
+        platformRevenue: mixedCurrencies ? null : (platformRevenueByCurrency[0]?.amount ?? null),
         totalVolumeByCurrency,
         platformRevenueByCurrency,
         event_count: Math.max(...rows.map((row) => parseInt(row.event_count, 10) || 0)),
@@ -706,9 +752,13 @@ const buildSuperadminPlatformDashboard = async (query = {}) => {
           // Plan prices have no persisted currency. Do not label the cross-plan
           // sum with a guessed currency until billing currency is explicit.
           mrr: { current: null, previous: null, currency: null, currencyUnavailable: true, source: 'Moneda del precio del plan no registrada' },
-          commissionsCollected: platformMoneyMetric('commissions_collected', 'previous_commissions_collected', 'Inscripciones cobradas'),
-          commissionsReceivable: platformMoneyMetric('commissions_pending', 'previous_commissions_pending', 'Inscripciones pendientes'),
-          processedVolume: platformMoneyMetric('total_volume_paid', 'previous_volume_paid', 'Pagos confirmados'),
+          commissionsCollected: {
+            ...platformMoneyMetric('commissions_collected', 'previous_commissions_collected', 'Comisiones de marketplace conciliadas con Mercado Pago, menos reversiones registradas.'),
+            confirmedCount: financeRows.reduce((sum, row) => sum + (parseInt(row.commissions_collected_count, 10) || 0), 0),
+            unknownCount: financeRows.reduce((sum, row) => sum + (parseInt(row.commissions_collected_unknown_count, 10) || 0), 0),
+          },
+          commissionsReceivable: platformMoneyMetric('commissions_pending', 'previous_commissions_pending', 'Estimación registrada para pagos pendientes; no confirma una deuda ni un ingreso.'),
+          processedVolume: platformMoneyMetric('total_volume_paid', 'previous_volume_paid', 'Volumen bruto de pagos de entradas de los vendedores; no es ingreso de IdentifiKte.'),
         },
         platform: {
           activeOrganizations: parseInt(counts.active_organizations, 10) || 0,
@@ -865,14 +915,14 @@ const getOwnerFinanceDashboard = async (req, res, next) => {
   try {
     const report = await getFinanceReport({ organizationId: req.user.organizationId });
     const orgRes = await db.query(
-      `SELECT o.currency, COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 8) AS fee_percent 
+      `SELECT o.currency, (p.limits->>'marketplace_fee_percent')::numeric AS fee_percent
        FROM organizations o 
        LEFT JOIN plans p ON o.active_plan_id = p.id 
        WHERE o.id = $1`,
       [req.user.organizationId]
     );
     report.summary.defaultCurrency = orgRes.rows[0]?.currency || 'ARS';
-    report.summary.feePercent = orgRes.rows[0]?.fee_percent || 8;
+    report.summary.feePercent = orgRes.rows[0]?.fee_percent == null ? null : Number(orgRes.rows[0].fee_percent);
     res.json({ success: true, data: report });
   } catch (err) {
     if (err instanceof AppError) {
@@ -919,7 +969,7 @@ const exportOwnerFinanceDashboard = async (req, res, next) => {
     const report = await getFinanceReport({ organizationId: req.user.organizationId });
     const organizationResult = await db.query(
       `SELECT o.name, o.currency,
-        COALESCE((p.limits->>'marketplace_fee_percent')::numeric, 8) AS fee_percent
+        (p.limits->>'marketplace_fee_percent')::numeric AS fee_percent
        FROM organizations o
        LEFT JOIN plans p ON p.id = o.active_plan_id
        WHERE o.id = $1`,
@@ -927,7 +977,7 @@ const exportOwnerFinanceDashboard = async (req, res, next) => {
     );
     const organization = organizationResult.rows[0] || {};
     report.summary.defaultCurrency = organization.currency || 'ARS';
-    report.summary.feePercent = toNumber(organization.fee_percent || 8);
+    report.summary.feePercent = organization.fee_percent == null ? null : toNumber(organization.fee_percent);
 
     return await sendFinanceExport(res, {
       report,

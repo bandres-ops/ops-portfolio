@@ -10,7 +10,7 @@ const { createParticipantProfile } = require('../services/participantIdentitySer
 const { checkOrgLimit } = require('../middleware/checkLimits');
 const mercadoPagoService = require('../services/mercadoPagoService');
 const { resolveEventBillingContext } = require('../services/billing/planResolutionService');
-const { calculateTicketPrice, normalizePriceMode, resolveConfiguredTicket } = require('../services/ticketPricing');
+const { calculateTicketPrice, currencyFractionDigits, normalizePriceMode, resolveConfiguredTicket, roundCents: toMinorUnits } = require('../services/ticketPricing');
 const { hasFeature, createFeatureUnavailableError } = require('../services/billing/featureEntitlementService');
 const { assertPublicRegistrationAllowed } = require('../services/emergencyControlService');
 const { logger } = require('../config/logger');
@@ -25,13 +25,16 @@ const { runWithGlobalContext } = require('../middleware/tenantContext');
 const {
   recordCheckoutCreated,
   recordProviderPaymentEvent,
+  recordPartialProviderRefunds,
   reconcileProviderSnapshot,
 } = require('../services/financialLedgerService');
 const { WEBHOOK_RECEIPT_DOMAINS } = require('../services/paymentContexts');
 const { observeCapacityThresholds } = require('../services/automationTriggerService');
 const { PAYMENT_TRANSITIONS, recordPaymentAutomationEvent } = require('../services/paymentAutomationService');
-const { getMercadoPagoAccessToken } = require('../services/eventIntegrationSecretService');
 const { decryptIfEncrypted } = require('../services/cryptoService');
+const { getOrganizationAccessToken } = require('../services/mercadoPagoCredentialService');
+const { createOrRecoverPreference } = require('../services/ticketCheckoutPreferenceService');
+const { saveDisputeSnapshot } = require('../services/paymentDisputeService');
 
 const resolveWebhookPaymentId = (req) =>
   req.body?.data?.id ||
@@ -132,6 +135,18 @@ const createRegistrationCheckout = async (req, res, next) => {
     const combinedValidData = { ...coreValues, ...additionalData };
     let dynamicTotal = calculateRegistrationTotal(normalizedSchema, combinedValidData);
     let configuredTicketSubtotal = selectedTicket ? mercadoPagoService.normalizeAmount(Number(selectedTicket.price) + dynamicTotal) : null;
+    const orgQuery = await client.query(`
+      SELECT bd.mp_access_token, o.currency
+        FROM organizations o
+        LEFT JOIN billing_details bd ON o.id = bd.organization_id
+       WHERE o.id = $1
+    `, [event.organization_id]);
+    const orgCurrency = orgQuery.rows[0]?.currency || 'ARS';
+    // Reject amounts that the currency policy cannot represent before a coupon
+    // is consumed or a registration/payment attempt is created.
+    if (selectedTicket) toMinorUnits(Number(selectedTicket.price), orgCurrency);
+    else toMinorUnits(Number(event.price || 0), orgCurrency);
+    toMinorUnits(dynamicTotal, orgCurrency);
 
     // Apply Coupon Logic
     const couponCode = req.body.coupon_code ? String(req.body.coupon_code).trim().toUpperCase() : null;
@@ -153,6 +168,7 @@ const createRegistrationCheckout = async (req, res, next) => {
         if (isStarted && isNotExpired && hasUsesLeft) {
           appliedCoupon = coupon;
           const discountVal = Number(coupon.discount_value);
+          if (coupon.discount_type !== 'percentage') toMinorUnits(discountVal, orgCurrency);
           
           const discountBase = selectedTicket ? configuredTicketSubtotal : dynamicTotal;
           let discounted = discountBase;
@@ -161,8 +177,9 @@ const createRegistrationCheckout = async (req, res, next) => {
           } else {
             discounted = discountBase - discountVal;
           }
-          if (selectedTicket) configuredTicketSubtotal = Math.max(0, discounted);
-          else dynamicTotal = Math.max(0, discounted);
+          const roundedDiscounted = Number(Math.max(0, discounted).toFixed(currencyFractionDigits(orgCurrency)));
+          if (selectedTicket) configuredTicketSubtotal = roundedDiscounted;
+          else dynamicTotal = roundedDiscounted;
           
           additionalData.applied_coupon = {
             code: coupon.code,
@@ -187,26 +204,16 @@ const createRegistrationCheckout = async (req, res, next) => {
     // New Financial Model: The ticket price + addons (after discount) is the base_amount
     const baseAmount = mercadoPagoService.normalizeAmount(selectedTicket ? configuredTicketSubtotal : mercadoPagoService.normalizeAmount(event.price || 0) + dynamicTotal);
 
-    const orgQuery = await client.query(`
-      SELECT 
-        bd.mp_access_token,
-        o.currency
-      FROM organizations o
-      LEFT JOIN billing_details bd ON o.id = bd.organization_id
-      WHERE o.id = $1
-    `, [event.organization_id]);
-    
     const billingContext = await resolveEventBillingContext(event.id, client);
     const allowsFreeEvents = await hasFeature(event.organization_id, event.id, 'FREE_EVENTS', client);
     if (baseAmount === 0 && !allowsFreeEvents) {
       throw createFeatureUnavailableError('FREE_EVENTS');
     }
     
-    const eventOverrideToken = getMercadoPagoAccessToken(event.settings);
-      
-    const tenantToken = eventOverrideToken || decryptIfEncrypted(orgQuery.rows[0]?.mp_access_token);
+    // Ticket sales always use the seller OAuth account, never the platform
+    // credential or an event-level legacy override.
+    const tenantToken = decryptIfEncrypted(orgQuery.rows[0]?.mp_access_token);
     const feePercent = Number(billingContext.feePercent ?? 0);
-    const orgCurrency = orgQuery.rows[0]?.currency || 'ARS';
     const manualPaymentsEnabled = event.settings?.payment_methods?.manual?.enabled === true || event.settings?.allow_offline_payments === true;
     const manualCollection = !tenantToken && manualPaymentsEnabled;
 
@@ -214,7 +221,7 @@ const createRegistrationCheckout = async (req, res, next) => {
     // Offline payments have no Marketplace split. Never describe or store a
     // manual transfer as if IdentifiKte had collected the platform commission.
     const appliedFeePercent = manualCollection ? 0 : feePercent;
-    const priceBreakdown = calculateTicketPrice({ baseAmount, feePercent: appliedFeePercent, pricingMode });
+    const priceBreakdown = calculateTicketPrice({ baseAmount, feePercent: appliedFeePercent, pricingMode, currency: orgCurrency });
     const platformFeeAmount = priceBreakdown.identifikteFeeAmount;
     const buyerTotal = priceBreakdown.buyerTotal;
     additionalData.ticket_pricing_snapshot = {
@@ -466,16 +473,22 @@ const createRegistrationCheckout = async (req, res, next) => {
       if (!currentEvent) throw new AppError('Evento no encontrado', 404, 'NOT_FOUND');
       assertEventRegistrationsOpen(currentEvent);
       try {
-        checkout = await mercadoPagoService.createCheckoutPreference({
+        const accessToken = await db.withTenantTransaction(event.organization_id, () => getOrganizationAccessToken(event.organization_id));
+        checkout = await createOrRecoverPreference({
+          organizationId: event.organization_id,
           event,
           registration,
           amount: buyerTotal,
           currencyId: orgCurrency,
-          tenantToken,
-          marketplaceFeeAmount: platformFeeAmount
+          marketplaceFeeAmount: platformFeeAmount,
+          createPreference: () => mercadoPagoService.createCheckoutPreference({
+            event, registration, amount: buyerTotal, currencyId: orgCurrency,
+            tenantToken: accessToken, marketplaceFeeAmount: platformFeeAmount,
+          }),
         });
       } catch (err) {
         logger.error({ err, registrationId: registration.id }, 'Error creating MP checkout preference');
+        if (String(err?.code || '').startsWith('CHECKOUT_PREFERENCE_')) throw err;
         throw new AppError('Error al procesar el pago. Por favor intenta nuevamente.', 502, 'MP_ERROR');
       }
     }
@@ -548,10 +561,11 @@ const mercadoPagoWebhook = async (req, res, next) => {
     let tokenOrganizationId = null;
 
     try {
-      const paymentId = resolveWebhookPaymentId(req);
-      if (!paymentId) {
-        return res.status(200).json({ success: true, ignored: true });
-      }
+      const resourceId = resolveWebhookPaymentId(req);
+      const eventType = String(req.body?.type || req.body?.action || req.body?.data?.type || req.query?.topic || 'payment').toLowerCase();
+      const isChargeback = eventType.includes('chargeback');
+      const isClaim = eventType.includes('claim');
+      const isPayment = !isChargeback && !isClaim && eventType.includes('payment');
 
       // Phase A: claim the durable receipt and resolve the organizer token in
       // one short authorized webhook transaction. No contextual query may
@@ -563,10 +577,10 @@ const mercadoPagoWebhook = async (req, res, next) => {
       const claim = await claimWebhookReceipt({
         provider: 'mercadopago',
         domain: WEBHOOK_RECEIPT_DOMAINS.ticketing,
-        providerEventId: req.body?.id || req.body?.data?.id || paymentId,
-        providerPaymentId: paymentId,
+        providerEventId: req.body?.id || req.body?.data?.id || resourceId || crypto.randomUUID(),
+        providerPaymentId: isPayment ? resourceId : null,
         requestId: req.headers['x-request-id'],
-        eventType: req.body?.type || req.body?.action || req.body?.data?.type || 'payment',
+        eventType,
         body: req.body,
       }, { client });
       if (claim.duplicate) {
@@ -585,16 +599,16 @@ const mercadoPagoWebhook = async (req, res, next) => {
       };
 
       const mpUserId = req.body?.user_id;
-      let tenantToken = null;
+      let sellerId = null;
 
       if (mpUserId) {
         const tokenRes = await client.query(
-          'SELECT organization_id, mp_access_token FROM billing_details WHERE mp_user_id = $1',
+          'SELECT organization_id, mp_user_id FROM billing_details WHERE mp_user_id = $1',
           [String(mpUserId)]
         );
         if (tokenRes.rows.length > 0) {
           tokenOrganizationId = tokenRes.rows[0].organization_id;
-          tenantToken = decryptIfEncrypted(tokenRes.rows[0].mp_access_token);
+          sellerId = String(tokenRes.rows[0].mp_user_id);
         }
       }
 
@@ -602,14 +616,66 @@ const mercadoPagoWebhook = async (req, res, next) => {
       client.release();
       client = null;
 
+      if (!resourceId) {
+        await finishReceipt('ignored');
+        return res.status(200).json({ success: true, ignored: true, reason: 'resource_id_missing' });
+      }
+      if (!isPayment && !isChargeback && !isClaim) {
+        await finishReceipt('ignored');
+        return res.status(200).json({ success: true, ignored: true, reason: 'unsupported_topic' });
+      }
+      if (!tokenOrganizationId || !sellerId) {
+        const identityError = new AppError('No se pudo verificar la cuenta vendedora de la notificación.', 503, 'MERCADOPAGO_SELLER_IDENTITY_UNRESOLVED');
+        await finishReceipt('failed', identityError);
+        return res.status(503).json({ success: false, error: identityError.message, code: identityError.code });
+      }
+      const tenantToken = await db.withTenantTransaction(tokenOrganizationId, () => getOrganizationAccessToken(tokenOrganizationId));
+
+      if (isChargeback || isClaim) {
+        const dispute = isChargeback
+          ? await mercadoPagoService.fetchChargeback(resourceId, tenantToken, sellerId)
+          : await mercadoPagoService.fetchClaim(resourceId, tenantToken);
+        let relatedPaymentId = null;
+        if (isChargeback) {
+          relatedPaymentId = dispute.payment_id || dispute.payments?.find((item) => item?.id)?.id || null;
+        } else if (String(dispute.resource || '').toLowerCase() === 'payment' && dispute.resource_id) {
+          relatedPaymentId = String(dispute.resource_id);
+        }
+        if (relatedPaymentId) {
+          const relatedPayment = await mercadoPagoService.fetchPayment(relatedPaymentId, tenantToken);
+          if (relatedPayment.collector_id != null && String(relatedPayment.collector_id) !== sellerId) {
+            throw new AppError('El caso corresponde a otra cuenta vendedora.', 409, 'MERCADOPAGO_DISPUTE_SELLER_MISMATCH');
+          }
+        }
+        client = await db.pool.connect();
+        await client.query('BEGIN');
+        await db.applyContext(client, { organizationId: tokenOrganizationId, scope: 'tenant' });
+        await saveDisputeSnapshot({
+          client, organizationId: tokenOrganizationId,
+          caseType: isChargeback ? 'chargeback' : 'claim',
+          notifiedCaseId: resourceId, paymentId: relatedPaymentId, resource: dispute,
+        });
+        await finishReceipt('processed', null, client);
+        await client.query('COMMIT');
+        return res.status(200).json({ success: true, dispute: true, caseId: String(dispute.id || resourceId) });
+      }
+
+      const paymentId = resourceId;
+
       // Provider lookup deliberately happens after Phase A commits. A slow
       // Mercado Pago response must not hold a PostgreSQL transaction open.
       const payment = await mercadoPagoService.fetchPayment(paymentId, tenantToken);
+      if (payment.collector_id != null && String(payment.collector_id) !== sellerId) {
+        throw new AppError('El pago pertenece a otra cuenta vendedora.', 409, 'MERCADOPAGO_COLLECTOR_MISMATCH');
+      }
       const referenceId = mercadoPagoService.getPaymentReferenceId(payment);
 
       if (!referenceId) {
         throw new AppError('Mercado Pago no envio una referencia valida', 400, 'MERCADOPAGO_REFERENCE_REQUIRED');
       }
+      const providerRefunds = referenceId.startsWith('WALLET_')
+        ? []
+        : await mercadoPagoService.fetchPaymentRefunds(paymentId, tenantToken);
 
       // Phase B: apply the provider result and finalize the same durable
       // receipt in one short transaction.
@@ -737,7 +803,7 @@ const mercadoPagoWebhook = async (req, res, next) => {
 
     const registration = registrationResult.rows[0];
 
-    if (tokenOrganizationId && String(tokenOrganizationId) !== String(registration.organization_id)) {
+    if (String(tokenOrganizationId) !== String(registration.organization_id)) {
       throw new AppError('El pago no pertenece a la organizaciÃ³n esperada', 409, 'ORGANIZATION_MISMATCH');
     }
 
@@ -752,17 +818,22 @@ const mercadoPagoWebhook = async (req, res, next) => {
 
     const nextStatus = mercadoPagoService.mapMercadoPagoStatus(payment.status);
     const currentStatus = registration.payment_status;
+    const reconciliation = reconcileProviderSnapshot({ registration, payment });
+    const expectedAmount = reconciliation.expectedAmount;
+    const paidAmount = reconciliation.providerAmount;
+    const confirmedRefunds = providerRefunds.filter((refund) => ['approved', 'processed', 'refunded', 'success'].includes(String(refund.status || '').toLowerCase()));
+    const confirmedRefundTotal = confirmedRefunds.reduce((sum, refund) => sum + (Number.isFinite(Number(refund.amount)) ? Number(refund.amount) : 0), 0);
+    const isPartialRefund = currentStatus === 'paid'
+      && confirmedRefundTotal > 0 && confirmedRefundTotal < expectedAmount;
+    const refundEvidenceUnknown = nextStatus === 'refunded' && currentStatus === 'paid' && confirmedRefundTotal <= 0;
+    const isFullRefund = currentStatus === 'paid' && confirmedRefundTotal >= expectedAmount;
 
     // 3. Idempotencia: Si ya estaba pagado y el nuevo status es 'paid', abortar temprano (no error, solo 200 OK silencioso)
-    if (currentStatus === 'paid' && nextStatus === 'paid') {
+    if (currentStatus === 'paid' && nextStatus === 'paid' && confirmedRefundTotal <= 0) {
       await client.query('ROLLBACK');
       await finishReceipt('ignored');
       return res.status(200).json({ success: true, ignored: true, reason: 'already_paid' });
     }
-
-    const reconciliation = reconcileProviderSnapshot({ registration, payment });
-    const expectedAmount = reconciliation.expectedAmount;
-    const paidAmount = reconciliation.providerAmount;
 
     // 4. Validacion de Monto y Moneda
     if (!reconciliation.matched && reconciliation.mismatches.includes('amount')) {
@@ -797,7 +868,13 @@ const mercadoPagoWebhook = async (req, res, next) => {
       return res.status(200).json({ success: true, ignored: true, reason: 'terminal_state_immutable' });
     }
 
-    if (terminalStates.includes(nextStatus)) {
+    if (isFullRefund) {
+      resolvedStatus = 'refunded';
+    } else if (isPartialRefund || refundEvidenceUnknown) {
+      // Do not revoke a paid ticket on a partial refund (or on a provider
+      // status that cannot be reconciled to any refund amount).
+      resolvedStatus = currentStatus;
+    } else if (terminalStates.includes(nextStatus)) {
       // Regla 2: Terminal Destructivo. Cualquier reembolso o contracargo invalida todo inmediatamente.
       // Si el ticket era "paid", pasará a ser "refunded", "cancelled" o "charged_back".
       resolvedStatus = nextStatus;
@@ -904,6 +981,11 @@ const mercadoPagoWebhook = async (req, res, next) => {
         processorFee,
         client,
       });
+      if (isPartialRefund || refundEvidenceUnknown) {
+        await recordPartialProviderRefunds({ registration: updatedRegistrationResult.rows[0], event: buildEventFromRegistrationRow(registration), refunds: providerRefunds, providerPaymentId, client });
+      } else if (resolvedStatus === 'refunded') {
+        await recordPartialProviderRefunds({ registration: updatedRegistrationResult.rows[0], event: buildEventFromRegistrationRow(registration), refunds: providerRefunds, providerPaymentId, client, recordLedger: false, stateOverride: 'full' });
+      }
 
       await finishReceipt('processed', null, client);
       await client.query('COMMIT');
@@ -931,6 +1013,11 @@ const mercadoPagoWebhook = async (req, res, next) => {
       processorFee,
       client,
     });
+    if (isPartialRefund || refundEvidenceUnknown) {
+      await recordPartialProviderRefunds({ registration: updatedRegistrationResult.rows[0], event: buildEventFromRegistrationRow(registration), refunds: providerRefunds, providerPaymentId, client });
+    } else if (resolvedStatus === 'refunded') {
+      await recordPartialProviderRefunds({ registration: updatedRegistrationResult.rows[0], event: buildEventFromRegistrationRow(registration), refunds: providerRefunds, providerPaymentId, client, recordLedger: false, stateOverride: 'full' });
+    }
 
     await finishReceipt('processed', null, client);
     await client.query('COMMIT');

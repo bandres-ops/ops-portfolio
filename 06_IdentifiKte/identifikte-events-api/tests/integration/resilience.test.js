@@ -35,6 +35,13 @@ describe('Resilience and Chaos Testing', () => {
        WHERE id = $2`,
       [JSON.stringify({ enabled: true, access_token: 'test-fixture-mp-token' }), fixtures.paidEvent.id]
     );
+    await db.query(
+      `INSERT INTO billing_details (organization_id, mp_user_id, mp_access_token)
+       SELECT organization_id, $2, $3 FROM events_base WHERE id = $1
+       ON CONFLICT (organization_id) DO UPDATE
+         SET mp_user_id = EXCLUDED.mp_user_id, mp_access_token = EXCLUDED.mp_access_token`,
+      [fixtures.paidEvent.id, `resilience-seller-${fixtures.paidEvent.id}`, `resilience-token-${fixtures.paidEvent.id}`]
+    );
     vi.restoreAllMocks();
   });
 

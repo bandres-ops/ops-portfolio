@@ -2,7 +2,7 @@ const db = require('../config/database');
 const crypto = require('node:crypto');
 const { AppError } = require('../middleware/errorHandler');
 const mercadoPagoService = require('../services/mercadoPagoService');
-const { decryptIfEncrypted } = require('../services/cryptoService');
+const { getOrganizationAccessToken } = require('../services/mercadoPagoCredentialService');
 const { buildOrganizationOnlinePaymentScope } = require('./organizationOnlinePaymentScope');
 
 const CATEGORIES = new Set(['payment_missing', 'ticket_missing', 'funds_unavailable', 'amount_mismatch', 'refund', 'duplicate_charge', 'other']);
@@ -36,10 +36,26 @@ const getOrganizationFinancialSummary = async (req, res, next) => {
       `SELECT currency,
         COUNT(*) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved'))::int AS approved_count,
         COALESCE(SUM(COALESCE(r.buyer_total,r.ticket_price)) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved')), 0) AS gross_confirmed,
-        COALESCE(SUM(r.identifikte_fee_amount) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved')), 0) AS platform_fee_confirmed,
-        COUNT(*) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved') AND r.identifikte_fee_amount IS NULL)::int AS platform_fee_unknown_count,
-        COALESCE(SUM(COALESCE(snap.processor_fee,r.processor_fee)) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved')), 0) AS processor_fee_confirmed,
-        COUNT(*) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved') AND COALESCE(snap.processor_fee,r.processor_fee) IS NULL)::int AS processor_fee_unknown_count,
+        COALESCE(SUM(snap.marketplace_fee_confirmed - COALESCE(snap.marketplace_fee_reversed, 0)) FILTER (
+          WHERE LOWER(r.payment_status) IN ('paid','approved')
+            AND snap.provider_status = 'approved' AND snap.discrepancies = '[]'::jsonb
+            AND (snap.marketplace_fee_status = 'confirmed'
+              OR (snap.marketplace_fee_status IN ('partially_reversed','reversed') AND snap.marketplace_fee_reversed IS NOT NULL))
+            AND snap.marketplace_fee_confirmed IS NOT NULL
+        ), 0) AS platform_fee_confirmed,
+        COUNT(*) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved') AND (
+          snap.provider_status IS DISTINCT FROM 'approved' OR snap.discrepancies IS DISTINCT FROM '[]'::jsonb
+          OR snap.marketplace_fee_confirmed IS NULL
+          OR (snap.marketplace_fee_status IS DISTINCT FROM 'confirmed'
+            AND NOT (snap.marketplace_fee_status IN ('partially_reversed','reversed') AND snap.marketplace_fee_reversed IS NOT NULL))
+        ))::int AS platform_fee_unknown_count,
+        COALESCE(SUM(r.identifikte_fee_amount) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved')), 0) AS platform_fee_requested,
+        COUNT(*) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved') AND r.identifikte_fee_amount IS NULL)::int AS platform_fee_requested_unknown_count,
+        COALESCE(SUM(snap.processor_fee) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved')
+          AND snap.provider_status='approved' AND snap.discrepancies='[]'::jsonb), 0) AS processor_fee_confirmed,
+        COUNT(*) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved') AND (
+          snap.processor_fee IS NULL OR snap.provider_status IS DISTINCT FROM 'approved' OR snap.discrepancies IS DISTINCT FROM '[]'::jsonb
+        ))::int AS processor_fee_unknown_count,
         COUNT(*) FILTER (WHERE LOWER(r.payment_status) = 'pending')::int AS pending_count,
         COUNT(*) FILTER (WHERE LOWER(r.payment_status) IN ('rejected','failed'))::int AS rejected_count,
         COUNT(*) FILTER (WHERE LOWER(r.payment_status) IN ('refunded','charged_back','chargeback'))::int AS refunded_or_disputed_count,
@@ -51,7 +67,7 @@ const getOrganizationFinancialSummary = async (req, res, next) => {
         COUNT(*) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved') AND snap.provider_status='approved' AND snap.net_received_amount IS NOT NULL AND snap.discrepancies='[]'::jsonb)::int AS net_received_confirmed_count
        FROM registrations_base r
        INNER JOIN events e ON e.id=r.event_id
-       LEFT JOIN LATERAL (SELECT net_received_amount,provider_status,processor_fee,discrepancies FROM payment_provider_snapshots s
+      LEFT JOIN LATERAL (SELECT net_received_amount,provider_status,processor_fee,marketplace_fee_confirmed,marketplace_fee_reversed,marketplace_fee_status,discrepancies FROM payment_provider_snapshots s
          WHERE s.registration_id=r.id AND s.organization_id=r.organization_id ORDER BY checked_at DESC LIMIT 1) snap ON TRUE
        WHERE ${conditions.join(' AND ')}
        GROUP BY r.currency`, values
@@ -62,6 +78,10 @@ const getOrganizationFinancialSummary = async (req, res, next) => {
       refundedOrDisputedCount: Number(row.refunded_or_disputed_count || 0),
       grossConfirmed: Number(row.gross_confirmed || 0),
       platformFeeConfirmed: Number(row.platform_fee_unknown_count || 0) === 0 && Number(row.approved_count || 0) > 0 ? Number(row.platform_fee_confirmed || 0) : null,
+      platformFeeUnknownCount: Number(row.platform_fee_unknown_count || 0),
+      platformFeeRequested: Number(row.platform_fee_requested_unknown_count || 0) === 0 && Number(row.approved_count || 0) > 0 ? Number(row.platform_fee_requested || 0) : null,
+      platformFeeRequestedCount: Number(row.approved_count || 0) - Number(row.platform_fee_requested_unknown_count || 0),
+      platformFeeRequestedUnknownCount: Number(row.platform_fee_requested_unknown_count || 0),
       processorFeeConfirmed: Number(row.processor_fee_unknown_count || 0) === 0 && Number(row.approved_count || 0) > 0 ? Number(row.processor_fee_confirmed || 0) : null,
       netReceivedConfirmed: Number(row.net_received_confirmed_count) ? Number(row.net_received_confirmed) : null,
       netReceivedConfirmedCount: Number(row.net_received_confirmed_count || 0),
@@ -75,7 +95,47 @@ const getOrganizationFinancialSummary = async (req, res, next) => {
       fundsAvailable: null,
       availability: { reportedReleaseDateCount: row.release_date_reported_count, unknownCount: row.availability_unknown_count },
     }));
-    res.json({ success: true, data: { currencies, notes: { grossConfirmed: 'Pagos online aprobados registrados localmente.', processorFeeConfirmed: 'Importe confirmado por Mercado Pago cuando está informado; si falta en alguna venta se muestra como no informado.', estimatedOrganizationNet: 'Neto calculado solo cuando los cargos de todas las ventas están registrados. No es saldo de Mercado Pago.', fundsAvailable: 'Mercado Pago no ofrece aquí un saldo verificable; no se muestra como cifra confirmada.' } } });
+    const refundResult = await db.query(
+      `SELECT COALESCE(pr.currency, r.currency, 'ARS') AS currency,
+        COALESCE(SUM(pr.amount) FILTER (WHERE pr.confirmation_status='confirmed'),0) AS confirmed_amount,
+        COUNT(*) FILTER (WHERE pr.confirmation_status='unknown')::int AS unknown_count,
+        COUNT(*) FILTER (WHERE pr.confirmation_status='confirmed')::int AS confirmed_count
+       FROM payment_provider_refunds pr
+       JOIN registrations_base r ON r.id=pr.registration_id AND r.organization_id=pr.organization_id
+       JOIN events e ON e.id=r.event_id
+       WHERE pr.organization_id=$1 AND ${conditions.join(' AND ')}
+       GROUP BY COALESCE(pr.currency, r.currency, 'ARS')`, values
+    );
+    const refundsByCurrency = refundResult.rows.map((row) => ({
+      currency: row.currency,
+      confirmedAmount: Number(row.confirmed_amount || 0),
+      confirmedCount: Number(row.confirmed_count || 0),
+      unknownCount: Number(row.unknown_count || 0),
+    }));
+    const currencyWithRefunds = new Set(refundsByCurrency.filter((refund) => refund.confirmedAmount > 0 || refund.unknownCount > 0).map((refund) => String(refund.currency).toUpperCase()));
+    for (const item of currencies) {
+      if (currencyWithRefunds.has(String(item.currency).toUpperCase())) item.estimatedOrganizationNet = null;
+    }
+    res.json({ success: true, data: { currencies, refundsByCurrency, notes: { grossConfirmed: 'Pagos online aprobados registrados localmente, antes de descontar reembolsos.', platformFeeRequested: 'Comisión de marketplace pactada y solicitada al crear el checkout. No confirma que Mercado Pago la haya liquidado a IdentifiKte.', platformFeeConfirmed: 'Importe conciliado con estado confirmado; si la conciliación o el estado de reversión no son explícitos, queda desconocido.', processorFeeConfirmed: 'Importe de procesamiento informado por Mercado Pago; no es la comisión de marketplace de IdentifiKte.', estimatedOrganizationNet: 'Solo se calcula cuando cargos y comisión están confirmados y no hay reembolsos pendientes de conciliar. No es saldo de Mercado Pago.', fundsAvailable: 'Mercado Pago no ofrece aquí un saldo verificable; no se muestra como cifra confirmada.', refundsByCurrency: 'Reembolsos externos registrados; solo los que Mercado Pago confirma se suman en el importe confirmado.' } } });
+  } catch (error) { next(error); }
+};
+
+const listOrganizationPaymentDisputes = async (req, res, next) => {
+  try {
+    const organizationId = organizationIdFor(req);
+    const result = await db.query(
+      `SELECT d.case_type AS "caseType", d.normalized_status AS status,
+              d.provider_status AS "providerStatus", d.amount, d.currency,
+              d.resolution, d.last_verified_at AS "lastVerifiedAt",
+              d.updated_at AS "updatedAt", e.name AS "eventName",
+              r.paid_at AS "paymentDate", r.created_at AS "registrationDate"
+       FROM payment_dispute_cases d
+       LEFT JOIN events_base e ON e.id=d.event_id AND e.organization_id=d.organization_id
+       LEFT JOIN registrations_base r ON r.id=d.registration_id AND r.organization_id=d.organization_id
+       WHERE d.organization_id=$1
+       ORDER BY d.updated_at DESC LIMIT 100`, [organizationId]
+    );
+    res.json({ success: true, data: { disputes: result.rows } });
   } catch (error) { next(error); }
 };
 
@@ -95,9 +155,7 @@ const refreshOrganizationPayment = async (req, res, next) => {
     if (registration.payment_provider !== 'mercadopago' || !registration.provider_payment_id) {
       throw new AppError('Esta operación no tiene una referencia verificable de Mercado Pago.', 409, 'PROVIDER_PAYMENT_UNAVAILABLE');
     }
-    const credential = await db.query('SELECT mp_access_token FROM billing_details WHERE organization_id = $1', [organizationId]);
-    const token = decryptIfEncrypted(credential.rows[0]?.mp_access_token);
-    if (!token) throw new AppError('La cuenta de Mercado Pago no está conectada.', 409, 'MERCADOPAGO_NOT_CONNECTED');
+    const token = await getOrganizationAccessToken(organizationId);
     const payment = await mercadoPagoService.fetchPayment(registration.provider_payment_id, token);
     const providerOrg = payment.collector_id == null ? null : String(payment.collector_id);
     const account = await db.query('SELECT mp_user_id FROM billing_details WHERE organization_id = $1', [organizationId]);
@@ -267,4 +325,4 @@ const updateSuperadminFinancialCase = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
-module.exports = { getOrganizationFinancialSummary, refreshOrganizationPayment, listOrganizationCases, createOrganizationCase, getOrganizationCase, addOrganizationCaseMessage, listSuperadminFinancialCases, updateSuperadminFinancialCase };
+module.exports = { getOrganizationFinancialSummary, listOrganizationPaymentDisputes, refreshOrganizationPayment, listOrganizationCases, createOrganizationCase, getOrganizationCase, addOrganizationCaseMessage, listSuperadminFinancialCases, updateSuperadminFinancialCase };

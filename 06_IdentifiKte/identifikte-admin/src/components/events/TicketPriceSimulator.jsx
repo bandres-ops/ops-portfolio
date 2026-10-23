@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Calculator, Clock3, Info } from 'lucide-react';
 import { CHECKOUT_PRO_TARIFF_CATALOG } from '../../config/checkoutProTariffCatalog';
-import { estimateTicketPrice, PRICE_MODES, priceForTargetNet } from '../../utils/ticketPricing';
+import { currencyFractionDigits, estimateTicketPrice, PRICE_MODES, priceForTargetNet } from '../../utils/ticketPricing';
 
-const ars = (value) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(Number(value || 0));
+const money = (value, currency) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: currency || 'ARS' }).format(Number(value || 0));
 
-export default function TicketPriceSimulator({ price, onPriceChange, pricingMode, onPricingModeChange, feePercent, tariffCatalog: configuredCatalog, payoutPeriod = '10-days', onPayoutPeriodChange, estimatedRate, onEstimatedRateChange, onUseCalculatedPrice }) {
+export default function TicketPriceSimulator({ price, onPriceChange, pricingMode, onPricingModeChange, feePercent, currency = 'ARS', tariffCatalog: configuredCatalog, payoutPeriod = '10-days', onPayoutPeriodChange, estimatedRate, onEstimatedRateChange, onUseCalculatedPrice }) {
   const tariffCatalog = configuredCatalog?.options?.length ? configuredCatalog : CHECKOUT_PRO_TARIFF_CATALOG;
   const [localPeriodId, setPeriodId] = useState('10-days');
   const [localCustomRate, setCustomRate] = useState('');
@@ -13,26 +13,40 @@ export default function TicketPriceSimulator({ price, onPriceChange, pricingMode
   const customRate = onEstimatedRateChange ? (estimatedRate ?? '') : localCustomRate;
   const [quantity, setQuantity] = useState('100');
   const [targetNet, setTargetNet] = useState('');
+  const [addonAmount, setAddonAmount] = useState('0');
+  const [discountAmount, setDiscountAmount] = useState('0');
   const period = tariffCatalog.options.find((option) => option.id === periodId) || tariffCatalog.options[0];
   const mpRate = customRate === '' ? period.ratePercent : Number(customRate);
   const rawCommission = feePercent == null ? null : Number(feePercent);
   const commission = rawCommission !== null && Number.isFinite(rawCommission) && rawCommission >= 0 && rawCommission <= 100 ? rawCommission : null;
   const buyerTotalKnown = commission !== null || pricingMode === PRICE_MODES.FINAL;
   const rateValid = Number.isFinite(mpRate) && mpRate >= 0 && mpRate <= 100;
-  const netEstimateAvailable = commission !== null && rateValid;
   const vatPercent = tariffCatalog.vatPercent;
-  const quote = useMemo(() => estimateTicketPrice({
-    baseAmount: price,
-    feePercent: commission ?? 0,
-    pricingMode,
-    mpRatePercent: rateValid ? mpRate : 0,
-    vatPercent,
-  }), [price, commission, pricingMode, mpRate, rateValid, vatPercent]);
+  const pricingResult = useMemo(() => {
+    try {
+      return { quote: estimateTicketPrice({
+        baseAmount: price, addonAmount, discountAmount, currency,
+        feePercent: commission ?? 0,
+        pricingMode,
+        mpRatePercent: rateValid ? mpRate : 0,
+        vatPercent,
+      }), error: null };
+    } catch (error) {
+      return { quote: null, error: error.message };
+    }
+  }, [price, addonAmount, discountAmount, currency, commission, pricingMode, mpRate, rateValid, vatPercent]);
+  const quote = pricingResult.quote;
+  const netEstimateAvailable = Boolean(quote && commission !== null && rateValid && quote.vatKnown);
   const count = Math.max(0, Math.min(500000, Math.trunc(Number(quantity) || 0)));
-  const targetPrice = targetNet && netEstimateAvailable ? priceForTargetNet({
-    targetNet, feePercent: commission, pricingMode, mpRatePercent: mpRate,
-    vatPercent: tariffCatalog.vatPercent,
-  }) : null;
+  let targetPrice = null;
+  if (targetNet && netEstimateAvailable) {
+    try {
+      targetPrice = priceForTargetNet({
+        targetNet, addonAmount, discountAmount, currency, feePercent: commission, pricingMode, mpRatePercent: mpRate,
+        vatPercent: tariffCatalog.vatPercent,
+      });
+    } catch { targetPrice = null; }
+  }
 
   return <section className="space-y-5 rounded-xl border border-border bg-background/45 p-4 sm:p-5" aria-label="Simulador de precio de entrada">
     <div>
@@ -43,7 +57,7 @@ export default function TicketPriceSimulator({ price, onPriceChange, pricingMode
     <div className="grid gap-4 sm:grid-cols-2">
       <label className="space-y-1.5 text-sm font-medium text-text-secondary">
         <span>{pricingMode === PRICE_MODES.BASE_PLUS_PLATFORM_FEE ? 'Precio base por entrada' : 'Precio final por entrada'}</span>
-        <span className="flex h-11 items-center gap-2 rounded-[10px] border border-border bg-input-background px-3 text-text-muted"><span aria-hidden="true">$</span><input aria-label="Precio de entrada en ARS" type="number" min="0" max="100000000" step="0.01" value={price} onChange={(event) => onPriceChange(event.target.value)} className="w-full bg-transparent text-text-primary outline-none" /></span>
+        <span className="flex h-11 items-center gap-2 rounded-[10px] border border-border bg-input-background px-3 text-text-muted"><span aria-hidden="true">{currency}</span><input aria-label={`Precio de entrada en ${currency}`} type="number" min="0" max="100000000" step={currencyFractionDigits(currency) === 0 ? '1' : '0.01'} value={price} onChange={(event) => onPriceChange(event.target.value)} className="w-full bg-transparent text-text-primary outline-none" /></span>
       </label>
       <label className="space-y-1.5 text-sm font-medium text-text-secondary">
         <span>Cómo querés mostrar el precio</span>
@@ -68,30 +82,37 @@ export default function TicketPriceSimulator({ price, onPriceChange, pricingMode
         <span className="flex h-11 items-center rounded-[10px] border border-border bg-input-background px-3"><input aria-label="Porcentaje estimado de Mercado Pago" type="number" min="0" max="100" step="0.01" value={customRate} placeholder={`${period.ratePercent}%`} onChange={(event) => (onEstimatedRateChange || setCustomRate)(event.target.value)} className="w-full bg-transparent text-text-primary outline-none"/><span className="text-text-muted">%</span></span>
       </label>
     </div>
+    <div className="grid gap-4 sm:grid-cols-2">
+      <label className="space-y-1.5 text-sm font-medium text-text-secondary"><span>Adicionales por compra · solo simulación</span><input aria-label={`Adicionales por compra en ${currency}`} type="number" min="0" max="100000000" step={currencyFractionDigits(currency) === 0 ? '1' : '0.01'} value={addonAmount} onChange={(event) => setAddonAmount(event.target.value)} className="h-11 w-full rounded-[10px] border border-border bg-input-background px-3 text-text-primary" /></label>
+      <label className="space-y-1.5 text-sm font-medium text-text-secondary"><span>Descuento aplicado · solo simulación</span><input aria-label={`Descuento aplicado en ${currency}`} type="number" min="0" max="100000000" step={currencyFractionDigits(currency) === 0 ? '1' : '0.01'} value={discountAmount} onChange={(event) => setDiscountAmount(event.target.value)} className="h-11 w-full rounded-[10px] border border-border bg-input-background px-3 text-text-primary" /></label>
+    </div>
     <p className="-mt-2 text-xs text-text-muted">Medio de cobro estimado: Checkout Pro con marketplace OAuth. Quien compra elige el medio de pago; Mercado Pago define el costo efectivo de esa operación.</p>
     <div className="grid gap-4 sm:grid-cols-2">
       <label className="space-y-1.5 text-sm font-medium text-text-secondary"><span>Entradas estimadas</span><input aria-label="Cantidad estimada de entradas" type="number" min="0" max="500000" step="1" value={quantity} onChange={(event) => setQuantity(event.target.value)} className="h-11 w-full rounded-[10px] border border-border bg-input-background px-3 text-text-primary"/></label>
       <label className="space-y-1.5 text-sm font-medium text-text-secondary"><span>¿Cuánto querés recibir neto por entrada?</span><input aria-label="Objetivo neto por entrada" type="number" min="0" max="100000000" step="0.01" value={targetNet} onChange={(event) => setTargetNet(event.target.value)} placeholder="Opcional" className="h-11 w-full rounded-[10px] border border-border bg-input-background px-3 text-text-primary"/></label>
     </div>
-    {targetNet && <div className="rounded-lg border border-border bg-surface/70 p-3 text-sm text-text-secondary">{!netEstimateAvailable ? 'La calculadora inversa necesita la comisión del plan y una tarifa estimada válida.' : targetPrice == null ? 'No se pudo calcular un precio dentro del límite permitido.' : <><p>Precio de entrada estimado para recibir al menos {ars(targetNet)} netos: <strong className="text-text-primary">{ars(targetPrice)}</strong></p>{onUseCalculatedPrice && <button type="button" onClick={() => onUseCalculatedPrice(targetPrice)} className="mt-2 min-h-9 rounded-lg border border-brand-primary/40 px-3 text-xs font-bold text-brand-primary hover:bg-brand-primary/10">Usar este precio</button>}</>} <span className="block text-xs">Estimación basada en las tarifas seleccionadas; no garantiza la liquidación final.</span></div>}
+    {targetNet && <div className="rounded-lg border border-border bg-surface/70 p-3 text-sm text-text-secondary">{!netEstimateAvailable ? 'La calculadora inversa necesita la comisión del plan y una tarifa estimada válida.' : targetPrice == null ? 'No se pudo calcular un precio dentro del límite permitido.' : <><p>Precio base estimado para recibir al menos {money(targetNet, currency)} netos: <strong className="text-text-primary">{money(targetPrice, currency)}</strong></p>{onUseCalculatedPrice && <button type="button" onClick={() => onUseCalculatedPrice(targetPrice)} className="mt-2 min-h-9 rounded-lg border border-brand-primary/40 px-3 text-xs font-bold text-brand-primary hover:bg-brand-primary/10">Usar este precio</button>}</>} <span className="block text-xs">Estimación basada en las tarifas seleccionadas; no garantiza la liquidación final.</span></div>}
 
     <div className="rounded-xl border border-brand-primary/30 bg-brand-primary/[0.07] p-4 sm:p-5">
       <p className="text-xs font-semibold text-text-secondary">EL PARTICIPANTE PAGA</p>
-      <p className="mt-1 text-3xl font-extrabold tracking-tight text-text-primary">{buyerTotalKnown ? ars(quote.buyerTotal) : 'A consultar'}</p>
+      <p className="mt-1 text-3xl font-extrabold tracking-tight text-text-primary">{buyerTotalKnown && quote ? money(quote.buyerTotal, currency) : 'A consultar'}</p>
+      {pricingResult.error && <p role="alert" className="mt-3 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{pricingResult.error} Ajustá los importes a la precisión admitida para {currency}.</p>}
       <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
-        <div className="flex justify-between gap-3"><dt>Precio base</dt><dd>{ars(quote.baseAmount)}</dd></div>
-        <div className="flex justify-between gap-3"><dt>Comisión IdentifiKte ({commission == null ? 'según plan' : `${commission}%`})</dt><dd>{commission == null ? 'A consultar' : ars(quote.platformFee)}</dd></div>
-        <div className="flex justify-between gap-3"><dt>Mercado Pago, estimado ({rateValid ? `${mpRate}%` : 'tarifa inválida'})</dt><dd>{buyerTotalKnown && rateValid ? ars(quote.mpCost) : 'A consultar'}</dd></div>
-        <div className="flex justify-between gap-3"><dt>IVA estimado sobre Mercado Pago</dt><dd>{buyerTotalKnown && rateValid ? ars(quote.mpVat) : 'A consultar'}</dd></div>
+        <div className="flex justify-between gap-3"><dt>Entrada</dt><dd>{quote ? money(quote.baseAmount, currency) : 'A consultar'}</dd></div>
+        <div className="flex justify-between gap-3"><dt>Adicionales</dt><dd>{quote ? money(quote.addonAmount, currency) : 'A consultar'}</dd></div>
+        <div className="flex justify-between gap-3"><dt>Descuento</dt><dd>{quote ? `−${money(quote.discountAmount, currency)}` : 'A consultar'}</dd></div>
+        <div className="flex justify-between gap-3"><dt>Comisión IdentifiKte ({commission == null ? 'según plan' : `${commission}%`})</dt><dd>{commission == null || !quote ? 'A consultar' : money(quote.platformFee, currency)}</dd></div>
+        <div className="flex justify-between gap-3"><dt>Mercado Pago, estimado ({rateValid ? `${mpRate}%` : 'tarifa inválida'})</dt><dd>{buyerTotalKnown && rateValid && quote ? money(quote.mpCost, currency) : 'A consultar'}</dd></div>
+        <div className="flex justify-between gap-3"><dt>IVA estimado sobre Mercado Pago</dt><dd>{buyerTotalKnown && rateValid && quote?.vatKnown ? money(quote.mpVat, currency) : 'A consultar'}</dd></div>
       </dl>
       {!rateValid && <p role="alert" className="mt-3 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">Ingresá una tarifa estimada entre 0% y 100% para calcular los cargos.</p>}
-      {quote.costsExceedBuyerTotal && <p role="alert" className="mt-3 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">Con estas condiciones los cargos estimados superan el pago. El neto no puede ser negativo; revisá el precio, la comisión del plan o la tarifa estimada.</p>}
+      {quote?.costsExceedBuyerTotal && <p role="alert" className="mt-3 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">Con estas condiciones los cargos estimados superan el pago. El neto no puede ser negativo; revisá el precio, la comisión del plan o la tarifa estimada.</p>}
       <div className="mt-4 grid gap-3 border-t border-brand-primary/20 pt-4 sm:grid-cols-3">
-        <div><p className="text-xs text-text-secondary">NETO ESTIMADO POR ENTRADA</p><p className="text-2xl font-bold text-brand-primary">{netEstimateAvailable ? ars(quote.organizerNet) : commission == null ? 'Comisión pendiente' : 'Tarifa pendiente'}</p></div>
-        <div><p className="text-xs text-text-secondary">PAGOS BRUTOS · {count.toLocaleString('es-AR')} ENTRADAS</p><p className="mt-1 text-lg font-bold text-text-primary">{buyerTotalKnown ? ars(quote.buyerTotal * count) : 'A consultar'}</p></div>
-        <div><p className="text-xs text-text-secondary">NETO ESTIMADO · {count.toLocaleString('es-AR')} ENTRADAS</p><p className="mt-1 text-lg font-bold text-text-primary">{netEstimateAvailable ? ars(quote.organizerNet * count) : 'A consultar'}</p></div>
+        <div><p className="text-xs text-text-secondary">NETO ESTIMADO POR ENTRADA</p><p className="text-2xl font-bold text-brand-primary">{netEstimateAvailable ? money(quote.organizerNet, currency) : pricingResult.error ? 'Ajustá la precisión' : commission == null ? 'Comisión pendiente' : 'Tarifa pendiente'}</p></div>
+        <div><p className="text-xs text-text-secondary">PAGOS BRUTOS · {count.toLocaleString('es-AR')} ENTRADAS</p><p className="mt-1 text-lg font-bold text-text-primary">{buyerTotalKnown && quote ? money(quote.buyerTotal * count, currency) : 'A consultar'}</p></div>
+        <div><p className="text-xs text-text-secondary">NETO ESTIMADO · {count.toLocaleString('es-AR')} ENTRADAS</p><p className="mt-1 text-lg font-bold text-text-primary">{netEstimateAvailable ? money(quote.organizerNet * count, currency) : 'A consultar'}</p></div>
       </div>
     </div>
-    <p className="text-xs leading-5 text-text-muted">Tarifas de referencia para pagos online publicadas por Mercado Pago Argentina (catálogo {tariffCatalog.version}, vigente desde {tariffCatalog.validFrom}). El costo real, impuestos jurisdiccionales, retenciones y fecha efectiva dependen de la cuenta y del medio elegido. El plazo elegido aquí solo simula: no cambia la configuración de Mercado Pago.</p>
+    <p className="text-xs leading-5 text-text-muted">Tarifa ilustrativa de {tariffCatalog.sourceName} · catálogo {tariffCatalog.version} ({tariffCatalog.validFrom}). No es una cotización personalizada. Mercado Pago administra la disponibilidad según las condiciones de tu cuenta; IdentifiKte no custodia ni libera esos fondos. Adicionales y descuentos de arriba son solo escenarios y no modifican entradas ni cobros.</p>
   </section>;
 }

@@ -9,6 +9,7 @@ const {
 } = require('../config/appConfig');
 const { createOAuthState, claimOAuthState, completeOAuthState } = require('../services/mercadoPagoOAuthStateStore');
 const { encrypt, decryptIfEncrypted } = require('../services/cryptoService');
+const { getOrganizationCredentials } = require('../services/mercadoPagoCredentialService');
 const {
   getMercadoPagoOAuthRedirectUri,
   getMissingMercadoPagoOAuthConfig,
@@ -244,7 +245,7 @@ const getMpStatus = async (req, res, next) => {
     const { organizationId } = tenantStore.getStore();
 
     const result = await db.query(`
-      SELECT mp_access_token, mp_refresh_token, mp_expires_at 
+      SELECT mp_access_token, mp_refresh_token, mp_expires_at, mp_user_id
       FROM billing_details 
       WHERE organization_id = $1
     `, [organizationId]);
@@ -268,53 +269,25 @@ const getMpStatus = async (req, res, next) => {
       row.mp_refresh_token = encryptedRefreshToken;
     }
     
-    if (isConnected && row.mp_expires_at) {
-      const now = new Date();
-      const expiresAt = new Date(row.mp_expires_at);
-      // If it expires in less than 30 days, we try to refresh it.
-      const daysUntilExpiration = (expiresAt - now) / (1000 * 60 * 60 * 24);
-      
-      if (daysUntilExpiration < 30 && row.mp_refresh_token && MERCADOPAGO_CLIENT_ID && MERCADOPAGO_CLIENT_ID !== 'TEST') {
-         try {
-           const refreshResponse = await fetch(`${MP_API_BASE_URL}/oauth/token`, {
-             method: 'POST',
-             headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' },
-             body: new URLSearchParams({
-               client_secret: MERCADOPAGO_CLIENT_SECRET,
-               client_id: MERCADOPAGO_CLIENT_ID,
-               grant_type: 'refresh_token',
-               refresh_token: decryptIfEncrypted(row.mp_refresh_token)
-             })
-           });
-           
-           if (refreshResponse.ok) {
-             const tokenData = await refreshResponse.json();
-             if (!tokenData?.access_token || !tokenData?.refresh_token) {
-               reconnectRequired = true;
-             } else {
-             const newExpiresAt = new Date();
-             newExpiresAt.setSeconds(newExpiresAt.getSeconds() + (tokenData.expires_in || 15552000));
-             
-             await db.query(`
-               UPDATE billing_details 
-               SET mp_access_token = $1, mp_refresh_token = $2, mp_expires_at = $3, updated_at = NOW()
-               WHERE organization_id = $4
-             `, [encrypt(tokenData.access_token), encrypt(tokenData.refresh_token), newExpiresAt, organizationId]);
-             
-             reconnectRequired = false;
-             }
-           } else {
-             reconnectRequired = true;
-           }
-         } catch (_e) {
-           reconnectRequired = true;
-         }
-      } else if (expiresAt < now) {
-         reconnectRequired = true;
+    if (isConnected) {
+      try {
+        await getOrganizationCredentials(organizationId);
+      } catch (error) {
+        if (error?.code === 'MP_RECONNECT_REQUIRED') reconnectRequired = true;
+        else throw error;
       }
     }
 
-    res.json({ success: true, data: { isConnected, reconnectRequired } });
+    const currentAuthorization = isConnected
+      ? await db.query('SELECT mp_user_id, mp_expires_at FROM billing_details WHERE organization_id = $1', [organizationId])
+      : { rows: [] };
+    const authorization = currentAuthorization.rows[0] || row;
+
+    res.json({ success: true, data: {
+      isConnected, reconnectRequired,
+      sellerId: authorization?.mp_user_id == null ? null : String(authorization.mp_user_id),
+      authorizationExpiresAt: authorization?.mp_expires_at || null,
+    } });
   } catch (err) {
     next(err);
   }

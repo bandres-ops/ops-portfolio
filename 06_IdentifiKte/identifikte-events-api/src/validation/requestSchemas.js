@@ -112,6 +112,7 @@ const publicRegistrationBodySchema = z
     email: z.string().trim().min(1, 'Email requerido').email('Email inválido'),
     phone: z.string().trim().min(1, 'Teléfono requerido').max(30, 'Teléfono demasiado largo'),
     ticket_type: z.string().trim().max(100, 'Tipo de entrada demasiado largo').optional().nullable().or(z.literal('')),
+    coupon_code: z.string().trim().max(80, 'Código de cupón demasiado largo').optional().nullable().or(z.literal('')),
     additional_data: objectSchema.default({}),
   })
   .strict();

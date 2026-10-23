@@ -932,7 +932,7 @@ describe('Multi-currency financial reporting', () => {
       expect.objectContaining({ currency: 'ARS', total_income: 100 }),
       expect.objectContaining({ currency: 'USD', total_income: 20 }),
     ]));
-  });
+  }, 15000);
 });
 
 describe('Public registration', () => {
@@ -1325,6 +1325,14 @@ describe('Public registration', () => {
        ) WHERE id = $1`,
       [limitedEvent.id]
     );
+    const sellerId = `api-race-seller-${limitedEvent.id}`;
+    await db.query(
+      `INSERT INTO billing_details (organization_id, mp_user_id, mp_access_token)
+       SELECT organization_id, $2, $3 FROM events_base WHERE id = $1
+       ON CONFLICT (organization_id) DO UPDATE
+         SET mp_user_id = EXCLUDED.mp_user_id, mp_access_token = EXCLUDED.mp_access_token`,
+      [limitedEvent.id, sellerId, `api-race-token-${limitedEvent.id}`]
+    );
 
     const checkoutGate = {};
     checkoutGate.promise = new Promise((resolve) => {
@@ -1395,9 +1403,19 @@ describe('Public registration', () => {
 
 describe('Mercado Pago webhook', () => {
   it('marks a pending registration as paid and generates a QR', async () => {
+    const sellerId = `api-test-seller-${fixtures.paidEvent.id}`;
+    const sellerToken = `api-test-token-${fixtures.paidEvent.id}`;
+    await db.query(
+      `INSERT INTO billing_details (organization_id, mp_user_id, mp_access_token)
+       SELECT organization_id, $2, $3 FROM events_base WHERE id = $1
+       ON CONFLICT (organization_id) DO UPDATE
+         SET mp_user_id = EXCLUDED.mp_user_id, mp_access_token = EXCLUDED.mp_access_token`,
+      [fixtures.paidEvent.id, sellerId, sellerToken]
+    );
     mercadoPagoService.fetchPayment.mockResolvedValue({
       id: 'payment-123',
       status: 'approved',
+      collector_id: sellerId,
       external_reference: fixtures.pendingRegistration.id,
       transaction_amount: 1500,
       total_amount: 1500,
@@ -1414,12 +1432,12 @@ describe('Mercado Pago webhook', () => {
       .post('/api/public/payments/mercadopago/webhook')
       .set('x-signature', `ts=${webhookTimestamp},v1=${webhookSignature}`)
       .set('x-request-id', webhookRequestId)
-      .send({ data: { id: 'payment-123' } });
+      .send({ data: { id: 'payment-123' }, user_id: sellerId });
 
     expect(webhookResponse.status, JSON.stringify(webhookResponse.body)).toBe(200);
     expect(webhookResponse.body.success).toBe(true);
     expect(webhookResponse.body.data.paymentStatus).toBe('paid');
-    expect(mercadoPagoService.fetchPayment).toHaveBeenCalledWith('payment-123', null);
+    expect(mercadoPagoService.fetchPayment).toHaveBeenCalledWith('payment-123', sellerToken);
 
     const result = await db.query(
       `

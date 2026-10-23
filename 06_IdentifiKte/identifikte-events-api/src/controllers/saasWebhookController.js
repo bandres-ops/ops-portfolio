@@ -156,7 +156,21 @@ const handlePreapproval = async (client, preapprovalId) => {
   const subscriptionId = preapproval.external_reference;
   if (!subscriptionId) return;
 
-  if (preapproval.status === 'cancelled') {
+  const subscriptionResult = await client.query(`SELECT id, organization_id, plan_id FROM subscriptions WHERE id = $1 FOR UPDATE`, [subscriptionId]);
+  const subscription = subscriptionResult.rows[0];
+  if (!subscription) return;
+  await client.query(
+    `UPDATE subscriptions SET provider_subscription_id = COALESCE(provider_subscription_id,$1), updated_at = NOW() WHERE id = $2`,
+    [String(preapproval.id || preapprovalId), subscriptionId]
+  );
+
+  if (preapproval.status === 'authorized') {
+    await client.query(
+      `UPDATE subscriptions SET status = 'active', provider_checkout_url = NULL, updated_at = NOW() WHERE id = $1 AND status IN ('pending_payment','pending')`,
+      [subscriptionId]
+    );
+    await client.query(`UPDATE organizations SET active_plan_id = $1 WHERE id = $2`, [subscription.plan_id, subscription.organization_id]);
+  } else if (preapproval.status === 'cancelled') {
     await client.query(
       `UPDATE subscriptions SET cancel_at_period_end = true, updated_at = NOW() WHERE id = $1`,
       [subscriptionId]

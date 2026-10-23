@@ -115,7 +115,8 @@ describe('financial audit ledger', () => {
 
     expect(entries).toHaveLength(2);
     expect(client.query).toHaveBeenCalledTimes(2);
-    expect(client.query.mock.calls[1][1][13]).toBe(LEDGER_ENTRY_TYPES.PLATFORM_FEE);
+    expect(client.query.mock.calls[1][1][13]).toBe('requested');
+    expect(client.query.mock.calls[1][1][14]).toBe(LEDGER_ENTRY_TYPES.PLATFORM_FEE);
     expect(client.query.mock.calls[0][1][12]).toBeNull();
   });
 
@@ -145,8 +146,9 @@ describe('financial audit ledger', () => {
     });
 
     expect(client.query.mock.calls[0][1][8]).toBe(-108);
-    expect(client.query.mock.calls[0][1][11]).toBe(-8);
-    expect(client.query.mock.calls[0][1][13]).toBe(entryType);
+    expect(client.query.mock.calls[0][1][11]).toBe(0);
+    expect(client.query.mock.calls[0][1][13]).toBe('unknown');
+    expect(client.query.mock.calls[0][1][14]).toBe(entryType);
   });
 
   it('reconciles provider amount against internal ledger without mutating anything', async () => {
@@ -227,7 +229,7 @@ describe('financial audit ledger', () => {
       reason: 'operator-approved correction',
       idempotencyKey: 'reconciliation:payment-1:1',
     });
-    expect(client.query.mock.calls[0][1][13]).toBe(LEDGER_ENTRY_TYPES.RECONCILIATION_ADJUSTMENT);
-    expect(client.query.mock.calls[0][1][17]).toContain('operator-approved correction');
+    expect(client.query.mock.calls[0][1][14]).toBe(LEDGER_ENTRY_TYPES.RECONCILIATION_ADJUSTMENT);
+    expect(client.query.mock.calls[0][1][18]).toContain('operator-approved correction');
   });
 });

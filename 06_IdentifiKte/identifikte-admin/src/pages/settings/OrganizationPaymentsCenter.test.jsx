@@ -24,6 +24,7 @@ const paymentFixture = {
 const response = (url) => {
   if (url === '/api/organization/billing/payments') return { data: { data: { payments: [], pages: 1, total: 0 } } };
   if (url === '/api/organization/billing/financial-summary') return { data: { data: { currencies: [] } } };
+  if (url === '/api/organization/billing/disputes') return { data: { data: { disputes: [] } } };
   if (url === '/api/organization/billing/cases') return { data: { data: { cases: [] } } };
   if (url === '/api/organization/billing/mercadopago/status') return { data: { data: { isConnected: true } } };
   return { data: { data: {} } };
@@ -104,6 +105,25 @@ describe('OrganizationPaymentsCenter', () => {
     render(<OrganizationPaymentsCenter />);
     expect(await screen.findByText(/Cuenta de Mercado Pago conectada/)).toBeTruthy();
     expect(screen.getByText(/Los eventos también deben tener habilitado Mercado Pago/)).toBeTruthy();
+  });
+
+  it('separates requested and provider-confirmed fees, confirmed refunds, and read-only disputes', async () => {
+    api.get.mockImplementation(async (url) => {
+      if (url === '/api/organization/billing/financial-summary') return { data: { data: {
+        currencies: [{ currency: 'ARS', approvedCount: 1, pendingCount: 0, grossConfirmed: 10000, platformFeeRequested: 500, platformFeeRequestedCount: 1, platformFeeConfirmed: null, platformFeeUnknownCount: 1, processorFeeConfirmed: null, netReceivedConfirmed: null, estimatedOrganizationNet: null, netReceivedConfirmedCount: 0, netReceivedConfirmedComplete: false, disputes: 0, refunded: 0 }],
+        refundsByCurrency: [{ currency: 'ARS', confirmedAmount: 2500, confirmedCount: 1, unknownCount: 0 }],
+      } } };
+      if (url === '/api/organization/billing/disputes') return { data: { data: { disputes: [{ caseType: 'claim', status: 'open', amount: 10000, currency: 'ARS', eventName: 'Encuentro de primavera', paymentDate: '2026-10-20T12:00:00Z', updatedAt: '2026-10-21T12:00:00Z' }] } } };
+      return response(url);
+    });
+
+    render(<OrganizationPaymentsCenter />);
+    expect(await screen.findByText('Comisión solicitada')).toBeTruthy();
+    expect(screen.getByText('Comisión confirmada')).toBeTruthy();
+    expect(screen.getByText(/No es un saldo disponible/)).toBeTruthy();
+    expect(await screen.findByText('Reclamo abierto')).toBeTruthy();
+    expect(screen.getByText(/El vendedor asume los contracargos/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /aceptar contracargo|reembolsar/i })).toBeNull();
   });
 
   it('does not show a failed support-case request as an empty case list', async () => {

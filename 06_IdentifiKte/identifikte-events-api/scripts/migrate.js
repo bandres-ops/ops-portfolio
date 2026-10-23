@@ -226,6 +226,19 @@ const revertMigration = async (client, row) => {
 };
 
 const runUp = async () => {
+  const stopBeforeVersion = process.env.TEST_MIGRATION_STOP_BEFORE || null;
+  if (stopBeforeVersion) {
+    const allowedTestStops = new Map([
+      ['0128_mercadopago_financial_hardening', 'identifikte_ephemeral_release_history_0128_test'],
+    ]);
+    const allowedDatabase = allowedTestStops.get(stopBeforeVersion);
+    if (process.env.NODE_ENV !== 'test' || !allowedDatabase) {
+      throw new Error('TEST_MIGRATION_STOP_BEFORE is allowed only for the fixed local migration-history test target.');
+    }
+    const { validateTestDatabaseTarget } = require('./testDatabaseSafety');
+    validateTestDatabaseTarget(process.env, { allowedDatabaseNames: new Set([allowedDatabase]) });
+  }
+
   await withClient(async (client) => {
     await withMigrationLock(client, async () => {
       const migrations = await migrationDirs();
@@ -233,6 +246,7 @@ const runUp = async () => {
       const appliedMap = new Map(applied.map((row) => [row.version, row]));
 
       for (const version of migrations) {
+      if (version === stopBeforeVersion) break;
       const sql = await readMigration(version, 'up');
       const hash = checksum(sql);
       const alreadyApplied = appliedMap.get(version)

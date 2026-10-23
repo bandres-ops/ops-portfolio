@@ -58,7 +58,7 @@ describe('post-event report data contract v1', () => {
       { entry_type: 'payment_approved', status: 'posted', currency: 'ARS', amount: 1180, base_amount: 1000 },
       { entry_type: 'payment_approved', status: 'posted', currency: 'ARS', amount: 500, base_amount: 500 },
       { entry_type: 'payment_approved', status: 'posted', currency: 'ARS', amount: 100, base_amount: 100 },
-      { entry_type: 'platform_fee', status: 'posted', currency: 'ARS', amount: 180, base_amount: 1000 },
+      { entry_type: 'platform_fee', status: 'posted', platform_fee_status: 'confirmed', currency: 'ARS', amount: 180, base_amount: 1000 },
       { entry_type: 'refund', status: 'posted', currency: 'ARS', amount: -500, base_amount: -500 },
       { entry_type: 'cancellation', status: 'posted', currency: 'ARS', amount: -100, base_amount: -100 },
       { entry_type: 'chargeback', status: 'posted', currency: 'USD', amount: -10, base_amount: -10 },
@@ -76,6 +76,20 @@ describe('post-event report data contract v1', () => {
       { currency: 'ARS', ticketSalesGrossMinor: 160000, refundsMinor: 50000, cancellationsMinor: 10000, chargebacksMinor: 0, ticketSalesNetMinor: 100000, platformFeesChargedMinor: 18000, registrationComparison: { status: 'MATCHED', registrationSalesGrossMinor: 160000, registrationSalesNetMinor: 100000 } },
       { currency: 'USD', ticketSalesGrossMinor: 1000, refundsMinor: 0, cancellationsMinor: 0, chargebacksMinor: 1000, ticketSalesNetMinor: 0, platformFeesChargedMinor: 0, registrationComparison: { status: 'MATCHED', registrationSalesGrossMinor: 1000, registrationSalesNetMinor: 0 } },
     ]);
+  });
+
+  it('does not report a requested marketplace fee as received', () => {
+    const result = report.buildFinance(event, [
+      { entry_type: 'payment_approved', status: 'posted', currency: 'ARS', amount: 108, base_amount: 100 },
+      { entry_type: 'platform_fee', status: 'observed', platform_fee_status: 'requested', currency: 'ARS', amount: 8, base_amount: 100 },
+    ], [{ id: 'sale-1', payment_status: 'paid', currency: 'ARS', base_amount: 100 }]);
+    expect(result.status).toBe('PARTIAL');
+    expect(result.quality).toContain('PLATFORM_FEE_RECONCILIATION_PENDING');
+    expect(result.currencies[0]).toMatchObject({
+      platformFeesChargedMinor: 0,
+      platformFeesRequestedMinor: 800,
+      platformFeesPendingReconciliationMinor: 0,
+    });
   });
 
   it('keeps ledger and registration amounts separate when they differ', () => {

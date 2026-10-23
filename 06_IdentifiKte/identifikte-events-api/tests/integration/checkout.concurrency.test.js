@@ -77,6 +77,13 @@ describe('Checkout Concurrency and Idempotency (Financial Grade)', () => {
     );
 
     eventId = result.rows[0].id;
+    await db.pool.query(
+      `INSERT INTO billing_details (organization_id, mp_user_id, mp_access_token)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (organization_id) DO UPDATE
+         SET mp_user_id = EXCLUDED.mp_user_id, mp_access_token = EXCLUDED.mp_access_token`,
+      [organizationId, `checkout-seller-${organizationId}`, `checkout-token-${organizationId}`]
+    );
   });
 
   afterAll(async () => {
@@ -247,5 +254,41 @@ describe('Checkout Concurrency and Idempotency (Financial Grade)', () => {
     expect(res.body?.data?.registration?.full_name).toBe('Updated User Name');
     expect(res.body?.data?.registration?.payment_status).toBe('pending');
     
+  });
+
+  it('rejects an unrepresentable CLP checkout before consuming its coupon or writing a registration', async () => {
+    await db.pool.query("UPDATE organizations SET currency = 'CLP' WHERE id = $1", [organizationId]);
+    const suffix = crypto.randomUUID().slice(0, 8);
+    const slug = `clp-precision-${suffix}`;
+    const event = await db.pool.query(
+      `INSERT INTO events (admin_id, superadmin_id, name, slug, status, start_date, end_date, settings, registration_form_schema, registration_mode, organization_id)
+       VALUES ($1, $1, 'CLP precision validation', $2, 'active', NOW(), NOW() + INTERVAL '1 day', $3::jsonb, $4::jsonb, 'custom', $5)
+       RETURNING id`,
+      [adminId, slug, JSON.stringify({ capacity: 10, price: 100.49 }), JSON.stringify({ fields: [
+        { id: 'full_name', key: 'full_name', type: 'text', required: true },
+        { id: 'email', key: 'email', type: 'email', required: true },
+        { id: 'phone', key: 'phone', type: 'text', required: false },
+        { id: 'coupon_code', key: 'coupon_code', type: 'text', required: false },
+      ] }), organizationId],
+    );
+    const coupon = await db.pool.query(
+      `INSERT INTO event_coupons (event_id, code, discount_type, discount_value, usage_limit)
+       VALUES ($1, 'PRECISION', 'fixed', 5, 1) RETURNING id`,
+      [event.rows[0].id],
+    );
+
+    try {
+      const response = await request(app).post(`/api/public/events/${slug}/registrations`).send({
+        full_name: 'Synthetic Precision Check', email: `precision-${suffix}@example.test`, phone: '111',
+        coupon_code: 'PRECISION', additional_data: registrationDetails,
+      });
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe('INVALID_CURRENCY_PRECISION');
+      expect((await db.pool.query('SELECT times_used FROM event_coupons WHERE id = $1', [coupon.rows[0].id])).rows[0].times_used).toBe(0);
+      expect((await db.pool.query('SELECT count(*)::int AS count FROM registrations_base WHERE event_id = $1', [event.rows[0].id])).rows[0].count).toBe(0);
+    } finally {
+      await db.pool.query('DELETE FROM events_base WHERE id = $1', [event.rows[0].id]);
+      await db.pool.query("UPDATE organizations SET currency = 'ARS' WHERE id = $1", [organizationId]);
+    }
   });
 });

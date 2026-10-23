@@ -2,7 +2,7 @@ const crypto = require('node:crypto');
 const db = require('../config/database');
 const { logger } = require('../config/logger');
 const mercadoPagoService = require('./mercadoPagoService');
-const { decryptIfEncrypted } = require('./cryptoService');
+const { getOrganizationAccessToken } = require('./mercadoPagoCredentialService');
 const { reconcileProviderSnapshot, recordProviderPaymentEvent } = require('./financialLedgerService');
 const { ensureRegistrationQrCode } = require('./registrationQrCode');
 const { queueRegistrationQrEmail } = require('./registrationEmail');
@@ -91,7 +91,7 @@ const claimJobs = () => db.withGlobalTransaction(
       WITH candidates AS (
         SELECT r.organization_id,r.id FROM registrations_base r
          WHERE r.deleted_at IS NULL AND r.payment_provider = 'mercadopago'
-           AND ((r.payment_status = 'pending' AND r.created_at < NOW() - INTERVAL '3 minutes' AND (r.provider_payment_id IS NOT NULL OR r.provider_preference_id IS NOT NULL))
+           AND ((r.payment_status = 'pending' AND r.created_at < NOW() - INTERVAL '3 minutes')
              OR (r.payment_status = 'paid' AND r.qr_code IS NULL AND r.provider_payment_id IS NOT NULL))
            AND NOT EXISTS (SELECT 1 FROM payment_reconciliation_state old WHERE old.registration_id=r.id AND old.organization_id=r.organization_id)
          ORDER BY r.created_at ASC LIMIT 100
@@ -106,7 +106,8 @@ const claimJobs = () => db.withGlobalTransaction(
          WHERE s.status IN ('queued','retry') AND s.next_attempt_at <= NOW()
            AND s.attempts < s.max_attempts AND (s.lease_until IS NULL OR s.lease_until < NOW())
            AND ((r.payment_status='pending' AND r.payment_provider='mercadopago')
-             OR (r.payment_status='paid' AND r.qr_code IS NULL AND r.provider_payment_id IS NOT NULL))
+             OR (r.payment_status='paid' AND r.qr_code IS NULL AND r.provider_payment_id IS NOT NULL)
+             OR (r.payment_status='pending' AND EXISTS (SELECT 1 FROM ticket_checkout_preference_attempts a WHERE a.registration_id=r.id AND a.organization_id=r.organization_id AND a.status='unknown')))
          ORDER BY s.next_attempt_at ASC,s.updated_at ASC
          LIMIT $1 FOR UPDATE OF s SKIP LOCKED
       )
@@ -173,8 +174,14 @@ const markFailure = async (claim, error) => {
 const processClaim = async (claim) => {
   const registration = await loadClaim(claim);
   if (!registration) return { status: 'lease_lost' };
-  const token = decryptIfEncrypted(registration.mp_access_token);
-  if (!token) {
+  let token;
+  try {
+    token = await db.withTenantTransaction(claim.organization_id, () => getOrganizationAccessToken(claim.organization_id));
+  } catch (error) {
+    if (error?.code !== 'MERCADOPAGO_DISCONNECTED') {
+      await markFailure(claim, error);
+      return { status: 'retry' };
+    }
     await markFailure(claim, Object.assign(new Error('Mercado Pago account is disconnected'), { code: 'MERCADOPAGO_DISCONNECTED' }));
     return { status: 'retry' };
   }

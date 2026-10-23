@@ -46,6 +46,11 @@ beforeEach(() => {
     throw new Error('fetchPayment mock not configured for this test');
   });
 
+  // Webhook tests model a payment lookup plus the provider's authoritative
+  // refund snapshot. An empty result is the synthetic default; refund tests
+  // override it with their own provider fixture.
+  vi.spyOn(mercadoPagoService, 'fetchPaymentRefunds').mockResolvedValue([]);
+
   vi.spyOn(mercadoPagoService, 'mapMercadoPagoStatus').mockImplementation((status) => {
     switch (String(status || '').toLowerCase()) {
       case 'approved': return 'paid';

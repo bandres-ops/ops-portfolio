@@ -26,6 +26,11 @@
     "react-native-web": "^0.21.2",
     "react-native-webview": "13.16.1"
   },
+  "overrides": {
+    "@expo/cli": {
+      "zod": "^4.6.7"
+    }
+  },
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",

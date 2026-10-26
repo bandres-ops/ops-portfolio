@@ -83,7 +83,7 @@ describe('CardTemplatesPage', () => {
     api.patch.mockResolvedValue({ data: { data: { draft_layout: null } } });
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: /Noche esmeralda 2/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Abrir plantilla Noche esmeralda 2' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Cambiar diseño base' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Aplicar Esencial claro' }));
     expect(await screen.findByRole('status')).toHaveTextContent('Se aplicó Esencial claro al borrador.');

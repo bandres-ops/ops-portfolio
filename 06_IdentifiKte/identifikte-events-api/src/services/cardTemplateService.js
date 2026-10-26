@@ -100,6 +100,18 @@ const archive = async ({ client, organizationId, actor, templateId }) => {
   await audit(client, { actor, organizationId, action: 'card_template.archived', id: templateId });
   return shapeTemplate(result.rows[0]);
 };
+const remove = async ({ client, organizationId, actor, templateId }) => {
+  await loadTemplate(client, organizationId, templateId, true);
+  const references = await client.query(`SELECT
+      EXISTS (SELECT 1 FROM card_template_versions WHERE organization_id=$1 AND template_id=$2) AS has_versions,
+      EXISTS (SELECT 1 FROM card_print_jobs WHERE organization_id=$1 AND template_id=$2) AS has_print_jobs`, [organizationId, templateId]);
+  if (references.rows[0].has_versions || references.rows[0].has_print_jobs) {
+    throw new AppError('Esta plantilla tiene versiones o trabajos de impresión asociados. Archivala para conservar el historial.', 409, 'CARD_TEMPLATE_HAS_HISTORY');
+  }
+  await audit(client, { actor, organizationId, action: 'card_template.deleted', id: templateId });
+  await client.query('DELETE FROM card_templates WHERE id=$1 AND organization_id=$2', [templateId, organizationId]);
+  return { id: templateId, deleted: true };
+};
 const getVersion = async ({ client, organizationId, templateId, versionId }) => {
   const result = await client.query(`SELECT id,organization_id,template_id,version_number,width_mm,height_mm,orientation,
     bleed_mm,safe_margin_mm,front_layout,back_layout,created_by,created_at FROM card_template_versions
@@ -108,4 +120,4 @@ const getVersion = async ({ client, organizationId, templateId, versionId }) => 
   return result.rows[0];
 };
 
-module.exports = { list, get, getActive, create, update, publish, archive, getVersion };
+module.exports = { list, get, getActive, create, update, publish, archive, remove, getVersion };

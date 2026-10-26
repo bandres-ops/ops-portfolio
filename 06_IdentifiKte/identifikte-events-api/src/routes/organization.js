@@ -64,6 +64,7 @@ router.get('/card-templates/:templateId', requireRole('owner', 'admin'), validat
 router.patch('/card-templates/:templateId', requireRole('owner', 'admin'), validateRequest({ params: cardTemplateValidation.cardTemplateIdSchema, body: cardTemplateValidation.cardTemplateUpdateSchema }), cardTemplates.update);
 router.post('/card-templates/:templateId/publish', requireRole('owner', 'admin'), validateRequest({ params: cardTemplateValidation.cardTemplateIdSchema }), cardTemplates.publish);
 router.post('/card-templates/:templateId/archive', requireRole('owner', 'admin'), validateRequest({ params: cardTemplateValidation.cardTemplateIdSchema }), cardTemplates.archive);
+router.delete('/card-templates/:templateId', requireRole('owner', 'admin'), validateRequest({ params: cardTemplateValidation.cardTemplateIdSchema }), cardTemplates.remove);
 router.get('/card-templates/:templateId/versions', requireRole('owner', 'admin'), validateRequest({ params: cardTemplateValidation.cardTemplateIdSchema }), cardTemplates.listVersions);
 router.get('/card-templates/:templateId/versions/:versionId', requireRole('owner', 'admin'), validateRequest({ params: cardTemplateValidation.cardTemplateVersionParamsSchema }), cardTemplates.getVersion);
 router.post('/card-print-jobs/preflight', requireRole('owner', 'admin'), validateRequest({ body: cardPrintValidation.preflightBody }), cardPrintJobs.preflight);

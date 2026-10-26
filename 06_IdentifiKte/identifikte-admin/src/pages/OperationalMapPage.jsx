@@ -6,9 +6,8 @@ import { CARTO_ATTRIBUTION, CARTO_VOYAGER_TILE_URL } from '../services/cartoBase
 import 'leaflet.markercluster';
 import 'leaflet.markercluster/dist/MarkerCluster.css';
 import 'leaflet.markercluster/dist/MarkerCluster.Default.css';
-import { MapPin, RefreshCw, Wifi, WifiOff, Clock3, Users, Navigation, Route, Flag, Trash2, Edit3, Plus, X, Layers, ChevronDown, ChevronUp, LockKeyhole, BellRing } from 'lucide-react';
+import { MapPin, RefreshCw, Wifi, WifiOff, Clock3, Users, Navigation, Route, Flag, Trash2, Edit3, Plus, Layers, ChevronDown, ChevronUp, LockKeyhole, BellRing } from 'lucide-react';
 
-import { EmptyState } from '../components/ui/EmptyState';
 import { Sidebar } from '../components/layout/Sidebar';
 import api from '../services/api';
 import { createEventSocket } from '../services/socket';
@@ -19,7 +18,6 @@ import { useFeatureEntitlement } from '../hooks/useFeatureEntitlement';
 import { FEATURE_CODES } from '../services/featureEntitlementService';
 import PageErrorBanner from '../components/PageErrorBanner';
 import { Button } from '../components/ui/Button';
-import { PageLoader } from '../components/ui/PageLoader';
 import { MapSearch } from '../components/ui/MapSearch';
 import { PageHeader } from '../components/ui/PageHeader';
 import { StatStrip } from '../components/ui/StatStrip';
@@ -134,6 +132,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   const mapRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const layersButtonRef = useRef(null);
+  const checkpointButtonRef = useRef(null);
   const teamButtonRef = useRef(null);
   const { selectedSearchLocation, selectSearchLocation, clearSearchLocation } = useMapSearchLocation(mapInstanceRef);
   const { applyInitialViewport, markViewportControlled } = useMapViewport(eventId);
@@ -156,6 +155,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   const [selectedStaffId, setSelectedStaffId] = useState(null);
   const [selectedCheckpointId, setSelectedCheckpointId] = useState(null);
   const [expandedCheckpointHistoryId, setExpandedCheckpointHistoryId] = useState(null);
+  const [expandedCheckpointDetailsId, setExpandedCheckpointDetailsId] = useState(null);
   const [editor, setEditor] = useState(null);
   const [routeGuard, setRouteGuard] = useState(null);
   const [routeBusy, setRouteBusy] = useState(false);
@@ -177,11 +177,14 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   const [visibleLayers, setVisibleLayers] = useState({ staff: true, checkpoints: true, routes: true, incidents: true, vehicles: true });
   const [staffAddresses, setStaffAddresses] = useState({});
   const [selectionCursor, setSelectionCursor] = useState(null);
-  const navigatorVisible = showNavigator && activeTab === 'checkpoints';
+  const navigatorVisible = showNavigator && activeTab === 'checkpoints' && openMapMenu === 'checkpoints';
   const closeMapMenu = useCallback(() => setOpenMapMenu(null), []);
 
   useEffect(() => {
-    setActiveTab(resolvedNavigatorMode === 'checkpoints' || requestedPanel === 'checkpoints' ? 'checkpoints' : 'staff');
+    const shouldOpenCheckpoints = resolvedNavigatorMode === 'checkpoints' || requestedPanel === 'checkpoints';
+    setActiveTab(shouldOpenCheckpoints ? 'checkpoints' : 'staff');
+    if (shouldOpenCheckpoints) setOpenMapMenu('checkpoints');
+    else setOpenMapMenu((current) => current === 'checkpoints' ? null : current);
   }, [requestedPanel, resolvedNavigatorMode]);
 
   const selectTab = (tab) => {
@@ -214,10 +217,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   const openCheckpointPanel = () => selectTab('checkpoints');
 
   const closeCheckpointPanel = () => {
-    setLocationSelectionMode(false);
-    setPendingLocation(null);
-    setSelectionDraft(null);
-    setEditor(null);
+    setOpenMapMenu((current) => current === 'checkpoints' ? null : current);
     setActiveTab('staff');
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
@@ -229,7 +229,7 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
   };
 
   const toggleCheckpointPanel = () => {
-    if (showNavigator && resolvedNavigatorMode === 'checkpoints') closeCheckpointPanel();
+    if (navigatorVisible) closeCheckpointPanel();
     else openCheckpointPanel();
   };
 
@@ -1026,10 +1026,10 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
           {/* Map Canvas */}
           <div className={`relative z-0 flex min-w-0 flex-col overflow-hidden bg-surface ${embedded ? 'h-full' : 'h-full rounded-xl border border-border shadow-sm'}`}>
             {/* Map Action Bar */}
-            <div className={`pointer-events-auto absolute left-5 top-5 z-[400] flex min-h-14 items-center gap-2 overflow-x-auto rounded-2xl border border-white/10 bg-[#07110D]/95 p-2 shadow-[0_18px_45px_rgba(0,0,0,.34)] backdrop-blur-xl custom-scrollbar ${navigatorVisible ? 'right-5 xl:right-[25rem]' : 'right-5'}`}>
+            <div className="pointer-events-auto absolute left-5 right-5 top-5 z-[400] flex min-h-14 items-center gap-2 overflow-x-auto rounded-2xl border border-white/10 bg-[#07110D]/95 p-2 shadow-[0_18px_45px_rgba(0,0,0,.34)] backdrop-blur-xl custom-scrollbar">
               <div className="flex min-w-max flex-1 items-center gap-2 xl:min-w-0">
                 <button ref={layersButtonRef} type="button" aria-expanded={openMapMenu === 'layers'} onClick={() => setOpenMapMenu((current) => current === 'layers' ? null : 'layers')} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[.035] px-3 text-xs font-semibold text-white transition hover:border-brand-primary/60 hover:bg-white/[.07]"><Layers size={15} />Capas<ChevronDown size={13} /></button>
-                <button type="button" onClick={() => selectTab('checkpoints')} className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${activeTab === 'checkpoints' ? 'border-brand-primary/60 bg-brand-primary/15 text-brand-primary' : 'border-white/15 bg-white/[.035] text-white hover:border-brand-primary/60 hover:bg-white/[.07]'}`}><MapPin size={15} />Checkpoints<ChevronDown size={13} /></button>
+                {showNavigator && <button ref={checkpointButtonRef} type="button" aria-expanded={navigatorVisible} aria-label="Mostrar checkpoints" onClick={toggleCheckpointPanel} className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${navigatorVisible ? 'border-brand-primary/60 bg-brand-primary/15 text-brand-primary' : 'border-white/15 bg-white/[.035] text-white hover:border-brand-primary/60 hover:bg-white/[.07]'}`}><MapPin size={15} />Checkpoints <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[10px]">{checkpoints.length}</span><ChevronDown size={13} /></button>}
                 <button type="button" onClick={() => { setHistoryEnabled((value) => !value); if (historyEnabled) setSelectedStaffId(null); }} className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${historyEnabled ? 'border-brand-primary/60 bg-brand-primary/15 text-brand-primary' : 'border-white/15 bg-white/[.035] text-white hover:border-brand-primary/60 hover:bg-white/[.07]'}`}><Route size={15} />Rutas<ChevronDown size={13} /></button>
                 <div className="min-w-[12rem] flex-1"><MapSearch onSelectLocation={handleMapSearch} onInvalidateSelection={clearSearchLocation} /></div>
               </div>
@@ -1043,6 +1043,53 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
             <MapPopover open={openMapMenu === 'layers'} anchorRef={layersButtonRef} onClose={closeMapMenu} label="Capas visibles" className="w-48">
               <div className="px-2 pb-1.5 pt-1 text-[11px] font-bold text-text-muted">MOSTRAR EN EL MAPA</div>
               {[["staff", "Equipo"], ["checkpoints", "Checkpoints"], ["routes", "Rutas"], ["incidents", "Incidentes"], ["vehicles", "Vehículos"]].map(([id, label]) => <button key={id} type="button" role="menuitemcheckbox" aria-checked={visibleLayers[id]} onClick={() => toggleLayer(id)} className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-medium text-text-secondary transition hover:bg-white/[.07] hover:text-white"><span>{label}</span><span className={`grid h-4 w-4 place-items-center rounded-full border ${visibleLayers[id] ? 'border-brand-primary bg-brand-primary shadow-[0_0_8px_rgba(0,232,135,.35)]' : 'border-white/25'}`}>{visibleLayers[id] && <span className="h-1.5 w-1.5 rounded-full bg-[#07110D]" />}</span></button>)}
+            </MapPopover>
+
+            <MapPopover open={navigatorVisible} anchorRef={checkpointButtonRef} onClose={closeCheckpointPanel} label="Checkpoints" className="w-[min(24rem,calc(100vw-1.5rem))]">
+              <div className="flex items-center justify-between gap-4 border-b border-white/10 px-3 py-2.5">
+                <div><h2 className="text-sm font-bold text-white">Checkpoints <span className="ml-1 rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] text-text-secondary">{checkpoints.length}</span></h2><p className="mt-0.5 text-xs text-text-secondary">Seleccioná un punto para centrarlo en el mapa.</p></div>
+                {canUpdateCheckpoints && <button type="button" onClick={() => { closeCheckpointPanel(); startNewCheckpoint(); }} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-brand-primary px-2.5 text-xs font-bold text-[#07110D] hover:brightness-110"><Plus size={14} />Nuevo</button>}
+              </div>
+              {loading || checkpointsStatus === 'loading' ? (
+                <div className="px-3 py-5 text-center text-sm text-text-secondary">Cargando checkpoints…</div>
+              ) : checkpointsStatus === 'error' ? (
+                <div className="p-3"><PageErrorBanner message="No pudimos verificar el acceso a checkpoints." onRetry={retryCheckpoints} /></div>
+              ) : !checkpointsAllowed ? (
+                <div className="p-3"><UpgradeCard compact title="Checkpoints" description="Definí puntos de control geográficos para supervisar la operación de tu evento." icon={Flag} /></div>
+              ) : checkpointError ? (
+                <div className="p-3"><PageErrorBanner message={checkpointError} onRetry={() => fetchLocations(false, historyEnabled)} /></div>
+              ) : checkpoints.length === 0 ? (
+                <div className="px-3 py-5 text-center text-sm text-text-secondary">Todavía no hay checkpoints configurados para este evento.</div>
+              ) : <div className="py-1">
+                {checkpoints.map((checkpoint) => {
+                  const staffInside = getStaffInsideCheckpoint(checkpoint);
+                  const crossings = checkpoint.crossings || [];
+                  const expanded = expandedCheckpointDetailsId === checkpoint.id;
+                  const showAllCrossings = expandedCheckpointHistoryId === checkpoint.id;
+                  const visibleCrossings = showAllCrossings ? crossings : crossings.slice(0, 3);
+                  const checkpointRoutes = routes.filter((route) => (route.checkpoint_items || route.checkpoints || []).some((item) => String(item.id || item.checkpoint_id) === String(checkpoint.id)));
+                  return <div key={checkpoint.id} className={`mx-1 rounded-xl transition ${selectedCheckpointId === checkpoint.id ? 'bg-brand-primary/[.09]' : 'hover:bg-white/[.045]'}`}>
+                    <div className="flex items-center gap-2 px-2 py-2">
+                      <button type="button" onClick={() => { focusCheckpoint(checkpoint); closeCheckpointPanel(); }} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1 text-left" aria-label={`Ver ${checkpoint.name} en mapa`}>
+                        <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full border ${selectedCheckpointId === checkpoint.id ? 'border-brand-primary text-brand-primary' : 'border-white/15 text-white'}`}><MapPin size={17} /></span>
+                        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-white">{checkpoint.name}</span><span className="mt-0.5 block truncate text-xs text-text-secondary">Radio {checkpoint.radius} m · {staffInside.length} dentro · {crossings.length} cruzaron</span>{checkpoint.attendanceSummary && <span className="mt-0.5 block truncate text-xs text-text-muted">Asistencia {checkpoint.attendanceSummary.present}/{checkpoint.attendanceSummary.expected} · {checkpoint.attendanceSummary.pending} pendientes</span>}</span>
+                        <Navigation size={15} className="shrink-0 text-text-muted" />
+                      </button>
+                      <div className="flex shrink-0 items-center gap-1">
+                        {canUpdateCheckpoints && <button type="button" aria-label={`Editar ${checkpoint.name}`} title="Editar checkpoint" onClick={() => { closeCheckpointPanel(); setEditor({ ...checkpoint, lat: String(checkpoint.lat), lng: String(checkpoint.lng), radius: String(checkpoint.radius) }); }} className="grid h-9 w-9 place-items-center rounded-lg border border-white/10 text-text-secondary hover:border-brand-primary/50 hover:text-brand-primary"><Edit3 size={15} /></button>}
+                        {canUpdateCheckpoints && <button type="button" aria-label={`Eliminar ${checkpoint.name}`} title="Eliminar checkpoint" onClick={() => { closeCheckpointPanel(); deleteCheckpoint(checkpoint.id); }} className="grid h-9 w-9 place-items-center rounded-lg border border-white/10 text-text-secondary hover:border-danger/50 hover:text-danger"><Trash2 size={15} /></button>}
+                        <button type="button" aria-label={`${expanded ? 'Ocultar' : 'Ver'} actividad de ${checkpoint.name}`} aria-expanded={expanded} onClick={() => setExpandedCheckpointDetailsId(expanded ? null : checkpoint.id)} className="grid h-9 w-8 place-items-center rounded-lg text-text-muted hover:bg-white/[.07] hover:text-white"><ChevronDown size={15} className={`transition-transform ${expanded ? 'rotate-180' : ''}`} /></button>
+                      </div>
+                    </div>
+                    {expanded && <div className="mx-3 mb-2 border-t border-white/10 py-2 text-xs text-text-secondary">
+                      <p className="font-semibold text-white">Staff adentro: {staffInside.length}</p>{staffInside.length > 0 && <p className="mt-1 leading-5">{staffInside.map((staff) => staff.full_name).join(', ')}</p>}
+                      <p className="mt-2 font-semibold text-white">Cruzaron: {crossings.length}</p>{visibleCrossings.length > 0 && <ul className="mt-1 space-y-1">{visibleCrossings.map((crossing) => <li key={crossing.staffId} className="flex items-center justify-between gap-2"><span className="min-w-0 truncate">{crossing.staffName}{crossing.crossingCount > 1 ? ` · ${crossing.crossingCount} cruces` : ''}</span><time className="shrink-0">{formatTime(crossing.lastCrossedAt)}</time></li>)}</ul>}
+                      {crossings.length > 3 && <button type="button" className="mt-1 font-semibold text-brand-primary" onClick={() => setExpandedCheckpointHistoryId(showAllCrossings ? null : checkpoint.id)}>{showAllCrossings ? 'Ver menos' : 'Ver todos los cruces'}</button>}
+                      {checkpointRoutes.length > 0 && <p className="mt-2">Rutas: {checkpointRoutes.map((route) => route.name).join(', ')}</p>}
+                    </div>}
+                  </div>;
+                })}
+              </div>}
             </MapPopover>
 
             <MapPopover open={openMapMenu === 'team'} anchorRef={teamButtonRef} onClose={closeMapMenu} label="Equipo en campo" className="w-[min(24rem,calc(100vw-1.5rem))]">
@@ -1084,80 +1131,6 @@ export default function OperationalMapPage({ embedded = false, incidents = [], r
             )}
           </div>
 
-          {/* Sidebar Tabs */}
-          {navigatorVisible && <div className="absolute bottom-auto right-5 top-5 z-[410] flex max-h-[calc(100%-2.5rem)] w-[min(23rem,calc(100%-2.5rem))] min-h-0 flex-col overflow-hidden rounded-[1.4rem] border border-white/10 bg-[#07110D]/95 shadow-[0_24px_70px_rgba(0,0,0,.42)] backdrop-blur-xl">
-            <div className="shrink-0 border-b border-white/10 px-5 py-4">
-              <div className="flex items-center justify-between gap-3"><h2 className="flex items-center gap-2 text-base font-bold text-white"><Flag size={18} className="text-brand-primary" />Checkpoints ({checkpoints.length})</h2><button type="button" onClick={closeCheckpointPanel} className="rounded-lg border border-white/10 p-2 text-text-secondary hover:border-brand-primary/50 hover:text-white" aria-label="Cerrar checkpoints"><X size={17} /></button></div>
-            </div>
-
-            {loading || checkpointsStatus === 'loading' ? (
-              <div className="p-8 flex justify-center"><PageLoader text="Preparando mapa…" detail="Ubicando puntos operativos y actividad reciente." variant="map" /></div>
-            ) : checkpointsStatus === 'error' ? (
-              <div className="p-4"><PageErrorBanner message="No pudimos verificar el acceso a checkpoints." onRetry={retryCheckpoints} /></div>
-            ) : !checkpointsAllowed && activeTab === 'checkpoints' ? (
-              <div className="p-4"><UpgradeCard compact title="Checkpoints" description="Definí puntos de control geográficos para supervisar la operación de tu evento." icon={Flag} /></div>
-            ) : (
-              <div className="flex-1 overflow-y-auto p-3 custom-scrollbar">
-                {checkpointError && activeTab === 'checkpoints' && <PageErrorBanner message={checkpointError} onRetry={() => fetchLocations(false, historyEnabled)} className="mb-3" />}
-                <div className="flex flex-col gap-3">
-                  {checkpointsAllowed && checkpoints.map((c) => {
-                    const staffInside = getStaffInsideCheckpoint(c);
-                    const activityCount = staffInside.length;
-                    const crossings = c.crossings || [];
-                    const visibleCrossings = expandedCheckpointHistoryId === c.id ? crossings : crossings.slice(0, 3);
-                    const checkpointRoutes = routes.filter((route) => (route.checkpoint_items || route.checkpoints || []).some((item) => String(item.id || item.checkpoint_id) === String(c.id)));
-                    return (
-                      <div key={c.id} onClick={() => focusCheckpoint(c)} className={`p-4 bg-background border rounded-xl relative overflow-hidden group cursor-pointer hover:border-brand-green hover:shadow-sm ${selectedCheckpointId === c.id ? 'border-brand-green ring-1 ring-brand-green/40' : 'border-border'}`}>
-                        <div className="absolute top-0 bottom-0 left-0 w-1 bg-brand-primary" />
-                        <div className="flex items-start justify-between gap-3 mb-2">
-                          <div className="min-w-0">
-                            <div className="font-bold text-text-primary truncate" title={c.name}>{c.name}</div>
-                            <div className="text-xs text-text-secondary mt-0.5">Radio: <span className="font-semibold">{c.radius}m</span></div>
-                            {c.attendanceSummary && <div className="mt-1 text-[11px] font-semibold text-brand-primary">Asistencia {c.attendanceSummary.present}/{c.attendanceSummary.expected} · {c.attendanceSummary.pending} pendientes</div>}
-                            <div className={`mt-1 text-[11px] font-semibold ${activityCount > 0 ? 'text-brand-primary' : 'text-text-muted'}`}>{activityCount > 0 ? `${activityCount} staff dentro` : 'Sin actividad actual'}</div>
-                          </div>
-                          {canUpdateCheckpoints && <div className="flex gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
-                            <button aria-label={`Editar ${c.name}`} onClick={(event) => { event.stopPropagation(); setEditor({ ...c, lat: String(c.lat), lng: String(c.lng), radius: String(c.radius) }); }} className="p-1.5 text-text-muted hover:text-text-primary hover:bg-surface-hover rounded-lg transition-colors">
-                              <Edit3 size={16} />
-                            </button>
-                            <button aria-label={`Eliminar ${c.name}`} onClick={(event) => { event.stopPropagation(); deleteCheckpoint(c.id); }} className="p-1.5 text-text-muted hover:text-semantic-error hover:bg-semantic-error/10 rounded-lg transition-colors">
-                              <Trash2 size={16} />
-                            </button>
-                          </div>}
-                        </div>
-                        <div className="mt-3 pt-3 border-t border-border-subtle flex flex-col gap-1 text-sm">
-                          <span className="font-semibold text-text-primary">Staff adentro: {staffInside.length}</span>
-                          {staffInside.length > 0 && (
-                            <span className="text-[11px] text-text-secondary leading-tight mt-1">
-                              {staffInside.map(s => s.full_name).join(', ')}
-                            </span>
-                          )}
-                          <div className="mt-2 border-t border-border-subtle pt-2">
-                            <span className="text-xs font-semibold text-text-primary">Cruzaron: {crossings.length}</span>
-                            {crossings.length > 0 && <ul className="mt-1 space-y-1">
-                              {visibleCrossings.map((crossing) => <li key={crossing.staffId} className="flex items-center justify-between gap-2 text-[11px] text-text-secondary">
-                                <span className="min-w-0 truncate">✓ {crossing.staffName}{crossing.crossingCount > 1 ? ` · ${crossing.crossingCount} cruces` : ''}</span>
-                                <time className="shrink-0">{formatTime(crossing.lastCrossedAt)}</time>
-                              </li>)}
-                            </ul>}
-                            {crossings.length > 3 && <button type="button" className="mt-1 text-[11px] font-semibold text-brand-primary" onClick={(event) => { event.stopPropagation(); setExpandedCheckpointHistoryId(expandedCheckpointHistoryId === c.id ? null : c.id); }}>
-                              {expandedCheckpointHistoryId === c.id ? 'Ver menos' : 'Ver todos'}
-                            </button>}
-                          </div>
-                          {checkpointRoutes.length > 0 && <span className="mt-1 text-[11px] text-text-secondary">Rutas: {checkpointRoutes.map((route) => route.name).join(', ')}</span>}
-                          {resolvedNavigatorMode === 'checkpoints' && <Button type="button" variant="ghost" size="compact" className="mt-2 self-start" onClick={(event) => { event.stopPropagation(); navigate(`/event/${eventId}/operations/map?checkpoint=${c.id}`); }}><MapPin size={13} /> Ver en mapa</Button>}
-                        </div>
-                      </div>
-                    )
-                  })}
-
-                  {checkpointsAllowed && checkpoints.length === 0 && (
-                    <EmptyState icon={Flag} title="Sin checkpoints" message="Todavía no hay checkpoints configurados para este evento." compact />
-                  )}
-                </div>
-              </div>
-            )}
-          </div>}
         </div>
         <CheckpointEditorDialog
           checkpoint={editor}

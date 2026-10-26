@@ -25,6 +25,7 @@ module.exports = {
   update: run(service.update),
   publish: run(service.publish),
   archive: run(service.archive),
+  remove: run(service.remove),
   listVersions: async (req, res, next) => {
     try {
       const { organizationId } = context(req);

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { LifeBuoy, RefreshCw, RotateCw, WalletCards, X } from 'lucide-react';
+import { FileUp, LifeBuoy, RefreshCw, RotateCw, WalletCards, X } from 'lucide-react';
 import api from '../../services/api';
 
 const money = (amount, currency) => {
@@ -114,6 +114,12 @@ export default function OrganizationPaymentsCenter() {
   const [casesError, setCasesError] = useState('');
   const [caseDetail, setCaseDetail] = useState(null);
   const [caseMessage, setCaseMessage] = useState('');
+  const [feeReport, setFeeReport] = useState(null);
+  const [feeReportBusy, setFeeReportBusy] = useState(false);
+  const [feeReportResult, setFeeReportResult] = useState(null);
+  const [feeReportHistory, setFeeReportHistory] = useState([]);
+  const [feeReportMovements, setFeeReportMovements] = useState([]);
+  const [activeFeeReportId, setActiveFeeReportId] = useState('');
 
   const query = useMemo(() => ({
     page,
@@ -193,6 +199,38 @@ export default function OrganizationPaymentsCenter() {
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { void loadConnection(); }, [loadConnection]);
+  useEffect(() => {
+    api.get('/api/organization/billing/mercadopago/fee-reports').then((response) => setFeeReportHistory(response.data?.data?.imports || [])).catch(() => setFeeReportHistory([]));
+  }, []);
+
+  const importFeeReport = async (submitEvent) => {
+    submitEvent.preventDefault();
+    if (!feeReport) return;
+    setFeeReportBusy(true); setFeeReportResult(null);
+    const form = new FormData(); form.append('file', feeReport);
+    try {
+      const response = await api.post('/api/organization/billing/mercadopago/fee-reports', form);
+      setFeeReportResult({ data: response.data?.data || {} });
+      setFeeReport(null);
+      const history = await api.get('/api/organization/billing/mercadopago/fee-reports');
+      setFeeReportHistory(history.data?.data?.imports || []);
+      const importId = response.data?.data?.id;
+      if (importId) {
+        const movements = await api.get(`/api/organization/billing/mercadopago/fee-reports/${importId}/movements`);
+        setActiveFeeReportId(importId); setFeeReportMovements(movements.data?.data?.movements || []);
+      }
+      await load();
+    } catch (uploadError) {
+      setFeeReportResult({ error: uploadError.response?.data?.error?.message || 'No pudimos importar el reporte. Revisá que sea un CSV de liquidaciones de Mercado Pago.' });
+    } finally { setFeeReportBusy(false); }
+  };
+
+  const showFeeReport = async (importId) => {
+    try {
+      const response = await api.get(`/api/organization/billing/mercadopago/fee-reports/${importId}/movements`);
+      setActiveFeeReportId(importId); setFeeReportMovements(response.data?.data?.movements || []);
+    } catch { setFeeReportResult({ error: 'No pudimos cargar el detalle de esa conciliación.' }); }
+  };
 
   const connectMercadoPago = async () => {
     try {
@@ -286,6 +324,20 @@ export default function OrganizationPaymentsCenter() {
           {connecting ? 'Conectando…' : 'Conectar mi cuenta de Mercado Pago'}
         </button>
       </div>}
+
+      <section className="border-y border-border-subtle py-4" aria-labelledby="mp-fee-report-title">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div><h3 id="mp-fee-report-title" className="text-sm font-bold text-text-primary">Conciliar comisiones con un reporte de Mercado Pago</h3><p className="mt-1 max-w-3xl text-xs leading-5 text-text-secondary">Descargá el reporte de liquidaciones desde Mercado Pago y cargalo acá. Se validará el ID del vendedor conectado; solo se confirman filas vinculadas sin ambigüedades a pagos de esta organización. El archivo no se conserva.</p></div>
+        </div>
+        <form className="mt-3 flex flex-wrap items-end gap-3" onSubmit={importFeeReport}>
+          <label className="grid gap-1 text-xs font-medium text-text-secondary">Reporte CSV<input type="file" accept=".csv,text/csv" required disabled={feeReportBusy || connection.state !== 'connected'} onChange={(event) => { setFeeReport(event.target.files?.[0] || null); setFeeReportResult(null); }} className="min-h-10 max-w-full rounded-lg border border-border bg-input-background px-3 py-2 text-sm text-text-primary file:mr-3 file:rounded-md file:border-0 file:bg-surface file:px-2 file:py-1 file:text-text-primary" /></label>
+          <button type="submit" disabled={!feeReport || feeReportBusy || connection.state !== 'connected'} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand-primary px-4 text-sm font-bold text-slate-950 disabled:opacity-50"><FileUp size={16} />{feeReportBusy ? 'Conciliando…' : 'Importar reporte'}</button>
+        </form>
+        {feeReportResult?.error && <p role="alert" className="mt-3 text-sm text-danger">{feeReportResult.error}</p>}
+        {feeReportResult?.data && <p role="status" className="mt-3 text-sm text-text-secondary">{feeReportResult.data.duplicateFile ? 'Este archivo ya se había importado.' : 'Importación procesada.'} {feeReportResult.data.matchedRows ?? feeReportResult.data.matched_rows ?? 0} movimientos conciliados · {feeReportResult.data.pendingRows ?? feeReportResult.data.pending_rows ?? 0} pendientes. Las filas sin coincidencia quedan fuera de los importes confirmados.</p>}
+        {feeReportHistory.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{feeReportHistory.slice(0, 3).map((item) => <button type="button" key={item.id} onClick={() => void showFeeReport(item.id)} className={`rounded-lg border px-3 py-2 text-left text-xs ${activeFeeReportId === item.id ? 'border-brand-primary/50 bg-brand-primary/5' : 'border-border-subtle'}`}><span className="block text-text-primary">Reporte {dateTime(item.createdAt)}</span><span className="mt-1 block text-text-muted">{item.matchedRows} conciliados · {item.pendingRows} pendientes · {item.totalRows} filas</span></button>)}</div>}
+        {feeReportMovements.length > 0 && <div className="mt-3 overflow-x-auto border-y border-border-subtle"><table className="w-full min-w-[650px] text-left text-xs"><thead className="text-text-muted"><tr><th className="py-2 pr-3">Fecha</th><th className="px-3">Movimiento</th><th className="px-3">Referencia MP</th><th className="px-3">Comisión reportada</th><th className="py-2 pl-3">Conciliación</th></tr></thead><tbody className="divide-y divide-border-subtle">{feeReportMovements.map((item) => <tr key={item.id}><td className="py-2 pr-3 text-text-secondary">{dateTime(item.transactionDate)}</td><td className="px-3 text-text-secondary">{item.transactionType}</td><td className="px-3 text-text-secondary">{item.providerPaymentId || '—'}</td><td className="px-3 font-medium text-text-primary">{money(item.marketplaceFeeAmount, item.transactionCurrency)}</td><td className="py-2 pl-3"><span className={item.matchStatus === 'matched' ? 'text-brand-primary' : item.matchStatus === 'superseded' ? 'text-text-muted' : 'text-warning'}>{item.matchStatus === 'matched' ? 'Confirmada' : item.matchStatus === 'superseded' ? 'Conciliada en un reporte posterior' : item.matchStatus === 'duplicate' ? 'Duplicada' : item.matchStatus === 'unsupported' ? 'Tipo no admitido' : ({ payment_not_found: 'Pago no encontrado', currency_mismatch: 'Moneda distinta', amount_mismatch: 'Importe distinto', settlement_not_found: 'Liquidación base pendiente', reversal_exceeds_payment: 'Reversión supera el pago', report_conflict: 'Valores distintos en reportes' }[item.matchReason] || 'Pendiente de revisión')}</span></td></tr>)}</tbody></table></div>}
+      </section>
 
       <section aria-label="Resumen de pagos online" className="border-y border-border-subtle py-4 md:py-5">
         {summary.length ? summary.map((item) => <div key={item.currency} className="border-b border-border-subtle py-4 first:pt-0 last:border-0 last:pb-0">

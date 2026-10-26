@@ -36,19 +36,21 @@ const getOrganizationFinancialSummary = async (req, res, next) => {
       `SELECT currency,
         COUNT(*) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved'))::int AS approved_count,
         COALESCE(SUM(COALESCE(r.buyer_total,r.ticket_price)) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved')), 0) AS gross_confirmed,
-        COALESCE(SUM(snap.marketplace_fee_confirmed - COALESCE(snap.marketplace_fee_reversed, 0)) FILTER (
-          WHERE LOWER(r.payment_status) IN ('paid','approved')
-            AND snap.provider_status = 'approved' AND snap.discrepancies = '[]'::jsonb
+        COALESCE(SUM(CASE
+          WHEN fee_report.reported_movement_count > 0 THEN COALESCE(fee_report.confirmed_fee,0)
+          WHEN LOWER(r.payment_status) IN ('paid','approved') AND snap.provider_status = 'approved' AND snap.discrepancies = '[]'::jsonb
             AND (snap.marketplace_fee_status = 'confirmed'
               OR (snap.marketplace_fee_status IN ('partially_reversed','reversed') AND snap.marketplace_fee_reversed IS NOT NULL))
             AND snap.marketplace_fee_confirmed IS NOT NULL
-        ), 0) AS platform_fee_confirmed,
-        COUNT(*) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved') AND (
-          snap.provider_status IS DISTINCT FROM 'approved' OR snap.discrepancies IS DISTINCT FROM '[]'::jsonb
+          THEN snap.marketplace_fee_confirmed - COALESCE(snap.marketplace_fee_reversed, 0)
+          ELSE 0 END), 0) AS platform_fee_confirmed,
+        COUNT(*) FILTER (WHERE fee_report.reported_movement_count > 0)::int AS platform_fee_reported_registration_count,
+        COUNT(*) FILTER (WHERE fee_report.unresolved_count > 0 OR (LOWER(r.payment_status) IN ('paid','approved') AND (
+          fee_report.reported_movement_count = 0 AND (snap.provider_status IS DISTINCT FROM 'approved' OR snap.discrepancies IS DISTINCT FROM '[]'::jsonb
           OR snap.marketplace_fee_confirmed IS NULL
           OR (snap.marketplace_fee_status IS DISTINCT FROM 'confirmed'
             AND NOT (snap.marketplace_fee_status IN ('partially_reversed','reversed') AND snap.marketplace_fee_reversed IS NOT NULL))
-        ))::int AS platform_fee_unknown_count,
+        )))::int AS platform_fee_unknown_count,
         COALESCE(SUM(r.identifikte_fee_amount) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved')), 0) AS platform_fee_requested,
         COUNT(*) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved') AND r.identifikte_fee_amount IS NULL)::int AS platform_fee_requested_unknown_count,
         COALESCE(SUM(snap.processor_fee) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved')
@@ -67,6 +69,12 @@ const getOrganizationFinancialSummary = async (req, res, next) => {
         COUNT(*) FILTER (WHERE LOWER(r.payment_status) IN ('paid','approved') AND snap.provider_status='approved' AND snap.net_received_amount IS NOT NULL AND snap.discrepancies='[]'::jsonb)::int AS net_received_confirmed_count
        FROM registrations_base r
        INNER JOIN events e ON e.id=r.event_id
+      LEFT JOIN LATERAL (SELECT COUNT(*) FILTER (WHERE m.match_status='matched')::int AS movement_count,
+        COUNT(*) FILTER (WHERE m.match_status<>'superseded')::int AS reported_movement_count,
+        COUNT(*) FILTER (WHERE m.match_status IN ('pending','unsupported'))::int AS unresolved_count,
+        -SUM(m.marketplace_fee_amount) FILTER (WHERE m.match_status='matched') AS confirmed_fee
+        FROM mercadopago_fee_report_movements m WHERE m.organization_id=r.organization_id AND m.registration_id=r.id) fee_report
+        ON TRUE
       LEFT JOIN LATERAL (SELECT net_received_amount,provider_status,processor_fee,marketplace_fee_confirmed,marketplace_fee_reversed,marketplace_fee_status,discrepancies FROM payment_provider_snapshots s
          WHERE s.registration_id=r.id AND s.organization_id=r.organization_id ORDER BY checked_at DESC LIMIT 1) snap ON TRUE
        WHERE ${conditions.join(' AND ')}
@@ -77,7 +85,9 @@ const getOrganizationFinancialSummary = async (req, res, next) => {
       pendingCount: Number(row.pending_count || 0), rejectedCount: Number(row.rejected_count || 0),
       refundedOrDisputedCount: Number(row.refunded_or_disputed_count || 0),
       grossConfirmed: Number(row.gross_confirmed || 0),
-      platformFeeConfirmed: Number(row.platform_fee_unknown_count || 0) === 0 && Number(row.approved_count || 0) > 0 ? Number(row.platform_fee_confirmed || 0) : null,
+      platformFeeConfirmed: Number(row.platform_fee_unknown_count || 0) === 0
+        && (Number(row.approved_count || 0) > 0 || Number(row.platform_fee_reported_registration_count || 0) > 0)
+        ? Number(row.platform_fee_confirmed || 0) : null,
       platformFeeUnknownCount: Number(row.platform_fee_unknown_count || 0),
       platformFeeRequested: Number(row.platform_fee_requested_unknown_count || 0) === 0 && Number(row.approved_count || 0) > 0 ? Number(row.platform_fee_requested || 0) : null,
       platformFeeRequestedCount: Number(row.approved_count || 0) - Number(row.platform_fee_requested_unknown_count || 0),

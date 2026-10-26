@@ -160,8 +160,14 @@ router.get('/email/logs', getLogs);
 
 const { listOrganizationPayments } = require('../controllers/organizationPaymentsController');
 const financialController = require('../controllers/organizationFinancialController');
+const feeReportController = require('../controllers/mercadoPagoFeeReportController');
+const multer = require('multer');
+const feeReportUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
 router.get('/billing/payments', listOrganizationPayments);
 router.get('/billing/financial-summary', financialController.getOrganizationFinancialSummary);
+router.get('/billing/mercadopago/fee-reports', requireRole('owner', 'admin'), feeReportController.listImports);
+router.get('/billing/mercadopago/fee-reports/:importId/movements', requireRole('owner', 'admin'), feeReportController.listMovements);
+router.post('/billing/mercadopago/fee-reports', requireRole('owner', 'admin'), feeReportUpload.single('file'), auditAction({ action: 'import_mercadopago_fee_report', entity: 'mercadopago_fee_report' }), feeReportController.importReport);
 router.get('/billing/disputes', requireRole('owner', 'admin'), financialController.listOrganizationPaymentDisputes);
 router.post('/billing/payments/:registrationId/refresh', requireRole('owner', 'admin'), financialController.refreshOrganizationPayment);
 router.get('/billing/cases', financialController.listOrganizationCases);

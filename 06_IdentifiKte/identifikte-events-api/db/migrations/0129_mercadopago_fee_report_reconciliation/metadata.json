@@ -1,0 +1,4 @@
+{
+  "reversible": false,
+  "reason": "Creates tenant-isolated storage for safe Mercado Pago settlement report imports and idempotent fee reconciliation. Financial ledger entries are append-only; release verification remains pending."
+}

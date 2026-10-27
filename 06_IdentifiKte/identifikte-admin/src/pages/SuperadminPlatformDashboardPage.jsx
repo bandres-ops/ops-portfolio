@@ -149,9 +149,10 @@ export default function SuperadminPlatformDashboardPage() {
       const response = await api.get('/api/superadmin/platform-dashboard', { params: { period, ...(searchQuery ? { search: searchQuery } : {}), ...(organizationId ? { organizationId } : {}), ...(billingStatus ? { billingStatus } : {}) } });
       setData(response.data.data);
     } catch (err) {
-      const message = err.response?.data?.error?.message || 'No se pudieron cargar los reportes globales.'; setError(message); toast.error(message);
+      const message = err.response?.data?.error?.message || 'No se pudieron cargar los reportes globales.';
+      setError(message);
     } finally { setLoading(false); }
-  }, [period, searchQuery, organizationId, billingStatus, toast]);
+  }, [period, searchQuery, organizationId, billingStatus]);
   useEffect(() => { void loadData(); }, [loadData]);
   useEffect(() => {
     const refresh = window.setInterval(() => {

@@ -1,9 +1,9 @@
 ---
 import { comparison, loginUrl, demoUrl } from '../data/site';
 const plans = [
- {name:'Standard', eyebrow:'PARA EMPEZAR', price:'$0', description:'La base para crear y vender tu evento sin mensualidad.', items:['Eventos y registros','Formularios básicos','Entradas, QR y scanner','Staff base','Métricas esenciales','Transferencias de entradas'], terms:'8% de comisión · Hasta 1.000 asistentes y 5 staff. Solo eventos pagos.', cta:'CREAR UN EVENTO', href:loginUrl},
- {name:'Pro', eyebrow:'PARA OPERAR MEJOR', price:'A medida', description:'Más control para equipos y operaciones que necesitan crecer.', items:['Todo Standard','Formularios y uploads avanzados','Live Operations y mapa','GPS, checkpoints y rutas','Incidentes y alertas','Automatizaciones y analytics'], terms:'5% de comisión · Hasta 10.000 asistentes y 20 staff. Incluye eventos gratuitos. Mensualidad a consultar.', cta:'SOLICITAR DEMO', href:demoUrl},
- {name:'Enterprise', eyebrow:'PARA ESCALAR', price:'A medida', description:'Marca, integraciones e infraestructura para organizaciones complejas.', items:['Todo Pro','Vehicle Tracking','White Label y Custom Domain','Advanced y Organization Automations','API Keys, Webhooks e integraciones','Límites según acuerdo'], terms:'Comisión negociable. Capacidad, soporte y configuración según acuerdo.', cta:'HABLAR CON IDENTIFIKTE', href:demoUrl},
+ {name:'Standard', eyebrow:'PARA EMPEZAR', price:'$0', priceNote:'de mensualidad', fee:'8% de comisión', capacity:'Hasta 1.000 asistentes y 5 integrantes de staff', description:'La base para crear y vender tu evento sin mensualidad.', items:['Eventos y registros','Formularios básicos','Entradas, QR y acreditación','Equipo base','Métricas esenciales','Transferencias de entradas'], terms:'Solo eventos pagos.', cta:'CREAR UN EVENTO', href:loginUrl},
+ {name:'Pro', eyebrow:'PARA OPERAR MEJOR', price:'A medida', priceNote:'mensualidad a consultar', fee:'5% de comisión', capacity:'Hasta 10.000 asistentes y 20 integrantes de staff', description:'Más control para equipos y operaciones que necesitan crecer.', items:['Todo Standard','Formularios y archivos avanzados','Operación en vivo y mapa','GPS, puntos de control y rutas','Incidentes y alertas','Automatizaciones y análisis'], terms:'Incluye eventos gratuitos.', cta:'SOLICITAR DEMO', href:demoUrl},
+ {name:'Enterprise', eyebrow:'PARA ESCALAR', price:'A medida', priceNote:'según propuesta', fee:'Comisión negociable', capacity:'Capacidad y equipo según acuerdo', description:'Marca, integraciones e infraestructura para organizaciones complejas.', items:['Todo Pro','Seguimiento de vehículos','Marca blanca y dominio propio','Automatizaciones avanzadas','Claves de API, webhooks e integraciones','Límites según acuerdo'], terms:'Soporte y configuración según acuerdo.', cta:'HABLAR CON IDENTIFIKTE', href:demoUrl},
 ];
 ---
 <section id="planes" class="new-pricing" aria-labelledby="plans-title">
@@ -18,13 +18,14 @@ const plans = [
     </div>
     <div class="pricing-cards">
       {plans.map(plan => <article class:list={['pricing-card', {'is-pro':plan.name==='Pro'}]}>
-        <p class="card-eyebrow">{plan.eyebrow}</p><h3>{plan.name}</h3><p class="card-price">{plan.price}</p><p class="card-description">{plan.description}</p>
+        <p class="card-eyebrow">{plan.eyebrow}</p><h3>{plan.name}</h3><p class="card-price">{plan.price}<span>{plan.priceNote}</span></p><p class="card-description">{plan.description}</p>
+        <div class="plan-commercial"><strong>{plan.fee}</strong><span>{plan.capacity}</span></div>
         <ul>{plan.items.map(item => <li><span aria-hidden="true">✓</span>{item}</li>)}</ul>
-        <a class="plan-action" href={plan.href} data-analytics={plan.name==='Standard' ? 'create_event_cta' : 'demo_cta'}>{plan.cta}<span aria-hidden="true">↗</span></a>
+        <a class="plan-action" href={plan.href} data-plan-interest={plan.name.toLowerCase()} data-analytics={plan.name==='Standard' ? 'create_event_cta' : 'demo_cta'}>{plan.cta}<span aria-hidden="true">↗</span></a>
       </article>)}
     </div>
-    <p class="pricing-disclaimer">Standard tiene $0 de mensualidad y aplica comisión sobre entradas vendidas.<br />Enterprise utiliza condiciones comerciales personalizadas.</p>
-    <details class="pricing-conditions"><summary>Ver comisiones, límites y comparación de planes <span aria-hidden="true">+</span></summary>
+    <p class="pricing-disclaimer">La comisión de Identifikte se aplica a las entradas vendidas. Los cargos de Mercado Pago son independientes.<br />Las condiciones finales se confirman antes de contratar.</p>
+    <details class="pricing-conditions"><summary>Ver condiciones y comparación completa <span aria-hidden="true">+</span></summary>
       <ul class="plan-terms">{plans.map(plan=><li><strong>{plan.name}:</strong> {plan.terms}</li>)}</ul>
       <p>Las comisiones de la plataforma son independientes de los cargos de la pasarela de pagos.</p>
       <div class="pricing-table" tabindex="0" role="region" aria-label="Comparación de planes"><table><caption>Qué incluye cada plan</caption><thead><tr><th scope="col">Capacidad</th><th scope="col">Standard</th><th scope="col">Pro</th><th scope="col">Enterprise</th></tr></thead><tbody>{comparison.map(([label,...values])=><tr><th scope="row">{label}</th>{values.map(value=><td>{value}</td>)}</tr>)}</tbody></table></div>
@@ -46,8 +47,12 @@ const plans = [
  .card-eyebrow { letter-spacing:.06em; margin-bottom:14px; }
  h3 { color:#f3f5f4; font-size:32px; font-weight:600; letter-spacing:-.03em; line-height:1.2; }
  .card-price { color:#00bc83; font-size:28px; letter-spacing:-.03em; font-weight:600; margin-top:12px; line-height:1.3; }
+ .card-price span { display:block; margin-top:2px; color:#aebcba; font-size:13px; font-weight:400; letter-spacing:0; }
  .card-description { color:#b3bbbd; font-size:14px; line-height:1.65; min-height:3.3em; margin:4px 0 22px; }
- .pricing-card ul { list-style:none; border-top:1px solid #283333; padding:18px 0 0; margin:0 0 28px; }
+ .plan-commercial { display:grid; gap:5px; margin-bottom:20px; padding:15px 0; border-block:1px solid #31413e; }
+ .plan-commercial strong { color:#f3f7f4; font-size:17px; line-height:1.35; }
+ .plan-commercial span { color:#b7c2be; font-size:13px; line-height:1.5; }
+ .pricing-card ul { list-style:none; padding:0; margin:0 0 28px; }
  .pricing-card li { display:flex; gap:10px; color:#c2c8c8; font-size:13px; line-height:1.65; margin-bottom:9px; }
  .pricing-card li span { color:#00d99a; font-size:17px; line-height:1.25; }
  .plan-action { display:flex; align-items:center; justify-content:center; gap:18px; border:1px solid #e3ece8; border-radius:5px; min-height:58px; padding:12px 8px; margin-top:auto; text-decoration:none; color:#f6f8f7; font-size:12px; font-weight:700; letter-spacing:.07em; text-align:center; }

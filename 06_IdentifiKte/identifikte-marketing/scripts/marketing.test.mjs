@@ -1,13 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, stat } from 'node:fs/promises';
-import { readTallyEvent } from '../src/lib/tally-events.mjs';
 
 const root = new URL('../dist/', import.meta.url);
 const read = path => readFile(new URL(path, root), 'utf8');
-const pages = ['index.html', 'privacidad/index.html', 'terminos/index.html', 'gracias/index.html', '404.html'];
+const pages = ['index.html', 'privacidad/index.html', 'terminos/index.html', 'cookies/index.html', 'gracias/index.html', '404.html'];
 
-test('Five pages have unique SEO, one main/H1, and valid structured data', async () => {
+test('Six pages have unique SEO, one main/H1, and valid structured data', async () => {
   const titles = new Set();
   for (const path of pages) {
     const html = await read(path);
@@ -37,7 +36,7 @@ test('Internal anchors and static assets resolve, with no duplicate IDs', async 
     for (const [, value] of html.matchAll(/\shref="([^"]+)"/g)) {
       if (value.startsWith('/#')) assert.ok(homeIds.has(value.slice(2)), value);
       else if (value.startsWith('#')) assert.ok(ids.includes(value.slice(1)), value);
-      else if (['/', '/privacidad', '/terminos', '/gracias'].includes(value)) continue;
+      else if (['/', '/privacidad', '/terminos', '/cookies', '/gracias'].includes(value)) continue;
       else if (value.startsWith('/') && !value.startsWith('//')) await stat(new URL(value.slice(1), root));
     }
     for (const [, src] of html.matchAll(/\ssrc="(\/[^"]+)"/g)) await stat(new URL(src.slice(1), root));
@@ -66,39 +65,29 @@ test('Home hero labels the illustration and contains no invented live metrics', 
   assert.match(hero, /href="#como-funciona"/);
 });
 
-test('Home mounts the existing demo contact form and privacy link', async () => {
+test('Home mounts the native demo contact form and privacy link', async () => {
   const html = await read('index.html');
   assert.match(html, /id="contacto"/);
-  assert.match(html, /title="Formulario de solicitud de demo de Identifikte"/);
+  assert.match(html, /id="demo-request-form"/);
+  assert.match(html, /name="consent"/);
+  assert.doesNotMatch(html, /tally\.so/);
   assert.match(html, /href="\/privacidad"/);
+  assert.match(html, /id="cookie-choice"/);
+  assert.match(html, /data-cookie-choice="essential"/);
+  assert.match(html, /data-cookie-choice="analytics"/);
+  assert.doesNotMatch(html, /<script async src="https:\/\/www\.googletagmanager\.com/);
 });
 
 test('Product mockups are disclosed as conceptual examples', async () => {
   const html = await read('index.html');
   assert.ok((html.match(/class="illustration-note"/g) || []).length >= 7);
   assert.match(html, /datos de ejemplo, no de eventos reales/);
-  assert.match(html, /no es una captura de una aplicación publicada/);
+  assert.match(html, /Representación conceptual de la plataforma/);
 });
 
 test('Sitemap excludes utility pages and robots advertises it', async () => {
   const sitemap = await read('sitemap.xml');
   assert.doesNotMatch(sitemap, /gracias|404|design-system/);
-  for (const part of ['https://www.identifikte.app/', '/privacidad', '/terminos']) assert.ok(sitemap.includes(part));
+  for (const part of ['https://www.identifikte.app/', '/privacidad', '/terminos', '/cookies']) assert.ok(sitemap.includes(part));
   assert.match(await read('robots.txt'), /Sitemap: https:\/\/www\.identifikte\.app\/sitemap.xml/);
-});
-
-test('Tally only accepts the expected origin, window, form and submission', () => {
-  const frame = {};
-  const message = data => ({ origin: 'https://tally.so', source: frame, data });
-  const loaded = { event: 'Tally.FormLoaded', payload: { formId: 'EkV9lo' } };
-  const submitted = { event: 'Tally.FormSubmitted', payload: { formId: 'EkV9lo', id: 'test-only', fields: [{ answer: 'must-not-be-returned' }] } };
-  assert.equal(readTallyEvent(message(JSON.stringify(loaded)), frame, 'EkV9lo'), 'loaded');
-  assert.equal(readTallyEvent(message(submitted), frame, 'EkV9lo'), 'submitted');
-  assert.equal(readTallyEvent({ ...message(submitted), origin: 'https://other.invalid' }, frame, 'EkV9lo'), null);
-  assert.equal(readTallyEvent({ ...message(submitted), source: {} }, frame, 'EkV9lo'), null);
-  assert.equal(readTallyEvent(message(submitted), frame, 'another-form'), null);
-  assert.equal(readTallyEvent(message('not-json'), frame, 'EkV9lo'), null);
-  assert.equal(readTallyEvent(message(null), frame, 'EkV9lo'), null);
-  assert.equal(readTallyEvent(message({ event: 'Tally.FormSubmitted', payload: { formId: 'EkV9lo' } }), frame, 'EkV9lo'), null);
-  assert.equal(readTallyEvent(message(submitted), null, 'EkV9lo'), null);
 });

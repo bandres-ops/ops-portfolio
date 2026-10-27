@@ -29,16 +29,16 @@ const metrics = [
 </section>
 <style>
   .live-operation { background:#050809; padding:64px 0; font-family:inherit; overflow:hidden; }
-  .live-shell { width:90%; max-width:1600px; margin-inline:auto; display:grid; grid-template-columns:40% 60%; align-items:center; }
+  .live-shell { width:90%; max-width:1600px; margin-inline:auto; display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:clamp(24px,3vw,48px); align-items:center; }
   .live-copy { position:relative; z-index:1; }
   .live-eyebrow { font-size:12px; letter-spacing:.17em; font-weight:700; color:#00c88b; margin-bottom:24px; }
   h2 { font-size:clamp(42px,4.55vw,76px); font-weight:400; line-height:.99; letter-spacing:-.045em; color:#f5f5f5; text-wrap:initial; }
   h2 span { color:#00bc83; }
   .live-description { max-width:390px; margin-top:28px; font-size:18px; line-height:1.65; color:#b1b5b9; }
-  .live-data-note { max-width:390px; margin-top:12px; color:#9eaaa2; font-size:11px; line-height:1.5; }
-  .live-map { width:112%; margin:0 0 0 -5%; min-width:0; background:transparent; border:0; }
+  .live-data-note { max-width:390px; margin-top:12px; color:#acb9b1; font-size:13px; line-height:1.5; }
+  .live-map { width:100%; margin:0; min-width:0; background:transparent; border:0; }
   .live-map img { display:block; width:100%; height:auto; object-fit:contain; }
-  .live-map figcaption { padding-left:5%; }
+  .live-map figcaption { padding-top:10px; font-size:13px; line-height:1.5; text-align:right; }
   .live-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:0; margin:32px 0 0; }
   .live-metrics > div { position:relative; display:flex; flex-direction:column; padding:0 14px; border-left:1px solid #252c2c; }
   .live-metrics > div:first-child { padding-left:0; border:0; }
@@ -46,8 +46,8 @@ const metrics = [
   dt svg { width:25px; height:25px; color:#19da82; margin-bottom:8px; order:0; }
   dt span { order:2; font-size:14px; line-height:1.5; color:#f2f2f2; }
   dd { order:1; font-size:44px; line-height:1.1; color:#f5f5f5; margin:0 0 6px; }
-  dd.live-note { order:3; color:#909797; font-size:9px; letter-spacing:.12em; line-height:1.5; margin:8px 0 0; }
-  @media(max-width:1100px) { .live-shell { width:92%; grid-template-columns:43% 57%; } dd { font-size:34px; } .live-metrics > div { padding-inline:8px; } dt span { font-size:12px; } }
-  @media(max-width:800px) { .live-operation { padding:60px 0; } .live-shell { grid-template-columns:1fr; gap:38px; } h2 { font-size:clamp(42px,8vw,66px); } .live-description { max-width:500px; } .live-metrics { max-width:580px; margin:28px 0 0; } .live-map { width:100%; margin:0; } dd { font-size:38px; } }
+  dd.live-note { order:3; color:#aeb9b7; font-size:11px; letter-spacing:.06em; line-height:1.5; margin:8px 0 0; }
+  @media(max-width:1100px) { .live-shell { width:92%; } dd { font-size:34px; } .live-metrics > div { padding-inline:8px; } dt span { font-size:12px; } }
+  @media(max-width:800px) { .live-operation { padding:60px 0; } .live-shell { grid-template-columns:1fr; gap:38px; } h2 { font-size:clamp(42px,8vw,66px); } .live-description { max-width:500px; } .live-metrics { max-width:580px; margin:28px 0 0; } .live-map { width:100%; margin:0; } .live-map figcaption { text-align:left; } dd { font-size:38px; } }
   @media(max-width:370px) { .live-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:24px; } .live-metrics > div:nth-child(3) { border:0; padding-left:0; } }
 </style>

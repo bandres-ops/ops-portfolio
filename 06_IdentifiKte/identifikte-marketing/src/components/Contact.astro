@@ -1,44 +1,147 @@
----
-import { demoUrl, formId } from '../data/site';
----
-<section id="contacto" class="contact-section section">
+<section id="contacto" class="contact-section section" aria-labelledby="contact-title">
   <div class="shell contact-grid">
-    <div class="contact-intro"><p class="eyebrow">HABLEMOS DE TU PRÓXIMO EVENTO</p><h2>Contanos qué<br />necesitás organizar.</h2><p>Te mostramos cómo se aplica Identifikte a tu evento y qué plan tiene sentido para tu equipo.</p><p class="response-time"><span aria-hidden="true">↗</span> Te respondemos dentro de 1 día hábil.</p><p class="muted">No hace falta tener todo definido.</p></div>
+    <div class="contact-intro">
+      <p class="eyebrow">Hablemos de tu próximo evento</p>
+      <h2 id="contact-title">Contanos qué necesitás organizar.</h2>
+      <p>Compartí algunos datos y te escribimos para entender tu evento, mostrarte la plataforma y elegir juntos el plan adecuado.</p>
+      <div class="contact-steps" aria-label="Qué pasa después">
+        <p><span>1</span> Recibimos tu consulta.</p>
+        <p><span>2</span> Te contactamos por correo.</p>
+        <p><span>3</span> Coordinamos una demo útil para tu equipo.</p>
+      </div>
+    </div>
     <div class="contact-form">
-      <h3>Solicitar una demo</h3><p>Tu organización, el tipo de evento y los asistentes que esperás nos ayudan a preparar la conversación.</p>
-      <p class="form-fallback">Si el formulario no carga, <a href={demoUrl} target="_blank" rel="noopener" data-analytics="form_open">abrilo en otra pestaña ↗</a>.</p>
-      <p id="form-status" role="status" hidden></p>
-      <div id="form-embed"><iframe id="demo-form" data-tally-src={`https://tally.so/embed/${formId}?alignLeft=1&hideTitle=1&dynamicHeight=1`} width="100%" height="1100" title="Formulario de solicitud de demo de Identifikte" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
-      <p class="form-privacy">Consultá nuestra <a href="/privacidad">política de privacidad</a>.</p>
+      <div class="form-heading"><span class="form-mark" aria-hidden="true">✳</span><div><h3>Solicitar una demo</h3><p>Campos marcados con * son obligatorios.</p></div></div>
+      <form id="demo-request-form" novalidate>
+        <div class="form-grid">
+          <div class="form-field"><label for="demo-name">Tu nombre <span aria-hidden="true">*</span></label><input id="demo-name" name="name" type="text" autocomplete="name" maxlength="120" minlength="2" required /></div>
+          <div class="form-field"><label for="demo-email">Correo de contacto <span aria-hidden="true">*</span></label><input id="demo-email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="254" required /></div>
+          <div class="form-field form-full"><label for="demo-organization">Organización o equipo <span aria-hidden="true">*</span></label><input id="demo-organization" name="organization" type="text" autocomplete="organization" maxlength="160" minlength="2" required /></div>
+          <div class="form-field"><label for="demo-event-type">Tipo de evento <span aria-hidden="true">*</span></label><select id="demo-event-type" name="eventType" required><option value="">Seleccioná una opción</option><option value="conferencia">Conferencia o congreso</option><option value="festival">Festival o espectáculo</option><option value="deportivo">Evento deportivo</option><option value="religioso">Peregrinación o encuentro religioso</option><option value="corporativo">Evento corporativo</option><option value="otro">Otro</option></select></div>
+          <div class="form-field"><label for="demo-audience">Asistentes estimados <span aria-hidden="true">*</span></label><select id="demo-audience" name="audienceSize" required><option value="">Seleccioná una opción</option><option value="hasta-100">Hasta 100</option><option value="101-1000">101 a 1.000</option><option value="1001-10000">1.001 a 10.000</option><option value="mas-10000">Más de 10.000</option><option value="por-definir">Todavía no lo sé</option></select></div>
+          <div class="form-field"><label for="demo-plan">Plan que te interesa <span aria-hidden="true">*</span></label><select id="demo-plan" name="planInterest" required><option value="por-definir">Quiero que me orienten</option><option value="standard">Standard</option><option value="pro">Pro</option><option value="enterprise">Enterprise</option></select></div>
+          <div class="form-field"><label for="demo-timing">¿Cuándo sería el evento?</label><select id="demo-timing" name="eventTiming"><option value="por-definir">Todavía no lo sé</option><option value="proximos-3-meses">En los próximos 3 meses</option><option value="3-6-meses">En 3 a 6 meses</option><option value="mas-6-meses">Más adelante</option></select></div>
+          <div class="form-field form-full"><label for="demo-message">Contanos algo más <span class="field-optional">Opcional</span></label><textarea id="demo-message" name="message" rows="4" maxlength="1500" placeholder="Por ejemplo: dónde será, cómo venderás entradas o qué necesitás coordinar."></textarea></div>
+        </div>
+        <div class="form-honeypot" aria-hidden="true"><label for="demo-website">Dejá este campo vacío</label><input id="demo-website" name="website" type="text" tabindex="-1" autocomplete="off" /></div>
+        <label class="form-consent"><input type="checkbox" name="consent" required /><span>Acepto que Identifikte use estos datos para responder mi consulta. Leí la <a href="/privacidad">política de privacidad</a>. *</span></label>
+        <p id="demo-form-status" class="form-status" role="status" aria-live="polite" hidden></p>
+        <button class="form-submit" type="submit">Enviar solicitud <span aria-hidden="true">↗</span></button>
+        <p class="form-footnote">Sin compromiso. Tus datos se usan para responder esta solicitud.</p>
+      </form>
     </div>
   </div>
 </section>
-<script is:inline async src="https://tally.so/widgets/embed.js"></script>
 <script>
-  import { readTallyEvent } from '../lib/tally-events.mjs';
-  const iframe = document.querySelector<HTMLIFrameElement>('#demo-form');
-  const embed = document.querySelector<HTMLElement>('#form-embed');
-  const status = document.querySelector<HTMLElement>('#form-status');
-  embed?.classList.add('form-loading');
-  if (status) { status.hidden = false; status.textContent = 'Cargando el formulario…'; }
-  let recorded = false;
-  const timeout = window.setTimeout(() => {
-    if (recorded) return;
-    if (embed) embed.hidden = true;
-    if (status) status.textContent = 'No pudimos cargar el formulario aquí. Podés continuar en Tally con el enlace de arriba.';
-  }, 15000);
-  window.addEventListener('message', event => {
-    const action = readTallyEvent(event, iframe?.contentWindow, 'EkV9lo');
-    if (action === 'loaded' && !recorded) {
-      window.clearTimeout(timeout);
-      if (embed) { embed.hidden = false; embed.classList.remove('form-loading'); }
-      if (status) status.hidden = true;
-      document.dispatchEvent(new CustomEvent('marketing:event', { detail: 'form_open' })); recorded = true;
+  const form = document.querySelector<HTMLFormElement>('#demo-request-form');
+  const status = document.querySelector<HTMLElement>('#demo-form-status');
+  const submit = form?.querySelector<HTMLButtonElement>('[type="submit"]');
+  const planSelect = form?.querySelector<HTMLSelectElement>('#demo-plan');
+  const allowedHost = ['identifikte.app', 'www.identifikte.app'].includes(location.hostname);
+  const apiBase = import.meta.env.PUBLIC_MARKETING_API_URL || (allowedHost ? 'https://api.identifikte.app' : '');
+  let requestId = crypto.randomUUID();
+  let opened = false;
+
+  const showStatus = (message: string, error = false) => {
+    if (!status) return;
+    status.hidden = false;
+    status.textContent = message;
+    status.classList.toggle('is-error', error);
+  };
+
+  form?.addEventListener('focusin', () => {
+    if (opened) return;
+    opened = true;
+    document.dispatchEvent(new CustomEvent('marketing:event', { detail: 'form_open' }));
+  });
+
+  document.querySelectorAll<HTMLAnchorElement>('[data-plan-interest][href="/#contacto"]').forEach(link => {
+    link.addEventListener('click', () => {
+      if (planSelect && ['pro', 'enterprise'].includes(link.dataset.planInterest || '')) {
+        planSelect.value = link.dataset.planInterest || 'por-definir';
+      }
+    });
+  });
+
+  form?.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!form || !submit) return;
+    if (!form.reportValidity()) return;
+    if (!apiBase) {
+      showStatus('La solicitud de demo no está habilitada en este entorno. Abrí la página pública de Identifikte para enviarla.', true);
+      return;
     }
-    if (action === 'submitted') {
-      try { sessionStorage.setItem('identifikte-demo-submitted', '1'); } catch { /* Storage restrictions must not block the confirmation page. */ }
+
+    const data = new FormData(form);
+    submit.disabled = true;
+    submit.textContent = 'Enviando…';
+    showStatus('Enviando tu solicitud…');
+
+    const abort = new AbortController();
+    const timer = window.setTimeout(() => abort.abort(), 20000);
+    try {
+      const response = await fetch(`${apiBase.replace(/\/$/, '')}/api/public/marketing/demo-requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'omit',
+        signal: abort.signal,
+        body: JSON.stringify({
+          requestId,
+          name: data.get('name'), email: data.get('email'), organization: data.get('organization'),
+          eventType: data.get('eventType'), audienceSize: data.get('audienceSize'),
+          planInterest: data.get('planInterest'), eventTiming: data.get('eventTiming'),
+          message: data.get('message'), website: data.get('website'), consent: data.get('consent') === 'on',
+        }),
+      });
+      if (!response.ok) {
+        if (response.status === 429) throw new Error('Recibimos demasiadas solicitudes. Intentá nuevamente más tarde.');
+        if (response.status === 400) throw new Error('Revisá los datos del formulario e intentá nuevamente.');
+        throw new Error('No pudimos enviar la solicitud. Conservamos lo que escribiste para que puedas reintentar.');
+      }
+      requestId = crypto.randomUUID();
       document.dispatchEvent(new CustomEvent('marketing:event', { detail: 'form_submit' }));
-      window.location.assign('/gracias');
+      try { sessionStorage.setItem('identifikte-demo-submitted', '1'); } catch { /* Navigation works without session storage. */ }
+      location.assign('/gracias');
+    } catch (error) {
+      showStatus(error instanceof Error && error.name !== 'AbortError'
+        ? error.message
+        : 'La conexión tardó demasiado. Reintentá: si la solicitud ya llegó, no se duplicará.', true);
+      submit.disabled = false;
+      submit.innerHTML = 'Enviar solicitud <span aria-hidden="true">↗</span>';
+    } finally {
+      window.clearTimeout(timer);
     }
   });
 </script>
+<style>
+  .contact-section { color-scheme:light; }
+  .contact-intro h2 { max-width:540px; }
+  .contact-steps { display:grid; gap:13px; margin-top:44px; }
+  .contact-steps p { display:flex; align-items:center; gap:13px; color:#274536; font-size:15px; }
+  .contact-steps span { display:grid; place-items:center; flex:0 0 28px; width:28px; height:28px; border:1px solid #64a88b; border-radius:50%; color:#0d6a49; font-size:12px; font-weight:700; }
+  .form-heading { display:flex; align-items:center; gap:16px; padding-bottom:22px; margin-bottom:24px; border-bottom:1px solid #dce5dd; }
+  .form-mark { display:grid; place-items:center; flex:0 0 45px; height:45px; background:#d7f4e4; border-radius:11px; color:#0c6f48; font-size:29px; }
+  .form-heading p { color:#596b60; font-size:13px; }
+  .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px 16px; }
+  .form-field { display:grid; gap:7px; min-width:0; }
+  .form-full { grid-column:1/-1; }
+  .form-field label { color:#203a2b; font-size:13px; font-weight:700; }
+  .form-field label > span:not(.field-optional) { color:#0d7651; }
+  .field-optional { margin-left:6px; color:#667b6d; font-weight:400; }
+  .form-field input,.form-field select,.form-field textarea { width:100%; min-width:0; min-height:47px; padding:11px 13px; border:1px solid #aebfb3; border-radius:7px; background:#fff; color:#17251d; font-size:14px; line-height:1.45; }
+  .form-field textarea { min-height:108px; resize:vertical; }
+  .form-field input::placeholder,.form-field textarea::placeholder { color:#65776c; }
+  .form-field input:focus,.form-field select:focus,.form-field textarea:focus { outline:2px solid #147d56; outline-offset:2px; border-color:#147d56; }
+  .form-honeypot { position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; }
+  .form-consent { display:flex; align-items:flex-start; gap:11px; margin-top:21px; color:#34483a; font-size:13px; line-height:1.55; cursor:pointer; }
+  .form-consent input { flex:0 0 18px; width:18px; height:18px; margin:2px 0 0; accent-color:#117c55; }
+  .form-consent a { color:#075c3b; font-weight:700; }
+  .form-status { padding:12px 14px; margin-top:18px; border:1px solid #b8dcca; border-radius:7px; background:#edf8f1; color:#165739; font-size:14px; }
+  .form-status.is-error { border-color:#e0a9a9; background:#fff1f1; color:#7e2929; }
+  .form-submit { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:51px; padding:12px 17px; margin-top:23px; border:1px solid #117851; border-radius:7px; background:#137d56; color:#fff; font-size:15px; font-weight:700; }
+  .form-submit:hover { background:#0e6545; }
+  .form-submit:disabled { cursor:wait; opacity:.7; }
+  .form-footnote { margin-top:12px; color:#596b60; font-size:12px; }
+  @media(max-width:590px) { .form-grid { grid-template-columns:1fr; } .contact-steps { margin-top:26px; } .contact-form { padding:24px; } }
+  @media(max-width:440px) { .contact-form { padding:19px; } }
+</style>

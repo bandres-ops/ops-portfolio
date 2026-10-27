@@ -6,7 +6,7 @@ import { navigation, loginUrl, demoUrl } from '../data/site';
     <div><a class="brand" href="/" aria-label="Identifikte, inicio"><img src="/identifikte-logo-blanco.svg" alt="Identifikte" width="1200" height="300" loading="lazy" /></a><p>El registro, el acceso y la operación.<br />Conectados a tu evento.</p></div>
     <nav aria-label="Producto"><h2>Producto</h2>{navigation.map(([label, href]) => <a href={href}>{label}</a>)}</nav>
     <nav aria-label="Identifikte"><h2>Identifikte</h2><a href={demoUrl}>Contacto</a><a href={loginUrl}>Iniciar sesión</a></nav>
-    <nav aria-label="Legal"><h2>Legal</h2><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a></nav>
+    <nav aria-label="Legal"><h2>Legal</h2><a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a><a href="/cookies">Cookies</a><button type="button" class="footer-cookie-control" data-open-cookie-choice>Configurar cookies</button></nav>
   </div>
   <div class="shell footer-bottom"><span>© {new Date().getFullYear()} Identifikte</span><span>Gestión y operación de eventos.</span><a href="#contenido">Volver arriba ↑</a></div>
 </footer>

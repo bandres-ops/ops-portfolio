@@ -1,0 +1,72 @@
+---
+const gaId = import.meta.env.PUBLIC_GA_MEASUREMENT_ID;
+const analyticsAvailable = typeof gaId === 'string' && /^G-[A-Z0-9]+$/.test(gaId);
+---
+<div id="cookie-choice" class="cookie-choice" role="dialog" aria-label="Preferencias de cookies" aria-modal="false" hidden>
+  <div class="cookie-copy">
+    <strong>Tu privacidad, tu elección</strong>
+    <p>Usamos almacenamiento esencial para recordar esta decisión. La medición con Google Analytics es opcional y solo se activa si la aceptás. <a href="/cookies">Ver política de cookies</a>.</p>
+  </div>
+  <div class="cookie-actions">
+    <button type="button" data-cookie-choice="essential">Solo esenciales</button>
+    <button type="button" class="cookie-accept" data-cookie-choice="analytics">Aceptar analítica</button>
+  </div>
+</div>
+<script is:inline define:vars={{gaId, analyticsAvailable}}>
+  (() => {
+    const key = 'identifikte-cookie-choice-v1';
+    const box = document.getElementById('cookie-choice');
+    let consent = null;
+    try { consent = localStorage.getItem(key); } catch { /* Storage can be disabled. */ }
+    const clearAnalyticsCookies = () => {
+      const names = document.cookie.split(';').map(part => part.trim().split('=')[0]).filter(name => /^_ga($|_)/.test(name));
+      for (const name of names) {
+        document.cookie = name + '=; Max-Age=0; Path=/; SameSite=Lax';
+        document.cookie = name + '=; Max-Age=0; Path=/; Domain=.identifikte.app; SameSite=Lax';
+      }
+    };
+    const startAnalytics = () => {
+      if (!analyticsAvailable || window.identifikteAnalyticsConsent) return;
+      window.identifikteAnalyticsConsent = true;
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function () { window.dataLayer.push(arguments); };
+      window.gtag('js', new Date());
+      window.gtag('config', gaId);
+      const script = document.createElement('script');
+      script.async = true;
+      script.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(gaId);
+      document.head.appendChild(script);
+    };
+    if (consent === 'analytics' && analyticsAvailable) startAnalytics();
+    else if (consent !== 'essential') box.hidden = false;
+    document.querySelectorAll('[data-cookie-choice]').forEach(button => button.addEventListener('click', () => {
+      const choice = button.getAttribute('data-cookie-choice');
+      if (choice !== 'analytics' && choice !== 'essential') return;
+      try { localStorage.setItem(key, choice); } catch { /* Choice still applies for this visit. */ }
+      box.hidden = true;
+      if (choice === 'analytics') startAnalytics();
+      else {
+        window.identifikteAnalyticsConsent = false;
+        window.gtag = undefined;
+        clearAnalyticsCookies();
+      }
+      document.dispatchEvent(new CustomEvent('identifikte:cookie-choice', { detail: choice }));
+    }));
+    document.addEventListener('click', event => {
+      if (event.target.closest('[data-open-cookie-choice]')) box.hidden = false;
+    });
+  })();
+</script>
+<style>
+  .cookie-choice[hidden] { display:none; }
+  .cookie-choice { position:fixed; z-index:100; bottom:16px; left:16px; right:16px; display:flex; align-items:center; gap:24px; max-width:850px; margin:auto; padding:19px 22px; border:1px solid #617568; border-radius:12px; background:#12231a; color:#fff; box-shadow:0 20px 60px #0008; }
+  .cookie-copy { flex:1; min-width:0; }
+  .cookie-copy strong { display:block; font-size:16px; }
+  .cookie-copy p { margin-top:5px; color:#d2e0d6; font-size:13px; line-height:1.5; }
+  .cookie-copy a { color:#8fe6bb; text-underline-offset:3px; }
+  .cookie-actions { display:flex; gap:8px; flex-shrink:0; }
+  .cookie-actions button { min-height:42px; padding:9px 13px; border:1px solid #789988; border-radius:6px; background:transparent; color:#fff; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+  .cookie-actions .cookie-accept { border-color:#36c487; background:#159a65; color:#061b11; }
+  .cookie-actions button:focus-visible { outline:2px solid #fff; outline-offset:3px; }
+  @media(max-width:680px) { .cookie-choice { bottom:calc(10px + env(safe-area-inset-bottom)); flex-direction:column; align-items:stretch; gap:13px; padding:16px; } .cookie-actions button { flex:1; } }
+</style>

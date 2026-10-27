@@ -1,0 +1,24 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+---
+<Layout title="Política de cookies" description="Qué almacenamiento usa identifikte.app y cómo activar o rechazar la analítica.">
+  <Header />
+  <main id="contenido" class="shell legal-page">
+    <nav class="breadcrumb" aria-label="Ruta de navegación"><a href="/">Inicio</a><span aria-hidden="true">/</span><span aria-current="page">Cookies</span></nav>
+    <h1>Política de cookies</h1>
+    <div class="legal-content">
+      <p><strong>Actualizada el 27 de octubre de 2026.</strong> En esta página explicamos el almacenamiento que utiliza el sitio público identifikte.app. El panel de administración y las páginas de eventos pueden usar almacenamiento adicional para sus funciones propias.</p>
+      <h2>Almacenamiento esencial</h2>
+      <p>Guardamos <code>identifikte-cookie-choice-v1</code> en el almacenamiento local del navegador para recordar si aceptaste o rechazaste la analítica. Permanece hasta que cambies la preferencia o borres los datos del navegador. El envío del formulario usa un identificador temporal para evitar solicitudes duplicadas y una marca de sesión para mostrar su confirmación; no sirve para seguir tu navegación entre sitios.</p>
+      <h2>Analítica opcional</h2>
+      <p>Si elegís «Aceptar analítica», se carga Google Analytics. Puede crear identificadores como <code>_ga</code> y <code>_ga_*</code> para medir visitas e interacciones, por ejemplo el uso del formulario de demo. La duración y otros detalles de esas cookies pueden variar según la configuración de Google. No cargamos ese script antes de que aceptes. No usamos esta decisión como condición para solicitar una demo.</p>
+      <h2>Cambiar tu decisión</h2>
+      <p>Podés revisar tu preferencia cuando quieras con el botón siguiente o desde el pie de cualquier página. Si rechazás la analítica después de haberla aceptado, detenemos nuevos eventos y tratamos de borrar las cookies de Google Analytics accesibles desde este dominio. El borrado de datos ya recibidos por terceros se rige por sus políticas y tus derechos de privacidad.</p>
+      <p><button type="button" class="button button-green" data-open-cookie-choice>Configurar cookies</button></p>
+      <p>Para saber cómo tratamos tus datos personales, consultá nuestra <a href="/privacidad">Política de privacidad</a>. Para preguntas o derechos, escribí a <a href="mailto:soporte@identifikte.app">soporte@identifikte.app</a>.</p>
+    </div>
+  </main>
+  <Footer />
+</Layout>

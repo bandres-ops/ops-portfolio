@@ -1,10 +1,10 @@
 ---
 import '../styles/global.css';
+import CookieConsent from '../components/CookieConsent.astro';
 interface Props { title: string; description?: string; noindex?: boolean; }
 const { title, description = 'Gestioná eventos, asistentes, entradas QR y operación desde un mismo lugar con Identifikte.', noindex = false } = Astro.props;
 const siteUrl = 'https://www.identifikte.app';
 const canonical = new URL(Astro.url.pathname.replace(/\/$/, '') || '/', siteUrl).href;
-const gaId = import.meta.env.PUBLIC_GA_MEASUREMENT_ID;
 const organization = { '@type':'Organization', '@id': siteUrl+'/#organization', name:'Identifikte', url:siteUrl, logo:siteUrl+'/identifikte-logo-horizontal.svg' };
 const schema = {
   '@context':'https://schema.org',
@@ -41,24 +41,16 @@ const schema = {
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={siteUrl+'/social-card.png'} />
     <script type="application/ld+json" set:html={JSON.stringify(schema)} />
-    {gaId && /^G-[A-Z0-9]+$/.test(gaId) && <>
-      <script async src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}></script>
-      <script is:inline define:vars={{gaId}}>
-        window.dataLayer = window.dataLayer || [];
-        window.gtag = function(){ window.dataLayer.push(arguments); };
-        window.gtag('js', new Date());
-        window.gtag('config', gaId);
-      </script>
-    </>}
   </head>
   <body>
     <a class="skip-link" href="#contenido">Saltar al contenido</a>
     <slot />
+    <CookieConsent />
     <script>
       const allowed = new Set(['demo_cta', 'mobile_demo_cta', 'view_plans', 'form_open', 'form_submit', 'generate_lead']);
       function track(name: string) {
         const analytics = (window as Window & { gtag?: (...args: unknown[]) => void }).gtag;
-        if (allowed.has(name) && analytics) analytics('event', name);
+        if (allowed.has(name) && (window as Window & { identifikteAnalyticsConsent?: boolean }).identifikteAnalyticsConsent && analytics) analytics('event', name);
       }
       document.addEventListener('click', event => {
         if (!(event.target instanceof Element)) return;

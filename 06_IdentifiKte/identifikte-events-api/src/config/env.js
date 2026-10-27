@@ -157,6 +157,10 @@ const envSchema = z.object({
     (value) => (typeof value === 'string' && value.trim() ? value.trim() : undefined),
     z.string().email().optional()
   ),
+  MARKETING_LEAD_RECIPIENT: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() ? value.trim() : undefined),
+    z.string().email().optional()
+  ),
   CORS_ALLOWED_ORIGINS: z.string().trim().optional(),
   USE_REDIS: z.enum(['true', 'false']).default('true'),
   REDIS_URL: z.string().trim().optional(),
@@ -342,6 +346,12 @@ const allowedOrigins = new Set([
   ...extraAllowedOrigins,
 ]);
 
+const marketingAllowedOrigins = new Set([
+  'https://identifikte.app',
+  'https://www.identifikte.app',
+  ...(isDevelopmentLike ? ['http://localhost:4321', 'http://127.0.0.1:4321'] : []),
+]);
+
 const corsOptions = {
   origin(origin, callback) {
     if (!origin) {
@@ -421,6 +431,7 @@ module.exports = {
   SMTP_PASS: parsedEnv.SMTP_PASS || null,
   SMTP_FROM: parsedEnv.SMTP_FROM || null,
   EMAIL_REPLY_TO: parsedEnv.EMAIL_REPLY_TO || 'soporte@identifikte.app',
+  MARKETING_LEAD_RECIPIENT: parsedEnv.MARKETING_LEAD_RECIPIENT || parsedEnv.EMAIL_REPLY_TO || 'soporte@identifikte.app',
   MERCADOPAGO_WEBHOOK_URL: parsedEnv.MERCADOPAGO_WEBHOOK_URL?.trim() || null,
   MERCADOPAGO_WEBHOOK_SECRET: parsedEnv.MERCADOPAGO_WEBHOOK_SECRET || null,
   MERCADOPAGO_CLIENT_ID: parsedEnv.MERCADOPAGO_CLIENT_ID || null,
@@ -453,6 +464,7 @@ module.exports = {
   RETENTION_EXPORTS_HOURS: parsedEnv.RETENTION_EXPORTS_HOURS,
   RETENTION_AUDIT_DAYS: parsedEnv.RETENTION_AUDIT_DAYS,
   ALLOWED_ORIGINS: Array.from(allowedOrigins),
+  MARKETING_ALLOWED_ORIGINS: Array.from(marketingAllowedOrigins),
   corsOptions,
   refreshCookieOptions,
   isDevelopment,

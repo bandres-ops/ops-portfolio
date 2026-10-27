@@ -1,0 +1,4 @@
+{
+  "reversible": false,
+  "reason": "Stores marketing inquiries and their delivery status. Contact data must be retained through a controlled retention process rather than removed by an automatic down migration."
+}

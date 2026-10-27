@@ -11,10 +11,11 @@ const { resolveTenant } = require('../controllers/publicTenantController');
 const { getPublicEventValidation, createPublicRegistrationValidation } = require('../validation/requestSchemas');
 const { previewTransfer, acceptTransfer } = require('../controllers/ticketTransferController');
 const publicEventPageController = require('../controllers/publicEventPageController');
+const { createMarketingDemoRequest, marketingDemoRequestValidation } = require('../controllers/marketingDemoController');
 
 const { uploadMiddleware, validateMagicBytes, uploadToCloud } = require('../middleware/upload');
 const { checkEmailExists } = require('../controllers/publicAttendeeController');
-const { checkoutRateLimiter, uploadRateLimiter, webhookRateLimiter, checkEmailRateLimiter, couponValidationRateLimiter, publicEventCatalogRateLimiter } = require('../middleware/rateLimiters');
+const { checkoutRateLimiter, uploadRateLimiter, webhookRateLimiter, checkEmailRateLimiter, couponValidationRateLimiter, publicEventCatalogRateLimiter, marketingDemoRateLimiter, marketingDemoEmailRateLimiter } = require('../middleware/rateLimiters');
 const { PAYMENTS_ENABLED } = require('../config/env');
 const paymentsUnavailable = (req, res, next) => PAYMENTS_ENABLED
   ? next()
@@ -22,6 +23,7 @@ const paymentsUnavailable = (req, res, next) => PAYMENTS_ENABLED
 
 
 router.get('/tenant/resolve', resolveTenant);
+router.post('/marketing/demo-requests', marketingDemoRateLimiter, marketingDemoEmailRateLimiter, validateRequest(marketingDemoRequestValidation), createMarketingDemoRequest);
 router.get('/attendees/check-email', checkEmailRateLimiter, checkEmailExists);
 router.get('/events', publicEventCatalogRateLimiter, listDiscoverableEvents);
 router.get('/events/:slug', validateRequest(getPublicEventValidation), getPublicEventBySlug);

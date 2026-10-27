@@ -1,4 +1,4 @@
-const { ALLOWED_ORIGINS } = require('../config/env');
+const { ALLOWED_ORIGINS, MARKETING_ALLOWED_ORIGINS } = require('../config/env');
 const { AppError } = require('./errorHandler');
 
 const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -41,7 +41,9 @@ const validateOrigin = (req, res, next) => {
   if (!STATE_CHANGING_METHODS.has(req.method)) return next();
 
   const origin = getReferencedOrigin(req);
-  if (origin && !isAllowedOrigin(origin)) {
+  const isMarketingDemoRequest = req.path === '/api/public/marketing/demo-requests' && req.method === 'POST';
+  const isMarketingOrigin = isMarketingDemoRequest && MARKETING_ALLOWED_ORIGINS.includes(origin);
+  if (origin && !isAllowedOrigin(origin) && !isMarketingOrigin) {
     return next(new AppError('Petición bloqueada por política CSRF (origen no permitido)', 403, 'CSRF_ORIGIN_NOT_ALLOWED'));
   }
 

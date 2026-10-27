@@ -3,7 +3,7 @@ const sentryEnabled = initSentry();
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
-const { corsOptions, TRUST_PROXY_HOPS } = require('./config/appConfig');
+const { corsOptions, MARKETING_ALLOWED_ORIGINS, TRUST_PROXY_HOPS } = require('./config/appConfig');
 const { requestLogger } = require('./middleware/requestLogger');
 const { observabilityMiddleware } = require('./middleware/observability');
 const { errorHandler } = require('./middleware/errorHandler');
@@ -94,7 +94,17 @@ app.use((req, res, next) => {
 
   next();
 });
-app.use(cors(corsOptions));
+const defaultCors = cors(corsOptions);
+const marketingCors = cors({
+  origin: MARKETING_ALLOWED_ORIGINS,
+  methods: ['POST', 'OPTIONS'],
+  credentials: false,
+});
+app.use((req, res, next) => (
+  req.path === '/api/public/marketing/demo-requests'
+    ? marketingCors(req, res, next)
+    : defaultCors(req, res, next)
+));
 app.use(validateOrigin);
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));

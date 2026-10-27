@@ -154,6 +154,21 @@ const publicEventCatalogRateLimiter = createLimiter({
   prefix: 'rl:event-catalog:',
 });
 
+const marketingDemoRateLimiter = createLimiter({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  message: 'Recibimos demasiadas solicitudes desde esta conexión. Intentá nuevamente más tarde.',
+  prefix: 'rl:marketing-demo:ip:',
+});
+
+const marketingDemoEmailRateLimiter = createIdentityLimiter({
+  windowMs: 60 * 60 * 1000,
+  limit: 3,
+  message: 'Recibimos demasiadas solicitudes para este correo. Intentá nuevamente más tarde.',
+  prefix: 'rl:marketing-demo:email:',
+  identityExtractor: (req) => req.body?.email,
+});
+
 const attendeeAuthRateLimiter = createLimiter({
   windowMs: 60 * 1000,
   limit: 10,
@@ -293,6 +308,8 @@ module.exports = {
   checkEmailRateLimiter,
   couponValidationRateLimiter,
   publicEventCatalogRateLimiter,
+  marketingDemoRateLimiter,
+  marketingDemoEmailRateLimiter,
   webhookRateLimiter,
   adminApiRateLimiter,
   attendeeAuthRateLimiter,
